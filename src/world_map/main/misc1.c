@@ -183,6 +183,8 @@ extern void GfxFlushImageList(void);
 extern void SpriteAnimFrameListFlush(void);
 extern void GameCheckAndHandleSoftReset(void);
 
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80070CFC);
+
 // The world map's frame loop: each pass reads the pads, drains the streaming load queue,
 // flips the swap buffer and draws a frame, until something sets g_WorldMapLoopActive to 0.
 void WorldMapMainLoop(void) {

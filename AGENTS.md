@@ -634,7 +634,9 @@ Beyond matching: split the remaining overlays (`battling`, `world_map`, `battle`
    the "code" is data.
 3. Split the head and tail: `[0x0, rodata]` (splat auto-detects the length; the
    first `glabel` in the disassembly is usually a `D_` at offset 0, so code starts
-   at the first `func_` glabel), `[<first func>, asm]`, `[<just past the last
+   at the first `func_` glabel, unless a "D_" label there is compiled code: an
+   overlay's entry function, called only through the main exe's table, disassembles
+   as `.word`s, so look for a `27BD....` stack adjustment), `[<first func>, asm]`, `[<just past the last
    function>, data]`. A `data` subsegment auto-detects a length that ends on a
    4-byte boundary, so set the `databin` start to that aligned end, not to the
    "real" data end — otherwise the output comes up 1-6 bytes short and `cmp`
