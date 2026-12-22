@@ -4,7 +4,8 @@ battle	data	160
 battle	locals	281	
 battling	func_stub	14	
 battling	data	7	
-field	func_stub	2	
+field	func_matched	1	
+field	func_stub	1	
 field	data	33	
 field	locals	2	
 include/battle	unk_fields	123	
