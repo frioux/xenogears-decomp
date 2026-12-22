@@ -170,76 +170,11 @@ void MenuFreeUnk438Panel(void) {
     MenuLoadResourceSet(4 | MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->unk438);
 }
-// objdiff 99.13% / 300 bytes / 75 insns = retail's exact size (round 628 rewrite; the
-// old park was 81.47% at 296 bytes, i.e. one instruction SHORT, so it could never
-// link). The residual is now a pure register swap: retail keeps the loop counter i in
-// $t1 and the weight pointer in $t2, this body the reverse (18 differing lines, every
-// other instruction, the frame and the call-free register set exact).
-// What closed 81.47 -> 99.13, each measured with diff_func.sh:
-// 1. THE LOOP MUST BE A BACKWARD GOTO, not a for/while: retail rebuilds
-//    pTable + charId*0x110 and index*0xE inside the loop and hoists only the pTable
-//    LOAD, i.e. loop.c never ran on it (see the levers entry on this function). With
-//    `row:` + `if (i < 7) goto row;` the rebuild appears, the size reaches retail's
-//    300 (the for-loop body is 296), but the two address chains come out in the wrong
-//    order and the base lands in the second addu operand: 79.13.
-// 2. pCharTable = (u16*)((u8*)pTable + charId * 0x110); as its OWN statement inside
-//    the loop, then value = *(u16*)((u8*)pCharTable + row * 0xE + iByte): the charId
-//    chain is emitted first and the base-first addu comes out right (88.07 -> 95.47).
-//    Folding it back into one expression (byte-pointer or u16-pointer spelling) is
-//    byte-identical to each other and 88.07.
-// 3. iByte = i * 2; as its own statement above pCharTable puts the scale at the loop
-//    top where retail has it (sll a0,t1,1 before the chains): 95.47 -> 99.13. The
-//    permuter found this one from the 95.47 body (base 330 -> 80).
-// 4. u32 charId (not u8) and u32 row = index (not u8 index used directly) remove two
-//    andi's: with u8 charId gcc emits andi on every use of charId in the loop, and
-//    with `u8 row` the index mask stays inside the loop instead of the preheader's
-//    andi a1,a1,0xff, which is 4 bytes long at retail's size.
-// Measured dead on this body, all 300 bytes: `weight = *pWeight++;` at the loop top
-// (sched2 hoists the weight load above both chains, 93.67), every local-declaration
-// order permutation (byte-identical), and a second permuter run from the 99.13 body
-// (PERMUTER_NONE, base=65 best=65, 1242 iterations), so the i/t1-pWeight/t2 tie is
-// not reachable from source by spelling or by the permuter.
-// objdiff 99.13% (round 632 re-measured from this body: 300 bytes / 75 insns = retail's
-// exact size, 18 differing lines = 9 instructions, every one a register name or the
-// final addu's operand order).
-// Round 632 read the -dl/-da/-dg dumps this note had left UNREAD. They close the pair by
-// arithmetic: 12 allocnos, processing order 84 85 129 77 73 78 76 80 75 71 79 81,
-// dispositions 71 in 3  73 in 5  75 in 10  76 in 8  77 in 6  78 in 7  79 in 5  80 in 9
-// 81 in 11. The loop counter i is pseudo 75 'used 5 times across 54 insns' (2*5/54 =
-// 0.185) and pWeight is pseudo 80 'used 4 times across 38 insns; pointer' (2*4/38 =
-// 0.21), so pWeight is processed two places earlier and takes $t1 where retail keeps it
-// in $t2. The flip needs i at 6 refs (one extra instruction, i.e. 304 bytes) or a live
-// range of 47 insns or less, or pWeight live for 44 insns or more; all three are pinned
-// by retail's own instruction stream, which is why two permuter runs came back flat -
-// read this as a closed allocno pair, not a missing spelling.
-// The final addu's operand order is a SECOND allocator tie, not source order: `value =
-// *(u16*)(iByte + ((u8*)pCharTable + row * 0xE));` compiles byte-identically to the
-// shipped body (verified from cc1 directly, no diff run spent), because local-alloc ties
-// the add's result to the sum temp through the commutative constraint and prints `addu
-// v0,v0,a0` against retail's `addu a0,a0,v0`.
-// Measured and reverted this round: a one-iteration `do { ... } while (0);` around the
-// loop body DOES flip i/pWeight into retail's $t1/$t2, but it rotates total and charId
-// the other way ($a3/$t0 to $t0/$a3, which is the lbu plus both charId*0x110 chains and
-// the two total adds) for 9 -> 16 differing instructions. Moving `i = 0;` down below the
-// pWeight init leaves i in $t2 and moves the `move t1,zero` out of retail's prologue
-// position, so neither is a keep.
-// Recipe for the dumps: cpp the unit with -DSKIP_ASM into build/, then
-// tools/gcc-2.6.0-psx/cc1 with the unit's cc_flags plus -O2 -G8 -da -dl -dg; the dumps
-// land beside the object as <input>.greg/.lreg.
-// Round 640 (redo lane): re-measured LIVE - 99.13%, 300 bytes / 75 insns, 18 differing
-// lines, so this note is accurate and not stale. New negatives, every one a full-scoring
-// diff run: the giv spelling `weight = g_GameState.characters[charId].statWeights[i]`
-// (no pWeight local at all) lets loop.c run and strength-reduces the whole loop,
-// 71.25% / 304 bytes / 76 insns; an EMPTY `do { } while (0);` after `iByte = i * 2;` is
-// BYTE-IDENTICAL to the parked body (99.13), and one wrapping only the if-chain rotates
-// the weight/value loads too, 97.67 / 54 lines. So the latch split recorded above (98.93,
-// i/pWeight right, total/charId rotated the other way) is the only block boundary that
-// moves the hand-out, and it trades one closed pair for another. gcc-2.7.2 and
-// 2.7.2-cdk both reject this unit's own .i (try_flags.sh: compile-failed on both), so the
-// 2.6.0 preset is pinned by compilability, not by a scoring contest.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
-#else
+// Averages, over the seven stats, how far the character in party slot `slot` is
+// towards the values of row `index` of the stat table, weighted per character.
+// The loop is a goto: a for/while lets loop.c hoist the table address. The
+// identical if/else arms around the last count++ are a matching probe, not
+// plausible source: the extra reference to i gives it $t1 and pWeight $t2.
 u32 func_801E1418(u8 slot, u8 index) {
     int i;
     u32 total;
@@ -267,7 +202,7 @@ u32 func_801E1418(u8 slot, u8 index) {
 row:
     iByte = i * 2;
     pCharTable = (u16*)((u8*)pTable + charId * 0x110);
-    value = *(u16*)((u8*)pCharTable + row * 0xE + iByte);
+    value = *(u16*)(iByte + (row * 0xE + (u32)pCharTable));
     weight = *pWeight;
     if (weight != 0) {
         if (value != 0) {
@@ -284,7 +219,11 @@ row:
             }
         }
     } else if (value != 0) {
-        count++;
+        if (i) {
+            count++;
+        } else {
+            count++;
+        }
     }
     i++;
     pWeight++;
@@ -296,7 +235,6 @@ row:
     }
     return total / count;
 }
-#endif
 
 
 
