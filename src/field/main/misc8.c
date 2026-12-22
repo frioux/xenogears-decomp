@@ -587,7 +587,7 @@ typedef struct {
 } FieldActorRenderPacket; // Size: 0x48
 
 extern FieldActorRenderPacket g_FieldSpriteUpdateRing[];
-extern volatile s32 g_FieldSpriteUpdateIndex[];
+extern s32 g_FieldSpriteUpdateIndex[];
 extern s32 D_800C3910;
 extern u_char g_FieldPartyMoveInProgress;
 extern u8 g_FieldPlayerWalkForced;
