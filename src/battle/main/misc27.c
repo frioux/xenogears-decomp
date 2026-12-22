@@ -860,49 +860,10 @@ void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* p
     pMatrix->t[2] = pSpriteData->pBase->transformMatrix.t[2];
     SetMulMatrix(pMatrix, &pSpriteData->pBase->transformMatrix);
 }
-// PARKED 94.64% at retail's exact 220 bytes / 55 insns (XenoBattleTailCdk0). The
-// single residual is the two induction pointers' REGISTER HAND-OUT: retail is
-// 'addu t0,a1,zero' (x base = a copy of pOut) hoisted into the FIRST guard's delay
-// slot plus 'addiu a1,a1,4' in the preheader (y/z base = pOut + 4, in the
-// parameter's own register), and every spelling gets the MIRROR (x base coalesced
-// onto $a1, y/z base 'addiu t0,a1,4') because coalescing the bare copy is one
-// instruction cheaper.
-// Measured on the honest body, all at 220 B / 55 insns / 94.64: the pX/pYz pair in
-// BOTH assignment orders (swapping the two statements changes nothing), and a third
-// pointer 'SVECTOR* pDst = pOut;' that both bases are cast from (pDst merges back
-// into $a1, same mirror).
-// Earlier, per levers.md [e-a-derived-base-beats-a-copy-of-the-parameter]: seven
-// spellings dead, including pX = pYz - 2, pYz = pX + 2, an SVECTOR* walker beside
-// s16* pYz, and the pOut[i].vx/vy/vz struct form (84.84 / 216 B). Assigning one
-// pointer before the guards and the other after reads 96.45 but 216 B - the +4
-// folds into a guard's delay slot and $a1 is never copied, so it cannot link. An
-// older park (pYz = pOut; pX = pYz - 2) read 95.27 but was WRONG CODE: it stores
-// before the array.
-// The y/z base at +4 with the y access at -2 is gcc's own base choice for that pair
-// (it anchors on &vz); the only difference left is which pseudo keeps $a1. Below
-// 99%, so no permuter run.
-// Round 627 addendum (all measured live this round, XenoBattleTailCdk0): the residual is NOT reachable by adding a pseudo or by a block boundary. (a) the park's own body re-measured 94.64 / 220 B / 55 insns; (b) the x store written as the subscript 'pOut[i].vx = x' instead of the pX pointer (i++) is 91.00 / 220 (same mirror, stores also sink below the i++), the y/z pair as subscripts 'pOut[i].vy/vz' with pX as the walker is 90.29 / 220 (gcc emits the copy for the +4 base - 'move a3,a1' - and still keeps the identity on $a1); (c) an empty 'do {} while (0);' between the two pointer inits is deleted before local-alloc (byte-identical 94.64); (d) pYz assigned before the guards with pX after is the known 96.45 / 216 B shape (+4 folds into the first guard's delay slot, $a1 never copied); (e) preset confirmed: gcc-2.6.0 73.07, plain gcc-2.7.2 with --gp -G0 compile-fails. The mechanism is named now: with -fschedule-insns the '+4' addiu reaches local-alloc BEFORE the identity copy, so combine_regs coalesces the identity onto $a1 (its source dies at the addiu) and the +4 base gets the fresh register; retail needs the copy first, which no source order survives because sched1 runs before local-alloc. Below 99%, so no permuter run.
-// Round 661 addendum (four more dead spellings, re-measured live on this body): the
-// two DECLARATIONS in the opposite order (byte-identical 94.64, so pseudo uid is not
-// the axis), the pair moved into the for-init clause - 'for (i = 0, pX = (s16*)pOut,
-// pYz = (s16*)pOut + 2; i != 5;)' - is 94.18 / 220 B / 20 differing lines, and the
-// bare copy 'pX = (s16*)pOut;' placed BEFORE the first guard, BETWEEN the first and
-// second guard, and (as parked) after all three all compile BYTE-IDENTICALLY to the
-// parked mirror. So the copy's block position is not the axis either: gcc merges the
-// identity copy into $a1's qty in every one of those blocks, which is why retail's
-// surviving 'move t0,a1' cannot be spelled - the merge, not the schedule, is what
-// deletes it. Left a stub.
-// Round 670 addendum (re-measured live): the parked body is still 94.64 / 220 B / 55 insns with 14 differing lines. Two more spellings tried and dead, both byte-identical to the park: BOTH pointer inits before the three guards with pYz first (96.45 / 216 B - the +4 folds into a guard delay slot and $a1 is never copied, 4 bytes short so it cannot link), and the yz base derived FROM the x walker, 'pYz = (s16*)pX + 2' (94.64 / 220 B). The conclusion is now precise: a copy is only materialised when the +4 pseudo takes $a1 FIRST and pOut dies at that addiu, so the copy must precede the addiu in the RTL stream; every source order tried in rounds 627, 661 and 670 lets combine_regs merge the identity into $a1 instead. Below 99%, so no permuter run.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B50D4);
-#else
 void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
-    s16* pX;
-    s16* pYz;
     s32 i;
     s32 x;
     s32 y;
-    s16 scale;
     BattleDirectionTransform* pTransform;
 
     if ((pSpriteData->field_0x3C_0 & 3) != 1) {
@@ -914,34 +875,21 @@ void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     if (pSpriteData->pBase->pDirTransforms == NULL) {
         return;
     }
-    pX = (s16*)pOut;
-    pYz = (s16*)pOut + 2;
-    for (i = 0; i != BATTLE_TRAIL_SEGMENTS;) {
-        pTransform = (BattleDirectionTransform*)(D_800C356C[i] * sizeof(BattleDirectionTransform) + (mem_addr)pSpriteData->pBase->pDirTransforms);
+    for (i = 0; i != BATTLE_TRAIL_SEGMENTS; i++, pOut++) {
+        pTransform = (BattleDirectionTransform*)(D_800C356C[i] * sizeof(BattleDirectionTransform) +
+                                                 (mem_addr)pSpriteData->pBase->pDirTransforms);
         x = pTransform->translationX;
         y = pTransform->translationY;
-        if (((u32)pSpriteData->flags_0xAC.flags >> 2) & 1) {
+        if (((SpriteBitsView*)pSpriteData)->unkAC_2) {
             x = -x;
         }
-        scale = pSpriteData->scale;
-        x = (x * scale) / 0x2000;
-        y = (y * scale) / 0x2000;
-        i++;
-        pX[0] = x;
-        pYz[-1] = y;
-        pYz[0] = 0;
-        pYz += 4;
-        pX += 4;
+        x = (x * pSpriteData->scale) / 0x2000;
+        y = (y * pSpriteData->scale) / 0x2000;
+        pOut->vx = x;
+        pOut->vy = y;
+        pOut->vz = 0;
     }
 }
-#endif
-
-
-
-
-
-
-
 
 // The far screen edge of the last trail quad, which is the near edge of the next one:
 // two screen pairs, one per corner of that edge.
