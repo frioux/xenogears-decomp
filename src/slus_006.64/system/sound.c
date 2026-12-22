@@ -4322,116 +4322,6 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
     return pScript + 3;
 }
 
-// Round 478: re-measured 91.13% (268 bytes = retail's size, 67 insns both) -- twin port of
-// SoundScriptSetTriangleEnvelope0 unchanged; the whole body including every store order and the
-// sll/sra mult chain is retail's. Residual = ONE allocator decision: retail holds element in s1 /
-// velocity s2 / index s3 (its ndi writes a2 and a 'move s3,a2' relocates index), this body gets
-// index s1 / element s2 / velocity s3, which also pushes the arg copy into the jal delay slot
-// (retail's slot holds the sra). -dl/-dg on the compiled unit: pScript 71 used 5/48, element 73
-// 12/46, velocity 74 6/34 (2 bytes), mode 78 3/22 (1 byte), index 79 4/17, flags 97 2/2; local-alloc
-// hands index s1 in this body and s3 in retail's. Tried this round, all 67 insns / 268 bytes:
-// u8 index 87.51 (the andi wanders), flags-before-index 88.40 (confirmed the old measurement).
-// Below 99, so no permuter run.
-// Round 491: re-measured 91.13% (268 bytes = retail's size, 67 insns both) -- the twin port of
-// SoundScriptSetTriangleEnvelope0 below; the whole body including every store order and the
-// sll/sra mult chain is retail's. Residual = an allocator ROTATION of the five callee-saved values.
-// Retail: pScript s4, flags s0, element s1, velocity s2, mode s3 (index reuses s3 after mode dies).
-// This body: pScript s4, mode s0, index s1, element s2, velocity s3. -dl on it: 73 element 12 refs/46
-// insns (3.13), 74 velocity 6/34 2 bytes (0.70), 78 mode 3/22 1 byte (0.27), 79 index 4/17 BLOCK-LOCAL
-// (so local-alloc, not global-alloc, hands it s1); -dg order 90 75 73 74 71 78 with dispositions
-// 71 in 20, 73 in 18, 74 in 19, 78 in 16, 79 in 17. Retail's map needs flags (2 refs in 2 insns,
-// quotient ~4) to be the first callee-saved candidate and index NOT to be a pseudo of its own.
-// Measured this round, all 268 bytes / 67 insns: masking mode IN PLACE ('mode &= 0xF;' at the index
-// site, no index variable) gives 90.52% with retail's EXACT prologue save order and element in s1 --
-// residual is then velocity/mode swapped (s3/s2), the flags 'andi' scheduled one step earlier and
-// 'move a2,s2' still in the jal slot where retail has the sra; 'flags' computed before a separate
-// index re-confirmed at 88.40 (50 diff lines). So the next round should start from the in-place
-// 'mode &= 0xF' body and attack the last mirrored pair, not from this one. Below 99, no permuter run.
-// Round 512: the in-place 'mode &= 0xF' body (flags computed before the mask) measures 90.52% at
-// retail's exact 268 bytes / 67 instructions with 30 differing lines and retail's EXACT prologue
-// save order (sw s4, sw s1, sw ra, sw s3, sw s2, sw s0), element in s1, flags in s0 and pScript in
-// s4 all retail's. Judge this family by the differing-line count, not the percentage: the older
-// 's32 index = mode & 0xF' body reads 91.13% with 50 differing lines and element in s2.
-// Residual = ONE adjacent pair in the global-alloc priority list. Retail keeps velocity in s2 and
-// mode in s3; this body mirrors them (velocity s3, mode s2), and that also pushes the flags 'andi'
-// one slot early (retail's bgez-a1 slot holds 'sll a0,a0,0xe') and puts the call-arg copy in the
-// jal slot where retail has the sra. Retail's 'andi a2,s3,0xf' + 'move s3,a2' is index's own copy
-// into mode's dead register, i.e. retail keeps index a SEPARATE pseudo (what the 91.13% body does,
-// and that body then coalesces the two back into one register), so no single body is both.
-// cc1 -da -dl -dg on this body: '6 regs to allocate: 89 77 73 75 76 71', dispositions
-// 71 in 20 (s4), 73 in 17 (s1), 75 in 18 (s2), 76 in 19 (s3), and 94/113/119/122 all in 16 -- s0 is
-// taken by LOCAL-alloc (the flags chain) exactly as in retail, so only the callee-saved hand-out
-// matters. Pseudos: 73 element 12 refs / 46 insns, 76 velocity 6 / 33 (2 bytes), 75 masked mode
-// 7 / 25 (1 byte). The hand-out follows the printed list order (73->17, 75->18, 76->19, 71->20), so
-// the fix is velocity ahead of masked mode, i.e. velocity's allocno quotient above mode's.
-// Measured this round, all 268 bytes / 67 insns: 's32 mode' byte-identical, 'velocity += ...'
-// byte-identical, mode declared first and assigned late 87.66% / 32 lines. Below 99, no permuter run.
-// Round 587 re-measured the in-place 'mode &= 0xF' body at 90.52% / 268 bytes / 67 insns / 30
-// differing lines (retail's exact size). Residual unchanged and single: velocity and masked mode
-// are MIRRORED (retail velocity $s2 / mode $s3; this body velocity $s3 / mode $s2), with element
-// $s1, flags $s0 and pScript $s4 all retail's. Read as a -dl quotient, velocity is 6 refs / 33
-// insns against masked mode 7 refs / 25: velocity needs a live range of 21 insns or fewer (its lbu
-// def and the 'sh s2,234(s1)' reload pin 33) or an eighth reference (one instruction retail does
-// not have), so the pair closes on the arithmetic. Newly measured this round, all 268 bytes / 67
-// insns: 's32 rateMask = mode & 0x10; mode &= 0xF; flags = (rateMask == 0) * 2;' is byte-identical
-// to the in-place flags line, and the separate-'index' body ('index = mode & 0xF;' used at the
-// call and at both post-call sites) re-measures 88.40% / 50 differing lines with element pushed to
-// $s2 and index to $s1 - i.e. the body that does emit retail's 'andi a2,s3,0xf' + 'move s3,a2'
-// triple pays element's register for it. Below 99, no permuter run.
-// Round 629 re-measured the un-parked body: 90.52% / 268 bytes (retail's exact size) / 67 insns / 30 differing lines, the volume-$s3 / mode-$s2 mirror of the E04C body. Same family, same named residual, and round 629's own -da -dl -dg read on func_8003E04C pins it: volume's quotient (3846) is under mode's (4666) and retail's stream fixes both ref and live-length counts, so no spelling moves the pair; below 99%, no permuter run.
-// Round 648 re-measured the un-parked body: 90.52% / retail's exact 268 bytes / 67 insns / 30
-// differing lines, i.e. rounds 512/587/629 exactly. Residual is still ONE mirrored pair in the
-// callee-saved hand-out (retail velocity $s2 / masked mode $s3; this body velocity $s3 / mode $s2)
-// with element $s1, flags $s0 and pScript $s4 all retail's. Newly measured this round on THIS
-// function: the DD24-style separate-index body ('rateMask = mode & 0x10; index = mode & 0xF;
-// flags = (rateMask == 0) * 2;' with index at all three uses) = 91.24% / 268 bytes / 67 insns but
-// 50 differing lines: it does emit retail's 'andi a2,s3,0xf' shape yet index takes $s1 by
-// preference and pushes element to $s2, so the in-place body stays the closer one. The family's
-// -da/-dl/-dg evidence (rounds 497/512/629) pins the mirror: the instruction stream fixes both the
-// reference counts and the live lengths, and the separate-index spelling that fixes the quota order
-// re-coalesces index onto mode's register. Below 99%, no permuter run.
-// Round 668 re-measured the in-place body: 90.52% / retail exact 268 bytes / 67 insns / 30
-// differing lines (rounds 512/587/629/648 again). Residual is still ONE mirrored callee-saved
-// pair (retail velocity $s2 / masked mode $s3; this body velocity $s3 / mode $s2) with element
-// $s1, flags $s0, pScript $s4 all retail's, plus the three ordering symptoms that follow it
-// (retail's div delay slot holds sll a0,a0,0xe, this body's holds andi s0,s2,0x10; the
-// addiu a0,s1,0xD8 and the jal-slot copy also move). ROUND-668 HINT TESTED, DOES NOT MOVE THIS
-// ONE: hoisting the call argument shift to its own statement before the flags line (note <<= 14
-// then SoundCalculateEnvelopeDelta(note, velocity, mode)) compiles BYTE-IDENTICAL to the inline
-// form -- 90.52% / 30 lines -- so gcc 2.6.0 places that shift regardless of source order.
-// Also re-measured: the s32-index separate-mask body 91.24% but 50 differing lines (element
-// pushed to $s2), so the in-place body stays the closer one. gcc-2.7.2-cdk -O2 -G8 = 58.84, the
-// preset is not the answer. Below 99%, no permuter run.
-// Round 668 arithmetic on the lever's key (floor_log2(refs)*refs/live_length, lever
-// a-global-allocno-priority-is): velocity 2*6/33 = 0.36 against masked mode 2*7/25 = 0.56, so the
-// pair flips only if masked mode's live range reaches 39 insns (its def-to-last-use span is 20,
-// both ends pinned by retail's own andi and sb) or velocity gains two references (two
-// instructions retail does not have). QUOTIENT-CLOSED, do not spend a lane on spellings.
-// Round 688 re-measured the un-parked in-place body: 90.52% / retail's exact 268 bytes / 67 insns /
-// 30 differing lines (rounds 512/587/629/648/668 again), so the note is not stale. Three spellings
-// measured this round, none better, all 268-or-more bytes: 's32 velocity' (the wider home that
-// would explain retail's un-truncated 'move s2,a1') is 86.37% / 268 / 67 insns / 54 lines - the
-// sll/sra mult chain survives but the write-back moves; dropping the raw-mode local and re-reading
-// 'pScript[2] & 0xF' at the mask sites so the masked value is first formed in the CALL ARG register
-// (which is what retail's 'andi a2,s3,0xf' + 'move s3,a2' looks like) is 81.82% / 280 bytes / 70
-// insns - gcc 2.6.0's cse does NOT merge the three '& 0xF' across the call, so each use gets its own
-// andi, and 'mode = pScript[2] & 0xF' with the 0x10 test re-reading pScript[2] is 81.84% / 276 / 69.
-// So the masked value is a single source-level local in retail too; the residual stays the one
-// mirrored pair above. Parked 90.52%.
-// Round 716: NEW BEST 93.51% / 268 bytes (retail's exact size) / 67 insns / 28 differing lines - the DD24 family note's port (split rateMask + pEnvelope local + in-place mode mask) applied here replaces the old direct-store park (90.52 / 30 lines). Residual is the family's ONE mirrored callee-saved pair, unchanged: retail velocity $s2 / masked mode $s3, ours velocity $s3 / mode $s2, and the three symptoms that follow it (retail's bgez slot holds sll a0,a0,0xe, ours schedules andi s0,s2,0x10 there; retail forms the masked value in the call-arg register then copies it home, andi a2,s3,0xf + move s3,a2, ours masks in place and copies in the jal slot). No new axis attempted: rounds 512/587/629/648/668/688 measured the quotient closure on this exact body (mode 7 refs / 30 insns = 0.467 against velocity 5 / 26 = 0.385, both pinned by retail's own 67-instruction stream), and the split-index body that fixes the quota order re-coalesces the index onto mode's register (91.24 / 50 lines here). Parked 93.51%. 
-// Round 725 re-measured the un-parked in-place body: 93.51% / 268 bytes / 67 insns / 28 differing lines (round 716's
-// number, so the note is not stale). Two NEW spellings measured, neither better: (1) a QI split index ('u8 index;'
-// assigned 'index = mode & 0xF;' and used at all three sites, i.e. round 716's s32 split rendered narrow so the dead
-// raw mode lets index reuse its register) is 90.42% / 268 bytes / 67 insns / 52 lines - it DOES emit retail's
-// andi a2,s3,0xf shape, but index takes $s1 and pushes element to $s2, exactly as the s32 split does; (2) 's32 mode'
-// instead of 'u8 mode' is BYTE-IDENTICAL to the QI body (93.51 / 268 / 67 / 28, same stream including the in-place
-// andi s2,s2,0xf plus the jal-slot 'move a2,s2'), so the QI pseudo is not what decides how the masked value is formed.
-// Residual stays the family's ONE mirrored callee-saved pair (retail velocity $s2 / masked mode $s3, ours the mirror)
-// with element $s1, flags $s0 and pScript $s4 already retail's; quotient-closed, no permuter below 99%. PARKED 93.51%.
-// Round 745: re-measured 93.51% / 268 bytes (retail's exact size) / 67 insns / 28 differing lines, so round 716's park is not stale. ONE new axis measured and dead: the split-copy spelling ('maskedMode = mode & 0xF; mode = maskedMode;' with maskedMode as the call arg and mode at the two post-call sites) is BYTE-IDENTICAL (93.51 / 268 / 67 / 28) because cse copy-propagates the copy, so cc1 sees one in-place pseudo again. That measurement also pins WHY the pair mirrors: retail's mode HOME carries 5 refs (lbu def, andi read, copy def, sll read, sb read) with the masked value as a 2-ref block-local temp that local-alloc puts in a2 and copies home BEFORE the jal (andi a2,s3,0xf + addu s3,a2), so with 5 = 5 refs the tie goes to velocity's lower allocno number and velocity takes s2; our in-place andi makes mode one 7-ref pseudo and mode wins s2 instead. Any two-variable spelling that keeps the masked value a separate pseudo keeps it live across the call, so it needs a third saved register and rotates element (the round-648/725 split-index bodies) - so the 5-ref mode home is unreachable from C on this compiler. PARKED 93.51%.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003D9A4);
-#else
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
     s32 note = (s8)pScript[1];
@@ -4439,6 +4329,7 @@ u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     AudioEnvelope* pEnvelope;
     s32 flags;
     s32 rateMask;
+    s32 index;
 
     if (note != 0) {
         if (velocity != 0) {
@@ -4447,14 +4338,16 @@ u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
             } else {
                 note = note * note;
             }
+            note <<= 14;
             velocity += ((s16)velocity * (s16)velocity) / 64;
             rateMask = mode & 0x10;
-            mode &= 0xF;
+            index = mode & 0xF;
+            mode = index;
             flags = (rateMask == 0) * 2;
             pEnvelope = &pAudioElements->envelopes[0];
-            pEnvelope->delta = SoundCalculateEnvelopeDelta(note << 14, (s16)velocity, mode);
-            pEnvelope->rampStep = SOUND_ENVELOPE_RAMP_SCALE;
+            pEnvelope->delta = SoundCalculateEnvelopeDelta(note, (s16)velocity, index);
             pEnvelope->reload = velocity;
+            pEnvelope->rampStep = SOUND_ENVELOPE_RAMP_SCALE;
             pEnvelope->delayReload = 0;
             pEnvelope->pStepHandler = g_SoundEnvelopeStepHandlers[mode];
             pEnvelope->handlerIndex = mode;
@@ -4467,19 +4360,6 @@ u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
 
     return pScript + 3;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
 
 u8* SoundScriptSetEnvelope0Rate(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s32 divisor = (u8)(*pScript + 1);
