@@ -4,6 +4,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "system/controller.h"
+#include "battling/vblank.h"
 
 // Bit of g_BattleOptionFlags that enables the extra entry BattleAppendExtraQueueEntry queues.
 // owned by include/battle/actor.h; this unit carries its own externs and cannot include it
@@ -400,7 +401,6 @@ extern s32 Vsync(s32 mode);
 extern void BattleReleaseFinishedSoundSlots(void);
 extern void BattleCompactOrderingTable(s32 limit);
 extern void BattleCaptureTimerCount(void);
-extern volatile int g_SpuChannelMask; // counted up by the vblank callback
 
 // The overlay's main loop: swap the draw buffers, run the work's update, print the debug counters
 // and present. g_SpuChannelMask is the tick that ControllerUpdate counts up on every vblank.
