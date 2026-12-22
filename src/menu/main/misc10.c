@@ -88,7 +88,7 @@ void MenuComputeCharacterStats(MenuDressingRoom*, u8);
 void MenuSetSubMenuChoiceStringVertices(void);
 void MenuTweenCharacterWindows(s32, s32);
 void func_801D8EA4(u8, u8, u8, u8);
-void func_801DDF24(u8, u8, u8);
+void func_801DDF24(u8, u8, u_short);
 void func_801E86C8(u8);
 void MenuStartOpenAnimation(void);
 void MenuResetSelectionCursorFlags(void);
