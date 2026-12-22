@@ -10,8 +10,8 @@
 #define WORLD_MAP_PRIM_BLOCK_COUNT 256
 // CLUT ids the tile palette is built from, one GetClut per entry
 #define WORLD_MAP_CLUT_ID_COUNT 16
-// Tile vertices in g_WorldMapTileVertexBuffer, one path entry each
-#define WORLD_MAP_TILE_VERTEX_COUNT 80
+// Tile vertices in g_WorldMapCloudPositions, one path entry each
+#define WORLD_MAP_CLOUD_COUNT 80
 // Bit 1 of a primitive code byte: the primitive is drawn semi-transparent
 #define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
 // The 5x5 window of grid tiles this frame's tile pass fills, and the row stride of the
@@ -26,26 +26,26 @@
 extern s32 g_WorldMapLevelIndex;
 extern u16 g_WorldMapLevelGroupIds[];
 extern u_char* g_WorldMapPrimBlocks;
-extern u_char* g_WorldMapTileVertexBuffer;
+extern u_char* g_WorldMapCloudPositions;
 extern u16 g_WorldMapClutIds[];
 extern u_char* g_WorldMapSpritePrims[];
 extern u_char* g_WorldMapSpritePrimCopy;
-extern u_char* g_WorldMapSemiTransPrims[];
-extern u_char* g_WorldMapSemiTransPrimCopy;
+extern u_char* g_WorldMapCloudPrims[];
+extern u_char* g_WorldMapCloudPrimCopy;
 // Interleaved {parent id, child id} pairs of the sprite-set parent table; the
 // pairs are offsets from the level's group base and a parent of -1 ends the list
 extern s16 g_WorldMapSpriteSetParentPairs[];
 extern u16 g_WorldMapLevelSpriteSetBase[];
 extern u16 g_WorldMapTileGroupIds[];
-extern u16 D_8009B64E[];
+extern u16 g_WorldMapTileSecondGroupIds[];
 extern u16 g_WorldMapSlotRotationGroupIds[];
-extern u16 D_8009B626[];
+extern u16 g_WorldMapSlotRotationSecondGroupIds[];
 
 extern MATRIX g_WorldMapViewMatrix;
 extern MATRIX g_WorldMapIdentityMatrix;
 extern s16 g_WorldMapSpritePrimWriteIndex;
 extern u32* g_WorldMapRenderContext;
-extern u_char* g_WorldMapTileVertexSteps;
+extern u_char* g_WorldMapCloudSteps;
 extern s16 g_WorldMapGridCellClipResult[];
 extern s16 g_WorldMapGridTileIds[];
 extern s32 g_WorldMapPrimPacketIndex;
@@ -85,16 +85,16 @@ typedef struct {
 typedef struct WorldMapSceneLayer {
     /* 0x00 */ s16 hidden; // nonzero: the sprite-set draw pass skips this entry
     /* 0x02 */ s16 partIndex; // index into the model's parts
-    /* 0x04 */ u16 flags; // from the sprite-set definition; indexes D_8009AD2C
+    /* 0x04 */ u16 flags; // from the sprite-set definition; indexes g_WorldMapModelRenderModes
     /* 0x06 */ u16 pad6;
     /* 0x08 */ s32 x;
     /* 0x0C */ s32 y;
     /* 0x10 */ s32 z;
-    /* 0x14 */ s32 unk14;
+    /* 0x14 */ s32 pad14;
     /* 0x18 */ SVECTOR rot;
     /* 0x20 */ MATRIX mat;
     /* 0x40 */ u8* pPrimHeader; // header whose +0x4 is the prim count
-    /* 0x44 */ u8 unk44[0x4];
+    /* 0x44 */ u8 pad44[0x4];
     /* 0x48 */ u8* pPrims; // vertex buffer
     /* 0x4C */ u8* pPrimsCopy; // copy destination for pPrims
     /* 0x50 */ struct WorldMapSceneLayer* pParent;
@@ -109,32 +109,32 @@ typedef struct {
     /* 0x4 */ s32 count;
 } WorldMapTableEntry; // Size: 0x8
 
-// 0x10-byte tile position entry in the g_WorldMapTileVertexPosX / g_WorldMapTileVertexPosZ tables
+// 0x10-byte cloud offset entry in the g_WorldMapCloudOffsetsX / g_WorldMapCloudOffsetsZ tables
 typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ s32 unk4;
-    /* 0x8 */ s32 unk8;
-    /* 0xC */ s32 unkC;
-} WorldMapTilePos; // Size: 0x10
+    /* 0x0 */ s32 offset;
+    /* 0x4 */ s32 pad4;
+    /* 0x8 */ s32 pad8;
+    /* 0xC */ s32 padC;
+} WorldMapCloudOffset; // Size: 0x10
 
-// 0x10-byte vertex built in g_WorldMapTileVertexBuffer
+// 0x10-byte cloud position built in g_WorldMapCloudPositions
 typedef struct {
     /* 0x0 */ s32 x;
     /* 0x4 */ s32 y;
     /* 0x8 */ s32 z;
-    /* 0xC */ s32 unkC;
-} WorldMapTileVertex; // Size: 0x10
+    /* 0xC */ s32 padC;
+} WorldMapCloudPosition; // Size: 0x10
 
-// 0x8-byte path entry built in g_WorldMapTileVertexSteps
+// 0x8-byte entry of g_WorldMapCloudSteps and g_WorldMapPlayerTrail
 typedef struct {
     /* 0x0 */ s16 x;
-    /* 0x2 */ s16 unk2;
+    /* 0x2 */ s16 uvSet;
     /* 0x4 */ s16 z;
     /* 0x6 */ s16 pad6;
 } WorldMapPathEntry; // Size: 0x8
 
-extern WorldMapTilePos g_WorldMapTileVertexPosX[];
-extern WorldMapTilePos g_WorldMapTileVertexPosZ[];
+extern WorldMapCloudOffset g_WorldMapCloudOffsetsX[];
+extern WorldMapCloudOffset g_WorldMapCloudOffsetsZ[];
 extern int rand(void);
 
 // The eight waypoint tiles of the current world map zone, in 1/4096 tile units
@@ -185,8 +185,8 @@ void WorldMapRelocateMapEntryOffsets(void) {
 // assigned form), `mem_addr pp = (mem_addr)&g_...` with *(u_char**)pp, and the
 // plain symbol below. The 0x200-iteration POLY_FT4 loop and the trailing 0x5000
 // copy are byte-exact (the copy must be typed: memcpy of `u_char*` globals emits
-// lwl/lwr and scores 60%). WorldMapAllocSemiTransPrimBuffers shows the identical idiom with
-// g_WorldMapSemiTransPrims. Screen: cdk 92.21, 2.6.0 92.27, best 92.27 here - not
+// lwl/lwr and scores 60%). WorldMapAllocCloudPrimBuffers shows the identical idiom with
+// g_WorldMapCloudPrims. Screen: cdk 92.21, 2.6.0 92.27, best 92.27 here - not
 // a compiler miss.
 void WorldMapAllocSpritePrimBuffers(void) {
     POLY_FT4* pPrim;
@@ -289,35 +289,35 @@ void WorldMapDrawGridTiles(void) {
 // distance is spelled with `x` instead of a scratch of its own: both are what put
 // s3 = pVertex, s2 = x and s2 = loop 2's distance (the tidy spellings hand s2 to
 // pVertex and land 93.98 / 392 / 98), so do not "fix" these two lines.
-void WorldMapAllocTileVertexBuffers(void) {
+void WorldMapAllocCloudBuffers(void) {
     WorldMapPathEntry* pPath;
     s32 xoff;
     s32 yoff;
     s32 x;
     s32 y;
     s32 i;
-    WorldMapTileVertex* pVertex;
+    WorldMapCloudPosition* pVertex;
 
-    g_WorldMapTileVertexBuffer = HeapAlloc(0x500, 0);
-    g_WorldMapTileVertexSteps = HeapAlloc(0x280, 0);
-    pVertex = (WorldMapTileVertex*)g_WorldMapTileVertexBuffer;
+    g_WorldMapCloudPositions = HeapAlloc(0x500, 0);
+    g_WorldMapCloudSteps = HeapAlloc(0x280, 0);
+    pVertex = (WorldMapCloudPosition*)g_WorldMapCloudPositions;
     for (y = 0; y < 4; y++) {
         for (x = 0; x < 4; x++) {
             xoff = x << 11;
             yoff = y << 11;
             for (i = 0; i < 5; i++, pVertex++) {
-                pVertex->x = (g_WorldMapTileVertexPosX[i].unk0 + xoff) << 12;
-                pVertex->z = (g_WorldMapTileVertexPosZ[i].unk0 + yoff) << 12;
+                pVertex->x = (g_WorldMapCloudOffsetsX[i].offset + xoff) << 12;
+                pVertex->z = (g_WorldMapCloudOffsetsZ[i].offset + yoff) << 12;
                 pVertex->y = ((-(rand() >> 10) << 3) - 0x200) << 12;
             }
         }
     }
-    pPath = (WorldMapPathEntry*)g_WorldMapTileVertexSteps;
-    for (i = 0; i < WORLD_MAP_TILE_VERTEX_COUNT; i++) {
+    pPath = (WorldMapPathEntry*)g_WorldMapCloudSteps;
+    for (i = 0; i < WORLD_MAP_CLOUD_COUNT; i++) {
         x = (rand() & 3) + 1;
         pPath->x = x * 3547;
         pPath->z = -(x << 11);
-        pPath->unk2 = rand() & 1;
+        pPath->uvSet = rand() & 1;
         pPath++;
     }
 }
@@ -327,15 +327,15 @@ void WorldMapAllocTileVertexBuffers(void) {
 
 
 
-void WorldMapFreeTileVertexBuffers(void) {
-    HeapFree(g_WorldMapTileVertexSteps);
-    HeapFree(g_WorldMapTileVertexBuffer);
+void WorldMapFreeCloudBuffers(void) {
+    HeapFree(g_WorldMapCloudSteps);
+    HeapFree(g_WorldMapCloudPositions);
 }
 // The array form of the extern is deliberate: it is what makes gcc materialise the
 // global's ADDRESS into a callee-saved register (retail: lui/addiu into s0, store of
 // HeapAlloc #1 in the second call's delay slot, reload through s0) instead of the
 // assembler's lui $at / sw %lo(sym) macro. Same lever as WorldMapAllocSpritePrimBuffers above.
-void WorldMapAllocSemiTransPrimBuffers(void) {
+void WorldMapAllocCloudPrimBuffers(void) {
     POLY_FT4* pPrim;
     POLY_FT4* pSrc;
     POLY_FT4* pDst;
@@ -344,9 +344,9 @@ void WorldMapAllocSemiTransPrimBuffers(void) {
     s32 primShade;
     s32 primLen;
 
-    g_WorldMapSemiTransPrims[0] = HeapAlloc(0x2D00, 1);
-    g_WorldMapSemiTransPrimCopy = HeapAlloc(0x2D00, 1);
-    pPrim = (POLY_FT4*)g_WorldMapSemiTransPrims[0];
+    g_WorldMapCloudPrims[0] = HeapAlloc(0x2D00, 1);
+    g_WorldMapCloudPrimCopy = HeapAlloc(0x2D00, 1);
+    pPrim = (POLY_FT4*)g_WorldMapCloudPrims[0];
     // The three packet values are load-bearing locals: gcc hoists a value that is
     // assigned in the loop into a callee-saved register, which is how retail gets
     // 0x26/9/0x2C into s3/s5/s4 and a 0x30 frame; literals leave one of them as an
@@ -362,22 +362,22 @@ void WorldMapAllocSemiTransPrimBuffers(void) {
         pPrim->clut = GetClut(0x130, 0x1FE);
         SetSemiTrans(pPrim, 1);
     }
-    pSrc = (POLY_FT4*)g_WorldMapSemiTransPrims[0];
-    pDst = (POLY_FT4*)g_WorldMapSemiTransPrimCopy;
+    pSrc = (POLY_FT4*)g_WorldMapCloudPrims[0];
+    pDst = (POLY_FT4*)g_WorldMapCloudPrimCopy;
     memcpy(pDst, pSrc, 0x2D00);
 }
 
-void WorldMapFreeSemiTransPrimBuffers(void) {
-    HeapFree(g_WorldMapSemiTransPrimCopy);
-    HeapFree(g_WorldMapSemiTransPrims[0]);
+void WorldMapFreeCloudPrimBuffers(void) {
+    HeapFree(g_WorldMapCloudPrimCopy);
+    HeapFree(g_WorldMapCloudPrims[0]);
 }
 
-void WorldMapWrapTileVertexPositions(void) {
-    WorldMapTileVertex* pDst = (WorldMapTileVertex*)g_WorldMapTileVertexBuffer;
-    WorldMapPathEntry* pSrc = (WorldMapPathEntry*)g_WorldMapTileVertexSteps;
+void WorldMapMoveClouds(void) {
+    WorldMapCloudPosition* pDst = (WorldMapCloudPosition*)g_WorldMapCloudPositions;
+    WorldMapPathEntry* pSrc = (WorldMapPathEntry*)g_WorldMapCloudSteps;
     s32 i;
 
-    for (i = 0; i < WORLD_MAP_TILE_VERTEX_COUNT; i++) {
+    for (i = 0; i < WORLD_MAP_CLOUD_COUNT; i++) {
         s32 x = pDst[i].x + pSrc[i].x;
         s32 y = pDst[i].z + pSrc[i].z;
 
@@ -407,7 +407,7 @@ typedef struct {
     /* 0x220 */ VECTOR cameraTile;
     /* 0x230 */ u32 edge0;
     /* 0x234 */ u32 edge1;
-    /* 0x238 */ u32 unk238[2];
+    /* 0x238 */ u32 pad238[2];
     /* 0x240 */ VECTOR origin;
     /* 0x250 */ MATRIX tile;
     /* 0x270 */ MATRIX view;
@@ -423,9 +423,9 @@ typedef struct {
 } WorldMapGroundScratch;
 
 extern void (*g_WorldMapWrapPositionsCallback)(void);
-extern SVECTOR D_8009ADB0[];
-extern SVECTOR D_8009AD50[];
-extern u16 D_8009AD40[];
+extern SVECTOR g_WorldMapCloudMidVertices[];
+extern SVECTOR g_WorldMapCloudNearVertices[];
+extern u16 g_WorldMapCloudUvs[];
 
 // Any corner inside the screen rectangle
 #define WORLD_MAP_QUAD_ON_SCREEN()                                                             \
@@ -462,7 +462,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80086798);
 #else
 void func_80086798(void) {
     WorldMapGroundScratch* s;
-    WorldMapTileVertex* pTile;
+    WorldMapCloudPosition* pTile;
     POLY_FT4* pPrim;
     u32 xy0;
     u32 xy1;
@@ -479,13 +479,13 @@ void func_80086798(void) {
     g_WorldMapWrapPositionsCallback();
     s = (WorldMapGroundScratch*)0x1F800000;
     for (i = 0; i < 48; i++) {
-        s->midQuads[i] = D_8009ADB0[i];
+        s->midQuads[i] = g_WorldMapCloudMidVertices[i];
     }
     for (i = 0; i < 12; i++) {
-        s->nearTris[i] = D_8009AD50[i];
+        s->nearTris[i] = g_WorldMapCloudNearVertices[i];
     }
     for (i = 0; i < 8; i++) {
-        s->uv[i] = D_8009AD40[i];
+        s->uv[i] = g_WorldMapCloudUvs[i];
     }
     s->camera.vx = g_WorldMapCameraTarget.vx & 0x1FFFFFF;
     s->camera.vz = g_WorldMapCameraTarget.vz & 0x1FFFFFF;
@@ -506,14 +506,14 @@ void func_80086798(void) {
     s->origin.vx = g_WorldMapPathFrame.eye.vx * 2 + (-rcos(g_WorldMapCameraRot->vy) >> 1);
     s->origin.vz = g_WorldMapPathFrame.eye.vz * 2 + (-rsin(g_WorldMapCameraRot->vy) >> 1);
 
-    pPrim = (POLY_FT4*)g_WorldMapSemiTransPrims[g_WorldMapPrimPacketIndex];
+    pPrim = (POLY_FT4*)g_WorldMapCloudPrims[g_WorldMapPrimPacketIndex];
     s->quadCount = 0;
     s->primCount = 0;
-    for (i = 0; i < WORLD_MAP_TILE_VERTEX_COUNT; i++) {
+    for (i = 0; i < WORLD_MAP_CLOUD_COUNT; i++) {
         if (s->primCount >= 0xF1) {
             break;
         }
-        pTile = (WorldMapTileVertex*)g_WorldMapTileVertexBuffer + i;
+        pTile = (WorldMapCloudPosition*)g_WorldMapCloudPositions + i;
         k = (pTile->x - s->camera.vx) >> 12;
         l = (pTile->z - s->camera.vz) >> 12;
         if (k < -0x1000) {
@@ -544,7 +544,7 @@ void func_80086798(void) {
         }
 
         s->tile.t[0] = k;
-        s->tile.t[1] = ((WorldMapTileVertex*)g_WorldMapTileVertexBuffer)[i].y >> 12;
+        s->tile.t[1] = ((WorldMapCloudPosition*)g_WorldMapCloudPositions)[i].y >> 12;
         s->tile.t[2] = l;
         gte_SetRotMatrixRows_gpr(&g_WorldMapViewMatrix);
         gte_ldclmv(&s->tile);
@@ -566,7 +566,7 @@ void func_80086798(void) {
         s->quad[0].vx = s->quad[0].vy = s->quad[0].vz = 0;
         gte_ldv0(&s->quad[0]);
         gte_rtps();
-        s->step = ((WorldMapPathEntry*)g_WorldMapTileVertexSteps)[i].unk2 * 4;
+        s->step = ((WorldMapPathEntry*)g_WorldMapCloudSteps)[i].uvSet * 4;
         gte_stflg(&s->flag);
         if (s->flag & 0x7F85E000) {
             continue;
@@ -748,7 +748,7 @@ s32 WorldMapUpdateSlotRotationMatrices(s32 index) {
     RotMatrix(pVec1, &pLayers[14].mat);
     return 1;
 }
-s32 func_800877E0(s32 index) {
+s32 WorldMapInitSceneLayerRollStep(s32 index) {
     WorldMapPlayer* pSlot = &g_WorldMapSlots[index];
 
     pSlot->unk50 = 0;
@@ -760,7 +760,7 @@ s32 WorldMapUpdateSceneLayerRotationMatrices(s32 index) {
     WorldMapSceneLayer* pLayers = g_WorldMapGroups;
     s32 entryIndex = g_WorldMapLevelIndex * 2;
     s32 index1 = g_WorldMapSlotRotationGroupIds[entryIndex];
-    s32 index2 = D_8009B626[entryIndex];
+    s32 index2 = g_WorldMapSlotRotationSecondGroupIds[entryIndex];
     SVECTOR* pVec0 = (SVECTOR*)0x1F8000A0;
     SVECTOR* pVec1 = (SVECTOR*)0x1F8000A8;
     WorldMapSceneLayer* pLayer1;
@@ -799,7 +799,7 @@ void WorldMapSetSlotTPages(WorldMapSceneLayer* pLayer, u8* pSrc, s32 count, s32 
     }
     memcpy(pLayer->pPrimsCopy, pLayer->pPrims, rows * sizeof(POLY_FT4));
 }
-s32 BattleInitSlotRowsForActor(s32 index) {
+s32 WorldMapInitSceneLayerYawStep(s32 index) {
     WorldMapPlayer* pSlot = &g_WorldMapSlots[index];
 
     pSlot->unk50 = 0;
@@ -816,7 +816,7 @@ s32 WorldMapSetSceneLayerTPages(s32 index) {
 
     entryIndex = g_WorldMapLevelIndex * 2;
     pLayer1 = &pLayers[g_WorldMapTileGroupIds[entryIndex]];
-    pLayer2 = &pLayers[D_8009B64E[entryIndex]];
+    pLayer2 = &pLayers[g_WorldMapTileSecondGroupIds[entryIndex]];
     WorldMapSetSlotTPages(pLayer1, pLayer1->pPrims, ((u16*)pLayer1->pPrimHeader)[2], 3);
     WorldMapSetSlotTPages(pLayer2, pLayer2->pPrims, ((u16*)pLayer2->pPrimHeader)[2], 3);
     return 1;
@@ -826,7 +826,7 @@ s32 WorldMapSetSceneLayerRotMatrices(s32 index) {
     WorldMapSceneLayer* pLayers = g_WorldMapGroups;
     s32 entryIndex = g_WorldMapLevelIndex * 2;
     s32 index1 = g_WorldMapTileGroupIds[entryIndex];
-    s32 index2 = D_8009B64E[entryIndex];
+    s32 index2 = g_WorldMapTileSecondGroupIds[entryIndex];
     SVECTOR* pVec0 = (SVECTOR*)0x1F8000A0;
     SVECTOR* pVec1 = (SVECTOR*)0x1F8000A8;
     WorldMapSceneLayer* pLayer1 = &pLayers[index1];
@@ -868,7 +868,7 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
     TransposeMatrix(pMat, pMat);
 }
 
-s32 func_80087C6C(s32 index) {
+s32 WorldMapInitWaypointSlot(s32 index) {
     WorldMapPlayer* pSlot;
     WorldMapSceneLayer* pLayer;
     WorldMapPos* pPos;

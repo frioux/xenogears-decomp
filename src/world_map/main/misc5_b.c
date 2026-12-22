@@ -28,12 +28,12 @@
 #define WORLD_MAP_SCALE_MAX 0x7F00
 
 typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
+    /* 0x00 */ u8 pad0[0x4];
     /* 0x04 */ s16 command;
-    /* 0x06 */ u8 unk6[0x1A];
+    /* 0x06 */ u8 endMarker[0x1A];
     /* 0x20 */ s16 state;
     /* 0x22 */ u16 stateTimer;
-    /* 0x24 */ u8 unk24[0x4];
+    /* 0x24 */ u8 pad24[0x4];
     /* 0x28 */ s32 x;
     /* 0x2C */ s32 y;
     /* 0x30 */ s32 z;
@@ -41,20 +41,20 @@ typedef struct {
     /* 0x38 */ u32 dirX;
     /* 0x3C */ u32 dirY;
     /* 0x40 */ u32 dirZ; // added to z every update
-    /* 0x44 */ u8 unk44[0xC];
+    /* 0x44 */ u8 pad44[0xC];
     /* 0x50 */ s32 unk50;
-    /* 0x54 */ s32 unk54;
-    /* 0x58 */ s32 unk58;
-    /* 0x5C */ s32 unk5C;
-    /* 0x60 */ s32 unk60; // path speed acceleration per frame
-    /* 0x64 */ u8 unk64[0x18];
-    /* 0x7C */ s32 unk7C; // 12.12 proximity scale, walked between 0x1000 and 0xF000
+    /* 0x54 */ s32 pad54;
+    /* 0x58 */ s32 pathSpeed;
+    /* 0x5C */ s32 pathEnd;
+    /* 0x60 */ s32 pathDecel; // taken off pathSpeed each frame
+    /* 0x64 */ u8 pad64[0x18];
+    /* 0x7C */ s32 shakeAmount; // 12.12 camera shake amplitude, walked between 0x1000 and 0xF000
 } WorldMapPlayer; // Size: 0x80
 
 // sound-effect bank header: +0x14 is the sed id sound commands are played from,
 // the same field SoundFile declares at the same offset
 typedef struct {
-    /* 0x00 */ u8 unk0[0x14];
+    /* 0x00 */ u8 pad0[0x14];
     /* 0x14 */ u16 sedId;
 } SoundSedsBank; // Size: unknown, only +0x14 is read
 
@@ -65,7 +65,7 @@ typedef struct {
     /* 0x00 */ s16 vx;
     /* 0x02 */ s16 vy;
     /* 0x04 */ s16 vz;
-    /* 0x06 */ s16 unk6;
+    /* 0x06 */ s16 endMarker;
 } WorldMapTrackPoint; // Size: 0x8
 
 typedef struct {
@@ -79,12 +79,12 @@ typedef struct {
 // layers sit at indexes 4..11 (file offsets 0x150..0x39C), layer 0 at offset 0.
 typedef struct WorldMapSceneLayer {
     /* 0x00 */ s16 hidden; // nonzero: the sprite-set draw pass skips the entry
-    /* 0x02 */ u8 unk2[0x6];
+    /* 0x02 */ u8 pad2[0x6];
     /* 0x08 */ WorldMapPos pos;
     /* 0x18 */ SVECTOR rot;
     /* 0x20 */ MATRIX mat;
     /* 0x40 */ u8 *pPrimHeader; // header whose +0x4 is the prim count
-    /* 0x44 */ u8 unk44[0x4];
+    /* 0x44 */ u8 pad44[0x4];
     /* 0x48 */ u8 *pPrims; // prim list drawn for the layer
     /* 0x4C */ u8 *pPrimsCopy; // the layer's copy of pPrims
     /* 0x50 */ struct WorldMapSceneLayer *pParent; // layer WorldMapSetSpriteSetParent hangs this set off
@@ -93,7 +93,7 @@ typedef struct WorldMapSceneLayer {
 // the prim template header a layer's pPrimHeader points at: +0x4 is how many
 // prims WorldMapSetupPrimTemplates copies out of the layer's pPrims
 typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
+    /* 0x00 */ u8 pad0[0x4];
     /* 0x04 */ u16 primCount;
 } WorldMapPrimHeader; // Size: unknown, only +0x4 is read
 
@@ -106,14 +106,14 @@ extern u16 g_WorldMapActorParamStateIds[];
 extern u16 g_WorldMapActorParamStateFrames[];
 // The three g_WorldMapCameraTarget words at 0x8009BE28 are one x/y/z triple. A field
 // address of a struct-typed symbol survives gcc's `*&x` fold where the address of the
-// plain global does not, and case 4 of func_8007ADD4 keeps that address in a register.
+// plain global does not, and case 4 of WorldMapUpdateShakingCamera keeps that address in a register.
 extern WorldMapTrackPoint g_WorldMapCameraPathPoints[];
 extern void WorldMapWrapDelta(void *pVec);
 extern MATRIX g_WorldMapViewMatrix;
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
-extern void func_80097244(s32 *pPos);
+extern void WorldMapBuildViewMatrix(s32 *pPos);
 extern int rand(void);
-extern s32 g_WorldMapFadeLevel;
+extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapRotationMatrixValid;
 extern SoundSedsBank *g_MenuSedsFile;
@@ -131,8 +131,6 @@ extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
 extern void WorldMapFreeSpriteSets(void);
-extern void WorldMapFreeTileVertexBuffers(void);
-extern void WorldMapFreeSemiTransPrimBuffers(void);
 extern void WorldMapFreeTileAnimEntries(void);
 extern void WorldMapFreeFrameAnimEntries(void);
 extern void WorldMapFreeSpriteGroupTable(void);
@@ -140,7 +138,7 @@ extern void WorldMapFreePrimTemplateBuffers(void);
 extern void WorldMapFreeGridImages(void);
 extern void WorldMapFreeSlotPool(void);
 extern void WorldMapWrapPosition(void *p);
-extern s32 func_80093A5C(s32, s32);
+extern s32 WorldMapGetWaveHeight(s32, s32);
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
 extern void WorldMapStartSlot(s32, s32);
@@ -152,12 +150,10 @@ extern s16 g_WorldMapSpriteGroup9Rotation[];
 extern MATRIX g_WorldMapIdentityMatrix;
 extern MATRIX g_WorldMapModeMatrix;
 extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapDrawMode;
 extern s32 g_WorldMapLoopActive;
 extern s32 g_WorldMapAreaMode;
 extern s32 g_WorldMapMode4EntryTriggered;
 extern void (*g_WorldMapWrapPositionsCallback)(void);
-extern void WorldMapWrapTileVertexPositions(void);
 extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
@@ -169,11 +165,8 @@ extern void WorldMapLoadSedsBank(void);
 extern void WorldMapInitSpriteSets(void);
 extern void WorldMapLoadTextureClut(void);
 extern void WorldMapLoadClutAndTpageIds(void);
-extern void func_800736DC(void);
-extern void WorldMapAllocTileVertexBuffers(void);
 extern void WorldMapInitTileAnimEntries(void);
 extern void WorldMapInitFrameAnimEntries(void);
-extern void WorldMapSetupMapPrims(void);
 extern void WorldMapInitSpriteGroupTables(void);
 extern void SoundAddSedsEntry(void *pSeds);
 extern s32 ArchiveSetIndex(s32 arg0, s32 arg1);
@@ -184,14 +177,10 @@ extern s32 Vsync(s32 arg0);
 extern void WorldMapAddSlot(void *p0, void *p1);
 extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
-extern void WorldMapAllocSemiTransPrimBuffers(void);
-extern void WorldMapInitRandomTimers(void);
 extern void WorldMapModeInitFadeRect(void);
-extern void func_800925A0(void);
+extern void WorldMapUpdateScreenFade(void);
 extern int WorldMapInitActorParamsFromTable(int idx);
-extern int func_8007C3B8(int idx);
 extern int WorldMapSnapCameraToPlayer(int idx);
-extern int func_8007C7D8(int idx);
 extern int WorldMapInitGroup4Actor(int idx);
 extern int WorldMapUpdateGroup4Actor(int idx);
 extern int WorldMapInitGroup5Actor(int idx);
@@ -212,14 +201,14 @@ extern int WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
 
 // partial view of the scratchpad: the position handed to the sprite-group calls
 typedef struct {
-    /* 0x00 */ u8 unk0[0xA0];
+    /* 0x00 */ u8 pad0[0xA0];
     /* 0xA0 */ SVECTOR pos;
 } WorldMapScratch;
 
-// The slot handler WorldMapAddSlot(WorldMapInitActorParamsFromTable, func_8007C3B8)
+// The slot handler WorldMapAddSlot(WorldMapInitActorParamsFromTable, WorldMapUpdateActorParamState)
 // registers: switches on pPlayer->state (65 cases). Its table has to sit at an 8-aligned
 // rodata offset, which is the only reason this unit is split out of main/misc5.
-s32 func_8007C3B8(s32 idx) {
+s32 WorldMapUpdateActorParamState(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapScratch *pScratch = (WorldMapScratch *)0x1F800000;
 
@@ -255,7 +244,7 @@ s32 func_8007C3B8(s32 idx) {
         WorldMapStartSlot(0, 0xD);
         g_WorldMapTpageAbr = 1;
         pPlayer->state = 1;
-        g_WorldMapDrawMode = 0x40;
+        g_WorldMapFadeStep = 0x40;
         SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | 0x13);
         SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | 0x14);
         SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | 0x15);
@@ -269,7 +258,7 @@ s32 func_8007C3B8(s32 idx) {
         WorldMapStartSlot(7, 1);
         WorldMapStartSlot(0, 0xC);
         g_WorldMapTpageAbr = 1;
-        g_WorldMapDrawMode = 1;
+        g_WorldMapFadeStep = 1;
         pPlayer->state = 1;
         break;
     case 0x13:
@@ -286,7 +275,7 @@ s32 func_8007C3B8(s32 idx) {
     case 0x16:
         WorldMapStartSlot(0, 0xD);
         g_WorldMapTpageAbr = 2;
-        g_WorldMapDrawMode = 4;
+        g_WorldMapFadeStep = 4;
         pPlayer->state = 1;
         break;
     case 0x40:
@@ -302,24 +291,24 @@ s32 func_8007C3B8(s32 idx) {
 int WorldMapSnapCameraToPlayer(int idx) {
     WorldMapPlayer *pPlayer;
 
-    g_WorldMapFadeLevel = 0x78;
+    g_WorldMapScreenCenterY = 0x78;
     g_WorldMapCameraHeight = 0x400000;
     pPlayer = g_WorldMapSlots + idx;
     g_WorldMapRotationMatrixValid = 1;
-    pPlayer->unk7C = 0x1000;
+    pPlayer->shakeAmount = 0x1000;
     g_WorldMapCameraRot->vx = -0x40;
     g_WorldMapCameraRot->vy = 0;
     g_WorldMapCameraRot->vz = 0;
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
-    pPlayer->unk58 = 0x40;
+    pPlayer->pathSpeed = 0x40;
     pPlayer->unk50 = 0;
     return 1;
 }
 
 
-s32 func_8007C7D8(s32 idx) {
+s32 WorldMapUpdatePathCamera(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapTrackPoint *pPoint;
     s32 *pScratch = (s32 *)PSX_SCRATCH; // interpolated position (16.16), then the wrap delta
@@ -331,9 +320,9 @@ s32 func_8007C7D8(s32 idx) {
     switch (nCommand) {
     case 0:
         pPlayer->state = 1;
-        pPlayer->unk5C = 0x8200;
+        pPlayer->pathEnd = 0x8200;
         pPlayer->command = 0;
-        pPlayer->unk60 = 1;
+        pPlayer->pathDecel = 1;
         break;
     case 1:
         pPlayer->command = 0;
@@ -345,9 +334,9 @@ s32 func_8007C7D8(s32 idx) {
         break;
     case 3:
         pPlayer->state = 5;
-        pPlayer->unk5C = 0xA800;
+        pPlayer->pathEnd = 0xA800;
         pPlayer->command = 0;
-        pPlayer->unk60 = 8;
+        pPlayer->pathDecel = 8;
         break;
     case 4:
         break;
@@ -355,7 +344,7 @@ s32 func_8007C7D8(s32 idx) {
         pPlayer->state = 6;
         pPlayer->command = 0;
         pPlayer->unk50 = 0;
-        pPlayer->unk58 = 0x40;
+        pPlayer->pathSpeed = 0x40;
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -364,15 +353,15 @@ s32 func_8007C7D8(s32 idx) {
     }
     switch (pPlayer->state) {
     case 2:
-        pPlayer->unk58 -= pPlayer->unk60;
-        if (pPlayer->unk58 < 0) {
-            pPlayer->unk58 = 0;
+        pPlayer->pathSpeed -= pPlayer->pathDecel;
+        if (pPlayer->pathSpeed < 0) {
+            pPlayer->pathSpeed = 0;
             pPlayer->state = 0;
         }
         // fallthrough
     case 1:
-        pPlayer->unk50 += pPlayer->unk58;
-        if (pPlayer->unk50 > pPlayer->unk5C) {
+        pPlayer->unk50 += pPlayer->pathSpeed;
+        if (pPlayer->unk50 > pPlayer->pathEnd) {
             pPlayer->state = 2;
         }
         // fallthrough
@@ -393,7 +382,7 @@ s32 func_8007C7D8(s32 idx) {
         break;
     }
     case 3:
-        pPlayer->unk7C = 0xF000;
+        pPlayer->shakeAmount = 0xF000;
         pPlayer->state = 0;
         goto moveCamera;
     case 4: {
@@ -404,9 +393,9 @@ s32 func_8007C7D8(s32 idx) {
         pPos[2] = g_WorldMapCameraTarget.vz >> 12;
         WorldMapInitSpriteGroupSprites(0x1A, pPos, 0);
         WorldMapInitSpriteGroupSprites(0x1B, pPos, 0);
-        pPlayer->unk7C -= 0x120;
-        if (pPlayer->unk7C < 0x1000) {
-            pPlayer->unk7C = 0x1000;
+        pPlayer->shakeAmount -= 0x120;
+        if (pPlayer->shakeAmount < 0x1000) {
+            pPlayer->shakeAmount = 0x1000;
             pPlayer->state = 0;
             WorldMapDeactivateSpriteGroup(0x1A);
             WorldMapDeactivateSpriteGroup(0x1B);
@@ -414,7 +403,7 @@ s32 func_8007C7D8(s32 idx) {
         goto moveCamera;
     }
     case 5:
-        pPlayer->unk58 = 0x100;
+        pPlayer->pathSpeed = 0x100;
         pPlayer->state = 1;
         goto moveCamera;
     case 6: {
@@ -430,11 +419,11 @@ s32 func_8007C7D8(s32 idx) {
         g_WorldMapCameraTarget.vx = g_WorldMapScrollTarget.vx;
         g_WorldMapCameraTarget.vy = g_WorldMapScrollTarget.vy;
         *pCamZ = *pScrollZ;
-        pPlayer->unk50 += pPlayer->unk58;
+        pPlayer->unk50 += pPlayer->pathSpeed;
         if (pPlayer->unk50 >= 0x4801) { // past the end of the walk
-            pPlayer->unk58--;
-            if (pPlayer->unk58 < 0) {
-                pPlayer->unk58 = 0;
+            pPlayer->pathSpeed--;
+            if (pPlayer->pathSpeed < 0) {
+                pPlayer->pathSpeed = 0;
             }
         }
         nOffset = pPlayer->unk50;
@@ -444,7 +433,7 @@ s32 func_8007C7D8(s32 idx) {
     default:
         goto skipPath;
     }
-    if (pPoint[2].unk6 != -1) {
+    if (pPoint[2].endMarker != -1) {
         WorldMapInterpolateQuadraticVector(nOffset & 0xFFF, (s16 *)pPoint,
                                            (s16 *)&pPoint[1], (s16 *)&pPoint[2], pScratch);
         g_WorldMapPathFrame.at.vz = 0;
@@ -457,10 +446,10 @@ s32 func_8007C7D8(s32 idx) {
         g_WorldMapPathFrame.eye.vy = pScratch[1] >> 16;
         g_WorldMapPathFrame.at.vy = g_WorldMapCameraTarget.vy >> 12;
     }
-    func_80097244((s32 *)&g_WorldMapPathFrame);
+    WorldMapBuildViewMatrix((s32 *)&g_WorldMapPathFrame);
     WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, g_WorldMapCameraRot);
 skipPath:
-    jitter = rand() % (pPlayer->unk7C >> 12) - (pPlayer->unk7C >> 13);
+    jitter = rand() % (pPlayer->shakeAmount >> 12) - (pPlayer->shakeAmount >> 13);
     ((u16 *)pScratch)[0x51] = jitter;
     g_WorldMapPathFrame.eye.vy += ((u16 *)pScratch)[0x51];
     g_WorldMapPathFrame.at.vy += ((u16 *)pScratch)[0x51];
@@ -563,7 +552,7 @@ int WorldMapUpdateGroup5Actor(int idx) {
     }
     pPlayer->z += pPlayer->dirZ;
     WorldMapWrapPosition(&pPlayer->x);
-    pPlayer->y = func_80093A5C(pPlayer->x, pPlayer->z) - 0x4000;
+    pPlayer->y = WorldMapGetWaveHeight(pPlayer->x, pPlayer->z) - 0x4000;
     pLayer->pos.x = pPlayer->x >> 12;
     pLayer->pos.y = pPlayer->y >> 12;
     pLayer->pos.z = pPlayer->z >> 12;
@@ -616,7 +605,7 @@ int WorldMapUpdateGroup9Actor(int idx) {
     }
     pPlayer->z += pPlayer->dirZ;
     WorldMapWrapPosition(&pPlayer->x);
-    pPlayer->y = func_80093A5C(pPlayer->x, pPlayer->z) - 0x4000;
+    pPlayer->y = WorldMapGetWaveHeight(pPlayer->x, pPlayer->z) - 0x4000;
     pLayer[9].pos.x = pPlayer->x >> 12;
     pLayer[9].pos.y = pPlayer->y >> 12;
     pLayer[9].pos.z = pPlayer->z >> 12;
@@ -663,7 +652,7 @@ int WorldMapUpdateGroup10Actor(int idx) {
     }
     pPlayer->z += pPlayer->dirZ;
     WorldMapWrapPosition(&pPlayer->x);
-    pPlayer->y = func_80093A5C(pPlayer->x, pPlayer->z) - 0x4000;
+    pPlayer->y = WorldMapGetWaveHeight(pPlayer->x, pPlayer->z) - 0x4000;
     pLayer[10].pos.x = pPlayer->x >> 12;
     pLayer[10].pos.y = pPlayer->y >> 12;
     pLayer[10].pos.z = pPlayer->z >> 12;

@@ -6,6 +6,7 @@
 
 #include "system/memory.h"
 #include "psyq/libgte.h"
+#include "world_map/world_map.h"
 
 typedef struct {
     /* 0x0 */ s32 x;
@@ -26,7 +27,7 @@ typedef struct {
     /* 0x4 */ s16 width;
     /* 0x6 */ s16 height;
     /* 0x8 */ s16 kind;
-    /* 0xA */ s16 unkA;
+    /* 0xA */ s16 padA;
     /* 0xC */ u16 value;
     /* 0xE */ s16 mode;
 } WorldMapRect; // Size: 0x10
@@ -64,8 +65,8 @@ typedef struct {
     /* 0x20 */ SVec4 near;   // cell-local offset of the position
     /* 0x30 */ SVec4 far;    // cell-local offset of the target
     /* 0x40 */ s32 clip[3];  // (z << 16) | x per corner, as NormalClip takes them
-    /* 0x4C */ s32 unk4C;
-    /* 0x50 */ s32 unk50[0x14];
+    /* 0x4C */ s32 pad4C;
+    /* 0x50 */ s32 pad50[0x14];
     /* 0xA0 */ SVECTOR cell[2]; // cell index of the position, then of the target
 } WorldMapProbe; // Size: 0xAC
 
@@ -242,7 +243,7 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 #define WORLD_MAP_CELL_SHIFT 19
 
 // The cells are compared through the scratchpad members they were just stored to.
-s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
+s32 WorldMapFindBlockedCellEdge(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
     s32 state = 0;
     s32 edges = 0;
@@ -404,14 +405,14 @@ if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } e
 
 
 extern s32 WorldMapGetTileShapeAxisDirection(SVec* p0, SVec* p1, SVec* p2);
-extern s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind);
+extern s32 WorldMapFindBlockedCellEdge(SVec* pPos, SVec* pDir, s32 scale, s16 kind);
 
 s32 WorldMapResolveStepAgainstTerrain(void* p0, SVec* p1, SVec* p2, s32 mode, s16 kind) {
     s32 ret;
     s32 state = 0;
     s32 result;
 
-    state = func_80094A5C(p0, p1, mode, kind);
+    state = WorldMapFindBlockedCellEdge(p0, p1, mode, kind);
     switch (state) {
     case 0:
         ret = 1;
@@ -490,23 +491,23 @@ typedef struct {
 } WorldMapStepTriangle; // Size: 0xE
 
 typedef struct {
-    /* 0x0 */ u8 unk0[8];
+    /* 0x0 */ u8 pad0[8];
     /* 0x8 */ WorldMapStepTriangle tris[1];
 } WorldMapStepMesh; // Size: 0x16
 
 // One entry of the g_WorldMapGroups sprite-set table (stride 0x54); only the
 // mesh of the set is read here.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x44];
+    /* 0x00 */ u8 pad0[0x44];
     /* 0x44 */ WorldMapStepMesh* pMesh;
-    /* 0x48 */ u8 unk48[0xC];
+    /* 0x48 */ u8 pad48[0xC];
 } WorldMapStepSpriteSet; // Size: 0x54
 
 // The walk keeps its working vectors in the scratchpad: one candidate direction
 // per mesh edge, the position the step is resolved at, and the normal and the
 // interpolated plane height of the triangle it is standing in.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x30];
+    /* 0x00 */ u8 pad0[0x30];
     /* 0x30 */ SVec4 dir[3]; // 0x30, 0x40, 0x50
     /* 0x60 */ SVec probe;
     /* 0x6C */ u32 pad6C;
@@ -541,7 +542,6 @@ typedef struct {
 extern WorldMapStepSpriteSet* g_WorldMapGroups;
 extern s32 g_WorldMapStepSpriteSet;   // sprite set the step is being resolved in, -1 when none
 extern s32 g_WorldMapStepTriangleIndex;   // current triangle of that set
-extern s16 D_8009D718[]; // candidate triangles: a triangle index and its kind per pair
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern s32 WorldMapFindSpriteSet(void* pPos, s16* pSet);
 extern s32 WorldMapGetTriangleClipCode(SVec* pPos, SVec* pRef, s32 setIndex, s32 triIndex);
@@ -554,7 +554,7 @@ extern s32 WorldMapResolveStepAgainstTerrain();
 // Moves pBase along pDelta by scale and settles pOut on the walkable triangle mesh under it, or
 // on the terrain where there is none. Returns 0 when the step is blocked; pOut is then the
 // direction to slide along.
-s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
+s32 WorldMapResolveStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     WorldMapStepTriangle* pTri;
     WorldMapStepScratch* pStep;
     s32 mode;
@@ -594,20 +594,20 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
         found = 0;
         if (count != 0) {
             for (i = 0; i < count; i += 2) {
-                if (WorldMapCheckTriangleEdgeSide(&pStep->probe, 0x70, (u16)setIndex, (u16)D_8009D718[i]) == 0) {
-                    D_8009D718[i] = WORLD_MAP_STEP_NONE;
+                if (WorldMapCheckTriangleEdgeSide(&pStep->probe, 0x70, (u16)setIndex, (u16)g_WorldMapCandidateTriangles[i]) == 0) {
+                    g_WorldMapCandidateTriangles[i] = WORLD_MAP_STEP_NONE;
                     found += 2;
                 }
             }
             if (found != count) {
                 ret = 0;
                 for (i = 0; i < count; i += 2) {
-                    if ((D_8009D718[i] != WORLD_MAP_STEP_NONE) && (D_8009D718[i + 1] != 1)) {
-                        WorldMapProjectTriangleNormal(&pStep->probe, &pStep->normalA, &pStep->normalB, (u16)setIndex, (u16)D_8009D718[i]);
+                    if ((g_WorldMapCandidateTriangles[i] != WORLD_MAP_STEP_NONE) && (g_WorldMapCandidateTriangles[i + 1] != 1)) {
+                        WorldMapProjectTriangleNormal(&pStep->probe, &pStep->normalA, &pStep->normalB, (u16)setIndex, (u16)g_WorldMapCandidateTriangles[i]);
                         if (__builtin_abs(pStep->normalA.y - (pBase->y >> 12)) < WORLD_MAP_STEP_HEIGHT_TOLERANCE) {
                             pOut->y = pStep->normalA.y << 12;
                             g_WorldMapStepSpriteSet = setIndex;
-                            g_WorldMapStepTriangleIndex = D_8009D718[i];
+                            g_WorldMapStepTriangleIndex = g_WorldMapCandidateTriangles[i];
                             ret = 1;
                             break;
                         }
@@ -884,7 +884,7 @@ extern void WorldMapProjectTriangleNormal(SVec* pPos, SVec* pOut, SVec* pNormal,
 extern s32 WorldMapResolveStepAgainstTerrain();
 // The third probe call reaches `probe` through the scratch pointer: no saved
 // register is left for it, so the base is rebuilt at the use.
-s32 func_80095CD4(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
+s32 WorldMapResolveFlightStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     s32 height;
     WorldMapStepScratch* pStep = WORLD_MAP_STEP_SCRATCH;
     s32 count;
@@ -920,8 +920,8 @@ s32 func_80095CD4(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     if (count != 0) {
         found = 0;
         for (i = 0; i < count; i += 2) {
-            if (WorldMapCheckTriangleEdgeSide(&pStep->probe, 0x70, spriteIndex, D_8009D718[i]) == 0) {
-                D_8009D718[i] = -1;
+            if (WorldMapCheckTriangleEdgeSide(&pStep->probe, 0x70, spriteIndex, g_WorldMapCandidateTriangles[i]) == 0) {
+                g_WorldMapCandidateTriangles[i] = -1;
                 found += 2;
             }
         }
@@ -938,9 +938,9 @@ done:
     return ret;
 }
 
-extern void* D_8009D7C4;
-extern void* D_8009C660;
-extern u8 D_8009C58F;
+extern void* g_WorldMapCdRequestQueueLast;
+extern void* g_WorldMapFileLoadRequestQueueLast;
+extern u8 g_WorldMapCdSyncResultLast;
 extern s32 g_WorldMapCdReadState;
 
 void WorldMapInitLoadQueues(void) {
@@ -951,7 +951,7 @@ void WorldMapInitLoadQueues(void) {
     s32 i;
 
     if ((first == 0) | (second == 0xFFFFFFFF)) {
-        pSlot = &D_8009D7C4;
+        pSlot = &g_WorldMapCdRequestQueueLast;
         g_WorldMapLoadQueueHead = 0;
         g_WorldMapLoadQueueTail = 0;
         g_WorldMapCdReadState = 0;
@@ -961,13 +961,13 @@ void WorldMapInitLoadQueues(void) {
         g_WorldMapCdRequestRecords = HeapAlloc(0x4200, 0);
         g_WorldMapCdSectorRemainder = HeapAlloc(0x800, 0);
         i = 7;
-        pName = &D_8009C58F;
+        pName = &g_WorldMapCdSyncResultLast;
         g_WorldMapLoadRecordCount = 0;
         do {
             *pName-- = 0;
         } while (--i >= 0);
     } else {
-        pSlot = &D_8009C660;
+        pSlot = &g_WorldMapFileLoadRequestQueueLast;
         g_WorldMapLoadQueueHead = 0;
         g_WorldMapLoadQueueTail = 0;
         g_WorldMapCdReadState = 0;
@@ -977,7 +977,7 @@ void WorldMapInitLoadQueues(void) {
         g_WorldMapFileLoadRecords = HeapAlloc(0x5800, 0);
         g_WorldMapCdSectorRemainder = HeapAlloc(0x800, 0);
         i = 7;
-        pName = &D_8009C58F;
+        pName = &g_WorldMapCdSyncResultLast;
         g_WorldMapLoadRecordCount = 0;
         do {
             *pName-- = 0;
