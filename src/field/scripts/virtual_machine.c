@@ -9,6 +9,8 @@
 #include "system/debug.h"
 #include "psyq/libgpu.h"
 #include "psyq/libcd.h"
+#include "field/world.h"
+#include "field/state.h"
 
 extern s32 g_FieldScriptVMScriptEndFlag;
 extern s32 g_FieldCurActorIndex; // Current actor index
@@ -289,7 +291,6 @@ extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_FieldTextBoxOpenCount;
-extern u_char g_FieldPartyMoveInProgress[];
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
@@ -331,7 +332,7 @@ void FieldScriptRunActorRoutines(void) {
         nScriptFlags = pActor->scriptFlags.flags;
         nScriptFlags &= ~0x1000000;
         pActor->scriptFlags.flags = nScriptFlags;
-        bSlotLocked = g_FieldPartyMoveInProgress[0];
+        bSlotLocked = g_FieldPartyMoveInProgress;
 
         g_FieldScriptVMCurFieldActor = pFieldActor;
         g_FieldCurActorIndex = i;
@@ -429,26 +430,9 @@ void FieldScriptRunFirstActorRoutine3(void) {
 }
 
 extern s32 g_GamePartySkinsInitialized;
-extern s32 g_PlayerActorIndex;
 extern s32 g_FieldActiveActorCount;
 extern void func_800AD898(void);
 extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
-
-// Each model slot's animation id, then the slot count
-typedef struct {
-    s16 animationIds[0x40]; // 0x0
-    s32 slotCount;          // 0x80
-} FieldModelSlots;
-
-// The screen shake's current offset and its mode
-typedef struct {
-    VECTOR offset; // 0x0
-    u8 pad10[6];   // 0x10
-    u8 mode;       // 0x16
-} FieldScreenShake;
-
-extern FieldModelSlots g_FieldModelSlots __asm__("g_FieldModelAnimationIds");
-extern FieldScreenShake g_FieldScreenShake __asm__("g_FieldScreenShakeOffsetX");
 
 #define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
 
@@ -466,8 +450,8 @@ void func_800A24C4(void) {
     FieldScriptRunFirstActorRoutine(2);
     func_800AD898();
 
-    for (i = 0; i < g_FieldModelSlots.slotCount; i++) {
-        LibGearSetModelAnimation(i, 0, g_FieldModelSlots.animationIds[i]);
+    for (i = 0; i < g_FieldActorModelSlotCount; i++) {
+        LibGearSetModelAnimation(i, 0, g_FieldModelAnimationIds[i]);
     }
 
     pActorData = g_FieldActors[g_PlayerActorIndex].pActorData;
@@ -481,16 +465,16 @@ void func_800A24C4(void) {
             if (g_FieldActors[i].pActorData->flags12C_0) {
                 continue;
             }
-        } else if ((g_FieldScreenShake.mode & FIELD_SCREEN_SHAKE_MODE_MASK) == 0) {
-            g_FieldActors[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
-            g_FieldActors[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
-            g_FieldActors[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
+        } else if ((g_FieldScreenShakeMode & FIELD_SCREEN_SHAKE_MODE_MASK) == 0) {
+            g_FieldActors[i].transformMatrix.t[0] += g_FieldState.screenShakeOffset.vx;
+            g_FieldActors[i].transformMatrix.t[1] += g_FieldState.screenShakeOffset.vy;
+            g_FieldActors[i].transformMatrix.t[2] += g_FieldState.screenShakeOffset.vz;
         }
 
-        if ((g_FieldScreenShake.mode & FIELD_SCREEN_SHAKE_MODE_MASK) == 1) {
-            g_FieldActors[i].transformMatrix.t[0] += g_FieldScreenShake.offset.vx;
-            g_FieldActors[i].transformMatrix.t[1] += g_FieldScreenShake.offset.vy;
-            g_FieldActors[i].transformMatrix.t[2] += g_FieldScreenShake.offset.vz;
+        if ((g_FieldScreenShakeMode & FIELD_SCREEN_SHAKE_MODE_MASK) == 1) {
+            g_FieldActors[i].transformMatrix.t[0] += g_FieldState.screenShakeOffset.vx;
+            g_FieldActors[i].transformMatrix.t[1] += g_FieldState.screenShakeOffset.vy;
+            g_FieldActors[i].transformMatrix.t[2] += g_FieldState.screenShakeOffset.vz;
         }
     }
 }
@@ -562,31 +546,10 @@ extern void func_80076AC0(int actorIndex, int spriteId, void* pAnimFile, int mod
 extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
 extern void* g_PartyDataBuffers[];
 extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldSceneReloadFlags;
 extern s32 g_FieldPartyActorIndices[MAX_PARTY_MEMBERS];
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern s32 g_FieldScriptSpritesBuilt;
 
-// The sprite blob g_FieldSpriteData points at: one s32 offset per sprite, measured from the
-// blob's own start, so the first sprite sits at offsets[0] (0x4).
-typedef struct {
-    /* 0x0 */ s32 unk0;
-    /* 0x4 */ s32 offsets[1];
-} FieldSpriteDataBlob;
-
-// ActorData's words at 0x130/0x134 as the bitfields the sprite setup reads
-typedef struct {
-    u8 unk0[0x130];
-    u32 clutSource0 : 9;
-    u32 clutRow1 : 10;
-    u32 clutSource1 : 9;
-    u32 modelKind : 2;
-    u32 unk130_30 : 2;
-    u32 clutIndex : 4;
-    u32 unk134_4 : 1;
-} ActorSpriteBitsView;
-
-#define ACTOR_BITS(p) ((ActorSpriteBitsView*)(p))
 #define SPRITE_CLUT(i) \
     ((u_short*)((SpriteDataI3*)((SpriteData*)g_FieldActors[i].pSpriteData)->field_0x7C)->field_0x18)
 
@@ -686,7 +649,7 @@ void func_800A28D4(void) {
 
             // The script chose no sprite of its own, so the actor takes the blob's first one.
             if (g_FieldScriptSpritesBuilt == 0) {
-                pSpriteDataBlob = g_FieldActorTable.pSpriteData;
+                pSpriteDataBlob = g_FieldSpriteData;
                 func_80076AC0(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
                 g_FieldScriptVMCurActor->flags |= 0x800;
             }
@@ -796,7 +759,6 @@ extern u16 g_FieldP1ButtonsPressed;
 extern char g_PlayTimeSeconds;
 extern char g_PlayTimeMinutes;
 extern char g_PlayTimeHours;
-extern s32 g_PlayerActorIndex;
 extern u8 g_FieldScriptMemoryUpdateLocked;
 extern s32 g_FieldScriptWalkFrameCounter;
 extern s32 g_FieldScriptWalkFlags;
@@ -873,8 +835,6 @@ extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_SavedGearRide[3];
-extern u_int* g_FieldWalkmeshMaterialFlags;
-extern VECTOR g_CameraEye;
 extern u8 g_FieldScreenEffectData[];
 extern char D_8006FD9C[]; // "SAVESIZE=%d %x\n"
 extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);

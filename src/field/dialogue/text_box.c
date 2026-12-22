@@ -4,6 +4,8 @@
 #include "field/actor.h"
 #include "field/script_vm.h"
 #include "field/text_box.h"
+#include "field/world.h"
+#include "field/state.h"
 
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF
@@ -549,10 +551,9 @@ textBoxOpen:
     g_FieldTextBoxes[foundIndex].status = 0;
     return -1;
 }
-extern u16 g_FieldTextBoxInUseMask[];
 
 void FieldTextBoxMarkInUse(int arg0) {
-    g_FieldTextBoxInUseMask[0] |= 1 << arg0;
+    g_FieldTextBoxInUseMask |= 1 << arg0;
 }
 // find_first_unused()?
 int FieldTextBoxFindCurrentActorTextBox(int* pTextBoxIndex) {

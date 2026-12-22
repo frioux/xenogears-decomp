@@ -11,6 +11,8 @@
 #include "system/archive.h"
 #include "system/controller.h"
 #include "main/game.h"
+#include "field/world.h"
+#include "field/state.h"
 
 // Zoom fade effect: five texture tiles, FIELD_ZOOM_FADE_TILE_WIDTH pixels
 // wide, two polygons each
@@ -1262,7 +1264,6 @@ extern s32 g_FieldSuppressStateChange;
 extern s32 g_FieldScreenEffectSuppressed;
 extern s32 g_FieldScriptFadeDuration;
 extern s32 g_FieldScriptFadeMode;
-extern s32 g_FieldActorModelSlotCount;
 extern u_short g_FieldButtonsPressedOnce;
 extern void* g_FieldArchiveQueueBuffer;
 extern s32 g_FieldStreamDataSize;
@@ -1556,8 +1557,6 @@ typedef struct {
     /* 0x8 */ s32 vz;
 } FieldCameraPosition;
 
-extern FieldCameraPosition g_CameraEye;
-extern FieldCameraPosition g_CameraAt;
 
 // Primitive count one render context's sprite poly list holds
 #define FIELD_SPRITE_POLY_COUNT 0x6D

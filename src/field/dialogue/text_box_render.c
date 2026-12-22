@@ -9,6 +9,8 @@
 #include "psyq/libetc.h"
 #include "psyq/libcd.h"
 #include "system/controller.h"
+#include "field/world.h"
+#include "field/state.h"
 
 // Frame counter shared by every text box: it cycles 0..4 and picks the frame
 // rect the cursor and the continue arrow are drawn with.
@@ -20,7 +22,6 @@ extern s16 D_800ADE9C[];
 #define TEXT_BOX_CURSOR_RECT 8
 #define TEXT_BOX_ARROW_RECT 13
 
-extern s16 g_FieldTextScaleDivisor;
 extern int SystemStringGetColumnOffset(void* pString);
 extern int SystemStringGetRowOffset(void* pString);
 
@@ -510,7 +511,6 @@ void FieldTextBoxSetPortraitUV(int index, int portraitID) {
     g_FieldTextBoxes[index].portrait.polys[1].clut = clut;
 }
 
-extern u16 g_FieldTextBoxInUseMask[];
 
 // The string state helpers take a SystemString, which only system.c names; the
 // text box keeps one at _pad[0].
@@ -530,7 +530,7 @@ int FieldTextBoxFree(short index) {
         g_FieldTextBoxes[index].status = -1;
         g_FieldTextBoxes[index].order = TEXT_BOX_UNINITIALIZED;
         g_FieldTextBoxAllocationStates[index] = -1;
-        g_FieldTextBoxInUseMask[0] &= (1 << index) ^ 0xFF;
+        g_FieldTextBoxInUseMask &= (1 << index) ^ 0xFF;
         g_FieldTextBoxes[index].ownerActorID = 0xFF;
         g_FieldTextBoxes[index].unk412 = 0;
 
@@ -573,7 +573,6 @@ typedef struct {
 // The VRAM strip each text box uploads its glyph row to: x, y per box
 extern u_short D_800ADF54[];
 extern s32 D_800ADE90;
-extern s16 g_FieldTextScaleDivisor;
 // FieldDialogs is only ever handed straight back to GetStringEntry here.
 extern void* g_FieldDialogs;
 extern u_char* GetStringEntry(void* pDialogs, s32 dialogIndex);

@@ -39,6 +39,27 @@ typedef struct {
     /* 0x3C */ s16 triCount; // Walkmeshes in the file plus one
 } FieldWalkmesh; // Size: 0x40
 
+// The sprite blob g_FieldSpriteData points at: one s32 offset per sprite, measured from the
+// blob's own start, so the first sprite sits at offsets[0] (0x4).
+typedef struct {
+    /* 0x0 */ s32 unk0;
+    /* 0x4 */ s32 offsets[1];
+} FieldSpriteDataBlob;
+
+// ActorData's words at 0x130/0x134 as the bitfields the sprite setup reads
+typedef struct {
+    u8 unk0[0x130];
+    u32 clutSource0 : 9;
+    u32 clutRow1 : 10;
+    u32 clutSource1 : 9;
+    u32 modelKind : 2;
+    u32 unk130_30 : 2;
+    u32 clutIndex : 4;
+    u32 unk134_4 : 1;
+} ActorSpriteBitsView;
+
+#define ACTOR_BITS(p) ((ActorSpriteBitsView*)(p))
+
 // The field's camera, scene, lights, actors and walkmesh are ONE object in the original.
 // Retail derives the address of one member from another's across the whole range (eye vectors
 // from the scene's view matrix, the actor list from the scene's matrices, camera state from

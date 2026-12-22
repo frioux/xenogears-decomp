@@ -8,6 +8,8 @@
 #include "field/effects.h"
 #include "field/graphics.h"
 #include "field/particles.h"
+#include "field/world.h"
+#include "field/state.h"
 
 // Sprite slots in the g_FieldSpriteSlots list (the dimensions of SpriteList)
 #define FIELD_SPRITE_SLOT_COUNT 33
@@ -242,7 +244,6 @@ extern PolyList2* g_FieldScreenOverlayPolys;
 
 extern s32 g_FieldScreenOverlayOffsetX;
 extern s32 g_FieldScreenOverlayOffsetY;
-extern s32 g_PlayerActorIndex;
 extern s32 g_FieldScreenOverlayScaleX;
 extern s32 g_FieldScreenOverlayScaleY;
 

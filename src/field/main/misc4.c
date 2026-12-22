@@ -10,6 +10,8 @@
 #include "psyq/libetc.h"
 #include "psyq/libcd.h"
 #include "psyq/inline_c.h"
+#include "field/world.h"
+#include "field/state.h"
 
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value), FIELD_FADE_COLOR_STEP
@@ -104,7 +106,6 @@ s32 func_80078BC8(void) {
     return -1;
 }
 
-extern s16 g_Unknown_800B2344;
 void FieldOrVramStripPixels(void) {
     RECT rect;
     int i;
@@ -152,7 +153,6 @@ extern s32 g_FieldActive;
 extern s32 g_FieldScriptDataStreamActive;
 extern int* g_FieldScriptDataStream; // buffer the field script data stream is read into
 extern s32 g_FieldZoomFadeScale;
-extern s32 g_FieldActorModelSlotCount;
 extern AudioManager* g_SoundAudioManager;
 
 extern void FieldLoadFont(void);
@@ -346,26 +346,12 @@ void FieldLoadSceneAndRun(void) {
     g_FieldActive = 0;
 }
 
-// The skin slot table FieldRandomizeSkinSlots (main/misc) fills: the period at
-// +0x0, the number of slots in use at +0x4 and the slot values at +0x8. The
-// original reaches all three through one base register, so they are one block.
-#define FIELD_RANDOM_SKIN_SLOT_COUNT 32
 #define FIELD_RANDOM_SKIN_SLOT_EMPTY 0xFFFF
-
-typedef struct {
-    /* 0x0 */ s32 period;
-    /* 0x4 */ s32 count;
-    /* 0x8 */ u16 values[FIELD_RANDOM_SKIN_SLOT_COUNT];
-} FieldSkinTable; // Size: 0x48
 
 // Number of skins the selection table covers, i.e. one weight and one value per
 // skin
 #define FIELD_SKIN_COUNT 16
 
-extern FieldSkinTable g_FieldRandomSkinSlotPeriod;
-extern s32 g_FieldRandomSkinSlots; // frames left before the table is regenerated
-extern u16 g_FieldSkinWdsBankIndices[];    // per-skin value handed to the field system
-extern s16 g_FieldPendingWdsBankIndex;
 extern u_char g_FieldSkinSelectionWeights[]; // per-skin selection weight
 extern u_char g_FieldSceneLoaded;
 extern s32 g_FieldWdsBankReloadPending;
@@ -383,54 +369,8 @@ extern s32 g_FieldSuppressStateChange;
 
 // Ages the slot table and, once a slot frees up, rolls a skin against
 // g_FieldSkinSelectionWeights's weights and switches the party to it.
-// Best attempt: 81.59% (712 bytes; retail 684, 178 vs 171 insns).
-// What this body gets exactly right: the profile of eight gate checks, the
-// countdown (lui/lw + sw through $at, i.e. g_FieldRandomSkinSlots read as its own
-// absolute s32, NOT as a field of the table), loop 1 in full (walk pointer, count
-// re-read at -4 of the values base), the nTotal loop, the prefix-sum fill and the
-// tail from g_FieldSkinWdsBankIndices[i] to func_80281204. The whole "three symbols through one
-// base" rebase of the old note was NOT a giv problem: it is one struct, the
-// period at +0x0, count at +0x4 and values at +0x8 of the block at 0x800B2298,
-// and writing it as a struct reproduces retail's single s1 base and its
-// "lw -4(a0)" count read.
-// What is left, and it is all ONE root cause (the search loop's block layout):
-// retail lays the found-slot body OUT of line, behind "beqz" from the loop top,
-// so the loop itself is only "load, compare, advance" with a walk pointer, and
-// loop.c therefore hoists nothing out of it. Our compile keeps the body inline,
-// inverts the branch (bnez to an out-of-line copy of the advance), recomputes
-// values[i] with sll/addu every iteration instead of walking, and hoists the
-// nWeightSums base (sp+16) into a fifth callee-saved register, which is where
-// the extra instructions and the 5-vs-4 saved set come from.
-// Tried here: "if (values[i] == 0) { ...body...; break; }" (712), the same with
-// "...; return;" (712), "if (values[i] != 0) continue;" + break (712, identical
-// code), and a u16* pSlot walk pointer (712, worse fuzzy 77.22). Dropping the
-// break/return entirely gets 692 bytes / 80.36% but is wrong code: the loop
-// would scan on and re-roll after a skin was already chosen.
-// Best attempt: 92.85% (692 bytes; retail 684, 173 vs 171 insns).
-// The search loop is a GOTO, not a loop body: the original wrote
-//     for (i = 0; i < g_FieldRandomSkinSlotPeriod.count; i++)
-//         if (g_FieldRandomSkinSlotPeriod.values[i] == 0) goto foundSlot;
-//     return;
-// foundSlot: ...
-// which is what makes gcc lay the whole found-slot body OUT of line behind the
-// loop, with the "j end" of the failed search textually before it (91 -> 92.85,
-// 712 -> 692 bytes). Everything up to there now matches retail exactly: the
-// eight gate checks, the countdown as its own absolute s32 g_FieldRandomSkinSlots
-// (not a field of the table), loop 1, the nTotal loop, the prefix-sum fill.
-// Residual, all in the two loop tails:
-//  - our loop 2 keeps the count in a1 instead of re-reading it at -4(a1), so the
-//    loop runs "move a1,v0 / slt v0,s0,a1" where retail has "lw v0,-4(a1) /
-//    slt v0,s0,v0": retail's store to values[i] still sits inside the loop's
-//    block set, ours does not.
-//  - the frame is 112 vs retail's 120: retail has 24 bytes more of locals than
-//    the 16-int nWeightSums array (0x10..0x50) and a gap up to the saves at
-//    0x68, i.e. its array block is 88 bytes, not 64.
-//  - the last loop's found arm costs retail 2 more instructions (beqz/slt/beqz +
-//    "j" with nSum++ in the delay slot); ours branches straight to the body.
-// The -4(a1) count read means the body must still be reachable from the loop
-// header; the array block being 88 bytes is the other half of the frame delta.
 int FieldUpdateRandomSkinSelection(void) {
-    int nWeightSums[FIELD_SKIN_COUNT + 2];
+    int nWeightSums[FIELD_SKIN_COUNT];
     int nTotal;
     int nSum;
     int i;
@@ -448,7 +388,7 @@ int FieldUpdateRandomSkinSelection(void) {
     if (g_GameWdsBankLoadState == -1) {
         return;
     }
-    if (g_FieldRandomSkinSlotPeriod.period == 0) {
+    if (g_FieldState.skinSlotPeriod == 0) {
         return;
     }
     if (g_FieldControl.isRandomEncountersEnabled == -1) {
@@ -460,17 +400,17 @@ int FieldUpdateRandomSkinSelection(void) {
     if (g_FieldSceneLoaded == 0) {
         return;
     }
-    if (--g_FieldRandomSkinSlots == 0) {
+    if (--g_FieldState.skinSlotTimer == 0) {
         FieldRandomizeSkinSlots();
     }
-    for (i = 0; i < g_FieldRandomSkinSlotPeriod.count; i++) {
-        if (g_FieldRandomSkinSlotPeriod.values[i] != FIELD_RANDOM_SKIN_SLOT_EMPTY) {
-            g_FieldRandomSkinSlotPeriod.values[i]--;
+    for (i = 0; i < g_FieldState.skinSlotCount; i++) {
+        if (g_FieldState.skinSlots[i] != FIELD_RANDOM_SKIN_SLOT_EMPTY) {
+            g_FieldState.skinSlots[i]--;
         }
     }
-    for (i = 0; i < g_FieldRandomSkinSlotPeriod.count; i++) {
-        if (g_FieldRandomSkinSlotPeriod.values[i] == 0) {
-            g_FieldRandomSkinSlotPeriod.values[i] = FIELD_RANDOM_SKIN_SLOT_EMPTY;
+    for (i = 0; i < g_FieldState.skinSlotCount; i++) {
+        if (g_FieldState.skinSlots[i] == 0) {
+            g_FieldState.skinSlots[i] = FIELD_RANDOM_SKIN_SLOT_EMPTY;
             goto foundSlot;
         }
     }
@@ -611,10 +551,7 @@ void FieldRenderColorFill(int color) {
 }
 
 
-extern s32 g_FieldSceneReloadFlags;
 extern u_char g_FieldPlayerWalkmeshMaterial;
-extern s16 g_FieldPlayerWalkmeshMaterialOverride;
-extern s32 g_PlayerActorIndex;
 
 void FieldUpdatePlayerWalkmeshMaterial(void) {
     if (g_FieldSceneReloadFlags != 0 && (g_FieldActors[g_PlayerActorIndex].pActorData->curWalkmeshTriMaterial & 0xC0) == 0) {
@@ -658,7 +595,6 @@ void FieldRenderSyncAndFlush(void) {
 #define FIELD_FRAMEBUFFER_STRIP_COUNT 6
 
 extern s32 g_FieldRequestCode;
-extern u_char g_FieldRandomEncounterFlag;
 extern void* g_FieldArchiveQueueBuffer;
 extern s32 g_FieldStreamDataSize;
 extern void* g_MenuResourcesFile;
@@ -1306,48 +1242,29 @@ void FieldGetTrianglePlaneHeight(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR*
     }
 }
 
-typedef struct {
-    /* 0x0 */ s16 v0;
-    /* 0x2 */ s16 v1;
-    /* 0x4 */ s16 v2;
-    /* 0x6 */ s16 n0; // Neighbour across the v0-v1 edge
-    /* 0x8 */ s16 n1; // ... across v1-v2
-    /* 0xA */ s16 n2; // ... across v2-v0
-    /* 0xC */ u_char material;
-    /* 0xD */ s8 stepHeight;
-} FieldWalkmeshTriangleRecord; // Size: 0xE
 
-typedef struct {
-    /* 0x0 */ s16 vx;
-    /* 0x2 */ s16 vy;
-    /* 0x4 */ s16 vz;
-    /* 0x6 */ u_short pad6;
-} FieldWalkmeshVertexRecord; // Size: 0x8
 
-extern FieldWalkmeshTriangleRecord* g_FieldWalkmeshTriangles[];
-extern FieldWalkmeshVertexRecord* g_FieldWalkmeshVertices[];
-extern s32 D_800AFB44[];
 
 // Returns the index of the walkmesh triangle containing (x, z), writing the point on it to pOut
 int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
     VECTOR unusedWork[3]; // the original reserves 0x30 bytes here that nothing touches
     SVECTOR v[3];
     SVECTOR ref;
-    FieldWalkmeshTriangleRecord* pTri;
-    FieldWalkmeshVertexRecord* pVerts;
+    FieldWalkmeshTriangle* pTri;
+    SVECTOR* pVerts;
     int nCount;
     int nRef;
     int n0;
     int n1;
     int n2;
-    long nOpz[8]; // the original reserves eight words and uses three
+    long nOpz[4];
     int i;
 
     ref.vx = x;
     ref.vy = 0;
     ref.vz = z;
     pTri = g_FieldWalkmeshTriangles[nWalkmesh];
-    nCount = D_800AFB44[nWalkmesh];
+    nCount = g_FieldWalkmesh.numTriangles[nWalkmesh];
     pVerts = g_FieldWalkmeshVertices[nWalkmesh];
     nRef = (x << 16) + z;
 
@@ -1438,7 +1355,6 @@ int FieldGetTriangleWindingSign(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* 
     return -1;
 }
 
-extern s16 g_FieldPolarVectorScale;
 
 void FieldGetVec2FromPolar(IVEC3* pVec, int scale, int angle) {
     int nAngle = angle & FIELD_ANGLE_MASK;
@@ -1662,31 +1578,10 @@ storeback:
     return 0;
 }
 
-extern u_int* g_FieldWalkmeshMaterialFlags;
-extern u_char g_FieldPartyMoveInProgress;
 
-// The loaded walkmesh file and the tables found in it, one per walkmesh layer
-typedef struct {
-    /* 0x00 */ void* pFile;
-    /* 0x04 */ void* pSpriteData;
-    /* 0x08 */ u_int* pMaterialFlags;
-    /* 0x0C */ FieldWalkmeshTriangleRecord* pTriangles[4];
-    /* 0x1C */ FieldWalkmeshVertexRecord* pVertices[4];
-    /* 0x2C */ s32 numTriangles[4];
-    /* 0x3C */ s16 triCount;
-} FieldWalkmesh; // Size: 0x40
-
-extern FieldWalkmesh g_FieldWalkmesh;
-
-typedef union {
-    struct {
-        u_int : 8;
-        u_int move : 3;
-    } b;
-} FieldMoveFlagsView;
 int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
-    FieldWalkmeshTriangleRecord* pTri;
-    FieldWalkmeshVertexRecord* pVerts;
+    FieldWalkmeshTriangle* pTri;
+    SVECTOR* pVerts;
     VECTOR normal;
     s32 nSavedTri;
     s32 nFlagMask;
@@ -1788,7 +1683,7 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
 
         nFlags = g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & nFlagMask;
         *pFlags = nFlags;
-        if ((((FieldMoveFlagsView*)&pActor->scriptFlags)->b.move & (nFlags >> 5)) != 0) {
+        if ((pActor->scriptFlags.walkmesh.move & (nFlags >> 5)) != 0) {
             nTri = -1;
             break;
         }
@@ -1873,19 +1768,9 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
     return value;
 }
 
-typedef union {
-    struct {
-        u_int : 9;
-        u_int layer : 2;
-    } a;
-    struct {
-        u_int : 8;
-        u_int move : 3;
-    } b;
-} FieldWalkFlagsView;
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
-    FieldWalkmeshTriangleRecord* pTri;
-    FieldWalkmeshVertexRecord* pVerts;
+    FieldWalkmeshTriangle* pTri;
+    SVECTOR* pVerts;
     VECTOR normal;
     s32 nSavedTri;
     s32 nFlagMask;
@@ -1978,11 +1863,11 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
         }
 
         nFlags = g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & nFlagMask;
-        if (((FieldWalkFlagsView*)&pActor->scriptFlags)->a.layer & (nFlags >> 3)) {
+        if (pActor->scriptFlags.layers.layer & (nFlags >> 3)) {
             nTri = -1;
             break;
         }
-        if (((FieldWalkFlagsView*)&pActor->scriptFlags)->b.move & (nFlags >> 5)) {
+        if (pActor->scriptFlags.walkmesh.move & (nFlags >> 5)) {
             nTri = -1;
             break;
         }
@@ -2063,20 +1948,14 @@ void FieldFreeScratchpad(int size) {
     g_FieldScratchpadOffset -= size;
 }
 
-// Declared as an array here: reading the count as element 0 keeps retail's address-register load
-extern s16 g_FieldWalkmeshTriCount[];
-
 // Walks the walkmesh from pPos clamped to the scroll limits towards pPos. Returns -1 when the walk
 // leaves the mesh, with the crossed edge in pPoints and the two positions in pOut
 int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
     SVECTOR ground;
     VECTOR normal;
     long nOpz;
-    FieldWalkmeshTriangleRecord* pTri;
-    FieldWalkmeshVertexRecord* pVerts;
-    s16* pCount;
-    FieldWalkmeshTriangleRecord** ppTri;
-    FieldWalkmeshVertexRecord** ppVerts;
+    FieldWalkmeshTriangle* pTri;
+    SVECTOR* pVerts;
     int x;
     int z;
     int tx;
@@ -2095,11 +1974,8 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
 
     tx = ((s16*)&pPos->vx)[1];
     tz = ((s16*)&pPos->vz)[1];
-    pCount = g_FieldWalkmeshTriCount;
-    ppTri = (FieldWalkmeshTriangleRecord**)((u8*)pCount - 0x34);
-    ppVerts = (FieldWalkmeshVertexRecord**)((u8*)pCount - 0x24);
-    pTri = ppTri[*pCount];
-    pVerts = ppVerts[*pCount];
+    pTri = g_FieldWalkmesh.pTriangles[g_FieldWalkmesh.triCount - 1];
+    pVerts = g_FieldWalkmesh.pVertices[g_FieldWalkmesh.triCount - 1];
     nPos = (tx << 16) + tz;
     x = tx;
     z = tz;
@@ -2120,7 +1996,7 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
     }
     nRef = (clampX << 16) + clampZ;
 
-    nTri = func_8007B1C4(clampX, clampZ, g_FieldWalkmeshTriCount[0] - 1, &ground, &normal);
+    nTri = func_8007B1C4(clampX, clampZ, g_FieldWalkmeshTriCount - 1, &ground, &normal);
 
     for (i = 0; i < 0xF0; i++) {
         nSavedTri = nTri;
@@ -2245,8 +2121,8 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
 }
 
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
-    FieldWalkmeshTriangleRecord* pTri;
-    FieldWalkmeshVertexRecord* pVerts;
+    FieldWalkmeshTriangle* pTri;
+    SVECTOR* pVerts;
     SVECTOR out;
     s32 nRef;
     s32 nFlagMask;

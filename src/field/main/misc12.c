@@ -6,22 +6,19 @@
 #include "field/camera.h"
 #include "field/script_vm.h"
 #include "field/text_box.h"
+#include "field/world.h"
+#include "field/state.h"
 
 extern s32 g_FieldEntryRoutineFinished; // Is current actor a 2D actor (0) maybe?
 extern s32 g_FieldCurActorIndex;
 // An array (or struct) member: the script-pointer store may change it, so retail keeps the two
 // stores in source order.
-extern s8 g_FieldPartyMoveStepRan[];
-extern s8 g_FieldPlayerWalkForced[];
-extern s32 g_FieldCameraSnapFrames[];
 extern s32 g_FieldSpriteUpdateIndex;
 extern s32 D_800B2364;
 extern s32 D_800B2368;
 extern u16 g_FieldCameraRelativeAngleLUT[];
 extern u16 g_FieldFacingAngleLUT[];
 extern s16 g_FieldCameraDirectionDelta[];
-extern s8 g_FieldPartyMoveInProgress[];
-extern s32 g_PlayerActorIndex;
 extern s32 g_FieldPartyActorSlots[];
 
 #define FIELD_WALK_STUCK_FRAME_LIMIT 65
@@ -256,7 +253,7 @@ void FieldScriptSetCurActorRotationTowardActor(void) {
 void FieldScriptSetSceneScaleInterpolation(void) {
     g_Scene.sceneScaleFrames = SCRIPT_READ_U8_REL(3);
     if (g_Scene.sceneScaleFrames == 0) {
-        g_FieldCameraSnapFrames[0] += FIELD_CAMERA_SNAP_FRAME_COUNT;
+        g_FieldCameraSnapFrames += FIELD_CAMERA_SNAP_FRAME_COUNT;
         g_Scene.sceneScaleFrames++;
     }
     g_Scene.sceneScaleStep = -((g_Scene.sceneScale - FieldScriptVMGetArgument(1)) << 16) / g_Scene.sceneScaleFrames;
@@ -267,7 +264,7 @@ void FieldScriptSetSceneScaleInterpolation(void) {
 
 void FieldSceneStartDIPInterpolation(int start, int duration) {
     if (duration == 0) {
-        g_FieldCameraSnapFrames[0] = FIELD_CAMERA_SNAP_FRAME_COUNT;
+        g_FieldCameraSnapFrames = FIELD_CAMERA_SNAP_FRAME_COUNT;
         duration = 1;
     }
     g_Scene.sceneDIPStep = -((g_Scene.sceneDIP - start) << 16) / duration;
@@ -546,7 +543,7 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
         g_Scene.sceneScrZFrames = duration;
         g_Scene.sceneScrZCurrent = g_Scene.sceneScrZ << 16;
     } else {
-        g_FieldCameraSnapFrames[0] += 2;
+        g_FieldCameraSnapFrames += 2;
         g_Scene.sceneScrZ = start;
         g_Scene.sceneScrZFrames = 0;
     }
@@ -554,7 +551,6 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
 }
 
 typedef struct { s16 value; } FieldScriptGlobalS16;
-extern FieldScriptGlobalS16 g_FieldWalkAbortCount;
 
 long FieldGetVec1Magnitude(long);
 long FieldGetVec2Magnitude(long, long);
@@ -639,7 +635,7 @@ walking:
     pActor->rotation.vx = walkRotation;
     pActor->rotation.vy = walkRotation;
     if ((short)pActor->stuckFrameCount < FIELD_WALK_STUCK_FRAME_LIMIT
-        && g_FieldWalkAbortCount.value == 0) {
+        && g_FieldWalkAbortCount == 0) {
         return -1;
     }
     pCurActor = g_FieldScriptVMCurActor;
@@ -654,19 +650,19 @@ walking:
 }
 
 void FieldScriptVMSetFlag21CF(void) {
-    g_FieldPlayerWalkForced[0] = 1;
+    g_FieldPlayerWalkForced = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMResetPartyMovement(void) {
     int i;
 
-    g_FieldPlayerWalkForced[0] = 0;
-    g_FieldPartyMoveInProgress[0] = 0;
+    g_FieldPlayerWalkForced = 0;
+    g_FieldPartyMoveInProgress = 0;
     D_800B2368 = 0;
     D_800B2364 = 0;
     g_FieldSpriteUpdateIndex = 0;
-    g_FieldPartyMoveStepRan[0] = 0;
+    g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
@@ -693,11 +689,11 @@ void FieldScriptVMMovePartyToLeader(void) {
     g_FieldScriptVMStopFlag = 1;
     if (mask == 7) {
         g_FieldScriptVMCurActor->scriptInstructionPointer++;
-        g_FieldPartyMoveInProgress[0] = 0;
-        g_FieldWalkAbortCount.value = 0;
+        g_FieldPartyMoveInProgress = 0;
+        g_FieldWalkAbortCount = 0;
         FieldScriptVMResetActorHistory();
     } else {
-        g_FieldPartyMoveInProgress[0] = 1;
+        g_FieldPartyMoveInProgress = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer--;
     }
 }
@@ -708,7 +704,7 @@ void FieldScriptVMResetActorHistory(void) {
     D_800B2368 = 0;
     D_800B2364 = 0;
     g_FieldSpriteUpdateIndex = 0;
-    g_FieldPartyMoveStepRan[0] = 0;
+    g_FieldPartyMoveStepRan = 0;
 
     for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
@@ -723,7 +719,7 @@ void FieldScriptVMMovePartyToTargets(void) {
 
     if (FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0xD)) == 0x7FFF) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 0x14;
-        g_FieldPartyMoveStepRan[0] = 1;
+        g_FieldPartyMoveStepRan = 1;
 
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID) {
@@ -758,14 +754,14 @@ void FieldScriptVMMovePartyToTargets(void) {
         }
         g_FieldScriptVMStopFlag = 1;
         if (mask == 7) {
-            g_FieldWalkAbortCount.value = 0;
+            g_FieldWalkAbortCount = 0;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 0x14;
-            g_FieldPartyMoveInProgress[0] = 0;
+            g_FieldPartyMoveInProgress = 0;
         } else {
-            g_FieldPartyMoveInProgress[0] = 1;
+            g_FieldPartyMoveInProgress = 1;
             g_FieldScriptVMCurActor->scriptInstructionPointer--;
         }
-        g_FieldPartyMoveStepRan[0] = 1;
+        g_FieldPartyMoveStepRan = 1;
     }
 }
 
@@ -786,7 +782,7 @@ void FieldSceneStartSceneAngleInterpolation(int direction, int duration) {
     int cameraDirection = FieldGetCameraDirection() & 0xFFFF;
 
     if (duration == 0) {
-        g_FieldCameraSnapFrames[0] += FIELD_CAMERA_SNAP_FRAME_COUNT;
+        g_FieldCameraSnapFrames += FIELD_CAMERA_SNAP_FRAME_COUNT;
         duration = 1;
     }
     g_Scene.sceneAngleStep = (g_FieldCameraDirectionDelta[cameraDirection * NUM_8DIR_MOVEMENT_DIRECTIONS + direction] * 0x2000000) / duration;
@@ -796,7 +792,7 @@ void FieldSceneStartSceneAngleInterpolation(int direction, int duration) {
 
 void FieldSceneStartSceneAngleRotation(int direction, int duration) {
     if (duration == 0) {
-        g_FieldCameraSnapFrames[0] += FIELD_CAMERA_SNAP_FRAME_COUNT;
+        g_FieldCameraSnapFrames += FIELD_CAMERA_SNAP_FRAME_COUNT;
         duration = 1;
     }
     if (direction == 0) {

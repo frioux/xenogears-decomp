@@ -5,6 +5,8 @@
 #include "field/camera.h"
 #include "field/actor.h"
 #include "field/script_vm.h"
+#include "field/world.h"
+#include "field/state.h"
 
 // Bits of the first argument byte of a camera-movement script instruction: the
 // low nibble selects which of the four movement vectors is started, the high bit
@@ -30,24 +32,6 @@
 // The at/eye step distance an interpolation mode starts with
 #define FIELD_CAMERA_STEP_DISTANCE_DEFAULT 12
 
-extern s16 g_CamEyeMovementDuration[];
-extern s16 g_CamAtMovementDuration[];
-extern FieldCameraState g_FieldScriptedCamera;
-extern s16 g_FieldCameraMode;
-extern s32 g_FieldCameraSnapFrames[];
-extern VECTOR g_CamAtMovementFrom;
-extern VECTOR g_CamAtMovementTo;
-extern VECTOR g_CamEyeMovementFrom;
-extern VECTOR g_CamEyeMovementTo;
-extern u16 g_CamMovementFlags;
-extern VECTOR g_CamAtMovementCurrent;
-extern VECTOR g_CamAtMovementDelta;
-extern VECTOR g_CamEyeMovementCurrent;
-extern VECTOR g_CamEyeMovementDelta;
-extern VECTOR g_CameraEye;
-extern VECTOR g_CameraEye2;
-extern VECTOR g_CameraAt;
-extern VECTOR g_CameraAt2;
 
 
 void FieldScriptWaitForCameraMovement(void) {
@@ -58,12 +42,12 @@ void FieldScriptWaitForCameraMovement(void) {
     camMovementFlags = FIELD_CAMERA_AT_MOVEMENT_ACTIVE | FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
     
     // Is camera target movement done?
-    if (g_CamAtMovementDuration[0] == 0) {
+    if (g_CamAtMovementDuration == 0) {
         camMovementFlags &= ~FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
     }
     
     // Is camera position movement done?
-    if (g_CamEyeMovementDuration[0] == 0) {
+    if (g_CamEyeMovementDuration == 0) {
         camMovementFlags &= FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
     }
     
@@ -106,50 +90,23 @@ void FieldScriptSetCameraInterpolationMode(void) {
     g_FieldScriptedCamera.dip = g_Scene.sceneDIP;
 }
 
-// A volatile view of g_CamMovementFlags. Retail emits the flag read-modify-write
-// between the Current and the Delta store groups; a plain u16 lets sched2 sink it
-// past both, and a block barrier (which does pin it) splits the quotients' live
-// ranges and costs a caller-saved register. A volatile store is not moved.
-typedef struct {
-    /* 0x0 */ volatile u16 flags;
-} FieldCamMovementFlagsView;
-extern FieldCamMovementFlagsView g_CamMovementFlagsView __asm__("g_CamMovementFlags");
-
-// An unbounded-array view of g_FieldCameraMode: only this spelling keeps the mode
-// address in a callee-saved register across the FieldScriptVMGetArgument call.
-extern s16 g_FieldCameraModeTable[] __asm__("g_FieldCameraMode");
-
-// The scene flag word, declared volatile so retail's read-modify-write keeps the
-// address in the instruction instead of cse-ing it into a base register.
-typedef struct {
-    /* 0x0  */ u8 unk0[0x48];
-    /* 0x48 */ volatile s32 flags;
-} FieldSceneFlagsView;
-extern FieldSceneFlagsView g_SceneFlags __asm__("g_Scene");
-
-// A second declaration of the movement destination vectors, so cse does not
-// promote their address into a callee-saved register across the VectorNormal
-// call: retail re-forms lui/lw at each use instead.
-extern VECTOR g_MovementToView __asm__("g_CamAtMovementTo");
-extern VECTOR g_EyeMovementToView __asm__("g_CamEyeMovementTo");
-
 void FieldScriptUpdateCameraMode(void) {
     s32 value;
     s16* pMode;
 
-    pMode = g_FieldCameraModeTable;
+    pMode = &g_FieldCameraMode;
     switch (*pMode) {
     case 0:
-        g_SceneFlags.flags &= 0x7FFF;
+        g_Scene.flags &= 0x7FFF;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
         return;
     case 1:
         value = FieldScriptVMGetArgument(1);
         if (value == 0) {
             *pMode = 0;
-            g_SceneFlags.flags &= 0x7FFF;
+            g_Scene.flags &= 0x7FFF;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
-            g_FieldCameraSnapFrames[0] = FIELD_CAMERA_SNAP_FRAME_COUNT;
+            g_FieldCameraSnapFrames = FIELD_CAMERA_SNAP_FRAME_COUNT;
         } else {
             *pMode = FIELD_CAMERA_MODE_DOLLY;
             g_CamInterpolation.atStepDistance = value;
@@ -289,18 +246,18 @@ void FieldScriptStartCameraMovement(void) {
         s32 offsetVz;
 
         duration = FieldScriptVMGetArgument(2);
-        g_CamAtMovementDuration[0] = duration;
+        g_CamAtMovementDuration = duration;
         if (duration == 0) {
-            g_CamAtMovementDuration[0] = duration + 1;
+            g_CamAtMovementDuration = duration + 1;
             g_CamInterpolation.atStepDistance = 1;
         }
-        offsetVx = (g_CamAtMovementTo.vx - g_CamAtMovementFrom.vx) / g_CamAtMovementDuration[0];
-        offsetVy = (g_CamAtMovementTo.vy - g_CamAtMovementFrom.vy) / g_CamAtMovementDuration[0];
-        offsetVz = (g_CamAtMovementTo.vz - g_CamAtMovementFrom.vz) / g_CamAtMovementDuration[0];
+        offsetVx = (g_CamAtMovementTo.vx - g_CamAtMovementFrom.vx) / g_CamAtMovementDuration;
+        offsetVy = (g_CamAtMovementTo.vy - g_CamAtMovementFrom.vy) / g_CamAtMovementDuration;
+        offsetVz = (g_CamAtMovementTo.vz - g_CamAtMovementFrom.vz) / g_CamAtMovementDuration;
         g_CamAtMovementCurrent.vx = g_CamAtMovementFrom.vx;
         g_CamAtMovementCurrent.vy = g_CamAtMovementFrom.vy;
         g_CamAtMovementCurrent.vz = g_CamAtMovementFrom.vz;
-        g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
+        g_CamMovementFlags |= FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
         g_CamAtMovementDelta.vx = offsetVx;
         g_CamAtMovementDelta.vy = offsetVy;
         g_CamAtMovementDelta.vz = offsetVz;
@@ -320,19 +277,19 @@ void FieldScriptStartCameraMovement(void) {
         direction.vz = CONV_TO_GTE(pFrom->vz - g_CamAtMovementTo.vz);
         VectorNormal(&direction, &normalized);
         offsetX = FieldGetVec3Magnitude(
-            CONV_TO_GTE(pFrom->vx - g_MovementToView.vx),
-            CONV_TO_GTE(pFrom->vy - g_MovementToView.vy),
-            CONV_TO_GTE(pFrom->vz - g_MovementToView.vz));
+            CONV_TO_GTE(pFrom->vx - g_CamAtMovementTo.vx),
+            CONV_TO_GTE(pFrom->vy - g_CamAtMovementTo.vy),
+            CONV_TO_GTE(pFrom->vz - g_CamAtMovementTo.vz));
         speed = FieldScriptVMGetArgument(2);
         deltaVz = normalized.vz;
         g_CamAtMovementCurrent.vx = pFrom->vx;
         g_CamAtMovementCurrent.vy = pFrom->vy;
         g_CamAtMovementCurrent.vz = pFrom->vz;
-        g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
+        g_CamMovementFlags |= FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
         g_CamAtMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamAtMovementDelta.vy = -(normalized.vy * speed) << 4;
         g_CamAtMovementDelta.vz = -(deltaVz * speed) << 4;
-        g_CamAtMovementDuration[0] = offsetX / speed;
+        g_CamAtMovementDuration = offsetX / speed;
         if (SCRIPT_READ_U8_REL(1) & FIELD_CAMERA_MOVEMENT_SNAP_BIT) {
             g_CameraAt.vx = pFrom->vx;
             g_CameraAt.vy = pFrom->vy;
@@ -349,19 +306,19 @@ void FieldScriptStartCameraMovement(void) {
         direction.vz = CONV_TO_GTE(pFrom->vz - g_CamEyeMovementTo.vz);
         VectorNormal(&direction, &normalized);
         offsetX = FieldGetVec3Magnitude(
-            CONV_TO_GTE(pFrom->vx - g_EyeMovementToView.vx),
-            CONV_TO_GTE(pFrom->vy - g_EyeMovementToView.vy),
-            CONV_TO_GTE(pFrom->vz - g_EyeMovementToView.vz));
+            CONV_TO_GTE(pFrom->vx - g_CamEyeMovementTo.vx),
+            CONV_TO_GTE(pFrom->vy - g_CamEyeMovementTo.vy),
+            CONV_TO_GTE(pFrom->vz - g_CamEyeMovementTo.vz));
         speed = FieldScriptVMGetArgument(2);
         deltaVz = normalized.vz;
         g_CamEyeMovementCurrent.vx = pFrom->vx;
         g_CamEyeMovementCurrent.vy = pFrom->vy;
         g_CamEyeMovementCurrent.vz = pFrom->vz;
-        g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
+        g_CamMovementFlags |= FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
         g_CamEyeMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamEyeMovementDelta.vy = -(normalized.vy * speed) << 4;
         g_CamEyeMovementDelta.vz = -(deltaVz * speed) << 4;
-        g_CamEyeMovementDuration[0] = offsetX / speed;
+        g_CamEyeMovementDuration = offsetX / speed;
         if (SCRIPT_READ_U8_REL(1) & FIELD_CAMERA_MOVEMENT_SNAP_BIT) {
             g_CameraEye.vx = pFrom->vx;
             g_CameraEye.vy = pFrom->vy;
@@ -375,15 +332,15 @@ void FieldScriptStartCameraMovement(void) {
         s32 eyeOffsetVz;
 
         duration = FieldScriptVMGetArgument(2);
-        g_CamEyeMovementDuration[0] = duration;
+        g_CamEyeMovementDuration = duration;
         if (duration == 0) {
-            g_CamEyeMovementDuration[0] = duration + 1;
+            g_CamEyeMovementDuration = duration + 1;
             g_CamInterpolation.eyeStepDistance = 1;
         }
-        eyeOffsetVx = (g_CamEyeMovementTo.vx - g_CamEyeMovementFrom.vx) / g_CamEyeMovementDuration[0];
-        eyeOffsetVy = (g_CamEyeMovementTo.vy - g_CamEyeMovementFrom.vy) / g_CamEyeMovementDuration[0];
-        eyeOffsetVz = (g_CamEyeMovementTo.vz - g_CamEyeMovementFrom.vz) / g_CamEyeMovementDuration[0];
-        g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
+        eyeOffsetVx = (g_CamEyeMovementTo.vx - g_CamEyeMovementFrom.vx) / g_CamEyeMovementDuration;
+        eyeOffsetVy = (g_CamEyeMovementTo.vy - g_CamEyeMovementFrom.vy) / g_CamEyeMovementDuration;
+        eyeOffsetVz = (g_CamEyeMovementTo.vz - g_CamEyeMovementFrom.vz) / g_CamEyeMovementDuration;
+        g_CamMovementFlags |= FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
         g_CamEyeMovementCurrent.vx = g_CamEyeMovementFrom.vx;
         g_CamEyeMovementCurrent.vy = g_CamEyeMovementFrom.vy;
         g_CamEyeMovementCurrent.vz = g_CamEyeMovementFrom.vz;

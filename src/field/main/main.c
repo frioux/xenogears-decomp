@@ -11,13 +11,13 @@
 #include "field/script_vm.h"
 #include "main/game.h"
 #include "psyq/libsn.h"
+#include "field/world.h"
+#include "field/state.h"
 
 extern int g_FrameDeltaTime;
 
 extern void ArchiveCdDataSync(int mode);
 extern s32 g_FieldWdsBankReloadPending;
-extern s32 g_PlayerActorIndex;
-extern s16 g_Unknown_800B2344;
 
 
 extern s32 g_GameSceneMapNum;
@@ -128,15 +128,6 @@ void FieldSetMatrix(s16* pOut, int x0, int x1, int x2, int x3, int x4, int x5, i
 
 extern s32 g_FieldActorModelSlotDataBuffers[];
 extern s32 g_FieldActorModelSlotSpriteBuffers[];
-// The model slot table at g_FieldActorModelSlotArchiveBase: each slot's archive
-// entry, followed by the slot count (g_FieldActorModelSlotCount)
-typedef struct {
-    /* 0x000 */ s16 entries[0x44];
-    /* 0x088 */ s32 count;
-} FieldModelSlotList;
-
-extern FieldModelSlotList g_FieldModelSlotList __asm__("g_FieldActorModelSlotArchiveBase");
-
 extern StreamDataQueueEntry D_800B2394[];
 extern void* g_FieldArchiveQueueBuffer;
 extern s32 g_FieldStreamDataSize;
@@ -151,7 +142,7 @@ void func_80077884(void) {
     int nStreamSize;
     void* pBuffer;
 
-    if (g_FieldModelSlotList.count == 0) {
+    if (g_FieldActorModelSlotCount == 0) {
         return;
     }
 
@@ -167,16 +158,16 @@ void func_80077884(void) {
     }
     FieldMoveStoredImageToHeap(1);
 
-    for (i = 0; i < g_FieldModelSlotList.count; i++) {
-        D_800B2394[i * 2 + 1].archiveIndex = g_FieldModelSlotList.entries[i] + 0x6BB;
-        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldModelSlotList.entries[i] + 0x6BB), 1);
+    for (i = 0; i < g_FieldActorModelSlotCount; i++) {
+        D_800B2394[i * 2 + 1].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BB;
+        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BB), 1);
         g_FieldActorModelSlotSpriteBuffers[i] = (s32)pBuffer;
         D_800B2394[i * 2 + 1].pData = pBuffer;
     }
 
-    for (i = 0; i < g_FieldModelSlotList.count; i++) {
-        D_800B2394[i * 2].archiveIndex = g_FieldModelSlotList.entries[i] + 0x6BA;
-        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldModelSlotList.entries[i] + 0x6BA), 0);
+    for (i = 0; i < g_FieldActorModelSlotCount; i++) {
+        D_800B2394[i * 2].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BA;
+        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BA), 0);
         g_FieldActorModelSlotDataBuffers[i] = (s32)pBuffer;
         D_800B2394[i * 2].pData = pBuffer;
     }
@@ -201,44 +192,25 @@ void func_80077884(void) {
 
 extern s32* D_801E8644;
 extern void* g_FieldActorModelPointers[];
-extern u8 g_FieldBackgroundR;
-extern u8 g_FieldBackgroundG;
-extern u8 g_FieldBackgroundB;
-extern s16 g_FieldGearObjectCapacity;
 
 extern void FieldRenderSyncAndFlush(void);
 extern void func_801E738C(s16 arg0);
 extern void func_801E742C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5, s32 arg6,
                           s32 arg7, SVECTOR* pVector);
 
-// The per-slot model working area at 0x800B21EC: an SVECTOR per slot, the
-// animation ids the loader stores beside them, the motion steps handed to the
-// gear renderer through D_801E8644, and the slot count word that ends it
-// (g_FieldActorModelSlotCount).
-typedef struct {
-    /* 0x00 */ SVECTOR vectors[4];
-    /* 0x20 */ s32 animationIds[4];
-    /* 0x30 */ u8 unk30[0x20];
-    /* 0x50 */ s32 motionSteps[10];
-    /* 0x78 */ s32 slotCount;
-} FieldActorModelSlots; // Size: 0x7C
-
-extern FieldActorModelSlots g_FieldModelSlotScratch;
-extern u8 g_FieldActorModelSpriteRow[];
-
 // Loads each model slot's gear model from the buffers the stream filled
 void func_80077AB4(void) {
     s32 i;
     SVECTOR* pVector;
 
-    if (g_FieldModelSlotScratch.slotCount != 0) {
+    if (g_FieldActorModelSlotCount != 0) {
         FieldWaitForArchiveSync();
         FieldRenderSyncAndFlush();
         func_801E738C(g_FieldGearObjectCapacity);
-        D_801E8644 = g_FieldModelSlotScratch.motionSteps;
+        D_801E8644 = (s32*)g_FieldMotionSlotSteps;
         SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
-        for (i = 0; i < g_FieldModelSlotScratch.slotCount; i++) {
-            pVector = &g_FieldModelSlotScratch.vectors[i];
+        for (i = 0; i < g_FieldActorModelSlotCount; i++) {
+            pVector = &g_FieldState.modelSlotVectors[i];
             pVector->vx = 0;
             pVector->vy = 0;
             pVector->vz = 0;
@@ -246,7 +218,7 @@ void func_80077AB4(void) {
                           (s16)(0x240 - (i + g_FieldActorModelSpriteRow[i]) * 0x40), 0x100, 0,
                           (s16)(i + 0xFC), pVector);
             HeapFree((void*)g_FieldActorModelSlotSpriteBuffers[i]);
-            g_FieldModelSlotScratch.animationIds[i] = *(s16*)((u8*)g_FieldActorModelPointers[i] + 0x1C);
+            g_FieldState.modelSlotScales[i] = *(s16*)((u8*)g_FieldActorModelPointers[i] + 0x1C);
         }
         HeapChangeCurrentUser(8, NULL);
     }
@@ -343,11 +315,9 @@ extern s32 g_GameRequestedWdsBankIndex;
 extern s32 g_GamePartyUsesGearSkins;
 extern s32 g_FieldInitialWdsBankIndex;
 extern u8 g_SoundEffectBankIndex;
-extern u8 g_FieldWdsSoundEffectBankIndex;
 extern s32 g_GameLoadedWdsBankIndex;
 extern s32 g_GameReusePendingAudioManager;
 extern s32 g_GameWdsBankLoadState;
-extern s16 g_FieldPendingWdsBankIndex;
 extern s32 g_FieldMapNumChanged;
 extern s32 g_FieldPartyModelLoadState;
 extern s32 g_FieldSpecialAnimLoadPending;
@@ -357,9 +327,7 @@ extern s32 g_FieldDisableGearRender;
 extern u16 g_FieldButtonsPressedOnce;
 extern u16 g_FieldP1ButtonsPressed;
 extern u16 g_FieldP2ButtonsPressedOnce;
-extern u8 g_FieldPauseDisabled;
 extern s32 g_FieldRequestCode;
-extern u8 g_FieldRandomEncounterFlag;
 extern u16 g_FieldScriptShopIndex;
 extern s8 g_ShopIndex;
 extern s32 g_GameStagedFileTag;
@@ -408,9 +376,7 @@ extern void SoundMuteAllSpuChannels(void);
 extern void SoundEnableAllSpuChannels(void);
 extern void GraphicsDrawPauseLetters(s16 x, s16 y);
 extern void SoundSetAudioManagerVolumeWithFade(s32 audioManager, s32 volume, s32 frames);
-// Called with two arguments in one place and with none in another, so the
-// original compiled against a declaration with no prototype.
-extern void SoundFreeLoadedWdsAndAudioManager();
+extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern s32 ArchiveDataSync(void);
 extern s32 ControllerGetType(s32 port);
 extern void FieldPollControllers(void);
@@ -546,7 +512,7 @@ void FieldMain(void) {
                     if (g_GameLoadedWdsBankIndex != -1) {
                         g_GameReusePendingAudioManager = 1;
                     }
-                    SoundFreeLoadedWdsAndAudioManager(g_FieldPendingWdsBankIndex, g_GameLoadedWdsBankIndex);
+                    SoundFreeLoadedWdsAndAudioManager();
                     g_GameWdsBankLoadState = -1;
                     g_GameRequestedWdsBankIndex = g_FieldPendingWdsBankIndex;
                     FieldStartWdsBankLoad(g_FieldPendingWdsBankIndex, 1);
