@@ -4877,7 +4877,7 @@ typedef struct {
 
 // Per-joint data LibGearCreateJointTask copies into the LibGearJointTask
 typedef struct {
-    /* 0x0  */ u8 pad0[0x5];
+    /* 0x0  */ u8 unk0[0x5];
     /* 0x5  */ u8 jointIndex;
     /* 0x6  */ u16 offsetX;
     /* 0x8  */ u16 offsetY;
@@ -5069,7 +5069,7 @@ void LibGearInitialize(int capacity) {
 // A gear model's resource record: a 0x14 byte header that describes the model,
 // followed by numCloths 0x24 byte material records.
 typedef struct {
-    u16 pad0; // 0x00
+    u16 unk0; // 0x00
     u16 height; // 0x02
     u16 width; // 0x04
     u16 depth; // 0x06
@@ -5087,14 +5087,14 @@ typedef struct {
 
 // The animation tables and the sound bank record a gear model is built against
 typedef struct {
-    u32 pad0; // 0x0
+    u32 unk0; // 0x0
     u32* pAnimTables; // pAnimTables[1] is the entry table, pAnimTables[2] the first wad // 0x4
     LibGearTextureAnimation* pSoundBank; // 0x8
 } ModelSource; // Size: 0xC
 
 // The archive entry a gear model is built from
 typedef struct {
-    u32 pad0; // 0x0
+    u32 unk0; // 0x0
     void* pImageData; // 0x4
     ModelFileHeader* pModelFile; // 0x8
     ModelJointEntry* pJointEntries; // 0xC
