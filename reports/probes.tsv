@@ -12,4 +12,3 @@ slus_006.64/system/sound	SoundScriptLoopExitIfDone	param-copy	1
 slus_006.64/system/sound	SoundStepElementEnvelopes	param-copy	1
 slus_006.64/system/sound	SoundTickTempoAndElementRamps	volatile-cast	1
 slus_006.64/system/system	SystemRenderStringEntry	bare-do-while-block	1
-slus_006.64/system/work_list	TimerWorkListAddTask	param-copy	1
