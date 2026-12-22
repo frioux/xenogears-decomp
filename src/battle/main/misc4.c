@@ -75,9 +75,6 @@ extern void BattleBeginActorAction(u8 arg0, u16 arg1, u16 arg2);
 extern void BattleApplySlotCurveAndStep(u8 arg0);
 extern u8 g_BattleSoundEnabled;
 extern s32* g_DebuggerState;
-extern char g_StrSpace[];
-extern char g_StrLanguageError[];
-extern char g_StrActorNoFormat[];
 extern s32 func_800877E0(u8 from, u8 to);
 extern void func_80087EDC(u8 arg0, u8 arg1);
 extern void func_800881B8(u8 arg0, u8 arg1);
@@ -266,11 +263,11 @@ void BattlePrintLanguageErrorLoop(u8 arg0, u8 arg1) {
     if (*g_DebuggerState != -1) {
         for (;;) {
             for (k = 0; k < i; k++) {
-                FontPrintf(g_StrSpace);
+                FontPrintf(" ");
             }
-            FontPrintf(g_StrLanguageError);
+            FontPrintf("\n\n\n\n\n\nLanguage Error\n");
             j++;
-            FontPrintf(g_StrActorNoFormat, arg0, arg1);
+            FontPrintf("\t\t\tActor%X\t\tNo%x\n\n", arg0, arg1);
             BattleUpdateFrame();
             if (j < 3) {
                 continue;
@@ -388,7 +385,6 @@ void func_80079778(u8 arg0) {
 void BattleSetSlotRegistersFromActor(u8 arg0, u8 arg1) {
     u8 slot;
     s32 i;
-    BattleCommandSlot *pSlot;
 
     if (arg1 >= 3) {
         slot = arg1 - 3;
@@ -396,8 +392,7 @@ void BattleSetSlotRegistersFromActor(u8 arg0, u8 arg1) {
         for (i = 0; i < 5; i++) {
             g_BattleSlotRegs[slot].byteRegs[9 + i] = D_800D2CA4[i];
         }
-        pSlot = &g_BattleCommandQueue->slots[arg0];
-        if (g_BattleSlotFlag8000Mask & BattleSlotBitMask(pSlot->targetSlot)) {
+        if (g_BattleSlotFlag8000Mask & BattleSlotBitMask(g_BattleCommandQueue->slots[arg0].targetSlot)) {
             g_BattleSlotRegs[slot].byteRegs[0xE] = 1;
         } else {
             g_BattleSlotRegs[slot].byteRegs[0xE] = 0;

@@ -55,8 +55,7 @@ segments:
     subsegments:
       - [0x0, rodata]
       - [0x4, .rodata, main/misc2]
-      - [0x18, rodata]
-      - [0x48, .rodata, main/misc4]
+      - [0x18, .rodata, main/misc4]
       - [0x8C, .rodata, main/misc5]
       - [0x14C, .rodata, main/misc10]
       - [0x38C, .rodata, main/misc11]
