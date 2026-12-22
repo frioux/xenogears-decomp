@@ -45,17 +45,11 @@ typedef s32 (*ArchiveCompareFn)(u8* pA, u8* pB);
    swallowed it the body did not compile and every percentage measured for it
    came from a stale object. Do not re-hunt this one as a hand job.
  */
-// ROUND 582 re-measured (un-parked, live, whole first diff read): 99.94 / 316 bytes /
-//   79 insns = retail exactly, one differing line, bnez v0,+0x74 (retail, the
-//   loop-head hazard nop) vs +0x78 (ours, the mult). lever.py names this:
-//   c-a-loop-label-lands-after - maspsx emits the mflo follower and its nop as one
-//   unit and appends the loop label afterwards, so the label always lands after the
-//   nop; no cc1 line order can swap them (re-read in 542). Preset and loop shapes
-//   were screened in 563; permuter floor is base=1 (its score counts exactly this
-//   one line) so no run was spent this round. The fix is a maspsx lane change
-//   (collect a following label before appending the hazard nop in
-//   _handle_mflo_mfhi next_next-is-mult branch), proven isolated in 563: one
-//   occurrence in the retail tree, one among 261 cc1 outputs. Do not re-brief.
+// PARKED 99.94 (316 bytes, retail's size and instruction stream). One line differs: the inner
+// loop's back edge. Retail: mflo t0 / addu s1,t0,s6 / LABEL / nop / mult. Ours: the label lands
+// after the hazard nop (bnez +0x78 vs +0x74), because maspsx emits the mflo follower and its nop as
+// one unit and appends the label afterwards. Needs a maspsx change (collect a following label
+// before appending the nop in _handle_mflo_mfhi), not a C change.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
 #else
@@ -88,17 +82,9 @@ void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) 
 
 
 
-extern volatile u32 D_80050618[3];
 
-// PARKED 96.00 (round 769 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE residual is the symbol-address base register - retail lui/addiu $t0 then sw $a0,0($t0), ours the same three instructions through $v0. Residual NAMED construct: the address pseudo of a lone volatile-array store, local-alloc's first free register ($2) vs retail's $8. twin_for: no twin. m2c_draft: same one-store body, so the C is not the question. Tried (this round and earlier): twelve cc1_probe spellings (*A, value through a local, struct-typed __asm__ alias, pointer local over the array, p[0], mem_addr cast, volatile scalar extern, struct/offset forms), a 45-cell compiler x -O1/-O2/-O3 x -G0/-G4/-G8 sweep (all PROBE high=$2 low=$2), and a register-pressure probe that moves the address down to $v1 and never to $8. lever.py a-call-free-single-block-temp-in-t0-is-a-compiler-trait carries the proof; the unit's NEXT glabel func_800379C8 is a bare 'j FontPrintf' thunk no gcc 2.x emits, so this module tail is not our cc1's output. Compiler/hand-written-asm ceiling - closed, do not re-brief.
-#ifndef NON_MATCHING
+// Hand-written assembly: the address of the stored word is built in $t0.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
-#else
-void func_800379B4(u32 value) {
-    *D_80050618 = value;
-}
-#endif
-
 
 
 

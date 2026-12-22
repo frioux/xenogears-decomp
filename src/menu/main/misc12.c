@@ -730,42 +730,40 @@ void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode) {
     }
 }
 
-// Parked: 99.61%, 612 bytes = retail's size. One instruction: the trailing call passes mode as 'move a1,s1' where retail has 'andi a1,s1,0xFF' (the six in-loop calls do mask). No change: any integer type for mode, ternary / if / mode++, do-while(0) or switch wrappers around the call, a dead label-making if, an explicit '& 0xFF'; a one-iteration loop around it adds a counter.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E8F60);
-#else
 void func_801E8F60(u8 arg0, u8 arg1) {
-    s32 mode;
     s32 i;
 
-    mode = arg1 ? 3 : 2;
-    for (i = 0; i < 4; i++) {
-        MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderCorners[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+    if (arg1) {
+        arg1 = 3;
+    } else {
+        arg1 = 2;
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderTop[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysWindowBorderCorners[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderBottom[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysWindowBorderTop[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderLeft[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysWindowBorderBottom[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
     for (i = 0; i < 4; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysWindowBorderRight[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysWindowBorderLeft[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
+    }
+    for (i = 0; i < 4; i++) {
+        MenuSetPrimShadingMode(
+            &g_Menu->windows[arg0]->polysWindowBorderRight[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
     for (i = 0; i < 2; i++) {
         MenuSetPrimShadingMode(
-            &g_Menu->windows[arg0]->polysScrollBarEnds[i * 2 + g_Menu->windows[arg0]->renderContext], mode);
+            &g_Menu->windows[arg0]->polysScrollBarEnds[i * 2 + g_Menu->windows[arg0]->renderContext], arg1);
     }
-    MenuSetPrimShadingMode(&g_Menu->windows[arg0]->polysScrollBarEmpty[g_Menu->windows[arg0]->renderContext], mode);
+    MenuSetPrimShadingMode(&g_Menu->windows[arg0]->polysScrollBarEmpty[g_Menu->windows[arg0]->renderContext], arg1);
 }
-#endif
 void MenuSetPolySemiTransGrey(P_TAG* pTag) {
     SetSemiTrans(pTag, 1);
     SetShadeTex(pTag, 0);
@@ -818,14 +816,11 @@ void MenuReadPcFile(char* pName, char* pBuffer, int len) {
     PCclose(fd);
 }
 
-// Parked: 98.39%, 768 bytes vs retail 772. Retail's success block keeps 'result = 0' (move s0,zero) although it returns in the same block; cse folds it here ('move v0,zero' at the jump). No change: narrow or unsigned result/return types, a dead if in the success block, goto to the common return (96.81). Also two argument-order swaps (move a1,zero before the CdStatus la; move a3,zero before the g_ArchiveTable load).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E93A0);
-#else
 s32 func_801E93A0(s32 disc) {
     MenuSectorHeader header;
     CdlLOC pos;
     u_char* pStat;
+    u_char* pPoll;
     s32 result;
     s32 ret;
 
@@ -846,18 +841,19 @@ s32 func_801E93A0(s32 disc) {
     }
     CdIntToPos(0, &pos);
     pStat = g_MenuCdStatusTable;
+    pPoll = pStat;
     do {
         Vsync(3);
-        CdControlB(1, 0, pStat);
-    } while ((*pStat & 0x10) == 0);
+        CdControlB(1, 0, pPoll);
+    } while ((*pPoll & 0x10) == 0);
     do {
         Vsync(3);
-        CdControlB(1, 0, pStat);
-    } while ((*pStat & 0x10) != 0);
+        CdControlB(1, 0, pPoll);
+    } while ((*pPoll & 0x10) != 0);
     do {
         Vsync(3);
-        ret = CdControlB(1, 0, pStat);
-    } while (((*pStat & 2) == 0) || (ret == 0));
+        ret = CdControlB(1, 0, pPoll);
+    } while (((*pPoll & 2) == 0) || (ret == 0));
     for (;;) {
         Vsync(3);
         if (CdControlB(0x13, 0, &g_MenuCdStatus) == 0) {
@@ -881,19 +877,18 @@ s32 func_801E93A0(s32 disc) {
     Vsync(3);
     ArchiveReadFileFromCdSector(0x17, &header, 0x10, 0, 0);
     ArchiveCdDataSync(0);
-    result = 2;
     if (header.tag == 0x4E45585F) {
-        result = 3;
         if (((u8*)&header)[3] == disc + 0x30) {
-            result = 0;
             ArchiveReadFileFromCdSector(0x18, (void*)g_ArchiveTable, 0x8000, 0, 0);
+            result = 0;
             ArchiveCdDataSync(0);
             ArchiveReadFileFromCdSector(0x28, (void*)g_ArchiveHeader, 0x7A, 0, 0);
             ArchiveCdDataSync(0);
-            return result;
+        } else {
+            result = 3;
         }
+    } else {
+        result = 2;
     }
     return result;
 }
-#endif
-

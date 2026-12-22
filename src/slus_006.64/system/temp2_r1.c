@@ -35,33 +35,9 @@ typedef struct {
     u16 value;
 } Temp2HalfArg;
 
-// PARKED 98.85% / 812 bytes / 203 insns against retail's 808 / 202 (round 681; round 660 was
-// 98.46). Unit preset XenoGraphicsLibrary = gcc-2.6.0-psx -O2 -G8, --expand-div.
-// THE RESIDUAL IS ONE reload DECISION, the `lhu` of `width`: retail reads its own
-// `sw a0,0x70(sp)` spill back with a HImode load, i.e. reload's alter_subreg fold of an
-// HImode subreg of a SPILLED SImode pseudo, which 2.6.0 does not do (levers.md records the
-// same wall twice: a-word-store-read-as-a-halfword..., a-byte-store-of-a-spilled-parameter...).
-// Ours is `lw v1,0x70(sp)` plus a load-delay `nop`: that nop is the +1 insn and the +4 bytes.
-// The narrow read IS reachable - a 2-byte aggregate param or a `u16 width16` local both give
-// the `lhu` - but both change the entry store from retail's `sw a0,0x70(sp)` to `sh` (the
-// aggregate also costs an `sra a0,a0,0x10`, 204 insns), so no spelling has produced `sw` + `lhu`
-// together. The same body under gcc-2.7.2-psx does produce the lhu pair (frame 0xA0, 202 insns)
-// but then spells the three pVec->vx/vy/vz loads `lw` where retail narrows them (99.01%), so
-// neither compiler matches; do not re-screen 2.7.2-cdk (91.17), 2.6.0 -G0 or 2.6.0 -O3 (98.46).
-// MEASURED DEAD, do not repeat: the 0x336-first statement order 97.13 / 812 and its aggregate
-// form 96.61 - the width reload still lands immediately before its store, so the delay slot
-// stays a nop; %256-first (M,W,H,A) 95.20 / 808 - the slot IS filled and the count is retail's,
-// but height moves to s3 and the whole hand-out shifts; W,A,H,M 97.76; H,A,W,M 97.12;
-// `(u16)width` cast byte-identical; unk334 as u16 byte-identical; `u16 width` parameter 88.21 /
-// frame 0xC0; `*(u16 *)&width` gives the lhu but re-lays the frame to 0x98; `u16 width16` local
-// assigned first 98.16 / 812 / 203 (`sh` at the spill, nop stays); `Temp2HalfArg width` 97.54 /
-// 816 / 204; volatile arg7 84.67; an s32 offset local around the 0x330 ternary 88.99.
-// FIXED IN ROUND 681: the FT4 loop counter now takes retail's s3 - all four loops share one
-// index variable (`i`); with a separate `j` for the later loops the allocator gave `i` s1.
-// What is left besides the width load: retail's `move v0,s0` that starts height % 256 sits two
-// slots earlier (before the width load), a scheduler placement no statement order reached.
-// Permuter: a 4-minute run on the older 88.99 body found only an unshippable volatile edit;
-// none on this body (it is below the 99% bar).
+// PARKED 99.01 (808 bytes, retail's size). Residual: 'move v0,s0' (start of height % 256) is
+// emitted after the two sh stores; retail has it before the lhu of width. Ruled out: store order,
+// do-while ranges, pointer and value copies, a permuter run.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_8002709C);
 #else

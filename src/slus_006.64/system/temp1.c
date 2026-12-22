@@ -474,14 +474,6 @@ extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
 extern SpriteData* D_800C3E1C;
 
-// Retail's size (716 bytes). Only residual: retail compares the unkA8_0 bit in $v0 against 1 in $v1.
-// Probe that matches: `isSet = unkA8_0; do {} while (0); speed = 1; if (isSet == speed)`.
-// Without the empty loop that spelling is 98.88% (`li v1,1` and `andi v0,v0,1` swap places).
-// Lead: something ends a block between the bit read and the constant, e.g. a macro or inline test.
-// Ruled out: switch, u8 isSet, reading the bit into `speed` or `value`, setting speed before the read.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
-#else
 void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
     SpriteDataI1* pSpriteBase;
@@ -555,12 +547,12 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
         }
     }
     pSpriteData->stackIndex = 0x10;
-    pSpriteData->field_0x30 = 0;
     ((SpriteBitsView*)pSpriteData)->unkA8_1 = 0;
     pSpriteData->animScriptWaitTimer = 1;
     ((SpriteBitsView*)pSpriteData)->unkA8_22 = 0;
     ((SpriteBitsView*)pSpriteData)->unkA8_28 = 2;
     ((SpriteBitsView*)pSpriteData)->unkA8_11 = 0x3F;
+    pSpriteData->field_0x30 = 0;
     if (pSpriteData->field_0x7C != NULL) {
         if (((SpriteBitsView*)pSpriteData)->unkA8_0 == 1) {
             pOpaque = pSpriteData->field_0x7C;
@@ -570,7 +562,7 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
         }
     }
 }
-#endif
+
 void func_80023804(SpriteData* pSpriteData) {
     SpriteBitsView* pBits = (SpriteBitsView*)pSpriteData;
     u32* pFlagsA8;
@@ -981,14 +973,10 @@ extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
 
-// PARK 90.19% (400 bytes / 100 insns; retail 420 / 105). The arm type is a bitfield
-// (SpriteBitsView) stored through `newType`. Residual: retail copies the parameter to a2
-// at entry (`addu a2,a0`) and passes it to the four func_800BC158 calls with
-// `addu a0,a2`, while the two address computations and the case-7 call keep using a0;
-// ours leaves it in a0, so the arms have no copy and the mask/flags registers shift
-// (a1/v0 retail, v1 ours). An `AnimTask* pOwner` copy for the four calls gets the
-// registers the other way round (copy in a0, parameter in a1; 88.08%), with or without
-// the case-7 call using it, and in any declaration order.
+// PARKED 92.33 (400 bytes, retail 420). Residual: retail copies the parameter to a2 at entry and
+// passes it to the four func_800BC158 calls while the address computations keep a0; ours keeps a0
+// throughout. An AnimTask* owner copy (any position or type) gets the registers the wrong way
+// round.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80024730);
 #else
@@ -1018,10 +1006,10 @@ void func_80024730(AnimTask* pAnimTask) {
         pSpriteData->position.z = g_BattleAnimPositionGroupA.z;
         break;
     case 13:
-        pSpriteData->curSpriteFrame = 1;
         newType = (((SpriteBitsView*)pSpriteData)->animType - 2) & 0xF;
-        ((SpriteBitsView*)pSpriteData)->animType = newType;
         animType = newType;
+        pSpriteData->curSpriteFrame = 1;
+        ((SpriteBitsView*)pSpriteData)->animType = newType;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
         pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
@@ -1059,4 +1047,3 @@ void func_80024730(AnimTask* pAnimTask) {
     SpriteSetTaskHandler(pTask, animType);
 }
 #endif
-

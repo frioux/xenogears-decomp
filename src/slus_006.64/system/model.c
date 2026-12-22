@@ -925,14 +925,6 @@ void ModelLoadTextureBlock(ModelTextureBlock* pBlock) {
 
 // Uploads every image of a model's texture list to VRAM. Images of the two
 // relocatable kinds are placed according to their mode.
-// Retail's size. Only residual: our scheduler moves the loop's `i++` into the multiply latency
-// (between `mult` and `mflo`); retail leaves it after. Probe that matches:
-// `do { p += rect.w * rect.h * 2; } while (0);`. Lead: the advance ends a block of its own, e.g. a
-// macro or inline "skip the image". Ruled out: static inline helper, size local, u16 pointer
-// arithmetic, while loop, i++ moved in the body.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8002DDE4);
-#else
 int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY) {
     RECT rect;
     u8* p;
@@ -979,17 +971,19 @@ int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s
                     break;
             }
         }
-        p += 8;
-        rect.w = *(u16*)p;
-        p += 2;
-        rect.h = *(u16*)p;
-        p += 2;
-        LoadImage(&rect, (u_long*)p);
-        p += rect.w * rect.h * 2;
+        // Loads the image block and steps over it.
+        do {
+            p += 8;
+            rect.w = *(u16*)p;
+            p += 2;
+            rect.h = *(u16*)p;
+            p += 2;
+            LoadImage(&rect, (u_long*)p);
+            p += rect.w * rect.h * 2;
+        } while (0);
     }
     return 0;
 }
-#endif
 
 void* ModelGetHeapStart(void) {
     return &D_8006FAF0;
@@ -1484,20 +1478,9 @@ int func_8003101C(ModelPart* pModelPart, s32 testFlags) {
     return 1;
 }
 
-// The 21 functions from here to func_80031870 are the same handwritten packet
-// builder with a different command code: both constants are materialised with
-// `li $at`, and gcc never allocates $at for a value temp, so no C reproduces it.
-/* Best C match, 72.78%: differs only in $at/$t0 vs $v0/$v1. */
-#ifndef NON_MATCHING
+// The 21 functions from here to func_80031870 are the same hand-written packet
+// builder with a different command code: both constants are loaded through $at.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315A0);
-#else
-void func_800315A0(u32* pLink, u32 addr) {
-    u32 link = *pLink;
-    *pLink = addr & 0xFFFFFF;
-    *(u32*)(addr & 0xFFFFFF) = link | 0x4000000;
-}
-#endif
-
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315C4);
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315E8);
