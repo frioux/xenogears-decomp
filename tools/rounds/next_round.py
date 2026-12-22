@@ -271,6 +271,9 @@ def probed(items):
     insns = {(it["unit"], it["name"]): len(it["s"]) for it in items if not it["stub"]}
     out = []
     for (unit, name), kinds in sorted(probes.load().items()):
+        kinds = [k for k in kinds if k != "reconstructed-register"]  # accepted, not debt
+        if not kinds:
+            continue
         if (unit, name) not in insns:  # not in asm/ under this unit: nothing to diff against
             continue
         binary, _, rest = unit.partition("/")
