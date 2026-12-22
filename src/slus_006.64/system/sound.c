@@ -2629,14 +2629,6 @@ void SoundInitializeAudioManager(AudioManager* manager) {
     manager->tickAccumulator = 0x00010000;
 }
 
-// PARKED: same size, one store out of place: retail keeps sh zero (rampFlags) up at the head of the
-// init block, here sched1 sinks it to the next zero stores. Ruled out: all 720 orders of the first
-// six statements, any one statement of the block moved anywhere in it, header fields through a struct or plain pointer, u8 i, loop forms, chained IP
-// stores. A do { } while (0) around the flag stores moves the difference to the li of 0x10 and is a
-// probe.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
-#else
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
     SoundSeqHeader* pSeq;
@@ -2678,14 +2670,11 @@ void func_8003B424(AudioManager* pManager) {
                 pElement->active_flag |= 4;
             }
             pElement->status_flags = 0x170;
+            pElement->rampFlags = 0;
             pElement->soundId = pSeq->unk10;
             pElement->requestFlags = 0x10;
             pElement->elementIndex = i;
             ip = (u32)pSeq + *pScriptOffset;
-            pElement->rampFlags = 0;
-            pElement->octave = 0x3C;
-            pElement->gateRatio = 0xF;
-            pElement->loopIndex = 0xFFFF;
             pElement->savedScriptIP = NULL;
             pElement->unk_0x1C = 0;
             pElement->loopCount = 0;
@@ -2694,6 +2683,9 @@ void func_8003B424(AudioManager* pManager) {
             pElement->durationBias = 0;
             pElement->detune = 0;
             pElement->currentNote = 0;
+            pElement->octave = 0x3C;
+            pElement->gateRatio = 0xF;
+            pElement->loopIndex = 0xFFFF;
             pElement->volume = 0x6000;
             pElement->elementVolume = 0x7F000000;
             pElement->pan = 0x4000;
@@ -2732,7 +2724,6 @@ void func_8003B424(AudioManager* pManager) {
 
     pManager->activeElementMask = aliveBits;
 }
-#endif
 
 void SoundStartEffectElements(s16 element, s32 soundId, u16 volume, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
