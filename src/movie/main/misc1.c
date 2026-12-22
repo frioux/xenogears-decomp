@@ -1468,7 +1468,429 @@ void MovieUpdateGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, 
     pPoly0->tag = (pPoly0->tag & 0xFF000000) | ((u32)pPoly1 & 0xFFFFFF);
 }
 
+extern u_char D_8004FE44[];
+extern u_char D_8004FE45;
+extern u_char D_8004FE46;
+extern u_char D_8004FE47;
+extern s16 D_8005A4B8;
+extern u16 D_80062514;
+extern s32 D_801E89D4;
+extern s32 D_80077398;
+extern s32 D_800773A0;
+extern s32 D_800773A4;
+extern s32 D_800773A8;
+extern s32 D_8007743C;
+extern s32 D_80077440;
+extern s32 D_80077444;
+extern s32 D_80077450;
+extern s32 g_MovieStreamFileIndex;
+extern s32 g_MovieTotalFrames;
+extern s32 g_MovieLoopPlayback;
+extern s32 g_MovieStreamArchiveSection;
+extern s32 g_MovieStreamRgb24;
+extern s32 g_MoviePadToggleFlag;
+extern void ChangeGameState(s32 state);
+extern void MainLoop(s32 errorCode);
+extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
+extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
+extern void* FontLoadFont(s32, s32, s32, s32, s32, u32, s32, s32, s32, s32, void*);
+extern void SetDispMask(int mask);
+extern void GameCheckAndHandleSoftReset(void);
+extern void func_801D3538(int, int, int, int, int, int, int);
+extern void func_801D43B0(void);
+extern s32 MovieStartStreamWithMode(u8 mode);
+extern void MovieResetPlaybackAndClearScreen(void);
+extern void MovieDebugSectorViewer(void);
+extern s32 MovieCheckStreamFileHeader(void);
+extern s32 func_80074BA4(s32 nFrame);
+extern void func_80075D8C(void);
+extern s32 MovieUpdatePadCursor(s32 arg0, s32 arg1, s32* pOut);
+
+#define MOVIE_FRAME_MAX 0x1FFF
+#define MOVIE_FILE_COUNT 0x40
+#define MOVIE_CHANNEL_COUNT 8
+#define MOVIE_SECTION_COUNT 3
+#define MOVIE_PAD_ACTION_SELECT 2
+
+// The items of the movie player's debug menu, in the order they are listed.
+#define MOVIE_MENU_TYPE 0
+#define MOVIE_MENU_NUMBER 1
+#define MOVIE_MENU_START_FRAME 2
+#define MOVIE_MENU_END_FRAME 3
+#define MOVIE_MENU_CHANNEL 4
+#define MOVIE_MENU_SCREEN_MODE 5
+#define MOVIE_MENU_SCREEN_DRAW 6
+#define MOVIE_MENU_REWIND 7
+#define MOVIE_MENU_START 8
+#define MOVIE_MENU_MONITOR 9
+#define MOVIE_MENU_CD_CHECK 10
+#define MOVIE_MENU_FAT_CHECK 11
+#define MOVIE_MENU_DISC_CHANGE 12
+#define MOVIE_MENU_EXIT 13
+#define MOVIE_MENU_ITEM_COUNT 14
+
+// The movie overlay's entry point: plays the movie the main executable asked
+// for, or runs the movie debug menu.
+// 99.17% under gcc 2.6.0 -G0, retail's exact 4032 bytes (1008 insns), same instructions.
+// Residual: one scheduling slot. In the initialisation block retail loads the constant
+// 1 (li v1,1) after the SetDefDrawEnv arguments (li a3,0x140) and before the
+// D_80077450 store; ours loads it just after li s0,0xF0, before lui s1.
+// Tried: literal 1s / chained assignment (99.08), the assignment moved between the
+// stores (99.17), a user pointer for the draw buffers (99.13), do-while barriers,
+// permuter 8 min (no gain). Holding the 1 in frame is what gives 99.17.
+// Needs movie/main/misc1 on -G0 for its string literals.
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_800737EC);
+#else
+void func_800737EC(void) {
+    char name[8] = "trouble";
+    MovieDrawBuffer* pNext;
+    void* pTop;
+    void* pReserved;
+    s32 action;
+    s32 direction;
+    s32 step;
+    s32 cursor;
+    s32 frame;
+    s32 i;
+
+    HeapChangeCurrentUser(4, 0);
+    ArchiveSetIndex(0x18, 0);
+    SoundSetCdVolumeWithFade(0, 0);
+    DrawSync(0);
+    Vsync(0);
+    SetDispMask(0);
+    pTop = HeapAlloc(4, 1);
+    pReserved = HeapAlloc(((u32)pTop & 0xFFFFFF) + 0xFFE2CFF8, 1);
+    HeapFree(pTop);
+    ArchiveReadFileToBuffer(1, pReserved, 0, 0);
+    ArchiveCdDataSync(0);
+    func_801D3538(0x140, 0x100, 0x80, 0x10, 0x20, 0x800, 3);
+    D_80077450 = ArchiveGetDebugTable();
+    D_800773A0 = -1;
+    g_MovieTotalFrames = 0xC80;
+    g_MovieHeapDebugEnabled = 0;
+    g_MoviePadToggleFlag = 0;
+    frame = 1;
+    g_MovieStreamRgb24 = frame;
+    g_MovieStreamArchiveSection = frame;
+    g_MovieStreamFileIndex = 0;
+    D_800773A4 = frame;
+    D_80077398 = frame;
+    D_80077444 = 2;
+    D_8007743C = 0;
+    D_800773A8 = 0;
+    g_MovieLoopPlayback = 0;
+    SetDefDrawEnv(&g_MovieDebugDrawBuffers[0].drawEnv, 0, 0, 0x140, 0xF0);
+    SetDefDispEnv(&g_MovieDebugDrawBuffers[0].dispEnv, 0, 0xF0, 0x140, 0xF0);
+    SetDefDrawEnv(&g_MovieDebugDrawBuffers[1].drawEnv, 0, 0xF0, 0x140, 0xF0);
+    SetDefDispEnv(&g_MovieDebugDrawBuffers[1].dispEnv, 0, 0, 0x140, 0xF0);
+    g_MovieDebugDrawBuffers[0].drawEnv.dtd = 1;
+    g_MovieDebugDrawBuffers[0].drawEnv.isbg = 1;
+    g_MovieDebugDrawBuffers[1].drawEnv.dtd = 1;
+    g_MovieDebugDrawBuffers[1].drawEnv.isbg = 1;
+    setRGB0(&g_MovieDebugDrawBuffers[0].drawEnv, 0, 0, 0);
+    g_MovieDebugDrawBuffers[0].dispEnv.isinter = 0;
+    setRGB0(&g_MovieDebugDrawBuffers[1].drawEnv, 0, 0, 0);
+    g_MovieDebugDrawBuffers[1].dispEnv.isinter = 0;
+    g_MovieDebugDrawBuffers[0].dispEnv.screen.x = 0;
+    g_MovieDebugDrawBuffers[0].dispEnv.screen.y = 0xA;
+    g_MovieDebugDrawBuffers[0].dispEnv.screen.w = 0x100;
+    g_MovieDebugDrawBuffers[0].dispEnv.screen.h = 0xD8;
+    g_MovieDebugDrawBuffers[1].dispEnv.screen.x = 0;
+    g_MovieDebugDrawBuffers[1].dispEnv.screen.y = 0xA;
+    g_MovieDebugDrawBuffers[1].dispEnv.screen.w = 0x100;
+    g_MovieDebugDrawBuffers[1].dispEnv.screen.h = 0xD8;
+    g_MovieDebugDrawBuffer = &g_MovieDebugDrawBuffers[0];
+    g_MovieDebugBufferParity = 0;
+    PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
+    PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
+    if (D_80077450 != 0) {
+        Vsync(2);
+        g_MoviePadButtons = ControllerGetButtonState(0);
+    } else {
+        g_MoviePadButtons = 0;
+    }
+
+    if (D_8004FE44[0] != 0xFF && (g_MoviePadButtons & 0x100) == 0) {
+        D_80077440 = 0;
+        D_80077398 = 1;
+        D_800773A4 = 1;
+        g_MovieStreamArchiveSection = D_8004FE44[0] & 0x7F;
+        g_MovieStreamFileIndex = D_8004FE45;
+        if (D_8004FE44[0] & 0x80) {
+            g_MovieTotalFrames = D_80062514;
+        } else {
+            g_MovieTotalFrames = 0xE9;
+        }
+        MovieStartStreamWithMode(D_8004FE47);
+        func_801D43B0();
+        HeapFree(pReserved);
+        ChangeGameState(D_8004FE46);
+        MainLoop(0);
+    }
+
+    MovieInitDarkPoly(&g_MovieDebugDrawBuffers[0].polyG4[0], &g_MovieDebugDrawBuffers[1].polyG4[0], 0, 0, 0, 0);
+    MovieInitGlowPoly(&g_MovieDebugDrawBuffers[0].polyG4[1], &g_MovieDebugDrawBuffers[1].polyG4[1], 0, 0, 0, 0);
+    FontLoadFont(0x10, 0x10, 0x280, 0xF0, 0x400, 0, 0x280, 0, 0x280, 0x100, NULL);
+    D_80077440 = 1;
+    SetDispMask(1);
+
+    while (1) {
+        pNext = &g_MovieDebugDrawBuffers[0];
+        if (g_MovieDebugDrawBuffer == pNext) {
+            pNext = &g_MovieDebugDrawBuffers[1];
+        }
+        g_MovieDebugDrawBuffer = pNext;
+        g_MovieDebugBufferParity = 1 - g_MovieDebugBufferParity;
+        ClearOTagR(pNext->ot, 0x20);
+        if (D_80077450 == 0) {
+            FontPrintf("  [ MOVIE CD-ROM MODE1 DISK %1d ]  \n\n", ArchiveGetDiscNumber());
+        } else if (D_80077450 == -1) {
+            FontPrintf("  [ MOVIE CD-ROM MODE2 DISK %1d ]  \n\n", ArchiveGetDiscNumber());
+        } else {
+            FontPrintf("  [ MOVIE PC HDD MODE  DISK %1d ]  \n\n", ArchiveGetDiscNumber());
+        }
+        FontPrintf("    ERROR %2d Sect %2d:%2d FM%3d\n", g_ArchiveReadRetryCount, g_ArchiveCdHaltCompleteCount,
+                   g_ArchiveCdHaltErrorCount, D_8005A4B8);
+        FontPrintf("    LesMem%2d NoMem%2d Skp%3d\n", D_8005A49C, g_ArchiveCdReadRetryExhaustedCount, D_801E89D4,
+                   D_80062514);
+        step = 1;
+        direction = MovieUpdatePadCursor(0, MOVIE_MENU_ITEM_COUNT - 1, &action);
+        if (g_MoviePadButtons & 0x10) {
+            step = 0x20;
+        }
+        if (g_MoviePadButtons & 0x80) {
+            step <<= 7;
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_TYPE && direction != 0) {
+            g_MovieStreamArchiveSection += direction;
+            if (g_MovieStreamArchiveSection < 0) {
+                g_MovieStreamArchiveSection = MOVIE_SECTION_COUNT - 1;
+            }
+            if (g_MovieStreamArchiveSection >= MOVIE_SECTION_COUNT) {
+                g_MovieStreamArchiveSection = 0;
+            }
+            D_800773A4 = 1;
+            D_800773A8 = 0;
+            D_8007743C = 0;
+            D_80077444 = 2;
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_NUMBER && direction != 0) {
+            g_MovieStreamFileIndex += direction;
+            if (g_MovieStreamFileIndex < 0) {
+                g_MovieStreamFileIndex = MOVIE_FILE_COUNT - 1;
+            }
+            if (g_MovieStreamFileIndex >= MOVIE_FILE_COUNT) {
+                g_MovieStreamFileIndex = 0;
+            }
+            D_800773A4 = 1;
+            D_800773A8 = 0;
+            D_8007743C = 0;
+            D_80077444 = 2;
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_START_FRAME && direction != 0) {
+            D_800773A4 += direction * step;
+            if (D_800773A4 <= 0) {
+                D_800773A4 = 1;
+            }
+            if (D_800773A4 > MOVIE_FRAME_MAX) {
+                D_800773A4 = MOVIE_FRAME_MAX;
+            }
+            if (D_800773A4 > g_MovieTotalFrames) {
+                D_800773A4 = g_MovieTotalFrames;
+            }
+            D_80077444 = 1;
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_START_FRAME && action == MOVIE_PAD_ACTION_SELECT && D_80077444 == 1) {
+            D_800773A8 = func_80074BA4(D_800773A4);
+            if (D_800773A4 >= g_MovieTotalFrames) {
+                g_MovieTotalFrames = D_800773A4;
+                D_8007743C = 0;
+            }
+            D_80077444 = 2;
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_END_FRAME && direction != 0) {
+            g_MovieTotalFrames += direction * step;
+            if (g_MovieTotalFrames <= 0) {
+                g_MovieTotalFrames = 1;
+            }
+            if (g_MovieTotalFrames > MOVIE_FRAME_MAX) {
+                g_MovieTotalFrames = MOVIE_FRAME_MAX;
+            }
+            if (g_MovieTotalFrames < D_800773A4) {
+                g_MovieTotalFrames = D_800773A4;
+            }
+            D_8007743C = 0;
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_END_FRAME && action == MOVIE_PAD_ACTION_SELECT && D_8007743C == 0) {
+            frame = MovieCheckStreamFileHeader();
+            if (frame >= 0) {
+                g_MovieTotalFrames = frame;
+                D_8007743C = 1;
+                if (D_800773A4 >= frame) {
+                    D_800773A4 = frame;
+                    D_80077444 = 1;
+                }
+            } else {
+                D_8007743C = 2;
+            }
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_CHANNEL && direction != 0) {
+            D_80077398 += direction;
+            if (D_80077398 < 0) {
+                D_80077398 = MOVIE_CHANNEL_COUNT - 1;
+            }
+            if (D_80077398 >= MOVIE_CHANNEL_COUNT) {
+                D_80077398 = 0;
+            }
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_SCREEN_MODE && direction != 0) {
+            g_MovieStreamRgb24 = 1 - g_MovieStreamRgb24;
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_SCREEN_DRAW) {
+            if (direction != 0) {
+                D_800773A0 = (direction * step + D_800773A0) & 0xFF;
+            }
+            if (action == MOVIE_PAD_ACTION_SELECT) {
+                D_800773A0 = -1;
+            }
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_REWIND && direction != 0) {
+            g_MovieLoopPlayback = 1 - g_MovieLoopPlayback;
+        }
+
+        for (i = 0; i < MOVIE_MENU_ITEM_COUNT; i++) {
+            if (g_MovieCursorIndex == i) {
+                FontPrintf("  >");
+            } else {
+                FontPrintf("   ");
+            }
+            switch (i) {
+            case MOVIE_MENU_TYPE:
+                FontPrintf(" MOVIE TYPE   ");
+                if (g_MovieStreamArchiveSection == 0) {
+                    FontPrintf("PICTURE ONLY\n");
+                } else if (g_MovieStreamArchiveSection == 1) {
+                    FontPrintf("PICTURE+ADPCM\n");
+                } else if (g_MovieStreamArchiveSection == 2) {
+                    FontPrintf("ADPCM ONLY\n");
+                }
+                break;
+            case MOVIE_MENU_NUMBER:
+                FontPrintf(" MOVIE NUMBER %4d\n\n", g_MovieStreamFileIndex);
+                break;
+            case MOVIE_MENU_START_FRAME:
+                FontPrintf(" START FRAME  %4d ", D_800773A4);
+                if (D_80077444 == 1) {
+                    FontPrintf("SET");
+                }
+                if (D_80077444 == 2) {
+                    if (D_800773A8 < 0) {
+                        FontPrintf("EOF");
+                    } else {
+                        FontPrintf("+%4dSECT", D_800773A8);
+                    }
+                }
+                FontPrintf("\n");
+                break;
+            case MOVIE_MENU_END_FRAME:
+                FontPrintf(" END   FRAME  %4d ", g_MovieTotalFrames);
+                if (D_8007743C == 0) {
+                    FontPrintf("SET");
+                }
+                if (D_8007743C == 2) {
+                    FontPrintf("???");
+                }
+                FontPrintf("\n");
+                break;
+            case MOVIE_MENU_CHANNEL:
+                FontPrintf(" MOVIE CHANNEL %3d\n", D_80077398);
+                break;
+            case MOVIE_MENU_SCREEN_MODE:
+                FontPrintf(" SCREEN MODE  ");
+                FontPrintf(g_MovieStreamRgb24 ? "24 BIT COLOR" : "16 BIT COLOR");
+                FontPrintf("\n");
+                break;
+            case MOVIE_MENU_SCREEN_DRAW:
+                FontPrintf(" SCREEN DRAW  ");
+                if (D_800773A0 < 0) {
+                    FontPrintf("ALL");
+                } else {
+                    FontPrintf("%3d", D_800773A0);
+                }
+                FontPrintf("\n");
+                break;
+            case MOVIE_MENU_REWIND:
+                FontPrintf(" REWIND       ");
+                FontPrintf(g_MovieLoopPlayback ? "ON" : "OFF");
+                FontPrintf("\n\n");
+                break;
+            case MOVIE_MENU_START:
+                FontPrintf(" MOVIE START.\n\n");
+                break;
+            case MOVIE_MENU_MONITOR:
+                FontPrintf(" CD-ROM MONITOR.\n\n");
+                break;
+            case MOVIE_MENU_CD_CHECK:
+                FontPrintf(" CD-ROM CHECK.\n");
+                break;
+            case MOVIE_MENU_FAT_CHECK:
+                FontPrintf(" FAT CHECK.\n\n");
+                break;
+            case MOVIE_MENU_DISC_CHANGE:
+                FontPrintf(" [DISC CHANGE.]\n");
+                break;
+            case MOVIE_MENU_EXIT:
+                FontPrintf(" [RETURN TO KERNEL.]\n");
+                break;
+            }
+        }
+        if (g_MovieHeapDebugEnabled > 0) {
+            HeapDebugDump(1, 0, 6, 0x808D);
+        }
+        FontDrawLetters(g_MovieDebugDrawBuffer->ot);
+        func_80072F98((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 0x14, 0xC, 0x11C,
+                      0xC6);
+        MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 0x13, 0xB, 0x11E,
+                            0xC8);
+        DrawSync(0);
+        Vsync(0);
+        PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
+        PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
+        DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
+        cursor = g_MovieCursorIndex;
+        if ((cursor == MOVIE_MENU_TYPE || cursor == MOVIE_MENU_NUMBER || cursor == MOVIE_MENU_CHANNEL ||
+             cursor == MOVIE_MENU_SCREEN_MODE || cursor == MOVIE_MENU_REWIND || cursor == MOVIE_MENU_START) &&
+            action == MOVIE_PAD_ACTION_SELECT) {
+            D_8005A49C = 0;
+            g_ArchiveCdReadRetryExhaustedCount = 0;
+            g_ArchiveCdHaltCompleteCount = 0;
+            g_ArchiveCdHaltErrorCount = 0;
+            MovieResetPlaybackAndClearScreen();
+            g_MoviePadButtons = -1;
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_MONITOR && action == MOVIE_PAD_ACTION_SELECT) {
+            MovieDebugSectorViewer();
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_CD_CHECK && action == MOVIE_PAD_ACTION_SELECT) {
+            MovieRunDebugScreen();
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_FAT_CHECK && action == MOVIE_PAD_ACTION_SELECT) {
+            func_80075D8C();
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_DISC_CHANGE && action == MOVIE_PAD_ACTION_SELECT) {
+            func_80072480();
+        }
+        if (g_MovieCursorIndex == MOVIE_MENU_EXIT && action == MOVIE_PAD_ACTION_SELECT) {
+            HeapFree(pReserved);
+            MainLoop(0);
+        }
+        g_MovieCursorIndex = cursor;
+        GameCheckAndHandleSoftReset();
+    }
+}
+#endif
 
 extern int ControllerGetButtonState(int controllerIndex);
 extern s32 g_MovieCursorIndex;
