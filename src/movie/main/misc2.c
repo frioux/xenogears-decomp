@@ -891,15 +891,6 @@ typedef struct {
     /* 0x2A0 */ u8 unk2A0[0x8];
 } MovieRenderLocals; // Size: 0x2A8
 
-/* Parked at 98.24% (1104 bytes, retail's size). Only the entry block differs:
-   retail loads g_MovieStreamArchiveSection into $v0 above `addiu sp` and copies
-   clearRect through $a2/$v1/$a0; ours loads it after the copy and uses
-   $a1/$v0/$v1. No effect: global or clearRect as const/array/struct, state
-   initialised at its declaration, separate locals instead of MovieRenderLocals,
-   the global tested directly. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80076488);
-#else
 s32 func_80076488(void) {
     MovieRenderLocals locals;
     s32 state;
@@ -920,11 +911,11 @@ s32 func_80076488(void) {
     locals.clearRect = g_MovieClearRect;
     g_MovieStopCountdown = 0;
     D_80077020 = 0;
-    mode = 1;
     if (state == 0) {
         mode = 0;
         index = g_MovieStreamFileIndex + 3;
     } else {
+        mode = 1;
         index = g_MovieStreamFileIndex + 2;
     }
     if (ArchiveDecodeSize(index) == 0x18) {
@@ -1012,7 +1003,6 @@ s32 func_80076488(void) {
     }
     return 0;
 }
-#endif
 
 
 
