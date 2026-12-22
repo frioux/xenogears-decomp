@@ -14,8 +14,8 @@
 // ActorData::dialogCursorPosition while the box uses the script's column range.
 #define FIELD_DIALOG_CURSOR_NONE 0xFF
 
-extern s32 g_FieldPartyActorSlots;
-extern s32 D_8005A448;
+extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
+extern s32 D_8005A448[];
 extern s32 D_8005A44C;
 extern s32 g_FieldCurActorIndex;
 
@@ -561,7 +561,7 @@ int FieldTextBoxFindCurrentActorTextBox(int* pTextBoxIndex) {
 u32 FieldScriptVMGetActorIndexOrDefault(int bytecodeOffset) {
     u32 nActorIndex = FieldScriptVMGetActorIndex(bytecodeOffset);
     if (nActorIndex == ACTOR_ID_INVALID) {
-        return g_FieldPartyActorSlots;
+        return g_FieldPartyActorSlots[0];
     }
     return nActorIndex;
 }
@@ -569,9 +569,9 @@ u32 FieldScriptVMGetActorIndexOrDefault(int bytecodeOffset) {
 u32 FieldScriptVMGetActorIndex(int bytecodeOffset) {
     u32 actorID = SCRIPT_READ_U8_REL(bytecodeOffset);
     if (actorID == ACTOR_ID_INVALID) {
-        actorID = g_FieldPartyActorSlots;  
+        actorID = g_FieldPartyActorSlots[0];  
     } else if (actorID == 0xFE) {
-        actorID = D_8005A448;
+        actorID = D_8005A448[0];
     } else if (actorID == 0xFD) {
         actorID = D_8005A44C;
     } else if (actorID == 0xFB) {

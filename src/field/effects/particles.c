@@ -9,7 +9,6 @@
 
 extern s32 g_FieldScreenImageStored;
 extern s32 g_FieldSystemMode;
-extern u8 g_StrFieldParticleFrameTag[]; // "PARTICLE  "
 extern s32 g_GfxOTDepthShift;
 extern u8 g_FieldParticleDirectionByOctant[8];
 extern s32 g_FieldCameraPitch;
@@ -191,7 +190,7 @@ void FieldParticlesTickAndRender(void) {
         }
         
         if (g_FieldSystemMode == 0) {
-            func_80281B00(&g_StrFieldParticleFrameTag);
+            func_80281B00("PARTICLE  ");
         }
     }
 }

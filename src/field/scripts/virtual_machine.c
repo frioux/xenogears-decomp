@@ -256,7 +256,7 @@ int FieldScriptVMRun(int maxInstructionCount) {
     for (nInstructionCount = 0; nInstructionCount < g_FieldScriptMaxInstructionCount; nInstructionCount++) {
         if (nInstructionCount > FIELD_SCRIPT_VM_INSTRUCTION_LIMIT) {
             if (g_FieldSystemMode == SYSTEM_PC_HARDDRIVE) {
-                func_800379C8(g_FieldScriptVMEventLoopErrorFormat, g_FieldCurActorIndex); // Error printing
+                func_800379C8("EVENTLOOP ERROR ACT=%d\n", g_FieldCurActorIndex); // Error printing
             }
             return;
         }
@@ -778,7 +778,6 @@ extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_SavedGearRide[3];
-extern char g_FieldSaveSizeFormat[]; // "SAVESIZE=%d %x\n"
 extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
 
 // Pulls the field state that FieldSaveStateToSaveBlock pushed into the save block back out, one memcpy per block,
@@ -953,7 +952,7 @@ void FieldSaveStateToSaveBlock(void) {
     i = (s32)g_WorldMapSaveBlock;
     if (g_FieldSystemMode == 0) {
         nSaveSize -= i;
-        func_800379C8(g_FieldSaveSizeFormat, nSaveSize, nSaveSize);
+        func_800379C8("SAVESIZE=%d %x\n", nSaveSize, nSaveSize);
     }
 }
 

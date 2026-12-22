@@ -227,9 +227,8 @@ void FieldPartyFreeSkinDataBuffers(void) {
 
 extern s32 D_800ADB9C;
 
-// .rodata
-// Sized to the 0xC bytes splat assigns this unit's rodata subsegment. The last byte
-// (0x6B) sits past the string's terminator but is present in the original binary.
+// The last string of its original object: the byte after the terminator is linker garbage,
+// not the zero cc1 would pad a literal with, so it has to be spelled out.
 const char g_StrFieldClearOtagTag[0xC] = { 'C', 'l', 'e', 'a', 'r', ' ', 'O', 'T', 'A', 'G', 0, 0x6B };
 
 void FieldUpdateFrame(void) {

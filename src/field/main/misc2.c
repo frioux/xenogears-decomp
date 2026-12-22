@@ -655,8 +655,6 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
 }
 
 
-// .rodata (must move to C with the function):
-
 extern MATRIX g_FieldModelRotationMatrix;
 extern MATRIX g_FieldPreviousViewMatrix;
 extern s32 g_FieldCameraPitch;
@@ -1047,8 +1045,6 @@ extern void func_80030B14(MATRIX* pMatrix);
 extern void func_80030C40(s32 x, s32 y, s32 z);
 extern void func_80281B00(const char* pName);
 
-// .rodata: the HDD frame profiler tag of FieldRenderModels.
-const char g_StrFieldModelFrameTag[0xC] = "MODEL     ";
 
 void FieldRenderModels(void) {
     SVECTOR rotation;
@@ -1202,13 +1198,11 @@ void FieldRenderModels(void) {
         }
     }
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(g_StrFieldModelFrameTag);
+        func_80281B00("MODEL     ");
     }
 }
 
 extern s32 g_FieldDisableGearRender;
-// .rodata: this function's stub owns g_StrFieldGearFrameTag, the unit's HDD frame profiler tag.
-const char g_StrFieldGearFrameTag[0xC] = "GEAR      ";
 
 void FieldRenderGearFrame(void) {
     if (g_FieldDisableGearRender == 0) {
@@ -1219,15 +1213,13 @@ void FieldRenderGearFrame(void) {
                 &g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex, 1);
         }
         if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-            func_80281B00(g_StrFieldGearFrameTag);
+            func_80281B00("GEAR      ");
         }
     }
 }
 
 extern u_char g_FieldDisableActorRender;
 extern s32 g_FieldActiveActorCount;
-// .rodata: this stub owns g_StrFieldCharFrameTag, the HDD frame profiler tag (see FieldRenderGearFrame).
-const char g_StrFieldCharFrameTag[0xC] = "CHAR      ";
 
 void FieldRenderActors(void) {
     int i;
@@ -1257,7 +1249,7 @@ void FieldRenderActors(void) {
     FieldRenderActorShadows(g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex);
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(g_StrFieldCharFrameTag);
+        func_80281B00("CHAR      ");
     }
 }
 
@@ -1291,12 +1283,6 @@ void FieldRenderPanorama(void) {
         g_FieldCurRenderContextIndex);
 }
 
-// .rodata: the HDD frame profiler tags of FieldRenderWorldFrame.
-const char g_StrFieldPanoramaFrameTag[0xC] = "SEFFECT   ";
-const char g_StrFieldMessageFrameTag[0xC] = "MESSAGE   ";
-const char g_StrFieldFntPrintFrameTag[0xC] = "FntPrint  ";
-const char g_StrFieldShapeTransFrameTag[0xC] = "ShapeTrans";
-const char g_StrFieldLineScrollFrameTag[0xC] = "LineScroll";
 
 extern s32 D_800ADB9C;
 extern s32 D_800ADBA0;
@@ -1330,11 +1316,11 @@ void FieldRenderWorldFrame(void) {
     FieldUpdateCameraAndActorFacing();
     FieldUpdateProximitySoundSlots();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(g_StrFieldPanoramaFrameTag);
+        func_80281B00("SEFFECT   ");
     }
     FieldFadeUpdateAndDraw(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(g_StrFieldMessageFrameTag);
+        func_80281B00("MESSAGE   ");
     }
     FieldRenderCompass();
     SetTempStack(SCRATCH_STACK_TOP);
@@ -1352,7 +1338,7 @@ void FieldRenderWorldFrame(void) {
     FieldDrawScreenStripSprites();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         func_80281400();
-        func_80281B00(g_StrFieldFntPrintFrameTag);
+        func_80281B00("FntPrint  ");
     }
     D_800ADBA0 = Vsync(1);
     DrawSync(0);
@@ -1379,7 +1365,7 @@ void FieldRenderWorldFrame(void) {
     }
     GfxFlushImageList();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(g_StrFieldShapeTransFrameTag);
+        func_80281B00("ShapeTrans");
     }
     FieldUpdateLineScrolls();
     if (g_FieldScreenRestorePending != 0) {
@@ -1387,7 +1373,7 @@ void FieldRenderWorldFrame(void) {
         g_FieldScreenRestorePending = 0;
     }
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(g_StrFieldLineScrollFrameTag);
+        func_80281B00("LineScroll");
     }
     if (g_FieldSkipCounter == 0) {
         if (g_FieldRenderContextUseOT2 != 0) {
@@ -1428,11 +1414,6 @@ void FieldRenderFrame(void) {
 }
 
 
-// This unit owns 0x8006FB04..0x8006FB80 of .rodata (0x7C bytes, per field.yaml):
-// nine 0xC-byte strings plus the VECTOR below. Each string is the dlabel at the top of
-// the .s of the stub that follows it, and a C const takes that stub's place in the
-// layout when it is defined between the same two functions, so the stubs convert
-// independently - one at a time is fine, address order is not required.
 const VECTOR g_FieldFrameReferenceAxis = { 0, 0, 0x1000, 0 };
 
 // Builds the rotation of pMat as a frame orthonormal to pVec: the normal of the

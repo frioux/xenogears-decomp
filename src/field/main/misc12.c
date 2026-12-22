@@ -52,6 +52,9 @@ extern s32 g_FieldPartyActorSlots[];
 // and scriptFlags.flags fit equally well. Testing the target actor, arg0, either solidRange or the
 // sign of flags does not match. Identical arms are a probe, so it stays parked until two different
 // arms are found (FieldScriptMemoryWriteU16 was such a case: a signed and an unsigned store).
+// Arms that say different things and do not match: the sum commuted, a signed solidRange, width for
+// solidRange, one range alone, a zero radius, pActorData for the current actor. The 3D sibling
+// FieldScriptVMStepActorMove has the plain line and no test, and retail there has no nop.
 // A do-while(0) around the actor pair gives 99.81%, not a match. Ruled out: 3150 plain spellings of
 // the prologue, the locals and this case.
 #ifndef NON_MATCHING

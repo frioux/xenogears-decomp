@@ -11,11 +11,6 @@
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern s32 g_FieldCurActorIndex;
-// .rodata
-// Debug string for the variable print in FieldScriptVMHandlerDebugPrintVariable. Sized to the 0x14 bytes
-// splat assigned this unit's rodata subsegment, so the next unit's rodata still
-// starts at 0x240.
-const char g_StrFieldDebugVariableFormat[0x14] = "DEB=%xh %d \n";
 
 void FieldScriptVMHandlerStopVM(void) {
     g_FieldScriptVMStopFlag = 1;
@@ -348,7 +343,7 @@ void FieldScriptVMHandlerDebugPrintVariable(void) {
     if (g_FieldSystemMode == 0) {
         int nValue = FieldScriptVMGetVariableValue(FieldScriptVMGetInstructionArgument(1) & 0xFFFF);
 
-        func_800379C8(g_StrFieldDebugVariableFormat, nValue, nValue);
+        func_800379C8("DEB=%xh %d \n", nValue, nValue);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }

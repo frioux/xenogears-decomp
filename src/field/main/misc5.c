@@ -1626,15 +1626,6 @@ void FieldUpdateSpriteSheetPrims(void) {
     g_FieldSpriteAnimFrame++;
 }
 
-// PARKED 100%, 776 bytes = retail: the body matches and only waits for a symbol. The field overlay
-// does not link with it until config/symbol_addrs.field.txt has 'g_FieldSpriteCells = 0x800AEF10;'
-// (retail only names 0x800AEF16, so nothing defines the start of the table). Add that line, unpark,
-// and run check_bin.sh field. Reaching the table through g_FieldSpriteSheetRects or 0x800AEF16 does
-// not match. The table index is a base plus i; a plain i makes loop.c reduce the table addresses,
-// which retail does not.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
-#else
 // The cells laid out from the sprite sheet: x, y, rectangle, then semi-transparency mode (bits 4-7) and
 // flip (bits 0-3).
 extern u16 g_FieldSpriteCells[];
@@ -1711,7 +1702,6 @@ void func_800A8BA4(void) {
     }
     g_FieldSpritePrimsAllocated = 1;
 }
-#endif
 
 extern ParticleShape g_FieldParticleShapes[];
 
@@ -1782,15 +1772,15 @@ void FieldMoveStoredImageToHeap(int nHeapType) {
     }
 }
 
-extern RECT g_FieldStoredImageDest[];
+extern RECT g_FieldStoredImageDest;
 
 void FieldStoreScreenImage(void) {
     if (g_FieldScreenImageStored != 1) {
         g_FieldScreenImageStored = 1;
         HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
         g_FieldStoredImageBuffer = HeapAlloc(sizeof(FieldStoredImage), 0x1);
-        setRECT(&g_FieldStoredImageDest[0], 0x3C0, 0x100, 0x40, 0x100);
-        StoreImage(&g_FieldStoredImageDest[0], g_FieldStoredImageBuffer);
+        setRECT(&g_FieldStoredImageDest, 0x3C0, 0x100, 0x40, 0x100);
+        StoreImage(&g_FieldStoredImageDest, g_FieldStoredImageBuffer);
         DrawSync(0);
     }
 }
@@ -1798,8 +1788,8 @@ void FieldStoreScreenImage(void) {
 void FieldRestoreScreenImage(void) {
     if (g_FieldScreenImageStored != 0) {
         g_FieldScreenImageStored = 0;
-        setRECT(&g_FieldStoredImageDest[0], 0x3C0, 0x100, 0x40, 0x100);
-        LoadImage(&g_FieldStoredImageDest[0], g_FieldStoredImageBuffer);
+        setRECT(&g_FieldStoredImageDest, 0x3C0, 0x100, 0x40, 0x100);
+        LoadImage(&g_FieldStoredImageDest, g_FieldStoredImageBuffer);
         DrawSync(0);
         HeapFree(g_FieldStoredImageBuffer);
     }
