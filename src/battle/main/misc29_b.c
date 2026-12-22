@@ -518,7 +518,7 @@ void BattleFreeBattleResources(void) {
 }
 
 /* Battle state pointed to by g_BattleState; the fields its state machine and this unit
-   read (the whole layout is misc33's BattleMisc33State). */
+   read (the whole layout is misc33's BattleState). */
 typedef struct {
     /* 0x00 */ u8 unk0[0x4];
     /* 0x04 */ SpriteData *pSprite;
