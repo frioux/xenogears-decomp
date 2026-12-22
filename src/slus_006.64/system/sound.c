@@ -6,6 +6,7 @@
 s32 SoundCalculateEnvelopeDelta(s32 value, s16 divisor, s16 mode);
 s32 SoundEnvelopeStepTriangle(AudioEnvelope* pEnvelope);
 s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
+void SoundResetEnvelope(AudioEnvelope* pEnvelope);
 //----------------------------------------------------------------------------------------------------------------------
 // SOUND SYSTEM LIMITS, IDS AND FLAGS
 //----------------------------------------------------------------------------------------------------------------------
@@ -2737,13 +2738,8 @@ void func_8003B424(AudioManager* pManager) {
     pManager->activeElementMask = aliveBits;
 }
 #endif
-// PARKED, one instruction: the volume clamp's sign test shifts the pre->>7 product (srl v0,v0,0x16)
-// where retail shifts the stored volume (srl v0,s8,0xf). Store order of pan after elementVolume
-// closed the rest.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
-#else
-void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
+
+void func_8003B644(s16 element, s32 soundId, u16 volume, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
     AudioManager* pManager = g_SoundEffectAudioManager;
     AudioElement* pElement;
@@ -2754,7 +2750,7 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     u32 value;
     s32 count;
     s32 i;
-    u32 volume = level;
+    u8* pVolumes;
 
     while (pSoundFile->sedId != sedId) {
         pSoundFile = pSoundFile->pNext;
@@ -2768,9 +2764,10 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
         pWds = g_SoundWdsLinkedList;
     }
 
-    volume = (u32)((s16)volume * *(u8*)((u8*)pSoundFile - (-pSoundFile->volumeTableOffset) + (soundId & 0xFFFF))) >> 7;
-    if ((volume >> 15) & 1) {
-        volume = 0x7FFF;
+    pVolumes = (u8*)pSoundFile + pSoundFile->volumeTableOffset;
+    volume = ((s16)volume * pVolumes[soundId & 0xFFFF]) >> 7;
+    if (volume > SOUND_VOLUME_MAX) {
+        volume = SOUND_VOLUME_MAX;
     }
 
     elementFlags = element >> 8;
@@ -2844,7 +2841,6 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     pManager->flags |= 0x8000;
     EnableEvent(g_unk_SoundEvent);
 }
-#endif
 void SoundFreeAudioManagerBackups(AudioManager* pManager) {
     AudioManager* pEntry = pManager->pBackup;
 
@@ -4547,43 +4543,16 @@ u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
     return pScript;
 }
 
-// Round 437 re-measure: 95.31% (124 bytes = the original's size, but MINE IS 31 INSN AND RETAIL 32 - one short, so this body cannot link yet). Everything in the old note still holds: prologue, s-register block (pScript s1, pAudioElements s2, envelope s0, index s3) and statement order are retail's. The residual is exactly retail's addiu s1,s1,1 (in place, scheduled in the 0x1E load-delay slot) followed by addu v0,s1,zero against mine's single addiu v0,s1,1; the flags temp roles (retail v0, mine v1) are downstream of that missing copy. Measured dead this round, all 95.31% / 31 insns, i.e. flow copy-propagates every one of them: bare pScript++; return pScript; (in and out of the do-while wrapper), return ++pScript;, pScript += 1; return pScript;, return pScript += 1;. The one spelling that DOES keep two instructions is moving the increment up so its OLD value is needed - index = *pScript++;, the trick SoundScriptSetVolume in this file uses for the same tail - but here it then lives across the SoundResetEnvelope call and costs 33 insns / 132 bytes / 84.16%, rotating the whole s-block (envelope s3, elements s2). So the open question is a use of pScript's pre-increment value that costs nothing; retail's 32 instructions contain none. Structurally stuck: two permuter runs already found nothing (best 150), do not re-permute.
-/* Round 450: 95.31%, 31 insns vs retail 32 (124 bytes, so it cannot link).
-   Residual is one shape only: retail keeps the increment in place (addiu s1,s1,1,
-   reorg'd into the lhu delay slot) and copies it out at the end (move v0,s1);
-   every spelling here gives a single addiu v0,s1,1 and the flags temp moves to
-   v1.  New this round: the increment statement placed between the flags write and
-   the mask (pScript += 1; mask = ...; return pScript;) is 31 insns, same 95.31.
-   Round 437 already measured dead: pScript++/return pScript (bare and in a
-   do-while), return ++pScript, pScript += 1; return pScript, return pScript += 1,
-   and index = *pScript++ (33 insns, rotates the s-block).  Two permuter runs
-   found nothing; the source shape is not reachable with 2.6.0 here.
-   Round 463 new axes, all dead: a distinct local returned at the end
-   (pReturn = pScript + 1; ... return pReturn;) is 93.38% / 31 insns - gcc folds the
-   local into v0 as well - and presets are ruled out too (2.7.2 94.84, cdk 94.84,
-   2.6.0 -O3 rejects the file).  Cause named: with one use of the incremented
-   pointer, 2.6.0's allocator always coalesces the add into $v0. */
-// PARKED 95.31%, 124 bytes against retail's 128. Retail bumps the script cursor in place after
-// the call (`addiu s1,s1,1` in the lhu load slot, `move v0,s1` later); every spelling here
-// combines the two into `addiu v0,s1,1`, which also moves the flags/mask temps to v1/a0.
-// No effect: `return ++pScript`, `*pScript++` before the call, s32 index/mask, do-while(0)
-// around the increment or the mask store, two permuter runs (best score 150).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
-#else
 u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 index = *pScript;
     AudioEnvelope* pEnvelope = &pAudioElements->envelopes[index];
-    u16 mask;
 
+    pScript++;
     SoundResetEnvelope(pEnvelope);
     pEnvelope->flags |= 0x1;
-    pScript++;
-    mask = 1 << index;
-    pAudioElements->activeEnvelopeMask |= mask;
+    pAudioElements->activeEnvelopeMask |= 1 << index;
     return pScript;
 }
-#endif
 
 
 
