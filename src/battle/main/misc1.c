@@ -752,19 +752,7 @@ void func_80071B94(u8 arg0) {
     g_BattleCountdownsEnabled = 1;
 }
 
-/* 72.24% - body is exact except the flag store: gcc hoists `li s3,1` out of the
-   loop (loop.c invariant) and then schedules the g_BattleDisplayState store before the sh,
-   costing a callee-saved reg and a 40-byte frame vs the original 32; the original
-   re-materialises `li v0,1` inside the block. Tried: plain g_BattleDisplayState[i + 0x7C]
-   (index-first addu), g_BattleDisplayState->slotMarks[i] (base-first addu, now
-   identical - the cast is needed since g_BattleDisplayState became a typed pointer),
-   store order before/after *pDst = *pSrc (no effect), pFlag pointer local.
-   The pointer pair pDst = g_BattleSlotCountdownTimers, pSrc = pDst - 0xB reproduces the original
-   addiu s2,s1,-0x16 exactly. */
-/* 72.36% park note kept below:
-   gcc's loop.c hoists `li s3,1` for the flag store into a callee-saved register,
-   so the frame is 0x28 instead of 0x20 and the g_BattleDisplayState load lands after
-   the sh instead of before the lhu. */
+// Clears the countdown of, and marks, each party slot flagged in g_BattleCommandCellFlags.
 void BattleApplyCommandCellFlags(void) {
     s32 i;
 

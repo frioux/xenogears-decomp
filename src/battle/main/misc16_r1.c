@@ -64,7 +64,6 @@ extern void BattleSetPrimFlagsThreeSlots(u8);
 extern void BattlePlaySoundIfEnabled(u8);
 extern void BattleSetPolyFT4Rect(POLY_FT4 *, s16, s16, u8, u8, s16, s16);
 
-
 void BattleFreeSlotBuffers(u8 arg0) {
     u8 *p;
 
@@ -76,53 +75,3 @@ void BattleFreeSlotBuffers(u8 arg0) {
     HeapFree(g_BattleSlotGraphics[arg0]);
     HeapFree(g_BattleSlotRects[arg0]);
 }
-/* 90.41% (was 87.51): the `>=` polarity below is what reproduces the original's
-   branch direction (bnez to the `+= 0x20` arm, `cur = w` in the fall-through)
-   with count=0 placed in the bnez delay slot. Remaining gap: the original's two
-   arms share ONE `sh v0,8(a0)` at the join because its else arm reloads w into
-   v0 (`lhu v0,4(a0); j; ori a1,zero,1`) and its taken arm reloads cur
-   (`lhu v0,8(a0); nop; addiu v0,v0,0x20`), so jump.c can cross-jump the
-   identical stores; here gcc reuses the compare's registers (a1=w, a2=cur) and
-   the two stores stay split. count also lands in v1 instead of a1.
-   Tried: original `if (<)` polarity with per-arm `+=`/`=` stores (87.51, wrong
-   branch direction) and a u16 `size` temp in both arms with one store after the
-   if -- that gives the shared join store but gcc then puts the then arm out of
-   line behind an extra `j` plus `move v0,a1` (88.4). void BattleExpandSlotRects(void) {
-    s32 i;
-    u8 *p;
-    u8 *pFlags;
-    u8 count;
-    u16 x;
-    u16 y;
-
-    for (i = 0; i < 7; i++) {
-        p = g_BattleSlotRects[i];
-        pFlags = g_BattleDisplayState + i;
-        if (pFlags[0xB8] == 0) {
-            continue;
-        }
-        if (pFlags[0xBF] != 0) {
-            continue;
-        }
-        count = 0;
-        if (((u16 *)p)[4] + 0x20 >= ((u16 *)p)[2]) {
-            ((u16 *)p)[4] = ((u16 *)p)[2];
-            count++;
-        } else {
-            ((u16 *)p)[4] += 0x20;
-        }
-        if (((u16 *)p)[5] + 0x20 >= ((u16 *)p)[3]) {
-            ((u16 *)p)[5] = ((u16 *)p)[3];
-            count++;
-        } else {
-            ((u16 *)p)[5] += 0x20;
-        }
-        if (count == 2) {
-            g_BattleDisplayState[i + 0xBF] = 1;
-        }
-        x = ((u16 *)p)[0] + (((u16 *)p)[2] >> 1) - (((u16 *)p)[4] >> 1);
-        y = ((u16 *)p)[1] + (((u16 *)p)[3] >> 1) - (((u16 *)p)[5] >> 1);
-        func_8008F6E4(p[0xC], x, y, ((u16 *)p)[4], ((u16 *)p)[5]);
-    }
-}
-*/

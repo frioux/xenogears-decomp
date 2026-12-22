@@ -410,30 +410,6 @@ void BattleClearCommandSlots(void) {
     }
     ((BattleQueueView *)g_BattleCommandQueue)->numKeys = 0;
 }
-/* PARKNOTE 99.30%, 372 bytes (= retail): the instruction stream is retail's except the
-   register that holds the switch index. Retail copies the row counter into a
-   CALLER-SAVED temp (`addu v1,a3` in the delay slot of `bnez matched`) and uses
-   that temp for both `sltiu v0,v1,13` and `sll v0,v1,2`; every plain local we
-   write is copy-propagated into a3 (368 bytes, 97.74%, one instruction short --
-   that size can never link). Reusing `result` as the switch scrutinee does
-   reproduce the copy and the 372-byte size (this body) but it is NOT the real
-   source: it clobbers the return value so the default path returns i, and the
-   copy lands in s0 because result crosses the jal. `matched = i; switch
-   (matched)` puts the copy in v1 (retail's register) but gcc still folds the
-   scrutinee back to a3 and drops the inner loop's per-iteration `j = 0` reset
-   (98.92%, 372 bytes). So the open lever is one variable that is a distinct
-   pseudo at the switch (a plain copy is coalesced) and is dead across the jal;
-   a permuter run from the plain `switch (i)` body (base=326) found only the
-   `result = i` edit (best=37).
-   Also note the ladder: gcc 2.7.2 emits the 12 increment arms in source order
-   with the fall-through arm first-listed, so cases 0..11 must be listed with
-   `j++` and no break, case 12 holds the body.
-   `i = 0` is assigned before `pSlots = pQueue` (retail's order: a3=0 then
-   t1=a2); the second copy of the queue pointer is what produces `move t1,a2`
-   in the preheader. The status-row index is `g_BattleWorkBlock[arg1].characterId`
-   (retail relocs g_BattleSlotBank14TextRows, the same address with the +0x56 addend in the load
-   displacement instead; the linked bytes are identical, verified with check_bin).
-*/
 // Walks the 13 command slots looking for the row whose 7-byte key matches the
 // queue's; the arm ladder below counts the found row DOWN from 12 into j, which
 // is why each case falls through into the next.
@@ -1191,7 +1167,6 @@ void BattleAllocCharSlot(u8 arg0) {
     g_BattleSlotRecords[arg0].x = g_BattleSlotLayout->home[g_BattleSlotRecords[arg0].tag].x;
     g_BattleSlotRecords[arg0].z = g_BattleSlotLayout->home[g_BattleSlotRecords[arg0].tag].z;
 }
-
 
 u8 BattleIsCharSlot18InUse(u8 arg0) {
     return g_BattleCharSlotUsage[(((u8 *)g_BattleSlotRecords)[arg0 * BATTLE_ACTOR_SLOT_STRIDE] + 0x18) << 2];

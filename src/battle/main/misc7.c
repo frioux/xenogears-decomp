@@ -41,7 +41,6 @@ typedef struct {
 
 extern BattleSlotFlag g_BattleSlotFlags[];
 
-
 // One slot of the per-slot operator argument block at g_BattleSlotFileCount (stride
 // 0x170): g_BattleWorkBlock + 0x100, i.e. the BattleTableEntry rows seen from
 // BattleSlotState +0x5C. +0x04 and +0x08 are the state's scaled hp and maxHp,
@@ -90,18 +89,8 @@ extern u8 BattleFindFirstFlagTableMatch(u16 arg0);
 extern u8 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
 extern u16 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 
-// Preset screened twice, both times Default wins. gcc 2.7.2-cdk is ruled out:
-// the 11 matched functions drop to 41.73-99.09% and, with maspsx
-// --aspsx-version=2.67 as well, BattleClearByteRegs/BAB8 fall to 95.00% too. gcc 2.6.0
-// keeps all 11 matched functions at 100.00% and, of the 13 bodies parked below,
-// only BattlePickFreeActorSlotWithSameTag scores better (72.75% vs 65.42%) and it is still far off.
-// So every park here is an allocator tie under all three, not a wrong compiler.
+// This unit's preset is gcc 2.6.0: 2.7.2 and 2.7.2-cdk both break matched functions here.
 
-// best: 90.81%. The pTable = (u8 *)pField + 0x10 form is what puts the
-// addiu 0x10 in the jal delay slot like the original. Remaining gap is the
-// allocator: the original keeps slot in s0 and base+0x10 in s1, gcc folds
-// slot+base into s0 before the call and needs one saved register fewer.
-// screened: 90.81% is the max of Default / 2.7.2-cdk 80.16 / 2.6.0 90.81.
 void BattleByteRegSetMatched(BattleCommand **p, u8 index) {
     u16 *pField = g_BattleSlotRegs[index].wordRegs;
     u8 value = BattleFindFirstFlagTableMatch(pField[(*p)->operand3]);
@@ -300,14 +289,6 @@ void BattlePickRandomFreeCharSlot(BattleCommand **p, u8 index) {
         }
     }
 }
-// best: 76.81%. Same body as BattlePickRandomFreeCharSlot plus the g_BattleSlotRecords entry
-// comparison; the frame/register set is off for the same reason - gcc
-// hoists the absolute bases of g_BattleSlotRecords and g_BattleSlotFlags into extra
-// callee-saved registers instead of re-forming `lui %hi` each iteration
-// like retail (which only strength-reduces the *offsets*: s3 starts at
-// 0x54 and steps by 0x1C). Nothing found yet that keeps the symbol inside
-// the mem address.
-// screened: cdk 77.76% and 2.6.0 76.81% against 76.81% Default - not close.
 void BattlePickFreeCharSlotWithSameTag(BattleCommand **p, u8 index) {
     u8 buf[MAX_PARTY_MEMBERS];
 
@@ -328,13 +309,6 @@ void BattlePickFreeCharSlotWithSameTag(BattleCommand **p, u8 index) {
         }
     }
 }
-// best: 65.42%. Structure recovered (collect the 3..10 slots whose
-// g_BattleSlotRecords entry equals the (index+3) one into a stack buffer, then pick
-// one at random; both g_BattleSlotWordRegs stores are spelled inline, retail
-// re-forms their base with a fresh lui as well). Gap is the same hoist as
-// BattlePickFreeCharSlotWithSameTag (g_BattleSlotRecords/g_BattleSlotFlags bases into callee-saved registers,
-// +8 frame). -G0 changes nothing.
-// screened: 2.6.0 gives 72.75% vs 65.42% Default, still far off; cdk 65.48%.
 void BattlePickFreeActorSlotWithSameTag(BattleCommand **p, u8 index) {
     u8 buf[8];
     s32 i = MAX_PARTY_MEMBERS;
