@@ -783,68 +783,11 @@ extern u16 D_800D335C;
 extern s16 D_800D335E;
 extern u16 D_800D3360;
 
-// 96.47% (612 bytes vs retail's 604, 153 insns vs 151). The residual is TWO INSTRUCTIONS, one per A.vy site: retail reads the live symbol base with a displacement (lh 0x2(s5) / lhu 0x2(s5)) while cc1 2.6.0 prints every non-zero constant offset off a known symbol address as a bare symbol+offset macro, which maspsx expands into lui plus load (2 insns). Proved by cc1_probe.sh on this unit: struct field, mem_addr arithmetic (base and base+2) and s16-pointer index spellings ALL emit the same lhu 0($17) for offset 0 and lhu g_A+2 for offset 2, so no source form moves the +2 off a register under 2.6.0/2.7.2. cc1 2.7.2-cdk does emit 2($18), but its la is lui %hi into one register plus addiu %lo into a second with the loads written %lo(hi) - retail has one register holding the full address - so cdk does not close it either. Measured: unit flags 96.47, 2.7.2 96.21, cdk 97.36, cdk -G0 83.71, 2.6.0 -O1 61.64, -O3 70.92. The unit cannot switch to cdk regardless: its matched functions drop (BattleComputeScaledSine 88.95, BattleModelQueueTransformCommand 89.43, BattleGetActorActionEntry 96.08, BattleSetBlockSlotCommand 92.73, BattleIsPointWithinBounds 79.38, BattleFindNearestActorForPoint 84.91). What the body has and must not be lost: (1) the asm-label array alias extern BattleSlotVectorWords g_BattleSlotVectorWords[] __asm__("g_BattleSlotVectors") plus pVectors = g_BattleSlotVectorWords is what puts the address in a callee-saved register at all - scalar &g_BattleSlotVectors, a plain pointer local, a u16 pointer cast and a mem_addr assignment all fold it away and score 93.07-93.27; (2) the B-vector and A.vz reads are spelled D_800D335C/335E/3360/3358, which is what the expected object relocates to. Measured and dead: struct field vs u16 pointer plus cast (identical code), a volatile pointer (probe: still folds), inlining the vector, chopping dx/dy/dz types, and casting the BattleIsPointWithinBounds result to s16 (the andi 0xffff stays - the callee is u16 in this TU). Left over with no size effect: that andi 0xffff against retail's sll 0x10, and the register field of the sll after BattleFindTriangleContainingPoint (retail sll v0,v0 vs our sll v0,s3). Re-measured unchanged (96.47%, 612 bytes, 153 vs 151 insns) and written up as the lever a-nonzero-field-offset-off-a-symbol-never-uses-the-base-register, which records this function as a closed compiler axis - re-measured round 576 unchanged.
-// One order datum added by round 576: computing `dy = (D_800D335E - pVectors->vy) / 4;`
-// before dx (which is retail's *load* order) scores 87.11% / 616 bytes / 154 insns, so the
-// body's dx-first statement order is the right one and retail's vy-before-vx loads are cc1's
-// expansion order, not the source's.
-// ROUND 616: re-measured after un-parking (96.47% / 612 bytes / 153 insns vs retail 604 / 151),
-// unchanged, and the residual is still exactly the two `lh/lhu 2($s5)` sites.
-// NEW, measured with cc1_probe.sh: the ONE spelling that makes 2.6.0 keep the base register for a
-// NON-ZERO offset is an address that ESCAPES AS A VALUE TO A CALL - `ProbeTake(&p->vy)` prints
-// `la $17,g_BattleSlotVectors` / `lh $2,2($17)` / `lhu $2,0($17)`, retail's shape. The escape
-// is load-bearing: the same escape that only feeds loads (`pVy = &pVectors->vy; ... *pVy`) is
-// copy-propagated away and compiles BYTE-IDENTICAL to this body (612, re-measured). This function
-// has no call to launder the address through, and an escape that survived would still be 608
-// against retail's 604, so the door is closed on both sides. Volatile does not help either:
-// `volatile V *p` still prints `lhu $2,g_A+2` at the +2 site and `V *volatile p` spills the
-// pointer to the stack.
-// ROUND 639 (redo lane): un-parked, re-measured 96.47% / 612 bytes / 153 insns vs retail 604 / 151, and the
-// residual is STILL exactly the two A.vy (+2) loads and nothing else - the diff is two added
-// lui %hi(g_BattleSlotVectors) plus their two relocs, one per +2 site, and no other line differs.
-// So this function needs exactly TWO instructions to disappear and the pair is all-or-nothing
-// (closing one site is 608, not 604). Re-probed cc1 2.6.0 -O2 -G8 with this unit flags in one
-// snippet: every non-escaping spelling folds to the bare g_BattleSlotVectors+2 macro - struct
-// field off a pointer local, s16 pointer index, u8 pointer + 2, address-of the vy field,
-// mem_addr base + 2 - while passing &p->vy to a call gives retail's exact la $16,g_A /
-// lhu $3,2($16). A VARIABLE base gives lhu $3,g_A+2($3), i.e. still a symbol form (3 insns once
-// maspsx expands it). This function has no call to launder the address through, so the axis is
-// closed: PARK. New datum this round: -G0 under 2.6.0 is byte-identical to the unit flags
-// (96.47, previously only cdk -G0 had been measured), so -G is not the knob either.
-// ROUND 690: un-parked and re-measured: 96.47% / 612 bytes / 153 insns against retail 604 / 151,
-// unchanged, and the diff is still only the two A.vy +2 loads; the two other rows are byte-neutral
-// (`andi 0xffff` where retail has `sll v0,v0,0x10`, which is the u16 return type this TU gives
-// BattleIsPointWithinBounds, and `sll v0,s3` where retail shifts its dying `v0`).
-// New datum, read straight out of cdk's cc1 .s on this unit: cdk DOES emit retail's load shape -
-// `lh $2,2($22)` at the +2 site - but it splits the base across TWO registers
-// (`lui $21,%hi(g_BattleSlotVectors)` then `addiu $22,$21,%lo(...)`) with the +0 load written
-// `lhu $3,%lo(g_BattleSlotVectors)($21)`, and that cc1 has no -mno-split-addresses (it answers
-// "Invalid option `no-split-addresses'"), so retail's one-register base cannot be had there either.
-// ROUND 690 (r690-b25 lane): un-parked, re-measured 96.47% / 612 bytes / 153 insns against retail 604 / 151 and read the WHOLE
-// diff: the residual is still exactly the two A.vy (+2) sites, and the compiled object shows why in one glance - the
-// offset-0 sites DO use the live la'd base (lhu v1,0(s6), lhu v0,0(s6)) while each +2 site gets its own fresh
-// lui v0,%hi(g_BattleSlotVectors) + lh/lhu v0,2(v0) pair (one extra instruction each, +4 bytes per site). That is
-// precisely the construct lever a-nonzero-field-offset-off-a-symbol-never-uses-the-base-register records as closed
-// under 2.6.0/2.7.2 (expand-time fold, escape-to-a-call the only leak and it costs an addiu), so no new spelling was
-// spent on it. Byte-neutral rows that remain and need no work: andi v0,v0,0xffff for retail's sll v0,v0,0x10 (the u16
-// return type this TU gives BattleIsPointWithinBounds) and sll v0,s3,0x10 for retail's sll v0,v0,0x10. Body kept as-is.
-// ROUND 733: un-parked and re-measured once more: 96.47% / 612 bytes / 153 insns vs retail 604 / 151, the diff still the
-// two +2 loads and nothing else. lever.py on the residual returns a-nonzero-field-offset-off-a-symbol-never-uses-the-base-
-// register, which names this function as closed ('do not spend a lane re-proving it'), and the arithmetic agrees: a
-// register-based +2 load needs either an escaped address or a base loaded from memory, one extra instruction each, so the
-// floor is 608 against retail's 604. No new spelling spent; parked again at the body below.
-// ROUND 763 (preset question, answered with measurements): un-parked, re-measured 96.47% / 612 bytes / 153 insns
-// vs retail 604 / 151, the same two +2 sites and nothing else. This function is NOT a cdk case even though its
-// neighbour BattleResolveFramePointers (misc25_cdk0) is one: cdk -G8 scores 97.36 and cdk -G0 83.71 (2.6.0 -G8
-// 96.47, 2.7.2 96.21), and cdk's own cc1 .s shows why the 0.9 point is unpayable - it prints retail's +2 load
-// (`lh $2,2($22)`) but materialises the base in TWO callee-saved registers, `lui $21,%hi(g_BattleSlotVectors)` /
-// `addiu $22,$21,%lo(...)` with the +0 loads as `lhu $3,%lo(g_BattleSlotVectors)($21)`, where retail has the tied
-// `lui s5,%hi` / `addiu s5,s5,%lo` and `lhu v1,0(s5)`: one register, so the extra callee-saved save/restore costs
-// exactly what the two folds cost. The unit cannot switch either - try_flags --all under cdk -G8 puts 12 matched
-// functions below 100 (BattleIsPointWithinBounds 79.38, BattleFindNearestActorForPoint 84.91,
-// BattleComputeScaledSine 88.95, BattleModelQueueTransformCommand 89.43, BattleGetActorActionEntry 96.08).
-// Verdict: PRESET_NONE - retail's tied `la` is the 2.6.0/maspsx macro form and the +2 fold is that compiler's
-// expand-time behaviour, so the residual stays the closed compiler axis the lever records. Body unchanged.
+// PARKED 96.47% (612 bytes / 153 insns, retail 604 / 151), gcc 2.6.3. Retail holds
+// &g_BattleSlotVectors in s5 and reads vx, vy as 0(s5), 2(s5); we fold the +2 reads to the symbol.
+// Lead: putting the direction computation in a static inline taking the vector pointer gives
+// retail's 151 insns (93.27%, the pointer is then constant-folded altogether). Also retail tests
+// BattleIsPointWithinBounds with sll 16 (s16 return), this file declares u16.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B0B14);
 #else
