@@ -810,30 +810,15 @@ void MenuFreeSubMenuPanels(u8 arg0) {
         break;
     }
 }
-// PARKED 99.75%, 1020 bytes (retail's size). One instruction differs: in the
-// final return tree retail has `andi v1,s1,0xff; beqz v1` testing hpFull, this
-// body `nop; beqz s1`. So retail's hpFull is narrow, but every narrow spelling
-// tried (u8/s8/char, casts, masks, ternaries, if/else and duplicated arms,
-// do/while(0), other return types) either makes jump.c merge the inner
-// `return 0` with the last one (99.69) or changes the size. The body's
-// `unsigned int hpFull` is the permuter's way round that. Permuter (8 min) from
-// the u8 body finds only that type change again.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E31C0);
-#else
-u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
+// Uses item `itemIndex` on character `charIndex`: heals hp/mp, adds the permanent stat gains.
+// Returns nonzero when the item restores hp and/or mp and everything it restores was already full.
+s32 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
     MenuShopItem* pItem;
-    s16 statFlags;
     GameCharacter* pChar;
-    // Two locals for the same 10: the li has to be emitted before the first if to
-    // fill retail's beqz delay slot, and the 0x4000 arm reads mpScale. One local
-    // measures 94.18, this pair 98.73.
     s32 mpGain;
-    unsigned int hpFull;
+    u8 hpFull;
     u8 mpFull;
-    s32 result;
     s32 hpScale;
-    s32 mpScale;
 
     hpFull = 0;
     mpFull = 0;
@@ -846,15 +831,14 @@ u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
             hpFull = 1;
         } else {
             hpScale = 50;
-            pChar->hp = pChar->hp + pItem->amount * hpScale;
+            pChar->hp += pItem->amount * hpScale;
         }
     }
-    mpScale = mpGain;
     if (pItem->effectFlags & 0x4000) {
         if (pChar->mp == pChar->maxMp) {
             mpFull = 1;
         } else {
-            pChar->mp = pChar->mp + mpScale * pItem->amount;
+            pChar->mp += mpGain * pItem->amount;
         }
     }
     if (pChar->hp > pChar->maxHp) {
@@ -865,22 +849,22 @@ u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
     }
     if (pItem->effectFlags & 4) {
         if (pItem->statFlags & 0x8000) {
-            pChar->attack = pChar->attack + pItem->amount;
+            pChar->attack += pItem->amount;
         }
         if (pItem->statFlags & 0x4000) {
-            pChar->defense = pChar->defense + pItem->amount;
+            pChar->defense += pItem->amount;
         }
         if (pItem->statFlags & 0x2000) {
-            pChar->ether = pChar->ether + pItem->amount;
+            pChar->ether += pItem->amount;
         }
         if (pItem->statFlags & 0x1000) {
-            pChar->etherDefense = pChar->etherDefense + pItem->amount;
+            pChar->etherDefense += pItem->amount;
         }
         if (pItem->statFlags & 0x800) {
-            pChar->maxHp = pChar->maxHp + pItem->amount;
+            pChar->maxHp += pItem->amount;
         }
         if (pItem->statFlags & 0x400) {
-            pChar->maxMp = pChar->maxMp + pItem->amount;
+            pChar->maxMp += pItem->amount;
         }
         if (pChar->attack > 200) {
             pChar->attack = 200;
@@ -902,16 +886,15 @@ u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
         }
     }
     if (pItem->effectFlags & 2) {
-        statFlags = pItem->statFlags;
-        if (statFlags & 0x8000) {
-            pChar->statBonus = pChar->statBonus + (u8)pItem->statFlags;
+        if (pItem->statFlags & 0x8000) {
+            pChar->statBonus += (u8)pItem->statFlags;
             if (pChar->statBonus > 200) {
                 pChar->statBonus = 200;
             }
-        } else if (pChar->statBonus < (statFlags & 0xFF)) {
+        } else if (pChar->statBonus < (pItem->statFlags & 0xFF)) {
             pChar->statBonus = 0;
         } else {
-            pChar->statBonus = pChar->statBonus - (u8)pItem->statFlags;
+            pChar->statBonus -= (u8)pItem->statFlags;
         }
     }
     if (pItem->effectFlags & 1) {
@@ -924,19 +907,20 @@ u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
             break;
         }
     }
-    if (pItem->effectFlags & 0x8000) {
-        if (pItem->effectFlags & 0x4000) {
-            if (hpFull) {
-                return mpFull;
-            } else {
-                return 0;
-            }
+    if ((pItem->effectFlags & 0x8000) && (pItem->effectFlags & 0x4000)) {
+        if (hpFull && mpFull) {
+            return 1;
         }
+        return 0;
+    }
+    if (pItem->effectFlags & 0x8000) {
         return hpFull;
     }
-    return (pItem->effectFlags & 0x4000) ? mpFull : 0;
+    if (pItem->effectFlags & 0x4000) {
+        return mpFull;
+    }
+    return 0;
 }
-#endif
 void MenuApplyDressingRoomSlotHpBonus(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear) {
     GameCharacter* pChar;
     GameCharacter* pTarget;
