@@ -1155,10 +1155,10 @@ void BattleResolveSlotActionState(void) {
             }
         }
         if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
-            if (g_BattleTargetSlotEntry->unk36 & 0x4000) {
+            if (g_BattleTargetSlotEntry->affinityFlags & 0x4000) {
                 g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
             }
-            if (g_BattleTargetSlotEntry->unk36 & 0x2000) {
+            if (g_BattleTargetSlotEntry->affinityFlags & 0x2000) {
                 if ((g_BattleCurrentRow->element & 0xF) == 0) {
                     g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
                 }
@@ -1202,7 +1202,7 @@ void BattleResolveSlotActionState(void) {
             }
         }
     }
-    if (g_BattleTargetSlotEntry->unk36 & 0x8000) {
+    if (g_BattleTargetSlotEntry->affinityFlags & 0x8000) {
         state = g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex];
         switch (state) {
         case 0:

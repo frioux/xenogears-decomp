@@ -960,12 +960,12 @@ s32 BattleBuildPathToSlotArea(u8 from, u8 to) {
     g_BattleStateWork.path[0].z = g_BattleStateWork.slots[from].z;
     g_BattleStateWork.path[0].isLast = 0;
     for (i = 1; i < 8; i++) {
-        if (g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].tag].steps[g_BattleStateWork.slots[to].tag][i] == 0xFF) {
+        if (g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].area].steps[g_BattleStateWork.slots[to].area][i] == 0xFF) {
             break;
         }
-        g_BattleStateWork.path[i].x = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].tag].steps[g_BattleStateWork.slots[to].tag][i] & 7].center.x;
-        g_BattleStateWork.path[i].z = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].tag].steps[g_BattleStateWork.slots[to].tag][i] & 7].center.z;
-        g_BattleStateWork.path[i].isLast = g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].tag].steps[g_BattleStateWork.slots[to].tag][i] & 0x80;
+        g_BattleStateWork.path[i].x = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].area].steps[g_BattleStateWork.slots[to].area][i] & 7].center.x;
+        g_BattleStateWork.path[i].z = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].area].steps[g_BattleStateWork.slots[to].area][i] & 7].center.z;
+        g_BattleStateWork.path[i].isLast = g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].area].steps[g_BattleStateWork.slots[to].area][i] & 0x80;
     }
     if (g_BattleActorCharIds[from] == 4) {
         isChar4 = 1;
@@ -1066,30 +1066,30 @@ void BattleMoveSlotToTargetArea(u8 slot, u8 target) {
     u8 side;
     s32 i;
 
-    if (g_BattleStateWork.slots[slot].tag == g_BattleStateWork.slots[target].tag) {
+    if (g_BattleStateWork.slots[slot].area == g_BattleStateWork.slots[target].area) {
         return;
     }
     side = (slot >= BATTLE_CHAR_SLOT_COUNT) * 8;
     sel = (target < BATTLE_CHAR_SLOT_COUNT) * side;
-    if (g_BattleCharSlots[g_BattleStateWork.slots[target].tag + sel].users >= 4) {
+    if (g_BattleCharSlots[g_BattleStateWork.slots[target].area + sel].users >= 4) {
         return;
     }
     BattleLeaveSlotArea(slot);
-    g_BattleCharSlots[g_BattleStateWork.slots[target].tag + sel].users++;
+    g_BattleCharSlots[g_BattleStateWork.slots[target].area + sel].users++;
     for (i = 0; i < 4; i++) {
-        if ((u16)BattleMaskHasSlotBit(g_BattleCharSlots[g_BattleStateWork.slots[target].tag + sel].spots, i) == 0) {
+        if ((u16)BattleMaskHasSlotBit(g_BattleCharSlots[g_BattleStateWork.slots[target].area + sel].spots, i) == 0) {
             break;
         }
     }
-    g_BattleStateWork.slots[slot].tag = g_BattleStateWork.slots[target].tag;
+    g_BattleStateWork.slots[slot].area = g_BattleStateWork.slots[target].area;
     g_BattleStateWork.slots[slot].spot = i;
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].tag + sel].spots |= BattleSlotBitMask(g_BattleStateWork.slots[slot].spot);
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].spots |= BattleSlotBitMask(g_BattleStateWork.slots[slot].spot);
     if (slot < BATTLE_CHAR_SLOT_COUNT) {
-        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].tag].party[g_BattleStateWork.slots[slot].spot].x;
-        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].tag].party[g_BattleStateWork.slots[slot].spot].z;
+        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].area].party[g_BattleStateWork.slots[slot].spot].x;
+        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].area].party[g_BattleStateWork.slots[slot].spot].z;
     } else {
-        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].tag].enemy[g_BattleStateWork.slots[slot].spot].x;
-        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].tag].enemy[g_BattleStateWork.slots[slot].spot].z;
+        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].area].enemy[g_BattleStateWork.slots[slot].spot].x;
+        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].area].enemy[g_BattleStateWork.slots[slot].spot].z;
     }
 }
 
@@ -1099,7 +1099,7 @@ void BattleMoveGearSlotToTargetArea(u8 slot, u8 target) {
     u8 sel;
     s32 isParty;
 
-    if (g_BattleStateWork.slots[slot].tag == g_BattleStateWork.slots[target].tag) {
+    if (g_BattleStateWork.slots[slot].area == g_BattleStateWork.slots[target].area) {
         return;
     }
     isParty = slot < BATTLE_CHAR_SLOT_COUNT;
@@ -1108,20 +1108,20 @@ void BattleMoveGearSlotToTargetArea(u8 slot, u8 target) {
     } else {
         sel = 0x10;
     }
-    if (g_BattleCharSlots[g_BattleStateWork.slots[target].tag + sel].users != 0) {
+    if (g_BattleCharSlots[g_BattleStateWork.slots[target].area + sel].users != 0) {
         return;
     }
     BattleLeaveSlotArea(slot);
-    g_BattleStateWork.slots[slot].tag = g_BattleStateWork.slots[target].tag;
+    g_BattleStateWork.slots[slot].area = g_BattleStateWork.slots[target].area;
     g_BattleStateWork.slots[slot].spot = 0;
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].tag + sel].users = 1;
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].tag + sel].spots = 1;
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].users = 1;
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].spots = 1;
     if (slot < BATTLE_CHAR_SLOT_COUNT) {
-        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].tag].x;
-        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].tag].z;
+        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].x;
+        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].z;
     } else {
-        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].tag].enemyX;
-        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].tag].enemyZ;
+        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].enemyX;
+        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].enemyZ;
     }
 }
 
@@ -1132,8 +1132,8 @@ void BattleLeaveSlotArea(u8 slot) {
     if (g_BattleSlotMenuStatus[slot].inGear != 0) {
         sel |= 0x10;
     }
-    g_BattleCharSlots[g_BattleSlotRecords[slot].tag + sel].users--;
-    g_BattleCharSlots[g_BattleSlotRecords[slot].tag + sel].spots &= BattleSlotBitMaskInverted(g_BattleSlotRecords[slot].spot);
+    g_BattleCharSlots[g_BattleSlotRecords[slot].area + sel].users--;
+    g_BattleCharSlots[g_BattleSlotRecords[slot].area + sel].spots &= BattleSlotBitMaskInverted(g_BattleSlotRecords[slot].spot);
 }
 
 /* The body below reproduces retail's TRAMPOLINE, which plain spellings miss: the
@@ -1150,7 +1150,7 @@ void BattleClaimPartyGearArea(u8 slot) {
     u8 sel;
     s32 i;
 
-    rec = g_BattleSlotRecords[slot].tag;
+    rec = g_BattleSlotRecords[slot].area;
     if (g_BattleCharSlots[rec + 0x10].users == 0) {
         sel = rec;
     } else {
@@ -1161,12 +1161,12 @@ void BattleClaimPartyGearArea(u8 slot) {
             }
         }
     }
-    g_BattleSlotRecords[slot].tag = sel;
+    g_BattleSlotRecords[slot].area = sel;
     g_BattleSlotRecords[slot].spot = 0;
-    g_BattleCharSlots[g_BattleSlotRecords[slot].tag + 0x10].spots = 1;
-    g_BattleCharSlots[g_BattleSlotRecords[slot].tag + 0x10].users = 1;
-    g_BattleSlotRecords[slot].x = g_BattleSlotLayout->home[g_BattleSlotRecords[slot].tag].x;
-    g_BattleSlotRecords[slot].z = g_BattleSlotLayout->home[g_BattleSlotRecords[slot].tag].z;
+    g_BattleCharSlots[g_BattleSlotRecords[slot].area + 0x10].spots = 1;
+    g_BattleCharSlots[g_BattleSlotRecords[slot].area + 0x10].users = 1;
+    g_BattleSlotRecords[slot].x = g_BattleSlotLayout->home[g_BattleSlotRecords[slot].area].x;
+    g_BattleSlotRecords[slot].z = g_BattleSlotLayout->home[g_BattleSlotRecords[slot].area].z;
 }
 
 u8 BattleIsEnemyGearInSlotArea(u8 slot) {

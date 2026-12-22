@@ -18,8 +18,8 @@ extern BattleRow* g_BattleCurrentRow;
 extern u8 g_BattleGearAttackLevel;
 
 // The evade and hit percents BattleResetActorStats puts a slot's stats back to.
-#define BATTLE_STAT_EVADE_RESET 20
-#define BATTLE_STAT_HIT_RESET 15
+#define BATTLE_STAT_HIT_RESET 20
+#define BATTLE_STAT_EVADE_RESET 15
 
 // The commandMask of a character who has every one of the 13 learnable command rows.
 #define BATTLE_COMMAND_MASK_ALL 0xFFF8
@@ -570,8 +570,8 @@ void BattleResetActorStats(void) {
 
         pSlot->hp = BATTLE_STAT_PERCENT_MAX;
         pSlot->maxHp = BATTLE_STAT_PERCENT_MAX;
-        pSlot->evade = BATTLE_STAT_EVADE_RESET;
         pSlot->hit = BATTLE_STAT_HIT_RESET;
+        pSlot->evade = BATTLE_STAT_EVADE_RESET;
         pSlot->conditionFlags = BATTLE_CONDITION_FLAGS_RESET;
         pSlot->state.commandCounterMax = 0;
     }
@@ -1019,7 +1019,7 @@ u8 BattleGetActorActionConditionMask(u8 slot) {
     u8 mask = attackFlag != 0;
 
     if (pState->hp < ((u32)pState->maxHp >> 3)) {
-        if (!(pEntry->unk36 & 1)) {
+        if (!(pEntry->affinityFlags & 1)) {
             mask |= BATTLE_ACTION_CONDITION_LOW_HP;
         }
     }

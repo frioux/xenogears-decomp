@@ -85,9 +85,9 @@ struct BattleModelNode {
     /* 0x5A */ u16 pad5A;
     /* 0x5C */ s32 pos[3];
     /* 0x68 */ u8 pad68[0x8];
-    /* 0x70 */ BattleBlock *p70;
-    /* 0x74 */ BattleBlock *p74;
-    /* 0x78 */ BattleBlock *p78;
+    /* 0x70 */ BattleBlock *pRotTween;
+    /* 0x74 */ BattleBlock *pPosTween;
+    /* 0x78 */ BattleBlock *pScaleTween;
 }; // Size: 0x7C
 
 // One 0x1C-byte row of the per-slot position table at g_BattleSlotPositions: x at +0, z at
@@ -217,11 +217,11 @@ void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleMode
 
     component = flags & BATTLE_NODE_COMPONENT_MASK;
     if (component == 0) {
-        pBlock = pNode->p70;
+        pBlock = pNode->pRotTween;
     } else if (component == 1) {
-        pBlock = pNode->p74;
+        pBlock = pNode->pPosTween;
     } else {
-        pBlock = pNode->p78;
+        pBlock = pNode->pScaleTween;
     }
     if (pBlock == NULL) {
         pBlock = BattleAllocBlock(pPool);
@@ -289,21 +289,21 @@ void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleMode
                 pNode->rot[1] = pBlock->startY;
                 pNode->rot[2] = pBlock->startZ;
             }
-            pNode->p70 = pBlock;
+            pNode->pRotTween = pBlock;
         } else if (component == 1) {
             if (command < 2) {
                 pNode->pos[0] = pBlock->startX;
                 pNode->pos[1] = pBlock->startY;
                 pNode->pos[2] = pBlock->startZ;
             }
-            pNode->p74 = pBlock;
+            pNode->pPosTween = pBlock;
         } else {
             if (command < 2) {
                 pNode->scale[0] = pBlock->startX;
                 pNode->scale[1] = pBlock->startY;
                 pNode->scale[2] = pBlock->startZ;
             }
-            pNode->p78 = pBlock;
+            pNode->pScaleTween = pBlock;
         }
     }
     if (flags & BATTLE_NODE_RECURSIVE) {

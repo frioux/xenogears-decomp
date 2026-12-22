@@ -505,8 +505,8 @@ void BattleRollCounterAttack(void) {
     g_BattleCurWorkBlock->commandCode = 0x34;
 }
 s32 BattleRollHitResult(void) {
-    s16 evade;
     s16 hit;
+    s16 evade;
     s16 low;
     s16 high;
     u16 flags;
@@ -514,8 +514,8 @@ s32 BattleRollHitResult(void) {
     s16 roll;
     s16 limit;
 
-    evade = g_BattleActingSlot->evade;
-    hit = g_BattleTargetSlotEntry->hit;
+    hit = g_BattleActingSlot->hit;
+    evade = g_BattleTargetSlotEntry->evade;
     low = 0;
     high = 0;
 
@@ -576,7 +576,7 @@ s32 BattleRollHitResult(void) {
         high += 50;
     }
 
-    diff = evade + (s8)g_BattleCurrentRow->evadeModifier - hit;
+    diff = hit + (s8)g_BattleCurrentRow->hitModifier - evade;
     if ((g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 1) != 0) {
         if (rand() % BATTLE_PERCENT_ROLL_RANGE < 95) {
             return 2;
@@ -763,7 +763,7 @@ s16 BattleComputeActionDefenseValue(void) {
         amount = 0;
     }
 
-    switch (g_BattleCurrentRow->pad1B) {
+    switch (g_BattleCurrentRow->defenseSource) {
     case 0:
         result = value + amount;
         break;
@@ -929,9 +929,9 @@ void BattleClearAllSlotStates(void) {
 // added, and the two row tables behind it.
 typedef struct {
     u8 attack;
-    u8 evade;
-    u8 defense;
     u8 hit;
+    u8 defense;
+    u8 evade;
     u8 ether;
     u8 etherDefense;
     u8 agility;
@@ -981,9 +981,9 @@ void BattleInitPartyStats(void) {
         } else {
             WORK->stats[i].attack = g_BattleActingSlot->attack + g_BattleActingSlot->weaponSlot0Attack;
         }
-        WORK->stats[i].evade = g_BattleActingSlot->evade;
-        WORK->stats[i].defense = g_BattleActingSlot->defense + g_BattleActingSlot->defenseFromAccessories;
         WORK->stats[i].hit = g_BattleActingSlot->hit;
+        WORK->stats[i].defense = g_BattleActingSlot->defense + g_BattleActingSlot->defenseFromAccessories;
+        WORK->stats[i].evade = g_BattleActingSlot->evade;
         WORK->stats[i].ether = g_BattleActingSlot->ether;
         WORK->stats[i].etherDefense = g_BattleActingSlot->etherDefense;
         WORK->stats[i].agility = g_BattleActingSlot->agility;
@@ -999,14 +999,14 @@ void BattleInitPartyStats(void) {
         g_BattleActingSlot->agility += g_BattleActingSlot->agilityFromEquipment;
         g_BattleActingSlot->ether += g_BattleActingSlot->etherFromEquipment;
         g_BattleActingSlot->etherDefense += g_BattleActingSlot->etherDefenseFromEquipment;
-        g_BattleActingSlot->evade += g_BattleActingSlot->equipmentPercents[0];
-        g_BattleActingSlot->hit += g_BattleActingSlot->equipmentPercents[1];
+        g_BattleActingSlot->hit += g_BattleActingSlot->equipmentPercents[0];
+        g_BattleActingSlot->evade += g_BattleActingSlot->equipmentPercents[1];
         if (g_BattleActingSlot->agility >= 0x11) {
             g_BattleActingSlot->agility = 0x10;
         }
         if (g_BattleActingSlot->accessoryEffectFlags5 & 0x100) {
-            g_BattleActingSlot->evade += g_BattleActingSlot->evade >> 2;
             g_BattleActingSlot->hit += g_BattleActingSlot->hit >> 2;
+            g_BattleActingSlot->evade += g_BattleActingSlot->evade >> 2;
         }
         g_BattleActingSlot->hp = g_BattleActingSlot->hp + g_BattleActingSlot->maxHp * g_BattleActingSlot->accessoryEffectFlags8 / 20;
         g_BattleActingSlot->mp = g_BattleActingSlot->mp + g_BattleActingSlot->maxMp * g_BattleActingSlot->mpPercentFromAccessories / 20;
@@ -1060,20 +1060,20 @@ void BattleInitPartyStats(void) {
         g_BattleActingSlotState->unk3E += g_BattleActingSlotState->statBonuses[6];
         if (g_BattleActingSlot->accessoryEffectFlags4 & BATTLE_GEAR_EFFECT_FLAG) {
             for (j = 0; j < 0x26; j++) {
-                WORK->rows[i][j].budgetCost <<= 1;
+                WORK->rows[i][j].mpCost <<= 1;
             }
             for (j = 0; j < 0x2A; j++) {
-                WORK->gearRows[i][j].budgetCost <<= 1;
+                WORK->gearRows[i][j].mpCost <<= 1;
             }
         }
         if (g_BattleActingSlot->accessoryEffectFlags5 & 0x4000) {
             for (j = 0; j < 0x26; j++) {
-                WORK->rows[i][j].budgetCost =
-                    (WORK->rows[i][j].budgetCost + 1) >> 1;
+                WORK->rows[i][j].mpCost =
+                    (WORK->rows[i][j].mpCost + 1) >> 1;
             }
             for (j = 0; j < 0x2A; j++) {
-                WORK->gearRows[i][j].budgetCost =
-                    (WORK->gearRows[i][j].budgetCost + 1) >> 1;
+                WORK->gearRows[i][j].mpCost =
+                    (WORK->gearRows[i][j].mpCost + 1) >> 1;
             }
         }
         if (*(u8 *)&g_BattleActingSlot->commandPoints >= 50) {
@@ -1284,7 +1284,7 @@ void BattleApplyItemToSlot(u8 slot, u8 row) {
         if (pSlot->accessoryEffectFlags3 & 0x80) {
             g_BattleCurWorkBlock->slotAmounts[slot] *= 2;
         }
-        if (pSlot->unk36 & 0x8000) {
+        if (pSlot->affinityFlags & 0x8000) {
             g_BattleSlotStates[slot] = 0;
         }
         curveCount = 1;

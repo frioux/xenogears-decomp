@@ -376,8 +376,8 @@ void BattleApplyRowConditionOrSkip(void) {
 s32 BattleRollActionHitResult(void) {
     s32 penalty = 0;
     s16 limit = 0;
-    u16 hit;
-    s16 evade;
+    u16 evade;
+    s16 hit;
     s16 chance;
     s16 rollC;
     s16 rollD;
@@ -401,14 +401,14 @@ s32 BattleRollActionHitResult(void) {
     if (g_BattleCurrentRow->actionFlags & 0x8000) {
         return 1;
     }
-    hit = g_BattleTargetSlotEntry->hit;
+    evade = g_BattleTargetSlotEntry->evade;
     isGear = ((u8 *)&g_GameState.unk22B6)[g_BattleActingSlotState->extraWeaponIds[0]];
-    evade = g_BattleActingSlot->evade;
+    hit = g_BattleActingSlot->hit;
     if (!isGear) {
-        evade += g_BattleActingSlotState->responsiveness;
+        hit += g_BattleActingSlotState->responsiveness;
     }
     if (g_BattleCurSlotState->responsiveness != 0) {
-        hit = g_BattleCurSlotState->responsiveness / 2 + hit;
+        evade = g_BattleCurSlotState->responsiveness / 2 + evade;
     }
     if (g_BattleActingSlot->characterId == 4) {
         if ((g_BattleCurrentRow->weaponSlotFlags & 0x80) && !isGear) {
@@ -420,7 +420,7 @@ s32 BattleRollActionHitResult(void) {
         }
     }
     if ((g_BattleActingSlotState->activeEffectFlags2 | g_BattleActingSlotState->accessoryEffectFlags2) & 0x800) {
-        evade += (s16)evade / 2;
+        hit += (s16)hit / 2;
     }
     if (g_BattleActingSlotState->activeEffectFlags1 & 0x10) {
         penalty = 0x3C;
@@ -430,7 +430,7 @@ s32 BattleRollActionHitResult(void) {
     }
     if (g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 0x80) {
         if ((g_BattleCurSlotState->activeEffectFlags2 | g_BattleCurSlotState->accessoryEffectFlags2) & 0x400) {
-            hit += (s16)hit / 2;
+            evade += (s16)evade / 2;
         }
         if (g_BattleCurSlotState->activeEffectFlags1 & 0x10) {
             limit = 0x1E;
@@ -439,7 +439,7 @@ s32 BattleRollActionHitResult(void) {
             return 1;
         }
     } else {
-        evade = (s16)evade / 2;
+        hit = (s16)hit / 2;
         if (g_BattleTargetSlotEntry->activeEffectFlags1 & 0x2000) {
             return 1;
         }
@@ -447,7 +447,7 @@ s32 BattleRollActionHitResult(void) {
             return 1;
         }
         if ((g_BattleTargetSlotEntry->activeEffectFlags3 | g_BattleTargetSlotEntry->accessoryEffectFlags3) & 0x800) {
-            hit += (s16)hit / 2;
+            evade += (s16)evade / 2;
         }
     }
     if (g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 1) {
@@ -456,7 +456,7 @@ s32 BattleRollActionHitResult(void) {
         }
         return 1;
     }
-    chance = evade + (s8)g_BattleCurrentRow->evadeModifier - hit;
+    chance = hit + (s8)g_BattleCurrentRow->hitModifier - evade;
     if ((g_BattleTargetSlotEntry->activeEffectFlags3 | g_BattleTargetSlotEntry->accessoryEffectFlags3) & 0x20) {
         if ((s16)(rand() % 100 - chance) >= 50) {
             return 3;

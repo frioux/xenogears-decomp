@@ -419,7 +419,7 @@ s32 BattleAdvanceSlotMenuStateEventCommand(u8 slot) {
         if ((u8)BattleCheckCommandKeyStatusBit(4, slot) != 0) {
             remain = g_BattleCommandQueue->gaugeValue - 3;
             if (remain >= 0) {
-                g_BattleCommandQueue->unk2E4++;
+                g_BattleCommandQueue->endRequested++;
             }
         }
         g_BattleCommandQueue->gaugeCost++;
@@ -444,7 +444,7 @@ s32 BattleAdvanceSlotMenuStateEventCommand(u8 slot) {
                 - g_BattleCommandQueue->gaugeCost;
             BattleDrawGaugeCount();
             BattleDrawCommandSlotRows(g_BattleMenuEvent, slot);
-            g_BattleCommandQueue->unk2E5 =
+            g_BattleCommandQueue->chainFinished =
                 BattleAdvanceCommandStep(slot, g_BattleCommandQueue->gaugeCost);
             g_BattleSlotCountdownTimers[slot] =
                 (g_BattleGaugeCountdownTable[g_BattleCommandQueue->gaugeMax]
@@ -457,7 +457,7 @@ s32 BattleAdvanceSlotMenuStateEventCommand(u8 slot) {
             BattleQueueCommandFE(slot);
             g_BattleCommandQueue->commandQueued = 1;
         }
-        if (g_BattleCommandQueue->unk2E5 != 0) {
+        if (g_BattleCommandQueue->chainFinished != 0) {
             BattleQueueCommandFE(slot);
             g_BattleCommandQueue->commandQueued = 1;
         }

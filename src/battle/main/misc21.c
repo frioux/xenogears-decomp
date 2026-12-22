@@ -248,9 +248,9 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
     pSprites[0].pos[0] = 0;
     pSprites[0].pos[1] = 0;
     pSprites[0].pos[2] = 0;
-    pSprites[0].p70 = NULL;
-    pSprites[0].p74 = NULL;
-    pSprites[0].p78 = NULL;
+    pSprites[0].pRotTween = NULL;
+    pSprites[0].pPosTween = NULL;
+    pSprites[0].pScaleTween = NULL;
 
     while (partIndex < pMesh->count || partIndex == BATTLE_JOINT_INDEX_NONE) {
         if (parentIndex == BATTLE_JOINT_INDEX_NONE) {
@@ -295,9 +295,9 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
         pSprite->pos[0] = 0;
         pSprite->pos[1] = 0;
         pSprite->pos[2] = 0;
-        pSprite->p70 = NULL;
-        pSprite->p74 = NULL;
-        pSprite->p78 = NULL;
+        pSprite->pRotTween = NULL;
+        pSprite->pPosTween = NULL;
+        pSprite->pScaleTween = NULL;
 
         pSprite++;
         pEntry++;
@@ -1499,7 +1499,7 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
             z = *pFrame++;
             numA++;
             if (pSprite->rot[0] != x || pSprite->rot[1] != y || pSprite->rot[2] != z) {
-                pBlock = pSprite->p70;
+                pBlock = pSprite->pRotTween;
                 if (pBlock == NULL || pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
                     pSprite->rot[0] = x;
                     pSprite->rot[1] = y;
@@ -1515,7 +1515,7 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
             z = *pFrame++;
             numB++;
             if (pSprite->pos[0] != x || pSprite->pos[1] != y || pSprite->pos[2] != z) {
-                pBlock = pSprite->p74;
+                pBlock = pSprite->pPosTween;
                 if (pBlock == NULL || pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
                     pSprite->pos[0] = x;
                     pSprite->pos[1] = y;
@@ -1574,8 +1574,8 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
             z = *pFrame++;
             numA++;
             if (pSprite->rot[0] != x || pSprite->rot[1] != y || pSprite->rot[2] != z) {
-                if (pSprite->p70 != NULL) {
-                    pBlock = pSprite->p70;
+                if (pSprite->pRotTween != NULL) {
+                    pBlock = pSprite->pRotTween;
                     if (pBlock->tag == 0xFF) {
                         goto rotDone;
                     }
@@ -1612,15 +1612,15 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
                     }
                     pBlock->curFrame = 0;
                     pBlock->endFrame = frames;
-                    pSprite->p70 = pBlock;
+                    pSprite->pRotTween = pBlock;
                     goto rotDone;
                 }
             }
         }
-        pStaleBlock = pSprite->p70;
+        pStaleBlock = pSprite->pRotTween;
         if (pStaleBlock != NULL && pStaleBlock->tag != 0xFF) {
             BattleFreeBlock(pPool, pStaleBlock);
-            pSprite->p70 = NULL;
+            pSprite->pRotTween = NULL;
         }
     rotDone:
         if (!(animFlags & 2) && numB < countB) {
@@ -1629,8 +1629,8 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
             z = *pFrame++;
             numB++;
             if (pSprite->pos[0] != x || pSprite->pos[1] != y || pSprite->pos[2] != z) {
-                if (pSprite->p74 != NULL) {
-                    pBlock = pSprite->p74;
+                if (pSprite->pPosTween != NULL) {
+                    pBlock = pSprite->pPosTween;
                     if (pBlock->tag == 0xFF) {
                         goto posDone;
                     }
@@ -1656,15 +1656,15 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
                     }
                     pBlock->curFrame = 0;
                     pBlock->endFrame = frames;
-                    pSprite->p74 = pBlock;
+                    pSprite->pPosTween = pBlock;
                     goto posDone;
                 }
             }
         }
-        pStaleBlock = pSprite->p74;
+        pStaleBlock = pSprite->pPosTween;
         if (pStaleBlock != NULL && pStaleBlock->tag != 0xFF) {
             BattleFreeBlock(pPool, pStaleBlock);
-            pSprite->p74 = NULL;
+            pSprite->pPosTween = NULL;
         }
     posDone:;
     }
@@ -1679,17 +1679,17 @@ s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprit
 void BattleFreeSpriteBlocksByFlags(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
     if (index < pSprites->count) {
         pSprites += index;
-        if (pSprites->p70 != NULL && (flags & 1)) {
-            BattleFreeBlock(pPool, pSprites->p70);
-            pSprites->p70 = NULL;
+        if (pSprites->pRotTween != NULL && (flags & 1)) {
+            BattleFreeBlock(pPool, pSprites->pRotTween);
+            pSprites->pRotTween = NULL;
         }
-        if (pSprites->p74 != NULL && (flags & 2)) {
-            BattleFreeBlock(pPool, pSprites->p74);
-            pSprites->p74 = NULL;
+        if (pSprites->pPosTween != NULL && (flags & 2)) {
+            BattleFreeBlock(pPool, pSprites->pPosTween);
+            pSprites->pPosTween = NULL;
         }
-        if (pSprites->p78 != NULL && (flags & 4)) {
-            BattleFreeBlock(pPool, pSprites->p78);
-            pSprites->p78 = NULL;
+        if (pSprites->pScaleTween != NULL && (flags & 4)) {
+            BattleFreeBlock(pPool, pSprites->pScaleTween);
+            pSprites->pScaleTween = NULL;
         }
     }
 }
@@ -1800,7 +1800,7 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
     for (i = 0; i < limit; i++) {
         pBytes = (u8*)pFrame + 4;
         if (pFrame[0] != 0xFFFF) {
-            pLoaded = pSprites->p70;
+            pLoaded = pSprites->pRotTween;
             if (pLoaded != NULL) {
                 pBlock = pLoaded;
                 if (pBlock->tag == 0xFF) {
@@ -1819,19 +1819,19 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
                 pBlock->endFrame = endFrame;
                 *(u32*)&pBlock->startX = pValue;
                 *(u32*)&pBlock->startZ = pValue;
-                pSprites->p70 = pBlock;
+                pSprites->pRotTween = pBlock;
             }
         } else {
-            pFreed = pSprites->p70;
+            pFreed = pSprites->pRotTween;
             if (pFreed != NULL && i != 0 && pFreed->tag != 0xFF) {
                 BattleFreeBlock(pPool, pFreed);
-                pSprites->p70 = NULL;
+                pSprites->pRotTween = NULL;
             }
         }
     next1:
         pFrame++;
         if (pFrame[0] != 0xFFFF) {
-            pLoaded = pSprites->p74;
+            pLoaded = pSprites->pPosTween;
             if (pLoaded != NULL) {
                 pBlock = pLoaded;
                 if (pBlock->tag == 0xFF) {
@@ -1850,13 +1850,13 @@ s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprit
                 pBlock->endFrame = endFrame;
                 *(u32*)&pBlock->startX = pValue;
                 *(u32*)&pBlock->startZ = pValue;
-                pSprites->p74 = pBlock;
+                pSprites->pPosTween = pBlock;
             }
         } else {
-            pFreed = pSprites->p74;
+            pFreed = pSprites->pPosTween;
             if (pFreed != NULL && i != 0 && pFreed->tag != 0xFF) {
                 BattleFreeBlock(pPool, pFreed);
-                pSprites->p74 = NULL;
+                pSprites->pPosTween = NULL;
             }
         }
     next2:
@@ -1940,7 +1940,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
     for (i = 0; i < count; i++) {
         pBytes = (u8*)pFrame + 4;
         if (pFrame[0] != BATTLE_KEYFRAME_INDEX_NONE) {
-            pLoaded = pSprites->p70;
+            pLoaded = pSprites->pRotTween;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
                 if (pObject->tag == BATTLE_BLOCK_TAG_NONE) {
@@ -1967,7 +1967,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
                 pObject->endFrame = endFrame;
                 *(u32*)&pObject->startX = (u32)pVertex;
                 *(u32*)&pObject->startZ = (u32)pVertex;
-                pSprites->p70 = pObject;
+                pSprites->pRotTween = pObject;
             }
         } else {
         skipRotation:
@@ -1979,7 +1979,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
 
         pFrame++;
         if (pFrame[0] != BATTLE_KEYFRAME_INDEX_NONE) {
-            pLoaded = pSprites->p74;
+            pLoaded = pSprites->pPosTween;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
                 if (pObject->tag == BATTLE_BLOCK_TAG_NONE) {
@@ -2005,7 +2005,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
                 pObject->endFrame = endFrame;
                 *(u32*)&pObject->startX = (u32)pVertex;
                 *(u32*)&pObject->startZ = (u32)pVertex;
-                pSprites->p74 = pObject;
+                pSprites->pPosTween = pObject;
             }
         } else {
         skipTranslation:
@@ -2037,20 +2037,20 @@ void BattleFreeAllSpriteBlocks(BattleBlockPool* pPool, BattleSprite* pSprites) {
     count = pSprites->count;
     pSprite = pSprites;
     for (i = 0; i < count; i++, pSprite++) {
-        pBlock = pSprite->p70;
+        pBlock = pSprite->pRotTween;
         if (pBlock != NULL && pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
             BattleFreeBlock(pPool, pBlock);
-            pSprite->p70 = NULL;
+            pSprite->pRotTween = NULL;
         }
-        pBlock = pSprite->p74;
+        pBlock = pSprite->pPosTween;
         if (pBlock != NULL && pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
             BattleFreeBlock(pPool, pBlock);
-            pSprite->p74 = NULL;
+            pSprite->pPosTween = NULL;
         }
-        pBlock = pSprite->p78;
+        pBlock = pSprite->pScaleTween;
         if (pBlock != NULL && pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
             BattleFreeBlock(pPool, pBlock);
-            pSprite->p78 = NULL;
+            pSprite->pScaleTween = NULL;
         }
     }
 }
@@ -2063,20 +2063,20 @@ void BattleFreeSpriteBlocksByTag(BattleBlockPool* pPool, BattleSprite* pSprites,
     count = pSprites->count;
     pSprite = pSprites;
     for (i = 0; i < count; i++, pSprite++) {
-        pBlock = pSprite->p70;
+        pBlock = pSprite->pRotTween;
         if (pBlock != NULL && pBlock->tag == tag) {
             BattleFreeBlock(pPool, pBlock);
-            pSprite->p70 = NULL;
+            pSprite->pRotTween = NULL;
         }
-        pBlock = pSprite->p74;
+        pBlock = pSprite->pPosTween;
         if (pBlock != NULL && pBlock->tag == tag) {
             BattleFreeBlock(pPool, pBlock);
-            pSprite->p74 = NULL;
+            pSprite->pPosTween = NULL;
         }
-        pBlock = pSprite->p78;
+        pBlock = pSprite->pScaleTween;
         if (pBlock != NULL && pBlock->tag == tag) {
             BattleFreeBlock(pPool, pBlock);
-            pSprite->p78 = NULL;
+            pSprite->pScaleTween = NULL;
         }
     }
 }

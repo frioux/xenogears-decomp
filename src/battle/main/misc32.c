@@ -367,7 +367,7 @@ void BattleAttachCommandRowEffect(s32 slot) {
         return;
     }
     kind = pWork->commands[g_BattleCommandRowIndex - 1].kinds[slot];
-    nextTimer = pWork->commands[g_BattleCommandRowIndex - 1].effectTimers[slot];
+    nextTimer = pWork->commands[g_BattleCommandRowIndex - 1].numberValues[slot];
     colorMode = pWork->commands[g_BattleCommandRowIndex - 1].colorModes[slot];
     g_BattleEffectNumber = nextTimer;
     g_BattleColorMode = colorMode;

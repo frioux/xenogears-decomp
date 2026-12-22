@@ -241,7 +241,7 @@ void BattlePrepareCommandRow(void) {
     BattleSetCurrentActorSprite(g_BattleStateWork.commands[g_BattleCommandRowIndex].actorSlot);
     pSprite = (BattleActorSprite*)g_BattleState->pCurSprite;
     BattleCollectRowActorsAndLinkTarget(pSprite);
-    if (g_BattleStateWork.unkA78 != 0) {
+    if (g_BattleStateWork.queuedCommandsRunning != 0) {
         pTarget = pSprite->pTargetEntitySprite;
         pTarget->flags_0xAC.flags |= 0x40;
         pSprite->flags_0xAC.flags |= 0x40;

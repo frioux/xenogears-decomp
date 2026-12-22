@@ -95,7 +95,7 @@ void BattleSetCurrentActorAndQueueCommand(u8 *pSource, u16 slot, u16 mask, void 
     pActor = g_BattleActors[slot];
     g_BattleCurrentActorSlot = slot;
     g_BattleCommandActorMask = mask;
-    pActor->unk35 = 0;
+    pActor->isCountdownPending = 0;
     if (g_BattleActors[slot] != 0) {
         if (!(slot == BattleFindFirstActorInMask())) {
             BattleAppendActorCommandBytes(g_BattleActors[slot], (BattleActor *)pSource, g_BattleBlockPool, command);
@@ -201,7 +201,7 @@ void BattleInitActorScript(BattleActor *pActor, s32 pPool, s32 actionTable, s32 
     pActor->commandCount = 0;
     pActor->stepIndex = -1;
     pActor->followTargetId = 0;
-    pActor->unk35 = 0;
+    pActor->isCountdownPending = 0;
     pActor->useScaledMatrices = 0;
     pActor->isBusy = 0;
     pActor->savedActorMask = -1;
@@ -558,14 +558,14 @@ resume:
             }
             break;
         case 0x02:
-            if (pActor->unk35 != 0) {
+            if (pActor->isCountdownPending != 0) {
                 if (BattleGetPendingTaskCount() != 0) {
                     pScript = pStart;
                     isRunning = FALSE;
                 } else {
                     g_NumFlaggedTimerWorkListEntries = 0;
                     g_FlagTimerWorkListAdds = 0;
-                    pActor->unk35 = 0;
+                    pActor->isCountdownPending = 0;
                     BattleSetActorFlag34(pActor->actorSlot);
                 }
             } else {
@@ -573,14 +573,14 @@ resume:
             }
             break;
         case 0x03:
-            if (pActor->unk35 != 0) {
+            if (pActor->isCountdownPending != 0) {
                 if (BattleGetPendingTaskCount() != 0) {
                     pScript = pStart;
                     isRunning = FALSE;
                 } else {
                     g_NumFlaggedTimerWorkListEntries = 0;
                     g_FlagTimerWorkListAdds = 0;
-                    pActor->unk35 = 0;
+                    pActor->isCountdownPending = 0;
                     BattleSetActorFlag34(pActor->actorSlot);
                 }
             }
@@ -821,8 +821,8 @@ resume:
                         &pNewSprites[((u32)pActor->pSprites[i].pParent - (u32)pActor->pSprites) / sizeof(BattleSprite)];
                 }
                 pNewSprites[i].isVisible = 0;
-                pNewSprites[i].p70 = NULL;
-                pNewSprites[i].p74 = NULL;
+                pNewSprites[i].pRotTween = NULL;
+                pNewSprites[i].pPosTween = NULL;
             }
             BattleTransferPartSubtree(pPool, param, pActor->pSprites, pNewSprites);
             if (arg != 0xFF) {
@@ -1126,11 +1126,11 @@ resume:
             high = param >> 8;
             hasReached = FALSE;
             pSprite = &pActor->pSprites[low];
-            if (pSprite->p70 != NULL) {
-                if (pSprite->p70->curFrame == high) {
+            if (pSprite->pRotTween != NULL) {
+                if (pSprite->pRotTween->curFrame == high) {
                     hasReached = TRUE;
                 }
-            } else if (pSprite->p74 != NULL && pSprite->p74->curFrame == high) {
+            } else if (pSprite->pPosTween != NULL && pSprite->pPosTween->curFrame == high) {
                 hasReached = TRUE;
             }
             if (hasReached) {
@@ -1266,7 +1266,7 @@ resume:
                                             pActor->posY, pActor->posZ);
             break;
         case 0x3A:
-            if (BattleGetQueuedCommandCode(2) == 0xFE || pActor->unk22 == 0 || pActor->unk35 != 0) {
+            if (BattleGetQueuedCommandCode(2) == 0xFE || pActor->unk22 == 0 || pActor->isCountdownPending != 0) {
                 if (BattleGetPendingTaskCount() != 0) {
                     pScript = pStart;
                     isRunning = FALSE;
@@ -1835,10 +1835,10 @@ void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 durati
         pSprite->doRotate = 1;
     } else if (pSprite->rot[0] != x || pSprite->rot[1] != y ||
                pSprite->rot[2] != z) {
-        if (pSprite->p70 == NULL) {
+        if (pSprite->pRotTween == NULL) {
             pBlock = BattleAllocBlock(pPool);
         } else {
-            pBlock = pSprite->p70;
+            pBlock = pSprite->pRotTween;
         }
         if (pBlock != NULL) {
             pBlock->inUse = 1;
@@ -1865,7 +1865,7 @@ void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 durati
             pBlock->targetZ = z;
             pBlock->curFrame = 0;
             pBlock->endFrame = duration;
-            pSprite->p70 = pBlock;
+            pSprite->pRotTween = pBlock;
         }
     }
 }
@@ -1876,10 +1876,10 @@ void BattleQueueSpriteHomingTween(u8 *pPool, BattleSprite *pSprite, s32 mode, s3
     s32 dy;
     s32 dz;
 
-    if (pSprite->p70 == NULL) {
+    if (pSprite->pRotTween == NULL) {
         pBlock = BattleAllocBlock(pPool);
     } else {
-        pBlock = pSprite->p70;
+        pBlock = pSprite->pRotTween;
     }
     if (pBlock != NULL) {
         pBlock->inUse = 1;
@@ -1897,7 +1897,7 @@ void BattleQueueSpriteHomingTween(u8 *pPool, BattleSprite *pSprite, s32 mode, s3
         pBlock->targetZ = targetZ;
         pBlock->curFrame = 0;
         pBlock->endFrame = duration;
-        pSprite->p70 = pBlock;
+        pSprite->pRotTween = pBlock;
     }
 }
 void BattleSetupActorStepScript(BattleActor *pActor, BattleMoveCommand *pCommand, s32 useStepCount) {
@@ -2446,7 +2446,7 @@ void BattleUpdateActorFollowTarget(BattleActor *pActor) {
         pActor->posX = position[0];
         pActor->posY = position[1];
         pActor->posZ = position[2];
-        pBlock = pActor->pSprites->p70;
+        pBlock = pActor->pSprites->pRotTween;
         if (pBlock != NULL) {
             if (pBlock->opcode == 7 || pBlock->opcode == 8) {
                 pBlock->targetX = position[0];
@@ -2469,12 +2469,12 @@ void BattleTransferPartSubtree(void *pPool, s32 index, BattleSprite *pSprites, B
     numChildren = pSprites->count;
     pSprites[index].isVisible = 0;
     pOther[index].isVisible = 1;
-    BattleFreeBlock(pPool, pSprites[index].p70);
-    pSprites[index].p70 = NULL;
-    BattleFreeBlock(pPool, pSprites[index].p74);
-    pSprites[index].p74 = NULL;
-    BattleFreeBlock(pPool, pSprites[index].p78);
-    pSprites[index].p78 = NULL;
+    BattleFreeBlock(pPool, pSprites[index].pRotTween);
+    pSprites[index].pRotTween = NULL;
+    BattleFreeBlock(pPool, pSprites[index].pPosTween);
+    pSprites[index].pPosTween = NULL;
+    BattleFreeBlock(pPool, pSprites[index].pScaleTween);
+    pSprites[index].pScaleTween = NULL;
     for (i = 1; i < numChildren; i++) {
         pChild++;
         if (pChild->pParent == &pSprites[index]) {

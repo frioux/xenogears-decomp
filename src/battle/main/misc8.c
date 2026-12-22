@@ -52,7 +52,7 @@ void BattlePickCharSlotWithDifferentTag(BattleSlotArgs **ppArgs, u8 row) {
 
         if (tried[partySlot] == 0) {
             if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppArgs)->tag) != 0
-                && g_BattleSlotRecords[row + 3].tag != g_BattleSlotRecords[partySlot].tag
+                && g_BattleSlotRecords[row + 3].area != g_BattleSlotRecords[partySlot].area
                 && g_BattleSlotMenuStatus[partySlot].inGear == 0) {
                 g_BattleSlotRows[row].wordRegs[(*ppArgs)->slot] = BattleSlotBitMask(partySlot);
                 break;
@@ -72,7 +72,7 @@ void BattlePickActorSlotWithDifferentTag(BattleSlotArgs **ppArgs, u8 row) {
         u8 candidate = i;
 
         if (BattleSlotFlagsC002ClearRecordIdle(candidate, (*ppArgs)->tag) != 0
-            && g_BattleSlotRecords[row + 3].tag != g_BattleSlotRecords[i].tag
+            && g_BattleSlotRecords[row + 3].area != g_BattleSlotRecords[i].area
             && g_BattleSlotMenuStatus[i].inGear == 0) {
             candidates[count++] = candidate;
         }
@@ -165,7 +165,7 @@ void BattlePickCharSlotWithSameTag(BattleSlotArgs **ppArgs, u8 row) {
 
         if (tried[partySlot] == 0) {
             if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppArgs)->tag) != 0 && g_BattleSlotMenuStatus[partySlot].inGear != 0
-                && g_BattleSlotRecords[row + 3].tag == g_BattleSlotRecords[partySlot].tag) {
+                && g_BattleSlotRecords[row + 3].area == g_BattleSlotRecords[partySlot].area) {
                 g_BattleSlotRows[row].wordRegs[(*ppArgs)->slot] = BattleSlotBitMask(partySlot);
                 break;
             }
@@ -226,7 +226,7 @@ void BattleStoreCharSlotTagCount(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleSlotRecords[i].tag == (*ppArgs)->tag) {
+        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleSlotRecords[i].area == (*ppArgs)->tag) {
             count++;
         }
     }
@@ -237,7 +237,7 @@ void BattleStoreActorSlotTagCount(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 3; i < 0xB; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleSlotRecords[i].tag == (*ppArgs)->tag) {
+        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleSlotRecords[i].area == (*ppArgs)->tag) {
             count++;
         }
     }
@@ -253,8 +253,8 @@ void BattleStoreSlotParamTableByte(u8 **ppCommand, u8 slot) {
 
     targetSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppCommand)[2]]);
     pByteRegs = g_BattleSlotRows[slot].byteRegs;
-    targetTag = g_BattleSlotRecords[targetSlot].tag;
-    slotTag = g_BattleSlotRecords[slot + 3].tag;
+    targetTag = g_BattleSlotRecords[targetSlot].area;
+    slotTag = g_BattleSlotRecords[slot + 3].area;
     targetOffset = targetTag * 8;
     // the targetTag reassignment is load-bearing: it is what makes gcc emit retail's
     // operand order for the 0x40 slot stride and the table base addition
@@ -270,7 +270,7 @@ void BattleStoreCharSlotMatchedTagCount(BattleSlotArgs **ppArgs, u8 row) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0) {
             u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppArgs)->tag]);
 
-            if (g_BattleSlotRecords[i].tag == g_BattleSlotRecords[matchedSlot].tag) {
+            if (g_BattleSlotRecords[i].area == g_BattleSlotRecords[matchedSlot].area) {
                 count++;
             }
         }
@@ -286,7 +286,7 @@ void BattleStoreActorSlotMatchedTagCount(BattleSlotArgs **ppArgs, u8 row) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0) {
             u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppArgs)->tag]);
 
-            if (g_BattleSlotRecords[i].tag == g_BattleSlotRecords[matchedSlot].tag) {
+            if (g_BattleSlotRecords[i].area == g_BattleSlotRecords[matchedSlot].area) {
                 count++;
             }
         }

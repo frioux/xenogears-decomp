@@ -112,7 +112,7 @@ extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
 #define BATTLE_ROW_FLAG_ETHER_ACTION 0x100
 
 // A queued movement/rotation command, allocated by BattleAllocBlock and linked
-// into the owning sprite's p70 slot.
+// into one of the owning sprite's three tween slots.
 typedef struct {
     /* 0x0 */ u8 inUse; // BattleAllocBlock hands out blocks with this clear; BattleFreeBlock clears it
     /* 0x1 */ u8 flags;
@@ -148,9 +148,9 @@ typedef struct {
     /* 0x5C */ s32 pos[3];
     /* 0x68 */ void* pModelPacketBuffer; // what ModelAllocatePackets hands back
     /* 0x6C */ void* pCurModelPacket; // the packet being built, initialised from the buffer
-    /* 0x70 */ BattleBlock* p70;
-    /* 0x74 */ BattleBlock* p74;
-    /* 0x78 */ BattleBlock* p78;
+    /* 0x70 */ BattleBlock* pRotTween;
+    /* 0x74 */ BattleBlock* pPosTween;
+    /* 0x78 */ BattleBlock* pScaleTween;
 } BattleSprite; // Size: 0x7C
 
 // A 16.16 fixed-point vector as battle code reads it: the integer part of each
@@ -248,7 +248,7 @@ typedef struct {
     /* 0x02C */ u8 unk2C[0x2];
     /* 0x02E */ u8 commandArgs[0x6]; // the argument queued alongside commands[n]
     /* 0x034 */ u8 doUpdate; // gates the per-frame animation update; inherited from the parent actor
-    /* 0x035 */ u8 unk35;
+    /* 0x035 */ u8 isCountdownPending; // the actor script waits on the countdown, then clears it
     /* 0x036 */ u8 skipGroundSnap; // non-zero: BattleSnapActorToGround leaves the sprite's y alone
     /* 0x037 */ u8 useScaledMatrices; // non-zero: the step runs BattleUpdateScaledSpriteTransforms, which folds each part's scale into its parent matrix (libgear's Model.useScaledMatrices)
     /* 0x038 */ u8 isBusy; // keeps BattleWaitAndFreeActorBuffers and BattleRemoveOtherPartyActors waiting while it is set
@@ -376,7 +376,7 @@ typedef struct {
     /* 0x9C */ u8 damageReduction; // scales an action's amount by (BATTLE_ACTION_POWER_FULL / 2 - it) / BATTLE_ACTION_POWER_FULL, capped one below half
     /* 0x9D */ u8 unk9D;
     /* 0x9E */ u8 amountMultiplier; // quarter units the action's value is multiplied by, 4 = unchanged; BattleScaleValueByMultiplierByte uses 4 in place of a clear byte or an armed activeEffectFlags1 bit 0x100
-    /* 0x9F */ s8 responsiveness; // the attacker adds half of it to its hit, the defender all of it to its evade
+    /* 0x9F */ s8 responsiveness; // the attacker adds all of it to its hit, the defender half of it to its evade
     /* 0xA0 */ u8 unkA0[0x4];
     /* 0xA4 */ u8 commandCounter; // g_BattleCommandCounter points at it: advanced per row and set from g_BattleGearAttackLevel for the higher rows
     /* 0xA5 */ u8 commandCounterMax; // what commandCounter is clamped to; BattleResetActorStats zeroes it
@@ -410,12 +410,12 @@ typedef struct {
     /* 0x02B */ u8 etherFromEquipment;
     /* 0x02C */ u8 etherDefenseFromEquipment;
     /* 0x02D */ u8 defenseFromAccessories;
-    /* 0x02E */ u8 equipmentPercents[0x2]; // GameCharacter's hit and evade percentages from equipment, in that order; BattleInitPartyStats adds [0] to evade and [1] to hit
+    /* 0x02E */ u8 equipmentPercents[0x2]; // GameCharacter's hit and evade percentages from equipment, in that order; BattleInitPartyStats adds [0] to hit and [1] to evade
     /* 0x030 */ u8 accessoryEffectFlags8; // as in GameCharacter: the type-8 accessory flag word, summed per accessory
     /* 0x031 */ u8 mpPercentFromAccessories; // the character record's field of this offset and name: percent of maxMp added to both mp and maxMp at battle init
     /* 0x032 */ u16 accessoryEffectFlags5; // the type-5 accessory flag word, as in GameCharacter: bit 0x40 doubles the condition timer, the 0x400/0x200 pair picks a drop rate
     /* 0x034 */ u16 blockFlags; // 0x4000/0x8000: the action is nullified; the row's actionFlags 0x100 picks which bit is tested
-    /* 0x036 */ u16 unk36;
+    /* 0x036 */ u16 affinityFlags; // element affinity: 0x8000 swaps damage and healing
     /* 0x038 */ u16 element; // the slot's own element mask in the low 6 bits, as the row's element: bit 0x40 raises the affinity multiplier from 15 to 18
     /* 0x03A */ u16 actionCount; // the per-action counter of the character record at this offset: BattleResolveSlotActionState adds one per action that landed and clamps it at 0xFDE8
     // The four words GameCharacter keeps at these offsets (include/main/game.h): the two wide
@@ -439,8 +439,8 @@ typedef struct {
     /* 0x05B */ u8 ether; // the ether action's amount is ether * row->power
     /* 0x05C */ u8 etherDefense;
     /* 0x05D */ u8 unk5D;
-    /* 0x05E */ u8 evade; // the defender's evasion percent
-    /* 0x05F */ u8 hit; // the attacker's hit percent
+    /* 0x05E */ u8 hit;   // the attacker's hit percent
+    /* 0x05F */ u8 evade; // the defender's evasion percent
     /* 0x060 */ u8 conditionChance; // what chanceSource 0 reads: rolled against rand() % 100 in place of the row's own chance
     /* 0x061 */ u8 pad61;
     // The points the slot has to spend on an action: BattleTryUseSlotCommand needs this word to reach the action
@@ -502,15 +502,15 @@ typedef struct {
     /* 0x10 */ u8 weaponSlotFlags; // which weapon slots the row needs a gear part for (character 4, the one with four guns): bit 0x80 extraWeaponIds[0], 0x10 and 0x20 extraWeaponIds[3]
     /* 0x11 */ u8 power; // multiplies the target's stat to give the action's amount
     /* 0x12 */ u8 unk12;
-    /* 0x13 */ u8 budgetCost; // what selecting or running the row costs: BattleTrySpendSlotMp and misc11's queued-command handler compare it with the slot's command gauge (g_BattleSlotBlockFlags + 0x1C) and subtract it, misc17 draws it as the row's number, and BattleInitPartyStats doubles or halves it for every row of both tables
+    /* 0x13 */ u8 mpCost;     // what selecting or running the row costs: BattleTrySpendSlotMp and misc11's queued-command handler compare it with the slot's command gauge (g_BattleSlotBlockFlags + 0x1C) and subtract it, misc17 draws it as the row's number, and BattleInitPartyStats doubles or halves it for every row of both tables
     /* 0x14 */ u8 chanceBonus; // added to the acting slot's percent before the rand() % 100 roll
-    /* 0x15 */ u8 evadeModifier; // read as s8, added to the defender's evade in the hit-chance roll
+    /* 0x15 */ u8 hitModifier; // read as s8, added to the attacker's hit in the hit-chance roll
     /* 0x16 */ u8 opcode; // selects the handler from the g_BattleRowOpcodeHandlers table
     /* 0x17 */ u8 comboCost; // what the row costs in the 7-cell combo menu: BattleRunComboMenu reads it per command and subtracts it from g_BattleSlotMenuStatus[slot].storedGauge when the command is picked
     /* 0x18 */ u8 chanceSource; // which field the condition chance is read from
     /* 0x19 */ u8 pad19;
     /* 0x1A */ u8 amountSource; // which stat the condition amount is scaled from
-    /* 0x1B */ u8 pad1B;
+    /* 0x1B */ u8 defenseSource; // which defence the action is resisted by
     /* 0x1C */ u8 chance; // percent, rolled against rand() % 100
     /* 0x1D */ u8 conditionKind; // passed as the kind to BattleSetSlotConditionTimer
     /* 0x1E */ u16 conditionFlags; // passed as its flag word; its bits pick the condition word to clear

@@ -262,7 +262,7 @@ void BattlePickPartySlotOnFootInSameArea(BattleCommand **ppCommand, u8 actorInde
 
         if (tried[partySlot] == 0) {
             if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppCommand)->operand2) != 0
-                && g_BattleSlotRecords[actorIndex + MAX_PARTY_MEMBERS].tag == g_BattleSlotRecords[partySlot].tag
+                && g_BattleSlotRecords[actorIndex + MAX_PARTY_MEMBERS].area == g_BattleSlotRecords[partySlot].area
                 && g_BattleSlotMenuStatus[partySlot].inGear == 0) {
                 g_BattleSlotRegs[actorIndex].wordRegs[(*ppCommand)->operand1] = BattleSlotBitMask(partySlot);
                 break;
@@ -279,7 +279,7 @@ void BattlePickActorSlotOnFootInSameArea(BattleCommand **ppCommand, u8 actorInde
     g_BattleSlotRegs[actorIndex].wordRegs[(*ppCommand)->operand1] = 0;
     for (; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppCommand)->operand2) != 0
-            && g_BattleSlotRecords[actorIndex + MAX_PARTY_MEMBERS].tag == g_BattleSlotRecords[i].tag
+            && g_BattleSlotRecords[actorIndex + MAX_PARTY_MEMBERS].area == g_BattleSlotRecords[i].area
             && g_BattleSlotMenuStatus[i].inGear == 0) {
             candidates[count++] = i;
         }

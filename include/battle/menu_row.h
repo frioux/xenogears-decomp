@@ -8,7 +8,7 @@
 // per actor slot.
 typedef struct {
     /* 0x00 */ u8 glyphs[0x10]; // sprite ids the tile pages pick from by index (BattleBuildMenuPagePrims), 0xFF for nothing
-    /* 0x10 */ u8 statDigits[3][4]; // per stat, three font digit codes written left to right
+    /* 0x10 */ u8 rowCostDigits[3][4]; // per gear row cost, three font digit codes written left to right
     // One word per command: the character's command bit for it (g_BattleCommandBitMasks holds the 16
     // single-bit masks the slot setup ANDs into these), so nonzero means the slot may use it.
     // The menu handlers test one word per menu event.
@@ -39,10 +39,10 @@ typedef struct {
     /* 0x2E1 */ u8 commandQueued; // set when a handler queued its command, so its next call returns at once
     /* 0x2E2 */ u8 lastMenuState; // the menuState the current frame was built for; the dispatcher rebuilds when it differs
     /* 0x2E3 */ u8 gaugeSpent; // set when a confirmed command spent gauge; BattleRunSlotTurnMenu then folds the leftover reading into the slot display value
-    /* 0x2E4 */ u8 unk2E4;
-    /* 0x2E5 */ u8 unk2E5;
+    /* 0x2E4 */ u8 endRequested; // non-zero queues the end-of-input command
+    /* 0x2E5 */ u8 chainFinished; // the command step is done; queues the end-of-input command
     /* 0x2E6 */ u8 commandId; // the picked command: indexes the 0x10-byte g_BattleCommandEntries rows and is BattleBeginAction's third argument
-    /* 0x2E7 */ u8 unk2E7;
+    /* 0x2E7 */ u8 attackCount;   // gear attack inputs accepted so far
     /* 0x2E8 */ u8 targetSlot; // the slot being selected, the menu's copy of slot[].targetSlot
     /* 0x2E9 */ u8 commandAppended; // set once BattleAppendCommandRecord has run; both append paths return at once
     /* 0x2EA */ u8 menuRunning; // 1 while a slot menu run is in progress; cleared together with eventHandled

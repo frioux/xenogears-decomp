@@ -226,8 +226,8 @@ void BattleStoreCharSlotMatchedTagMask(BattleCommand **ppCmd, u8 slot) {
 
     for (i = MAX_PARTY_MEMBERS - 1; i >= 0; i--) {
         if (BattleSlotFlagsC000Clear(i)) {
-            if (g_BattleSlotRecords[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].tag
-                == g_BattleSlotRecords[i].tag) {
+            if (g_BattleSlotRecords[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
+                == g_BattleSlotRecords[i].area) {
                 mask |= 1;
             }
         }
@@ -242,8 +242,8 @@ void BattleStoreActorSlotMatchedTagMask(BattleCommand **ppCmd, u8 slot) {
 
     for (i = BATTLE_ACTOR_SLOT_COUNT - 1; i >= MAX_PARTY_MEMBERS; i--) {
         if (BattleSlotFlagsC000Clear(i)) {
-            if (g_BattleSlotRecords[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].tag
-                == g_BattleSlotRecords[i].tag) {
+            if (g_BattleSlotRecords[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
+                == g_BattleSlotRecords[i].area) {
                 mask |= 1;
             }
         }

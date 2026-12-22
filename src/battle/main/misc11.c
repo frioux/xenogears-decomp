@@ -291,11 +291,11 @@ void BattleRunSlotTurnMenu(u8 slot) {
     SLOT_MENU->commandQueued = 0;
     SLOT_MENU->lastMenuState = 0xFF;
     SLOT_MENU->gaugeSpent = 0;
-    SLOT_MENU->unk2E4 = 0;
+    SLOT_MENU->endRequested = 0;
     SLOT_MENU->commandCostIndex = 0;
     SLOT_MENU->gaugeValue = SLOT_MENU->gaugeMax = g_BattleSlotMenuStatus[slot].gaugeMax;
     ((BattleWork *)g_BattleDisplayState)->panelMode[slot] = 3;
-    SLOT_MENU->unk2E7 = 0;
+    SLOT_MENU->attackCount = 0;
     g_BattleLastMenuEvent = 0xFF;
     g_BattleTaskListBusy = 0;
     while (((BattleWork *)g_BattleDisplayState)->panelMode[slot] != 1) {

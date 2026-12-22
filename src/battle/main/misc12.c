@@ -702,7 +702,7 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
     switch (g_BattleMenuEvent) {
     case 5:
         first = 1;
-        if (((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 != 0 && g_BattleGearAttackLevel != 4) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->attackCount != 0 && g_BattleGearAttackLevel != 4) {
             BattleQueueCommandFE(actorSlot);
             ((BattleActorSlots *)g_BattleCommandQueue)->commandQueued = 1;
             first = 0;
@@ -716,7 +716,7 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
             if (g_BattleGearAttackLevel != 4) {
                 BattleCloseAmmoWindow(actorSlot, 1);
             } else {
-                ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 = 0;
+                ((BattleActorSlots *)g_BattleCommandQueue)->attackCount = 0;
                 ((BattleActorSlots *)g_BattleCommandQueue)->commandKeyLength = 0;
             }
         }
@@ -761,7 +761,7 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
         }
     }
     g_BattleDisplayState->slotMarks[actorSlot] = 1;
-    if (((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 != 0) {
+    if (((BattleActorSlots *)g_BattleCommandQueue)->attackCount != 0) {
         if (g_BattleGearAttackLevel != 4
             && (g_BattleGearAttackLevel == 0 || g_BattleGearAttackLevel - 1 < ((BattleActorSlots *)g_BattleCommandQueue)->commandKey[0])) {
             BattleQueueCommandFE(actorSlot);
@@ -777,8 +777,8 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
     }
     switch (g_BattleMenuEvent) {
     default:
-        if (g_BattleGearAttackLevel == 4 && ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 == 0) {
-            ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 = ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 + 1;
+        if (g_BattleGearAttackLevel == 4 && ((BattleActorSlots *)g_BattleCommandQueue)->attackCount == 0) {
+            ((BattleActorSlots *)g_BattleCommandQueue)->attackCount = ((BattleActorSlots *)g_BattleCommandQueue)->attackCount + 1;
             BattleDrawGearAttackChoices(0xFF, actorSlot);
         }
         break;
@@ -788,8 +788,8 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
         button++;
     case 6:
         button++;
-        if (g_BattleGearAttackLevel == 4 && ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 == 0) {
-            ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 = ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 + 1;
+        if (g_BattleGearAttackLevel == 4 && ((BattleActorSlots *)g_BattleCommandQueue)->attackCount == 0) {
+            ((BattleActorSlots *)g_BattleCommandQueue)->attackCount = ((BattleActorSlots *)g_BattleCommandQueue)->attackCount + 1;
             BattleDrawGearAttackChoices(0xFF, actorSlot);
             break;
         }
@@ -818,7 +818,7 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
             g_BattleTaskListBusy = 1;
             BattleAppendCommandRecord(actorSlot);
             if (((BattleActorSlots *)g_BattleCommandQueue)->commandKeyLength != 0) {
-                ((BattleActorSlots *)g_BattleCommandQueue)->unk2E4 = ((BattleActorSlots *)g_BattleCommandQueue)->unk2E4 + 1;
+                ((BattleActorSlots *)g_BattleCommandQueue)->endRequested = ((BattleActorSlots *)g_BattleCommandQueue)->endRequested + 1;
             }
             if (g_BattleDisplayState->primListsPending != 0) {
                 ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x65;
@@ -828,19 +828,19 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
                 ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x19;
                 ((BattleActorSlots *)g_BattleCommandQueue)->lastMenuState = 0x19;
             }
-            ((BattleActorSlots *)g_BattleCommandQueue)->unk2E4 =
+            ((BattleActorSlots *)g_BattleCommandQueue)->endRequested =
                 BattleDrawGearAttackChoices(button - 1, actorSlot) == 0;
             BattleAdvanceCommandStep(actorSlot, button);
             g_BattleSlotEntries[actorSlot].fuel =
                 g_BattleSlotEntries[actorSlot].fuel - g_BattleCommandCost[((BattleActorSlots *)g_BattleCommandQueue)->commandCostIndex];
             BattleBuildGearFuelDigits(actorSlot);
-            ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 = ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 + 1;
+            ((BattleActorSlots *)g_BattleCommandQueue)->attackCount = ((BattleActorSlots *)g_BattleCommandQueue)->attackCount + 1;
         } else {
             g_BattleSoundEnabled = 1;
             BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             g_BattleSoundEnabled = 0;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->unk2E4 != 0) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->endRequested != 0) {
             BattleQueueCommandFE(actorSlot);
             ((BattleActorSlots *)g_BattleCommandQueue)->commandQueued = 1;
         }
@@ -858,8 +858,8 @@ u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot) {
     if (g_BattleSlotEnabledFlags[targetSlot] != 0) {
         if (g_BattleSlotRecordFlags[targetSlot][0] == 0) {
             if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
-                if (*(g_BattleSlotParamTable + (g_BattleSlotRecords[actorSlot].tag * 0x40 +
-                                               g_BattleSlotRecords[targetSlot].tag * 8) + 0x140) == 0) {
+                if (*(g_BattleSlotParamTable + (g_BattleSlotRecords[actorSlot].area * 0x40 +
+                                               g_BattleSlotRecords[targetSlot].area * 8) + 0x140) == 0) {
                     targetable = (g_BattleSlotEntries[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
                 }
             } else if ((g_BattleSlotGearEffectFlags[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0) {
@@ -936,7 +936,7 @@ u8 BattleBuildTargetCandidateListByArea(u8 actorSlot) {
     }
     n = 0;
     for (i = 0; i < count; i++) {
-        if (g_BattleSlotRecords[actorSlot].tag == g_BattleSlotRecords[list[i]].tag) {
+        if (g_BattleSlotRecords[actorSlot].area == g_BattleSlotRecords[list[i]].area) {
             g_BattleTargetCandidates[n] = list[i];
             list[i] = BATTLE_SLOT_NONE;
             sameArea[n] = 1;
@@ -1214,7 +1214,7 @@ u16 BattleGetSameAreaSlotMask(void) {
     mask = 0;
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, i) != 0) {
-            if (g_BattleSlotRecords[g_BattleTargetSlot].tag == g_BattleSlotRecords[i].tag) {
+            if (g_BattleSlotRecords[g_BattleTargetSlot].area == g_BattleSlotRecords[i].area) {
                 mask |= BattleSlotBitMask(i);
             }
         }
