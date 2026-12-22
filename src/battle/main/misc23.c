@@ -10,13 +10,10 @@ extern u8 *g_BattleColorSourceA;
 extern u8 *g_BattleColorSourceB;
 extern u8 *g_BattleSpriteRenderData;
 extern u8 *g_BattlePartPrimBuffers; /* [2] in misc22; only element 0 is used here */
-/* Array view of the same symbol: BattleCopyColorTintToRenderData's guard has to be a pointer test, and
+/* Array view of the same symbol, for the two colour-tint functions. Their guards have to be pointer tests, and
    over the scalar extern 'g_BattlePartPrimBuffers[0] != NULL' tests a BYTE
    (2 instructions and 8 bytes too many). */
 extern u8 *g_BattlePartPrimBuffersArray[2] __asm__("g_BattlePartPrimBuffers");
-/* Volatile alias of the same symbol: retail reloads the pointer for loop 1's first
-   prim store instead of reusing the guard's load, and a volatile read cannot be cse'd. */
-extern u8 * volatile g_BattlePartPrimBuffersVolatile __asm__("g_BattlePartPrimBuffers");
 extern u8 g_BattleSpritePool[];
 extern u8 g_BattleBlockPool[];
 extern u16 g_BattleCurrentActorSlot;
@@ -398,30 +395,30 @@ void BattleInitColorTintTable(void) {
         } else {
             pDst += 0x14;
         }
-        if (g_BattlePartPrimBuffers != NULL) {
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersVolatile)->unk284[i].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk284[i].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk284[i].blue;
+        if (g_BattlePartPrimBuffersArray[0] != NULL) {
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk284[i].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk284[i].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk284[i].blue;
         }
         pDst += 4;
     }
     for (i = 0; i < 2; i++) {
-        if (g_BattlePartPrimBuffers != NULL) {
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[0].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[0].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[0].blue;
+        if (g_BattlePartPrimBuffersArray[0] != NULL) {
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[0].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[0].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[0].blue;
             pDst += 4;
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[1].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[1].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[1].blue;
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[1].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[1].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[1].blue;
             pDst += 4;
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[2].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[2].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[2].blue;
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[2].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[2].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[2].blue;
             pDst += 4;
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[3].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[3].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffers)->unk2E4[i].colours[3].blue;
+            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[3].red;
+            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[3].green;
+            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->unk2E4[i].colours[3].blue;
             pDst += 4;
         } else {
 
