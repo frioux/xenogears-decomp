@@ -765,19 +765,6 @@ typedef struct {
     /* 0xD4 */ void* pSpriteStringLists[4]; // → pCharacterSpriteRecords->pStringLists[]
 } MenuResourceTable; // Size: 0xE4
 
-// The two panel buffers this function fills, as far as it reaches them: misc9
-// declares the whole 0x1094-byte column panel and misc10 the whole 0x25C0-byte
-// row block, so only the field each one stores into is repeated here.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x1080];
-    /* 0x1080 */ void* pStringData; // String list the column headings are fetched from
-} MenuColumnPanelStrings; // Size: 0x1084
-
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x2578];
-    /* 0x2578 */ void* pStatTable; // Stat values per character and row, see func_801E1418
-} MenuRowBlockStatTable; // Size: 0x257C
-
 // The menus archive directory's resource table entry: the file of pointers the
 // switch below decompresses one panel at a time.
 #define MENU_RESOURCE_TABLE_ENTRY 2
@@ -825,7 +812,7 @@ void MenuLoadResourceSet(u8 index) {
                         LZSSHeapDecompress(pTable->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]], 0);
                 }
             }
-            ((MenuColumnPanelStrings*)g_Menu->unk430)->pStringData =
+            g_Menu->unk430->pStringData =
                 LZSSHeapDecompress(pTable->pColumnPanelStrings, 0);
             break;
         case 3:
@@ -841,7 +828,7 @@ void MenuLoadResourceSet(u8 index) {
                         LZSSHeapDecompress(pTable->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]], 0);
                 }
             }
-            ((MenuRowBlockStatTable*)g_Menu->unk438)->pStatTable = LZSSHeapDecompress(pTable->pStatTable, 0);
+            g_Menu->unk438->pStatTable = LZSSHeapDecompress(pTable->pStatTable, 0);
             break;
         case 5:
         case 6:
@@ -855,10 +842,10 @@ void MenuLoadResourceSet(u8 index) {
                 }
             }
             if (index == 5) {
-                ((MenuColumnPanelStrings*)g_Menu->unk430)->pStringData =
+                g_Menu->unk430->pStringData =
                     LZSSHeapDecompress(pTable->pGearColumnStrings, 0);
             } else {
-                ((MenuColumnPanelStrings*)g_Menu->unk430)->pStringData =
+                g_Menu->unk430->pStringData =
                     LZSSHeapDecompress(pTable->pGearColumnStrings2, 0);
             }
             break;
@@ -888,7 +875,7 @@ void MenuLoadResourceSet(u8 index) {
                     HeapFree(g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]]);
                 }
             }
-            HeapFree(((MenuColumnPanelStrings*)g_Menu->unk430)->pStringData);
+            HeapFree(g_Menu->unk430->pStringData);
             break;
         case 19:
             HeapFree(g_Menu->pDressingRoom->pWeaponsData);
@@ -902,7 +889,7 @@ void MenuLoadResourceSet(u8 index) {
                     HeapFree(g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]]);
                 }
             }
-            HeapFree(((MenuRowBlockStatTable*)g_Menu->unk438)->pStatTable);
+            HeapFree(g_Menu->unk438->pStatTable);
             break;
         case 21:
         case 22:
@@ -913,7 +900,7 @@ void MenuLoadResourceSet(u8 index) {
                     }
                 }
             }
-            HeapFree(((MenuColumnPanelStrings*)g_Menu->unk430)->pStringData);
+            HeapFree(g_Menu->unk430->pStringData);
             break;
         case 23:
             HeapFree(g_Menu->pCharacterSpriteRecords->pStringLists[0]);

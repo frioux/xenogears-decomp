@@ -61,17 +61,6 @@ extern u16 g_MenuEquipmentSlotRowY[][2];
 extern u16 g_MenuPanelValueQuadX[][2];
 extern u16 g_MenuPanelValueQuadY[][2];
 
-// 0x1094-byte item panel buffer built by MenuCreateUnk430Panel: one MenuString
-// sprite record per column, then the column heading string list and one flag per
-// column (read as a u8 array by MenuAddUnk430Prims in misc5).
-typedef struct {
-    /* 0x0000 */ MenuString strings[0x21];
-    /* 0x1080 */ void* pStringData; // String list the column headings are fetched from
-    /* 0x1084 */ u8 columnFlags[0xE]; // 0x80 = the column holds an item, see func_801DDF24
-    /* 0x1092 */ u8 shouldRenderColumnHeadings;
-    /* 0x1093 */ u8 pad1093;
-} MenuUnk430Panel; // Size: 0x1094
-
 // The same panel's sprite records from MENU_PANEL_SHADED_ROW_STRING on, seen as their
 // own arrays: the shaded copy of the rows and the two heading strings, with the
 // column string records between them.
@@ -602,14 +591,14 @@ void MenuBuildUnk430PanelColumns(u_char arg0, u_char arg1) {
             if (i < MENU_PANEL_MASKED_COLUMN_COUNT) {
                 switch (arg1) {
                 case 0:
-                    ((MenuUnk430Panel*)g_Menu->unk430)->strings[i].width = SystemRenderStringEntry(
+                    g_Menu->unk430->strings[i].width = SystemRenderStringEntry(
                         GetStringEntryFromBank14(g_Menu->pManager->currentCharacterIDs[arg0] * 16 + i), pImage, 0x24, 0);
                     value = ((MenuEquipmentSlotRecord*)
                                  g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[arg0]])[i + 22]
                                 .mpCost;
                     break;
                 case 1:
-                    ((MenuUnk430Panel*)g_Menu->unk430)->strings[i].width = SystemRenderStringEntry(
+                    g_Menu->unk430->strings[i].width = SystemRenderStringEntry(
                         GetStringEntryFromBank30(
                             g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId * 16 + i),
                         pImage, 0x24, 0);
@@ -619,7 +608,7 @@ void MenuBuildUnk430PanelColumns(u_char arg0, u_char arg1) {
                                 .mpCost;
                     break;
                 case 2:
-                    ((MenuUnk430Panel*)g_Menu->unk430)->strings[i].width = SystemRenderStringEntry(
+                    g_Menu->unk430->strings[i].width = SystemRenderStringEntry(
                         GetStringEntryFromBank34(
                             g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId * 4 + i / 2),
                         pImage, 0x24, 0);
@@ -687,21 +676,21 @@ void MenuBuildUnk430PanelColumns(u_char arg0, u_char arg1) {
                 }
             }
             if (i < MENU_PANEL_MASKED_COLUMN_COUNT) {
-                MenuSetStringPrimitives(&((MenuUnk430Panel*)g_Menu->unk430)->strings[i], i, 0x80, shade | 1);
-                MenuSetQuadVertices(((MenuUnk430Panel*)g_Menu->unk430)->strings[i].vertices, (i % 2) * 0x88 + 0x24,
-                                    (i / 2) * 0x10 + 0x12, ((MenuUnk430Panel*)g_Menu->unk430)->strings[i].width,
+                MenuSetStringPrimitives(&g_Menu->unk430->strings[i], i, 0x80, shade | 1);
+                MenuSetQuadVertices(g_Menu->unk430->strings[i].vertices, (i % 2) * 0x88 + 0x24,
+                                    (i / 2) * 0x10 + 0x12, g_Menu->unk430->strings[i].width,
                                     MENU_VALUE_IMAGE_HEIGHT);
             }
-            MenuSetStringPrimitives(&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_VALUE_STRING + i], i, 0x80, shade | 2);
+            MenuSetStringPrimitives(&g_Menu->unk430->strings[MENU_PANEL_VALUE_STRING + i], i, 0x80, shade | 2);
             MenuSetQuadVertices(
-                ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_VALUE_STRING + i].vertices, g_MenuPanelValueQuadX[i][0],
+                g_Menu->unk430->strings[MENU_PANEL_VALUE_STRING + i].vertices, g_MenuPanelValueQuadX[i][0],
                 g_MenuPanelValueQuadY[i][0],
                 ((MenuUnk430ValueStrings*)g_Menu->unk430)->valueStrings[i].width, MENU_VALUE_IMAGE_HEIGHT);
-            ((MenuUnk430Panel*)g_Menu->unk430)->strings[i].renderContext = g_Menu->renderContext;
+            g_Menu->unk430->strings[i].renderContext = g_Menu->renderContext;
             ((MenuUnk430ValueStrings*)g_Menu->unk430)->valueStrings[i].renderContext = g_Menu->renderContext;
-            ((MenuUnk430Panel*)g_Menu->unk430)->columnFlags[i] = shade | 1;
+            g_Menu->unk430->columnFlags[i] = shade | 1;
         } else {
-            ((MenuUnk430Panel*)g_Menu->unk430)->columnFlags[i] = 0;
+            g_Menu->unk430->columnFlags[i] = 0;
         }
     }
     HeapFree(pImage);
@@ -709,7 +698,7 @@ void MenuBuildUnk430PanelColumns(u_char arg0, u_char arg1) {
                            g_MenuPanelRowXOffsets, g_Menu->pManager->shouldRenderStrings10E0, 6, 1, row + 2);
     MenuSetRowQuadVertices(MENU_ITEM_ROW_STRING_COUNT, g_Menu->itemRowStrings, g_MenuColumnRowStringIds,
                            g_MenuPanelRowXOffsets, g_Menu->pManager->shouldRenderStrings10E0, 7, 1, row + 2);
-    MenuSetStringTexturePrims(&((MenuUnk430Panel*)g_Menu->unk430)->strings[0x20], arg0, arg1, 1);
+    MenuSetStringTexturePrims(&g_Menu->unk430->strings[0x20], arg0, arg1, 1);
     g_Menu->pManager->shouldRenderPanel[0] = 1;
 }
 // Fills one column of the 0x430 panel: renders the column's two heading strings into a
@@ -739,40 +728,40 @@ void MenuBuildEquipmentColumn(u_char arg0, s32 arg1, u_char arg2) {
         stringId = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId * 8 + (arg1 & 0xFE);
         break;
     }
-    if (((MenuUnk430Panel*)g_Menu->unk430)->columnFlags[arg1 & 0xFF] != 0) {
+    if (g_Menu->unk430->columnFlags[arg1 & 0xFF] != 0) {
         pImage = HeapAlloc(MENU_COLUMN_IMAGE_SIZE, 0);
         bzero(pImage, MENU_COLUMN_IMAGE_SIZE);
-        ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING].width =
-            SystemRenderStringEntry(GetStringEntry(((MenuUnk430Panel*)g_Menu->unk430)->pStringData, stringId), pImage, 0x39, 0);
-        ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING + 1].width =
-            SystemRenderStringEntry(GetStringEntry(((MenuUnk430Panel*)g_Menu->unk430)->pStringData, stringId + 1), pImage, 0x39, 1);
+        g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING].width =
+            SystemRenderStringEntry(GetStringEntry(g_Menu->unk430->pStringData, stringId), pImage, 0x39, 0);
+        g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING + 1].width =
+            SystemRenderStringEntry(GetStringEntry(g_Menu->unk430->pStringData, stringId + 1), pImage, 0x39, 1);
         rect.x = 0x140;
         rect.y = 0x4E;
         rect.w = 0x3C;
         rect.h = 0xD;
         LoadImage(&rect, pImage);
         DrawSync(0);
-        MenuSetStringPrimitives(&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING], 0, 0, 0);
-        MenuSetFt4QuadVertices(&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING].polys[g_Menu->renderContext],
+        MenuSetStringPrimitives(&g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING], 0, 0, 0);
+        MenuSetFt4QuadVertices(&g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING].polys[g_Menu->renderContext],
                                0x1C, 0x9E, 0, 0x4E,
-                               ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING].width, 0xD);
-        MenuSetQuadVertices(((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING].vertices, 0x1C, 0x9E,
-                            ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING].width, 0xD);
-        MenuSetStringPrimitives(&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING + 1], 1, 0, 0);
-        MenuSetFt4QuadVertices(&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING + 1].polys[g_Menu->renderContext],
+                               g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING].width, 0xD);
+        MenuSetQuadVertices(g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING].vertices, 0x1C, 0x9E,
+                            g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING].width, 0xD);
+        MenuSetStringPrimitives(&g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING + 1], 1, 0, 0);
+        MenuSetFt4QuadVertices(&g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING + 1].polys[g_Menu->renderContext],
                                0x1C, 0xAE, 0, 0x4E,
-                               ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING + 1].width, 0xD);
-        MenuSetQuadVertices(((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING + 1].vertices, 0x1C, 0xAE,
-                            ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_HEADING_STRING + 1].width, 0xD);
+                               g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING + 1].width, 0xD);
+        MenuSetQuadVertices(g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING + 1].vertices, 0x1C, 0xAE,
+                            g_Menu->unk430->strings[MENU_PANEL_HEADING_STRING + 1].width, 0xD);
         HeapFree(pImage);
-        memmove(&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING],
-                &((MenuUnk430Panel*)g_Menu->unk430)->strings[arg1 & 0xFF], sizeof(MenuString));
-        MenuSetQuadVertices(((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING].vertices, 0x12, 0x8E,
-                            ((MenuUnk430Panel*)g_Menu->unk430)->strings[arg1 & 0xFF].width, 0xD);
-        ((P_TAG*)&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->r0 = 0x80;
-        ((P_TAG*)&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->g0 = 0x80;
-        ((P_TAG*)&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->b0 = 0x80;
-        SetSemiTrans(&((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext], 0);
+        memmove(&g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING],
+                &g_Menu->unk430->strings[arg1 & 0xFF], sizeof(MenuString));
+        MenuSetQuadVertices(g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING].vertices, 0x12, 0x8E,
+                            g_Menu->unk430->strings[arg1 & 0xFF].width, 0xD);
+        ((P_TAG*)&g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->r0 = 0x80;
+        ((P_TAG*)&g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->g0 = 0x80;
+        ((P_TAG*)&g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->b0 = 0x80;
+        SetSemiTrans(&g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext], 0);
         MenuClearBytes(MENU_ITEM_ROW_STRING_COUNT, g_Menu->pManager->shouldRenderStrings10E0);
         switch (arg2) {
         case 0:
@@ -805,15 +794,15 @@ void MenuBuildEquipmentColumn(u_char arg0, s32 arg1, u_char arg2) {
         row = (*(u8*)pRecord & 3) + 3;
         MenuSetRowQuadVertices(MENU_ITEM_ROW_STRING_COUNT, g_Menu->itemRowStrings, g_MenuColumnRowStringIds, g_MenuPanelRowXOffsets,
                                g_Menu->pManager->shouldRenderStrings10E0, row, 0, 2);
-        ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING].renderContext = g_Menu->renderContext;
-        ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING + 1].renderContext = g_Menu->renderContext;
-        ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING + 2].renderContext = g_Menu->renderContext;
-        ((MenuUnk430Panel*)g_Menu->unk430)->strings[MENU_PANEL_COLUMN_STRING + 3].renderContext = g_Menu->renderContext;
-        ((MenuUnk430Panel*)g_Menu->unk430)->shouldRenderColumnHeadings = 1;
+        g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING].renderContext = g_Menu->renderContext;
+        g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING + 1].renderContext = g_Menu->renderContext;
+        g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING + 2].renderContext = g_Menu->renderContext;
+        g_Menu->unk430->strings[MENU_PANEL_COLUMN_STRING + 3].renderContext = g_Menu->renderContext;
+        g_Menu->unk430->shouldRenderColumnHeadings = 1;
         g_Menu->pManager->shouldRenderStrings10E0[6] = 1;
         g_Menu->pManager->shouldRenderStrings10E0[7] = 1;
     } else {
-        ((MenuUnk430Panel*)g_Menu->unk430)->shouldRenderColumnHeadings = 0;
+        g_Menu->unk430->shouldRenderColumnHeadings = 0;
         for (i = 0; i < 6; i++) {
             g_Menu->pManager->shouldRenderStrings10E0[i] = 0;
         }
@@ -1035,7 +1024,7 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
         }
         switch (g_Menu->input) {
         case 4:
-            if (((MenuUnk430Panel*)g_Menu->unk430)->columnFlags[col] & 0x80) {
+            if (g_Menu->unk430->columnFlags[col] & 0x80) {
                 func_801DD790(slot, col, arg2);
                 prevSlot = 0xFF;
                 prevCol = 0xFF;

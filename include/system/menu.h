@@ -551,6 +551,46 @@ typedef struct {
     /* 0x0A1B */ u8 unkA1B;
 } MenuCharacterSpriteRecords; // Size: 0xA1C
 
+// 0x1094-byte item panel buffer built by MenuCreateUnk430Panel: one MenuString
+// sprite record per column, then the column heading string list and one flag per
+// column (read as a u8 array by MenuAddUnk430Prims).
+typedef struct {
+    /* 0x0000 */ MenuString strings[0x21];
+    /* 0x1080 */ void* pStringData; // String list the column headings are fetched from
+    /* 0x1084 */ u8 columnFlags[0xE]; // 0x80 = the column holds an item, see func_801DDF24
+    /* 0x1092 */ u8 shouldRenderColumnHeadings;
+    /* 0x1093 */ u8 pad1093;
+} MenuUnk430Panel; // Size: 0x1094
+
+// Dressing-room rows: one per stat the room shows, each with its own MenuString and
+// stat-value bar.
+#define MENU_DRESSING_ROOM_ROW_COUNT 13
+
+// Target values of one character for the dressing room, seven stats per row; 0 marks
+// a stat the row does not have.
+typedef struct {
+    /* 0x000 */ u16 values[19][7];
+    /* 0x10A */ u16 unk10A[3];
+} MenuCharacterStatTable; // Size: 0x110
+
+// The 0x25C0-byte block g_Menu->unk438 points at, // one record per dressing-room row (13 of them), each with the MenuString for its
+// number and the digit prims the number is built from, then the per-row state
+// bytes and the stat-table pointer MenuComputeCharacterStats reads.
+typedef struct {
+    /* 0x0000 */ MenuString slotStrings[MENU_DRESSING_ROOM_ROW_COUNT]; // polys[]: the row's leading character, one per render context
+    /* 0x0680 */ MenuString numberStrings[MENU_DRESSING_ROOM_ROW_COUNT]; // polys[]: the number's quad, one per render context
+    /* 0x0D00 */ MenuString unk0D00;
+    /* 0x0D80 */ POLY_FT4 digitPrims[MENU_DRESSING_ROOM_ROW_COUNT][5][2]; // per digit: one prim per render context
+    /* 0x21D0 */ POLY_G4 bars[MENU_DRESSING_ROOM_ROW_COUNT][2];
+    /* 0x2578 */ MenuCharacterStatTable* pStatTable; // one entry per character, see func_801E1418
+    /* 0x257C */ u8 digitPrimCount[MENU_DRESSING_ROOM_ROW_COUNT]; // digit prims used so far in digitPrims[]
+    /* 0x2589 */ u8 rowRenderContext[MENU_DRESSING_ROOM_ROW_COUNT]; // render context the row's digit prims were built with
+    /* 0x2596 */ u8 shouldRender[MENU_DRESSING_ROOM_ROW_COUNT];
+    /* 0x25A3 */ u8 hasBar[MENU_DRESSING_ROOM_ROW_COUNT];
+    /* 0x25B0 */ u8 barPrimIndex[MENU_DRESSING_ROOM_ROW_COUNT]; // which of the row's bars to add
+    /* 0x25BD */ u8 unk25BD[3];
+} MenuDressingRoomRowBlock; // Size: 0x25C0
+
 // Character Info
 typedef struct {
     /* 0x0   */ POLY_FT4 polysDescriptionStrings[18];
@@ -865,9 +905,9 @@ typedef struct {
     /* 0x3A8  */ MenuCellPrimBlock* pCellPrimBlocks[32]; // One prim block per character cell, see MenuCreateCellPrimBlocks
     /* 0x428  */ MenuPointerCursors* pCursors;
     /* 0x42C  */ MenuUnk9* pItemRows; // Item name and quantity rows
-    /* 0x430  */ void* unk430;
+    /* 0x430  */ MenuUnk430Panel* unk430;
     /* 0x434  */ MenuCharacterSpriteRecords* pCharacterSpriteRecords;
-    /* 0x438  */ void* unk438;
+    /* 0x438  */ MenuDressingRoomRowBlock* unk438;
     /* 0x43C  */ MenuScrollBarHandle* pScrollHandle;
     /* 0x440  */ MenuShoulderButtonUi* pShoulderButtonUi;
     /* 0x444  */ MenuArrowCursor* arrowCursors[MENU_MAX_NUM_ARROW_CURSORS];

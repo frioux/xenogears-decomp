@@ -12,9 +12,6 @@
 #define MENU_STAT_AGILITY_MAX 20
 #define MENU_STAT_AGILITY_CAPPED 16 // what agility above the maximum is set to
 
-// Dressing-room rows: one per stat the room shows, each with its own MenuString and
-// stat-value bar.
-#define MENU_DRESSING_ROOM_ROW_COUNT 13
 // Digit slots in one row's g_MenuRowDigitTextureIds entry; MENU_DIGIT_NONE means
 // the slot is empty.
 #define MENU_DRESSING_ROOM_DIGIT_COUNT 5
@@ -118,32 +115,6 @@ typedef struct {
     /* 0x12 */ u8 unk12[0x16];
 } MenuEquipmentSlot; // Size: 0x28
 
-// Target values of one character for the dressing room, seven stats per row; 0 marks
-// a stat the row does not have.
-typedef struct {
-    /* 0x000 */ u16 values[19][7];
-    /* 0x10A */ u16 unk10A[3];
-} MenuCharacterStatTable; // Size: 0x110
-
-// The 0x25C0-byte block g_Menu->unk438 points at, as far as this unit reaches:
-// one record per dressing-room row (13 of them), each with the MenuString for its
-// number and the digit prims the number is built from, then the per-row state
-// bytes and the stat-table pointer MenuComputeCharacterStats reads.
-typedef struct {
-    /* 0x0000 */ MenuString slotStrings[MENU_DRESSING_ROOM_ROW_COUNT]; // polys[]: the row's leading character, one per render context
-    /* 0x0680 */ MenuString numberStrings[MENU_DRESSING_ROOM_ROW_COUNT]; // polys[]: the number's quad, one per render context
-    /* 0x0D00 */ MenuString unk0D00;
-    /* 0x0D80 */ POLY_FT4 digitPrims[MENU_DRESSING_ROOM_ROW_COUNT][5][2]; // per digit: one prim per render context
-    /* 0x21D0 */ POLY_G4 bars[MENU_DRESSING_ROOM_ROW_COUNT][2];
-    /* 0x2578 */ MenuCharacterStatTable* pStatTable; // one entry per character, see func_801E1418
-    /* 0x257C */ u8 digitPrimCount[MENU_DRESSING_ROOM_ROW_COUNT]; // digit prims used so far in digitPrims[]
-    /* 0x2589 */ u8 rowRenderContext[MENU_DRESSING_ROOM_ROW_COUNT]; // render context the row's digit prims were built with
-    /* 0x2596 */ u8 shouldRender[MENU_DRESSING_ROOM_ROW_COUNT];
-    /* 0x25A3 */ u8 hasBar[MENU_DRESSING_ROOM_ROW_COUNT];
-    /* 0x25B0 */ u8 barPrimIndex[MENU_DRESSING_ROOM_ROW_COUNT]; // which of the row's bars to add
-    /* 0x25BD */ u8 unk25BD[3];
-} MenuDressingRoomRowBlock; // Size: 0x25C0
-
 void MenuInitializeUnk438Panel(void) {
     MenuManager* pManager;
     int i;
@@ -175,11 +146,11 @@ void MenuInitializeUnk438Panel(void) {
     }
     for (i = 0; i < MENU_DRESSING_ROOM_ROW_COUNT; i++) {
         for (count = 0; count < 2; count++) {
-            SetPolyG4(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[i][count]);
-            setRGB0(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[i][count], 0, 0xFF, 0);
-            setRGB1(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[i][count], 0, 0xFF, 0);
-            setRGB2(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[i][count], 0, 0, 0);
-            setRGB3(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[i][count], 0, 0, 0);
+            SetPolyG4(&g_Menu->unk438->bars[i][count]);
+            setRGB0(&g_Menu->unk438->bars[i][count], 0, 0xFF, 0);
+            setRGB1(&g_Menu->unk438->bars[i][count], 0, 0xFF, 0);
+            setRGB2(&g_Menu->unk438->bars[i][count], 0, 0, 0);
+            setRGB3(&g_Menu->unk438->bars[i][count], 0, 0, 0);
         }
     }
 }
@@ -212,7 +183,7 @@ u32 func_801E1418(u8 slot, u8 index) {
     count = 0;
     for (; i < 7; i++) {
         weight = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[slot]].statWeights[i];
-        pTables = ((MenuDressingRoomRowBlock*)g_Menu->unk438)->pStatTable;
+        pTables = g_Menu->unk438->pStatTable;
         pTable = &pTables[g_Menu->pManager->currentCharacterIDs[slot]];
         value = pTable->values[index][i];
         if (weight != 0) {
@@ -253,14 +224,14 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
         for (i = 0; i < MENU_DRESSING_ROOM_DIGIT_COUNT; i++) {
             texId = g_MenuRowDigitTextureIds[slot * MENU_DRESSING_ROOM_DIGIT_COUNT + i];
             if (texId != MENU_DIGIT_NONE) {
-                ((MenuDressingRoomRowBlock*)g_Menu->unk438)->digitPrimCount[slot] +=
+                g_Menu->unk438->digitPrimCount[slot] +=
                     func_8002675C(g_Menu->resources, texId,
-                        &((MenuDressingRoomRowBlock*)g_Menu->unk438)
-                             ->digitPrims[slot][((MenuDressingRoomRowBlock*)g_Menu->unk438)->digitPrimCount[slot]][0],
+                        &g_Menu->unk438
+                             ->digitPrims[slot][g_Menu->unk438->digitPrimCount[slot]][0],
                         g_Menu->renderContext, 0xD4 + i * 0x10, slot * FONT_LETTER_HEIGHT + 0x1F, 0x1000);
             }
         }
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->rowRenderContext[slot] = g_Menu->renderContext;
+        g_Menu->unk438->rowRenderContext[slot] = g_Menu->renderContext;
         break;
     case 2:
         if (value / 100 != 0) {
@@ -278,7 +249,7 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
             digitCodes[4] = MENU_GLYPH_BLANK;
         }
         SystemDecodeGlyphCodesN((u16*)digitCodes, text, 3);
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].width =
+        g_Menu->unk438->numberStrings[slot].width =
             SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
         rect.x = 0x180 + (slot & 1) * 0x18;
         rect.y = 0x80 + (slot / 2) * FONT_LETTER_HEIGHT;
@@ -286,29 +257,29 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
         rect.h = FONT_LETTER_HEIGHT;
         LoadImage(&rect, (u_long*)pWorkspace);
         DrawSync(0);
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x0 = 0x10A;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y0 = slot * FONT_LETTER_HEIGHT + 0x1F;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x1 =
-            0x10A + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].width;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y1 = slot * FONT_LETTER_HEIGHT + 0x1F;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x2 = 0x10A;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y2 = slot * FONT_LETTER_HEIGHT + 0x2C;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x3 =
-            0x10A + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].width;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2C;
+        (g_Menu->unk438->numberStrings[slot].polys + g_Menu->renderContext)->x0 = 0x10A;
+        (g_Menu->unk438->numberStrings[slot].polys + g_Menu->renderContext)->y0 = slot * FONT_LETTER_HEIGHT + 0x1F;
+        (g_Menu->unk438->numberStrings[slot].polys + g_Menu->renderContext)->x1 =
+            0x10A + g_Menu->unk438->numberStrings[slot].width;
+        (g_Menu->unk438->numberStrings[slot].polys + g_Menu->renderContext)->y1 = slot * FONT_LETTER_HEIGHT + 0x1F;
+        (g_Menu->unk438->numberStrings[slot].polys + g_Menu->renderContext)->x2 = 0x10A;
+        (g_Menu->unk438->numberStrings[slot].polys + g_Menu->renderContext)->y2 = slot * FONT_LETTER_HEIGHT + 0x2C;
+        (g_Menu->unk438->numberStrings[slot].polys + g_Menu->renderContext)->x3 =
+            0x10A + g_Menu->unk438->numberStrings[slot].width;
+        (g_Menu->unk438->numberStrings[slot].polys + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2C;
         /* The value becomes the bar's width in pixels (54 at 100). */
         value = (5400 * value) / 10000;
-        MenuSetStringPrimitives(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot], slot, 0x80, 0x82);
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x0 = 0xD4;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y0 = slot * FONT_LETTER_HEIGHT + 0x23;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x1 = 0xD4 + value;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y1 = slot * FONT_LETTER_HEIGHT + 0x23;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x2 = 0xD4;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y2 = slot * FONT_LETTER_HEIGHT + 0x2B;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x3 = 0xD4 + value;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2B;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->barPrimIndex[slot] = g_Menu->renderContext;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->hasBar[slot] = 1;
+        MenuSetStringPrimitives(&g_Menu->unk438->numberStrings[slot], slot, 0x80, 0x82);
+        (g_Menu->unk438->bars[slot] + g_Menu->renderContext)->x0 = 0xD4;
+        (g_Menu->unk438->bars[slot] + g_Menu->renderContext)->y0 = slot * FONT_LETTER_HEIGHT + 0x23;
+        (g_Menu->unk438->bars[slot] + g_Menu->renderContext)->x1 = 0xD4 + value;
+        (g_Menu->unk438->bars[slot] + g_Menu->renderContext)->y1 = slot * FONT_LETTER_HEIGHT + 0x23;
+        (g_Menu->unk438->bars[slot] + g_Menu->renderContext)->x2 = 0xD4;
+        (g_Menu->unk438->bars[slot] + g_Menu->renderContext)->y2 = slot * FONT_LETTER_HEIGHT + 0x2B;
+        (g_Menu->unk438->bars[slot] + g_Menu->renderContext)->x3 = 0xD4 + value;
+        (g_Menu->unk438->bars[slot] + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2B;
+        g_Menu->unk438->barPrimIndex[slot] = g_Menu->renderContext;
+        g_Menu->unk438->hasBar[slot] = 1;
         break;
     }
 }
@@ -341,7 +312,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
     bottom = 0x2C;
     top = 0x1F;
     for (; i < MENU_DRESSING_ROOM_ROW_COUNT; i++) {
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->hasBar[i] = 0;
+        g_Menu->unk438->hasBar[i] = 0;
         row = i;
         hit = MenuAndBitMaskMsbFirst(
             g_GameState.conditionRows[g_Menu->pManager->currentCharacterIDs[slot]].commandMask, row);
@@ -363,7 +334,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
             found = 0;
         }
         if (draw != 0) {
-            ((MenuDressingRoomRowBlock*)g_Menu->unk438)->slotStrings[i].width =
+            g_Menu->unk438->slotStrings[i].width =
                 SystemRenderStringEntry(GetStringEntryFromBank(g_Menu->pManager->currentCharacterIDs[slot], i),
                     pWorkspace, 0x24, 0);
             if (i < 7 && found != 0) {
@@ -374,7 +345,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
                 code[0] = 0xF;
             }
             SystemDecodeGlyphCodesN((u16*)code, text, 1);
-            ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[i].width =
+            g_Menu->unk438->numberStrings[i].width =
                 SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
             rect.x = 0x180 + (i & 1) * 0x18;
             rect.y = 0x80 + (i / 2) * FONT_LETTER_HEIGHT;
@@ -382,26 +353,26 @@ void MenuBuildDressingRoomRows(u8 slot) {
             rect.h = FONT_LETTER_HEIGHT;
             LoadImage(&rect, (u_long*)pWorkspace);
             DrawSync(0);
-            MenuSetStringPrimitives(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->slotStrings[i], i, 0x80, 0x81);
-            MenuSetStringPrimitives(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[i], i, 0x80, 0x82);
-            setXY4(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->slotStrings[i].polys[g_Menu->renderContext],
-                   0x5C, top, 0x5C + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->slotStrings[i].width, top,
-                   0x5C, bottom, 0x5C + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->slotStrings[i].width, bottom);
-            setXY4(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[i].polys[g_Menu->renderContext],
-                   0xC8, top, 0xC8 + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[i].width, top,
-                   0xC8, bottom, 0xC8 + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[i].width, bottom);
-            ((MenuDressingRoomRowBlock*)g_Menu->unk438)->slotStrings[i].renderContext = g_Menu->renderContext;
-            ((MenuDressingRoomRowBlock*)g_Menu->unk438)->shouldRender[i] = 1;
+            MenuSetStringPrimitives(&g_Menu->unk438->slotStrings[i], i, 0x80, 0x81);
+            MenuSetStringPrimitives(&g_Menu->unk438->numberStrings[i], i, 0x80, 0x82);
+            setXY4(&g_Menu->unk438->slotStrings[i].polys[g_Menu->renderContext],
+                   0x5C, top, 0x5C + g_Menu->unk438->slotStrings[i].width, top,
+                   0x5C, bottom, 0x5C + g_Menu->unk438->slotStrings[i].width, bottom);
+            setXY4(&g_Menu->unk438->numberStrings[i].polys[g_Menu->renderContext],
+                   0xC8, top, 0xC8 + g_Menu->unk438->numberStrings[i].width, top,
+                   0xC8, bottom, 0xC8 + g_Menu->unk438->numberStrings[i].width, bottom);
+            g_Menu->unk438->slotStrings[i].renderContext = g_Menu->renderContext;
+            g_Menu->unk438->shouldRender[i] = 1;
         } else {
-            ((MenuDressingRoomRowBlock*)g_Menu->unk438)->shouldRender[i] = 0;
+            g_Menu->unk438->shouldRender[i] = 0;
         }
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->digitPrimCount[i] = 0;
+        g_Menu->unk438->digitPrimCount[i] = 0;
         MenuBuildDressingRoomRowPrims(i, mode, pWorkspace, percent);
         bottom += FONT_LETTER_HEIGHT;
         top += FONT_LETTER_HEIGHT;
     }
     HeapFree(pWorkspace);
-    MenuSetStringTexturePrims(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->unk0D00, slot, 0, 2);
+    MenuSetStringTexturePrims(&g_Menu->unk438->unk0D00, slot, 0, 2);
     g_Menu->pManager->shouldRenderPanel[3] = 1;
 }
 
