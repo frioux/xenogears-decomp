@@ -109,9 +109,6 @@ u_int FieldPopActorScriptWorkWord(void) {
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
 
-// Bitfield views of ActorData::flags130 and flags134
-typedef struct { u_int a: 9; u_int b: 10; u_int c: 9; u_int d: 4; } Flags130;
-typedef struct { u_int a: 5; u_int f5: 2; u_int f7: 1; u_int d: 24; } Flags134;
 
 // Resets an actor's runtime state and drops it on the walkmesh
 void func_80080A74(int actorIndex) {
@@ -158,12 +155,12 @@ void func_80080A74(int actorIndex) {
     pActor->blue = 0x80;
     pActor->green = 0x80;
     pActor->red = 0x80;
-    *(u_short*)&pActor->modelAnimation = 0xFFFF;
+    pActor->modelAnimation = 0xFFFF;
 
     pActor->flags12C_0x10 = 0;
-    ((Flags130*)&pActor->flags130)->c = 0;
-    ((Flags130*)&pActor->flags130)->a = 0;
-    ((Flags130*)&pActor->flags130)->b = 0;
+    ((ActorFlags130*)&pActor->flags130)->unk13 = 0;
+    ((ActorFlags130*)&pActor->flags130)->unk0 = 0;
+    ((ActorFlags130*)&pActor->flags130)->unk9 = 0;
     pActor->flags12C_0x12 = 0;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
@@ -180,7 +177,7 @@ void func_80080A74(int actorIndex) {
     pActor->pSpecialAnimFile = NULL;
     pActor->characterId = 0xFF;
     pActor->moveSpeed = 0x100;
-    ((Flags134*)&pActor->flags134)->f7 = 0;
+    ((ActorFlags134*)&pActor->flags134)->hasTargetTrack = 0;
     pActor->dialogHeight = 0;
     pActor->dialogWidth = 0;
     pActor->dialogPixelHeight = 0;
@@ -194,7 +191,7 @@ void func_80080A74(int actorIndex) {
     pActor->flags12C_0x6 = 0;
     pActor->direction = 0;
     pActor->flags12C_0xD = 0;
-    ((Flags134*)&pActor->flags134)->f5 = 0;
+    ((ActorFlags134*)&pActor->flags134)->unk5 = 0;
 
     pActor->frameCounter = rand();
     pActor->scaleX = 0x1000;
@@ -1967,7 +1964,6 @@ extern void func_80081C54(int actorIndex);
 extern const char D_8006FC60[]; // "ERROR ID1 ACT=%d\n"
 extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 
-typedef struct { u_int a: 8; u_int sides: 3; u_int b: 21; } ScriptSides;
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
     s32 setHeights[4];
@@ -2073,7 +2069,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
             pActor->walkmeshId = setTris[k];
         }
         material = FieldActorGetWalkmeshTriMaterial(pActor);
-        if (((ScriptSides*)&pActor->scriptFlags)->sides & (material >> 5)) {
+        if (pActor->scriptFlags.walkmesh.move & (material >> 5)) {
             if (g_FieldSystemMode == 0) {
                 func_800379C8(D_8006FC60, actorIndex);
             }

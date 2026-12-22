@@ -1218,9 +1218,9 @@ void FieldRenderModels(void) {
                 CompMatrix(&g_Scene.worldToScreenMatrix, &localMatrix, &modelMatrix);
                 break;
             default:
-                if ((u16)pActor->pActorData->modelAnimation != 0xFFFF) {
+                if (pActor->pActorData->modelAnimation != 0xFFFF) {
                     LibGearGetJointMatrix(&g_FieldActors[i].childMatrix, &g_FieldActors[i].childMatrix,
-                        (u16)pActor->pActorData->modelAnimation >> 12, pActor->pActorData->modelAnimation & 0xFFF);
+                        pActor->pActorData->modelAnimation >> 12, pActor->pActorData->modelAnimation & 0xFFF);
                     CompMatrix(&g_Scene.worldToScreenMatrix, &g_FieldActors[i].childMatrix, &localMatrix);
                     CompMatrix(&localMatrix, &g_FieldActors[i].transformMatrix, &modelMatrix);
                     CompMatrix(&g_FieldActors[i].childMatrix, &g_FieldActors[i].transformMatrix, &g_FieldActors[i].childMatrix);
