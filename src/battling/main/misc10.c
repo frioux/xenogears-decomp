@@ -580,9 +580,12 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
 
 // Parked: 99.55%, 840 / 840 bytes. Residual is one hand-out: the action loop and the flip loop have
 // retail's counter in $a1 with the pointer in $a0 / $a2, ours swaps them (retail pRow $a0, i $a1,
-// pDst $a2; ours pRow $a1 or i $a2, pDst $a1). What closed the rest: one local for the model node
-// and later the flip buffer (that puts pActor in $s0), and the offset-first pVisiblePartIndices sum.
-// Tried: 24 spellings of the flip loop, the action loop through pActor->pActionRow, declaration order.
+// pDst $a2), plus the operand order of the pVisiblePartIndices addu.
+// Lead: byte-exact (99.95, only jump-table label names differ) with ONE do { } while (0) around
+// "pHeader = pData->pHeader; ... action count loop" and the sum spelled
+// (u8*)(pHeader->visiblePartIndicesOffset + (s32)pHeader). The wrapper only adds loop depth to pRow/i,
+// so it is not accepted as source; look for the macro or real loop that was there.
+// Also tried: the block as a static inline (99.52), 24 spellings of the flip loop, declaration order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
 #else
@@ -649,7 +652,7 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     pActions = pData->pActions;
     pActor->pModelScriptOffsets = (s16*)&pHeader[1];
     pActor->pActions = pActions;
-    pActor->pVisiblePartIndices = pHeader->visiblePartIndicesOffset + (u8*)pHeader;
+    pActor->pVisiblePartIndices = (u8*)(pHeader->visiblePartIndicesOffset + (s32)pHeader);
     pActor->visiblePartCount = pHeader->visiblePartCount;
     pActor->effectColorR = pHeader->effectColorR;
     pActor->effectColorG = pHeader->effectColorG;
