@@ -847,7 +847,7 @@ void MenuAddCharacterSlotPrims(void) {
                          g_Menu->pPrimBuffer->slots[0].renderContext);
         MenuRenderString(4, g_Menu->pPrimBuffer->unk2C7C[0],
                          g_Menu->pPrimBuffer->slots[0].renderContext);
-        MenuRenderString(MENU_ICON_COUNT, g_Menu->pPrimBuffer->iconQuads[0],
+        MenuRenderString(MENU_ICON_COUNT, g_Menu->pPrimBuffer->iconQuads,
                          g_Menu->pPrimBuffer->slots[0].renderContext);
     }
     AddPrim(&g_Menu->pGfxEnv->ot[4],
