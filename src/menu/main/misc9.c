@@ -1835,13 +1835,13 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     s32 slotRow;
 
     active = 1;
+    needsWindow = 1;
     needsOpen = 1;
     group = 0;
     prevChar = 0xFF;
     slot = 0;
-    needsWindow = 1;
-    col = 0;
     prevSlot = 0xFF;
+    col = 0;
     prevCol = 0xFF;
     needsPanel = 0;
     cursorVisible = 0;
@@ -1920,10 +1920,8 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
                     MenuRenderFrame();
                 }
             }
-            do {
-                g_Menu->pCursors->shouldRender[0] = 1;
-                g_Menu->pManager->playTimeDigitsActive = 0;
-            } while (0);
+            g_Menu->pCursors->shouldRender[0] = 1;
+            g_Menu->pManager->playTimeDigitsActive = 0;
             needsWindow = 0;
             g_Menu->pManager->shouldRenderWindow[1] = 0;
         }
