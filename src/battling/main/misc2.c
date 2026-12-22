@@ -572,25 +572,17 @@ void BattleStoreSlotPositions(BattleQuad *p0, BattleQuad *p1, s32 arg2, u8 *p3, 
     g_BattleSlotStoreCount++;
 }
 
-/* Parked at 98.61% (72 bytes, retail's size). Retail keeps the sum in the
-   parameter's $a1 (addu a1,v1,a1 / slti v1,a1,4097); ours puts it in the load's
-   $v1 (addu v1,v1,a1 / slti v0,v1,4097). No better: arg1 += points, a single
-   result variable, inverted test, an s16 sum, a quotient local; gcc 2.6.3 is
-   98.06 on the same body. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073DE4);
-#else
 s32 func_80073DE4(Actor *p0, s32 arg1) {
-    s32 t;
+    s32 points;
 
-    t = (s16)p0->gaugePoints;
-    t = t + arg1;
-    if (t >= 0x1001) {
-        return ((t - 0xFF1) / BATTLE_GAUGE_POINTS_PER_LEVEL) < p0->gaugeValue;
+    points = (s16)p0->gaugePoints + arg1;
+    if (points > 0x1000) {
+        if ((points - 0xFF1) / BATTLE_GAUGE_POINTS_PER_LEVEL >= p0->gaugeValue) {
+            return 0;
+        }
     }
     return 1;
 }
-#endif
 
 
 
