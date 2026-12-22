@@ -146,6 +146,32 @@ extern BattleTextSlotPrims g_BattleTextSlotPrims[] __asm__("g_BattlePrimBuffer")
 extern u8 g_BattleTextSlotVisible[][0x60];
 extern u8 g_BattleTextSlotFlags[][0x60];
 
+// Partial view of g_BattleGraphicsWork as the HUD draws it. A "list" is packages of
+// 0x50 bytes (two POLY_FT4, one per render context).
+typedef struct {
+    /* 0x000 */ u8 lists[2][0xA0];
+    /* 0x140 */ u8 unk140[0xA0];
+    /* 0x1E0 */ u8 primStart;
+    /* 0x1E1 */ u8 status; // which of the two lists is drawn: 1 the first, 2 the second
+    /* 0x1E2 */ u8 packageCount[2];
+} BattleDigitPanel; // Size: 0x1E4
+typedef struct {
+    /* 0x0000 */ u8 slotPanelLists[3][0x1E0];
+    /* 0x05A0 */ u8 unk5A0[0x1A0];
+    /* 0x0740 */ POLY_G4 gauges[6];
+    /* 0x0818 */ u8 slotLists[3][0x50];
+    /* 0x0908 */ TILE rowPrims[12];
+    /* 0x09C8 */ u8 actorList[0x2440];
+    /* 0x2E08 */ u8 panelLists[4][0x320];
+    /* 0x3A88 */ u8 statLists[3][0xC80];
+    /* 0x6008 */ u8 valueLists[3][0x140];
+    /* 0x63C8 */ u8 unk63C8[0x1F94];
+    /* 0x835C */ BattleDigitPanel digitPanels[3];
+} BattleHudPrims;
+#define HUD_PRIMS ((BattleHudPrims *)g_BattleGraphicsWork)
+// g_BattleSlotActorIds viewed as its 0x1C-byte rows.
+extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
+
 extern s32 func_8002675C(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
 extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, s16 y, u8 u, u8 v, u8 dx);
 extern void BattleAddPrimListToOT(u8 *pDest, s32 packageCount, s32 primStart);
@@ -155,227 +181,57 @@ extern s32 func_80072F38(s32 index, u8 arg1);
 extern void BattleRenderActorValueDigits(s32 index);
 extern s32 func_80025FA8(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 
-/*
-89.56%, retail's EXACT size and instruction count (201 insns, 804 bytes = 0x4074..0x4398),
-so nothing is missing from the body: the residual is register allocation across the six
-loops plus three load-order/operand-order spots.
-THE OLD NOTE'S OFFSETS WERE WRONG BY 0x10 and the old body did not compile. maspsx
-renders an out-of-range displacement as `lui $at,1; addu $at,base,$at; lbu rt,-0x7AC3($at)`,
-i.e. imm 0x853D sign-extended -0x7AC3, so retail's four bytes are 0x853C..0x853F
-(= off3 + 0x835C + 0x1E0..0x1E3, the last four bytes of each 0x1E4-byte entry), NOT
-0x852C..0x852F. And g_BattleDisplayState is a BattleWork pointer now, so the old
-`g_BattleDisplayState[0x97]` park was a compile error: measured parks in this file must be
-re-unparked and re-measured, never trusted.
-What the body is now (all of it improved over the old park): typed BattleWork fields
-(primRowCount/primRowStart, valueSpriteCount/valueSpritePrimStart, statSpriteCount,
-statDigitPrimStart, actorSprite*, BATTLE_SLOT_CHARACTER_NONE); `pOT = g_BattleCurOT` as a
-local for the LAST loop only, which reproduces retail's hoist of &g_BattleCurOT into $s4
-(`lui/addiu s4` in the preheader, `lw a0,0(s4)` / `lw v1,0x30(s4)` in the body) - do not
-"simplify" it back to g_BattleCurOT[0], that is what lost the s4 slot; `off + (u32)
-g_BattleGraphicsWork` offset-first for the addu order; case 2 adds the 0xA0 to the case-1
-pointer LAST (`... + gfx) + 0xA0`), which retail also does.
-Residual, all allocation (nothing structural left):
-The five call loops, as retail runs them: (1) primRowCount iterations of AddPrim into
-g_BattleCurOT[0] + 4 of the 0x10-stride prim at gfx + 0x908 indexed by
-(primRowStart + i * 2) * 0x10; (2) FOUR (not three) BattleAddPrimListToOT at
-gfx + 0x2E08 + i * 0x320 with the byte run at state + i + 0x74 / + 0x84, which is the
-three panels plus the 1.0-scale one (panelPackageCounts / panelPrimStart / then
-scaledPanelPackageCount / scaledPanelPrimStart) - that is why the header's 3-long arrays
-have to be walked with a byte pointer here; (3) three 0x1E4-stride entries, gated by
-state + i + 0xCC, a switch on the byte at gfx + off3 + 0x853D into the atlas at
-off3 + 0x835C (+ 0xA0 for case 2), then the draw at gfx + 0x6008 + i * 0x140 with
-valueSpriteCount[i] / valueSpritePrimStart[i]; (4) the optional actorSpriteActive draw at
-gfx + 0x9C8; (5) three draws at gfx + 0x3A88 + i * 0xC80 with statSpriteCount[i] /
-statDigitPrimStart[i]; (6) three entries at 0x1C / 0x50 / 0x1E0 strides, skipping those
-whose g_BattleSlotActorIds[i * 0x1C] is BATTLE_SLOT_CHARACTER_NONE, and the AddPrim whose
-index is (i * 2 + pOT[0xC]) * 36 + 0x740 (0x30 bytes into g_BattleCurOT is the ctx).
-(1)-(6) above are allocation-only residuals:
-(1) retail's saved-register plan is loop1 i=s0; loop2 i=s0 off=s1; loop3 i=s0 off=s2
-    off3=s1 0x835C=s3; loop5 i=s0 off=s1; loop6 i=s0 off=s2 off2=s1 off3=s3 pOT=s4.
-    This body rotates off/off2/off3 through s1/s2/s3 differently in loops 3 and 6 (retail
-    gives the FIRST-declared the HIGHER register there), which is what carries most of the
-    92 differing lines.
-(2) loop 1's `lbu` of primRowStart lands in $v1 here (reusing the state pointer's
-    register) where retail puts it in $a1 and keeps state in $v1; base-first vs
-    constant-first spelling of the same expression does not change it.
-(3) loop 6's `state + i` addus come out index-first here (`addu v1,s0,a2`) vs retail's
-    `addu v1,a2,s0`. Writing the byte reads as `*(u8 *)((u8 *)g_BattleDisplayState + i +
-    0xCC)` instead of subscripts bought 0.1 (89.46 -> 89.56); it is the only lever that
-    moved the number.
-Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + off` spelling
-(89.43), loop-6 for-init reordered to off3/off/off2 (identical), p[0x852D] vs the correct
-0x853D (that one is semantic, not a lever).
-*/
-// 89.56% (re-measured this round), retail's exact size and count: 201 insns / 804 bytes (0x4074..0x4398), frame 0x30, saves ra+s0-s4 exact. Nothing structural left: the 92 differing lines are register allocation across the six call loops plus the placement of the loop increments (retail puts each accumulator's addiu right after its last use and the OTHER increment in the jal delay slot; this body swaps that per loop).
-// Re-measured with every remaining raw cast replaced by the typed BattleWork field (panelPackageCounts[i], panelPrimStart[i], panelPending[i], slotPanelPackageCounts[i], valueSpritePrimStart[i], statDigitPrimStart[i]): identical instruction stream, 89.56% - the typed form is what this park now holds.
-// Root residual, exactly: in loop 3 retail has off3 in $s1 and off in $s2, in loop 6 off2 in $s1, off in $s2 and off3 in $s3; this body gives off $s1 in both, so the increments land in the wrong slots. Retail's loop-6 preheader emits the for-init as off3, off, off2 (this body emits off, off2, off3) - reordering the init to off3/off/off2 was tried and is identical, and so was the old base-first gfx spelling (89.43).
-// A permuter run is the right next step (structure is right, all six loops present, exact size); it is out of scope for a lane that cannot exceed 99%.
-// Re-measured this round at 201 insns / 804 bytes = retail's exact size and instruction count, frame 0x30, saves ra+s0-s4 exact: 89.56%, 92 differing lines, all register allocation in loops 3 and 6 as described above.
-// Preset screen (new this round, closes that leg): gcc-2.7.2-cdk-psx 81.86 and gcc-2.7.2-psx does not compile the unit's own body, so the XenoLibrary 2.6.0 preset is right and the residual is not a compiler-version artefact.
-// Also measured this round, no change: reversing the declaration order of i/off/off2/off3/p/pOT at the top of the body is byte-identical (89.56, same 92 lines), so allocno creation here follows statement order, not declaration order - do not spend a pass on that. Below 99% no permuter run is allowed, so this park is closed unless a lane gets the loop-3/loop-6 allocno assignment from another lever.
-// Permuter run this round (4 min, -j 2): base score 1990 -> best 1478 with a body that wraps loops 2-6 in
-// a do/while(0) and adds a dead `u8 newVar` (`newVar = off += 0xC80;` before the actorSprite block, then
-// `for (i = 0, off = 0x3A88; i < 3; i++, newVar)`), which measures 91.30% but 800 bytes / 200 insns
-// against retail's 804 / 201: one instruction short, so it cannot link. Rejected; the 804-byte body is
-// the one to iterate from. The candidate's allocation change (92 -> 79 differing lines) comes from the
-// statement unit, not from newVar's value, so if this function is reopened, start from the do/while(0)
-// grouping and find the missing instruction (loop 6's address prints `sll a1,0x2` + `addiu v0,1856`
-// where retail has the single `addiu a1,1856`).
-// 89.56% (re-measured this lane after unpark, diff read whole): 804 bytes / 201 insns = retail's exact
-// size and count (0x4074..0x4398), frame 0x30, saves ra+s0-s4 exact. Nothing structural left; the 92
-// differing lines are register allocation in loops 3 and 6 plus the per-loop increment placement.
-// Root residual, exactly: loop 3 retail = i s0, off(0x6008,+0x140) s2, off3(0,+0x1E4) s1, 0x835C s3;
-// loop 6 retail = i s0, off(0x818,+0x50) s2, off2(0,+0x1C) s1, off3(0,+0x1E0) s3, pOT s4. This body
-// gives off s1 in both and off3 s2 in loop 3. NEXT LANE'S LEAD (theory, not yet measured): in this body
-// loop 3's two case-arm bases 'off3 + 0x835C + gfx' CSE onto the 'p = off3 + gfx' pointer, so off3 ends
-// the loop with the SAME ref count as off and the tie goes to the earlier allocno (off); retail kept
-// off3's refs separate ('addu a0,s1,s3' then '+a3'), which is why off3 outranks off there. A spelling
-// that keeps the case bases from folding into p should flip s1/s2 - try it before any loop reshaping.
-// Preset is not the cause: gcc-2.7.2-cdk 81.86, gcc-2.7.2 does not compile this body (XenoLibrary 2.6.0
-// is right). Do not repeat: decl-order and for-init order (off3/off/off2) both byte-identical; old
-// base-first gfx spelling 89.43; typed BattleWork fields instead of casts (identical); 4-min permuter run
-// found 91.30% / 800 bytes / 200 insns (one insn short = unlinkable, rejected). The last loop's
-// 'pOT = g_BattleCurOT' local is load-bearing: it is what buys retail's lui/addiu s4 hoist.
-// 89.56% measured again this lane (804 bytes / 201 insns = retail exactly, 92 differing lines): the park body below is the best spelling found so far.
-// NEW THIS LANE (measured, closes the 'where does the loop-invariant constant go' leg): retail adds the constant to the INDEX register in loops 1 and 6 ('addiu a1,a1,2312' with a1 = idx<<4, then 'addu a1,a1,v0' = +gfx in the jal slot) while this body adds it to the gfx register ('addiu a1,a1,2312' with a1 = gfx, then 'addu a1,v1,a1'). The add order DOES follow the source tree - spelling the same address as '(... + gfx) + 0x908' (constant LAST) moves the addiu into the jal delay slot and drops the diff to 74 differing lines - but gcc folds '(idx*0x10 + 0x908) + gfx' into '(gfx + 0x908) + idx' for every spelling of that tree, so retail's form is unreachable from an integer sum here. Measured byte-identical to the baseline: const-first, const-second, '(u8 *)(idx*0x10 + 0x908) + (s32)gfx' (pointer-last), and all 11 '(u32)g_BattleGraphicsWork' casts changed to '(s32)' - the cast's signedness is not what drives the fold.
-// NEXT LANE'S LEAD that survives: the 74-line 'constant last' variant is the one to build on; its loop 3/loop 6 s-register ties are unchanged (off=s1 vs retail's off3=s2 in loop 3), so the tie is NOT a consequence of the constant placement - attack the tie itself (retail gives the q(0)-initialised accumulator the LOWER register in both loops even though its ref count is equal, so gcc 2.6's priority here is not n_refs alone).
-// Round 641: 90.70% / 804 bytes / 201 insns = retail's exact size and count, 72 differing lines. NEW WIN THIS LANE: giving every loop ITS OWN offset local (listOfs / spriteOfs+panelOfs / statOfs / slotPanelOfs+slotListOfs+slotIdOfs) instead of one shared 'off'/'off3'/'off2' took 89.56 -> 90.47 and 92 -> 86 differing lines: loop 3's s1/s2 tie closed (retail's off=s2, +0x1E4=s1), because a shared pseudo spans the whole function and loses gcc 2.6's priority contest. DECLARATION + for-init ORDER of the last loop's three locals decides its hand-out: written slotPanelOfs, slotListOfs(0x818), slotIdOfs gives retail's exact s3=slotPanelOfs / s2=0x818 / s1=slotIdOfs (72 lines, 90.70); written slotListOfs-first gives s1=0x818 (86 lines, 90.47). The same order trick did NOT move loop 3. Remaining residual (one root): every address with a CONSTANT in the integer sum folds to (gfx + idx) + const where retail has (idx + const) + gfx - loops 1 and 6's AddPrim ('addiu a1,2312' on the index register, 'addu a1,a1,v0' in the jal slot) and loop 3's case-arm bases ('addu a0,s1,s3' then '+a3'). Everything else is caller-saved ties (v0/v1/a0-a3) and per-loop increment placement.
-// 93.72% / 804 bytes / 201 insns = retail's exact size and count (0x4074..0x4398), frame 0x30, saves ra+s0-s4 exact.
-// NEW, 90.70 -> 93.72 (72 -> 38 differing lines) with two levers, both measured on this body:
-// (1) INCREMENT PLACEMENT: retail increments each offset accumulator BEFORE the `i++` in all four
-//     strided loops (loop 2 `addiu s1,s1,800` then `addiu s0,s0,1` in the jal slot; loop 3
-//     spriteOfs then i then panelOfs; loop 4 statOfs then i; loop 6 slotPanelOfs then i then
-//     slotListOfs in the branch slot). Writing the accumulators as a TRAILING BODY STATEMENT
-//     (`for (i = 0; i < n; i++) { ...; ofs += STRIDE; }`) instead of a second for-increment
-//     reproduces that order in every loop - 90.70 -> 91.66. It is also the more natural source.
-// (2) FOR-INIT ORDER: `for (i = 0, listOfs = ...; ...)` (i first) is worth 91.66 -> 93.27 for
-//     loops 3 and 4; it puts retail's `move s0,zero` before the accumulator initialisers.
-// THE ONE REMAINING ROOT, now measured from both sides: every address whose integer sum carries a
-// CONSTANT is reassociated. Retail emits `(idx + CONST) + gfx` (loops 1 and 6: `addiu a1,a1,0x908`
-// on the index register, `addu a1,a1,v0` in the AddPrim jal slot; loop 3 case arms:
-// `addu a0,s1,s3` then `+a3`), gcc 2.6.0 always folds it to `(gfx + CONST) + idx`. Spelling the
-// constant INNER (`0x908 + idx + gfx`) gives 56 lines / 93.27; spelling it OUTER
-// (`(idx + gfx) + 0x908`, which is what this park now holds for loops 1 and 6) is 38 lines / 93.72
-// and leaves only ONE displaced instruction per loop (the `sll` sinks past the gfx load and the
-// last two ops swap, so the `addiu` lands in the jal slot where retail has the `addu`).
-// Loops 1 and 6 const-OUTER plus loop 6 const-INNER measures 48 lines / 93.85: objdiff's fuzzy
-// percentage is not monotone, so keep this 38-line body and read the instruction diff.
-// DEAD, each measured on this body, do not repeat: `(u16)` around the inner `(idx*0x10 + CONST)`
-// sub-sum (z-a-u16-cast-on-a-sub-sum pins a constant only when a narrow STORE truncates it; used as
-// a call argument it costs an `andi` - 203 insns / 812 bytes / 92.94); the index+const sum in its
-// own `s32 primOfs` local before the address (90.11 - gcc folds it away and hoists the gfx load);
-// `(u32)gfx + (idx*0x10 + CONST)` written base-first (92.05); flipping loop 3's `p` base to
-// `(u32)g_BattleGraphicsWork + panelOfs` (byte-identical); const-INNER for loops 1 and 6 only
-// (56 lines). PRESET screen closed again: gcc-2.7.2-cdk 83.12, -G0 93.27 identical, -O3 93.27
-// identical - XenoLibrary 2.6.0 is right and the fold is not an option artefact.
-// REMAINING after loops 1/6: loop 3's cluster keeps gfx in $a0 where retail keeps it live in $a3
-// across the switch and reuses it in both case-arm delay slots (ours reloads gfx per arm). That is
-// a consequence of the same fold - whichever side the constant lands on is the side that must be
-// re-derived per arm - so it should close with it, not separately.
-// ALSO: loop 6's ctx read is now `(s32)pOT[0xC]` (g_BattleCurOT is `u8 *[]`) instead of
-// `((s32 *)pOT)[0xC]`, byte-identical.
-// The trailing-statement increment form is the one to keep in mind for any strided battle loop whose
-// offset accumulator and counter land in each other's slots.
-// 94.02% / 804 bytes / 201 insns = retail's exact size and count (0x4074..0x4398), frame 0x30, saves ra+s0-s4 exact. 36 differing lines.
-// NEW, 93.72 -> 94.02 this lane: the LAST loop's counter init must be a STATEMENT BEFORE 'pOT = g_BattleCurOT;' with the head left as 'for (; i < 3; i++)'. Retail emits 'move s0,zero' FIRST in that preheader (before the lui/addiu of g_BattleCurOT and before slotPanelOfs/slotListOfs/slotIdOfs); as a for-init it is emitted last (2 lines).
-// Remeasured and dead, do not repeat (all on this body, 201 insns unless noted):
-// - loop 3 as a gfx POINTER LOCAL ('p = g_BattleGraphicsWork;' then 'p[panelOfs + 0x853D]', arms '(u8 *)(panelOfs + 0x835C) + (s32)p'): 198 insns / 66 lines (loses the loop-invariant dressing retail has).
-// - loop 3 arm base through a named 's32 panelPrimOfs = panelOfs + 0x835C;' local: 198 insns / 49 lines (gcc folds the local away).
-// - loop 3 arm base spelled '(u8 *)(panelOfs + 0x835C) + (s32)g_BattleGraphicsWork' (pointer-last) or base-first '(u32)gfx + (panelOfs + 0x835C)': both instruction-identical to 'panelOfs + 0x835C + (u32)gfx' (36 lines) - the grouping into '(gfx + 0x835C) then + panelOfs' is not spellable from that tree.
-// - loop 6's AddPrim as const-INNER ('(idx * 36 + 0x740) + (s32)gfx'): loop 6's own add and the 0x740 immediate DO become retail's, but gcc then hoists the gfx load above the whole index chain and swaps v1/a1, which costs more elsewhere: 46 lines (fuzzy 94.84, non-monotone - judge by the lines).
-// STILL OPEN, one root: every address whose integer sum carries a constant is grouped as '(gfx + CONST) + idx' where retail has '(idx + CONST) + gfx' (loops 1 and 6 AddPrim: retail 'addiu a1,a1,2312' on the index register with 'addu a1,a1,v0' in the jal slot; loop 3 arms: 'addu a0,s1,s3' then '+a3'). Const-OUTER (what this body holds) is the closest at 36 lines; const-INNER measures 56 lines for loops 1+6 (earlier lane) and 46 for loop 6 alone.
-// Also open: 'li s3,0x835C' sits in loop 2's branch delay slot in retail (first of loop 3's preheader inits) but last in ours; and loop 3 keeps gfx in a3 and the switch value in a0 where ours has a0/a1.
-// ROUND 666: 98.60% / 804 bytes / 201 insns = retail's exact size, count and frame (0x30), saves ra+s0-s4 exact. 24 differing lines, all in loop 3 + one preheader ordering.
-// FOUND, and it is the general lever (94.02 -> 95.61 -> 98.60, two edits, no other change): an address sum that CARRIES A CONSTANT must be written as a POINTER PLUS A GROUPED INDEX, 'g_BattleGraphicsWork + (index + 0x908)', NOT as integer arithmetic '(u8 *)(index + (u32)g_BattleGraphicsWork) + 0x908'. With the (u32) cast the whole sum is unsigned integers and gcc reassociates the constant onto the base pointer's side ('(gfx + CONST) + idx', the old 36-line residual); written as u8* + (idx + CONST) gcc keeps the base as the pointer and emits retail's 'addiu idx_reg,CONST' + 'addu idx_reg,base' in the jal slot. Fixed loop 1 (0x908) and loop 6 (0x740) outright, 8 lines each, INCLUSIVE of the gfx-load placement (retail loads gfx between the sll and the addiu; the pointer form puts it there too).
-// STILL OPEN, one root, loop 3 only (20 of the 24 lines): retail's arm base is '(panelOfs + 0x835C) + gfx' ('addu a0,s1,s3' where s3 = the hoisted 0x835C, then '+a3' (gfx) in the j delay slot, gfx kept live to the last add); this body emits '(gfx + 0x835C) + panelOfs' with gfx in a0. Same integer reassociation as above, but the pointer form CANNOT be used here: 'gfx + (panelOfs + 0x835C)' lets loop.c recognise panelOfs+const as one induction variable ('li s1,0x835c' + 'addiu s1,s1,0x1E4' walking) and drops an instruction -> 200 insns / 800 bytes, which can never link (97.17). Remaining 4 lines are the loop-3 preheader init order: retail 'li s3,0x835C / move s0,zero / li s2,0x6008 / move s1,zero' (the hoisted constant FIRST, then i, spriteOfs, panelOfs), this body puts the li last. Probably one edit with the arm residual, since both are about where the 0x835C hoist lands.
-// Remeasured and dead this round: loop 3 switch base as 'p = g_BattleGraphicsWork + panelOfs;' with integer arms (byte-identical to the s32-cast form, so the p spelling is not load-bearing); loops 1/6 const-inner under the (u32) cast (44 lines / 93.45 - the cast's reassociation is what makes const-inner fail, not the grouping intent).
-// ROUND 675 (this lane): re-measured 98.60% / 804 bytes / 201 insns = retail's exact size, count and frame, 24 differing lines; best body unchanged, no new best, so re-parked. Measured dead this lane, do not repeat: (a) arm base as the double negation 'g_BattleGraphicsWork - -(panelOfs + 0x835C)' (and '... + 0xA0' for case 2): 96.98% / 800 bytes / 200 insns - loop.c absorbs the negation as a negative accumulator and the panelOfs addiu disappears, so it can never link; (b) a loop-3 'u8 *pGfx = g_BattleGraphicsWork;' local with 'p = pGfx + panelOfs' and arms '(u8 *)(panelOfs + 0x835C) + (s32)pGfx': 95.94% / 792 bytes / 198 insns, which reproduces the older p-local result exactly (gcc folds pGfx back and drops three instructions). What the 24 lines are, in one sentence: ONE caller-saved hand-out - retail keeps gfx in $a3 across the switch and both arms with the switch byte in $a0, this body has gfx in $a0 and the byte in $a1, and the arm-base addu order follows from it ((gfx + 0x835C) + panelOfs here vs (panelOfs + 0x835C) + gfx there). Every spelling of that arm sum measures instruction-identical (integer, pointer-last cast, base-first) because gcc reassociates the integer tree before the cast is applied, and the 4 preheader lines are the same 0x835C hoist landing after the three biv inits instead of before them.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80073B64);
-#else
+// Adds every visible part of the battle HUD to the ordering table.
 void func_80073B64(void) {
     s32 i;
-    s32 listOfs;
-    s32 spriteOfs;
-    s32 panelOfs;
-    s32 statOfs;
-    s32 slotPanelOfs;
-    s32 slotListOfs;
-    s32 slotIdOfs;
-    u8 *p;
-    u8 **pOT;
 
     for (i = 0; i < g_BattleDisplayState->primRowCount; i++) {
-        AddPrim(g_BattleCurOT[0] + 4,
-                g_BattleGraphicsWork +
-                    ((g_BattleDisplayState->primRowStart + i * 2) * 0x10 + 0x908));
+        AddPrim(g_BattleDrawState.pOT + 4, &HUD_PRIMS->rowPrims[g_BattleDisplayState->primRowStart + i * 2]);
     }
 
-    for (i = 0, listOfs = 0x2E08; i < 4; i++) {
-        BattleAddPrimListToOT((u8 *)(listOfs + (u32)g_BattleGraphicsWork),
-                              g_BattleDisplayState->panelPackageCounts[i],
+    for (i = 0; i < 4; i++) {
+        BattleAddPrimListToOT(HUD_PRIMS->panelLists[i], g_BattleDisplayState->panelPackageCounts[i],
                               g_BattleDisplayState->panelPrimStart[i]);
-        listOfs += 0x320;
     }
 
-    for (i = 0, spriteOfs = 0x6008, panelOfs = 0; i < 3; i++) {
+    for (i = 0; i < 3; i++) {
         if (g_BattleDisplayState->panelPending[i] != 0) {
-            p = g_BattleGraphicsWork + panelOfs;
-            switch (p[0x853D]) {
+            switch (HUD_PRIMS->digitPanels[i].status) {
             case 1:
-                BattleAddPrimListToOT((u8 *)(panelOfs + 0x835C + (u32)g_BattleGraphicsWork),
-                                      p[0x853E], p[0x853C]);
+                BattleAddPrimListToOT(HUD_PRIMS->digitPanels[i].lists[0], HUD_PRIMS->digitPanels[i].packageCount[0],
+                                      HUD_PRIMS->digitPanels[i].primStart);
                 break;
             case 2:
-                BattleAddPrimListToOT((u8 *)(panelOfs + 0x835C + (u32)g_BattleGraphicsWork) + 0xA0,
-                                      p[0x853F], p[0x853C]);
+                BattleAddPrimListToOT(HUD_PRIMS->digitPanels[i].lists[1], HUD_PRIMS->digitPanels[i].packageCount[1],
+                                      HUD_PRIMS->digitPanels[i].primStart);
                 break;
             }
-            BattleAddPrimListToOT((u8 *)(spriteOfs + (u32)g_BattleGraphicsWork),
-                                  g_BattleDisplayState->valueSpriteCount[i],
+            BattleAddPrimListToOT(HUD_PRIMS->valueLists[i], g_BattleDisplayState->valueSpriteCount[i],
                                   g_BattleDisplayState->valueSpritePrimStart[i]);
         }
-        spriteOfs += 0x140;
-        panelOfs += 0x1E4;
     }
 
     if (g_BattleDisplayState->actorSpriteActive != 0) {
-        BattleAddPrimListToOT((u8 *)(0x9C8 + (u32)g_BattleGraphicsWork),
-                              g_BattleDisplayState->actorSpritePackageCount,
+        BattleAddPrimListToOT(HUD_PRIMS->actorList, g_BattleDisplayState->actorSpritePackageCount,
                               g_BattleDisplayState->actorSpritePrimStart);
     }
 
-    for (i = 0, statOfs = 0x3A88; i < 3; i++) {
-        BattleAddPrimListToOT((u8 *)(statOfs + (u32)g_BattleGraphicsWork),
-                              g_BattleDisplayState->statSpriteCount[i],
+    for (i = 0; i < 3; i++) {
+        BattleAddPrimListToOT(HUD_PRIMS->statLists[i], g_BattleDisplayState->statSpriteCount[i],
                               g_BattleDisplayState->statDigitPrimStart[i]);
-        statOfs += 0xC80;
     }
 
-    i = 0;
-    pOT = g_BattleCurOT;
-    slotPanelOfs = 0;
-    slotListOfs = 0x818;
-    slotIdOfs = 0;
-    for (; i < 3; i++) {
-        if (g_BattleSlotActorIds[slotIdOfs] != BATTLE_SLOT_CHARACTER_NONE) {
-            BattleAddPrimListToOT((u8 *)(slotListOfs + (u32)g_BattleGraphicsWork), 1,
-                                  g_BattleDisplayState->slotListPrimStart);
+    for (i = 0; i < 3; i++) {
+        if (g_BattleSlotActorIdRows[i][0] != BATTLE_SLOT_CHARACTER_NONE) {
+            BattleAddPrimListToOT(HUD_PRIMS->slotLists[i], 1, g_BattleDisplayState->slotListPrimStart);
             if (g_BattleDisplayState->panelPending[i] != 0) {
-                BattleAddPrimListToOT((u8 *)(slotPanelOfs + (u32)g_BattleGraphicsWork),
-                                      g_BattleDisplayState->slotPanelPackageCounts[i],
+                BattleAddPrimListToOT(HUD_PRIMS->slotPanelLists[i], g_BattleDisplayState->slotPanelPackageCounts[i],
                                       g_BattleDisplayState->slotPanelPrimStart);
-                AddPrim(pOT[0] + 4,
-                        g_BattleGraphicsWork +
-                            ((i * 2 + (s32)pOT[0xC]) * 36 + 0x740));
+                AddPrim(g_BattleDrawState.pOT + 4, &HUD_PRIMS->gauges[i * 2 + g_BattleDrawState.primStart]);
             }
         }
-        slotPanelOfs += 0x1E0;
-        slotListOfs += 0x50;
-        slotIdOfs += 0x1C;
     }
 }
-#endif
 
 
 
