@@ -19,6 +19,7 @@ battling/main/misc16	BattleEffectCreateWorkKind	volatile-cast	1
 battling/main/misc17	BattleAcquireSoundSlot	single-stmt-do-while	1
 battling/main/misc17	BattlePlayActorSoundPair	identical-arms	1
 battling/main/misc18	BattleInitActorWork	single-stmt-do-while	1
+battling/main/misc2	BattleEffectSetMatrix	volatile-cast	2
 battling/main/misc3	BattleUpdateActorState	empty-do-while	1
 battling/main/misc3	BattleUpdateActorStatus	volatile-cast	2
 battling/main/misc5	BattleInitSpriteEntryBuffers	empty-do-while	1
