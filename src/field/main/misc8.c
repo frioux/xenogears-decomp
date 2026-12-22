@@ -1305,7 +1305,7 @@ void FieldNoOp(void) {
 }
 
 extern u_short g_FieldP1ButtonsNewlyPressed;
-extern s32 D_800ADF64;
+extern s32 g_FieldContactStepCleared;
 extern s32 D_80285988;
 u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
 
@@ -1369,13 +1369,13 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                         delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
                         pOther->direction = direction;
-                        if (D_800ADF64 == 0 && (pOther->scriptFlags.flags & 0x8000000)) {
-                            D_800ADF64 = 1;
+                        if (g_FieldContactStepCleared == 0 && (pOther->scriptFlags.flags & 0x8000000)) {
+                            g_FieldContactStepCleared = 1;
                             ((SpriteData*)pFieldActor->pSpriteData)->step.y = 0;
                         }
                     }
                 } else {
-                    D_800ADF64 = 0;
+                    g_FieldContactStepCleared = 0;
                 }
             }
             if (pOther->scriptFlags.flags & 0x2000) {

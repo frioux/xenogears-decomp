@@ -256,7 +256,7 @@ extern s32 g_GamePartySkinsInitialized;
 extern s32 g_GamePartyMemberSkins[3];
 extern s32 g_GameWdsBankHeaderReadPending;
 extern s32 g_GameWdsStreamInProgress;
-extern s32 D_800ADC04;
+extern s32 g_FieldFadeUpdateMode;
 extern u16 g_NextMapId;
 extern u16 g_NextMapFlags;
 extern u16 g_NextMapRotationY;
@@ -354,7 +354,7 @@ void FieldMain(void) {
     g_FieldMapImageStreamActive = 0;
     g_FieldScreenImageStored = 0;
     g_FieldStreamReadyFlag = 0;
-    D_800ADC04 = 2;
+    g_FieldFadeUpdateMode = 2;
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         func_802811EC();
     }

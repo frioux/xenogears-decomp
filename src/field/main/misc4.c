@@ -917,11 +917,11 @@ extern SVec4 g_FieldCompassQuadTextureVs[]; // V0 -> V3s
 extern short g_FieldCompassQuadTexParams[];
 // Columns 1-5 of the six-short g_FieldCompassQuadTexParams rows {tp, abr, x, y, clutX, clutY};
 // retail addresses each column on its own.
-extern short D_800ADE02[];
-extern short D_800ADE04[];
-extern short D_800ADE06[];
-extern short D_800ADE08[];
-extern short D_800ADE0A[];
+extern short g_FieldCompassQuadTexAbr[];
+extern short g_FieldCompassQuadTexX[];
+extern short g_FieldCompassQuadTexY[];
+extern short g_FieldCompassQuadClutX[];
+extern short g_FieldCompassQuadClutY[];
 
 // Compass primitive initialization?
 void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex) {
@@ -955,12 +955,12 @@ void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex) {
     
     pPart->polys[0].tpage = GetTPage(
         g_FieldCompassQuadTexParams[nIndexTex], 
-        D_800ADE02[nIndexTex], 
-        D_800ADE04[nIndexTex], 
-        D_800ADE06[nIndexTex]
+        g_FieldCompassQuadTexAbr[nIndexTex], 
+        g_FieldCompassQuadTexX[nIndexTex], 
+        g_FieldCompassQuadTexY[nIndexTex]
     );
     
-    pPart->polys[0].clut = GetClut(D_800ADE08[nIndexTex], D_800ADE0A[nIndexTex]);
+    pPart->polys[0].clut = GetClut(g_FieldCompassQuadClutX[nIndexTex], g_FieldCompassQuadClutY[nIndexTex]);
     
     FieldClampPolyFT4UVs(&pPart->polys[0], 
         g_FieldCompassQuadTextureUs[x].x, g_FieldCompassQuadTextureVs[y].x, 

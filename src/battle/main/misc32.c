@@ -231,7 +231,7 @@ extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
-extern u8 D_8001C76C[];
+extern u8 g_BattleSlotMarkerModel[];
 
 // Starts the colour ramp for one of the battle's slot effects: allocates its data block,
 // points it at the slot's sprite, and builds the double-buffered prim block (one copy of
@@ -252,13 +252,13 @@ void BattleStartSlotMarker(BattleSlotTask *pRecord) {
     }
     pData->timerEntry.isCounted = 0; // clears the flagged bit the work list just set
     SpriteSetSVec((SVECTOR *)&pData->rotX, 0, 0, 0);
-    size = BattleGetPrimitiveBufferSize(BattleGetFrame(D_8001C76C, 0));
+    size = BattleGetPrimitiveBufferSize(BattleGetFrame(g_BattleSlotMarkerModel, 0));
     pBuffer = HeapAlloc(size * 2, 0);
-    BattleExpandModelPrims(BattleGetFrame(D_8001C76C, 0), pBuffer, 0, 1);
+    BattleExpandModelPrims(BattleGetFrame(g_BattleSlotMarkerModel, 0), pBuffer, 0, 1);
     memcpy(pBuffer + size, pBuffer, size);
     pData->pPrimBuffers[0] = pBuffer;
     pData->pPrimBuffers[1] = pBuffer + size;
-    pData->pFrame = BattleGetFrame(D_8001C76C, 0);
+    pData->pFrame = BattleGetFrame(g_BattleSlotMarkerModel, 0);
     pSprite->prim &= 0xFE;
     SpriteRefreshFrameColors(pSprite);
     BattleUpdateSlotMarker((BattleSlotMarkerTask *)pData);

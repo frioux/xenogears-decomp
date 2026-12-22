@@ -3,7 +3,7 @@
 #include "field/effects.h"
 
 // Fades advance only while this is 2, the one value main.c stores
-extern int D_800ADC04;
+extern int g_FieldFadeUpdateMode;
 
 void FieldFadeInitialize(void) {
     FieldFadeInitializePrimitives(0);
@@ -54,7 +54,7 @@ void FieldFadeUpdate(int index) {
 }
 
 void FieldFadeUpdateAndDraw(u_long *ot) {
-    if (D_800ADC04 == 2) {
+    if (g_FieldFadeUpdateMode == 2) {
         FieldFadeUpdate(0);
         FieldFadeUpdate(1);
     }
@@ -73,7 +73,7 @@ void FieldFadeSetParameters(int index, int duration, int red, int green, int blu
 void FieldFadeOut(int duration) {
     if (g_FieldFadedOut != 1) {
         g_FieldFadedOut = 1;
-        if (D_800ADC04 == 2) {
+        if (g_FieldFadeUpdateMode == 2) {
             g_FieldEffects.fades[0].b0 = 0;
             g_FieldEffects.fades[0].g0 = 0;
             g_FieldEffects.fades[0].r0 = 0;
@@ -90,7 +90,7 @@ void FieldFadeOut(int duration) {
 void FieldFadeIn(int duration) {
     if (g_FieldFadedOut) {
         g_FieldFadedOut = 0;
-        if (D_800ADC04 == 2) {
+        if (g_FieldFadeUpdateMode == 2) {
             g_FieldEffects.fades[0].b0 = 0xFF00;
             g_FieldEffects.fades[0].g0 = 0xFF00;
             g_FieldEffects.fades[0].r0 = 0xFF00;

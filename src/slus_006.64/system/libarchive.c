@@ -28,7 +28,7 @@ extern u8 g_ArchiveSectorScratch[];
 extern s32 g_ArchiveDebugStreamSector;  // debug stream: sector buffer being split
 extern s32 g_ArchiveDebugStreamPayload;  // debug stream: payload cursor inside that sector
 extern s16 g_ArchiveDebugStreamBlockCount;  // debug stream: sub-blocks in that sector
-extern u16 D_8005A4B8;  // debug stream: sector header word at +8
+extern u16 g_ArchiveDebugStreamFrameNumber;  // debug stream: sector header word at +8
 
 // Header of one sector of the debug stream
 typedef struct {
@@ -686,7 +686,7 @@ s32 ArchiveGetStreamBlock(s32* ppData, s32* ppBlock) {
                 pBlock = (ArchiveDebugSectorHeader*)(g_ArchiveDebugStreamSector = i * CD_SECTOR_SIZE + g_ArchiveStreamWritePointer);
                 PCread(g_ArchiveDebugFileHandle, pBlock, ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
                 g_ArchiveDebugStreamBlockCount = pBlock->blockCount;
-                D_8005A4B8 = pBlock->unk8;
+                g_ArchiveDebugStreamFrameNumber = pBlock->unk8;
 
                 if (pSection[2] < g_ArchiveDebugStreamBlockCount) {
                     if (g_ArchiveCdMode[0] & 8) {

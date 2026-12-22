@@ -57,7 +57,7 @@ void MenuFreeShoulderButtonUi(void);
 u8 MenuRunCharacterDressingRoomLoop(void);
 s32 MenuRunSubMenuChoiceLoop(s32 cancelFails, s32 saveOnce);
 s32 MenuRunSoundModeMenu(void);
-void func_8001B970(void);
+void GameLoadDefaultState(void);
 
 u_char MenuRunSelectedChoice(u_char choiceBase) {
     u_char result;
@@ -95,7 +95,7 @@ u_char MenuRunSelectedChoice(u_char choiceBase) {
             result = MenuRunCharacterDressingRoomLoop();
             break;
         case 9:
-            func_8001B970();
+            GameLoadDefaultState();
             // fall through
         case 0:
             result = 0;

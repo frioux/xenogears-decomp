@@ -1581,7 +1581,7 @@ AudioManager* SoundCreateAudioManagerOnHeap(AudioManager* pManager) {
         SoundCopyPercussionTable(pNew, pSource);
     }
     SoundLoadAudioManagerSequenceHeader(pNew);
-    func_8003B424(pNew);
+    SoundInitSequenceElements(pNew);
     pNew->muteFlags = 0;
     SoundAddAudioManagerToList(pNew);
 
@@ -1609,7 +1609,7 @@ AudioManager* SoundCreateAudioManagerInPlace(AudioManager* pManager, AudioManage
         SoundCopyPercussionTable(pNew, pManager);
     }
     SoundLoadAudioManagerSequenceHeader(pNew);
-    func_8003B424(pNew);
+    SoundInitSequenceElements(pNew);
     pNew->muteFlags = 0;
     SoundAddAudioManagerToList(pNew);
     pNew->flags |= SOUND_MANAGER_FLAG_IN_PLACE;
@@ -1660,7 +1660,7 @@ void SoundPlayAudioManager(AudioManager* pManager, s32 volume, s32 frames) {
 
     DisableEvent(g_SoundTimerEvent);
     SoundLoadAudioManagerSequenceHeader(pManager);
-    func_8003B424(pManager);
+    SoundInitSequenceElements(pManager);
     pManager->volumeInterpolator.currentValue = 0;
     SoundSetAudioManagerVolumeWithFade(pManager, volume, frames);
 
@@ -2635,9 +2635,9 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // stores. A do { } while (0) around the flag stores moves the difference to the li of 0x10 and is a
 // probe.
 #ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundInitSequenceElements);
 #else
-void func_8003B424(AudioManager* pManager) {
+void SoundInitSequenceElements(AudioManager* pManager) {
     s32 count = pManager->elementCount;
     SoundSeqHeader* pSeq;
     AudioElement* pElement;

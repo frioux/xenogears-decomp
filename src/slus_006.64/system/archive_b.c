@@ -8,9 +8,9 @@ typedef s32 (*ArchiveCompareFn)(u8* pA, u8* pB);
 // PARKED 99.94: maspsx puts the inner loop's label after the mflo hazard nop, retail before it
 // (class maspsx-label-order in tools/rounds/next_round.py). No C change reaches it.
 #ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", SystemSelectionSort);
 #else
-void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) {
+void SystemSelectionSort(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) {
     u8* pTemp;
     s32 k;
     s32 i;

@@ -1025,7 +1025,7 @@ g_GamePartyMemberSkins = 0x8006FABC; // size:0xC
 g_SoundSpuMemoryTableStart = 0x8006FAC8;
 
 // system/archive_b
-func_80037878 = 0x80037878;
+SystemSelectionSort = 0x80037878;
 BattlingSetMainTaskIndex = 0x800379B4;
 FontPrintfThunk = 0x800379C8;
 ArchiveNoOp = 0x800379D0;
@@ -1923,3 +1923,9 @@ AddPrimTile8 = 0x8003184C;
 AddPrimTile16 = 0x80031870;
 GfxFadePalette = 0x80026F44;
 GfxBlendPalette = 0x80026FE8;
+GameLoadDefaultState = 0x8001B970;
+SoundInitSequenceElements = 0x8003B424;
+g_BattleSlotMarkerModel = 0x8001C76C;
+g_SystemStreamedSecondFileBuffer = 0x80059520;
+g_ArchiveDebugStreamFrameNumber = 0x8005A4B8;
+g_MovieRequestTotalFrames = 0x80062514;
