@@ -423,24 +423,7 @@ next:
     }
     g_BattleDisplayState->spriteColumnPrimStart = *(u8 *)&g_BattlePrimStartIndex;
     g_BattleDisplayState->spriteColumnPending = 1;
-}/* 81.85% (400 bytes; retail 0x188 = 100 insns). The array-extern
-   `extern s32 g_BattlePrimStartIndex[]` + `g_BattlePrimStartIndex[0]` gave retail's
-   `lui s2,%hi / addiu s2,s2,%lo / lw v1,0(s2)` (74.61 -> 81.85); the base is
-   `*(u8 **)((u8 *)g_BattleGraphicsWork + 0xA230)`, which reproduces retail's
-   `lui at,0x10000 / addu at / lw -0x5DD0(at)` - the earlier `g_BattleGraphicsWork + 0xA230`
-   spelling scaled by sizeof(BattleGraphicsWork) and never compiled.
-   Remaining: retail keeps index in a1 and reuses s1 for index % 2, ours puts index in s1
-   and reuses it for the modulo; retail sets `li a1,0x18 / li a2,0x33 / andi a3,0xf8`
-   before it loads the packet base, ours after; and the 0x140 must be added to the
-   prim-index product (`sll/addu/sll; addiu a0,a0,0x140`, base in the jal delay slot) where
-   gcc folds it onto the base (`addiu v0,t0,0x140; addu a0,a0,v0`). An `ofs` local for
-   `prim * 0x28 + 0x140` before `ofs + (s32)pBase` drops it to 65.93.
-   Two shapes are load-bearing: the palette store duplicated into BOTH if-arms (gcc
-   cross-jumps the shared tail into retail's `j .L80090398`) and the `& 0xF8` / `& 0xD0`
-   masks on the u arguments (retail's `andi a3,a3,0xf8` / `andi a3,s1,0xd0`; a plain u8
-   parameter gives `andi 0xff`).
-*/
-// PARKED 98.70% (400 bytes / 100 insns, retail's size), gcc 2.6.3. Register names only, in the
+}// PARKED 98.70% (400 bytes / 100 insns, retail's size), gcc 2.6.3. Register names only, in the
 // palette-store block: retail loads g_BattlePrimStartIndex[0] into v0 and its *5 into v1 then reuses
 // v0 for pPacketPrims; ours mirrors them (equal-priority local-alloc tie). Measured dead:
 // index/pointer spellings of the clut store, pal or offset locals, statement/declaration order, -O3,
