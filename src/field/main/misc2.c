@@ -31,7 +31,7 @@
 #define FIELD_CAMERA_STEP_DISTANCE_MIN 8
 
 extern u_char g_FieldDirectionMasks[]; // Bit mask of each of the eight movement directions
-extern u16 g_FieldP1ButtonsHeld; // Buttons pressed this frame (player 1)
+extern u16 g_FieldP1ButtonsHeld; // Buttons held this frame (player 1)
 
 void FieldMatrixResetTranslation(MATRIX *matrix) {
     matrix->t[2] = 0;
@@ -956,11 +956,11 @@ int FieldAnyActorUsesOT2(void) {
     return 0;
 }
 
-extern u16 g_FieldP2ButtonsHeld; // Buttons pressed this frame (player 2)
+extern u16 g_FieldP2ButtonsHeld; // Buttons held this frame (player 2)
 extern u16 g_FieldP1ButtonsNewlyPressed; // Buttons newly pressed this frame (player 1)
 extern u16 g_FieldP2ButtonsNewlyPressed; // Buttons newly pressed this frame (player 2)
-extern u16 g_FieldP1ButtonsPressRepeat; // Buttons pressed this frame, first press only (player 1)
-extern u16 g_FieldP2ButtonsPressRepeat; // Buttons pressed this frame, first press only (player 2)
+extern u16 g_FieldP1ButtonsPressRepeat; // Buttons newly pressed or auto-repeating this frame (player 1)
+extern u16 g_FieldP2ButtonsPressRepeat; // Buttons newly pressed or auto-repeating this frame (player 2)
 extern int g_FieldMouseState[];
 extern int ControllerPopState(void);
 extern void ControllerResetState(void);

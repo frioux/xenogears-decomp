@@ -2,7 +2,7 @@
 #include "field/actor.h"
 #include "field/script_vm.h"
 
-extern u16 g_FieldP1ButtonsHeld; // Buttons pressed this frame
+extern u16 g_FieldP1ButtonsHeld; // Buttons held this frame
 
 void FieldScriptVMCheckControllerInput(u_short buttonState) {
     u_short nButtonMask;
