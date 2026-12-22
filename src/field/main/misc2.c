@@ -2507,31 +2507,9 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
     }
 }
 
-// 99.52%: retail exact 1472 bytes / 362 insns, whole stream instruction-identical,
-// 64 differing lines and every one of them a callee-saved register NAME. The only
-// wrong hand-out is &screenMatrix: retail has screenMatrix=$s3, crossResult=$s4,
-// i=$s5, acc=$s6, mask=$s7 where this body gets crossResult=$s3, i=$s4, acc=$s5,
-// mask=$s6, screenMatrix=$s7 - everything but screenMatrix in retail order, so one
-// allocno (pseudo 143) has to overtake pseudo 116 and nothing else may move.
-// MEASURED with -da -dl -dg on this body (gcc-2.7.2-psx -O2 -G0): "16 regs to
-// allocate: 80 99 269 98 76 181 172 163 116 81 271 248 143 267 73 72", dispositions
-// 116 in 19 (s3), 81 in 20, 271 in 21, 248 in 22, 143 in 23, and -dl gives
-// crossResult 9 refs across 196 insns against screenMatrix 7 refs across 195, i.e.
-// floor_log2(refs)*refs*10000*4/live = 5510 against 2871. screenMatrix needs 9 refs
-// (3*9*40000/195 = 5538, a 0.5% win) or a live range under 101 insns; its live
-// range is the whole loop body and its 7 refs are its def plus the offset-0 uses
-// only (column 0 three halfword stores, &screenMatrix at ScaleMatrix and at
-// SetRotTransMatrix - columns 1/2 fold to sp+0x7A/sp+0x7C and add none), so two
-// more references are two more instructions and retail has none to spare. PARK on
-// the arithmetic (see the allocno-quotient levers), do not re-permute.
-// Measured dead here: permuter 4 min / 1567 iterations base=175 best=175 (the
-// parser DOES accept this GTE body - the previous note was wrong about that),
-// cdk 87.32 and 2.6.0 91.69 (so not a preset), `otz >>= ...` as one statement,
-// a do/while around the scale block, otz/scaleX/scaleY/scaleZ declared elsewhere,
-// `long` scale products, `int i` first, the two MATRIX declarations swapped (99.47).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_800764B4);
-#else
+// Lays each on-screen actor's shadow quad on the ground under it and links it into
+// the OT. The screen matrix is loaded as rotation and translation separately: the
+// second use of its address is what keeps it in retail's saved register.
 void func_800764B4(u_long* pOtBase, s32 renderContextIndex) {
     VECTOR opVec;
     VECTOR crossX;
@@ -2635,7 +2613,8 @@ void func_800764B4(u_long* pOtBase, s32 renderContextIndex) {
         }
 
         ScaleMatrix(&screenMatrix, &scale);
-        gte_SetRotTransMatrix_gpr(&screenMatrix);
+        gte_SetRotMatrixRows_gpr(&screenMatrix);
+        gte_SetTransMatrix_gpr(&screenMatrix);
 
         otz = RotAverage4(&((Quad*)pActor->pShadow)->vertices[0],
             &((Quad*)pActor->pShadow)->vertices[1],
@@ -2651,7 +2630,6 @@ void func_800764B4(u_long* pOtBase, s32 renderContextIndex) {
         addPrim(&pOtBase[otz], &((Quad*)pActor->pShadow)->polys[renderContextIndex]);
     }
 }
-#endif
 
 u_int FieldSetActorFlag10000(SpriteData* pSpriteData) {
     ActorData* pActorData;
