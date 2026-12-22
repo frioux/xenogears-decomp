@@ -817,7 +817,7 @@ u_int ModelPacketInitPolyGT3(TexturedTrianglePrimitive* pPrim, short* pIndices, 
     return 1;
 }
 
-u_int ModelPacketInitPolyFT3_2(TexturedTrianglePrimitive* pPrim, short* pIndices, u_int flags) {
+u_int ModelPacketInitEnvMapPolyFT3(TexturedTrianglePrimitive* pPrim, short* pIndices, u_int flags) {
     POLY_FT3* pPoly;
 
     pPoly = g_pCurModelPacket;

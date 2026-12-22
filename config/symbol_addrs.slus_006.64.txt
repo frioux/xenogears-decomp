@@ -150,7 +150,7 @@ ModelPacketInitPolyG3_2 = 0x8002D77C;
 ModelPacketInitPolyFT3 = 0x8002D814;
 ModelPacketInitUnlitPolyFT3 = 0x8002D984;
 ModelPacketInitPolyGT3 = 0x8002DA14;
-ModelPacketInitPolyFT3_2 = 0x8002DAFC;
+ModelPacketInitEnvMapPolyFT3 = 0x8002DAFC;
 
 MathTriangleNormal = 0x8002DB84;
 MathGetLargestVectorComponent = 0x8002DC9C;
@@ -1101,8 +1101,8 @@ g_LibgteVersionStamp = 0x80048BBC;
 
 // psyq/libapi_b
 _SendPAD = 0x80040B7C;
-_patch_pad_send = 0x80040BA4;
-_pad_send_patch = 0x80040C20;
+_send_pad = 0x80040BA4;
+SendPadPatch = 0x80040C20;
 SendPAD = 0x80040C3C;
 _remove_ChgclrPAD = 0x80040C5C;
 DsSyncCallback = 0x80040CBC;
@@ -1110,11 +1110,11 @@ DsReadyCallback = 0x80040CD0;
 DsDataCallback = 0x80040CE4;
 
 // psyq/libcard_b
-_card_hook_trampoline = 0x8004E880;
+CardAckWaitHook = 0x8004E880;
 _patch_card = 0x8004E8D8;
-_card2_hook_trampoline = 0x8004E960;
+CardDelayHook = 0x8004E960;
 _patch_card2 = 0x8004E990;
-_patch_card2_delay = 0x8004E9FC;
+CardLongDelayLoop = 0x8004E9FC;
 _ExitCard = 0x8004EA20;
 
 // psyq/libgpu_tex
@@ -1930,7 +1930,7 @@ g_CdDatasyncAlarmName = 0x80018F30;
 g_CdReadSectorErrorText = 0x80018F44;
 g_CdReadShellOpenText = 0x80018F5C;
 g_CdReadRetryText = 0x80018F74;
-g_CdCommandFlags = 0x80056570;
+g_CdCommandHasCompletion = 0x80056570;
 g_CdStateAddresses = 0x8005678C;
 g_GpuResetGraphInitFormat = 0x8001908C;
 g_GpuResetGraphFormat = 0x800190AC;
@@ -1993,7 +1993,7 @@ ModelDrawDepthCuedPolyFT4AverageZ = 0x8002FCFC;
 ModelDrawDepthCuedPolyFT4FarZ = 0x8002FF0C;
 ModelDrawEnvMapPolyFT3 = 0x80030750;
 ModelSetEnvMapUvTransform = 0x80030988;
-_patch_gte_handler = 0x8004B514;
+ExceptionHandlerPatch = 0x8004B514;
 _patch_gte = 0x8004B4AC;
 
 // overlay-region symbols the main executable reaches

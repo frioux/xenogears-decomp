@@ -43,7 +43,9 @@ extern int CD_debug;
 extern volatile Intr_t Intr;
 extern volatile Alarm_t Alarm;
 
-extern int g_CdCommandFlags[];
+// Nonzero for the commands that send a second response (INT2) after the acknowledge. The index
+// CD_com + 0x40 getintr also uses reaches past its 0x20 entries, into ComAttr.
+extern int g_CdCommandHasCompletion[];
 extern int ComAttr[];
 
 extern Result_t Result[3];
@@ -217,7 +219,7 @@ static int getintr(void) {
     *reg2 = 0x7;
 
     // Anything but ACK
-    if ((nReg != 3) || (g_CdCommandFlags[CD_com + 0x40] != 0)) {
+    if ((nReg != 3) || (g_CdCommandHasCompletion[CD_com + 0x40] != 0)) {
         if ((CD_status & 0x10) == 0 && (buffer[0] & 0x10) != 0) {
             CD_nopen++;
         }
@@ -257,7 +259,7 @@ static int getintr(void) {
                 return 2;
             }
             
-            if (g_CdCommandFlags[CD_com] != 0) {
+            if (g_CdCommandHasCompletion[CD_com] != 0) {
                 Intr.sync = 3;
                 rescpy(&Result[0], buffer, sizeof(Result_t));
                 return 1;

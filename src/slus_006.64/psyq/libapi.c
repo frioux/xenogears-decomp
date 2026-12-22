@@ -28,7 +28,7 @@ extern int PadIntrHandler(void);
 extern int PadIntrVerifier(void);
 extern void PAD_init2(char *buf1, long len1, char *buf2, long len2);
 extern void DisablePAD(void);
-extern void _patch_pad_send(void);
+extern void _send_pad(void);
 extern void _remove_ChgclrPAD(char *buf1, long len1, char *buf2, long len2);
 extern void _patch_pad(void);
 extern void InitPAD2(char *buf1, long len1, char *buf2, long len2);
@@ -144,7 +144,7 @@ long PAD_init(char *buf1, long len1, char *buf2, long len2) {
     ChangeClearPAD(0);
     PadEnqueueIntrHandler();
     PAD_init2(buf1, len1, buf2, len2);
-    _patch_pad_send();
+    _send_pad();
     g_InitPadFlag = 1;
     return 1;
 }
@@ -157,7 +157,7 @@ long InitPAD(char *buf1, long len1, char *buf2, long len2) {
     ChangeClearPAD(0);
     PadEnqueueIntrHandler();
     InitPAD2(buf1, len1, buf2, len2);
-    _patch_pad_send();
+    _send_pad();
     g_InitPadFlag = 1;
     return 1;
 }
