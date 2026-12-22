@@ -120,7 +120,7 @@ One worker = one clone = **one `.c` file**. A round is one long rolling launch.
   350+, one function, 60 minutes, phased) and `redo` (parks under 80 and stubs with only
   a note: re-measured, then rewritten from an m2c draft with the old body as a
   reference). It
-  applies the exclusions (`config/not_c.tsv`, finished dirs, stack switch, BLOCKED padding,
+  applies the exclusions (`config/not_c.tsv`, finished dirs, BLOCKED padding,
   jump tables in units that do not own them, 12-round cooldown, three strikes per class).
   If you believe it picked wrongly, fix `next_round.py` and say so in the tracker row;
   do not hand-edit one round's list.

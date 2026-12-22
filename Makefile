@@ -81,8 +81,11 @@ $(error Docker is required for platform $(uname_S)/$(uname_M))
 endif
 
 # make target to build the container
+# Built once and then left alone: the base tag floats, so an implicit rebuild can pull a
+# newer binutils under a matching build. After editing the Dockerfile or requirements.txt,
+# `docker rmi ethos:latest` and run any target.
 docker:
-	docker build --platform linux/amd64 . -t ethos:latest --quiet
+	@docker image inspect ethos:latest >/dev/null 2>&1 || docker build --platform linux/amd64 . -t ethos:latest --quiet
 # These targets run inside the container; files get written to the host
 # filesystem (the repo is bind-mounted), not the container filesystem.
 build objdiff-config report: docker

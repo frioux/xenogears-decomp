@@ -20,7 +20,7 @@ subagent({workflow: "tools/rounds/brief.js", async: true, args: ...}). One lane 
               from m2c_draft.sh; 2-4 per 30-minute lane under 350 instructions, else one per 60
 
 Never emitted: config/not_c.tsv (handwritten, sdk, padding), finished units (slus_006.64/system/model, psyq libgte*/libapi*/libcard*),
-slus_006.64/system/menu func_8001C76C, stack-switch stubs, convertible.py `insn after .size`
+slus_006.64/system/menu func_8001C76C, convertible.py `insn after .size`
 walls, jump tables in units that do not own them, <15-insn literal-address data words, and
 atfree stubs of non-cdk-G0 units (except park100 and twin lanes).
 Cooldown: a function emitted in the last 12 rounds is skipped; one emitted 3+ times in the same
@@ -203,8 +203,6 @@ def stub_reason(path, binary, unit):
     reason = NOT_C.get((unit, os.path.basename(path)[:-2]))
     if reason:
         return reason
-    if re.search(r"\b(sw|sd)\s+\$sp\b", text):
-        return "stack-switch"
     body = text.splitlines()
     name = os.path.basename(path)[:-2]
     size_at = next((i for i, ln in enumerate(body) if re.match(r"\.size\s+%s\b" % re.escape(name), ln)), None)
