@@ -4,6 +4,8 @@
 #include "psyq/libgte.h"
 #include "system/sound.h"
 #include "system/archive.h"
+#include "battle/sprite.h"
+#include "battle/state.h"
 
 // x and y of the path position that ends the battle state's walk. The same value
 // misc33's BATTLE_TARGET_POSITION_NONE spells; that define is file-local there.
@@ -51,37 +53,10 @@ extern u16 FieldScriptClearAnimationOverrideIfFlag16(s32 slot);
 // A sprite further than this from its slot's spawn point, on either axis, walks back to it.
 #define BATTLE_SLOT_SNAP_RANGE 9
 
-// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at
-// 0xA8 and 0xAC.
-typedef struct {
-    /* 0x00 */ u32 unk0[0x2A];
-    /* 0xA8 */ u32 unkA8_0 : 30;
-    /* 0xAB */ u32 slot : 4 __attribute__((packed));
-    /* 0xAC */ u32 unkAC_2 : 30;
-} SpriteSlotView; // Size: 0xB0
-
-#define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
-
 static inline s32 BattleAbsDiff(s32 a, s32 b) {
     return BATTLE_ABS_DIFF(a - b);
 }
 
-/* One 0x1C-byte slot of the battle actor table at g_BattleStateWork. */
-typedef struct {
-    /* 0x00 */ u8 unk0[0x6];
-    /* 0x06 */ u8 actorId; // which actor the slot holds, BATTLE_SLOT_CHARACTER_NONE when empty (g_BattleSlotActorIds)
-    /* 0x07 */ u8 flags; // only masked and tested: bit 7 by BattleActorSlotHasFlag80, 0 means idle
-    /* 0x08 */ u8 inUse; // set to 1 when the slot is claimed; every reader tests it against 0
-    /* 0x09 */ u8 unk9;
-    /* 0x0A */ u8 sideFlag; // non-zero faces the slot's sprite 0x800 (half a turn), the angle BattleActorSetFacingFromSideFlag passes to SpriteSetDirection
-    /* 0x0B */ u8 unkB[0x3];
-    /* 0x0E */ u16 x; // whole x the slot's sprite takes its 16.16 position from (misc29 BattleActorInitSpriteFromSlot)
-    /* 0x10 */ u16 z;
-    /* 0x12 */ u16 y; // the slot's height, published with x and z as a position triple by func_800AEF68
-    /* 0x14 */ u8 unk14[0x8];
-} BattleActorSlot; // Size: 0x1C
-
-extern BattleActorSlot g_BattleStateWork[];
 extern SpriteData *D_800C3E1C;
 extern u8 g_BattleActorSlotMode;
 extern s32 g_BattlePendingActorTaskCount;
@@ -127,21 +102,6 @@ typedef struct {
 } BattleDistanceTask; // Size: 0x30
 STATIC_ASSERT_SIZEOF(BattleDistanceTask, 0x30);
 
-// One 6-byte point of the target-position path the battle state walks, in whole
-// coordinates; 0xFFFF in y ends the path.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 y;
-    /* 0x4 */ u16 z;
-} BattlePathPoint; // Size: 0x6
-
-// The target-position path as it sits in the battle state work block. pathIndex in
-// the battle state is the cursor into it.
-typedef struct {
-    /* 0x0000 */ u8 unk0000[0xA3C];
-    /* 0x0A3C */ BattlePathPoint points[1];
-} BattlePathTable;
-
 // The battle state g_BattleState points at; only the field this unit reads.
 typedef struct {
     /* 0x00 */ u8 unk00[0x2C];
@@ -152,15 +112,13 @@ typedef struct {
 // path still has a point at the cursor the path step owns the actor, and once it ends
 // the actor is put on its target position and turned toward the target.
 void BattleStepActorAlongPath(BattleSpriteState *pActor, BattleSpriteState *pTarget) {
-    BattlePathTable *pPath;
     BattleStatePathCursor *pState;
     s32 targetX;
     s32 targetZ;
 
     pState = (BattleStatePathCursor *)g_BattleState;
-    pPath = (BattlePathTable *)g_BattleStateWork;
-    if (pPath->points[pState->pathIndex].x == BATTLE_TARGET_POSITION_NONE &&
-        pPath->points[pState->pathIndex].y == BATTLE_TARGET_POSITION_NONE) {
+    if (g_BattleStateWork.path[pState->pathIndex].x == BATTLE_TARGET_POSITION_NONE &&
+        g_BattleStateWork.path[pState->pathIndex].z == BATTLE_TARGET_POSITION_NONE) {
         *(s32 *)&pActor->position = pActor->targetPosition.x << 16;
         *(s32 *)&pActor->position.zFrac = pActor->targetPosition.z << 16;
         targetX = pTarget->position.xWhole;
@@ -263,32 +221,21 @@ void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance,
     pTask->minDistance = minDistance;
     pSpriteData->flags_0xAC.flags |= 0x20;
 }
-// A view of g_BattleStateWork that reaches the per-slot sprite pointer table at
-// 0x8C8C: each entry is the sprite the spawner made for that slot.
-typedef struct {
-    /* 0x0000 */ u8 unk0000[0x8C8C];
-    /* 0x8C8C */ SpriteData *sprites[BATTLE_ACTOR_SLOT_COUNT];
-} BattleSpriteSlots;
-
 // Makes the actor of slot arg0 the current battle sprite and makes the actor of slot
 // arg1 its target, which is also the only entry the model id table keeps.
 void BattleSetCurrentSpriteAndTarget(s32 arg0, s32 arg1) {
-    BattleSpriteSlots *pSlots;
-    SpriteData **pTargetSlot;
+    BattleStateWork *pWork;
     SpriteData *pSprite;
 
-    pSlots = (BattleSpriteSlots *)g_BattleStateWork;
-    pSprite = pSlots->sprites[arg0];
+    pWork = &g_BattleStateWork;
+    pSprite = pWork->slotSprites[arg0];
     if (pSprite == NULL) {
         return;
     }
-    // The byte arithmetic (rather than &pSlots->sprites[arg1]) is what makes gcc add
-    // the base before 0x8C8C, as retail does; the struct form comes out 99.64%.
-    pTargetSlot = (SpriteData **)((u8 *)pSlots + (arg1 * 4) + 0x8C8C);
     D_800C3E1C = pSprite;
-    pSprite->pTargetEntitySprite = *pTargetSlot;
+    pSprite->pTargetEntitySprite = pWork->slotSprites[arg1];
     g_BattleActorSlotMask = 1 << arg1;
-    g_BattleActorList[0] = (s32)*pTargetSlot;
+    g_BattleActorList[0] = (s32)pWork->slotSprites[arg1];
     g_BattleActorList[1] = 0;
 }
 void BattleRemapActorModelId(SpriteData *pActor) {
@@ -373,9 +320,9 @@ void BattleReleaseAllActorSlots(void) {
     pSprite = D_800C3E1C;
     slot = SPRITE_SLOT(pSprite);
     for (i = 0; i != MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleStateWork[i].inUse != 0) {
+        if (g_BattleStateWork.slots[i].inUse != 0) {
             if (g_BattleActorSlotMode != 2 || i != slot) {
-                if (g_BattleStateWork[i].actorId < 0x11) {
+                if (g_BattleStateWork.slots[i].actorId < 0x11) {
                     BattleQueueActorSlotTask(i);
                 }
             }
@@ -496,8 +443,8 @@ void func_800BFE48(void) {
     u16 clearedBits;
 
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (g_BattleStateWork[i].inUse == 0) {
-            pSprite = ((BattleSpriteSlots *)g_BattleStateWork)->sprites[i];
+        if (g_BattleStateWork.slots[i].inUse == 0) {
+            pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL && BattleGetActorConditionCode(i) != 8) {
                 switch ((s8)pSprite->flags_0xAC.bytes[3]) {
                 case 5:
@@ -516,15 +463,15 @@ void func_800BFE48(void) {
     }
     func_800C0564();
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (g_BattleStateWork[i].inUse == 0) {
-            pSprite = ((BattleSpriteSlots *)g_BattleStateWork)->sprites[i];
+        if (g_BattleStateWork.slots[i].inUse == 0) {
+            pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL && BattleGetActorConditionCode(i) != 8 &&
                 (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
-                if (BattleAbsDiff(((BattleSpriteState *)pSprite)->position.xWhole, g_BattleStateWork[i].x) >= BATTLE_SLOT_SNAP_RANGE ||
-                    BattleAbsDiff(((BattleSpriteState *)pSprite)->position.zWhole, g_BattleStateWork[i].z) >= BATTLE_SLOT_SNAP_RANGE) {
+                if (BattleAbsDiff(((BattleSpriteState *)pSprite)->position.xWhole, g_BattleStateWork.slots[i].x) >= BATTLE_SLOT_SNAP_RANGE ||
+                    BattleAbsDiff(((BattleSpriteState *)pSprite)->position.zWhole, g_BattleStateWork.slots[i].z) >= BATTLE_SLOT_SNAP_RANGE) {
                     ((SpriteBitsView *)pSprite)->unkAC_6 = 1;
-                    ((BattleSpriteState *)pSprite)->targetPosition.x = g_BattleStateWork[i].x;
-                    ((BattleSpriteState *)pSprite)->targetPosition.z = g_BattleStateWork[i].z;
+                    ((BattleSpriteState *)pSprite)->targetPosition.x = g_BattleStateWork.slots[i].x;
+                    ((BattleSpriteState *)pSprite)->targetPosition.z = g_BattleStateWork.slots[i].z;
                     ((BattleSpriteState *)pSprite)->targetPosition.y = 0;
                     SpritePlayAnimation(pSprite, 3);
                 }
@@ -533,13 +480,13 @@ void func_800BFE48(void) {
     }
     func_800C0564();
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (((BattleSpriteSlots *)g_BattleStateWork)->sprites[i] != NULL) {
-            ((SpriteBitsView *)((BattleSpriteSlots *)g_BattleStateWork)->sprites[i])->unkAC_6 = 0;
+        if (g_BattleStateWork.slotSprites[i] != NULL) {
+            ((SpriteBitsView *)g_BattleStateWork.slotSprites[i])->unkAC_6 = 0;
         }
     }
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (g_BattleStateWork[i].inUse == 0) {
-            pSprite = ((BattleSpriteSlots *)g_BattleStateWork)->sprites[i];
+        if (g_BattleStateWork.slots[i].inUse == 0) {
+            pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL) {
                 if ((s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                     BattleActorSetFacingFromSideFlag(i);
@@ -547,12 +494,12 @@ void func_800BFE48(void) {
                 func_800C0314();
                 if (BattleGetActorConditionCode(i) != 8) {
                     anim = g_BattleConditionAnimIds[BattleGetActorConditionCode(i)];
-                    if (g_BattleStateWork[i].inUse == 0 &&
+                    if (g_BattleStateWork.slots[i].inUse == 0 &&
                         (anim != 0x15 || ((g_BattleActorSlotDoneMask >> SPRITE_SLOT(pSprite)) & 1) != 0)) {
                         if (anim == 1) {
                             anim = (s8)pSprite->flags_0xB0.bytes[0];
                         }
-                        if (g_BattleStateWork[i].flags == 0 && (s8)pSprite->flags_0xAC.bytes[3] != anim) {
+                        if (g_BattleStateWork.slots[i].flags == 0 && (s8)pSprite->flags_0xAC.bytes[3] != anim) {
                             SpritePlayAnimation(pSprite, anim);
                         }
                     }
@@ -616,32 +563,24 @@ void func_800BFE48(void) {
     }
 }
 
-// The battle state work block as the slot pass reads it: the actor slot rows at the
-// start and the 0x8000 flag word the pass clears its bit from.
-typedef struct {
-    /* 0x0000 */ BattleActorSlot slots[BATTLE_ACTOR_SLOT_COUNT];
-    /* 0x0134 */ u8 unk0134[0x904];
-    /* 0x0A38 */ u16 slotFlag8000Mask;
-} BattleSlotWorkView;
-
 extern BattleActor *g_BattleActors[];
 extern void func_800BEE2C(s32 slot, s32 mask, s32 command);
 extern void BattleWaitAndFreeActorBuffers(void);
 
 s32 func_800C0314(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];
-    BattleSlotWorkView *pWork;
+    BattleStateWork *pWork;
     SpriteData *pSprite;
     s32 i;
     s32 count;
     u8 flag;
     u8 pending;
 
-    pWork = (BattleSlotWorkView *)g_BattleStateWork;
+    pWork = &g_BattleStateWork;
     count = 0;
     flag = 0;
-    i = BattleCollectMaskedSlotActors(pWork->slotFlag8000Mask &
-                                          (pWork->slotFlag8000Mask ^ g_BattleSlotBitMask),
+    i = BattleCollectMaskedSlotActors(pWork->deadSlotMask &
+                                          (pWork->deadSlotMask ^ g_BattleSlotBitMask),
                                       (void **)slots, (s32)D_800C3E1C);
     if (i != 0) {
         for (i--; i >= 0; i--) {
@@ -651,7 +590,7 @@ s32 func_800C0314(void) {
                 continue;
             }
             pSprite->animScriptWaitTimer = 0;
-            if (g_BattleStateWork[SPRITE_SLOT(pSprite)].inUse != 0) {
+            if (g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].inUse != 0) {
                 flag = 1;
                 g_BattleActors[SPRITE_SLOT(pSprite)]->isBusy = 1;
                 func_800BEE2C(SPRITE_SLOT(pSprite), SPRITE_SLOT(pSprite), 0x15);
@@ -691,9 +630,9 @@ void func_800C0564(void) {
     do {
         needsWait = 0;
         for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-            pSprite = ((BattleSpriteSlots *)g_BattleStateWork)->sprites[i];
+            pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL) {
-                if (g_BattleStateWork[i].inUse != 0) {
+                if (g_BattleStateWork.slots[i].inUse != 0) {
                     if (pSprite->pSpriteBytecode != NULL) {
                         needsWait = 1;
                     }
@@ -711,7 +650,7 @@ void func_800C0564(void) {
                     case 24:
                         break;
                     default:
-                        if (g_BattleStateWork[i].flags == 0 &&
+                        if (g_BattleStateWork.slots[i].flags == 0 &&
                             (s8)pSprite->flags_0xAC.bytes[3] !=
                                 g_BattleConditionAnimIds[BattleGetActorConditionCode(i)] &&
                             (s8)pSprite->flags_0xAC.bytes[3] != (s8)pSprite->flags_0xB0.bytes[0]) {
