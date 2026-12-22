@@ -1711,7 +1711,268 @@ void FieldPollControllers(void) {
     }
 }
 
+// 99.08%: 581 instructions / 2340 bytes like retail, 66 differing lines, none a
+// missing or extra instruction. Residual: (1) &g_FieldFogEnabled is held in $s1
+// where retail has $s2 (10 prologue/epilogue lines); (2) retail forms
+// &g_Scene.worldToScreenMatrix for the first CompMatrix as `addiu s1,s0,-96;
+// move a0,s1`, we get `lui/addiu a0`; (3) `addiu s5,s1,68` is hoisted before
+// `li s8,1` instead of after `addiu s7`; (4) the spilled forceDraw sits at 160($sp),
+// retail 152 - retail's 8 extra frame bytes are above it (a reload spill slot), and
+// the dead unused[2] that restores the 208-byte frame goes below it. The rest is
+// relocation names (g_Scene+0x180 for g_FieldActors). Permuter cannot parse the
+// GTE macros. The g_Scene/g_FieldFogEnabled overlays and the two actor-table
+// pointers are what make cc1 hoist the addresses retail keeps in $s5/$s7.
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", FieldRenderModels);
+#else
+// Block at g_FieldFogEnabled: the camera shake steps and mode live behind the fog
+// settings and are addressed from the same base.
+typedef struct {
+    /* 0x00 */ s16 fogEnabled;
+    /* 0x02 */ u8 pad2[0x1E];
+    /* 0x20 */ s16 shakeStepX;
+    /* 0x22 */ s16 shakeStepZ;
+    /* 0x24 */ s16 shakeStepY;
+    /* 0x26 */ u8 pad26[0x1E];
+    /* 0x44 */ u8 shakeMode;
+} FieldFogShake;
+
+// g_Scene with the globals that follow it, which this function addresses from the
+// same base.
+typedef struct {
+    /* 0x000 */ FieldScene scene;
+    /* 0x134 */ s32 worldScale;
+    /* 0x138 */ u8 pad138[0x48];
+    /* 0x180 */ FieldActor* actors;
+} FieldSceneGlobals;
+
+#define FIELD_GLOBALS ((FieldSceneGlobals*)&g_Scene)
+#define FIELD_ACTOR(i) ((FieldActor*)((i) * sizeof(FieldActor) + (mem_addr)FIELD_ACTORS))
+#define FIELD_ACTOR_RELOAD(i) ((FieldActor*)((i) * sizeof(FieldActor) + (mem_addr)g_FieldActors))
+#define FIELD_FOG_SHAKE ((FieldFogShake*)&g_FieldFogEnabled)
+
+extern u_char g_FieldFogNearR, g_FieldFogNearG, g_FieldFogNearB;
+extern u_char g_FieldFogFarR, g_FieldFogFarG, g_FieldFogFarB;
+extern s16 g_FieldFogNearDistance;
+extern s16 g_FieldFogFarDistance;
+extern s32 g_BattleEmittedPacketCount;
+extern s32 g_BattleFramePolyCount;
+extern s32 g_ModelRenderTestFlags;
+extern s16 g_FieldScreenShakeStep;
+extern s16 D_800B21B0;
+extern s16 D_800B21B2;
+extern s32 g_FieldScreenShakeOffsetX;
+extern s32 g_FieldScreenShakeOffsetY;
+extern s32 g_FieldScreenShakeOffsetZ;
+extern s32 g_FieldActiveActorCount;
+extern MATRIX D_800AFC30;
+extern s16 D_800AFB04;
+extern s16 D_800AFB06;
+extern s16 D_800AFB08;
+extern s32 g_FieldModelScriptActorIndex;
+extern s32 g_FieldModelScriptWordIndex;
+extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
+extern void ModelUpdatePartPose(void* pPose);
+extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
+extern void ModelRenderPacket(void* pPart, void* pPacket, u_long* pOT, int flags);
+extern void func_80030B14(MATRIX* pMatrix);
+extern void func_80030C40(s32 x, s32 y, s32 z);
+extern void func_80281B00(const char* pName);
+
+// .rodata: the HDD frame profiler tag of FieldRenderModels.
+const char D_8006FB10[0xC] = "MODEL     ";
+
+#define FIELD_ACTORS (FIELD_GLOBALS->actors)
+
+// Composes every actor's model matrix (and its sprite's parent matrix), then
+// submits the models that are on screen.
+void FieldRenderModels(void) {
+    SVECTOR rotation;
+    VECTOR scale;
+    VECTOR halfScale;
+    MATRIX viewMatrix;
+    MATRIX modelMatrix;
+    MATRIX localMatrix;
+    s32 forceDraw;
+    FieldActor* pActor;
+    FieldActor* pRoot;
+    FieldActor* pAttach;
+    FieldActor* pCur;
+    FieldActorModelData* pModel;
+    u16 animation;
+    int i;
+    MATRIX* pWorldToScreen;
+    s32 unused[2];
+    FieldFogShake* pFog;
+    u8* pShakeMode;
+    FieldActor** ppActors;
+    FieldActor** ppJointActors;
+    MATRIX* pView;
+    s32* pWorldScale;
+
+    pFog = FIELD_FOG_SHAKE;
+
+    g_BattleEmittedPacketCount = 0;
+    g_BattleFramePolyCount = 0;
+    if (pFog->fogEnabled != 0) {
+        SetNearColor(g_FieldFogNearR, g_FieldFogNearG, g_FieldFogNearB);
+        SetFarColor(g_FieldFogFarR, g_FieldFogFarG, g_FieldFogFarB);
+        SetFogNearFar(g_FieldFogNearDistance, g_FieldFogFarDistance, g_Scene.sceneScrZ);
+    }
+
+    halfScale.vx = 0x800;
+    halfScale.vy = 0x800;
+    halfScale.vz = 0x800;
+    pWorldScale = &FIELD_GLOBALS->worldScale;
+    scale.vx = *pWorldScale;
+    scale.vy = *pWorldScale;
+    scale.vz = *pWorldScale;
+    ScaleMatrix(&g_Scene.worldScaleMatrix, &scale);
+    pWorldToScreen = &g_Scene.worldToScreenMatrix;
+    CompMatrix(pWorldToScreen, &D_800AFC30, &viewMatrix);
+
+    g_ModelRenderTestFlags = 0;
+    g_FieldScreenShakeOffsetX += g_FieldScreenShakeStep;
+    g_FieldScreenShakeOffsetY += D_800B21B2;
+    g_FieldScreenShakeOffsetZ += D_800B21B0;
+
+    i = 0;
+    if (g_FieldNumActors > 0) {
+        pShakeMode = (u8*)&g_FieldFogEnabled + 0x44;
+        do {
+        FIELD_ACTOR(i)->childMatrix = FIELD_ACTOR(i)->transformMatrix;
+        forceDraw = 0;
+        if (FIELD_ACTOR(i)->status & 0x40) {
+            goto next;
+        }
+        pActor = FIELD_ACTOR(i);
+
+        if (i < g_FieldActiveActorCount) {
+            switch (pActor->pActorData->flags12C_0) {
+            case 1:
+                rotation.vx = pActor->pActorData->hideModeParam;
+                rotation.vy = 0;
+                rotation.vz = 0;
+                goto rotate;
+            case 2:
+                rotation.vx = 0;
+                rotation.vy = pActor->pActorData->hideModeParam;
+                rotation.vz = 0;
+                goto rotate;
+            case 3:
+                rotation.vx = 0;
+                rotation.vy = 0;
+                rotation.vz = pActor->pActorData->hideModeParam;
+            rotate:
+                RotMatrix(&rotation, &localMatrix);
+                ppActors = &FIELD_GLOBALS->actors;
+                MulMatrix2(&(*ppActors)[i].transformMatrix, &localMatrix);
+                pRoot = FIELD_ACTOR_RELOAD(i);
+                localMatrix.t[0] = pRoot->transformMatrix.t[0];
+                localMatrix.t[1] = pRoot->transformMatrix.t[1];
+                localMatrix.t[2] = pRoot->transformMatrix.t[2];
+                CompMatrix((MATRIX*)((u8*)ppActors - 0xAC), &localMatrix, &modelMatrix);
+                break;
+            default:
+                animation = pActor->pActorData->modelAnimation;
+                if (animation != 0xFFFF) {
+                    ppJointActors = &FIELD_GLOBALS->actors;
+                    LibGearGetJointMatrix(&(*ppJointActors)[i].childMatrix, &(*ppJointActors)[i].childMatrix,
+                                          animation >> 12, animation & 0xFFF);
+                    CompMatrix((MATRIX*)((u8*)ppJointActors - 0xAC), &(*ppJointActors)[i].childMatrix, &localMatrix);
+                    CompMatrix(&localMatrix, &(*ppJointActors)[i].transformMatrix, &modelMatrix);
+                    CompMatrix(&(*ppJointActors)[i].childMatrix, &(*ppJointActors)[i].transformMatrix,
+                               &(*ppJointActors)[i].childMatrix);
+                } else if (pActor->pActorData->parentActorId != 0xFF) {
+                    CompMatrix(pWorldToScreen,
+                               &FIELD_ACTORS[FIELD_ACTOR_RELOAD(i)->pActorData->parentActorId].childMatrix,
+                               &localMatrix);
+                    CompMatrix(&localMatrix, &FIELD_ACTORS[i].transformMatrix, &modelMatrix);
+                    pCur = FIELD_ACTOR(i);
+                    CompMatrix(&FIELD_ACTORS[pCur->pActorData->parentActorId].childMatrix,
+                               &pCur->transformMatrix, &pCur->childMatrix);
+                } else {
+                    goto rootModel;
+                }
+                break;
+            }
+        } else {
+            if (!(*pShakeMode & 0x7F)) {
+                pActor->transformMatrix.t[0] += *(s16*)(pShakeMode - 0x24);
+                pActor->transformMatrix.t[1] += *(s16*)(pShakeMode - 0x20);
+                pActor->transformMatrix.t[2] += *(s16*)(pShakeMode - 0x22);
+            }
+        rootModel:
+            if ((*pShakeMode & 0x7F) == 1) {
+                pActor->transformMatrix.t[0] += *(s16*)(pShakeMode - 0x24);
+                pActor->transformMatrix.t[1] += *(s16*)(pShakeMode - 0x20);
+                pActor->transformMatrix.t[2] += *(s16*)(pShakeMode - 0x22);
+            }
+            if (*pShakeMode & 0x80) {
+                forceDraw = 1;
+            }
+            pView = &viewMatrix;
+            gte_SetRotMatrixRows_gpr(pView);
+            gte_ldclmv(&pActor->transformMatrix.m[0][0]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&modelMatrix.m[0][0]);
+            gte_ldclmv(&pActor->transformMatrix.m[0][1]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&modelMatrix.m[0][1]);
+            gte_ldclmv(&pActor->transformMatrix.m[0][2]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&modelMatrix.m[0][2]);
+            gte_SetTransMatrix_gpr(pView);
+            gte_ldlv0(&pActor->transformMatrix.t[0]);
+            gte_mvmva(1, 0, 0, 0, 0);
+            gte_stlvnl(&modelMatrix.t[0]);
+
+            pAttach = FIELD_ACTOR_RELOAD(i);
+            if (pAttach->status & 3) {
+                if ((pAttach->status & 3) == 1) {
+                    MulMatrix0(&g_Scene.worldScaleMatrix, &pAttach->transformMatrix, &modelMatrix);
+                } else {
+                    FieldMatrixCopyTransform(&modelMatrix, &pAttach->transformMatrix);
+                    ScaleMatrix(&modelMatrix, &scale);
+                }
+                MulMatrix2(&g_Scene.camRotationMatrix, &modelMatrix);
+            }
+        }
+        pModel = pActor->pModelData;
+        if (pModel->renderMode == 1) {
+            localMatrix = modelMatrix;
+            ScaleMatrix(&localMatrix, &halfScale);
+            func_80030B14(&localMatrix);
+            func_80030C40(D_800AFB04, D_800AFB06, D_800AFB08);
+        }
+        g_ModelRenderTestFlags = 0;
+        if (!(FIELD_ACTORS[i].status & 0x20)) {
+            if ((pActor->status & 0x2000) && pModel->pScripts != NULL) {
+                g_FieldModelScriptActorIndex = i;
+                g_FieldModelScriptWordIndex = 0;
+                ModelUpdatePartPose(pModel->pScripts);
+            }
+            gte_SetRotMatrix_gpr(&modelMatrix);
+            if (!FieldActorModelIsOnScreen(pModel) || forceDraw == 1) {
+                gte_SetRotMatrix_gpr(&modelMatrix);
+                if (!((u16)pActor->status & 0x8000)) {
+                    ModelRenderPacket(pModel->pBounds, pModel->pPrimitiveBuffers[g_FieldCurRenderContextIndex],
+                                      g_FieldCurRenderContext->ot1, pModel->renderMode);
+                } else {
+                    ModelRenderPacket(pModel->pBounds, pModel->pPrimitiveBuffers[g_FieldCurRenderContextIndex],
+                                      g_FieldCurRenderContext->ot2, pModel->renderMode);
+                }
+            }
+        }
+        next:
+        i++;
+        } while (i < g_FieldNumActors);
+    }
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
+        func_80281B00(D_8006FB10);
+    }
+}
+#endif
 
 extern s32 g_FieldDisableGearRender;
 extern s32 g_FieldActorModelSlotCount;
