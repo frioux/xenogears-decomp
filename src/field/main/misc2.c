@@ -1676,20 +1676,6 @@ void FieldPollControllers(void) {
     }
 }
 
-// 99.08%: 581 instructions / 2340 bytes like retail, 66 differing lines, none a
-// missing or extra instruction. Residual: (1) &g_FieldFogEnabled is held in $s1
-// where retail has $s2 (10 prologue/epilogue lines); (2) retail forms
-// &g_Scene.worldToScreenMatrix for the first CompMatrix as `addiu s1,s0,-96;
-// move a0,s1`, we get `lui/addiu a0`; (3) `addiu s5,s1,68` is hoisted before
-// `li s8,1` instead of after `addiu s7`; (4) the spilled forceDraw sits at 160($sp),
-// retail 152 - retail's 8 extra frame bytes are above it (a reload spill slot), and
-// the dead unused[2] that restores the 208-byte frame goes below it. The rest is
-// relocation names (g_Scene+0x180 for g_FieldActors). Permuter cannot parse the
-// GTE macros. The g_Scene/g_FieldFogEnabled overlays and the two actor-table
-// pointers are what make cc1 hoist the addresses retail keeps in $s5/$s7.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", FieldRenderModels);
-#else
 // Block at g_FieldFogEnabled: the camera shake steps and mode live behind the fog
 // settings and are addressed from the same base.
 typedef struct {
@@ -1712,8 +1698,6 @@ typedef struct {
 } FieldSceneGlobals;
 
 #define FIELD_GLOBALS ((FieldSceneGlobals*)&g_Scene)
-#define FIELD_ACTOR(i) ((FieldActor*)((i) * sizeof(FieldActor) + (mem_addr)FIELD_ACTORS))
-#define FIELD_ACTOR_RELOAD(i) ((FieldActor*)((i) * sizeof(FieldActor) + (mem_addr)g_FieldActors))
 #define FIELD_FOG_SHAKE ((FieldFogShake*)&g_FieldFogEnabled)
 
 extern u_char g_FieldFogNearR, g_FieldFogNearG, g_FieldFogNearB;
@@ -1747,10 +1731,18 @@ extern void func_80281B00(const char* pName);
 // .rodata: the HDD frame profiler tag of FieldRenderModels.
 const char D_8006FB10[0xC] = "MODEL     ";
 
-#define FIELD_ACTORS (FIELD_GLOBALS->actors)
 
 // Composes every actor's model matrix (and its sprite's parent matrix), then
 // submits the models that are on screen.
+// 99.13% at retail's size (581 insns, 36 differing lines). Residual: &g_FieldFogEnabled is in $s1
+// where retail has $s2 (prologue/epilogue and the addu operand order); the spilled forceDraw sits
+// at 160($sp), retail 152; retail reaches g_Scene.worldToScreenMatrix and g_Scene.worldScaleMatrix
+// off one g_WorldScale register; one hoisted `addiu s5` is two instructions late. Plain
+// g_FieldActors[i] (no offset-first macro) is what moved it from 99.08. Ruled out:
+// gte_SetRotMatrixRows_gpr at any site, unused[0]/[4], naming g_WorldScale directly.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc2", FieldRenderModels);
+#else
 void FieldRenderModels(void) {
     SVECTOR rotation;
     VECTOR scale;
@@ -1805,12 +1797,12 @@ void FieldRenderModels(void) {
     if (g_FieldNumActors > 0) {
         pShakeMode = (u8*)&g_FieldFogEnabled + 0x44;
         do {
-        FIELD_ACTOR(i)->childMatrix = FIELD_ACTOR(i)->transformMatrix;
+        g_FieldActors[i].childMatrix = g_FieldActors[i].transformMatrix;
         forceDraw = 0;
-        if (FIELD_ACTOR(i)->status & 0x40) {
+        if (g_FieldActors[i].status & 0x40) {
             goto next;
         }
-        pActor = FIELD_ACTOR(i);
+        pActor = &g_FieldActors[i];
 
         if (i < g_FieldActiveActorCount) {
             switch (pActor->pActorData->flags12C_0) {
@@ -1832,7 +1824,7 @@ void FieldRenderModels(void) {
                 RotMatrix(&rotation, &localMatrix);
                 ppActors = &FIELD_GLOBALS->actors;
                 MulMatrix2(&(*ppActors)[i].transformMatrix, &localMatrix);
-                pRoot = FIELD_ACTOR_RELOAD(i);
+                pRoot = &g_FieldActors[i];
                 localMatrix.t[0] = pRoot->transformMatrix.t[0];
                 localMatrix.t[1] = pRoot->transformMatrix.t[1];
                 localMatrix.t[2] = pRoot->transformMatrix.t[2];
@@ -1850,11 +1842,11 @@ void FieldRenderModels(void) {
                                &(*ppJointActors)[i].childMatrix);
                 } else if (pActor->pActorData->parentActorId != 0xFF) {
                     CompMatrix(pWorldToScreen,
-                               &FIELD_ACTORS[FIELD_ACTOR_RELOAD(i)->pActorData->parentActorId].childMatrix,
+                               &g_FieldActors[g_FieldActors[i].pActorData->parentActorId].childMatrix,
                                &localMatrix);
-                    CompMatrix(&localMatrix, &FIELD_ACTORS[i].transformMatrix, &modelMatrix);
-                    pCur = FIELD_ACTOR(i);
-                    CompMatrix(&FIELD_ACTORS[pCur->pActorData->parentActorId].childMatrix,
+                    CompMatrix(&localMatrix, &g_FieldActors[i].transformMatrix, &modelMatrix);
+                    pCur = &g_FieldActors[i];
+                    CompMatrix(&g_FieldActors[pCur->pActorData->parentActorId].childMatrix,
                                &pCur->transformMatrix, &pCur->childMatrix);
                 } else {
                     goto rootModel;
@@ -1892,7 +1884,7 @@ void FieldRenderModels(void) {
             gte_mvmva(1, 0, 0, 0, 0);
             gte_stlvnl(&modelMatrix.t[0]);
 
-            pAttach = FIELD_ACTOR_RELOAD(i);
+            pAttach = &g_FieldActors[i];
             if (pAttach->status & 3) {
                 if ((pAttach->status & 3) == 1) {
                     MulMatrix0(&g_Scene.worldScaleMatrix, &pAttach->transformMatrix, &modelMatrix);
@@ -1911,7 +1903,7 @@ void FieldRenderModels(void) {
             func_80030C40(D_800AFB04, D_800AFB06, D_800AFB08);
         }
         g_ModelRenderTestFlags = 0;
-        if (!(FIELD_ACTORS[i].status & 0x20)) {
+        if (!(g_FieldActors[i].status & 0x20)) {
             if ((pActor->status & 0x2000) && pModel->pScripts != NULL) {
                 g_FieldModelScriptActorIndex = i;
                 g_FieldModelScriptWordIndex = 0;
