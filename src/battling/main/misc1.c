@@ -398,21 +398,10 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 #define BATTLE_TURN_FAR_DISTANCE 0x800
 #define BATTLE_TURN_RADIUS 0x400
 
-// The battle script interpreter. 99.92%, 1704 bytes = retail's size; check_bin differs
-// in 4 words (0x800715F0-0x80071604, case 29): retail has the constant 1 in v0 and the
-// pActor->unkD8 load in v1, this body the reverse (local-alloc gives the block-local load
-// v0 before global-alloc places `value`). A literal 1 in both arms (also through inline
-// helpers or per-arm locals) is hoisted out of the loop into s3: 98.35%, 1708 bytes.
-// Load-bearing: the int return type; `pActor = D_80092894 = &g_BattleActorN` in cases
-// 2/3; the casts and store order of case 21; the pScript local in case 18; the arms in
-// retail's physical order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc1", func_8007107C);
-#else
+// The battle script interpreter: runs commands until one has to wait for a later frame.
+// No value is returned, but the return type has to be int.
 int func_8007107C(void) {
     BattleState* pActor;
-    u8* pScript;
-    s32 angle;
     s32 value;
 
     pActor = D_80092894;
@@ -428,13 +417,15 @@ int func_8007107C(void) {
         case 0:
             return;
         case 1:
-            if (g_BattleScriptWait == 0) {
-                goto armWait;
-            }
-            if (--g_BattleScriptWait != 0) {
+            if (g_BattleScriptWait != 0) {
+                if (--g_BattleScriptWait != 0) {
+                    return;
+                }
+                g_BattleScriptCursor += 2;
+            } else {
+                g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
                 return;
             }
-            g_BattleScriptCursor += 2;
             break;
         case 2:
             pActor = D_80092894 = &g_BattleActor1;
@@ -483,9 +474,8 @@ int func_8007107C(void) {
             break;
         case 12:
             if (g_BattleActorDistance2D < BATTLE_TURN_MID_DISTANCE + 1) {
-                angle = BATTLE_TURN_FAR_DISTANCE;
                 pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = angle;
+                pActor->targetAngle = BATTLE_TURN_FAR_DISTANCE;
                 pActor->facingOffset = 0;
                 return;
             }
@@ -497,61 +487,60 @@ int func_8007107C(void) {
                 return;
             }
             if (g_BattleActorDistance2D < BATTLE_TURN_FAR_DISTANCE + 1) {
-                angle = BATTLE_TURN_FAR_DISTANCE;
                 pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = angle;
+                pActor->targetAngle = BATTLE_TURN_FAR_DISTANCE;
                 pActor->facingOffset = 0;
                 return;
             }
             g_BattleScriptCursor++;
             break;
         case 15:
-            if (g_BattleScriptWait == 0) {
-                goto armWait;
-            }
-            if (--g_BattleScriptWait != 0) {
-                angle = BATTLE_TURN_RADIUS;
-                pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = angle;
-                pActor->facingOffset = 0;
+            if (g_BattleScriptWait != 0) {
+                if (--g_BattleScriptWait != 0) {
+                    pActor->distance = BATTLE_TURN_DISTANCE;
+                    pActor->targetAngle = BATTLE_TURN_RADIUS;
+                    pActor->facingOffset = 0;
+                    return;
+                }
+                g_BattleScriptCursor += 2;
+            } else {
+                g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
                 return;
             }
-            g_BattleScriptCursor += 2;
             break;
         case 14:
-            if (g_BattleScriptWait == 0) {
-                goto armWait;
-            }
-            if (--g_BattleScriptWait != 0) {
-                angle = -BATTLE_TURN_RADIUS;
-                pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = angle;
-                pActor->facingOffset = 0;
+            if (g_BattleScriptWait != 0) {
+                if (--g_BattleScriptWait != 0) {
+                    pActor->distance = BATTLE_TURN_DISTANCE;
+                    pActor->targetAngle = -BATTLE_TURN_RADIUS;
+                    pActor->facingOffset = 0;
+                    return;
+                }
+                g_BattleScriptCursor += 2;
+            } else {
+                g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
                 return;
             }
-            g_BattleScriptCursor += 2;
             break;
         case 20:
-            if (g_BattleScriptWait == 0) {
-                goto armWait;
-            }
-            if (--g_BattleScriptWait != 0) {
-                pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = -BATTLE_TURN_RADIUS;
-                pActor->facingOffset = 0;
-                pActor->flags |= 0x8000;
+            if (g_BattleScriptWait != 0) {
+                if (--g_BattleScriptWait != 0) {
+                    pActor->distance = BATTLE_TURN_DISTANCE;
+                    pActor->targetAngle = -BATTLE_TURN_RADIUS;
+                    pActor->facingOffset = 0;
+                    pActor->flags |= 0x8000;
+                    return;
+                }
+                g_BattleScriptCursor += 2;
+            } else {
+                g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
                 return;
             }
-            g_BattleScriptCursor += 2;
             break;
-        armWait:
-            g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
-            return;
         case 18:
-            pScript = g_BattleScriptCursor;
-            g_BattleScriptCursor = pScript + 1;
-            g_BattleMessageIndex = pScript[BATTLE_SCRIPT_OPERAND0];
-            g_BattleScriptCursor = pScript + 2;
+            g_BattleScriptCursor++;
+            g_BattleMessageIndex = *(u8*)g_BattleScriptCursor;
+            g_BattleScriptCursor++;
             break;
         case 19:
             SystemStringClearStateFlags(&g_BattleMessageWindow);
@@ -621,11 +610,10 @@ int func_8007107C(void) {
             g_BattleScriptCursor += 2;
             break;
         case 29:
-            value = 1;
             if (((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0] != 0) {
-                pActor->unkD8->gaugeValue = value;
+                pActor->unkD8->gaugeValue = 1;
             } else {
-                pActor->gaugeValue = value;
+                pActor->gaugeValue = 1;
             }
             g_BattleScriptCursor += 2;
             break;
@@ -663,7 +651,6 @@ int func_8007107C(void) {
         continue;
     }
 }
-#endif
 
 
 
