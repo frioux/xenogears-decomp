@@ -558,7 +558,7 @@ typedef struct {
     /* 0x6E */ u16 blueDelta;
 } ColorSlot; // Size: 0x70
 
-extern s16 func_801E1258(Temp8* pTexture, s32 frameStep);
+extern s32 func_801E1258(Temp8* pTexture, s32 frameStep);
 extern void func_801E22F8(Temp9* pEntry, SVECTOR* pVector, MATRIX* pLightMatrix, u_long* pOt, s32 packetIndex, s32 scale, s16 ground);
 
 // Draws one model: ground shadow, joints, hanging strips (func_801E22F8), animated textures and
@@ -3242,149 +3242,38 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 }
 #endif
 
+// One row of an animated texture's region
+typedef struct {
+    u16 pixels[3];
+} TextureRow; // Size: 0x6
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// objdiff 88.98%, 1048 bytes against retail's 1028. The whole structure is
-// reproduced: the unk14/angleStep advance with the pInterpolate callback, the
-// flush-on-negative path, the prevFrame latch, the four-way unk10 dispatch (0,1,4,5
-// as a compare tree - matches a switch), the shared LoadImage tail of cases 0/1,
-// the clipped copy rectangle (retail really does keep it in two RECT locals -
-// that is what makes the sh/lh off sp 0x18..0x26 and the oversized 0x78 frame
-// match exactly), the unk11=1 flag, the unk10<4 two-loop split and the 6-byte
-// row pitch of the pUnk1C path. pDstBase/pSrcBase locals cost the two hoisted
-// `lw 4(t1)` / `lw 12(s0)`.
-// FINDINGS from this round:
-// 1. The old body's second loop was WRONG: retail applies the destination row
-//    product there too (`lh v0,0x22(sp); lh v1,0x2c(t1); mult`), so both loops
-//    store to pDstBase + (dstY+y)*pSource->rect.w + dstX + x.
-// 2. The addu operand order IS controllable, in the mirror direction of the
-//    documented embedded-assignment lever: `dstX*2 + (u32)base` keeps
-//    retail's offset-first `addu a0,a0,t3`, while every pointer expression
-//    (`base + x`, `x + base`, `p[i]`, `((u8*)base + i)`) collapses to the
-//    same base-first `addu v1,t3,dstX<<1` however it is spelled. The pointer
-//    form also has to be a per-term scaled sum plus the row product last, so
-//    the u32 locals below are what reproduces retail's five addu sites.
-// WHAT IS LEFT: the prevFrame early-exit costs 3 instructions more than retail's
-// single `beq s1,v0,.epilogue` (ours: `bne` + `j` + `addu v0,s1,zero`), and
-// retail's tail return truncates the raw callback result (`sll v0,s2,16` /
-// `sra`) at four exits while its negative exit is a plain `addu v0,s1,zero` -
-// so the returned expression at those sites is NOT the s16 local. Retail also
-// sign-extends the callback result explicitly, i.e. Temp8::pInterpolate returns
-// something wider than the s16 the header declares. Register allocation after
-// that (t1/t2 vs retail's t2/t3) is what is left of the loops.
-// Tried: `base + row*w + dstX + x` (row first, 85.01), the col-pointer +
-// `pDst[(dstY+y)*w]` pointer/subscript forms (85.5-87.9), s16 loop counters
-// (much worse - the counters must be int), a nested `if (frame != prevFrame)`
-// single-exit body (85.5).
-// A 3-minute permuter run on the previous body (676 iterations, base 2411)
-// reached 2131 only by deleting the `return frame` of the prevFrame early-exit,
-// which is not a fix.
-// Round 165 (park repair): this body did NOT compile against the current headers
-// -- it compared pSource->unk10, renamed to mode -- so its recorded 88.98% came
-// from an older variant. Fixed to pSource->mode, un-parked and re-measured:
-// 88.98%, 1048 bytes against retail's 1028 (retail 0x404, ours 0x418). The
-// deltas above are unchanged, so the note stands; re-parked.
-// Round 479: best 89.35% / 1036 bytes (retail 1028 = 257 insns; ours 259). Ported the battle twin's SOLVED shape (misc22 func_800A3E98) into this body: u16 prevFrame local, all the work inside 'if (frame != prevFrame)', the two pSource checks returning 'level' early, and 'return prevFrame;' after the block. That buys retail's prevFrame BRANCH SHAPE for free (beq s1,v0,<epilogue>, no move/j) - 1048 -> 1036 bytes, 88.98 -> 89.35. Also measured this round: return type s32 gives the same 1036 bytes but 88.32 (its equal path folds to a move v0,s1), and 'return level;' under an s16 return type is byte-identical to 'return (s16)level;'. WHAT IS LEFT, +2 instructions: (1) the entry - retail keeps the RAW callback result in s2 and the s16 in s1 ('move s2,v0 / sll v0,s2,16 / sra s1,v0,16', so the 0x18 store is a free 'sh s2,0x18'), ours truncates into s2 and copies to s1 and then needs 'move v1,s2' for the store; every spelling of the s32 'level' local coalesces into the truncated value because all its uses (halfword store, s16 returns) truncate. (2) the equal path goes through one truncating exit (+1) - the record_jump_equiv fold the battle note says does not go away. Loop register/interleave deltas (retail t3/t2 vs ours t2/a1) unchanged.
-// Round 479: 'pTexture->prevFrame = frame;' measures IDENTICAL to '= level;' (1036 bytes / 259 insns, 89.35), so the store's source is not where the surplus sits.
-// Round 492: the header's Temp8.pInterpolate was declared s16-returning, which is why the
-// entry could not match: with it the call result is truncated in place ('sll v0,v0,16 / sra
-// s2,v0,16 / move s1,s2') where retail copies the raw result first ('move s2,v0 / sll v0,s2,16
-// / sra s1,v0,16'). include/libgear/main.h now declares it s32 (the battle twin misc22 declares
-// its own struct that way), and 89.35 -> 92.35 / 1032 bytes / 258 insns (retail 1028 / 257):
-// the entry, the four tail exits ('sll v0,s2,0x10' in the branch delay slots) and 'sh s2,0x18'
-// now match retail. WHAT IS LEFT, one instruction plus the two loops: (1) the equal-path exit
-// 'return prevFrame;' (u16 local -> s16 return) emits 'sll v0,v0,16' in the first beq's delay
-// slot, where retail leaves a nop and returns the raw lhu value - 's32 prevFrame' frees the
-// COMPARE ('beq s1,v0' with no extension, retail's shape) but costs three at that exit (261
-// insns / 88.89), 's16 prevFrame' is 261 / 89.75, '(u16)frame != prevFrame' 260 / 90.00, so the
-// u16 local is the best of the four; the store also lands one slot early ('sh v1,0x18' after the
-// first beq instead of in the mode-dispatch beq's delay slot). (2) the two copy loops: retail
-// keeps pSource->pPixels in t3 and pTexture->pResultPixels in t2 (ours t2 / a1) and hoists
-// 'sll a2,a3,0x1' into the loop-2 'bnez' delay slot, so ours recomputes the x index (+1) - the
-// same allocation residual the battle twin records. Not permuted below 99%.
-// Round 508: best 93.34% / 1032 bytes / 258 insns (retail 1028 / 257). Two changes from
-// the round-492 body, both measured: (1) 'return frame;' at ALL THREE in-block exits
-// instead of 'return level;' removes the store's truncation copy - gcc rematerialises the
-// 'sll v0,s2,0x10' in each exit's branch delay slot (retail's exact shape, free) and the
-// 0x18 store becomes retail's bare 'sh s2,24(s0)' in the mode-dispatch beq's delay slot,
-// so 'move v1,s2' is GONE: 92.35 -> 93.34, same 258/1032. The value is identical (frame is
-// (s16)level), so this is a spelling, not a behaviour change. (2) THE +1 THAT REMAINS IS IN
-// LOOP 2, and it is the load-delay nop after 'lh v0,32(sp)' (dstRect.x) - retail fills that
-// slot with the 'lw a0,28(s0)' pRows load, the embedded '*(pSrcRow = ...)' form leaves it
-// empty. Splitting the source expression out ('pSrcRow = (u16*)pTexture->pRows + 3 * ...;'
-// as its own statement before the store, or as u32 'srcAddr = (u32)pTexture->pRows + 6 *
-// (srcRect.y + y) + (srcRect.x + x) * 2;') gives RETAIL'S EXACT 1028 bytes / 257 insns at
-// 91.31 / 91.91% - so the linkable body exists and the choice is 1.4% of score against the
-// exact size; the higher-score body is parked here because that is the recorded number.
-// WHAT IS LEFT in both forms is pure scheduling, no structure: (a) the caller-saved hand-out
-// is rotated one slot - retail t1=pSource, t2=pResultPixels, t3=pSource->pPixels, t0=y, a3=x;
-// this body t0=pSource, t1=pResultPixels, t2=pPixels, a3=y, a2=x (our t0 is retail's t0
-// counter); (b) loop 1's two address chains interleave differently while being the SAME 25
-// instructions (retail runs dst chain, then src chain, then 'mflo v1'; ours interleaves and
-// takes 'mflo a0' right after the second mult); (c) loop 2 has the same 24-instruction
-// multiset with retail's 'mflo'->dst-add last and ours first. Measured dead this round, all
-// at or below the park: s32 return + 'return (s16)level;' (the battle twin's shape) 261 /
-// 88.89, both because the equal path then folds to 'move v0,s1' + a 'j'; s32 return + 'return
-// pTexture->prevFrame;' at the equal path 261 / 88.89 (avoids the fold but reloads with a
-// second 'lhu v0,24(s0)'); a u16 'newFrame' local assigned at entry from level, and
-// 'pTexture->prevFrame = (u16)level;' - both byte-identical to the parked body; the pointer
-// form of loop 2 ('pSrcRow = ... ; dstAddr = ...; *(u16*)(...) = *pSrcRow;') 257 / 91.31.
-// Round 629 re-measured: 93.34% / 1032 bytes / 258 insns stays the best score (retail 1028 / 257), and the exact-size alternative below is confirmed at 91.31% / 1028 / 257 / 138 differing lines by splitting the loop-2 source expression into its own statement ('pSrcRow = (u16*)pTexture->pRows + 3 * (srcRect.y + y) + (srcRect.x + x); *(u16*)(...) = *pSrcRow;'). Its residuals, read off the diff: (i) the equal-path exit, retail's 'beq s1,v0 / nop' against our 'beq s1,v0 / sll v0,v0,0x10' (the same one-instruction fold the notes above measure dead three ways); (ii) 'lw t1,0(s0)' against our 'lw t0,0(s0)', i.e. the caller-saved hand-out rotated one slot (retail t1=pSource, t2=pResultPixels, t3=pSource->pPixels, t0=y, a3=x); (iii) the entry's 'sll v0,s2,0x10' against our 'sll v0,v0,0x10', a copy-propagation difference with no size cost. Nothing new measured this round; keep the 93.34 body because it is the recorded score and the exact-size body scores 2 points lower for the same blocker set.
-// ROUND 661: re-measured live, still 93.34% / 1032 / 258 (retail 1028 / 257, so this body is ONE instruction OVER; the exact-size alternative is the 91.31 body above). Read off the whole diff this round: the two inner copy loops differ only in the caller-saved hand-out. Retail gives the three loop-invariant pointers t1=pSource, t2=pTexture->pResultPixels, t3=pSource->pPixels; this body gets t1=pSource, t2=pPixels, a1=pResultPixels, i.e. the third invariant is handed DOWN to a1 instead of UP to t3, and that one-slot shift is what drags 'mflo a2' to a0, 'mflo v1' to v0 and the interleaving of the two address chains with it (retail also keeps 'sll a2,a3,0x1', the dst row offset, in the loop head). Both loads already sit in retail's order ('lw 4(t1)' then 'lw 12(s0)'), so this is not a statement order. Nothing else measured this round.
-// Round 585 (park repair + one new measurement): un-parked the round-508 body and re-measured it as-is, so the note's number is live, not stale. Preset screened with try_flags --sweep: gcc-2.6.0 -O2 (the unit's own preset) 93.34 is the best cell of the whole sweep - 2.7.2 91.16, 2.7.2-cdk 88.21, -O1 62.4, -G4/-G8 and -mcpu=3000/r8000 all identical - so the preset is right and this residual is source shaping only. Measured: 's32 func_801E1258' return type is 261 / 1044 / 89.89 and WORSE - it does free the equal path's nop (retail's shape) but folds that exit to 'move v0,s1' + a 'j' and pushes the two frame exits through 'move v0,s1', +3 net. So the equal-path nop cannot be bought from the return type; retail's '.L801E163C' sign-extension pair is reached only by the frame exits, and its beq goes straight to the epilogue.
-// Round 684: re-measured live at 93.34% / 1032 bytes / 258 insns (retail 1028 / 257, so this body is ONE instruction over and cannot link). The exact-size alternative (loop 2's pSrcRow split into its own statement) re-measures 91.31% / 1028 / 257 / 138 differing lines, so the two bodies trade a link-legal size for 2 points of register agreement. NEW this round, measured dead: swapping the pDstBase/pSrcBase DECLARATION order is byte-identical (93.34 / 1032 / 258) - the caller-saved hand-out (retail t3=pSource->pPixels, t2=pTexture->pResultPixels; ours t2=pPixels, a1=pResultPixels sunk) is not a pseudo-order question either. Residual enumerated from the whole diff: (a) the two inner loops' caller-saved hand-out (retail t1=pSource t2=pResultPixels t3=pPixels a3=x t0=y), (b) loop 2 recomputes x*2 in the bnez delay slot in retail and in the body here (that recompute is the extra nop's counterpart), (c) loop 2's dstRect.x load followed by a load-hazard nop where retail interleaves 'lw a0,0x1C(s0)'. Same wall as the battle twin func_800A3E98.
-// ROUND 724: un-parked and re-measured live at 93.34% / 1032 bytes / 258 insns (retail 1028 / 257, so this body is ONE instruction OVER and cannot link; the exact-size alternative is the 91.31 body). One new measurement, dead: hoisting the 'pSrcBase = (u16*)pTexture->pResultPixels;' load ABOVE the 'if (pSource->mode < 4)' (so both invariants sit in the entry block, retail's 'lw 4(t1)' / 'lw 12(s0)' order) is 91.55% / 1040 / 260 - the load becomes unconditional and the whole tail re-bases, so retail loaded it inside the branch. The residual remains the caller-saved hand-out (retail t1=pSource t2=pResultPixels t3=pPixels; here t2=pPixels and pResultPixels sinks to a1), which also costs the loop-2 bnez delay slot its 'sll a2,a3,0x1' (a 'nop' here). Same wall as the battle twin func_800A3E98 (92.69).
-// ROUND 744: NEW exact-size best. Writing loop 2's dst address as ONE store expression - '*(u16*)((dstRect.y + y) * pSource->rect.w * 2 + (x * 2 + dstRect.x * 2 + (u32)pDstBase))' - gives 93.17% / 1028 bytes / 257 insns = RETAIL'S EXACT SIZE with every branch offset matching (was 91.31 / 1028 / 257 for the pSrcRow-split form and 93.34 / 1032 / 258 for the two-statement form kept in the older notes). Named residual: cc1 FOLDS 'x * 2 + dstRect.x * 2' into ONE '(x + dstRect.x) * 2' ('lh a1,32(sp); addu a1,a3,a1; sll a1,a1,0x1'), which kills retail's live 2*x value, so retail's 'sll a1,a3,0x1' / 'sll a2,a3,0x1' rows become a load-delay nop after 'lh a0,32(sp)' in loop 1 and the nop in loop 2's bnez delay slot. Everything else - the caller-saved hand-out (retail t1=pSource t2=pResultPixels t3=pPixels; here t1=pSource t2=pPixels a2=pResultPixels) - is the same wall as before.
-// ROUND 757 (redo lane) NEW BEST: 94.57% / 1028 bytes / 257 insns = retail's EXACT size, 44 differing instruction lines (was 93.17 / 1028 / 257 with 78-114 lines, and 93.34 / 1032 / 258 before that). The edit that bought it: ONE shared loop-body local 's32 x2; x2 = x * 2;' used by BOTH the dst and the src address expressions in loop 1, with the additions written in retail's association order - '(dstRect.y + y) * pSource->rect.w * 2 + (dstRect.x * 2 + (u32)pDstBase + x2)' and the same for the src side off pSrcBase. That single pseudo is why retail materialises 'sll a1,a3,0x1' (2 refs) and fills the 'lh a0,0x20(sp)' load-delay slot with it: x*2 is needed by both chains, so gcc cannot reassociate it away. Loop 1 is now instruction-identical to retail with x2 and the row product MIRRORED in $a1/$a2 (retail x2=$a1, rowA=$a2; ours x2=$a2, rowA=$a1) plus the destination base add ordered x2-last ('addu a0,a2,a0' vs retail 'addu a0,a1,a0'). Loop 2 keeps the two-statement dst ('dstAddr = dstRect.x * 2 + (u32)pDstBase;' then '+ x * 2') because writing x2 there makes cc1 FOLD it into '(x + dstRect.x) * 2' (the round-744 residual) - loop 2's x*2 has a single use, so nothing stops the fold; with the two-statement form loop 2 reproduces retail's live 'sll a2,a3,0x1' in the loop preheader AND in the bnez delay slot. Measured dead this round, all at retail's exact 1028/257: x2 in loop 2 too (94.61 / 114 lines - the fold), 'do { } while (0);' between the x2 def and the store in loop 1 (byte-identical, 94.57 / 44 lines). WHAT IS LEFT is 44 rows in three groups: (1) the entry 'sll v0,v0,0x10' vs retail 'sll v0,s2,0x10' (copy-prop, no size cost); (2) the equal-path exit 'beq s1,v0' delay slot - retail nop, ours the truncating 'sll v0,v0,0x10'; (3) the loop-1 $a1/$a2 mirror + the loop-2 src-row term order ('lh a0,26(sp); addu a0,a0,t0' before 'mult' in retail, after it here).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1258);
-#else
-s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
+// Advances an animated texture and redraws it when the interpolated frame changed, then copies the
+// part of it that overlaps pSource into that texture's pixels. Returns the frame, -1 when unused.
+s32 func_801E1258(Temp8* pTexture, s32 frameStep) {
     Temp8* pSource;
     RECT srcRect;
     RECT dstRect;
-    s32 level;
     s16 frame;
     s16 pixelCount;
-    u16 prevFrame;
+    s32 result;
     int x;
     int y;
-    u32 dstAddr;
-    u32 srcAddr;
     u16* pDstBase;
     u16* pSrcBase;
-    u16* pSrcRow;
-    s32 x2;
 
     if (pTexture->isLoaded == 0) {
         return -1;
     }
 
     pTexture->angle += pTexture->angleStep * (frameStep + 1);
-    level = pTexture->pInterpolate(pTexture->angle, pTexture->divisor, pTexture->offset);
-    frame = level;
+    frame = pTexture->pInterpolate(pTexture->angle, pTexture->divisor, pTexture->offset);
     if (frame < 0) {
         LibGearFlushTexture(pTexture);
         return frame;
     }
 
-    prevFrame = pTexture->prevFrame;
-    if (frame != prevFrame) {
+    result = pTexture->prevFrame;
+    if (frame != result) {
         pTexture->prevFrame = frame;
 
         switch (pTexture->mode) {
@@ -3446,28 +3335,25 @@ s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
                 pSrcBase = (u16*)pTexture->pResultPixels;
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        x2 = x * 2;
-                        *(u16*)((dstRect.y + y) * pSource->rect.w * 2 + (dstRect.x * 2 + (u32)pDstBase + x2)) =
-                            *(u16*)((srcRect.y + y) * pTexture->rect.w * 2 + (srcRect.x * 2 + (u32)pSrcBase + x2));
+                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pSource->rect.w] =
+                            (pSrcBase + srcRect.x + x)[(srcRect.y + y) * pTexture->rect.w];
                     }
                 }
             } else {
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        dstAddr = dstRect.x * 2 + (u32)pDstBase;
-                        *(u16*)((dstRect.y + y) * pSource->rect.w * 2 + (dstAddr + x * 2)) =
-                            *(pSrcRow = (u16*)pTexture->pRows + 3 * (srcRect.y + y) + (srcRect.x + x));
+                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pSource->rect.w] =
+                            ((TextureRow*)pTexture->pRows)[srcRect.y + y].pixels[srcRect.x + x];
                     }
                 }
             }
         }
 
-        return frame;
+        result = frame;
     }
 
-    return prevFrame;
+    return result;
 }
-#endif
 
 
 
@@ -3975,55 +3861,13 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
     }
 }
 
-// objdiff 94.87% (best), 39 insns / 156 bytes - retail length, instruction multiset and
-// store order all exact. The ONE delta is the -1 constant's slot: retail has
-// li v1,-1 at insn 0 and its first user sh v1,0x98 at insn 14. Store order
-// equals source order in every measured shape, so with frame = negOne first the
-// li is at 0 and the store sinks to 8 (this body, 94.87); with the store in
-// retail's place (10th statement) the store is at 14 but the li is hoisted only
-// to 6 (74.36). sched2 couples the constant load with the store's sink, so
-// (li@0, store@14) is out of reach. Screened: 2.6.0 and 2.7.2-cdk identical -
-// not a compiler question. Permuter: 783 iterations, NONE (round 62).
-// Rounds 370/451: negOne = -1 as a statement, one = 1 moved to the 0x39 store
-// position, three bare -1 literals, volatile barriers on objectType /
-// parentModelSlot, 6th-statement position (5, 9) - all no better.
-// Round 466: un-parked and re-measured. Retail's store order with the
-// DECLARATION INITIALISER form re-measures at 74.36 (li@6): gcc folds the local
-// into its first use, so the load is never emitted at the declaration.
-// register s16 on both locals: byte-identical output. 94.87 stands as the best.
-// objdiff 94.87%, confirmed round 479 re-measure: 156 bytes / 39 insns = retail's exact size with ONE displaced instruction (sh v1,152 at slot 8 vs retail 14); li v1,-1 is at slot 0 as retail. Levers h-no-way-to-home-a and h-constant-home-hoist-is-capped-at-nine-insns cover it: the -1 home's hoist is capped at ~9 insns, retail's own store slot gives li@5/74.36, the front slot sinks the store to 8/94.87, a duplicate early store is wrong code and still 97.44. Not a preset (2.6.0/2.7.2/cdk swept), permuter 783 iters NONE (round 62).
-// Round 492 re-measured 94.87 from the parked body and added two negatives: swapping the
-// negOne/one declaration order is byte-identical (94.87), and writing 'pModel->unk1E = negOne;'
-// FIRST (so the -1 home is created ahead of the 0x3C/0x5C/0x39 triplet) gives li@0 but puts the
-// 0x1E store at slot 8 as well - two displaced stores, and sched2 does not sink that store into
-// the jr delay slot. Retail's (li@0, sh 0x98@14) stays out of reach.
-// Round 556 re-measured 94.87% / 156 bytes / 39 insns (retail's exact size, ONE displaced store).
-// Round 605 re-measure: unparked, full diff read - 94.87% / 156 bytes / 39 vs 39 insns, ONE displaced insn
-// (sh v1,152 at slot 8 here, slot 14 in retail). Constant homes li v1,-1@0 and li v0,1@7 are already retail's
-// slots; only the 0x98 store's sink differs. Sibling func_800AA898 (battle/main/misc24) is the same 39 insns on
-// the same 94.87 wall from the other binary. Levers name it (h-no-way-to-home-a, h-constant-home-hoist capped at 9);
-// not reparked differently - no new spelling attempted, the front position and the swept source positions 0..10 stand.
-// Round 631 re-measured 94.87% / 156 bytes / 39 insns from the parked body (li v1,-1@0 already retail's slot, only
-// sh v1,152 at 8 vs retail 14) and closed two more doors on the def/store coupling, both 74.36 with the store at
-// retail's slot 14 and the li at 5: (a) a volatile destination cast - '*(volatile s16*)&pModel->frame = negOne;'
-// written as the 10th statement - PINS the store at slot 14 (proving the store position is reachable and the
-// residual is purely the def's home, not the store's source slot), and the load still stops at 5; (b) three
-// single-use locals, one per -1 store (s16 stoppedFrame/stoppedMask/stoppedUnk1E = -1), are cse-merged into ONE
-// def exactly like the shared local, so the 'one' single-use constant's 24-insn hoist (li v0,1@7, use@31) does not
-// transfer to the -1: cse keeps one register for the three stores and sched2 homes it at ~9 below the first.
-// objdiff 94.87%, re-measured round 664: 156 bytes / 39 insns = retail's exact size, ONE displaced store
-// (sh v1,152 at slot 8 here, slot 14 in retail). Constant homes li v1,-1@0 and li v0,1@7 are already retail's
-// slots (retail keeps the -1 store after the 12th statement, so its home is a block-head RTL position, not a
-// hoist). Levers c-displaced-li-inside and h-constant-home-hoist-is-capped-at-nine-insns both name this exact
-// function and conclude: a pure-initialiser's shared -1 home is not reachable from statement position - park.
-// Prior rounds, all measured, do not repeat: 11 source slots for the 0x98 store (front 94.87 / retail's own 74.36 /
-// best 97.44 for a duplicate early store, which is wrong code); declaration-initialiser form 74.36; s32 vs s16
-// locals byte-identical; three single-use -1 locals cse-merged to one def; volatile destination cast pins the store
-// at 14 but leaves the home at 5 (round 631); 4 presets (2.6.0, 2.7.2, 2.7.2-cdk, -O1 sweep) swept; permuter 783
-// iters NONE (round 62).
-// Round 684: re-measured live, 94.87% / 156 bytes / 39 insns and the WHOLE diff is 2 lines (our li v1,-1 at slot 0 is retail's; only sh v1,0x98 sits at 8 and retail has 14). THREE new measurements, the first is new evidence about the retail source: (a) with 'pModel->frame = negOne;' written as statement 11 (retail's store order) AND a probe duplicate 'pModel->animationBitMask = negOne;' as statement 1, the compile emits li v1,-1 at slot 0, sh v1,0x98 at slot 14 and sh v1,0x3A at slot 19 - retail's exact three -1 store slots AND its exact constant home - at 97.44% / 160 bytes / 40 insns, where the ONE residual is the extra statement-1 store. So the retail source really did have the frame store as its 11th statement and its -1 home is a BLOCK-HEAD constant materialisation that emits no store, which is the reason no honest source form reaches it (an honest form either sinks the def to its first use or needs a store retail does not have). (b) the retail-store-order body without the duplicate ('frame = negOne' 11th) is 74.36% / 156 / 39 with li v1,-1 at slot 6, interleaved between the 3rd and 4th li v0 - and the PRESET SCREEN IS NOW DONE ON THAT BODY TOO: gcc-2.7.2-cdk 74.36 (identical), gcc-2.7.2 74.36 (identical), gcc-2.7.2-cdk -O3 does not compile the unit. Prior screens were only on the frame-first body. (c) 's16 negOne;' plus a separate 'negOne = -1;' statement first, on the retail-order body, is byte-identical to the declaration-initialiser form (74.36, li at 6) - the assignment sinks to the first use like the initialiser does.
-// ROUND 744: un-parked and re-measured live, 94.87% / 156 bytes / 39 insns, identical residual (sh v1,152 at slot 8 vs retail 14); the whole diff is that ONE row plus the line pairing it. Lever h-constant-home-hoist-is-capped-at-nine-insns names it and round 688 measured every surviving -1 store shape, so the park stands: retail's -1 home at slot 0 with a first use at slot 14 is an RTL block-head constant that no source position reaches (a first-written store homes it at 0 but lands itself at slot 8, where retail has 'sw a2,8(a0)').
-// ROUND 724: un-parked and re-measured live at 94.87% / 156 bytes / 39 insns = retail's EXACT size, ONE displaced instruction: sh v1,152 is slot 8 here, slot 14 in retail; the constant homes li v1,-1@0 and li v0,1@7 are already retail's slots and the other two -1 stores (0x3A@19, 0x1E in the jr delay slot) match. Lever h-constant-home-hoist-is-capped-at-nine-insns and c-displaced-li-inside name this exact function and both conclude park; round 688's shape (c) reached retail's three -1 rows only by keeping a first-written store at slot 8, and (d) the honest four-slot body at 97.44 / 160 / 40 is 4 bytes over retail. No new spelling attempted this round; the wall stands.
+// Resets a model's script state and points it at its animation tables.
+// PARKED 94.87% (156 bytes, retail 156). Residual: one store, `frame = -1` sits at slot 8, retail 14.
+// Retail's order is this statement moved down to just before sourceModelSlot, but then the `li v1,-1`
+// follows it from slot 0 to slot 5: sched1 (birthing_insn_p) pulls a constant down to its first use
+// when its pseudo has exactly one set. Reusing the variable for a second constant does keep the li at
+// slot 0, but costs the register of the final 1; what sets it twice in retail is unknown. gcc 2.7.2
+// behaves the same here, so this one is a source question.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
 #else
