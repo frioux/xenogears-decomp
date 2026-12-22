@@ -975,12 +975,8 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
 
 
 // .rodata (must move to C with the function):
-// const char D_8006FB04[0xC] = "MATRIX    ";
 
 extern MATRIX D_800AFC30;
-extern s32 D_800AFC44;
-extern s32 D_800AFC48;
-extern s32 D_800AFC4C;
 extern MATRIX g_FieldPreviousViewMatrix;
 extern s32 g_FieldCameraShakeOffset;
 extern s32 g_FieldCameraShakeOffsetY;
@@ -1002,78 +998,63 @@ extern void func_80281B00(const char* pName);
 extern void func_800223B0(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern long FieldGetVec2Magnitude(long x, long z);
-extern const char D_8006FB04[];
 
-// best 78.00%, 1136 bytes against retail's 1144 (284 / 286 insns). Both scratchpad stack
-// switches (FieldCameraUpdate, FieldMatrixCreateWorldToScreen) come out as retail's words
-// through SetTempStack; func_8007554C holds the unit's third.
-// Open: retail keeps ONE base ($s0 = &g_CameraAt.vz, 0x800AF898) and reaches g_CameraEye.vx
-// at -0x18, g_CameraUp at +8 and g_Scene.viewMatrix at +0xF8 off it (frame 0x48); this body
-// materialises a second base for the eye loads and saves s3 (frame 0x50). Retail also reads
-// g_CameraEye.vz and g_CameraAt2 absolute, so one struct over the camera block does not
-// explain it. Inlining pView/pUp (76.84%), a do/while(0) after pCam (75.24%) do not help.
-// The updateAngle/targetAngle block is laid out on the other side, and rotation.vy/unk11E
-// load with lhu + sll/sra where retail uses lh.
-// Converting it also means defining D_8006FB04 (the unit's first .rodata string) in C.
-// Presets screened before the switch was expressible: cdk and 2.6.0 both worse.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_800739C0);
-#else
+// The camera vectors and the scene's view matrix as one block: retail reaches g_CameraEye,
+// g_CameraUp and g_Scene.viewMatrix off a single base register.
+typedef struct {
+    /* 0x000 */ VECTOR eye; // g_CameraEye
+    /* 0x010 */ VECTOR at; // g_CameraAt
+    /* 0x020 */ VECTOR up; // g_CameraUp
+    /* 0x030 */ VECTOR eye2; // g_CameraEye2
+    /* 0x040 */ VECTOR at2; // g_CameraAt2
+    /* 0x050 */ u8 unk50[0xC0];
+    /* 0x110 */ MATRIX viewMatrix; // g_Scene.viewMatrix
+} FieldCameraBlock; // Size: 0x130
+extern FieldCameraBlock g_Cam __asm__("g_CameraEye");
+
 void func_800739C0(void) {
     VECTOR eye;
     VECTOR at;
     int i;
-    FieldActor* pActor;
-    FieldActor* pTailActor;
     ActorData* pActorData;
-    MATRIX* pView;
-    VECTOR* pUp;
-    u_char* pCam;
-    s16 targetAngle;
-    s16 updateAngle;
+    int targetAngle;
+    int updateAngle;
 
     func_8008110C();
     RotMatrix(&g_FieldRotationVector, &D_800AFC30);
-    // &g_CameraAt.vz: the original reaches g_CameraEye.vx, g_CameraUp and
-    // g_Scene.viewMatrix off this one base register, as displacements.
-    pCam = (u_char*)&g_CameraAt + 8;
-    pView = (MATRIX*)(pCam + 0xF8);
-    pUp = (VECTOR*)(pCam + 8);
-    D_800AFC4C = 0;
-    D_800AFC48 = 0;
-    D_800AFC44 = 0;
+    D_800AFC30.t[0] = D_800AFC30.t[1] = D_800AFC30.t[2] = 0;
 
-    g_CamInterpolation.curAngleY = ratan2(*(s32*)pCam - g_CameraEye.vz,
-        g_CameraAt.vx - *(s32*)(pCam - 0x18)) - 0x400;
-    g_CamInterpolation.targetAngleY = ratan2(g_CameraAt2.vz - g_CameraEye2.vz,
-        g_CameraAt2.vx - g_CameraEye2.vx) - 0x400;
-    D_800B00B4 = ratan2(FieldGetVec2Magnitude((g_CameraAt.vx - g_CameraEye.vx) >> 16,
-            (g_CameraAt.vz - g_CameraEye.vz) >> 16),
-        (g_CameraAt.vy - g_CameraEye.vy) >> 16);
+    g_CamInterpolation.curAngleY = ratan2(g_Cam.at.vz - g_Cam.eye.vz,
+        g_Cam.at.vx - g_Cam.eye.vx) - 0x400;
+    g_CamInterpolation.targetAngleY = ratan2(g_Cam.at2.vz - g_Cam.eye2.vz,
+        g_Cam.at2.vx - g_Cam.eye2.vx) - 0x400;
+    D_800B00B4 = ratan2(FieldGetVec2Magnitude((g_Cam.at.vx - g_Cam.eye.vx) >> 16,
+            (g_Cam.at.vz - g_Cam.eye.vz) >> 16),
+        (g_Cam.at.vy - g_Cam.eye.vy) >> 16);
 
     SetTempStack(SCRATCH_STACK_TOP);
     FieldCameraUpdate();
     ResetTempStack();
 
-    eye.vx = *(s32*)(pCam - 0x18);
+    eye.vx = g_Cam.eye.vx;
+    eye.vy = g_Cam.eye.vy;
+    eye.vz = g_Cam.eye.vz;
     eye.vx += g_FieldCameraShakeOffset;
-    eye.vy = g_CameraEye.vy;
     eye.vy += g_FieldCameraShakeOffsetY;
-    eye.vz = g_CameraEye.vz;
     eye.vz += g_FieldCameraShakeOffsetZ;
-    at.vx = g_CameraAt.vx;
+    at.vx = g_Cam.at.vx;
+    at.vy = g_Cam.at.vy;
+    at.vz = g_Cam.at.vz;
     at.vx += g_FieldCameraShakeOffset;
-    at.vy = g_CameraAt.vy;
     at.vy += g_FieldCameraShakeOffsetY;
-    at.vz = *(s32*)pCam;
     at.vz += g_FieldCameraShakeOffsetZ;
 
     if (g_FieldSkipCounter != 0) {
-        FieldMatrixLookAt(pView, &eye, &at, pUp);
-        g_FieldPreviousViewMatrix = *pView;
+        FieldMatrixLookAt(&g_Cam.viewMatrix, &eye, &at, &g_Cam.up);
+        g_FieldPreviousViewMatrix = g_Cam.viewMatrix;
     } else {
-        *pView = g_FieldPreviousViewMatrix;
-        FieldMatrixLookAt(&g_FieldPreviousViewMatrix, &eye, &at, pUp);
+        g_Cam.viewMatrix = g_FieldPreviousViewMatrix;
+        FieldMatrixLookAt(&g_FieldPreviousViewMatrix, &eye, &at, &g_Cam.up);
     }
 
     SetTempStack(SCRATCH_STACK_TOP);
@@ -1081,52 +1062,42 @@ void func_800739C0(void) {
     ResetTempStack();
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActor = (FieldActor*)(i * 0x5C + (int)g_FieldActors);
-        pActorData = pActor->pActorData;
-        if (!(pActor->status & 0xF40))
+        if (!(g_FieldActors[i].status & 0xF40))
             continue;
-        if (pActor->status & 0x20)
+        if (g_FieldActors[i].status & 0x20)
             continue;
+        pActorData = g_FieldActors[i].pActorData;
         if (pActorData->flags & 0x100000)
             continue;
         if ((pActorData->flags & 0x600) == 0x200)
             continue;
 
         if (!(pActorData->scriptFlags.flags & 0x8000)) {
-            if (pActorData->curWalkmeshTriMaterial & 0x200000) {
-                updateAngle = 0x200;
-                if (pActorData->scriptFlags.flags & 0x1800) {
-                    updateAngle = (pActorData->flags & 0x2000) ? g_FieldActorUpdateAngle
-                                                              : pActorData->updateAngle;
-                    targetAngle = pActorData->rotation.vy;
-                } else {
-                    targetAngle = (((pActorData->curWalkmeshTriMaterial >> 11) - 2) & 7) << 9;
-                }
-            } else {
-                updateAngle = (pActorData->flags & 0x2000) ? g_FieldActorUpdateAngle
-                                                           : pActorData->updateAngle;
+            if (!(pActorData->curWalkmeshTriMaterial & 0x200000) || (pActorData->scriptFlags.flags & 0x1800)) {
+                updateAngle = !(pActorData->flags & 0x2000) ? pActorData->updateAngle : g_FieldActorUpdateAngle;
                 targetAngle = pActorData->rotation.vy;
+                pActorData->rotation.vz = FieldMathUpdateAngle(pActorData->rotation.vz, targetAngle, updateAngle);
+            } else {
+                updateAngle = FIELD_ANGLE_DIRECTION_STEP;
+                targetAngle = (((pActorData->curWalkmeshTriMaterial >> 11) - 2) & 7) << 9;
+                pActorData->rotation.vz = FieldMathUpdateAngle(pActorData->rotation.vz, targetAngle, updateAngle);
             }
-            pActorData->rotation.vz = FieldMathUpdateAngle(pActorData->rotation.vz,
-                targetAngle, updateAngle);
         }
 
         if (g_FieldDisableActorRender == 0) {
             if (!(pActorData->flags & 0x1000000)) {
-                func_800223B0((SpriteData*)pActor->pSpriteData,
-                    (s16)((u_short)g_CamInterpolation.curAngleY
-                        + (u_short)pActorData->rotation.vz));
+                func_800223B0((SpriteData*)g_FieldActors[i].pSpriteData,
+                    (s16)(g_CamInterpolation.curAngleY + g_FieldActors[i].pActorData->rotation.vz));
             } else {
-                SpriteSetDirection((SpriteData*)pActor->pSpriteData, pActorData->rotation.vz);
+                SpriteSetDirection((SpriteData*)g_FieldActors[i].pSpriteData, g_FieldActors[i].pActorData->rotation.vz);
             }
         }
     }
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(D_8006FB04);
+        func_80281B00("MATRIX    ");
     }
 }
-#endif
 
 void FieldUpdateActorRenderModes(void) {
     int i;
@@ -1431,6 +1402,17 @@ void FieldPollControllers(void) {
     }
 }
 
+// Composes every actor's model matrix (and its sprite's parent matrix), then
+// submits the models that are on screen.
+// 99.13% at retail's size (581 insns, 36 differing lines). Residual: &g_FieldFogEnabled is in $s1
+// where retail has $s2 (prologue/epilogue and the addu operand order); the spilled forceDraw sits
+// at 160($sp), retail 152; retail reaches g_Scene.worldToScreenMatrix and g_Scene.worldScaleMatrix
+// off one g_WorldScale register; one hoisted `addiu s5` is two instructions late. Plain
+// g_FieldActors[i] (no offset-first macro) is what moved it from 99.08. Ruled out:
+// gte_SetRotMatrixRows_gpr at any site, unused[0]/[4], naming g_WorldScale directly.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc2", FieldRenderModels);
+#else
 // Block at g_FieldFogEnabled: the camera shake steps and mode live behind the fog
 // settings and are addressed from the same base.
 typedef struct {
@@ -1487,17 +1469,6 @@ extern void func_80281B00(const char* pName);
 const char D_8006FB10[0xC] = "MODEL     ";
 
 
-// Composes every actor's model matrix (and its sprite's parent matrix), then
-// submits the models that are on screen.
-// 99.13% at retail's size (581 insns, 36 differing lines). Residual: &g_FieldFogEnabled is in $s1
-// where retail has $s2 (prologue/epilogue and the addu operand order); the spilled forceDraw sits
-// at 160($sp), retail 152; retail reaches g_Scene.worldToScreenMatrix and g_Scene.worldScaleMatrix
-// off one g_WorldScale register; one hoisted `addiu s5` is two instructions late. Plain
-// g_FieldActors[i] (no offset-first macro) is what moved it from 99.08. Ruled out:
-// gte_SetRotMatrixRows_gpr at any site, unused[0]/[4], naming g_WorldScale directly.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", FieldRenderModels);
-#else
 void FieldRenderModels(void) {
     SVECTOR rotation;
     VECTOR scale;
