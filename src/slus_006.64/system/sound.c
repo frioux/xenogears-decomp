@@ -2629,11 +2629,10 @@ void SoundInitializeAudioManager(AudioManager* manager) {
     manager->tickAccumulator = 0x00010000;
 }
 
-// PARKED 98.01%, 544 bytes / 136 insns, retail's size. Residual: `addiu a0,s1,96` is two
-// statements early and the script address is `addu v1,v1,s8` (retail `addu v1,s8,v1`; spelling
-// or splitting the sum does not move it). Lead: reusing `j` to hold the 0xFFFF loop index
-// together with a do-while(0) around the envelope store gives 99.81% with the `addiu` and the
-// loop registers right, so the compiler wants `j` set twice.
+// PARKED 98.53 (544 bytes, retail's size). One instruction: retail has 'li v0,0x10' before the
+// soundId load, ours after. Fixed: the flags/status stores as one do { } while (0) group and
+// &pSeqData[scriptOffset] with a u32 scriptOffset. Ruled out: statement order of the init block,
+// soundId without its local.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 #else
@@ -2644,7 +2643,7 @@ void func_8003B424(AudioManager* pManager) {
     u16* pScriptOffset;
     SoundWDSEntry* pWds;
     u16 soundId;
-    u16 scriptOffset;
+    u32 scriptOffset;
     u32 ip;
     u32 aliveBits;
     s32 bit;
@@ -2673,13 +2672,15 @@ void func_8003B424(AudioManager* pManager) {
             mute = pManager->muteFlags;
             bit = 1 << i;
             aliveBits |= bit;
-            pElement->active_flag = (bit & mute) ? 0x421 : 0x401;
-            if (pManager->flags & 4) {
-                pElement->active_flag |= 4;
-            }
+            do {
+                pElement->active_flag = (bit & mute) ? 0x421 : 0x401;
+                if (pManager->flags & 4) {
+                    pElement->active_flag |= 4;
+                }
 
-            pElement->status_flags = 0x170;
-            pElement->rampFlags = 0;
+                pElement->status_flags = 0x170;
+                pElement->rampFlags = 0;
+            } while (0);
             soundId = *(u16*)(pSeqData + 0x10);
             pElement->requestFlags = 0x10;
             pElement->elementIndex = i;
@@ -2706,7 +2707,7 @@ void func_8003B424(AudioManager* pManager) {
             pElement->voice_data.unkC = 0;
             pElement->voice_data.unkE = 0;
             pElement->activeEnvelopeMask = 0;
-            ip = (u32)(pSeqData + scriptOffset);
+            ip = (u32)&pSeqData[scriptOffset];
             pElement->scriptStartIP = ip;
             pElement->pScriptIP = ip;
 
@@ -2736,7 +2737,6 @@ void func_8003B424(AudioManager* pManager) {
     pManager->activeElementMask = aliveBits;
 }
 #endif
-
 // PARKED 97.81%, 748 bytes / 187 insns, retail's size. Two residuals: the clamp test is folded to
 // `srl v0,v0,0x16` on the product (retail shifts the stored volume, `srl v0,s8,0xf`), and
 // `lhu t0,24(sp)` / `addiu a0,s1,96` come out in the other order. Building `value` from

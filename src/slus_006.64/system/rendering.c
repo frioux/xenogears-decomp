@@ -208,10 +208,9 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
 }
 #endif
 
-// 99.13% under gcc-2.7.2-cdk-psx -O2 -G8 (1632 bytes, 408 insns = retail's size and count).
-// The unit is a cdk unit; under 2.7.2-psx scores are meaningless. The frame (0x78) is right.
-// Residual is two register swaps and nothing else: pFrameData / pEntry (retail s1 / s2)
-// and dir / vramWidth (retail s5 / s4).
+// PARKED 99.89 (1632 bytes, retail's size). Under gcc-2.7.2-cdk. Residual: dir / vramWidth swapped
+// (retail s5 / s4). The do { } while (0) around the three per-frame clears (a macro) is what gives
+// pFrameData / pEntry their retail registers.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
 #else
@@ -287,9 +286,11 @@ void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pA
         dir = 4;
 
         for (i = 0; i != count; i++, pEntry += 3) {
-            pFrameData[i].deltaHeight = 0;
-            pFrameData[i].deltaWidth = 0;
-            ((SpriteFrameFlagsView*)&pFrameData[i])->unk5 = 0;
+            do {
+                pFrameData[i].deltaHeight = 0;
+                pFrameData[i].deltaWidth = 0;
+                ((SpriteFrameFlagsView*)&pFrameData[i])->unk5 = 0;
+            } while (0);
             while (1) {
                 entryFlags = *pEntry;
                 if (!(entryFlags & 0x80)) {
@@ -375,7 +376,6 @@ void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pA
     }
 }
 #endif
-
 
 extern MATRIX g_GfxBaseMatrix;
 extern u8 g_IsBattle;
