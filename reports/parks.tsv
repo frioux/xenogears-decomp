@@ -310,4 +310,5 @@ world_map/main/misc7	func_800828DC	yes		89.55	1644	411	1672	418	no
 world_map/main/misc8_b	func_80084DB8	yes		98.53	924	231	928	232	no
 world_map/main/misc8_c	func_8008390C	yes		96.48	244	61	244	61	yes
 world_map/main/misc8_c	func_80083A00	yes		95.62	1508	377	1508	377	yes
+world_map/main/misc9	func_80086798	yes		98.53	3960	990	3960	990	yes
 world_map/main/misc9	func_80087C6C	yes		97.46	756	189	756	189	yes
