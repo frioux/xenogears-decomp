@@ -69,4 +69,3 @@ slus_006.64/system/temp1	SpriteApplyVerticalStep	volatile-cast	1
 slus_006.64/system/work_list	SpriteAnimFrameListSetFrame	identical-arms	1
 world_map/main/misc11	WorldMapFindZoneAtPosition	identical-arms	1
 world_map/main/misc15	WorldMapStartCdRead	volatile-cast	1
-world_map/main/misc9	WorldMapInitializePlayerSlot	empty-do-while,single-stmt-do-while	2
