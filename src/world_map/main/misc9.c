@@ -3,6 +3,7 @@
 #include "system/memory.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "psyq/inline_c.h"
 
 // Entries of the prim-block table g_WorldMapPrimBlocks points at
 #define WORLD_MAP_PRIM_BLOCK_COUNT 256
@@ -397,7 +398,333 @@ void WorldMapWrapTileVertexPositions(void) {
         pDst[i].z = y;
     }
 }
+// Scratchpad work area of the ground renderer
+typedef struct {
+    /* 0x000 */ SVECTOR nearTris[12];  // three quads drawn near the camera
+    /* 0x060 */ SVECTOR midQuads[48];  // twelve quads drawn at middle distance
+    /* 0x1E0 */ u16 uv[8];
+    /* 0x1F0 */ SVECTOR quad[4];
+    /* 0x210 */ VECTOR camera;
+    /* 0x220 */ VECTOR cameraTile;
+    /* 0x230 */ u32 edge0;
+    /* 0x234 */ u32 edge1;
+    /* 0x238 */ u32 unk238[2];
+    /* 0x240 */ VECTOR origin;
+    /* 0x250 */ MATRIX tile;
+    /* 0x270 */ MATRIX view;
+    /* 0x290 */ MATRIX yaw;
+    /* 0x2B0 */ MATRIX product;
+    /* 0x2D0 */ s32 step;
+    /* 0x2D4 */ s32 flag;
+    /* 0x2D8 */ s32 otz;
+    /* 0x2DC */ s32 sz[4];
+    /* 0x2EC */ SVECTOR* pVert;
+    /* 0x2F0 */ s32 primCount;
+    /* 0x2F4 */ s32 quadCount;
+} WorldMapGroundScratch;
+
+extern void (*g_WorldMapWrapPositionsCallback)(void);
+extern SVECTOR D_8009ADB0[];
+extern SVECTOR D_8009AD50[];
+extern u16 D_8009AD40[];
+extern VECTOR g_WorldMapCameraTargetV __asm__("g_WorldMapCameraTarget");
+extern s16 g_WorldMapCameraRot;
+extern s16 g_WorldMapViewRotationY;
+extern s16 g_WorldMapPathFrame;
+extern s16 D_8009BD44;
+
+// Any corner inside the screen rectangle
+#define WORLD_MAP_QUAD_ON_SCREEN()                                                             \
+    (((xy0 & 0xFFFF) < 320 || (xy1 & 0xFFFF) < 320 || (xy2 & 0xFFFF) < 320 ||                  \
+      (xy3 & 0xFFFF) < 320) &&                                                                 \
+     ((xy0 >> 16) < 216 || (xy1 >> 16) < 216 || (xy2 >> 16) < 216 || (xy3 >> 16) < 216))
+
+// Ordering table depth of the quad: the farthest of its four corners
+#define WORLD_MAP_QUAD_DEPTH()                                                                 \
+    if (s->sz[0] > s->sz[1]) {                                                                 \
+        s->otz = s->sz[0];                                                                     \
+    } else {                                                                                   \
+        s->otz = s->sz[1];                                                                     \
+    }                                                                                          \
+    if (s->sz[2] > s->otz) {                                                                   \
+        s->otz = s->sz[2];                                                                     \
+    } else if (s->sz[3] > s->otz) {                                                            \
+        s->otz = s->sz[3];                                                                     \
+    }
+
+// 98.50% (976 insns, retail's count; the ground renderer: three subdivision levels by depth). Logic and
+// instruction stream are retail's; what differs is register allocation and a frame 8 bytes too big (88 vs 80).
+// Residual: (1) the tile x delta / k counter is t0 where retail has a2 (the strength-reduced pPrim+0x24
+// pointers take a2 first, so they also move); (2) xy0-xy3 are t0/t1/t2/a3 where retail has t6-t9, which
+// also moves the flag pointer (ours t9, retail s0), the packed corner and the near grid's x0/z0/y0.
+// Measured: pinning xy0-xy3 with register asm("$14"/"$15"/"$24"/"$25") gives 99.04% with only (1), the near-grid
+// registers and the frame left, so everything else is right; not used (asm outside a header macro).
+// Making the mfc2 outputs read-write (live from entry) sends them to s2-s4 instead. Near grid: retail a0/a1/v1
+// for x0/z0/y0 and a2/a3 for the far corner, ours a3/a2/a0 and a1/v1.
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80086798);
+#else
+void func_80086798(void) {
+    WorldMapGroundScratch* s;
+    WorldMapTileVertex* pTile;
+    POLY_FT4* pPrim;
+    u32 xy0;
+    u32 xy1;
+    u32 xy2;
+    u32 xy3;
+    s32 i;
+    s32 j;
+    s32 k;
+    s32 l;
+    s32 x1;
+    s32 z1;
+    u16 uv;
+
+    g_WorldMapWrapPositionsCallback();
+    s = (WorldMapGroundScratch*)0x1F800000;
+    for (i = 0; i < 48; i++) {
+        s->midQuads[i] = D_8009ADB0[i];
+    }
+    for (i = 0; i < 12; i++) {
+        s->nearTris[i] = D_8009AD50[i];
+    }
+    for (i = 0; i < 8; i++) {
+        s->uv[i] = D_8009AD40[i];
+    }
+    s->camera.vx = g_WorldMapCameraTargetV.vx & 0x1FFFFFF;
+    s->camera.vz = g_WorldMapCameraTargetV.vz & 0x1FFFFFF;
+    s->cameraTile.vx = (g_WorldMapCameraTargetV.vx >> 12) & 0x7FF;
+    s->cameraTile.vz = (g_WorldMapCameraTargetV.vz >> 12) & 0x7FF;
+    s->tile = g_WorldMapIdentityMatrix;
+    s->view = s->tile;
+    s->yaw = s->tile;
+    RotMatrixX((g_WorldMapCameraRot + 0x400) / 8, &s->tile);
+    RotMatrixY(-g_WorldMapViewRotationY, &s->view);
+    RotMatrixY(g_WorldMapViewRotationY, &s->yaw);
+    MulMatrix0(&s->tile, &s->view, &s->product);
+    MulMatrix0(&s->yaw, &s->product, &s->tile);
+    s->edge0 = (rsin(g_WorldMapViewRotationY - 0x169) << 16) |
+               (rcos(g_WorldMapViewRotationY - 0x169) & 0xFFFF);
+    s->edge1 = (rsin(g_WorldMapViewRotationY + 0x169) << 16) |
+               (rcos(g_WorldMapViewRotationY + 0x169) & 0xFFFF);
+    s->origin.vx = g_WorldMapPathFrame * 2 + (-rcos(g_WorldMapViewRotationY) >> 1);
+    s->origin.vz = D_8009BD44 * 2 + (-rsin(g_WorldMapViewRotationY) >> 1);
+
+    pPrim = (POLY_FT4*)g_WorldMapSemiTransPrims[g_WorldMapPrimPacketIndex];
+    s->quadCount = 0;
+    s->primCount = 0;
+    for (i = 0; i < WORLD_MAP_TILE_VERTEX_COUNT; i++) {
+        if (s->primCount >= 0xF1) {
+            break;
+        }
+        pTile = (WorldMapTileVertex*)g_WorldMapTileVertexBuffer + i;
+        k = (pTile->x - s->camera.vx) >> 12;
+        l = (pTile->z - s->camera.vz) >> 12;
+        if (k < -0x1000) {
+            k += 0x2000;
+        } else if (k >= 0x1000) {
+            k -= 0x2000;
+        }
+        if (l < -0x1000) {
+            l += 0x2000;
+        } else if (l >= 0x1000) {
+            l -= 0x2000;
+        }
+        l = -l;
+
+        j = ((l - s->origin.vz) << 16) | ((k - s->origin.vx) & 0xFFFF);
+        gte_ldsxy3(j, s->edge1, 0);
+        gte_nclip();
+        gte_stopz(&s->flag);
+        if (s->flag > 0) {
+            continue;
+        }
+        j = ((l - s->origin.vz) << 16) | ((k - s->origin.vx) & 0xFFFF);
+        gte_ldsxy3(0, s->edge0, j);
+        gte_nclip();
+        gte_stopz(&s->flag);
+        if (s->flag > 0) {
+            continue;
+        }
+
+        s->tile.t[0] = k;
+        s->tile.t[1] = ((WorldMapTileVertex*)g_WorldMapTileVertexBuffer)[i].y >> 12;
+        s->tile.t[2] = l;
+        gte_SetRotMatrixRows_gpr(&g_WorldMapViewMatrix);
+        gte_ldclmv(&s->tile);
+        gte_mvmva(1, 0, 3, 3, 0);
+        gte_stclmv(&s->view);
+        gte_ldclmv((char*)&s->tile + 2);
+        gte_mvmva(1, 0, 3, 3, 0);
+        gte_stclmv((char*)&s->view + 2);
+        gte_ldclmv((char*)&s->tile + 4);
+        gte_mvmva(1, 0, 3, 3, 0);
+        gte_stclmv((char*)&s->view + 4);
+        gte_SetTransMatrix_gpr(&g_WorldMapViewMatrix);
+        gte_ldlv0(&s->tile.t[0]);
+        gte_mvmva(1, 0, 0, 0, 0);
+        gte_stlvnl(&s->view.t[0]);
+        gte_SetRotMatrixRows_gpr(&s->view);
+        gte_SetTransMatrix_gpr(&s->view);
+
+        s->quad[0].vx = s->quad[0].vy = s->quad[0].vz = 0;
+        gte_ldv0(&s->quad[0]);
+        gte_rtps();
+        s->step = ((WorldMapPathEntry*)g_WorldMapTileVertexSteps)[i].unk2 * 4;
+        gte_stflg(&s->flag);
+        if (s->flag & 0x7F85E000) {
+            continue;
+        }
+        gte_stsz(&s->sz[0]);
+
+        if (s->sz[0] >= 0x581) {
+            s->pVert = s->nearTris;
+            for (j = 0; j < 3; j++) {
+                gte_ldv3c(s->pVert);
+                gte_rtpt();
+                uv = s->uv[s->step++];
+                gte_stflg(&s->flag);
+                if (!(s->flag & 0x80000000)) {
+                    gte_stsxy3_val(xy0, xy1, xy2);
+                    gte_ldv0(s->pVert + 3);
+                    gte_rtps();
+                    gte_stflg(&s->flag);
+                    if (!(s->flag & 0x80000000)) {
+                        gte_stsxy2_val(xy3);
+                        if (WORLD_MAP_QUAD_ON_SCREEN()) {
+                            gte_stsz4c(&s->sz[0]);
+                            WORLD_MAP_QUAD_DEPTH();
+                            if (s->otz >= 0xD01) {
+                                break;
+                            }
+                            gte_addPrimFT4((u_long*)g_WorldMapRenderContext[0x1C] + (s->otz >> 4), pPrim);
+                            *(u32*)&pPrim->x0 = xy0;
+                            *(u32*)&pPrim->x1 = xy1;
+                            *(u32*)&pPrim->x2 = xy2;
+                            *(u32*)&pPrim->x3 = xy3;
+                            *(u16*)&pPrim->u0 = uv;
+                            *(u16*)&pPrim->u1 = uv | 0x3F;
+                            *(u16*)&pPrim->u2 = uv | 0x3F00;
+                            *(u16*)&pPrim->u3 = uv | 0x3F3F;
+                            pPrim++;
+                            s->primCount++;
+                            if (s->otz >= 0xB01) {
+                                break;
+                            }
+                        }
+                    }
+                }
+                s->pVert += 4;
+                s->quadCount++;
+            }
+        } else if (s->sz[0] >= 0x401) {
+            s->pVert = s->midQuads;
+            for (j = 0; j < 3; j++) {
+                for (k = 0; k < 4; k++) {
+                    gte_ldv3c(s->pVert);
+                    gte_rtpt();
+                    uv = s->uv[j + s->step] + ((k & 2) << 12) + ((k & 1) << 5);
+                    gte_stflg(&s->flag);
+                    if (!(s->flag & 0x80000000)) {
+                        gte_stsxy3_val(xy0, xy1, xy2);
+                        gte_ldv0(s->pVert + 3);
+                        gte_rtps();
+                        gte_stflg(&s->flag);
+                        if (!(s->flag & 0x80000000)) {
+                            gte_stsxy2_val(xy3);
+                            if (WORLD_MAP_QUAD_ON_SCREEN()) {
+                                gte_stsz4c(&s->sz[0]);
+                                WORLD_MAP_QUAD_DEPTH();
+                                gte_addPrimFT4((u_long*)g_WorldMapRenderContext[0x1C] + (s->otz >> 4), pPrim);
+                                *(u32*)&pPrim->x0 = xy0;
+                                *(u32*)&pPrim->x1 = xy1;
+                                *(u32*)&pPrim->x2 = xy2;
+                                *(u32*)&pPrim->x3 = xy3;
+                                *(u16*)&pPrim->u0 = uv;
+                                *(u16*)&pPrim->u1 = uv | 0x1F;
+                                *(u16*)&pPrim->u2 = uv | 0x1F00;
+                                *(u16*)&pPrim->u3 = uv | 0x1F1F;
+                                pPrim++;
+                                s->primCount++;
+                            }
+                        }
+                    }
+                    s->pVert += 4;
+                    s->quadCount++;
+                }
+            }
+        } else {
+            for (j = 0; j < 3; j++) {
+                s16 x0 = s->nearTris[0].vx;
+                s16 z0 = s->nearTris[0].vz;
+                s16 y0 = s->nearTris[0].vy;
+
+                s->quad[0].vx = s->quad[2].vx = x0;
+                s->quad[0].vz = s->quad[1].vz = z0;
+                k = x0 + 0x180;
+                l = z0 - 0x180;
+                s->quad[1].vx = s->quad[3].vx = k;
+                s->quad[2].vz = s->quad[3].vz = l;
+                s->quad[0].vy = s->quad[1].vy = s->quad[2].vy = s->quad[3].vy = y0 - j * 8;
+                gte_ldv0(&s->quad[0]);
+                gte_rtps();
+                gte_stflg(&s->flag);
+                if (s->flag & 0x7F85E000) {
+                    continue;
+                }
+                gte_ldv3c(&s->quad[1]);
+                gte_rtpt();
+                gte_stflg(&s->flag);
+                if (s->flag & 0x7F85E000) {
+                    continue;
+                }
+                for (k = 0; k < 4; k++) {
+                    for (l = 0; l < 4; l++) {
+                        s16 cx = s->nearTris[0].vx + l * 0x60;
+                        s16 cz = s->nearTris[0].vz - k * 0x60;
+
+                        x1 = cx + 0x60;
+                        z1 = cz - 0x60;
+                        s->quad[0].vx = s->quad[2].vx = cx;
+                        s->quad[0].vz = s->quad[1].vz = cz;
+                        s->quad[1].vx = s->quad[3].vx = x1;
+                        s->quad[2].vz = s->quad[3].vz = z1;
+                        gte_ldv3c(&s->quad[0]);
+                        gte_rtpt();
+                        uv = s->uv[j + s->step] + ((k << 12) + (l << 4));
+                        gte_stflg(&s->flag);
+                        if (!(s->flag & 0x7F85E000)) {
+                            gte_stsxy3_val(xy0, xy1, xy2);
+                            gte_ldv0(&s->quad[3]);
+                            gte_rtps();
+                            gte_stflg(&s->flag);
+                            if (!(s->flag & 0x7F85E000)) {
+                                gte_stsxy2_val(xy3);
+                                if (WORLD_MAP_QUAD_ON_SCREEN()) {
+                                    gte_stsz4c(&s->sz[0]);
+                                    WORLD_MAP_QUAD_DEPTH();
+                                    gte_addPrimFT4((u_long*)g_WorldMapRenderContext[0x1C] + (s->otz >> 4), pPrim);
+                                    *(u32*)&pPrim->x0 = xy0;
+                                    *(u32*)&pPrim->x1 = xy1;
+                                    *(u32*)&pPrim->x2 = xy2;
+                                    *(u32*)&pPrim->x3 = xy3;
+                                    *(u16*)&pPrim->u0 = uv;
+                                    *(u16*)&pPrim->u1 = uv | 0xF;
+                                    *(u16*)&pPrim->u2 = uv | 0xF00;
+                                    *(u16*)&pPrim->u3 = uv | 0xF0F;
+                                    pPrim++;
+                                    s->primCount++;
+                                }
+                            }
+                        }
+                        s->quadCount++;
+                    }
+                }
+            }
+        }
+    }
+}
+#endif
 s32 WorldMapInitSlotAngleStep8(s32 index) {
     WorldMapPlayer* pSlot = &g_WorldMapSlots[index];
 

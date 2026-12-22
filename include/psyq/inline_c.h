@@ -1764,6 +1764,33 @@ the way retail's 3.x SetTransVector + SetRotMatrix pair comes out. */
 	:							\
 	: "$12" )
 
+/* SXY FIFO read back into three general registers (libgte.h read_sxsy_fifo3). */
+#define gte_stsxy3_val( r0, r1, r2 ) __asm__ volatile (		\
+	"mfc2	%0, $12;"					\
+	"mfc2	%1, $13;"					\
+	"mfc2	%2, $14;"					\
+	"nop"							\
+	: "=r"( r0 ), "=r"( r1 ), "=r"( r2 ) )
+
+#define gte_stsxy2_val( r0 ) __asm__ volatile (			\
+	"mfc2	%0, $14;"					\
+	"nop"							\
+	: "=r"( r0 ) )
+
+/* Link a nine-word primitive (POLY_FT4) at the head of an ordering table entry. */
+#define gte_addPrimFT4( ot, p ) __asm__ volatile (		\
+	"lw	$12, 0( %0 );"					\
+	"lui	$13, 0x0900;"					\
+	"or	$12, $12, $13;"					\
+	"lui	$13, 0x00FF;"					\
+	"ori	$13, $13, 0xFFFF;"				\
+	"and	$13, %1, $13;"					\
+	"sw	$13, 0( %0 );"					\
+	"sw	$12, 0( %1 )"					\
+	:							\
+	: "r"( ot ), "r"( p )					\
+	: "$12", "$13", "memory" )
+
 /*
  * Value read-back. This binary's libgte came from the Psy-Q 3.x inline_c.h,
  * which returned a GTE register in a general register ($2 for a function's
