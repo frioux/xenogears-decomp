@@ -2031,7 +2031,7 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
                 prevCol = 0xFF;
                 needsOpen = 1;
                 needsPanel = 0;
-                ((u8*)g_Menu->unk35C)[0x32F2] = 0;
+                g_Menu->unk35C->deltaDrawn = 0;
             }
         }
     }

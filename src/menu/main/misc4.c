@@ -592,7 +592,7 @@ void MenuBuildCellGlyphQuads(s32 start, s32 primIndex, s32 end) {
     for (; i < last; i++) {
         if (g_Menu->menuUnk2->records[i].unk58) {
             for (j = 0; j < g_Menu->menuUnk2->chunks[i].pad0[3]; ) {
-                pBlock = (MenuCellPrimBlock*)g_Menu->pCellPrimBlocks[prim];
+                pBlock = g_Menu->pCellPrimBlocks[prim];
                 setUV4(&pBlock->quads[g_Menu->renderContext],
                        i * 16, g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4], i * 16 + 16, g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4],
                        i * 16, g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4] + 16, i * 16 + 16, g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4] + 16);
@@ -692,7 +692,7 @@ void MenuDrawCardSlotCellLines(void) {
     }
     character = g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]];
     for (i = 0; i < MENU_CARD_COUNT * MENU_CARD_RECORD_COUNT; i++) {
-        pBlock = (MenuCellPrimBlock*)g_Menu->pCellPrimBlocks[i];
+        pBlock = g_Menu->pCellPrimBlocks[i];
         if (!g_Menu->menuUnk2->cardStatus[i / MENU_CARD_RECORD_COUNT]) {
             continue;
         }
@@ -800,58 +800,58 @@ void MenuAddCharacterSlotPrims(void) {
     if (!g_Menu->pManager->characterWindowBuilt) {
         return;
     }
-    if (((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotPrimsBuilt == 0) {
-        MenuRenderString(MENU_GLYPH_CELL_COUNT, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->glyphQuads,
+    if (g_Menu->pPrimBuffer->slotPrimsBuilt == 0) {
+        MenuRenderString(MENU_GLYPH_CELL_COUNT, g_Menu->pPrimBuffer->glyphQuads,
                          g_Menu->renderContext);
-        setUV4(&((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads[g_Menu->renderContext],
+        setUV4(&g_Menu->pPrimBuffer->slotHighlightQuads[g_Menu->renderContext],
                g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]] .unk0[g_Menu->characterCellFrame * 4], g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16 + 0xF, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]] .unk0[g_Menu->characterCellFrame * 4],
                g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]] .unk0[g_Menu->characterCellFrame * 4] + 0xF, g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16 + 0xF, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]] .unk0[g_Menu->characterCellFrame * 4] + 0xF);
-        ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads[g_Menu->renderContext].clut =
+        g_Menu->pPrimBuffer->slotHighlightQuads[g_Menu->renderContext].clut =
             GetClut(g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] * 16,
                     g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]] / 16 + 0x1C1);
         AddPrim(&g_Menu->pGfxEnv->ot[4],
-                &((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightQuads[g_Menu->renderContext]);
+                &g_Menu->pPrimBuffer->slotHighlightQuads[g_Menu->renderContext]);
     } else {
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-            if (((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].enabled) {
-                MenuRenderString(((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].labelGlyphCount,
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].labelGlyphs[0],
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].labelRenderContext);
-                MenuRenderString(((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statCount0,
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statGlyphs0[0],
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].renderContext);
-                MenuRenderString(((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statCount1,
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statGlyphs1[0],
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].renderContext);
-                MenuRenderString(((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statCount2,
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statGlyphs2[0],
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].renderContext);
-                MenuRenderString(((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statCount3,
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statGlyphs3[0],
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].renderContext);
-                MenuRenderString(((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statCount4,
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statGlyphs4[0],
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].renderContext);
-                MenuRenderString(((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statCount5,
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].statGlyphs5[0],
-                                 ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].renderContext);
+            if (g_Menu->pPrimBuffer->slots[i].enabled) {
+                MenuRenderString(g_Menu->pPrimBuffer->slots[i].labelGlyphCount,
+                                 g_Menu->pPrimBuffer->slots[i].labelGlyphs[0],
+                                 g_Menu->pPrimBuffer->slots[i].labelRenderContext);
+                MenuRenderString(g_Menu->pPrimBuffer->slots[i].statCount0,
+                                 g_Menu->pPrimBuffer->slots[i].statGlyphs0[0],
+                                 g_Menu->pPrimBuffer->slots[i].renderContext);
+                MenuRenderString(g_Menu->pPrimBuffer->slots[i].statCount1,
+                                 g_Menu->pPrimBuffer->slots[i].statGlyphs1[0],
+                                 g_Menu->pPrimBuffer->slots[i].renderContext);
+                MenuRenderString(g_Menu->pPrimBuffer->slots[i].statCount2,
+                                 g_Menu->pPrimBuffer->slots[i].statGlyphs2[0],
+                                 g_Menu->pPrimBuffer->slots[i].renderContext);
+                MenuRenderString(g_Menu->pPrimBuffer->slots[i].statCount3,
+                                 g_Menu->pPrimBuffer->slots[i].statGlyphs3[0],
+                                 g_Menu->pPrimBuffer->slots[i].renderContext);
+                MenuRenderString(g_Menu->pPrimBuffer->slots[i].statCount4,
+                                 g_Menu->pPrimBuffer->slots[i].statGlyphs4[0],
+                                 g_Menu->pPrimBuffer->slots[i].renderContext);
+                MenuRenderString(g_Menu->pPrimBuffer->slots[i].statCount5,
+                                 g_Menu->pPrimBuffer->slots[i].statGlyphs5[0],
+                                 g_Menu->pPrimBuffer->slots[i].renderContext);
                 AddPrim(&g_Menu->pGfxEnv->ot[4],
-                        &((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].portrait[
-                            ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[0].renderContext]);
+                        &g_Menu->pPrimBuffer->slots[i].portrait[
+                            g_Menu->pPrimBuffer->slots[0].renderContext]);
                 AddPrim(&g_Menu->pGfxEnv->ot[4],
-                        &((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].highlight[
-                            ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].highlightRenderContext]);
+                        &g_Menu->pPrimBuffer->slots[i].highlight[
+                            g_Menu->pPrimBuffer->slots[i].highlightRenderContext]);
             }
         }
-        MenuRenderString(MENU_PLAY_TIME_GLYPH_COUNT, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->playTimeGlyphs[0],
-                         ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[0].renderContext);
-        MenuRenderString(4, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->unk2C7C[0],
-                         ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[0].renderContext);
-        MenuRenderString(MENU_ICON_COUNT, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->iconQuads[0],
-                         ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[0].renderContext);
+        MenuRenderString(MENU_PLAY_TIME_GLYPH_COUNT, g_Menu->pPrimBuffer->playTimeGlyphs[0],
+                         g_Menu->pPrimBuffer->slots[0].renderContext);
+        MenuRenderString(4, g_Menu->pPrimBuffer->unk2C7C[0],
+                         g_Menu->pPrimBuffer->slots[0].renderContext);
+        MenuRenderString(MENU_ICON_COUNT, g_Menu->pPrimBuffer->iconQuads[0],
+                         g_Menu->pPrimBuffer->slots[0].renderContext);
     }
     AddPrim(&g_Menu->pGfxEnv->ot[4],
-            &((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slotHighlightShades[g_Menu->renderContext]);
+            &g_Menu->pPrimBuffer->slotHighlightShades[g_Menu->renderContext]);
 }
 void MenuRenderQuad(SVECTOR* pVertices, POLY_FT4* pPolys, s32 polyIndex, s32 otIndex) {
     long interpolated;

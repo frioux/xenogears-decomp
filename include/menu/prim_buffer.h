@@ -3,7 +3,7 @@
 
 #include "common.h"
 #include "main/game.h"
-#include "system/menu.h"
+#include "psyq/libgpu.h"
 
 #define MENU_GLYPH_CELL_COUNT 0x20 // glyph cells of the menu font, one quad pair each in the prim buffer
 #define MENU_ICON_COUNT 16 // icon quads packed in the shared prim buffer

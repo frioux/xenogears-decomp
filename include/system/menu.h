@@ -50,6 +50,9 @@
 #include "system/menu_resources.h"
 #include "system/sound.h"
 #include "main/game.h"
+#include "menu/gear_window.h"
+#include "menu/prim_buffer.h"
+#include "menu/stat_prims.h"
 
 
 // Shop resources archive indices
@@ -525,11 +528,6 @@ typedef struct {
     /* 0x1EFE */ u16 optionHighlightY;
 } MenuUnk8; /* size: 1F00 */
 
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x32F1];
-    /* 0x32F1 */ u8 renderContext; // Copy of SystemMenu::renderContext
-} MenuUnk10; // Size: 0x32F2
-
 // Second selection-menu-like object (0x1198 bytes, freed on menu exit)
 typedef struct {
     /* 0x0000 */ MenuString itemNameStrings[0x10]; // Item name of each inventory row, left column
@@ -795,8 +793,24 @@ typedef struct {
     /* 0x371 */ u8 _pad371[0x3];
 } MenuPlayTimeDigits; // Size: 0x374
 
+// A character window's open/close tween state.
 typedef struct {
-    /* 0x0    */ u8 windowTweens[108]; // 3 x 0x24 tween records, one per window, see MenuWindowTween in misc7
+    /* 0x00 */ s32 startX; // the window's x at offsetX == 0
+    /* 0x04 */ s32 endX; // where the tween stops
+    /* 0x08 */ s32 startY;
+    /* 0x0C */ s32 endY;
+    /* 0x10 */ s32 stepX; // added to offsetX per step, in 8.8 fixed point
+    /* 0x14 */ s32 stepY;
+    /* 0x18 */ s32 offsetX; // x offset from startX, in 8.8 fixed point
+    /* 0x1C */ s32 offsetY; // y offset from startY, in 8.8 fixed point
+    /* 0x20 */ u8 isDecreasingX; // set when endX < startX
+    /* 0x21 */ u8 isDecreasingY; // set when endY < startY
+    /* 0x22 */ u8 stepCount; // steps taken per update
+    /* 0x23 */ u8 isComplete; // set once the offset reaches its end
+} MenuWindowTween; // Size: 0x24
+
+typedef struct {
+    /* 0x0    */ MenuWindowTween windowTweens[MENU_CHARACTER_WINDOW_COUNT];
     /* 0x6C   */ GfxEnvironment gfxEnvs[2];
     /* 0x1D4  */ GfxEnvironment* pGfxEnv;
     /* 0x1D8  */ SVECTOR rotation;
@@ -839,16 +853,16 @@ typedef struct {
     /* 0x340  */ void* pGoldWindow; // Gold-window prim block, see MenuGoldWindow in misc7
     /* 0x344  */ MenuPlayTimeDigits* pPlayTimeDigits;
     /* 0x348  */ MenuUnk1* pCursorPrims; // Selection cursor prims and the shading behind them
-    /* 0x34C  */ void* pPrimBuffer; // Scratch prim buffer, see MenuAllocatePrimBuffer
+    /* 0x34C  */ MenuPrimBuffer* pPrimBuffer; // Scratch prim buffer, see MenuAllocatePrimBuffer
     /* 0x350  */ MenuSelectionMenu* pSelectionMenu;
     /* 0x354  */ MenuUnk5* pSubmenuPrims; // Submenu option cursor and text prims
-    /* 0x358  */ void* pGearWindowPrims; // Gear window prim block, see MenuGearWindowPrims in misc7
-    /* 0x35C  */ MenuUnk10* unk35C;
+    /* 0x358  */ MenuGearWindowPrims* pGearWindowPrims;
+    /* 0x35C  */ MenuStatPrims* unk35C; // Stat table prims
     /* 0x360  */ void* pEquipmentPanel; // Stat values and the equipped weapon/accessory ids being edited
     /* 0x364  */ MenuWindow* windows[MENU_MAX_NUM_WINDOWS];
     /* 0x380  */ MenuWindowParameters* windowParameters[MENU_MAX_NUM_WINDOWS];
     /* 0x39C  */ MenuCharacterWindow* characterWindows[MENU_CHARACTER_WINDOW_COUNT];
-    /* 0x3A8  */ void* pCellPrimBlocks[32]; // One prim block per character cell, see MenuCreateCellPrimBlocks
+    /* 0x3A8  */ MenuCellPrimBlock* pCellPrimBlocks[32]; // One prim block per character cell, see MenuCreateCellPrimBlocks
     /* 0x428  */ MenuPointerCursors* pCursors;
     /* 0x42C  */ MenuUnk9* pItemRows; // Item name and quantity rows
     /* 0x430  */ void* unk430;

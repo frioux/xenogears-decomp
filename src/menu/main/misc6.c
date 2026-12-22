@@ -257,23 +257,6 @@ void MenuUpdatePlayTimeDigits(void) {
         MenuSetPlayTimeDigitPrims(0xD0, 0xCA);
     }
 }
-// The three 0x24-byte tween records in g_Menu->windowTweens, the same view misc7.c
-// declares for MenuSetCharacterWindowContents; hoist to menu.h when a header round runs.
-typedef struct {
-    /* 0x00 */ s32 startX;
-    /* 0x04 */ s32 endX;
-    /* 0x08 */ s32 startY;
-    /* 0x0C */ s32 endY;
-    /* 0x10 */ s32 stepX;
-    /* 0x14 */ s32 stepY;
-    /* 0x18 */ s32 offsetX;
-    /* 0x1C */ s32 offsetY;
-    /* 0x20 */ u8 isDecreasingX;
-    /* 0x21 */ u8 isDecreasingY;
-    /* 0x22 */ u8 stepCount;
-    /* 0x23 */ u8 isComplete;
-} MenuWindowTween; // Size: 0x24
-
 void MenuStartWindowTween(s32 startX, s32 startY, s32 endX, s32 endY, u_char stepCount, u_char index);
 void MenuUpdateWindowTween(u_char index);
 void MenuSetCharacterWindowContents(u_char index, u_char characterId);
@@ -299,9 +282,9 @@ void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening) {
     }
 
     // Wait for the three character panels to finish tweening in
-    while (!((MenuWindowTween*)g_Menu->windowTweens)[0].isComplete
-        && !((MenuWindowTween*)g_Menu->windowTweens)[1].isComplete
-        && !((MenuWindowTween*)g_Menu->windowTweens)[2].isComplete) {
+    while (!g_Menu->windowTweens[0].isComplete
+        && !g_Menu->windowTweens[1].isComplete
+        && !g_Menu->windowTweens[2].isComplete) {
         for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
             characterId = g_Menu->pManager->currentCharacterIDs[i];
             if (characterId != CHARACTER_ID_NONE) {
@@ -317,18 +300,18 @@ void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening) {
     }
 
     if (isCreate) {
-        ((MenuWindowTween*)g_Menu->windowTweens)[0].startX = 0x60;
-        ((MenuWindowTween*)g_Menu->windowTweens)[0].startY = 6;
-        ((MenuWindowTween*)g_Menu->windowTweens)[1].startX = 0x68;
-        ((MenuWindowTween*)g_Menu->windowTweens)[1].startY = 0x3E;
-        ((MenuWindowTween*)g_Menu->windowTweens)[2].startX = 0x70;
-        ((MenuWindowTween*)g_Menu->windowTweens)[2].startY = 0x76;
-        ((MenuWindowTween*)g_Menu->windowTweens)[0].offsetX =
-            ((MenuWindowTween*)g_Menu->windowTweens)[0].offsetY = 0;
-        ((MenuWindowTween*)g_Menu->windowTweens)[1].offsetX =
-            ((MenuWindowTween*)g_Menu->windowTweens)[1].offsetY = 0;
-        ((MenuWindowTween*)g_Menu->windowTweens)[2].offsetX =
-            ((MenuWindowTween*)g_Menu->windowTweens)[2].offsetY = 0;
+        g_Menu->windowTweens[0].startX = 0x60;
+        g_Menu->windowTweens[0].startY = 6;
+        g_Menu->windowTweens[1].startX = 0x68;
+        g_Menu->windowTweens[1].startY = 0x3E;
+        g_Menu->windowTweens[2].startX = 0x70;
+        g_Menu->windowTweens[2].startY = 0x76;
+        g_Menu->windowTweens[0].offsetX =
+            g_Menu->windowTweens[0].offsetY = 0;
+        g_Menu->windowTweens[1].offsetX =
+            g_Menu->windowTweens[1].offsetY = 0;
+        g_Menu->windowTweens[2].offsetX =
+            g_Menu->windowTweens[2].offsetY = 0;
         for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
             characterId = g_Menu->pManager->currentCharacterIDs[i];
             if (characterId != CHARACTER_ID_NONE) {

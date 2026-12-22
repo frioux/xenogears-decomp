@@ -9,22 +9,6 @@
 
 void MenuParseNumberToDigits(u32 number);
 
-// A window's tween state, one per window: &((MenuWindowTween*)g_Menu->windowTweens)[index].
-typedef struct {
-    /* 0x00 */ s32 startX; // the window's x at offsetX == 0
-    /* 0x04 */ s32 endX; // where the tween stops
-    /* 0x08 */ s32 startY;
-    /* 0x0C */ s32 endY;
-    /* 0x10 */ s32 stepX; // added to offsetX per step, in 8.8 fixed point
-    /* 0x14 */ s32 stepY;
-    /* 0x18 */ s32 offsetX; // x offset from startX, in 8.8 fixed point
-    /* 0x1C */ s32 offsetY; // y offset from startY, in 8.8 fixed point
-    /* 0x20 */ u8 isDecreasingX; // set when endX < startX
-    /* 0x21 */ u8 isDecreasingY; // set when endY < startY
-    /* 0x22 */ u8 stepCount; // steps taken per update
-    /* 0x23 */ u8 isComplete; // set once the offset reaches its end
-} MenuWindowTween; // Size: 0x24
-
 void MenuSetWindowScrollBar(u_char a0, u_short a1, u_short a2, u_short a3, u_short a4);
 void MenuInitializeWindowBorderCorners(u_char a0, u_short a1, u_short a2, u_short a3, u_short a4);
 void MenuSetWindowBorderTop(u_char a0, u_short a1, u_short a2, u_short a3);
@@ -412,11 +396,6 @@ void MenuSetCharacterLevelDigits(u_char index, u_char characterId, s32 x, s32 y)
     }
 }
 
-// What g_Menu->windowTweens (declared as bytes in system/menu.h) holds.
-typedef struct {
-    /* 0x00 */ MenuWindowTween tweens[3];
-} MenuWindowTweens; // Size: 0x6C
-
 void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
     MenuCharacterWindow* pWindow;
     s32 x;
@@ -426,8 +405,8 @@ void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
         return;
     }
     pWindow = g_Menu->characterWindows[index];
-    x = ((MenuWindowTweens*)g_Menu->windowTweens)->tweens[index].offsetX / 256 + ((MenuWindowTweens*)g_Menu->windowTweens)->tweens[index].startX;
-    y = ((MenuWindowTweens*)g_Menu->windowTweens)->tweens[index].offsetY / 256 + ((MenuWindowTweens*)g_Menu->windowTweens)->tweens[index].startY;
+    x = g_Menu->windowTweens[index].offsetX / 256 + g_Menu->windowTweens[index].startX;
+    y = g_Menu->windowTweens[index].offsetY / 256 + g_Menu->windowTweens[index].startY;
     MenuSetCharacterPortraitPrims(index, characterId, x, y);
     MenuSetCharacterWindowIcons(index, x, y);
     MenuSetCharacterHpDigits(index, characterId, x, y);

@@ -265,39 +265,16 @@ void MenuSetPolyG4Gradient(POLY_G4* pPoly, u_char r, u_char g, u_char b) {
     pPoly->g3 = 0;
     pPoly->b3 = 0;
 }
-// A window's tween state, one per window: &((MenuWindowTweenTable*)g_Menu)->tweens[index].
-// misc6.c and misc7.c declare the same view of the three 0x24-byte records.
-typedef struct {
-    /* 0x00 */ s32 startX; // the window's x at offsetX == 0
-    /* 0x04 */ s32 endX; // where the tween stops
-    /* 0x08 */ s32 startY;
-    /* 0x0C */ s32 endY;
-    /* 0x10 */ s32 stepX; // added to offsetX per step, in 8.8 fixed point
-    /* 0x14 */ s32 stepY;
-    /* 0x18 */ s32 offsetX; // x offset from startX, in 8.8 fixed point
-    /* 0x1C */ s32 offsetY; // y offset from startY, in 8.8 fixed point
-    /* 0x20 */ u8 isDecreasingX; // set when endX < startX
-    /* 0x21 */ u8 isDecreasingY; // set when endY < startY
-    /* 0x22 */ u8 stepCount; // steps taken per update
-    /* 0x23 */ u8 isComplete; // set once the offset reaches its end
-} MenuWindowTween; // Size: 0x24
-
-// g_Menu's head is the three tweens; this view keeps the array a real member so the
-// index scales against g_Menu itself.
-typedef struct {
-    /* 0x00 */ MenuWindowTween tweens[3];
-} MenuWindowTweenTable;
-
 // A window's tween record. Every access re-forms the address, which is what retail does:
 // a store through it may alias g_Menu, so g_Menu is reloaded per statement.
-#define MENU_WINDOW_TWEEN(i) (((MenuWindowTweenTable*)g_Menu)->tweens[i])
+#define MENU_WINDOW_TWEEN(i) (g_Menu->windowTweens[i])
 
 void MenuStartWindowTween(s32 startX, s32 startY, s32 endX, s32 endY, u_char stepCount, u_char index) {
     s32 deltaX;
     s32 deltaY;
     MenuWindowTween* pTween;
 
-    pTween = ((MenuWindowTweenTable*)g_Menu)->tweens;
+    pTween = g_Menu->windowTweens;
     pTween += index;
     pTween->startX = startX;
     pTween->startY = startY;
