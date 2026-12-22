@@ -31,6 +31,12 @@ Screen spellings in bulk: `tools/scripts/variants.py <unit> <Func> <dir>` scores
 - `andi a1,a1,1` in place on a parameter -> copy it to a `u16`/`u8` local. Read at an offset the struct lacks -> a
   pad array is the wrong length: check the layout against the asm before trusting a parked body.
 - `gte_*` compiles to `jal` -> include `psyq/inline_c.h`. `psyq/stdlib.h` does not compile; use `psyq/rand.h`.
+- A whole unit landing a few instructions off, its matches held together by odd constructs -> wrong compiler hiding
+  behind steered matches (battle misc10/11/13/19 were 2.6.3): screen both and rewrite plainly.
+- Width conflict between caller and callee, or a different argument count -> the caller had no prototype in scope.
+  A wrong callee prototype can also be why a `volatile` seemed needed.
+- `lui tN,%hi(X); addiu a0,tN,%lo(X)` on a scratchpad symbol -> a base-pointer local set to `0x1F800000` plus member
+  offsets, rebuilt by reload (not another compiler).
 - Not C? A saved register stored beyond the frame, `$t8/$t9` used with lower temporaries free -> leave the stub.
 
 ### GTE
@@ -59,7 +65,13 @@ Screen spellings in bulk: `tools/scripts/variants.py <unit> <Func> <dir>` scores
 - Retail builds a `p+1` induction variable -> `default: continue;` in the switch and one `p++` after it.
 - `&elem` and `&elem->member` share (or do not share) a register -> swap indexed `p[i]` and walking `p++`.
 - Constant 1 hoisted out of the loop -> `1 << slot` written inline in both call arguments, not a local.
-- Back-branch delay slot left empty -> the function returns `s32` and never uses it.
+- Back-branch delay slot left empty -> the function returns `s32` and never uses it: an `int` function that returns
+  no value keeps `v0` live.
+- A flattened state machine -> a real `while (active)` loop. A `goto` ladder of range tests -> `switch` with a
+  `default`. A block out of line after the loop -> `if (c) { ...; break; }` inside it.
+- A constant stays in the loop where yours is hoisted -> loop.c has a budget: each moved constant doubles the cost;
+  a literal compared in the loop counts, a local set before it does not. `arr[arg + i]`, not a second counter.
+- Flat word table -> `T[i * 8 + k]` on a bare `s16[]`/`s32[]`.
 
 ### Stores, reloads and aliasing
 - Retail reloads or will not hoist a global -> a struct member or array element (`g_Walkmesh.triCount`, `p = g_X; p[0]`
@@ -72,6 +84,9 @@ Screen spellings in bulk: `tools/scripts/variants.py <unit> <Func> <dir>` scores
   the global. Several switch arms storing derived values -> repeat the whole expression (a macro), no shared local.
 - A block of stores right but permuted -> source statement order is store order; try plain struct-offset order.
 - Late `li`/`sw`, or a store in a `jal` delay slot -> write `result = -1;` (or set the flag) AFTER the call.
+- Under `-G8`, an extern scalar is folded at each use; declared `[]` its address stays in a register.
+- Identical tails left unmerged in retail -> the code was written out in each arm: a `goto` to a shared tail compiles
+  differently, and cross-jumping merges only the last block.
 - Wrong load order -> read operands in the initialiser: `s16 x = p->rot[0] + *pScript++;`.
 - `i * 0x20` shift must precede `expr` -> `y = i * 0x20 + (v = expr);`.
 
@@ -80,6 +95,9 @@ Screen spellings in bulk: `tools/scripts/variants.py <unit> <Func> <dir>` scores
   index), or shared across switch cases; conversely split one that retail keeps in two registers.
 - Allocation off with the right shape -> the declared type (`s16`/`u16`/`s32`) and declaration order.
 - Last `sltu` lands in `$v0` -> `if (a && b && c) return 1; return 0;`, not `return a && b && c;`.
+- A flag that needs priority -> assign it at the end of each if/else or switch arm (cross-jumping merges the copies);
+  group assignments sharing a constant.
+- An exact allocator tie breaks by declaration order.
 - Switch arms that must cross-jump -> an early `return 1;` rather than `else return 1;`.
 - Compare tree rooted differently -> an empty `case 0: break;`.
 
@@ -87,6 +105,17 @@ Screen spellings in bulk: `tools/scripts/variants.py <unit> <Func> <dir>` scores
 - Frame too small or spill offsets off by 8 -> an unused local (`VECTOR x[3];`, `SVECTOR`, an oversized array);
   arrays take the lowest slots in declaration order.
 - A block-local whose slot retail does not reuse -> a smaller type (`s16 axis[3]`, not `SVECTOR`).
+- An unused 8-byte slot above the spills -> a stale combine pseudo (`[slot*2]`/`[slot*2+1]`, a `0 < n` pretest, an
+  `s16` loaded and used later).
+
+### Source shapes
+- Macros: `addPrim`/`setXY4`/`setRECT`, and Psy-Q `setVector`/`copyVector`/`addVector` (comma expressions).
+- `__builtin_abs` and `if (x < 0) x = -x;` differ: the latter splits the block.
+- Plain beats clever: nested `for` loops with everything inline, a pointer local per block, the copy or "last drawn"
+  assignment after the calls, the same call repeated in each arm, `(cond) * value`, `idx++;` then `rows[idx - 1]`,
+  `(s16)x` compared from an `s32`, `return -1` instead of a shared tail, an argument reused as a temporary.
+- The sprite's actor slot is one packed 4-bit bitfield across 0xA8/0xAC (`u32 slot : 4 __attribute__((packed))`);
+  `g_BattleStateWork` is one struct: use its members, not base-pointer locals.
 
 ## register choice / allocator tie
 
@@ -4329,24 +4358,8 @@ try: preset psyq overlay
   ROUND 728, ANOTHER CHEAP CAUSE OF THE SAME MESSAGE: the base does not parse when the unit declares a global as an INCOMPLETE EXTERN ARRAY (`extern u_char g_ArchiveCdMode[];`) and the body indexes it (`g_ArchiveCdMode[0] & 8`) - pycparser answers 'conversion to non-scalar type requested' at that line, so `permute.sh --minutes 0` is the 30-second test and such a park is hand-only unless the array is given a bound for the run (slus_006.64/system/libarchive func_80028F30, XenoLibrary = gcc-2.6.0, a 331-insn park at retail's exact 1324 bytes). Two results from that body worth knowing: an empty `do { } while (0);` between two straight-line statements is BYTE-IDENTICAL (read n-a-barrier-does-nothing-in-a-unit-built-without-the-scheduler - this unit enables no `-fschedule-insns*`), and a fresh `s32 nIndex` local for a value retail keeps in `$v0` while the C reuses the function's callee-saved loop counter measures 90.61 with 88 differing lines against 90.67 with 84, i.e. the same near-miss round 617 recorded.
 - id: o-permuter-asserts-on-an-unfolded-pc16-branch | keywords: permuter, pycparser, cdk, tooling, switch, jtbl, branch, base
   **THE PERMUTER CANNOT RUN AT ALL ON A BODY WHOSE OBJECT KEEPS A `R_MIPS_PC16` BRANCH RELOCATION (a `switch` whose table the unit owns, or a `/tmpCCExxx.o`-style local label): `scorer._objdump` -> `process_mips_reloc` asserts `unknown relocation type '\t40: R_MIPS_PC16  .L8007C8A4'` and permute.sh prints "the base did not compile or parse" (round 672, world_map/main/misc5_b func_8007C7D8, XenoWorldMapDiv = gcc-2.7.2-psx, a 293-insn park at retail's exact 1172 bytes whose residuals are one store pair's placement, one `lh`/`lhu` narrowing and one hoisted load). The message is NOT about GTE or inline asm - the assertion is in the permuter's own fold of the aliased `permute.py fold()`, and it fires before the base is ever parsed, so `--minutes 0` confirms it in 30 s. Judge the two switch-bearing units' parks as hand-only work and do not brief them for a permuter run.
-- id: o-untied-hi-lo-split-is | keywords: preset, compiler, cc1, la, lui, addiu, symbol, split
-  **AN UNTIED SYMBOL ADDRESS (`lui $tN,%hi(sym)` THEN `addiu $aN,$tN,%lo(sym)`) IS A COMPILER-VERSION SIGNATURE, NOT A SOURCE SHAPE: gcc-2.7.2-psx and gcc-2.6.0-psx emit ONE `la $4,sym`, which maspsx leaves alone and GNU as expands TIED (`lui $4,%hi` / `addiu $4,$4,%lo`), while gcc-2.7.2-cdk-psx emits the split** (round 408, world_map/main/misc14 func_80095CD4, parked 99.93% at retail's exact 676 bytes / 169 insns, the only residual being that pair). `cc1_probe.sh <unit> <snippet.c> [--gcc gcc-2.7.2-cdk-psx]` settles it in 10 s: for a bare extern address, `&extern.field` (symbol plus offset), an unbounded array extern, `(SVec*)(u8Ptr + 0x60)` and a store-then-take spelling, 2.7.2 and 2.6.0 print `la $4,g_X` and cdk prints `lui $2,%hi(g_X) # high` / `addiu $4,$2,%lo(g_X) # low` (PROBE line: `high=$2 low=$4`). So do not spend a lane on spellings for this residual: check which compiler can emit it at all, then score that compiler on the WHOLE body before believing the unit's preset is wrong - here cdk gives 89.1% at 644 bytes (32 SHORT) because its cc1 also splits other addresses and enables -fschedule-insns/-insns2, and -fno-schedule-insns/-insns2 gives 67.8% at 676, so the body is a mixed-TU artifact: one function whose TU was built with the splitting cc1 inside a unit whose other ten matched functions drop to 75-97 under cdk. Report it and park; a preset switch or a unit split cannot buy it.
-  Round 421 re-measured the one shape `tools/scripts/probe_example.c` documents as SPLITTING
-  (`ProbeStoreFirst`: store through the extern in the same block, then take its address) on
-  this unit's own cc1 and it prints one `la $4,g_Probe` too - so under 2.7.2 px the split is
-  unreachable in every context, not just the bare-address one, and a body parked on it has no
-  source left to try. The same lane measured the sibling question: making the ONE symbol-spelled
-  store in that function literal (to match the other two stores' bare-constant spelling, which
-  would drop its relocation) lets cc1 hoist the address into a callee-saved register and costs
-  2.4 points (97.50% at the same 676 bytes), so a mixed spelling inside one function can be
-  load-bearing for the frame's register set even when the alternative looks more uniform.
-  Round 563 rules the ASSEMBLER out as the other half of that question: `tools/maspsx/aspsx/test_la.py`
-  records ASPSX 1.07 / 2.08 / 2.21 / 2.34 / 2.56 / 2.67 / 2.77 / 2.79 all expanding `la $4,sym` TIED
-  (`lui $a0,0x0` / `addiu $a0,$a0,0x0`) and only 2.81+ turning it into one `addiu $a0,$gp,0x0`, so no
-  aspsx version produces the untied pair either - it has to be cc1's RTL, which is why the cdk screen
-  is the only test that matters. The same lane re-measured the park at 99.93% / 676 bytes / 169 insns
-  with cdk at 89.1 (-O2) and 58.61 (-O3), i.e. the recorded cdk score was not stale, so no fourth
-  permuter run is worth making: base=20 best=20 three times is the settled result.
+- id: o-untied-hi-lo-split-is | keywords: scratchpad, base-pointer, reload, lui, addiu, symbol, split
+  **AN UNTIED ADDRESS ON A SCRATCHPAD SYMBOL (`lui $tN,%hi(D_1F800060)` THEN `addiu $a0,$tN,%lo(D_1F800060)`) IS A BASE-POINTER LOCAL, NOT ANOTHER COMPILER**: the source set a local to `0x1F800000` (`T* pScratch = (T*)0x1F800000;`) and passed or used member offsets of it (`&pScratch->pos`); reload rebuilds the address from the constant as a `lui` into one register and an `addiu` into another, and splat names the pair after a symbol. An earlier reading here (round 408, world_map/main/misc14 func_80095CD4) concluded that only gcc-2.7.2-cdk emits the split and that no source reaches it under 2.7.2: that was wrong, having probed only symbol spellings. For an untied pair on an ordinary (non-scratchpad) symbol, `cc1_probe.sh` still shows 2.7.2 and 2.6.0 printing one `la`, which GNU as expands tied.
 - id: o-unit-whose-bodies-want | keywords: preset, psyq, typedef
   **A unit whose bodies want 2.6.0 can be SPLIT around a single 2.7.2 holdout** (round 314, `menu/misc7`): `tools/scripts/split_unit.py <unit> --to <fn> --preset Default` writes the N runs, the config ranges and the gears keys, then the head+tail go into the 2.6.0 preset and the holdout's run gets a per-file key on Default. The split itself must be byte-identical (`make check`) before any preset or C change. Two hand fixes are normally needed: `shared_decls` copies typedefs a chunk already carries (delete the prepended copy) and a typedef defined just before the following run is left out of that run (add it).
 - id: o-psy-q-sdk-functions | keywords: preset, psyq
