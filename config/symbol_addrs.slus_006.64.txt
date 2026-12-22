@@ -1800,3 +1800,5 @@ g_pJoyDataRegister = 0x80056418;
 g_BattleWordTable = 0x8005A3A0;
 g_MenuBattleWordTableShadow = 0x8006F958;
 D_80056978 = 0x80056978;
+g_BattleStateWork = 0x800C3EB0; // battle overlay state read by func_8001FBE4
+g_BattleActorList = 0x800D363C; // battle overlay list read by func_8001FBE4

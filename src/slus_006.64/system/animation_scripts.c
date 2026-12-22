@@ -1,5 +1,11 @@
 #include "common.h"
 #include "field/actor.h"
+#include "system/animation.h"
+#include "system/memory.h"
+#include "system/model.h"
+#include "system/temp_stack.h"
+#include "battle/state.h"
+#include "battle/sprite.h"
 
 /*
 Matches on GCC 2.7.2-970404, ASPSX 2.67
@@ -14,7 +20,1051 @@ void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pIndex) {
     return &pSpriteData->field_0x88[index & 0x7F];
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_8001FBE4);
+// The 16-bit displacement a script instruction carries, signed from its second byte (the
+// original spells the sign extension both ways).
+#define SCRIPT_S16_AT(p) ((s32)((p)[0] | (s16)((p)[1] << 8)))
+#define SCRIPT_WORD_AT(p) ((p)[0] | (s8)(p)[1] << 8)
+// The 24-bit one, signed from its third byte.
+#define SCRIPT_S24_AT(p) (((s8)(p)[2] << 16) + ((p)[1] << 8) + (p)[0])
+
+#define SPRITE_BITS(pSprite) ((SpriteBitsView*)(pSprite))
+#define SCRIPT_BITS(pSprite) ((AnimScriptBits*)(pSprite))
+
+// What SpriteBitsView leaves whole and the script opcodes read finer.
+typedef struct {
+    /* 0x00 */ u8 unk0[0x40];
+    /* 0x40 */ u32 unk40_0 : 1;
+    /* 0x40 */ u32 unk40_1 : 1;
+    /* 0x40 */ u32 unk40_2 : 11;
+    /* 0x40 */ u32 animType : 4;
+    /* 0x40 */ u32 unk40_17 : 15;
+    /* 0x44 */ u8 unk44[0x68];
+    /* 0xAC */ u32 slotHigh : 2;
+    /* 0xAC */ u32 mirrored : 1;
+    /* 0xAC */ u32 unkAC_3 : 4;
+    /* 0xAC */ u32 speed : 12; // 8.8 multiplier of every wait the script asks for
+    /* 0xAC */ u32 unkAC_19 : 13;
+} AnimScriptBits; // Size: 0xB0
+
+// SpriteDataI1 of a sprite of type 2: a model, whose colour follows its pointers.
+typedef struct {
+    /* 0x00 */ SVEC rotation;
+    /* 0x06 */ SVEC scale;
+    /* 0x0C */ MATRIX transformMatrix;
+    /* 0x2C */ void* pPacket;
+    /* 0x30 */ void* pPacketCopy;
+    /* 0x34 */ ModelPart* pModelPart;
+    /* 0x38 */ s16 red;
+    /* 0x3A */ s16 green;
+    /* 0x3C */ s16 blue;
+} SpriteModelBase;
+
+// SpriteDataI1.offsetX/offsetY as the pair a frame change copies.
+typedef struct {
+    /* 0x0 */ u8 x;
+    /* 0x1 */ u8 y;
+} SpriteOffset;
+
+// A sound-effect bank: the sound opcodes put its id in the high half of the sound number.
+typedef struct {
+    /* 0x00 */ u8 unk0[0x14];
+    /* 0x14 */ u16 bankId;
+} BattleSoundBank;
+
+extern s32 g_AnimScriptExtraTicks;
+extern s32 g_WorkListCurTimer;
+extern BattleSoundBank* g_BattleSoundBankMain;
+extern MATRIX g_GfxBaseMatrix;
+extern SpriteData* D_800C3E1C;
+extern SpriteData* g_BattleActorList[];
+extern IVEC3 g_BattleAnimPositionGroupA;
+extern IVEC3 g_BattleAnimPositionGroupB;
+extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
+void* D_800592E4;
+s16 D_800592E8;
+s16 D_800592EA;
+
+extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
+extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
+extern void SpriteSetSVec(SVEC* pVector, s16 x, s16 y, s16 z);
+extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
+extern void func_800223B0(SpriteData* pSpriteData, s16 angle);
+extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
+extern void func_800B2AEC(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
+
+// The sprite's position in whole units.
+#define SET_VEC_TO_SPRITE(pVec, pSprite)         \
+    (pVec)->vx = (pSprite)->position.x >> 16;    \
+    (pVec)->vy = (pSprite)->position.y >> 16;    \
+    (pVec)->vz = (pSprite)->position.z >> 16
+
+// Run one opcode of a sprite's animation script: every opcode that neither moves the script
+// pointer nor waits. The interpreters (SpriteAnimScriptRun, battle's func_800C11CC) handle those
+// and pass the rest on, with pArgs at the instruction's operands.
+void func_8001FBE4(SpriteData* pSpriteData, u8 code, u8* pArgs) {
+    SVECTOR vec;
+    VECTOR out;
+    SVECTOR rotation;
+    MATRIX mtx;
+    DVECTOR self;
+    DVECTOR target;
+    long flag;
+    SpriteData* pOther;
+
+    switch (code) {
+    case 0x8D: {
+        SpriteAnimPackage* pPackage;
+
+        pPackage = pSpriteData->pVramData;
+        ModelPacketSetBaseTexPage(pPackage->tex.x, pPackage->tex.y);
+        break;
+    }
+    case 0xC6:
+        if (SPRITE_BITS(pSpriteData)->unkA8_0 == 1) {
+            ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = pArgs[0];
+        }
+        break;
+    case 0xC9:
+        if (SPRITE_BITS(pSpriteData)->unkA8_0 == 1) {
+            s32 value;
+
+            value = SCRIPT_S16_AT(pArgs);
+            ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = value;
+        }
+        break;
+    case 0xC5: {
+        s32 i;
+
+        i = pArgs[0];
+        i /= g_AnimScriptExtraTicks + 1;
+        while (--i != -1) {
+            SpriteApplyMovementStep(pSpriteData);
+        }
+        break;
+    }
+    case 0xB9: {
+        BattleSoundBank* pBank;
+
+        pBank = (BattleSoundBank*)pSpriteData->field_0x50;
+        if (pBank != NULL) {
+            SoundPlaySoundEffectOnFreePair(pArgs[0] | (pBank->bankId << 16));
+        }
+        break;
+    }
+    case 0xB0:
+        if (g_BattleSoundBankMain != NULL) {
+            SoundPlaySoundEffectOnFreePair(pArgs[0] | (g_BattleSoundBankMain->bankId << 16));
+        }
+        break;
+    case 0xCC:
+        pSpriteData->field_0x88 = (u8*)pSpriteData->pSpriteBytecode + ((s16)(pArgs[1] << 8) | pArgs[0]);
+        break;
+    case 0x8C: {
+        s32 angle;
+
+        pOther = pSpriteData->pTargetEntitySprite;
+        self.vx = pSpriteData->position.x >> 16;
+        self.vy = pSpriteData->position.z >> 16;
+        target.vx = pOther->position.x >> 16;
+        target.vy = pOther->position.z >> 16;
+        angle = SpriteComputeAngleFromPoints(target, self);
+        SpriteSetDirection(pSpriteData, angle);
+        func_800223B0(pSpriteData, angle);
+        break;
+    }
+    case 0x94:
+        pOther = pSpriteData->field_0x70;
+        if (SPRITE_BITS(pSpriteData)->type == 2) {
+            pSpriteData->pBase->rotation.y = pOther->direction;
+            pSpriteData->field_0x3C_6 = 1;
+        }
+        break;
+    case 0xA7: {
+        s32 frames;
+
+        if (pArgs[0] & 0x80) {
+            frames = (pArgs[0] & 0x7F) + 1;
+            g_WorkListCurTimer = frames;
+        } else {
+            frames = pArgs[0] + 1;
+            frames = frames * SCRIPT_BITS(pSpriteData)->speed / 256;
+            if (frames == 0) {
+                frames = 1;
+            }
+            pSpriteData->animScriptWaitTimer += frames;
+        }
+        break;
+    }
+    case 0xFC: {
+        u8* pStack;
+        SpriteAnimPackage* pPackage;
+        s32 x;
+        s32 y;
+
+        pStack = HeapAlloc(0x2000, 0);
+        SetTempStack(pStack + 0x1F00);
+        D_800592E4 = (void*)(SCRIPT_S24_AT(pArgs) + (s32)pArgs);
+        pPackage = pSpriteData->pVramData;
+        x = pPackage->tex.x;
+        y = pPackage->tex.y;
+        D_800592E8 = x;
+        D_800592EA = y;
+        func_8001FB30();
+        ResetTempStack();
+        HeapFree(pStack);
+        break;
+    }
+    case 0xBF:
+        pSpriteData->field_0x36 = pArgs[0];
+        break;
+    case 0x96:
+        WorkListsRemoveEntriesForData(pSpriteData->field_0x6C);
+        break;
+    case 0xA2:
+        SPRITE_BITS(pSpriteData)->unk3C_8 = pArgs[0];
+        break;
+    case 0xCD:
+        if (pSpriteData->pBase != NULL) {
+            s32 value;
+            s32 angle;
+            s32 part;
+
+            value = SCRIPT_S16_AT(pArgs);
+            angle = (value & 0x1FF) << 3;
+            part = ((u16)value >> 9) & 7;
+            if ((((u16)value >> 12) & 1) == 0) {
+                if (part != 0) {
+                    if (pSpriteData->pBase->pDirTransforms != NULL) {
+                        (part + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationX += angle;
+                    }
+                } else {
+                    pSpriteData->pBase->rotation.x += angle;
+                    pSpriteData->field_0x3C_6 = 1;
+                }
+            } else {
+                if (part != 0) {
+                    if (pSpriteData->pBase->pDirTransforms != NULL) {
+                        (part + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationX = angle;
+                    }
+                } else {
+                    pSpriteData->pBase->rotation.x = angle;
+                    pSpriteData->field_0x3C_6 = 1;
+                }
+            }
+        }
+        break;
+    case 0xCE: {
+        s32 word;
+        u16 value;
+        s32 angle;
+        s32 part;
+
+        word = SCRIPT_S16_AT(pArgs);
+        value = word;
+        if (pSpriteData->pBase != NULL) {
+            angle = (value & 0x1FF) << 3;
+            part = ((u16)value >> 9) & 7;
+            if (SCRIPT_BITS(pSpriteData)->mirrored) {
+                angle = -angle;
+            }
+            if ((((u16)value >> 12) & 1) == 0) {
+                if (part != 0) {
+                    if (pSpriteData->pBase->pDirTransforms != NULL) {
+                        (part + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationY += angle;
+                    }
+                } else {
+                    pSpriteData->pBase->rotation.y += angle;
+                    pSpriteData->field_0x3C_6 = 1;
+                }
+            } else {
+                if (part != 0) {
+                    if (pSpriteData->pBase->pDirTransforms != NULL) {
+                        (part + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationY = angle;
+                    }
+                } else {
+                    pSpriteData->pBase->rotation.y = angle;
+                    pSpriteData->field_0x3C_6 = 1;
+                }
+            }
+        }
+        break;
+    }
+    case 0xCF: {
+        s32 word;
+        u16 value;
+        s32 angle;
+        s32 part;
+
+        word = SCRIPT_S16_AT(pArgs);
+        value = word;
+        if (pSpriteData->pBase != NULL) {
+            angle = (value & 0x1FF) << 3;
+            part = ((u16)value >> 9) & 7;
+            if (SCRIPT_BITS(pSpriteData)->mirrored) {
+                angle = -angle;
+            }
+            if ((((u16)value >> 12) & 1) == 0) {
+                if (part != 0) {
+                    if (pSpriteData->pBase->pDirTransforms != NULL) {
+                        (part + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ += angle;
+                    }
+                } else {
+                    pSpriteData->pBase->rotation.z += angle;
+                    pSpriteData->field_0x3C_6 = 1;
+                }
+            } else {
+                if (part != 0) {
+                    if (pSpriteData->pBase->pDirTransforms != NULL) {
+                        (part + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = angle;
+                    }
+                } else {
+                    pSpriteData->pBase->rotation.z = angle;
+                    pSpriteData->field_0x3C_6 = 1;
+                }
+            }
+        }
+        break;
+    }
+    case 0xC0: {
+        s32 radius;
+        s32 angle;
+
+        radius = rand() & 0xFF;
+        radius *= pArgs[0];
+        radius >>= 8;
+        radius = radius * pSpriteData->scale / 4096;
+        angle = rand();
+        pSpriteData->position.x += SpriteScaleValue(pSpriteData, rsin(angle)) * radius << 4;
+        pSpriteData->position.z -= SpriteScaleValue(pSpriteData, rcos(angle)) * radius << 4;
+        break;
+    }
+    case 0xC1: {
+        s32 radius;
+        s32 angleX;
+
+        radius = rand() & 0xFF;
+        radius *= pArgs[0];
+        radius >>= 8;
+        radius = radius * pSpriteData->scale / 4096;
+        SpriteSetSVec(&vec, SpriteScaleValue(pSpriteData, radius), 0, 0);
+        angleX = (s16)rand();
+        SpriteSetSVec(&rotation, angleX, rand(), 0);
+        SpriteSetIVec3(&out, pSpriteData->position.x >> 16, pSpriteData->position.y >> 16,
+                       pSpriteData->position.z >> 16);
+        TransMatrix(&mtx, &out);
+        SetTransMatrix(&mtx);
+        RotMatrix(&rotation, &mtx);
+        SetRotMatrix(&mtx);
+        RotTransSV(&vec, &vec, &flag);
+        pSpriteData->position.x = vec.vx << 16;
+        pSpriteData->position.y = vec.vy << 16;
+        pSpriteData->position.z = vec.vz << 16;
+        break;
+    }
+    case 0xBC: {
+        u8 mode;
+        u8 isRelative;
+        s32 part;
+
+        mode = pArgs[0];
+        if (mode & 0x80) {
+            isRelative = SPRITE_BITS(pSpriteData)->unk3C_24;
+            part = mode & 0x3F;
+            switch (part) {
+            case 0x26:
+                vec.vx = g_BattleStateWork.slots[SPRITE_SLOT(pSpriteData)].x;
+                vec.vz = g_BattleStateWork.slots[SPRITE_SLOT(pSpriteData)].z;
+                vec.vy = 0;
+                break;
+            case 0x24:
+                ((WorkListEntry*)pSpriteData->field_0x6C)->unk14_2 = 1;
+                goto ownPosition;
+            case 0x25:
+                ((WorkListEntry*)pSpriteData->field_0x6C)->unk14_2 = 0;
+                goto ownPosition;
+            case 0x17:
+                ReadGeomOffset(&out.vx, &out.vy);
+                vec.vx = (0xA0 - out.vx) * 2;
+                vec.vy = (0x70 - out.vy) * 2;
+                vec.vz = pSpriteData->position.z >> 16;
+                isRelative = 0;
+                break;
+            case 0x18:
+            ownPosition:
+                isRelative = 0;
+                SET_VEC_TO_SPRITE(&vec, pSpriteData);
+                break;
+            case 0x16:
+                pOther = pSpriteData->field_0x70;
+                isRelative = 0;
+                SET_VEC_TO_SPRITE(&vec, pOther);
+                break;
+            case 0x20:
+                pOther = D_800C3E1C;
+                goto offsetBy36;
+            case 0x21:
+                pOther = D_800C3E1C;
+                goto offsetByMiddle;
+            case 0x22:
+                pOther = D_800C3E1C;
+                goto offsetBy38;
+            case 0x23:
+                pOther = D_800C3E1C;
+                goto offsetByHalf38;
+            case 0x12:
+                pOther = pSpriteData->pTargetEntitySprite;
+            offsetBy36:
+                SET_VEC_TO_SPRITE(&vec, pOther);
+                vec.vy -= pOther->field_0x36;
+                break;
+            case 0x13:
+                pOther = pSpriteData->pTargetEntitySprite;
+            offsetByMiddle:
+                SET_VEC_TO_SPRITE(&vec, pOther);
+                vec.vy -= (u16)pOther->field_0x36 - ((u16)pOther->field_0x36 - (u16)pOther->field_0x38) / 2;
+                break;
+            case 0x14:
+                pOther = pSpriteData->pTargetEntitySprite;
+            offsetBy38:
+                SET_VEC_TO_SPRITE(&vec, pOther);
+                vec.vy -= pOther->field_0x38;
+                break;
+            case 0x15:
+                pOther = pSpriteData->pTargetEntitySprite;
+            offsetByHalf38:
+                SET_VEC_TO_SPRITE(&vec, pOther);
+                vec.vy -= pOther->field_0x38 - (u16)pOther->field_0x38 / 2;
+                break;
+            case 0x06:
+                vec.vx = g_BattleAnimPositionGroupA.x >> 16;
+                vec.vy = g_BattleAnimPositionGroupA.y >> 16;
+                vec.vz = g_BattleAnimPositionGroupA.z >> 16;
+                break;
+            case 0x07:
+                vec.vx = g_BattleAnimPositionGroupB.x >> 16;
+                vec.vy = g_BattleAnimPositionGroupB.y >> 16;
+                vec.vz = g_BattleAnimPositionGroupB.z >> 16;
+                break;
+            case 0x01:
+                pOther = D_800C3E1C;
+                goto spritePosition;
+            case 0x09:
+                part = 0xB;
+                goto targetPart;
+            case 0x08:
+                part = 0xC;
+                goto targetPart;
+            case 0x0A:
+                part = 0xD;
+                goto targetPart;
+            case 0x0B:
+            case 0x0C:
+            case 0x0D:
+            case 0x0E:
+            case 0x0F:
+            case 0x10:
+            case 0x11:
+                pOther = pSpriteData->field_0x70;
+                if (pOther == NULL) {
+                    break;
+                }
+                goto spritePart;
+            targetPart:
+                pOther = pSpriteData->pTargetEntitySprite;
+            spritePart:
+                if (pOther->pBase != NULL && SPRITE_BITS(pOther)->type == 1) {
+                    s32 x;
+                    s32 y;
+
+                    if (pOther->pBase->pDirTransforms != NULL) {
+                        s32 index;
+
+                        index = part - 0xA;
+                        x = (s8)(index + pOther->pBase->pDirTransforms->dirTransforms)->translationX;
+                        y = (s8)(index + pOther->pBase->pDirTransforms->dirTransforms)->translationY;
+                    } else {
+                        x = 0;
+                        y = 0;
+                    }
+                    if (SCRIPT_BITS(pOther)->mirrored) {
+                        x = -x;
+                    }
+                    x = x * pOther->scale / 4096;
+                    y = y * pOther->scale / 4096;
+                    SpriteSetSVec(&vec, x + (pOther->position.x >> 16), y + (pOther->position.y >> 16),
+                                  pOther->position.z >> 16);
+                }
+                break;
+            case 0x19:
+            case 0x1A:
+            case 0x1B:
+            case 0x1C:
+            case 0x1D:
+            case 0x1E:
+            case 0x1F:
+                pOther = D_800C3E1C;
+                part -= 0xE;
+                goto spritePart;
+            case 0x00:
+                pOther = pSpriteData->pTargetEntitySprite;
+            spritePosition:
+                SET_VEC_TO_SPRITE(&vec, pOther);
+                break;
+            case 0x02: {
+                s32 count;
+
+                SpriteSetIVec3(&out, 0, 0, 0);
+                for (count = 0; (pOther = g_BattleActorList[count]) != NULL; count++) {
+                    out.vx += pOther->position.x;
+                    out.vy += pOther->position.y;
+                    out.vz += pOther->position.z;
+                }
+                out.vx /= count;
+                out.vy /= count;
+                out.vz /= count;
+                vec.vx = out.vx >> 16;
+                vec.vy = out.vy >> 16;
+                vec.vz = out.vz >> 16;
+                break;
+            }
+            case 0x03:
+                pOther = D_800C3E1C;
+                out.vx = pOther->position.x;
+                out.vy = pOther->position.y;
+                out.vz = pOther->position.z;
+                out.vx += pSpriteData->position.x;
+                out.vy += pSpriteData->position.y;
+                out.vz += pSpriteData->position.z;
+                out.vx /= 2;
+                out.vy /= 2;
+                out.vz /= 2;
+                vec.vx = out.vx >> 16;
+                vec.vy = out.vy >> 16;
+                vec.vz = out.vz >> 16;
+                break;
+            case 0x04: {
+                s32 count;
+
+                SpriteSetIVec3(&out, 0, 0, 0);
+                for (count = 0; (pOther = g_BattleActorList[count]) != NULL; count++) {
+                    out.vx += pOther->position.x;
+                    out.vy += pOther->position.y;
+                    out.vz += pOther->position.z;
+                }
+                count++;
+                out.vx += pSpriteData->position.x;
+                out.vy += pSpriteData->position.y;
+                out.vz += pSpriteData->position.z;
+                out.vx /= count;
+                out.vy /= count;
+                out.vz /= count;
+                vec.vx = out.vx >> 16;
+                vec.vy = out.vy >> 16;
+                vec.vz = out.vz >> 16;
+                break;
+            }
+            case 0x05: {
+                s32 count; // never set: the original divides by whatever the register holds
+
+                SpriteSetIVec3(&out, 0, 0, 0);
+                out.vx /= count;
+                out.vy /= count;
+                out.vz /= count;
+                vec.vx = out.vx >> 16;
+                vec.vy = out.vy >> 16;
+                vec.vz = out.vz >> 16;
+                break;
+            }
+            }
+            if (isRelative) {
+                ApplyMatrixSV(&g_GfxBaseMatrix, &vec, &vec);
+                vec.vx += g_GfxBaseMatrix.t[0];
+                vec.vy += g_GfxBaseMatrix.t[1];
+                vec.vz += g_GfxBaseMatrix.t[2];
+            }
+            if (mode & 0x40) {
+                pSpriteData->field_0xA0 = vec.vx;
+                pSpriteData->field_0xA2 = vec.vy;
+                pSpriteData->field_0xA4 = vec.vz;
+            } else {
+                pSpriteData->position.x = vec.vx << 16;
+                pSpriteData->position.y = vec.vy << 16;
+                pSpriteData->position.z = vec.vz << 16;
+            }
+        } else {
+            pOther = pSpriteData->field_0x70;
+            if (pOther != NULL && pOther->pBase != NULL && SPRITE_BITS(pOther)->type == 1) {
+                s32 x;
+                s32 y;
+
+                if (pOther->pBase->pDirTransforms != NULL) {
+                    y = (s8)(mode + pOther->pBase->pDirTransforms->dirTransforms)->translationY;
+                    x = (s8)(mode + pOther->pBase->pDirTransforms->dirTransforms)->translationX;
+                } else {
+                    x = 0;
+                    y = 0;
+                }
+                if (SPRITE_BITS(pOther)->flipX) {
+                    x = -x;
+                }
+                y = (y * pOther->scale / 4096) << 16;
+                x = (x * pOther->scale / 4096) << 16;
+                pSpriteData->position.z = pOther->position.z;
+                pSpriteData->position.x = pOther->position.x + x;
+                pSpriteData->position.y = pOther->position.y + y;
+            }
+        }
+        break;
+    }
+    case 0xD1: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar *= *(u8*)AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1);
+        break;
+    }
+    case 0xD2:
+    case 0xD5: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar /= *(u8*)AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1);
+        break;
+    }
+    case 0xE5: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar = ((rand() & 0xFF) * pArgs[1]) >> 8;
+        break;
+    }
+    case 0xD6: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar += pArgs[1];
+        break;
+    }
+    case 0xD7: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar *= (s8)pArgs[1];
+        break;
+    }
+    case 0xD8: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar /= (s8)pArgs[1];
+        break;
+    }
+    case 0xD9: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar <<= (s8)pArgs[1];
+        break;
+    }
+    case 0xDA: {
+        s8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar >>= (s8)pArgs[1];
+        break;
+    }
+    case 0xDB: {
+        u8* pVar;
+        s32 value;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        value = (pVar[1] << 8 | pVar[0]) << (s8)pArgs[1];
+        pVar[0] = value;
+        pVar[1] = value >> 8;
+        break;
+    }
+    case 0xDC: {
+        u8* pVar;
+        s32 value;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        value = (pVar[1] << 8 | pVar[0]) >> (s8)pArgs[1];
+        pVar[0] = value;
+        pVar[1] = value >> 8;
+        break;
+    }
+    case 0xD0:
+    case 0xD3:
+    case 0xDD:
+    case 0xDE: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar += *(u8*)AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1);
+        break;
+    }
+    case 0xA4:
+        SpritePlayAnimation(pSpriteData->pTargetEntitySprite, (s8)pArgs[0]);
+        break;
+    case 0xDF: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        *pVar = pArgs[1];
+        break;
+    }
+    case 0xE6: {
+        u8* pVar;
+
+        pVar = AnimScriptResolveVariablePointer(pSpriteData, pArgs);
+        pVar[0] = pArgs[1];
+        pVar[1] = 0;
+        break;
+    }
+    case 0x91:
+        pSpriteData->prim &= 0xFE;
+        func_8001F6B0(pSpriteData);
+        break;
+    case 0x92:
+        pSpriteData->prim |= 1;
+        func_8001F6B0(pSpriteData);
+        break;
+    case 0xBB:
+        pSpriteData->field_0x30 += (s8)pArgs[0];
+        break;
+    case 0x93:
+        pOther = pSpriteData->field_0x70;
+        if (pOther != NULL && SPRITE_BITS(pSpriteData)->type != 0) {
+            if (!SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSpriteData->pVramData)->pFrames)) {
+                SPRITE_BITS(pSpriteData)->animType = 0xE;
+            }
+            if (pSpriteData->pBase != NULL && pOther->pBase->pDirTransforms != NULL) {
+                s32 i;
+
+                SpriteEnsureDirTransforms(pSpriteData);
+                for (i = 0; i != NUM_8DIR_MOVEMENT_DIRECTIONS; i++) {
+                    pSpriteData->pBase->pDirTransforms->dirTransforms[i] =
+                        pOther->pBase->pDirTransforms->dirTransforms[i];
+                }
+                *(SpriteOffset*)&pSpriteData->pBase->offsetX = *(SpriteOffset*)&pOther->pBase->offsetX;
+            }
+            SpriteAnimFrameListSetFrame(pSpriteData, (u16)pSpriteData->curSpriteFrame);
+        }
+        break;
+    case 0xBA:
+        SpriteSetDirectionAndRefreshFrames(pSpriteData, pArgs[0]);
+        break;
+    case 0xF1: {
+        SpriteModelBase* pModel;
+
+        pModel = (SpriteModelBase*)pSpriteData->pBase;
+        pSpriteData->red = pArgs[0];
+        pSpriteData->green = pArgs[1];
+        pSpriteData->blue = pArgs[2];
+        if (SPRITE_BITS(pSpriteData)->type == 2) {
+            pModel->red = pArgs[0];
+            pModel->green = pArgs[1];
+            pModel->blue = pArgs[2];
+        }
+        if (SPRITE_BITS(pSpriteData)->type == 1) {
+            func_8001F6B0(pSpriteData);
+        }
+        break;
+    }
+    case 0xF2: {
+        SpriteModelBase* pModel;
+
+        pModel = (SpriteModelBase*)pSpriteData->pBase;
+        pSpriteData->red = SpriteColorAddClamp(pSpriteData->red, (s8)pArgs[0]);
+        pSpriteData->green = SpriteColorAddClamp(pSpriteData->green, (s8)pArgs[1]);
+        pSpriteData->blue = SpriteColorAddClamp(pSpriteData->blue, (s8)pArgs[2]);
+        if (SPRITE_BITS(pSpriteData)->type == 2) {
+            pModel->red += (s8)pArgs[0];
+            pModel->green += (s8)pArgs[1];
+            pModel->blue += (s8)pArgs[2];
+        }
+        if (SPRITE_BITS(pSpriteData)->type == 1) {
+            func_8001F6B0(pSpriteData);
+        }
+        if (SCRIPT_BITS(pSpriteData)->animType == 0xF && pSpriteData->pBase->pDirTransforms != NULL &&
+            !SCRIPT_BITS(pSpriteData)->unk40_1) {
+            func_800B2AEC(((SpriteModelBase*)pSpriteData->pBase)->pModelPart, pSpriteData->pBase->pFramesData,
+                          pSpriteData->pBase->pCurRenderFramesData, pModel->red, pModel->green, pModel->blue);
+        }
+        break;
+    }
+    case 0x90:
+        if (pSpriteData->pCurAnimFile == pSpriteData->pDefaultAnimFile) {
+            SpriteSetAnimFile(pSpriteData, pSpriteData->pSpecialAnimFile);
+            SPRITE_BITS(pSpriteData)->unkB0_10 = 1;
+        } else {
+            SpriteSetAnimFile(pSpriteData, pSpriteData->pDefaultAnimFile);
+            SPRITE_BITS(pSpriteData)->unkB0_10 = 0;
+        }
+        break;
+    case 0xF5: {
+        ModelPart* pPart;
+        ModelPart* pModel;
+
+        HeapChangeCurrentUser(5, 0);
+        pModel = (ModelPart*)(SCRIPT_S24_AT(pArgs) + (s32)pArgs);
+        pPart = pModel;
+        ModelPartResolvePointers(pModel);
+        if (pSpriteData->pBase->pFramesData != NULL) {
+            HeapFree(pSpriteData->pBase->pFramesData);
+        }
+        ModelAllocatePackets(pPart, &pSpriteData->pBase->pFramesData, &pSpriteData->pBase->pCurRenderFramesData);
+        ModelInitializePacket(pPart, pSpriteData->pBase->pFramesData, 0);
+        memcpy(pSpriteData->pBase->pCurRenderFramesData, pSpriteData->pBase->pFramesData,
+               pPart->unk20[1].modelPacketSize);
+        pSpriteData->pBase->pDirTransforms = (SpriteDirectionTransforms*)pPart;
+        break;
+    }
+    case 0xF6: {
+        ModelPart* pPart;
+        ModelFileHeader* pModel;
+
+        HeapChangeCurrentUser(5, 0);
+        pModel = (ModelFileHeader*)(SCRIPT_S24_AT(pArgs) + (s32)pArgs);
+        ModelResolvePointers(pModel);
+        pPart = pModel->modelParts;
+        if (pSpriteData->pBase->pFramesData != NULL) {
+            HeapFree(pSpriteData->pBase->pFramesData);
+        }
+        ModelAllocatePackets(pPart, &pSpriteData->pBase->pFramesData, &pSpriteData->pBase->pCurRenderFramesData);
+        ModelInitializePacket(pPart, pSpriteData->pBase->pFramesData, 0);
+        memcpy(pSpriteData->pBase->pCurRenderFramesData, pSpriteData->pBase->pFramesData,
+               pPart->unk20[1].modelPacketSize);
+        pSpriteData->pBase->pDirTransforms = (SpriteDirectionTransforms*)pPart;
+        break;
+    }
+    case 0xF7: {
+        ModelPart* pPart;
+        ModelFileHeader* pModel;
+        WorkListEntry* pUnset; // never set: the original writes through whatever the register holds
+
+        pModel = (ModelFileHeader*)(SCRIPT_S24_AT(pArgs) + (s32)pArgs);
+        ModelResolvePointers(pModel);
+        pPart = pModel->modelParts;
+        if (pSpriteData->pBase->pFramesData != NULL) {
+            HeapFree(pSpriteData->pBase->pFramesData);
+        }
+        ModelAllocatePackets(pPart, &pSpriteData->pBase->pFramesData, &pSpriteData->pBase->pCurRenderFramesData);
+        ModelInitializePacket(pPart, pSpriteData->pBase->pFramesData, 0);
+        memcpy(pSpriteData->pBase->pCurRenderFramesData, pSpriteData->pBase->pFramesData,
+               pPart->unk20[1].modelPacketSize);
+        (*(s32**)((u8*)pUnset + 0x10))[1] = 0;
+        pSpriteData->pBase->pDirTransforms = (SpriteDirectionTransforms*)pPart;
+        break;
+    }
+    case 0xB5: {
+        s32 scale;
+
+        scale = pArgs[0];
+        if (SPRITE_BITS(pSpriteData)->type != 0) {
+            SpriteSetScale(pSpriteData, (s16)(scale << 8));
+        }
+        break;
+    }
+    case 0xE7: {
+        s32 delta;
+
+        delta = SCRIPT_S16_AT(pArgs) << 1;
+        SpriteSetScale(pSpriteData, pSpriteData->scale + (s16)delta);
+        break;
+    }
+    case 0xE9: {
+        s32 delta;
+
+        delta = SCRIPT_S16_AT(pArgs) << 1;
+        if (pSpriteData->pBase != NULL) {
+            pSpriteData->pBase->scale.x += delta;
+            pSpriteData->field_0x3C_6 = 1;
+        }
+        break;
+    }
+    case 0xEA: {
+        s32 delta;
+
+        delta = SCRIPT_S16_AT(pArgs) << 1;
+        if (pSpriteData->pBase != NULL) {
+            pSpriteData->pBase->scale.y += delta;
+            pSpriteData->field_0x3C_6 = 1;
+        }
+        break;
+    }
+    case 0xEB: {
+        s32 delta;
+
+        delta = SCRIPT_S16_AT(pArgs) << 1;
+        if (pSpriteData->pBase != NULL) {
+            pSpriteData->pBase->scale.z += delta;
+            pSpriteData->field_0x3C_6 = 1;
+        }
+        break;
+    }
+    case 0xBD: {
+        u8* pAnimations;
+
+        pAnimations = g_SpriteAnimPackageDirs5.pAnimations;
+        func_80023B84(pSpriteData, ((u16*)pAnimations)[pArgs[0] + 1] + (s32)pAnimations, pSpriteData->pVramData);
+        break;
+    }
+    case 0xE0:
+        func_80023B84(pSpriteData, pArgs + (((s8)pArgs[1] << 8) + pArgs[0]), pSpriteData->pVramData);
+        break;
+    case 0xAD:
+        SPRITE_BITS(pSpriteData)->unkA8_1 = pArgs[0];
+        break;
+    case 0xB4:
+        AnimScriptStackPushU8(pSpriteData, pArgs[0]);
+        break;
+    case 0xB8: {
+        s32 count;
+
+        count = (s8)pArgs[0];
+        pSpriteData->stackIndex -= count;
+        break;
+    }
+    case 0xB3:
+        SPRITE_BITS(pSpriteData)->unkA8_11 = (s8)pArgs[0];
+        break;
+    case 0xAE: {
+        s32 angle;
+
+        angle = (s8)pArgs[0] << 4;
+        if (SCRIPT_BITS(pSpriteData)->mirrored) {
+            angle = -angle;
+        }
+        if (pSpriteData->pBase != NULL) {
+            pSpriteData->pBase->rotation.z += angle;
+            pSpriteData->field_0x3C_6 = 1;
+        }
+        break;
+    }
+    case 0xB6:
+        if (pSpriteData->pBase != NULL) {
+            pSpriteData->pBase->rotation.x += (s8)pArgs[0] << 4;
+            pSpriteData->field_0x3C_6 = 1;
+        }
+        break;
+    case 0xB7:
+        if (pSpriteData->pBase != NULL) {
+            pSpriteData->pBase->rotation.y += (s8)pArgs[0] << 4;
+            pSpriteData->field_0x3C_6 = 1;
+        }
+        break;
+    case 0xAF: {
+        s32 angle;
+
+        angle = (s8)pArgs[0] << 4;
+        if (SCRIPT_BITS(pSpriteData)->mirrored) {
+            angle = -angle;
+        }
+        if (pSpriteData->pBase != NULL) {
+            pSpriteData->pBase->rotation.z = angle;
+            pSpriteData->field_0x3C_6 = 1;
+        }
+        break;
+    }
+    case 0xC4: {
+        s32 angle;
+
+        angle = (rand() & 0xFF) * pArgs[0] / 256;
+        angle -= pArgs[0] >> 1;
+        SpriteSetSVec(&vec, 0, 0, angle << 4);
+        RotMatrix(&vec, &mtx);
+        ApplyMatrixLV(&mtx, &pSpriteData->step, &out);
+        pSpriteData->step.x = out.vx;
+        pSpriteData->step.y = out.vy;
+        pSpriteData->step.z = out.vz;
+        break;
+    }
+    case 0xAC: {
+        s32 angle;
+
+        angle = (rand() & 0xFF) * pArgs[0] / 256;
+        angle -= pArgs[0] >> 1;
+        angle <<= 4;
+        SpriteSetDirection(pSpriteData, pSpriteData->direction + angle);
+        break;
+    }
+    case 0xA9: {
+        s32 offset;
+
+        offset = SpriteScaleValue(pSpriteData, (s8)pArgs[0] * pSpriteData->scale / 4096) << 16;
+        if (SCRIPT_BITS(pSpriteData)->mirrored) {
+            offset = -offset;
+        }
+        pSpriteData->position.x += offset;
+        break;
+    }
+    case 0xAA:
+        pSpriteData->position.y += SpriteScaleValue(pSpriteData, (s8)pArgs[0] * pSpriteData->scale / 4096) << 16;
+        break;
+    case 0xAB:
+        pSpriteData->position.z += SpriteScaleValue(pSpriteData, (s8)pArgs[0] * pSpriteData->scale / 4096) << 16;
+        break;
+    case 0xA8:
+        pSpriteData->direction += (s8)pArgs[0] << 4;
+        SpriteUpdateMoveStep(pSpriteData);
+        break;
+    case 0x8A:
+        pSpriteData->step.x = 0;
+        pSpriteData->step.z = 0;
+        pSpriteData->moveSpeed = 0;
+        break;
+    case 0xA3:
+        if (SPRITE_BITS(pSpriteData)->unkA8_0 == 1 && ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x4 != 0) {
+            pSpriteData->gravity = ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x4;
+        } else {
+            s32 factor;
+
+            pSpriteData->gravity = (((s8)pArgs[0] << 6) * pSpriteData->field_0x82 / 4096) << 5;
+            factor = 0x10000 / SCRIPT_BITS(pSpriteData)->speed;
+            pSpriteData->gravity = (s32)pSpriteData->gravity * (factor * factor / 256);
+            pSpriteData->gravity = (s32)pSpriteData->gravity / 256;
+            pSpriteData->gravity *= (g_AnimScriptExtraTicks + 1) * (g_AnimScriptExtraTicks + 1);
+        }
+        break;
+    case 0xA5:
+        pSpriteData->moveSpeed +=
+            ((s8)pArgs[0] << 4) * (g_AnimScriptExtraTicks + 1) * pSpriteData->field_0x82 / 4096 << 8;
+        SpriteUpdateMoveStep(pSpriteData);
+        break;
+    case 0xA6:
+        if (SPRITE_BITS(pSpriteData)->unkA8_0 != 1) {
+            pSpriteData->step.y +=
+                (((s8)pArgs[0] << 4) * (g_AnimScriptExtraTicks + 1) * pSpriteData->field_0x82 / 4096 << 16) /
+                SCRIPT_BITS(pSpriteData)->speed;
+        }
+        break;
+    case 0xA0:
+        pSpriteData->moveSpeed =
+            ((s8)pArgs[0] << 4) * (g_AnimScriptExtraTicks + 1) * pSpriteData->field_0x82 / 4096 << 8;
+        SpriteUpdateMoveStep(pSpriteData);
+        break;
+    case 0xA1:
+        if (SPRITE_BITS(pSpriteData)->unkA8_0 == 1 && ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x0 != 0) {
+            pSpriteData->step.y = ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x0;
+        } else {
+            pSpriteData->step.y =
+                ((s8)pArgs[0] << 4) * (g_AnimScriptExtraTicks + 1) * pSpriteData->field_0x82 / 4096 << 8;
+        }
+        pSpriteData->step.y <<= 8;
+        pSpriteData->step.y /= SCRIPT_BITS(pSpriteData)->speed;
+        break;
+    case 0xED:
+        pSpriteData->position.x = SCRIPT_WORD_AT(pArgs) << 16;
+        break;
+    case 0xEE:
+        pSpriteData->position.y = (pSpriteData->groundY + SCRIPT_WORD_AT(pArgs) * pSpriteData->scale / 4096) << 16;
+        break;
+    case 0xEF:
+        pSpriteData->position.z = SCRIPT_WORD_AT(pArgs) << 16;
+        break;
+    }
+}
 
 s32 SpriteColorAddClamp(s32 color, s32 value) {
     color += value;
@@ -153,7 +1203,6 @@ typedef struct {
     /* 0x2C */ u16 field_0x82; // SpriteData.field_0x82
 } SpriteAnimState; // Size: 0x30
 
-extern s32 g_AnimScriptExtraTicks;
 extern void AnimScriptTick(SpriteData* pSpriteData);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
 
