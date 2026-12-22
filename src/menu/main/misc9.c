@@ -856,26 +856,16 @@ void MenuSetUnk430PanelShading(u_char arg0) {
     }
 }
 
-// 95.96%, 1940 bytes (retail's size); differences are saved-register names. Retail keeps arg2 (s2) apart from its loop copy 'group' (s3); ours coalesces them, so refresh/slot/mask rotate. 'do { found = 1; } while (0)' gives 96.07%. Tried: nesting on other flags, wider slot/group/parameter types, a short permuter run.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
-#else
 void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     MenuPointerCursors* pCursors;
-    MenuEquipmentSlotRecord* pSlots;
     MenuEquipmentSlotRecord* pRecord;
     u8 refresh;
     u8 mask;
-    u8 slot;
-    u8 group;
     u8 found;
-    u8 column;
     s32 i;
     s32 charSlot;
     s32 flag;
     s32 heightAdd;
-    s32 value;
-    s32 maxValue;
 
     mask = 1;
     refresh = 1;
@@ -883,32 +873,26 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     charSlot = g_Menu->characterSlot;
     switch (arg2) {
     case 0:
-        pSlots = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[arg0]];
-        pRecord = &pSlots[arg1] + 22;
+        pRecord = (MenuEquipmentSlotRecord*)g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[arg0]] + arg1 + 22;
         break;
     case 1:
-        pSlots = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId];
-        pRecord = &pSlots[arg1] + 21;
+        pRecord = (MenuEquipmentSlotRecord*)g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId] + arg1 + 21;
         break;
     case 2:
-        pSlots = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId];
         heightAdd = 0x18;
+        pRecord = (MenuEquipmentSlotRecord*)g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId] + arg1 + 37;
         charSlot = arg0;
-        pRecord = &pSlots[arg1] + 37;
         break;
     }
     MenuCreateWindow(2, 0x10, 0xE, 0x90 + heightAdd, 0xB0, 0, 0, 4, 0);
     flag = pRecord->flags & 1;
     while (mask) {
-        slot = arg0;
-        group = arg2;
         MenuRenderFrame();
         if (refresh) {
-            MenuBuildUnk430PanelColumns(slot, group);
-            column = arg1;
-            MenuBuildEquipmentColumn(slot, column, group);
+            MenuBuildUnk430PanelColumns(arg0, arg2);
+            MenuBuildEquipmentColumn(arg0, (u8)arg1, arg2);
             MenuSetUnk430PanelShading(1);
-            MenuBuildPartyCharacterPrims(group);
+            MenuBuildPartyCharacterPrims(arg2);
             refresh = 0;
         }
         mask = 0;
@@ -933,13 +917,14 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
             g_Menu->pCursors->shouldRender[charSlot] = 1;
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        if (group != 2) {
-            value = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].mp - pRecord->mpCost;
+        if (arg2 != 2) {
+            if (g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].mp - pRecord->mpCost < 0) {
+                mask = 0;
+            }
         } else {
-            value = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId].fuel - pRecord->fuelCost;
-        }
-        if (value < 0) {
-            mask = 0;
+            if (g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId].fuel - pRecord->fuelCost < 0) {
+                mask = 0;
+            }
         }
         if (mask == 0) {
             break;
@@ -951,43 +936,46 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
         case 4:
             found = 0;
             for (i = 0, refresh = 0; i < 3; i++) {
-                if (MenuAndBitMaskLsbFirst(mask, i) != 0) {
-                    if (group != 2) {
-                        value = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].hp;
-                        maxValue = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].maxHp;
-                    } else {
-                        value = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].gearId].hp;
-                        maxValue = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg1]].gearId].maxHp;
-                    }
-                    if (value != maxValue) {
+                if (MenuAndBitMaskLsbFirst(mask, i) == 0) {
+                    refresh = 0;
+                    continue;
+                }
+                if (arg2 != 2) {
+                    if (g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].hp != g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].maxHp) {
                         found = 1;
                         refresh = 1;
                     }
-                    if (refresh) {
-                        MenuApplyDressingRoomSlotHpBonus(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[arg0], g_Menu->pManager->currentCharacterIDs[i], arg1, group);
+                } else {
+                    if (g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].gearId].hp != g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg1]].gearId].maxHp) {
+                        found = 1;
+                        refresh = 1;
                     }
+                }
+                if (refresh) {
+                    MenuApplyDressingRoomSlotHpBonus(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[arg0], g_Menu->pManager->currentCharacterIDs[i], arg1, arg2);
                 }
                 refresh = 0;
             }
             if (found) {
-                if (group != 2) {
+                if (arg2 != 2) {
                     g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].mp -= pRecord->mpCost;
                 } else {
                     g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId].fuel -= pRecord->fuelCost;
                 }
                 MenuPlaySoundEffect(0x37);
+                refresh = 1;
             } else {
                 MenuPlaySoundEffect(4);
+                refresh = 1;
             }
-            refresh = 1;
             break;
         case 1:
-            if (group == 0) {
+            if (arg2 == 0) {
                 charSlot = MenuStepPartySlot(charSlot, 0, 0);
             }
             break;
         case 3:
-            if (group == 0) {
+            if (arg2 == 0) {
                 charSlot = MenuStepPartySlot(charSlot, 1, 0);
             }
             break;
@@ -1008,7 +996,6 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     }
     MenuFreeWindow(2);
 }
-#endif
 
 void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
     u8 active;
