@@ -55,12 +55,6 @@ void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
     }
 }
 
-// PARKED 99.15 (1452 bytes, retail's size) under gcc-2.7.2-cdk. Residual, register names only:
-// pFrameData / the entry flag byte swapped (retail s0 / s1) and the g_SpriteVramSlotPair base in t0
-// (retail v1).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
-#else
 void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
     SpriteFrameData* pFrameData;
     u8* pFrames;
@@ -74,7 +68,7 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     u8* pBlock;
     u8* pEntry;
     u8* pSprite;
-    s32 texX;
+    u16 texX;
     u16* pClutPair;
     SVEC2* pTexEntry;
     u8 entryFlags;
@@ -108,11 +102,9 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
         pFrameData[i].deltaHeight = 0;
         pFrameData[i].deltaWidth = 0;
         ((SpriteFrameFlagsView*)&pFrameData[i])->unk5 = 0;
-        while (1) {
-            entryFlags = *pEntry;
-            if (!(entryFlags & 0x80)) {
-                break;
-            }
+    nextFlags:
+        entryFlags = *pEntry;
+        if (entryFlags & 0x80) {
             pEntry++;
             if (entryFlags & 0x40) {
                 dir = entryFlags & 7;
@@ -141,6 +133,7 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
                     pFrameData[i].deltaHeight = *pEntry++;
                 }
             }
+            goto nextFlags;
         }
 
         pSprite = (u8*)(*pOffsets++ + (mem_addr)pFrames);
@@ -186,8 +179,7 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
         }
 
         ((SpriteFrameFlagsView*)&pFrameData[i])->direction = dir;
-        texX += pSprite[1];
-        pFrameData[i].texX = texX;
+        pFrameData[i].texX = texX + pSprite[1];
         pFrameData[i].texY = texY + pSprite[2];
         pFrameData[i].width = pSprite[3];
         pFrameData[i].height = pSprite[4];
@@ -204,14 +196,7 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     }
     ((SpriteBitsView*)pSpriteData)->unk40_2 = i;
 }
-#endif
 
-// PARKED 99.89 (1632 bytes, retail's size). Under gcc-2.7.2-cdk. Residual: dir / vramWidth swapped
-// (retail s5 / s4). The do { } while (0) around the three per-frame clears (a macro) is what gives
-// pFrameData / pEntry their retail registers.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
-#else
 void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pAnimPackage) {
     SpriteFrameData* pFrameData;
     SVEC2 tex;
@@ -284,16 +269,12 @@ void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pA
         dir = 4;
 
         for (i = 0; i != count; i++, pEntry += 3) {
-            do {
-                pFrameData[i].deltaHeight = 0;
-                pFrameData[i].deltaWidth = 0;
-                ((SpriteFrameFlagsView*)&pFrameData[i])->unk5 = 0;
-            } while (0);
-            while (1) {
-                entryFlags = *pEntry;
-                if (!(entryFlags & 0x80)) {
-                    break;
-                }
+            pFrameData[i].deltaHeight = 0;
+            pFrameData[i].deltaWidth = 0;
+            ((SpriteFrameFlagsView*)&pFrameData[i])->unk5 = 0;
+        nextFlags:
+            entryFlags = *pEntry;
+            if (entryFlags & 0x80) {
                 pEntry++;
                 if (entryFlags & 0x40) {
                     if (pSpriteData->pBase->pDirTransforms == 0) {
@@ -322,6 +303,7 @@ void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pA
                         pFrameData[i].deltaHeight = *pEntry++;
                     }
                 }
+                goto nextFlags;
             }
 
             pSprite = (u8*)(pDescriptor[0] * 4 + (mem_addr)pFrames);
@@ -373,7 +355,6 @@ void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pA
         GfxQueueImageTransfer(0, tex.x, tex.y, pBlock[4], pBlock[5]);
     }
 }
-#endif
 
 extern MATRIX g_GfxBaseMatrix;
 extern u8 g_IsBattle;

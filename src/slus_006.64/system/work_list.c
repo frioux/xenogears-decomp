@@ -432,8 +432,7 @@ void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, u16 animFrame) {
     }
     if ((pSpriteData->field_0x40 >> 17) & 1) {
         pCurSpriteData = g_SpriteAnimFrameListHead;
-        if (pCurSpriteData != NULL) {
-          do {
+        while (pCurSpriteData != NULL) {
             if (pCurSpriteData == pSpriteData) {
                 if (
                     pSpriteData->pVramData != &g_SpriteAnimPackageDirs6 &&
@@ -445,12 +444,7 @@ void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, u16 animFrame) {
                 pSpriteData->curSpriteFrame = animFrame;
                 return;
             }
-            if (animFrame) {
-                pCurSpriteData = pCurSpriteData->pBase->pNextSpriteData;
-            } else {
-                pCurSpriteData = pCurSpriteData->pBase->pNextSpriteData;
-            }
-          } while (pCurSpriteData != NULL);
+            pCurSpriteData = pCurSpriteData->pBase->pNextSpriteData;
         }
     }
     pOldHead = g_SpriteAnimFrameListHead;

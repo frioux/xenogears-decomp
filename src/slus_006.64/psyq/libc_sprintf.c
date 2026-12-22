@@ -38,17 +38,9 @@ extern SprintfFormat g_SprintfFormatDefault;
 extern const char D_80018BF0[]; // .rodata, "0123456789ABCDEF"
 extern const char D_80018C04[]; // .rodata, "0123456789abcdef"
 
-// PARKED 98.87% under the unit's gcc 2.7.2 (2124 bytes, retail 2140). Residual: in the four
-// arms that fetch a vararg into `value` (d/i, u, o, X/x) sched1 hoists the fmt.flags load above
-// the value load, so retail's load-delay nop before `andi 0x20` is missing (4 instructions).
-// Lead: `do { value = va_arg(...); } while (0);` around each of the four fetches gives 99.78%
-// at exact size, leaving only ap/ap+4 in mirrored registers in those arms; so retail's fetch had
-// its own basic block. Ruled out: inline fetch helpers (by value or va_list*), pointer and
-// post-increment spellings, long/u_long fetch types, ternary for the SHORT cast, plain
-// `va_arg(ap, ..)` without the address-taken cast (92%), gcc 2.6.0/2.6.3 (97.5), 2.7.2-cdk.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libc_sprintf", Sprintf);
-#else
+// `long` and `int` have the same size here, so testing SPRINTF_FLAG_LONG leaves no
+// instructions behind, only the block boundary before the SHORT test. `ap` is read
+// through its address because retail keeps it in memory.
 int Sprintf(char* pDst, char* pFormat, ...) {
     char work[SPRINTF_WORK_SIZE];
     SprintfFormat fmt;
@@ -143,7 +135,10 @@ int Sprintf(char* pDst, char* pFormat, ...) {
 
             case 'd':
             case 'i':
-                value = va_arg(*((va_list*)&ap), s32);
+                if (fmt.u.flags & SPRINTF_FLAG_LONG)
+                    value = va_arg(*((va_list*)&ap), long);
+                else
+                    value = va_arg(*((va_list*)&ap), int);
                 if (fmt.u.flags & SPRINTF_FLAG_SHORT)
                     value = (s16) value;
                 if ((s32) value < 0) {
@@ -155,7 +150,10 @@ int Sprintf(char* pDst, char* pFormat, ...) {
                 goto decimal;
 
             case 'u':
-                value = va_arg(*((va_list*)&ap), s32);
+                if (fmt.u.flags & SPRINTF_FLAG_LONG)
+                    value = va_arg(*((va_list*)&ap), long);
+                else
+                    value = va_arg(*((va_list*)&ap), int);
                 if (fmt.u.flags & SPRINTF_FLAG_SHORT)
                     value &= 0xFFFF;
                 fmt.u.byte.sign = 0;
@@ -187,7 +185,10 @@ int Sprintf(char* pDst, char* pFormat, ...) {
                 goto copyOut;
 
             case 'o':
-                value = va_arg(*((va_list*)&ap), s32);
+                if (fmt.u.flags & SPRINTF_FLAG_LONG)
+                    value = va_arg(*((va_list*)&ap), long);
+                else
+                    value = va_arg(*((va_list*)&ap), int);
                 if (fmt.u.flags & SPRINTF_FLAG_SHORT)
                     value &= 0xFFFF;
                 if (!(fmt.u.flags & SPRINTF_FLAG_PRECSET)) {
@@ -225,7 +226,10 @@ int Sprintf(char* pDst, char* pFormat, ...) {
                 pDigit = D_80018C04;
 
             hex:
-                value = va_arg(*((va_list*)&ap), s32);
+                if (fmt.u.flags & SPRINTF_FLAG_LONG)
+                    value = va_arg(*((va_list*)&ap), long);
+                else
+                    value = va_arg(*((va_list*)&ap), int);
                 if (fmt.u.flags & SPRINTF_FLAG_SHORT)
                     value &= 0xFFFF;
                 if (!(fmt.u.flags & SPRINTF_FLAG_PRECSET)) {
@@ -283,6 +287,8 @@ int Sprintf(char* pDst, char* pFormat, ...) {
                 p = va_arg(*((va_list*)&ap), char*);
                 if (fmt.u.flags & SPRINTF_FLAG_SHORT)
                     *(s16*) p = count;
+                else if (fmt.u.flags & SPRINTF_FLAG_LONG)
+                    *(long*) p = count;
                 else
                     *(s32*) p = count;
                 goto next;
@@ -318,7 +324,6 @@ done:
     pDst[count] = 0;
     return count;
 }
-#endif
 
 
 
