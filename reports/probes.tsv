@@ -14,7 +14,6 @@ include/battling/vblank	-	volatile-decl	1
 include/psyq/interrupts	-	volatile-decl	2
 lib_gear/main/main	func_801E3534	bare-do-while-block	1
 member_change_menu/main/misc	MemberChangeMenuSwapCharacters	bare-do-while-block	2
-menu/main/misc3	MenuIsSlotUsable	identical-arms	1
 menu/main/misc3	func_801CB304	bare-do-while-block	1
 slus_006.64/psyq/libapi	-	volatile-decl	1
 slus_006.64/psyq/libcd/bios	-	volatile-decl	2

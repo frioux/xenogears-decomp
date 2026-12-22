@@ -89,7 +89,7 @@ typedef struct {
     // record after the battle, see func_8009BE0C.
     /* 0x3A */ u16 actionCount;
     // The gear window's two wide numbers, drawn by MenuSetGearWindowWideNumberPrims
-    // (src/menu/main/misc7_r2.c); no function here assigns them, so they only change
+    // (src/menu/main/misc7.c); no function here assigns them, so they only change
     // with the save record.
     /* 0x3C */ s32 unk3C;
     /* 0x40 */ s32 unk40;
@@ -138,7 +138,7 @@ typedef struct {
     /* 0x77 */ u8 statBase;
     /* 0x78 */ u8 statBonus;
     // The tenths digit of the statBase + statBonus total: the gear window's stat row
-    // scales that sum by ten and adds this, see func_801D7884 in src/menu/main/misc7_r2.c.
+    // scales that sum by ten and adds this, see func_801D7884 in src/menu/main/misc7.c.
     /* 0x79 */ u8 statFraction;
     /* 0x7A */ u16 conditionFlags; // one bit per condition, at the offset and under the name the battle copy of this record gives it (BattleTableEntry.conditionFlags)
     /* 0x7C */ u16 activeEffectFlags1; // starts the active/accessory word grid below, as in GameGear and BattleTableEntry
@@ -246,7 +246,7 @@ typedef struct {
     /* 0x86 */ u16 accessoryEffectFlags3; // low 12 bits; the top nibble holds the equipped weapon's flags
     /* 0x88 */ u8 accessoryEffectAmounts[0x10]; // summed effectAmount of the accessories whose effectFlags set the matching accessoryEffectFlags4 bit
     /* 0x98 */ u8 agility;
-    // Round-tripped through the save slot as MenuSaveGear.unk38 (src/menu/main/misc11_r2.c)
+    // Round-tripped through the save slot as MenuSaveGear.unk38 (src/menu/main/misc11.c)
     // and read or written nowhere else.
     /* 0x99 */ u8 unk99;
     /* 0x9a */ u8 unk9A;
