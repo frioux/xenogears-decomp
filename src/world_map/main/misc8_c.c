@@ -292,21 +292,11 @@ extern void SpriteDrawFrame(void *p, u32 *pTbl);
 extern void GfxSetBaseMatrix(MATRIX *p);
 extern void AnimScriptTick(void *p);
 
-// ROUND 743 re-measured the body live (96.48%, 244 bytes / 61 insns = retail's exact,
-// same 8 rows) and closed two more spelling axes, both BYTE-IDENTICAL (do not repeat):
-// - the 0x960000's assignment moved off the Z-position line to just above the
-//   do-block (so the constant is born after all three position stores, its live
-//   range 55..126 -> ~70..126): identical object, 96.48 - local_alloc's hand-out
-//   for qty 77 does not depend on where in the entry block it is born.
-// - the 0x5C store spelled as the TYPED field pActor->redStep instead of
-//   *(s32 *)(p + 0x5C): identical object, 96.48. (The typed spelling was reported
-//   as load-bearing at 77.97 only when ALL FOUR shifted stores were retyped; a
-//   single typed store is free, so the park keeps the raw spelling the note
-//   measured.)
-// Nothing else was left open: residual 1 needs an occupant of $a0 overlapping qty
-// 77's range that retail's own instruction stream does not contain, and round 723
-// priced that axis at 90.15 (rows wrong). The tie stands at 96.48.
-// measure: tools/scripts/diff_func.sh world_map/main/misc8_c func_8008390C
+// PARKED at 95.82% (objdiff), 244 bytes = retail's size. SIX words differ: the 0x960000 constant
+// takes a0 where retail has a1, and the pActor->dirY store lands before the camera roll load.
+// Ruled out: chained assignments for the position copies and rotation pairs (worse), either order
+// of the two camera-height stores. Lead (probe, not used): volatile stores to camera yaw/roll
+// pin that order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_c", func_8008390C);
 #else
@@ -518,74 +508,13 @@ s32 func_8008390C(s32 arg0) {
 
 
 
-// ROUND 659: best 83.75 percent, 1508 bytes / 377 insns = RETAIL'S EXACT SIZE, 197 differing lines (78.62 / 1492 / 373 at unpark; 77.89 exact-size before that).
-// WHAT CLOSED 78.62 -> 83.63 (one scored run each, keep both):
-// 1. in arms 0-3 the Z-angle local read now sits BEFORE the g_WorldMapCameraHeight store, with an empty do { } while (0) BETWEEN the two:
-//        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
-//        do { } while (0);
-//        g_WorldMapCameraHeight = 0x120000;
-//        pActor->blue = angleZ << 12;
-//        pActor->dirZ = angleZ << 12;
-//    that barrier is the whole 5.01: without it 78.62, with the store first 78.38.
-// 2. arms 4/5 take the same through-a-local read instead of the inline g_WorldMapViewRotationZ << 12.
-// WHAT CLOSED 83.63 -> 83.75 and the last 4 bytes: case 2's scroll update written as TWO statements,
-//        g_WorldMapScrollX += 0x1700000;
-//        g_WorldMapScrollX -= g_WorldMapPlayerPosition[0];
-//    rather than one chained expression (the chain reassociates to ScrollX - (playerX - 0x1700000)).
-// Arms 0 and 1 are now instruction-exact apart from residual (a).
-// NAMED RESIDUALS:
-// (a) retail's per-arm li v0,<cameraRot> sits between the state store and the command store; here it is emitted one slot later, after the redStep store, in all six arms. A s16 rot local assigned after the state store is hoisted to the TOP of the arm in $a1 (83.63); moving the store statement itself above command/redStep puts the li in retail's slot but the lui/sh store group then follows it instead of sinking below the two stores (77.17). dbr_schedule, not source.
-// (b) arms 2 (g_WorldMapScrollX), 3 (g_WorldMapScrollX/ScrollZ) and 4/5 (g_WorldMapScrollZ) rematerialise the address per use (lui at + sw) where retail holds it in $a1/$a0/$v1 across the load and the store; a pointer local is byte-identical (re-measured for ScrollZ this round).
-// (c) the tail's D_8009BD42 address in $a3, same rematerialisation residue.
-// MEASURED AND REJECTED THIS ROUND, do not repeat: removing the barrier after redStep (74.48 / 261 lines); moving it to between command and redStep (77.66); the s16 rot local (83.63, see (a)); 's32 *pScrollZ' formed before the Z stores in arms 4/5 (identical object); a barrier between the two scroll updates of arm 3 (83.59 / 384 insns).
-// JUDGE WITH check_bin.sh: both switch tables live in this unit's rodata range (main/misc8), so diff_func can never print MATCH here, and jtbl_800704A8 carries a trailing 0 pad word after its 7 real entries (sltiu v1,7) - a JTBL_LAYOUT risk if this is ever converted.
-// measure: tools/scripts/diff_func.sh world_map/main/misc8_c func_80083A00
-// BEST BODY BELOW: 83.75 percent, 1508 bytes / 377 insns = retail's exact 0x5E4 / 377, 197 differing lines.
-// ROUND 679 re-measured it live after unpark: 83.75, 1508, 377 - the number is the object's, not stale.
-// TWO INDEPENDENT REASONS NOT TO SPEND ANOTHER LANE HERE:
-// 1. LAYOUT. This function's tables are the 2nd and 3rd in main/misc8's 0x4C-byte rodata range:
-//      retail      +0x00 [5 words, WorldMapUpdateSpriteSetPrims] +0x14 [6] +0x2C [7] +0x48 [1 zero word]
-//      this unit   +0x00 [5 words, same function]                 +0x18 [6] +0x30 [7], zero at +0x14
-//    (retail's words read out of disc/world_map.bin at 0x98C..0x9D8; the C offsets off objdiff's .rodata
-//    relocations). cc1 2.7.2 emits '.align 3' before EVERY jump table - probed with cc1_probe.sh on a
-//    three-switch snippet, three '.align 3' - so the 0x14-byte head table forces a 4-byte pad in front of mine.
-//    Both layouts are 0x4C bytes because retail's 4 pad bytes are the zero word at the END of the range. MEASURED
-//    END TO END: with this body live, matching mode builds build/out/world_map.bin at 180422 bytes = disc's
-//    180422 (the overlay does NOT shift), the first differing byte is 0x9A0, and the window reads
-//    [5 words][0][6][7] where retail has [5][6][7][0] - every differing byte is inside this function's .text
-//    (579) or the 0x4C-byte rodata window (23), nothing else moved. So the size, the byte count and objdiff all
-//    agree while the bytes differ; only check_bin.sh sees it, and it is not a register-allocation puzzle.
-//    Unblocking needs a unit split at 0x98C..0x9A0 (so misc8's C rodata starts
-//    8-aligned at 0x9A0 and the two tables chain 0x9A0 -> 0x9B8 with no pad) plus '- [0x9D4, rodata]' for
-//    retail's zero word; levers.md i-rodata-head-carve-moves has the round 679 addendum. Not worth it for a
-//    body at 83.75.
-// 2. THE C. The residual is dbr_schedule, not source order (round 455: -fno-schedule-insns2 reproduces
-//    retail's arms exactly but drops delay-slot filling, 62.11 overall), and arms 2-5 additionally
-//    rematerialise the scroll globals' addresses where retail keeps them in $a1/$a0/$v1.
-// So: JTBL_LAYOUT on top of a schedule wall. Leave the best body right here and do not reopen it.
-// ROUND 699 (redo lane) re-measured the body live at 83.75 percent / 1508 bytes / 377 insns,
-// 197 differing lines - the note above is current, not stale. Two cheap axes were still open
-// and are now closed:
-// - residual (b) is NOT a C spelling. A pointer local for the arm-3 scroll update formed at
-//   retail's own position (right after the Z load, before the cameraHeight store) is folded
-//   straight back to the bare symbol by cse: build/src/world_map/main/misc8.c.s then reads
-//   'lw $2,g_WorldMapScrollX' / 'sw $2,g_WorldMapScrollX', byte-identical object, 83.75 /
-//   197 lines. Retail's 'lui a1,%hi / addiu a1,%lo / lw v0,0(a1) / sw v0,0(a1)' is its
-//   assembler keeping the symbol's address in a register across the read-modify-write, which
-//   this unit's maspsx never does; the same applies to the tail's D_8009BD42 in $a3. So (b)
-//   and (c) cannot be reached from source with this toolchain - do not re-brief them.
-// - preset re-screen on THIS body (try_flags.sh, one run each): gcc-2.7.2-cdk -G8 82.52,
-//   gcc-2.7.2-cdk -G0 73.81, gcc-2.7.2 -G0 75.27. The unit's XenoWorldMapDiv preset (83.75)
-//   is the right one; unlike the usual ATFREE family this is not a -G0 stub.
-// The m2c draft of this stub differs from the parked body only by the constructs rounds
-// 601-659 measured as the barrier set and the volatile-Z/local-Z reads; that plain shape is
-// the round-556 body's 69.12, so the parked body stays. residual (a) and JTBL_LAYOUT stand.
-// ROUND 720 (redo lane) re-measured this body live: 83.75 percent, 1508 bytes / 377 insns = retail's exact, 197 differing lines; every note above still stands. Three new measurements, one scored run each, do not repeat:
-// - a s32 rot local assigned BETWEEN the state store and the command store (retail's own li v0,-32 slot, not the round-601 'assigned before the barrier' position): the li is hoisted to the TOP of the arm in $a1, before li v0,1, and the store still lands after redStep: 83.63, 209 lines. The li's slot is sched2's whatever position the assignment takes.
-// - a u16 *pShake = &D_8009BD42 assigned between the modulo and the 'shake -= unk7C >> 13' statement (the one tail axis the notes left open): folded straight back to the two-address form, byte-identical object, 83.75 / 197.
-// - JTBL_LAYOUT re-verified from the OBJECT, not from the note: build/src/world_map/main/misc8.c.o .rodata is 0x4C bytes with this function's tables at +0x00 (5 words), +0x18 (6 words), +0x30 (7 words) and a 4-byte zero pad at +0x14; retail (disc 0x98C..0x9D8) has +0x00, +0x14, +0x2C and its zero word at +0x48. The unit's C rodata range starts at file offset 0x98C (config/world_map.yaml main/misc8), which is 4 mod 8, so cc1's SECTION-RELATIVE .align 3 before each table can never place the second one at 4 mod 8. Byte-exact therefore needs that range split at 0x98C..0x9A0 (this function's tables then start 8-aligned at 0x9A0 and chain without padding) - not reachable from this unit's C.
-// measure: tools/scripts/diff_func.sh world_map/main/misc8_c func_80083A00
-// ROUND 740 (redo lane): re-measured live, 83.75 percent, 1508 bytes / 377 insns = retail's exact, 197 differing lines. Every note below stands; the two blocks are LAYOUT and sched2, neither reachable from this unit's C. ONE new measurement, do not repeat: residual (b) spelled as a pointer local in case 2 (pScroll = &g_WorldMapScrollX; *pScroll += 0x1700000; *pScroll -= g_WorldMapPlayerPosition[0]) folds back to the direct form in cc1 - build/src/world_map/main/misc8.c.s reads lw $2,g_WorldMapScrollX / sw $2,g_WorldMapScrollX with no lui/addiu base register, byte-identical object, 83.75 / 197. So retail's base-register form (a1/a0/v1/a3) really is unreachable: cse always rewrites (mem (reg)) to (mem (symbol_ref)) when the pointer is a function-scope address. Residual (a) is sched2 too: retail's per-arm li v0,<cameraRot> sits in the slot right after the state store (v0's last use) while this compile places it after the redStep store; a rot local makes it float to the top of the arm in $a1 (83.63), so the slot is the scheduler's, not the source's. UNBLOCK RECIPE (config, not C, and not mine to make): split config/world_map.yaml main/misc8's rodata range at 0x98C..0x9A0 so this function's first table starts 8-aligned and chains at +0x14/+0x2C, and add '- [0x9D4, rodata]' for retail's trailing zero word; without that, even an instruction-exact body shifts 23 rodata bytes and check_bin fails.
+// PARKED at 92.40% (objdiff), 1512 bytes vs retail 1508. Plain body: no volatile, no barriers.
+// Retail's camera-rotation li sits between the state and command stores, and it keeps the scroll
+// and D_8009BD42 addresses in registers where this rematerialises them. Lead (probes, not used):
+// an empty do{}while(0) between the roll read and the camera-height store in arms 0-3 is worth
+// about 3 points. Before converting: cc1's .align 3 cannot place this unit's second jump table at
+// retail's 4-mod-8 address, so config/world_map.yaml needs the misc8 rodata range split at
+// 0x98C..0x9A0, plus a rodata word at 0x9D4.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_c", func_80083A00);
 #else

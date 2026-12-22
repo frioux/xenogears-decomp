@@ -1855,6 +1855,9 @@ void WorldMapSetupMapPrims(void) {
 // `ori X,uv,0x3f80`; u16 temps for the stored value, declaration order and the scalar rotation
 // angle are all no better.
 
+// PARKED at 96.20% (objdiff), 812 bytes vs retail 816.
+// The missing instruction is a re-read of the camera pitch. Lead (probe, not used): reading
+// g_WorldMapCameraRot[0].vy through *(volatile u16 *) gives 97.46% at 816 bytes.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
 #else

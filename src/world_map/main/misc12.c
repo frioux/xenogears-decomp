@@ -403,15 +403,15 @@ typedef struct {
 } WorldMapModeScratch;
 
 // The mode-7 party slot's per-state update.
-// PARKED at 80.3% (objdiff), 7912 bytes vs retail 8312, XenoWorldMap. Best plausible body (typed
-// scratchpad, no barriers). Residual: cc1 cross-jumps per-state tails that retail keeps as separate
+// PARKED: The mode-7 party slot's per-state update.
+// PARKED at 78.76% (objdiff), 7908 bytes vs retail 8312. Best plausible body (typed scratchpad,
+// struct globals, no barriers). cc1 cross-jumps per-state tails that retail keeps as separate
 // copies (the RotMatrixYXZ pairs, the WorldMapInitSpriteGroupSprites calls, the state 0x22/0x24
-// tail), the saved registers rotate, and the frame needs the unused u_long[4]. Lead (probes, not
-// used): four empty do{}while(0) barriers (state 0x29 tail and the queued-character block) give
-// 81.47% / 8032 bytes, so retail's source has block boundaries there - probably a repeated
-// multi-statement macro or inline function for the 'place sprite group' sequence; writing that
-// helper is the next thing to try. Converting also needs the 45-word jump table checked for layout
-// with check_bin.
+// tail), the saved registers rotate, and the frame needs the unused u_long[4]. Lead: empty
+// do{}while(0) barriers (probes, not used) in the state 0x29 tail and the queued-character block
+// raise the score, so retail has block boundaries there - probably a repeated multi-statement
+// macro or inline function for 'place sprite group'; writing that helper is the next thing to
+// try. Converting also needs the 45-word jump table checked with check_bin.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E76C);
 #else

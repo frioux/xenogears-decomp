@@ -379,32 +379,11 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
     p->stateTimer = 24;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-// ROUND 675: 95.49 -> 99.06% (1060 bytes = retail's EXACT size, 265 insns, 76 -> 56 differing lines).
-//   NEW LEVER, and it is the round-615 one applied to a fence body: REPLACE THE EMPTY do{}while(0) BARRIER WITH A
-//   volatile STORE ON THE STATEMENT IT WAS PINNING. The barrier pins the store but ALSO blocks sched2's hoist of
-//   the following call's argument setup; the volatile cast pins the store the same way and lets the setup hoist.
-//   Three measured steps, each 1060 bytes / 265 insns:
-//     - entry, 'do{}while(0); p->unk54 = grid;' -> '*(volatile s32 *)&p->unk54 = grid;'  95.49 -> 95.49 (entry
-//       alone swaps one residual for another: grid now lands in retail's , the sw moves above the sll)
-//     - case 0, fence after 'p->state = p->state + 1;' -> '*(volatile u16 *)&p->state = p->state + 1;'
-//       97.32 / 62 lines, and case 0 becomes EXACTLY retail: li a0,8 / ori a1,s1,0xa0 / move a2,zero at the arm
-//       head and li v0,-0x20D late
-//     - tail, the three per-pair fences -> five '*(volatile s32 *)&pDst[n].field = ...' plus the SIXTH store PLAIN
-//       98.45 / 1064 -> 99.06 / 1060 / 56 lines. The sixth must stay plain or reorg leaves a nop (the round-634
-//       lever: a volatile store is never moved into a jal delay slot); the five volatile ones pin the pair order,
-//       which lets sched2 hoist move a0,s1 / ori a1,s1,0x10 to the head of the if block as retail has them and
-//       leaves sw v1,24(s1) to fill retail's jal slot. The tail is now instruction-identical to retail.
-//   THE ONE REMAINING RESIDUAL IS THE ENTRY, 5 rows, and it is now a pure ORDER/register trade:
-//     retail   lw v0,80 / lui a0 / addiu a0 / sra v0 / sll v1,v0,3 / addu a0,v1,a0 / sw v0,84
-//     this body lw v0,80 / lui v1 / addiu v1 / sra v0 / sw v0,84 / sll v0,v0,3 / addu a0,v0,v1
-//   i.e. the volatile store bought retail's grid in , and the price is that sched2 now emits the sw BEFORE the
-//   sll (grid dies at the store, so the sll reuses  and the la can only get ). With the fence the sw stays
-//   last (retail's order) but grid goes to  and the la takes  - measured this round again, both with a
-//   plain and with a volatile store after the fence (identical to the old 95.49 entry block). So the entry needs
-//   the sw AFTER the addu without a fence; fence+volatile is byte-identical to fence+plain, i.e. the fence, not
-//   the volatility, decides the family. NEXT LANE: try to pin the sw after the sll without a barrier - e.g. give
-//   the store an operand that only becomes available after the address computation, or split the la onto its own
-//   statement so its allocno precedes the load temp.
+// PARKED at 99.09% (objdiff), 1060 bytes = retail's size. FIVE words differ, all in the entry:
+// retail stores p->unk54 = grid after forming &g_WorldMapCameraPathPoints[grid], this stores it
+// before (and so takes different registers). Ruled out: chained or repeated unk50 >> 12 in place of
+// the grid local, pointer arithmetic for the index. Lead (probe, not used): an empty do{}while(0)
+// before the store keeps it last but puts grid in the wrong register.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
 #else

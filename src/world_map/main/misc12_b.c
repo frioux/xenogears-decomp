@@ -486,14 +486,14 @@ extern void WorldMapStartSlot(s32, s32);
 
 // Camera follow for the map view: the command picks a yaw ramp state (10, 11, 15-17) and the
 // switches ramp the view yaw toward unk50, then walk the slot toward the scroll target.
-// PARKED at 96.71% (objdiff), 1656 bytes vs retail 1668, XenoWorldMap. Best plausible body.
-// Residual: (1) the two walk arms load g_WorldMapScrollTargetZ early, retail 'sw x / lui / lw / nop
-// / sw z'; (2) both state-2 and state-0x10 yaw ramps fold differently and retail shifts with sra
-// where this emits srl. Lead (probes, not used): an empty do{}while(0) between the x and z stores
-// in both walk arms and one before each 'nYaw = pPlayer->unk58' gives 99.66% / 1668 bytes, leaving
-// only the srl; a one-statement do-while macro around the unk58 ramp turns the srl into sra (at a
-// different size). So retail's source has a block or loop boundary there, e.g. a multi-statement
-// macro not yet found. A VECTOR view of the scroll target does not supply (1).
+// PARKED: Camera follow for the map view: the command picks a yaw ramp state (10, 11, 15-17) and
+// the
+// switches ramp the view yaw toward unk50, then walk the slot toward the scroll target.
+// PARKED at 99.47% (objdiff), 1668 bytes = retail's size. TWO words differ: in the state 2 and
+// state 0x10 yaw ramps retail shifts the masked unk58 with sra, this emits srl. Ruled out: /4096,
+// casts on the shift or on unk58, a u32 nYaw, a mask held in a local. Lead: a block boundary
+// between the masked store and the shift (a do{}while(0) around the unk58 statement) gives sra
+// but moves registers (30 words), so retail may have a multi-statement ramp macro.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800914D0);
 #else

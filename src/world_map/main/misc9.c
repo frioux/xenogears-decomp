@@ -445,15 +445,13 @@ extern u16 D_8009AD40[];
         s->otz = s->sz[3];                                                                     \
     }
 
-// 98.50% (976 insns, retail's count; the ground renderer: three subdivision levels by depth). Logic and
-// instruction stream are retail's; what differs is register allocation and a frame 8 bytes too big (88 vs 80).
-// Residual: (1) the tile x delta / k counter is t0 where retail has a2 (the strength-reduced pPrim+0x24
-// pointers take a2 first, so they also move); (2) xy0-xy3 are t0/t1/t2/a3 where retail has t6-t9, which
-// also moves the flag pointer (ours t9, retail s0), the packed corner and the near grid's x0/z0/y0.
-// Measured: pinning xy0-xy3 with register asm("$14"/"$15"/"$24"/"$25") gives 99.04% with only (1), the near-grid
-// registers and the frame left, so everything else is right; not used (asm outside a header macro).
-// Making the mfc2 outputs read-write (live from entry) sends them to s2-s4 instead. Near grid: retail a0/a1/v1
-// for x0/z0/y0 and a2/a3 for the far corner, ours a3/a2/a0 and a1/v1.
+// PARKED at 98.44% (976 insns, retail's count): the ground renderer, three subdivision levels by
+// depth. Instruction stream is retail's; register allocation differs and the frame is 88 bytes vs
+// 80. (1) The tile x delta / k counter is t0 where retail has a2 (the strength-reduced pPrim+0x24
+// pointers take a2 first). (2) xy0-xy3 are t0/t1/t2/a3 where retail has t6-t9, which also moves the
+// flag pointer, the packed corner and the near grid's x0/z0/y0. Pinning xy0-xy3 with register
+// asm() (not used) leaves only (1), the near-grid registers and the frame. Making the mfc2 outputs
+// read-write sends them to s2-s4 instead.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80086798);
 #else
