@@ -71,8 +71,8 @@ typedef struct {
     /* 0x80 */ u16 uv;
     /* 0x82 */ u16 clut;
     /* 0x84 */ u8 unk84[0x4C];
-    /* 0xD0 */ DR_AREA drawAreaMode;   // draw area, from drawEnv.clip
-    /* 0xDC */ DR_MODE drawOffsetMode; // draw offset, from drawEnv.ofs
+    /* 0xD0 */ DR_AREA drawArea;         // draw area, from drawEnv.clip
+    /* 0xDC */ DR_OFFSET drawOffset;     // draw offset, from drawEnv.ofs
     /* 0xE8 */ BattleTilePacket tile;  // the tile BattleConfigureScreenDisplays sets to the screen size
 } BattleEntry; // Size: 0xF8
 
@@ -87,10 +87,10 @@ typedef struct {
     /* 0x14 */ s16 count;          // ordering table length in words
     /* 0x16 */ u8 flags;
     /* 0x17 */ u8 depthShift;
-    /* 0x18 */ DR_MODE drawAreaMode0;
-    /* 0x24 */ DR_MODE drawAreaMode1;
-    /* 0x30 */ DR_MODE drawOffsetMode0;
-    /* 0x3C */ DR_MODE drawOffsetMode1;
+    /* 0x18 */ DR_AREA drawArea0;
+    /* 0x24 */ DR_AREA drawArea1;
+    /* 0x30 */ DR_OFFSET drawOffset0;
+    /* 0x3C */ DR_OFFSET drawOffset1;
     /* 0x48 */ BattleTilePacket tile0;
     /* 0x58 */ BattleTilePacket tile1;
 } BattleSprite; // Size: 0x68
@@ -148,7 +148,6 @@ extern u8** g_BattleEntries;
 extern BattleEntry g_BattleDrawBuffers[];
 
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
-extern void func_8004546C(void* pDrmode, void* pRect);
 
 extern u8 D_8009A134[];
 extern u16 D_8009A13C;

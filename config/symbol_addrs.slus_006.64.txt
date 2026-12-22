@@ -1058,6 +1058,7 @@ func_80036718 = 0x80036718;
 GetODE = 0x8004537C;
 SetTexWindow = 0x800453AC;
 SetDrawArea = 0x800453E8;
+SetDrawOffset = 0x8004546C;
 SetPriority = 0x800454B0;
 SetDrawEnv = 0x80045534;
 SetDrawEnvAligned = 0x8004574C;

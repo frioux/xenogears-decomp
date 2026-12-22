@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "system/controller.h"
 #include "psyq/inline_c.h"
+#include "battling/actor.h"
 
 // The tutorial message window: the SystemString the tutorial text is pushed into,
 // then the byte BattleInitTutorialMessage seeds at +0x68. 0x90 bytes; the
@@ -684,11 +685,10 @@ extern DR_TPAGE g_BattleTpagePrims[];
 // The packet BattleQueueSpriteAndTpagePrims fills and queues: its primitive tag
 // sits at +0x74, the word the battle stores alongside it at +0x7C.
 typedef struct {
-    // The two RECTs src/battling/main/misc14.c hands to SetDrawArea and func_8004546C
-    // as &g_BattleDrawSlot[0] and [1].
-    /* 0x00 */ RECT drawArea;
-    /* 0x08 */ RECT drawOffset;
-    /* 0x10 */ u8 unk10[0x64];
+    // Its clip and ofs are what src/battling/main/misc14.c hands to SetDrawArea and SetDrawOffset.
+    /* 0x00 */ DRAWENV drawEnv;
+    /* 0x5C */ DISPENV dispEnv;
+    /* 0x70 */ u_long ot;
     /* 0x74 */ u_long tag;
     /* 0x78 */ u8 unk78[0x4];
     /* 0x7C */ s32 xy;
@@ -915,8 +915,6 @@ void BattleUpdateTutorialScreen(void) {
 // walk gives up after this many steps.
 #define BATTLE_GRID_WALK_TOLERANCE 0x40
 #define BATTLE_GRID_WALK_MAX_STEPS 20
-// flags bits 29-30: the grid cell type BattleGetGridCellAtPosition reports.
-#define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 
 // The eight cells around a battle grid cell, as the (x, z) step from the cell to
 // each neighbour in BATTLE_GRID_CELL_STEP units: the x column is g_BattleGridNeighbourSteps and

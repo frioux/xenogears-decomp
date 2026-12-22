@@ -4,6 +4,7 @@
 #include "psyq/libgpu.h"
 #include "system/controller.h"
 #include "battle/actor.h"
+#include "battling/actor.h"
 
 /* The battle text-list record drawn by this unit. main/misc8.c carries the full
    definition (BattleTextEntry/BattleTextFrame/BattleTextList); this is the view
@@ -71,11 +72,10 @@ extern u32 g_BattleDifficultyNames[];
 extern s32* g_BattleCurrentTextList;
 extern u8 g_BattleOptionOn;
 extern s32 g_BattleScreenCopyRequest;
-/* The stateFlags word of each combatant (misc4's ActorStateBits); only the view this unit needs. */
+/* The actor, down to the one field this unit writes. */
 typedef struct {
-    u8 pad0[0xD4];
-    u32 mode : 2;
-    u32 prevMode : 2;
+    /* 0x00 */ u8 pad0[0xD4];
+    /* 0xD4 */ ActorStateBits stateFlags;
 } Misc7Actor;
 
 extern Misc7Actor g_BattleActor0;
@@ -158,8 +158,8 @@ void func_8007F854(void) {
     BattleSetScreenMode(1);
     g_BattleCurrentTextList = 0;
     BattleClearTextSpriteEntries();
-    g_BattleActor1.prevMode = 3;
-    g_BattleActor0.prevMode = 3;
+    g_BattleActor1.stateFlags.prevMode = 3;
+    g_BattleActor0.stateFlags.prevMode = 3;
 }
 
 void BattleResetTextListState(void) {

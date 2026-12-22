@@ -16,7 +16,7 @@ extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattlePendingDisplayWork;
 extern s32 g_BattleEntryColorChanged;
 extern u8 *g_BattleRootOrderingTable;
-extern RECT *g_BattleDrawSlot;
+extern DRAWENV *g_BattleDrawSlot; // misc12's draw buffer record, which starts with its DRAWENV
 
 extern void func_80030A30(s32 index, void *pLight);
 extern u32 GetGp(void);
@@ -227,8 +227,8 @@ void BattleSetModelLights(Misc14ModelNode **pNodes) {
 }
 
 // The per-frame display work of one battle actor group (the pointer the group
-// carries at +0x284): a double-buffered ordering table and prim area, the two
-// draw modes set up for it, and the prim queued when its 0x10 flag is set.
+// carries at +0x284): a double-buffered ordering table and prim area, the
+// draw area and offset packets set up for it, and the prim queued when its 0x10 flag is set.
 typedef struct {
     /* 0x00 */ s32 unk0;
     /* 0x04 */ u_long* pOt[2];     // ordering table, one per draw buffer
@@ -236,7 +236,8 @@ typedef struct {
     /* 0x14 */ s16 count;          // ordering table length in words
     /* 0x16 */ u8 flags;
     /* 0x17 */ u8 depthShift;
-    /* 0x18 */ DR_MODE drawModes[2][2]; // [half][draw buffer]
+    /* 0x18 */ DR_AREA drawAreas[2];     // one per draw buffer
+    /* 0x30 */ DR_OFFSET drawOffsets[2]; // one per draw buffer
     /* 0x48 */ u8 prim48[2][0x10];
 } Misc14DisplayWork; // Size: 0x68
 
@@ -313,22 +314,20 @@ void BattleCompactOrderingTable(s32 arg0) {
     } while (i >= 4);
 }
 
-extern void func_8004546C(DR_MODE *pDrmode, RECT *pRect);
-
 void BattleAttachActorPrims(Misc14DisplayWork *pWork) {
     BattleSetOrderingTableTarget((s32)pWork);
     AddPrims(g_BattleRootOrderingTable, pWork->pPrim[g_BattleDrawBufferIndex], pWork->pOt[g_BattleDrawBufferIndex]);
     if ((pWork->flags & 4) == 0) {
-        SetDrawArea(&pWork->drawModes[0][g_BattleDrawBufferIndex], g_BattleDrawSlot);
+        SetDrawArea(&pWork->drawAreas[g_BattleDrawBufferIndex], &g_BattleDrawSlot->clip);
     }
     if ((pWork->flags & 8) == 0) {
-        func_8004546C(&pWork->drawModes[1][g_BattleDrawBufferIndex], g_BattleDrawSlot + 1);
+        SetDrawOffset(&pWork->drawOffsets[g_BattleDrawBufferIndex], (u_short*)g_BattleDrawSlot->ofs);
     }
     if (pWork->flags & 0x10) {
         AddPrim(g_BattleRootOrderingTable, pWork->prim48[g_BattleDrawBufferIndex]);
     }
-    AddPrim(g_BattleRootOrderingTable, &pWork->drawModes[1][g_BattleDrawBufferIndex]);
-    AddPrim(g_BattleRootOrderingTable, &pWork->drawModes[0][g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &pWork->drawOffsets[g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &pWork->drawAreas[g_BattleDrawBufferIndex]);
 }
 
 typedef struct {

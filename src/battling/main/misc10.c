@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "system/memory.h"
 #include "system/archive.h"
+#include "battling/actor.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -589,11 +590,6 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
 #else
-typedef struct {
-    u32 : 27;
-    u32 side : 1;
-} Misc10ActorFlagBits;
-
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
     Misc10SpriteHeader* pHeader;
@@ -607,7 +603,7 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     s32 col;
     s32 i;
 
-    ((Misc10ActorFlagBits*)&pActor->flags)->side = arg2;
+    ((ActorFlagBits*)&pActor->flags)->side = arg2;
     if (arg2 != 0) {
         BattleSetTpageAndClut(0x380, 0, 0, 0x1FE);
         pActor->pTarget = (u8*)&g_BattleActor1;

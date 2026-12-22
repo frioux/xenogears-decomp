@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/gtemac.h"
 #include "psyq/inline_c.h"
+#include "battling/actor.h"
 
 extern u8 g_BattleSlotBits[];
 extern u8 *g_BattleSpanTableMax;
@@ -17,10 +18,6 @@ extern void func_800316C0(void *pOt, void *pPrim);
 // Entries in the per-scanline span tables: BattleClearSpanTables clears this many
 // and BattleAccumulateSpanColumns stops at this column.
 #define BATTLE_SPAN_TABLE_COUNT 128
-
-// The flags word's grid-cell bits: an actor whose value here is 2 gets no
-// ground shadow (misc4 tests the same field the same way).
-#define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 
 // The cross's three axes as the packed colour word of a LINE_F2: code 0x40 in
 // the top byte, then the pure red, green and blue components.

@@ -3,38 +3,10 @@
 #include "psyq/libgpu.h"
 #include "system/controller.h"
 #include "system/memory.h"
+#include "battling/actor.h"
 
 // Denominator of a 0..100 percent (misc2's BATTLE_GAUGE_FRACTION_SCALE is the 0..255 one).
 #define BATTLE_PERCENT_SCALE 100
-// flags bit 27: the actor is on the second player's side, so it drives gauge record 1,
-// g_BattlePlayer2Vibration and the right-hand HUD column.
-#define BATTLE_ACTOR_FLAG_PLAYER2 0x8000000
-// flags bit 12: set by every modelIndex assignment in this unit, so the bit is the
-// actor's "picked a new model" mark.
-#define BATTLE_ACTOR_FLAG_MODEL_CHANGE 0x1000
-// flags bit 24: BattleUpdateActorMoveInput keeps it set while the input direction points into
-// the half-turn window behind the actor's facing; BattleTryQueueMessage5 refuses
-// while it is set.
-#define BATTLE_ACTOR_FLAG_FACING_AWAY 0x1000000
-// flags bit 17: the camera spin direction this actor's facing is already turned for,
-// compared with g_BattleCameraSpinDirection and set from it below (BattleUpdateActorMoveInput).
-#define BATTLE_ACTOR_FLAG_SPIN_DIR 0x20000
-// flags bit 18: the floor carries the actor this frame (misc4's BattleActorUpdateGroundMovement sets
-// it). The walk velocity and its push damping only apply while it is set, and message 5 needs both
-// actors on the ground.
-#define BATTLE_ACTOR_FLAG_GROUNDED 0x40000
-// flags bits 29-30: the grid cell type the ground movement shifted in for the actor's position (the
-// cell id times bit 29). The cell ids compared against that field stay raw.
-#define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
-// flags bits 20-22: the vertical direction of the step the actor is taking. It is
-// cleared and re-set to one of the two directions when BattleUpdateActorMovement
-// picks the step model for the goal it walks to, and cleared on the frame after.
-#define BATTLE_ACTOR_MOVE_DIR_MASK 0x700000
-#define BATTLE_ACTOR_MOVE_DIR_DOWN 0x100000
-#define BATTLE_ACTOR_MOVE_DIR_UP 0x200000
-// Both direction bits at once: what BattleUpdateActorStatus leaves in the field when the step's
-// move timer runs out, the stop animation.
-#define BATTLE_ACTOR_MOVE_DIR_STOP 0x300000
 // What prevPartIndex holds when the next model has to restart the part animation.
 #define BATTLE_PART_INDEX_NONE 0xFF
 // Half a turn of the 12-bit angle rcos/rsin/ratan2 work in.
@@ -772,9 +744,9 @@ void BattleUpdateSlotGaugeDisplay(BattleActor* p) {
         BattleSetTextCursor(0xF0, 0x28);
     }
     if (p->actionIndex != 0) {
-        g_BattleSlotGauges[((p->flags >> 27) & 1)].value = g_BattleActionGaugeValues[p->actionIndex];
+        g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].value = g_BattleActionGaugeValues[p->actionIndex];
         pActionData = p->pActionData;
-        g_BattleSlotGauges[((p->flags >> 27) & 1)].percent = (pActionData->points[p->actionIndex] * pActionData->scale) / BATTLE_PERCENT_SCALE;
+        g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].percent = (pActionData->points[p->actionIndex] * pActionData->scale) / BATTLE_PERCENT_SCALE;
     }
 }
 
@@ -805,8 +777,8 @@ void BattleDrawFrameHud(BattleActor* p) {
         h = 0xB2;
     }
     BattleSetTextCursor(w, h);
-    Sprintf(buf, g_StrGaugeValueFormat, g_BattleSlotGauges[((p->flags >> 27) & 1)].value);
-    if (g_BattleSlotGauges[((p->flags >> 27) & 1)].value == g_BattleGaugeHighlightValue) {
+    Sprintf(buf, g_StrGaugeValueFormat, g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].value);
+    if (g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].value == g_BattleGaugeHighlightValue) {
         color = 0xE7;
     } else {
         color = 0x100;
@@ -815,11 +787,11 @@ void BattleDrawFrameHud(BattleActor* p) {
     BattleDrawTextLeft(buf);
     BattleSetTextScale(0x100);
     BattleSetTextCursor(w + 0x34, h);
-    Sprintf(buf, g_StrGaugePercentFormat, g_BattleSlotGauges[((p->flags >> 27) & 1)].percent);
+    Sprintf(buf, g_StrGaugePercentFormat, g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].percent);
     BattleDrawTextLeft(buf);
     BattleSetTextCursor(w, h + 0x14);
-    h = g_BattleSlotGauges[((p->flags >> 27) & 1)].frameStart >> 4;
-    Sprintf(buf, g_StrGaugeFrameFormat, h, g_BattleSlotGauges[((p->flags >> 27) & 1)].frameCurrent >> 4);
+    h = g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].frameStart >> 4;
+    Sprintf(buf, g_StrGaugeFrameFormat, h, g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].frameCurrent >> 4);
     BattleDrawTextLeft(buf);
 }
 
@@ -1419,7 +1391,7 @@ void BattleActorSetFlag80000(BattleActor* p) {
 }
 
 extern s32 BattleEffectAddSlotFromVector(Vec4* pVec, s32 action);
-extern void func_8008ED6C(u8* p, s32 idx);
+extern s32 func_8008ED6C(u8* p, s32 idx);
 extern void BattlePlayActorSoundPair(u8* p, s32 idx, void* pData, s32 flags);
 extern s32 BattleStepAngleToward(s32 value, s32 max, s32 step);
 extern s32 BattleAccumulateGaugePoints(BattleActor* p, s32 points, s32 mode);
