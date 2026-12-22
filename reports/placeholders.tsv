@@ -16,23 +16,20 @@ include/field	unk_fields	143
 include/libgear	unk_fields	21	
 include/libgear	unk_types	1	UnkInner1
 include/main	unk_fields	66	
-include/menu	unk_fields	20	
-include/system	unk_fields	148	
-include/system	unk_types	10	MenuUnk1 MenuUnk2 MenuUnk2ImageChunk MenuUnk2Record MenuUnk430Panel MenuUnk430RowStrings MenuUnk5 MenuUnk7 MenuUnk8 MenuUnk9
+include/menu	unk_fields	19	
+include/system	unk_fields	131	
+include/system	unk_types	2	MenuUnk7 MenuUnk8
 lib_gear	func_matched	13	
 lib_gear	data	1	
 lib_gear	locals	16	
 member_change_menu	locals	4	
-menu	func_matched	30	
 menu	func_stub	2	
-menu	data	63	
-menu	locals	67	
 movie	data	4	
-slus_006.64	func_matched	38	
-slus_006.64	func_stub	77	
+slus_006.64	func_matched	55	
+slus_006.64	func_stub	60	
 slus_006.64	data	5	
-slus_006.64	main_data	149	battle 5, battling 3, field 9, movie 7, slus_006.64 132, world_map 3
-slus_006.64	locals	70	
+slus_006.64	main_data	152	battle 5, battling 3, field 9, movie 7, slus_006.64 135, world_map 3
+slus_006.64	locals	72	
 src/battle	unk_fields	490	
 src/battle	unk_types	3	BattleUnk170 BattleUnk1C BattleUnk48
 src/battling	unk_fields	285	
@@ -41,10 +38,9 @@ src/field	unk_fields	46
 src/field	unk_types	2	FieldUnk800AE060 FieldUnk800AFE88
 src/gear_shop_menu	unk_types	1	GearShopMenuMenuUnk7Manager
 src/lib_gear	unk_fields	25	
-src/menu	unk_fields	31	
-src/menu	unk_types	2	MenuInitializeUnk438Panel MenuUnk430ValueStrings
+src/menu	unk_fields	30	
 src/movie	unk_fields	4	
-src/slus_006.64	unk_fields	152	
+src/slus_006.64	unk_fields	154	
 src/world_map	unk_fields	284	
 world_map	func_matched	47	
 world_map	func_stub	3	
