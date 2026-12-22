@@ -2978,7 +2978,7 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 // and commits the new position. What moved it from 93.4: the triangle count is read as
 // g_FieldWalkmesh.triCount (struct refs keep cc1 from hoisting it over the position
 // stores; FieldWalkmesh.unk1C is 0x20 bytes, the old 0x10 read the wrong address),
-// posY is an s32 local/inline expression, the bubble sort compares [j] > [j+1], and a
+// the current Y is an s32 (curY) or inline, the bubble sort compares [j] > [j+1], and a
 // do-while around the restore path's matrix store stops the two tails merging.
 // Left: 'move s1,a3' sits one slot early in the prologue; retail keeps posY in a0 (ours a1);
 // '(flags >> 8 & 7) & (material >> 5)' evaluates its operands in the other order; the
@@ -3007,7 +3007,6 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     s32 j;
     s32 k;
     s16* pTriCount;
-    FieldWalkmesh* pWalkmesh;
 
     pSprite = g_FieldActors[actorIndex].pSpriteData;
     if (actorIndex == g_PlayerActorIndex) {
