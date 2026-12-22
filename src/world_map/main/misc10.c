@@ -634,57 +634,14 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
     }
 }
 
-// ROUND 764 (re-measured 99.05% / 456 bytes / 114 insns, three new facts):
-//  (a) THE NATURAL SPELLING IS THE CLOSER STREAM: dropping both permuter scratch-reuse edits
-//      (velZ = velZ + pEntry->accelZ, no `count` staging) keeps 456/114 and reaches retail's
-//      exact instruction order except ONE relocated load - 22 differing lines against this
-//      body's 26, objdiff 97.25 (non-monotone: same size, same count, fewer wrong
-//      instructions). The reuse edits buy objdiff's number, not the instruction stream, so a
-//      future lane should re-park from the natural spelling first.
-//  (b) THE COLOR LOAD'S POSITION IS NOT STATEMENT-REACHABLE: `color = pEntry->color;` moved
-//      to the arm's first line is BYTE-IDENTICAL to leaving it after velZ; gcc sinks it to
-//      the block's end either way. Retail has it 3 insns earlier, right after the six
-//      velocity loads and before the count lhu and colorStep lw.
-//  (c) Re-confirmed: writing `count--` above the colorStep load grows the frame to 0x18
-//      (spill, and retail's frame is 0x10).
-// Residual = two register names + one relocation: the head's high-half temp is v1 where
-// retail uses $t2 (the same register retail reuses for the arm's color), and the else arm's
-// sprite-ramp chain has the index in v1 and g_WorldMapSpriteGroups in v0 mirrored (8 insns;
-// result register $v1 is retail's in both). No 0x1F800000 access here, so the round-754/762
-// scratchpad-struct shape does not apply.
-// 99.05% (456 bytes / 114 insns = retail's exact size and count), up from 94.32 / 452 / 113.
-// ROUND 732 CLOSED THE MISSING `sra`: retail materialises the sign extension of the flags word's
-// low half in the SAME block as the high-half test, so combine never sees the shift and the
-// compare adjacent and the fold to `blez` on the shifted value cannot fire. The spelling is the
-// idiom this unit's own WorldMapEmitSpriteTrailEntries uses - ONE variable for the packed pair,
-// the word first, then the high half, then the reassignment to the narrow half:
-//   flags = pEntry->trailFlags.flags;  count = flags >> 16;  flags = (s16)flags;
-//   if (count != 0) { if (flags > 0) {
-// That body alone is 456 / 114 (95.64). Measured dead on it: `s32 c = (s16)flags` above the test
-// makes cse re-read the halfword (`lh v1,0(a2)`, 448 bytes, 92.49); `s16 c = flags` is
-// byte-identical to the inline cast (94.29); the union fields `trailFlags.status.active` and
-// `.count` are two `lh` loads (448 bytes, 84.51), so the word load is what retail's stream shows.
-// Two permuter reuse-for-scratch edits took the rest, each 2 points at retail's 456: `flags =
-// pEntry->colorStep` in the arm (`flags` is dead after the two tests) and staging
-// `count = pEntry->accelZ` between the x and z sums (`count` is dead after the test).
-// Three 3-minute permuter runs stop here (base 525 -> 320 -> 120 -> 120, PERMUTER_NONE).
-// HISTORY (superseded numbers): 82.36 and 94.29 both came from statement order; compound
-// `pEntry->x += pEntry->velX` reaches retail's exact 456 / 114 at 69.44; the unused `SVECTOR
-// unusedVec` reproduces retail's 8-byte frame slot (the cc1_probe `.frame` line shows `vars= 8`
-// for the counter local, and the 16-byte argument home area is separate), and the preset was
-// screened at the 94% body (2.6.0 58.47, 2.7.2-cdk 79.69, -G0 / -O3 79.72).
-// WorldMapEmitSpriteTrailEntries ENDS WITH A CALL to this function, so converting it is a
-// caller-shortening hazard: prove any future match with check_bin.sh world_map.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
-#else
+// color holds the active half of the flags word, then the colour; flags holds the live half, then
+// the colour step.
 void func_80089580(void) {
-    SVECTOR unusedVec; // unused: reproduces retail's 8-byte frame slot
+    SVECTOR unusedVec; // unused: retail's frame has the 8 bytes
     WorldMapTrailEntry* pEntry;
     WorldMapSprite* pSprite;
     s32 i;
     s32 flags;
-    s32 count;
     s32 x;
     s32 y;
     s32 z;
@@ -699,9 +656,9 @@ void func_80089580(void) {
     pEntry = g_WorldMapTrailEntries;
     for (i = WORLD_MAP_TRAIL_ENTRY_COUNT - 1; i != -1; i--) {
         flags = pEntry->trailFlags.flags;
-        count = flags >> 16;
+        color = pEntry->trailFlags.flags >> 16;
         flags = (s16)flags;
-        if (count != 0) {
+        if (color != 0) {
             if (flags > 0) {
                 x = pEntry->x;
                 y = pEntry->y;
@@ -712,13 +669,12 @@ void func_80089580(void) {
                 color = pEntry->color;
                 flags = pEntry->colorStep;
                 pEntry->trailFlags.status.count--;
-                x = x + velX;
-                count = pEntry->accelZ;
-                z = z + velZ;
-                velX = velX + pEntry->accelX;
-                velZ = velZ + count;
-                y = y + velY;
-                velY = velY + pEntry->accelY;
+                x += velX;
+                z += velZ;
+                velX += pEntry->accelX;
+                velZ += pEntry->accelZ;
+                y += velY;
+                velY += pEntry->accelY;
                 r = (color & 0xFF) + (s8)pEntry->colorStep;
                 g = ((color >> 8) & 0xFF) + (s8)(flags >> 8);
                 b = ((color >> 16) & 0xFF) + (s8)(flags >> 16);
@@ -750,16 +706,15 @@ void func_80089580(void) {
                 pEntry->velY = velY;
                 pEntry->velZ = velZ;
             } else {
-                pSprite = &((WorldMapSprite*)g_WorldMapSpriteGroups)[pEntry->spriteIndex];
-                pSprite->count--;
-                pEntry->spriteIndex = 0;
-                pEntry->trailFlags.flags = 0;
+pSprite = (WorldMapSprite*)(pEntry->spriteIndex * sizeof(WorldMapSprite) + (s32)g_WorldMapSpriteGroups);
+pSprite->count--;
+pEntry->spriteIndex = 0;
+pEntry->trailFlags.flags = 0;
             }
         }
         pEntry++;
     }
 }
-#endif
 
 // 99.05% (456 bytes / 114 insns = retail's exact size and count), up from 94.32 / 452 / 113.
 // ROUND 732 CLOSED THE MISSING `sra`: retail materialises the sign extension of the flags word's
