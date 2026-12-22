@@ -513,8 +513,6 @@ void BattleRunScene(void) {
     HeapFree((void *)g_BattleNextModeHeapBlock2);
 }
 
-
-
 s32 BattleUpdateFrame(void) {
     if (g_DebuggerState[0] != -1) {
         func_8028022C();
@@ -762,22 +760,6 @@ void func_80071B94(u8 arg0) {
     g_BattleCountdownsEnabled = 1;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /* 72.24% - body is exact except the flag store: gcc hoists `li s3,1` out of the
    loop (loop.c invariant) and then schedules the g_BattleDisplayState store before the sh,
    costing a callee-saved reg and a 40-byte frame vs the original 32; the original
@@ -956,18 +938,6 @@ void func_8007252C(void) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 // Adds every second prim of a run of packages to the current ordering table: each
 // package holds one POLY_FT4 per render context, and primStart selects which.
 void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
@@ -978,160 +948,20 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
     }
 }
 
-/* PARKED 95.62% under 2.6.0, 348 bytes against retail's 352 - ONE instruction
-   short, so it can never link. Body is otherwise instruction-for-instruction:
-   0x30 frame, six saved regs, the in-loop `sll s0,s2,1`, SetShadeTex first, then
-   r0/g0, then b0, and the `!= 1` spelling gives retail's out-of-line 0x80/0x80 arm.
-   THE RESIDUAL is the loop latch. Retail: `... sb zero,6(v0) / addiu s2,s2,1 /
-   slt / bnez / nop`, with a `nop` also in the load-delay slot after `lw
-   g_BattlePrimStartIndex`. Ours emits the b0 address chain AFTER the increment, so
-   reorg steals `addiu s2,s2,1` into that `lw`'s load-delay slot and `sb zero,6(v1)`
-   into the `bnez` slot - two instructions instead of three, hence 4 bytes short.
-   The increment is emitted before the b0 store because in this compile `i` dies at
-   the loop body's first statement.
-   MEASURED DEAD this round: the plain body without the `prim` local - 85.06 with
-   `lbu` and 89.10 once the global is a word - because loop.c then strength-reduces
-   `i * 2` into a `s0 += 2` biv (`sll v0,s2,1` in the loop test) and the frame drops
-   to 0x28; the `prim = i * 2;` body's FIRST STATEMENT is what stops that reduction
-   and buys 89.10 -> 95.62. Also dead: `s32` return type (95.62, unchanged, so the
-   c-stolen-delay-slot-retail lever does not apply here), a while-loop with `i++`
-   as the body's last statement (identical), index written `i * 2 + g` (equivalent,
-   89.10 with the biv reduction), gcc 2.7.2 (89.26), cdk (compile fails). The
-   permuter's best (3 min, base 531 -> 161) hoists the else arm's `g0 = 0x80` out of
-   its arm - wrong code (it overwrites the other arm's g0 = 0), rejected.
-   NOTE the eval order that matters: `g_BattlePrimStartIndex` must be typed s32 in
-   this file for retail's `lw` (it is read as a byte only by func_80071B94 and
-   func_80073538, both still stubs).
-*/
-// ROUND 442 re-measure: 95.62% / 348 bytes (retail 352), unchanged from the note
-//    below - the park compiled clean and the body is still the best known. One
-//    instruction SHORT, so it can never link.
-//    NEW ATTEMPTS THIS ROUND (all measured, all kept or worse):
-//    - volatile b0 store (`*(volatile u8 *)&pPrim[...].b0 = 0;`): 352 bytes, retail's
-//      exact size and retail's bnez delay-slot nop, but the sb lands AFTER the slt and
-//      the increment is still hoisted into the lw load-delay slot -> 95.17%. So the
-//      volatile blocks reorg from sinking the store into the branch slot but does not
-//      stop it hoisting `addiu s2,s2,1`.
-//    - b0 store indexed with `i * 2` instead of `prim` (keeps i live to the store):
-//      89.10% / 344 - as the lever predicts, cc1 strength-reduces i to a doubled biv.
-//    CONCLUSION: the residual is *only* reorg moving the loop increment into the
-//    `lw g_BattlePrimStartIndex` load-delay slot (cc1's own .s shows the addiu there,
-//    before the assembler). Retail keeps both delay slots as nop and the increment
-//    after the b0 store. Needs an idiom that stops that one hoist - not found.
-// ROUND 455: re-measured on the freshest cc1 .s: 95.62% / 348 bytes / 87 insns
-//    against retail's 352 / 88 - ONE instruction short, so it can never link.
-//    cc1's own .s (not maspsx) has the latch hoist:
-//      lw $2,g_BattlePrimStartIndex / addu $18,$18,1 / addu $2,$16,$2 / ...
-//    i.e. reorg inserts the loop increment into the load-delay slot of the last
-//    chain's global load, and sinks the b0 sb into the bnez slot.
-//    MEASURED DEAD THIS ROUND (each in cc1_probe.sh on this unit's real compiler,
-//    then the promising ones in the unit):
-//    - `while (i < last) { ...; volatile b0 store; i++; }`: retail's SIZE (352)
-//      and retail's bnez-slot nop, but the increment is still in the load slot and
-//      the store lands after the slt - the same body the old note measured at
-//      95.17, so the volatile buys the branch slot and nothing else.
-//    - reading the last chain's global as *(volatile s32 *)&g_BattlePrimStartIndex
-//      with a volatile b0 store: byte-identical to the volatile body above (a
-//      volatile load still fills its delay slot).
-//    - pPrim[g + (i << 1)] for the last store, and the function-scope (i + i):
-//      both let loop.c derive the doubled biv (frame 0x28, 6 saved regs) = 89.10.
-//    Conclusion: the load-delay-slot hoist is a wall in every spelling whose
-//    increment cannot be emitted after the test, so this stays parked.
-// ROUND 567 re-measure: un-parked and scored on the real unit: 95.62% / 348 bytes
-//    / 87 insns, retail 352 / 88 - unchanged, the park is honest and current.
-//    One new spelling, MEASURED DEAD: the b0 store wrapped in a one-iteration
-//    block (`do { pPrim[g + prim].b0 = 0; } while (0);`) compiles BYTE-IDENTICALLY
-//    (the barrier is folded away with no scheduler in this preset), so the
-//    reorg-hoist reading above stands. The remaining diff is exactly two rows:
-//    `addiu s2,s2,1` in the last chain's load-delay slot where retail has `nop`,
-//    and the b0 `sb` in the `bnez` slot where retail has `nop` + a `sb` before
-//    the `slt`.
-// ROUND 610 re-measure: 95.62% / 348 bytes / 87 insns, unchanged. PRESET SCREEN
-//    OF THIS BODY (first time for this stub): gcc 2.7.2 89.26, 2.7.2-cdk 88.04,
-//    2.6.0 -O1 80.93 (loses the sll strength reduction; -O1 does not just turn
-//    reorg off), so 2.6.0 -O2 is the right preset and the residual really is the
-//    two reorg steals named above.
-// ROUND 643 re-measure, NEW NUMBERS: retail is 356 bytes / 89 insns (0x2E48..0x2FAC), NOT the
-//    352 this note said in rounds 442-610 - compare sizes against expected/asm before trusting them.
-//    Re-measured best body: 95.62% / 348 bytes / 87 insns, unchanged; retail loads v1 and forms the
-//    address in v0 (ours mirrors them), everything else is instruction-for-instruction.
-//    THE RESIDUAL IS ONE INSTRUCTION, and the volatile spelling pins down exactly which: with
-//    '*(volatile u8 *)&pPrim[g + prim].b0 = 0;' the body is 352 bytes / 88 insns and gets retail's
-//    sb-before-bnez slot (retail: sb zero,6(v0) / addiu s2,s2,1 / slt / bnez / nop), so the ONLY
-//    remaining delta is that reorg still steals the loop increment into the last chain's
-//    'lw vN,g_BattlePrimStartIndex' load-delay slot. Retail's 'nop' there is maspsx's load-hazard
-//    nop, i.e. retail's RTL had the load-use (addu v1,s0,v1) immediately after the lw; ours has the
-//    free addiu in that slot instead, so no nop is needed and the body is 4 bytes short. A body that
-//    keeps the increment out of that slot + the volatile store would MATCH this function (both fixes
-//    are independent and each is measured); no spelling of the counter found that does it this round:
-//    the increment is a free addiu with i dead after 'prim = i * 2', and moving it after the store
-//    needs a use of i there, which strength-reduces the loop (see next).
-//    MEASURED THIS ROUND: last store written 'pPrim[g + i * 2].b0' (with 'prim = i * 2' still at the
-//    body top for the other stores, so the shape is semantically the same body): 88.36% / 348 /
-//    87 - loop.c re-derives the doubled biv (addiu s0,s0,2, slt v0,s0,v0, frame 0x28), so 'prim' is
-//    load-bearing at EVERY store and the counter cannot be made live in the latch from source.
-//    Earlier rounds already measured dead: while-loop with i++ last (identical), s32 return, i*2+g
-//    indexes, gcc 2.7.2 (89.26), cdk, 3-min permuter (its win was wrong code).
-// ROUND 663 re-measure, and the last slot lever is now closed by name: un-parked and scored
-//    95.62% / 348 bytes / 87 insns against retail's 356 / 89 - the park is honest and current, the
-//    increment still in the last chain's 'lw g_BattlePrimStartIndex' load-delay slot and the b0 'sb'
-//    in the 'bnez' slot. Levers c-a-volatile-store-blocks-the-branch-slot-only,
-//    c-a-volatile-global-read-does-not-stop-the-latch-hoist and g-source-local-holding-the-doubled-index
-//    between them already carry every measurement of this body (volatile store 95.17 / 352, volatile
-//    load identical, while-loop identical, do{...}while(0) identical, inline i*2 88.36/89.10, s32
-//    return identical, 2.7.2 89.26, cdk 88.04, -O1 80.93, 3-min permuter's win was wrong code), so
-//    this round added no spelling: reorg fills a load-delay slot from a forward scan of the whole
-//    block and only a reorder of the latch could stop it, which no source shape reaches (a use of the
-//    counter in the last store's address is what strength-reduces the loop). PARK, do not re-brief.
-// ROUND 689 re-measure: 95.62% / 348 bytes / 87 insns against retail's 356 / 89 (expected/asm header) - TWO instructions short, not one: retail keeps a nop in BOTH the last chain's 'lw g_BattlePrimStartIndex' load-delay slot and the 'bnez' slot, and this body fills both (addiu s2,s2,1 / sb zero,6). One mechanism produces both rows, as the reorg.c steal model predicts: reorg may steal a later block insn into a non-jump delay slot only when nothing between the load and it mentions the loaded register, so the loop increment is eligible here and its removal from the block tail is what makes the b0 'sb' the 'bnez' slot candidate. A spelling that blocks the steal must reference the loop counter between the load and the increment, and every such spelling is the strength-reduction family already measured dead (inline i*2 88.36, i*2+g 89.10, prim = i + i for the last store subsumed by those). No new spelling tried this round; note stays honest.
-// ROUND 710: the pre-increment loop shape ('i = first; if (i < last) { do { ... } while (++i < last); }')
-// is BYTE-IDENTICAL to the for-loop body below (95.62% / 348 bytes / 87 insns), so the loop SPELLING does
-// not decide where the increment lands - both reorg steals stand whatever the counter's shape.
-// ROUND 730 re-measure: 95.62% / 348 bytes / 87 insns against retail's 356 / 89 (expected/asm header),
-//    unchanged from rounds 643-710. NEW DATAPOINT: gcc 2.6.0 -O3 -G8 -mcpu=3000 (try_flags.sh --opt -O3)
-//    scores the SAME 95.62, so the optimisation level does not decide the tail either.
-//    NEW OBSERVATION, and it narrows the cause: in the compiled body the THIRD chain holds the loaded base
-//    in v0 and the shifted temp in v1, while retail holds the base in v1 and the temp in v0 - same for the
-//    two arms. reorg runs LAST and is deterministic, so identical pre-reorg RTL cannot produce different
-//    register allocation OR different slot filling: the pre-reorg stream itself differs, and the only place
-//    it can differ without changing any non-slot instruction is the position of the loop increment, which
-//    is what moves it into the third chain's 'lw g_BattlePrimStartIndex' load-delay slot (retail keeps the
-//    maspsx load-hazard nop there, and its 'bnez' slot nop follows because the b0 'sb' is then not adjacent
-//    to the 'slt'). Blocking the steal needs a use of the counter between that load and the increment, and
-//    every such spelling is the strength-reduction family already measured dead (inline i*2 88.36,
-//    i*2+g 89.10, while-loop/do-while/pre-increment identical, volatile store 95.17 / 352, volatile load
-//    identical, 2.7.2 89.26, cdk 88.04, -O1 80.93, -O3 95.62, 3-min permuter's win was wrong code).
-//    The frame matches exactly: .frame $sp,48, vars=0, regs=7, args=16, so the prologue is not the delta.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072938);
-#else
+// Retints every second prim of the run [first, last) of a digit group: yellow
+// when mode is 1, red otherwise.
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
-    s32 prim;
 
     for (i = first; i < last; i++) {
-        prim = i * 2;
-        SetShadeTex(&pPrim[g_BattlePrimStartIndex + prim], 0);
+        SetShadeTex(&pPrim[g_BattlePrimStartIndex + i * 2], 0);
         if ((mode & 0xFF) != 1) {
-            pPrim[g_BattlePrimStartIndex + prim].r0 = 0x80;
-            pPrim[g_BattlePrimStartIndex + prim].g0 = 0;
+            setRGB0(&pPrim[g_BattlePrimStartIndex + i * 2], 0x80, 0, 0);
         } else {
-            pPrim[g_BattlePrimStartIndex + prim].r0 = 0x80;
-            pPrim[g_BattlePrimStartIndex + prim].g0 = 0x80;
+            setRGB0(&pPrim[g_BattlePrimStartIndex + i * 2], 0x80, 0x80, 0);
         }
-        pPrim[g_BattlePrimStartIndex + prim].b0 = 0;
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
 
 void BattleRenderActorSplitDigitPanel(s32 slot, u8 arg1) {
     s32 first;
@@ -1291,17 +1121,6 @@ s32 func_80072F38(s32 slot, u8 arg1) {
 
     return result;
 }
-
-
-
-
-
-
-
-
-
-
-
 
 void BattleRenderActorValueDigits(s32 slot) {
     u8 *pSlotGraphics;
@@ -1559,15 +1378,6 @@ void func_80073538(void) {
     }
 }
 #endif
-
-
-
-
-
-
-
-
-
 
 // While the sub-image scroll is running (BattleGraphicsWork.scrollActive), the row the
 // scroll index selects gets its three colour bytes written and the two prims it holds
