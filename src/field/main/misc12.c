@@ -43,8 +43,19 @@ extern s32 g_FieldPartyActorSlots[];
 // show neither the bit nor what it guarded. Halfword fields, a high bit, tests of the target, its index or the
 // player index do not match, nor do arms that also hold the x and z lines.
 // FieldScriptVMStepActorMove (misc7.c) has the same case 2 with no such test.
+// Second lead (idea from xenogears-ex-machina), also a probe: case 2 matches with the actor index in its own int,
+// the current actor held in rotation ('rotation = (s32)g_FieldScriptVMCurActor;'), the actor table held in
+// pSpriteData ('pSpriteData = (SpriteData*)g_FieldActors;') and a loop note right after pTargetActor is loaded:
+// an empty do-while(0) there, or one do-while(0) from the index line to the pTargetActor line, or from the radius
+// line to the end of the case. Each part is needed. Without the do-while: 9 lines off (the lhu fills the nop).
+// pActorData instead of rotation: 2. The table inline or in a FieldActor* local: 3. So retail's a0 and a1 are
+// variables set more than once and something ends a scheduling region after the target load.
+// Compiled-out debug forms (about 130 shapes, at this place, on either actor or its flags): most leave nothing
+// after the first jump pass or cse. An arm survives to flow only if it sets a variable used elsewhere, or holds a
+// const call, a float or long long conversion, or a zero-count loop; those match only on a flag bit of the current
+// actor. 'if (DEBUG && !(x)) while (1);' with DEBUG 0 survives too, and is 3 lines off at best.
 // Ruled out without a test: static inline helpers for the target, the sum or the current actor; copies of either
-// pointer or of the ranges in any type or order; do-while(0) groups (best 6 lines off); compiled-out debug forms.
+// pointer or of the ranges in any type or order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", FieldScriptVMStepActorWalk);
 #else
