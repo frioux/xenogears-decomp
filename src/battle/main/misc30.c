@@ -2,6 +2,8 @@
 #include "field/actor.h"
 #include "battle/actor.h"
 #include "psyq/libgte.h"
+#include "battle/sprite.h"
+#include "battle/state.h"
 
 // The row command codes BattleApplyCommandRowSetup dispatches; each arm there is the whole of
 // what its command does. BATTLE_COMMAND_ID_SLOT is the byte battle/main/misc15 names for the
@@ -36,7 +38,6 @@ typedef struct {
 
 extern BattleState* g_BattleState;
 extern u8 D_800C3664;
-extern u8 g_BattleStateWork[];
 extern s32 g_BattleCommandRowIndex;
 extern u16 g_BattleActorSlotDoneMask;
 extern u16 g_BattleCommandRowWaitTimer;
@@ -145,52 +146,6 @@ typedef struct {
     /* 0x4 */ BattleModelPosition* pModelPosition;
 } BattleSlotRecord; // Size: 0x8
 
-// The 0x1C-byte per-slot records at the head of g_BattleStateWork.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x6];
-    /* 0x06 */ u8 mode; // actor slot mode: indexes the per-mode animation frame tables
-    /* 0x07 */ u8 flags; // tested against 0 only; while set, the 0xFF state arm replays no animation
-    /* 0x08 */ u8 inUse; // non-zero while the slot is claimed; every reader here tests it against 0
-    /* 0x09 */ u8 unk9;
-    /* 0x0A */ u8 sideFlag; // non-zero faces the sprite 0x800 (half a turn) instead of 0
-    /* 0x0B */ u8 unkB[0x3];
-    /* 0x0E */ u16 x; // whole x, compared with the actor's own
-    /* 0x10 */ u16 z; // whole z, compared with the actor's own
-    /* 0x12 */ u8 unk12[0xA];
-} BattleActorSlot; // Size: 0x1C
-
-
-// The 0x48-byte per-command working rows of g_BattleStateWork: the command code
-// decides which state arm the frame loop runs and the parameter word carries the
-// slot, animation or flag that arm works with.
-typedef struct {
-    /* 0x00 */ u16 unk0; // anim task id a command hands BattleBeginAnimTask
-    /* 0x02 */ u8 slotAnimIds[BATTLE_ACTOR_SLOT_COUNT]; // one animation id per actor slot, played when a command starts
-    /* 0x0D */ u8 actorSlot; // the slot that acts: BattleSetCurrentActorSprite's argument
-    /* 0x0E */ u8 unkE[0x16];
-    /* 0x24 */ u16 param; // the command's parameter word
-    /* 0x26 */ u8 unk26[0xB];
-    /* 0x31 */ u8 command; // the command code the frame loop dispatches on
-    /* 0x32 */ u8 unk32[0x16];
-} BattleCommandRow; // Size: 0x48
-
-// A command row reached from its own base inside g_BattleStateWork. The 0x14E pad
-// is what keeps the row's fields in the load displacement (`lhu 0x172(base + i * 0x48)`
-// after `addiu base,base,0`): a written-out `g_BattleStateWork + i * 0x48 + 0x14E`
-// (or an address-of this member) makes cc1 fold the offset into the symbol's %lo
-// (`addiu base,base,334` / `lhu 0`), and only a member lvalue holds the address
-// shape every arm has.
-typedef struct {
-    /* 0x000 */ u8 unk000[0x14E];
-    /* 0x14E */ BattleCommandRow row;
-} BattleCommandRowBase;
-
-#define BATTLE_COMMAND_ROW_AT(i) (((BattleCommandRowBase*)(g_BattleStateWork + (i) * 0x48))->row)
-
-// The same row reached from a base already held in a local, which is the only spelling that
-// materialises the base's address before the row index's (see BattleApplyCommandRowSetup).
-#define BATTLE_COMMAND_ROW_FROM(pBase, i) (((BattleCommandRowBase*)((pBase) + (i) * 0x48))->row)
-
 // The texture coordinate pair a sprite animation state carries at +0xE; retail
 // copies both halves with one unaligned word move.
 typedef struct {
@@ -198,51 +153,12 @@ typedef struct {
     /* 0x2 */ s16 texY;
 } SpriteTexCoordPair; // Size: 0x4
 
-// One pointer of the per-slot table at g_BattleStateWork + 0x8CB8: an object
-// whose +0xC entry retail calls with the object itself while the slot is being
-// released, right before the work lists drop the same pointer.
+// What BattleStateWork.slotEffects points at: an object whose +0xC entry retail calls with
+// the object itself while the slot is being released, right before the work lists drop it.
 typedef struct BattleSlotResource {
     /* 0x00 */ u8 unk0[0xC];
     /* 0x0C */ void (*pOnFree)(struct BattleSlotResource* pSelf);
 } BattleSlotResource; // Size: 0x10
-
-// The two per-slot pointer tables at the tail of g_BattleStateWork: the slot
-// sprites at 0x8C8C and the slot resources at 0x8CB8, eleven entries each.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x8C8C];
-    /* 0x8C8C */ SpriteData* slotSprites[BATTLE_ACTOR_SLOT_COUNT];
-    /* 0x8CB8 */ BattleSlotResource* slotResources[BATTLE_ACTOR_SLOT_COUNT];
-} BattleSlotTables;
-
-// The battle state block that starts at g_BattleStateWork (battle/main/misc13 has its own view of
-// it). The rows and the tables are members of the one object: `rows[i].field` keeps the block's
-// address in the base register and the field in the load displacement.
-typedef struct {
-    /* 0x0000 */ BattleActorSlot slots[BATTLE_ACTOR_SLOT_COUNT];
-    /* 0x0134 */ u8 unk134[0x1A];
-    /* 0x014E */ BattleCommandRow rows[0x1F];
-    /* 0x0A06 */ u8 unkA06[0x6D];
-    /* 0x0A73 */ u8 unkA73;
-    /* 0x0A74 */ u8 unkA74[0x4];
-    /* 0x0A78 */ u8 unkA78;
-    /* 0x0A79 */ u8 unkA79[0x8213];
-    /* 0x8C8C */ SpriteData* slotSprites[BATTLE_ACTOR_SLOT_COUNT];
-} BattleStateBlock;
-
-extern BattleStateBlock g_BattleStateBlock __asm__("g_BattleStateWork");
-
-// The actor slot of a battle sprite is one 4-bit field that straddles the flag words at 0xA8 and
-// 0xAC. gcc reads it as `(0xA8 >> 30) | ((0xAC & 3) << 2)`, low half first with the high half on
-// the left of the `or`, which no expression over the two words gives.
-typedef struct {
-    /* 0x00 */ u32 unk0[0x2A];
-    /* 0xA8 */ u32 unkA8_0 : 28;
-    /* 0xAB */ u32 unkA8_28 : 2;
-    /* 0xAB */ u32 slot : 4 __attribute__((packed));
-    /* 0xAC */ u32 unkAC_2 : 30;
-} SpriteSlotView; // Size: 0xB0
-
-#define SPRITE_SLOT(pSprite) (((SpriteSlotView*)(pSprite))->slot)
 
 extern BattleSlotRecord* g_BattleActors[];
 
@@ -316,16 +232,16 @@ extern u16 D_800D39E4;
 void func_800B905C(void) {
     BattleActorSprite* pSprite;
     BattleActorSprite* pTarget;
-    BattleActorSlot* pSlot;
+    s32 slot;
     u16 mask;
     s32 x;
     s32 z;
     u16* pStates;
 
-    BattleSetCurrentActorSprite(g_BattleStateBlock.rows[g_BattleCommandRowIndex].actorSlot);
+    BattleSetCurrentActorSprite(g_BattleStateWork.commands[g_BattleCommandRowIndex].actorSlot);
     pSprite = (BattleActorSprite*)g_BattleState->pCurSprite;
     BattleCollectRowActorsAndLinkTarget(pSprite);
-    if (g_BattleStateBlock.unkA78 != 0) {
+    if (g_BattleStateWork.unkA78 != 0) {
         pTarget = pSprite->pTargetEntitySprite;
         pTarget->flags_0xAC.flags |= 0x40;
         pSprite->flags_0xAC.flags |= 0x40;
@@ -333,10 +249,10 @@ void func_800B905C(void) {
         pTarget = pSprite->pTargetEntitySprite;
         mask = (1 << SPRITE_SLOT(pSprite)) | (1 << SPRITE_SLOT(pTarget));
         func_800BC460(mask);
-        pSlot = &g_BattleStateBlock.slots[SPRITE_SLOT(pTarget)];
+        slot = SPRITE_SLOT(pTarget);
         x = pTarget->position.parts.xWhole;
-        if ((s16)x != pSlot->x || pTarget->position.parts.zWhole != pSlot->z) {
-            if ((s16)x < pSlot->x) {
+        if ((s16)x != g_BattleStateWork.slots[slot].x || pTarget->position.parts.zWhole != g_BattleStateWork.slots[slot].z) {
+            if ((s16)x < g_BattleStateWork.slots[slot].x) {
                 pSprite->targetPosition.x = x - 0x50;
             } else {
                 pSprite->targetPosition.x = x + 0x50;
@@ -371,53 +287,46 @@ void BattleIncrementStateTimer(void) {
     }
 }
 
-// objdiff reads 99.94% and the only difference is the switch table's operand (this unit owns
-// its .rodata, so `jtbl_80070A28` against `.rodata` is expected); check_bin.sh battle prints OK,
-// i.e. the body, the frame and the size (644 bytes / 161 instructions) are retail's.
-// What the earlier parks read as two allocator trades is one lever: the row base has to be a
-// BLOCK-SCOPED local of its own inside each arm. Retail forms g_BattleStateWork's address
-// before the row index's and holds the base in $v1 with the index in $a0 in all seven arms; a
-// base local shared by the arms is one allocno and lands in $a0 (98.51%), and the inline
-// `g_BattleStateWork + i * 0x48` expands the index side first, so the two `lui`s come out
-// swapped (99.07%). `s32 id` (not `u16`) is what makes the 0xF5/0xF4 arms' shift `sra`, and the
-// (u8) cast on the 0xFA/0xF8 arms is what makes them read the row word with `lbu`.
+// Each arm takes the state block's address into a local of its own; one local shared by the
+// arms, or none, moves the base and index registers. `s32 id` makes the 0xF5/0xF4 arms' shift
+// `sra`, and the (u8) casts make the 0xFA/0xF8 arms read the parameter with `lbu`.
 void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
     s32 id;
 
     switch (code) {
         case BATTLE_COMMAND_ID_SET_SLOT_FLAG: {
-            u8* pBase;
+            BattleStateWork* pWork;
 
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
-            pBase = g_BattleStateWork;
-            BattleSetSlotFlagB4((u8)BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param);
+            pWork = &g_BattleStateWork;
+            BattleSetSlotFlagB4((u8)pWork->commands[g_BattleCommandRowIndex].param);
             break;
         }
         case BATTLE_COMMAND_ID_CLEAR_SLOT_FLAG: {
-            u8* pBase;
+            BattleStateWork* pWork;
 
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
-            pBase = g_BattleStateWork;
-            BattleClearSlotFlagB4((u8)BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param);
+            pWork = &g_BattleStateWork;
+            BattleClearSlotFlagB4((u8)pWork->commands[g_BattleCommandRowIndex].param);
             break;
         }
         case BATTLE_COMMAND_ID_ROW_WAIT_TIMER: {
-            u8* pBase;
+            BattleStateWork* pWork;
 
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
-            pBase = g_BattleStateWork;
-            g_BattleCommandRowWaitTimer = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
+            pWork = &g_BattleStateWork;
+            g_BattleCommandRowWaitTimer = pWork->commands[g_BattleCommandRowIndex].param;
             break;
         }
         case BATTLE_COMMAND_ID_ROW_ANIM_QUEUE: {
-            u8* pBase;
+            BattleStateWork* pWork;
 
             BattleSetSpriteTemplate(pSprite);
-            pBase = g_BattleStateWork;
-            id = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
+            pWork = &g_BattleStateWork;
+            id = pWork->commands[g_BattleCommandRowIndex].param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             ((BattleActorSprite *)pSprite)->flags_0xAC.bytes.animId = 0x11;
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
@@ -427,29 +336,29 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
             break;
         }
         case BATTLE_COMMAND_ID_ROW_ANIM: {
-            u8* pBase;
+            BattleStateWork* pWork;
 
             BattleSetSpriteTemplate(pSprite);
-            pBase = g_BattleStateWork;
-            id = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
+            pWork = &g_BattleStateWork;
+            id = pWork->commands[g_BattleCommandRowIndex].param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             ((BattleActorSprite *)pSprite)->flags_0xAC.bytes.animId = 0x11;
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
             break;
         }
         case BATTLE_COMMAND_ID_START_ANIM_TASK: {
-            u8* pBase;
+            BattleStateWork* pWork;
 
-            pBase = g_BattleStateWork;
-            BattleBeginAnimTask(BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).unk0);
+            pWork = &g_BattleStateWork;
+            BattleBeginAnimTask(pWork->commands[g_BattleCommandRowIndex].slotMask);
             break;
         }
         case BATTLE_COMMAND_ID_SLOT: {
-            u8* pBase;
+            BattleStateWork* pWork;
 
             g_BattleState->pendingAction = 1;
-            pBase = g_BattleStateWork;
-            g_BattleActorSlotDoneMask |= BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
+            pWork = &g_BattleStateWork;
+            g_BattleActorSlotDoneMask |= pWork->commands[g_BattleCommandRowIndex].param;
             break;
         }
     }
@@ -470,7 +379,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
         g_BattleCommandRowWaitTimer = g_BattleCommandRowWaitTimer - 1;
         return;
     }
-    code = g_BattleStateBlock.rows[g_BattleCommandRowIndex].command;
+    code = g_BattleStateWork.commands[g_BattleCommandRowIndex].command;
     switch (code) {
         case BATTLE_COMMAND_ID_SLOT:
         case BATTLE_COMMAND_ID_ROW_ANIM:
@@ -493,7 +402,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
                 if (((SpriteSlotView*)pSprite)->unkA8_28 != 0) {
                     return;
                 }
-                if (g_BattleStateBlock.slots[SPRITE_SLOT(pSprite)].flags != 0) {
+                if (g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].flags != 0) {
                     return;
                 }
                 SpritePlayAnimation(pSprite, pSprite->animId);
@@ -507,20 +416,20 @@ void func_800B9508(BattleActorSprite* pSprite) {
             SpriteSetCallback(pSprite, BattleApplyStateStep);
             BattleSetStateStep(5);
             if (pSprite->position.parts.xWhole ==
-                    g_BattleStateBlock.slots[g_BattleState->actorIndex].x &&
+                    g_BattleStateWork.slots[g_BattleState->actorIndex].x &&
                 pSprite->position.parts.zWhole ==
-                    g_BattleStateBlock.slots[g_BattleState->actorIndex].z) {
+                    g_BattleStateWork.slots[g_BattleState->actorIndex].z) {
                 BattleApplyStateStep(pSprite);
                 return;
             }
-            pSprite->targetPosition.x = g_BattleStateBlock.slots[g_BattleState->actorIndex].x;
-            pSprite->targetPosition.z = g_BattleStateBlock.slots[g_BattleState->actorIndex].z;
+            pSprite->targetPosition.x = g_BattleStateWork.slots[g_BattleState->actorIndex].x;
+            pSprite->targetPosition.z = g_BattleStateWork.slots[g_BattleState->actorIndex].z;
             pSprite->targetPosition.y = 0;
             SpritePlayAnimation(pSprite, 4);
             return;
         case 0xFD:
             g_BattleState->pendingAction = 1;
-            if (g_BattleStateBlock.rows[g_BattleCommandRowIndex].param == 0) {
+            if (g_BattleStateWork.commands[g_BattleCommandRowIndex].param == 0) {
                 g_BattleState->pendingAction = 0;
                 BattleSetActorTargetFromPathPosition((SpriteData*)pSprite);
                 SpriteSetCallback(pSprite, BattleApplyStateStep);
@@ -530,14 +439,14 @@ void func_800B9508(BattleActorSprite* pSprite) {
         case 0xFC:
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, NULL);
-            SpriteSetFieldB0((SpriteData*)pSprite, g_BattleStateBlock.rows[g_BattleCommandRowIndex].param);
+            SpriteSetFieldB0((SpriteData*)pSprite, g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
             g_BattleCommandRowIndex += 1;
             return;
         case 0xFB:
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, NULL);
-            index = g_BattleStateBlock.rows[g_BattleCommandRowIndex].param;
-            pSlotSprite = g_BattleStateBlock.slotSprites[index];
+            index = g_BattleStateWork.commands[g_BattleCommandRowIndex].param;
+            pSlotSprite = g_BattleStateWork.slotSprites[index];
             pSprite->pVramData = pSlotSprite->pVramData;
             *(SpriteTexCoordPair*)&pSprite->pAnimState->texX =
                 *(SpriteTexCoordPair*)&((SpriteDataI3*)pSlotSprite->field_0x7C)->texX;
@@ -555,11 +464,11 @@ void func_800B9508(BattleActorSprite* pSprite) {
             BattleSetSpriteTemplate(pSprite);
             SpriteSetCallback(pSprite, BattleApplyStateStep);
             pSprite->pAnimState->field_0x8 =
-                g_BattleStateBlock.rows[g_BattleCommandRowIndex].slotAnimIds[SPRITE_SLOT(pTarget)];
+                g_BattleStateWork.commands[g_BattleCommandRowIndex].kinds[SPRITE_SLOT(pTarget)];
             if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) == 0) {
                 if (code >= 0x10) {
                     frames = code - 0x10;
-                    mode = g_BattleStateBlock.slots[SPRITE_SLOT(pSprite)].mode;
+                    mode = g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].actorId;
                     frames += D_800C3630[mode];
                     if (frames < D_800C3648[mode]) {
                         pSprite->flags_0xAC.bytes.animId = 0x1C;
@@ -631,16 +540,16 @@ void func_800B9C78(void) {
         return;
     }
     BattleLoadArchiveEntryFile();
-    index = g_BattleStateBlock.rows[g_BattleCommandRowIndex].actorSlot;
+    index = g_BattleStateWork.commands[g_BattleCommandRowIndex].actorSlot;
     BattleSetCurrentActorSprite(index);
     pCurSprite = g_BattleState->pCurSprite;
     BattleCollectRowActorsAndLinkTarget((BattleActorSprite*)pCurSprite);
     index = g_BattleState->actorIndex;
-    pSprite = (BattleActorSprite*)g_BattleStateBlock.slotSprites[index];
-    code = g_BattleStateBlock.rows[g_BattleCommandRowIndex].command;
+    pSprite = (BattleActorSprite*)g_BattleStateWork.slotSprites[index];
+    code = g_BattleStateWork.commands[g_BattleCommandRowIndex].command;
     BattleSetStateStep(8);
     if (g_BattleState->commandUnhandled != 0) {
-        g_BattleStateBlock.unkA73 = 0;
+        g_BattleStateWork.unkA73 = 0;
     }
     g_BattleState->commandUnhandled = 0;
     switch (code) {
@@ -650,18 +559,18 @@ void func_800B9C78(void) {
         case 0xFE:
             BattleWaitArchiveSync();
             func_800BEE2C(g_BattleState->initialActorIndex,
-                          g_BattleStateBlock.rows[g_BattleCommandRowIndex].unk0, 4);
+                          g_BattleStateWork.commands[g_BattleCommandRowIndex].slotMask, 4);
             BattleSetStateStep(0xA);
             break;
         case 0xFC:
             BattleSetActorPrimaryCommand(index,
-                                        g_BattleStateBlock.rows[g_BattleCommandRowIndex].param);
+                                        g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
             BattleSetStateStep(9);
             g_BattleCommandRowIndex++;
             break;
         case 0xFD:
             g_BattleCommandRowIndex++;
-            func_800BEE2C(index, g_BattleStateBlock.rows[g_BattleCommandRowIndex - 1].unk0, 2);
+            func_800BEE2C(index, g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].slotMask, 2);
             break;
         case BATTLE_COMMAND_ID_SLOT:
         case BATTLE_COMMAND_ID_ROW_ANIM_QUEUE:
@@ -676,13 +585,13 @@ void func_800B9C78(void) {
         case 0xFB:
             BattleSetStateStep(9);
             BattleSwapActorSlots(SPRITE_SLOT(pSprite),
-                                 g_BattleStateBlock.rows[g_BattleCommandRowIndex].param);
+                                 g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
             g_BattleCommandRowIndex++;
             break;
         case BATTLE_COMMAND_ID_ROW_ANIM:
             BattleSetStateStep(9);
             g_BattleCommandRowIndex++;
-            id = g_BattleStateBlock.rows[g_BattleCommandRowIndex - 1].param;
+            id = g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             D_800D39E4 = id & 0x1FF;
             break;
@@ -690,7 +599,7 @@ void func_800B9C78(void) {
             g_BattleState->commandUnhandled = 1;
             BattleSetSpriteTemplate(pSprite);
             g_BattleCommandRowIndex++;
-            func_800BEE2C(index, g_BattleStateBlock.rows[g_BattleCommandRowIndex - 1].unk0, code);
+            func_800BEE2C(index, g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].slotMask, code);
             break;
     }
 }
@@ -732,10 +641,8 @@ void BattleUpdateStateStep(BattleState* pState) {
             SpriteSetCallback(pSprite, BattleApplyStateStep);
         } else {
             s32 index;
-            s32 partHigh;
 
-            partHigh = pSprite->flags_0xA8 >> 30;
-            index = ((pSprite->flags_0xAC.flags & 3) << 2) | partHigh;
+            index = SPRITE_SLOT(pSprite);
             if (index < MAX_PARTY_MEMBERS) {
                 if (D_800C3623 != 0) {
                     SpritePlayAnimation(pSprite, 0x13);
@@ -757,13 +664,11 @@ void BattleUpdateStateStep(BattleState* pState) {
         switch (g_BattleState->pendingStep) {
             case 4: {
                 s32 index;
-                s32 partHigh;
 
                 pActor = g_BattleActorList;
-                partHigh = pActor->flags_0xA8 >> 30;
-                index = ((pActor->flags_0xAC.flags & 3) << 2) | partHigh;
-                if (index < MAX_PARTY_MEMBERS && ((BattleActorSlot*)g_BattleStateWork)[index].inUse == 0 &&
-                    BATTLE_COMMAND_ROW_AT(rowIndex = g_BattleCommandRowIndex - 1).slotAnimIds[index] == 7) {
+                index = SPRITE_SLOT(pActor);
+                if (index < MAX_PARTY_MEMBERS && g_BattleStateWork.slots[index].inUse == 0 &&
+                    g_BattleStateWork.commands[rowIndex = g_BattleCommandRowIndex - 1].kinds[index] == 7) {
                     BattleSetSpriteTemplate(pActor);
                     SpritePlayAnimation(pActor, 0x1B);
                     while (pActor->flags_0xAC.bytes.animId == 0x1B) {
@@ -780,11 +685,9 @@ void BattleUpdateStateStep(BattleState* pState) {
                 break;
             case 5: {
                 s32 index;
-                s32 partHigh;
 
-                partHigh = pSprite->flags_0xA8 >> 30;
-                index = ((pSprite->flags_0xAC.flags & 3) << 2) | partHigh;
-                if (((BattleActorSlot*)g_BattleStateWork)[index].flags == 0) {
+                index = SPRITE_SLOT(pSprite);
+                if (g_BattleStateWork.slots[index].flags == 0) {
                     SpritePlayAnimation(pSprite, pSprite->animId);
                 }
                 BattleActorSetFacingFromSideFlag(g_BattleState->actorIndex);
@@ -870,19 +773,17 @@ void BattleUpdateStateStep(BattleState* pState) {
 
 void BattleLoadActorSlotAnimation(s32 index) {
     SpriteData* pSprite;
-    u8* pBase;
-    s32 slotOffset;
+    BattleStateWork* pWork;
 
     g_NumFlaggedTimerWorkListEntries = 0;
     g_FlagTimerWorkListAdds = 0;
     BattleWaitAndFreeActorBuffers();
-    pBase = g_BattleStateWork;
-    slotOffset = 0x8C8C;
-    if (((BattleActorSlot*)pBase)[index].inUse != 0) {
+    pWork = &g_BattleStateWork;
+    if (pWork->slots[index].inUse != 0) {
         BattleUnloadActorArchive();
         BattleLoadSoundWdsFile();
     } else if (index < MAX_PARTY_MEMBERS) {
-        pSprite = *(SpriteData**)(pBase + index * 4 + slotOffset);
+        pSprite = pWork->slotSprites[index];
         if (pSprite != NULL) {
             BattleLoadActorArchiveFile(pSprite);
         }
@@ -1087,7 +988,7 @@ void BattleActorTickAnimScript(AnimTask* pTask) {
     }
 }
 void BattleSpriteProjectToScreen(s32 index, s16* p0, s16* p1, s16* p2, s16* p3, s16* p4, s16* p5) {
-    u8* pBase = g_BattleStateWork;
+    BattleStateWork* pWork = &g_BattleStateWork;
     s32 vx;
     s32 vy;
     s32 vz;
@@ -1096,7 +997,7 @@ void BattleSpriteProjectToScreen(s32 index, s16* p0, s16* p1, s16* p2, s16* p3, 
     u16 sxy[2];
     s32 flag;
 
-    pSprite = *(BattleActorSprite**)(pBase + index * 4 + 0x8C8C);
+    pSprite = (BattleActorSprite*)pWork->slotSprites[index];
     vx = pSprite->position.parts.xWhole;
     vec.vx = vx;
     vy = pSprite->position.parts.yWhole;
@@ -1115,112 +1016,40 @@ void BattleSpriteProjectToScreen(s32 index, s16* p0, s16* p1, s16* p2, s16* p3, 
     PopMatrix();
 }
 void BattleReleaseActorSlot(s32 index) {
-    u8* pBase = g_BattleStateWork;
-    u8* pBlock;
-    u8* pTail;
+    BattleStateWork* pWork = &g_BattleStateWork;
     BattleSlotResource* pResource;
-    void** ppBuffer;
     void* pBuffer;
-    u32* pSlot;
-    u32* pSlot2;
 
-    pSlot = (u32*)(pBase + index * 4 + 0x8CB8);
-    pResource = *(BattleSlotResource**)pSlot;
+    pResource = pWork->slotEffects[index];
     if (pResource == NULL) {
         return;
     }
     BattleFindAnimationTask(pResource, 0, 2);
     if (index < MAX_PARTY_MEMBERS) {
-        pBlock = pBase + index * 0xC + 0x8000;
-        ppBuffer = (void**)(pBlock + 0xD24);
-        pBuffer = *ppBuffer;
+        pBuffer = pWork->partyBuffers[index].pBuffer;
         if (pBuffer != NULL) {
             HeapFree(pBuffer);
         }
-        *ppBuffer = NULL;
+        pWork->partyBuffers[index].pBuffer = NULL;
     }
     pResource->pOnFree(pResource);
     WorkListsRemoveEntriesForData(pResource);
-    pTail = g_BattleStateWork;
-    pSlot = (u32*)(pTail + index * 4 + 0x8C8C);
-    *pSlot = 0;
-    pSlot2 = (u32*)(pTail + index * 4 + 0x8CB8);
-    *pSlot2 = 0;
+    g_BattleStateWork.slotSprites[index] = NULL;
+    g_BattleStateWork.slotEffects[index] = NULL;
 }
-/* 92.04%: the 0x8C8C constant-fold wall, second shape.  With pBase a local the
-   tail's instruction stream is retail's exactly (`li v0,0x8C8C; addu; sw 0` and
-   the same for 0x8CB8), but gcc then keeps pBase live in $s3 across the calls
-   and saves it, where retail re-forms lui/addiu for g_BattleStateWork and reuses $s1
-   for the if-block pointer.  Spelling the tail address with the global
-   (`g_BattleStateWork + index*4 + 0x8C8C`) instead makes gcc fold the constant into
-   the symbol (lui 0x1; addiu -29556; sw 0x2C) and reach 94.02%, and routing it
-   through a cast `(mem_addr)` pointer gets the frame right but splits the add
-   into li 0x8000 + displacement (92.75%).  Everything else, frame and the
-   0x8000/D24 if-block included, is exact.
-/*
-void BattleReleaseActorSlot(s32 index) {
-    u8* pBase = g_BattleStateWork;
-    SpriteData* pSprite;
-    u8* pSlot;
-    void* pPayload;
-
-    pSprite = *(SpriteData**)(pBase + index * 4 + 0x8CB8);
-    if (pSprite == NULL) {
-        return;
-    }
-    BattleFindAnimationTask(pSprite, 0, 2);
-    if (index < 3) {
-        pSlot = pBase + index * 0xC + 0x8000;
-        pPayload = *(void**)(pSlot + 0xD24);
-        if (pPayload != NULL) {
-            HeapFree(pPayload);
-        }
-        *(u32*)(pSlot + 0xD24) = 0;
-    }
-    (*(void (**)(SpriteData*))((u8*)pSprite + 0xC))(pSprite);
-    WorkListsRemoveEntriesForData(pSprite);
-    *(u32*)(pBase + index * 4 + 0x8C8C) = 0;
-    *(u32*)(pBase + index * 4 + 0x8CB8) = 0;
-}
-*/
 void BattleActorSetFacingFromSideFlag(s32 index) {
-    u8* pBase = g_BattleStateWork;
-    u8* pEntry = pBase + index * 4;
-    u8* pCounter;
-    SpriteData** ppSlot;
+    BattleStateWork* pWork = &g_BattleStateWork;
     SpriteData* pSprite;
     s32 sfx;
 
-    ppSlot = (SpriteData**)(pEntry + 0x8C8C);
-    pSprite = *ppSlot;
+    pSprite = pWork->slotSprites[index];
     if (((s8*)pSprite)[0xAF] == 0x15) {
         return;
     }
-    pCounter = pBase + index * 0x1C;
-    sfx = (((BattleActorSlot*)pCounter)->sideFlag != 0) << 11;
+    sfx = (pWork->slots[index].sideFlag != 0) << 11;
     func_800223B0(pSprite, sfx);
     SpriteSetDirection(pSprite, sfx);
 }
-/* 75.68%: the known 0x8C8C wall (same as misc28's BattleScriptPlaySpriteAnimation).  Retail keeps
-   &g_BattleStateWork in $a1 and adds 0x8C8C with a separate li+addu; gcc always folds
-   the constant into the symbolic address as lui at,0x1 / lw -29556(at).
-   Tried: raw (u8*)g_BattleStateWork, base pointer local, base + separate offset local,
-   gcc 2.6.0, 2.7.2-cdk (cc1 rejects), -O3.  The second half (index*0x1C + 0xA
-   access, the lb 0xAF compare and both calls) matches exactly under the base
-   pointer form, so only this one address is wrong.
-void BattleActorSetFacingFromSideFlag(s32 index) {
-    SpriteData* pSprite;
-    s32 sfx;
-
-    pSprite = *(SpriteData**)((u8*)g_BattleStateWork + index * 4 + 0x8C8C);
-    if (((s8*)pSprite)[0xAF] == 0x15) {
-        return;
-    }
-    sfx = (g_BattleStateWork[index * 0x1C + 0xA] != 0) << 11;
-    func_800223B0(pSprite, sfx);
-    SpriteSetDirection(pSprite, sfx);
-}
-*/
 void BattleNoOpCallback(void) {
 }
 extern s32 g_NumTimerWorkListEntries;
@@ -1230,18 +1059,14 @@ extern void BattleQueueActorSlotTask(s32 index);
 
 void BattleFinishActorAnimationAndReleaseSlot(s32 index) {
     s32 count;
-    s32 off;
-    mem_addr base;
+    BattleStateWork* pWork;
     BattleActorSprite* pSprite;
-    u8* pEntry;
 
     BattleBeginAnimTask(1 << index);
     BattleBeginAnimTask(0);
     count = g_NumTimerWorkListEntries;
-    base = (mem_addr)g_BattleStateWork;
-    pEntry = (u8*)(base + (index << 2));
-    off = 0x8C8C;
-    pSprite = *(BattleActorSprite**)(pEntry + off);
+    pWork = &g_BattleStateWork;
+    pSprite = (BattleActorSprite*)pWork->slotSprites[index];
     BattleUnloadActorArchive();
     SpritePlayAnimation(pSprite, 0x16);
     while (pSprite->animScriptWaitTimer != 0) {
@@ -1261,42 +1086,22 @@ void BattleFinishActorAnimationAndReleaseSlot(s32 index) {
         func_800BE790();
     }
 }
-/* 75.98%, 188 bytes = retail's exact size, 47 instructions both sides, and every
-   branch target matches.  The C is a do-while whose two store addresses are
-   recomputed from pEntry (no pSlot local): that is what makes gcc emit ONE base
-   for both stores instead of the park's separate li 0x8CB8 + addu.
-   Left over, three loop.c hoist/split decisions, none of them a shape error:
-     1. retail hoists only 0x8C8C (li s4 in the preheader) and adds it in the
-        body (addu s2,s0,s4); ours splits 0x8CB8 as 0x8000 + 0xCB8 so both
-        stores address off a hoisted 0x8000 (sw zero,3212(s0) / 3256(s0)) --
-        fewer body insns, one more saved register, frame 0x30 against 0x28.
-     2. retail re-materialises the trip count (li v0,3 before the bne); ours
-        hoists it (li s4,3).
-     3. registers shifted accordingly (retail pEntry s0, ours s2).
-   Tried this session, all under the unit's cdk -G0 preset: pSlot local + inline
-   0x8CB8 store (63.36%, 51 insns), mem_addr( ) cast on the store address (no
-   change), do-while with both addresses recomputed (75.98%, kept), pSlot local
-   at top of body + mem_addr store (72.74%, 51 insns), a for loop with an off
-   local (63.36%).  Preset is not the answer: gcc-2.7.2-psx -G0 scores this body
-   76.91 but breaks the unit's matched functions (BattleIncrementStateTimer
-   99.09, BattleApplyStateStep 87.22, BattleActorSnapToTargetAndFace 85.40), and
-   gcc-2.6.0-psx -G0 does not compile the unit. */
 void BattleClearFinishedSlotSprites(s32 arg0) {
-    BattleSlotTables* pWork;
+    BattleStateWork* pWork;
     s32 i;
     SpriteData* pSprite;
     BattleSlotResource* pResource;
 
     i = 0;
     do {
-        pWork = (BattleSlotTables*)g_BattleStateWork;
+        pWork = &g_BattleStateWork;
         if (i != arg0) {
             pSprite = pWork->slotSprites[i];
             if (pSprite != NULL && pSprite->pDefaultAnimFile == NULL) {
                 pResource = pSprite->field_0x6C;
                 pResource->pOnFree(pResource);
                 pWork->slotSprites[i] = NULL;
-                pWork->slotResources[i] = NULL;
+                pWork->slotEffects[i] = NULL;
             }
         }
         i++;
@@ -1307,13 +1112,11 @@ void BattleClearFinishedSlotSprites(s32 arg0) {
 void BattleActorSyncPositionFromModel(AnimTask* pTask) {
     BattleActorSprite* pSprite;
     BattleSlotRecord* pRecord;
-    s32 mode;
     s32 index;
     u32 unused[2]; // unused: reproduces retail's 0x28 frame
 
     pSprite = pTask->task1.pSpriteData;
-    mode = pSprite->flags_0xA8 >> 30;
-    index = ((pSprite->flags_0xAC.flags & 3) << 2) | mode;
+    index = SPRITE_SLOT(pSprite);
     pRecord = g_BattleActors[index];
     if (pRecord == NULL) {
         return;

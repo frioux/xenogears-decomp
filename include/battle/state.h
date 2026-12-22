@@ -97,6 +97,11 @@ typedef struct {
 } BattleSlotStatEntry; // Size: 0x170
 
 typedef struct {
+    /* 0x0 */ void *pBuffer; // freed when the party member's slot is released
+    /* 0x4 */ u8 unk4[8];
+} BattlePartyBuffer; // Size: 0xC
+
+typedef struct {
     /* 0x0000 */ s32 *pStreamedData; // the streamed battle file (battle/main/misc1)
     /* 0x0004 */ BattleActorSlot slots[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x0138 */ BattleQueuedCommand commands[BATTLE_COMMAND_RECORD_COUNT];
@@ -117,7 +122,9 @@ typedef struct {
     /* 0x8C88 */ u8 unk8C88[4];
     /* 0x8C8C */ SpriteData *slotSprites[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x8CB8 */ void *slotEffects[BATTLE_ACTOR_SLOT_COUNT]; // per-slot effect records, each with an on-free callback
-    /* 0x8CE4 */ u8 unk8CE4[0xC4];
+    /* 0x8CE4 */ u8 unk8CE4[0x40];
+    /* 0x8D24 */ BattlePartyBuffer partyBuffers[3]; // one per party slot
+    /* 0x8D48 */ u8 unk8D48[0x60];
     /* 0x8DA8 */ u8 unk8DA8;
     /* 0x8DA9 */ u8 unk8DA9[3];
     /* 0x8DAC */ s32 waitFrames; // the frame wait func_800BE790 keeps
