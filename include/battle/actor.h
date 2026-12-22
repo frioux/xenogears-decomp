@@ -254,7 +254,7 @@ typedef struct {
     /* 0x02B */ u8 commandCount;
     /* 0x02C */ u8 unk2C[0x2];
     /* 0x02E */ u8 commandArgs[0x6]; // the argument queued alongside commands[n]
-    /* 0x034 */ u8 doUpdate; // gates the per-frame animation update; inherited from the parent actor
+    /* 0x034 */ u8 doUpdate; // gates the per-frame animation update and the drawing; inherited from the parent actor
     /* 0x035 */ u8 isCountdownPending; // the actor script waits on the countdown, then clears it
     /* 0x036 */ u8 skipGroundSnap; // non-zero: BattleSnapActorToGround leaves the sprite's y alone
     /* 0x037 */ u8 useScaledMatrices; // non-zero: the step runs BattleComputeScaledJointMatrices, which folds each part's scale into its parent matrix (libgear's Model.useScaledMatrices)

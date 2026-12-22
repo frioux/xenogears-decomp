@@ -1912,7 +1912,7 @@ typedef struct {
     /* 0x2 */ u8 opcode;
     /* 0x3 */ u8 index;
     /* 0x4 */ u8 enable; // most opcodes release or switch off entry `index` when this is 0
-    /* 0x5 */ u8 isVisible; // opcode 7: bit 0 becomes the visibility of sprite `index`
+    /* 0x5 */ u8 isVisible; // opcode 7: bit 0 becomes the visibility of sprite `enable`
 } BattleStepHeader; // Size: 0x6
 
 // Opcode 1: start one of the actor's sprite animations at a point of its model.

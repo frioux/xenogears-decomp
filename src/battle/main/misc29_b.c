@@ -22,7 +22,7 @@
 #define BATTLE_FADE_FRAME_COUNT 40
 
 extern int ArchiveDataSync(void);
-extern u8 g_BattleStageActorArchiveLoaded; // raised by BattleLoadStageActorArchive; battle code never reads it
+extern u8 g_BattleStageActorArchiveLoadStarted; // raised before BattleLoadStageActorArchive reads the archive, not lowered when it is unloaded; nothing reads it
 extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
 extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
 extern SpriteData *g_BattleActingSprite;
@@ -54,8 +54,8 @@ typedef struct {
     /* 0x0003C */ u8 pieces[0x10F40];   // misc28's BattleShatterPiece records, 0x7C bytes each
 } BattleScreenShatter; // Size: 0x10F7C
 
-void BattleClearStageActorArchiveLoaded(void) {
-    g_BattleStageActorArchiveLoaded = 0;
+void BattleClearStageActorArchiveLoadStarted(void) {
+    g_BattleStageActorArchiveLoadStarted = 0;
 }
 
 // The three actor spawn positions the stage loader blits into the framebuffer; the
@@ -114,7 +114,7 @@ void BattleLoadStageActorArchive(s32 stage) {
     BattleUnloadActorArchive();
     ArchiveSetIndex(0xC, 2);
     g_BattleActorArchiveLoading = 1;
-    g_BattleStageActorArchiveLoaded = 1;
+    g_BattleStageActorArchiveLoadStarted = 1;
     fileIndex = stage * 2 + 0x22;
     streamIndex = stage * 2 + 0x23;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 0);
@@ -557,7 +557,7 @@ void BattleInitStateWorkBuffers(void) {
     BattleResetCameraState();
     GfxAllocateWorkBuffers(0x5000, 0);
     BattleClearHighlightedSlotMask();
-    BattleClearStageActorArchiveLoaded();
+    BattleClearStageActorArchiveLoadStarted();
     BattleEmptyHook();
     g_ModelRenderTestFlags = 0;
 }
