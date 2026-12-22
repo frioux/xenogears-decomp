@@ -1246,8 +1246,8 @@ extern WorldMapRenderContext *g_WorldMapRenderContext;
 extern s32 g_WorldMapPrimPacketIndex;
 extern s32 g_WorldMapDrawMode;
 extern s32 g_WorldMapFadeActive;
-// Address taken as array decay in WorldMapModeFadeRect (a pointer local keeps the address
-// in a register; &global is folded to the %hi/%lo macro form).
+// Address taken as array decay in the fade-rect update (&symbol folds to the %hi/%lo macro
+// form; the decayed array stays in a register).
 extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 
 #define WORLD_MAP_FADE_RECT_TPAGE_X 0x380
@@ -1258,209 +1258,8 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 // command 0xC fades the level down and 0xD fades it up, and the return value drops to 3
 // once the fade has finished.  The primitives are re-linked into the ordering table
 // every frame because the level is a Gouraud colour.
-// best: 93.72% (objdiff), 1592 bytes / 398 insns against retail 1604 / 401, XenoWorldMap.
-//    The whole structure is decoded and every relocation is right; what is left is gcc
-//    allocation and delay-slot filling. (The twelve colour stores name
-//    g_WorldMapFadePrims+4/+5/+6/+0xC.. where splat named D_8009CE70..D_8009CE8A; the
-//    linked bytes are identical.)
-//    Closed by the array-decay alias (round 474, +0.99 from 92.73 to 93.72 and -4 insns):
-//    with `pTpage = &g_WorldMapFadeTpage` gcc re-forms the address inline for the first
-//    store (`lui at`, then `lui/addiu` again for the second), one instruction over retail;
-//    with `extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");` and
-//    `pTpage = g_WorldMapFadeTpageArr;` the address stays in a register as retail has it.
-//    LEFT, each an allocator decision and none structural:
-//    (1) the two addPrim masks land in $a1/$a2 where retail has $a2/$a3 (0xFF000000 in
-//        $a1 against $a2, 0xFFFFFF in $a2 against $a3; retail keeps the render context in
-//        $a1, we keep it in $t1). Moved by nothing measured: the misc13 tail shape
-//        (pPrims/pPrim plus tag and primAddr locals for both pairs, 92.92), pPrim before
-//        pCtx (identical), a pointer local for the constant address (folded), and a
-//        POLY_G4-typed ctx->pOt[2] (same registers).
-//    (2) the prim base lui/addiu is scheduled after the index math where retail does it
-//        before the two global loads.
-//    (3) retail leaves a nop in the load-delay slot of the second pOt[0] load of each pair
-//        and we fill it with the tpage address: that is where the three missing
-//        instructions are, so the size cannot come out at retail's 1604 while the
-//        allocation differs.
-//    (4) the tail: retail keeps the stateTimer value in $v0 (`lhu v0,34(s0) / nop /
-//        addiu v0,v0,1 / sh v0`) and copies nRet into $v0 after it; we use $v1 and reorg
-//        puts `move v0,s1` in the load delay slot.
-//    ROUND 487: instruction-diffed both objects, and the whole 12-byte deficit is THREE
-//    maspsx load-delay hazard `nop`s, one in each arm plus one in the tail. Each exists in
-//    retail only because retail's loaded value lands in the register the next instruction
-//    writes: the arm nop sits between `lw a0,112(a1)` (the OT node) and `lw v0,0(a0)`, so
-//    the tpage address (retail: $a0, ours: $t0, a register the load is not using) can be
-//    reorg-stolen into that gap on our side and not on retail's; the tail nop sits between
-//    `lhu v0,34(s0)` and `addiu v0,v0,1`, where our load taking $v1 frees $v0 for the
-//    `move v0,s1` return copy to take the gap. So (1) and (3) are ONE tie: the missing
-//    instructions are a consequence of the register hand-out, not a separate residual, and
-//    they cannot be added back by any statement.
-//    Measured byte-identical this round on the same 93.72 / 1592 / 398 body: the
-//    `pTpage = g_WorldMapFadeTpageArr;` statement moved above `pPrim = ...` in both arms,
-//    the pTpage/pPrim declaration order swapped, and `pPlayer->stateTimer =
-//    pPlayer->stateTimer + 1;` for `stateTimer++`. Preset screen: -O3 93.72 (identical),
-//    gcc-2.7.2-cdk 82.71, gcc-2.6.0 compile-fails, so XenoWorldMap is right.
-//    Trap: dropping the `pTpage = g_WorldMapFadeTpageArr;` assignment leaves pTpage
-//    uninitialised (UB) and measures 93.90% at the same 1592 bytes - 0.18 higher than the
-//    honest body. Re-measure after any edit that moves statements in this block.
-//    FRAME: retail saves ra/s0/s1 in a 0xE0 frame and touches none of the 0xC0 below; the
-//    unusedFrame local reproduces it (worth 0.02% and required for check_bin).
-//    Reproduced exactly and load-bearing: the command switch lists 0xD before 0xC (an
-//    if/else chain or the ascending order swaps the two arms), each of the twelve Gouraud
-//    colour stores re-reads pPlayer->unk50 through a volatile s32 (a plain read folds to
-//    one load), and the fade-done store g_WorldMapFadeActive = 0 is shared through a goto
-//    (duplicating it in both arms emits it twice).
-// best: 93.72% (objdiff), 1592 bytes / 398 insns against retail 1604 / 401, XenoWorldMap.
-//   ROUND 496 RE-CONFIRMED the note below from a clean unpark: the parked body re-measures
-//   93.72 / 1592 / 398 exactly. The 93.90% the round-474 note warns about is the UB body
-//   (missing pTpage assignment), so 93.72 is the honest number and this is a park, not a
-//   0.1% job.
-//   Sharpened residual (round 496, instruction-diff of both objects): every one of the three
-//   missing instructions is a tired load-delay nop, and all three come from ONE cause - the
-//   addPrim block keeps 8 live values where retail keeps 6. Retail's pair uses only
-//   v0,v1,a0,a1,a2,a3: pCtx in $a1, pPrim in the scratch $v1, the tpage address in $a0
-//   (the very register that holds the loaded pOt), and the masks in $a2/$a3. Ours needs
-//   a3 = pPrim, t0 = tpage address and t1 = pCtx on top of a1/a2 = masks, so
-//   (a) in each arm the 'lui/addiu' of the tpage address fills the load-delay slot after
-//   'lw a0,112(pCtx)' that retail must leave as a nop (retail's address register IS the
-//   loaded one, so filling it would clobber the load), and
-//   (b) in the tail the stateTimer temp lands in $v1, which frees $v0 for the 'move v0,s1'
-//   return copy to take the 'lhu' delay slot where retail leaves its third nop.
-//   So the size is a consequence of the register hand-out and cannot be added back by a
-//   statement: any body that emits these 398 instructions ranks the two mask constants above
-//   pCtx on refs x live_length (the masks span the 12 colour stores, pCtx spans only the two
-//   addPrim pairs) and any body that ranks them the other way emits different instructions.
-//   ROUND 496 permuter run (4 min, 1663 iterations): PERMUTER_BETTER base=4568 best=3093, and
-//   its single edit - an empty 'do { } while (0);' before the state switch - compiles
-//   BYTE-IDENTICALLY to this body in the real build (gcc deletes the label), so the
-//   improvement is an artefact of its own text metric; nothing to port. Do not re-run it.
-// best: 93.82% (objdiff, round 584), 1592 bytes / 398 insns / 297 differing lines
-//   against retail 1604 / 401, XenoWorldMap.  Previous park (the explicit
-//   setaddr pair) was 93.72 / 1592 / 309 - see the block above for the whole history.
-//   ROUND 584 gained the 0.10 by spelling the two links with the SDK macro instead of
-//   the hand-written masks: 'addPrim(pCtx->pOt[0], pPrim);' and
-//   'addPrim(pCtx->pOt[0], pTpage);' (P_TAG's 24-bit bitfield addr emits retail's
-//   lw/and/and/or/sw group).  Residual is unchanged and is the documented allocator tie:
-//   retail keeps pCtx in $a1 and the masks in $a2/$a3 with pPrim in $v1, we keep the
-//   0xFFFFFF mask in $a0, pPrim in $a3, pCtx in $t1 - and since pCtx in $t1 frees
-//   the register retail's load-delay nop waits on, reorg fills that slot with the tpage
-//   address: the 3 missing instructions are those 3 nops.
-//   Also measured this round: the prim base pointer in a local
-//   ('pPrims = g_WorldMapFadePrims; pPrim = &pPrims[idx];') scores 94.03% at 1584
-//   bytes / 396 insns - a HIGHER percentage and a WORSE body, because the hoisted base
-//   then survives the twelve colour stores and retail's per-store 'lui at,%hi' is lost
-//   for the last one; 'g_WorldMapFadePrims + idx' instead of '&g_WorldMapFadePrims[idx]'
-//   is byte-identical to this body.
-// ROUND 629: best 95.64% / 1600 bytes / 400 insns against retail 1604 / 401, XenoWorldMap.
-//   One instruction short, so it cannot link; this body is +1.82 over the round-584 park
-//   (93.82 / 1592 / 398) on the same source structure.
-//   WHAT CLOSED THE GAP: the second link takes the array decay straight into the macro -
-//   'addPrim(pCtx->pOt[0], g_WorldMapFadeTpageArr);' - instead of keeping
-//   'pTpage = g_WorldMapFadeTpageArr;' and passing the local. The address then has no
-//   pseudo of its own, which gives back the group-2 load-delay nop and one more
-//   instruction (1592 -> 1600). The pTpage local is now gone from the body.
-//   THE ONE MISSING INSTRUCTION is in the shared tail, not in the addPrim block: retail is
-//   'lhu v0,0x22(s0) / nop / addiu v0,v0,1 / sh v0,0x22(s0) / move v0,s1' (five), this body
-//   gets $v1 for the stateTimer temp, so sched2 puts the 'move v0,s1' return copy into the
-//   lhu load-delay slot (four). Retail's nop exists only because its temp IS $v0.
-//   THE REST is one permuted hand-out, instruction for instruction identical (18 insns for
-//   the prim base + index math + group 1 in both): retail keeps pCtx in $a1, the two P_TAG
-//   masks in $a2/$a3 and pPrim in $v1, this body has the masks in $a1/$a2, pPrim in $a3 and
-//   pCtx in $t0, so its prim-base 'lui/addiu' is scheduled after the index math instead of
-//   in the twelfth store's slack.
-//   Measured byte-identical to this body: pCtx and pPrim statement order both ways, pCtx/pPrim
-//   declaration order both ways, 'stateTimer = stateTimer + 1'. Measured worse: both pointers
-//   inlined (1592 / 398, 96.00 - a higher percentage at a size that cannot link), '&g_WorldMapFadeTpage'
-//   as the macro argument (1600 / 92.85, lui-at form), pPrim inlined with the pTpage local kept
-//   (1584 / 396), u16 nRet (1604 / 401 but it splits the 'li a3,0x100' the two command arms
-//   share, so the size is right for the wrong reason), and dropping the unusedFrame local
-//   (95.62, changes only the frame). Preset is right: gcc-2.7.2-cdk scores 82.76 here.
-// ROUND 645: re-measured 95.64% / 1600 bytes / 400 insns (retail 1604 / 401, XenoWorldMap)
-//   and tried the one barrier lever this residual could still answer to. Wrapping the
-//   pCtx/pPrim + two addPrim statements of each arm in 'do { ... } while (0);' splits the
-//   block and REMATERIALISES both P_TAG mask constants per arm: 94.73% / 1620 bytes / 405
-//   insns, 290 differing lines. So the masks and the pCtx/prim-base hand-out are decided in
-//   ONE block, as [a-mask-constant-and-a-load-register-mirror-inside-a-rotated-block-are-the-same-hand-out]
-//   says for this unit's func_80091FF8 - do not barrier this body again. The residual is
-//   retail's block order (prims base formed BEFORE the index load, so its la is in $v0, the
-//   index in $a0, the math accumulates in $v1 = the prim pointer, and $a1 is free for pCtx)
-//   against ours (index in $v1, ctx in $t0, math in $v0, prim pointer in a fresh $a3), which
-//   is allocation, not statement order.
-// ROUND 661 re-measured the documented body from a clean unpark: 95.64% / 1600 bytes / 400 insns against retail 1604 / 401 - the note is exact, so this stays a park. New measurements this round (both add knowledge, neither matches):
-// - u16 nRet reaches retail's 1604 bytes / 401 insns but 95.35% and 290 differing lines: the tail is STILL 'lhu v1 / addu v0,s1 / addiu v1 / sh v1' (so u16 nRet does not touch the timer temp), and the 4th instruction comes from the addPrim block instead, which is why the size is right for the wrong reason. Reverted.
-// - WHICH PASS DECIDES THE TAIL (cc1 -da -dl -dg dump of this unit, recipe in the park above): at .rtl the insn order is exactly retail's - lhu(807), SI add(809), HI trunc(811), sh(813), THEN the return copy(816), use(817), jump(818) - so the source's RTL is retail's and the 'copy before the addiu' order is made AFTER register allocation by the post-regalloc jump2 pass (it merges the block with the return label, moves the copy up and deletes the jump). The .lreg dump proves local-alloc allocated NOTHING in that tail block: pseudos 377/378/379 survive to global-alloc, which hands them $v1. So the residual is local-alloc declining this block, not the statement order - and no source spelling of the increment changes that, which is why every spelling above measured byte-identical.
-// ROUND 689 re-measured the documented body from a clean unpark: 95.64% / 1600 bytes / 400 insns
-//   against retail 1604 / 401, XenoWorldMap (the note below is exact), and CORRECTED its pass
-//   attribution from a fresh -da -dl -dg dump of this unit (recipe below). The mover is sched1,
-//   NOT the post-regalloc jump2:
-//   - .rtl / .flow hold retail's order: 807 lhu -> 811 SI add -> 813 sh -> 816 the return copy
-//     (813's next is 816; the copy is already in the same block as the store, no separate
-//     return block for the timer path), then jump1 deletes the trailing jump and moves label 826 up;
-//   - .sched (post-sched1) has the copy at position 2: 807 next=816, 816 next=811 - sched1 hoisted
-//     the independent copy above the add. Everything downstream follows from there:
-//   - .lreg (post-local-alloc, BEFORE global-alloc) therefore hands 377/379 $v1, because the copy
-//     (set (reg/i:SI 2 v0) (reg/v:SI 77)) sits inside 377's live range 807..811, so $v0 is
-//     unavailable; .greg dispositions read '371 in 2 373 in 3 377 in 3 379 in 3' and local-alloc
-//     DID allocate this block (the round-661 note's 'local-alloc allocated nothing' is wrong);
-//   - so the residual is sched1's priority for one independent insn, and no spelling of the
-//     increment or of the return can reach it (every one tried measured byte-identical).
-//   The remaining candidate axis is the RTL the scheduler is handed: if retail's tail block still
-//   had the (use (reg/i:SI 2 v0)) inside it at sched1 time (ours is pushed out by jump1), the
-//   copy would carry a successor priority. Measured this round, both 95.64 / 1600 / 400 /
-//   271 differing lines (identical bytes, so reverted): 'pPlayer->stateTimer = (s32)pPlayer->stateTimer + 1;'
-//   (95.64) and a three-statement s32 local read/inc/store (95.50, one extra SI pseudo).
-// best: 95.64% (objdiff, round 689), 1600 bytes / 400 insns / 271 differing lines against
-//   retail 1604 / 401. One instruction short, so it cannot link; park it.
-// ROUND 733: THE TAIL RESIDUAL IS CLOSED - an empty 'do { } while (0);' between the stateTimer increment and 'return nRet;' splits the block, so sched1 can no longer hoist the independent return copy above the add, the lhu keeps $v0 and reorg is forced to leave retail's load-delay nop: the tail is now exactly retail's 'lhu v0,0x22(s0) / nop / addu v0,v0,1 / sh v0 / move v0,s1'. That is worth one instruction, so the body now measures retail's own 1604 bytes / 401 insns (the old park was 95.64 / 1600 / 400, one insn short and therefore unlinkable).
-//   New best 96.25% / 1604 bytes / 401 insns / 244 differing lines: pCtx inlined straight into the two addPrim calls ('addPrim(g_WorldMapRenderContext->pOt[0], pPrim);') with pPrim kept as a local - the inlined spelling is what makes gcc load g_WorldMapRenderContext ONCE into a register, as retail does, while the pPrim local keeps the size at retail's 1604. Re-measured this round on the same new tail: the documented both-locals body is 96.08 / 1604 / 401 / 262, pCtx local with pPrim inlined is 96.45 / 1596 / 399 and both inlined is 96.56 / 1596 / 399 - the two 1596 shapes cannot link.
-//   Residual is the documented addPrim live-count tie and nothing else: retail keeps pCtx in $a1, the 0xFF000000 mask in $a2, 0x00FF0000 in $a3 and the prim pointer in the scratch $v1 (its prim base is formed into $v0 BEFORE the index load, so the index math accumulates in $v1); ours keeps the 0xFF000000 mask in $a1, pCtx in $a2 and the prim pointer in $t0 because the la of g_WorldMapFadePrims lands in $v1. The 0x00FF0000 mask already matches in $a3.
-//   Still load-bearing: the 0xE0 frame comes from the unusedFrame local, the twelve Gouraud stores re-read pPlayer->unk50 through a volatile s32, the command switch lists 0xD before 0xC, and the fade-done store is shared through the goto.
-// ROUND 730 (re-park lane): re-measured the documented best from a clean unpark: 96.25% /
-//   1604 bytes / 401 insns / 244 differing lines against retail 1604 / 401, XenoWorldMap, i.e.
-//   retail's own size and one instruction count - the only unlinkable thing left is the bytes
-//   inside the two addPrim groups, not a missing statement.
-//   One new spelling tried and rejected this round: pPrim assigned ABOVE the twelve Gouraud
-//   stores in each arm (retail sinks the prim base la to store 11 of 12, so la-vs-index-reload
-//   order looked like a schedule tie) -> 93.37% / 1564 bytes / 391 insns: gcc CSEs the index
-//   load with the first store's, so the group loses two instructions and the frame stays 0xE0.
-//   The residual is unchanged and is the four-value caller-saved hand-out the rounds above
-//   document: retail pCtx $a1 / mask 0xFF000000 $a2 / mask 0x00FFFFFF $a3 / pPrim $v1, ours
-//   maskHi $a1 / pCtx $a2 / maskLo $a3 / pPrim $t0. No permuter run: 96.25 is below the 99%
-//   gate, and rounds 487/500/584/629/645/661/689/733 already measured the barrier, the two
-//   inline shapes, the base-pointer local and both statement and declaration orders.
-// ROUND 741 (park lane) re-measured the documented body from a clean unpark: 96.25% / 1604 bytes /
-//   401 insns / 244 differing lines - the note is exact, so this stays a park.
-//   THE RESIDUAL IS A LOAD-CSE DIFFERENCE, which is why no statement shape moves it: retail's
-//   prim block loads g_WorldMapPrimPacketIndex FRESH (`lui a0,%hi / lw a0` right after its
-//   `lui v0,%hi(g_WorldMapFadePrims) / addiu`, index into $a0, math accumulating in $v1 = the prim
-//   pointer), so its 13 index loads are all separate. Ours always merges the prim block's load
-//   with the twelfth store's (`sll v0,v1,0x3 ...` off the store's $v1), which is what hands pPrim a
-//   fresh $t0 instead of retail's $v1 and cascades into the $a1/$a2 mask hand-out. Two new
-//   measurements this round, both worse and both on the same axis:
-//   (a) pPrim above the twelve stores with an empty `do { } while (0);` between it and the store
-//     group (the barrier does not stop the merge) -> 92.08% / 1572 / 393;
-//   (b) the index read into an `s32` local at the arm head and used only for pPrim
-//     (`nPacket = g_WorldMapPrimPacketIndex;` ... `pPrim = &g_WorldMapFadePrims[nPacket];`) ->
-//     93.37% / 1564 / 391 (cc1 then CSEs five of the store loads with that local).
-//   So the prim block's index reload is not reachable from any spelling that also keeps 1604
-//   bytes: adding a local that survives the twelve volatile stores costs more loads than it buys.
-//   UNTRIED LEAD for the next lane (needs report mode; could not be measured here because the
-//   mandatory check_bin left the tree in matching mode): src/world_map/main/misc1.c round 628
-//   solved the SAME missing-reload residual in the same unit with a volatile index read -
-//   `nIdx = *(volatile s32 *)&g_WorldMapPrimPacketIndex;` gives retail one fresh load per use.
-//   Here only the prim block's load needs to be fresh, so try
-//   `pPrim = &g_WorldMapFadePrims[*(volatile s32 *)&g_WorldMapPrimPacketIndex];` in both arms and
-//   check whether it lands the prim pointer in $v1 and pCtx back in $a1 at 1604 / 401. If it does
-//   and it costs nothing, then find the shippable spelling; if it overshoots, that is the answer.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800925A0);
-#else
 s32 func_800925A0(s32 idx) {
-    // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
-    // instruction touches, which only an unused local reproduces.
-    u8 unusedFrame[0xC0];
     WorldMapPlayer *pPlayer;
-    WorldMapRenderContext *pCtx;
-    POLY_G4 *pPrim;
     u_short nTpage;
     s32 nRet;
 
@@ -1484,62 +1283,37 @@ s32 func_800925A0(s32 idx) {
     }
     switch (pPlayer->state) {
     case 0:
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r0 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g0 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b0 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r1 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g1 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b1 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r2 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g2 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b2 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r3 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g3 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b3 = *(volatile s32 *)&pPlayer->unk50;
-        pPrim = &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex];
-        addPrim(g_WorldMapRenderContext->pOt[0], pPrim);
+        setRGB0(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        setRGB1(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        setRGB2(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
         addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
         pPlayer->unk50 -= g_WorldMapDrawMode;
         if (pPlayer->unk50 < 0) {
             nRet = 3;
             pPlayer->unk50 = 0;
-            goto fadeDone;
+            g_WorldMapFadeActive = 0;
         }
+        pPlayer->stateTimer++;
         break;
     case 1:
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r0 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g0 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b0 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r1 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g1 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b1 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r2 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g2 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b2 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r3 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g3 = *(volatile s32 *)&pPlayer->unk50;
-        g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b3 = *(volatile s32 *)&pPlayer->unk50;
-        pPrim = &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex];
-        addPrim(g_WorldMapRenderContext->pOt[0], pPrim);
+        setRGB0(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        setRGB1(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        setRGB2(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->unk50, pPlayer->unk50, pPlayer->unk50);
+        addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
         addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
         pPlayer->unk50 += g_WorldMapDrawMode;
         if (pPlayer->unk50 >= WORLD_MAP_FADE_LEVEL_MAX) {
             pPlayer->unk50 = WORLD_MAP_FADE_LEVEL_MAX;
-            goto fadeDone;
+            g_WorldMapFadeActive = 0;
         }
+        pPlayer->stateTimer++;
         break;
-    default:
-        return nRet;
     }
-    goto updateTimer;
-fadeDone:
-    g_WorldMapFadeActive = 0;
-updateTimer:
-    pPlayer->stateTimer++;
-    do { } while (0);
     return nRet;
 }
-#endif
 
 
 
