@@ -234,6 +234,10 @@ typedef struct {
     /* 0x76 */ u8 b;
 } BattleEffect; // Size: unknown
 
+/* Hand-written assembly, down to the nop after its return: the shaded grid renderer saves
+   registers below $sp without a frame and has unpadded GTE commands and `add`. */
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80072D18);
+
 /* The depth is consumed out of $a2 by gte_ldir123_dp_a2, so the third
    parameter must stay in place. */
 void BattleScaleSVectorGpf12(SVECTOR *pIn, SVECTOR *pOut, s32 scale) {

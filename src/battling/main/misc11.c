@@ -4,6 +4,7 @@
 #include "psyq/gtemac.h"
 #include "psyq/inline_c.h"
 #include "battling/actor.h"
+#include "battling/option.h"
 #include "battling/vblank.h"
 
 extern u8 g_BattleSlotBits[];
@@ -805,4 +806,124 @@ void BattleClearSlotBit(s32 slot) {
 
     mask <<= slot & 7;
     g_BattleSlotBits[slot >> 3] &= ~mask;
+}
+
+// The options that are saved with the game.
+
+// Slot bits g_BattleSlotBits holds: BattleEnableExtraEntryIfAllSlotBitsSet tests every one.
+#define BATTLE_SLOT_BIT_COUNT 49
+// Bit of g_BattleOptionFlags that enables the extra entry BattleAppendExtraQueueEntry queues.
+#define BATTLE_OPTION_EXTRA_ENTRY 0x10000
+
+// g_BattleOptionFlags split the way BattleApplyOptionWord decodes it: a 4-bit mode
+// word (which it compares against 1), the two vibration bits, the match count and
+// the difficulty level.
+typedef struct {
+    /* 0x0:0  */ u32 mode : 4;
+    /* 0x0:4  */ u32 player1Vibration : 1;
+    /* 0x0:5  */ u32 player2Vibration : 1;
+    /* 0x0:6  */ u32 matchCount : 7;
+    /* 0x0:13 */ u32 difficultyLevel : 3;
+    /* 0x0:16 */ u32 unk16 : 16;
+} BattleOptionBits; // Size: 0x4
+
+extern u32 g_BattleOptionFlags;
+extern u8 g_BattleTransitionFlag;
+extern u8 g_BattleExtraEntries[];
+extern u8 g_BattleExtraEntryQueued;
+extern s32 g_BattleEntryCount;
+extern u8** g_BattleEntries;
+
+void BattleEnableExtraEntry(void) {
+    u32 value;
+    u32* pFlags;
+
+    pFlags = &g_BattleOptionFlags;
+    value = *pFlags;
+    *pFlags = value | BATTLE_OPTION_EXTRA_ENTRY;
+}
+
+void BattleAppendExtraQueueEntry(void) {
+    if ((g_BattleOptionFlags & BATTLE_OPTION_EXTRA_ENTRY) == 0) {
+        return;
+    }
+    if (g_BattleExtraEntryQueued != 0) {
+        return;
+    }
+    g_BattleExtraEntryQueued = 1;
+    g_BattleEntries[g_BattleEntryCount++] = g_BattleExtraEntries;
+}
+
+s32 BattleEnableExtraEntryIfAllSlotBitsSet(void) {
+    s32 slot;
+    u32 value;
+    u32* pFlags;
+
+    for (slot = 0; slot < BATTLE_SLOT_BIT_COUNT; slot++) {
+        if (slot != 0x16) {
+            if (BattleTestSlotBit(slot) == 0) {
+                return 0;
+            }
+        }
+    }
+    pFlags = &g_BattleOptionFlags;
+    value = *pFlags;
+    *pFlags = value | BATTLE_OPTION_EXTRA_ENTRY;
+    BattleAppendExtraQueueEntry();
+    return 0;
+}
+
+// Packs the current settings back into g_BattleOptionFlags (the reverse of BattleApplyOptionWord).
+void BattlePackOptionWord(void) {
+    BattleOptionBits* pFlags;
+
+    if (g_BattleTransitionFlag == 0) {
+        return;
+    }
+    pFlags = (BattleOptionBits*)&g_BattleOptionFlags;
+    pFlags->mode = 1;
+    pFlags->player1Vibration = g_BattleOptionBytes.player1Vibration;
+    pFlags->player2Vibration = g_BattleOptionBytes.player2Vibration;
+    pFlags->matchCount = g_BattleOptionBytes.matchCount;
+    pFlags->difficultyLevel = g_BattleOptionBytes.difficultyLevel;
+}
+
+void BattleApplyOptionWord(void) {
+    u32 flags;
+    u32* pFlags;
+    s32 i;
+    u8* pSlotBits;
+
+    if (g_BattleTransitionFlag == 0) {
+        return;
+    }
+    pFlags = &g_BattleOptionFlags;
+    flags = *pFlags;
+    g_BattleExtraEntryQueued = 0;
+    if ((flags & 0xF) == 1) {
+        g_BattleOptionBytes.player1Vibration = (flags >> 4) & 1;
+        g_BattleOptionBytes.player2Vibration = (flags >> 5) & 1;
+        g_BattleOptionBytes.matchCount = (flags >> 6) & 0x7F;
+        g_BattleOptionBytes.difficultyLevel = (flags >> 13) & 7;
+        if (flags & BATTLE_OPTION_EXTRA_ENTRY) {
+            i = 7;
+            // g_BattleSlotBits is the eight-byte slot-bit array that starts just
+            // below the option word, so its last byte is pFlags - 1.
+            pSlotBits = (u8*)pFlags - 1;
+            for (; i >= 0; i--) {
+                *pSlotBits-- = 0;
+            }
+        }
+    } else {
+        g_BattleOptionBytes.player1Vibration = 0;
+        g_BattleOptionBytes.player2Vibration = 0;
+        g_BattleOptionBytes.matchCount = 2;
+        g_BattleOptionBytes.difficultyLevel = 0;
+        BattlePackOptionWord();
+    }
+}
+
+void BattleMarkSlotAndQueueIfAllMarked(s32 slot) {
+    BattleSetSlotBit(slot);
+    BattleEnableExtraEntryIfAllSlotBitsSet();
 }

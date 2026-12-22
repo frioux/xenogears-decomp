@@ -1379,83 +1379,20 @@ void BattleUpdateCameraPosition(Actor* p) {
 
 extern void BattleInitCameraAroundActor(Actor* p);
 
-// Best attempt: 88.89%, 472 bytes, 118 instructions (retail: 117, 472 bytes).
-//    Reached from BattleSetScreenMode: it puts the pair back where the transition
-//    saved them, re-seeds the cached camera vectors and points the camera rig at the
-//    side the result belongs to.
-//    Every 16-byte block move already has retail's exact shape - the four that touch
-//    an actor base come out 3 loads / 3 stores / load / nop / store, the other four
-//    2/2/2/2 - so the residual is register allocation plus one tail instruction.
-//    Retail keeps &g_BattleActor1 in $t0 and &g_BattleActor0 in $a3 across the whole
-//    function, uses $a0/$a1 as the mid copies' destination/source base and $v0/$v1 as
-//    their temps; ours puts &g_BattleActor1 in $v1, which pushes the temps to
-//    $v0/$a0 and the bases to $a1/$a2. Cause: gcc lets the tail's pActor copy
-//    coalesce with the register already holding &g_BattleActor1, so that arm needs no
-//    instruction and the tail becomes "beqz v0 / nop / move v1,a3 / jal / move a0,v1"
-//    where retail has "bnez v0 / addu a0,a3,zero / addu a0,t0,zero / jal". In retail
-//    pActor is therefore a separate pseudo in $a0 (a move in BOTH arms), and the
-//    allocator hands the two actor addresses the late registers.
-//    Measured, do not repeat: the plain eight VECTOR assignments with the ternary
-//    inline 88.89; the same with an Actor* pActor local and if/else 88.89; a VECTOR*
-//    local for the g_BattleActor0EdgeMidPos source 88.89; the condition spelled "== 0" with the arms
-//    swapped 87.01; the two actor copies typed as g_BattleActorN.prevPosition (which
-//    is what g_BattleActor1PrevPosition / g_BattleActor0PrevPosition are: actor+0x6C) 88.76; VECTOR* locals for both
-//    actor bases (the older park) 78.58; a 12-byte copy plus a separate word 52/50.
-//    Preset screen on the best body: gcc-2.7.2-cdk 69.84, gcc-2.6.0 88.89, -O3 88.89,
-//    so the unit's Default preset is right. A 4-minute permuter run reported
-//    PERMUTER_ZERO on a candidate that adds a dead "else if (new_var)" arm and a
-//    VECTOR* local for the copy-6 source; porting that local alone reproduces 88.89
-//    byte for byte, so the ZERO is a scoring artefact, not a find.
-//    Untried lead: levers.md's a-semantically-empty-branch-on - a semantically empty
-//    two-arm gate around the tail call is what raises a pointer's allocno priority, so
-//    try gating the BattleInitCameraAroundActor call on pActor before spending another lane on the
-//    allocator by hand.
-//    Evidence for the next agent: the four sources of the first four copies are
-//    g_BattleSavedPositions + 0/0x10/0x20/0x30, i.e. a Vec4[4] of saved vectors (the
-//    g_BattleSavedActor1PosY/48/58/68 words BattleStartReplay sets to 0x100 are their .y), and
-//    the two destinations at the end are g_BattleActor0.prevPosition /
-//    g_BattleActor1.prevPosition filled from each actor's own offset 0.
-//    ROUND 433, re-measured from this body: 88.89% / 472 bytes / 118 insns, unchanged.
-//    Both remaining leads tried and dead: a semantically empty two-arm gate on pActor
-//    around the tail call (if (pActor) BattleInitCameraAroundActor(pActor); else BattleInitCameraAroundActor(pActor))
-//    is 87.35% / 484 bytes / 121 insns - the extra test costs a register and the tail
-//    grows by three instructions; and "pActor = &g_BattleActor1; if (side) pActor =
-//    &g_BattleActor0;" (default-then-override) is byte-identical to the two-arm if/else,
-//    88.89% / 118 insns. Do not retry either. The whole residual is one local-alloc
-//    decision - &g_BattleActor1 in $t0 (retail) against $v1 (here) - and every other
-//    register in the function follows from it: retail's temps are then $v0/$v1/$a0 with
-//    the source in $a1, ours $v0/$a0/$a1 with the source in $a2. So one register, six
-//    diff hunks.
-//    ROUND 433b: also tried the source-shaped form of the park's own evidence - ONE
-//    VECTOR* pSrc and ONE VECTOR* pDst variable reused by all eight copies (which is
-//    what retail's reused $a1/$a0 look like) - byte-identical 88.89%: gcc coalesces
-//    each pointer assignment into the per-copy address pseudo, so the copies keep
-//    their own allocnos. Only a value that is a real computation (BattlePushActorsApart in
-//    this unit needed exactly that) survives as one long-lived pseudo.
-// ROUND 487: re-measured from the un-parked body: 88.89% / 472 bytes / 118 insns, unchanged.
-// Also tried the tail as a call argument, BattleInitCameraAroundActor(g_BattleResultSide != 0 ? &g_BattleActor0 : &g_BattleActor1) - byte-identical 88.89, so the argument pseudo coalesces the same way. lever.py's regalloc entries all describe CALLEE-saved pairs under global-alloc; this is one caller-saved pseudo inside a single basic block (local-alloc), so no lever applies. Do not re-brief without a -da/-dl dump of the local-alloc priorities.
-// ROUND 500: re-measured 88.89% / 472 bytes / 118 insns (retail 472 / 117), unchanged. No new best; the park below is the four-round body and every lead in the note under it is measured dead.
-// 
-// ROUND 609: NEW BEST 96.45% / 468 bytes / 117 insns = retail's EXACT size and insn count; 6 differing lines, ALL in the final select.
-//    What the 96.45 body does differently (three things, all measured): the 'pActor = &g_BattleActor0;' statement sits BETWEEN copy 1 and copy 2 (that is what moves retail's lui/addiu of g_BattleActor0 to its position right before copy 2; placed at the top of the function instead the address crosses the SetGeomScreen call and lands in $s0 for 92.90% / 476 / 119, and with no such statement at all the body is the old 88.89%), and the select after copy 8 is default-then-override ('if (side == 0) pActor = &g_BattleActor1;' with pActor already &g_BattleActor0), which is what makes retail's bnez.
-//    Residual, named: retail's selected pointer IS in $a0 ('move a0,a3' fills the bnez delay slot, 'move a0,t0' is the arm, 'nop' in the jal slot); this body coalesces pActor with the &g_BattleActor0 pseudo in $a3, so the same two moves come out as 'move a3,t0' plus 'move a0,a3' in the jal delay slot. An explicit if/else with both arms, and copy 8 reading '*pActor' instead of '&g_BattleActor0', are both byte-identical to this body (6 lines), so neither breaks the coalescing.
-//    Evidence that nothing else is wrong: with the select moved above copy 8 (block order deliberately wrong, 81.45%) instructions 1..127 are identical to retail, so every copy and every address register is reproducible; the whole residual is those 4 tail insns.
-//    Also measured this round: -fschedule-insns does not hoist the g_BattleResultSide load above copy 8 in a cc1 probe, so retail's early load is source order, not the scheduler.
-// ROUND 618: re-measured the 96.45% body unchanged (468 bytes / 117 insns = retail's exact). Two more shapes measured dead: (a) splitting the early default into a second local 'pDefault' copied to pActor at the tail (pActor = pDefault; if (side==0) pActor = &g_BattleActor1;) - gcc COALESCES the two locals, the actor1 address drops from t0 to a3 and the body rotates to 87.01% / 472 / 118; (b) gcc-2.7.2-cdk on the 96.45 body is 70.77, so the tail shape is not a compiler-version question. Residual unchanged and named: retail keeps the SELECTED pointer in a0 (copy in both arms, a3/t0 sources) where this body coalesces pActor with the &g_BattleActor0 pseudo in a3.
-// ROUND 641: re-un-parked and re-measured from the live body: 96.45% / 468 bytes / 117 insns = retail's EXACT size and insn count, 6 differing lines, all in the final select (retail bnez + move a0,a3 in the delay slot + move a0,t0 in the arm + nop in the jal slot; this body nop, move a3,t0, move a0,a3 in the jal slot). local-alloc merges the pActor copy with the &g_BattleActor0 pseudo in a3, so the copy moves from the bnez delay slot to the jal slot; byte count and insn count are identical, so only the placement of one move differs. No new shape found this round (the round-609/618 list stands: pDefault copy and gcc-2.7.2-cdk both measured dead).
-// ROUND 661: re-un-parked and re-measured 96.45% / 468 bytes / 117 insns = retail's EXACT size and insn count, the same 6 differing lines (nop + move a3,t0 + move a0,a3 in the jal slot against retail's move a0,a3 in the bnez slot + move a0,t0 + nop). Three more tail spellings measured dead on this body, all keeping the mid 'pActor = &g_BattleActor0;' that fixes the copy addresses: (1) copy 8 reading *pActor plus the select handed straight to the call as a ternary - 88.89% / 472 / 118, the g_BattleResultSide load leaves its retail position above copy 8 (copy 8 must read *(VECTOR*)&g_BattleActor0); (2) the same select as an EMBEDDED assignment, BattleInitCameraAroundActor(pActor = cond ? ... : ...) - byte-identical 96.45 / 468 / 117, the coalescer ties pActor to the a3 address pseudo exactly as it does for a plain if/else; (3) the arms INVERTED (if (g_BattleResultSide != 0) pActor = &g_BattleActor0; else ...) - 87.35% / 476 / 119, block order rotates and the beqz lands after copy 8. The residual is therefore confirmed unsourceable, not unexplored: lever a-a-surviving-copy-of-a-live-pointer-re-allocates-the-whole-function records the same finding on this very function ('a copy of an ADDRESS coalesces into the per-copy pseudo').
+// Puts both actors back where BattleStartReplay saved them, copies the positions to the previous
+// ones, and points the camera at the side the result belongs to.
 void BattleRestoreSavedPositions(void) {
     g_BattleTransitionCountdown = 150;
     g_BattleMotionSpeedScale = 0x100;
     SetGeomScreen(0x200);
-    *(VECTOR*)&g_BattleActor1 = *(VECTOR*)&g_BattleSavedPositions;
-    *(VECTOR*)&g_BattleActor0 = *(VECTOR*)&g_BattleSavedActor0Pos;
-    *(VECTOR*)&g_BattleActor1EdgeMidPos = *(VECTOR*)&g_BattleSavedActor1EdgeMidPos;
-    *(VECTOR*)&g_BattleActor0EdgeMidPos = *(VECTOR*)&g_BattleSavedActor0EdgeMidPos;
-    *(VECTOR*)&g_BattleActor1PrevEdgeMidPos = *(VECTOR*)&g_BattleActor1EdgeMidPos;
-    *(VECTOR*)&g_BattleActor0PrevEdgeMidPos = *(VECTOR*)&g_BattleActor0EdgeMidPos;
-    *(VECTOR*)&g_BattleActor1PrevPosition = *(VECTOR*)&g_BattleActor1;
-    *(VECTOR*)&g_BattleActor0PrevPosition = *(VECTOR*)&g_BattleActor0;
+    *(Vec4*)&g_BattleActor1 = ((Vec4*)&g_BattleSavedPositions)[0];
+    *(Vec4*)&g_BattleActor0 = ((Vec4*)&g_BattleSavedPositions)[1];
+    g_BattleActor1.edgeMidPos = ((Vec4*)&g_BattleSavedPositions)[2];
+    g_BattleActor0.edgeMidPos = ((Vec4*)&g_BattleSavedPositions)[3];
+    g_BattleActor1.prevEdgeMidPos = g_BattleActor1.edgeMidPos;
+    g_BattleActor0.prevEdgeMidPos = g_BattleActor0.edgeMidPos;
+    g_BattleActor1.prevPosition = *(Vec4*)&g_BattleActor1;
+    g_BattleActor0.prevPosition = *(Vec4*)&g_BattleActor0;
     if (g_BattleResultSide == 0) {
         BattleInitCameraAroundActor(&g_BattleActor1);
     } else {

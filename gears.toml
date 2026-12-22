@@ -156,32 +156,16 @@ paths = [
     "world_map/main/misc15."
 ]
 
-# battling/main/misc12 is a -G0 unit, proven the way section 5 asks for:
-# func_80088940 is 100.0% under -G0 and 44.86% under Default -G8, and all six
-# functions in the unit that were already matched stay at 100.0 under -G0. The
-# symptom that identifies the family: the original holds &D_<addr> in a saved
-# register across a call, which -G2..-G8 makes pointless (gp-relative reload is
-# one instruction) and -G0 forces. misc7 has the same symptom at weaker evidence
-# (63.5 -> 96.08), so the rest of `battling` is a per-unit -G0 question.
+# The whole battling overlay is Default's gcc 2.7.2 with no small data, and no division trap:
+# every function of every unit is byte-identical this way. misc9's and misc12's are not at -G8
+# (retail keeps the address of a small global in a register), 29 functions divide without the
+# trap `--expand-div` would add, and gcc 2.6.3 misses 150 of the 441.
 [[build_preset]]
-name = "XenoBattlingNoGp"
+name = "XenoBattling"
 build_variables = {
     gp_flag = "-G0"
 }
-paths = [
-    "battling/main/misc12.",
-    "battling/main/misc9."
-]
-
-# Default plus the ASPSX division trap (`break 7`, `break 6`).
-[[build_preset]]
-name = "XenoBattlingDiv"
-build_variables = {
-    maspsx_flags = "--expand-div --use-comm-section --run-assembler"
-}
-paths = [
-    "battling/main/misc15."
-]
+paths = [ "battling/" ]
 
 # world_map is addiu-dominant AND expands div: both flags, not either.
 [[build_preset]]
@@ -335,16 +319,3 @@ build_variables = {
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
 paths = [ "movie/main/misc2.", "movie/main/misc1." ]
-
-# battling/main/misc12 is mixed (round 554): func_80089330's parked body is
-# instruction-identical under gcc-2.6.0 -G0 (99.53, only relocation naming differs)
-# while BattleSetMatrixFromPoints 100.00 -> 91.63, BattleBuildScaledMatrixFromVectors
-# 98.99 -> 94.71 and BattleSetScaleMatrix 99.86 -> 97.85 there, so that one function
-# is split out as main/misc12_r1 and the rest of the unit stays on XenoBattlingNoGp.
-[[build_preset]]
-name = "XenoBattling260NoGp"
-build_variables = {
-    gcc = "gcc-2.6.3-psx",
-    gp_flag = "-G0"
-}
-paths = [ "battling/main/misc12_r1." ]

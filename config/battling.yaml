@@ -78,9 +78,7 @@ segments:
       - [0xC28, .rodata, main/misc17]
       - [0xC90, .rodata, main/misc18]
       - [0xCB8, c, main/misc1]
-      - [0x3228, c, main/misc2_grid]
-      - [0x3570, asm] # func_80072D18's tail pad word: the linker kept a 16-byte alignment nop that no C emits
-      - [0x3574, c, main/misc2]
+      - [0x3228, c, main/misc2]
       - [0x5C48, c, main/misc3]
       - [0x8E30, c, main/misc4]
       - [0xB780, c, main/misc5]
@@ -90,9 +88,9 @@ segments:
       - [0x12688, c, main/misc9]
       - [0x14F74, c, main/misc10]
       - [0x17578, c, main/misc11]
-      - [0x18E50, c, main/misc12]
-      - [0x19840, c, main/misc12_r1]
-      - [0x19A44, c, main/misc12_r2]
+      # One data word, &BattleMain, between two functions: gcc never puts data in .text.
+      - { start: 0x1910C, type: data, name: main/task_entries, linker_section_order: .text }
+      - [0x19110, c, main/misc12]
       - [0x1A26C, c, main/misc13]
       - [0x1AB28, c, main/misc14]
       - [0x1C114, c, main/misc15]
