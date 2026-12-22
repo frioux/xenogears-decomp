@@ -1980,14 +1980,6 @@ extern void func_80081C54(int actorIndex);
 extern const char D_8006FC60[]; // "ERROR ID1 ACT=%d\n"
 extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 
-// PARKED (99.27%, 2704 bytes = retail's size). Left: the first floor-search loop swaps $a0/$a1, one
-// addu off the triangle tables has its operands swapped, and the two 'return 0' tails merge
-// differently: retail's success path jumps into the blocked-step copy where ours loads $a0 and
-// jumps to the final call. Writing the blocked-step tail through pFieldActor (a parameter the
-// function otherwise ignores) is what stops cross-jumping from merging it with the wall tail.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
-#else
 typedef struct { u_int a: 8; u_int sides: 3; u_int b: 21; } ScriptSides;
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
@@ -2001,10 +1993,8 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     u16 savedWalkmeshId;
     s32 nStep;
     s32 floorY;
-    s32 curY;
     u_int material;
-    s32 tmp;
-    s32 tmp2;
+    s32 temp;
     s32 i;
     s32 j;
     s32 k;
@@ -2058,20 +2048,16 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     floorY = setHeights[pActor->walkmeshId];
     for (k = 0; k < 2; k++) {
         for (j = 0; j < 2; j++) {
-            s32 c;
-            tmp = setHeights[j];
-            tmp2 = setHeights[j + 1];
-            if (tmp > tmp2) {
-                setHeights[j + 1] = tmp;
-                setHeights[j] = tmp2;
-                c = setRanges[j];
-                tmp = setRanges[j + 1];
-                setRanges[j + 1] = c;
-                setRanges[j] = tmp;
-                c = setTris[j];
-                tmp = setTris[j + 1];
-                setTris[j + 1] = c;
-                setTris[j] = tmp;
+            if (setHeights[j] > setHeights[j + 1]) {
+                temp = setHeights[j + 1];
+                setHeights[j + 1] = setHeights[j];
+                setHeights[j] = temp;
+                temp = setRanges[j + 1];
+                setRanges[j + 1] = setRanges[j];
+                setRanges[j] = temp;
+                temp = setTris[j + 1];
+                setTris[j + 1] = setTris[j];
+                setTris[j] = temp;
             }
         }
     }
@@ -2079,10 +2065,10 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
             pActor->walkmeshTriIds[k] = setIndices[k];
         }
-        curY = ((s16*)&pActor->position)[3];
-        if ((curY < floorY) || (pActor->scriptFlags.flags & 0x1800)) {
+        temp = ((s16*)&pActor->position)[3];
+        if ((temp < floorY) || (pActor->scriptFlags.flags & 0x1800)) {
             for (k = 0; k < g_FieldWalkmesh.triCount - 1; k++) {
-                if (!(setHeights[k] < curY)) {
+                if (setHeights[k] >= temp) {
                     pActor->walkmeshId = setTris[k];
                     break;
                 }
@@ -2177,14 +2163,12 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
             }
         }
     }
-    nStep = 0;
     if (k == g_FieldWalkmesh.triCount - 1) {
         nStep = g_FieldWalkmesh.pTriangles[pActor->walkmeshId][pActor->walkmeshTriIds[pActor->walkmeshId]].stepHeight *
                 4;
-        if ((nStep < 0) &&
-            ((((s16*)&pActor->position)[3] - pActor->height) < (pSprite->groundY + nStep))) {
-            goto restorePosition;
-        }
+    }
+    if (k == g_FieldWalkmesh.triCount - 1 &&
+        (nStep >= 0 || ((s16*)&pActor->position)[3] - pActor->height >= nStep + pSprite->groundY)) {
         pSprite->position.x = pActor->position.vx;
         pSprite->position.y = pActor->position.vy;
         pSprite->position.z = pActor->position.vz;
@@ -2192,29 +2176,26 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
         g_FieldActors[actorIndex].transformMatrix.t[2] = ((s16*)&pActor->position)[5];
         pActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(pActor);
-        func_80081C54(actorIndex);
-        return 0;
+    } else {
+        pActor->position.vx = savedPos[0];
+        pActor->position.vz = savedPos[2];
+        pActor->walkmeshId = savedWalkmeshId;
+        pActor->fallSpeed = 0;
+        for (k = 0; k < 4; k++) {
+            pActor->walkmeshTriIds[k] = savedTriIds[k];
+        }
+        if (pSprite->groundY != ((s16*)&pActor->position)[3]) {
+            pSprite->step.y += pSprite->gravity;
+        }
+        if (pSprite->step.y < 0) {
+            pSprite->step.y = 0;
+            pActor->position.vy = savedPos[1];
+        }
+        pSprite->position.x = pActor->position.vx;
+        pSprite->position.y = pActor->position.vy;
+        pSprite->position.z = pActor->position.vz;
+        g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
     }
-restorePosition:
-    pActor->position.vx = savedPos[0];
-    pActor->position.vz = savedPos[2];
-    pActor->walkmeshId = savedWalkmeshId;
-    pActor->fallSpeed = 0;
-    for (k = 0; k < 4; k++) {
-        pActor->walkmeshTriIds[k] = savedTriIds[k];
-    }
-    if (pSprite->groundY != ((s16*)&pActor->position)[3]) {
-        pSprite->step.y += pSprite->gravity;
-    }
-    if (pSprite->step.y < 0) {
-        pSprite->step.y = 0;
-        pActor->position.vy = savedPos[1];
-    }
-    pSprite->position.x = pActor->position.vx;
-    pSprite->position.y = pActor->position.vy;
-    pSprite->position.z = pActor->position.vz;
-    pFieldActor = &g_FieldActors[actorIndex];
-    pFieldActor->transformMatrix.t[1] = ((s16*)&pActor->position)[3];
     func_80081C54(actorIndex);
     return 0;
 
@@ -2244,7 +2225,6 @@ finishWalk:
     func_80081C54(actorIndex);
     return 0;
 }
-#endif
 
 
 
