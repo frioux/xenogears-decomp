@@ -943,17 +943,10 @@ void FieldRestoreStateFromSaveBlock(void) {
 extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
 
 // Pull back the field state func_800A3F4C pushed into the world map save block.
-// Parked at 99.77% with retail's 704 bytes: in the SpriteRestoreAnimState block
-// retail keeps the element in a0 and its pActorData in a1, cc1 the other way round.
-// Ruled out: a second ActorData or element local, g_FieldActors + i, an inline
-// element getter, no pActorData local, declaration order, permuter (4 min).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
-#else
 void func_800A3C8C(void) {
     int i;
     int nDiff;
-    u8* pCursor;
+    u8* pData;
     FieldActor* pFieldActor;
     ActorData* pActorData;
     int* pNumActors;
@@ -974,16 +967,16 @@ void func_800A3C8C(void) {
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         pActorData = g_FieldActors[i].pActorData;
-        pCursor = g_WorldMapSaveCursor;
+        pData = g_WorldMapSaveCursor;
         g_WorldMapSaveCursor += 0xC;
         if (pActorData->specialAnimArchiveIndex != -1 && pActorData->animationOverride != 0xFF) {
-            *(u_short*)(pCursor + 0x20) = pActorData->animationOverride;
+            *(u_short*)(pData + 0x20) = pActorData->animationOverride;
         }
 
-        pFieldActor = &g_FieldActors[i];
-        pActorData = pFieldActor->pActorData;
-        if (!(pActorData->flags & 0x1000000) &&
-            (g_FieldSceneReloadFlags == 0 || !(pActorData->scriptFlags.flags & 0x600) || nDiff == 0)) {
+        pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
+        pData = (u8*)pFieldActor->pActorData;
+        if (!(((ActorData*)pData)->flags & 0x1000000) &&
+            (g_FieldSceneReloadFlags == 0 || !(((ActorData*)pData)->scriptFlags.flags & 0x600) || nDiff == 0)) {
             SpriteRestoreAnimState(pFieldActor->pSpriteData, g_WorldMapSaveCursor);
         }
 
@@ -996,7 +989,6 @@ void func_800A3C8C(void) {
         }
     }
 }
-#endif
 
 // Push the field state the world map overwrites into the save block, one memcpy per
 // block, then the actors' animation state and the script memory. func_800A3C8C
