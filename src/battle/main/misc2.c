@@ -13,23 +13,6 @@
 // xStep / yStep to the sprite's offsets.
 #define BATTLE_MOVE_STEPS_PER_FRAME 6
 
-// The colour ramp the pulse triangles fade along: the whole word is stepped,
-// the low byte is the shade written into the triangle vertices.
-typedef union {
-    /* 0x0 */ s32 value;
-    /* 0x0 */ u8 level;
-} BattleColorRamp;
-
-// g_BattlePulseTrianglePrims: the eight POLY_G3 triangles BattleInitPulseTrianglePrims
-// builds, then the ramp and flags BattleUpdatePulseTriangles pulses them with.
-typedef struct {
-    /* 0x00 */ POLY_G3 prims[8];
-    /* 0xE0 */ BattleColorRamp fade;
-    /* 0xE4 */ u8 firstPrim; // index of the first triangle drawn this frame
-    /* 0xE5 */ u8 fading;    // 1 while fading down, 0 while fading up
-    /* 0xE6 */ u8 enabled[4];
-} BattlePulseWork; // Size: 0xEA
-
 // Partial view of the sprite column draw buffer g_BattleSpriteColumnWork points at
 // (0x5DA4 bytes, allocated by BattleAllocDrawBuffer). 0x0000-0x5D70 is prim data:
 // one area per prim list, 0x50 bytes per package of that list, in the order the
@@ -78,7 +61,6 @@ extern BattlePrimPool *g_BattlePrimPool;
 extern s32 g_BattlePrimStartIndex[];
 extern void *g_BattleSpriteArchive;
 extern BattleWork *g_BattleDisplayState;
-extern BattlePulseWork *g_BattlePulseTrianglePrims;
 extern BattleSpriteColumnWork *g_BattleSpriteColumnWork;
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
 // state.fuel is the slot's current value, state.maxFuel the value it is filled to
@@ -89,15 +71,6 @@ extern BattleSlotGraphics *g_BattleSlotGraphics[];
 
 extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
 
-// The text slot table, 0x60 bytes per slot: the slot's two quads (from
-// g_BattlePrimBuffer), and further on its on-screen flag and text width.
-typedef struct {
-    /* 0x00 */ POLY_FT4 polys[2];
-    /* 0x50 */ u8 unk50[0x10];
-} BattleTextSlotPrims; // Size: 0x60
-extern BattleTextSlotPrims g_BattleTextSlotPrims[] __asm__("g_BattlePrimBuffer");
-extern u8 g_BattleTextSlotVisible[][0x60];
-extern u8 g_BattleTextSlotWidths[][0x60];
 
 // The tile records (BattleTileTexture) with their page coordinates as 16-bit values
 // (misc3.c's view of them).
@@ -504,17 +477,17 @@ void BattleAddTextSlotPrims(void) {
     s32 i;
 
     for (i = 0; i < 8; i++) {
-        if (g_BattleTextSlotVisible[i][0] != 0) {
+        if (g_BattleTextSlots[i].enabled != 0) {
             if (i == 0) {
-                BattleSetPolyFT4RectH13(&g_BattleTextSlotPrims[i].polys[g_BattleDrawState.primStart],
-                                        0x40 - (g_BattleTextSlotWidths[i][0] >> 1), 0x2C, 0, 0,
-                                        g_BattleTextSlotWidths[i][0]);
+                BattleSetPolyFT4RectH13(&g_BattleTextSlots[i].polys[g_BattleDrawState.primStart],
+                                        0x40 - (g_BattleTextSlots[i].textWidth >> 1), 0x2C, 0, 0,
+                                        g_BattleTextSlots[i].textWidth);
             } else {
-                BattleSetPolyFT4RectH13(&g_BattleTextSlotPrims[i].polys[g_BattleDrawState.primStart],
-                                        0x9A - (g_BattleTextSlotWidths[i][0] >> 1), 0xCA, 0,
-                                        (i / 2) * 13, g_BattleTextSlotWidths[i][0]);
+                BattleSetPolyFT4RectH13(&g_BattleTextSlots[i].polys[g_BattleDrawState.primStart],
+                                        0x9A - (g_BattleTextSlots[i].textWidth >> 1), 0xCA, 0,
+                                        (i / 2) * 13, g_BattleTextSlots[i].textWidth);
             }
-            AddPrim(g_BattleDrawState.pOT + 4, &g_BattleTextSlotPrims[i].polys[g_BattleDrawState.primStart]);
+            AddPrim(g_BattleDrawState.pOT + 4, &g_BattleTextSlots[i].polys[g_BattleDrawState.primStart]);
         }
     }
 }

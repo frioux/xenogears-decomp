@@ -2,19 +2,6 @@
 #include "battle/actor.h"
 #include "battle/script.h"
 
-// One slot of the per-slot operator register block at g_BattleSlotRegs (stride 0x40):
-// the same register file in 32-, 16- and 8-bit form. g_BattleSlotRows, g_BattleSlotWordRegs and
-// g_BattleSlotByteRegs are its +0x10, +0x20 and +0x30 arrays; the handlers below read the
-// three operand indexes from the slot's current instruction (BattleCommand) and
-// apply the operation to that slot's registers.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x10];
-    /* 0x10 */ u32 dwordRegs[4];
-    /* 0x20 */ u16 wordRegs[8];
-    /* 0x30 */ u8 byteRegs[0x10];
-} BattleOpRegs; // Size: 0x40
-
-extern BattleOpRegs g_BattleSlotRegs[];
 
 // The clamp of an unsigned 16-bit register: the operators that can overflow a word
 // register saturate at its largest value before storing.

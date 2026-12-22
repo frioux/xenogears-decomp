@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "battle/command_queue.h"
 #include "battle/actor.h"
+#include "battle/battle_work.h"
 #include "battle/state.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
@@ -25,7 +26,6 @@ typedef struct {
     /* 0x835C */ BattleSlotPanel digitPanels[MAX_PARTY_MEMBERS];
 } BattleSlotPanelWork;
 extern BattleSlotPanelWork *g_BattleGraphicsWork;
-extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_FieldGearToggleBlocked;
 extern u16 g_BattleSlotCountdownTimers[];
 extern u8 g_BattleExitState;
@@ -260,9 +260,9 @@ void BattleInitTargetSlotFlags(s32 slot) {
     BattleSetHighlightedSlots(BattleSlotBitMask(g_BattleCommandQueue->targetSlot));
     for (i = 0; i < 4; i++) {
         if (BattleFindTargetSlotInDirection(g_BattleCommandQueue->targetSlot, i) != g_BattleCommandQueue->targetSlot) {
-            (g_BattlePulseTrianglePrims + i)[0xE6] = 1;
+            g_BattlePulseTrianglePrims->enabled[i] = 1;
         } else {
-            (g_BattlePulseTrianglePrims + i)[0xE6] = 0;
+            g_BattlePulseTrianglePrims->enabled[i] = 0;
         }
     }
     if (g_BattleWorkBlock.actionWork.attackLevel != 4) {

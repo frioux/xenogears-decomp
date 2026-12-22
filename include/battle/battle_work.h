@@ -175,6 +175,36 @@ typedef struct {
     /* 0x35 */ u8 unk35[0x3];
 } BattlePrimPoolSlot; // Size: 0x38
 
+// One line of battle text: its two quads, one per frame buffer, and the string they show. Slot 0 is
+// the acting enemy's name at the top of the screen, slot 7 the action message, and the slots between
+// them the lines a script says.
+#define BATTLE_TEXT_SLOT_COUNT 8
+typedef struct {
+    /* 0x00 */ POLY_FT4 polys[2];
+    /* 0x50 */ RECT rect; // the VRAM rect the slot's text texture is loaded into
+    /* 0x58 */ u_long *pBuf; // the slot's text buffer, rendered into then loaded through rect
+    /* 0x5C */ u8 palette; // index & 1: picks g_SystemPalette2 over g_SystemPalette1, as the menu records' palette
+    /* 0x5D */ u8 enabled;
+    /* 0x5E */ u8 textWidth; // what SystemRenderStringEntry returns for the slot's string
+    /* 0x5F */ u8 unk5F;
+} BattleTextSlot; // Size: 0x60
+
+extern BattleTextSlot g_BattleTextSlots[BATTLE_TEXT_SLOT_COUNT];
+
+// The four direction triangles that pulse around a target choice (g_BattlePulseTrianglePrims).
+typedef struct {
+    /* 0x00 */ POLY_G3 prims[8]; // a pair per direction, one per frame buffer
+    /* 0xE0 */ union {
+        s32 value; // the ramp: stepped by 4 between 0x40 and 0xFC
+        u8 level;  // the shade written into the triangle vertices
+    } fade;
+    /* 0xE4 */ u8 firstPrim; // index of the first triangle drawn this frame
+    /* 0xE5 */ u8 fading;    // 1 while fading down, 0 while fading up
+    /* 0xE6 */ u8 enabled[4];
+} BattlePulseWork; // Size: 0xEC
+
+extern BattlePulseWork *g_BattlePulseTrianglePrims;
+
 // Prim pool for the sprite package drawn by BattleAddPackagePrimAndString
 // (g_BattlePrimPool): prims holds the two POLY_FT4 primIndex selects between.
 typedef struct {

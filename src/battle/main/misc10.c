@@ -13,15 +13,7 @@
 // BattleScriptRunReaction (misc4.c) scans for.
 #define BATTLE_SCRIPT_OPCODE_MARKER 0x62
 
-// One area's occupancy record; only its user count is read here.
-typedef struct {
-    /* 0x0 */ u8 users;
-    /* 0x1 */ u8 unk1[3];
-} BattleStatusEntry; // Size: 0x4
-
 extern u8 *g_BattleDisplayState;
-extern BattleStatusEntry g_BattleAreaOccupancy[];
-extern BattleSlotRegs g_BattleSlotRegs[];
 
 s32 BattleWordRegLeImm(u8 **ppCommand, u8 slot) {
     u8 *pCommand = *ppCommand;
@@ -153,10 +145,8 @@ s32 BattleActorSlotHasFlag80(u8 actorIndex) {
 // The per-opcode handlers BattleExecScriptOpcode dispatches to. They live in misc4..misc9.c
 // and in the still-unmatched stubs of this overlay; the grid-write ones take the
 // byte grid pArgs (0x100 bytes of 8-byte rows) as their second argument.
-extern u8 g_BattleCommandArgs[];
 
-// The definitions (misc4-9) take the script position as BattleCommand ** or BattleSlotArgs **, types
-// local to those units; the opcode table here holds them all as u8 **.
+// The definitions (misc4-9) take the script position as BattleCommand **; the opcode table here holds them all as u8 **.
 extern void BattleByteRegAddClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegAddImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegAnd(u8 **ppCommand, u8 slot);
@@ -273,7 +263,7 @@ extern s32 BattleByteRegLeImm(u8 **ppCommand, u8 slot);
 
 s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
     u8 *pCommand = *ppCommand;
-    u8 *pArgs = g_BattleCommandArgs;
+    u8 *pArgs = (u8 *)g_BattleCommandArgs;
 
     switch (pCommand[0]) {
     case 0x01:

@@ -53,7 +53,6 @@
 extern u8 *g_BattleCommandSlotRows[];
 extern u8 *g_BattleCommandStatusBytes[];
 extern u8 *g_BattleDisplayState;
-extern u8 g_BattleAreaOccupancy[];
 
 extern void BattleApplyQueuedCommandAmounts(u8);
 extern void BattleRunItemAction(); // called without a prototype
@@ -107,15 +106,6 @@ typedef struct {
     /* 0x4 */ u16 enemyX;
     /* 0x6 */ u16 enemyZ;
 } BattleSlotHome; // Size: 0x8
-
-// g_BattleAreaOccupancy, one record per (tag + side offset).
-typedef struct {
-    /* 0x0 */ u8 users;
-    /* 0x1 */ u8 spots; // mask of taken spots
-    /* 0x2 */ u8 unk2[2];
-} BattleCharSlot; // Size: 0x4
-
-extern BattleCharSlot g_BattleCharSlots[] __asm__("g_BattleAreaOccupancy");
 
 // The paths that start from one tag: the tags they pass through, 0xFF ends a path.
 typedef struct {
@@ -970,7 +960,7 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
     return done;
 }
 // Moves a slot into the target slot's area, onto the first of its four spots that is free. The +8 half of
-// g_BattleCharSlots is only used for an enemy in a party slot's area.
+// g_BattleAreaOccupancy is only used for an enemy in a party slot's area.
 void BattleMoveSlotToTargetArea(u8 slot, u8 target) {
     u8 sel;
     u8 side;
@@ -981,19 +971,19 @@ void BattleMoveSlotToTargetArea(u8 slot, u8 target) {
     }
     side = (slot >= BATTLE_CHAR_SLOT_COUNT) * 8;
     sel = (target < BATTLE_CHAR_SLOT_COUNT) * side;
-    if (g_BattleCharSlots[g_BattleStateWork.slots[target].area + sel].users >= 4) {
+    if (g_BattleAreaOccupancy[g_BattleStateWork.slots[target].area + sel].users >= 4) {
         return;
     }
     BattleLeaveSlotArea(slot);
-    g_BattleCharSlots[g_BattleStateWork.slots[target].area + sel].users++;
+    g_BattleAreaOccupancy[g_BattleStateWork.slots[target].area + sel].users++;
     for (i = 0; i < 4; i++) {
-        if ((u16)BattleMaskHasSlotBit(g_BattleCharSlots[g_BattleStateWork.slots[target].area + sel].spots, i) == 0) {
+        if ((u16)BattleMaskHasSlotBit(g_BattleAreaOccupancy[g_BattleStateWork.slots[target].area + sel].spots, i) == 0) {
             break;
         }
     }
     g_BattleStateWork.slots[slot].area = g_BattleStateWork.slots[target].area;
     g_BattleStateWork.slots[slot].spot = i;
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].spots |= BattleSlotBitMask(g_BattleStateWork.slots[slot].spot);
+    g_BattleAreaOccupancy[g_BattleStateWork.slots[slot].area + sel].spots |= BattleSlotBitMask(g_BattleStateWork.slots[slot].spot);
     if (slot < BATTLE_CHAR_SLOT_COUNT) {
         g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].area].party[g_BattleStateWork.slots[slot].spot].x;
         g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].area].party[g_BattleStateWork.slots[slot].spot].z;
@@ -1018,14 +1008,14 @@ void BattleMoveGearSlotToTargetArea(u8 slot, u8 target) {
     } else {
         sel = 0x10;
     }
-    if (g_BattleCharSlots[g_BattleStateWork.slots[target].area + sel].users != 0) {
+    if (g_BattleAreaOccupancy[g_BattleStateWork.slots[target].area + sel].users != 0) {
         return;
     }
     BattleLeaveSlotArea(slot);
     g_BattleStateWork.slots[slot].area = g_BattleStateWork.slots[target].area;
     g_BattleStateWork.slots[slot].spot = 0;
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].users = 1;
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].spots = 1;
+    g_BattleAreaOccupancy[g_BattleStateWork.slots[slot].area + sel].users = 1;
+    g_BattleAreaOccupancy[g_BattleStateWork.slots[slot].area + sel].spots = 1;
     if (slot < BATTLE_CHAR_SLOT_COUNT) {
         g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].x;
         g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].z;
@@ -1042,8 +1032,8 @@ void BattleLeaveSlotArea(u8 slot) {
     if (g_BattleSlotMenuStatus[slot].inGear != 0) {
         sel |= 0x10;
     }
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].users--;
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].spots &= BattleSlotBitMaskInverted(g_BattleStateWork.slots[slot].spot);
+    g_BattleAreaOccupancy[g_BattleStateWork.slots[slot].area + sel].users--;
+    g_BattleAreaOccupancy[g_BattleStateWork.slots[slot].area + sel].spots &= BattleSlotBitMaskInverted(g_BattleStateWork.slots[slot].spot);
 }
 
 /* The body below reproduces retail's TRAMPOLINE, which plain spellings miss: the
@@ -1061,11 +1051,11 @@ void BattleClaimPartyGearArea(u8 slot) {
     s32 i;
 
     rec = g_BattleStateWork.slots[slot].area;
-    if (g_BattleCharSlots[rec + 0x10].users == 0) {
+    if (g_BattleAreaOccupancy[rec + 0x10].users == 0) {
         sel = rec;
     } else {
         for (i = 0; i < 8; i++) {
-            if (g_BattleCharSlots[i + 0x10].users == 0) {
+            if (g_BattleAreaOccupancy[i + 0x10].users == 0) {
                 sel = i;
                 break;
             }
@@ -1073,14 +1063,14 @@ void BattleClaimPartyGearArea(u8 slot) {
     }
     g_BattleStateWork.slots[slot].area = sel;
     g_BattleStateWork.slots[slot].spot = 0;
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + 0x10].spots = 1;
-    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + 0x10].users = 1;
+    g_BattleAreaOccupancy[g_BattleStateWork.slots[slot].area + 0x10].spots = 1;
+    g_BattleAreaOccupancy[g_BattleStateWork.slots[slot].area + 0x10].users = 1;
     g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].x;
     g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].z;
 }
 
 u8 BattleIsEnemyGearInSlotArea(u8 slot) {
-    return g_BattleAreaOccupancy[(g_BattleStateWork.slots[slot].area + 0x18) << 2];
+    return g_BattleAreaOccupancy[g_BattleStateWork.slots[slot].area + 0x18].users;
 }
 // Draws the two sprite-column halves of the slot display: two package draws per half
 // followed by the blend pass over the prims each one appended.

@@ -1,44 +1,23 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
+#include "battle/battle_work.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/script.h"
 
 extern u8 *g_BattleDisplayState;
 extern u16 g_BattleWordTable[];
-extern u8 g_BattleSlotWordRegs[];
-extern u8 g_BattleSlotRows[];
 
-// One 0x60-byte entry of the screen slot table at g_BattleTextSlotRects: the VRAM rect the
-// slot's text texture is loaded into, the buffer that texture is rendered into,
-// the slot's enable flag and the width the rendered string came out at. Only the
-// enable flag, set by BattleShowTextSlot, cleared by BattleHideTextSlot and for every slot by
-// src/battle/main/misc1.c's BattleHideAllTextSlots, is touched here; the other
-// three are written by misc1.c's BattleRunSlotTurn and misc3.c's BattleQueueCommandFA, which
-// reach them through the g_BattleTextSlotRects (+0x0), g_BattleTextSlotBuffers (+0x8) and g_BattleTextSlotWidths
-// (+0xE) symbols.
-typedef struct {
-    /* 0x00 */ RECT rect; // the VRAM rect the slot's text texture is loaded into
-    /* 0x08 */ u_long *pBuf; // the slot's text buffer, rendered into then loaded through rect
-    /* 0x0C */ u8 palette; // index & 1: picks g_SystemPalette2 over g_SystemPalette1, as the menu records' palette
-    /* 0x0D */ u8 enabled;
-    /* 0x0E */ u8 textWidth; // what SystemRenderStringEntry returns for the slot's string
-    /* 0x0F */ u8 padF;
-    /* 0x10 */ POLY_FT4 polys[2]; // the slot's text quads, both set from the pointer misc3.c's BattleInitTextSlotPrims walks
-} BattleScreenSlot; // Size: 0x60
-
-extern BattleScreenSlot g_BattleTextSlotRects[];
-extern BattleSlotRegs g_BattleSlotRegs[];
 
 void BattleShowTextSlot(u8 slot) {
     g_BattleDisplayState[0xB4] = 1;
-    g_BattleTextSlotRects[slot].enabled = 1;
+    g_BattleTextSlots[slot].enabled = 1;
 }
 
 void BattleHideTextSlot(u8 slot) {
     g_BattleDisplayState[0xB4] = 0;
-    g_BattleTextSlotRects[slot].enabled = 0;
+    g_BattleTextSlots[slot].enabled = 0;
 }
 
 u8 BattleFindFirstMaskedSlot(u16 slotMask) {
@@ -312,7 +291,7 @@ void BattleWordRegSetImm(BattleCommand **pCommand, u8 slot) {
     mem_addr regFileBase;
 
     // separate assignment: gcc materialises the base before the value loads if it is an initializer
-    regFileBase = (mem_addr)g_BattleSlotWordRegs;
+    regFileBase = (mem_addr)&g_BattleSlotRegs[0].wordRegs;
     *((u16 *)((p->operand1 << 1) + (slot * 0x40 + regFileBase))) = val;
 }
 void BattleDwordRegSetImm(BattleCommand **pCommand, u8 slot) {

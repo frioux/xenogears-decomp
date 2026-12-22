@@ -1191,7 +1191,6 @@ u16 BattleSelectTargetCandidates(u16 flags, u16 givenFlags, u8 slot, u8 flagsMod
     }
     return flags & 0xFFFF;
 }
-extern u8 *g_BattlePulseTrianglePrims;
 u8 BattleRunTargetSlotSelection(u16 targetFlags, u8 actorSlot, u8 otherSlotsOnly) {
     s32 i;
     u16 mask;
@@ -1260,9 +1259,9 @@ u8 BattleRunTargetSlotSelection(u16 targetFlags, u8 actorSlot, u8 otherSlotsOnly
             lastEvent = g_BattleMenuEvent;
             for (i = 0; i < BATTLE_TARGET_DIRECTION_COUNT; i++) {
                 if (BattleFindTargetSlotInDirection(g_BattleTargetSlot, i) != g_BattleTargetSlot) {
-                    *(g_BattlePulseTrianglePrims + i + 0xE6) = 1;
+                    g_BattlePulseTrianglePrims->enabled[i] = 1;
                 } else {
-                    *(g_BattlePulseTrianglePrims + i + 0xE6) = 0;
+                    g_BattlePulseTrianglePrims->enabled[i] = 0;
                 }
             }
         }

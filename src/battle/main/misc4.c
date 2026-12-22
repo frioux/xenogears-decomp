@@ -9,41 +9,12 @@
 // The command byte of a queue record that holds no command: the clear loops below fill the
 // whole record table with it (the same name battle/main/misc13 uses for the byte).
 #define BATTLE_COMMAND_NONE 0xFF
-// The command argument records BattleDispatchCommandRecords walks: the 0x100-byte
-// g_BattleCommandArgs buffer holds exactly this many 8-byte BattleCommandArg entries.
-#define BATTLE_COMMAND_ARG_COUNT 32
 // The non-party actor slots: slot numbers MAX_PARTY_MEMBERS through BATTLE_ACTOR_SLOT_COUNT - 1,
 // which are the ones the slot register file is indexed from 0 for.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 
-// One 8-byte battle command argument record, indexed by actor. Entry 0 sits at
-// g_BattleCommandArgs, the same address this unit clears as a 0x100-byte scratch buffer.
-typedef struct {
-    /* 0x0 */ u8 opcode;
-    /* 0x1 */ u8 index; // the action slot to begin, or the variable a variable opcode works on
-    /* 0x2 */ u8 actionParam;
-    /* 0x3 */ u8 messageStringId; // 0 = no message
-    /* 0x4 */ u8 value; // byte operand, or the low byte of a word operand
-    /* 0x5 */ u8 valueHigh;
-    /* 0x6 */ u16 slotMask;
-} BattleCommandArg; // Size: 0x8
-
 extern u8 g_BattleActionOperands[];
-extern BattleCommandArg g_BattleCommandArgs[];
-extern BattleSlotRegs g_BattleSlotRegs[];
 
-// One 4-byte group of the per-slot script flags at g_BattleSlotScriptFlags, a group per
-// non-party slot at a (slot - MAX_PARTY_MEMBERS) * 4 stride. Battle code also names three of
-// the four bytes by absolute address: +0x0 is g_BattleSlotScriptFlags, +0x1 D_800C3D19,
-// +0x2 g_BattleSlotScriptTargetedFlags and +0x3 g_BattleSlotScriptRemovedFlags.
-typedef struct {
-    /* 0x0 */ u8 hasScanScript; // the script at BattleSlotRegs.pScanCursor is to be run
-    /* 0x1 */ u8 hasRunScript;  // and the one at pRunCursor
-    /* 0x2 */ u8 targeted;      // the current action's slot mask includes the slot
-    /* 0x3 */ u8 removed;       // set by BattleQueueCommandF9: the slot no longer counts as active
-} BattleSlotScriptFlags; // Size: 0x4
-
-extern BattleSlotScriptFlags g_BattleSlotScriptFlags[];
 extern s32* g_DebuggerState;
 extern void BattleQueueCommandF8(u8 actorSlot);
 extern void BattleDispatchCommandRecords(u8 actorSlot);

@@ -4,18 +4,6 @@
 #include "battle/menu.h"
 #include "battle/script.h"
 
-// One slot of the per-slot operator register block at g_BattleSlotRegs (stride 0x40):
-// the same arguments in 32-, 16- and 8-bit form. g_BattleSlotRows, g_BattleSlotWordRegs and
-// g_BattleSlotByteRegs are its +0x10, +0x20 and +0x30 arrays; the handlers below read the
-// operand indexes from the slot's current instruction (BattleCommand) and apply
-// the operation to that slot's registers.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x10];
-    /* 0x10 */ u32 dwordRegs[4];
-    /* 0x20 */ u16 wordRegs[8];
-    /* 0x30 */ u8 byteRegs[0x10];
-} BattleOpRegs; // Size: 0x40
-
 // The occupancy a slot must have for BattleStorePartySlotLiveMask to set its bit; any other
 // operand byte sets the bit for every slot.
 #define BATTLE_SLOT_TEST_IN_GEAR 1
@@ -29,7 +17,6 @@ typedef struct {
 // g_BattlePrimPool points at (misc1.c writes word 0 of it).
 #define BATTLE_WORK_BUFFER_OFFSET 0x394
 
-extern BattleOpRegs g_BattleSlotRegs[];
 extern u8 *g_BattlePrimPool;
 extern u8 *g_BattleSlotParamTable;
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);

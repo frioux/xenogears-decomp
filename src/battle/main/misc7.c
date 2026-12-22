@@ -11,39 +11,9 @@
 #define BATTLE_SLOT_ARG_SOURCE_HP 1
 #define BATTLE_SLOT_ARG_SOURCE_GOLD 2
 
-// One slot of the per-slot operator register block at g_BattleSlotRegs (stride 0x40):
-// the same arguments in 32-, 16- and 8-bit form. g_BattleSlotRows, g_BattleSlotWordRegs,
-// g_BattleSlotByteRegs and D_800D343F are its +0x10, +0x20, +0x30 and +0x3F, and the two
-// cursors at +0x00/+0x08 are those include/battle/actor.h's BattleSlotRegs names.
-typedef struct {
-    /* 0x00 */ u8 *pScriptCursor;
-    /* 0x04 */ u8 unk04[0x4];
-    /* 0x08 */ u8 *pScanCursor;
-    /* 0x0C */ u8 unk0C[0x4];
-    /* 0x10 */ u32 dwordRegs[4];
-    /* 0x20 */ u16 wordRegs[8];
-    /* 0x30 */ u8 byteRegs[0x10];
-} BattleOpRegs; // Size: 0x40
-
-extern BattleOpRegs g_BattleSlotRegs[];
 extern u16 g_BattleWordTable[];
 
 
-// One 8-byte row of the 0x100-byte battle command argument grid at
-// g_BattleCommandArgs, which battle/main/misc4 names BattleCommandArg and walks
-// actor by actor. A row's field is chosen by the instruction's operand1, so
-// BattleStoreCommandBytes reaches it as a byte of the row.
-typedef struct {
-    /* 0x0 */ u8 opcode;
-    /* 0x1 */ u8 index;
-    /* 0x2 */ u8 actionParam;
-    /* 0x3 */ u8 messageStringId;
-    /* 0x4 */ u8 value;
-    /* 0x5 */ u8 valueHigh;
-    /* 0x6 */ u16 slotMask;
-} BattleCommandArg; // Size: 0x8
-
-extern BattleCommandArg g_BattleCommandArgs[];
 
 u8 GameRandomByteRange(int, u8);
 

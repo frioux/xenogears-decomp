@@ -29,7 +29,6 @@ extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern u_int HeapFree(void* pMem);
 extern void* bzero(u_char* pDst, int size);
-extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_FieldGearToggleBlocked;
 extern void BattleBuildSpritePrimLists(); // called without a prototype
 // These three differ from their definitions: BattleClearSlotGuard returns nothing, BattleRollAutoCommand's

@@ -205,8 +205,6 @@ extern s32 g_BattleCursorScrollY;
 extern u8 g_BattleSlotInGear[]; // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSoundEnabled;
 extern void *g_BattleSlotStringTable;
-extern u8 g_BattlePrimBuffer[];
-extern u8 g_BattleTextSlotBuffers[]; // g_BattleTextSlotRects' text buffers, one pointer every 0x60 bytes
 extern u8 g_BattleCursorScrollState;
 extern u16 g_BattleLivingSlotMask;
 extern u16 g_BattlePendingSlotMask;

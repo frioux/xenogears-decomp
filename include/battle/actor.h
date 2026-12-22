@@ -519,6 +519,8 @@ typedef struct {
     /* 0x30 */ u8 byteRegs[0x10];
 } BattleSlotRegs; // Size: 0x40
 
+extern BattleSlotRegs g_BattleSlotRegs[]; // per non-party slot, slot number less MAX_PARTY_MEMBERS
+
 // One 0x28-byte row of the per-actor action tables the battle work block holds
 // at +0x1058 (0x5F0 bytes per actor) and +0x2228 (0x690 bytes per actor). The
 // row currently in use is pointed to by g_BattleCurrentRow. The fields the battle
