@@ -190,20 +190,23 @@ void MenuMarkSlotsWithGameSave(int card) {
 extern void MenuOpenCardEvents(void);
 extern void Vsync(s32 count);
 extern u8 g_MenuCardCheckInterval;
-extern u16 g_MenuCellPrimXs[];
-extern u16 g_MenuCellPrimYs[];
+extern s32 g_MenuCellPrimXs[];
+extern s32 g_MenuCellPrimYs[];
 
-// Parked: 99.70%, 2084 bytes = retail's size. Retail copies rebuildWindow = waited (move s6,s4)
-// just after waited = 0, before the first cardStatus test, and never sets s6 again; this body
-// copies after that if block. With the copy in retail's place cse folds it to 0 and combine drops
-// the last test (9 insns short), so waited's 0 is not a constant to cse: it is an expression that
-// only combine proves zero. Probe that matches: 'waited = <u8 field> >> 8; rebuildWindow = waited;'
-// before the test, waited u_char (also '*(u16*)cardStatus >> 16'); the load is deleted, so retail
-// does not show the operand. No source for it was found: every use of cardStatus, cardPollMode and
-// g_MenuCardEventsOpen in menu/ is a plain store, test or compare, never a shift, and the
-// libapi/libmcrd/libpad/kernel headers have no such field macro. s8/u16 waited, '& 0x100', '<< 8',
-// '/ 0x100' and '> 0xFF' miss. Also ruled out: constants in any type, an else arm, switch, enclosing
-// loops, compiled-out debug macros and do-while(0) groups around the opening statements.
+// Parked: 99.70%, 2084 bytes = retail's size. One residual: retail copies rebuildWindow = waited
+// (move s6,s4) right after waited = 0, before the first cardStatus test, and never sets s6 again;
+// this body copies after that if block. With the copy in retail's place cse folds it to 0 and
+// combine drops the rebuildWindow test (9 insns short). A second derivation, made from the asm
+// alone, came to the same body and the same residual, and matches with the same probe
+// ('waited = <u8 field> >> 8;': a zero only combine sees), so the rest of the structure is settled.
+// Ruled out: chained, copied and shared zero assignments, every integer type for the two flags
+// (an s32 rebuildWindow = 0 keeps its test: 1 insn short, 'move s6,zero' and no 'andi'), one-member
+// structs, unions and bitfields, per-arm copies, constants in any type, switch, compiled-out macros,
+// and loops around the opening block or the whole function (while/do/for, break, done and retry
+// flags, goto): the loop is folded away with the copy, or its test stays in the code.
+// Lead: 'rebuildWindow = 1' after g_MenuCardEventsOpen = 1 is 2 lines off (it fills a nop that
+// retail leaves), so retail's source may have lost that assignment. In matched code cc1 2.6.3 keeps
+// 'sB = sA' with sA zero only below a label (a loop top or a join); retail has none left here.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", MenuReadCardSaves);
 #else
@@ -213,7 +216,6 @@ u_char MenuReadCardSaves(void) {
     u_char waited = 0;
     u_char rebuildWindow;
     u_char status;
-    MenuCardData* pMenu;
     s32 card;
     s32 i;
     s32 frames;
@@ -222,7 +224,7 @@ u_char MenuReadCardSaves(void) {
     g_MenuCardEventsOpen = 0;
     g_Menu->pCardData->cardPollMode = 2;
     MenuRenderFrame();
-    if (*(u16*)g_Menu->pCardData->cardStatus == 0) {
+    if (g_Menu->pCardData->cardStatus[0] == 0 && g_Menu->pCardData->cardStatus[1] == 0) {
         MenuFreeWindow2Strings();
         g_Menu->pManager->window2StringsActive = 0;
         g_Menu->pManager->savePreviewBuilt = 0;
@@ -232,10 +234,8 @@ u_char MenuReadCardSaves(void) {
         g_Menu->pManager->shouldRenderCursors = 0;
         g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
         g_Menu->pCardData->selectedSlot = 0;
-        pMenu = g_Menu->pCardData;
-        if (*(u16*)pMenu->cardStatus == 0) {
-            pMenu->previousCardSlotCounts[1] = MENU_SLOT_NONE;
-            pMenu->previousCardSlotCounts[0] = MENU_SLOT_NONE;
+        if (g_Menu->pCardData->cardStatus[0] == 0 && g_Menu->pCardData->cardStatus[1] == 0) {
+            g_Menu->pCardData->previousCardSlotCounts[0] = g_Menu->pCardData->previousCardSlotCounts[1] = MENU_SLOT_NONE;
             MenuRenderFrame();
             for (frames = 0x3B; frames != 0; frames--) {
                 Vsync(0);
@@ -244,9 +244,7 @@ u_char MenuReadCardSaves(void) {
         }
         if (waited == 0) {
             MenuOpenCardEvents();
-            pMenu = g_Menu->pCardData;
-            pMenu->previousCardStatus[1] = MENU_SLOT_NONE;
-            pMenu->previousCardStatus[0] = MENU_SLOT_NONE;
+            g_Menu->pCardData->previousCardStatus[0] = g_Menu->pCardData->previousCardStatus[1] = 0xFF;
             g_Menu->pCardData->cardEnumerated[0] = 0;
             g_Menu->pCardData->cardEnumerated[1] = 0;
             g_Menu->cardCheckTimer = 0x3C;
@@ -322,22 +320,11 @@ u_char MenuReadCardSaves(void) {
             g_Menu->pManager->savePreviewBuilt = 1;
         }
         if (g_Menu->pManager->shouldRenderCursors != 0 && g_Menu->pCursors->shouldUpdatePosition[0] != 0) {
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x0 =
-                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 8;
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y0 =
-                (s16)g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] - 6;
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x1 =
-                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 0x18;
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y1 =
-                (s16)g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] - 6;
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x2 =
-                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 8;
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y2 =
-                g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 0xA;
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x3 =
-                g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 0x18;
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y3 =
-                g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot] * 2] + 0xA;
+            setXY4(&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]],
+                   g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] + 8, g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] - 6,
+                   g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] + 0x18, g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] - 6,
+                   g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] + 8, g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] + 0xA,
+                   g_MenuCellPrimXs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] + 0x18, g_MenuCellPrimYs[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] + 0xA);
         }
     }
     g_Menu->soundEffectsEnabled = 1;
