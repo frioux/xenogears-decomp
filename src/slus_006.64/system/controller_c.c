@@ -231,7 +231,6 @@ int func_80036718(char* pUnused, const char* pFormat, va_list ap) {
                 goto number;
 
             case 'u':
-            case 'w':
                 value = va_arg(ap, s32);
                 fmt.u.byte.sign = 0;
                 fmt.base = 10;
