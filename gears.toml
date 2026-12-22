@@ -60,15 +60,19 @@ paths = [
     "gear_shop_menu/main/render.",
 ]
 
-# The CD library. -G0: archive's jump table sits ahead of its strings in .rodata (at -G8
-# gcc 2.6.3 writes every string first), and libarchive's 4-byte strings are in .rodata too.
+# graphics/line_scroll and the CD library, one run of files from 0x1789C to 0x1CBE8. The
+# division trap shows in line_scroll alone, the CD library divides by constants only. -G0:
+# archive's jump table sits ahead of its strings in .rodata (at -G8 gcc 2.6.3 writes every string
+# first), and libarchive's 4-byte strings are in .rodata too.
 [[build_preset]]
 name = "XenoArchive"
 build_variables = {
     gcc = "gcc-2.6.3-psx",
-    gp_flag = "-G0"
+    gp_flag = "-G0",
+    maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
 paths = [
+    "{binary}/graphics/line_scroll.",
     "{binary}/system/libarchive.",
     "{binary}/system/archive."
 ]
@@ -114,7 +118,7 @@ build_variables = {
     gcc = "gcc-2.6.3-psx",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
-paths = [ "{binary}/graphics/line_scroll.", "lib_gear/main/main." ]
+paths = [ "lib_gear/main/main." ]
 
 # The whole world_map overlay is one configuration: Default's gcc 2.7.2 with no small data, `li`
 # left to the assembler (`addiu`, not `ori`) and the ASPSX division trap (`break 7`, `break 6`).
