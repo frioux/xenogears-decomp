@@ -2694,10 +2694,6 @@ extern s32 g_FieldMode;
 extern s32 g_FieldStreamFlags;
 
 void FieldStreamStartImage(void) {
-    ActorData* pActor;
-    u16 streamType;
-    u16 ip;
-
     if (g_FieldMapChangeGate == 0) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
@@ -2708,26 +2704,19 @@ void FieldStreamStartImage(void) {
         g_FieldStream.totalFrames = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.id = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.unk12 = 0x140;
+        g_FieldStream.unk14 = 0x100;
         g_FieldStreamFlags = 0x40;
+        g_FieldStream.imageX2 = 0;
+        g_FieldStream.imageY1 = 0;
+        g_FieldStream.imageX1 = 0;
+        g_FieldStream.imageY2 = 0x100;
+        g_FieldStream.loopPlayback = 0;
         g_FieldStream.rgb24 = 1;
-        do {
-            streamType = g_FieldStream.type;
-            pActor = g_FieldScriptVMCurActor;
-            g_FieldStream.unk14 = 0x100;
-            g_FieldStream.imageX2 = 0;
-            g_FieldStream.imageY1 = 0;
-            g_FieldStream.imageX1 = 0;
-            g_FieldStream.imageY2 = 0x100;
-            g_FieldStream.loopPlayback = 0;
-            g_FieldStream.type = streamType & 0xF;
-        } while (0);
-        ip = pActor->scriptInstructionPointer;
+        g_FieldStream.type &= 0xF;
         g_FieldMode = 0;
         g_FieldStreamSceneActive = 1;
         g_FieldScriptVMStopFlag = 1;
-        do {
-            pActor->scriptInstructionPointer = ip + 12;
-        } while (0);
+        g_FieldScriptVMCurActor->scriptInstructionPointer += 12;
     }
 }
 
