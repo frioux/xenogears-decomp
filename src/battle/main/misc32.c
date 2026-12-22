@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "system/animation.h"
+#include "battle/sprite.h"
 
 extern void func_8001F6B0(void *pObj);
 extern void GfxQueueSpriteTileData(void *pData);
@@ -723,7 +724,6 @@ void BattleStepEffectColorFade(Misc32Task *pTask) {
     }
 }
 
-extern s32 SpriteColorAddClamp(s32 color, s32 value);
 
 void BattleStepEffectColorFadeFromBase(Misc32Task *pTask) {
     WorkListEntry *pEntry = &pTask->timerEntry;

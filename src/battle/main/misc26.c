@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "system/temp_stack.h"
+#include "battle/sprite.h"
 
 // A timer work-list entry is stepped twice per frame, so an ease handed a frame
 // count runs twice that many steps.
@@ -155,7 +156,6 @@ extern void WorkListTaskSetOnFreeCallback();
 extern u8 *g_BattlePrimCursor;
 extern s32 g_BattlePrimCount;
 extern DR_TPAGE g_BattleDrawTPage;
-extern s32 SpriteColorAddClamp(s32 color, s32 value);
 
 // One 4-byte entry of a saved model primitive's trailing data: the per-vertex
 // texture coordinate and its clut on a textured record, or a vertex colour.

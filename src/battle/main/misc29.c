@@ -2,6 +2,7 @@
 #include "field/actor.h"
 #include "system/memory.h"
 #include "psyq/libgpu.h"
+#include "battle/sprite.h"
 #include "battle/state.h"
 #include "system/archive.h"
 #include "system/temp_stack.h"

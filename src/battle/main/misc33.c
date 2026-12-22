@@ -117,7 +117,6 @@ extern s32 g_NumFlaggedTimerWorkListEntries;
 
 extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
 extern s32 func_800C0FAC(s32);
-extern u8 SpriteColorAddClamp(u8, s16);
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void SpriteSetDirection(BattleActorSprite *p, s16 arg1);
 extern void func_800223B0(BattleActorSprite *p, s16 arg1);

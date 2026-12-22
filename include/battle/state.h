@@ -39,13 +39,13 @@ typedef struct {
 
 // One queued command (g_BattleCommandRows): what it does to each slot and how it plays.
 typedef struct {
-    /* 0x00 */ u16 amounts[BATTLE_ACTOR_SLOT_COUNT]; // applied to each slot
+    /* 0x00 */ u16 amounts[BATTLE_ACTOR_SLOT_COUNT]; // applied to each slot; the value an effect sprite draws
     /* 0x16 */ u16 slotMask; // the slots it acts on; the start-anim-task command keeps its task id here
     /* 0x18 */ u8 kinds[BATTLE_ACTOR_SLOT_COUNT]; // per slot: the kind of the amount, or the animation id / code of the command
     /* 0x23 */ u8 actorSlot; // the slot that acts
-    /* 0x24 */ u8 unk24[0x16];
+    /* 0x24 */ u16 effectTimers[BATTLE_ACTOR_SLOT_COUNT]; // published as g_BattleEffectTimer
     /* 0x3A */ u16 param;    // the command's argument word
-    /* 0x3C */ u8 unk3C[0xB];
+    /* 0x3C */ u8 colorModes[BATTLE_ACTOR_SLOT_COUNT];    // published as g_BattleColorMode
     /* 0x47 */ u8 command;   // the command code; BATTLE_COMMAND_NONE-style 0xFF when empty
 } BattleQueuedCommand; // Size: 0x48
 
@@ -115,7 +115,7 @@ typedef struct {
     /* 0x0A38 */ u16 deadSlotMask; // g_BattleSlotFlag8000Mask
     /* 0x0A3A */ u8 unkA3A[2];
     /* 0x0A3C */ BattlePathPoint path[BATTLE_PATH_POINT_COUNT];
-    /* 0x0A72 */ u8 unkA72;
+    /* 0x0A72 */ u8 pulseSlot; // the slot whose sprite colour pulses
     /* 0x0A73 */ u8 unkA73;
     /* 0x0A74 */ u8 unkA74[4];
     /* 0x0A78 */ u8 unkA78;

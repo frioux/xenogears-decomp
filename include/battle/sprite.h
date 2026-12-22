@@ -17,4 +17,7 @@ typedef struct {
 
 #define SPRITE_SLOT(pSprite) (((SpriteSlotView *)(pSprite))->slot)
 
+// Defined in src/slus_006.64/system/animation_scripts.c.
+extern s32 SpriteColorAddClamp(s32 color, s32 value);
+
 #endif
