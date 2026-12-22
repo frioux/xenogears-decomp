@@ -1345,189 +1345,14 @@ void BattleInitSpriteBuffers(void) {
 }
 
 
-/* PARK 80.47% at 932 bytes / 233 insns against retail's 940 / 235: TWO
-   INSTRUCTIONS SHORT, so it can never link. Kept because it is the closest body by
-   a wide margin (the pointer-walk shape it replaces was 78.83% / 940 / 235).
-   THE FIND THIS ROUND: indexing the slot array instead of walking a pointer -
-   `pSlot = &((BattleSpriteSlot *)g_BattleSpriteSlots)[i];` INSIDE the loop - makes
-   gcc keep the `dy / 2` divisor in the loop. The loop now emits retail's own
-   `srl v1,s3,0x1f / addu v1,s3,v1 / sra v1,v1,0x1` immediately before the `div`,
-   the sp+0x40 spill of the hoisted divisor is gone, and the frame is retail's
-   0x68 with an identical saved set (0x40..0x64) and epilogue. The preheader
-   `sra v0,s4,0x1f / subu` pair also moved back into the loop, matching retail's
-   correction in the rand() delay slot. The vec/norm build, the length/6 budget,
-   the count clamp, the three-arm spray and the height/gravity tail all line up.
-   Residuals, read off the 2-instruction deficit plus these rows:
-   (a) TWO INDUCTION REGISTERS: retail keeps s7 = base and s1 = base + 2 and
-   increments both (`addiu s1,s1,12` plus `addiu s7,s7,12`); this body counts a
-   byte offset in s7 (`move s7,zero` before the loop) and forms s1 = base + s7
-   once, so stores come out at 0/2/4/6/8/9/10(s1) where retail has -2/0/2/4/6/7/8
-   (s1) with x through s7. That is 1 of the 2 missing insns, and it is why retail
-   anchored at +2: y..vy then fit 0..8 and only x needs the base register.
-   (b) THE PREHEADER APPLIES THE `len2 >> 31` CORRECTION TWICE: it stores the
-   corrected `spread` at sp+0x38 and then subtracts the correction again in the
-   loop, where retail stores it uncorrected and corrects once. Harmless (len2 is
-   clamped >= 0 by `if (len2 < 0x10) len2 = 0;`, so both corrections are zero),
-   but it is 2 of our insns and not the source's shape.
-   (c) `li v0,0xfffc` / `li v0,0xfff0` where retail has `li v0,-4` / `li v0,-16`:
-   the two negative stores want a signed spelling. On the pointer-walk body an s16
-   temp bought 79.08 vs 78.83; not tried on this body.
-   (d) the two norm loads are merged here (`lw v0,16(sp); lw v1,24(sp); sw; sw`)
-   where retail has load/nop/store pairs.
-   (e) the spawn sums fold the `-0x10` after the `% 32`; retail hoists it into the
-   bgez delay slot as `addiu a1,v0,-0x10`.
-   Tried this round, both worse: the correction inlined at the four uses (74.59%,
-   236 insns) and an early `pBase` local with `&pBase[i]` (79.81%, 230 insns - it
-   reloads g_BattleSpriteSlots after the two vector calls). Not a preset question:
-   the pointer-walk body measured gcc 2.6.0 80.00, cdk 72.27, and -O3 / -G0
-   unchanged. Next: permute THIS body (the /2 hoist that defeated the two earlier
-   permuter runs is gone) or find the second induction register.
-*/
-// PARK 80.47% (round 538 re-measure of the un-parked body: 932 bytes / 233 insns against retail's 940 / 235, so it still cannot link; whole first output read, no compile errors).
-// Round 538 analysis of retail's loop, for whoever picks this up: retail keeps TWO induction registers into the same 0xC table, s7 = slot base (loaded once in the BattleVectorLength delay slot) and s1 = s7 + 2, both advanced by 0xC; x is stored through s7 and every other field through s1 at offsets 0/2/4/6/7/8 (y/z/life/vx/vz/vy). That is a giv pair at base+0 and base+2 - the C form that produces it must take &pSlot->y somewhere, which this body does not, so the +2 giv (2 of retail's 4 loop-tail/head instructions) is not reachable by rewriting the field accesses alone. The indexing form ('pSlot = &((BattleSpriteSlot *)g_BattleSpriteSlots)[i]' inside the loop) is what keeps dy/2 in the loop and is worth ~1.6 points over the pointer walk, which does hit retail's 940 / 235 but scores 78.83.
-// Residual (c) from the older notes is REAL, not a display artifact: retail's .s has 'addiu $v0,$zero,-0x4' / '-0x10' (opcode 0x2402) where this body's 'pSlot->vy = -4' / 'pSlot->y = -0x10' reach maspsx's 'li' as 0xFFFC / 0xFFF0 and expand to 'ori' (0x3402) - same value, different word - so those constants want a signed s16 spelling (the pointer-walk body gained 78.83 -> 79.08 from exactly that on one of the two sites).
-// Round 616: re-measured the body below unchanged (80.91% / 932 / 233) and measured the pointer-walk form with this body's field types: 76.68% / 944 bytes / 236 insns, and its preheader shows why (a) is not a source question the pointer walk answers - one induction register only, chosen at base+4 ('addiu s1,s3,4', life read as 'lh 0x2(s1)', x stored at -4(s1)), so the 0xA-byte field span is covered by a SINGLE giv in that form too, AND dy/2 is hoisted to a sp+0x40 spill ('subu v0,s4,v1 / sra v0,v0,0x1 / ... / sw v0,64(sp)'). Retail's two givs at base+0 and base+2 therefore come from two source pointers 2 bytes apart (x through one, y..vy through the other), not from any field-access spelling of one pointer; the indexing form keeps dy/2 in the loop but reaches neither the second giv nor retail's 235. Do not re-measure the pointer walk for (a).
-// Round 551: re-measured 80.91% (up from 80.47), still 932 bytes / 233 insns against retail's 940 / 235. Whole first output read, no compile errors. THE FIX THIS ROUND: BattleSpriteSlot y, z and vy are SIGNED - retail reaches both negative stores as 'addiu v0,zero,-0x4' and '-0x10' (signed li) where this body emitted the ori-expanded 0xFFFC / 0xFFF0, and gcc then also computes '1 - rand() % (dy/2)' as 'li 1 / subu' instead of retail's 'negu / addiu'. With y/z/vy as s16 those constants and stores now match; +0.44 points and the field comments are honest (a particle y that goes negative and a vy that gains 2). Residuals, re-read: (a) the missing second induction register, still the whole size deficit - retail keeps s7 = slot base and s1 = s7 + 2 and advances both, this body keeps one register and addresses at 0/2/4/6/8/9/10 where retail has -2/0/2/4/6/7/8; that is one preheader 'addiu s1,s7,2' plus one tail 'addiu s1,s1,12' = exactly the 2 missing insns. The pointer-walk form DOES reach 940/235 but scores 78.83 because it lets the loop optimiser hoist dy/2 into a sp+0x40 spill; the indexing form is what keeps the 'srl/addu/sra' + 'div' in the loop where retail has it, so the two cannot be had from one body by rewriting the field accesses. (b) the dy >= 9 arm: retail calls rand() FIRST and stores life after it ('lhu a2,0x30(sp)' after 'mfhi'), this body stores life before the call (in the jal delay slot); with life = count written after the rand() expression that arm should fall in - not tried. (c) the two norm loads are merged. (d) '1 - rand() % (dy/2)' still 'li 1 / subu' vs retail 'negu / addiu'. (e) the x/z spawn sums fold the -0x10 after the % 32 where retail hoists 'addiu a1,v0,-0x10' into the bgez delay slot. Not a preset question (2.6.0 / cdk / -G0 / -O3 all measured worse in earlier rounds). The permuter is not allowed below 99%.
-// PARK 81.43% (932->920 bytes / 230 insns against retail's 940 / 235; round 638 re-measure of the un-parked body, whole first output read, no compile errors). Round 638 changed THREE things over the 80.91 body, each measured: (1) THE BASE POINTER IS A LOCAL - 'pSlots = (BattleSpriteSlot *)g_BattleSpriteSlots;' before the vec math. Retail loads it ONCE ('lui s7,%hi(g_BattleSpriteSlots)' + 'lw s7,%lo(...)' in the BattleVectorLength delay slot); every body that spells the global inside the loop reloads it there ('lui v0/lw v0/addu s1,v0,s7') because rand/VectorNormal may clobber a non-const pointer global. (2) 'dy = __builtin_abs(pA->vy - pB->vy);' reproduces retail's two-step 'subu v0,v0,v1 / bgez v0 / move sX,v0 (delay slot) / negu sX,sX'. The old 'dy = ...; if (dy < 0) dy = -dy;' folds to a bare 'subu s3,v1,v0' (one insn short) and a ternary folds the same way - this is lever [d-sign-known-ternary-folds], +0.52 points on its own. (3) field types stay as round 551 left them (y/z/vy s16). WHAT IS LEFT, and the sizes: retail 940/235 vs this body 920/230. The 5-insn deficit is exactly (a) the SECOND INDUCTION REGISTER - 2 insns - (d) the merged norm copies, 2 - and 1 for the hoisted dy/2, and (a) IS REACHABLE: the POINTER WALK 'for (i = 0; i < 0x218; i++, pSlot++)' over the base local DOES give two registers incremented by 12 (tools/scripts/cc1_probe.sh reproduces it; every pSlots[i] spelling gives one), and in this unit it measured 80.08% at 940 bytes / 235 insns = retail's EXACT size for the first time. It still loses on two things, both visible in its diff: its derived giv lands at base+4 ('addiu s1,s6,4', field offsets -4..+6) where retail has base+2 ('addiu s1,s7,2', offsets -2..+8), which misaligns every field access, and it hoists 'dy/2' to a stack slot ('sra v0,s8-v1 / sra v0,v0,1 / sw v0,64(sp)') where retail keeps the srl/addu/sra + div in the loop. NEXT: work the walk form, not this one - its access-offset set is identical to retail's (0,2,4,6,8,9,10 plus the vx/vz reads), so the +2 has to come from statement order or from how the y store is written; the walk body is in the previous note's shape with pSlot-> accesses and 'pSlot++' in the for clause, all else as below. Also measured dead this round: 'q = len2 / 7;' inside the loop with no 'spread' local (79.14 / 916 / 229 - gcc keeps the whole division in the loop, so retail's split of the /7 into a preheader half plus an in-loop 'sra 31 / subu' pair is NOT a source spelling and stays unexplained).
-// Round 662: re-measured the parked body un-parked at 81.43% / 920 bytes / 230 insns (whole first output read, no compile errors) - the 81.43% note above is NOT stale. Also confirmed in ~30 s with cc1_probe.sh (two probes, no diffs spent): the pointer walk mints ONE derived giv and it lands at base+4 ('addu $17,$19,4' with life read as 'lh 2($17)', x at -4($17)) while retail's two registers are base+0 (x) and base+2 (y..vy, 'addiu s1,s7,2', offsets -2..+8), so the missing +2 CANNOT come from loop.c's own giv-offset choice on this field-access set - it needs a second SOURCE pointer 2 bytes into the entry (a member sub-struct at offset 2, or retail's code taking the address of the y-group), which is the one spelling not yet tried. Everything else in the deficit stands as listed below (norm-copy merge -2, hoisted dy/2 -1).
-// PARK 84.75% (928 bytes / 232 insns against retail's 940 / 235; round 671 re-measure after the two fixes below, whole first output read, no compile errors).
-// Round 671, up from 81.43: (1) the dy >= 9 arm's STATEMENT ORDER - 'pSlot->vy = -(rand() % (dy / 2)) + 1;' BEFORE 'pSlot->life = count;' (retail calls rand() first and loads count after mfhi, then stores life, then negu/addiu, then the vy store; the old body stored life in the rand jal slot). 81.43 -> 83.80. (2) the same store spelled as a negation instead of a subtraction - '-(rand() % (dy / 2)) + 1' emits retail's 'negu v1,v1 / addiu v1,v1,1' where '1 - rand() % (dy / 2)' emitted 'li v0,0x1 / subu v0,v0,v1'. 83.80 -> 84.75. Both arms now match retail instruction for instruction.
-// WHAT IS LEFT, 3 insns / 12 bytes, all in the loop or its preheader:
-// (a) dy/2 is HOISTED into the preheader ('subu v0,s7,v1 / sra s8,v0,0x1') where retail recomputes 'srl v1,s3,0x1f / addu v1,s3,v1 / sra v1,v1,0x1' in the loop before the div. Net -1 insn.
-// (b) the preheader adds a sign correction to len2 / 7 ('sra v1,s3,0x1f / subu v0,v0,v1') that retail does not emit; retail's /7 is the bare 0x92492493 'mult / mfhi / addu / sra 2', i.e. gcc knew the dividend was non-negative there and does not know it in this body though both clamp 'if (len2 < 0x10) len2 = 0'. Next: probe '(u32)len2 / 7' and a 'spread = len2 / 7' on a u32 copy - the clamp compares are signed in retail (slti), so if the unsigned magic differs it is not that.
-// (c) the two norm copies are merged ('lw v0,16(sp) / lw v1,24(sp) / sw / sw') where retail has load/nop/store pairs: -2 insns.
-// (d) still ONE induction register: mine anchors s1 at the slot base (x stored at 0(s1), y 2, z 4, life 6, vx 8, vz 9, vy 10) where retail keeps s7 = base for x and s1 = base+2 for y..vy. Round 662's probe says no field-access spelling of one pointer produces the +2 giv; the untried shape is a second SOURCE pointer 2 bytes into the entry.
-// Register allocation is off by one slot (retail pA in s6 / dy in s3 / i in fp vs this body s5 / s7 / s6) and follows from (a)-(d), not from the source.
-// Round 691: re-measured the parked body un-parked at 84.75% / 928 / 232 - the note above is NOT stale - and
-// spent the round on the last untried spelling round 662 named for (d), a SECOND SOURCE POINTER 2 bytes into the
-// entry. Result: it is not a source pointer, it is loop.c's own derived-giv offset, and gcc's choice on this field
-// set is always base+4. Two bodies measured, neither better than the park:
-//   1. the plain pointer walk with this body's field types and the round-671 statement order/negation fixes:
-//      84.63% / 952 bytes / 238 insns (retail 940 / 235) - the walk does not even reproduce the 940 / 235 that
-//      round 638 saw, because the /7 sign-correction residual (b) and the merged norm copies (c) came back with it.
-//   2. the same walk with the y..vy group reached through a typed view of the entry starting at &pSlot->y
-//      (`BattleSpriteMotion *pMotion = (BattleSpriteMotion *)&pSlot->y;`, offsets 0..8): the derived giv STILL
-//      lands at base+4 (`addiu s1,s3,4`, life read as `lh 2(s1)`, x at -4(s1)), so a +2 source pointer does not
-//      shift it; the extra live pointer costs a saved register (frame 0x70 against retail's 0x68) and spills the
-//      hoisted dy/2 to sp+0x40. Percentage not read (reverted on the frame alone).
-// So (d) is closed for every spelling: no source form makes gcc anchor a giv at +2 here, and the walk form cannot
-// keep dy/2 in the loop once it has the extra register. The park stands at 84.75%; what is left is (b) - gcc folds
-// the `q = spread - (len2 >> 31)` correction into the preheader AND leaves a copy in the loop, two insns retail
-// does not spend - and (c), the merged `norm.vx`/`norm.vz` copy pair.
-// Round 703 re-measure of this body un-parked: 84.75% / 928 bytes / 232 insns against retail 940 / 235 - the note above is NOT stale, whole first output read, no compile errors. Two untried questions settled with cc1_probe.sh this round (no diffs spent, and neither is a source spelling):
-// (b) CLOSED as a spelling question: `if (len2 < 0x10) len2 = 0; spread = len2 / 7;` in this unit cc1 still emits the `sra v1,s3,0x1f / subu` sign correction, so gcc 2.7.2 carries no sign range out of that clamp; the correction is absent in retail, which needs an explanation other than the clamp. The unsigned routes are not it either: `(unsigned)len2 / 7` and `len2 / 7u` both emit the unsigned magic 0x24924925 with `multu/srl`, where retail has the signed 0x92492493 with `mult/mfhi/addu/sra`.
-// (a, divisor half) `rand() % (dy / 2)` inside a loop that also contains a call IS hoisted to the preheader by this cc1 (probe: `srl/addu/sra` before the loop, only the `rem` left inside), so retail recomputing the divisor in the loop is not what this expression produces here - the loop tail must come from a different third statement.
-// PARK 85.84% (round 720 re-measure, 936 bytes / 234 insns against retail's 940 / 235; whole
-// first output read, no compile errors). Three scored runs this round, one real gain:
-//   (1) EMPTY do { } while (0); BETWEEN THE TWO norm COPIES ('norm.vx = vec.vx;' /
-//       'norm.vz = vec.vz;') - 84.75 -> 85.84%, 928 -> 936 bytes / 232 -> 234 insns. The
-//       barrier stops sched2 merging the two loads, so the copies emit retail's
-//       'lw a2,0x10(sp) / nop / sw a2,0x20(sp)' shape and maspsx supplies ONE of the two
-//       load-hazard nops retail has. barrier lever, measured worth +1.09.
-//   (2) DEAD, measured: the clamp as a ternary ('len2 = (len2 < 0x10) ? 0 : len2;' after
-//       the if) = 83.99% / 948 / 237 - it re-materialises the clamp instead of removing
-//       the /7 sign correction.
-//   (3) DEAD, measured: named locals for the two spawn sums ('t = pA->vx - 0x10;' ...
-//       'q = pA->vz - 0x10;') = 84.88% / 932 / 233 - the -0x10 still folds after the
-//       '% 32' chain.
-// WHAT IS LEFT, exactly, read off the 234/235 and 936/940:
-//   (a) ONE missing instruction: retail keeps TWO induction registers into the 0xC slot
-//       table (s7 = base for the x store, s1 = base + 2 for y..vy, both +12 in the latch);
-//       this body keeps one (s1 = base, x at 0, y at 2 ...). Rounds 662/691 closed every
-//       source spelling of the +2 anchor (pointer walk, member struct at &pSlot->y, typed
-//       view) - do not re-measure.
-//   (b) the /7 sign correction is still ours: 'spread = len2 / 7;' emits
-//       'sra v1,len2,31 / mult / mfhi / addu / sra 2 / subu' where retail's is the bare
-//       4-insn chain (levers say the clamp carries no range in this cc1, and the unsigned
-//       route gives the wrong magic 0x24924925 - round 703). Retail's absent correction
-//       is still unexplained and is the only other size difference: -2 here against
-//       (a)'s -1.
-//   (c) retail's in-loop 'srl/addu/sra' divisor for 'rand() % (dy / 2)': this cc1 hoists
-//       the /2 to the preheader (2 insns there, net 0 with (b)).
-//   (d) the second hazard nop (z's 'lw a2,0x28(sp)') and retail's 'addiu a1,v0,-0x10' in
-//       the bgez delay slot of each spawn sum: ours folds the -0x10 after the '% 32'
-//       chain. Tried (3) above and a temp earlier in the round; not reachable by spelling.
-// Not a preset question this round (2.6.0 / cdk / -G0 / -O3 all measured worse in rounds
-// 551-703). Below the permuter's 99% gate.
-// PARK 87.73% (round 729: 948 bytes / 237 insns against retail's 940 / 235; whole first output
-// read, no compile errors) - up from this park's 85.84 (936 / 234).
-// THE FIND, and it closes what the notes above call unreachable: retail's SECOND INDUCTION
-// REGISTER (s1 = base+2, advanced in the latch next to s7 = base) is not a field-access spelling
-// of one pointer (rounds 662/691) but TWO ADDRESS FAMILIES in the loop - x through the walking
-// pointer `pSlot->x` and the y..vy group through the INDEX `pSlots[i]`. The preheader then mints
-// the second giv ('move s3,s1' here against retail's 'addiu s1,s7,2'), and, because the extra live
-// pointer raises pressure, the loop also keeps retail's in-loop 'srl/addu/sra' + 'div' for
-// `rand() % (dy / 2)`, which the old body hoisted to the preheader. So round 720's open items (a)
-// and (c) are both gone.
-// WHAT IS LEFT: +2 insns / +8 bytes, exactly the DOUBLED /7 SIGN CORRECTION. Retail's preheader
-// holds the UNCORRECTED quotient ('mult/mfhi/addu/sra 2') and applies 'sra len2,31 / subu' once in
-// the loop (in the rand delay slot); `spread = len2 / 7` here is corrected in the preheader and the
-// source-level `q = spread - (len2 >> 31)` adds a second pair in the loop. Everything else is
-// register naming: both givs anchor at base+0 here where retail anchors the second at base+2 (so
-// the y..vy offsets read +2), and the callee-saved set is rotated one slot.
-// MEASURED THIS ROUND, dead: the division written inside the loop (`q = len2 / 7;`, no spread
-// local) = 82.28% / 932 / 233, gcc hoists the whole expansion to the preheader and drops a saved
-// register (frame 0x60); `q = spread;` with no correction = 86.47% / 932 / 233; the y-group through
-// a typed view anchored at y (`BattleSpriteMotion` cast onto `&pSlots[i].y`, offsets 0..8) =
-// 84.52% / 952 / 238, gcc anchors that giv at 0 too and the extra pointer costs 3 insns.
-// NEXT: the +2 anchor. Both givs sit at 0 here, so the source's second family needs a +2 bias gcc
-// can see - a member struct inside BattleSpriteSlot that starts at y, i.e. the y..vy group written
-// `pSlots[i].motion.*`. Not tried: it splits a struct the matched functions of this file already
-// use. The permuter is not allowed below 99%.
-// ROUND 733 (this clone): un-parked and re-measured 87.73% / 948 bytes / 237 insns (retail 940 / 235),
-// whole first output read, no compile errors - the park below is NOT stale. Two probe results and one
-// scored run this round, all closing routes rather than opening them:
-//   (1) PROBE, masked dividend: `(s32)(u16)n / 7` emits the UNSIGNED magic (0x24924925, multu) and
-//       `(n & 0xFFFF) / 7` emits the signed 0x92492493 but WITH the `sra 31 / subu` correction right
-//       next to the `sra 2`, so masking the dividend is neither an unsigned nor a correction-free route;
-//       it extends the round-703 lever entry to the mask spellings, which had not been probed.
-//   (2) PROBE, deferred correction: with `spread = n / 7;` and `q = spread - (n >> 31);` in the SAME
-//       loop block, cc1 cse's the shared `sra n,31` and hoists the whole 7-insn cluster to the preheader
-//       - it never leaves the `subu` behind, so retail's 4-in-preheader + 2-in-loop split of one /7 is
-//       not produced by any spelling of one division (see (3)).
-//   (3) SCORED, dead: that same shape in this function (`spread = len2 / 7;` moved into the loop's
-//       `len2 != 0` arm, above `t = rand() % 0x1000;`) = 81.09% / 936 bytes / 234 insns, 6.6 points
-//       worse than the park.
-// ONE UNTRIED SPELLING LEFT FOR THE +2 GIV, and it is now a legality question rather than a mystery:
-// BattleSpriteSlot is declared in THIS .c (line 144), not in include/, so splitting the y..vy group into
-// a member struct at offset 2 (`s16 x; BattleSpriteMotion motion;`, motion = y,z,life,vx,vz,vy) keeps the
-// offsets and is layout-legal - but every already-matched function in this file that names `.y/.z/.life`
-// (BattleInitSpriteBuffers, func_8007D918) would have to be edited to `.motion.*`, which this lane may not
-// touch. Whoever owns the file should measure that split as one unit-wide edit; it is the only source shape
-// left that hands gcc a base+2 anchor for the second induction register.
-// PARK 87.73% (round 750 re-measure of the un-parked body: 948 bytes / 237 insns against retail's 940 / 235, whole first output read, no compile errors) - the round-729 note is NOT stale. No new best this round, two closing measurements:
-// (1) PROBE (cc1_probe.sh, two snippets, no diffs spent): gcc 2.7.2 here NEVER elides the signed-division sign correction, not even when the dividend is in the same block as the clamp that proves it non-negative ('n = BattleVectorLength2D(0); if (n < 0x10) n = 0; ... n / 7' -> 'mult / sra n,31 / mfhi / addu / sra 2 / subu' with no call in between), nor after a mask (round 733). So retail's preheader holds an UNCORRECTED signed /7 quotient ('mult / mfhi / addu / sra 2', no 'subu') that no spelling of 'len2 / 7' in this cc1 produces - the doubled correction is not removable by rewriting the division. Retail's split therefore means the preheader value and the loop's 'subu' are two source constructs this compiler does not make from one division; closed, do not re-measure.
-// (2) The ONLY remaining size delta is that preheader pair; everything else in the diff is register naming (pA in s7 here vs s6 retail, and the whole callee-saved set rotated one slot because retail holds the second induction register separately) plus the sched2 interleave of the two 'norm.vx/norm.vz' mults. The +2 giv anchor (retail 'addiu s1,s7,2', this body 'move s3,s1' from base+0) still needs the y..vy member struct inside BattleSpriteSlot, which means editing the matched BattleInitSpriteBuffers/func_8007D918 field names - a unit-wide edit this lane may not make (round 733 e).
-// PARK 87.73% (round 765 re-measure, whole first output read, no compile errors): 948 bytes / 237 insns against
-// retail's 940 / 235 - the note above is NOT stale, no new best. THE +2 GIV IS NOT THE SIZE DELTA, so the
-// member-struct split is not worth the matched-C edit it costs: retail's second induction register is not even
-// missing from this body (its preheader 'move s3,s1' anchors at base+0, retail's 'addiu s1,s7,2' at base+2), and
-// re-anchoring it renames registers only - the 2 missing insns are the preheader /7 sign-correction pair, which
-// round 750's probe closed for every spelling of the division. So the split cannot reach 940 / 235, and the
-// 99%-relocation rescue does not apply either (the residual is the byte count, not an operand).
-// ROUND 776 (this clone): un-parked, whole first output read, no compile errors; re-measured 87.73% /
-// 948 bytes / 237 insns against retail's 940 / 235 - the park is NOT stale. NEW READING OF THE RESIDUAL,
-// not in the notes above: retail's 4-insn preheader cluster stores the UNCORRECTED signed /7 quotient
-// ('mult 0x92492493 / mfhi / addu n / sra 2', no 'sra n,31 / subu'), and the loop's 'subu' is that SAME
-// division's sign correction moved to the use. This body instead applies the correction TWICE: 'spread'
-// is already corrected and 'q = spread - (len2 >> 31)' subtracts the sign a second time, which is only
-// value-identical to retail because the 'len2 < 0x10' clamp makes len2 >= 0. So 87.73 is a spelling retail
-// cannot have written, and the honest single-division body ('q = spread;') measures 86.47 / 932 / 233 (noted
-// above) - 8 bytes SHORT of retail rather than 8 over, which agrees with round 750's probe: no one-division
-// source shape in this cc1 puts the correction at the use (signed-division range info is not used - 'n & 0xFFFF'
-// still gets the correction), so retail's split is code motion this compiler does not perform, and the
-// remaining register rotation (pA s7 here vs s6 retail, callee-saved set shifted one slot) follows from it.
-// MEASURED THIS ROUND, dead: 'u32 spread;' with the same body = 87.73% / 948 / 237, byte-identical output.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007DC74);
-#else
+// Spawns debris at pA unless both ends have vy below 0x81: at most one particle per 6 units of
+// distance to pB, thrown along the line across pA -> pB and up by the height difference.
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
-    VECTOR norm;
-    BattleSpriteSlot *pSlots;
     BattleSpriteSlot *pSlot;
+    s32 nx;
+    s32 nz;
     u32 count;
-    s32 spread;
     s32 dy;
     s32 len2;
     s32 steps;
@@ -1539,7 +1364,7 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
         return;
     }
 
-    pSlots = (BattleSpriteSlot *)g_BattleSpriteSlots;
+    pSlot = (BattleSpriteSlot *)g_BattleSpriteSlots;
     vec.vz = pB->vx - pA->vx;
     vec.vx = pA->vz - pB->vz;
     vec.vy = pA->vy - pB->vy;
@@ -1549,17 +1374,14 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
         steps = 1;
     }
     vec.vy = 0x1000;
-
     len2 = BattleVectorLength2D((s32 *)&vec);
     if (len2 < 0x10) {
         len2 = 0;
     }
     if (vec.vz != 0 || vec.vx != 0) {
         VectorNormal(&vec, &vec);
-        norm.vx = vec.vx;
-        do {
-        } while (0);
-        norm.vz = vec.vz;
+        nx = vec.vx;
+        nz = vec.vz;
     }
 
     dy = __builtin_abs(pA->vy - pB->vy);
@@ -1568,42 +1390,38 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
         count = 0x78;
     }
 
-    spread = len2 / 7;
-
-    for (i = 0, pSlot = pSlots; i < 0x218; i++, pSlot++) {
+    for (i = 0; i < 0x218; i++, pSlot++) {
         if (steps == 0) {
             break;
         }
-        if (pSlots[i].life != 0) {
-            continue;
-        }
-        if (len2 != 0) {
-            t = rand() % 0x1000;
-            q = spread - (len2 >> 31);
-            if (rand() & 1) {
-                pSlots[i].vx = (norm.vx * t >> 14) + q;
-                pSlots[i].vz = (norm.vz * t >> 14) + q;
+        if (pSlot->life == 0) {
+            if (len2 != 0) {
+                t = rand() % 0x1000;
+                q = len2 / 7;
+                if (rand() & 1) {
+                    pSlot->vx = (nx * t >> 14) + q;
+                    pSlot->vz = (nz * t >> 14) + q;
+                } else {
+                    pSlot->vx = -(nx * t >> 14) - q;
+                    pSlot->vz = -(nz * t >> 14) - q;
+                }
             } else {
-                pSlots[i].vx = -((norm.vx * t) >> 14) - q;
-                pSlots[i].vz = -((norm.vz * t) >> 14) - q;
+                pSlot->vx = (rand() & 0xF) - 8;
+                pSlot->vz = (rand() & 0xF) - 8;
             }
-        } else {
-            pSlots[i].vx = (rand() & 0xF) - 8;
-            pSlots[i].vz = (rand() & 0xF) - 8;
+            if (dy >= 9) {
+                pSlot->vy = -(rand() % (dy / 2)) + 1;
+                pSlot->life = count;
+            } else {
+                pSlot->vy = -4;
+                pSlot->life = 0x14;
+            }
+            pSlot->x = (s16)(pA->vx - 0x10) + rand() % 32 + pSlot->vx * 2;
+            pSlot->z = (s16)(pA->vz - 0x10) + rand() % 32 + pSlot->vz * 2;
+            pSlot->y = -0x10;
+            steps--;
         }
-        if (dy >= 9) {
-            pSlots[i].vy = -(rand() % (dy / 2)) + 1;
-            pSlots[i].life = count;
-        } else {
-            pSlots[i].vy = -4;
-            pSlots[i].life = 0x14;
-        }
-        pSlot->x = pA->vx - 0x10 + (rand() % 32) + pSlots[i].vx * 2;
-        pSlots[i].y = -0x10;
-        pSlot->z = pA->vz - 0x10 + (rand() % 32) + pSlots[i].vz * 2;
-        steps--;
     }
 }
-#endif
 
 
