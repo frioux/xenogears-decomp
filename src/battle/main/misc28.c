@@ -372,55 +372,6 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
 //    `mag` (with the source-operand negu) is the spelling that keeps retail's
 //    delta homes and the 600-byte size.
 
-//    Round 6xx (redo lane, same 98.03 / 600 / 150): three fresh spellings, none a
-//    new best; the first is another useful byte-identical negative.
-//    - `mag = 0 - mag;` in both blocks: BYTE-IDENTICAL to `mag = -mag;` (98.03,
-//      same 30 rows) - combine canonicalises the two, so the negu's source
-//      operand is not reachable by writing the subtraction out.
-//    - the z delta as three in-place statements (`delta = (u16)rot.vz -
-//      (u16)curRot.vz; delta <<= 20; delta >>= 20;`): 94.61 / 604 / 151 - the
-//      in-place pair does not keep delta's home, it moves rate to $a0 and adds an
-//      instruction.
-//    - the z delta as two statements (`delta = (u16)rot.vz - (u16)curRot.vz
-//      << 20; delta >>= 20;`): 94.65 / 604 / 151, delta homes in $a0.
-//    So the ref-count route (levers a-two-statement-in-place-mask) that closes
-//    other pairs cannot be paid for on this body either.
-// PARKED 98.03% at retail's exact 600 bytes / 150 instructions (re-measured in
-// the round-711 redo lane; this is the same body earlier rounds left, and it is
-// still the ceiling). The 30 differing rows are register names only - same
-// opcodes, same size - so this cannot be converted. The four residuals, named:
-// 1. Y-block abs: retail does bgez $v1 / addu $v0,$v1,zero / negu $v0,$v0
-//    (negate the copy in place); this body gets bgez $v1 / move $v0,$v1 /
-//    negu $v0,$v1 - combine folds the negate's operand onto delta where
-//    retail's reads mag.
-// 2. Clamp: retail negu $a3,$a1 (a fresh negate of rate) against this body's
-//    negu $a3,$a3 (combine's reg_last_set redirect on turn).
-// 3. Z block: retail homes delta in $v0, turn in $a3, and keeps a THIRD copy of
-//    delta in $v1 for the bgez (move $v1,$v0 right before the branch); this
-//    body coalesces delta with turn, so delta's sra writes $a3 and there are two
-//    quantities where retail has three.
-// 4. The Z block's two lhu rows are swapped ($v1/$v0), a consequence of 3.
-// Same wall as world_map/misc12 func_80090FB4 (lever a-ternary-abs-over-a): one
-// shared mag is what holds delta in retail's $v1 in the Y block, and every split
-// of it costs the Y block more than it wins in Z. The round-by-round log of the
-// ~45 spellings and five permuter runs is the note above.
-// Round 711 redo lane, three new spellings on the do-while barrier placement
-// (no new best) plus a fifth permuter run:
-// - Y do-while + Z plain mag: 97.47 / 600 / 150, 36 rows. The mag copy moves to
-//   $a0 in the Y block, so it is the Y block's do-while that holds it at $v0.
-// - Y plain + Z do-while: 97.07 / 600 / 150, 38 rows; the Y delta loses its
-//   in-place sra home and an extra move appears.
-// - permuter: 1073 iterations, base=296 best=296, PERMUTER_NONE.
-// - both-do-while (this body) stays the ceiling; preset confirmed again
-//   (XenoBattleTailCdk0).
-// Round 742: re-measured 98.03 / 600 / 150 (30 rows, unchanged) and scored the
-// plain 2.7.2 toolchain on it (tools/scripts/try_flags.sh --gcc gcc-2.7.2-psx,
-// -G0 carried from the preset): 98.0, i.e. the two negu source operands are not
-// a compiler-version question either. Parked again; the levers entry says do not
-// re-brief.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
-#else
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
     SVECTOR curRot;
@@ -434,12 +385,9 @@ void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     s32 len;
     s32 len2;
     s32 rate;
-    s32 delta;
-    s32 mag;
-    s32 turn;
-    s16 zero;
+    s16 delta;
+    s16 turn;
 
-    zero = 0;
     diff.vx = pSprite->targetPosition.x - pSprite->position.xWhole;
     diff.vy = pSprite->targetPosition.y - pSprite->position.yWhole;
     diff.vz = pSprite->targetPosition.z - pSprite->position.zWhole;
@@ -461,32 +409,23 @@ void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
 
     rate = p[0] << 2;
     delta = ((u16)rot.vy - (u16)curRot.vy << 20) >> 20;
-    do {
-        mag = delta;
-    } while (0);
-    if (mag < 0) {
-        mag = -mag;
-    }
     turn = delta;
-    if (mag > rate) {
-        turn = rate;
+    if (abs(delta) > rate) {
         if (delta < 0) {
             turn = -rate;
+        } else {
+            turn = rate;
         }
     }
     curRot.vy += turn;
 
-    turn = (delta = ((u16)rot.vz - (u16)curRot.vz << 20) >> 20);
-    do {
-        mag = delta;
-    } while (0);
-    if (mag < 0) {
-        mag = -mag;
-    }
-    if (mag > rate) {
-        turn = rate;
+    delta = ((u16)rot.vz - (u16)curRot.vz << 20) >> 20;
+    turn = delta;
+    if (abs(delta) > rate) {
         if (delta < 0) {
             turn = -rate;
+        } else {
+            turn = rate;
         }
     }
     curRot.vz += turn;
@@ -498,7 +437,6 @@ void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     pSprite->step.y = out.vy << 7;
     pSprite->step.z = out.vz << 7;
 }
-#endif
 
 
 
