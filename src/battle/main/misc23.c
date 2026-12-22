@@ -750,29 +750,15 @@ void BattleUploadAndFreeImageResources(void) {
     HeapFree(g_BattleColorTintBase);
     HeapFree(g_BattleColorTintWork);
 }
-// 73.72%, 570 instructions / 2280 bytes (retail 569 / 2276), all eight mults present.
-// Naming the polygon as pSeg->polys[k] (no pPoly local) is what stops loop.c strength-reducing
-// the rowStep products out of the segment loop. The vector walk (pVector++) is retail's.
-// Residual: the entry allocation (retail holds texX/texY/texZ in s0/s2/s3, ours only texZ),
-// and retail keeps a word copy of numSections in its home at 0x18.
-// Other measurements on top of this body:
-//  - `s32 rowStep`: 569 / 2276, frame 0x130, 66 differing lines with registers ignored, but
-//    objdiff reads 17.8%.
-//  - also splitting the offsets into texU/texV and dropping `sections`: frame 0x130, 49
-//    differing lines with registers ignored, entry loads s0/s1/s3, 565 instructions.
-// lib_gear/main/main func_801E1A14 is the same body.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
-#else
-void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
+// Builds one hanging strip: its points from the resource, two textured triangles per cell between
+// neighbouring point columns, and the spheres it is kept out of. Twin of lib_gear func_801E1A14.
+void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
-    SVECTOR *pVectors;
     SVECTOR *pVector;
-    Misc23TrailPoint **pPoints;
+    Misc23TrailPoint** pPoints;
     Misc23TrailPoint *pPointData;
     Misc23TrailPoint *pPoint;
-    Misc23TrailSegment *pSegments;
     Misc23TrailSegment *pSeg;
     Misc23PartEntry *pSection;
     u16 *pCount;
@@ -780,40 +766,38 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     u8 *pIndex;
     s16 pageX;
     s16 pageY;
+    s16 texU;
+    s16 texV;
+    s32 row;
     u16 tpage;
     u16 clut;
-    u16 rowStep;
+    s16 rowStep;
     s16 uStep;
-    u16 nSegs;
-    s32 nRaw;
-    s32 uStart;
-    s32 uEnd;
-    s32 uRow;
-    s32 nRow;
-    s32 sections;
+    u16 numExtra;
+    s32 numRows;
     s32 i;
     s32 j;
     s32 k;
-    sections = numSections;
+
     pEntry->numVectors = *pCur++;
     pEntry->numSegments = *pCur++ << 1;
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
-    pVectors = HeapAlloc(pEntry->numVectors * sizeof(SVECTOR), 0);
-    if (pVectors == NULL) {
+
+    pVector = HeapAlloc(pEntry->numVectors * sizeof(SVECTOR), 0);
+    if (pVector == NULL) {
         pEntry->pVectors = NULL;
         return;
     }
-    pEntry->pVectors = pVectors;
-
+    pEntry->pVectors = pVector;
     for (i = 0; i < pEntry->numVectors; i++) {
-        pVectors[i].vx = (*pCur++ + (s16)texX) * scale / 4096;
-        pVectors[i].vy = (*pCur++ + (s16)texY) * scale / 4096;
-        pVectors[i].vz = (*pCur++ + (s16)texZ) * scale / 4096;
+        pVector->vx = (*pCur++ + texX) * scale / 4096;
+        pVector->vy = (*pCur++ + texY) * scale / 4096;
+        pVector->vz = (*pCur++ + texZ) * scale / 4096;
+        pVector++;
     }
 
-    nRaw = pCur[pEntry->numVectors];
-    pEntry->numPoints = nRaw + pEntry->numVectors;
-
+    numExtra = pCur[pEntry->numVectors];
+    pEntry->numPoints = numExtra + pEntry->numVectors;
     pPoints = HeapAlloc(pEntry->numVectors * sizeof(Misc23TrailPoint *), 0);
     if (pPoints == NULL) {
         pEntry->pVectors = NULL;
@@ -822,21 +806,21 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     }
     pEntry->pPoints = pPoints;
 
-    pData = pCur + pEntry->numVectors + 1;
-    pIndex = (u8 *)(pData + nRaw);
-    pPointData = HeapAlloc(pEntry->numPoints * sizeof(Misc23TrailPoint), 0);
-    if (pPointData == NULL) {
-        HeapFree(NULL);
+    pCount = pCur;
+    pData = pCount + pEntry->numVectors + 1;
+    pIndex = (u8 *)(pData + numExtra);
+    pPoint = HeapAlloc((numExtra + pEntry->numVectors) * sizeof(Misc23TrailPoint), 0);
+    if (pPoint == NULL) {
         pEntry->pVectors = NULL;
+        HeapFree(NULL);
         HeapFree(pEntry->pPoints);
         return;
     }
+    pPointData = pPoint;
 
-    pPoint = pPointData;
-    pCount = pCur;
     pVector = pEntry->pVectors;
-    for (i = 0; i < pEntry->numVectors; i++, pVector++) {
-        pPoints[i] = pPoint;
+    for (i = 0; i < pEntry->numVectors; i++) {
+        *pPoints = pPoint;
         for (j = 0; j < *pCount; j++) {
             pPoint->unk0 = *pData++ * scale / 4096;
             pPoint->unk2 = *pIndex++ + rowBase;
@@ -851,75 +835,58 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
         pPoint->y = pVector->vy;
         pPoint->z = pVector->vz;
         pPoint++;
+        pPoints++;
         pCount++;
+        pVector++;
     }
 
-    pSegments = HeapAlloc(pEntry->numSegments * sizeof(Misc23TrailSegment), 0);
-    if (pSegments == NULL) {
-        HeapFree(NULL);
+    pCount = pCur;
+    pSeg = HeapAlloc(pEntry->numSegments * sizeof(Misc23TrailSegment), 0);
+    if (pSeg == NULL) {
         pEntry->pVectors = NULL;
+        HeapFree(NULL);
         HeapFree(pEntry->pPoints);
         HeapFree(pPointData);
         return;
     }
-    pEntry->pSegments = pSegments;
+    pEntry->pSegments = pSeg;
 
     pageX = tileX / 64 * 64;
     pageY = tileY / 256 * 256;
     tpage = GetTPage(0, 1, pageX, pageY);
     clut = GetClut(clutX, clutY);
-    texX = (tileX - pageX) * 4;
-    texY = tileY - pageY;
+    texU = (tileX - pageX) * 4;
+    texV = tileY - pageY;
     uStep = uSpan / (pEntry->numVectors - 1);
-    uStart = 0;
-    uEnd = uStep;
-    uRow = 0;
-
-    pCount = pCur;
-    pSeg = pSegments;
+    row = 0;
     for (i = 0; i < pEntry->numVectors - 1; i++) {
-        nSegs = pCount[1];
-        if (pCount[0] < nSegs) {
-            nSegs = pCount[0];
-        }
-        rowStep = vSpan / nSegs;
-        nRow = uRow;
-        for (j = 0; j < nSegs; j++) {
-            pSeg->unk0 = nRow;
-            pSeg->unk4 = nRow + 1;
-            pSeg->unk2 = nRow + *pCount + 1;
+        numRows = pCount[0] < pCount[1] ? pCount[0] : pCount[1];
+        rowStep = vSpan / numRows;
+        for (j = 0; j < numRows; j++) {
+            pSeg->unk0 = row + j;
+            pSeg->unk2 = row + j + *pCount + 1;
+            pSeg->unk4 = row + j + 1;
             for (k = 0; k < 2; k++) {
                 SetPolyGT3(&pSeg->polys[k]);
                 pSeg->polys[k].tpage = tpage;
-                pSeg->polys[k].u0 = texX + uStart;
-                pSeg->polys[k].v0 = texY + rowStep * j;
                 pSeg->polys[k].clut = clut;
-                pSeg->polys[k].v1 = texY + rowStep * j;
-                pSeg->polys[k].u2 = texX + uStart;
-                pSeg->polys[k].u1 = texX + uEnd;
-                pSeg->polys[k].v2 = texY + rowStep * (j + 1);
+                setUV3(&pSeg->polys[k], texU + uStep * i, texV + rowStep * j, texU + uStep * (i + 1), texV + rowStep * j, texU + uStep * i,
+                       texV + rowStep * (j + 1));
             }
             pSeg++;
-            pSeg->unk0 = nRow + *pCount + 1;
-            pSeg->unk4 = nRow + 1;
-            pSeg->unk2 = nRow + *pCount + 2;
+            pSeg->unk0 = row + j + *pCount + 1;
+            pSeg->unk2 = row + j + *pCount + 2;
+            pSeg->unk4 = row + j + 1;
             for (k = 0; k < 2; k++) {
                 SetPolyGT3(&pSeg->polys[k]);
                 pSeg->polys[k].tpage = tpage;
-                pSeg->polys[k].u0 = texX + uEnd;
-                pSeg->polys[k].u1 = texX + uEnd;
                 pSeg->polys[k].clut = clut;
-                pSeg->polys[k].u2 = texX + uStart;
-                pSeg->polys[k].v0 = texY + rowStep * j;
-                pSeg->polys[k].v1 = texY + rowStep * (j + 1);
-                pSeg->polys[k].v2 = texY + rowStep * (j + 1);
+                setUV3(&pSeg->polys[k], texU + uStep * (i + 1), texV + rowStep * j, texU + uStep * (i + 1), texV + rowStep * (j + 1), texU + uStep * i,
+                       texV + rowStep * (j + 1));
             }
             pSeg++;
-            nRow++;
         }
-        uStart += uStep;
-        uEnd += uStep;
-        uRow += pCount[0] + 1;
+        row += *pCount + 1;
         pCount++;
     }
 
@@ -929,32 +896,28 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     pEntry->red1 = red1;
     pEntry->green1 = green1;
     pEntry->blue1 = blue1;
-    pEntry->numSections = sections;
-    if (pEntry->numSections > 0) {
-        pSection = HeapAlloc(pEntry->numSections * sizeof(Misc23PartEntry), 0);
+    pEntry->numSections = numSections;
+    if ((s16)numSections > 0) {
+        pSection = HeapAlloc((s16)numSections * sizeof(Misc23PartEntry), 0);
         if (pSection == NULL) {
             pEntry->numSections = 0;
         }
         pEntry->pSections = pSection;
-        if (pEntry->numSections > 0) {
-            i = 0;
-            do {
-                pSection[i].unk0 = 0;
-                pSection[i].unk2 = 0;
-                pSection[i].unk4 = 0;
-                pSection[i].unk6 = 0;
-                pSection[i].x = 0;
-                pSection[i].y = 0;
-                pSection[i].z = 0;
-                pSection[i].radius = 0;
-                i++;
-            } while (i < pEntry->numSections);
+        for (i = 0; i < pEntry->numSections; i++) {
+            pSection->unk0 = 0;
+            pSection->unk2 = 0;
+            pSection->unk4 = 0;
+            pSection->unk6 = 0;
+            pSection->x = 0;
+            pSection->y = 0;
+            pSection->z = 0;
+            pSection->radius = 0;
+            pSection++;
         }
     } else {
         pEntry->pSections = NULL;
     }
 }
-#endif
 
 
 
@@ -1262,7 +1225,7 @@ extern u8 D_800C3EB7[];
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_80030988(s16, s16, s32, s32);
 extern void func_8002DDE4(void *, s16, s16, s16, s16, s16, s16);
-extern void func_800A7064(Misc23Block *, u16 *, s32, s32, s32, s32, s32, s32, s16, s16, s16, s16, s16, s16, u8,
+extern void func_800A7064(Misc23Block *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
 extern void func_800AA898(BattleActor *, u8 *, void *, void *);
 extern BattleModelPartList *BattleInitializeMesh(u8 *, BattleModelPartList *);
