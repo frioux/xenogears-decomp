@@ -35,7 +35,9 @@
 // mode and whose 0x1000/0x4000 bits pick the icon the menu draws.
 typedef struct {
     /* 0x00 */ u16 flags;
-    /* 0x02 */ u8 unk2[0x26];
+    /* 0x02 */ u8 unk2[0x15];
+    /* 0x17 */ u8 comboCost;
+    /* 0x18 */ u8 unk18[0x10];
 } BattleActionRow; // Size: 0x28
 
 // The word at +0 of one 0x170-byte slot row (D_800CCD1C): bit 0x800 keeps the slot's bit in the
@@ -112,9 +114,6 @@ extern u8 g_BattleCommandGridIds[];
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the battle overlay's g_BattleActorCharIds is a second copy.
 extern u8 D_80059468[];
-// The per-cell action cost byte the four-slot menu reads (0x17 bytes into a 0x28-byte action row
-// of g_BattleCellActionRows at 0x800CDD40, which is the symbol the original object names).
-extern u8 D_800CDD57[];
 // One byte per command slot of the entry the four-slot menu queued (the cell it was picked at).
 extern u8 D_800C3DE0[];
 // One 8-byte row per actor slot: byte 0 is the slot's remaining command budget.
@@ -875,37 +874,24 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
     return result;
 }
 
-
-
 // Command-combo menu: draws the slot's commands, lets the player queue them within the cost budget,
-// returns 0/1 for confirmed/cancelled. PARKED 87.21% (1200 bytes = retail's size, 300 insns vs 316),
-// gcc 2.6.3; frame 0x90 matches (retail has an unused 8-byte array at sp+0x38). Residual: in the
-// command-list loop retail recomputes both table addresses each iteration (stride accumulator li
-// 0x118, lui/addu of D_800CDD57) where we hoist them, and the callee-saved hand-out differs from
-// there on. Ruled out: typed [slot][row].commandPointCost views, inline conditionRows read, index-
-// first offsets, for-loop array clear.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
-#else
+// returns 0/1 for confirmed/cancelled.
 u8 func_8008C81C(u8 arg0) {
-    u8 cmdIdx[8];
-    u8 cellQueued[8];
-    u8 cmdCost[8];
-    u8 unused[8];
+    u8 cmdIdx[16];
+    u8 cmdCost[16];
     u8 backup[8];
     s32 primIndex;
     u8 primCount;
     u8 dirty;
-    UnkGearState *pCond;
-    s32 slotOff;
+    u8 *pCost;
+    s32 rowOff;
     u8 remaining;
     u8 cursor;
     u8 picked;
     s32 result;
     s32 i;
     s32 k;
-    u8 *pCell;
-    u8 *pCost;
+    u32 cell;
 
     result = 0;
     cursor = 0;
@@ -921,18 +907,17 @@ u8 func_8008C81C(u8 arg0) {
         g_BattleCommandQueue->unk2C4[i] = BATTLE_COMMAND_NONE;
         D_800C3DE0[i] = BATTLE_COMMAND_NONE;
     }
-    // retail clears this array and never reads it again
-    pCell = cellQueued;
-    do {
-        *pCell++ = 0;
-    } while ((s32)pCell < (s32)&cellQueued[BATTLE_COMBO_CELL_COUNT]);
-    pCond = &g_GameState.conditionRows[D_80059468[arg0]];
-    slotOff = arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE;
+    // the menu has 8 cells; the upper half of both tables is spare
+    for (i = BATTLE_COMBO_CELL_COUNT; i < 16; i++) {
+        cmdIdx[i] = 0;
+    }
     k = 0;
     for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
-        if ((u16)BattleMaskHasStatusBit(pCond->commandMask, i) != 0) {
+        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[D_80059468[arg0]].commandMask, i) != 0) {
+            pCost = &cmdCost[k];
             cmdIdx[k] = i;
-            cmdCost[k] = D_800CDD57[slotOff + (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleActionRow)];
+            rowOff = (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleActionRow) + arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE;
+            *pCost = ((BattleActionRow *)(g_BattleCellActionRows + rowOff))->comboCost;
             k++;
         }
     }
@@ -949,24 +934,27 @@ u8 func_8008C81C(u8 arg0) {
             BattleDrawSpriteColumnBorder(arg0, remaining);
             dirty = 0;
         }
-        BattleStepAnimatedCursorPrim((cursor & 1) * 0x88 + (cursor & 1) * 4 + 0x1E,
-                                     (cursor >> 1) * 16 + 0x64, &primIndex, &primCount);
+        cell = cursor;
+        BattleStepAnimatedCursorPrim((cell & 1) * 0x88 + 0x1E + (cell & 1) * 4,
+                                     (cell >> 1) * 16 + 0x64, &primIndex, &primCount);
         BattleUpdateFrame();
         switch (g_BattleMenuEvent) {
         case 5:
             if (picked != 0) {
                 picked--;
+                remaining += backup[picked];
                 dirty = 1;
                 g_BattleCommandQueue->unk2C4[picked] = BATTLE_COMMAND_NONE;
                 D_800C3DE0[picked] = BATTLE_COMMAND_NONE;
-                remaining += backup[picked];
             } else {
                 result = 2;
             }
             break;
         case 4:
             if (cursor == BATTLE_COMBO_STEP_MAX) {
-                if (g_BattleCommandQueue->unk2C4[0] != BATTLE_COMMAND_NONE) {
+                if (g_BattleCommandQueue->unk2C4[0] == BATTLE_COMMAND_NONE) {
+                    result = 2;
+                } else {
                     BattleFreeSlotPrims(0);
                     g_BattleDisplayState->pulseTriangleActive = 1;
                     if (BattleRunTargetSlotSelection(0x1000, arg0, 1) != 0) {
@@ -976,19 +964,16 @@ u8 func_8008C81C(u8 arg0) {
                         g_BattleDisplayState->pulseTriangleActive = 0;
                         BattleSetPrimFlagsTwoSlotsMode3(arg0);
                     }
-                } else {
-                    result = 2;
                 }
             } else if (picked != BATTLE_COMBO_STEP_MAX) {
                 if (cmdIdx[cursor] != BATTLE_COMMAND_NONE) {
-                    pCost = &cmdCost[cursor];
-                    if (remaining >= *pCost) {
+                    if (remaining >= cmdCost[cursor]) {
                         g_BattleCommandQueue->unk2C4[picked] = cmdIdx[cursor];
                         D_800C3DE0[picked] = cursor;
-                        backup[picked] = *pCost;
+                        remaining -= cmdCost[cursor];
+                        backup[picked] = cmdCost[cursor];
                         picked++;
                         dirty = 1;
-                        remaining -= *pCost;
                     }
                 }
             }
@@ -1024,7 +1009,6 @@ u8 func_8008C81C(u8 arg0) {
     }
     return result - 1;
 }
-#endif
 
 
 
