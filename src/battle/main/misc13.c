@@ -123,9 +123,6 @@ extern u8 D_800D301D[];
 extern u8 g_BattleSlotPositions[];
 extern u8 D_800C3EC0[];
 extern u8 *g_BattleSlotParamTable;
-extern u8 D_800C48EC[];
-extern u8 D_800C48EE[];
-extern u8 D_800C48F0[];
 
 extern void BattleApplySlotCurve(u8);
 extern void func_80085618(u8);
@@ -1208,50 +1205,80 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
 }
 #endif
 
-// PARKED 82.46%, 456 bytes / 114 insns (retail 456 / 114). Residual is register homes:
-// retail keeps one masked arg0 in $t2 (also used by the tail g_BattleActorCharIds read) and
-// puts pEntry in $a0. Ruled out: struct-typed params/records, inline offset helpers, u8/s32
-// parameters (s32 `a`: 83.86 but 113 insns), a do/while around loop 2, walking `o`.
+// One point of the movement path in D_800C48EC.
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 z;
+    /* 0x4 */ u8 isLast;
+    /* 0x5 */ u8 pad5;
+} BattlePathPoint; // Size: 0x6
+
+// One of the 0x1C-byte per-slot records at g_BattleSlotRecords.
+typedef struct {
+    /* 0x00 */ u8 tag;
+    /* 0x01 */ u8 spot;
+    /* 0x02 */ u8 unk2[8];
+    /* 0x0A */ u16 x;
+    /* 0x0C */ u16 z;
+    /* 0x0E */ u8 unkE[0xE];
+} BattleSlotPlace; // Size: 0x1C
+
+typedef struct {
+    /* 0x00 */ u16 x;
+    /* 0x02 */ u16 z;
+    /* 0x04 */ u8 unk4[0x1C];
+} BattleSpot; // Size: 0x20
+
+typedef struct {
+    /* 0x000 */ BattleSpot spots[8];
+    /* 0x100 */ u8 home[8][8];
+    /* 0x140 */ u8 paths[8][8][8]; // [from tag][to tag][step], 0xFF ends a path
+} BattleSlotLayout;
+
+extern BattlePathPoint D_800C48EC[];
+extern BattleSlotPlace g_BattleSlotPlaces[] __asm__("g_BattleSlotRecords");
+
+static inline u8 *BattleSlotPath(u8 a, u8 b) {
+    return g_BattleSlotParamTable + a * 0x40 + b * 8 + 0x140;
+}
+
+// PARKED 89.99%, 448 bytes / 112 insns (retail 456 / 114), no volatile. Typed per-slot records and
+// path points give retail's reloads of the two tags. Missing: retail loads the path byte twice
+// ('lbu v1,0(a0)' for the 0xFF test, 'lbu v0,0(a0); nop' for '& 7'), cc1 reuses the first load.
+// Ruled out: 3D array member, pointer sum spellings, bitfield step, do/while(0) around the three
+// stores.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
 #else
 s32 func_800877E0(s32 arg0, s32 arg1) {
-    s32 o;
+    BattleSlotLayout *pLayout;
     s32 i;
-    s32 ofsA;
-    s32 ofsB;
-    u8 a;
-    u8 *pEntry;
+    u8 from;
+    u8 to;
+    u8 *pStep;
     s32 res;
 
     res = 0;
     for (i = 0; i < 9; i++) {
-        o = i * 6;
-        *(u16 *)(D_800C48EC + o) = 0xFFFF;
-        *(u16 *)(D_800C48EE + o) = 0xFFFF;
+        D_800C48EC[i].x = 0xFFFF;
+        D_800C48EC[i].z = 0xFFFF;
     }
-    i = 1;
-    a = arg0;
-    do { } while (0);
-    ofsA = a * 0x1C;
-    do { } while (0);
-    ofsB = (arg1 & 0xFF) * 0x1C;
-    do { } while (0);
-    *(u16 *)(D_800C48EC + 0) = *(u16 *)(g_BattleSlotPositions + ofsA);
-    *(u16 *)(D_800C48EE + 0) = *(u16 *)(D_800C3EC0 + ofsA);
-    D_800C48F0[0] = 0;
-    for (; i < 8; i++) {
-        o = i * 6;
-        pEntry = (u8 *)(((volatile u8 *)g_BattleSlotRecords)[ofsB] * 8 + (s32)(g_BattleSlotParamTable + ((volatile u8 *)g_BattleSlotRecords)[ofsA] * 0x40) + 0x140 + i);
-        if (*(volatile u8 *)pEntry == 0xFF) {
+    from = arg0;
+    to = arg1;
+    D_800C48EC[0].x = g_BattleSlotPlaces[from].x;
+    D_800C48EC[0].z = g_BattleSlotPlaces[from].z;
+    D_800C48EC[0].isLast = 0;
+    for (i = 1; i < 8; i++) {
+        pLayout = (BattleSlotLayout *)g_BattleSlotParamTable;
+        pStep = &BattleSlotPath(g_BattleSlotPlaces[from].tag, g_BattleSlotPlaces[to].tag)[i];
+        if (*pStep == 0xFF) {
             break;
         }
-        *(u16 *)(D_800C48EC + o) = *(u16 *)(g_BattleSlotParamTable + ((*(volatile u8 *)pEntry & 7) << 5));
-        *(u16 *)(D_800C48EE + o) = *(u16 *)(g_BattleSlotParamTable +
-            ((((u8 *)(((volatile u8 *)g_BattleSlotRecords)[ofsB] * 8 + (s32)(g_BattleSlotParamTable + ((volatile u8 *)g_BattleSlotRecords)[ofsA] * 0x40) + i))[0x140] & 7) << 5) + 2);
-        D_800C48F0[o] = ((u8 *)(((volatile u8 *)g_BattleSlotRecords)[ofsB] * 8 + (s32)(g_BattleSlotParamTable + ((volatile u8 *)g_BattleSlotRecords)[ofsA] * 0x40) + i))[0x140] & 0x80;
+        D_800C48EC[i].x = pLayout->spots[*pStep & 7].x;
+        D_800C48EC[i].z = pLayout->spots[BattleSlotPath(g_BattleSlotPlaces[from].tag, g_BattleSlotPlaces[to].tag)[i] & 7].z;
+        D_800C48EC[i].isLast = BattleSlotPath(g_BattleSlotPlaces[from].tag, g_BattleSlotPlaces[to].tag)[i] & 0x80;
     }
-    if (g_BattleActorCharIds[a] == 4) {
+    if (g_BattleActorCharIds[from] == 4) {
         res = 1;
     }
     return res;
