@@ -1628,86 +1628,14 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
 
 
 
-// Best 97.55% (688 bytes = retail's, 172 insns = retail's). Residual is allocator + scheduler only:
-// - head: gcc hoists the lhu of scale to the top of the prologue and puts the localY store (sh t1,24(sp)) in the beqz delay slot where retail has a nop (retail loads scale just before the beqz, after the dirent count lh).
-// - the four finite-division temporaries: retail mflo lands in v1/a1/v1/v0, ours in a0/v1/a0/v0 (same sra/srl choice, so the types are right: nX s32, nY u16, nWidth s32, nHeight u16).
-// - addu operand order on x1/x0 only: retail addu v1,s2,v0 (nWidth first), ours (v0,s2), even with the C written nWidth + x0. The y pair is exact after writing nHeight + y0.
-// Fixed this round (92.96 -> 97.55): v-- instead of v = pData->v - 1 (the s16 reload cost 2 insns; in-place keeps the lhu), and nWidth/nHeight as the LEFT operand of x1/y1/x0/y0, which fixed both y adds.
-// Tried and worse: s32 x0/x1 locals (97.26, 54 diff lines); x0 + nWidth (no change).
-// Round 499 re-measured the parked body: 97.55% / 688 bytes / 172 insns, 34 differing lines - current.
-// New measurement: a one-iteration do while between the pDirent store and the count test makes the
-// preheader WORSE (94.97% / 692 / 173 insns, 55 differing lines) because sched1 then hoists the scale
-// lhu and the x lhu above the whole prologue. The head residual is one block's schedule: the
-// prologue, the localX/localY stores, the pDirent store, the count load, the scale load and the
-// beqz are a single basic block, so sched1 may order them freely and it picks the top for the scale.
-// Round 486: moving the `localY = y` copy to just after the pDirent statement is byte-identical
-// (same 97.55, same stream) - gcc defers that store into the beqz delay slot wherever it is written,
-// and the hoisted `lhu v1,104(sp)` of scale always lands at the top of the preheader, so the
-// preheader shape is a loop.c reorg artifact, not a source order.
-// Permuter, 3 min, 1317 iterations from this body: base 420 best 325, all candidates are declaration noise (new_var2 = (s16)pData->height, new_var = pPrim) - no lead.
-// Round 557 re-measured the parked body unchanged (97.55% / 688 bytes / 172 insns, 34 differing lines) and
-// closed the last spelling and preset legs: `x1 = x0 + nWidth;` is byte-identical (same 97.55 / 34 lines, it
-// only moves the mirrored addu into the flipX arm), and try_flags reads gcc-2.6.0 86.06, cdk -O3 97.55, and
-// cdk -G0 does not compile this unit - so the preset is right and the three residuals are ties, not shapes.
-// Best 97.55% (688 bytes = retail's, 172 insns = retail's, 34 differing lines).
-// Three residuals, all ties, none reachable from the declarator or the operand order:
-// (1) head: the loop-invariant 'lhu v1,104(sp)' of scale sits at position 2 in our preheader
-//     where retail has it at position 10 (after 'lh v0,0(v0)' of the count), and our localY
-//     store lands in the beqz delay slot where retail has a nop. One basic block, so sched1
-//     orders it; moving the u16 localY copy anywhere in the source is byte-identical.
-// (2) mflo hand-out: retail v1/a1/v1/v0 for the four quotients, ours a0/v1/a0/v0 (same sra/srl
-//     choice, so the types are right: nX s32, nY u16, nWidth s32, nHeight u16).
-// (3) x1: retail 'addu v1,s2,v0' and 'addu a0,s2,v1' (nWidth first) in both flip arms, ours
-//     mirror them. The y pair is exact.
-// Round 605 measured TWO new negatives on the parked body (u16 x0/x1):
-//   - nWidth declared u32: byte-identical (97.55, 34 lines) - the width operand's type is not
-//     what canonicalises the plus.
-//   - x0/x1 declared s32: ALSO byte-identical (97.55, 34 lines); the note's older 's32 x0/x1 =
-//     97.26 / 54 lines' was measured on a different body and is stale. So neither x0/x1's type
-//     nor writing x0 + nWidth instead of nWidth + x0 moves the operand order: gcc swaps at tree
-//     level whatever the source says.
-//   - lever.py addu levers (embedded assignment, pointer-local base, giv-first) all describe a
-//     POINTER plus an offset; this residual is a sum of two SSA ints used by 'sh', and none of
-//     them names a spelling for it.
-// Already measured by earlier rounds (do not repeat): s32 x0/x1 on the older body 97.26;
-// one-iteration do-while before the count test 94.97 (sched1 hoists scale even higher);
-// localY assignment moved after the pDirent store, byte-identical; x1 = x0 + nWidth,
-// byte-identical; gcc-2.6.0 86.06, cdk -O3 97.55, cdk -G0 does not compile this unit (preset
-// right); permuter 3 min / 1317 iters base 420 best 325, declaration noise only.
-// Round 641 re-measured unchanged: 97.55% / 688 bytes / 172 insns (retail 688 / 172), 34 differing lines. DECISIVE new fact: this unit's cc1 has -fschedule-insns AND -fschedule-insns2 ENABLED (its own 'options enabled' header in build/src/slus_006.64/system/temp2.c.s), so the entry block's order is the scheduler's, not the source's - residual (1), the hoisted 'lhu v1,104(sp)' of scale at position 2 instead of just before the beqz plus the localY store in the delay slot, is NOT reachable by reordering statements (every spelling tried so far is byte-identical, as expected). Residuals (2) mflo handout a0/v1/a0/v0 against retail's v1/a1/v1/v0 and (3) the mirrored addu operand order on x1/x0 are global-alloc and tree-canonicalisation ties. Body, types and byte count are retail's; only registers and schedule differ.
-// Round 643 re-measured 97.55% / 688 / 172 / 34 lines and closed the declaration-order leg, the last one left open: reversing the
-// four quotient declarations (u16 nHeight; s32 nWidth; u16 nY; s32 nX;) with the assignments untouched is BYTE-IDENTICAL, so
-// the mflo hand-out is global alloc's, not the declarator list's. Park is closed - the body is retail's byte for byte.
-// Round 694 (redo lane): re-measured 97.55% / 688 bytes / 172 insns (retail 688 / 172), 34 differing lines - unchanged, so
-// the note is not stale and the residuals are still (1) the preheader schedule (scale lhu at position 2, localY store in the beqz
-// delay slot against retail's nop), (2) the mflo hand-out a0/v1/a0/v0 against retail's v1/a1/v1/v0, (3) the mirrored addu on x1/x0.
-// Re-confirmed the preset leg first hand rather than on the note's testimony: try_flags.sh on this unit gives gcc-2.6.0 86.06
-// against 97.55 under the unit's cdk preset, so the preset is right and this is not a PRESET_260 case.
-// No new spelling leg left: the note above already measures the declaration order (byte-identical), x0 + nWidth (byte-identical),
-// the u32/u16/s32 forms of nWidth and x0/x1 (byte-identical), the localY move (byte-identical), the do-while barrier (worse, 94.97)
-// and one 3-minute permuter run (base 420 best 325, declaration noise only). Below the 99% permuter threshold, so no second run.
-// Round 734 re-measured unchanged: 97.55% / 688 bytes / 172 insns (retail 688 / 172), 34 differing lines, and added the plain-2.7.2
-// leg the note was missing: try_flags gcc-2.7.2-psx on this body is 91.00, so the unit's cdk preset is the closer of the two and
-// this is not a PRESET case either. The two head deltas have ONE cause, not two: sched1 materialises the scale `lhu` at position 3
-// instead of just before the `beqz`, and because mips.md's branch-delay `define_delay` excludes loads, reorg then fills the delay
-// slot with the freed `sh t1,24(sp)` of localY (retail's slot is a nop and its `lhu` fills the `lh` load-delay slot instead). No
-// source order moves a load within one basic block under -fschedule-insns, and the mflo hand-out and the x1 addu order are the
-// downstream register/combine choices of that same stream.
-// Park closed: the body is retail's byte for byte; only the scheduler's preheader order and two register hand-outs differ.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_8002675C);
-#else
+// Builds two textured quads' worth of slots per record of the dirent (one per render context),
+// each at (x, y) plus the record's own offset and size scaled by `scale` / 4096; a flipped
+// record swaps its corners and samples one texel earlier. The scaled values must be u16.
 s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale) {
-    u16 localX = x;
-    u16 localY = y;
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
     POLY_FT4* pPrim;
-    s32 nX;
-    u16 nY;
-    s32 nWidth;
-    u16 nHeight;
     u16 u;
     u16 v;
     u16 width;
@@ -1716,85 +1644,86 @@ s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     u16 x1;
     u16 y0;
     u16 y1;
-    s32 i = 0;
+    u16 nX;
+    u16 nY;
+    u16 nWidth;
+    u16 nHeight;
+    s32 i;
 
     pDirent = (MenuResourceDirentTextureMetadata*)(dir->offsets[index] + (unsigned)dir);
-    if (pDirent->count != 0) {
-        for (; i != pDirent->count; i++) {
-            pPrim = pPrims + i * 2 + context;
-            pData = &pDirent->data[i];
+    for (i = 0; i != pDirent->count; i++) {
+        pPrim = pPrims + i * 2 + context;
+        pData = &pDirent->data[i];
 
-            nX = (s16)pData->x * scale / 4096;
-            nY = (s16)pData->y * scale / 4096;
-            nWidth = (s16)pData->width * scale / 4096;
-            nHeight = (s16)pData->height * scale / 4096;
+        nX = (s16)pData->x * scale / 4096;
+        nY = (s16)pData->y * scale / 4096;
+        nWidth = (s16)pData->width * scale / 4096;
+        nHeight = (s16)pData->height * scale / 4096;
 
-            SetPolyFT4(pPrim);
-            SetSemiTrans(pPrim, 0);
-            SetShadeTex(pPrim, 1);
-            pPrim->tpage = GetTPage(pData->texPageId, 0, (s16)pData->texPageX,
-                                    pData->texPageY);
-            pPrim->clut = GetClut(pData->clutX, pData->clutY);
+        SetPolyFT4(pPrim);
+        SetSemiTrans(pPrim, 0);
+        SetShadeTex(pPrim, 1);
+        pPrim->tpage = GetTPage(pData->texPageId, 0, (s16)pData->texPageX,
+                                pData->texPageY);
+        pPrim->clut = GetClut(pData->clutX, pData->clutY);
 
-            u = pData->u;
-            v = (u16)pData->v;
-            width = pData->width;
-            height = pData->height;
-            if (!pData->flipX) {
-                x0 = localX + nX;
-                x1 = nWidth + x0;
-                pPrim->x0 = x0;
-                pPrim->x1 = x1;
-                pPrim->x2 = x0;
-                pPrim->x3 = x1;
-            } else {
-                u = pData->u - 1;
-                x1 = localX + nX;
-                x0 = nWidth + x1;
-                pPrim->x0 = x0;
-                pPrim->x1 = x1;
-                pPrim->x2 = x0;
-                pPrim->x3 = x1;
-                if ((s16)u < 0) {
-                    u = 0;
-                    width = width - 1;
-                }
+        u = pData->u;
+        v = (u16)pData->v;
+        width = pData->width;
+        height = pData->height;
+        if (!pData->flipX) {
+            x0 = x + nX;
+            x1 = nWidth + x0;
+            pPrim->x0 = x0;
+            pPrim->x1 = x1;
+            pPrim->x2 = x0;
+            pPrim->x3 = x1;
+        } else {
+            u = pData->u - 1;
+            x1 = x + nX;
+            x0 = nWidth + x1;
+            pPrim->x0 = x0;
+            pPrim->x1 = x1;
+            pPrim->x2 = x0;
+            pPrim->x3 = x1;
+            if ((s16)u < 0) {
+                u = 0;
+                width = width - 1;
             }
-
-            if (!pData->flipY) {
-                y0 = localY + nY;
-                y1 = nHeight + y0;
-                pPrim->y0 = y0;
-                pPrim->y1 = y0;
-                pPrim->y2 = y1;
-                pPrim->y3 = y1;
-            } else {
-                v--;
-                y1 = localY + nY;
-                y0 = nHeight + y1;
-                pPrim->y0 = y0;
-                pPrim->y1 = y0;
-                pPrim->y2 = y1;
-                pPrim->y3 = y1;
-                if ((s16)v < 0) {
-                    v = 0;
-                    height = height - 1;
-                }
-            }
-
-            pPrim->u0 = u;
-            pPrim->v0 = v;
-            pPrim->u1 = u + width;
-            pPrim->v1 = v;
-            pPrim->u2 = u;
-            pPrim->v2 = v + height;
-            pPrim->u3 = u + width;
-            pPrim->v3 = v + height;
         }
+
+        if (!pData->flipY) {
+            y0 = y + nY;
+            y1 = nHeight + y0;
+            pPrim->y0 = y0;
+            pPrim->y1 = y0;
+            pPrim->y2 = y1;
+            pPrim->y3 = y1;
+        } else {
+            v--;
+            y1 = y + nY;
+            y0 = nHeight + y1;
+            pPrim->y0 = y0;
+            pPrim->y1 = y0;
+            pPrim->y2 = y1;
+            pPrim->y3 = y1;
+            if ((s16)v < 0) {
+                v = 0;
+                height = height - 1;
+            }
+        }
+
+        pPrim->u0 = u;
+        pPrim->v0 = v;
+        pPrim->u1 = u + width;
+        pPrim->v1 = v;
+        pPrim->u2 = u;
+        pPrim->v2 = v + height;
+        pPrim->u3 = u + width;
+        pPrim->v3 = v + height;
     }
     return pDirent->count;
 }
-#endif
 
 
 
