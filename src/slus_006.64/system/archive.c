@@ -21,13 +21,9 @@ typedef struct {
     /* 0x4 */ ArchiveStreamFileSectionHeader sections[1];
 } ArchiveStreamFileHeader;
 
-// ids handed to the sections of the streamed file: being read, next to hand out, being processed
-typedef struct {
-    /* 0x0 */ u16 read;
-    /* 0x2 */ u16 next;
-    /* 0x4 */ u16 cur;
-} ArchiveStreamSectionIds; // Size: 0x6
-extern ArchiveStreamSectionIds g_ArchiveStreamSectionIds __asm__("g_ArchiveStreamReadSectionId");
+extern s16 g_ArchiveStreamReadSectionId;
+extern u16 g_ArchiveStreamNextSectionId;
+extern u16 g_ArchiveStreamCurSectionId;
 extern void* g_ArchiveCurStreamFile; // Current stream file struct
 extern s32 D_80059F00;
 extern u32 g_ArchiveCurEntryIndex;
@@ -106,9 +102,9 @@ int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 arg2, s32 flags) {
             g_ArchiveStreamWritePointer = (u_char*)pStreamFile + nStreamSectors * sizeof(ArchiveStreamFileSectionHeader) + STREAM_FILE_HEADER_SIZE;
             g_ArchiveStreamSections = g_ArchiveCurStreamFile + 4;
             g_ArchiveStreamSectionCount = nStreamSectors;
-            g_ArchiveStreamSectionIds.next = 0;
-            g_ArchiveStreamSectionIds.cur = 0;
-            g_ArchiveStreamSectionIds.read = 0;
+            g_ArchiveStreamNextSectionId = 0;
+            g_ArchiveStreamCurSectionId = 0;
+            g_ArchiveStreamReadSectionId = 0;
             ArchiveClearStreamFileSections();
             
             if (g_ArchiveDebugTable) {
@@ -146,9 +142,9 @@ int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 arg2, s32 flags) {
             g_ArchiveStreamSections = g_ArchiveCurStreamFile + 4;
             g_ArchiveStreamSectionCount = nStreamSectors;
             g_ArchiveDebugStreamSectionCount = 0;
-            g_ArchiveStreamSectionIds.next = 0;
-            g_ArchiveStreamSectionIds.cur = 0;
-            g_ArchiveStreamSectionIds.read = 0;
+            g_ArchiveStreamNextSectionId = 0;
+            g_ArchiveStreamCurSectionId = 0;
+            g_ArchiveStreamReadSectionId = 0;
             ArchiveClearStreamFileSections();
             
             pCdMode = &D_80059F1B;
@@ -394,8 +390,8 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     g_ArchiveCdChannel = channel & 0xFFFF;
     g_ArchiveStreamQueueIndex = 0;
     g_ArchiveStreamSectionCount = nSections;
-    g_ArchiveStreamSectionIds.next = 0;
-    g_ArchiveStreamSectionIds.cur = 0;
+    g_ArchiveStreamNextSectionId = 0;
+    g_ArchiveStreamCurSectionId = 0;
     g_ArchiveStreamQueue = NULL;
     g_ArchiveStreamStopFlag = 0;
     g_ArchiveReadRetryCount = 0;
@@ -997,17 +993,13 @@ error:
     CdControlF(CdlNop, NULL);
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
-
 void func_8002B2F0(u_char status) {
     int entryIndex;
-    ArchiveStreamFileSectionHeader* pSection;
+    u16* pSection; // an ArchiveStreamFileSectionHeader: [0] state, [1] id
     CdlLOC* pLoc;
     int i;
     int j;
     int k;
-    u16 nSectionId;
-    u16 nNextSectionId;
 
     if (status != CdlDataReady)
         goto error;
@@ -1023,26 +1015,24 @@ void func_8002B2F0(u_char status) {
 
     if (g_ArchiveCurFileSize > 0) {
         for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
-            pSection = &g_ArchiveStreamSections[g_ArchiveStreamQueueIndex];
+            pSection = (u16*)&g_ArchiveStreamSections[g_ArchiveStreamQueueIndex];
             entryIndex = g_ArchiveStreamQueueIndex;
             g_ArchiveStreamQueueIndex++;
             if (g_ArchiveStreamQueueIndex >= g_ArchiveStreamSectionCount)
                 g_ArchiveStreamQueueIndex = 0;
-            if (pSection->state == ARCHIVE_STREAM_FILE_NOT_LOADED)
+            if (pSection[0] == ARCHIVE_STREAM_FILE_NOT_LOADED)
                 break;
         }
 
-        if (pSection->state != ARCHIVE_STREAM_FILE_NOT_LOADED)
+        if (pSection[0] != ARCHIVE_STREAM_FILE_NOT_LOADED)
             goto errorNoInc;
 
         pLoc = &g_ArchiveSectorLocation;
         CdGetSector(pLoc, 3);
         if (CdPosToInt(pLoc) == g_ArchiveCurFileSector) {
-            nSectionId = g_ArchiveStreamSectionIds.next;
-            pSection->state = 1;
-            nNextSectionId = g_ArchiveStreamSectionIds.next + 1;
-            pSection->id = nSectionId;
-            g_ArchiveStreamSectionIds.next = nNextSectionId;
+            pSection[1] = g_ArchiveStreamNextSectionId;
+            pSection[0] = 1;
+            g_ArchiveStreamNextSectionId++;
             CdGetSector(g_ArchiveStreamWritePointer + entryIndex * CD_SECTOR_SIZE, CD_SECTOR_SIZE / 4);
             g_ArchiveCurFileSize -= CD_SECTOR_SIZE;
             g_ArchiveCurFileSector += 1;
@@ -1082,13 +1072,11 @@ errorNoInc:
 
 void func_8002B5D0(u_char status) {
     int entryIndex;
-    ArchiveStreamFileSectionHeader* pSection;
+    u16* pSection; // an ArchiveStreamFileSectionHeader: [0] state, [1] id
     CdlLOC* pLoc;
     int i;
     int j;
     int k;
-    u16 nSectionId;
-    u16 nNextSectionId;
 
     if (status != CdlDataReady)
         goto error;
@@ -1104,26 +1092,24 @@ void func_8002B5D0(u_char status) {
 
     if (g_ArchiveCurFileSize > 0) {
         for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
-            pSection = &g_ArchiveStreamSections[g_ArchiveStreamQueueIndex];
+            pSection = (u16*)&g_ArchiveStreamSections[g_ArchiveStreamQueueIndex];
             entryIndex = g_ArchiveStreamQueueIndex;
             g_ArchiveStreamQueueIndex++;
             if (g_ArchiveStreamQueueIndex >= g_ArchiveStreamSectionCount)
                 g_ArchiveStreamQueueIndex = 0;
-            if (pSection->state == ARCHIVE_STREAM_FILE_NOT_LOADED)
+            if (pSection[0] == ARCHIVE_STREAM_FILE_NOT_LOADED)
                 break;
         }
 
-        if (pSection->state != ARCHIVE_STREAM_FILE_NOT_LOADED)
+        if (pSection[0] != ARCHIVE_STREAM_FILE_NOT_LOADED)
             goto errorNoInc;
 
         pLoc = &g_ArchiveSectorLocation;
         CdGetSector(pLoc, 3);
         if (CdPosToInt(pLoc) == g_ArchiveCurFileSector) {
-            nSectionId = g_ArchiveStreamSectionIds.next;
-            pSection->state = 1;
-            nNextSectionId = g_ArchiveStreamSectionIds.next + 1;
-            pSection->id = nSectionId;
-            g_ArchiveStreamSectionIds.next = nNextSectionId;
+            pSection[1] = g_ArchiveStreamNextSectionId;
+            pSection[0] = 1;
+            g_ArchiveStreamNextSectionId++;
             CdGetSector(g_ArchiveStreamWritePointer + entryIndex * CD_SECTOR_SIZE, CD_SECTOR_SIZE / 4);
             g_ArchiveCurFileSize -= CD_SECTOR_SIZE;
             g_ArchiveCurFileSector += 1;
@@ -1165,28 +1151,24 @@ void ArchiveStreamLoadSection(s32 unused0, s32 unused1) {
     s16 i;
     s32 nEntryIndex;
     s32 nSectorOffset;
-    u16 nSectionId;
-    u16 nNextSectionId;
-    ArchiveStreamFileSectionHeader* pHeader;
+    u16* pSection; // an ArchiveStreamFileSectionHeader: [0] state, [1] id
 
     if (g_ArchiveCurFileSize > 0) {
         for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
-            pHeader = &g_ArchiveStreamSections[g_ArchiveStreamQueueIndex];
+            pSection = (u16*)&g_ArchiveStreamSections[g_ArchiveStreamQueueIndex];
             nEntryIndex = g_ArchiveStreamQueueIndex;
             g_ArchiveStreamQueueIndex++;
             if (g_ArchiveStreamQueueIndex >= g_ArchiveStreamSectionCount)
                 g_ArchiveStreamQueueIndex = 0;
-            if (pHeader->state == ARCHIVE_STREAM_FILE_NOT_LOADED)
+            if (pSection[0] == ARCHIVE_STREAM_FILE_NOT_LOADED)
                 break;
         }
 
-        if (pHeader->state == ARCHIVE_STREAM_FILE_NOT_LOADED) {
+        if (pSection[0] == ARCHIVE_STREAM_FILE_NOT_LOADED) {
             i = 0;
-            pHeader->state = 1;
-            nSectionId = g_ArchiveStreamSectionIds.next;
-            nNextSectionId = nSectionId + 1;
-            pHeader->id = nSectionId;
-            g_ArchiveStreamSectionIds.next = nNextSectionId;
+            pSection[0] = 1;
+            pSection[1] = g_ArchiveStreamNextSectionId;
+            g_ArchiveStreamNextSectionId++;
             nSectorOffset = nEntryIndex * CD_SECTOR_SIZE;
             for (; i < RETRY_COUNT; i++) {
                 if (PCread(g_ArchiveStreamFileHandle, (u8*)(nSectorOffset + (mem_addr)g_ArchiveStreamWritePointer), CD_SECTOR_SIZE) != 0)
@@ -1216,7 +1198,7 @@ void ArchiveStreamFileDataCallback(void) {
 
     pSection = g_ArchiveStreamSections;
     for (i = 0; i < g_ArchiveStreamSectionCount; i++, pSection++) {
-        if (pSection->state == 1 && pSection->id == g_ArchiveStreamSectionIds.cur)
+        if (pSection->state == 1 && pSection->id == g_ArchiveStreamCurSectionId)
             break;
     }
 
@@ -1224,7 +1206,7 @@ void ArchiveStreamFileDataCallback(void) {
         return;
 
     pSection->state = ARCHIVE_STREAM_FILE_READY;
-    g_ArchiveStreamSectionIds.cur += 1;
+    g_ArchiveStreamCurSectionId += 1;
     if (g_ArchiveCurFileSize > 0)
         return;
 
@@ -1255,7 +1237,7 @@ void ArchiveImageStreamSectorCallback(void) {
     pSections = g_ArchiveStreamSections;
     pSection = pSections;
     for (i = 0; i < g_ArchiveStreamSectionCount; i++, pSection++) {
-        if (pSection->state == 1 && pSection->id == g_ArchiveStreamSectionIds.cur)
+        if (pSection->state == 1 && pSection->id == g_ArchiveStreamCurSectionId)
             break;
     }
 
@@ -1358,7 +1340,7 @@ void ArchiveImageStreamSectorCallback(void) {
         pSection->state = ARCHIVE_STREAM_FILE_NOT_LOADED;
     }
 
-    g_ArchiveStreamSectionIds.cur += 1;
+    g_ArchiveStreamCurSectionId += 1;
 }
 
 void ArchiveImageStreamProcessSector(void) {
@@ -1379,7 +1361,7 @@ void ArchiveImageStreamProcessSector(void) {
     pSections = g_ArchiveStreamSections;
     pSection = pSections;
     for (i = 0; i < g_ArchiveStreamSectionCount; i++, pSection++) {
-        if (pSection->state == 1 && pSection->id == g_ArchiveStreamSectionIds.cur)
+        if (pSection->state == 1 && pSection->id == g_ArchiveStreamCurSectionId)
             break;
     }
 
@@ -1476,7 +1458,7 @@ void ArchiveImageStreamProcessSector(void) {
         pSection->state = ARCHIVE_STREAM_FILE_NOT_LOADED;
     }
 
-    g_ArchiveStreamSectionIds.cur += 1;
+    g_ArchiveStreamCurSectionId += 1;
 }
 
 void ArchivePrintDebugState(void) {
