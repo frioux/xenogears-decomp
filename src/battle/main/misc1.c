@@ -158,7 +158,7 @@ extern u8 D_800C3EBA[];
 extern u8 D_800D2CA4[];
 extern u16 g_BattleClock;
 extern u8 D_800D36C0;
-extern s32 g_BattlePrimStartIndex;
+extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleStatDigitSpriteIds[];
 extern u8 g_BattleSlotDigitSpriteIds[];
 // The scene resource block pointer's word is followed by the scene's three
@@ -645,9 +645,6 @@ typedef struct {
     u8 context;         // 0x6414
     u8 visible;         // 0x6415
 } BattleDrawWorkBlock;  // Size: 0x6418
-// g_BattlePrimStartIndex as an array view: cc1 then re-reads it after every store
-// through the quad pointer, as the original does.
-extern s32 g_BattlePrimStartIndex_words[] __asm__("g_BattlePrimStartIndex");
 
 // Sets up the turn of the queued slot: its stat quad or script state, its action
 // scripts, then the target lists and slot state for the next command.
@@ -702,9 +699,9 @@ void func_80071B94(u8 arg0) {
         for (i = 7; i >= 0; i--) {
             D_800C3D1A[i].unk0 = 0;
         }
-        setXYWH(&((BattleDrawWorkBlock *)g_BattleGraphicsWork)->polys[g_BattlePrimStartIndex_words[0]],
+        setXYWH(&((BattleDrawWorkBlock *)g_BattleGraphicsWork)->polys[g_BattlePrimStartIndex[0]],
             g_BattleCommandQueue->actorIndex * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10), 8, 0x18, 0x18);
-        ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->context = g_BattlePrimStartIndex_words[0];
+        ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->context = g_BattlePrimStartIndex[0];
         ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->visible = 1;
         if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].flags & 0x2080) == 0 &&
             (g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].unk04 & 0x1000) == 0) {
@@ -934,11 +931,11 @@ void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
 
     for (i = first; i < last; i++) {
-        SetShadeTex(&pPrim[g_BattlePrimStartIndex + i * 2], 0);
+        SetShadeTex(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0);
         if ((mode & 0xFF) != 1) {
-            setRGB0(&pPrim[g_BattlePrimStartIndex + i * 2], 0x80, 0, 0);
+            setRGB0(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0x80, 0, 0);
         } else {
-            setRGB0(&pPrim[g_BattlePrimStartIndex + i * 2], 0x80, 0x80, 0);
+            setRGB0(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0x80, 0x80, 0);
         }
     }
 }
@@ -1128,7 +1125,7 @@ void BattleRenderActorValueDigits(s32 slot) {
                 0x25);
         }
     }
-    g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattlePrimStartIndex;
+    g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattlePrimStartIndex[0];
 }
 
 // g_BattleSlotActorIds viewed as its 0x1C-byte rows.
@@ -1169,22 +1166,22 @@ void func_80073538(void) {
                     (s16)(i * 96 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x48)), 0x1C);
                 // Every package of the panel that is not a digit is blended grey.
                 for (; first < g_BattleDisplayState->panelPackageCounts[i] * 2; first += 2) {
-                    BattleSetPrimGrey40BlendSub(&((BattlePanelPrims *)g_BattleGraphicsWork)->panel[i][g_BattlePrimStartIndex_words[0] + first]);
+                    BattleSetPrimGrey40BlendSub(&((BattlePanelPrims *)g_BattleGraphicsWork)->panel[i][g_BattlePrimStartIndex[0] + first]);
                 }
-                g_BattleDisplayState->panelPrimStart[i] = g_BattlePrimStartIndex_words[0];
+                g_BattleDisplayState->panelPrimStart[i] = g_BattlePrimStartIndex[0];
                 g_BattleDisplayState->panelPending[i] = 1;
                 break;
             case 1:
                 g_BattleDisplayState->scaledPanelPackageCount = func_80025FA8(g_BattleSpriteArchive, 0x52,
-                    (u8 *)((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel, g_BattlePrimStartIndex_words[0], x, y, 0x1000, 0x1000, 0xC00);
+                    (u8 *)((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel, g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
                 first = g_BattleDisplayState->scaledPanelPackageCount * 2;
                 g_BattleDisplayState->scaledPanelPackageCount += func_80025FA8(g_BattleSpriteArchive, 0x53,
                     (u8 *)&((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel[g_BattleDisplayState->scaledPanelPackageCount * 2],
-                    g_BattlePrimStartIndex_words[0], x, y, 0x1000, 0x1000, 0xC00);
+                    g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
                 for (; first < g_BattleDisplayState->scaledPanelPackageCount * 2; first += 2) {
-                    BattleSetPrimGrey40BlendSub(&((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel[first + g_BattlePrimStartIndex_words[0]]);
+                    BattleSetPrimGrey40BlendSub(&((BattlePanelPrims *)g_BattleGraphicsWork)->scaledPanel[first + g_BattlePrimStartIndex[0]]);
                 }
-                g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndex_words[0];
+                g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndex[0];
                 break;
             case 3:
                 if (g_BattleSlotFlagRows[i][0] != 0) {

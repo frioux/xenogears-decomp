@@ -106,7 +106,7 @@ typedef struct {
 } BattleTilePageCoords; // Size: 0x18
 
 extern u8 *g_BattlePulseTrianglePrims;
-extern u8 g_BattlePrimStartIndex;
+extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleActorCharIds[];
 extern u8 D_800D3294;
 extern u8 *g_BattleSpriteArchive;
@@ -454,7 +454,7 @@ void BattleInitPulseTrianglePrims(void) {
     // alike) gcc 2.7.2 sinks it behind the two flag stores and hoists 0xFF late, 97.87%.
     *(s32 *)(g_BattlePulseTrianglePrims + 0xE0) = 0xFF;
     ((BattlePulseWork *)g_BattlePulseTrianglePrims)->fading = 1;
-    ((BattlePulseWork *)g_BattlePulseTrianglePrims)->firstPrim = g_BattlePrimStartIndex;
+    ((BattlePulseWork *)g_BattlePulseTrianglePrims)->firstPrim = g_BattlePrimStartIndex[0];
     g_BattleDisplayState->pulseTriangleActive = 1;
 }
 

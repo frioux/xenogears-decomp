@@ -5,7 +5,6 @@
 extern u8 g_BattleCommandGridIds[];
 extern u8 *D_800D329C;
 extern u8 *g_BattleGraphicsWork;
-extern s32 g_BattlePrimStartIndex;
 extern u8 *g_BattleDisplayState;
 extern u8 *g_BattleSlotGraphics[];
 extern u8 *g_BattleSlotRects[];

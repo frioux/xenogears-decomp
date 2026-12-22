@@ -91,7 +91,7 @@ extern void BattleAttachActorAnimScripts(s32 index, s32 arg1, s32 arg2, s32 arg3
 extern u8 g_BattleActorCommandIds[];
 extern u16 g_BattleCommandRows[];
 extern u8 *g_BattleGraphicsWork;
-extern u8 g_BattlePrimStartIndex[];
+extern s32 g_BattlePrimStartIndex[];
 extern u8 *g_BattleSpriteColumnWork;
 // Partial view of the sprite column draw buffer g_BattleSpriteColumnWork points at:
 // 0x50 bytes of prim per package in each list's area, then the per-list package counts
@@ -510,7 +510,7 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     yMasked = y & 0xFFFC;
     x = (0xC8 - arg1 * 0x10) & 0xFFF8;
     w = (q * 0x78) & 0xF8;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 + (0x5550 + (s32)g_BattleSpriteColumnWork)),
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + g_BattlePrimStartIndex[0]) * 0x28 + (0x5550 + (s32)g_BattleSpriteColumnWork)),
                   yMasked,
                   x,
                   w,
@@ -772,7 +772,7 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     y = y + 0x86;
     yMasked = y & 0xFFFE;
     xArg = (0xC8 - arg1 * 0x10) & 0xFFF8;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 +
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + g_BattlePrimStartIndex[0]) * 0x28 +
                                               (0x5550 + (s32)g_BattleSpriteColumnWork)),
                             yMasked, xArg, (q * 0x78) & 0xF8, 0x1A, len & 0xFF);
     func_80076D58((u8 *)(s32)(ofs + (0x5C80 + (s32)g_BattleSpriteColumnWork)), 0, 3);
@@ -790,7 +790,7 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     y2 = y2 + 0xEA;
     y2Masked = y2 & 0xFFFE;
     xArg2 = (0xC8 - arg1 * 0x10) & 0xFFF8;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 +
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2  + g_BattlePrimStartIndex[0]) * 0x28 +
                                               (0x5C80 + (s32)g_BattleSpriteColumnWork)),
                             y2Masked, xArg2, (arg1 * 0x20 + 0x78) & 0xF8, 0, (count * 8) & 0xFF);
     g_BattleSpriteColumnWork[0x5D80]++;
@@ -1172,19 +1172,16 @@ u8 BattleIsCharSlot18InUse(u8 arg0) {
     return g_BattleCharSlotUsage[(((u8 *)g_BattleSlotRecords)[arg0 * BATTLE_ACTOR_SLOT_STRIDE] + 0x18) << 2];
 }
 // Draws the two sprite-column halves of the slot display: two package draws per half
-// followed by the blend pass over the prims each one appended. pPrimStart keeps the
-// prim counter's address in a register across the middle draw, as retail does.
+// followed by the blend pass over the prims each one appended.
 void BattleDrawSlotSpriteColumns(void) {
     s32 i;
-    u8 *pPrimStart;
 
     for (i = 0; i < 2; i++) {
         g_BattleSpriteColumnWork[0x5D74] += BattleDrawSpritePackage(g_BattleSlotSpriteColumnIds[i], (s32)(g_BattleSpriteColumnWork[0x5D74] * 0x50 + (0x1720 + (s32)g_BattleSpriteColumnWork)), 0xA0, 0x64);
     }
-    pPrimStart = g_BattlePrimStartIndex;
-    g_BattleSpriteColumnWork[0x5D83] = *pPrimStart;
+    g_BattleSpriteColumnWork[0x5D83] = g_BattlePrimStartIndex[0];
     g_BattleSpriteColumnWork[0x5D70] = BattleDrawSpritePackage(0xA8, (s32)(g_BattleSpriteColumnWork[0x5D70] * 0x50 + (s32)g_BattleSpriteColumnWork), 0xA0, 0x64);
-    g_BattleSpriteColumnWork[0x5D92] = *pPrimStart;
+    g_BattleSpriteColumnWork[0x5D92] = g_BattlePrimStartIndex[0];
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D74]; i++) {
         BattleSetPrimGrey80BlendAdd((u8 *)((i * 2 + g_BattleSpriteColumnWork[0x5D83]) * 0x28 + (0x1720 + (s32)g_BattleSpriteColumnWork)));
     }

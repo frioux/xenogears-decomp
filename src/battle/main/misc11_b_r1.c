@@ -30,7 +30,6 @@ extern BattleTargetOrder g_BattleTargetScan;
 extern u8 D_800C204C;
 extern u8 D_800C3202[];
 extern u8 *g_BattleGraphicsWork;
-extern volatile s32 g_BattlePrimStartIndex;
 
 extern s32 BattleAllocHeapBlock(s32, s32);
 extern void BattleSetArchive20Entry3(void);

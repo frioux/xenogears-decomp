@@ -16,10 +16,4 @@ typedef struct {
     /* 0x30 */ s32 primStart;
 } BattleDrawState; // Size: 0x34
 
-// The same word read as a struct member, so that cc1 re-reads it after a store through a
-// prim pointer.
-typedef struct {
-    s32 index;
-} BattlePrimCursor;
-
 #endif
