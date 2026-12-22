@@ -973,26 +973,17 @@ extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
 
-// PARKED 92.33 (400 bytes, retail 420). Residual: retail copies the parameter to a2 at entry and
-// passes it to the four func_800BC158 calls while the address computations keep a0; ours keeps a0
-// throughout. An AnimTask* owner copy (any position or type) gets the registers the wrong way
-// round.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80024730);
-#else
 void func_80024730(AnimTask* pAnimTask) {
+    WorkListEntry* pTimerTask = &pAnimTask->task1;
     SpriteData* pSpriteData = &pAnimTask->spriteData;
     WorkListEntry* pTask = &pAnimTask->task2;
     s32 animType;
-    s32 newType;
 
     animType = ((SpriteBitsView*)pSpriteData)->animType;
     switch (animType) {
     case 12:
         pSpriteData->curSpriteFrame = 1;
-        newType = (((SpriteBitsView*)pSpriteData)->animType - 2) & 0xF;
-        ((SpriteBitsView*)pSpriteData)->animType = newType;
-        animType = newType;
+        animType = ((SpriteBitsView*)pSpriteData)->animType = ((SpriteBitsView*)pSpriteData)->animType - 2;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
         pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
@@ -1006,10 +997,8 @@ void func_80024730(AnimTask* pAnimTask) {
         pSpriteData->position.z = g_BattleAnimPositionGroupA.z;
         break;
     case 13:
-        newType = (((SpriteBitsView*)pSpriteData)->animType - 2) & 0xF;
-        animType = newType;
         pSpriteData->curSpriteFrame = 1;
-        ((SpriteBitsView*)pSpriteData)->animType = newType;
+        animType = ((SpriteBitsView*)pSpriteData)->animType = ((SpriteBitsView*)pSpriteData)->animType - 2;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
         pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
@@ -1023,7 +1012,7 @@ void func_80024730(AnimTask* pAnimTask) {
         pSpriteData->position.z = g_BattleAnimPositionGroupB.z;
         break;
     case 7:
-        TimerWorkListSetTaskCallback(pAnimTask, &AnimTaskCountedTimerTick);
+        TimerWorkListSetTaskCallback(pTimerTask, &AnimTaskCountedTimerTick);
         break;
     case 8:
         pSpriteData->prim = 0x68;
@@ -1046,4 +1035,3 @@ void func_80024730(AnimTask* pAnimTask) {
     }
     SpriteSetTaskHandler(pTask, animType);
 }
-#endif
