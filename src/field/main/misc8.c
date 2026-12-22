@@ -1,6 +1,7 @@
 #include "common.h"
 #include "field/actor.h"
 #include "field/world.h"
+#include "field/state.h"
 #include "field/main.h"
 #include "field/text_box.h"
 #include "field/effects.h"
@@ -370,7 +371,6 @@ tail recomputes actorIndex * 0x1C into a2 where retail uses a0.
 
 
 
-extern int g_FieldActorAllocCount[];
 
 // The offset-first cast sum gives retail's `addu` order, and the untouched 0x60-byte local
 // is retail's 0x88 frame.
@@ -385,7 +385,7 @@ void FieldAllocActorData(int actorIndex) {
     u8 unused[0x60];
 
     if (actorIndex < g_FieldActiveActorCount) {
-        g_FieldActorAllocCount[0]++;
+        g_FieldActorAllocCount++;
         g_FieldActors[actorIndex].pActorData = HeapAlloc(sizeof(ActorData), 0);
         pData = (u_int*)g_FieldActors[actorIndex].pActorData;
         for (i = 0; i < numWords; i++) {
@@ -418,8 +418,6 @@ void FieldAllocActorData(int actorIndex) {
 extern s32 D_800C3910;
 extern s32 g_FieldActorModelPointerIndex;
 extern s32 g_FieldActorUpdateComplete;
-extern u_char g_FieldPartyMoveInProgress;
-extern s32 g_PlayerActorIndex;
 void FieldScriptRunActorRoutines(void);
 void func_80281B00(const char* pName);
 // the five strings this stub owns in .rodata (0x11C, misc8's range); the body
@@ -574,14 +572,10 @@ typedef struct {
 extern FieldActorRenderPacket g_FieldSpriteUpdateRing[];
 extern s32 g_FieldSpriteUpdateIndex[];
 extern s32 D_800C3910;
-extern u_char g_FieldPartyMoveInProgress;
-extern u8 g_FieldPlayerWalkForced;
-extern s32 g_PlayerActorIndex;
 int FieldCharacterIdToPartyId(int characterId);
 void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
 // This unit only tests the party slot against zero, and the original loads it signed.
-extern s16 g_FieldPlayerActorPartySlot;
 
 // PARKED (97.03%, 405 of retail's 409 insns). Replays the leader's recorded frames for the other
 // party actors. Both loops match; the only difference left is the prologue: retail forms
@@ -864,8 +858,6 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
     pSprite->step.z &= -0x1000;
 }
 
-extern s16 g_Unknown_800B2344;
-extern s16 g_FieldCurrentModelAnimationId[];
 extern u8 g_FieldModelAnimationIdsByActor[];
 void SpritePlayAnimation(int, int);
 void LibGearSetModelAnimation(u16, u16, s32);
@@ -889,7 +881,7 @@ void FieldSetGearModelAnimationForActor(int arg0, int actorId, FieldActor* pActo
     }
     // The model-id table is the run of shorts ending at g_FieldCurrentModelAnimationId, which holds
     // the id currently in use, so this file indexes it from that symbol.
-    if (actorId != g_FieldCurrentModelAnimationId[0]) {
+    if (actorId != g_FieldCurrentModelAnimationId) {
         pActor->pActorData->scriptFlags.flags &= ~0x800;
     }
     if (!(pActor->pActorData->flags & 0x2000)) {
@@ -901,11 +893,11 @@ void FieldSetGearModelAnimationForActor(int arg0, int actorId, FieldActor* pActo
     }
     if (actorId < FIELD_GEAR_ANIMATION_ID_BASE) {
         LibGearSetModelAnimation(pActor->pActorData->flags12C_0xE, 0, g_FieldModelAnimationIdsByActor[actorId]);
-        g_FieldCurrentModelAnimationId[pActor->pActorData->flags12C_0xE - FIELD_FIRST_GEAR_MODEL_ID] = g_FieldModelAnimationIdsByActor[actorId];
+        (&g_FieldCurrentModelAnimationId)[pActor->pActorData->flags12C_0xE - FIELD_FIRST_GEAR_MODEL_ID] = g_FieldModelAnimationIdsByActor[actorId];
     } else {
         actorId -= FIELD_GEAR_ANIMATION_ID_BASE;
         LibGearSetModelAnimation(pActor->pActorData->flags12C_0xE, 0, actorId);
-        g_FieldCurrentModelAnimationId[pActor->pActorData->flags12C_0xE - FIELD_FIRST_GEAR_MODEL_ID] = actorId;
+        (&g_FieldCurrentModelAnimationId)[pActor->pActorData->flags12C_0xE - FIELD_FIRST_GEAR_MODEL_ID] = actorId;
     }
 }
 
@@ -1010,7 +1002,6 @@ int FieldGetActorDistance2D(int actorIndexA, int actorIndexB) {
 extern u_short g_FieldMaterialAngles[];
 extern s16 D_800ADFC4[];
 extern s32 g_FieldActorModelPointerIndex;
-extern u_char g_FieldPartyMoveInProgress;
 
 // This unit writes one word at SpriteData+0x10, which include/field/actor.h
 // splits into two 16-bit texture coordinates.
@@ -1338,7 +1329,7 @@ tail:
                 pSprite->moveSpeed = 0;
             }
         }
-        animationId = g_FieldCurrentModelAnimationId[0];
+        animationId = g_FieldCurrentModelAnimationId;
     } else {
         if (pActor->rotation.vx & 0x8000) {
             animationId = pActor->defaultAnimationId;
@@ -1626,7 +1617,6 @@ void FieldNoOp(void) {
 }
 
 extern u_short g_FieldP1ButtonsReleased;
-extern s16 g_FieldTextBoxInUseMask;
 extern s32 D_800ADF64;
 extern s32 D_80285988;
 u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
@@ -2091,7 +2081,6 @@ int func_8008492C(ActorData* pActor) {
 
 
 extern s32 g_FieldWalkOverrideActive;
-extern u8 g_FieldPlayerWalkForced;
 extern u16 g_FieldButtonPollMask;
 extern void func_800379C8(char* pFormat, ...);
 extern s32 func_8008492C(ActorData* pActor);
@@ -2434,7 +2423,6 @@ void FieldPlaySoundElementPair(int arg0, int arg1, int arg2, int arg3) {
     SoundPlaySoundEffectOnPairWithLevels(arg0, slot * 2, temp, (s16)arg2);
 }
 
-extern s32 g_FieldSoundSlotId;
 
 void FieldSetSoundSlotElement(int arg0, int arg1) {
     int offset = arg1 & 7;
@@ -2809,7 +2797,6 @@ typedef struct {
 
 extern FieldUnk800AFE88 g_FieldActorSoundSlots[FIELD_SOUND_SLOT_COUNT];
 
-extern s16 g_FieldSoundMaxDistance;
 
 void FieldGetDistanceScaledValue(int arg0, int* pOut, int arg2) {
     int limit = g_FieldSoundMaxDistance;
@@ -2938,7 +2925,6 @@ void FieldClearActorSoundSlots(void) {
     }
 }
 
-extern u_short g_FieldSoundElementMask;
 
 void FieldResetActorSoundSlots(void) {
     u_short* pFlags;
@@ -3067,8 +3053,6 @@ void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
 
 
 
-extern s16 g_FieldSoundProximitySource;
-extern s32 g_PlayerActorIndex;
 
 void FieldUpdateProximitySoundSlots(void) {
     switch (g_FieldSoundProximitySource) {
@@ -3092,31 +3076,20 @@ void FieldScriptVM2Run(void) {
     (*handler)();
 }
 
-extern s16 g_FieldMotionSlotActorIds[];
 
-extern s16 g_FieldMotionSlotPathStart[];
-extern s16 D_800B22EA[];
-extern s16 D_800B22EC[];
-extern s16 g_FieldMotionSlotPathEnd[];
-extern s16 D_800B2302[];
-extern s16 D_800B2304[];
-extern s32 g_FieldMotionSlotFrameCount[];
-extern s16 g_FieldMotionSlotTargetPositions[];
-extern s16 D_800B2326[];
-extern s16 D_800B2328[];
 long FieldGetVec3Magnitude(long x, long y, long z);
 
 void FieldUpdateMotionSlotSteps(int index, VECTOR* pPosition) {
     s16* pPos = (s16*)pPosition;
-    s32 stepX = ((g_FieldMotionSlotPathStart[index * 4] - g_FieldMotionSlotPathEnd[index * 4]) << 16) / g_FieldMotionSlotFrameCount[index];
-    s32 stepY = ((D_800B22EA[index * 4] - D_800B2302[index * 4]) << 16) / g_FieldMotionSlotFrameCount[index];
-    s32 stepZ = ((D_800B22EC[index * 4] - D_800B2304[index * 4]) << 16) / g_FieldMotionSlotFrameCount[index];
+    s32 stepX = ((g_FieldMotionSlotPathStart[index].vx - g_FieldMotionSlotPathEnd[index].vx) << 16) / g_FieldMotionSlotFrameCount[index];
+    s32 stepY = ((g_FieldMotionSlotPathStart[index].vy - g_FieldMotionSlotPathEnd[index].vy) << 16) / g_FieldMotionSlotFrameCount[index];
+    s32 stepZ = ((g_FieldMotionSlotPathStart[index].vz - g_FieldMotionSlotPathEnd[index].vz) << 16) / g_FieldMotionSlotFrameCount[index];
     s32 remaining;
 
     remaining = g_FieldMotionSlotFrameCount[index] - FieldGetVec3Magnitude(
-        g_FieldMotionSlotTargetPositions[index * 4] - pPos[1],
-        D_800B2326[index * 4] - pPos[3],
-        D_800B2328[index * 4] - pPos[5]);
+        g_FieldMotionSlotTargetPositions[index].vx - pPos[1],
+        g_FieldMotionSlotTargetPositions[index].vy - pPos[3],
+        g_FieldMotionSlotTargetPositions[index].vz - pPos[5]);
 
     ((s16*)g_FieldMotionSlotFrameCount)[index - 0x6E] = (stepX * remaining) >> 16;
     ((s16*)g_FieldMotionSlotFrameCount)[index - 0x6B] = (stepY * remaining) >> 16;

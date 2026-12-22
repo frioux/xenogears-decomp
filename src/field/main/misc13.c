@@ -1,6 +1,7 @@
 #include "common.h"
 #include "field/actor.h"
 #include "field/world.h"
+#include "field/state.h"
 #include "main/game.h"
 
 // Unsized on purpose: a sized (small data) declaration changes how its address
@@ -16,7 +17,6 @@ extern void func_800A0524(int dstActorIndex, int srcActorIndex);
 extern void func_800ACFD0(s32);
 extern void func_800AD4D4(s32);
 extern void func_800AD978(s32);
-extern s32 g_FieldSceneReloadFlags;
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 
 void func_800ACE24(void) {

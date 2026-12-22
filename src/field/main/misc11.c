@@ -5,6 +5,7 @@
 #include "field/camera.h"
 #include "field/actor.h"
 #include "field/world.h"
+#include "field/state.h"
 #include "field/script_vm.h"
 #include "field/text_box.h"
 #include "field/particles.h"
@@ -55,17 +56,7 @@
 #define FIELD_INVENTORY_KIND_GEAR_PARTS 4
 
 extern s32 g_FieldCurActorIndex;
-extern s32 g_PlayerActorIndex;
 
-extern u8 g_FieldFogNearR;
-extern u8 g_FieldFogNearG;
-extern u8 g_FieldFogNearB;
-extern u8 g_FieldFogFarR;
-extern u8 g_FieldFogFarG;
-extern u8 g_FieldFogFarB;
-extern s16 g_FieldFogNearDistance;
-extern s16 g_FieldFogFarDistance;
-extern s16 g_FieldFogEnabled;
 
 void FieldUpdateActorRenderModes(void);
 
@@ -83,11 +74,7 @@ void FieldScriptVMHandlerSetFogColor(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0x11;
 }
 
-typedef struct { u8 value; } FieldScriptGlobalU8;
 
-extern FieldScriptGlobalU8 g_FieldClearColorR;
-extern FieldScriptGlobalU8 g_FieldClearColorG;
-extern FieldScriptGlobalU8 g_FieldClearColorB;
 
 void FieldScriptVMHandlerSetScrollLimits(void) {
     g_Scene.scrollLimits[0] = FieldScriptVMGetInstructionArgumentS16(1);
@@ -98,9 +85,9 @@ void FieldScriptVMHandlerSetScrollLimits(void) {
 }
 
 void FieldScriptVMHandlerSetClearColor(void) {
-    g_FieldClearColorR.value = FieldScriptVMGetArgument(1);
-    g_FieldClearColorG.value = FieldScriptVMGetArgument(3);
-    g_FieldClearColorB.value = FieldScriptVMGetArgument(5);
+    g_FieldClearColorR = FieldScriptVMGetArgument(1);
+    g_FieldClearColorG = FieldScriptVMGetArgument(3);
+    g_FieldClearColorB = FieldScriptVMGetArgument(5);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 
@@ -330,8 +317,6 @@ void FieldScriptSetRecordByte(int index, int byteIndex, u_int value) {
     }
 }
 
-extern s32 g_FieldFrameDelay;
-extern s16 g_FieldTextScaleDivisor;
 
 void FieldScriptVMHandlerSetFrameDelayAndTextScale(void) {
     int arg = FieldScriptVMGetArgument(1);
@@ -391,7 +376,6 @@ void FieldScriptVMHandlerSetDirectionFromRotation(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-extern u_int g_FieldSavedPlayerScriptFlags[];
 
 extern s32 g_FieldMapChangeGate;
 extern s32 g_FieldEntryStateGate;
@@ -447,7 +431,6 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 
 // g_PlayerActorIndex read as an array element, so that gcc does not move the
 // load above the stores through pSpriteData and pActorData
-extern s32 g_PlayerActorIndexView[] __asm__("g_PlayerActorIndex");
 
 // Walks the player towards a point (by default one in front of the script actor,
 // turned by arg0), returning -1 until it has arrived or is stuck
@@ -512,7 +495,7 @@ arrived:
     pActorData->rotation.vy = rotation;
     pSpriteData->moveSpeed = 0;
     pActorData->curAnimationId = 0;
-    FieldSetGearModelAnimationForActor(pSpriteData, 0, &g_FieldActors[g_PlayerActorIndexView[0]]);
+    FieldSetGearModelAnimationForActor(pSpriteData, 0, &g_FieldActors[g_PlayerActorIndex]);
     g_FieldScriptVMStopFlag = 1;
     pActorData->scripts[pActorData->curScriptIndex].flags_0 = 0xFFFF;
     pActorData->scripts[pActorData->curScriptIndex].flags_0x17 = 0;
@@ -571,17 +554,17 @@ void FieldScriptVMHandlerMapTransitionWithArgs(void) {
 
     arg1 = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5));
     arg3 = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5));
-    if (g_FieldSavedPlayerScriptFlags[0] == 0) {
-        g_FieldSavedPlayerScriptFlags[0] = g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags;
+    if (g_FieldSavedPlayerScriptFlags == 0) {
+        g_FieldSavedPlayerScriptFlags = g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags;
     }
     FieldPlayerSetMapTransitionFlag();
     if (func_80092894(0, 1, arg1, arg3)) {
         return;
     }
-    if (!(g_FieldSavedPlayerScriptFlags[0] & FIELD_SCRIPT_FLAG_MAP_TRANSITION)) {
+    if (!(g_FieldSavedPlayerScriptFlags & FIELD_SCRIPT_FLAG_MAP_TRANSITION)) {
         g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_MAP_TRANSITION;
     }
-    g_FieldSavedPlayerScriptFlags[0] = 0;
+    g_FieldSavedPlayerScriptFlags = 0;
 }
 
 void FieldScriptVMHandlerMapTransition(void) {
@@ -695,7 +678,6 @@ void FieldScriptVMHandlerRestoreMap(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-extern u8 g_FieldScriptSoundEffectBank;
 extern u8 g_SoundEffectBankIndex;
 extern u8 g_GameSelectedSkinIndex;
 extern u8 g_GameSelectedSkinLoadPending;
@@ -851,8 +833,6 @@ void FieldScriptVMHandlerRequestFieldState5(void) {
 // Random encounter stuff
 
 // These are likely part of a struct
-extern s8 g_FieldRandomEncounterFlag[];
-extern s8 g_FieldCompassDisabled[];
 
 extern s32 g_FieldMapChangeGate;
 extern s32 g_FieldEntryStateGate;
@@ -870,16 +850,16 @@ void FieldScriptVMSetSceneEncounterFlag(void) {
 
 void FieldScriptVMClearRandomEncounterFlags(void) {
     g_FieldControl.isRandomEncountersEnabled = 0;
-    g_FieldRandomEncounterFlag[0] = 0;
-    g_FieldCompassDisabled[0] = 0;
+    g_FieldRandomEncounterFlag = 0;
+    g_FieldCompassDisabled = 0;
     g_Scene.flags &= 0x3FFF;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMSetRandomEncounterFlags(void) {
     g_FieldControl.isRandomEncountersEnabled = -1;
-    g_FieldRandomEncounterFlag[0] = 1;
-    g_FieldCompassDisabled[0] = 1;
+    g_FieldRandomEncounterFlag = 1;
+    g_FieldCompassDisabled = 1;
     g_Scene.flags |= FIELD_SCENE_RANDOM_ENCOUNTER_FLAGS;
     if ((g_FieldMapChangeGate == 0) || (g_FieldEntryStateGate == 0)) {
         g_FieldScriptVMStopFlag = 1; // Stop script VM execution?
@@ -890,22 +870,22 @@ void FieldScriptVMSetRandomEncounterFlags(void) {
 }
 
 void FieldScriptVMClearFlag21D0(void) {
-    g_FieldRandomEncounterFlag[0] = 0x0;
+    g_FieldRandomEncounterFlag = 0x0;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMSetFlag21D0(void) {
-    g_FieldRandomEncounterFlag[0] = 0x1;
+    g_FieldRandomEncounterFlag = 0x1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptEnableCompass(void) {
-    g_FieldCompassDisabled[0] = 0x0;
+    g_FieldCompassDisabled = 0x0;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptDisableCompass(void) {
-    g_FieldCompassDisabled[0] = 0x1;
+    g_FieldCompassDisabled = 0x1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 

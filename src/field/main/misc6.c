@@ -6,6 +6,7 @@
 #include "field/script_vm.h"
 #include "field/actor.h"
 #include "field/world.h"
+#include "field/state.h"
 #include "field/text_box.h"
 #include "field/main.h"
 #include "field/camera.h"
@@ -23,11 +24,7 @@ extern int ArchiveGetDiscNumber(void);
 extern void FieldScriptMemoryWriteU16(int, int);
 extern s32 g_FieldCurActorIndex; // Current actor index
 // Unbounded array so cc1 materialises the base in a register for a read-modify-write.
-extern s32 g_FieldActorModelSlotCount[];
-extern u8 g_FieldActorModelSpriteRow[];
-extern s16 g_FieldActorModelSlotArchiveBase[];
 // Unbounded array, as g_FieldActorModelSlotCount above, so the base stays in a register
-extern s32 g_FieldSceneReloadFlags[];
 extern int g_GameSceneMapNum;
 extern void GameWaitForCdData(void);
 extern void GamePartySyncSkinData(void);
@@ -45,16 +42,11 @@ extern s32 g_FieldPlayerInputEnabled;
 extern u16 D_800ADF68[]; // Camera-relative facing angle per d-pad direction
 extern u16 D_800ADF88[];
 // The four shorts at 0x800B2340 are one object (see field/party/stats.c).
-extern u16 g_FieldTalkShorts[];
-extern s16 D_800B2342;
-extern u8 g_FieldAlternatePadAngles;
-extern u8 g_FieldPartyMoveStepRan;
 // An array (or struct) member: a store through an actor may change it, so retail stores the
 // actor flag first. misc8 declares it as an array too.
 extern s32 g_FieldSpriteUpdateIndex[];
 extern int FieldActorTestMaterialScriptMask(ActorData* pActor);
 extern void FieldUpdateRandomSkinSelection(void);
-extern s16 g_Unknown_800B2344;
 
 #define FIELD_ENCOUNTER_HOLD_FRAMES 0x20 // Frames a held confirm repeats as a press
 // Script variables holding a party member's stored map id and position: three per
@@ -327,11 +319,6 @@ void FieldScriptVMHandlerMoveActorToIndirectPosition(void) {
 
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
-
-// The count is a member of g_FieldWalkmesh (misc8 has the whole struct), so a store through an
-// actor may change it and the loop reloads it
-typedef struct { u8 unk0[0x3C]; s16 triCount; } WalkmeshCount;
-extern WalkmeshCount g_WalkmeshState __asm__("g_FieldWalkmesh");
 
 // Puts the current actor at (nX, nY) on the walkmesh and clears its motion
 void func_8009E574(s32 nX, s32 nY) {
@@ -651,8 +638,6 @@ void FieldScriptVMHandlerStartEncounter(void) {
 // free textbox, bumps the encounter hold counter, arms the message state and turns
 // the actor to the d-pad direction (relative to the camera). Called by
 // FieldScriptVMHandlerStartEncounter, which undoes the trailer's IP advance.
-// The talk repeat timer is g_FieldTalkShorts[1]: the tests read it signed through
-// D_800B2342, the decrement goes through the array so the address is formed once.
 void FieldScriptVMHandlerCheckActorInteraction(void) {
     // Retail's frame is 0x60 and stores nothing but $ra.
     u8 pad[0x48];
@@ -707,17 +692,17 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
             }
             goto buttons;
         talk:
-            if ((g_FieldP1ButtonsReleased & 0x80) && D_800B2342 == 0
+            if ((g_FieldP1ButtonsReleased & 0x80) && g_FieldState.talkRepeatTimer == 0
                 && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
                 pActor->scriptFlags.flags |= 0x800;
                 D_800ADB28 = g_FieldSpriteUpdateIndex[0];
                 pActor->curAnimationId = 0xFF;
-                D_800B2342 = g_FieldTalkShorts[0];
+                g_FieldState.talkRepeatTimer = g_FieldState.talkRepeatFrames;
             }
-            if (D_800B2342 != 0) {
-                g_FieldTalkShorts[1]--;
+            if (g_FieldState.talkRepeatTimer != 0) {
+                g_FieldState.talkRepeatTimer--;
             }
         buttons:
             if (g_FieldAlternatePadAngles == 0) {
@@ -801,7 +786,7 @@ void FieldScriptVMHandlerReloadSceneMapData(void) {
     GameWaitForCdData();
     GamePartySyncSkinData();
     GamePartySyncStreamedData();
-    g_FieldSceneReloadFlags[0] = SCRIPT_READ_U8_REL(1);
+    g_FieldSceneReloadFlags = SCRIPT_READ_U8_REL(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
@@ -1073,8 +1058,6 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
 extern s32 g_FieldPartyActorSlots[];
 extern s32 g_FieldPartyActorIndices[];
 extern u8 g_FieldCharacterSpriteIndices[];
-extern s16 g_FieldPlayerActorIndex16;
-extern s32 g_PlayerActorIndex;
 extern s32 func_8009FA54(s32 nInstructionOffset);
 
 // Load-bearing spellings: the partyId == 0 stores and the scriptFlags read-modify-write
@@ -1106,7 +1089,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             } while (0);
         }
         g_FieldPartyActorSlots[partyId] = g_FieldCurActorIndex;
-        nReloadFlags = g_FieldSceneReloadFlags[0];
+        nReloadFlags = g_FieldSceneReloadFlags;
         if (nReloadFlags != 0) {
             // Declared here, not at the top: the offset chain folds into the load if
             // these allocnos are created earlier. The separate byte offset local is what
@@ -1116,7 +1099,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             s32 nByteOffset = nReloadFlags * 4;
             pSprite = (void*)(*(s32*)((u8*)pOffsets + nByteOffset) + (s32)pSpriteData);
             func_80076AC0(g_FieldCurActorIndex, g_FieldCharacterSpriteIndices[characterId] + nReloadFlags, pSprite, 0, 0,
-                (g_FieldCharacterSpriteIndices[characterId] + g_FieldSceneReloadFlags[0]) | 0x80, 1);
+                (g_FieldCharacterSpriteIndices[characterId] + g_FieldSceneReloadFlags) | 0x80, 1);
             g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
             if (g_pGameState->gearRide[partyId] != 0) {
@@ -1193,13 +1176,9 @@ void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-// The wrapper struct is load-bearing: with a plain `extern s16` cc1 puts the actor
-// base in $a0 with an extra nop and coalesces the `addiu 3` into the sum (75.67%).
-typedef struct { s16 value; } FieldScriptGlobalS16;
-extern FieldScriptGlobalS16 g_FieldGearObjectCapacity;
 
 void FieldScriptVMHandlerSetGlobalS16(void) {
-    g_FieldGearObjectCapacity.value = FieldScriptVMGetArgument(1);
+    g_FieldGearObjectCapacity = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
@@ -1268,7 +1247,7 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
             break;
         case 1:
             LibGearFreeModel(pActor->flags12C_0xE);
-            g_FieldActorModelSlotCount[0]--;
+            g_FieldActorModelSlotCount--;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
     }
@@ -1373,16 +1352,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-// The slot counter is read four times and stored once. cc1 cse turns the third use of one
-// symbol_ref into a `lui/addiu` address in a register ('lw 0(a0)' / 'sw 0(a0)'), where retail
-// re-forms `lui %hi / lw %lo` per read and expands the store through $at, so the reads and the
-// store name the same storage through separate declarations. The dead 8-byte local keeps
-// retail's 0x30 frame (s0 at 0x28).
-extern s32 g_SlotCountWords[3] __asm__("g_FieldActorModelSlotCount");
-extern s32 g_SlotCountRead[3] __asm__("g_FieldActorModelSlotCount");
-extern s32 g_SlotCountInc[3] __asm__("g_FieldActorModelSlotCount");
 void FieldScriptVMHandlerAllocateActorModelSlot(void) {
-    u_long unusedFrame[2]; // takes 0x20: retail's frame is 0x30 with s0 at 0x28
     int arg;
     FieldActor* pFieldActor;
     FieldSpriteDataBlob* pSpriteData;
@@ -1399,10 +1369,10 @@ void FieldScriptVMHandlerAllocateActorModelSlot(void) {
     g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
     g_FieldScriptVMCurActor->flags |= 0x2000;
     g_FieldScriptVMCurActor->flags &= ~0x800;
-    g_FieldActorModelSlotArchiveBase[g_FieldActorModelSlotCount[0]] = arg;
-    g_FieldActorModelSpriteRow[g_FieldActorModelSlotCount[0]] = 0;
-    g_FieldScriptVMCurActor->flags12C_0xE = g_SlotCountWords[0] & 7;
-    g_SlotCountInc[0] = g_SlotCountRead[0] + 1;
+    g_FieldActorModelSlotArchiveBase[g_FieldActorModelSlotCount] = arg;
+    g_FieldActorModelSpriteRow[g_FieldActorModelSlotCount] = 0;
+    g_FieldScriptVMCurActor->flags12C_0xE = g_FieldActorModelSlotCount & 7;
+    g_FieldActorModelSlotCount++;
 }
 
 void FieldScriptVMHandlerSetActorModelFromSpriteIndexWithFlags(void) {
