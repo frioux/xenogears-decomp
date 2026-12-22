@@ -67,6 +67,11 @@ segments:
       - [0x6F0, .rodata, main/misc6_b]
       - [0x7F4, .rodata, main/misc7]
       - [0x98C, .rodata, main/misc8]
+      # func_80083A00's two tables are 0x14 and 0x18 bytes past misc8's first one;
+      # cc1 aligns each table to 8, so they need an object of their own.
+      - [0x9A0, .rodata, main/misc8_c]
+      # The zero word after jtbl_800704A8, which no `switch` emits.
+      - [0x9D4, rodata]
       - [0x9D8, .rodata, main/misc8_b]
       - [0x9EC, rodata]
       # Round 612: misc10's only table (func_8008A2C8's jtbl_800704E0) is 13 case
@@ -96,6 +101,7 @@ segments:
       - [0x10880, c, main/misc6_b]
       - [0x10E10, c, main/misc7]
       - [0x13474, c, main/misc8]
+      - [0x13E1C, c, main/misc8_c]
       - [0x14578, c, main/misc8_b]
       - [0x16468, c, main/misc9]
       - [0x19050, c, main/misc10]
