@@ -2263,13 +2263,6 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
     return 0;
 }
 
-// 97.92%, 1092 bytes = retail. Frame 0x80 vs our 0x78 (the unused reload slot of func_8007C694, see
-// its note); beyond that retail stores 0x7FFFFFFF through v0 where we use v1, and two delay slots
-// differ.
-// Tried for the store: chained assignment, reusing a local for the constant, no early returns.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
-#else
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
@@ -2286,11 +2279,11 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     s32 nStep;
     s32 i;
 
-    nTri = pActor->walkmeshTriIds[nSetIndex];
     pTri = g_FieldWalkmesh.pTriangles[nSetIndex];
     pVerts = g_FieldWalkmesh.pVertices[nSetIndex];
+    nTri = pActor->walkmeshTriIds[nSetIndex];
     if (nTri == -1) {
-        goto returnMinusOne;
+        return -1;
     }
 
     nRef = (((pActor->position.vx + pActor->moveModified.vx) >> 16) << 16) + ((pActor->position.vz + pActor->moveModified.vz) >> 16);
@@ -2361,40 +2354,35 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
             return -1;
         }
     }
-    if (i == 0x20) {
-        return -1;
-    }
-
-    FieldGetTrianglePlaneHeight(&pVerts[pTri[nTri].v0], &pVerts[pTri[nTri].v1], &pVerts[pTri[nTri].v2], &out, pNormal);
-    *pTriIndex = nTri;
-    nStep = pTri[nTri].stepHeight * 4;
-    if (nStep < 0) {
-        nStep = 0;
-    }
-    if (pActor->walkmeshId != nSetIndex) {
-        if ((g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & 0x800000 & nFlagMask) != 0) {
+    if (i != 0x20) {
+        FieldGetTrianglePlaneHeight(&pVerts[pTri[nTri].v0], &pVerts[pTri[nTri].v1], &pVerts[pTri[nTri].v2], &out, pNormal);
+        *pTriIndex = nTri;
+        nStep = pTri[nTri].stepHeight * 4;
+        if (nStep < 0) {
+            nStep = 0;
+        }
+        if (pActor->walkmeshId != nSetIndex) {
+            if (g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & 0x800000 & nFlagMask) {
+                *pY = 0x7FFFFFFF;
+                *pYMax = 0x7FFFFFFF;
+            } else {
+                *pY = out.vy;
+                FieldSetRangeByDelta(pY, pYMax, nStep);
+            }
+        } else if (g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & 0x800000 & nFlagMask) {
             *pY = 0x7FFFFFFF;
             *pYMax = 0x7FFFFFFF;
-            return 0;
+        } else if (pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0) {
+            *pY = out.vy;
+            FieldSetRangeByDelta(pY, pYMax, nStep);
+        } else {
+            *pY = (s16)pActor->curYPos;
+            FieldSetRangeByDelta(pY, pYMax, nStep);
         }
-        *pY = out.vy;
-        FieldSetRangeByDelta(pY, pYMax, nStep);
-    } else if ((g_FieldWalkmesh.pMaterialFlags[pTri[nTri].material] & 0x800000 & nFlagMask) != 0) {
-        *pY = 0x7FFFFFFF;
-        *pYMax = 0x7FFFFFFF;
         return 0;
-    } else if (pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0) {
-        *pY = out.vy;
-        FieldSetRangeByDelta(pY, pYMax, nStep);
-    } else {
-        *pY = (s16)pActor->curYPos;
-        FieldSetRangeByDelta(pY, pYMax, nStep);
     }
-    return 0;
-returnMinusOne:
     return -1;
 }
-#endif
 
 
 
