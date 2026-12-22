@@ -5,14 +5,8 @@ battle/main/misc13	BattleAdvanceCommandStep	volatile-cast	2
 battle/main/misc13	BattleAllocCharSlot	empty-do-while	1
 battle/main/misc13	BattleReleaseCharSlot	single-stmt-do-while	1
 battle/main/misc15	BattleQueueOneActorCommand	single-stmt-do-while,volatile-cast	2
-battle/main/misc16	BattleBuildTileRow0Prims	volatile-cast	32
-battle/main/misc16	BattleBuildTileRow1Prims	volatile-cast	32
-battle/main/misc16	BattleBuildTileRow2Prims	volatile-cast	32
-battle/main/misc16	BattleBuildTileRow3Prims	volatile-cast	32
 battle/main/misc16_r2	BattleStepAnimatedCursorPrim	volatile-cast	1
-battle/main/misc17	BattleDrawSpriteColumnBorder	volatile-cast	16
 battle/main/misc18	BattleRollHitResult	volatile-cast	1
-battle/main/misc2	BattleBuildSlotGaugePrims	volatile-cast	35
 battle/main/misc22	BattleSetupPositionTween	volatile-cast	3
 battle/main/misc32	BattleStepEffectColorFadeFromBase	volatile-cast	2
 battle/main/misc32	BattleStepEffectPosition	single-stmt-do-while	1
