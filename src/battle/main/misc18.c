@@ -1109,113 +1109,33 @@ void BattleClearAllSlotStates(void) {
         g_BattleCurWorkBlock->slotAmounts[i] = 0;
     }
 }
-// PARKED 99.56% (round 448), retail's exact 3024 bytes / 752 instructions, every branch offset
-// matching, 76 differing lines left in THREE allocation mirrors:
-// (a) the characterId == 4 arms load g_BattleActingSlot into $a2 where retail has $a0, so the
-//     workblock pseudo takes $a0 (retail $v1) and its sum is index-first (addu a0,a0,a1) where
-//     retail has addu v1,v1,a1;
-// (b) the two doubling loops (0x106B / 0x223B) keep the base in $v0 and the index sum in $v1,
-//     retail the other way round (same instruction, lui/lw v0 vs lui/lw v1);
-// (c) the two halving loops mirror the index through $v1/$v0 and carry their trailing
-//     andi v1,a0,0xff across the backedge where retail carries andi v0,a0,0xff.
-// ROUND 448 WINS, keep them (permuter-found, both are the DROP-INTERMEDIATE-POINTER shape):
-//   99.51 -> 99.52  pDst = (u8*)(pWorkBlock = g_BattleCurWorkBlock) + i * 8 in the characterId
-//                   != 4 arm - the embedded temp on THIS arm only (the == 4 arm must stay plain)
-//   99.52 -> 99.56  delete `pDst = (u8*)g_BattleCurWorkBlock;` and write the four stores at
-//                   0x3F4/0x3F5/0x800/0x801 straight off ((u8*)g_BattleCurWorkBlock + (snapOffset
-//                   = i * K)); pDst then only feeds the two arms. 86 -> 76 differing lines.
-//   Round 448 permuter: run 1 (906 it, base 370 -> 365, found the pWorkBlock temp), run 2 (1049
-//   it, 365 -> 330, found the pDst drop), run 3 (1021 it, base 330 best 330 = PARKED HERE).
-// THIS ROUND'S WINS, keep them: the EMBEDDED-ASSIGNMENT temp (an assignment written inside the
-// address, lever b-embedded-assignment-temp-for-addu-order) closed 15 of the 59 differing lines
-// and is the only spelling that ever moved this function off 98.83:
-//   98.83 -> 99.41  ((u16*)((u8*)g_BattleCurWorkBlock + (gearRowOffset = i * 0x690)))[0x140A]
-//                   (the 0x2814 store: cc1 now loads the base before the /9 reciprocal)
-//   99.41 -> 99.49  the same temp on the six snapshot byte stores at 0x1029..0x102E
-//   99.49 -> 99.51  the same temp on the u32/u16 pair at 0x3F4/0x800
-//   each edit is one site and the temp must sit INSIDE the address; assigning it in its own
-//   statement hoists the base load instead. The temp is s32 snapOffset / gearRowOffset.
-// MEASURED (earlier rounds, do not redo; all worse than 99.51):
-// - double negation on the six byte stores, (u8*)base - -(i * 8): 98.23, cc1 commoned the
-//   negated index into one `negu` and printed `subu`, where retail has addu (+1 instruction).
-// - a typed BattleRow view of the row tables, [i * 38 + j].unk12[1]: 96.85; the same cast but
-//   keeping i * 0x5F0 and folding +0x1058 into the displacement: 97.76. The typed member write
-//   costs the base register retail has, so keep the flat byte subscript.
-// - the embedded temp inside the arms' pDst (pDst = (u8*)base + (snapOffset = i * 8)):
-//   98.82 and 750 instructions - it breaks the per-arm sll duplication that the byte count needs.
-// - index-first source for the six stores, *(u8 *)(i * 8 + (mem_addr)g_BattleCurWorkBlock + K):
-//   byte-identical to the base-first subscript (99.41 at the time), so the order is the
-//   legitimiser, not the C (lever a-addu-index-first-is-the-legitimiser).
-// - PRESET CONFIRMED CLOSED: try_flags.sh on this body gives 2.7.2-cdk 91.23 and plain 2.7.2
-//   93.92 against 98.83 under the unit's XenoBattle260, so the unit preset is right.
-// Earlier rounds' measurements (still valid): the 3-statement in-place form (pDst = base;
-// pDst += i * 8; pDst[k]) gives base-first for ONE site (98.64) but drops to 98.43 across all
-// six; the 2-statement pointer local for those six is 98.39; the shared-pDst variant loses three
-// instructions (96.04); the in-place pointer inside a row loop moves the hoisted i*0x5F0 from a1
-// to a2 (98.43). Eight permuter runs total on this body, 878 iterations the largest before
-// round 448's (see above); the residual left is THREE local-alloc mirror pairs of the class
-// tools/rounds/levers.md calls unreachable-by-spelling (a-global-allocno-priority-is,
-// a-lreg-dump-gives-the): same instructions, registers exchanged. No -dl dump has been taken
-// on THIS body yet - that is the cheapest next probe, not another spelling.
-// Source facts, do not re-derive: the four growth statements divide by 20 (retail 0x66666667
-// >> 3), not 10; the two row tables are 0x26 and 0x2A rows of 0x28 bytes at +0x1058 and +0x2228
-// with the flag byte at row +0x13 and must be indexed FLAT or gcc re-forms the base; the gates
-// are accessoryEffectFlags4 & 0x2000 (double every row) and accessoryEffectFlags5 & 0x4000
-// (halve); the g_GameState tail (0x1930 u16, 0x89A, 0x834, and g_BattleOptionFlags + 9 ==
-// g_GameState + 0x2355) must be reached through g_GameState itself, one base and four
-// displacements.
-// ROUND 461: the -dl DUMP IS TAKEN, and it says the three mirrors are LOCAL-ALLOC hand-outs, so the
-// -dg allocno-quotient levers do not apply: every mirrored value is a BLOCK-LOCAL qty ("in block N").
-// Recipe: copy build/src/battle/main/misc18.c.i to a scratch dir and run the unit's own cc1 with this
-// unit's cc_flags plus -O2 -G8 -da -dl -dg; .lreg/.rtl land next to the input (one container run).
-// The 0x106B halving loop is basic block 32; its -dl lines are
-//   base load (g_BattleCurWorkBlock)   6 times across 6 insns
-//   j * 0x28 chain                     6 times across 3 insns
-//   j * 0x28 + i * 0x5F0               6 times across 2 insns
-//   j & 0xff                           9 times across 3 insns
-//   address + 0x106B                   9 times across 5 insns
-// local-alloc sorts by n_deaths/n_refs then live_length, so the base - the only 6-ref qty that lives
-// 6 insns - is processed ahead of the andi's 9-ref qty and takes the first free caller register:
-// that is THIS body's arrangement (base $v0, chain $v1). Retail's mirror needs the base on the other
-// side of the andi's rank, and both counts are pinned by retail's own eleven instructions there, so
-// the pair is not a spelling away. A 4th permuter run on this body agrees: PERMUTER_NONE, 928
-// iterations, base=330 best=330. Parked on these numbers instead of a 5th run.
-// ROUND 546 RE-VERIFIED the parked body under the unit's own XenoBattle260 preset: 99.56%, retail's
-// exact 3024 bytes / 752 instructions, 76 differing lines, and the diff is still exactly the three
-// mirrors (a)/(b)/(c) below - nothing else has drifted. One more 4-minute permuter run (-j 2) on this
-// body: PERMUTER_NONE, 986 iterations, base=330 best=330. With 5+ runs on this body and the -dl dump
-// above showing every mirrored value is a block-local local-alloc hand-out, the rank pair is closed;
-// do not spend another spelling here - the open work in this unit is elsewhere.
-// PARKED 99.56% (re-measured round 549): 3024 bytes / 752 instructions on BOTH sides, so all 76
-// residual lines are register names at identical instruction positions - three local-alloc hand-out ties:
-// (a) the characterId == 4 arm's two arms pick $a0/$a2 for the g_BattleActingSlot region copy and $v1/$a0
-//     for the workblock one;
-// (b) the doubling loops (0x106B / 0x223B) hold the base in $v0 and the row offset in $v1, retail the
-//     other way round;
-// (c) the halving loops carry j & 0xff in $v0 across the backedge where retail carries it in $v1.
-// Round 549: a 9th permuter run on this exact body (--minutes 3 -j 2, 629 iterations) is PERMUTER_NONE,
-// base=330 best=330, i.e. the same verdict as the 8 runs recorded below.
-// NEW OBSERVATION (round 549): retail RELOADS g_BattleActingSlot (lui %hi + lw) dozens of times through the
-// loop body instead of holding one long-lived copy, and this body reloads it at exactly the same
-// positions, so (a) is NOT one CSE'd pointer handed to the wrong register - it is a short-lived
-// per-region copy contending with its neighbours in a tiny block, like (b) and (c). That is why every
-// long-lived-value spelling (pointer locals, pgmname declaration orders) measured below moves nothing.
-// Source facts, do not re-derive: the four growth statements divide by 20 (retail 0x66666667 >> 3); the
-// two row tables are 0x26 and 0x2A rows of 0x28 bytes at +0x1058 and +0x2228 with the flag byte at
-// row +0x13 and must be indexed FLAT; the gates are accessoryEffectFlags4 & 0x2000 (double every row)
-// and accessoryEffectFlags5 & 0x4000 (halve); the g_GameState tail (0x1930 u16, 0x89A, 0x834, and
-// g_BattleOptionFlags + 9 == g_GameState + 0x2355) is reached through g_GameState itself, one base and
-// four displacements.
-// KEEP (measured wins): the embedded-assignment temps (snapOffset / gearRowOffset written INSIDE the
-// address) on the 0x1029..0x102E / 0x3F4 / 0x800 snapshot stores and on the 0x2814 gear-row store, and
-// pDst = (u8*)(pWorkBlock = g_BattleCurWorkBlock) + i * 8 in the characterId != 4 arm only (98.83 ->
-// 99.56 together).
-// CLOSED: -dl dump (round 461) shows the (b)/(c) pair is a local-alloc hand-out order whose ref/live
-// counts retail's own eleven instructions pin, and 9 permuter runs agree (PERMUTER_NONE every time).
-// Do not spend another spelling here.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80097D5C);
-#else
+// The work block seen as the per-actor snapshot of the stats before equipment is
+// added, and the two row tables behind it.
+typedef struct {
+    u8 attack;
+    u8 evade;
+    u8 defense;
+    u8 hit;
+    u8 ether;
+    u8 etherDefense;
+    u8 agility;
+    u8 pad7;
+} BattleStatSnapshot;
+
+typedef struct {
+    u8 pad0[0xFD0];
+    struct { u32 unk3C; u32 unk40; } words[3];
+    u8 padFE8[0x1000 - 0xFE8];
+    struct { u16 hp; u16 mp; } maxPoints[3];
+    u8 pad100C[0x1028 - 0x100C];
+    BattleStatSnapshot stats[3];
+    u8 pad1040[0x1058 - 0x1040];
+    BattleRow rows[3][38];
+    BattleRow gearRows[3][42];
+} BattleSnapshotView;
+
+#define WORK ((BattleSnapshotView *)g_BattleCurWorkBlock)
+
 void func_80097D5C(void) {
     BattleTableEntry *pSlot;
     u8 i;
@@ -1224,10 +1144,6 @@ void func_80097D5C(void) {
     u16 effectFlags;
     u8 *pSlotBytes;
     u8 *pStats;
-    u8 *pDst;
-    BattleWorkBlock *pWorkBlock;
-    s32 gearRowOffset;
-    s32 snapOffset;
 
     for (i = 0; i < 3; i++) {
         if (g_BattleActorCharIds[i] == BATTLE_SLOT_CHARACTER_NONE) {
@@ -1245,24 +1161,22 @@ void func_80097D5C(void) {
             g_BattleActingSlot->characterId = 10;
         }
         if (g_BattleActingSlot->characterId == 4) {
-            pDst = (u8 *)g_BattleCurWorkBlock + i * 8;
-            pDst[0x1028] = g_BattleActingSlot->weaponSlot0Attack + g_BattleActingSlot->weaponSlots[2].attack;
+            WORK->stats[i].attack = g_BattleActingSlot->weaponSlot0Attack + g_BattleActingSlot->weaponSlots[2].attack;
         } else {
-            pDst = (u8 *)(pWorkBlock = g_BattleCurWorkBlock) + i * 8;
-            pDst[0x1028] = g_BattleActingSlot->attack + g_BattleActingSlot->weaponSlot0Attack;
+            WORK->stats[i].attack = g_BattleActingSlot->attack + g_BattleActingSlot->weaponSlot0Attack;
         }
-        ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x1029] = g_BattleActingSlot->evade;
-        ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x102A] = g_BattleActingSlot->defense + g_BattleActingSlot->defenseFromAccessories;
-        ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x102B] = g_BattleActingSlot->hit;
-        ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x102C] = g_BattleActingSlot->ether;
-        ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x102D] = g_BattleActingSlot->etherDefense;
-        ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x102E] = g_BattleActingSlot->agility;
-        ((u32 *)((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8)))[0x3F4] = g_BattleActingSlot->unk3C;
-        ((u32 *)((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8)))[0x3F5] = g_BattleActingSlot->unk40;
-        ((u16 *)((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 4)))[0x800] = g_BattleActingSlot->maxHp;
+        WORK->stats[i].evade = g_BattleActingSlot->evade;
+        WORK->stats[i].defense = g_BattleActingSlot->defense + g_BattleActingSlot->defenseFromAccessories;
+        WORK->stats[i].hit = g_BattleActingSlot->hit;
+        WORK->stats[i].ether = g_BattleActingSlot->ether;
+        WORK->stats[i].etherDefense = g_BattleActingSlot->etherDefense;
+        WORK->stats[i].agility = g_BattleActingSlot->agility;
+        WORK->words[i].unk3C = g_BattleActingSlot->unk3C;
+        WORK->words[i].unk40 = g_BattleActingSlot->unk40;
+        WORK->maxPoints[i].hp = g_BattleActingSlot->maxHp;
         pSlot = g_BattleActingSlot;
         effectFlags = 0;
-        ((u16 *)((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 4)))[0x801] = g_BattleActingSlot->maxMp;
+        WORK->maxPoints[i].mp = g_BattleActingSlot->maxMp;
         g_BattleActingSlot->attack += g_BattleActingSlot->attackFromEquipment;
         pSlot->blockFlags = 0;
         g_BattleActingSlot->defense += g_BattleActingSlot->defenseFromEquipment;
@@ -1309,10 +1223,10 @@ void func_80097D5C(void) {
         if (g_BattleTargetSlotState->unk4F != 0 && g_BattleActingSlot->gearId != 0x12) {
             // The offset is formed by an assignment inside the address: cc1 then loads the
             // base before it materialises the /9 reciprocal, which is retail's order.
-            ((u16 *)((u8 *)g_BattleCurWorkBlock + (gearRowOffset = i * BATTLE_GEAR_ROW_STRIDE)))[0x140A] =
+            WORK->gearRows[i][37].commandPointCost =
                 g_BattleTargetSlotState->maxHp / 10 * g_BattleTargetSlotState->unk4F * 2 / 9;
-            ((u16 *)((u8 *)g_BattleCurWorkBlock + i * 0x690))[0x140A] /= 10;
-            ((u16 *)((u8 *)g_BattleCurWorkBlock + i * 0x690))[0x140A] *= 10;
+            WORK->gearRows[i][37].commandPointCost /= 10;
+            WORK->gearRows[i][37].commandPointCost *= 10;
         }
         pFlags[1] = 0;
         if (g_GameState.conditionRows[g_BattleActingSlot->characterId].gearCommandMask & 0x1C00) {
@@ -1330,20 +1244,20 @@ void func_80097D5C(void) {
         g_BattleTargetSlotState->unk3E += g_BattleTargetSlotState->statBonuses[6];
         if (g_BattleActingSlot->accessoryEffectFlags4 & BATTLE_GEAR_EFFECT_FLAG) {
             for (j = 0; j < 0x26; j++) {
-                ((u8 *)g_BattleCurWorkBlock)[i * 0x5F0 + j * 0x28 + 0x106B] <<= 1;
+                WORK->rows[i][j].budgetCost <<= 1;
             }
             for (j = 0; j < 0x2A; j++) {
-                ((u8 *)g_BattleCurWorkBlock)[i * 0x690 + j * 0x28 + 0x223B] <<= 1;
+                WORK->gearRows[i][j].budgetCost <<= 1;
             }
         }
         if (g_BattleActingSlot->accessoryEffectFlags5 & 0x4000) {
             for (j = 0; j < 0x26; j++) {
-                ((u8 *)g_BattleCurWorkBlock)[i * 0x5F0 + j * 0x28 + 0x106B] =
-                    (((u8 *)g_BattleCurWorkBlock)[i * 0x5F0 + j * 0x28 + 0x106B] + 1) >> 1;
+                WORK->rows[i][j].budgetCost =
+                    (WORK->rows[i][j].budgetCost + 1) >> 1;
             }
             for (j = 0; j < 0x2A; j++) {
-                ((u8 *)g_BattleCurWorkBlock)[i * 0x690 + j * 0x28 + 0x223B] =
-                    (((u8 *)g_BattleCurWorkBlock)[i * 0x690 + j * 0x28 + 0x223B] + 1) >> 1;
+                WORK->gearRows[i][j].budgetCost =
+                    (WORK->gearRows[i][j].budgetCost + 1) >> 1;
             }
         }
         if (*(u8 *)&g_BattleActingSlot->commandPoints >= 50) {
@@ -1392,7 +1306,6 @@ void func_80097D5C(void) {
         g_BattleCurWorkBlock->gearAmounts[i] = 0;
     }
 }
-#endif
 
 
 void BattleResetSlotConditionCounters(void) {
