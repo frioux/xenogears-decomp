@@ -400,201 +400,70 @@ extern s32 Vsync(s32 mode);
 extern void BattleReleaseFinishedSoundSlots(void);
 extern void BattleCompactOrderingTable(s32 limit);
 extern void BattleCaptureTimerCount(void);
-extern int g_SpuChannelMaskReload __asm__("g_SpuChannelMask");
+extern volatile int g_SpuChannelMask; // counted up by the vblank callback
 
-/* Best attempt: objdiff 96.84% at 812 bytes against retail's 816 (203 vs 204 insns),
-   with the frame of 0x40, the 0x14-byte DISPENV copy to sp+0x10 as five lwl/lwr +
-   swl/swr pairs, the draw-buffer toggle, every call in order and the divu/mflo rate.
-   Round 397 took this from 91.13% to 96.84% with ONE source change: the byte-index
-   round-trip needs its own QImode local -
-       u8 drawIndex = (drawFlags + 1) & 1;
-       g_BattleDrawBufferIndex = drawIndex;
-       ... pSlot = &pBuf[drawIndex];
-   Spelling it as g_BattleDrawBufferIndex = (drawFlags + 1) & 1; and indexing with
-   the global instead lets cc1 substitute the SImode value it already holds, which
-   drops retail's andi 0xFF and moves the sb after the g_BattleDisplaySlot store
-   (91.13%). The u8 local keeps the value QImode, so the sb sits in retail's place
-   and the index use zero-extends, giving retail's andi a0,a0,0xFF.
-   What is left, in order of cost:
-   - retail's preheader has a DEAD lw of g_SpuChannelMask (lui v0 + lw v0, 8 bytes,
-     never read: the loop's first sll overwrites $v0). Initialising prevMask there
-     makes the load live in a callee-saved register instead; making either read of
-     g_SpuChannelMask plain or volatile in every combination measured here does not
-     produce the dead pair, so the loop pass does not hoist it. prevMask is read
-     before it is written on the first iteration (subu v1,v1,s3), so the retail
-     source read an uninitialised variable and the dead load is not its initialiser.
-   - prevMask and pWork hold retail's two registers SWAPPED (retail $s2 = work,
-     $s3 = prevMask; here $s3/$s2). Declaring prevMask before pWork and the reverse
-     changes nothing: it is a global-alloc priority tie.
-   - retail re-forms the g_BattleDrawBuffers base into $v1 between the two address
-     computations, ours sits at the loop top in $a2. Dropping the pBuf local and
-     indexing g_BattleDrawBuffers directly measures 93.68% at 820 bytes (one
-     instruction OVER retail), so the pBuf local stays, and its live use at the end
-     of the loop (PutDispEnv(pBuf = &disp)) is the one unrealistic line in the body:
-     it is what keeps the base out of a callee-saved register instead of costing a
-     fifth saved register (88.17%).
-   A 4-minute permuter run from the 91.13% body found only that embedded assignment. */
-
-/* ROUND 420 re-measure: 96.84% at 812 bytes / 203 insns against retail's 816 / 204,
-   47 differing lines. Tried the three spellings of the prevMask read that the note
-   above left unquantified, on this exact body:
-   - prevMask = g_SpuChannelMask (plain): 96.94% at 800 / 200 - cse MERGES it with
-     the divu's read, so the loop loses both of retail's loads and gains a
-     move in the beqz delay slot.
-   - prevMask = *(u32 *)&g_SpuChannelMask (non-volatile pointer cast): same 800 /
-     200. A standalone cc1_probe keeps TWO loads for this spelling (the pointer
-     access sets MEM_IN_STRUCT_P, so cse cannot merge them), but inside this loop
-     cc1 merges them anyway, so it is not a route to retail's two direct-form
-     loads here.
-   - prevMask = *(volatile s32 *)&g_SpuChannelMask (parked): 812 / 203, the only
-     spelling that keeps both loads, but a volatile MEM makes cc1 put the address
-     in a register (lui a1 / addiu a1,a1,0 / lw s2,0(a1)) where retail has the
-     direct lui s3 / lw s3,%lo(s3) form. Retail's two unmerged loads in one
-     basic block therefore came from a MEM-flag difference (a struct/array access
-     of the mask) that this unit has no declaration for.
-   The other two residuals are unchanged and independent: pWork/prevMask hold
-   retail's two callee-saved registers swapped, and ours hoists the
-   g_BattleDrawBuffers base into $a2 at the loop top where retail re-forms it into
-   $v1 between the two address computations. Three independent allocation
-   coincidences plus a compiler artifact (retail's dead preheader lw of
-   g_SpuChannelMask) - not reachable from source, so the stub stays. */
-// ROUND 434 re-measure: unchanged at 96.84% / 812 bytes / 203 insns against retail's
-// 816 / 204, 47 differing lines. Two more measured negatives on retail's TWO unmerged
-// reads of g_SpuChannelMask in one basic block, both with cc1_probe.sh on this unit's
-// flags:
-// - an AGGREGATE read of the same symbol does NOT block cse: g_Sym[0] with the symbol
-//   declared as an array, and a struct member at offset 0, both merge to ONE load, so
-//   "the unit has no aggregate declaration for the mask" is not the missing piece.
-// - declaring the symbol itself volatile does keep both loads but emits the maspsx macro
-//   form "lw rd,g_Sym" inside #.set volatile (maspsx expands it through $at), not
-//   retail's -G0 split form "lui rd,%hi / lw rd,%lo(rd)".
-// The instruction count cannot be reconciled either: the parked body is one short, and
-// retail's dead preheader load (lui v0 / lw v0) plus a volatile read costing
-// lui+addiu+lw lands one OVER; every measured combination is 203 or 205, never 204.
-// ROUND 435 re-measure: unchanged at 96.84% / 812 bytes / 203 insns against retail's 816 / 204.
-// One new measured shape of the same wall: holding the mask in a SOURCE POINTER
-// (pMask = &g_SpuChannelMask before the loop, *pMask at both loop uses) does reach retail's
-// 204 insns, but the address then has to live across the calls, so it costs a FIFTH
-// callee-saved register (s4 save/restore) and 93.98% / 812 bytes / 65 differing lines. Any
-// spelling that keeps both loop loads alive needs a register retail does not spend, which is
-// why the direct -G0 lui+lw form is the only one that fits and cse then merges the two reads.
-// ROUND 610 re-measure: unchanged at 96.84% / 812 bytes / 203 insns against retail's 816 / 204.
-// New measured negatives this round, both complete compiles of this exact body:
-// - gcc-2.7.2-cdk-psx -G0 scores 47.91 (the unit is not a cdk unit) and gcc-2.6.0-psx -G0 scores
-//   96.84, identical to the unit flags, so the store/load residual is not a preset question.
-// ROUND 641 re-measure: 96.84% -> 98.14% / 808 bytes / 202 insns against retail's 816 / 204,
-// 52 differing lines. The one new lever (measured, and written up in tools/rounds/levers.md):
-// the prevMask reload is spelled through a SECOND SCALAR DECLARATION AT THE SAME ADDRESS with an
-// `__asm__` label (g_SpuChannelMaskReload), which keeps BOTH of retail's reads of
-// g_SpuChannelMask unmerged by cse AND in gcc's own direct -G0 form. The old parked spelling,
-// *(volatile s32 *)&g_SpuChannelMask, cost a third instruction for the address
-// (lui a1 / addiu a1,0 / lw s2,0(a1)) where retail has the two-instruction lui s3 / lw s3,%lo(s3);
-// the alias is a distinct gcc object with a single-instruction symbolic MEM, so its load prints as
-// maspsx's `lw s2,sym` macro and expands to retail's lui/lw pair, reloc name unchanged.
-// The 2 remaining instructions of the size gap are retail's DEAD preheader load (lui v0 / lw v0 of
-// g_SpuChannelMask at 0x80088EDC, result never read: the loop's first sll overwrites $v0, and s3 is
-// read by the first iteration's subu before its own reload, so retail's source read an
-// uninitialised local). cc1 deletes a dead read - probed with cc1_probe.sh on this unit's own flags,
-// `deadMask = g_SpuChannelMask; f();` emits no load at all, and the
-// a-dead-field-read-round-tripped-through-a-parameter lever says a dead load only survives when a
-// store keeps it (there is no store here) - so retail's 204 bytes are not reachable and the stub stays.
-// Residuals left, all register ties: pWork/prevMask hold retail's two callee-saved registers swapped
-// ($s2/$s3), the divu's 60-constant and the g_BattleDebugFlags test mirror retail's ($v0 vs $a0),
-// and ours hoists the g_BattleDrawBuffers base into $a2 at the loop top where retail re-forms it
-// into $v1 between the two address computations.
-// ROUND 661 redo (park lane): re-measured the round-641 body as 98.14% / 808 bytes / 202 insns against retail's 816 / 204, 52 differing lines - unchanged. One new measurement, and it closes the base-position residual: dropping the pBuf local and indexing g_BattleDrawBuffers at both sites (the round-457 two-array-site form of the count-gated hoist lever) DOES hit retail's exact 816 bytes / 204 insns, but at 94.98%, because loop.c still hoists the base - now into $s3, which pushes pWork to a fifth save ($s4 save/restore pair): the two instructions that replaced retail's dead preheader load. So the hoist is not declined at two sites in this loop and retail's in-body lui/addiu into $v1 cannot be spelled; keep the pBuf local. Remaining residuals are the three named register ties (retail's dead preheader lw, pWork/prevMask $s2/$s3 swapped, the divu's 60-constant and g_BattleDebugFlags test mirroring retail's $v0 into $a0).
-// ROUND 693 re-measure (park lane): unchanged at 98.14% / 808 bytes / 202 insns against retail's 816 / 204.
-// One new measurement on the dead preheader load, the 8 bytes that keep this body from linking: SEEDING
-// prevMask in the preheader (`prevMask = g_SpuChannelMask;` after BattleCreateWorkBlock) DOES reach retail's
-// exact 816 bytes / 204 insns, but at 97.52% (a 34-line diff instead of 52), because the seed load goes into
-// prevMask's own callee-saved register ($s2 here) and is LIVE, so retail's dead `lui v0 / lw v0` is still
-// not produced and the pWork/prevMask $s2/$s3 tie and the 60/flags $a0/$v0 tie both stay swapped. It also
-// removes the uninitialised read the parked body relies on, so it is the more honest body but the worse one;
-// kept the 98.14% body. Confirms round 641's conclusion from a second direction: the only way to the 8 bytes
-// is a dead read of g_SpuChannelMask that cc1 will not delete, and every such spelling (volatile alias,
-// pointer local, seed) either costs a third instruction for the address or forces a live callee-saved value.
-// Also screened this round on the round-693 body: gcc-2.6.0-psx -O2 -G0 scores 98.14, identical to the unit's
-// own flags, so this function is not a preset-split candidate (round 610 measured the same identity on the
-// older 96.84% body, and cdk -G0 was already 47.91). The 8 bytes are a source wall, not a compiler one.
-// ROUND 742 re-measure (park lane): unchanged at 98.14% / 808 bytes / 202 insns against retail's 816 / 204.
-// Two new spellings of the seed closed, both re-measured on this exact body:
-// - the preheader seed written through the `__asm__` alias (`prevMask = g_SpuChannelMaskReload;` after
-//   BattleCreateWorkBlock) is BYTE-IDENTICAL to round 693's plain seed: 97.52% / 816 / 204, 34 rows. The
-//   alias only keeps the two IN-LOOP reads unmerged; as a preheader initialiser it is still one live
-//   callee-saved value, so retail's dead $v0 pair does not appear and the honest 816-byte body stays
-//   the worse score. (That 816-byte body is also the one that carries retail's exact size; its 34 rows are
-//   the same three ties, with the mask load and the 60 constant landing in $a0/$v1 against retail's
-//   $v1/$a0 and no fifth register, so a tie fix there would still need the seed dropped to be retail's.)
-// - swapping which of the two loop reads uses the alias (`60 / (g_SpuChannelMaskReload - prevMask)` with
-//   `prevMask = g_SpuChannelMask;`) is 98.14% / 808 / 202 with the identical 52 rows - the alias' only job
-//   is to be a different gcc object, and either side can carry it.
-// best 98.14% / 808 bytes / 202 insns vs retail's 816 / 204: retail's dead preheader lw of g_SpuChannelMask + three allocator ties; see the note above.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088E90);
-#else
+// The overlay's main loop: swap the draw buffers, run the work's update, print the debug counters
+// and present. g_SpuChannelMask is the tick that ControllerUpdate counts up on every vblank.
 void func_80088E90(void) {
     DISPENV disp;
-    BattleEntry* pBuf;
-    BattleEntry* pSlot;
     void* pWork;
     s32 drawFlags;
-    u32 prevMask;
+    u32 startTick;
+    u32 prevTick;
     u32 frameRate;
     s32 frameCount;
     u8 drawIndex;
 
     BattleInitGraphics();
     pWork = BattleCreateWorkBlock(func_80088BFC[D_80050618], 0, 0x801FE000, 0x400);
-    for (;;) {
-        drawFlags = g_BattleDrawFlags;
-        g_BattleFramePolyCount = 0;
-        g_BattleEmittedPacketCount = 0;
-        pBuf = g_BattleDrawBuffers;
-        drawIndex = (drawFlags + 1) & 1;
-        g_BattleDrawBufferIndex = drawIndex;
-        g_BattleDisplaySlot = &pBuf[drawFlags & 1];
-        g_BattleDrawFlags = drawFlags + 1;
-        pSlot = &pBuf[drawIndex];
-        g_BattleDrawSlot = pSlot;
-        g_BattleRootOrderingTable = &pSlot->ot;
-        disp = pSlot->dispEnv;
-        GameCheckAndHandleSoftReset();
-        TermPrim(g_BattleRootOrderingTable);
-        if ((g_BattleDebugFlags & 0x10) && (g_BattleDebugDrawCallback != 0)) {
-            g_BattleDebugDrawCallback(g_BattleRootOrderingTable);
-        }
-        FontDrawLetters(g_BattleRootOrderingTable);
-        func_8008BB3C(pWork);
-        BattleReleaseFinishedSoundSlots();
-        HeapTickDelayedFree();
-        if (g_BattleControlFlags & 1) {
-            AddPrim(g_BattleRootOrderingTable, &g_BattleDrawSlot->tile);
-        }
-        frameCount = Vsync(1);
-        frameRate = 60 / (g_SpuChannelMask - prevMask);
-        prevMask = g_SpuChannelMaskReload;
-        if (g_BattleDebugFlags & 8) {
-            BattleDebugScrollHeapDump();
-        }
-        if (g_BattleDebugFlags & 1) {
-            FontPrintf(D_800706AC, g_BattleEmittedPacketCount, g_BattleFramePolyCount);
-        }
-        if (g_BattleDebugFlags & 2) {
-            FontPrintf(D_800706C0, frameCount, D_800927F0);
-        }
-        if (g_BattleDebugFlags & 4) {
-            FontPrintf(D_800706D4, frameRate);
-        }
-        FontSetColor(0xFF, 0xFF, 0xFF);
-        BattleCompactOrderingTable(g_BattleFrameWaitCount);
-        Vsync(g_BattleFrameWaitCount);
-        BattleCaptureTimerCount();
-        DrawSync(0);
-        PutDispEnv(pBuf = &disp);
-        DrawOTagEnv(g_BattleRootOrderingTable, &g_BattleDrawSlot->drawEnv);
+    startTick = g_SpuChannelMask; // never used: prevTick is uninitialised on the first pass
+loop:
+    drawFlags = g_BattleDrawFlags;
+    g_BattleFramePolyCount = 0;
+    g_BattleEmittedPacketCount = 0;
+    drawIndex = (drawFlags + 1) & 1;
+    g_BattleDrawBufferIndex = drawIndex;
+    g_BattleDisplaySlot = &g_BattleDrawBuffers[drawFlags & 1];
+    g_BattleDrawFlags = drawFlags + 1;
+    g_BattleDrawSlot = &g_BattleDrawBuffers[drawIndex];
+    g_BattleRootOrderingTable = &g_BattleDrawSlot->ot;
+    disp = g_BattleDrawSlot->dispEnv;
+    GameCheckAndHandleSoftReset();
+    TermPrim(g_BattleRootOrderingTable);
+    if ((g_BattleDebugFlags & 0x10) && (g_BattleDebugDrawCallback != 0)) {
+        g_BattleDebugDrawCallback(g_BattleRootOrderingTable);
     }
+    FontDrawLetters(g_BattleRootOrderingTable);
+    func_8008BB3C(pWork);
+    BattleReleaseFinishedSoundSlots();
+    HeapTickDelayedFree();
+    if (g_BattleControlFlags & 1) {
+        AddPrim(g_BattleRootOrderingTable, &g_BattleDrawSlot->tile);
+    }
+    frameCount = Vsync(1);
+    frameRate = 60 / (g_SpuChannelMask - prevTick);
+    prevTick = g_SpuChannelMask;
+    if (g_BattleDebugFlags & 8) {
+        BattleDebugScrollHeapDump();
+    }
+    if (g_BattleDebugFlags & 1) {
+        FontPrintf(D_800706AC, g_BattleEmittedPacketCount, g_BattleFramePolyCount);
+    }
+    if (g_BattleDebugFlags & 2) {
+        FontPrintf(D_800706C0, frameCount, D_800927F0);
+    }
+    if (g_BattleDebugFlags & 4) {
+        FontPrintf(D_800706D4, frameRate);
+    }
+    FontSetColor(0xFF, 0xFF, 0xFF);
+    BattleCompactOrderingTable(g_BattleFrameWaitCount);
+    Vsync(g_BattleFrameWaitCount);
+    BattleCaptureTimerCount();
+    DrawSync(0);
+    PutDispEnv(&disp);
+    DrawOTagEnv(g_BattleRootOrderingTable, &g_BattleDrawSlot->drawEnv);
+    goto loop;
 }
-#endif
 
 void* BattleLoadArchiveEntry(s32 entryIndex) {
     void* pBuffer;
