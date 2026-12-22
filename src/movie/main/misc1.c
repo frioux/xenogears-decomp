@@ -361,7 +361,7 @@ extern s32 g_MoviePrevPadButtons;
 extern u8 g_MovieStreamReleaseData[];
 extern s32 g_MovieStreamReleaseSection;
 extern u32* ArchiveReadStreamSector(void);
-extern s32 func_80028F30(u8* pArg0, s32* pArg1);
+extern s32 ArchiveGetStreamBlock(u8* pArg0, s32* pArg1);
 extern void ArchiveReleaseStreamBlock(u32* pStream);
 extern void ArchiveReleaseStreamSection(s32 arg0);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
@@ -423,7 +423,7 @@ void MovieUpdateStream(void) {
         }
     }
     if (g_MovieStreamMode == 2) {
-        if (func_80028F30(g_MovieStreamReleaseData, &g_MovieStreamReleaseSection) == 0) {
+        if (ArchiveGetStreamBlock(g_MovieStreamReleaseData, &g_MovieStreamReleaseSection) == 0) {
             ArchiveReleaseStreamSection(g_MovieStreamReleaseSection);
         }
     }

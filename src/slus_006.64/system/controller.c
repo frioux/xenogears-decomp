@@ -258,17 +258,19 @@ extern int g_ControllerDebugBreakEnabled;
 extern int g_ControllerFrameCallback;
 extern int D_80050204;
 
+// Vibration state of one controller: the first four bytes are the buffer SendPAD
+// transmits to it.
 typedef struct {
-    /* 0x0 */ u_char unk0;
-    /* 0x1 */ u_char unk1;
-    /* 0x2 */ u_char unk2;
-    /* 0x3 */ u_char unk3;
-    /* 0x4 */ short unk4;
-    /* 0x6 */ u_char unk6;
-    /* 0x7 */ u_char unk7;
-} ControllerBState; // Size: 0x8
+    /* 0x0 */ u_char send0;
+    /* 0x1 */ u_char send1;
+    /* 0x2 */ u_char send2;
+    /* 0x3 */ u_char send3;
+    /* 0x4 */ short framesLeft;
+    /* 0x6 */ u_char phase; // 1 while vibrating, 2 while the motor is being stopped, 0 when idle
+    /* 0x7 */ u_char disabled;
+} ControllerActuator; // Size: 0x8
 
-extern ControllerBState D_8005A1BC[];
+extern ControllerActuator g_ControllerActuators[];
 
 typedef struct {
     /* 0x0 */ u_long magic;
@@ -277,7 +279,7 @@ typedef struct {
     /* 0xC */ RECT rect;
 } TimHeader; // Size: 0x14
 
-extern void ControllerUpdateActuatorState(ControllerBState* pState);
+extern void ControllerUpdateActuatorState(ControllerActuator* pState);
 extern void SendPAD(void* pDest, int destSize, void* pSrc, int srcSize);
 
 extern u_char g_PlayTimeStopped;
@@ -367,50 +369,50 @@ int ControllerDumpVramToRgb(RECT* pRect, char* pPath) {
 }
 
 void ControllerResetActuators(void) {
-    D_8005A1BC[0].unk0 = 0;
-    D_8005A1BC[0].unk4 = 0;
-    D_8005A1BC[0].unk6 = 0;
-    D_8005A1BC[0].unk7 = 0;
-    D_8005A1BC[1] = D_8005A1BC[0];
-    SendPAD(&D_8005A1BC[0], 4, &D_8005A1BC[1], 4);
+    g_ControllerActuators[0].send0 = 0;
+    g_ControllerActuators[0].framesLeft = 0;
+    g_ControllerActuators[0].phase = 0;
+    g_ControllerActuators[0].disabled = 0;
+    g_ControllerActuators[1] = g_ControllerActuators[0];
+    SendPAD(&g_ControllerActuators[0], 4, &g_ControllerActuators[1], 4);
 }
 
-void ControllerUpdateActuatorState(ControllerBState* pState) {
-    if (pState->unk7) {
+void ControllerUpdateActuatorState(ControllerActuator* pState) {
+    if (pState->disabled) {
         return;
     }
-    if (pState->unk4) {
-        pState->unk0 = 1;
-        pState->unk1 = 0x40;
-        pState->unk2 = 1;
-        pState->unk3 = 0;
-        pState->unk6 = 1;
-        pState->unk4 -= 1;
-    } else if (pState->unk6 == 1) {
-        pState->unk0 = 1;
-        pState->unk1 = 0x40;
-        pState->unk2 = 0;
-        pState->unk3 = 0;
-        pState->unk6 = 2;
-    } else if (pState->unk6 == 2) {
-        pState->unk0 = 0;
-        pState->unk6 = 0;
+    if (pState->framesLeft) {
+        pState->send0 = 1;
+        pState->send1 = 0x40;
+        pState->send2 = 1;
+        pState->send3 = 0;
+        pState->phase = 1;
+        pState->framesLeft -= 1;
+    } else if (pState->phase == 1) {
+        pState->send0 = 1;
+        pState->send1 = 0x40;
+        pState->send2 = 0;
+        pState->send3 = 0;
+        pState->phase = 2;
+    } else if (pState->phase == 2) {
+        pState->send0 = 0;
+        pState->phase = 0;
     }
 }
 
 void ControllerUpdateActuators(void) {
-    ControllerBState* pState = D_8005A1BC;
+    ControllerActuator* pState = g_ControllerActuators;
 
     ControllerUpdateActuatorState(&pState[0]);
     ControllerUpdateActuatorState(&pState[1]);
 }
 
-void ControllerSetActuatorDuration(int index, u_short value) {
-    D_8005A1BC[index].unk4 = value;
+void ControllerSetActuatorDuration(int index, u_short frames) {
+    g_ControllerActuators[index].framesLeft = frames;
 }
 
-void ControllerSetActuatorDisabled(int index, u_char value) {
-    D_8005A1BC[index].unk7 = value;
+void ControllerSetActuatorDisabled(int index, u_char disabled) {
+    g_ControllerActuators[index].disabled = disabled;
 }
 
 void ControllerInit(void) {
@@ -454,12 +456,12 @@ void ControllerUpdate(void) {
         pollhost();
 }
 
-void ControllerSetDebugBreak(int value) {
-    g_ControllerDebugBreakEnabled = value;
+void ControllerSetDebugBreak(int enabled) {
+    g_ControllerDebugBreakEnabled = enabled;
 }
 
-void ControllerSetFrameCallback(int value) {
-    g_ControllerFrameCallback = value;
+void ControllerSetFrameCallback(int callback) {
+    g_ControllerFrameCallback = callback;
 }
 
 void ControllerSetFlag80050200(int value) {

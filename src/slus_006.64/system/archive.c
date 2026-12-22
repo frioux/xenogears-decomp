@@ -7,6 +7,10 @@
 // sector read errors tolerated before the drive is halted
 #define ARCHIVE_READ_RETRY_MAX 3
 
+// command word heading a block of an image stream; each type is placed by its own mode and origin
+#define ARCHIVE_IMAGE_BLOCK_TYPE0 0x1200
+#define ARCHIVE_IMAGE_BLOCK_TYPE1 0x1201
+
 extern s8* g_ArchiveStreamWritePointer;
 extern StreamDataQueueEntry* g_ArchiveStreamQueue;
 extern s32 g_ArchiveStreamQueueCount;
@@ -16,13 +20,13 @@ extern s16 g_ArchiveStreamReadSectionId;
 extern u16 g_ArchiveStreamNextSectionId;
 extern u16 g_ArchiveStreamCurSectionId;
 extern void* g_ArchiveCurStreamFile; // Current stream file struct
-extern s32 D_80059F00;
+extern s32 g_ArchiveSectorHeaderLastWord;
 extern u32 g_ArchiveCurEntryIndex;
 extern s16 g_ArchiveDebugStreamSectionCount;
 extern s32 g_ArchiveReadRetryCount;
 extern void ArchiveCdReadyReadFile(u_char status);
-extern void func_8002B2F0(u_char status);
-extern void func_8002B5D0(u_char status);
+extern void ArchiveCdReadyReadStreamFile(u_char status);
+extern void ArchiveCdReadyReadImageStream(u_char status);
 extern void ArchiveStreamLoadSection(s32 unused, s32 nQueueIndex);
 extern void ArchiveImageStreamSectorCallback();
 extern void ArchiveImageStreamProcessSector();
@@ -48,14 +52,14 @@ extern s16 g_ArchiveImageRectY;
 extern s16 g_ArchiveImageRectW;
 extern u16* g_ArchiveImageChunkHeights;
 extern s32 g_ArchiveImageChunksLeft;
-extern s16 D_80059F24;
-extern u16 D_80059F28;
-extern u16 D_80059F2C;
-extern s16 D_80059F30;
-extern u16 D_80059F34;
-extern u16 D_80059F38;
+extern s16 g_ArchiveImageType0PlaceMode;
+extern u16 g_ArchiveImageType0X;
+extern u16 g_ArchiveImageType0Y;
+extern s16 g_ArchiveImageType1PlaceMode;
+extern u16 g_ArchiveImageType1X;
+extern u16 g_ArchiveImageType1Y;
 
-int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 arg2, s32 flags) {
+int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 channel, s32 flags) {
     void* pReadyCallback;
     ArchiveStreamFileHeader* pStreamFile;
     int nStreamSectors;
@@ -68,12 +72,12 @@ int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 arg2, s32 flags) {
     CdlLOC* pLoc;
 
     g_ArchiveCurEntryIndex = dbgEntryIndex;
-    for (i = 2, pData = &D_80059F00; i >= 0; i--)
+    for (i = 2, pData = &g_ArchiveSectorHeaderLastWord; i >= 0; i--)
         *pData-- = 0;
     
     g_ArchivePendingReadCount = 1;
     g_ArchiveStreamWritePointer = pDestBuffer;
-    g_ArchiveCdChannel = arg2 & 0xFFFF;
+    g_ArchiveCdChannel = channel & 0xFFFF;
     g_ArchiveStreamQueueIndex = 0;
     g_ArchiveStreamQueue = NULL;
     g_ArchiveStreamStopFlag = 0;
@@ -111,7 +115,7 @@ int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 arg2, s32 flags) {
             g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_READ_SECTOR;
             CdDataCallback(&ArchiveStreamFileDataCallback);
             CdSyncCallback(&ArchiveCdDriveCommandHandler);
-            pReadyCallback = &func_8002B2F0;
+            pReadyCallback = &ArchiveCdReadyReadStreamFile;
             CdReadyCallback(pReadyCallback);
             g_ArchiveCdReadStartCount += 1;
             CdControlF(CdlSetloc, (void*)pLoc);
@@ -134,7 +138,7 @@ int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 arg2, s32 flags) {
             g_ArchiveStreamReadSectionId = 0;
             ArchiveClearStreamFileSections();
             
-            pCdMode = &D_80059F1B;
+            pCdMode = &g_ArchiveCdModeLastByte;
             for (i = 3; i >= 0; i--)
                 *pCdMode-- = 0;
 
@@ -258,7 +262,7 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 
     ArchiveCdDataSync(0);
     g_ArchiveHeaderOffsetBase = g_CurArchiveOffset;
-    for (i = 2, pWord = &D_80059F00; i >= 0; i--) {
+    for (i = 2, pWord = &g_ArchiveSectorHeaderLastWord; i >= 0; i--) {
         *pWord-- = 0;
     }
 
@@ -335,7 +339,7 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 }
 
 
-int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
+int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 type0PlaceMode, u16 type0X, u16 type0Y, u16 type1PlaceMode, u16 type1X, u16 type1Y) {
     s16 i;
     s16 nClose;
     char* pFilePath;
@@ -382,18 +386,18 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     g_ArchiveStreamQueue = NULL;
     g_ArchiveStreamStopFlag = 0;
     g_ArchiveReadRetryCount = 0;
-    D_80059F24 = arg4;
-    D_80059F28 = arg5;
-    D_80059F2C = arg6;
-    D_80059F30 = arg7;
-    D_80059F34 = arg8;
+    g_ArchiveImageType0PlaceMode = type0PlaceMode;
+    g_ArchiveImageType0X = type0X;
+    g_ArchiveImageType0Y = type0Y;
+    g_ArchiveImageType1PlaceMode = type1PlaceMode;
+    g_ArchiveImageType1X = type1X;
     g_ArchiveImageBlocksLeft = 0;
     g_ArchiveImageRectX = 0;
     g_ArchiveImageRectY = 0;
     g_ArchiveImageRectW = 0;
     g_ArchiveImageChunkHeights = NULL;
     g_ArchiveImageChunksLeft = 0;
-    D_80059F38 = arg9;
+    g_ArchiveImageType1Y = type1Y;
     ArchiveClearStreamFileSections();
 
     pLoc = &g_ArchiveCdCurLocation;
@@ -434,7 +438,7 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_READ_SECTOR;
     CdDataCallback(&ArchiveImageStreamSectorCallback);
     CdSyncCallback(&ArchiveCdDriveCommandHandler);
-    CdReadyCallback(&func_8002B5D0);
+    CdReadyCallback(&ArchiveCdReadyReadImageStream);
     g_ArchiveCdReadStartCount += 1;
     CdControlF(CdlSetloc, (void*)pLoc);
     return 0;
@@ -518,7 +522,7 @@ void ArchiveCdSetMode(u_char mode) {
 
     g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_RESET_MODE;
     CdSyncCallback(&ArchiveCdDriveCommandHandler);
-    for (i = 3, pParam = &D_80059F1B; i >= 0; i -= 1) {
+    for (i = 3, pParam = &g_ArchiveCdModeLastByte; i >= 0; i -= 1) {
         *pParam-- = 0;
     }
     
@@ -708,7 +712,7 @@ void ArchiveCdDriveCommandHandler(u_char status, u_char* pResult) {
             if (status == CdlComplete) {
                 g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_READ_ADPCM_SECTOR;
                 channel = g_ArchiveCdChannel;
-                D_80059F15 = channel;
+                g_ArchiveCdFilterChannel = channel;
                 g_ArchiveCdFilter[0] = 1;
                 CdControlF(CdlSetfilter, &g_ArchiveCdFilter);
             } else {
@@ -980,7 +984,7 @@ error:
     CdControlF(CdlNop, NULL);
 }
 
-void func_8002B2F0(u_char status) {
+void ArchiveCdReadyReadStreamFile(u_char status) {
     int entryIndex;
     u16* pSection; // an ArchiveStreamFileSectionHeader: [0] state, [1] id
     CdlLOC* pLoc;
@@ -1057,7 +1061,7 @@ errorNoInc:
     CdControlF(CdlNop, NULL);
 }
 
-void func_8002B5D0(u_char status) {
+void ArchiveCdReadyReadImageStream(u_char status) {
     int entryIndex;
     u16* pSection; // an ArchiveStreamFileSectionHeader: [0] state, [1] id
     CdlLOC* pLoc;
@@ -1238,7 +1242,7 @@ void ArchiveImageStreamSectorCallback(void) {
     if (g_ArchiveImageChunksLeft == 0) {
         nCommand = *pBuf++;
         pData = (u16*)pBuf;
-        if (nCommand < 0x1200 || nCommand > 0x1201) {
+        if (nCommand < ARCHIVE_IMAGE_BLOCK_TYPE0 || nCommand > ARCHIVE_IMAGE_BLOCK_TYPE1) {
             g_ArchiveCurFileSize = 0;
             CdDataCallback(NULL);
             ArchiveCdSeekToFile(g_ArchiveCdChannel);
@@ -1246,16 +1250,16 @@ void ArchiveImageStreamSectorCallback(void) {
             return;
         }
 
-        if (nCommand == 0x1200) {
-            switch (D_80059F24) {
+        if (nCommand == ARCHIVE_IMAGE_BLOCK_TYPE0) {
+            switch (g_ArchiveImageType0PlaceMode) {
             case 1:
-                g_ArchiveImageRectX = D_80059F28 + pData[2];
-                g_ArchiveImageRectY = D_80059F2C + pData[3];
+                g_ArchiveImageRectX = g_ArchiveImageType0X + pData[2];
+                g_ArchiveImageRectY = g_ArchiveImageType0Y + pData[3];
                 break;
             case 2:
-                nCoord = D_80059F28 + pData[0] + pData[2];
+                nCoord = g_ArchiveImageType0X + pData[0] + pData[2];
                 g_ArchiveImageRectX = nCoord;
-                nCoord = D_80059F2C + pData[1] + pData[3];
+                nCoord = g_ArchiveImageType0Y + pData[1] + pData[3];
                 g_ArchiveImageRectY = nCoord;
                 break;
             default:
@@ -1265,16 +1269,16 @@ void ArchiveImageStreamSectorCallback(void) {
             }
         }
 
-        if (nCommand == 0x1201) {
-            switch (D_80059F30) {
+        if (nCommand == ARCHIVE_IMAGE_BLOCK_TYPE1) {
+            switch (g_ArchiveImageType1PlaceMode) {
             case 1:
-                g_ArchiveImageRectX = D_80059F34 + pData[2];
-                g_ArchiveImageRectY = D_80059F38 + pData[3];
+                g_ArchiveImageRectX = g_ArchiveImageType1X + pData[2];
+                g_ArchiveImageRectY = g_ArchiveImageType1Y + pData[3];
                 break;
             case 2:
-                nCoord = D_80059F34 + pData[0] + pData[2];
+                nCoord = g_ArchiveImageType1X + pData[0] + pData[2];
                 g_ArchiveImageRectX = nCoord;
-                nCoord = D_80059F38 + pData[1] + pData[3];
+                nCoord = g_ArchiveImageType1Y + pData[1] + pData[3];
                 g_ArchiveImageRectY = nCoord;
                 break;
             default:
@@ -1362,19 +1366,19 @@ void ArchiveImageStreamProcessSector(void) {
     if (g_ArchiveImageChunksLeft == 0) {
         nCommand = *pBuf++;
         pData = (u16*)pBuf;
-        if (nCommand < 0x1200 || nCommand > 0x1201)
+        if (nCommand < ARCHIVE_IMAGE_BLOCK_TYPE0 || nCommand > ARCHIVE_IMAGE_BLOCK_TYPE1)
             return;
 
-        if (nCommand == 0x1200) {
-            switch (D_80059F24) {
+        if (nCommand == ARCHIVE_IMAGE_BLOCK_TYPE0) {
+            switch (g_ArchiveImageType0PlaceMode) {
             case 1:
-                g_ArchiveImageRectX = D_80059F28 + pData[2];
-                g_ArchiveImageRectY = D_80059F2C + pData[3];
+                g_ArchiveImageRectX = g_ArchiveImageType0X + pData[2];
+                g_ArchiveImageRectY = g_ArchiveImageType0Y + pData[3];
                 break;
             case 2:
-                nCoord = D_80059F28 + pData[0] + pData[2];
+                nCoord = g_ArchiveImageType0X + pData[0] + pData[2];
                 g_ArchiveImageRectX = nCoord;
-                nCoord = D_80059F2C + pData[1] + pData[3];
+                nCoord = g_ArchiveImageType0Y + pData[1] + pData[3];
                 g_ArchiveImageRectY = nCoord;
                 break;
             default:
@@ -1384,16 +1388,16 @@ void ArchiveImageStreamProcessSector(void) {
             }
         }
 
-        if (nCommand == 0x1201) {
-            switch (D_80059F30) {
+        if (nCommand == ARCHIVE_IMAGE_BLOCK_TYPE1) {
+            switch (g_ArchiveImageType1PlaceMode) {
             case 1:
-                g_ArchiveImageRectX = D_80059F34 + pData[2];
-                g_ArchiveImageRectY = D_80059F38 + pData[3];
+                g_ArchiveImageRectX = g_ArchiveImageType1X + pData[2];
+                g_ArchiveImageRectY = g_ArchiveImageType1Y + pData[3];
                 break;
             case 2:
-                nCoord = D_80059F34 + pData[0] + pData[2];
+                nCoord = g_ArchiveImageType1X + pData[0] + pData[2];
                 g_ArchiveImageRectX = nCoord;
-                nCoord = D_80059F38 + pData[1] + pData[3];
+                nCoord = g_ArchiveImageType1Y + pData[1] + pData[3];
                 g_ArchiveImageRectY = nCoord;
                 break;
             default:

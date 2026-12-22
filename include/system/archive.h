@@ -94,7 +94,7 @@ extern int g_ArchiveCurFileSize;
 
 extern s32 g_ArchivePendingReadCount;
 extern s32 g_ArchiveDebugFileHandle;
-extern u_char* D_80059F1C;
+extern u_char* g_ArchiveCdResult;
 extern s32 D_8005A49C;
 extern s32 g_ArchiveCdReadRetryExhaustedCount;
 
@@ -108,10 +108,10 @@ extern u32 g_ArchiveCdHaltErrorCount;
 extern void* g_ArchiveSavedReadyCallback;
 extern char g_ArchiveCdFilter[]; // CdlFilter
 extern u_char g_ArchiveCdMode[]; // u_char* - mode
-extern u8* D_80059F1B;
+extern u8* g_ArchiveCdModeLastByte;
 extern int g_ArchiveStreamStopFlag;
 extern int g_ArchiveCdChannel;
-extern char D_80059F15;
+extern char g_ArchiveCdFilterChannel;
 
 int ArchiveSetIndex(int directoryIndex, int entryIndex);
 int ArchiveGetArchiveOffsetIndices(int* alignedIndex, int* remainder);
