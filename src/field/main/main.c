@@ -312,9 +312,9 @@ void FieldMain(void) {
     // Never touched: retail's frame spends 8 bytes below the saves (0x10-0x17) on
     // a local that the optimiser emptied out, and only an addressable local buys them.
     u_long scratch[2];
-    s32 voiceBankLoaded;
-    s32 walkmeshUpdateStarted;
-    s32 advanceState;
+    s32 initialWdsBankSaved;
+    s32 gearToggleHandled;
+    s32 exitState;
 
     if (g_DebugTable != -1) {
         g_FieldSystemMode = SYSTEM_MODE_PC_HDD;
@@ -340,7 +340,7 @@ void FieldMain(void) {
         g_GamePartyMemberSkins[0] = CHARACTER_ID_NONE;
     }
     FieldLoadSedsFile(0);
-    walkmeshUpdateStarted = 0;
+    gearToggleHandled = 0;
     FieldPartyAllocateSkinDataBuffers();
     g_FieldBattlingGate = -1;
     g_FieldWorldMapGate = -1;
@@ -383,12 +383,12 @@ void FieldMain(void) {
         g_FieldDefaultParticleBanks[0].unk0 = 1;
         g_FieldDefaultParticleBanks[0].max = 0x10;
     }
-    voiceBankLoaded = 0;
+    initialWdsBankSaved = 0;
     FieldEnterScene();
     g_FieldSceneLoaded = 1;
     for (;;) {
         if (ControllerGetType(0) == 0) {
-            advanceState = g_SpuChannelMask;
+            exitState = g_SpuChannelMask;
             SoundMuteAllSpuChannels();
             GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
             do {
@@ -398,11 +398,11 @@ void FieldMain(void) {
                 GameCheckAndHandleSoftReset();
             } while (ControllerGetType(0) == 0);
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = advanceState;
+            g_SpuChannelMask = exitState;
         }
         if ((g_FieldButtonsPressedOnce & 0x800) && !(g_FieldP1ButtonsPressed & 0x40) &&
             g_FieldPauseDisabled == 0) {
-            advanceState = g_SpuChannelMask;
+            exitState = g_SpuChannelMask;
             SoundMuteAllSpuChannels();
             GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
             do {
@@ -412,7 +412,7 @@ void FieldMain(void) {
                 GameCheckAndHandleSoftReset();
             } while (!(g_FieldButtonsPressedOnce & 0x800));
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = advanceState;
+            g_SpuChannelMask = exitState;
         }
         if (g_FieldSystemMode == SYSTEM_MODE_CD_ROM) {
             FieldScriptMemoryWriteU16(0x50, 1);
@@ -427,8 +427,8 @@ void FieldMain(void) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
-            if (!voiceBankLoaded) {
-                voiceBankLoaded = 1;
+            if (!initialWdsBankSaved) {
+                initialWdsBankSaved = 1;
                 g_FieldInitialWdsBankIndex = g_GameRequestedWdsBankIndex;
             }
             FieldTextBoxFreeAll();
@@ -451,7 +451,7 @@ void FieldMain(void) {
                     g_GamePartySkinsInitialized += 1;
                     FieldSaveStateToSaveBlock();
                 }
-                advanceState = 0;
+                exitState = 0;
                 if (g_GameAudioManagerVolumeRestorePending == 1) {
                     SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0x7F, 0);
                 }
@@ -472,7 +472,7 @@ void FieldMain(void) {
         }
         if (g_FieldCurRenderContextIndex == 1 && g_FieldWorldMapGate == 0 && FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
-            advanceState = 1;
+            exitState = 1;
             if (g_GameStagedFileTag != -1) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
@@ -486,7 +486,7 @@ void FieldMain(void) {
                 HeapFree(g_GameStagedFileBuffer);
             }
             g_GameStagedFileSyncCount += 1;
-            advanceState = 2;
+            exitState = 2;
             FieldSaveStateToSaveBlock();
             break;
         }
@@ -497,7 +497,7 @@ void FieldMain(void) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
-            advanceState = 3;
+            exitState = 3;
             SoundFreeLoadedWdsAndAudioManager();
             break;
         }
@@ -522,11 +522,11 @@ void FieldMain(void) {
         if (g_FieldGameStateChangeRequest == -1 && g_FieldBattleGate == -1 &&
             g_FieldWorldMapGate == -1 && FieldCheckLoadsPending() == 0 && g_FieldMapTransitionGate == -1) {
             if (!(g_FieldP1ButtonsPressed & 3)) {
-                walkmeshUpdateStarted = 0;
+                gearToggleHandled = 0;
             }
             if ((g_FieldP1ButtonsPressed & 1) && g_FieldPlayerInputEnabled == 1 && (g_FieldP1ButtonsPressed & 2) &&
-                walkmeshUpdateStarted == 0) {
-                walkmeshUpdateStarted = 1;
+                gearToggleHandled == 0) {
+                gearToggleHandled = 1;
                 FieldUpdateGearToggleBlocked();
                 if (g_FieldRequestCode == 0xFF &&
                     !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800) &&
@@ -568,5 +568,5 @@ void FieldMain(void) {
     FieldFreeSedsFile();
     g_GamePartyQueuedSkinKind = 0;
     HeapFree((void*)g_pFieldHeapTopMarker);
-    FieldAdvanceGameState(advanceState);
+    FieldAdvanceGameState(exitState);
 }

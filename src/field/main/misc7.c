@@ -145,7 +145,7 @@ int FieldScriptVMStepActorMove(int frameLimit) {
     VECTOR delta;
     VECTOR normal;
     VECTOR move;
-    s32 depth;
+    s32 stepLength;
     s32 magnitude;
     s32 distance;
     s32 curX;
@@ -153,7 +153,7 @@ int FieldScriptVMStepActorMove(int frameLimit) {
     s32 curZ;
     s32 angle;
     s32 rotationAngle;
-    ActorData* pTailActor;
+    ActorData* pActor;
     s32 state = -1;
     s32 y = 0;
     s32 z = 0;
@@ -210,10 +210,10 @@ int FieldScriptVMStepActorMove(int frameLimit) {
     delta.vy = curY - y;
     delta.vz = curZ - z;
     VectorNormal(&delta, &normal);
-    depth = pSpriteData->moveSpeed >> 8;
-    move.vx = -((normal.vx * depth) >> 4);
-    move.vy = -((normal.vy * depth) >> 4);
-    move.vz = -((normal.vz * depth) >> 4);
+    stepLength = pSpriteData->moveSpeed >> 8;
+    move.vx = -((normal.vx * stepLength) >> 4);
+    move.vy = -((normal.vy * stepLength) >> 4);
+    move.vz = -((normal.vz * stepLength) >> 4);
     g_FieldScriptVMCurActor->move.vx = move.vx;
     g_FieldScriptVMCurActor->move.vy = move.vy;
     g_FieldScriptVMCurActor->move.vz = move.vz;
@@ -223,17 +223,17 @@ int FieldScriptVMStepActorMove(int frameLimit) {
         && ((s16*)&g_FieldScriptVMCurActor->move.vz)[1] == 0) {
         state = 0;
     }
-    pTailActor = g_FieldScriptVMCurActor;
-    pTailActor->scriptFlags.flags |= 0x400000;
+    pActor = g_FieldScriptVMCurActor;
+    pActor->scriptFlags.flags |= 0x400000;
 
-    if (pTailActor->scripts[pTailActor->curScriptIndex].flags_0 == 0
+    if (pActor->scripts[pActor->curScriptIndex].flags_0 == 0
         || magnitude + radius >= distance) {
         if (state == -1) {
             if (frameLimit != 0) {
-                if (!(pTailActor->scriptFlags.flags & 0x8000)) {
-                    pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->rotation.vy | 0x8000;
+                if (!(pActor->scriptFlags.flags & 0x8000)) {
+                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->rotation.vy | 0x8000;
                 } else {
-                    pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->lockedRotationY | 0x8000;
+                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->lockedRotationY | 0x8000;
                 }
             } else {
                 rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | 0x8000;
@@ -553,7 +553,6 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
     FieldSetSpriteStepFromAngle(pSprite, g_FieldScriptVMCurActor->rotation.vx, g_FieldScriptVMCurFieldActor);
 }
 
-// Fills walkmeshTriIds[0..g_FieldWalkmeshTriCount-2] with the walkmesh triangle the actor stands on
 extern int FieldGetVec2Angle(IVEC3* pVec);
 
 // Jumps the script actor to a target over a number of frames: the first byte's

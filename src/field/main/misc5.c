@@ -1215,18 +1215,18 @@ extern void FieldLoadStreamSeds(void);
 void FieldRunStreamedSequence(void) {
     RECT rect;
     RenderContext* pRenderContext;
-    void* pImage;
-    void* pStreamData;
+    void* pMovieOverlay;
+    void* pOverlayBlock;
     s32 nSize;
-    s32 nStreamSize;
+    s32 nHeapTopMarker;
     s32 nSuppressStateChange;
     int i;
 
     g_FieldStreamStepRequests = 0;
     g_FieldStreamFramePending = 0;
     g_FieldFrameBufferIndex = 0;
-    pImage = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX), 0);
-    ArchiveReadFileToBuffer(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX, pImage, 0, 0x80);
+    pMovieOverlay = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX), 0);
+    ArchiveReadFileToBuffer(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX, pMovieOverlay, 0, 0x80);
     g_FieldStreamFramePosition = 0;
     g_FieldStreamTextSegmentActive = 0;
     FieldWaitForArchiveAndFrameSync();
@@ -1248,24 +1248,24 @@ void FieldRunStreamedSequence(void) {
         rect.y = 0;
         rect.w = FIELD_MOVIE_OVERLAY_VRAM_WIDTH;
         rect.h = FIELD_MOVIE_OVERLAY_VRAM_HEIGHT;
-        LoadImage(&rect, pImage);
+        LoadImage(&rect, pMovieOverlay);
         DrawSync(0);
-        HeapFree(pImage);
-        pImage = HeapAlloc(FIELD_MOVIE_OVERLAY_BUFFER_SIZE, 0);
-        StoreImage(&rect, pImage);
+        HeapFree(pMovieOverlay);
+        pMovieOverlay = HeapAlloc(FIELD_MOVIE_OVERLAY_BUFFER_SIZE, 0);
+        StoreImage(&rect, pMovieOverlay);
     }
 
     nSuppressStateChange = g_FieldSuppressStateChange;
-    nStreamSize = g_pFieldHeapTopMarker;
+    nHeapTopMarker = g_pFieldHeapTopMarker;
     if (nSuppressStateChange == 0) {
-        nSize = (nStreamSize & 0xFFFFFF) + 0xFFE2CFF8;
-        pStreamData = HeapAlloc(nSize, 1);
-        memcpy(pStreamData, pImage, ArchiveDecodeAlignedSize(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX));
+        nSize = (nHeapTopMarker & 0xFFFFFF) + 0xFFE2CFF8;
+        pOverlayBlock = HeapAlloc(nSize, 1);
+        memcpy(pOverlayBlock, pMovieOverlay, ArchiveDecodeAlignedSize(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX));
     } else {
-        pStreamData = HeapAlloc(8, 1);
+        pOverlayBlock = HeapAlloc(8, 1);
     }
 
-    HeapFree(pImage);
+    HeapFree(pMovieOverlay);
     FieldLoadStreamSeds();
     FieldInitTextRender();
     g_FieldStreamFramePending = 1;
@@ -1351,7 +1351,7 @@ void FieldRunStreamedSequence(void) {
     PutDrawEnv(g_FieldCurRenderContext);
     Vsync(0);
     DrawSync(0);
-    HeapFree(pStreamData);
+    HeapFree(pOverlayBlock);
     HeapConsolidate();
     FieldSaveFramebuffers();
     FieldStartObjectModelStream();
@@ -1489,8 +1489,8 @@ typedef struct {
 #define FIELD_SPRITE_POLY_OT_INDEX 4
 
 void FieldUpdateSpriteSheetPrims(void) {
-    s32 nCameraAngle;
-    s32 nInterpAngle;
+    s32 nPitchAngle;
+    s32 nYawAngle;
     s32 nPolyCount;
     int i;
 
@@ -1499,32 +1499,32 @@ void FieldUpdateSpriteSheetPrims(void) {
     }
     nPolyCount = FIELD_SPRITE_POLY_COUNT;
 
-    nCameraAngle = ratan2(
+    nPitchAngle = ratan2(
                        FieldGetVec2Magnitude((g_CameraAt.vx - g_CameraEye.vx) >> 16,
                            (g_CameraAt.vz - g_CameraEye.vz) >> 16),
                        (g_CameraAt.vy - g_CameraEye.vy) >> 16) &
         FIELD_ANGLE_MASK;
-    nInterpAngle = g_CamInterpolation.curAngleY & FIELD_ANGLE_MASK;
+    nYawAngle = g_CamInterpolation.curAngleY & FIELD_ANGLE_MASK;
 
     for (i = 0; i < 16; i++) {
-        FieldSetSpriteUVs(i, (nInterpAngle >> 4) & 0xF, 0);
+        FieldSetSpriteUVs(i, (nYawAngle >> 4) & 0xF, 0);
         addPrim(&g_FieldCurRenderContext->ot3[FIELD_SPRITE_POLY_OT_INDEX],
             &g_FieldSpritePolys[g_FieldCurRenderContextIndex][i]);
     }
     for (; i < 29; i++) {
-        FieldSetSpriteUVs(i, 0, (nCameraAngle >> 4) & 0xF);
+        FieldSetSpriteUVs(i, 0, (nPitchAngle >> 4) & 0xF);
         addPrim(&g_FieldCurRenderContext->ot3[FIELD_SPRITE_POLY_OT_INDEX],
             &g_FieldSpritePolys[g_FieldCurRenderContextIndex][i]);
     }
     for (; i < 34; i++) {
-        FieldSetSpriteUVs(i, (nInterpAngle & 0xF) << 3, 0);
-        nInterpAngle >>= 2;
+        FieldSetSpriteUVs(i, (nYawAngle & 0xF) << 3, 0);
+        nYawAngle >>= 2;
         addPrim(&g_FieldCurRenderContext->ot3[FIELD_SPRITE_POLY_OT_INDEX],
             &g_FieldSpritePolys[g_FieldCurRenderContextIndex][i]);
     }
     for (; i < 39; i++) {
-        FieldSetSpriteUVs(i, (nCameraAngle & 0xF) << 3, 0);
-        nCameraAngle >>= 2;
+        FieldSetSpriteUVs(i, (nPitchAngle & 0xF) << 3, 0);
+        nPitchAngle >>= 2;
         addPrim(&g_FieldCurRenderContext->ot3[FIELD_SPRITE_POLY_OT_INDEX],
             &g_FieldSpritePolys[g_FieldCurRenderContextIndex][i]);
     }

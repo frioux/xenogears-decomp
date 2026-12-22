@@ -403,7 +403,7 @@ void FieldUpdatePartyFollowers(void) {
     FieldActor* pFieldActor;
     ActorData* pActorData;
     SpriteData* pSpriteData;
-    u_int ringFlags;
+    u_int trailFlags;
     u_int walkmeshTriMaterial;
     int partyId;
     int i;
@@ -450,12 +450,12 @@ void FieldUpdatePartyFollowers(void) {
                 continue;
             }
             FieldSetSpriteStepFromAngle(pSpriteData, g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].rotation, pFieldActor);
-            ringFlags = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].scriptFlags;
+            trailFlags = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].scriptFlags;
             walkmeshTriMaterial = pActorData->curWalkmeshTriMaterial;
             if (g_FieldPlayerWalkForced == 1) {
                 g_FieldPartyTrailIndices[partyId] = (g_FieldPartyTrailIndices[0] + 1) & 0x1F;
             } else {
-                if (!(ringFlags & 0x800)) {
+                if (!(trailFlags & 0x800)) {
                     pActorData->flags &= ~0x1000;
                     if (!(walkmeshTriMaterial & 0x420000)) {
                         if (g_FieldLeaderTrailStalled == -1) {
@@ -499,7 +499,7 @@ void FieldUpdatePartyFollowers(void) {
                     continue;
                 }
             }
-            if (ringFlags & 0x800) {
+            if (trailFlags & 0x800) {
                 pActorData->scriptFlags.flags |= 0x800;
             } else {
                 pActorData->scriptFlags.flags &= ~0x800;

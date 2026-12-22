@@ -257,10 +257,10 @@ extern int FieldCameraFindBoundaryEdge(VECTOR* pPos, SVECTOR* pPoints, SVec4* pO
 extern void FieldRotateEyeAboutAt(VECTOR* pEye, VECTOR* pAt);
 
 // The non-void return type is retail's: declared void, reorg fills the final `bnez` delay slot.
-int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
+int FieldCameraUpdateFromTarget(VECTOR* pPos, int floorY) {
     SVECTOR points[2];
     SVec4 line;
-    SVec4 cross;
+    SVec4 boundaryLine;
     SVec4 result;
     VECTOR pos;
     // The original allocates 0x20 of stack the code never references (frame 0x80).
@@ -270,18 +270,18 @@ int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
     pos.vy = 0;
     pos.vz = pPos->vz;
 
-    if (FieldCameraFindBoundaryEdge(&pos, points, &cross) == -1) {
+    if (FieldCameraFindBoundaryEdge(&pos, points, &boundaryLine) == -1) {
         line.x = points[0].vx;
         line.y = points[0].vz;
         line.z = points[1].vx;
         line.w = points[1].vz;
-        FieldMathIntersectLines(&line, &cross, &result);
+        FieldMathIntersectLines(&line, &boundaryLine, &result);
 
         g_CameraAt2.vx = result.x << 16;
         g_CameraAt2.vz = result.y << 16;
         if (g_FieldCameraAtFollowTargetY == 0) {
             if (g_FieldCameraAtYLatched == 0) {
-                g_CameraAt2.vy = param << 16;
+                g_CameraAt2.vy = floorY << 16;
                 g_FieldCameraAtYLatched = 1;
             }
         } else {
@@ -635,8 +635,8 @@ int FieldMathInterpolateAngle(int from, int to, int delta) {
     return PSX_ANGLE(nextAngle);
 }
 
-// If 0, the angle will be updated in steps rather than directly set to the target
-
+// Steps curAngle towards targetAngle by delta, or returns the target directly while
+// g_FieldSkipCounter is running
 int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
     int result;
     if (g_FieldSkipCounter == 0) {

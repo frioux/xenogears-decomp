@@ -484,15 +484,15 @@ void FieldDrawScreenStripSprites(void) {
     }
 }
 
-s32 FieldDecodeFontGlyph(u_char* pData, s32* pIsGlyph) {
+s32 FieldDecodeFontGlyph(u_char* pData, s32* pIsAtlasGlyph) {
     u_short code;
 
     code = (pData[0] << 8) | pData[1];
     if ((u_short)(code - FIELD_FONT_GLYPH_CODE_BASE) < FIELD_FONT_GLYPH_COUNT) {
-        *pIsGlyph = 1;
+        *pIsAtlasGlyph = 1;
         return code - FIELD_FONT_GLYPH_CODE_BASE;
     }
-    *pIsGlyph = 0;
+    *pIsAtlasGlyph = 0;
     return Krom2RawAdd(code);
 }
 
@@ -732,7 +732,7 @@ void FieldDrawTextCrawl(void) {
 void FieldUploadTextCrawlTextures(void) {
     RECT rect;
     s32* pBuffer;
-    s32 empty;
+    s32 white;
     int i;
 
     FieldLoadTIMWithClut((u_long*)g_FieldFontTimBuffer, 0x380, 0x100, 0, 0x1FF, 0, 0);
@@ -740,9 +740,9 @@ void FieldUploadTextCrawlTextures(void) {
     HeapFree(g_FieldFontTimBuffer);
 
     pBuffer = HeapAlloc(0x200, 1);
-    empty = -1;
+    white = -1;
     for (i = 0x7F; i >= 0; i--) {
-        pBuffer[i] = empty;
+        pBuffer[i] = white;
     }
 
     rect.x = 0x3C0;

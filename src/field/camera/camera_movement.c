@@ -587,11 +587,11 @@ void FieldScriptWriteRotatedCirclePointFromMovement(void) {
 }
 
 void FieldScriptWriteCameraMovementParameter(void) {
-    int mode;
+    int srcParameter;
     VECTOR movementParam;
 
-    mode = SCRIPT_READ_U8_REL(1);
-    switch (mode) { 
+    srcParameter = SCRIPT_READ_U8_REL(1);
+    switch (srcParameter) { 
         case FIELD_CAMERA_PARAM_AT_FROM:
             movementParam.vx  = g_CamAtMovementFrom.vx;
             movementParam.vy = g_CamAtMovementFrom.vy;

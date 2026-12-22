@@ -439,13 +439,13 @@ void FieldAdvanceGameState(int state) {
     g_FieldDiscChangeFade = 0;
     switch (state) {
     case 0: {
-        u16 nSaved;
+        u16 nNextMapFlags;
 
         FieldScriptSyncMemoryWithGameState();
-        nSaved = g_pGameState->fieldScriptMemory[1];
+        nNextMapFlags = g_pGameState->fieldScriptMemory[1];
         g_GameRequestedWdsBankIndex = g_FieldInitialWdsBankIndex;
         g_pGameState->wdsBankIndex = g_FieldInitialWdsBankIndex;
-        g_pGameState->nextMapFlags = nSaved;
+        g_pGameState->nextMapFlags = nNextMapFlags;
         if (g_FieldSuppressStateChange != 0) {
             return;
         }
@@ -466,11 +466,11 @@ void FieldAdvanceGameState(int state) {
         ChangeGameState(3);
         break;
     case 2: {
-        u16 nSaved;
+        u16 nNextMapFlags;
 
-        nSaved = g_pGameState->fieldScriptMemory[1];
+        nNextMapFlags = g_pGameState->fieldScriptMemory[1];
         g_pGameState->wdsBankIndex = g_GameRequestedWdsBankIndex;
-        g_pGameState->nextMapFlags = nSaved;
+        g_pGameState->nextMapFlags = nNextMapFlags;
         if (g_FieldSuppressStateChange != 0) {
             return;
         }
@@ -592,10 +592,10 @@ void FieldRunMenu(void) {
     RECT rect;
     StreamDataQueueEntry queue[5];
     s32 nRequestCode;
-    s32 nStreamSize;
-    void* pStreamBuffer;
-    void* pQueueBackup = NULL;
-    void* pPalette;
+    s32 nHeapTopMarker;
+    void* pMenuOverlay;
+    void* pGearOverlayBackup = NULL;
+    void* pMenuResources;
     void* pImageA;
     void* pImageB;
     void* pSkinData;
@@ -619,17 +619,17 @@ void FieldRunMenu(void) {
     FieldPartyFreeSkinDataBuffers();
     if (g_FieldActorModelSlotCount != 0) {
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
-        pQueueBackup = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 0);
-        memcpy(pQueueBackup, g_FieldGearOverlayBuffer, ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX));
+        pGearOverlayBackup = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 0);
+        memcpy(pGearOverlayBackup, g_FieldGearOverlayBuffer, ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX));
         HeapFree(g_FieldGearOverlayBuffer);
     }
 
-    nStreamSize = g_pFieldHeapTopMarker;
+    nHeapTopMarker = g_pFieldHeapTopMarker;
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     if (g_FieldSuppressStateChange == 1) {
-        pStreamBuffer = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode + 5) & FIELD_REQUEST_CODE_MASK), 1);
+        pMenuOverlay = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode + 5) & FIELD_REQUEST_CODE_MASK), 1);
     } else {
-        pStreamBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE3AFF8, 1);
+        pMenuOverlay = HeapAlloc((nHeapTopMarker & 0xFFFFFF) + 0xFFE3AFF8, 1);
     }
 
     queue[2].archiveIndex = 0;
@@ -637,11 +637,11 @@ void FieldRunMenu(void) {
     queue[3].archiveIndex = 0;
     queue[3].pData = NULL;
     queue[0].archiveIndex = 1;
-    pPalette = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
-    g_MenuResourcesFile = pPalette;
-    queue[0].pData = pPalette;
+    pMenuResources = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
+    g_MenuResourcesFile = pMenuResources;
+    queue[0].pData = pMenuResources;
     queue[1].archiveIndex = (g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) + 5;
-    queue[1].pData = pStreamBuffer;
+    queue[1].pData = pMenuOverlay;
     if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == 5 && g_FieldSuppressStateChange == 0) {
         queue[2].archiveIndex = 0xC;
         queue[2].pData = (void*)0x1DC000;
@@ -787,17 +787,17 @@ void FieldRunMenu(void) {
     DrawSync(0);
     HeapFree(pImageB);
     HeapFree(pImageA);
-    HeapFree(pStreamBuffer);
+    HeapFree(pMenuOverlay);
 
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     if (g_FieldActorModelSlotCount != 0) {
         if (g_FieldSuppressStateChange == 0) {
-            g_FieldGearOverlayBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE23FF8, 1);
+            g_FieldGearOverlayBuffer = HeapAlloc((nHeapTopMarker & 0xFFFFFF) + 0xFFE23FF8, 1);
         } else {
             g_FieldGearOverlayBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 1);
         }
-        memcpy(g_FieldGearOverlayBuffer, pQueueBackup, ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX));
-        HeapFree(pQueueBackup);
+        memcpy(g_FieldGearOverlayBuffer, pGearOverlayBackup, ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX));
+        HeapFree(pGearOverlayBackup);
     }
 
     SetGeomOffset(0xA0, 0x70);

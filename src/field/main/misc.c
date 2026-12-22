@@ -166,10 +166,10 @@ void FieldScriptHandleSpriteOperations(void) {
 }
 
 void FieldScriptSetCharacterStatusFlags(void) {
-    int index = FieldScriptVMGetArgument(1);
+    int characterId = FieldScriptVMGetArgument(1);
     int value = FieldScriptVMGetArgument(3);
 
-    g_pGameState->conditionRows[index].statusFlags |= value;
+    g_pGameState->conditionRows[characterId].statusFlags |= value;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
@@ -179,8 +179,8 @@ extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
 
 void FieldScriptRunPaletteFade(void) {
     u8 command = SCRIPT_READ_U8_REL(1);
-    s32 h;
-    s32 offset;
+    s32 level;
+    s32 row;
 
     switch (command) {
     case 0: {
@@ -188,13 +188,13 @@ void FieldScriptRunPaletteFade(void) {
 
         g_FieldScriptMaxInstructionCount += 0x20;
         y = FieldScriptVMGetArgument(2);
-        h = FieldScriptVMGetArgument(4);
-        g_FieldSourcePaletteBuffer = HeapAlloc(h << 9, 0);
-        g_FieldFadedPaletteBuffer = HeapAlloc(h << 9, 0);
+        level = FieldScriptVMGetArgument(4);
+        g_FieldSourcePaletteBuffer = HeapAlloc(level << 9, 0);
+        g_FieldFadedPaletteBuffer = HeapAlloc(level << 9, 0);
         g_FieldFadedPaletteRect.x = 0;
         g_FieldFadedPaletteRect.y = y;
         g_FieldFadedPaletteRect.w = 0x100;
-        g_FieldFadedPaletteRect.h = h;
+        g_FieldFadedPaletteRect.h = level;
         StoreImage(&g_FieldFadedPaletteRect, (void*)g_FieldSourcePaletteBuffer);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
         g_FieldScriptVMStopFlag = 1;
@@ -202,10 +202,10 @@ void FieldScriptRunPaletteFade(void) {
     }
     case 1: {
         g_FieldScriptMaxInstructionCount += 0x20;
-        offset = FieldScriptVMGetArgument(2);
-        h = FieldScriptVMGetArgument(4);
-        func_80026F44(0x100, h, (u16*)(g_FieldFadedPaletteBuffer + (offset << 9)),
-                      (u16*)(g_FieldSourcePaletteBuffer + (offset << 9)));
+        row = FieldScriptVMGetArgument(2);
+        level = FieldScriptVMGetArgument(4);
+        func_80026F44(0x100, level, (u16*)(g_FieldFadedPaletteBuffer + (row << 9)),
+                      (u16*)(g_FieldSourcePaletteBuffer + (row << 9)));
         g_FieldScreenRestorePending = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
         break;
@@ -224,8 +224,8 @@ void FieldScriptRunPaletteFade(void) {
 }
 
 void FieldScriptSetActorModelSpriteRow(void) {
-    int characterId = FieldScriptVMGetArgument(1);
-    g_FieldActorModelSpriteRow[characterId] = FieldScriptVMGetArgument(3);
+    int modelSlot = FieldScriptVMGetArgument(1);
+    g_FieldActorModelSpriteRow[modelSlot] = FieldScriptVMGetArgument(3);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
@@ -561,16 +561,16 @@ void FieldScriptSetSoundMaxDistance(void) {
 
 void FieldScriptWritePartySpriteAnimSignal(void) {
     SpriteData* pSpriteData;
-    int partyMemberId;
+    int actorIndex;
     int address;
 
-    partyMemberId = g_FieldPartyActorSlots[FieldScriptVMGetArgument(5)];
+    actorIndex = g_FieldPartyActorSlots[FieldScriptVMGetArgument(5)];
     g_FieldScriptMaxInstructionCount += 4;
-    if (partyMemberId != ACTOR_ID_INVALID) {
-        pSpriteData = g_FieldActors[partyMemberId].pSpriteData;
+    if (actorIndex != ACTOR_ID_INVALID) {
+        pSpriteData = g_FieldActors[actorIndex].pSpriteData;
         address = FieldScriptVMGetInstructionArgument(1);
         FieldScriptMemoryWriteU16(address & 0xFFFF, *(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC);
-        FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(3) & 0xFFFF, partyMemberId);
+        FieldScriptMemoryWriteU16(FieldScriptVMGetInstructionArgument(3) & 0xFFFF, actorIndex);
         if (*(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC != 1) {
             ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = 0;
         }
@@ -797,14 +797,14 @@ void FieldScriptSetParticleBankPhysics(void) {
 
 void FieldScriptSetParticleBankParameters(void) {
     int flags;
-    int flags_2;
+    int doubledArg;
 
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].pswait = FieldScriptVMGetArgument(1);
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].pewait = FieldScriptVMGetArgument(3);
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].shape = FieldScriptVMGetArgument(5);
     flags = FieldScriptVMGetArgument(7);
-    flags_2 = (FieldScriptVMGetArgument(9) * 2);
-    g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].flags = flags | flags_2 | g_FieldParticleScript.modeBits;
+    doubledArg = (FieldScriptVMGetArgument(9) * 2);
+    g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].flags = flags | doubledArg | g_FieldParticleScript.modeBits;
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].modelIndex = g_FieldParticleScript.modelIndex;
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].jointIndex = g_FieldParticleScript.jointIndex;
     g_FieldScriptMaxInstructionCount += 4;
@@ -1630,7 +1630,7 @@ typedef struct {
 } PartyDataChunk; // Size: 0x10
 
 void FieldPartyShiftSlotDown(int partyIndex) {
-    int characterId;
+    int actorIndex;
     ActorData* pActor;
     FieldSpriteDataBlob* pSpriteDataBlob;
     PartyDataChunk* pEnd;
@@ -1638,14 +1638,14 @@ void FieldPartyShiftSlotDown(int partyIndex) {
     PartyDataChunk* pDst;
     u8 unused[8]; // original has unused stack slots; reproduces the frame
 
-    characterId = g_FieldPartyActorSlots[partyIndex + 1];
-    if (characterId == ACTOR_ID_INVALID) {
+    actorIndex = g_FieldPartyActorSlots[partyIndex + 1];
+    if (actorIndex == ACTOR_ID_INVALID) {
         g_GamePartyMemberSkins[partyIndex] = g_GamePartyMemberSkins[partyIndex + 1];
         g_GamePartyMembers[partyIndex] = g_GamePartyMembers[partyIndex + 1];
         g_FieldPartyActorSlots[partyIndex] = g_FieldPartyActorSlots[partyIndex + 1];
-        g_GamePartyMembers[partyIndex + 1] = characterId;
-        g_GamePartyMemberSkins[partyIndex + 1] = characterId;
-        g_FieldPartyActorSlots[partyIndex + 1] = characterId;
+        g_GamePartyMembers[partyIndex + 1] = actorIndex;
+        g_GamePartyMemberSkins[partyIndex + 1] = actorIndex;
+        g_FieldPartyActorSlots[partyIndex + 1] = actorIndex;
         return;
     }
 
@@ -1663,16 +1663,16 @@ void FieldPartyShiftSlotDown(int partyIndex) {
     g_GamePartyMembers[partyIndex] = g_GamePartyMembers[partyIndex + 1];
     g_FieldPartyActorSlots[partyIndex] = g_FieldPartyActorSlots[partyIndex + 1];
 
-    pActor = g_FieldActors[characterId].pActorData;
+    pActor = g_FieldActors[actorIndex].pActorData;
     if (!(pActor->spriteSource & 0x80)) {
-        FieldCreateActorSprite(characterId, partyIndex, g_PartyDataBuffers[partyIndex], 1, 0, partyIndex, 1);
+        FieldCreateActorSprite(actorIndex, partyIndex, g_PartyDataBuffers[partyIndex], 1, 0, partyIndex, 1);
     } else {
         pSpriteDataBlob = g_FieldSpriteData;
-        FieldCreateActorSprite(characterId, pActor->spriteId,
+        FieldCreateActorSprite(actorIndex, pActor->spriteId,
                       (void*)(pSpriteDataBlob->offsets[pActor->spriteSource & 0x7F] + (s32)pSpriteDataBlob),
                       ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
-                      g_FieldActors[characterId].pActorData->spriteSource,
-                      ACTOR_BITS(g_FieldActors[characterId].pActorData)->skipAnimTick);
+                      g_FieldActors[actorIndex].pActorData->spriteSource,
+                      ACTOR_BITS(g_FieldActors[actorIndex].pActorData)->skipAnimTick);
     }
 
     g_GamePartyMembers[partyIndex + 1] = ACTOR_ID_INVALID;
@@ -1688,7 +1688,7 @@ void FieldPartyRemoveMemberActor(int partyIndex) {
     FieldActor* pPrevFieldActor;
     ActorData* pActor;
     ActorData* pPrevActor;
-    int characterId;
+    int actorIndex;
     int prevActorIndex;
     u_short prevScriptPointer;
 
@@ -1707,11 +1707,11 @@ void FieldPartyRemoveMemberActor(int partyIndex) {
     g_FieldScriptVMCurActor = pFieldActor->pActorData;
     FieldResetActor(g_FieldPartyActorSlots[partyIndex]);
 
-    characterId = g_FieldPartyActorSlots[partyIndex];
-    pFieldActor = &(*pFieldActors)[characterId];
+    actorIndex = g_FieldPartyActorSlots[partyIndex];
+    pFieldActor = &(*pFieldActors)[actorIndex];
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
-    g_FieldCurActorIndex = characterId;
-    FieldCreateActorSprite(characterId, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
+    g_FieldCurActorIndex = actorIndex;
+    FieldCreateActorSprite(actorIndex, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
 
     pActor = g_FieldScriptVMCurActor;
     pActor->scriptFlags.flags |= 1;

@@ -35,7 +35,6 @@ extern u_short g_FieldButtonsPressedOnce;
 
 // The clip rects of the sixteen draw modes below.
 extern RECT g_FieldDrawModeRects[];
-// Two render contexts of sixteen draw modes each.
 extern int g_FieldTextBoxAllocationStates[4];
 
 // Cursor up/down input for the text box holding the top message; moves the
@@ -389,12 +388,12 @@ extern u_char g_FieldTextBoxPortraitUVs[];
 // The V half of the table needs its own base local: with a single base gcc
 // attaches the +2 to the scaled index instead of the base and the addiu lands on
 // the wrong register.
-void FieldTextBoxSetPortraitUV(int index, int portraitID) {
+void FieldTextBoxSetPortraitUV(int index, int portraitImage) {
     FieldTextBox* pBox = &g_FieldTextBoxes[index];
     u_char* pUVTable = g_FieldTextBoxPortraitUVs;
-    u_char* pU = &pUVTable[portraitID * 4];
+    u_char* pU = &pUVTable[portraitImage * 4];
     u_char* pVTable = pUVTable + 2;
-    u_char* pV = &pVTable[portraitID * 4];
+    u_char* pV = &pVTable[portraitImage * 4];
     u_short clut;
 
     g_FieldTextBoxes[index].portraitPolys[1].u0 = pBox->portraitPolys[0].u0 = *pU;
@@ -406,7 +405,7 @@ void FieldTextBoxSetPortraitUV(int index, int portraitID) {
     g_FieldTextBoxes[index].portraitPolys[1].u3 = pBox->portraitPolys[0].u3 = *pU + 0x40;
     g_FieldTextBoxes[index].portraitPolys[1].v3 = pBox->portraitPolys[0].v3 = *pV + 0x40;
 
-    clut = GetClut(0, portraitID + 0xE0);
+    clut = GetClut(0, portraitImage + 0xE0);
     pBox->portraitPolys[0].clut = clut;
     g_FieldTextBoxes[index].portraitPolys[1].clut = clut;
 }
@@ -633,7 +632,6 @@ extern void SystemStringPushBuffer(FieldTextBoxString* pString, void* pBuffer);
 extern void func_80034888(FieldTextBoxString* pString, u_long* pOt, int ctx);
 extern void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index);
 
-// Text animation frame, advanced every fourth frame and wraps after five.
 // Frames counted by this function; the low two bits clock g_FieldTextBoxFrameIndex.
 extern s32 g_FieldTextBoxAnimationTicks;
 // Field's own pad button state, filled by FieldPollControllers.
@@ -642,7 +640,7 @@ extern u_short g_FieldP1ButtonsReleased;
 void FieldTextBoxRender(u_long* pOt, int ctx) {
     s32 order[4];
     s32 count;
-    s32 activeIndex;
+    s32 onTopIndex;
     int i;
     int n;
     FieldTextBoxString* pString;
@@ -655,10 +653,10 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
         g_FieldTextBoxFrameIndex = 0;
     }
 
-    activeIndex = 0xFF;
+    onTopIndex = 0xFF;
     for (i = 0; i < 4; i++) {
         if (g_FieldTextBoxes[i].drawOnTop != 0) {
-            activeIndex = i;
+            onTopIndex = i;
         }
     }
 
@@ -699,7 +697,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
         for (i = 0; i < 4; i++) {
             if (g_FieldTextBoxes[i].order == n) {
                 order[i] = count++;
-                if (g_FieldTextBoxes[i].visibility == 0 && i != activeIndex) {
+                if (g_FieldTextBoxes[i].visibility == 0 && i != onTopIndex) {
                     pString = &g_FieldTextBoxes[i].string;
                     g_FieldTextBoxes[i].continueArrow.visibility = -1;
                     if (g_FieldTextBoxes[i].windowOpenTimer == 0) {

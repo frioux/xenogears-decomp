@@ -279,10 +279,10 @@ int FieldScriptVMRun(int maxInstructionCount) {
 
 }
 
-// Gives every actor a turn: its lowest-priority-number script slot runs until it yields.
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
+// Gives every actor a turn: its lowest-priority-number script slot runs until it yields.
 void FieldScriptRunActorRoutines(void) {
     int i;
     int j;
