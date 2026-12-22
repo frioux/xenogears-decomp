@@ -44,6 +44,8 @@ void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s3
 
 extern u32 g_MenuMainSelectionResourceIds[];
 extern u32 g_MenuShoulderButtonArrowX[];
+// Entries 7 on of g_MenuCursorXPositions/YPositions, read as halfwords; indexing those arrays
+// instead grows MenuSetSubMenuChoiceStringVertices' stack frame by 0x30
 extern s16 g_MenuSubMenuCursorXPositions[][2];
 extern s16 g_MenuSubMenuCursorYPositions[][2];
 extern s16 g_MenuSubMenuChoiceLabelXOffsets[][2];
@@ -57,7 +59,7 @@ void MenuInitializePolyFt4(POLY_FT4* pPoly);
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 extern s32 g_MenuNameTextureX[];
 extern u8 g_MenuNameTextureY[];
-extern u8 g_MenuGlyphSjisTable[];
+extern u8 g_MenuGearNameTextureY[];
 extern s32 g_MenuPanelNameX[];
 extern s32 g_MenuGearNameTextureX[];
 extern u16 g_SystemPalette1;
@@ -522,7 +524,7 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear,
             ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId + MENU_GEAR_NAME_TEXTURE_OFFSET) & 1) ? g_SystemPalette2 : g_SystemPalette1;
         originY = g_MenuPanelNameX[row] - 0x30;
         u = g_MenuGearNameTextureX[index] << 2;
-        v = g_MenuGlyphSjisTable[index * 4];
+        v = g_MenuGearNameTextureY[index * 4];
         MenuSetFt4QuadVertices(&pString->polys[g_Menu->renderContext], originY, g_MenuPanelNameY[row].x, u & 0xFC, v, width, FONT_LETTER_HEIGHT);
     }
     MenuSetQuadVertices(pString->vertices, originY, g_MenuPanelNameY[row].x, width, FONT_LETTER_HEIGHT);

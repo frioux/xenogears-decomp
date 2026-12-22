@@ -20,9 +20,9 @@
 // Scratch buffer one rendered item name image is built in before LoadImage.
 #define MENU_COLUMN_IMAGE_SIZE 0x618
 // Sprite records at the end of the ability panel: 0x1C holds a copy of the selected
-// column's string, 0x1D..0x1F the three strings MenuBuildEquipmentColumn renders.
+// column's string, 0x1E..0x1F the two description lines MenuBuildAbilityDescription renders.
 #define MENU_PANEL_COLUMN_STRING 0x1C
-#define MENU_PANEL_HEADING_STRING 0x1E
+#define MENU_PANEL_DESCRIPTION_STRING 0x1E
 // Row sprite records at the start of the ability panel; 0xE..0x1B is the shaded copy
 // of the same rows that MenuSetAbilityPanelShading walks alongside them.
 #define MENU_PANEL_ROW_STRING_COUNT 0xC
@@ -72,8 +72,8 @@ typedef struct {
     /* 0x26 */ u8 unk26[0x2];
 } MenuEquipmentSlotRecord; // Size: 0x28
 
-void MenuBuildAbilityColumns(u_char partySlot, u_char panelKind);
-void MenuBuildEquipmentColumn(u_char partySlot, s32 column, u_char panelKind);
+void MenuBuildAbilityList(u_char partySlot, u_char panelKind);
+void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind);
 void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind);
 void MenuInitializeItemPanel(void);
 void MenuCreateScrollHandle(s32 x, s32 y, s32 height);
@@ -516,7 +516,7 @@ typedef struct {
     /* 0x0700 */ MenuString valueStrings[MENU_PANEL_VALUE_STRING_COUNT];
 } MenuAbilityPanelValueStrings; // Size: 0x1080
 
-void MenuBuildAbilityColumns(u_char partySlot, u_char panelKind) {
+void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
     u8 digitCodes[0x10];
     u8 stringBuffer[0x10];
     RECT rect;
@@ -690,14 +690,13 @@ void MenuBuildAbilityColumns(u_char partySlot, u_char panelKind) {
     MenuSetStringTexturePrims(&g_Menu->pAbilityPanel->strings[0x20], partySlot, panelKind, 1);
     g_Menu->pManager->shouldRenderPanel[0] = 1;
 }
-// Fills one column of the ability panel: renders the column's two heading strings into a
-// scratch buffer, uploads them, points the four tail sprite records at them, then copies
-// the selected column's record into MENU_PANEL_COLUMN_STRING and sets the row flags the
-// prim adder in misc5 renders. panelKind selects the panel kind (item / gear list / gear two
-// columns) and with it the string id base and the dressing room record block.
+// Shows the selected ability: renders its two description lines into a scratch buffer,
+// uploads them, copies the selected column's name into MENU_PANEL_COLUMN_STRING and sets
+// the row flags the prim adder in misc5 renders. panelKind (character / gear / gear fuel,
+// two columns per ability) selects the string id base and the dressing room record block.
 // column is s32, not u_char: the body masks it itself, and a u_char parameter makes cc1
 // zero-extend it once more before the first use (483 insns against retail's 482).
-void MenuBuildEquipmentColumn(u_char partySlot, s32 column, u_char panelKind) {
+void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind) {
     u8* pImage;
     MenuEquipmentSlotRecord* pRecord;
     RECT rect;
@@ -720,9 +719,9 @@ void MenuBuildEquipmentColumn(u_char partySlot, s32 column, u_char panelKind) {
     if (g_Menu->pAbilityPanel->columnFlags[column & 0xFF] != 0) {
         pImage = HeapAlloc(MENU_COLUMN_IMAGE_SIZE, 0);
         bzero(pImage, MENU_COLUMN_IMAGE_SIZE);
-        g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING].width =
+        g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].width =
             SystemRenderStringEntry(GetStringEntry(g_Menu->pAbilityPanel->pStringData, stringId), pImage, 0x39, 0);
-        g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING + 1].width =
+        g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1].width =
             SystemRenderStringEntry(GetStringEntry(g_Menu->pAbilityPanel->pStringData, stringId + 1), pImage, 0x39, 1);
         rect.x = 0x140;
         rect.y = 0x4E;
@@ -730,18 +729,18 @@ void MenuBuildEquipmentColumn(u_char partySlot, s32 column, u_char panelKind) {
         rect.h = 0xD;
         LoadImage(&rect, pImage);
         DrawSync(0);
-        MenuSetStringPrimitives(&g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING], 0, 0, 0);
-        MenuSetFt4QuadVertices(&g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING].polys[g_Menu->renderContext],
+        MenuSetStringPrimitives(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING], 0, 0, 0);
+        MenuSetFt4QuadVertices(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].polys[g_Menu->renderContext],
                                0x1C, 0x9E, 0, 0x4E,
-                               g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING].width, 0xD);
-        MenuSetQuadVertices(g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING].vertices, 0x1C, 0x9E,
-                            g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING].width, 0xD);
-        MenuSetStringPrimitives(&g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING + 1], 1, 0, 0);
-        MenuSetFt4QuadVertices(&g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING + 1].polys[g_Menu->renderContext],
+                               g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].width, 0xD);
+        MenuSetQuadVertices(g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].vertices, 0x1C, 0x9E,
+                            g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING].width, 0xD);
+        MenuSetStringPrimitives(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1], 1, 0, 0);
+        MenuSetFt4QuadVertices(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1].polys[g_Menu->renderContext],
                                0x1C, 0xAE, 0, 0x4E,
-                               g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING + 1].width, 0xD);
-        MenuSetQuadVertices(g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING + 1].vertices, 0x1C, 0xAE,
-                            g_Menu->pAbilityPanel->strings[MENU_PANEL_HEADING_STRING + 1].width, 0xD);
+                               g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1].width, 0xD);
+        MenuSetQuadVertices(g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1].vertices, 0x1C, 0xAE,
+                            g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + 1].width, 0xD);
         HeapFree(pImage);
         memmove(&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING],
                 &g_Menu->pAbilityPanel->strings[column & 0xFF], sizeof(MenuString));
@@ -787,11 +786,11 @@ void MenuBuildEquipmentColumn(u_char partySlot, s32 column, u_char panelKind) {
         g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING + 1].renderContext = g_Menu->renderContext;
         g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING + 2].renderContext = g_Menu->renderContext;
         g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING + 3].renderContext = g_Menu->renderContext;
-        g_Menu->pAbilityPanel->shouldRenderColumnHeadings = 1;
+        g_Menu->pAbilityPanel->shouldRenderDescription = 1;
         g_Menu->pManager->shouldRenderItemRowStrings[6] = 1;
         g_Menu->pManager->shouldRenderItemRowStrings[7] = 1;
     } else {
-        g_Menu->pAbilityPanel->shouldRenderColumnHeadings = 0;
+        g_Menu->pAbilityPanel->shouldRenderDescription = 0;
         for (i = 0; i < 6; i++) {
             g_Menu->pManager->shouldRenderItemRowStrings[i] = 0;
         }
@@ -820,7 +819,7 @@ void MenuSetAbilityPanelShading(u_char shadingMode) {
     MenuSetPrimShadingMode(&g_Menu->arrowCursors[0]->polys[g_Menu->arrowCursors[0]->renderContext], shadingMode);
     MenuSetPrimShadingMode(&((MenuString*)g_Menu->pAbilityPanel)[MENU_PANEL_COLUMN_STRING].polys[((MenuString*)g_Menu->pAbilityPanel)[MENU_PANEL_COLUMN_STRING].renderContext], shadingMode);
     for (i = 0; i < 2; i++) {
-        MenuSetPrimShadingMode(&((MenuString*)g_Menu->pAbilityPanel)[MENU_PANEL_HEADING_STRING + i].polys[((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->headingStrings[i].renderContext], shadingMode);
+        MenuSetPrimShadingMode(&((MenuString*)g_Menu->pAbilityPanel)[MENU_PANEL_DESCRIPTION_STRING + i].polys[((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->descriptionStrings[i].renderContext], shadingMode);
     }
 }
 
@@ -857,8 +856,8 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
     while (mask) {
         MenuRenderFrame();
         if (refresh) {
-            MenuBuildAbilityColumns(partySlot, panelKind);
-            MenuBuildEquipmentColumn(partySlot, (u8)column, panelKind);
+            MenuBuildAbilityList(partySlot, panelKind);
+            MenuBuildAbilityDescription(partySlot, (u8)column, panelKind);
             MenuSetAbilityPanelShading(1);
             MenuBuildPartyCharacterPrims(panelKind);
             refresh = 0;
@@ -920,7 +919,7 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
                     }
                 }
                 if (refresh) {
-                    MenuApplyDressingRoomSlotHpBonus(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[partySlot], g_Menu->pManager->currentCharacterIDs[i], column, panelKind);
+                    MenuApplyAbilityHeal(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[partySlot], g_Menu->pManager->currentCharacterIDs[i], column, panelKind);
                 }
                 refresh = 0;
             }
@@ -987,14 +986,14 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
     while (active) {
         MenuRenderFrame();
         if (slot != prevSlot) {
-            MenuBuildAbilityColumns(slot, panelKind);
+            MenuBuildAbilityList(slot, panelKind);
             prevSlot = slot;
             prevCol = 0xFF;
         }
         MenuBuildArrowCursorPrim(col, 0, 2, 0);
         if (col != prevCol) {
             column = col;
-            MenuBuildEquipmentColumn(slot, column, panelKind);
+            MenuBuildAbilityDescription(slot, column, panelKind);
             prevCol = col;
         }
         if (needsOpen) {
@@ -1080,11 +1079,11 @@ s32 MenuRunAbilityMenu(u_char partySlot, u_char playOpenAnimation) {
     return 1;
 }
 
-void MenuInitializeCharacterSpriteRecords(u32 isGear) {
+void MenuCreateEquipList(u32 isGear) {
     MenuManager* pManager;
 
-    g_Menu->pCharacterSpriteRecords = HeapAlloc(sizeof(MenuCharacterSpriteRecords), 0);
-    bzero(g_Menu->pCharacterSpriteRecords, sizeof(MenuCharacterSpriteRecords));
+    g_Menu->pEquipList = HeapAlloc(sizeof(MenuEquipList), 0);
+    bzero(g_Menu->pEquipList, sizeof(MenuEquipList));
     pManager = g_Menu->pManager;
     MenuLoadStringsFromIds(MENU_CHARACTER_ROW_STRING_COUNT, g_Menu->characterRowStrings, g_MenuCharacterRowStringIds[isGear & 0xFF], pManager->shouldRenderCharacterRowStrings);
     MenuLoadResourceSet(7);
@@ -1093,7 +1092,7 @@ void MenuInitializeCharacterSpriteRecords(u32 isGear) {
     MenuCreateShoulderButtonUi(1, isGear & 0xFF);
 }
 
-void MenuFreeCharacterSpriteRecords(void) {
+void MenuFreeEquipList(void) {
     g_Menu->pManager->shouldRenderPanel[2] = 0;
     MenuFreeWindow(2);
     MenuFreeWindow(3);
@@ -1102,7 +1101,7 @@ void MenuFreeCharacterSpriteRecords(void) {
     MenuRenderFrame();
     MenuClearBytes(MENU_CHARACTER_ROW_STRING_COUNT, &g_Menu->pManager->shouldRenderItemRowStrings[8]);
     MenuLoadResourceSet(7 | MENU_PANEL_FREE_OFFSET);
-    HeapFree(g_Menu->pCharacterSpriteRecords);
+    HeapFree(g_Menu->pEquipList);
     MenuFreeScrollHandle();
 }
 
@@ -1313,15 +1312,15 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
         if (g_DressingRoomItemIds[topRow + i] != 0) {
             if (isGear == 0) {
                 if (page != 5) {
-                    g_Menu->pCharacterSpriteRecords->itemNameStrings[i].width = SystemRenderStringEntry(GetWeaponName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
+                    g_Menu->pEquipList->itemNameStrings[i].width = SystemRenderStringEntry(GetWeaponName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
                 } else {
-                    g_Menu->pCharacterSpriteRecords->itemNameStrings[i].width = SystemRenderStringEntry(GetAccessoryName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
+                    g_Menu->pEquipList->itemNameStrings[i].width = SystemRenderStringEntry(GetAccessoryName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
                 }
             } else {
                 if (page != 5) {
-                    g_Menu->pCharacterSpriteRecords->itemNameStrings[i].width = SystemRenderStringEntry(GetGearWeaponName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
+                    g_Menu->pEquipList->itemNameStrings[i].width = SystemRenderStringEntry(GetGearWeaponName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
                 } else {
-                    g_Menu->pCharacterSpriteRecords->itemNameStrings[i].width = SystemRenderStringEntry(GetGearAccessoryName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
+                    g_Menu->pEquipList->itemNameStrings[i].width = SystemRenderStringEntry(GetGearAccessoryName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
                 }
             }
             if (g_DressingRoomItemQuantities[topRow + i] / 10 != 0) {
@@ -1331,26 +1330,26 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
             }
             digitCodes[2] = g_DressingRoomItemQuantities[topRow + i] % 10 + 0x10;
             SystemDecodeGlyphCodesN((u16*)digitCodes, text, 2);
-            g_Menu->pCharacterSpriteRecords->itemQuantityStrings[i].width = SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
+            g_Menu->pEquipList->itemQuantityStrings[i].width = SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
             rect.x = 0x180 + (i & 1) * 0x18;
             rect.y = 0x80 + (i / 2) * FONT_LETTER_HEIGHT;
             rect.w = 0x28;
             rect.h = FONT_LETTER_HEIGHT;
             LoadImage(&rect, pWorkspace);
             DrawSync(0);
-            MenuSetStringPrimitives(&g_Menu->pCharacterSpriteRecords->itemNameStrings[i], i, 0x80, 0x81);
-            MenuSetStringPrimitives(&g_Menu->pCharacterSpriteRecords->itemQuantityStrings[i], i, 0x80, 0x82);
-            MenuSetQuadVertices(g_Menu->pCharacterSpriteRecords->itemNameStrings[i].vertices, 0xA8, 0x12 + i * FONT_LETTER_HEIGHT, g_Menu->pCharacterSpriteRecords->itemNameStrings[i].width, FONT_LETTER_HEIGHT);
-            MenuSetQuadVertices(g_Menu->pCharacterSpriteRecords->itemQuantityStrings[i].vertices, 0x10C, 0x12 + i * FONT_LETTER_HEIGHT, g_Menu->pCharacterSpriteRecords->itemQuantityStrings[i].width, FONT_LETTER_HEIGHT);
-            g_Menu->pCharacterSpriteRecords->itemNameStrings[i].renderContext = g_Menu->renderContext;
-            g_Menu->pCharacterSpriteRecords->itemQuantityStrings[i].renderContext = g_Menu->renderContext;
-            g_Menu->pCharacterSpriteRecords->shouldRenderRows[i] = 1;
+            MenuSetStringPrimitives(&g_Menu->pEquipList->itemNameStrings[i], i, 0x80, 0x81);
+            MenuSetStringPrimitives(&g_Menu->pEquipList->itemQuantityStrings[i], i, 0x80, 0x82);
+            MenuSetQuadVertices(g_Menu->pEquipList->itemNameStrings[i].vertices, 0xA8, 0x12 + i * FONT_LETTER_HEIGHT, g_Menu->pEquipList->itemNameStrings[i].width, FONT_LETTER_HEIGHT);
+            MenuSetQuadVertices(g_Menu->pEquipList->itemQuantityStrings[i].vertices, 0x10C, 0x12 + i * FONT_LETTER_HEIGHT, g_Menu->pEquipList->itemQuantityStrings[i].width, FONT_LETTER_HEIGHT);
+            g_Menu->pEquipList->itemNameStrings[i].renderContext = g_Menu->renderContext;
+            g_Menu->pEquipList->itemQuantityStrings[i].renderContext = g_Menu->renderContext;
+            g_Menu->pEquipList->shouldRenderRows[i] = 1;
         } else {
-            g_Menu->pCharacterSpriteRecords->shouldRenderRows[i] = 0;
+            g_Menu->pEquipList->shouldRenderRows[i] = 0;
         }
     }
     HeapFree(pWorkspace);
-    MenuSetStringTexturePrims(&g_Menu->pCharacterSpriteRecords->nameString, partySlot, isGear, 0);
+    MenuSetStringTexturePrims(&g_Menu->pEquipList->nameString, partySlot, isGear, 0);
     count -= 8;
     g_Menu->pManager->shouldRenderPanel[2] = 1;
     if (count < 0) {
@@ -1663,7 +1662,7 @@ void MenuRenderEquipmentSlotStrings(s32 equipSlot, s32 listCursor, s32 listTopRo
         slot += isGear * 2;
         switch (slot) {
         case 0:
-            pStrings = g_Menu->pCharacterSpriteRecords->pStringLists[0];
+            pStrings = g_Menu->pEquipList->pDescriptionLists[0];
             if (showEquipped != 0) {
                 if (isExtraGroup == 0) {
                     itemId = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].weaponId[0];
@@ -1673,13 +1672,13 @@ void MenuRenderEquipmentSlotStrings(s32 equipSlot, s32 listCursor, s32 listTopRo
             }
             break;
         case 1:
-            pStrings = g_Menu->pCharacterSpriteRecords->pStringLists[1];
+            pStrings = g_Menu->pEquipList->pDescriptionLists[1];
             if (showEquipped != 0) {
                 itemId = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].accessorySlots[equipSlot - 1];
             }
             break;
         case 2:
-            pStrings = g_Menu->pCharacterSpriteRecords->pStringLists[2];
+            pStrings = g_Menu->pEquipList->pDescriptionLists[2];
             if (showEquipped != 0) {
                 if (isExtraGroup == 0) {
                     itemId = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId]
@@ -1691,7 +1690,7 @@ void MenuRenderEquipmentSlotStrings(s32 equipSlot, s32 listCursor, s32 listTopRo
             }
             break;
         case 3:
-            pStrings = g_Menu->pCharacterSpriteRecords->pStringLists[3];
+            pStrings = g_Menu->pEquipList->pDescriptionLists[3];
             if (showEquipped != 0) {
                 itemId = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId]
                     .accessorySlots[equipSlot - 1];
@@ -1702,7 +1701,7 @@ void MenuRenderEquipmentSlotStrings(s32 equipSlot, s32 listCursor, s32 listTopRo
             pBuf = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
             bzero(pBuf, MENU_STRING_IMAGE_BUFFER_SIZE);
             for (i = 0; i < MENU_ITEM_NAME_LINE_COUNT; i++) {
-                g_Menu->pCharacterSpriteRecords->slotStrings[i].width = SystemRenderStringEntry(GetStringEntry(pStrings, itemId * MENU_ITEM_NAME_LINE_COUNT + i),
+                g_Menu->pEquipList->descriptionStrings[i].width = SystemRenderStringEntry(GetStringEntry(pStrings, itemId * MENU_ITEM_NAME_LINE_COUNT + i),
                     pBuf, 0x24, 0);
                 rect.x = 0x180 + ((i + 8) & 1) * 0x18;
                 rect.y = 0x80 + ((i + 8) / 2) * FONT_LETTER_HEIGHT;
@@ -1710,17 +1709,17 @@ void MenuRenderEquipmentSlotStrings(s32 equipSlot, s32 listCursor, s32 listTopRo
                 rect.h = FONT_LETTER_HEIGHT;
                 LoadImage(&rect, (u_long*)pBuf);
                 DrawSync(0);
-                MenuSetStringPrimitives(&g_Menu->pCharacterSpriteRecords->slotStrings[i], i + 8, 0x80, 0x81);
-                MenuSetQuadVertices(g_Menu->pCharacterSpriteRecords->slotStrings[i].vertices, 0x10, i * 0x10 + 0x96,
-                    g_Menu->pCharacterSpriteRecords->slotStrings[i].width, FONT_LETTER_HEIGHT);
-                g_Menu->pCharacterSpriteRecords->slotStrings[i].renderContext = g_Menu->renderContext;
+                MenuSetStringPrimitives(&g_Menu->pEquipList->descriptionStrings[i], i + 8, 0x80, 0x81);
+                MenuSetQuadVertices(g_Menu->pEquipList->descriptionStrings[i].vertices, 0x10, i * 0x10 + 0x96,
+                    g_Menu->pEquipList->descriptionStrings[i].width, FONT_LETTER_HEIGHT);
+                g_Menu->pEquipList->descriptionStrings[i].renderContext = g_Menu->renderContext;
             }
-            g_Menu->pCharacterSpriteRecords->shouldRenderStrings880[0] = 1;
+            g_Menu->pEquipList->shouldRenderDescription[0] = 1;
             HeapFree(pBuf);
             return;
         }
     }
-    g_Menu->pCharacterSpriteRecords->shouldRenderStrings880[0] = 0;
+    g_Menu->pEquipList->shouldRenderDescription[0] = 0;
 }
 void MenuReturnWeaponToInventory(u_char partySlot, u_char isGear) {
     u_char* pIds;
@@ -1819,7 +1818,7 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
     kind = isGear;
 
     g_Menu->pManager->shouldRenderGearWindow = 0;
-    MenuInitializeCharacterSpriteRecords(isGear);
+    MenuCreateEquipList(isGear);
     MenuCopyEquipmentToPanel(partySlot, kind);
 
     while (active) {

@@ -52,7 +52,6 @@ extern u8 g_MenuSlotIconClut[];
 extern RECT g_MenuSlotIconRect[];
 extern RECT g_MenuSlotIconClutRect[];
 extern s32 g_MenuCardSlotTotals[];
-extern u8 g_MenuCdErrorCode;
 extern MenuSectorHeader g_MenuEmptySectorHeader;
 extern char g_MenuPcDisc1ArchiveTablePath[];
 extern char g_MenuPcDisc1ArchiveHeaderPath[];
@@ -90,7 +89,6 @@ void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkI
 void MenuInitializeIconQuads(void);
 
 extern s32 g_MenuSubMenuChoiceIds[];
-extern s32 g_MenuSubMenuChoiceTextIds[];
 extern MenuTexturePos g_MenuNameTextureX[];
 extern MenuTexturePos g_MenuNameTextureY[];
 extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 len, s32 mode);
@@ -537,7 +535,7 @@ void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
     }
 }
 
-// Parked: 99.79%, 688 bytes = retail's size. Only the address anchor pair: retail loads &g_MenuSubMenuChoiceIds into s4 and derives s5 = s4 + 4; this body loads sym+4 into s5 and derives s4 = s5 - 4. No match: two dependent pointer locals (88%, moves the pair into the prologue), g_MenuSubMenuChoiceTextIds or inline '+ 1' in loop 2 (91-92%, no shared base), [][8] / [][4][2] array types (85-91%).
+// Parked: 99.79%, 688 bytes = retail's size. Only the address anchor pair: retail loads &g_MenuSubMenuChoiceIds into s4 and derives s5 = s4 + 4; this body loads sym+4 into s5 and derives s4 = s5 - 4. No match: two dependent pointer locals (88%, moves the pair into the prologue), a separate symbol at sym+4 or inline '+ 1' in loop 2 (91-92%, no shared base), [][8] / [][4][2] array types (85-91%).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E86C8);
 #else
@@ -631,7 +629,7 @@ void MenuSetSubMenuChoicePrims(u_char selected) {
             &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2],
             g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSubmenuPrims->polys0PrimCount;
         g_Menu->pSubmenuPrims->polys500PrimCount = func_8002675C(g_Menu->resources,
-            g_MenuSubMenuChoiceTextIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2],
+            g_MenuSubMenuChoiceIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2 + 1],
             &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount * 2],
             g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSubmenuPrims->polys500PrimCount;
     }
@@ -814,7 +812,7 @@ s32 MenuLoadDiscArchive(s32 disc) {
         } while (CdControlB(2, (u_char*)&pos, &g_MenuCdStatus) == 0);
         pStat = g_MenuCdStatusTable;
         ret = CdControlB(0x15, 0, pStat);
-        if ((*pStat & 1) && (g_MenuCdErrorCode & 0x40) && (ret == 0)) {
+        if ((*pStat & 1) && (g_MenuCdStatusTable[1] & 0x40) && (ret == 0)) {
             return 2;
         }
         if (ret != 0) {

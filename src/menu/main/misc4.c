@@ -716,51 +716,51 @@ void MenuDrawCardSlotCellLines(void) {
         AddPrim(&g_Menu->pGfxEnv->ot[4], &pBlock->lines[1][g_Menu->renderContext]);
     }
 }
-// Cell grid panel block (g_Menu->pCellGrid), allocated in MenuSetCellGridPanelState: the quad
-// MenuScrollCellGridRow fills, one per render context, the two strings below it and
-// the scroll that drives the quad's width.
+// Memory card progress bar (g_Menu->pCardProgressBar), allocated in MenuSetCardProgressBarState:
+// the bar quad MenuRenderCardProgressBar draws, one per render context, its two captions and
+// the fill that drives the quad's width.
 typedef struct {
-    /* 0x000 */ POLY_F4 quads[2];          // The row quad, one per render context
-    /* 0x030 */ POLY_FT4 glyphs12[12][2];  // A twelve glyph string, one prim per render context
-    /* 0x3F0 */ POLY_FT4 glyphs2[2][2];    // A two glyph string
+    /* 0x000 */ POLY_F4 quads[2];          // The bar quad, one per render context
+    /* 0x030 */ POLY_FT4 captionGlyphs[12][2];  // A twelve glyph string, one prim per render context
+    /* 0x3F0 */ POLY_FT4 blinkingGlyphs[2][2];    // A two glyph string
     /* 0x490 */ u8 unk490[0x320];
-    /* 0x7B0 */ s32 scrollX;               // Grows by scrollStep per scroll frame, wraps past 0x100
-    /* 0x7B4 */ s32 scrollStep;
+    /* 0x7B0 */ s32 fillWidth;               // Grows by fillStep per frame while filling, wraps past 0x100
+    /* 0x7B4 */ s32 fillStep;
     /* 0x7B8 */ u_char renderContext;       // Picks this frame's prim out of every pair above
     /* 0x7B9 */ u8 unk7B9[7];
-} MenuCellGridPanel; // Size: 0x7C0
-void MenuScrollCellGridRow(void) {
+} MenuCardProgressBar; // Size: 0x7C0
+void MenuRenderCardProgressBar(void) {
     s32 value;
 
-    if (g_Menu->pManager->cellGridScrollState == 0) {
+    if (g_Menu->pManager->cardProgressBarState == 0) {
         return;
     }
-    setXY4(&((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext],
-           0x20, 0x61, ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX + 0x20, 0x61,
-           0x20, 0x68, ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX + 0x20, 0x68);
-    if (g_Menu->idleFrameCount % 6 >= 4 || g_Menu->pManager->cellGridScrollState == 2) {
-        MenuRenderString(2, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs2[0],
-                         ((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext);
+    setXY4(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext],
+           0x20, 0x61, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth + 0x20, 0x61,
+           0x20, 0x68, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth + 0x20, 0x68);
+    if (g_Menu->idleFrameCount % 6 >= 4 || g_Menu->pManager->cardProgressBarState == 2) {
+        MenuRenderString(2, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->blinkingGlyphs[0],
+                         ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext);
     }
-    MenuRenderString(12, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs12[0],
-                     ((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext);
+    MenuRenderString(12, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->captionGlyphs[0],
+                     ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext);
     AddPrim(&g_Menu->pGfxEnv->ot[4],
-            &((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext]);
-    if (g_Menu->pManager->cellGridScrollState == 1) {
-        value = ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX + ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollStep;
-        ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX = value;
+            &((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext]);
+    if (g_Menu->pManager->cardProgressBarState == 1) {
+        value = ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillStep;
+        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth = value;
         if (value >= 0x101) {
-            ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX = 0;
+            ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth = 0;
         }
     }
 }
-void MenuAddCellGridPrims(void) {
+void MenuAddCardScreenPrims(void) {
     MenuAddCardSlotCellPrims();
     MenuBuildCellGlyphQuads(0, 0, MENU_CARD_RECORD_COUNT);
     MenuBuildCellGlyphQuads(MENU_CARD_RECORD_COUNT, MENU_CARD_RECORD_COUNT, MENU_CARD_COUNT * MENU_CARD_RECORD_COUNT);
     MenuDrawCardSlotCellLines();
     MenuRenderCardSlotPrims();
-    MenuScrollCellGridRow();
+    MenuRenderCardProgressBar();
     if (++g_Menu->characterCellTimer == MENU_CHARACTER_CELL_TIMER_FRAMES) {
         g_Menu->characterCellTimer = 0;
         if (++g_Menu->characterCellFrame == MENU_CHARACTER_CELL_FRAME_COUNT) {

@@ -825,8 +825,8 @@ void MenuSetGearWindowWideNumber2Prims(u_char index, u_char isGear) {
     }
 }
 
-// Draws one number into the gear window: for a character (isGear 0) the stat value with
-// its tenths digit, for a gear the gear's weight.
+// Draws one number into the gear window: for a character (isGear 0) body weight in kilograms and
+// tenths, converted to pounds, for a gear the gear's weight.
 void MenuSetGearWindowWeightDigits(u_char index, u_char isGear) {
     u16 tensDigit;
     u16 scaled;

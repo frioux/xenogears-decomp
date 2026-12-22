@@ -21,8 +21,7 @@ extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered 
 extern u16 g_MenuSaveChoiceStringIds[]; // String IDs of the menu strings
 extern u16 g_MenuLoadChoiceStringIds[]; // String IDs of the menu strings
 extern u16 g_MenuItemRowStringIds[]; // String IDs of the menu strings
-extern s32 g_MenuCardSlotTotals;
-extern s32 g_MenuSecondCardSlotTotal;
+extern s32 g_MenuCardSlotTotals[];
 extern s32 g_MenuStatBarValue;
 extern s32 g_MenuStatBarSavedValue;
 extern s32 g_MenuStatBarDelta;
@@ -38,7 +37,7 @@ extern CdlCB g_MenuSavedCdSyncCallback;
 extern CdlCB g_MenuSavedCdReadyCallback;
 extern CdlCB g_MenuSavedCdReadCallback;
 extern u8 g_MenuSoundModeStringIds[];
-extern u8 g_MenuGlyphSjisTable[]; // Glyph id of each character's name strip
+extern u8 g_MenuGearNameTextureY[];
 extern u16 g_MenuEquipmentRowY[][2]; // Y offset of each equipment row of the equipment panel
 extern s32 g_MenuNameTextureX[];
 extern s32 g_MenuGearNameTextureX[]; // name-strip texture X of the equipment rows
@@ -490,8 +489,8 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].clut =
                 ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
             setUV4(&((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext],
-                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGlyphSjisTable[partySlot * 4], g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGlyphSjisTable[partySlot * 4],
-                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGlyphSjisTable[partySlot * 4] + FONT_LETTER_HEIGHT, g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGlyphSjisTable[partySlot * 4] + FONT_LETTER_HEIGHT);
+                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot * 4], g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot * 4],
+                   g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot * 4] + FONT_LETTER_HEIGHT, g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot * 4] + FONT_LETTER_HEIGHT);
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = 0x60;
         }
         MenuSetQuadVertices(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].vertices, rowX,
@@ -710,8 +709,8 @@ void MenuShutdown(void) {
     }
     g_Menu->pCardData->previousCardSlotCounts[0] = MENU_SLOT_NONE;
     g_Menu->pCardData->previousCardSlotCounts[1] = MENU_SLOT_NONE;
-    g_MenuSecondCardSlotTotal = 0;
-    g_MenuCardSlotTotals = 0;
+    g_MenuCardSlotTotals[1] = 0;
+    g_MenuCardSlotTotals[0] = 0;
     DrawSync(0);
     Vsync(0);
     EnterCriticalSection();

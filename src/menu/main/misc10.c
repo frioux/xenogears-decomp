@@ -39,10 +39,8 @@
 extern u8 g_MenuCommandHeadingStringIds[];
 extern u8 g_MenuGearChoiceStringIdSets[];
 extern u8 g_GearPilotIds[];
-extern u8 g_MenuGear9PilotId;
 extern u8 g_MenuPanelRowXOffsets[];
-extern u8 g_MenuGearRidingChoiceStringIds[];
-extern u32 g_MenuGearStringIdTable[];
+extern u32 g_MenuGearChoiceRowXOffsets[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 extern u8 g_MenuRowDigitTextureIds[];
 
@@ -67,7 +65,7 @@ void MenuRunEquipScreen(u8, u8, u8);
 void MenuShutdown(void);
 void MenuFreeAbilityPanel(u8);
 void MenuFreeItemPanel(void);
-void MenuFreeCharacterSpriteRecords(void);
+void MenuFreeEquipList(void);
 void MenuFreeEquipMenu(void);
 void MenuClearSubMenuChoiceFlags(void);
 void MenuPlaySoundEffect(u8);
@@ -471,8 +469,8 @@ u8 MenuRunGearScreen(void) {
             lastSlot = slot;
             stringSet = (g_GameState.gearRide[slot] != 0) ? 6 : 0;
             MenuLoadGearChoiceStrings(stringSet);
-            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearRidingChoiceStringIds, g_MenuGearStringIdTable, (u8*)g_Menu->pManager + 0x54, 4, 7, 6);
-            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearRidingChoiceStringIds, g_MenuGearStringIdTable, (u8*)g_Menu->pManager + 0x54, 5, 7, 6);
+            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, (u8*)g_Menu->pManager + 0x54, 4, 7, 6);
+            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, (u8*)g_Menu->pManager + 0x54, 5, 7, 6);
             g_Menu->gearChoiceStrings[4].hasVertices = 1;
             g_Menu->gearChoiceStrings[5].hasVertices = 1;
             if (firstDraw != 0) {
@@ -483,7 +481,7 @@ u8 MenuRunGearScreen(void) {
             }
         }
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
-            MenuSetRowQuadVertices(4, (u8*)g_Menu + 0x18E0, g_MenuGearRidingChoiceStringIds, g_MenuGearStringIdTable + stringSet, (u8*)g_Menu->pManager + 0x54, g_Menu->subMenuChoice, 7, 0);
+            MenuSetRowQuadVertices(4, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets + stringSet, (u8*)g_Menu->pManager + 0x54, g_Menu->subMenuChoice, 7, 0);
             MenuSetSubMenuChoicePrims(0);
             g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
         }
@@ -501,7 +499,7 @@ u8 MenuRunGearScreen(void) {
                 if (g_Menu->pManager->currentCharacterIDs[slot] != 7) {
                     g_Menu->pManager->shouldRenderSubmenuStrings = 0;
                     MenuRunEquipScreen(slot, 0, 1);
-                    MenuFreeCharacterSpriteRecords();
+                    MenuFreeEquipList();
                     MenuDrawStatTable(slot, 0, 0, 1);
                     MenuBuildEquipmentRows(slot, 0, 0, 1);
                     g_Menu->pManager->shouldRenderSubmenuStrings = 1;
@@ -666,7 +664,7 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
                 lastSlot = slot;
                 g_Menu->pManager->shouldRenderSubmenuStrings = 0;
                 MenuRunEquipScreen(lastSlot, 0, 0);
-                MenuFreeCharacterSpriteRecords();
+                MenuFreeEquipList();
                 MenuDrawStatTable(lastSlot, 0, 0, 0);
                 MenuBuildEquipmentRows(lastSlot, 0, 0, 0);
                 g_Menu->pManager->shouldRenderSubmenuStrings = 1;
@@ -742,7 +740,7 @@ void MenuFreeSubMenuPanels(u8 choiceBase) {
         MenuFreeItemPanel();
         break;
     case 5:
-        MenuFreeCharacterSpriteRecords();
+        MenuFreeEquipList();
         MenuFreeEquipMenu();
         break;
     case 6:
@@ -865,7 +863,7 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
     }
     return 0;
 }
-void MenuApplyDressingRoomSlotHpBonus(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear) {
+void MenuApplyAbilityHeal(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear) {
     GameCharacter* pChar;
     GameCharacter* pTarget;
     MenuEquipmentSlot* pSlots;
@@ -1051,7 +1049,7 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     u32 pilotId;
 
     if (g_GameState.unk22B6 & 0x1000) {
-        g_MenuGear9PilotId = 10;
+        g_GearPilotIds[9] = 10;
     }
     if (gearIndex == 7) {
         g_GameState.gears[7].hp = g_GameState.characters[7].hp * 50;

@@ -762,7 +762,7 @@ typedef struct {
     /* 0xAC */ void* pGearWeapons; // → pDressingRoom->pGearWeapons
     /* 0xB0 */ void* pStatTable; // → the 0x438 row block's pStatTable
     /* 0xB4 */ void* unkB4[8];
-    /* 0xD4 */ void* pSpriteStringLists[4]; // → pCharacterSpriteRecords->pStringLists[]
+    /* 0xD4 */ void* pItemDescriptionLists[4]; // → pEquipList->pDescriptionLists[]
 } MenuResourceTable; // Size: 0xE4
 
 // The menus archive directory's resource table entry: the file of pointers the
@@ -776,7 +776,7 @@ typedef struct {
 extern int ArchiveDecodeAlignedSize(int entryIndex);
 extern void ArchiveCdDataSync(int arg0);
 extern void ResolveArchiveEntryPointers(u32*);
-extern void MenuSetGearHpScaled(MenuDressingRoom* pDressingRoom, u8 gearId);
+extern void MenuSetGearRepairFuelCost(MenuDressingRoom* pDressingRoom, u8 gearId);
 
 // The gear id the character in party slot `slot` rides. Retail re-derives it at
 // every use in the gear-block loops below (it is spent across a
@@ -837,7 +837,7 @@ void MenuLoadResourceSet(u8 index) {
                     if (MenuGetSlotGearId(i) != GEAR_ID_NONE) {
                         g_Menu->pDressingRoom->pGearBlocks[MenuGetSlotGearId(i)] =
                             LZSSHeapDecompress(pTable->pGearBlocks[MenuGetSlotGearId(i)], 0);
-                        MenuSetGearHpScaled(g_Menu->pDressingRoom, MenuGetSlotGearId(i));
+                        MenuSetGearRepairFuelCost(g_Menu->pDressingRoom, MenuGetSlotGearId(i));
                     }
                 }
             }
@@ -850,14 +850,14 @@ void MenuLoadResourceSet(u8 index) {
             }
             break;
         case 7:
-            g_Menu->pCharacterSpriteRecords->pStringLists[0] =
-                LZSSHeapDecompress(pTable->pSpriteStringLists[0], 0);
-            g_Menu->pCharacterSpriteRecords->pStringLists[1] =
-                LZSSHeapDecompress(pTable->pSpriteStringLists[1], 0);
-            g_Menu->pCharacterSpriteRecords->pStringLists[2] =
-                LZSSHeapDecompress(pTable->pSpriteStringLists[2], 0);
-            g_Menu->pCharacterSpriteRecords->pStringLists[3] =
-                LZSSHeapDecompress(pTable->pSpriteStringLists[3], 0);
+            g_Menu->pEquipList->pDescriptionLists[0] =
+                LZSSHeapDecompress(pTable->pItemDescriptionLists[0], 0);
+            g_Menu->pEquipList->pDescriptionLists[1] =
+                LZSSHeapDecompress(pTable->pItemDescriptionLists[1], 0);
+            g_Menu->pEquipList->pDescriptionLists[2] =
+                LZSSHeapDecompress(pTable->pItemDescriptionLists[2], 0);
+            g_Menu->pEquipList->pDescriptionLists[3] =
+                LZSSHeapDecompress(pTable->pItemDescriptionLists[3], 0);
             break;
         case 16:
             HeapFree(g_Menu->pDressingRoom->pItemsData);
@@ -903,10 +903,10 @@ void MenuLoadResourceSet(u8 index) {
             HeapFree(g_Menu->pAbilityPanel->pStringData);
             break;
         case 23:
-            HeapFree(g_Menu->pCharacterSpriteRecords->pStringLists[0]);
-            HeapFree(g_Menu->pCharacterSpriteRecords->pStringLists[1]);
-            HeapFree(g_Menu->pCharacterSpriteRecords->pStringLists[2]);
-            HeapFree(g_Menu->pCharacterSpriteRecords->pStringLists[3]);
+            HeapFree(g_Menu->pEquipList->pDescriptionLists[0]);
+            HeapFree(g_Menu->pEquipList->pDescriptionLists[1]);
+            HeapFree(g_Menu->pEquipList->pDescriptionLists[2]);
+            HeapFree(g_Menu->pEquipList->pDescriptionLists[3]);
             break;
         default:
             break;

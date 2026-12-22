@@ -13,13 +13,10 @@
 
 extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
-extern s32 g_MenuCardSlotLeftNeighbors[];
-extern s32 g_MenuCardSlotUpperNeighbors[];
-extern s32 g_MenuCardSlotLowerNeighbors[];
-extern s32 g_MenuCardSlotRightNeighbors[];
 extern u16 g_BattleWordTable[0x10];
 extern u16 g_MenuBattleWordTableShadow[0x10];
 extern int g_SpuChannelMask;
+extern s32 g_MenuCardSlotOrder[];
 extern int MenuSaveSlotReadGameState(u32*, void*);
 extern int MenuCreateWindow2Strings(u_char);
 extern u_char MenuWaitWindowInputOrCardChange(u_char);
@@ -208,7 +205,6 @@ extern u8 g_MenuCardEventsOpen;
 extern u8 g_MenuCardCheckInterval;
 extern u16 g_MenuCellPrimXs[];
 extern u16 g_MenuCellPrimYs[];
-extern s32 g_MenuCardSlotOrder[];
 
 // 99.70%, 2084 bytes = retail's size, 3 lines. Retail copies rebuildWindow = waited (move s6,s4)
 // in the delay slot of the FIRST cardStatus test, right after waited = 0, and never sets s6
@@ -472,7 +468,7 @@ void MenuMoveSlotCursorRight(s32 filter, s32 slot) {
     switch (filter) {
     case 0:
         for (i = slot; i + 3 < 0x1E; i += 3) {
-            j = g_MenuCardSlotRightNeighbors[i];
+            j = g_MenuCardSlotOrder[i + 3];
             if (g_Menu->pCardData->slotRecordIndexes[j] != 0xFF) {
                 g_Menu->pCardData->selectedSlot = i + 3;
                 break;
@@ -484,7 +480,7 @@ void MenuMoveSlotCursorRight(s32 filter, s32 slot) {
         i = g_Menu->pCardData->selectedSlot + 3;
         if (i < 0x1E) {
             for (; i + 1 < 0x1E; i++) {
-                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLowerNeighbors[i]] != 0xFF) {
+                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i + 1]] != 0xFF) {
                     g_Menu->pCardData->selectedSlot = i + 1;
                     break;
                 }
@@ -495,7 +491,7 @@ void MenuMoveSlotCursorRight(s32 filter, s32 slot) {
         i = slot;
         while (i + 3 < 0x1E) {
             pMenu = g_Menu->pCardData;
-            if (pMenu->slotRecordIndexes[g_MenuCardSlotRightNeighbors[i]] == 0xFF || pMenu->slotHasGameSave[g_MenuCardSlotRightNeighbors[i]] == 0) {
+            if (pMenu->slotRecordIndexes[g_MenuCardSlotOrder[i + 3]] == 0xFF || pMenu->slotHasGameSave[g_MenuCardSlotOrder[i + 3]] == 0) {
                 i += 3;
                 continue;
             }
@@ -508,7 +504,7 @@ void MenuMoveSlotCursorRight(s32 filter, s32 slot) {
         i = g_Menu->pCardData->selectedSlot + 3;
         if (i < 0x1E) {
             while (i + 1 < 0x1E) {
-                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLowerNeighbors[i]] == 0xFF || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotLowerNeighbors[i]] == 0) {
+                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i + 1]] == 0xFF || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotOrder[i + 1]] == 0) {
                     i++;
                     continue;
                 }
@@ -560,7 +556,7 @@ void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
     switch (filter) {
     case 0:
         for (i = slot; i - 3 >= 0; i -= 3) {
-            j = g_MenuCardSlotLeftNeighbors[i];
+            j = g_MenuCardSlotOrder[i - 3];
             if (g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE) {
                 g_Menu->pCardData->selectedSlot = i - 3;
                 break;
@@ -572,7 +568,7 @@ void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
         i = g_Menu->pCardData->selectedSlot - 3;
         if (i >= 0) {
             for (; i - 1 >= 0; i--) {
-                j = g_MenuCardSlotUpperNeighbors[i];
+                j = g_MenuCardSlotOrder[i - 1];
                 if (g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE) {
                     g_Menu->pCardData->selectedSlot = i - 1;
                     break;
@@ -583,7 +579,7 @@ void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
     case 1:
         i = slot;
         while (i - 3 >= 0) {
-            if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLeftNeighbors[i]] == MENU_SLOT_NONE || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotLeftNeighbors[i]] == 0) {
+            if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i - 3]] == MENU_SLOT_NONE || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotOrder[i - 3]] == 0) {
                 i -= 3;
                 continue;
             }
@@ -597,7 +593,7 @@ void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
         i = pMenu->selectedSlot - 3;
         if (i >= 0) {
             while (i - 1 >= 0) {
-                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotUpperNeighbors[i]] == MENU_SLOT_NONE || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotUpperNeighbors[i]] == 0) {
+                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i - 1]] == MENU_SLOT_NONE || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotOrder[i - 1]] == 0) {
                     i--;
                     continue;
                 }
@@ -638,7 +634,7 @@ void MenuMoveSlotCursorDown(s32 filter, s32 slot) {
     switch (filter) {
     case 0:
         for (i = slot; i + 1 < 0x1E; i++) {
-            if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotLowerNeighbors[i]] != MENU_SLOT_NONE) {
+            if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i + 1]] != MENU_SLOT_NONE) {
                 g_Menu->pCardData->selectedSlot = i + 1;
                 break;
             }
@@ -648,7 +644,7 @@ void MenuMoveSlotCursorDown(s32 filter, s32 slot) {
         i = slot;
         while (i + 1 < 0x1E) {
             pMenu = g_Menu->pCardData;
-            j = g_MenuCardSlotLowerNeighbors[i];
+            j = g_MenuCardSlotOrder[i + 1];
             if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE || pMenu->slotHasGameSave[j] == 0) {
                 i++;
                 continue;
@@ -700,7 +696,7 @@ void MenuMoveSlotCursorUp(s32 filter, s32 slot) {
     case 0:
         for (i = slot; i - 1 >= 0; i--) {
             pMenuFirst = g_Menu->pCardData;
-            if (pMenuFirst->slotRecordIndexes[g_MenuCardSlotUpperNeighbors[i]] != MENU_SLOT_NONE) {
+            if (pMenuFirst->slotRecordIndexes[g_MenuCardSlotOrder[i - 1]] != MENU_SLOT_NONE) {
                 pMenuFirst->selectedSlot = i - 1;
                 break;
             }
@@ -710,7 +706,7 @@ void MenuMoveSlotCursorUp(s32 filter, s32 slot) {
         i = slot;
         while (i - 1 >= 0) {
             pMenu = g_Menu->pCardData;
-            j = g_MenuCardSlotUpperNeighbors[i];
+            j = g_MenuCardSlotOrder[i - 1];
             if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE || pMenu->slotHasGameSave[j] == 0) {
                 i--;
                 continue;
@@ -892,60 +888,60 @@ void MenuResetSlotSelection(void) {
     }
 }
 
-// The cell grid panel block g_Menu->pCellGrid points at: the row quad and the two
-// strings MenuScrollCellGridRow draws, then the scroll that drives the quad's width.
+// The memory card progress bar g_Menu->pCardProgressBar points at: the bar quad and the two
+// captions MenuRenderCardProgressBar draws, then the fill that drives the quad's width.
 // (misc4.c declares the same block locally; it is the same allocation.)
 typedef struct {
-    /* 0x000 */ POLY_F4 quads[2];          // The row quad, one per render context
-    /* 0x030 */ POLY_FT4 glyphs12[12][2];  // A twelve glyph string, one prim per render context
-    /* 0x3F0 */ POLY_FT4 glyphs2[2][2];    // A two glyph string
+    /* 0x000 */ POLY_F4 quads[2];          // The bar quad, one per render context
+    /* 0x030 */ POLY_FT4 captionGlyphs[12][2];  // A twelve glyph string, one prim per render context
+    /* 0x3F0 */ POLY_FT4 blinkingGlyphs[2][2];    // A two glyph string
     /* 0x490 */ u8 unk490[0x320];
-    /* 0x7B0 */ s32 scrollX;        // Grows by scrollStep per scroll frame, wraps past 0x100
-    /* 0x7B4 */ s32 scrollStep;
+    /* 0x7B0 */ s32 fillWidth;        // Grows by fillStep per frame while filling, wraps past 0x100
+    /* 0x7B4 */ s32 fillStep;
     /* 0x7B8 */ u_char renderContext; // Picks this frame's prim out of every pair above
     /* 0x7B9 */ u8 unk7B9[3];
-} MenuCellGridPanel; // Size: 0x7BC
+} MenuCardProgressBar; // Size: 0x7BC
 
 extern s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
 extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
 
-// pCellGrid is a void*, so every access reloads and re-casts it: retail reloads it
+// pCardProgressBar is a void*, so every access reloads and re-casts it: retail reloads it
 // for each of the three colour bytes, so a pointer local must not be used here.
-// Case 0 frees the panel, 1 builds it, 2 stops its scroll.
-void MenuSetCellGridPanelState(u_char mode) {
+// Case 0 frees the bar, 1 builds it and starts it filling, 2 shows it full.
+void MenuSetCardProgressBarState(u_char mode) {
     switch (mode) {
     case MENU_DATA_FREE:
-        if (g_Menu->pManager->cellGridScrollState != 0) {
-            g_Menu->pManager->cellGridScrollState = 0;
+        if (g_Menu->pManager->cardProgressBarState != 0) {
+            g_Menu->pManager->cardProgressBarState = 0;
             MenuRenderFrame();
-            HeapFree(g_Menu->pCellGrid);
+            HeapFree(g_Menu->pCardProgressBar);
         }
         break;
     case MENU_DATA_INITIALIZE:
-        g_Menu->pCellGrid = HeapAlloc(sizeof(MenuCellGridPanel), 0);
-        bzero(g_Menu->pCellGrid, sizeof(MenuCellGridPanel));
-        SetPolyF4(&((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[g_Menu->renderContext]);
-        setRGB0(&((MenuCellGridPanel*)g_Menu->pCellGrid)->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
-        func_8002675C(g_Menu->resources, 0x160, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs12[0],
+        g_Menu->pCardProgressBar = HeapAlloc(sizeof(MenuCardProgressBar), 0);
+        bzero(g_Menu->pCardProgressBar, sizeof(MenuCardProgressBar));
+        SetPolyF4(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext]);
+        setRGB0(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
+        func_8002675C(g_Menu->resources, 0x160, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->captionGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        func_8002675C(g_Menu->resources, 0x161, ((MenuCellGridPanel*)g_Menu->pCellGrid)->glyphs2[0],
+        func_8002675C(g_Menu->resources, 0x161, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->blinkingGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        ((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext = *(u_char*)&g_Menu->renderContext;
-        g_Menu->pManager->cellGridScrollState = 1;
-        ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollStep = 8;
+        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext = *(u_char*)&g_Menu->renderContext;
+        g_Menu->pManager->cardProgressBarState = 1;
+        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillStep = 8;
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE0);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE1);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0x8F);
         break;
     case 2: // panel built, stop its scroll
-        if (g_Menu->pManager->cellGridScrollState == 0) {
+        if (g_Menu->pManager->cardProgressBarState == 0) {
             break;
         }
-        ((MenuCellGridPanel*)g_Menu->pCellGrid)->scrollX = 0x100;
-        (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->r0 = 0;
-        (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->g0 = 0xA0;
-        (((MenuCellGridPanel*)g_Menu->pCellGrid)->renderContext + ((MenuCellGridPanel*)g_Menu->pCellGrid)->quads)->b0 = 0;
-        g_Menu->pManager->cellGridScrollState = 2;
+        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth = 0x100;
+        (((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads)->r0 = 0;
+        (((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads)->g0 = 0xA0;
+        (((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads)->b0 = 0;
+        g_Menu->pManager->cardProgressBarState = 2;
         break;
     }
 }
@@ -1067,7 +1063,7 @@ u_char MenuLoadGameFromCard(void) {
                     offset = 0;
                     pData = pBuffer;
                     g_Menu->pManager->characterWindowBuilt = 0;
-                    MenuSetCellGridPanelState(1);
+                    MenuSetCardProgressBarState(1);
                     do {
                         MenuRenderFrame();
                         retry = 5;
@@ -1104,7 +1100,7 @@ u_char MenuLoadGameFromCard(void) {
                 freeBuffer:
                     HeapFree(pBuffer);
                 }
-                MenuSetCellGridPanelState(2);
+                MenuSetCardProgressBarState(2);
                 MenuFreeWindow2Strings();
                 if (fd != 0) {
                     repeat = 0;
@@ -1116,7 +1112,7 @@ u_char MenuLoadGameFromCard(void) {
                     MenuLoadWindow2Text(0x3E, MENU_WINDOW_TEXT_NONE, 0);
                     g_Menu->pCardData->cardPollMode = 2;
                 }
-                MenuSetCellGridPanelState(0);
+                MenuSetCardProgressBarState(0);
                 g_Menu->pCardData->cardEnumerated[0] = 0;
                 g_Menu->pCardData->cardEnumerated[1] = 0;
                 g_Menu->pCardData->previousCardSlotCounts[0] = MENU_SLOT_NONE;
@@ -1532,7 +1528,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                 sum += *pSum++;
             } while (--count >= 0);
             *pSum = sum;
-            MenuSetCellGridPanelState(1);
+            MenuSetCardProgressBarState(1);
             do {
                 MenuRenderFrame();
                 retry = 3;
@@ -1576,7 +1572,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             HeapFree(pBuffer);
         freeWindow:
             MenuFreeWindow2Strings();
-            MenuSetCellGridPanelState(2);
+            MenuSetCardProgressBarState(2);
             if (fd != 0) {
                 g_Menu->soundEffectsEnabled = 1;
                 MenuPlaySoundEffect(0x34);
@@ -1585,7 +1581,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             } else {
                 MenuLoadWindow2Text(0x35, MENU_WINDOW_TEXT_NONE, 0);
             }
-            MenuSetCellGridPanelState(0);
+            MenuSetCardProgressBarState(0);
             g_Menu->pCardData->cardPollMode = 2;
             while (g_Menu->cardCheckTimer != 1) {
                 MenuRenderFrame();
@@ -1868,7 +1864,7 @@ u_char MenuCopyCardSaveFile(void) {
                             }
                             offset = 0x200;
                             i = 0;
-                            MenuSetCellGridPanelState(1);
+                            MenuSetCardProgressBarState(1);
                             while (1) {
                                 MenuRenderFrame();
                                 if (!i) {
@@ -1926,7 +1922,7 @@ u_char MenuCopyCardSaveFile(void) {
             }
         copyDone:
             if (ok) {
-                MenuSetCellGridPanelState(2);
+                MenuSetCardProgressBarState(2);
                 MenuFreeWindow2Strings();
                 if (fd != 0) {
                     g_Menu->soundEffectsEnabled = 1;
@@ -1940,7 +1936,7 @@ u_char MenuCopyCardSaveFile(void) {
                     }
                     MenuLoadWindow2Text(textId, MENU_WINDOW_TEXT_NONE, 0);
                 }
-                MenuSetCellGridPanelState(0);
+                MenuSetCardProgressBarState(0);
                 g_Menu->pCardData->cardPollMode = 2;
                 while (g_Menu->cardCheckTimer != 1) {
                     MenuRenderFrame();
