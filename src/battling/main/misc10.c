@@ -422,6 +422,25 @@ extern u8 g_BattleStageLightIndex;
 extern u8 g_BattleOptionOn;
 extern u8 g_BattleDifficultyLevel;
 extern u8 g_BattleMatchCount;
+
+// The battle option bytes as one block; most of them also have a symbol of their own.
+typedef struct {
+    /* 0x0 */ u8 difficultyLevel;
+    /* 0x1 */ u8 unk1;
+    /* 0x2 */ u8 frameRateLevel;
+    /* 0x3 */ u8 player1Vibration;
+    /* 0x4 */ u8 player2Vibration;
+    /* 0x5 */ u8 player1ComControlled;
+    /* 0x6 */ u8 player2ComControlled;
+    /* 0x7 */ u8 matchCount;
+    /* 0x8 */ u8 unk8;
+    /* 0x9 */ u8 motionSpeedLevel;
+    /* 0xA */ u8 aiBehaviorLevel;
+    /* 0xB */ u8 unkB;
+    /* 0xC */ u16 motionSpeedScale;
+} BattleOptionBytes; // Size: 0xE
+
+extern BattleOptionBytes g_BattleOptionBytes __asm__("g_BattleDifficultyLevel");
 extern u8 g_BattlePlayer1ComControlled;
 extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleStateAdvanceRequested;
@@ -765,20 +784,10 @@ s32 BattleCheckModeOver(void) {
 
 
 
-// Parked: 99.41%, 2928 / 2928 bytes, without probes. Residual is one swap: retail keeps pScene in $s2
-// and the -1 / -2 mask / &g_BattleMatchCount values in $s3, ours the reverse.
-// Lead: 99.54 with "case 7:" wrapped in do { } while (0) (an empty one after BattleResetForNextRound()
-// added 0.01), leaving only the preheader position of pMatchCount's lui; both removed as probes. pScene
-// needs more references or a deeper loop: perhaps case 7 was a macro or a real loop.
-// Tried: pMatchCount's position, no pointer (globals direct, 99.08), declaration order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
-#else
 s32 func_800852C4(void) {
     void* pScene;
     Misc10ArchiveHeader* pArchive;
     Misc10Resource* pRes;
-    u8* pMatchCount;
     u8* pBuf;
     u8* pAudioBlock;
     s32 state;
@@ -1011,7 +1020,6 @@ newRound:
     g_BattleActor0.position.x = 0x4080;
     g_BattleSceneOriginY = 0;
     D_80097018 = 0x3F80;
-    pMatchCount = &g_BattleMatchCount;
     for (;;) {
         FontSetColor(0, 0xFF, 0);
         g_BattleFrameWaitCount = 2;
@@ -1026,7 +1034,8 @@ newRound:
             if (g_BattleScreenMode == 1) {
                 BattleOrbitCameraAroundCombatants(&g_BattleActor1, &g_BattleActor0);
             }
-            goto commonDraw;
+            BattleRenderCameraFrame(pScene);
+            break;
         case 6:
             func_80072858(pScene);
             break;
@@ -1047,11 +1056,11 @@ newRound:
                 func_80083310(1);
                 g_BattleFloorOutlineArc = 1;
             }
-            goto commonDraw;
+            BattleRenderCameraFrame(pScene);
+            break;
         case 8:
             SetGeomScreen(0x200);
             BattleUpdateCombatantPairTransition(&g_BattleActor1, &g_BattleActor0);
-        commonDraw:
             BattleRenderCameraFrame(pScene);
             break;
         case 0:
@@ -1077,14 +1086,14 @@ newRound:
             BattleSetScreenTileBlack();
             goto reinit;
         case 2:
-            count = *pMatchCount;
+            count = g_BattleOptionBytes.matchCount;
             if (count == 0) {
                 goto romMatchOver;
             }
             if (g_BattleCombatant1DownCount == count) {
-                count = pMatchCount[-2];
+                count = g_BattleOptionBytes.player1ComControlled;
             } else if (g_BattleCombatant0DownCount == count) {
-                count = pMatchCount[-1];
+                count = g_BattleOptionBytes.player2ComControlled;
             } else {
                 goto romMatchOver;
             }
@@ -1103,7 +1112,6 @@ newRound:
     }
 
 }
-#endif
 
 
 
