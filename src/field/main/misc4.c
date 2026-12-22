@@ -763,14 +763,8 @@ void FieldRenderSyncAndFlush(void) {
 // actor model slots
 #define FIELD_GEAR_OVERLAY_ARCHIVE_INDEX 0x6B9
 
-// The strip table below covers the frame buffer in six 0x40 x 0x20 blocks
+// The strip tables below cover the frame buffer in six 0x40 x 0x20 blocks
 #define FIELD_FRAMEBUFFER_STRIP_COUNT 6
-
-// Source and VRAM corner of one strip of the frame buffer
-typedef struct {
-    /* 0x0 */ s16 x;
-    /* 0x2 */ s16 y;
-} ScreenStripCorner; // Size: 0x4
 
 extern s32 g_FieldRequestCode;
 extern u_char g_FieldRandomEncounterFlag;
@@ -792,6 +786,7 @@ extern void* g_PartyDataBuffers[MAX_PARTY_MEMBERS];
 extern u_char g_FieldDisableActorRender;
 extern u_long* g_MenuGfxEnvOtBuffer0[2];
 extern u16 D_8006BE2C[MAX_PARTY_MEMBERS];
+// x,y pairs: the source and VRAM corner of each strip
 extern s16 D_800ADCB0[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
 extern s16 D_800ADCC8[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
@@ -813,225 +808,6 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
-// ROUND 779 re-measured the parked body (the header below still said 95.44 / 2676 /
-// 669 and "one instruction missing" - BOTH ARE STALE; the body now carries the
-// do{}while(0) barrier added later and compiles at retail's EXACT size and insn
-// count). The whole residual is two things, both measured this round:
-//   (a) the pRect-vs-0x140 register tie: retail keeps pRect in $s0 and the 0x140
-//       const in $s1, this body the exact mirror (li s0,0x140 / move a0,s1 ...).
-//       ~20 lines of the diff are that swap alone; nothing else in those blocks.
-//   (b) reloc ADDEND spelling only (link-identical, SECOND EXCEPTION): retail names
-//       D_800AFE4E/50/52 where we emit rect+2/4/6, D_800AFE64 for tiles+0x10,
-//       D_8005A4B0 for g_MenuGfxEnvOtBuffer0+4.
-// So this is a $s0/$s1 global-alloc lock-in on a 670-insn body, NOT a missing
-// instruction and NOT a reorg delay-slot tie: the earlier "one nop short" reading
-// came from the 95.44 body. Do not re-run the permuter for size - any retry must
-// flip which of {pRect, the 0x140 const} takes $s0, and that needs a value retail
-// keeps live through the rect blocks that this stream does not have.
-// Frame 0x78, fp+s0-s7+ra, the prologue/epilogue, every call and branch is
-// retail's, and only ONE instruction (4 bytes) is missing. Round 630 solved the
-// last two structural residuals:
-//  0a. THE STRIP LOOPS ARE FOUR WALKERS, and they come from reading the two
-//     tables as u16/s16 arrays of x,y pairs indexed `[i * 2]` / `[i * 2 + 1]`
-//     (91.46 -> 95.36 on its own): gcc then strength-reduces each field
-//     reference into its own induction variable, exactly retail's s0/s1 =
-//     the +0/+2 pair of D_800ADCB0 and s3/s4 = the pair of D_800ADCC8, all
-//     four +4 per iteration with 8 preheader insns. A `ScreenStripCorner*`
-//     walker pair gives one base per table with 0/2 offsets (4 preheader
-//     insns, 2 fewer per iteration) - that was the whole of the old 91.46.
-//  0b. THE STREAM QUEUE IS FIVE ENTRIES, NOT FOUR (frame 0x70 -> 0x78): a local
-//     aggregate whose address is taken reserves its full size, so `queue[5]`
-//     (0x28 bytes at 0x20..0x47) puts the nStreamSize spill at retail's 0x48
-//     and leaves retail's never-written 0x40/0x44/0x4C to the unused fifth
-//     entry. With `queue[4]` the spill lands at 0x40 and the frame is 0x70.
-// LAST INSTRUCTION: retail's palette `jal HeapAlloc` has an unfilled `nop`
-// delay slot, its if-arm ends `move a0,v0 / j / li a1,1`, and its else-arm
-// computes straight into a0 with `li a1,1` mid-arm. This body sinks
-// `move a0,v0` into the `j` delay slot and `li a1,1` into the HeapAlloc delay
-// slot instead: same insns, one `nop` fewer. A reorg tie, not a construct.
-// Measured and rejected this round: `queue[0].archiveIndex = 1` moved before
-// the queue[2]/queue[3] zeroing (95.36 -> 95.41, kept, but retail's store is
-// sunk into the ArchiveDecodeAlignedSize delay slot and the constant reused
-// from `li v0,1`, this body rematerialises `li v1,1`), and swapping the
-// pStreamBuffer / pQueueBackup declarations (no effect: retail has
-// pQueueBackup in $fp and pStreamBuffer in $s7, this body the other way round;
-// the rect address also takes $s1 where the two pre-fade blocks in retail use
-// $s0).
-//  0. ROUND 617 SOLVED THE RECT-ADDRESS SHAPE (90.03 -> 91.46 in two steps):
-//     a scalar `&g_FieldColorFillRect` is a rematerialisable constant, so cse
-//     never had a register to fold the offset-0 store into. The array-typed
-//     asm-label alias `extern RECT g_FieldColorFillRectAddr[]
-//     __asm__("g_FieldColorFillRect");` (lever a-an-asm-label-array-extern)
-//     plus `pRect = g_FieldColorFillRectAddr;` AND `pRect->x = ...` for the
-//     offset-0 field (y/w/h stay on the plain global decl) reproduces retail
-//     instruction for instruction: `lui sN / addiu sN / li v0 / sh v0,0(sN)`
-//     then `lui $at` for +2/+4/+6 and `move a0,sN` for the call. Measured
-//     dead on the same body: the alias with the stores left ALL on the plain
-//     decl folds pRect back to the symbol (2644 bytes, 89.97 - the pseudo has
-//     no use before the call so nothing is materialised early).
-//     `nSize = (nStreamSize & 0xFFFFFF) + 0xFFE3AFF8` (the spilled local, not a
-//     reload of g_FieldStreamDataSize) is now also in: 91.28 -> 91.46, and it
-//     is what makes the else arm `lw t0,slot / and / addu` like retail's.
-//  1. SOLVED round 617 - see 0 above. HOW AN ABSOLUTE ADDRESS IS REACHED. Retail
-//     holds &g_FieldColorFillRect in
-//     $s0 across four MoveImage/LoadImage calls and stores x through `0(s0)` while
-//     y/w/h go through the assembler's `lui $at` pair; the compile re-forms a
-//     `lui $at` for EVERY store and for every &-argument (+~1 insn per block).
-//     After reload gcc's CSE only merges an address that matches a register
-//     EXACTLY, and a `sh $v0,sym+2` MEM has no base register - hence the mix in
-//     retail and its absence here.
-//  2. SOLVED round 630 - see 0a above (the two strip loops are four walkers).
-// Also link-identical but objdiff-visible (reloc names only, SECOND EXCEPTION):
-//     g_FieldColorFillTiles[1] relocates as tiles+0x10 where retail names
-//     D_800AFE64; g_MenuGfxEnvOtBuffer0[1] as +4 where retail names D_8005A4B0;
-//     the y/w/h stores as g_FieldColorFillRect+2/+4/+6 where retail names
-//     D_800AFE4E/50/52.
-// PRESET (re-measured with try_flags.sh --all on THIS body): under --gp -G0 the
-// function goes 90.03 -> 91.89 and every other function of the unit keeps its
-// score exactly (all 100.00 except FieldUpdateRandomSkinSelection 99.83 under
-// unit flags too), so the unit is a clean -G0 candidate - but even -G0 does not
-// close this function; gcc-2.7.2-cdk 83.37, cdk -G0 74.26.
-//  - The remaining stack-shape residual: retail spills ONLY nStreamSize
-//    (0x48) and keeps pStreamBuffer in $s7 (`move s7,v0` / `sw s7,44(sp)`);
-//    this body spills nStreamSize to 0x40 and shares 0x48 between the palette
-//    size temp and pStreamBuffer, so retail's 0x40/0x44/0x4C are never touched
-//    here. One spilled pseudo too many, and its slot is one word low.
-// TRIED, one line each (newest round first):
-//  - Store order vs the `la`: in retail the `la &g_FieldColorFillRect` sits at
-//    the TOP of each rect block, before the four field stores (that is what buys
-//    it `sh v0,0(s0)` for x and `lui $at` for +2/+4/+6); the compile puts the la
-//    after them, next to the MoveImage argument, so all four stores take the
-//    assembler's `lui $at`. cse folds an offset-0 symbolic store into a register
-//    only when that register is already live, and the source cannot order it.
-//  - RE-MEASURED live (un-parked and diffed twice): 90.03% / 2644 bytes /
-//    661 insns (retail 2680 / 670), compiles from the park text - the number is
-//    not stale.
-//  - RECT* pRect = &g_FieldColorFillRect used for the MoveImage arguments only
-//    (field stores left on the global): flat at 90.03, gcc rematerialises the
-//    address per call all the same. The s0 kept-address of retail cannot be
-//    steered from the source this way.
-//  - `D_800ADCB0[i].x / [i].y` for both strip loops instead of the ++ walkers:
-//    87.25, and gcc still gives ONE base per table - it strength-reduces to
-//    `lhu $2,D_800ADCB0($16)` / `lh $5,D_800ADCC8($16)` rather than to retail's
-//    four walkers. The walkers are the better spelling, keep them.
-//  - queue[2]/queue[3] zeroed BEFORE pPalette = HeapAlloc(...): 88.93 -> 90.02
-//    (retail's store order), kept.
-//  - `nSize = (nStreamSize & 0xFFFFFF) + ...` instead of reloading
-//    g_FieldStreamDataSize: 660 insns / 89.80 - one insn closer but 0.23 lower,
-//    so the reload spelling is what this park carries.
-//  - rect.w/h before rect.x/y in the first LoadImage block: kept (304 -> 301
-//    differing lines, flat on the percentage).
-//  - RECT* pRect = &g_FieldColorFillRect used for every field store and call
-//    argument: 87.74 (worse; retail only merges the offset-0 store).
-//  - indexed `T[i].x` vs explicit `pSrc++` walkers: 84.84 -> 88.90 (walkers).
-//  - rect/queue declaration order: what put the locals at retail's 0x18/0x20.
-//  - `void* pQueueBackup = NULL` (prologue `move fp,zero`): part of the 88.90.
-//  - nRequestCode local before the last request-code test: frame 0x70 -> 0x78.
-// SOLVED round 630: the nStreamSize slot at 0x40 and the 12 unaccounted bytes
-// at 0x40/0x44/0x4C were the stream queue's fifth entry - see 0b above.
-// best 99.33% (2680 bytes / 670 insns = retail; round 660).
-// ROUND 645: 95.44 -> 96.20 (differing lines 229 -> 211) from three
-// store-order / spelling fixes, all kept:
-//  - the palette stream queue is zeroed FIRST and `queue[0].archiveIndex = 1`
-//    LAST (retail sinks that store into the ArchiveDecodeAlignedSize delay
-//    slot): 95.44 -> 95.83.
-//  - `rect.w/h` before `rect.x/y` in the two StoreImage blocks (retail stores
-//    w,h then x, and y last in the HeapAlloc delay slot): 95.83 -> 95.90.
-//  - `pRect->x = 0x2C0` for the fade-block x store instead of
-//    `g_FieldColorFillRect.x = ...`: retail keeps the rect ADDRESS in $s0
-//    across PutDispEnv/PutDrawEnv and stores x through it, only y takes the
-//    assembler`s `lui $at`. The pseudo has to be pRect for cse to hold it:
-//    95.90 -> 96.20.
-// MEASURED AN EARLIER ROUND, rejected: `if (g_FieldSuppressStateChange == 0)`
-// with the addend arm as the if-body for the FIRST arm (retail`s arm layout) -
-// 94.01, 668 insns.
-// -PRESET: -G0 on this body was 94.97 vs -G8 96.20 (do not re-measure);
-// round 660 re-screened the whole preset axis on the 99.33 body:
-// gcc-2.6.0 95.30, gcc-2.7.2-cdk 87.79, -O3 82.70.
-// ROUND 660: 96.20 -> 99.33 (211 -> 108 differing lines, 2680 bytes /
-// 670 insns = retail`s exact size, from 669). THE FIX IS THE MISSING
-// INSTRUCTION AND IT IS A SOURCE SHAPE, NOT AN ALLOCATOR TIE: retail DUPLICATES
-// THE HeapAlloc CALL IN BOTH ARMS (cross-jumping then merges the two identical
-// trailing calls into one `jal HeapAlloc / nop`, which is why retail has TWO
-// `ori a1,zero,1` - one per arm - and a nop in the merged call`s slot):
-//   if (g_FieldSuppressStateChange == 1)
-//       pStreamBuffer = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode
-//           + 5) & FIELD_REQUEST_CODE_MASK), 1);
-//   else
-//       pStreamBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE3AFF8, 1);
-// That also puts the sum in $a0 (the call arg) instead of $v0 + `move a0,v0`,
-// and it fixed residual 1 below by itself (pStreamBuffer is no longer one
-// merged pseudo across both HeapAllocs, so pQueueBackup takes $s8/$fp as retail
-// does). The `nSize` local is gone with it.
-// Same round, the TAIL arm has the OPPOSITE source polarity from the head arm:
-// retail`s `bnez $v0,.L8007A290` means the `== 0` arm is the if-body there.
-// Flipping it (`if (g_FieldSuppressStateChange == 0) { addend arm } else {
-// decode arm }`) took 97.73 -> 99.33.
-// WHAT IS LEFT, two named ties plus reloc names:
-//  1. the rect ADDRESS takes $s1 where retail keeps it in $s0, and the 0x140 /
-//     0x40 / 0x100 constant pseudo takes $s0 where retail has $s1 (the swap is
-//     in every fade block and in the StoreImage rect, ~30 lines). It is ONE
-//     allocno contest: the const is materialised in the `jal FieldRenderSync`
-//     delay slot exactly as retail does, so its refs/live range are pinned by
-//     the instruction stream; the pointer loses because each `pRect = ...` def
-//     is a short-lived pseudo. Not moved by any spelling measured so far.
-//  2. the SECOND strip loop`s preheader emits the two `la`s in retail`s order
-//     (ADCB0 first) but hands the walkers out mirrored: retail loop 2 has
-//     ADCB0 in $s3/$s4 and ADCC8 in $s0/$s1 (loop 1 is the other way round and
-//     THIS BODY ALREADY MATCHES LOOP 1), ~6 lines.
-// PERMUTER (round 660, 3 min, -j 2 on this body): base=465 best=265, but the
-// 265 candidate is WRONG CODE - its gain is `rect.x = (char) 0x300` (which is
-// rect.x = 0, a different StoreImage source) plus a shared `new_var = 0x100`
-// local. Ported by hand without the cast: the shared 0x100 costs ONE INSTRUCTION
-// (671 / 2684 bytes) and measures 99.46, i.e. worse than 99.33 at retail`s exact
-// size; the candidate`s queue[1] read-back split measures 99.33 / 670 / 108
-// lines, i.e. no change. Both reverted, so do not re-run the permuter here.
-//  LINK-IDENTICAL, reloc names only (do not touch): g_FieldColorFillTiles[1]
-//  vs D_800AFE64, the rect y/w/h stores vs D_800AFE4E/50/52 (27 lines of the
-//  108), g_MenuGfxEnvOtBuffer0[1] vs D_8005A4B0.
-// ROUND 680 (redo, un-parked and re-measured 99.33% / 2680 bytes / 670 insns
-// = retail): ONE REAL FIX, then the same single-allocno residual.
-// FIXED, and it was wrong code, not a tie: the SECOND strip loop reads its rect
-// from D_800ADCC8 and passes D_800ADCB0 to MoveImage, i.e. the OPPOSITE of the
-// first loop (which draws rect from ADCB0 and MoveImage from ADCC8). Every
-// partial copy of this function - the note below included - had loop 2 spelled
-// like loop 1. With the tables swapped both loops emit retail`s two lhu (rect)
-// and two lh (MoveImage args), so BOTH strip tables are s16: `extern u16
-// D_800ADCB0[]` was the second half of the fix (lhu vs lh). 99.33 -> 99.36, the
-// strip-loop hunks are gone from the diff.
-// WHAT IS LEFT IS ONE LOCAL-ALLOC LOCK-IN, measured with `-da -dl -dg`
-// (-dumpbase build/da/misc4; the cc1-dump recipe is in levers.md):
-//  p.233 = the 0x140 constant (rect.w in fade block A, *and* pRect->x = 0x140 in
-//    block B after two calls): 3 refs / 18 insns, `in block 22; crosses 2 calls`,
-//    so local_alloc - not global_alloc - hands it the LOWEST FREE callee-saved
-//    register, $s0. Insn range 847..873.
-//  p.82 = pRect: 13 refs / 49 insns, `dies in 3 places; crosses 10 calls`, a
-//    GLOBAL allocno, so it is allocated AFTER and gets $s1.
-//  Retail is the mirror: pointer $s0, the 0x140 const $s1. The rest of block
-//  22`s block-local consts are ALREADY retail`s: p.243 (0x100) $s0 and p.244
-//  (0x40) $s1, exactly as the object has them. p.233`s range (847..873) does not
-//  overlap p.243`s (925..947), so local_alloc hands 233 $s0 by construction;
-//  retail`s $s1 needs $s0 to be OCCUPIED during block 22 by a value this
-//  instruction stream does not contain, i.e. it is not reachable from source
-//  while the stream is retail`s (same class as the round-553/623 world_map
-//  lock-in lever). Everything else in the 104 differing lines is a reloc NAME
-//  only (link-identical): D_800AFE64 for tiles+0x10, D_800AFE4E/50/52 for
-//  rect+2/4/6, D_8005A4B0 for g_MenuGfxEnvOtBuffer0+4.
-// MEASURED DEAD THIS ROUND (each at retail`s 2680 / 670 unless noted):
-//  `do { } while (0);` between MoveImage(pRect,0x140,0) and FieldRenderSync
-//  (99.36, identical), and after pRect->x = 0x140 (98.77, 106 lines);
-//  `register RECT* pRect` and pRect declared first among the locals (both
-//  byte-identical); a second pointer local for the fade blocks (98.69 / 669);
-//  one pRect definition for all three fade blocks (99.08 / 668, so retail really
-//  does re-form the address three times); shared `nScratch = 0x300` hoisted out
-//  of the first FieldMoveImageAndSync argument (99.48 but 669 insns / 2676 bytes
-//  - one instruction SHORT, so not linkable; that is the permuter candidate).
-// PERMUTER (4 min, -j2 on this body): base=455 best=365 = exactly that 0x300
-// candidate. Rejected for the missing instruction, so do not re-run it here.
-// (exact size; residual is the pRect-vs-0x140 $s0/$s1 tie plus reloc addend names)
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
-#else
 void func_800799D4(void) {
     RECT rect;
     StreamDataQueueEntry queue[5];
@@ -1043,9 +819,9 @@ void func_800799D4(void) {
     void* pImageA;
     void* pImageB;
     void* pSkinData;
-    ScreenStripCorner* pSrcCorner;
-    ScreenStripCorner* pDstCorner;
-    RECT* pRect;
+    RECT* pFadeRect;
+    RECT* pLeaveRect;
+    RECT* pReturnRect;
     int i;
 
     if (g_FieldRequestCode == FIELD_REQUEST_RANDOM_ENCOUNTER && g_FieldRandomEncounterFlag != 0) {
@@ -1108,24 +884,24 @@ void func_800799D4(void) {
     FieldMoveImageAndSync(0x40, 0x100, 0x3C0, 0x100, 0x300, 0);
     FieldMoveImageAndSync(0x40, 0x100, 0x2C0, 0x100, 0x280, 0);
 
-    pRect = g_FieldColorFillRectAddr;
-    pRect->x = 0x2C0;
+    pFadeRect = g_FieldColorFillRectAddr;
+    pFadeRect->x = 0x2C0;
     g_FieldColorFillRect.y = 0x100;
     g_FieldColorFillRect.w = SCREEN_WIDTH;
     g_FieldColorFillRect.h = SCREEN_HEIGHT;
     FieldCopyScreenToFadeTexture();
-    MoveImage(pRect, 0, 0x100);
+    MoveImage(pFadeRect, 0, 0x100);
     DrawSync(0);
     for (i = 0; i < 0x20; i++) {
         FieldRenderColorFill(i);
     }
     FieldRenderSync();
-    pRect = g_FieldColorFillRectAddr;
-    pRect->x = 0;
+    pLeaveRect = g_FieldColorFillRectAddr;
+    pLeaveRect->x = 0;
     g_FieldColorFillRect.y = 0;
     FieldSwapRenderContext();
     FontFree();
-    MoveImage(pRect, 0, 0xE0);
+    MoveImage(pLeaveRect, 0, 0xE0);
     FieldRenderSync();
 
     ArchiveCdDataSync(0);
@@ -1164,21 +940,21 @@ void func_800799D4(void) {
     }
 
     FieldRenderSync();
-    pRect = g_FieldColorFillRectAddr;
-    pRect->x = 0;
+    pReturnRect = g_FieldColorFillRectAddr;
+    pReturnRect->x = 0;
     g_FieldColorFillRect.y = 0xE0;
     g_FieldColorFillRect.w = SCREEN_WIDTH;
     g_FieldColorFillRect.h = SCREEN_HEIGHT;
-    MoveImage(pRect, 0x140, 0);
+    MoveImage(pReturnRect, 0x140, 0);
     FieldRenderSync();
-    pRect->x = 0x140;
+    pReturnRect->x = 0x140;
     g_FieldColorFillRect.y = 0;
-    MoveImage(pRect, 0, 0);
-    MoveImage(pRect, 0, 0x100);
+    MoveImage(pReturnRect, 0, 0);
+    MoveImage(pReturnRect, 0, 0x100);
     FieldRenderSync();
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
-    pRect->x = 0x2C0;
+    pReturnRect->x = 0x2C0;
     g_FieldColorFillRect.y = 0x100;
     FieldRenderColorFill(0x1F);
     FieldRenderColorFill(0x1F);
@@ -1283,7 +1059,6 @@ void func_800799D4(void) {
     FieldLoadFont();
     g_FieldPendingRequestCount = 0;
 }
-#endif
 
 
 
