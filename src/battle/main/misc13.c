@@ -123,7 +123,7 @@ typedef struct {
     u8 commandKeyLength;
     u8 unk2D7[3];
     u8 numRecords; // rows of g_BattleCommandRecords filled so far
-    u8 unk2DB;
+    u8 commandFinished;
     u8 step;
     u8 unk2DD[7];
     u8 endRequested;

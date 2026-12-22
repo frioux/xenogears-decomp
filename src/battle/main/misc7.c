@@ -58,11 +58,11 @@ extern BattleSlotArgs g_BattleSlotFileCount[];
 // BattleStoreCommandBytes reaches it as a byte of the row.
 typedef struct {
     /* 0x0 */ u8 opcode;
-    /* 0x1 */ u8 unk1;
-    /* 0x2 */ u8 unk2;
-    /* 0x3 */ u8 unk3;
-    /* 0x4 */ u8 unk4;
-    /* 0x5 */ u8 unk5;
+    /* 0x1 */ u8 index;
+    /* 0x2 */ u8 actionParam;
+    /* 0x3 */ u8 messageStringId;
+    /* 0x4 */ u8 value;
+    /* 0x5 */ u8 valueHigh;
     /* 0x6 */ u16 slotMask;
 } BattleCommandArg; // Size: 0x8
 
