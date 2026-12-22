@@ -18,7 +18,6 @@ slus_006.64/psyq/libgpu_c	_addque2	volatile-decl-read	1
 slus_006.64/psyq/libgpu_c	_exeque	volatile-decl-read	3
 slus_006.64/system/archive	ArchiveStartStreamQueue	volatile-cast	1
 slus_006.64/system/archive	ArchiveStreamLoadSection	volatile-cast	1
-slus_006.64/system/archive_b	-	volatile-decl	1
 slus_006.64/system/graphics	GfxLoadClutsAccelerated	single-stmt-do-while	1
 slus_006.64/system/sound	SoundGetPendingSpuCommandType	volatile-cast	1
 slus_006.64/system/sound	SoundScriptSetVoiceFlags4000AndMode	identical-arms	1
