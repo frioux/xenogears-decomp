@@ -1368,28 +1368,6 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
     func_800223B0(pSpriteData, pSpriteData->field_0x80);
 }
 
-// Best attempt: 82.67% (400 bytes / 100 insns; retail is 420 / 105).
-// Body shape is retail's: switch on (field_0x40 >> 13) & 0xF with the empty 0-6/14 cases
-// spelt out (that is what makes retail's `sltiu v0,s1,0xF` bound check), arms in source
-// order 12, 10, 13, 11, 7, 8, 9, the groupA position copy share-merged by the cross-jumper,
-// and three scalar position assignments per arm (a struct assignment emits load-all then
-// store-all through three registers instead of retail's one-register interleave).
-// Residual is all allocator, not shape:
-// 1) Retail's parameter pseudo lives in $a2 - `move a2,a0` at entry plus `move a0,a2`
-//    before each of the four func_800BC158 calls, while the two `addiu s0/s2,a0` address
-//    computations still read $a0. That copy is 5 of the 5 missing instructions. A second
-//    local alias at the top puts it in $a1 AND routes the addius through it (416 bytes);
-//    see lever a-a-surviving-copy-of-a-live-pointer-re-allocates-the-whole-function.
-// 2) Retail runs the arm type chain in $v0 (srl v0,v0,13 ... andi v0,v0,0xf) and copies it
-//    into $s1 last (`move s1,v0` after the `or`); this body masks straight into $s1 and
-//    shifts from $s1. A `newType` local plus `animType = newType` buys the copy back
-//    (408 bytes / 102 insns) but the scheduler hoists it above the `or`: 80.86%.
-// Header: spelling it as two statements (`animType = field >> 13; animType &= 0xF;`) is
-// what produces retail's `srl s1,v0,13 / andi s1,s1,0xf`.
-// ROUND 558 un-park re-screen: this body does NOT compile as parked - the four decls below are inside
-// the block, so they have to be taken with it (they are what makes the unpark compile at all). With
-// them live it scores 82.67 / 400 bytes / 100 insns. cdk -O2 -G0 82.67, gcc-2.7.2-psx 59.52,
-// gcc-2.6.0 59.52; no compiler reaches 100.
 extern void func_800BC158(AnimTask* pAnimTask);
 extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
 extern IVEC3 g_BattleAnimPositionGroupA;
