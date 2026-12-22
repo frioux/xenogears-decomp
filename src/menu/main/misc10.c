@@ -172,9 +172,14 @@ void MenuFreeUnk438Panel(void) {
 }
 // Averages, over the seven stats, how far the character in party slot `slot` is
 // towards the values of row `index` of the stat table, weighted per character.
-// The loop is a goto: a for/while lets loop.c hoist the table address. The
-// identical if/else arms around the last count++ are a matching probe, not
-// plausible source: the extra reference to i gives it $t1 and pWeight $t2.
+// The loop is a goto: a for/while lets loop.c hoist the table address.
+// 99.40%, retail's size (75 insns). Only residual: i and pWeight swap $t1/$t2. Probe that matches:
+// identical `if (i) count++; else count++;` arms for the last count++ (one more reference to i).
+// Lead: i needs more references than pWeight. Ruled out: pWeight[i] indexing, ++i in the test,
+// pWeight++ before i++, u32 i, do/while loop.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
+#else
 u32 func_801E1418(u8 slot, u8 index) {
     int i;
     u32 total;
@@ -219,11 +224,7 @@ row:
             }
         }
     } else if (value != 0) {
-        if (i) {
-            count++;
-        } else {
-            count++;
-        }
+        count++;
     }
     i++;
     pWeight++;
@@ -235,6 +236,7 @@ row:
     }
     return total / count;
 }
+#endif
 
 
 
