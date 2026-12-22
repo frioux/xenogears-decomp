@@ -348,369 +348,10 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 }
 
 
-/*
- * PARKED 94.47% (948 bytes, 237 instructions) against retail's 944 / 236.
- *
- * RESIDUAL, named: which three of the six u16 stack args get callee-saved
- * registers. Retail keeps arg4/arg5/arg6 in $s6/$s7/$s8 and spills arg7/arg8/arg9
- * to 0x10/0x18/0x20; cc1 keeps arg4/arg5/arg8 and spills arg6/arg7/arg9, and
- * everything else in the body follows from that: retail's nSections=$s3,
- * index=$s2, channel=$s4, the constant 1 in $s5 and the position of the
- * D_80059F34 store all cascade from it. Dropping the `s32 nIndex` copy flips the
- * choice back to retail's arg4/arg5/arg6 but also keeps a FOURTH arg in a
- * register, so the frame drops to 0x48 and the body to 234 insns / 936 bytes
- * (94.02: two short, one saved-register pair plus the copy). Neither is 944/236,
- * so the arg assignment is not reachable by adding or removing that copy.
- *
- * CLOSED IN ROUND 420 - the previous note's main residual, the tail's HImode
- * narrowing, was worth exactly 3 instructions and is now retail's byte for byte.
- * The loop is a do/while whose counter is pre-incremented in the condition:
- *     do {
- *         nClose = PCclose(g_ArchiveStreamFileHandle);
- *         if (nClose == 0) break;
- *         GfxDrawArchiveReadRetry(nClose, 0, 0, 0xFF);
- *     } while (++nClose < RETRY_COUNT);
- *     if (nClose != 0) return -6;
- * That narrows ONCE, into $v1, and reuses that register for both the
- * `slti $v0,$v1,4` and the trailing `bnez $v1`; the parked spelling
- * `while ((nClose = PCclose(h))) { GfxDrawArchiveReadRetry(nClose,0,0,0xFF);
- * nClose = nClose + 1; if (nClose >= RETRY_COUNT) break; }` keeps the value in
- * $s0, narrows twice and needs the two `move $v1` copies plus a `sll` (960 bytes,
- * 240 insns, 93.07%). See tools/rounds/levers.md g-s16-counter-pre-decrement.
- *
- * MEASURED VARIANTS on this body: declaration order of the locals (nSections
- * moved last) - identical 94.47%; a `s32 nOne` local holding the constant 1,
- * assigned after ArchiveDecodeAlignedSize and used for both
- * g_ArchivePendingReadCount and g_ArchiveCdDriveState - 94.22, so the constant's
- * live range is not the mover; without the `s32 nIndex` copy - 94.02 / 936 / 234.
- * Permuter on this body: base 1005 -> best 785 in 1795 iterations, and its find
- * is `nIndex = 0x1;` before the do-block with `g_ArchiveCdDriveState = nIndex;`
- * - semantics-preserving (nIndex is dead after the AlignedSize call) but not a
- * body anyone typed, and it only reorganises the same allocnos, so the residual
- * is the allocno order, not a missing local.
- *
- * ROUND 433: the C's store order cannot reach it. Six measurements, all on this
- * body, moving the six D_80059Fxx stores around (source order -> the three args
- * in callee-saved regs, bytes / insns / pct):
- *   retail order, do/while(0) (the body below)  a4,a5,a8   948/237/94.47
- *   retail order, no do/while(0)                a4,a7,a8   948/237/93.74
- *   a4..a9 contiguous at the top, no wrapper    a4,a5,a6,a7 944/236/87.92
- *   a4,a5,a6 top, a7,a8,a9 at the end           a4,a5,a6,a7 936/234/89.68
- *   all six at the end of the block             a4,a5,a6,a7 936/234/92.54
- *   reversed a9..a4, no wrapper                 a4,a5,a6,a7 936/234/92.50
- * Two facts come out of that. gcc hands callee-saved registers to the stack
- * args in PARAM order (a4,a5,a6,a7) whatever the source order, so the set is
- * not something the C can steer, and the do/while(0) is worth keeping only
- * because it pins retail's store order (without it cc1 reorders the six stores
- * to a5,a6,a7,a8,a4,a9, which is why 94.47 is the best). And retail's set is
- * a4,a5,a6 because retail's NINTH callee-saved allocno is the constant 1
- * (`li s5,1`, 3 refs, live from the AlignedSize call to the CdDriveState
- * store), which outranks a7 (2 refs, entry to the D_80059F30 store) only there.
- * The size is not the blocker: the a4..a9-contiguous body is retail's exact
- * 944 bytes / 236 insns while promoting one arg too many and spilling channel
- * to 0x10, so the residual is that one allocno at the margin, const-1 vs a7.
- * Preset re-screened on this body: Default 94.47, gcc-2.7.2-cdk 87.91,
- * gcc-2.6.0 95.06 - but 2.6.0's prologue promotes the same three args
- * (a4,a5 in $s7/$s8 and a8 in $s5), so its extra point is s-reg numbering, not
- * the allocno, and the unit cannot switch anyway: ArchiveReadFile drops to 99.93
- * and ArchiveCdDriveCommandHandler to 99.94 under 2.6.0.
- *
- * Retail's store order, for whoever picks this up: g_ArchiveStreamWritePointer,
- * D_80059F30=arg7, g_ArchiveStreamSections, D_80059F34=arg8,
- * g_ArchivePendingReadCount=1, g_ArchiveCdChannel, g_ArchiveStreamQueueIndex,
- * g_ArchiveStreamSectionCount, g_ArchiveStreamNextSectionId,
- * g_ArchiveStreamCurSectionId, g_ArchiveStreamQueue, g_ArchiveStreamStopFlag,
- * g_ArchiveReadRetryCount, D_80059F24=arg4, F28=arg5, F2C=arg6,
- * g_ArchiveImageBlocksLeft, the rect x/y/w, g_ArchiveImageChunkHeights,
- * g_ArchiveImageChunksLeft, D_80059F38=arg9, ArchiveClearStreamFileSections.
- *
- * BEST BODY (94.47%, 948 bytes, 237 insns):
- * int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
- *     s16 i;
- *     s16 nClose;
- *     char* pFilePath;
- *     u32 nSections;
- *     s32 nIndex;
- *     CdlLOC* pLoc;
- *
- *     if (pStreamFile == NULL) {
- *         return -4;
- *     }
- *
- *     nSections = pStreamFile[0];
- *
- *     if (nSections < 2) {
- *         return -4;
- *     }
- *
- *     if (index <= 0) {
- *         return -3;
- *     }
- *
- *     if (ArchiveDecodeSize(index) <= 0) {
- *         return -3;
- *     }
- *
- *     ArchiveCdDataSync(0);
- *     g_ArchiveHeaderOffsetBase = g_CurArchiveOffset;
- *     nIndex = index;
- *     for (i = 0; i < 3; i++) {
- *         ((s32*)&g_ArchiveSectorLocation)[i] = 0;
- *     }
- *
- *     ArchiveChangeStreamingFile(pStreamFile);
- *     g_ArchiveCurEntryIndex = index;
- *     g_ArchiveCurFileSector = ArchiveDecodeSector(nIndex);
- *     g_ArchiveCurFileSize = ArchiveDecodeAlignedSize(index);
- *
- *     g_ArchiveStreamWritePointer = (s8*)((u8*)pStreamFile + (nSections * sizeof(ArchiveStreamFileSectionHeader)) + STREAM_FILE_HEADER_SIZE);
- *     D_80059F30 = arg7;
- *     do {
- *     g_ArchiveStreamSections = (ArchiveStreamFileSectionHeader*)(pStreamFile + 1);
- *     D_80059F34 = arg8;
- *     g_ArchivePendingReadCount = 1;
- *     g_ArchiveCdChannel = channel & 0xFFFF;
- *     g_ArchiveStreamQueueIndex = 0;
- *     g_ArchiveStreamSectionCount = nSections;
- *     g_ArchiveStreamNextSectionId = 0;
- *     g_ArchiveStreamCurSectionId = 0;
- *     g_ArchiveStreamQueue = NULL;
- *     g_ArchiveStreamStopFlag = 0;
- *     g_ArchiveReadRetryCount = 0;
- *     D_80059F24 = arg4;
- *     D_80059F28 = arg5;
- *     D_80059F2C = arg6;
- *     g_ArchiveImageBlocksLeft = 0;
- *     g_ArchiveImageRectX = 0;
- *     g_ArchiveImageRectY = 0;
- *     g_ArchiveImageRectW = 0;
- *     g_ArchiveImageChunkHeights = NULL;
- *     g_ArchiveImageChunksLeft = 0;
- *     D_80059F38 = arg9;
- *     ArchiveClearStreamFileSections();
- *     } while (0);
- *
- *     pLoc = &g_ArchiveCdCurLocation;
- *     CdIntToPos(g_ArchiveCurFileSector, pLoc);
- *
- *     if (g_ArchiveDebugTable) {
- *         pFilePath = ArchiveGetFilePath(index);
- *
- *         for (i = 0; i < RETRY_COUNT; i++) {
- *             g_ArchiveStreamFileHandle = PCopen(pFilePath, 0, 0);
- *             if (g_ArchiveStreamFileHandle == -1)
- *                 GfxDrawArchiveReadRetry(i, 0xFF, 0, 0);
- *             else
- *                 break;
- *         }
- *
- *         do {
- *             ArchiveStreamLoadSection(0, 0);
- *             ArchiveImageStreamProcessSector(0, 0);
- *         } while (g_ArchivePendingReadCount > 0);
- *
- *         do {
- *             nClose = PCclose(g_ArchiveStreamFileHandle);
- *             if (nClose == 0)
- *                 break;
- *             GfxDrawArchiveReadRetry(nClose, 0, 0, 0xFF);
- *         } while (++nClose < RETRY_COUNT);
- *
- *         if (nClose != 0) {
- *             return -6;
- *         }
- *
- *         g_ArchivePendingReadCount = 0;
- *         g_ArchiveCurFileSize = 0;
- *         return 0;
- *     }
- *
- *     g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_READ_SECTOR;
- *     CdDataCallback(&ArchiveImageStreamSectorCallback);
- *     CdSyncCallback(&ArchiveCdDriveCommandHandler);
- *     CdReadyCallback(&func_8002B5D0);
- *     g_ArchiveCdReadStartCount += 1;
- *     CdControlF(CdlSetloc, (void*)pLoc);
- *     return 0;
- * }
- *
- * ROUND 446: re-measured the body above (unchanged, still 94.47 / 948 / 237)
- * and closed the one lead left open, "make the const 1 a source variable so it
- * stops being rematerialisable". It does not work:
- *   - the body above minus the `s32 nIndex` copy (use `index` in all three
- *     DecodeX calls) reproduces retail's frame and arg assignment EXACTLY - 9
- *     callee-saved, a4/a5/a6 in $s6/$s7/$s8, a7/a8/a9 copied to 0x10/0x18/0x20
- *     - but only 234 insns / 936 bytes (94.02): cc1 rematerialises the 1 with a
- *     `li` at each of its two uses where retail hoisted one `li $s5,1`, so
- *     retail spends the last register on const-1 and not on a7.
- *   - `s32 nOne = 1;` used for both g_ArchivePendingReadCount and
- *     g_ArchiveCdDriveState, assigned right after the ArchiveDecodeAlignedSize
- *     call (retail's `li $s5,1` position), is constant-propagated away like the
- *     literal: still 234 / 936, and the perturbed store order costs 92.58. gcc
- *     2.7.2 offers no source-visible way to keep a straight-line constant in a
- *     register.
- * The two bodies are therefore one allocno apart in opposite directions: with
- * the copy 9 registers / 3 args (a4,a5,a8), without it 9 / 4 args (a4..a7);
- * retail is 9 / 3 args plus const-1. Not tried: hoisting
- * `pLoc = &g_ArchiveCdCurLocation` to the top of the function so a pointer live
- * across the debug branch displaces a7 - it moves retail's lui/addiu pair out
- * of the slot before CdIntToPos, so it is only worth doing together with a way
- * to keep that pair in place.
- *
- * ROUND 552 (re-measured the body above: 94.47 / 948 / 237, unchanged).
- * (1) CORRECTION to the note above: the no-copy body does NOT rematerialise the
- * constant. Its 234-instruction compile carries ONE `li $16,1` (in $s0) used by
- * both the g_ArchivePendingReadCount and the g_ArchiveCdDriveState store, the
- * same single `li` retail has. Its 2 missing instructions are not the constant:
- * they are the lhu/sh pair of the ONE stack arg cc1 promotes that retail spills.
- * So the whole residual is the hand-out and nothing else: both compiles fit 9
- * callee-saved registers, retail gives them to pStreamFile $s1, index $s2,
- * nSections $s3, channel $s4, const-1 $s5, a4 $s6, a5 $s7, a6 $s8, pLoc $s0 and
- * spills a7/a8/a9 to their home slots, while cc1 gives them to pStreamFile and
- * pLoc SHARED in $s1 (their ranges are disjoint: pLoc is dead in the debug
- * branch, which is the only place pFilePath lives), a4 $s6, a5 $s7, a6 $s8,
- * a7 $s4, const-1 $s0 - i.e. cc1 colours pLoc into s1 and spends the freed
- * register on a7. Both colourings are valid on the same conflict graph, so this
- * is the allocator's greedy order (floor_log2(refs)*refs/live), not a missing
- * statement: pLoc 3 refs, a7 2, yet a7's live range (entry to its 0x9FE4 store)
- * is shorter than pLoc's (its def to the tail CdControlF).
- * (2) The note's open lead is now measured and DEAD. Hoisting
- * `pLoc = &g_ArchiveCdCurLocation;` to the top of the function: still 234 insns
- * / 936 bytes, and 90.73 (worse than 94.02) - the lui/addiu pair moves out of
- * the CdIntToPos delay-slot position as predicted, and it does NOT displace a7
- * (s4 is still a7; pLoc goes on sharing $s1).
- * (3) Permuter (4 min, -j 2): base 1005 -> best 680 in 1650 iterations, and the
- * find is WRONG CODE - it moves `D_80059F34 = arg8;` into the debug branch's
- * PCopen retry loop, deleting the store from the non-debug path (retail has
- * exactly one `sh t0,D_80059F34`, in the main block). Rejected.
- *
- * ROUND 595 (re-measured the best body below: 94.47 / 948 / 237, unchanged, so
- * nothing in it is stale). NEW FACT the earlier rounds did not have - the live
- * register map, read off the body's own .s ($16=$s0 .. $23=$s7, $30=$fp):
- *   retail   s1=pStreamFile s2=index s3=nSections s4=channel s5=const-1
- *            s6=a4 s7=a5 s8=a6   s0 = i / pLoc / nClose (the spare, reused)
- *   compiled s1=pStreamFile+pLoc s2=nSections s3=index s4=nIndex s5=a8
- *            s6=channel s7=a4 s8=a5   s0 = i / nClose / const-1 (the spare)
- * Both fit EIGHT dedicated registers plus the s0 spare, so the residual is not a
- * count, it is which value owns the spare: retail's s0 hosts pLoc, the compiled
- * s0 hosts const-1. Whichever wins s0 pushes the other into a numbered register
- * and the six D_80059Fxx stores cascade from there. Two measurements this round:
- *  - the `s32 nIndex` copy is what occupies s4 and pushes channel to s6; drop it
- *    and the freed register goes to a7 instead (234 / 936, round 552), so the
- *    copy trades a4/a5/a8 for a4/a5/a6/a7 rather than reaching retail's set.
- *  - retail's `li $s5,1` sits ~6 stores BEFORE its first use (0x29FBC against
- *    the store at 0x2A00C), so cc1 hoists the const-1 def when the pseudo is
- *    born earlier in the source. Moving `g_ArchivePendingReadCount = 1;` to the
- *    FIRST statement of the do-block reproduces that hoist and scores
- *    95.31 / 948 / 237 at the same 101 differing lines - but retail's store
- *    ORDER is what pays for it (retail stores pending-count fifth), so that body
- *    is a diagnostic, not a candidate. const-1 lands in s0 either way.
- * Preset is not the lever (round 433: cdk 87.91, 2.6.0 95.06 and the unit's
- * matched functions break under 2.6.0). PARKED: the hand-out is a two-allocno
- * swap (const-1 <-> a7) inside retail's own register map.
- */
-//  * ROUND 614 re-measured the body below: 94.47 / 948 / 237, 101 differing lines,
-//  * unchanged, so the note above is not stale. Three further bodies this round, all
-//  * built on the fact that the compiled map spends TWO registers on the entry index
-//  * ($s3 = index, $s4 = nIndex, the one-use copy the best body keeps as an
-//  * allocator knob) while retail spends one ($s2 = index, copied from $a0 in the
-//  * prologue):
-//  *   - nIndex used by all three Decode calls + g_ArchiveCurEntryIndex +
-//  *     ArchiveGetFilePath, i.e. index dies at the copy: 94.40 / 948 / 237 / 103
-//  *     lines (worse; the single pseudo still will not coalesce away the copy).
-//  *   - nIndex assigned at the TOP of the function (before the entry checks) and
-//  *     used everywhere: 94.19 / 948 / 237 / 107 lines - retail's own prologue copy
-//  *     shape, but it lengthens the index allocno and loses more than it buys.
-//  *   - pLoc = &g_ArchiveCdCurLocation hoisted out of the slot before CdIntToPos to
-//  *     just after g_ArchiveHeaderOffsetBase (the untested-with-copy combination of
-//  *     round 552's hoist): 94.47 / 948 / 237 / 101 lines, byte-identical to the
-//  *     body below - the pair it was meant to break (pLoc sharing $s1 with the dead
-//  *     pStreamFile) survives the earlier def, so the hoist is free and useless.
-//  * So the wasted index register is NOT the residual: dropping it moves the hand-out
-//  * to retail's a4..a7 (234 / 936, round 552) and the copy only trades one arg set
-//  * for the other. Retail's map needs const-1 dedicated ($s5) and pLoc on the $s0
-//  * spare; on this body cc1 does the opposite (const-1 on $s0, pLoc on $s1), and
-//  * both colourings are the same 9 registers. PARKED; no permuter run (94 < 99).
-// ROUND 627 (unparked the body below and re-measured: 94.47 / 948 / 237 / 101
-// differing lines - unchanged, so nothing in the note above is stale).
-// (1) -G is not the knob: try_flags.sh --gp -G0 reads 94.47 on this same body,
-//     byte-identical, so 2.7.2 is not losing it to its small-data setting. (cdk
-//     87.91 and 2.6.0 95.06 were screened in rounds 433/595; the unit cannot
-//     switch to 2.6.0 because ArchiveReadFile drops to 99.93 under it.)
-// (2) Read off the 948-byte compile (register map $16-$23 = s0-s7, $30 = fp):
-//     there is exactly ONE "li $16,1" - emitted at the pendingReadCount store -
-//     and it feeds both that store and the tail CdDriveState store, so const-1 is
-//     one pseudo in $s0; $s0 is then reused inside the debug branch for i
-//     ("addu s0,zero,zero") and nClose. That is the same live-across-a-dead-end-
-//     branch sharing retail does with pLoc, so the two bodies give the two values
-//     the same role and the residual is only WHICH of them takes $s0.
-// (3) The compiled prologue promotes a4,a5,a8 and spills a6 to 0x10, a7 to 0x18,
-//     a9 to 0x20; retail promotes a4,a5,a6 and spills a7 to 0x10, a8 to 0x18, a9
-//     to 0x20. Both spend the same 8 numbered registers (mine: pStreamFile,
-//     nSections, index, nIndex, a8, channel, a4, a5), so this is not a count and
-//     not the slot assignment, it is the set. Dropping the one-use "s32 nIndex"
-//     copy hands the freed register to a7, not to const-1 (234 / 936, round 552),
-//     and that is what closes the route: on any body that keeps the copies this
-//     one needs, const-1's quotient never clears a stack arg's.
-// PARKED; no permuter run (94.47 is below the 99% bar, and round 552's 4-minute
-// run on this body returned only a wrong-code edit that deleted the D_80059F34
-// store from the non-debug path).
-// ROUND 636 (unparked and re-measured the body below: 94.47 / 948 bytes / 237 insns vs
-// retail 944 / 236, 101 differing lines - unchanged, so no part of the note is stale).
-// NEW: the FIRST -da -dl -dg read of this body (gcc-2.7.2-psx cc1 on
-// build/src/slus_006.64/system/archive.c.i with -O2 -G8 -da -dl -dg; dump recipe as in
-// tools/rounds/levers.md). The hand-out is QUOTIENT-CLOSED, and the note above never
-// had the numbers:
-//   - 20 regs to allocate: 130 135 88 129 73 91 72 114 90 102 92 93 123 84 74 76 78 80 82 86
-//   - dispositions: 88 in 16, 129 in 16, 73 in 17, 90 in 17, 93 in 17, 91 in 18,
-//     72 in 19, 92 in 20, 84 in 21, 74 in 22, 76 in 23, 78 in 30, 114 in 16
-//   - pseudo identities read off the RTL: 88 = i (s16 loop counter / nClose, 14 refs
-//     across 35 insns, quotient 3*14/35 = 1.20), 73 = pStreamFile (7 / 46 = 0.30),
-//     91 = nSections (5 / 47 = 0.21), 72 = index (7 / 77 = 0.18), 114 = the const 1
-//     (5 / 60 = 0.167, insn 204 set reg:SI 114 const_int 1), 93 = pLoc
-//     (3 / 32 = 0.094, insn 278 set reg/v:SI 93 symbol_ref g_ArchiveCdCurLocation),
-//     74 = channel (3 / 51 = 0.118), 84 = a8 (3 / 44 = 0.136), 76 = a4 and 78 = a5
-//     (3 / 60 = 0.10 each).
-//   - THE MECHANISM: retail's $s0 hosts pLoc (its lui/addiu at 0x2A0A8 and the
-//     'addu a1,s0' at 0x2A224 are one value, legal only because every path in the
-//     debug branch returns, so pLoc's range and i/nClose's are disjoint and both can
-//     live in $s0). Ours puts the const 1 in $s0 instead: 114 appears in $s0 and the
-//     conflict list '93 conflicts: ... 114 ...' is what pushes pLoc into $s1, where it
-//     shares with the already-dead pStreamFile. Two numbers kill every spelling of
-//     that: pLoc at 0.094 must be processed before the const 1 (0.167) AND before i
-//     (1.20), and floor_log2 is a step function - closing the gap to i needs pLoc at
-//     14 references (it has 3, i.e. 11 more instructions) while retail is 4 bytes
-//     SHORTER than the compiled body. So no C that emits these 236 instructions ranks
-//     pLoc first, which is why six rounds of reordering could not move it.
-//   - measured this round and dead: dropping the pLoc local and forming
-//     &g_ArchiveCdCurLocation at both uses (`CdIntToPos(g_ArchiveCurFileSector,
-//     &g_ArchiveCdCurLocation)` and the same as CdControlF's argument) is
-//     91.21 / 948 / 237 / 111 lines - cc1 then rematerialises the address per use and
-//     loses the hoisted CdlSetloc constant, so the pointer local is the right shape.
-// PARKED: the $s0 hand-out (pLoc vs const-1) is unreachable for this instruction
-// stream by the allocator's own arithmetic; a permuter run cannot change ref counts
-// without changing the stream (round 552's run found only wrong code).
-// ROUND 763: 94.47 -> 96.22 with BLOCK BOUNDARIES ONLY (948 bytes / 237 insns unchanged,
-// 97 differing lines against 101). The store group wants THREE one-iteration do/while(0)
-// blocks, retail's store order inside each: [g_ArchiveStreamSections, D_80059F34=arg8]
-// [g_ArchivePendingReadCount=1 .. D_80059F2C=arg6] [image group, D_80059F38=arg9,
-// ArchiveClearStreamFileSections]. Measured on this body: one block 94.47; split after
-// D_80059F34 only 94.53; split before the image group only 94.28; both (the body below)
-// 96.22; a fourth boundary at statement 6/9/10/20/21 gives 95.97-96.22, never better.
-// SURVIVING RESIDUAL, named: one instruction over (the s32 nIndex copy cc1 does not CSE,
-// the extra 'move s4,s3') and the arg promotion - this body keeps arg4/arg5/arg8 in $s7/$s8/$s5 and
-// spills arg6/arg7/arg9, retail keeps arg4/arg5/arg6 in $s6/$s7/$s8 with the const 1 in $s5.
-// Dropping the nIndex copy on THIS shape is 95.71 / 936 / 234 (it loses a saved pair), so it stays.
-// ROUND 768 (park lane): re-unparked and re-measured the body below at 96.22 / 948 bytes / 237 insns against retail 944 / 236 (97 differing lines) - unchanged, not stale. Two new measurements, both on this shape:
-// (1) The no-copy body (ArchiveDecodeSector(index) instead of the s32 nIndex copy) on THIS 3-block shape is 95.71 / 936 / 234 - still 2 insns SHORT of retail and it does reach retail's arg promotion (arg4/arg5/arg6 in $s6/$s7/$fp) plus arg8 promoted into $s4, so the copy is not what blocks the arg set.
-// (2) A fourth barrier between the retryCount store and the D_80059F24=arg4 store (statement 14 of the 24-statement group, NOT in round 763's 6/9/10/20/21 sweep) is 95.97 / 948 / 237.
-// THE MECHANISM IS NOW READ OFF -dl/-dg ON THIS BODY (cc1, -O2 -G8 -da -dl -dg on build/src/.../archive.c.i; dumps land as x.i.greg / x.i.lreg):
-//   objs: 20 regs to allocate: 130 135 88 129 73 91 72 114 90 102 92 93 123 84 74 76 78 80 82 86
-//   dispositions: 88 in 16  114 in 16  72 in 19  73 in 17  74 in 22  76 in 23  78 in 30  84 in 21  90 in 17  91 in 18  92 in 20  93 in 17
-//   88 = i (14 refs / 35 insns, 2 bytes), 114 = the const 1 (5 / 60), 93 = pLoc (3 refs), 84 = arg8 (3 / 44), 91 = nSections (5 / 47), 72 = index (7 / 77), 73 = pStreamFile (7 / 46, pointer).
-//   '114 conflicts: 72 74 76 78 80 86 91 93 114 2 4 5 29' - const1 conflicts with pLoc(93) but NOT with i(88), so gcc's find_reg hands it $s0, the register i already holds and no conflicting allocno needs. That share is exactly the 9th value in a slot retail spends a dedicated register on, i.e. retail's 236 vs our 234 (no-copy) is ONE save/restore pair: retail's const1 does not share.
-//   The only C-side lever left is ORDER, not a barrier: if pLoc outranked const1 it would claim $s0 first (it also does not conflict with i) and const1 would be pushed into a free numbered register - retail's shape. pLoc is 3 refs against const1's 5, and the distance is one floor_log2 step (a 4th reference), because 2*4/22 insns would outrank 2*5/60; retail's own 236-instruction stream contains no fourth reference to that address (def + the CdIntToPos arg + the CdControlF arg), so it is unreachable from C. The 948-byte body is 1 insn OVER retail (the s32 nIndex copy) and the 936-byte one is 2 UNDER (that copy plus the pair), so no body in between exists either.
-// PARKED on that arithmetic. Preset re-screened on this 948 body: Default 96.22, gcc-2.7.2-cdk 87.91, gcc-2.6.0 95.06 (and the unit cannot switch: ArchiveReadFile 99.93, ArchiveCdDriveCommandHandler 99.94 under 2.6.0). No permuter run: below the 99% bar, and round 552's run on this body found only wrong code.
+// PARKED 97.00 (944 bytes, retail's size). Residual: register assignment (retail keeps index in s2
+// without the copy's s4, channel in s4, the constant 1 in s5) and the addiu of the sections pointer
+// one slot early. Storing D_80059F30/34 after D_80059F2C, with no do-while wrappers, beat the
+// three-wrapper body. Without the nIndex copy the body is 2 insns short.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
 #else
@@ -753,14 +394,9 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     g_ArchiveCurFileSize = ArchiveDecodeAlignedSize(index);
 
     g_ArchiveStreamWritePointer = (s8*)((u8*)pStreamFile + (nSections * sizeof(ArchiveStreamFileSectionHeader)) + STREAM_FILE_HEADER_SIZE);
-    D_80059F30 = arg7;
-    do {
     g_ArchiveStreamSections = (ArchiveStreamFileSectionHeader*)(pStreamFile + 1);
-    D_80059F34 = arg8;
-    } while (0);
-    do {
     g_ArchivePendingReadCount = 1;
-    g_ArchiveCdChannel = channel & 0xFFFF;
+    g_ArchiveCdChannel = channel;
     g_ArchiveStreamQueueIndex = 0;
     g_ArchiveStreamSectionCount = nSections;
     g_ArchiveStreamNextSectionId = 0;
@@ -771,8 +407,8 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     D_80059F24 = arg4;
     D_80059F28 = arg5;
     D_80059F2C = arg6;
-    } while (0);
-    do {
+    D_80059F30 = arg7;
+    D_80059F34 = arg8;
     g_ArchiveImageBlocksLeft = 0;
     g_ArchiveImageRectX = 0;
     g_ArchiveImageRectY = 0;
@@ -781,7 +417,6 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     g_ArchiveImageChunksLeft = 0;
     D_80059F38 = arg9;
     ArchiveClearStreamFileSections();
-    } while (0);
 
     pLoc = &g_ArchiveCdCurLocation;
     CdIntToPos(g_ArchiveCurFileSector, pLoc);
@@ -827,7 +462,6 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     return 0;
 }
 #endif
-
 
 
 
