@@ -1506,52 +1506,10 @@ void MenuApplySaveSlot(u32* pSrc) {
    before believing them. This round: 2.7.2 -O2 90.19 / -O3 68.64, cdk -O3 68.48 on the
    90.42 body. */
 /* Best attempt: 98.86% (1444 bytes vs retail's 1448; 361 vs 362 insns) under XenoMenu260
-//    (gcc-2.6.0), 107 differing lines. Re-measured fresh in this redo lane from the 98.56 park
-//    left by the previous round; the ONE find this round is a lever:
-//    (1) THE SUM ACCUMULATOR IS A u_char, NOT s32. Retail's loop is `addu v0,a0,v0` + `move a0,v0`
-//    in the bgez delay slot where `sum += *pData++` with `s32 sum` gives the in-place
-//    `addu a0,a0,v0`, one instruction short; the previous note's "second accumulator is
-//    byte-identical" was right and the axis was the TYPE. `u_char sum` (with the then-redundant
-//    `(u8)sum` cast dropped from the compare) - semantically the same, because retail masks the
-//    promoted value with `andi v0,a0,0xff` only at the compare - reproduces retail's two-insn
-//    add exactly: 98.56 -> 98.86%. Found by permute.sh (base 873 -> 573, 1643 iterations).
-//    NAMED RESIDUALS, ONE instruction and one register pair in total:
-//    (a) THE LAST INSTRUCTION IS A LOAD-DELAY SLOT THIS BODY FILLS. Retail leaves a `nop` in the
-//    slot after `lw v0,%lo(g_Menu)(v0)` at 0x63FC and stores `result = 0` (`sb zero,0x58(sp)`) at
-//    0x6408 just before the jal; this body's dbr fills that slot with the same store and emits one
-//    instruction fewer. Measured dead: writing the arm as `result = 0;` AFTER the second
-//    `pManager->characterWindowBuilt = 0;` instead of before it is BYTE-IDENTICAL (gcc reorders the
-//    two stores either way), so statement order is not the knob.
-//    (b) THE $s0/$s1 MIRROR: retail keeps pData in $s0 (with noFd sharing it) and retry in $s1;
-//    this body mirrors them (retry $s0, pData and noFd $s1). Measured dead: splitting the read
-//    loop's counter into its own `u_char readRetry` (two disjoint lives could share $s1 the way
-//    retail's do) is byte-identical; a second permuter run from this body (base 573, 2062
-//    iterations) returned only WRONG-CODE candidates - duplicating `open(path,1)` and
-//    `offset += 0x100`/`pData += 0x100` inside both arms of a dead `if`, and substituting the
-//    u_char `card` for the s32 `offset` (truncates) - all rejected.
-//    Still true from the old note: the copy-loop arm's `MenuIsSlotUsable` must stay declared s32 at
-//    the call site (retail has no andi after the call); the block layout (cold islands at 0x65A4
-//    and 0x65B4 before the happy path, reached by `if (MenuLoadWindow2Text(0x65,...) != 0) goto
-//    cardRead;`), the `s32 noFd = -1` variable, and the explicit `pData = pBuffer + 0x100;` before
-//    the checksum arm are all load-bearing. Presets re-measured on the 90.42 body: 2.7.2 -O2 90.19,
-//    -O3 68.64, cdk -O3 68.48. */
-// ROUND 542 re-measured this body at the same 98.86 / 361 / 1444 and adds two dead ends to (a):
-// putting `result = 0;` FIRST in the arm is byte-identical too, an empty `do { } while (0);`
-// before it changes nothing (the barrier splits the region but the store is already first in the
-// new one), and the other plausible source order - the second `characterWindowBuilt = 0` AFTER
-// MenuLoadWindow2Text - is worse: 96.58% / 360 insns / 1440 bytes.
-// ROUND 582 re-measured this exact body: 98.86% / 361 insns / 1444 bytes against retail's 362 / 1448 under XenoMenu260 - the note's number is current, not stale. Two residuals, unchanged and both allocator/scheduler: (a) ONE instruction, and it is the 4 bytes that keep this body from linking - retail leaves the load-delay nop after 'lw v0,%lo(g_Menu)(v0)' (0x63F8/0x63FC) and stores result = 0 ('sb zero,0x58(sp)') at 0x6430 just before the jal, while this body's scheduler fills that slot with the same store; the arm is otherwise retail's instruction for instruction. (b) THE $s0/$s1 MIRROR: retail keeps noFd (-1, s0 at 0x65E8) and pData (reusing s0 at 0x665C, disjoint lives) in $s0 and retry in $s1, this body mirrors them (retry $s0, noFd/pData $s1). NEW DEAD END measured this round: local DECLARATION order does not move it - moving 'u8* pBuffer; u8* pData;' above 'u_char retry;' is byte-identical (107 differing lines both ways), as expected since cc1 numbers a local pseudo at its first assignment, so only the statement order could flip the pair and the -1 store must precede the open loop. Keep the earlier finds: block layout (cold islands at 0x65A4/0x65B4 before the happy path via 'if (MenuLoadWindow2Text(0x65,...) != 0) goto cardRead;'), the s32 noFd = -1 variable, the explicit 'pData = pBuffer + 0x100;' before the checksum arm, 'u_char sum', and MenuIsSlotUsable declared s32 at the call site. Two permuter runs on this body returned only wrong-code candidates (documented in round 542); do not re-run it.
-// ROUND 622 re-confirmed 98.86 / 361 / 1444 from a clean unpark of this body. Two more dead ends on
-// residual (a), both byte-identical to the park body: 'result = 0;' written as the FIRST statement of the
-// arm, and written LAST (after the second characterWindowBuilt store, immediately before the call) - so the
-// store's slot is sched2's rank, not source order; cc1's own output (build/src/menu/main/misc3.c.s) already
-// has 'sb $0,88(sp)' between 'lw $2,g_Menu' and 'lw $2,828($2)' before maspsx sees it. The store is a frame
-// slot holding a constant 0, so it has no dependence on anything in the block to pin it; do not spend
-// another lane re-ordering these four stores.
-// ROUND 643: re-measured this body from a clean unpark at 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) - number is current. The residual is exactly TWO things, neither reachable by source order: (a) the missing instruction is the assembler's load-delay nop at 0x63FC after 'lw v0,%lo(g_Menu)(v0)', which retail needs because its next instruction uses v0 - our sched2 fills that slot with the constant frame store 'sb zero,0x58(sp)' (result = 0), which retail schedules LAST in the block at 0x6430 just before the jal; (b) the s0/s1 mirror (retail noFd/pData in s0 and retry in s1, ours the reverse). Do not re-run the permuter (two runs, wrong-code candidates only) and do not re-order the arm's stores (measured byte-identical in rounds 542/622).
-// ROUND 663 re-measured 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) from a clean unpark - number current. One new dead end on (a): the h-an-empty-do-while-is-a-load-hoist-barrier spellings do not bite here - an empty do{}while(0) between 'g_Menu->cardSlotState = 1;' and 'result = 0;' is BYTE-IDENTICAL (gcc drops it, same 1444 bytes / 98.86), so the load-delay slot cannot be pinned off with a block boundary either. The missing instruction remains sched2's fill of the 'lw v0,%lo(g_Menu)(v0)' slot with the constant frame store 'sb zero,0x58(sp)', and (b) the s0/s1 mirror is unchanged. Do not re-run the permuter.
-// ROUND 683 redo lane: re-measured this body from a clean unpark at 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) - current. Two NEW measurements, both against the residual (a) store slot: (1) the unit preset is confirmed best on THIS body - 2.6.0 -O2 98.86, 2.7.2 -O2 98.01, cdk -O2 96.60 (the note's earlier preset numbers were measured on the old 90.42 body). (2) The early position of the result = 0 store is NEITHER sched2 NOR reorg/dbr: recompiling this exact body with -fno-schedule-insns2 still emits the store between 'lw $2,g_Menu' and 'lw $2,828($2)' (1448 bytes, 95.06 pct), and with -fno-delayed-branch it is still there in the same place, so the move happens before both passes and no compile knob or statement order reaches it. Combined with the fact that retail's three stores sit in exactly source order, the remaining hypothesis is that retail's block contained an insn reorg stops at (a code label) that no shaping of this arm produces. Do not re-run the permuter (two runs, wrong-code candidates only).
-// ROUND 724 redo lane: un-parked, re-measured 98.86% / 361 insns / 1444 bytes (retail 362 / 1448) from a clean body - number current. NEW MEASUREMENT that closes residual (a) as a pass question: the hoist is SCHED1, not sched2/reorg. Compiling build/src/menu/main/misc3.c.i with this unit's exact cc1 flags plus -fno-schedule-insns puts the store at 'after li $5,0xff, before lw 828' (not retail's position, which is after lw 828 and move $6,$0), and -fno-delayed-branch leaves it exactly where the normal compile puts it - so no statement order can place 'sb zero,88(sp)' at 0x6430: the pre-sched1 RTL order itself differs from retail's by that one insn. Also measured this round: moving 'result = 0;' BELOW the second 'characterWindowBuilt = 0;' (the last statement before the call) is BYTE-IDENTICAL to the park body (107 differing lines, 98.86%), one more dead end for the record. Residual (b) s0/s1 mirror unchanged. Do not re-run the permuter.
+// PARKED 99.31%, 1448 bytes / 362 insns = retail's size. Residual: retry and the hoisted -1
+// (noFd) swap $s0 / $s1 (retail retry $s1, -1 $s0), and 'offset = 0' lands before the fd test
+// instead of just before HeapAlloc's jal. Ruled out: no noFd local, separate counters per
+// retry loop, while(1) loop shapes, statement order around the open loop, permuter 4 min.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
 #else
@@ -1594,9 +1552,9 @@ u_char func_801CB304(void) {
                 g_Menu->pManager->shouldRenderCursors = 0;
                 g_Menu->pManager->characterWindowBuilt = 0;
                 g_Menu->cardSlotState = 1;
-                result = 0;
                 g_Menu->pManager->characterWindowBuilt = 0;
                 MenuLoadWindow2Text(0x62, MENU_WINDOW_TEXT_NONE, 0);
+                result = 0;
                 break;
             }
         }
