@@ -198,12 +198,12 @@ typedef struct {
 
 extern WorldMapActor *g_WorldMapSlots;
 extern WorldMapRoot *g_WorldMapGroups;
-extern u8 g_WorldMapPlayerPosition[];
-// Scalar alias, same reason as g_WorldMapCameraRotScalar: an array base keeps the
-// address in a register, where the scalar folds to one lui/lw off the symbol.
-extern s32 g_WorldMapPlayerPositionScalar __asm__("g_WorldMapPlayerPosition");
-extern u32 g_WorldMapPlayerPositionY;
-extern u32 g_WorldMapPlayerPositionZ;
+extern VECTOR g_WorldMapPlayerPosition;
+// the camera's x/y/z triples
+extern VECTOR g_WorldMapCameraTarget;
+extern SVECTOR g_WorldMapCameraRot;
+extern VECTOR g_WorldMapScroll __asm__("g_WorldMapScrollX");
+extern VECTOR g_WorldMapScrollTarget __asm__("g_WorldMapScrollTargetX");
 extern u16 g_WorldMapScriptStateIds[];
 extern u16 g_WorldMapScriptStateFrames[];
 extern u16 g_WorldMapSlotScales[];
@@ -211,16 +211,8 @@ extern u16 g_WorldMapGroupInitialScale[];
 extern WorldMapPath g_WorldMapActorScripts[];
 extern u8 D_8009A660[];
 extern u32 g_WorldMapFadeLevel;
-extern s32 g_WorldMapCameraTarget[];
-extern s32 g_WorldMapCameraTargetY;
-extern s32 g_WorldMapCameraTargetZ;
-extern s32 g_WorldMapScrollX[];
-extern s32 g_WorldMapScrollZ;
 extern u32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapAreaIndex;
-extern u32 g_WorldMapScrollTargetX;
-extern u32 g_WorldMapScrollTargetY;
-extern u32 g_WorldMapScrollTargetZ;
 
 extern void WorldMapSetupPrimTemplates(void *, void *, int);
 extern void WorldMapSetSpriteSetParent(int, int);
@@ -356,11 +348,6 @@ extern void SoundPlaySoundEffectOnFreePair(s32);
 extern int WorldMapInitCameraTargetsAtPlayerPosition(int);
 extern int WorldMapUpdateCameraSlot(int);
 extern int WorldMapInitActorScript(int);
-extern s16 g_WorldMapCameraRot[];
-// Second declaration with an asm label: a bare scalar read/write leaves the address to the
-// assembler ($at / the destination register) at each site, where the array form keeps it in one
-// register - retail re-forms it per access.
-extern s16 g_WorldMapCameraRotScalar __asm__("g_WorldMapCameraRot");
 extern u16 g_WorldMapViewRotationZ;
 extern u16 g_WorldMapPathFrame;
 extern u16 D_8009BD42[];
@@ -496,11 +483,10 @@ int WorldMapUpdateGroup16Actor(int index) {
 
     switch (pActor->command) {
     case 1:
-        // volatile: keeps the g_WorldMapCameraTarget load below these two stores, as retail has it
         pActor->command = 0;
-        *(volatile s16 *)&pGroup->hidden = 0;
-        pActor->x = g_WorldMapCameraTarget[0];
-        pActor->z = g_WorldMapCameraTargetZ + 0x400000;
+        pGroup->hidden = 0;
+        pActor->x = g_WorldMapCameraTarget.vx;
+        pActor->z = g_WorldMapCameraTarget.vz + 0x400000;
         break;
     case 2:
         pActor->command = 0;
@@ -514,11 +500,11 @@ int WorldMapUpdateGroup16Actor(int index) {
     pGroup->z = pActor->z >> 12;
     if (pActor->state == 2) {
         nPos = pActor->x;
-        g_WorldMapScrollTargetX = nPos;
+        g_WorldMapScrollTarget.vx = nPos;
         nPos = pActor->y;
-        g_WorldMapScrollTargetY = nPos;
+        g_WorldMapScrollTarget.vy = nPos;
         nPos = pActor->z;
-        g_WorldMapScrollTargetZ = nPos;
+        g_WorldMapScrollTarget.vz = nPos;
     }
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
@@ -553,16 +539,16 @@ void WorldMapInitializeModeWithSlotActors(void) {
     /* declared as an array (see the extern above) for the same reason as in
        WorldMapInitializeModeWithActors: the pointer stays in $s0 across the
        body, where a scalar's &g_WorldMapPlayerPosition is folded into every use. */
-    pPos = (u32 *)g_WorldMapPlayerPosition;
+    pPos = (u32 *)&g_WorldMapPlayerPosition;
     nIndex = g_WorldMapAreaIndex;
     nOffset = g_WorldMapSpawnPositions[nIndex * 4] << 12;
     *pPos = nOffset;
     nOffset = D_8009A5B6[nIndex * 4] << 12;
-    g_WorldMapPlayerPositionY = nOffset;
+    g_WorldMapPlayerPosition.vy = nOffset;
     /* split only here: with an inline << 12 the scheduler steals the slot */
     nOffset = D_8009A5B8[nIndex * 4];
     nOffset <<= 12;
-    g_WorldMapPlayerPositionZ = nOffset;
+    g_WorldMapPlayerPosition.vz = nOffset;
     WorldMapInitSpriteSets();
     WorldMapLoadTextureClut();
     WorldMapLoadClutAndTpageIds();
@@ -806,35 +792,20 @@ int WorldMapUpdateSlotStateMachine(int index) {
 
 int WorldMapInitScrollCameraAtPlayerPosition(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
-    u32 posX;
-    u32 posY;
-    u32 posZ;
 
     g_WorldMapRotationMatrixValid = 0;
-    *(volatile u32 *)&pActor->unk7C = 0x1000;
-    posX = *(volatile u32 *)&g_WorldMapPlayerPositionScalar;
-    posY = *(volatile u32 *)&g_WorldMapPlayerPositionY;
-    posZ = *(volatile u32 *)&g_WorldMapPlayerPositionZ;
-    do {
-    } while (0);
+    pActor->unk7C = 0x1000;
     g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
-    g_WorldMapCameraTarget[0] = posX;
-    *(volatile u32 *)&g_WorldMapScrollTargetX = posX;
-    *(volatile s32 *)&g_WorldMapCameraTargetY = posY;
-    *(volatile u32 *)&g_WorldMapScrollTargetY = posY;
-    *(volatile s32 *)&g_WorldMapCameraTargetZ = posZ;
-    *(volatile u32 *)&g_WorldMapScrollTargetZ = posZ;
-    *(volatile s16 *)&pActor->command = 1;
+    g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
+    g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
+    g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
+    pActor->command = 1;
     pActor->pStateFrames = (void *)0x40;
     pActor->state = 0;
     pActor->stateIndex = 0;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-// Retail updates all three components of the camera target as one vector here, and the
-// shared base is what keeps the Y/Z loads below the X store (spelled as separate scalars
-// the scheduler hoists the Z group above it, 97.56%); the volatile stores pin the state
-// and scale writes where sched2 would otherwise hoist them above the CameraRot group.
 s32 WorldMapScrollCameraActor(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     u8 *pScratch = (u8 *)PSX_SCRATCH;
@@ -846,28 +817,28 @@ s32 WorldMapScrollCameraActor(int index) {
     case 0:
         g_WorldMapCameraHeight = 0x500000;
         pActor->command = 0;
-        g_WorldMapCameraRot[0] = 0x150;
+        g_WorldMapCameraRot.vx = 0x150;
         g_WorldMapViewRotationY[0] = 0xF50;
         g_WorldMapViewRotationZ = 0;
         break;
     case 1:
         g_WorldMapCameraHeight = 0x4D0000;
         pActor->command = 0;
-        g_WorldMapCameraRot[0] = 0xC60;
+        g_WorldMapCameraRot.vx = 0xC60;
         g_WorldMapViewRotationY[0] = 0x380;
         g_WorldMapViewRotationZ = 0;
         break;
     case 2:
         g_WorldMapCameraHeight = 0x400000;
         pActor->command = 0;
-        g_WorldMapCameraRot[0] = 0x30;
+        g_WorldMapCameraRot.vx = 0x30;
         g_WorldMapViewRotationY[0] = 0x160;
         g_WorldMapViewRotationZ = 0;
         break;
     case 3:
         g_WorldMapCameraHeight = 0x400000;
         pActor->command = 0;
-        g_WorldMapCameraRot[0] = 0x30;
+        g_WorldMapCameraRot.vx = 0x30;
         g_WorldMapViewRotationY[0] = 0x960;
         g_WorldMapViewRotationZ = 0;
         break;
@@ -881,7 +852,7 @@ s32 WorldMapScrollCameraActor(int index) {
         pActor->unk7C = 0x1000;
         g_WorldMapCameraHeight = 0x200000;
         pActor->command = 0;
-        g_WorldMapCameraRot[0] = -0x58;
+        g_WorldMapCameraRot.vx = -0x58;
         g_WorldMapViewRotationY[0] = 0xE58;
         g_WorldMapViewRotationZ = 0;
         break;
@@ -900,7 +871,7 @@ s32 WorldMapScrollCameraActor(int index) {
         pActor->unk7C = 0x1000;
         g_WorldMapCameraHeight = 0x400000;
         pActor->command = 0;
-        g_WorldMapCameraRot[0] = 0xE0;
+        g_WorldMapCameraRot.vx = 0xE0;
         g_WorldMapViewRotationY[0] = 0x798;
         g_WorldMapViewRotationZ = 0;
         break;
@@ -912,30 +883,30 @@ s32 WorldMapScrollCameraActor(int index) {
     }
     if (g_WorldMapRotationMatrixValid == 0) {
         WorldMapWrapPosition((VECTOR *)&pActor->x);
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame, g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot[0]);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     }
     switch (pActor->state) {
     case 0:
         break;
     case 1:
-        g_WorldMapCameraTarget[0] += 0xFFFBD300;
-        g_WorldMapCameraTargetZ += 0x6D300;
-        if (g_WorldMapCameraTarget[0] <= 0x1F9DFFF && g_WorldMapCameraTargetZ > 0x5998000) {
-            g_WorldMapCameraTarget[0] = 0x1F9E000;
-            g_WorldMapCameraTargetZ = 0x5998000;
-            *(volatile s16 *)&pActor->state = 2;
+        g_WorldMapCameraTarget.vx += 0xFFFBD300;
+        g_WorldMapCameraTarget.vz += 0x6D300;
+        if (g_WorldMapCameraTarget.vx <= 0x1F9DFFF && g_WorldMapCameraTarget.vz > 0x5998000) {
+            g_WorldMapCameraTarget.vx = 0x1F9E000;
+            g_WorldMapCameraTarget.vz = 0x5998000;
+            pActor->state = 2;
             pActor->unk7C = 0x10000;
         } else {
-            g_WorldMapScrollX[0] += 0xFFFBD300;
-            g_WorldMapScrollZ += 0x6D300;
+            g_WorldMapScroll.vx += 0xFFFBD300;
+            g_WorldMapScroll.vz += 0x6D300;
         }
         WorldMapWrapPosition((VECTOR *)&pActor->x);
         g_WorldMapViewRotationY[0] -= 8;
-        g_WorldMapCameraRotScalar += pActor->scale >> 12;
-        *(volatile s32 *)&pActor->scale = *(volatile s32 *)&pActor->scale + 0x300;
+        g_WorldMapCameraRot.vx += pActor->scale >> 12;
+        pActor->scale += 0x300;
         g_WorldMapCameraHeight += 0x8000;
-        if (g_WorldMapCameraRot[0] > WORLD_MAP_CAMERA_ROT_MAX) {
-            *(volatile s16 *)&g_WorldMapCameraRotScalar = WORLD_MAP_CAMERA_ROT_MAX;
+        if (g_WorldMapCameraRot.vx > WORLD_MAP_CAMERA_ROT_MAX) {
+            g_WorldMapCameraRot.vx = WORLD_MAP_CAMERA_ROT_MAX;
         }
         break;
     case 2:
@@ -945,22 +916,22 @@ s32 WorldMapScrollCameraActor(int index) {
         }
         break;
     case 3:
-        g_WorldMapCameraTarget[0] += 0xFFFB3C00;
-        g_WorldMapCameraTarget[1] += 0xFF80;
-        g_WorldMapCameraTarget[2] += 0xFFF9AA80;
-        if (g_WorldMapCameraTarget[0] <= 0x1497FFF && g_WorldMapCameraTarget[2] <= 0x4AF1FFF) {
-            *(volatile s32 *)&g_WorldMapCameraTarget[0] = 0x1498000;
-            g_WorldMapCameraTarget[2] = 0x4AF2000;
+        g_WorldMapCameraTarget.vx += 0xFFFB3C00;
+        g_WorldMapCameraTarget.vy += 0xFF80;
+        g_WorldMapCameraTarget.vz += 0xFFF9AA80;
+        if (g_WorldMapCameraTarget.vx <= 0x1497FFF && g_WorldMapCameraTarget.vz <= 0x4AF1FFF) {
+            g_WorldMapCameraTarget.vx = 0x1498000;
+            g_WorldMapCameraTarget.vz = 0x4AF2000;
             pActor->state = 4;
             pActor->scale = 0x20000;
         } else {
-            g_WorldMapScrollX[0] += 0xFFFB3C00;
-            g_WorldMapScrollZ += 0xFFF9AA80;
+            g_WorldMapScroll.vx += 0xFFFB3C00;
+            g_WorldMapScroll.vz += 0xFFF9AA80;
         }
         WorldMapWrapPosition((VECTOR *)&pActor->x);
         g_WorldMapCameraHeight += 0x20000;
         g_WorldMapViewRotationY[0] += 0x20;
-        g_WorldMapCameraRotScalar -= 4;
+        g_WorldMapCameraRot.vx -= 4;
         break;
     case 4:
         g_WorldMapViewRotationY[0] += pActor->scale >> 12;
@@ -978,24 +949,24 @@ s32 WorldMapScrollCameraActor(int index) {
         }
         break;
     case 16:
-        g_WorldMapCameraTarget[0] += 0xFFFBD300;
-        g_WorldMapCameraTargetZ += 0x6D300;
-        if (g_WorldMapCameraTarget[0] <= 0x1F9DFFF && g_WorldMapCameraTargetZ > 0x5998000) {
-            g_WorldMapCameraTarget[0] = 0x1F9E000;
-            g_WorldMapCameraTargetZ = 0x5998000;
-            *(volatile s16 *)&pActor->state = 0x11;
+        g_WorldMapCameraTarget.vx += 0xFFFBD300;
+        g_WorldMapCameraTarget.vz += 0x6D300;
+        if (g_WorldMapCameraTarget.vx <= 0x1F9DFFF && g_WorldMapCameraTarget.vz > 0x5998000) {
+            g_WorldMapCameraTarget.vx = 0x1F9E000;
+            g_WorldMapCameraTarget.vz = 0x5998000;
+            pActor->state = 0x11;
             pActor->unk7C = 0x8000;
         } else {
-            g_WorldMapScrollX[0] += 0xFFFBD300;
-            g_WorldMapScrollZ += 0x6D300;
+            g_WorldMapScroll.vx += 0xFFFBD300;
+            g_WorldMapScroll.vz += 0x6D300;
         }
         WorldMapWrapPosition((VECTOR *)&pActor->x);
         g_WorldMapViewRotationY[0] -= 8;
-        g_WorldMapCameraRotScalar += pActor->scale >> 12;
-        *(volatile s32 *)&pActor->scale = *(volatile s32 *)&pActor->scale + 0x300;
+        g_WorldMapCameraRot.vx += pActor->scale >> 12;
+        pActor->scale += 0x300;
         g_WorldMapCameraHeight += 0x8000;
-        if (g_WorldMapCameraRot[0] > WORLD_MAP_CAMERA_ROT_MAX) {
-            *(volatile s16 *)&g_WorldMapCameraRotScalar = WORLD_MAP_CAMERA_ROT_MAX;
+        if (g_WorldMapCameraRot.vx > WORLD_MAP_CAMERA_ROT_MAX) {
+            g_WorldMapCameraRot.vx = WORLD_MAP_CAMERA_ROT_MAX;
         }
         break;
     case 17:
@@ -1005,24 +976,24 @@ s32 WorldMapScrollCameraActor(int index) {
         }
         break;
     case 24:
-        g_WorldMapCameraTarget[0] += 0xFFFBD300;
-        g_WorldMapCameraTargetZ += 0x6D300;
-        if (g_WorldMapCameraTarget[0] <= 0x2151FFF && g_WorldMapCameraTargetZ > 0x5AA3000) {
-            g_WorldMapCameraTarget[0] = 0x2152000;
-            g_WorldMapCameraTargetZ = 0x5AA3000;
-            *(volatile s16 *)&pActor->state = 0x19;
+        g_WorldMapCameraTarget.vx += 0xFFFBD300;
+        g_WorldMapCameraTarget.vz += 0x6D300;
+        if (g_WorldMapCameraTarget.vx <= 0x2151FFF && g_WorldMapCameraTarget.vz > 0x5AA3000) {
+            g_WorldMapCameraTarget.vx = 0x2152000;
+            g_WorldMapCameraTarget.vz = 0x5AA3000;
+            pActor->state = 0x19;
             pActor->unk60[0] = 0x10000;
         } else {
-            g_WorldMapScrollX[0] += 0xFFFBD300;
-            g_WorldMapScrollZ += 0x6D300;
+            g_WorldMapScroll.vx += 0xFFFBD300;
+            g_WorldMapScroll.vz += 0x6D300;
         }
         WorldMapWrapPosition((VECTOR *)&pActor->x);
         g_WorldMapViewRotationY[0] -= 8;
-        g_WorldMapCameraRotScalar += pActor->scale >> 12;
-        *(volatile s32 *)&pActor->scale = *(volatile s32 *)&pActor->scale + 0x300;
+        g_WorldMapCameraRot.vx += pActor->scale >> 12;
+        pActor->scale += 0x300;
         g_WorldMapCameraHeight += 0x8000;
-        if (g_WorldMapCameraRot[0] > WORLD_MAP_CAMERA_ROT_MAX) {
-            *(volatile s16 *)&g_WorldMapCameraRotScalar = WORLD_MAP_CAMERA_ROT_MAX;
+        if (g_WorldMapCameraRot.vx > WORLD_MAP_CAMERA_ROT_MAX) {
+            g_WorldMapCameraRot.vx = WORLD_MAP_CAMERA_ROT_MAX;
         }
         break;
     case 25:
@@ -1083,76 +1054,18 @@ int WorldMapInitGroup1Actor(int index) {
     pRot->vx = pRot->vy = pRot->vz = 0;
     RotMatrixYXZ(pRot, pMatrix);
     nIndex = g_WorldMapAreaIndex;
-    // volatile: the stores below are a straight-line cluster that cc1 would otherwise
-    // reorder; volatile keeps them in source order, which is retail's.
-    *(volatile s32 *)&pActor->dirX = -WORLD_MAP_SLOT_FACING_SIN;
+    pActor->dirX = -WORLD_MAP_SLOT_FACING_SIN;
     pActor->state = 0;
-    *(volatile s32 *)&pActor->dirY = 0;
-    *(volatile s32 *)&pActor->dirZ = WORLD_MAP_SLOT_FACING_COS;
-    *(volatile s32 *)&pActor->stateIndex = g_WorldMapAreaSpawnPositions[nIndex * 4] << 12;
-    *(volatile void **)&pActor->pStateIds = (void *)(D_8009A678[nIndex * 4] << 12);
-    *(volatile s32 *)&pActor->x = *(u32 *)g_WorldMapPlayerPosition - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET;
-    *(volatile s32 *)&pActor->y = g_WorldMapPlayerPositionY;
-    pActor->z = g_WorldMapPlayerPositionZ - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET;
+    pActor->dirY = 0;
+    pActor->dirZ = WORLD_MAP_SLOT_FACING_COS;
+    pActor->stateIndex = g_WorldMapAreaSpawnPositions[nIndex * 4] << 12;
+    pActor->pStateIds = (void *)(D_8009A678[nIndex * 4] << 12);
+    pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET;
+    pActor->y = g_WorldMapPlayerPosition.vy;
+    pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-// 99.47% objdiff (2676 bytes vs retail 2680, 669 vs 670 insns), round 461.
-// Retail func_8007EE34 is 0xa78 = 2680 bytes / 670 instructions. Structure is complete
-// (all three jump tables, both call families, every constant); the three jtbl_ vs
-// .rodata table operands are expected in this unit and link identically.
-// What moved the number this round (98.42 -> 99.47, 2684 -> 2676 bytes):
-//  - the g_WorldMapPlayerPosition read in case 3/23 is a plain `*(u32 *)` again: a
-//    volatile lvalue makes cc1 form the address with `la` (lui + addiu + lw = 3 insns)
-//    where retail has the 2-insn `lw $a0,%lo(sym)($a0)` macro shape.
-//  - an empty `do { } while (0);` after the command/state stores in case 3 and 23 is the
-//    block boundary that keeps that load inside the merged tail instead of letting
-//    sched2 hoist it into both case blocks (retail's exact 2680 bytes at that point).
-//  - case 16's `pPos` declaration moved inside the `if`, and case 2's pPos inlined as
-//    `((SVECTOR *)(pScratch + 0xA0))` (permuter find), removed the state-16 load-delay
-//    nop: 2680 -> 2676.
-// Residual = ONE missing instruction plus moves/swaps. Retail loads dirX (0x38) in EACH
-// of the case 3 / case 23 blocks, ahead of the state constant, so cross-jump's common
-// suffix starts at `sh zero,0x4` and the position load is shared; our compile leaves the
-// dirX load in the merged tail after the two stores, i.e. our common suffix starts one
-// block earlier. Everything else is 1-for-1: state 0 loads z (0x30) before pStateIds
-// (0x54) in retail; `addiu s0,s4,0xA0` is materialised after the second test in retail's
-// states 2/16 (ours steals it into the first bnez delay slot); the third switch's case
-// 2/3 arm stores pVec1->vy (0x14) last, in the OuterProduct12 jal delay slot.
-// Measured non-fixes this round: `s32 nDirX = pActor->dirX;` hoisted above the stores,
-// with the do-while (2720) and without it (2696 - the whole chain is then in both case
-// blocks); the position load left non-volatile with no do-while (2692: sched2 hoists
-// BOTH loads into each case block); the volatile position load (2684). Two permuter runs
-// from this body: base 280 -> 220 (the case-2 inline-cast find) then PERMUTER_NONE.
-// Preset ruled out earlier: 2.7.2-cdk gives 83.56 on this body.
-
-// objdiff 99.36% (2680 bytes / 670 insns = retail's exact size), round 474.
-// Structure is complete: all three jump tables, both call families, every constant.
-// What closed the last 4 bytes this round (2676 -> 2680):
-//  - a dirX local assigned at the TOP of the case 3 and case 23 arms (nDirX = pActor->dirX)
-//    is the extra load retail keeps in EACH arm (lw v1,0x38(s3) before the two stores);
-//    reading pActor->dirX inline in the x expression lets cross-jump sink one load into
-//    the merged tail and the function loses that instruction. The do-while stays: without
-//    it sched2 hoists BOTH loads into both arms (2688/2692).
-//  - the case 0 test spelled pActor->z > (s32)pActor->pStateIds (not pStateIds < z) gives
-//    retail's load order: lw v1,0x30(s3) before lw v0,0x54(s3).
-//  - the third switch's case 2/3 arm stores pVec1 vz, vx, vy in that order (retail: sw
-//    zero,0x18, sw zero,0x10, then the jal delay slot sw 0x14).
-// Residual = ONE displaced pair. Retail loads the case 3/23 tail's g_WorldMapPlayerPosition
-// (lui a0 + lw a0,0) directly after the two sh stores and BEFORE the dirX*13952 chain; our
-// compile schedules the same pair six instructions later. Registers already match (pos in
-// a0, dirX in v1). Measured this round, all 2680 bytes: a separate position-load local in
-// the tail puts the load first but then swaps the two temporaries (pos v1, dirX a0, plus a
-// second dirX load) = 99.10; that local plus a second do-while = 99.10; volatile position
-// load = 2684/99.65; do-while above the stores = 2684/98.90; no do-while at all =
-// 2688/99.06; indexing the array as a byte (lbu, wrong width) lands the load first and
-// scores 99.87 with that one instruction as the only difference, so the displacement is
-// sched2's SI-mode vs QI-mode priority, not source order. Permuter (3 min, -j 2):
-// PERMUTER_NONE base 120 best 120. Preset ruled out earlier: 2.7.2-cdk gives 83.56.
-// ROUND 547 AUDIT: re-measured 99.36% / 2680 bytes (retail's exact size), 670 = retail's insn count; residual unchanged (the displaced g_WorldMapPlayerPosition load pair in the shared case 3/23 tail). NEW THIS ROUND - the displacement is NOT sched2 and NOT statement order: compiling this unit's own .i with the unit cc1 plus -fno-schedule-insns2, and separately -fno-schedule-insns, leaves the load in the SAME late slot (after the six dirX*13952 insns), so the late position is the RTL emission order of the subtraction: for A - B*C gcc emits the multiply's insn sequence before the leaf load. Retail keeps a separate source statement for the position read, which is why a 's32 nPosX' local read after the two stores fixes the ORDER (the load lands in retail's slot, the rest of the tail identical) - but it costs a two-way register rotation: pos takes v1 and dirX a0 where retail has pos a0 and dirX v1, each arm reloading dirX (v2 form). Measured this round, all 2680 bytes: pos local after the stores 99.10 (207 differing lines, the rotation only); pos local declared before nDirX 99.10 (byte-identical to it); s32 load cast 99.10 (identical); pos local plus inline pActor->dirX twice in the x expression 98.38 / 2676 (loses the per-arm dirX load); pos local read BEFORE the two stores 98.26 / 2688. So the two residuals are mutually exclusive as in the lever a-loads-source-position-switches-the-whole-allocation-family: order (99.10, rotation) vs registers (99.36, displaced load). No -da/-dl/-dg dump is available in tools/gcc-2.7.2-psx/cc1 (all dump flags produce no file and empty stderr), so the rotation cannot be checked with the floor_log2(refs)*refs/live arithmetic on this toolchain.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007EE34);
-#else
 int func_8007EE34(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     WorldMapGroup *pGroup = &g_WorldMapGroups->groups[1];
@@ -1160,7 +1073,6 @@ int func_8007EE34(int index) {
     s16 nCommand;
     s32 nResult;
     s32 nIndex;
-    s32 nDirX;
 
     nResult = 1;
     if (pActor->command != 0) {
@@ -1174,61 +1086,57 @@ int func_8007EE34(int index) {
     nCommand = *(u16 *)&pActor->command - 1;
     switch (nCommand) {
     case 0:
-        *(volatile s16 *)&pActor->command = 0;
-        *(volatile s16 *)&pActor->state = 0;
-        *(volatile s32 *)&pActor->x = *(u32 *)g_WorldMapPlayerPosition - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET;
-        *(volatile s32 *)&pActor->y = g_WorldMapPlayerPositionY;
-        pActor->z = g_WorldMapPlayerPositionZ - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET;
+        pActor->command = 0;
+        pActor->state = 0;
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET;
+        pActor->y = g_WorldMapPlayerPosition.vy;
+        pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET;
         break;
     case 1:
-        *(volatile s16 *)&pActor->command = 0;
-        *(volatile s16 *)&pActor->state = 0;
-        *(volatile s32 *)&pActor->x = *(u32 *)g_WorldMapPlayerPosition - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
+        pActor->command = 0;
+        pActor->state = 0;
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirX * 0x2D00;
-        pActor->z = g_WorldMapPlayerPositionZ - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
+        pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirZ * 0x2D00;
         break;
     case 2:
-        *(volatile s16 *)&pActor->command = 0;
-        *(volatile s16 *)&pActor->state = 0;
-        *(volatile s32 *)&pActor->x = *(u32 *)g_WorldMapPlayerPosition - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
+        pActor->command = 0;
+        pActor->state = 0;
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirX * 0x1E00;
-        pActor->z = g_WorldMapPlayerPositionZ - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
+        pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirZ * 0x1E00;
         break;
     case 3:
-        nDirX = pActor->dirX;
         pActor->command = 0;
         pActor->state = 1;
-        do { } while (0);
-        pActor->x = *(u32 *)g_WorldMapPlayerPosition - nDirX * WORLD_MAP_SLOT_SPAWN_OFFSET
-                    + nDirX * 0x3300;
-        pActor->z = g_WorldMapPlayerPositionZ - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
+                    + pActor->dirX * 0x3300;
+        pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirZ * 0x3300;
         break;
     case 4:
         pActor->state = 2;
-        *(volatile s32 *)&pActor->dirX = -0x988;
-        *(volatile s32 *)&pActor->dirY = 0x227;
+        pActor->dirX = -0x988;
+        pActor->dirY = 0x227;
         pActor->command = 0;
-        *(volatile s32 *)&pActor->dirZ = -0xCAB;
-        *(volatile s32 *)&pActor->x = 0x1F9E000;
+        pActor->dirZ = -0xCAB;
+        pActor->x = 0x1F9E000;
         pActor->z = 0x5998000;
         break;
     case 15:
         pActor->command = 0;
         pActor->state = 0x10;
-        *(volatile s32 *)&pActor->x = pActor->dirX * 0x3300 + 0x56F2000;
+        pActor->x = pActor->dirX * 0x3300 + 0x56F2000;
         pActor->z = pActor->dirZ * 0x3300 + 0x7F2C000;
         break;
     case 23:
-        nDirX = pActor->dirX;
         pActor->command = 0;
         pActor->state = 0x18;
-        do { } while (0);
-        pActor->x = *(u32 *)g_WorldMapPlayerPosition - nDirX * WORLD_MAP_SLOT_SPAWN_OFFSET
-                    + nDirX * 0x3300;
-        pActor->z = g_WorldMapPlayerPositionZ - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
+        pActor->x = g_WorldMapPlayerPosition.vx - pActor->dirX * WORLD_MAP_SLOT_SPAWN_OFFSET
+                    + pActor->dirX * 0x3300;
+        pActor->z = g_WorldMapPlayerPosition.vz - pActor->dirZ * WORLD_MAP_SLOT_SPAWN_OFFSET
                     + pActor->dirZ * 0x3300;
         break;
     }
@@ -1343,7 +1251,7 @@ int func_8007EE34(int index) {
     case 0:
     case 1:
     case 16:
-    case 25: {
+    case 24: {
         MATRIX *pRotMat = (MATRIX *)(pScratch + 0xF0);
         MATRIX *pTmp = (MATRIX *)(pScratch + 0x110);
         VECTOR *pScale = (VECTOR *)pScratch;
@@ -1426,7 +1334,6 @@ int func_8007EE34(int index) {
     }
     return nResult;
 }
-#endif
 
 
 
@@ -1562,132 +1469,11 @@ int WorldMapUpdateSlotActor(int index) {
     }
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-/* 93.41% (164 bytes = retail's 41 insns). Store order, both calls and every
-   relocation already match; the single delta is where retail's `li v0,3` sits
-   - fifth instruction of the store group, BEFORE the stores - so v0 is
-   occupied and the group's constants land in v1/a0, where ours materialises
-   the 3 after the last store and then uses v0 for every constant.
-   Measured in round 312 on this body: `nRet = 3;` before the block, as the
-   block's FIRST statement and as its LAST statement all fold back to 93.41
-   (copy-prop deletes the single-use assignment, so the `li` is emitted at the
-   return); moving the `return` itself inside the block, and dropping the block
-   entirely, both give 88.66 - the `li` does come out before the group then,
-   but the pStateFrames store jumps above the state store -; the permuter
-   (4 min, 2111 iterations) found nothing, as did round 202's 3-minute run.
-   Note gcc 2.7.2 CAN hoist this constant: WorldMapInitGroup16Actor above is
-   matched with a plain `return 3;` and its `addiu v0,zero,3` is the first
-   instruction of the post-call block. So the shape exists, it is just not
-   found here. The struct's 0x50/0x54/0x58 are stateIndex/pStateIds/
-   pStateFrames now - the old unk50/unk54/unk58 spelling no longer compiles,
-   which is why this park measured nothing until round 312.
-   Round 316: the reason it cannot float here is the register, not the shape -
-   gcc sinks an insn that sets a register to a constant to the earliest point
-   after that register's last earlier use (WorldMapInitGroup16Actor's
-   `addiu v0,zero,3` lands at the head of its post-call block exactly that
-   way). Here the last $v0 use before the return is `li v0,0x80` for
-   pStateFrames, so the li can never come out before that store; retail has
-   that constant in v1 precisely because v0 was already taken by the 3. The
-   body below is the measured 93.41 (gcc emits `lui v0,0x149; ori`;
-   `lui v1,0x4af; ori`; stores; `li v0,3` last, byte-identical otherwise).
-   Round 325 re-measured this and adds two facts. (a) The store ORDER in the
-   body below is already retail's exactly - x, y, pStateIds, state, z,
-   stateIndex, pStateFrames - so only the `li v0,3` position and the register
-   rotation it causes are missing. (b) That rotation is circular, which is why
-   no statement shape breaks it: retail has $v0 taken by the 3 before the store
-   group, so the group's constants go to $v1 (x, y, pStateIds, pStateFrames) and
-   $a0 (z); ours hands $v0 to x's constant and then $v1 to z's, with the 3
-   emitted last. Measured dead in round 325: `return 3;` as the do-block's last
-   statement - the `li` DOES come out earlier (88.66) but it lands AFTER the
-   pStateFrames store and the pStateFrames store then jumps above the state
-   store; making that one store `*(volatile s32 *)&pActor->pStateFrames` pins it
-   but leaves the `li` after the group (88.66, and the constants still rotate);
-   the same volatile on the current body changes nothing (93.41).
-   Round 396 re-measured this body live at 93.41 and tried three new shapes:
-   `int result = 3;` assigned right after the calls and returned at the end
-   (88.66 - cse folds it back to a plain return and the li sinks anyway), the
-   same plus nX/nZ locals holding the two hoisted constants in retail's load
-   order (88.66 - cse substitutes the constants into the stores and deletes the
-   sets). cdk -O2 -G8 also 88.66 on that body, gcc 2.6.0 81.07, -G0 does not
-   compile, so the preset is right. Root cause unchanged from round 325:
-   circular - the store constants claim v0 because the 3 is not in it, and the 3
-   sinks to the end because the constants hold v0.
-   Round 434 (probe matrix on the tail): with the do-block the emitted order is
-   retail's exactly x,y,pStateIds,state,z,stateIndex,pStateFrames and the 3 is
-   emitted after the last register-needing store; WITHOUT the block the 3 is
-   emitted earlier (after the pStateFrames store, before the three stores whose
-   values are already in registers) but the pStateFrames store then glues itself
-   to its own constant load and jumps to 4th - the 88.66 body. With `return 3`
-   inside the block the 3 leads partially but pStateFrames jumps up again (88.66).
-   A volatile pStateFrames store does NOT pin it (volatile may move earlier past
-   non-volatile stores), so that combination is dead. PRESET_RULED_OUT:
-   try_flags --all under gcc-2.7.2-cdk gives this body 93.41 (identical) while
-   every matched function in the unit drops (InitGroup12/13 99.67, InitGroup16
-   99.65, Group16 96.27, BuildPolyFT4 97.84), so cdk is not a candidate for the
-   unit and the tail is compiler-stable across 2.7.2 and 2.7.2-cdk. Per
-   instructions the residual is 14 differing of 41, every relocation equal.
-   Round 471 re-measured the body below live at 93.41 (164 bytes = retail's 41
-   insns) and found no new shape; it does name the mechanism. XenoWorldMapDiv
-   runs cc1-2.7.2 with sched2 ON (`-fschedule-insns2` is on by default in this
-   cc1: re-running the unit's own flags plus `-fno-schedule-insns2` reorders
-   WorldMapInitGroup16Actor, which is matched at 100.00 as the unit builds it).
-   So retail's store ORDER is the scheduler's output and is not evidence about
-   the source statement order - but the register half is not the scheduler's,
-   because local-alloc runs before sched2: retail's `addiu v0,zero,3` holding v0
-   ACROSS the group means the `(set (reg 2) (const 3))` was already live there in
-   RTL, i.e. emitted before the stores. cc1 emits it in the EXIT BLOCK of the
-   `do { } while (0)` - the initial RTL of this body has `NOTE_INSN_LOOP_BEG`, a
-   `code_label`, an unreachable back edge and then the `(set (reg/i:SI 2)
-   (const_int 3))` after `NOTE_INSN_LOOP_END`, in a different block from the
-   stores - so every `return 3` spelling lands it after them, and the loop
-   optimizer hoisting the two invariant `lui/ori` pairs into the preheader is
-   what makes the do-block version's order retail's at all (that is also why
-   dropping the block gives 88.66). Probe matrix (cc1_probe.sh on a scratch
-   replica of the tail), twelve bodies - .s store order, struct/field order,
-   positions-grouped, `return 3` inside the block (twice), `nRet = 3` first, last
-   and before the second call, `nRet` returned after the block, no do-block, an
-   early constant-1 store into v0, and InitGroup16Actor's one-call shape - under
-   gcc 2.7.2 at -O1/-O2/-O3 and gcc 2.6.0 at -O1/-O2/-O3: every one emits
-   `li $2,3` last with $2 reused for the store constants (cdk rejects these
-   bodies). Any local that would keep the 3 alive across the group is deleted by
-   cse before regalloc, so the v0-held-by-3 RTL is not reachable from C here.
-   Permuter not re-run: 93.41 is below the 99% threshold, and rounds 202/312 ran
-   2111+ iterations from this exact body.
-   Round 497 re-measured this body live at 93.41 (164 bytes, 41 insns) and swept
-   the one degree of freedom the earlier matrices left open: all 24 source orders
-   of the four trailing stores (state, z, stateIndex, pStateFrames) inside the
-   do-block, compiled as a tail replica with the unit's own cc1 (2.7.2 -O2 -G8).
-   Every one keeps `li $2,3` as the last instruction: local-alloc hands $v0 to
-   whichever constant comes first in the block and the 3 then sinks past it, so
-   the residual does not depend on statement order, and the emitted store order
-   follows the source order in each case - the body below is the only order that
-   emits retail's x,y,pStateIds,state,z,stateIndex,pStateFrames. Three more
-   shapes probed the same way (no block at all; `do { stores; return 3; } while
-   (0)`; `while (1) { stores; return 3; }`) all emit `li $2,3` immediately after
-   the pStateFrames constant's store, i.e. past $v0's last def in that body and
-   never at the block head, and the no-block body's emitted order degrades to
-   x,y,pStateIds,pStateFrames,state,z,stateIndex (the 88.66 shape). The pre-sched2
-   RTL never holds the return set at the head, which is the one thing retail needs.
-*/
-// best 93.41% (164 bytes = retail's 41 insns, store order and every relocation retail's; residual is only the 'addiu v0,zero,3' position and the v1/a0 constant rotation it causes). Blocked by the levers.md entry h-a-return-constant-leads-the-store-group-only-in-retail: any 'return 3' set lands after the stores and cse deletes any constant local that would move it. Round 484 re-measured this live at 93.41 and added one negative: 'u8 nRet = 3' inside the do-block returned after it also measures 93.41 (folded back), so the per-mode cse escape does not apply here.
-// best 93.41% (164 bytes = retail's 41 insns; store order and every relocation retail's; residual is only the "addiu v0,zero,3" position and the v1/a0 constant rotation it causes). Round 554 re-measured the body live at 93.41 / 164 bytes / 41 insns and did no further work on it: levers.md h-a-return-constant-leads-the-store-group-only-in-retail closes every remaining axis (source order 24/24, do-block variants, volatile, u8 nRet, cse per-mode), two permuter runs from this body are base=best, and 93.41 is below the 99% permuter threshold. PARKED - needs a source-level value that survives cse holding 3, which no "return const" is.
-// best 93.41% (164 bytes = retail's 41 insns; store order and every relocation retail's; the only residual is the "addiu v0,zero,3" position and the v1/a0 rotation it causes). Round 600 re-measured live at 93.41 / 164 bytes / 41 insns and closed the PRESET axis with two scores nobody had taken: -O3 is also 93.41 and gcc-2.7.2-cdk -G0 is 82.8, so the compiler version is not the residual. Retail's whole block is register-shifted by one (its v1 where mine uses v0, its a0 where mine uses v1) because retail holds the return's 3 in $v0 from the block head; the note above records the probe matrix (12 bodies x 2.7.2/2.6.0 at -O1/-O2/-O3, 24 source orders, volatile, u8 nRet) that fails to reach a v0-held constant through cse. PARKED at the entry h-a-return-constant-leads-the-store-group-only-in-retail.
-// best 93.41% (164 bytes = retail's 41 insns). Round 644 re-measured the body live at 93.41 / 164 bytes / 41 insns and confirmed from the emitted tail that our store order is ALREADY retail's 1-for-1 (x, y, pStateIds, pStateFrames-const, state, z, stateIndex, pStateFrames-store) - the whole residual is the register rotation (retails v1/a0 where we use v0/v1) plus the 'addiu v0,zero,3' position, i.e. exactly the two halves the lever h-a-return-constant-leads-the-store-group-only-in-retail says are one circular cause: local-alloc hands $v0 to the first constant in the block because the return set is defined last, so no 'return 3' spelling can take $v0 first. Partially tested this round and rejected on the mechanism (not scored): a do-block around only x/z (to hoist the two lui+ori pairs like retail) still leaves the return set in the exit block after the rest, and a do-block around only the four trailing stores does the same - any do-block pushes the 'return 3' set past the group, and with no block at all the order degrades to 88.66. Do not re-brief the partial-block variants; PRESET is closed (-O3 93.41, cdk -G0 82.8). PARKED at that lever.
-// best 93.41% (164 bytes = retail's 41 insns, store order and every relocation retail's; the whole residual is the 'addiu v0,zero,3' position and the v1/a0 rotation it causes). Round 664 re-measured the body live at 93.41 / 164 / 41 and added no new axis: levers.md h-a-return-constant-leads-the-store-group-only-in-retail closes source order (24/24), the do-block variants (full, partial, return-inside), volatile, u8 nRet and preset (-O3 93.41, cdk -G0 82.8), and the mechanism is that retail's (set (reg 2) (const 3)) is already live BEFORE the store group in RTL, which no 'return const' emits - cc1 puts it after the last register-needing store, so the first store constant's register is v0 instead. PARKED at that lever; a match needs a source value that survives cse holding 3, which is not a return constant.
-// best 93.41% (164 bytes = retail's 41 insns, store order and every relocation retail's; residual is the 'addiu v0,zero,3' position and the v1/a0 rotation it causes). PARK LANE re-measured this body live at 93.41 / 164 / 41 and spent its budget on the two shapes the earlier matrices had not combined, both negative:
-// (1) the pStateFrames constant (0x80) in a named single-use local with 'return 3' INSIDE the do-block (aim: break the constant's glue that makes the 88.66 return-inside shape mis-order its stores) = 93.39 / 164 / 41. The named constant does survive cse and does hoist to the block head, but into $a0 - not $v0 - so the 3 still sinks past the transient constants (v0) and the only change from 93.41 is the constant load's position/split (li a0,128 first, then x's lui/ori in v0, z's in v1, the 3 after the pStateIds store).
-// (2) 'do { nResult = 3; } while (0);' placed BEFORE the store group, body outside the block (aim: a label between the set and the return so cprop cannot substitute the constant) = 88.66 / 164 / 41. The loop optimizer deletes the empty do-block before cse, so no label survives, the set is folded to the return and the store group degrades to the no-block order (state after pStateFrames). This closes the last 'put a block boundary between the 3 and the return' idea; note that gcc also deletes a do-block whose body is only the constant assignment, i.e. the block cannot be used as an EBB fence.
-// Both measured on the live body with the unit's own flags; no permuter run (93.41 is below the 99% threshold and rounds 202/312 already ran 2111+ iterations from this exact body). PARKED at h-a-return-constant-leads-the-store-group-only-in-retail; the residual stays one circular cause: the 3 must be born in RTL before the store constants to take $v0, and every source value that could do that is either deleted by cse or sinks after v0's last use.
-// best 93.41% (164 bytes = retail's 41 insns). Round 745 park lane re-measured the body live at 93.41 / 164 / 41
-// and spent its budget on the one shape levers.md h-a-single-use-mask-local-is-not-propagated-and-re-schedules-
-// the-block suggests for a constant: the return value in a named single-use local defined as the body's FIRST
-// statement with 'return nState;' last and NO do-block (the mask lever's winning shape, which keeps its local).
-// = 88.66 / 164 / 41: cse folds the local to the exit set anyway ('li' of the constant is still the last
-// instruction, in $v0), so a return use is not kept the way an 'and' use is, and the single block also lets
-// sched2 hoist the pStateFrames store off the group tail (x,y,pStateIds,pStateFrames,state,z,stateIndex).
-// That closes the lever's counter-observation for a return constant: $v0 cannot be made live across the store
-// group from C, and the do-block is what holds retail's store order. PARKED unchanged at
-// h-a-return-constant-leads-the-store-group-only-in-retail.
-// best 93.41% (164 bytes = retail's 41 insns). Round 730 park lane re-measured this body live at 93.41 / 164 / 41 and read the tail against retail's: the emitted constant/store interleave is already retail's 1-for-1 (x, y, pStateIds, pStateFrames-const, state, z, stateIndex, pStateFrames-store), so the residual is ONE cause - retail's (set (reg 2) (const 3)) is live before the group, so its four constants rotate through $v1 and z through $a0 while ours take $v0/$v1 and the 3 is emitted last. levers.md h-a-return-constant-leads-the-store-group-only-in-retail owns it: every 'return const' set is emitted after the last register-needing store (measured 93.41), 'return 3' inside the do-block gives the 3 early but loses the store order (88.66), a named pStateFrames constant plus return-inside is 93.39 ($a0, not $v0), all 24 trailing-store source orders keep the 3 last, the EBB-fence do-block before the group is deleted by loop.c (88.66), and -O3 93.41 / cdk -G0 82.8 close the preset axis. No permuter run: 93.41 is below the 99% threshold and rounds 202/312 already ran 2111+ iterations from this exact body. Stub is convertible (no dlabel, nothing after .size); park stands at that lever.
+// 98.90%, 164 bytes = retail. Residual: retail loads the return value (li v0,3) right after the two
+// lui/ori pairs, so x/y/pStateIds/pStateFrames go through v1 and z through a0; ours loads 0x80
+// first and the 3 later, in v0. Statement order swept (159 of 5040 orders, best kept here; natural
+// struct order is worse), permuter 4 min NONE. The sibling misc7 func_80080A28 (same store group,
+// return 3) matched by store order alone.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
 #else
@@ -1697,15 +1483,13 @@ int func_8007FC8C(int index) {
 
     WorldMapSetupPrimTemplates(&pRoot->groups[9], pRoot->groups[9].pPrims[0], pRoot->groups[9].pPrimHeader->count);
     WorldMapSetupPrimTemplates(&pRoot->groups[10], pRoot->groups[10].pPrims[0], pRoot->groups[10].pPrimHeader->count);
-    do {
-        pActor->x = 0x1498000;
-        pActor->y = 0xFFF80000;
-        pActor->pStateIds = (void *)-0x800;
-        pActor->state = 0;
-        pActor->z = 0x4AF2000;
-        pActor->stateIndex = 0;
-        pActor->pStateFrames = (void *)0x80;
-    } while (0);
+    pActor->pStateFrames = (void *)0x80;
+    pActor->state = 0;
+    pActor->x = 0x1498000;
+    pActor->stateIndex = 0;
+    pActor->z = 0x4AF2000;
+    pActor->y = 0xFFF80000;
+    pActor->pStateIds = (void *)-0x800;
     return 3;
 }
 #endif
@@ -1803,10 +1587,10 @@ void WorldMapInitializeModeWithActors(void) {
     /* declared as an array (see the extern above): the pointer then stays in
        $s0 across the body, where a scalar's &g_WorldMapPlayerPosition is folded into every
        use. Value reads are *(u32*)g_WorldMapPlayerPosition. */
-    pPos = (u32 *)g_WorldMapPlayerPosition;
+    pPos = (u32 *)&g_WorldMapPlayerPosition;
     *pPos = 0x4100000;
-    g_WorldMapPlayerPositionY = 0xFFF80000;
-    g_WorldMapPlayerPositionZ = 0x13C0000;
+    g_WorldMapPlayerPosition.vy = 0xFFF80000;
+    g_WorldMapPlayerPosition.vz = 0x13C0000;
     WorldMapInitSpriteSets();
     WorldMapLoadTextureClut();
     WorldMapLoadClutAndTpageIds();

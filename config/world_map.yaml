@@ -59,10 +59,9 @@ segments:
       - [0xD4, .rodata, main/misc5]
       # Round 540: misc5.c's object .rodata is 0x8C long (its two C tables plus the two
       # asm ones); func_8007C3B8's 0x104-byte table needs a range start at parity 0, so
-      # the file splits at 0x160 and the pad plus func_8007C7D8's two asm tables stay in
-      # a plain carve at 0x264 (they must not travel with the stub).
+      # the file splits at 0x160. misc5_b owns the rest up to misc6, including
+      # func_8007C7D8's two switch tables.
       - [0x160, .rodata, main/misc5_b]
-      - [0x264, rodata]
       - [0x29C, .rodata, main/misc6]
       - [0x6F0, .rodata, main/misc6_b]
       - [0x7F4, .rodata, main/misc7]

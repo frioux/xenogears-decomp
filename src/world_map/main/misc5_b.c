@@ -103,26 +103,17 @@ extern u16 g_WorldMapSlotStateFrames[];
 extern WorldMapTrackPoint g_WorldMapGroup0PathPoints[];
 extern u16 g_WorldMapActorParamStateIds[];
 extern u16 g_WorldMapActorParamStateFrames[];
-extern s16 g_WorldMapCameraRot;
+extern SVECTOR g_WorldMapCameraRot;
 // The three g_WorldMapCameraTarget words at 0x8009BE28 are one x/y/z triple. A field
 // address of a struct-typed symbol survives gcc's `*&x` fold where the address of the
 // plain global does not, and case 4 of func_8007ADD4 keeps that address in a register.
 extern WorldMapPos g_WorldMapCameraTargetTriple __asm__("g_WorldMapCameraTarget");
 extern WorldMapPos g_WorldMapScrollTriple __asm__("g_WorldMapScrollX");
 extern WorldMapPos g_WorldMapScrollTargetTriple __asm__("g_WorldMapScrollTargetX");
-extern s16 g_WorldMapViewRotationY;
-extern s16 g_WorldMapViewRotationZ;
+extern WorldMapPos g_WorldMapPlayerPositionTriple __asm__("g_WorldMapPlayerPosition");
 // the two offsets accumulated by the random jitter below: [0] the path frame
 // func_80097244 builds the view matrix from, [1] the one WorldMapBuildPathFrame fills
 extern SVECTOR g_WorldMapPathFrame[];
-extern u16 D_8009BD42;
-extern u16 D_8009BD44;
-extern u16 g_WorldMapPathFrameCopy;
-extern u16 D_8009BD4A;
-extern u16 D_8009BD4C;
-extern s32 D_8009BD50;
-extern s32 D_8009BD54;
-extern s32 D_8009BD58;
 extern WorldMapTrackPoint g_WorldMapCameraPathPoints[];
 extern void WorldMapWrapDelta(void *pVec);
 extern MATRIX g_WorldMapViewMatrix;
@@ -130,17 +121,8 @@ extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 extern void func_80097244(s32 *pPos);
 extern int rand(void);
 extern s32 g_WorldMapFadeLevel;
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetY;
-extern s32 g_WorldMapCameraTargetZ;
-extern s32 g_WorldMapPlayerPosition;
-extern s32 g_WorldMapPlayerPositionY;
-extern s32 g_WorldMapPlayerPositionZ;
 extern s32 g_WorldMapCameraHeight;
-extern s32 g_WorldMapScrollTargetX;
-extern s32 g_WorldMapScrollTargetY;
 extern s32 g_WorldMapScrollTargetZ;
-extern s32 g_WorldMapScrollZ;
 extern s32 g_WorldMapRotationMatrixValid;
 extern SoundSedsBank *g_MenuSedsFile;
 extern s32 g_WorldMapWorkBuffer1;
@@ -236,12 +218,18 @@ extern void WorldMapEnterNop(void);
 extern void WorldMapUpdateFrameWithParticles(void);
 extern void WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
 
+// partial view of the scratchpad: the position handed to the sprite-group calls
+typedef struct {
+    /* 0x00 */ u8 unk0[0xA0];
+    /* 0xA0 */ SVECTOR pos;
+} WorldMapScratch;
+
 // The slot handler WorldMapAddSlot(WorldMapInitActorParamsFromTable, func_8007C3B8)
 // registers: switches on pPlayer->state (65 cases). Its table has to sit at an 8-aligned
 // rodata offset, which is the only reason this unit is split out of main/misc5.
 s32 func_8007C3B8(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
-    u16 *pScratchPos = (u16 *)0x1F800000;
+    WorldMapScratch *pScratch = (WorldMapScratch *)0x1F800000;
 
     switch (pPlayer->state) {
     case 0:
@@ -261,10 +249,10 @@ s32 func_8007C3B8(s32 idx) {
         SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | 0xF);
         break;
     case 0x10:
-        *(volatile u16 *)&pScratchPos[0x51] = 0;
-        pScratchPos[0x50] = g_WorldMapCameraTarget >> 12;
-        pScratchPos[0x52] = g_WorldMapCameraTargetZ >> 12;
-        WorldMapInitSpriteGroupSprites(0x14, (void *)&pScratchPos[0x50], 0);
+        pScratch->pos.vy = 0;
+        pScratch->pos.vx = g_WorldMapCameraTargetTriple.x >> 12;
+        pScratch->pos.vz = g_WorldMapCameraTargetTriple.z >> 12;
+        WorldMapInitSpriteGroupSprites(0x14, &pScratch->pos, 0);
         SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | 0x10);
         SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | 0x11);
         SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | 0x12);
@@ -319,77 +307,35 @@ s32 func_8007C3B8(s32 idx) {
 }
 
 
-// The volatile casts, the pRot pointer local and the empty do-while are all
-// load-bearing, not debris: without them gcc's -O2 scheduler hoists the three
-// position loads above the unk7C store and sinks the six target stores below
-// the unk58/unk50 stores (44.62% at the same 180 bytes); the do-while's basic-
-// block boundary is what lets the unk50 store land in the jr delay slot.
 int WorldMapSnapCameraToPlayer(int idx) {
     WorldMapPlayer *pPlayer;
-    s32 a;
-    s32 b;
-    s16 *pRot;
-    s32 c;
 
-    *(volatile s32 *)&g_WorldMapFadeLevel = 0x78;
-    *(volatile s32 *)&g_WorldMapCameraHeight = 0x400000;
+    g_WorldMapFadeLevel = 0x78;
+    g_WorldMapCameraHeight = 0x400000;
     pPlayer = g_WorldMapSlots + idx;
-    *(volatile s32 *)&g_WorldMapRotationMatrixValid = 1;
-    *(volatile u32 *)&pPlayer->unk7C = 0x1000;
-    a = *(volatile s32 *)&g_WorldMapPlayerPosition;
-    pRot = &g_WorldMapCameraRot;
-    b = *(volatile s32 *)&g_WorldMapPlayerPositionY;
-    c = *(volatile s32 *)&g_WorldMapPlayerPositionZ;
-    do {
-    } while (0);
-    *(volatile s16 *)pRot = -0x40;
-    *(volatile s16 *)&g_WorldMapViewRotationY = 0;
-    *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-    *(volatile s32 *)&g_WorldMapCameraTarget = a;
-    *(volatile s32 *)&g_WorldMapScrollTargetX = a;
-    *(volatile s32 *)&g_WorldMapCameraTargetY = b;
-    *(volatile s32 *)&g_WorldMapScrollTargetY = b;
-    *(volatile s32 *)&g_WorldMapCameraTargetZ = c;
-    *(volatile s32 *)&g_WorldMapScrollTargetZ = c;
-    *(volatile s32 *)&pPlayer->unk58 = 0x40;
+    g_WorldMapRotationMatrixValid = 1;
+    pPlayer->unk7C = 0x1000;
+    g_WorldMapCameraRot.vx = -0x40;
+    g_WorldMapCameraRot.vy = 0;
+    g_WorldMapCameraRot.vz = 0;
+    g_WorldMapScrollTargetTriple.x = g_WorldMapCameraTargetTriple.x = g_WorldMapPlayerPositionTriple.x;
+    g_WorldMapScrollTargetTriple.y = g_WorldMapCameraTargetTriple.y = g_WorldMapPlayerPositionTriple.y;
+    g_WorldMapScrollTargetTriple.z = g_WorldMapCameraTargetTriple.z = g_WorldMapPlayerPositionTriple.z;
+    pPlayer->unk58 = 0x40;
     pPlayer->unk50 = 0;
     return 1;
 }
 
-// BEST 98.07% PARK (1172 bytes / 293 insns = retail's exact size; 174 differing lines, of which
-// 26 are relocation spellings that link identically - see the last paragraph).
-// CLOSED THIS ROUND (97.87 -> 98.07): the `lh` of the old residual 1.
-// `((SVECTOR *)pScratch)->vy` compiles to `lhu a0,2(s3)` because the value only feeds a halfword
-// store, so the HImode copy is unsigned; writing the fixed-point inverse instead - `pScratch[0] >>
-// 16`, the same halfword read out of the word at the scratch base - gives retail's `lh a0,2(s3)`
-// exactly (lever e-a-halfword-move-into-a-halfword-field-emits-lhu-where-retail-has-lh, round 682).
-// ONLY REAL RESIDUAL LEFT: retail's `lui v1,%hi(g_WorldMapCameraTargetY)` / `lw v1` sits
-// immediately after the D_8009BD54 store and therefore lands in the v1 that store just freed; ours
-// emits it at its use, five instructions later behind the D_8009BD44 store, so it takes v0 and the
-// pScratch[1] load mirrors into v1 - 9 rows: the pair's two slots plus the v0/v1 swap in the three
-// stores that follow. From `sra v0,v0,16` down to the D_8009BD44 store, and the pScratch[1]
-// load/shift/store order, everything is already instruction-identical.
-// Measured this round on this body, all worse: `nCamY = g_WorldMapCameraTargetY;` between the
-// D_8009BD54 store and the PathFrame store 97.10, the same between the D_8009BD50 store and
-// D_8009BD54 97.10 (the local sinks to its use both times), and a `*(volatile s32 *)` read at
-// retail's slot 96.89 (the read is pinned there but the PathFrame store and the pScratch[2] `sra`
-// then hoist above it). Earlier rounds: above the do{}while(0) barrier 96.89, between D_8009BD54
-// and the PathFrame store 95.53; a barrier after D_8009BD50 or D_8009BD54 instead 92.59 / 91.86.
-// The two do{}while(0) barriers are load-bearing: the one after D_8009BD58 keeps `li v1,-0x1000`
-// from hoisting above the zero stores, the one between D_8009BD44 and D_8009BD4A keeps retail's
-// store order.
-// 26 of the 174 rows are one thing: the typed-array spellings declared at the top of this file
-// resolve to g_WorldMapScrollTargetX+8 / g_WorldMapCameraTarget+8 / g_WorldMapScrollX+8 /
-// g_WorldMapPathFrame+2 / +0xa where retail's object names g_WorldMapScrollTargetZ /
-// g_WorldMapCameraTargetZ / g_WorldMapScrollZ / D_8009BD42 / D_8009BD4A, plus the two jtbl_
-// operands of the switches. Same addresses, so the linked bytes are identical and objdiff can never
-// reach 100% on this body however the C is written.
-// Preset screens: gcc-2.7.2-cdk 81.46, -O3 byte-identical, 2.6.0 and -G0 reject the body.
-// permute.sh CANNOT run here: its objdump fold asserts on this function's R_MIPS_PC16 branch
-// relocations, so the base never parses.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
-#else
+// the eye / target / up triple WorldMapBuildPathFrame and func_80097244 read, at
+// 0x8009BD40
+typedef struct {
+    /* 0x00 */ SVECTOR eye;
+    /* 0x08 */ SVECTOR at;
+    /* 0x10 */ VECTOR up;
+} WorldMapPathView; // Size: 0x20
+
+extern WorldMapPathView g_WorldMapPathView __asm__("g_WorldMapPathFrame");
+
 s32 func_8007C7D8(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapTrackPoint *pPoint;
@@ -430,7 +376,7 @@ s32 func_8007C7D8(s32 idx) {
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
-        WorldMapBuildPathFrame(g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
+        WorldMapBuildPathFrame(g_WorldMapPathFrame, &g_WorldMapCameraTargetTriple, g_WorldMapCameraHeight,
                       &g_WorldMapCameraRot);
     }
     switch (pPlayer->state) {
@@ -470,9 +416,9 @@ s32 func_8007C7D8(s32 idx) {
     case 4: {
         u16 *pPos = (u16 *)pScratch + 0x50;
 
-        *(volatile u16 *)&pPos[1] = 0;
-        pPos[0] = g_WorldMapCameraTarget >> 12;
-        pPos[2] = g_WorldMapCameraTargetZ >> 12;
+        pPos[1] = 0;
+        pPos[0] = g_WorldMapCameraTargetTriple.x >> 12;
+        pPos[2] = g_WorldMapCameraTargetTriple.z >> 12;
         WorldMapInitSpriteGroupSprites(0x1A, pPos, 0);
         WorldMapInitSpriteGroupSprites(0x1B, pPos, 0);
         pPlayer->unk7C -= 0x120;
@@ -498,11 +444,9 @@ s32 func_8007C7D8(s32 idx) {
         pScratch[0] = 0;
         WorldMapWrapDelta(pScratch);
         *pScroll += pScratch[2];
-        g_WorldMapCameraTarget = g_WorldMapScrollTargetX;
-        g_WorldMapCameraTargetY = g_WorldMapScrollTargetY;
+        g_WorldMapCameraTargetTriple.x = g_WorldMapScrollTargetTriple.x;
+        g_WorldMapCameraTargetTriple.y = g_WorldMapScrollTargetTriple.y;
         *pCamZ = *pScrollZ;
-        do {
-        } while (0);
         pPlayer->unk50 += pPlayer->unk58;
         if (pPlayer->unk50 >= 0x4801) { // past the end of the walk
             pPlayer->unk58--;
@@ -520,22 +464,18 @@ s32 func_8007C7D8(s32 idx) {
     if (pPoint[2].unk6 != -1) {
         WorldMapInterpolateQuadraticVector(nOffset & 0xFFF, (s16 *)pPoint,
                                            (s16 *)&pPoint[1], (s16 *)&pPoint[2], pScratch);
-        D_8009BD4C = 0;
-        g_WorldMapPathFrameCopy = 0;
-        D_8009BD58 = 0;
-        do {
-        } while (0);
-        D_8009BD50 = 0;
-        D_8009BD54 = -0x1000;
-        g_WorldMapPathFrame[0].vx = pScratch[0] >> 16;
-        D_8009BD44 = -(pScratch[2] >> 16);
-        do {
-        } while (0);
-        D_8009BD4A = g_WorldMapCameraTargetY >> 12;
-        D_8009BD42 = pScratch[1] >> 16;
+        g_WorldMapPathView.at.vz = 0;
+        g_WorldMapPathView.at.vx = 0;
+        g_WorldMapPathView.up.vz = 0;
+        g_WorldMapPathView.up.vx = 0;
+        g_WorldMapPathView.up.vy = -0x1000;
+        g_WorldMapPathView.eye.vx = pScratch[0] >> 16;
+        g_WorldMapPathView.eye.vz = -(pScratch[2] >> 16);
+        g_WorldMapPathView.eye.vy = pScratch[1] >> 16;
+        g_WorldMapPathView.at.vy = g_WorldMapCameraTargetTriple.y >> 12;
     }
     func_80097244((s32 *)g_WorldMapPathFrame);
-    WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, (SVECTOR *)&g_WorldMapCameraRot);
+    WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, &g_WorldMapCameraRot);
 skipPath:
     jitter = rand() % (pPlayer->unk7C >> 12) - (pPlayer->unk7C >> 13);
     ((u16 *)pScratch)[0x51] = jitter;
@@ -543,7 +483,6 @@ skipPath:
     g_WorldMapPathFrame[1].vy += ((u16 *)pScratch)[0x51];
     return 1;
 }
-#endif
 
 
 

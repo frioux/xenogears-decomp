@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/libgte.h"
 
 typedef struct {
     /* 0x00 */ undefined32 unk00;
@@ -42,23 +43,14 @@ extern s32 g_WorldMapAreaMode;
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundPlaySoundEffectOnFreePair(s32);
 extern u32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapPlayerPosition;
-extern u32 g_WorldMapPlayerPositionY;
-extern u32 g_WorldMapPlayerPositionZ;
+// x/y/z vectors; the camera rotation is the pitch/yaw/roll triple at 0x8009BD38
+extern VECTOR g_WorldMapPlayerPosition;
+extern VECTOR g_WorldMapCameraTarget;
+extern VECTOR g_WorldMapScrollTarget __asm__("g_WorldMapScrollTargetX");
 extern u32 g_WorldMapFadeLevel;
-extern s32 g_WorldMapCameraTargetY;
-extern s32 g_WorldMapCameraTargetZ;
-extern u32 g_WorldMapScrollTargetX;
-extern u32 g_WorldMapScrollTargetY;
-extern u32 g_WorldMapScrollTargetZ;
-extern s16 g_WorldMapCameraRot[];
-extern s16 g_WorldMapViewRotationY;
-extern u16 g_WorldMapViewRotationZ;
+extern SVECTOR g_WorldMapCameraRot[];
 extern s32 g_WorldMapCameraHeight;
-extern s32 g_WorldMapCameraTarget[];
-extern u16 g_WorldMapPathFrame;
-extern u16 D_8009BD42[];
-extern u16 D_8009BD4A;
+extern SVECTOR g_WorldMapPathFrame[];
 extern int rand(void);
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 
@@ -130,29 +122,14 @@ int WorldMapUpdateSlotActorScriptState(int index) {
 }
 int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
-    u32 posX;
-    u32 posY;
-    u32 posZ;
 
     g_WorldMapRotationMatrixValid = 0;
-    *(volatile u32 *)&pActor->unk7C = 0x1000;
-    posX = *(volatile u32 *)&g_WorldMapPlayerPosition;
-    posY = *(volatile u32 *)&g_WorldMapPlayerPositionY;
-    posZ = *(volatile u32 *)&g_WorldMapPlayerPositionZ;
-    do {
-    } while (0);
-    /* an empty do-while between the position loads and the store group is the
-       block boundary that keeps the loads below the unk7C store and lets the
-       command's constant hoist to the head of the group - same idiom as the
-       matched WorldMapSnapCameraToPlayer in misc5_b */
+    pActor->unk7C = 0x1000;
     g_WorldMapFadeLevel = 0x78;
-    g_WorldMapCameraTarget[0] = posX;
-    *(volatile u32 *)&g_WorldMapScrollTargetX = posX;
-    *(volatile s32 *)&g_WorldMapCameraTargetY = posY;
-    *(volatile u32 *)&g_WorldMapScrollTargetY = posY;
-    *(volatile s32 *)&g_WorldMapCameraTargetZ = posZ;
-    *(volatile u32 *)&g_WorldMapScrollTargetZ = posZ;
-    *(volatile s16 *)&pActor->command = 1;
+    g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
+    g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
+    g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
+    pActor->command = 1;
     pActor->state = 0;
     return 1;
 }
@@ -163,38 +140,22 @@ int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
    value, $a3 D_8009BD42 base, $a2 scratch reload). */
 int WorldMapUpdateCameraSlot(int index) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
-    s16 *pAngle;
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     s32 nValue;
     s32 nDelta;
-    s32 nAngle;
     s32 nRand;
 
     switch (pActor->command) {
     case 1:
-        if (g_WorldMapViewRotationY) {
-            pAngle = g_WorldMapCameraRot;
-            pActor->state = 1;
-        } else {
-            pAngle = g_WorldMapCameraRot;
-            pActor->state = 1;
-        }
-        do {
-            pActor->command = 0;
-            *(volatile s16 *)pAngle = 0x10;
-        } while (0);
-        do {
-            *(volatile s16 *)&g_WorldMapViewRotationY = 0x8E0;
-            *(volatile u16 *)&g_WorldMapViewRotationZ = 0;
-            pActor->stateIndex = 0x800000;
-        } while (0);
-        nAngle = pAngle[0] << 12;
-        *(volatile void **)&pActor->pStateFrames = (void *)nAngle;
-        *(volatile void **)&pActor->pStateIds = (void *)nAngle;
+        pActor->state = 1;
+        pActor->command = 0;
+        g_WorldMapCameraRot->vx = 0x10;
+        g_WorldMapCameraRot->vy = 0x8E0;
+        g_WorldMapCameraRot->vz = 0;
+        pActor->stateIndex = 0x800000;
+        pActor->pStateIds = pActor->pStateFrames = (void *)(g_WorldMapCameraRot->vx << 12);
         g_WorldMapCameraHeight = 0x800000;
-        nAngle = g_WorldMapViewRotationY << 12;
-        pActor->unk60[0] = nAngle;
-        pActor->scale = nAngle;
+        pActor->scale = pActor->unk60[0] = g_WorldMapCameraRot->vy << 12;
         break;
     case 2:
         pActor->state = 2;
@@ -208,7 +169,7 @@ int WorldMapUpdateCameraSlot(int index) {
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame, g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot[0]);
+        WorldMapBuildPathFrame(g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
     }
     switch (pActor->state) {
     case 1:
@@ -221,14 +182,14 @@ int WorldMapUpdateCameraSlot(int index) {
             g_WorldMapCameraHeight += nDelta >> 5;
         }
         nDelta = (s32)pActor->pStateIds - 0x4000;
-        *(volatile void **)&pActor->pStateIds = (void *)nDelta;
+        pActor->pStateIds = (void *)nDelta;
         if (nDelta < -0x100000) {
             pActor->pStateIds = (void *)-0x100000;
         }
         nDelta = (s32)pActor->pStateIds - (s32)pActor->pStateFrames;
         if (nDelta != 0) {
             nValue = (s32)(pActor->pStateFrames = (void *)((s32)pActor->pStateFrames + (nDelta >> 4)));
-            g_WorldMapCameraRot[0] = nValue >> 12;
+            g_WorldMapCameraRot->vx = nValue >> 12;
         }
         nDelta = (pActor->scale = pActor->scale - 0x10000);
         if (nDelta <= 0x2DFFFF) {
@@ -237,7 +198,7 @@ int WorldMapUpdateCameraSlot(int index) {
         nDelta = pActor->scale - pActor->unk60[0];
         if (nDelta != 0) {
             nValue = (pActor->unk60[0] = pActor->unk60[0] + (nDelta >> 5));
-            g_WorldMapViewRotationY = nValue >> 12;
+            g_WorldMapCameraRot->vy = nValue >> 12;
         }
         break;
     case 0:
@@ -255,7 +216,7 @@ int WorldMapUpdateCameraSlot(int index) {
     nRand = rand() % (pActor->unk7C >> 12);
     nRand -= pActor->unk7C >> 13;
     *(s16 *)(0xA2 + pScratch) = (s16)nRand;
-    D_8009BD42[0] += nRand;
-    D_8009BD4A += *(u16 *)(0xA2 + pScratch);
+    g_WorldMapPathFrame[0].vy += nRand;
+    g_WorldMapPathFrame[1].vy += *(u16 *)(0xA2 + pScratch);
     return 1;
 }
