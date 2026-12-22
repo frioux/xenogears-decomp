@@ -2,11 +2,11 @@
 battle	data	6	
 battling	func_stub	1	
 battling	data	7	
-field	data	16	
-field	locals	2	
+field	data	11	
+field	locals	1	
 include/battle	unk_fields	106	
 include/battling	unk_fields	3	
-include/field	unk_fields	92	
+include/field	unk_fields	60	
 include/libgear	unk_fields	17	
 include/main	unk_fields	57	
 include/menu	unk_fields	18	
@@ -21,7 +21,6 @@ slus_006.64	locals	39
 src/battle	unk_fields	263	
 src/battling	unk_fields	211	
 src/battling	unk_types	1	UnkStruct1
-src/field	unk_fields	40	
 src/gear_shop_menu	unk_types	1	GearShopMenuUnk1E20Manager
 src/lib_gear	unk_fields	16	
 src/menu	unk_fields	30	
