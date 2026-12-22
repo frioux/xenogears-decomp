@@ -6,6 +6,7 @@
 #include "battling/actor.h"
 #include "battling/option.h"
 #include "battling/vblank.h"
+#include "battling/hud.h"
 
 extern u8 g_BattleSlotBits[];
 extern u8 *g_BattleSpanTableMax;
@@ -38,21 +39,6 @@ extern BattlingSlot g_BattleLineSlots[];
 extern void *BattleAllocLineSlot();
 extern void BattleInitGaugeEnv(void *);
 
-// The gauge primitives of one draw buffer: the shared tpage/background prims first,
-// then the bar templates (barPrim), their two per-side copies, the gauge segments
-// and finally the four quads the side meters use.
-typedef struct {
-    /* 0x000 */ DR_TPAGE tpage[2];
-    /* 0x010 */ POLY_G3 background[4];
-    /* 0x080 */ POLY_F4 barPrim[6];
-    /* 0x110 */ DR_TPAGE barTpage;
-    /* 0x118 */ POLY_F4 barFront[6];
-    /* 0x1A8 */ POLY_F4 barBack[6];
-    /* 0x238 */ POLY_F3 gauge[6];
-    /* 0x2B0 */ POLY_F4 meter[4];
-} BattlingGaugeEnv; // Size: 0x310
-
-extern BattlingGaugeEnv g_BattleDrawEnvPair[2];
 
 extern s32 g_BattleTargetCrossCount;
 extern u32 g_NearColor;
@@ -102,7 +88,7 @@ extern s32 BattleSetGaugeBarPrimColor(BattleActor *pActor, POLY_F4 *pPrim);
 extern void BattleQueueGaugeBarPrims(u8 *pOt, void *pBase, s32 value, s32 flag);
 
 void BattleQueueGaugePrims(BattleActor *pActor0, BattleActor *pActor1) {
-    BattlingGaugeEnv *pEnv;
+    BattleGaugeEnv *pEnv;
     POLY_FT4 *pBarQuad;
     s32 i;
     s32 fade;
@@ -125,13 +111,13 @@ void BattleQueueGaugePrims(BattleActor *pActor0, BattleActor *pActor1) {
 
     i = pActor1->downCount;
     if (i > 0) {
-        AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[3]);
+        AddPrim(g_BattleRootOrderingTable, &pEnv->gaugeMirror[0]);
     }
     if (i > 1) {
-        AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[4]);
+        AddPrim(g_BattleRootOrderingTable, &pEnv->gaugeMirror[1]);
     }
     if (i > 2) {
-        AddPrim(g_BattleRootOrderingTable, &pEnv->gauge[5]);
+        AddPrim(g_BattleRootOrderingTable, &pEnv->gaugeMirror[2]);
     }
 
     if (BattleSetGaugeBarPrimColor(pActor0, &pEnv->meter[2]) != 0) {
@@ -296,20 +282,8 @@ void BattleInitSpanBuffers(void) {
     }
     BattleCopyWords(g_BattleSpanBuffer, g_BattleSpanPrimPools[0], 0xE100);
 }
-/* The battle texture archive after LZSSHeapDecompress and
-   ResolveArchiveEntryPointers: a pointer count, then one resolved pointer per
-   resource, each naming a TIM. Only the slots this unit loads are named. */
-typedef struct {
-    /* 0x00 */ s32 pointerCount;
-    /* 0x04 */ u_long *unk04[0xD];
-    /* 0x38 */ u_long *pQuadTim;
-    /* 0x3C */ u_long *unk3C[3];
-    /* 0x48 */ u_long *pSpanTim[4];
-    /* 0x58 */ u_long *pHudTim[6];
-    /* 0x70 */ u_long *pTim[9];
-} BattlingTextureArchive; // Size: 0x94
 
-void BattlingLoadTextureArchive(BattlingTextureArchive *pArchive) {
+void BattlingLoadTextureArchive(BattleTextureArchive *pArchive) {
     TIM_IMAGE tim;
     u16 *pClut;
     u16 *pTpage;
@@ -321,7 +295,7 @@ void BattlingLoadTextureArchive(BattlingTextureArchive *pArchive) {
     pClut = &g_BattleSpanRenderParams.tex[0].clut;
     pTpage = &g_BattleSpanRenderParams.tex[0].tpage;
     for (i = 0; i < 4; i++) {
-        OpenTIM(pArchive->pSpanTim[i]);
+        OpenTIM(pArchive->pSpanTims[i]);
         ReadTIM(&tim);
         pClut[i * 2] = GetClut(tim.crect->x, tim.crect->y);
         pTpage[i * 2] = GetTPage(1, 1, tim.prect->x, tim.prect->y);
@@ -329,7 +303,7 @@ void BattlingLoadTextureArchive(BattlingTextureArchive *pArchive) {
         LoadImage(tim.prect, tim.paddr);
     }
 
-    OpenTIM(pArchive->pQuadTim);
+    OpenTIM(pArchive->pShadowTim);
     ReadTIM(&tim);
     g_BattleQuadClut = GetClut(tim.crect->x, tim.crect->y);
     g_BattleQuadTexPage = GetTPage(0, 2, tim.prect->x, tim.prect->y);
@@ -346,7 +320,7 @@ void BattlingLoadTextureArchive(BattlingTextureArchive *pArchive) {
     LoadImage(tim.prect, tim.paddr);
 
     for (i = 0x1C; i < 0x25; i++) {
-        OpenTIM(pArchive->pTim[i - 0x1C]);
+        OpenTIM(pArchive->pTims[i - 0x1C]);
         ReadTIM(&tim);
         LoadImage(tim.crect, tim.caddr);
         LoadImage(tim.prect, tim.paddr);

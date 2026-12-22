@@ -37,6 +37,7 @@
 #include "system/memory.h"
 #include "battling/model.h"
 #include "battling/actor.h"
+#include "battling/hud.h"
 
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleCameraAngle;
@@ -463,14 +464,14 @@ extern u16 g_BattleRingTexV;
 extern POLY_FT4* g_BattleDrawPrimPool1;
 extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
 
-void BattleInitViewOriginRing(u8* pArg) {
+void BattleInitViewOriginRing(BattleTextureArchive* pArchive) {
     TIM_IMAGE tim;
     POLY_FT4* p;
     u_short* pClut;
     s32 mask;
     s32 i;
 
-    OpenTIM(*(u_long**)(pArg + 0x6C));
+    OpenTIM(pArchive->pViewRingTim);
     ReadTIM(&tim);
     pClut = (u_short*)tim.caddr;
     for (i = 0, mask = -0x8000; i < BATTLE_CLUT_ENTRY_COUNT; i++) {

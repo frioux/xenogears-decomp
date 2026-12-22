@@ -4,6 +4,7 @@
 #include "psyq/inline_c.h"
 #include "system/memory.h"
 #include "battling/particle.h"
+#include "battling/hud.h"
 
 // Entries in the 0xA-byte sprite-entry table and in each 0xC-byte primitive template buffer.
 #define BATTLE_SPRITE_ENTRY_MAX 255
@@ -102,20 +103,6 @@ extern TILE_1 *g_BattleSpritePrimTemplates[];
 extern u8 *g_BattleGridCells;
 extern u8 g_BattleDrawBufferIndex;
 
-// The TIM archive BattleMain decompresses: the effect sprite sheet's 12 frame
-// TIMs, then the per-effect texture TIMs the loader below reads.
-typedef struct {
-    /* 0x00 */ u32 unk0;
-    /* 0x04 */ u32 frameTims[12];
-    /* 0x34 */ u32 action1Tim;
-    /* 0x38 */ u32 subtractTim;
-    /* 0x3C */ u32 unk3C;
-    /* 0x40 */ u32 action2Tim;
-    /* 0x44 */ u32 lineTim;
-    /* 0x48 */ u32 unk48[8];
-    /* 0x68 */ u32 action4Tim;
-} BattleEffectTimArchive;
-
 // The palette banks the sprite sheet's TIMs carry, shifted by the third TIM's
 // rectangle y (the per-effect brightness offset).
 extern u8 g_BattleEffectFrameU1[];
@@ -188,7 +175,7 @@ void BattleEffectUploadClut(u8 *pColor0, u8 *pColor1) {
 // loses the biased base register gcc forms over the packet's byte fields and the
 // body comes out two instructions short. stpBit is s16 because retail materialises
 // the mask with li/or rather than ori, which only a signed 16-bit value produces.
-void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
+void BattleEffectInitTextures(BattleTextureArchive *pArchive) {
     TIM_IMAGE tim;
     RECT rect; // unused: retail's frame has 8 bytes of slack under the TIM image
     BattleAction *pAction;
@@ -204,7 +191,7 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
     // The sheet's palette is still the unshifted one until the first TIM fills it.
     shift = g_BattleEffectFrameV1[0] == 0;
     for (i = 0; i < 12; i++) {
-        OpenTIM(pArchive->frameTims[i]);
+        OpenTIM(pArchive->pEffectFrameTims[i]);
         ReadTIM(&tim);
         g_BattleEffectFrameU[i] = *(u8 *)&tim.prect->x << 2;
         g_BattleEffectFrameV[i] = *(u16 *)&tim.prect->y;
@@ -224,7 +211,7 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
     pAction->yAccel = 0;
     pAction->sizeIndex = 0;
 
-    OpenTIM(pArchive->action1Tim);
+    OpenTIM(pArchive->pEffectAction1Tim);
     ReadTIM(&tim);
     pPal = (u16 *)tim.caddr;
     *pPal = 0;
@@ -250,7 +237,7 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
     pAction->yAccel = -2;
     pAction->sizeIndex = 0;
 
-    OpenTIM(pArchive->action2Tim);
+    OpenTIM(pArchive->pEffectAction2Tim);
     ReadTIM(&tim);
     pPal = (u16 *)tim.caddr;
     *pPal = 0;
@@ -280,7 +267,7 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
     g_BattleEffectActions[3] = g_BattleEffectActions[1];
     g_BattleEffectActions[3].tpage = (g_BattleEffectActions[3].tpage & 0xFF9F) | 0x40;
 
-    OpenTIM(pArchive->action4Tim);
+    OpenTIM(pArchive->pEffectAction4Tim);
     ReadTIM(&tim);
     if (shift) {
         for (i = 0; i < 0x10; i++) {
@@ -311,7 +298,7 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
         pSlot->frame = 0;
     }
 
-    OpenTIM(pArchive->subtractTim);
+    OpenTIM(pArchive->pShadowTim);
     ReadTIM(&tim);
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
@@ -322,7 +309,7 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pArchive) {
     g_BattleEffectSubtractTextureClut = GetClut(tim.crect->x, tim.crect->y);
     g_BattleEffectSubtractTextureTpage = GetTPage(0, 2, tim.prect->x, tim.prect->y);
 
-    OpenTIM(pArchive->lineTim);
+    OpenTIM(pArchive->pEffectLineTim);
     ReadTIM(&tim);
     pPal = (u16 *)tim.caddr;
     *pPal = 0;

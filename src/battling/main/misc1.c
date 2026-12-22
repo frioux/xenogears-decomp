@@ -4,6 +4,7 @@
 #include "psyq/inline_c.h"
 #include "battling/actor.h"
 #include "battling/option.h"
+#include "battling/hud.h"
 
 // The two windows the tutorial and the battle script write their text into. Each is a
 // SystemString, which src/slus_006.64/system/system.c declares.
@@ -551,13 +552,6 @@ void BattleQueueSpriteAndTpagePrims(void* pOt) {
 }
 
 
-// The battle texture archive. This unit only reads the TIM at 0x60.
-typedef struct {
-    /* 0x00 */ u32 pointerCount;
-    /* 0x04 */ u_long* unk04[0x17];
-    /* 0x60 */ u_long* pTim;
-} BattleTextureArchive; // Size: 0x64
-
 void BattleLoadTextureTimAndPrims(BattleTextureArchive* pArchive) {
     TIM_IMAGE tim;
     u_short tpage;
@@ -565,7 +559,7 @@ void BattleLoadTextureTimAndPrims(BattleTextureArchive* pArchive) {
     s16* pClut;
     RECT rect; // retail's frame has eight bytes the C never touches
 
-    OpenTIM(pArchive->pTim);
+    OpenTIM(pArchive->pWindowTim);
     ReadTIM(&tim);
     pClut = (s16*)tim.caddr;
     pClut[0] = 0;

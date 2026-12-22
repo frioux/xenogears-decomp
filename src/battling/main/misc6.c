@@ -6,6 +6,7 @@
 #include "battling/vblank.h"
 #include "battling/actor.h"
 #include "battling/particle.h"
+#include "battling/hud.h"
 
 // Packet word stores, as include/system/font.h's setXY0Fast / setUV0Fast family.
 #define Misc6SetXY0(p, _x0, _y0) *(u32*)&(p)->x0 = (_x0) | ((_y0) << 0x10)
@@ -69,14 +70,6 @@ void BattleAppendExtraQueueEntry(void);
 extern POLY_FT4* g_BattleTextPrimBuffers[];
 extern u16 g_BattleTextTpage;
 extern u16 g_BattleTextClut;
-
-// The battle's TIM archive header, as far as the text loader reads it.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x3C];
-    /* 0x3C */ u_long* fontTim;
-    /* 0x40 */ u8 unk40[0x24];
-    /* 0x64 */ u_long* timedSpriteTim;
-} BattleTextArchive;
 
 // 0x1C-byte draw record: a DR_TPAGE followed by the SPRT BattleDrawTimedSpritePrims queues.
 typedef struct {
@@ -357,7 +350,7 @@ s32 BattleGetTextPrimCount(void) {
     return g_BattleTextPrimCount;
 }
 
-void BattleLoadTextTimImages(BattleTextArchive* pArchive) {
+void BattleLoadTextTimImages(BattleTextureArchive* pArchive) {
     TIM_IMAGE tim;
     RECT pad; // unused: reproduces the original's 8-byte frame slot
     BattleDrawRecord* pRec;
@@ -371,7 +364,7 @@ void BattleLoadTextTimImages(BattleTextArchive* pArchive) {
         setlen(&g_BattleTextPrimBuffers[0][i], 0);
         setlen(&g_BattleTextPrimBuffers[1][i], 0);
     }
-    OpenTIM(pArchive->fontTim);
+    OpenTIM(pArchive->pFontTim);
     ReadTIM(&tim);
     pClut = (s16*)tim.caddr;
     pClut[2] = -0x6F9D;
@@ -382,7 +375,7 @@ void BattleLoadTextTimImages(BattleTextArchive* pArchive) {
     g_BattleTextClut = GetClut(tim.crect->x, tim.crect->y);
     g_BattleTextTpage = GetTPage(0, 1, tim.prect->x, tim.prect->y);
     g_BattleTextPrimCount = 0;
-    OpenTIM(pArchive->timedSpriteTim);
+    OpenTIM(pArchive->pTimedSpriteTim);
     ReadTIM(&tim);
     pClut = (s16*)tim.caddr;
     pClut[0] = 0;
