@@ -315,9 +315,9 @@ and you decide.
     `menu/main/misc3` is XenoMenu260 (`func_801CA8C0`). Do not re-test the pair.
   - `battle/main/misc19` also reaches 100.00 on one park under 2.6.0 but 6 of its 13
     matched functions regress: a split case, not a switch.
-  - The other old-gcc builds (2.6.3, 2.7.0, 2.7.1, 2.7.2.1, 2.7.2.2, 2.7.2.3, 2.8.0)
-    unlock nothing: 2.6.3 scores exactly as 2.6.0 and the rest only regress. Do not
-    re-test them.
+  - SUPERSEDED: every 2.6.0 preset is now 2.6.3, which emits the narrow `lbu`/`lhu` reload
+    2.6.0 cannot (see gears.toml). The builds 2.7.0, 2.7.1, 2.7.2.1-.3, 2.8.0 and Psy-Q
+    4.0/4.1/4.3 were re-measured on lib_gear and battle misc21/misc23 and only regress.
   - **Re-swept at `--min 95` (239 park rows, round 762) and closed:** the only 100.00
     cells under any compiler are the three already-handled switches above. `--check-unit`
     on the three units whose park scores higher under 2.6.0: `menu/main/misc8` is the only

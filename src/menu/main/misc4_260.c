@@ -679,8 +679,7 @@ typedef struct {
 // Fills the cell glyph quads of the cells [start, end): one prim per chunk of the
 // record, reduced against the chunk's own vertex ring.  Retail re-reads the chunk
 // count and the colour table per iteration and emits `j++` ahead of the count load,
-// so the counter is bumped at the end of the body, not in the for clause; the
-// do/while(0) block schedules the tail (v3/clut/call) after the first seven stores.
+// so the counter is bumped at the end of the body, not in the for clause.
 void MenuBuildCellGlyphQuads(s32 start, s32 primIndex, s32 end) {
     s32 i;
     s32 j;
@@ -705,15 +704,13 @@ void MenuBuildCellGlyphQuads(s32 start, s32 primIndex, s32 end) {
                 (g_Menu->renderContext + pBlock->quads)->u2 = i * 16;
                 (g_Menu->renderContext + pBlock->quads)->v2 = g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4] + 16;
                 (g_Menu->renderContext + pBlock->quads)->u3 = i * 16 + 16;
-                do {
-                    (g_Menu->renderContext + pBlock->quads)->v3 =
-                        g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4] + 16;
-                    clut = GetClut(i * 16, i / 16 + 0x1C1);
-                    // Base-first sum: retail's clut store is `addu v1,s0,v1`, the reverse
-                    // of the eight vertex stores above (99.95 with the index-first form here).
-                    pBlock->quads[g_Menu->renderContext].clut = clut;
-                    MenuRenderTransformedQuads(1, pBlock->quadVerts, pBlock->quads, g_Menu->renderContext);
-                } while (0);
+                (g_Menu->renderContext + pBlock->quads)->v3 =
+                    g_Menu->menuUnk2->records[i].unk0[g_Menu->characterCellFrame * 4] + 16;
+                clut = GetClut(i * 16, i / 16 + 0x1C1);
+                // Base-first sum: retail's clut store is `addu v1,s0,v1`, the reverse
+                // of the eight vertex stores above (99.95 with the index-first form here).
+                pBlock->quads[g_Menu->renderContext].clut = clut;
+                MenuRenderTransformedQuads(1, pBlock->quadVerts, pBlock->quads, g_Menu->renderContext);
                 j++;
                 prim++;
             }

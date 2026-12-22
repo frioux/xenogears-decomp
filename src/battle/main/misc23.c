@@ -1274,17 +1274,6 @@ extern void SoundAddSedsEntry(void *);
 extern void BattleAllocActorEntryArray(BattleActor *);
 extern void BattleSnapActorToGround(BattleActor *);
 
-// 99.90%, retail's 596 instructions / 2384 bytes. One instruction differs: at
-// 'pActor->actorSlot = slot' retail reloads slot with 'lbu t0,80(sp)', ours with 'lw'.
-// Casts ((u8), (s8), (s16), & 0xFF), a byte-pointer store and chaining the store into the
-// D_800C3EB7 index do not move it; '*(u8 *)&slot' gives lbu but moves slot to its incoming
-// home (595 instructions, frame 0xC0). 5 minutes of permuter found nothing (5665 iterations).
-// What got the rest: one 'u16 *pData' holds the model header and then the list data; pBlocks
-// walks with the entry index; 'i' is the image mode before it is a loop counter; the five
-// leading stream arguments of func_800A7064 are signed.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A8BF0);
-#else
 void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 arg4,
                    s16 arg5, s16 arg6, s16 arg7, s16 *pSpawnPos) {
     BattleModelPartList *pPartList;
@@ -1350,20 +1339,18 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         i = 0;
         if ((flags & 0x40) == 0) {
             i = 1;
-            i = (u32)(pActor->flags4A & 0x4) < (u32)i;
+            if (pActor->flags4A & 0x4) {
+                i = 0;
+            }
         }
         func_8002DDE4(pImage, (s16)i, arg4, arg5, (s16)i, arg6, arg7);
         D_800C3B70 = HeapAlloc(blockSize, 1);
         memcpy(D_800C3B70, pFile, blockSize);
-        D_800C3B6C = 0;
-    scanModelSlot:
-        if (D_800C3ACC[D_800C3B6C].pParts == NULL) {
-            goto scanModelSlotDone;
+        for (D_800C3B6C = 0; D_800C3B6C < BATTLE_MODEL_SLOT_COUNT; D_800C3B6C++) {
+            if (D_800C3ACC[D_800C3B6C].pParts == NULL) {
+                break;
+            }
         }
-        if (++D_800C3B6C < BATTLE_MODEL_SLOT_COUNT) {
-            goto scanModelSlot;
-        }
-    scanModelSlotDone:
         BattleInitializeMesh(D_800C3B70, &D_800C3ACC[D_800C3B6C]);
     }
     pActor->pMesh = &D_800C3ACC[D_800C3B6C];
@@ -1484,7 +1471,6 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         pActor->pModelFile = 0;
     }
 }
-#endif
 
 
 

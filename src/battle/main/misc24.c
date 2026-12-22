@@ -2578,29 +2578,23 @@ void func_800AEF68(BattleActor *pActor) {
     }
 }
 void BattleFreeActorEntryAndChildren(void *pPool, s32 index, BattleSprite *pSprites, BattleSprite *pOther) {
-    BattleSprite *p;
-    BattleSprite *q;
-    BattleSprite *pChild;
-    s32 n;
+    BattleSprite* pChild;
+    s32 numChildren;
     s32 i;
 
-    p = (BattleSprite *)(index * sizeof(BattleSprite) + (s32)pSprites);
-    q = (BattleSprite *)(index * sizeof(BattleSprite) + (s32)pOther);
-    n = pSprites->count;
-    p->isVisible = 0;
-    q->isVisible = 1;
-    BattleFreeBlock(pPool, p->p70);
-    do {
-        p->p70 = NULL;
-        BattleFreeBlock(pPool, p->p74);
-        p->p74 = NULL;
-    } while (0);
-    BattleFreeBlock(pPool, p->p78);
-    p->p78 = NULL;
     pChild = pSprites;
-    for (i = 1; i < n; i++) {
+    numChildren = pSprites->count;
+    pSprites[index].isVisible = 0;
+    pOther[index].isVisible = 1;
+    BattleFreeBlock(pPool, pSprites[index].p70);
+    pSprites[index].p70 = NULL;
+    BattleFreeBlock(pPool, pSprites[index].p74);
+    pSprites[index].p74 = NULL;
+    BattleFreeBlock(pPool, pSprites[index].p78);
+    pSprites[index].p78 = NULL;
+    for (i = 1; i < numChildren; i++) {
         pChild++;
-        if (pChild->pParent == p) {
+        if (pChild->pParent == &pSprites[index]) {
             BattleFreeActorEntryAndChildren(pPool, pChild->count, pSprites, pOther);
         }
     }
