@@ -225,7 +225,7 @@ extern void BattlePickSlotByCharacterId(u8 **ppCommand, u8 slot);
 extern void BattlePickActorSlotInGear(u8 **ppCommand, u8 slot);
 extern void BattleResetDisplayValues();
 extern void BattleSetPendingCharIndex(u8 **ppCommand, u8 slot);
-extern void BattleSetActorSlotFlags(u8 **ppCommand, s32 slot);
+extern void BattleSetActorSlotFlagsAndArea(u8 **ppCommand, s32 slot);
 extern void BattleSlotSetByteField(u8 **ppCommand, u8 slot);
 extern void BattleSlotSetWordField(u8 **ppCommand, u8 slot);
 extern void BattleSlotStoreDwordFromWordReg(u8 **ppCommand, u8 slot);
@@ -286,8 +286,8 @@ extern void BattlePickPartySlotByWordVarBits(u8 **ppCommand, s32 slot);
 extern void BattlePickActorSlotByWordVarBits(u8 **ppCommand, s32 slot);
 extern void BattlePickPartySlotByWordVarBitsInGear(u8 **ppCommand, s32 slot);
 extern void BattlePickActorSlotByWordVarBitsInGear(u8 **ppCommand, s32 slot);
-extern void BattlePickPartySlotByWordVarBitsAnyEffect20(u8 **ppCommand, s32 slot);
-extern void BattlePickPartySlotByWordVarBitsInGearAnyEffect20(u8 **ppCommand, s32 slot);
+extern void BattlePickPartySlotByWordVarBitsIncludingEffect20(u8 **ppCommand, s32 slot);
+extern void BattlePickPartySlotByWordVarBitsInGearIncludingEffect20(u8 **ppCommand, s32 slot);
 extern void BattleStoreActorSlotFlagMask(u8 **ppCommand, u8 slot);
 extern void BattleStoreCharSlotMatchedTagMask(u8 **ppCommand, u8 slot);
 extern void BattleStoreActorSlotMatchedTagMask(u8 **ppCommand, u8 slot);
@@ -593,15 +593,15 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
         BattlePickActorSlotByWordVarBitsInGear(ppCommand, slot);
         break;
     case 0x60:
-        BattlePickPartySlotByWordVarBitsAnyEffect20(ppCommand, slot);
+        BattlePickPartySlotByWordVarBitsIncludingEffect20(ppCommand, slot);
         break;
     case 0x61:
-        BattlePickPartySlotByWordVarBitsInGearAnyEffect20(ppCommand, slot);
+        BattlePickPartySlotByWordVarBitsInGearIncludingEffect20(ppCommand, slot);
         break;
     case BATTLE_SCRIPT_OPCODE_MARKER: // no handler: it only marks the script (BattleScriptRunReaction)
         break;
     case 0x63:
-        BattleSetActorSlotFlags(ppCommand, slot);
+        BattleSetActorSlotFlagsAndArea(ppCommand, slot);
         break;
     case 0x64:
         BattleWordRegSetSlotBitMask(ppCommand, slot);

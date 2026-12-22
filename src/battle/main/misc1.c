@@ -182,12 +182,12 @@ extern BattleSlotRow g_BattleSlotEntries[];
 extern BattleSlotRow g_BattleSlotEntriesBase[];
 extern BattleSlotRow g_BattleSlotGearEffectFlags[];
 extern u16 g_BattleSlotHpDigitRemainder; // hp display value, split into digits by BattleBuildSlotHpDigits
-extern u16 g_BattleSlotDigitsHp; // the same hp, kept for the gauge
+extern u16 g_BattleSlotHpCopy; // the same hp, kept for the gauge
 extern u16 g_BattleSlotMaxHpDigitRemainder; // max hp display value, split into digits by BattleBuildSlotHpDigits
-extern u16 g_BattleSlotDigitsMaxHp; // the same max hp
+extern u16 g_BattleSlotMaxHpCopy; // the same max hp
 extern s32 g_BattleSlotGearHpDigitRemainder; // scaled hp display value, split into digits by BattleBuildSlotHpDigits
-extern s32 g_BattleSlotDigitsGearHp; // the same scaled hp
-extern s32 g_BattleSlotDigitsGearMaxHp; // scaled max hp, only stored
+extern s32 g_BattleSlotGearHpCopy; // the same scaled hp
+extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
 extern u16 g_BattleSlotActiveEffectFlags3[];
 extern u16 g_BattleSlotAccessoryEffectFlags3[];
 extern u8 g_BattleSlotConditionTimer1[];
@@ -1004,13 +1004,13 @@ s32 BattleBuildSlotHpDigits(s32 slot, u8 inGear) {
     hp = g_BattleSlotEntriesBase[slot].flags;
     scaledHp = g_BattleSlotEntriesBase[slot].scaledHp;
     scaledMaxHp = g_BattleSlotEntriesBase[slot].scaledMaxHp;
-    g_BattleSlotDigitsMaxHp = maxHp;
+    g_BattleSlotMaxHpCopy = maxHp;
     g_BattleSlotMaxHpDigitRemainder = maxHp;
-    g_BattleSlotDigitsHp = hp;
+    g_BattleSlotHpCopy = hp;
     g_BattleSlotHpDigitRemainder = hp;
-    g_BattleSlotDigitsGearHp = scaledHp;
+    g_BattleSlotGearHpCopy = scaledHp;
     g_BattleSlotGearHpDigitRemainder = scaledHp;
-    g_BattleSlotDigitsGearMaxHp = scaledMaxHp;
+    g_BattleSlotGearMaxHpCopy = scaledMaxHp;
 
     // 2 when the slot's value has run well ahead of its maximum, 1 when it is a
     // quarter of the way there, 0 below that; the digit renderers take it as their

@@ -125,10 +125,8 @@ typedef struct {
     /* 0x144 */ u8 unk144[0x2C];
 } BattleSlotVarEntry; // Size: 0x170
 
-// One 0x1C-byte entry of the slot record table at g_BattleTrailRadius; only the byte at
-// 0x1B (the entry's high-bit flag) is read here. g_BattleTrailRadius sits 0x18 before the
-// table's tag records at 0x800C3EB4, so this byte is the same one
-// src/battle/main/misc8.c and misc9.c name BattleSlotRecord.flags (record +3).
+// The 0x1C-byte slot records seen from 0x18 before them (the address misc27 keeps
+// g_BattleTrailRadius at); only the byte at 0x1B, which is BattleSlotPlace.flags, is read here.
 typedef struct {
     /* 0x00 */ u8 unk0[0x18]; // the previous record's tail: this base is 0x18 before the tag
     /* 0x18 */ u8 tag; // the same record tag misc8.c and misc9.c read as BattleSlotRecord.tag
@@ -138,7 +136,7 @@ typedef struct {
 
 extern BattleScreenSlot g_BattleTextSlotRects[];
 extern BattleSlotFlagEntry g_BattleSlotEntries[];
-extern BattleSlotRecord g_BattleTrailRadius[];
+extern BattleSlotRecord g_BattleSlotRecordsBefore[] __asm__("g_BattleTrailRadius");
 extern BattleSlotRegs g_BattleSlotRegs[];
 extern BattleSlotVarEntry g_BattleWorkBlock[];
 
@@ -342,7 +340,7 @@ s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
 u8 BattleSlotFlagsC002ClearRecordIdle(u8 slot, u8 ignoreFlag20) {
     u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleTrailRadius[slot].flags == 0 &&
+    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleSlotRecordsBefore[slot].flags == 0 &&
         (g_BattleSlotEntries[slot].flags & 0xC002) == 0) {
         if (ignoreFlag20 != 0) {
             result = 1;
@@ -372,7 +370,7 @@ u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20) {
 u8 BattleSlotFlagsC000Clear(u8 slot) {
     u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleTrailRadius[slot].flags == 0) {
+    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleSlotRecordsBefore[slot].flags == 0) {
         result = (g_BattleSlotEntries[slot].flags & 0xC000) == 0;
     }
     return result;

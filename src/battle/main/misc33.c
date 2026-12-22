@@ -428,7 +428,7 @@ extern u16 g_BattleStageFileIndex;
 extern u8 g_BattleAllActorTasksDone;
 extern void GameCheckAndHandleSoftReset(void);
 extern void BattleUpdateCamera(void);
-extern void BattleUpdateViewMatrix(void);
+extern void BattleUpdateViewAndDrawScene(void);
 extern void GfxSetRenderContext(s32 index);
 extern void GfxSetBaseMatrix(MATRIX *pMatrix);
 extern void GfxSetCurrentOT(u_long *pOt);
@@ -474,7 +474,7 @@ void BattleRunFrame(void) {
     }
     GfxSetRenderContext(pWork->bufferIndex);
     BattleUpdateCamera();
-    BattleUpdateViewMatrix();
+    BattleUpdateViewAndDrawScene();
     GfxSetBaseMatrix(&g_BattleCamera.base);
     GfxSetCurrentOT(pWork->pOt);
     if (g_DebugTable != -1) {

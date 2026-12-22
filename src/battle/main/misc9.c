@@ -116,7 +116,7 @@ void BattlePickActorSlotByWordVarBitsInGear(BattleCommand **ppCmd, u8 slot) {
     }
 }
 
-void BattlePickPartySlotByWordVarBitsAnyEffect20(BattleCommand **ppCmd, u8 slot) {
+void BattlePickPartySlotByWordVarBitsIncludingEffect20(BattleCommand **ppCmd, u8 slot) {
     u8 candidates[BATTLE_OTHER_SLOT_COUNT];
     s32 i = 0;
     s32 count = 0;
@@ -134,7 +134,7 @@ void BattlePickPartySlotByWordVarBitsAnyEffect20(BattleCommand **ppCmd, u8 slot)
     }
 }
 
-void BattlePickPartySlotByWordVarBitsInGearAnyEffect20(BattleCommand **ppCmd, u8 slot) {
+void BattlePickPartySlotByWordVarBitsInGearIncludingEffect20(BattleCommand **ppCmd, u8 slot) {
     u8 candidates[BATTLE_OTHER_SLOT_COUNT];
     s32 i = 0;
     s32 count = 0;
@@ -152,7 +152,7 @@ void BattlePickPartySlotByWordVarBitsInGearAnyEffect20(BattleCommand **ppCmd, u8
     }
 }
 
-void BattleSetActorSlotFlags(BattleCommand **ppCmd, s32 slot) {
+void BattleSetActorSlotFlagsAndArea(BattleCommand **ppCmd, s32 slot) {
     s32 actorSlot = (slot & 0xFF) + MAX_PARTY_MEMBERS;
 
     g_BattleSlotRecords[actorSlot].flags = (*ppCmd)->operand1;

@@ -385,9 +385,9 @@ extern u16 g_BattleCameraTweenYaw;
 extern u16 g_BattleCameraTweenPitch;
 extern u16 g_BattleCameraTweenDistance;
 extern u16 g_BattleCameraTweenHeight;
-extern u16 g_BattleCameraTweenTargetYaw;
-extern u16 g_BattleCameraTweenTargetDistance;
-extern u16 g_BattleCameraTweenTargetHeight;
+extern u16 g_BattleCameraTweenLookAtYaw;
+extern u16 g_BattleCameraTweenLookAtDistance;
+extern u16 g_BattleCameraTweenLookAtHeight;
 extern u16 g_BattleQueuedStageFileIndex;
 extern u8 g_BattleBlockPoolStepPending;
 extern u16 g_BattleSlotFlag8000Mask;
@@ -1664,16 +1664,16 @@ resume:
             if (high == 0) {
                 start = g_BattleCameraTweenYaw & 0xFFF;
             } else if (high == 1) {
-                start = g_BattleCameraTweenTargetYaw & 0xFFF;
+                start = g_BattleCameraTweenLookAtYaw & 0xFFF;
             } else if (high == 2) {
                 start = g_BattleCameraTweenPitch & 0xFFF;
             } else {
                 if (high == 3) {
                     start = g_BattleCameraTweenDistance;
                 } else if (high == 4) {
-                    start = g_BattleCameraTweenTargetDistance;
+                    start = g_BattleCameraTweenLookAtDistance;
                 } else if (high == 5) {
-                    start = g_BattleCameraTweenTargetHeight;
+                    start = g_BattleCameraTweenLookAtHeight;
                 } else if (high == 6) {
                     start = g_BattleCameraTweenHeight;
                 }
@@ -1724,13 +1724,13 @@ resume:
             BattleHoldCamera();
             g_BattleBlockPoolStepPending = 1;
             g_BattleCameraTweenTag = 0xFF;
-            g_BattleCameraTweenTargetYaw = g_BattleCameraTweenYaw = ratan2(dx, dz) & 0xFFF;
+            g_BattleCameraTweenLookAtYaw = g_BattleCameraTweenYaw = ratan2(dx, dz) & 0xFFF;
             g_BattleCameraTweenPitch = 0;
             g_BattleCameraTweenDistance = 0;
             g_BattleCameraTweenHeight = 0;
             g_BattleCameraTweenFromNow = 0;
-            g_BattleCameraTweenTargetHeight = 0;
-            g_BattleCameraTweenTargetDistance = 0;
+            g_BattleCameraTweenLookAtHeight = 0;
+            g_BattleCameraTweenLookAtDistance = 0;
             break;
         }
         case 0x69:
@@ -2080,7 +2080,7 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern s32 BattleTestActorCommandMask(s32 arg0, s32 arg1);
 extern void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                       BattleStepAnimCommand *pInfo, BattleActor *pModel);
-extern void BattleClearPositionTween(); // called without a prototype
+extern void BattleStopSpriteTrail(); // called without a prototype
 extern s32 BattleSetupSpriteTrail(BattleActorEntry *pEntry, void *pPool, s16 spriteIndex, s32 project3D, s16 count,
                                     u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f, s16 x0, s16 y0, s16 z0,
                                     s16 x1, s16 y1, s16 z1, u16 semiTrans);
@@ -2213,7 +2213,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
             break;
         case 3:
         case 4: {
-            BattleClearPositionTween(&((BattleActorEntry *)pActor->pEntries)[pCommand->trail.index], quadIndex);
+            BattleStopSpriteTrail(&((BattleActorEntry *)pActor->pEntries)[pCommand->trail.index], quadIndex);
             if (pCommand->trail.enable != 0) {
                 if (pCommand->trail.index < pActor->numEntries) {
                     BattleSetupSpriteTrail(&((BattleActorEntry *)pActor->pEntries)[pCommand->trail.index],

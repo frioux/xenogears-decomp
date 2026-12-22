@@ -20,9 +20,9 @@ extern s16 g_BattleCameraTweenYaw;
 extern s16 g_BattleCameraTweenPitch;
 extern s16 g_BattleCameraTweenDistance;
 extern u16 g_BattleCameraTweenHeight;
-extern s16 g_BattleCameraTweenTargetYaw;
-extern s16 g_BattleCameraTweenTargetDistance;
-extern u16 g_BattleCameraTweenTargetHeight;
+extern s16 g_BattleCameraTweenLookAtYaw;
+extern s16 g_BattleCameraTweenLookAtDistance;
+extern u16 g_BattleCameraTweenLookAtHeight;
 extern SVECTOR g_BattleCameraEye[];
 extern SVECTOR g_BattleCameraLookAt;
 
@@ -632,9 +632,9 @@ void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
                 z = pBlock->targetZ;
             }
             if (slot == 7) {
-                y -= g_BattleCameraTweenTargetHeight;
-                x += (-g_BattleCameraTweenTargetDistance * rcos(g_BattleCameraTweenTargetYaw)) / 4096;
-                z += (-g_BattleCameraTweenTargetDistance * rsin(g_BattleCameraTweenTargetYaw)) / 4096;
+                y -= g_BattleCameraTweenLookAtHeight;
+                x += (-g_BattleCameraTweenLookAtDistance * rcos(g_BattleCameraTweenLookAtYaw)) / 4096;
+                z += (-g_BattleCameraTweenLookAtDistance * rsin(g_BattleCameraTweenLookAtYaw)) / 4096;
             }
             if (slot == 8) {
                 orbitY = (g_BattleCameraTweenDistance * rcos(g_BattleCameraTweenPitch)) / 4096;
@@ -710,7 +710,7 @@ void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
                 g_BattleCameraTweenYaw = outX;
                 break;
             case 1:
-                g_BattleCameraTweenTargetYaw = outX;
+                g_BattleCameraTweenLookAtYaw = outX;
                 break;
             case 2:
                 g_BattleCameraTweenPitch = outX;
@@ -719,10 +719,10 @@ void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
                 g_BattleCameraTweenDistance = outX;
                 break;
             case 4:
-                g_BattleCameraTweenTargetDistance = outX;
+                g_BattleCameraTweenLookAtDistance = outX;
                 break;
             case 5:
-                g_BattleCameraTweenTargetHeight = outX;
+                g_BattleCameraTweenLookAtHeight = outX;
                 break;
             case 6:
                 g_BattleCameraTweenHeight = outX;

@@ -44,7 +44,7 @@
 #define BATTLE_SLOT_NONE 0xFF
 // The kind BattleClearSlotTotals and BattleClearQueuedCommandAmounts store for a slot
 // with no amount; BattleRecordCommandAmounts's switch never matches it.
-#define BATTLE_CURVE_MODE_NONE 0xFF
+#define BATTLE_SLOT_TOTAL_KIND_NONE 0xFF
 // Slot flags bits that make a slot untargetable: BattlePairTargetable and
 // BattleActorTargetableWithOverride call it targetable only while they are clear.
 #define BATTLE_SLOT_FLAGS_UNTARGETABLE 0xC001
@@ -1398,7 +1398,7 @@ void BattleClearSlotTotals(void) {
     s32 i;
 
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        g_BattleSlotTotalKinds[i] = BATTLE_CURVE_MODE_NONE;
+        g_BattleSlotTotalKinds[i] = BATTLE_SLOT_TOTAL_KIND_NONE;
         g_BattleSlotTotals[i] = 0;
     }
 }
@@ -1407,9 +1407,9 @@ void BattleClearQueuedCommandAmounts(void) {
 
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         g_BattleCommandRows[g_BattleCommandQueue[0x2DA]].amounts[i] = 0;
-        g_BattleCommandRows[g_BattleCommandQueue[0x2DA]].kinds[i] = BATTLE_CURVE_MODE_NONE;
+        g_BattleCommandRows[g_BattleCommandQueue[0x2DA]].kinds[i] = BATTLE_SLOT_TOTAL_KIND_NONE;
         g_BattleCommandRows[g_BattleCommandQueue[0x2DA]].totals[i] = 0;
-        g_BattleCommandRows[g_BattleCommandQueue[0x2DA]].totalKinds[i] = BATTLE_CURVE_MODE_NONE;
+        g_BattleCommandRows[g_BattleCommandQueue[0x2DA]].totalKinds[i] = BATTLE_SLOT_TOTAL_KIND_NONE;
     }
 }
 extern u16 g_BattleSlotAmounts[][2];

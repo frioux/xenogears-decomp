@@ -94,6 +94,7 @@ extern void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 arg2, u_long *p
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
 extern SVECTOR g_BattleCameraUp;
+// the X, Y and Z offsets (misc26 names each), read here as one vector
 extern SVECTOR g_BattleCameraShakeOffsetX;
 extern u8 g_BattleSlotDrawSuppressed;
 
@@ -346,7 +347,7 @@ void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pEye, SVECTOR *
 }
 // Rebuilds the battle view matrix from the camera eye, look-at and up vectors, adds the shake
 // offset to its translation, then draws the scene with the state block's ordering table and buffer.
-void BattleUpdateViewMatrix(void) {
+void BattleUpdateViewAndDrawScene(void) {
     s32 *pViewTrans;
 
     BattleBuildMatrixFromThreeVectors(&g_BattleViewMatrix, &g_BattleCameraEye, &g_BattleCameraLookAt,

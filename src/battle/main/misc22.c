@@ -277,7 +277,7 @@ s32 BattleSetupSpriteTrail(BattleMisc22Cmd *pCmd, void *pData, s16 spriteIndex, 
         return 0;
     }
 }
-void BattleClearPositionTween(s16 *pSpriteIndex) {
+void BattleStopSpriteTrail(s16 *pSpriteIndex) {
     *pSpriteIndex = -1;
 }
 s16 BattleOffsetBySin(s16 angle, s16 divisor, s16 base) {
@@ -682,7 +682,7 @@ typedef struct {
 } BattleLight; // Size: 0x14
 
 extern BattleLight g_BattleLights[];
-extern u8 g_BattleSlotDigitsMaxHp[];
+extern u8 g_BattleSlotMaxHpCopy[];
 
 void BattleUpdateLightPositions(BattleActor **ppActors) {
     u16 *pZ;
@@ -725,7 +725,7 @@ void BattleUpdateLightPositions(BattleActor **ppActors) {
         pY += 10;
         pX += 10;
         k++;
-    } while ((s32)pZ < (s32)g_BattleSlotDigitsMaxHp);
+    } while ((s32)pZ < (s32)g_BattleSlotMaxHpCopy);
 }
 // Draws the battle scene: advances the texture animations, rebuilds the colour
 // tint on the scratchpad stack, then draws the stage parts and ground layers.
