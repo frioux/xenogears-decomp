@@ -280,234 +280,74 @@ extern u8 g_MenuSlotNameTextureY[];
 extern u16 g_SystemPalette1;
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
-/*
-   Best: 97.58% under gcc 2.6.0 at retail's EXACT 672 bytes (168 instructions).
-   ROUND 426 RE-MEASURED FROM THIS BODY AND CONFIRMED 97.58 / 672 / 168. The whole
-   instruction stream is identical except one displaced pair, sw s2,40(sp) /
-   move s2,zero: retail emits it LAST in the loop preheader group
-     [hoisted g_MenuSlotResourceIds base][giv j*0x50][giv j*4][giv primOffset 0xA98]
-     [biv offset 0]
-   and we emit it FIRST, ahead of the hoisted base.
-   ROUND 439 re-unparked this body and read the whole diff: 97.58 / 672 / 168, the
-   single displaced pair and nothing else, so the note is not stale. The giv route
-   was also re-measured from this tree to close the fork from both ends: it is
-   97.17 / 672 / 168 with its preheader group [hoisted base][giv j*0x50][giv j*4]
-   [biv offset][giv primOffset 0xA98], i.e. s2 and s4 swapped AND all seven sums
-   index-first, so no spelling of the loop reaches retail's group with retail's
-   addu order. Do not spend another lane on this body without a new lever.
-   THE MECHANISM (round 397; lever b-strength-reduce-giv-is-always-first). A
-   front-end accumulator's initialiser is always emitted before anything loop.c
-   inserts, so retail's biv init must itself have come from strength_reduce. The
-   giv route that DOES produce retail's preheader order (offset removed, every use
-   written j * MENU_SLOT_PRIM_STRIDE, test j < 3) flips all seven base-first sums to
-   addu v0,s2,v0 (97.17%), and writing the sum index-first in C, the neg trick
-   base - (-(j * STRIDE)) (84.71, 676, subu) and a separate front-end accumulator
-   with the test on j < 3 (680, j takes $s7: a front-end biv and the died-j are
-   mutually exclusive) all fail. Round 426 sharpens why the two halves are one
-   register: retail's s2 is BOTH the value the slti tests AND the addend at all
-   seven body sites, so any body whose init comes from loop.c gives up the
-   front-end pseudo those base-first addus belong to.
-   PRESET RULED OUT (round 426, try_flags.sh on this function): gcc-2.7.2-cdk
-   73.08, -G0 97.58 (identical), 2.6.0 -O3 and 2.7.2 fail to compile the unit's
-   own .i. XenoMenu260 is right.
-   THE TWO FINDS THAT GOT HERE: (1) primOffset must be j * MENU_SLOT_PRIM_STRIDE +
-   sizeof(MenuSlotQuads) as the first statement of the loop body, so its init is a
-   giv init emitted in retail's group (94.90 -> 97.58 at the same 672 bytes);
-   (2) ctxPrimsOffset = 0x820 must be a local assigned just before each call or
-   gcc folds 0x820 into the base sum.
-   MEASURED DEAD on this body, all at 672 bytes unless noted: for / while /
-   guard-plus-do-while / for(;;)+break / do-while / goto-dispatch (692), offset
-   initialised as a statement before the loop, offset from the giv, j as its own
-   statement before an empty for-init, u32 offset (97.23), offset != 0x1974
-   (96.87), offset = j * STRIDE as the first body statement (92.46, 680, needs
-   $s7), both accumulators as givs with the test on j * STRIDE (668, loses the
-   primOffset accumulator), 12 declaration orders, init comma order swapped, the
-   offset increment moved out of the for-latch, an explicit j4 biv for the
-   texture-Y index (688). Two permuter runs (2060 and 1706 iterations) found
-   nothing. Parked at the best body with retail's exact size.
-   ROUND 465 re-measured this body (97.58 / 672 / 168, same pair) and swapped the
-   latch comma order (offset += STRIDE, j++) on it: byte-identical, dead. The giv
-   route was re-measured alongside it, 97.17 / 672 / 168, and its residual is now
-   known exactly: retail's group is [base][j*0x50][j*4][li s4,0xA98][move
-   s2,zero] where the route emits [base][j*0x50][j*4][move s2,zero][li
-   s4,0xA98] - i.e. only the relative order of the two j-derived givs differs -
-   and its seven sums are all index-first (addu v0,s2,v0). The pair order is not
-   source-controlled: primOffset is the body's first statement and still emits
-   after the plain j*STRIDE giv.
-   ROUND 452 re-unparked this body and re-measured 97.58 / 672 / 168 (same single
-   displaced pair), then took the one half of the giv route round 439 had not:
-   `offset` as a body-assigned giv with the test rewritten as
-   `j * MENU_SLOT_PRIM_STRIDE < 0x1974` (loop.c turns it back into the giv test
-   `slti s2,6516`, so the shape is retail's). It measures 93.90 / 668 / 167, and
-   the missing instruction is not the allocator: with offset a giv, loop.c's
-   related-giv use rewrites the func_8002675C argument
-   (offset + sizeof(MenuSlotQuads)) + pPrimBuffer onto the primOffset accumulator,
-   so retail's `addiu v0,s2,0xA98` plus `addu v0,v0,t1` collapse into one `addu`.
-   That is the mechanism behind round 439's verdict from the other end: the addiu
-   survives only while `offset + 0xA98` is a biv-plus-constant add, retail's
-   preheader order needs offset to be a giv, and the two are exclusive. Moving the
-   primOffset assignment below the inner loop (it is only read after it) is
-   byte-identical at 93.90 / 668, so the giv emission order is not controlled by
-   source position. The 97.58 body below is left as the park.
-   ROUND 478 re-measured the park (97.58 / 672 / 168, the same single pair) and
-   took the preheader-creation lever found in round 476 (menu/main/misc9, same
-   XenoMenu260 preset: a rotated loop makes loop.c create the preheader, so the
-   hoisted invariants go before the front-end sums). The same body written as
-   `j = 0; offset = 0; do { ... j++; offset += STRIDE; } while (offset < 0x1974);`
-   is BYTE-IDENTICAL to the for form (97.58, same pair) - a do-while whose init
-   statements sit in the fall-through block still appends the hoist and the giv
-   inits after them, so that lever does not reach this preheader. Also re-tested
-   both accumulators as front-end for-inits: primOffset AND j together is
-   94.90 / 672 with s4/s5 swapped at every j*4 site, and primOffset as the only
-   front-end accumulator (j left with no init, so not even valid C) is 96.31 /
-   680 with j materialising in a call-clobbered register. Retail's s4 really is a
-   giv (li s4,0xA98 then addiu s4,0x87C), so the park body is still the best.
-*/
-// ROUND 551 (redo lane) un-parked this body, read the whole first diff and re-measured
-// 97.58 / 672 bytes / 168 insns, retail's exact size: the note is not stale and the
-// residual is still the SINGLE displaced pair sw s2,40(sp) / move s2,zero, which
-// retail emits last in its preheader group and we emit first. No new lever: the two
-// giv sub-expressions, the front-end biv init, the preheader-creation route
-// (do-while), presets (2.7.2, 2.7.2-cdk, -G0) and two permuter runs are all measured
-// dead above. Nothing else in the 168 instructions differs.
-// ROUND 596 (redo lane) re-measured 97.58 / 672 / 168 from this body - the single
-// displaced pair sw s2,40(sp) / move s2,zero, nothing else - and added two negative
-// datapoints. (1) The class block-boundary lever: an empty `do { } while (0);`
-// between `j = 0;` and `offset = 0;`, with the loop head left as `for (; ...)`, is
-// BYTE-IDENTICAL to the for-init comma (97.58, same pair), so the preheader's
-// emission order does not follow a source block boundary here. (2) offset as a
-// body-top giv with the exit test on it (`for (j = 0; ; j++) { offset = j *
-// MENU_SLOT_PRIM_STRIDE; if (offset >= 0x1974) break; ... }`) is 95.02 / 668 / 167:
-// loop.c DOES convert the test to retail's `slti s2,6516` and DOES create the
-// +0x87C giv, but combine_givs then relates primOffset to it, so retail's separate
-// `li s4,0xA98` + `addiu s4,s4,0x87C` accumulator becomes an in-loop
-// `addiu s5,s2,2712` and the func_8002675C `addiu v0,s2,0xA98` disappears - the
-// same collapse round 452 measured from the for-init side, now from the test side.
-// Both halves of retail's preheader therefore remain exclusive: the park body is
-// the best reachable body.
-// ROUND 636 (redo lane) re-measured this body: 97.58 / 672 / 168, the same single
-// displaced pair sw s2,40(sp) / move s2,zero, so the note is not stale. Two new
-// datapoints pin WHY retail's s2 init sits last. (1) offset as a FRONT-END biv
-// (`offset = 0;` before the loop, `offset += STRIDE;` in the latch, test `j < 3`)
-// is 94.00 / 680 / 170: j survives in $s7, the frame grows to 72, the exit test
-// becomes `slti v0,s7,3`, and - decisively - the s2 pair is STILL emitted ahead of
-// the hoisted g_MenuSlotResourceIds base, so a front-end offset init always lands
-// first and retail's `move s2,zero` can only come from strength_reduce. (2) That
-// makes the s2-init position a property of the GIV route alone, whose residual is
-// the seven addu operands (97.17), i.e. the two halves are still one register, as
-// rounds 426/439/452/465/478 concluded. No new lever; the park body stands.
-// ROUND 651 (redo lane) re-measured this body: 97.58 / 672 bytes / 168 insns, retail's exact size, single displaced pair sw s2,40(sp) / move s2,zero (retail emits the pair 5th in the init group, we emit it first). Note is not stale. NEW datapoint: cc1's own raw .s shows the pair order is EMISSION order, not scheduling (this preset has no -fschedule-insns: -O2 -G8 with the Default cc_flags), and the prologue save sw $18 tracks its init insn, so the pair can only move if offset's init becomes a loop.c giv - and both routes that do it lose more than they win (round 596 body-top giv 95.02 with the primOffset accumulator collapsing into addiu s5,s2,2712; round 465 all-j-STRIDE route 97.17 with seven index-first sums and the s4/s2 pair still swapped). Park stands at the best body.
-// ROUND 671 (redo lane) re-measured this body: 97.58 / 672 / 168, the same single
-// displaced pair, so the note is not stale; then re-measured the three non-park routes
-// and pinned the residual to the pair's slot inside loop.c's giv-init list.
-// (1) all-j-STRIDE inline route: 97.04 / 672 / 168, 18 differing lines - the preheader
-//     group plus all SEVEN sums index-first (addu v0,s2,v0).
-// (2) offset as a body-top giv with the exit test on it (round 596's shape): 97.45 /
-//     672 / 168, only 4 differing lines - the sums stay BASE-first and primOffset keeps
-//     its own accumulator, so this body is the park's twin and lever
-//     b-strength-reduce-giv-is-always-first is an artefact of the inline-mult spelling in
-//     (1), not a rule about giv registers.
-// (3) computing the 0x87C value at the BOTTOM of the loop so its giv is recorded last
-//     (j = 0; offset = 0; while (offset < 0x1974) { body; j++; offset = j * STRIDE; }):
-//     97.45 / 672 / 168 with the SAME 4 lines, so the giv-init emission order is neither
-//     body-scan order nor its reverse. In every non-park route the giv inits come out
-//     [s2][j*0x50][j*4][primOffset] where retail has [j*0x50][j*4][primOffset][s2]: the
-//     single residual is the slot of one init in loop.c's list, not a sum, a size or a
-//     register. Park stands at the best body (97.58).
-// ROUND 691 (redo lane) re-measured this body: 97.58 / 672 / 168, the same single
-// displaced pair sw s2,40(sp) / move s2,zero, so the note is not stale. Two datapoints.
-// (1) The round-596 body-top-giv shape re-measured at 97.45 / 672 / 168: its pair comes out
-//     AFTER the hoisted g_MenuSlotResourceIds base but FIRST in the giv-init group
-//     ([base][s2][j*0x50][j*4][primOffset]), i.e. offset's init has two reachable slots
-//     (before the hoist as a front-end biv init, first in the giv group as a test-created
-//     giv init) and retail's last-in-group slot is neither of them.
-// (2) NEW: `for (j = 0; j < 3; j++) { offset = j * MENU_SLOT_PRIM_STRIDE; ... }` - a local
-//     offset giv with the loop test left on j, which would create offset's giv at the first
-//     body mult (retail's last-in-group slot) and let loop.c rewrite `j < 3` to
-//     `slti s2,6516` - does NOT work: 93.79 / 676 / 169, biv j survives in $s6, the test
-//     stays `slti s6,3`, the frame grows to 72 and $s7 is saved. Biv elimination only fires
-//     when every use of j is an inline mult (round 439's 97.17 route), so a test on j plus a
-//     local `offset` is unreachable, and keeping the test on offset forces offset's init into
-//     one of the two slots in (1). Park stands at the best body (97.58).
-// ROUND 7xx (redo lane) re-measured 97.58 / 672 bytes / 168 insns = retail's exact size; the
-// SINGLE displaced pair is still sw s2,40(sp) / move s2,zero (retail emits it last in the
-// preheader group, we emit it first), so the note is not stale. One new datapoint: the same body
-// as `j = 0; offset = 0; while (offset < 0x1974) { ...; j++; offset += MENU_SLOT_PRIM_STRIDE; }`
-// - the increments as the last two BODY statements rather than the for-clause - is BYTE-IDENTICAL
-// to the for form (97.58, same pair), which extends round 478's do-while datapoint to the plain
-// while and confirms the preheader order does not follow the loop syntax. Also read cc1's own .s:
-// this preset places giv increments mid-body (addu $21,$21,4 right after both texture loads,
-// addu $19,$19,80 before the store group, addu $20,$20,2172 in the latch), so retail's scattered
-// increments are NOT evidence of source-level accumulators - the front-end-accumulator reading is
-// excluded, and retail's s2 init must be a loop.c giv init (rounds 439/452/596). Park stands at
-// the best body (97.58).
-// PARKED 99.58% / 672 bytes / 168 insns (= retail's exact size).
-// 
-// ROUND 732 (redo lane): NEW BEST. Un-parked the 97.58 body and re-measured it unchanged, then found the
-// body retail actually has: write EVERY offset as the raw mult (no 'offset' and no 'primOffset' local) and
-// let the loop test be 'j < 3'. loop.c then eliminates j and creates all FOUR givs from j, and because
-// primOffset is also inline the init group comes out in retail's order, [giv j*0x50][giv j*4]
-// [giv j*0x87C+0xA98][giv j*0x87C], i.e. the pair 'sw s2,40(sp) / move s2,zero' that the old body had
-// displaced is now in retail's slot. Retail's test 'slti s2,0x1974' comes for free.
-// Residual, and it is ONE class: all SEVEN 'pPrimBuffer + offset' sums come out 'addu v0,s2,v0' where
-// retail has base-first 'addu v0,v0,s2' (14 differing lines, everything else exact).
-// Corrects round 439's note below: the giv route's preheader IS retail's group when primOffset is inlined
-// too (439 kept a primOffset local, which is what put s2/s4 the wrong way round there, 97.17 / 18 lines).
-// 
-// WHY THE 7 SUMS ARE NOT ONE EDIT: this preset's legitimiser always puts a strength_reduce giv first
-// (lever b-strength-reduce-giv-is-always-first), and every base-first spelling is measured dead on this
-// body - index-first cast sum (397), 'base - (-(j * STRIDE))' (84.71, emits subu), a pointer local holding
-// the base (a MEM base that is a FIELD of a global pointer hoists the load: lever
-// b-inplace-flips-pointer-base-but-hoists-mem-base), and a body-assigned 'offset' local with the test on
-// j (691: 93.79, j survives in $s7, 676 bytes). So the two halves are exclusive: base-first sums need a
-// FRONT-END accumulator, whose init insn always emits ahead of loop.c's giv inits.
-// The front-end body that buys base-first sums is 97.58 / 672 / 168 with 4 differing lines (only the s2
-// init pair, retail wants it last): reintroduce 's32 offset; s32 primOffset;' with
-// 'for (j = 0, offset = 0; offset < 0x1974; j++, offset += MENU_SLOT_PRIM_STRIDE)' and
-// 'primOffset = j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads)' at the top of the body. Both bodies are
-// closed; neither is one edit from 100%.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc11_r2_260", func_801E61B0);
-#else
+// One party slot's prim context in the scratch prim buffer g_Menu->pPrimBuffer
+// (allocated in misc11's MenuAllocatePrimBuffer): the portrait quad, the slot label,
+// the six three-digit stat strings, the highlight quad, then the counts and render
+// contexts those strings were packed with.  The prims of one string hold two per
+// glyph, one per render context, which is what the [glyph][context] shapes are.
+typedef struct {
+    /* 0x000 */ POLY_FT4 portrait[2]; // Portrait quad, one prim per render context
+    /* 0x050 */ POLY_FT4 labelGlyphs[9][2];
+    /* 0x320 */ POLY_FT4 statGlyphs0[3][2];
+    /* 0x410 */ POLY_FT4 statGlyphs1[3][2];
+    /* 0x500 */ POLY_FT4 statGlyphs2[3][2];
+    /* 0x5F0 */ POLY_FT4 statGlyphs3[3][2];
+    /* 0x6E0 */ POLY_FT4 statGlyphs4[2][2];
+    /* 0x780 */ POLY_FT4 statGlyphs5[2][2];
+    /* 0x820 */ POLY_FT4 highlight[2];
+    /* 0x870 */ u8 statCount0;
+    /* 0x871 */ u8 statCount1;
+    /* 0x872 */ u8 statCount2;
+    /* 0x873 */ u8 statCount3;
+    /* 0x874 */ u8 statCount4;
+    /* 0x875 */ u8 statCount5;
+    /* 0x876 */ u_char labelRenderContext;
+    /* 0x877 */ u_char renderContext;
+    /* 0x878 */ u_char enabled; // Packed by MenuDrawCharacterSlots, 0 = the slot stays blank
+    /* 0x879 */ u_char highlightRenderContext;
+    /* 0x87A */ u_char labelGlyphCount;
+    /* 0x87B */ u8 pad87B;
+} MenuSlotPrimBlock; // Size: 0x87C
+
+typedef struct {
+    MenuSlotQuads quads;
+    MenuSlotPrimBlock slots[3];
+} MenuSlotScreenBuffer;
+
+// Lays out the three party slots' label glyphs, highlight quad and name texture.
+// The (u16)Xs[0] / Ys[0] reads (word arrays, truncated at the call) keep the
+// vertex arguments evaluated after the quad address, as retail does.
+#define SLOT (((MenuSlotScreenBuffer*)g_Menu->pPrimBuffer)->slots[j])
 void func_801E61B0(void) {
     s32 i;
     s32 j;
     s32 textureX;
     u8 count;
-
     for (j = 0; j < 3; j++) {
-        ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x1312] = 0;
+        SLOT.labelGlyphCount = 0;
         for (i = 0; i < 9; i++) {
             if (g_MenuSlotResourceIds[i] != 0xFFFF) {
-                count = ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x1312];
-                ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x1312] +=
+                count = SLOT.labelGlyphCount;
+                SLOT.labelGlyphCount +=
                     func_8002675C(g_Menu->resources, g_MenuSlotResourceIds[i],
-                                  (POLY_FT4*)((u8*)g_Menu->pPrimBuffer +
-                                              (j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads)) +
-                                              (count * 0x50 + 0x50)),
+                                  &SLOT.labelGlyphs[count][0],
                                   g_Menu->renderContext, j * 0x50 + g_MenuSlotResourceXs[i],
                                   g_MenuSlotResourceYs[i], 0x1000);
             }
         }
-        ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x130E] = (u_char)g_Menu->renderContext;
-        MenuInitializePolyFt4((POLY_FT4*)((u8*)g_Menu->pPrimBuffer +
-                                          (j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads)) +
-                                          (g_Menu->renderContext * 0x28 + 0x820)));
-        *(u16*)((u8*)g_Menu->pPrimBuffer + (g_Menu->renderContext * 0x28 + j * MENU_SLOT_PRIM_STRIDE) +
-                0x12CE) = GetTPage(0, 0, 0x180, 0);
-        *(u16*)((u8*)g_Menu->pPrimBuffer + (g_Menu->renderContext * 0x28 + j * MENU_SLOT_PRIM_STRIDE) +
-                0x12C6) = g_SystemPalette1;
+        SLOT.labelRenderContext = (u_char)g_Menu->renderContext;
+        MenuInitializePolyFt4(&SLOT.highlight[g_Menu->renderContext]);
+        SLOT.highlight[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
+        SLOT.highlight[g_Menu->renderContext].clut = g_SystemPalette1;
         textureX = g_MenuSlotNameTextureX[j];
-        MenuSetFt4QuadVertices((POLY_FT4*)((u8*)g_Menu->pPrimBuffer +
-                                          (j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads)) +
-                                          (g_Menu->renderContext * 0x28 + 0x820)),
-                               *(u16*)g_MenuSlotResourceXs + j * 0x50,
-                               *(u16*)g_MenuSlotResourceYs + 7, (textureX << 2) & 0xFC,
+        MenuSetFt4QuadVertices(&SLOT.highlight[g_Menu->renderContext],
+                               (u16)g_MenuSlotResourceXs[0] + j * 0x50,
+                               (u16)g_MenuSlotResourceYs[0] + 7, (textureX << 2) & 0xFC,
                                g_MenuSlotNameTextureY[j * 4], 0x48, 0xD);
-        ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x1311] = (u_char)g_Menu->renderContext;
+        SLOT.highlightRenderContext = (u_char)g_Menu->renderContext;
     }
 }
-#endif
+#undef SLOT
 
 void MenuAllocatePrimBuffer(void) {
     void* pMem;
