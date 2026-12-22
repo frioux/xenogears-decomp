@@ -158,7 +158,19 @@ extern s32 g_WorldMapFadeLevel;
 extern s16 g_WorldMapAreaId;
 extern s16 g_WorldMapMode4AreaId;
 extern s32 g_WorldMapAreaMode;
-extern void* g_WorldMapAreaRect;
+// The area record g_WorldMapAreaRect points at: the layout src/world_map/main/misc14 walks.
+typedef struct {
+    /* 0x0 */ s16 left;
+    /* 0x2 */ s16 top;
+    /* 0x4 */ s16 width;
+    /* 0x6 */ s16 height;
+    /* 0x8 */ s16 kind;
+    /* 0xA */ s16 unkA;
+    /* 0xC */ u16 value;
+    /* 0xE */ s16 mode;
+} WorldMapRect; // Size: 0x10
+
+extern WorldMapRect* g_WorldMapAreaRect;
 extern u8 g_SoundEffectBankIndex;
 extern u8 g_MenuOverlayIndex;
 extern u8 g_ShopIndex;
@@ -183,7 +195,177 @@ extern void GfxFlushImageList(void);
 extern void SpriteAnimFrameListFlush(void);
 extern void GameCheckAndHandleSoftReset(void);
 
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80070CFC);
+typedef struct {
+    /* 0x0 */ void (*pQueueLoads)(void);
+    /* 0x4 */ void (*pInit)(void);
+    /* 0x8 */ void (*pFree)(void);
+} WorldMapAreaHandlers; // Size: 0xC
+
+extern WorldMapAreaHandlers D_8009A058[];
+extern s32 g_WorldMapInitModeIndex;
+extern s32 g_WorldMapExitFlag;
+extern s32 D_8009BD0C;
+extern s32 D_8009C5A8;
+extern s32 g_WorldMapAreaIndex;
+extern u16 g_WorldMapViewRotationY;
+extern u16 g_WorldMapWaypointTileX[8];
+extern u16 g_WorldMapWaypointTileZ[8];
+extern u16 g_NextMapId;
+extern u16 g_NextMapRotationY[2];
+extern u16 g_NextMapFlags[];
+extern u8 g_GfxSpritesUseBaseMatrix;
+extern u8 g_GameSelectedSkinLoadPending;
+extern u8 g_SoundBankLoadBuffer[];
+extern void* g_SoundPendingAudioManager;
+extern void* g_SoundAudioManager;
+extern s32 g_WorldMapExtraFileIndex;
+extern void* g_WorldMapExtraFileBuffer;
+
+extern void ControllerUpdate(void);
+extern void ControllerResetState(void);
+extern void WorldMapInitLoadQueues(void);
+extern void WorldMapAllocWorkBuffers(void);
+extern void func_80073300(void);
+extern void WorldMapSetLevelFileIndices(s32 flags, s32 scriptValue);
+extern s32 WorldMapFindAreaOfModeAtPosition(void* pPosition, s32 index, s32 mode);
+extern void LoadGameStateOverlay(s32 state);
+extern void ChangeGameState(s32 state);
+extern void* SoundCreateAudioManagerOnHeap(void* pFile);
+extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 arg2);
+extern void SoundStopAllAudioManagers(void);
+
+// The overlay's entry point: sets up the hardware and the level the game state asks for,
+// runs the area handlers and the frame loop, then hands over to the next game state.
+void func_80070CFC(void) {
+    RECT rect;
+    s32 i;
+    void* pBank;
+    WorldMapRect* pRect;
+
+    WorldMapFlushDrawAndCache();
+    DrawSync(0);
+    Vsync(0);
+    VSyncCallback(ControllerUpdate);
+    InitGeom();
+    g_GfxSpritesUseBaseMatrix = 1;
+    if (g_GameState.nextMapFlags == 0) {
+        // a debug start: nothing asked for a map
+        g_GameState.unk231E = 0xFFF;
+        g_GameState.entryAngle = 0xC00;
+        g_GameState.mapNum = 0x400;
+        g_GameState.nextMapFlags = 1;
+        g_GameState.worldMapState = 0x4003;
+        g_GameState.scriptPosX = 0x6680;
+        *(u16*)&g_GameState.scriptPosY = 0xFF00;
+        g_GameState.scriptPosZ = 0x2A00;
+        g_GameState.worldMapPosZ = 0x2C00;
+        g_GameState.partyMembers[1] = 0xA;
+        g_GameState.characters[0].gearId = 0xF;
+        g_GameState.characters[1].gearId = 2;
+        g_GameState.characters[3].gearId = 4;
+        g_GameState.partyMembers[2] = 5;
+        g_GameState.characters[4].gearId = 5;
+        g_GameState.characters[5].gearId = 6;
+        g_GameState.characters[7].gearId = 7;
+        g_GameState.characters[8].gearId = 8;
+        g_GameState.characters[2].gearId = 3;
+        g_GameState.characters[9].gearId = 3;
+        g_GameState.worldMapMenuActive = 1;
+        g_GameState.scriptAngle = 0;
+        g_GameState.worldMapPosX = 0x7580;
+        g_GameState.worldMapPlayerRotation = 0;
+        g_GameState.partyMembers[0] = 0;
+        g_GameState.gearRide[0] = 0;
+        g_GameState.gearRide[1] = 0;
+        g_GameState.gearRide[2] = 0;
+        g_GameState.characters[6].gearId = 9;
+        g_GameState.characters[10].gearId = 9;
+        g_GameState.fieldScriptMemory[0x15] = 0x400;
+        g_GameState.fieldScriptMemory[0x16] = 0x7500;
+        g_GameState.fieldScriptMemory[0x17] = 0x2E58;
+        g_GameState.fieldScriptMemory[0x18] = 0x400;
+        g_GameState.fieldScriptMemory[0x19] = 0x7580;
+        g_GameState.fieldScriptMemory[0x1A] = 0x2E58;
+        g_GameState.fieldScriptMemory[0x1B] = 0x400;
+        g_GameState.fieldScriptMemory[0x1C] = 0x7600;
+        g_GameState.fieldScriptMemory[0x1D] = 0x2E58;
+        g_GameState.playerTileIndex = 1;
+        g_GameState.playerMapPosX = g_WorldMapWaypointTileX[g_GameState.playerMapPosZ];
+        *(s32*)&g_GameState.fieldScriptMemory[0xFE] = 0x07FFFFFF;
+        g_GameState.playerMapPosZ = g_WorldMapWaypointTileZ[g_GameState.playerMapPosZ];
+    }
+    HeapChangeCurrentUser(3, NULL);
+    ArchiveSetIndex(0x24, 0);
+    WorldMapInitLoadQueues();
+    WorldMapAllocWorkBuffers();
+    func_80073300();
+    if (g_GameState.nextMapFlags & 0x8000) {
+        g_WorldMapInitModeIndex = 1;
+    } else {
+        g_WorldMapInitModeIndex = 0;
+    }
+    g_WorldMapExitFlag = 0;
+    D_8009BD0C = (g_GameState.mapNum & 0x3FFF) - 0x400;
+    g_WorldMapAreaIndex = g_GameState.unk231E;
+    g_WorldMapPlayerRotation = g_GameState.entryAngle;
+    D_8009C5A8 = g_GameState.nextMapFlags & 0x7FFF;
+    g_GameState.nextMapFlags = D_8009C5A8;
+    WorldMapSetLevelFileIndices(D_8009C5A8, g_GameState.fieldScriptMemory[0]);
+
+    if (D_8009A058[D_8009C5A8].pQueueLoads != NULL) {
+        D_8009A058[D_8009C5A8].pQueueLoads();
+    }
+    while (g_WorldMapAreaMode >= 2) {
+        D_8009A058[D_8009C5A8].pInit();
+        WorldMapUpdateSlots();
+        DrawSync(0);
+        Vsync(0);
+        ControllerResetState();
+        g_WorldMapInitModeIndex = g_WorldMapAreaMode;
+        WorldMapMainLoop();
+        D_8009A058[D_8009C5A8].pFree();
+    }
+
+    switch (g_WorldMapAreaMode) {
+    case 0:
+        LoadGameStateOverlay(1);
+        ChangeGameState(1);
+        if (g_WorldMapExitFlag == 0) {
+            if (g_WorldMapAreaRect->mode == 3) {
+                WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTargetX, 3, g_GameState.fieldScriptMemory[0]);
+            }
+            pRect = g_WorldMapAreaRect;
+            g_GameState.entryAngle = g_WorldMapViewRotationY;
+            g_GameState.mapNum = pRect->kind;
+            g_GameState.nextMapFlags = pRect->unkA;
+        }
+        g_GameState.fieldScriptMemory[2] = D_8009BD0C + 0x400;
+        break;
+    case 1:
+        LoadGameStateOverlay(2);
+        ChangeGameState(2);
+        g_GameSelectedSkinLoadPending = 0;
+        for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
+            g_GameState.savedGearRide[i] = g_GameState.gearRide[i];
+        }
+        SoundStopAllAudioManagers();
+        pBank = g_WorldMapExtraFileBuffer;
+        memcpy(g_SoundBankLoadBuffer, pBank, ArchiveDecodeAlignedSize(g_WorldMapExtraFileIndex));
+        g_SoundPendingAudioManager = g_SoundAudioManager;
+        g_SoundAudioManager = SoundCreateAudioManagerOnHeap(g_SoundBankLoadBuffer);
+        SoundPlayAudioManager(g_SoundAudioManager, 0x7F, 0);
+        break;
+    default:
+        ChangeGameState(0);
+        setRECT(&rect, 0, 0, 0x13F, 0x1AF);
+        ClearImage(&rect, 0, 0, 0x40);
+        DrawSync(0);
+        break;
+    }
+    g_GfxSpritesUseBaseMatrix = 0;
+    WorldMapFlushDrawAndCache();
+    MainLoop(0);
+}
 
 // The world map's frame loop: each pass reads the pads, drains the streaming load queue,
 // flips the swap buffer and draws a frame, until something sets g_WorldMapLoopActive to 0.
@@ -303,7 +485,7 @@ void WorldMapMainLoop(void) {
                 } else if (g_WorldMapMode < 8) {
                     g_WorldMapLoopActive = 0;
                     g_WorldMapAreaMode = 0;
-                    g_WorldMapAreaRect = g_WorldMapMode4AreaRect;
+                    g_WorldMapAreaRect = (WorldMapRect*)g_WorldMapMode4AreaRect;
                     g_GameState.worldMapState |= 0x2000;
                 }
             }
