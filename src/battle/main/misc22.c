@@ -130,6 +130,7 @@ typedef struct {
 extern BattleSVec *g_BattleTriangleVertices; // vertex table the battle scene sets up
 extern s32 g_GfxOTDepthShift;
 extern BattleTriangle *g_BattleTriangles; // triangle table
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleProjectPointOntoTriangle(void *, void *, void *, s32, s32);
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
@@ -153,8 +154,8 @@ typedef struct {
 } BattleActorTextures;
 extern BattleActorTextures *g_BattleStageActor;
 extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
-extern void BattleDrawStageModel();
-extern void BattleDrawScrollingBackdrop();
+extern void BattleDrawStageModel(); // called without a prototype
+extern void BattleDrawScrollingBackdrop(); // called without a prototype
 extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
                                u_long *pOt, s32 band);
 

@@ -69,15 +69,15 @@ extern BattleTableEntry g_BattleSlotEntries[];
 extern u16 g_BattleActionSlotMask[];
 extern s32* g_DebuggerState;
 extern BattleCommandQueue *g_BattleCommandQueue;
-extern void BattleQueueCommandF8(u8 arg0);
-extern void BattleDispatchCommandRecords(u8 arg0);
-extern void BattleQueueCommand1BAndFE(u8 arg0);
+extern void BattleQueueCommandF8(u8 actorSlot);
+extern void BattleDispatchCommandRecords(u8 actorSlot);
+extern void BattleQueueCommand1BAndFE(u8 actorSlot);
 extern BattleTableEntry g_BattleSlotBlockFlags[];
 
 extern u8 g_BattleCommandSlotMasks[];
 extern BattleTableEntry g_BattleWorkBlock[];
-extern void BattleBeginActionAndPatchQueueMask(u8 arg0, u8 arg1, u8 arg2);
-extern void BattleQueueCommandFB(u8 arg0, u8 arg1, u8 arg2);
+extern void BattleBeginActionAndPatchQueueMask(u8 actorSlot, u8 argIndex, u8 targetSlot);
+extern void BattleQueueCommandFB(u8 actorSlot, u8 argIndex, u8 targetSlot);
 
 void BattleQueueCommandF8(u8 actorSlot) {
     if (g_BattleTextSlotCount != 0) {

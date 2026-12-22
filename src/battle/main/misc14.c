@@ -111,6 +111,7 @@ extern u8 g_BattlePrimStartIndex;
 extern u8 g_BattlePrimStartIndexBytes[] __asm__("g_BattlePrimStartIndex");
 extern u8* g_BattleSpriteColumnWork;
 extern s32 BattleDrawSpritePackage(); // called without a prototype
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleSetPrimGrey80BlendAdd(u8* p);
 extern Temp8* g_BattleSoundBankMain;
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
@@ -121,9 +122,9 @@ extern void BattleBuildGearAttackDigits(void);
 extern void BattleBuildGearChanceDigits(void);
 extern void BattleBuildGearPenaltyDigits(void);
 extern void BattleBuildGearAgilityDigits(void);
-extern void BattleUpdateFrameScreenMode2(u8 arg0);
-extern void BattleUpdateFrameScreenMode1(u8 arg0);
-extern void BattleUpdateFrameScreenMode0(u8 arg0);
+extern void BattleUpdateFrameScreenMode2(u8 unused);
+extern void BattleUpdateFrameScreenMode1(u8 skipMenuPoll);
+extern void BattleUpdateFrameScreenMode0(u8 unused);
 extern int rand(void);
 extern BattleUploadWork *g_BattleGraphicsWork;
 extern BattleUploadState *g_BattleDisplayState;
@@ -167,7 +168,7 @@ extern u8 g_BattleGearChanceDigits[];
 extern u8 g_BattleGearAttackLevel;
 extern u8 g_BattleActionAgility;
 extern u16 g_BattleActionAttackAmount;
-extern void BattlePollMenuEvent(s32 arg0);
+extern void BattlePollMenuEvent(s32 unused);
 extern void BattleSetPrimGrey80BlendSub(u8 *p);
 
 void BattleStepTwoAxisInterpolation(void) {

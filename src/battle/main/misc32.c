@@ -12,7 +12,7 @@ extern void GfxQueueSpriteTileData(void *pData);
 extern void WorkListsRemoveEntriesForData(void *pTask);
 extern void TimerWorkListRemoveTask(void *pTask);
 // left unprototyped: the ramp passes a third argument the callee (misc31) does not read
-extern void BattleSetSpriteColorFromAngle();
+extern void BattleSetSpriteColorFromAngle(); // called with a third argument it does not take
 
 // The sprite record a color-ramp task animates. x/y/z are the integer halves of
 // SpriteData's 16.16 IVEC3 position: this unit reads only those, with `lh`, so the low
@@ -69,7 +69,7 @@ typedef struct {
 extern BattleSpriteColorTask *g_BattleSpriteColorTask;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern void BattleFreeSpriteColorTask();
+extern void BattleFreeSpriteColorTask(); // called with an argument it does not take
 extern void BattleSpriteColorTaskTick(BattleSpriteColorTask *pTask);
 extern void *TimerWorkListAllocateTask(void *pData, s32 dataSize);
 
@@ -159,7 +159,8 @@ void BattleSetHighlightedSlots(u16 mask) {
 }
 
 extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
-extern void BattleDrawModelPrims(void *pFrame, void *pPrimBuffer, u_long *pOt, s32 flags, s32 arg4, s32 arg5);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
+extern void BattleDrawModelPrims(void *pFrame, void *pPrimBuffer, u_long *pOt, s32 flags, s32 depthBias, s32 shadeMode);
 
 // Draws one step of a colour-ramp effect: the block's position and rotation go through the
 // sprite base matrix, the perspective scale comes from the transformed depth, and the model

@@ -13,6 +13,7 @@ extern u8 *BattleGetFrame(u8 *pBase, s32 index);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern s32 BattleGetScreenFadeAbr(void);
 extern void BattleStartColorTintFade(s32 end, s32 length, s32 blendMode, s16 r, s16 g, s16 b);
+extern void BattleCopyTexturePagesToActorSlotAreas(void);
 
 extern void BattleRunScreenShatterTransition(void);
 
@@ -27,6 +28,7 @@ extern void BattleWaitArchiveSync(void);
 extern void BattleRunExitSequence(s32 mode);
 extern void BattleStartActorAction(s32 startIdle, s32 slot, s32 slotMask, s32 returnSlot);
 extern void BattleFreeActorArchiveAndSoundSeds(void);
+extern void BattleUnloadActorArchive(void);
 extern void BattleCancelActorAction(void);
 extern void BattleTearDownState(void);
 

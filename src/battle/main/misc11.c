@@ -51,8 +51,10 @@ typedef struct {
 extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
 extern u16 g_BattleActionRowCosts[];
 extern void BattleBuildSpritePrimLists(); // called without a prototype
-extern u8 BattleClearSlotGuard(u8 arg0);
-extern void BattleRollAutoCommand(u8 arg0, u8 *pInfo, u8 *pField);
+// These three differ from their definitions: BattleClearSlotGuard returns nothing, BattleRollAutoCommand's
+// pField is an s16 *, BattleHandleAttackInput takes a u8.
+extern u8 BattleClearSlotGuard(u8 slot);
+extern void BattleRollAutoCommand(u8 slot, u8 *pInfo, u8 *pField);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u8 g_BattleExitState;
 // The 0x170-byte per-slot rows whose first halfword a queued ability spends from.
@@ -73,7 +75,7 @@ extern u16 g_BattleSlotEntries[];
 // (g_BattleSlotCountdownTimers, row 1).
 extern u16 g_BattleSlotCountdownStarts[][11];
 extern void BattleNoOpCallback(); // called without a prototype
-extern s32 BattleHandleAttackInput(u32 arg0);
+extern s32 BattleHandleAttackInput(u32 slot);
 
 #define SLOT_MENU ((BattleActorSlots *)g_BattleCommandQueue)
 

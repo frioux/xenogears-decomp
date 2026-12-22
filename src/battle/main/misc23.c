@@ -20,6 +20,7 @@ extern u8 *g_BattlePartPrimBuffersArray[2] __asm__("g_BattleStageQuadBanks");
 extern u16 g_BattleCurrentActorSlot;
 extern BattleActor *g_BattleActors[];
 
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleFreeBlockPool(u8 *);
 extern void BattleFreeTrailQuadPool(u8 *);
 extern void BattleStartOrQueueActorAction(void *, void *, void *, void *);

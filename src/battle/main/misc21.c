@@ -166,10 +166,11 @@ extern void ModelAllocatePackets(ModelPart* pPart, void** ppPacket, void** ppPac
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void ModelPacketSetBaseClut(s16 x, s16 y);
-extern s32 BattleUpdateTextureAnimation(void* pRecord, s32 arg1);
-extern void BattleUpdateAndDrawCloth(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 arg4, s32 arg5,
-                          s16 arg6);
-extern s32 BattleAllocTrailQuad(void* pPool, s16 arg1);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
+extern s32 BattleUpdateTextureAnimation(void* pRecord, s32 frameStep);
+extern void BattleUpdateAndDrawCloth(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 bufferIndex, s32 scale,
+                          s16 groundY);
+extern s32 BattleAllocTrailQuad(void* pPool, s16 semiTrans);
 extern BattleLight g_BattleLights[];
 extern s32 g_GfxOTDepthShift;
 

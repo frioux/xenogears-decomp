@@ -24,12 +24,13 @@ extern s32 g_BattleNumberSpriteTaskPtr;
 extern u8 g_FlagTimerWorkListAdds;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode);
+extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);
 extern void *g_TimerWorkList;
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleSpriteDistanceToTarget(SpriteData *pSpriteData);
 extern void BattleSetActorTargetFromPathPosition(BattleSpriteState *pActor);
 extern void BattleActorSnapToTargetAndFace(SpriteData *pSprite, SpriteData *pTarget);
-extern void BattleStartMoveToTargetPosition(BattleSpriteState *pActor, s32 arg1);
+extern void BattleStartMoveToTargetPosition(BattleSpriteState *pActor, s32 animId);
 extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
 extern SpriteData *func_80023B84(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
 extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
@@ -51,8 +52,8 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
 extern SpriteData *g_BattleActingSprite;
 extern void *g_BattleWdsEntry;
 extern u16 g_BattleActorSlotMask;
-extern void *SoundLoadWdsFile(void *pBuffer, s32 arg1);
-extern s16 SoundGetPendingSpuCommandType(s32 arg0);
+extern void *SoundLoadWdsFile(void *pBuffer, s32 pUnk);
+extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 // WorkListEntry of include/system/animation.h; an overlay unit cannot include that
 // header (it holds tentative definitions of main-exe globals), so the layout is

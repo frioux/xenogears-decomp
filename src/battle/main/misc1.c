@@ -191,7 +191,6 @@ extern void func_801E0A34(void);
 extern s32 *SoundCreateAndPlayAudioManager(u8 *, s32, s32);
 extern void SoundStopElementsForSoundFile(s32 *);
 extern void SoundRemoveSedsEntry(s32 *);
-extern void BattleUnloadActorArchive(void);
 extern void func_801E252C(void);
 extern void BattleRunNextReadyTurn(void);
 extern void BattleUpdateLivingSlotMask(void);

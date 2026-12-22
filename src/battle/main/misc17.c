@@ -138,6 +138,7 @@ void BattleDrawAbilityIcons(u8, u8, u8);
 void BattleDrawAbilityDescription(u8, u8, u8);
 void BattleDrawActionRowIcons(u8, u8);
 void BattleDrawSlotCommandDescription(u8, u8);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 extern u8 *GetStringEntry(u8 *, s32);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);

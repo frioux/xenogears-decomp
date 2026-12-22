@@ -14,6 +14,7 @@ extern Temp8 *g_BattleSoundBankSecondary;
 extern u16 g_BattleCurrentActorSlot;
 extern void BattleStartOrQueueActorAction(BattleActor *pActor, BattleActor *pSource, void *pPool, s32 command);
 extern void BattleRunActorScript(BattleActor *pActor, void *pPool, s32 result, s32 frames, s32 steps);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleUpdateJointObjects(u8 *pPool, BattleSprite *pSprites, u32 blockTag, s32 scale);
 extern void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex);
 extern BattleBlock *BattleAllocBlock(void *pPool);
@@ -381,7 +382,7 @@ extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleSetPartTransform(BattleActor *pActor, BattleSprite *pSprite, char flags, s16 x, s16 y, s16 z);
 extern s32 BattleApplySpriteAnimFrame(BattleSprite *pSprites, BattleAnimation *pFrame);
-extern s32 BattleFindGroundTriangle(SVECTOR *pPoint, s32 hint, s32 arg2);
+extern s32 BattleFindGroundTriangle(SVECTOR *pPoint, s32 hint, s32 depth);
 extern void BattleFreeActorBuffer(BattleActor *pActor);
 extern void BattleFreeAllSpriteBlocks(void *pPool, BattleSprite *pSprites);
 extern void BattleFreeJointTweens(void *pPool, BattleSprite *pSprites, s32 index, u32 flags);
@@ -397,8 +398,8 @@ extern void BattleSetCameraTween(void *pPool, s32 index, s32 opcode, s32 tag, s1
 extern void BattleSetPartVisibility(BattleActor *pActor, BattleSprite *pSprite, s32 flags);
 extern s32 BattleSetupSpriteKeyframeObjects(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 flags,
                                             s32 tag);
-extern s32 BattleQueueSpriteKeyframeTweens(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 frames, u32 arg4,
-                         u32 arg5, s32 arg6);
+extern s32 BattleQueueSpriteKeyframeTweens(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 frames, u32 absolute,
+                         u32 blockFlags, s32 tagArg);
 extern s32 BattleSetupSpriteKeyframeObjectsKeepPose(void *pPool, BattleSprite *pSprites, BattleAnimation *pFrame, u32 flags, s32 tag);
 extern int abs(int value);
 extern int rand(void);

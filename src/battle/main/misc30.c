@@ -161,10 +161,11 @@ typedef struct BattleSlotResource {
 extern BattleSlotRecord* g_BattleActors[];
 
 // Retail's call sites hand this the sprite; the callback body ignores it.
-void BattlePostStateStep();
-extern void SpriteSetFieldB0(SpriteData* pSprite, u16 arg1);
+void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
+extern void SpriteSetFieldB0(SpriteData* pSprite, u16 value);
 extern void SpriteSetSpecialAnimFile(SpriteData* pSprite, void* pAnimFile);
 extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleSetActorTargetFromPathPosition(SpriteData* pSprite);
 extern s16 g_BattleSlotSoundPlayedMask;
 extern s16 g_BattleActorStageFileFirst[]; // per actor slot mode: the first frame of its animation range
@@ -177,30 +178,29 @@ extern AnimTask* WorkListsAddTasks(u32 allocSize, void* pData, void* pTimerCallb
                                   void* pWorkCallback, void* pOnFreeCallback);
 extern void AnimScriptTick(BattleActorSprite* pSprite);
 extern void SpriteApplyMovementStep(BattleActorSprite* pSprite);
-extern void SpritePlayAnimation(BattleActorSprite* pSprite, s32 arg1);
+extern void SpritePlayAnimation(BattleActorSprite* pSprite, s32 animId);
 void BattleActorTickAnimScript(AnimTask* pTask);
 void BattleActorDrawProjected(AnimTask* pTask);
 void BattleFreeActorAnimTask(void* pArg);
-extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 arg1);
+extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 direction);
 extern void SpriteApplyVerticalStep(BattleActorSprite* pSprite);
 extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
-extern void func_800223B0(BattleActorSprite* pSprite, s16 arg1);
+extern void func_800223B0(BattleActorSprite* pSprite, s16 angle);
 extern void BattleFaceActorsTowardEachOther(BattleActorSprite* p0, BattleActorSprite* p1);
 extern void WorkListsRemoveEntriesForData(void* pTask);
 extern void SpriteAnimFrameListRemove(void* pPayload);
 extern void WorkListRemoveTask(void* pTask);
 extern void TimerWorkListRemoveTask(void* pTask);
-extern s32 BattleFindGroundTriangle(s16* pVec, s32 arg1, s32 arg2);
+extern s32 BattleFindGroundTriangle(s16* pVec, s32 startIndex, s32 depth);
 extern void SpriteDrawFrame(BattleActorSprite* pSprite, u_long* pOT);
-extern void* BattleFindAnimationTask(void* pArg0, s32 arg1, s32 arg2);
+extern void* BattleFindAnimationTask(void* pArg0, s32 animId, s32 mode);
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern u8 g_FlagTimerWorkListAdds;
-extern void BattleUnloadActorArchive(void);
 extern void BattleLoadActorArchiveFile(BattleActorSprite* pSprite);
 extern void BattleCollectRowActorsAndLinkTarget(BattleActorSprite* pSprite);
 extern void BattleRunCommandRow(BattleActorSprite* pSprite);
 extern void SpriteSetCallback(BattleActorSprite* pSprite, void* pCallback);
-extern void BattleActorLoadStageFileDuringAnim(s32 arg0, BattleActorSprite* pSprite);
+extern void BattleActorLoadStageFileDuringAnim(s32 stageIndex, BattleActorSprite* pSprite);
 extern void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code);
 
 void BattlePrepareCommandRow(void) {

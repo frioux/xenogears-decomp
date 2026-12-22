@@ -96,14 +96,15 @@ extern u_long *g_GfxCurOT;
 extern void SpriteDrawModelPartsInBaseMatrix(void *pTask);
 extern long ratan2(long y, long x);
 extern void func_8002DDE4(void *pImg, s32 arg1, s32 arg2, s32 arg3);
-extern s32 WorkListsAddTasks(s32 arg0, s32 arg1, void *pFn1, void *pFn2, void *pFn3);
-extern void BattleInitScreenShatter(s32 arg0);
+extern s32 WorkListsAddTasks(s32 allocSize, s32 pData, void *pFn1, void *pFn2, void *pFn3);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
+extern void BattleInitScreenShatter(s32 pWork);
 extern void BattleCreateShatterTask(void);
 extern void BattleUpdateShatter(BattleShatterTask *pTask);
 extern void BattleDrawShatterTask(BattleShatterTask *pTask);
 extern void BattleDestroyShatterTask(u8 *pTask);
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
-extern s32 SpriteScaleValue(void *pSprite, s32 arg1);
+extern s32 SpriteScaleValue(void *pSprite, s32 value);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleSpriteState *pActor, s16 direction);
 extern void func_800223B0(SpriteData* pSpriteData, s32 animId);

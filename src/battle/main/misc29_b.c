@@ -79,7 +79,6 @@ extern BattleActorArchiveFile *g_BattleStageActorArchive;
 extern int *g_BattleStageStreamFile;
 extern int ArchiveReadFileToBuffer(s32 fileIndex, void *pBuffer, u32 arg2, u32 arg3);
 extern int ArchiveDecodeAlignedSize(s32 fileIndex);
-extern void BattleUnloadActorArchive(void);
 extern int *ArchiveAllocStreamFile(int numEntries, int allocMode);
 extern int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9);
 
@@ -147,8 +146,9 @@ void BattleLoadStageActorArchive(s32 stage) {
 }
 
 extern s16 g_BattleActorAnimationIndex;
-extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 arg1, s32 arg2);
+extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 volume, s32 frames);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern u32 BattleLoadArchiveChunks(void *pBuffer);
 extern s32 SpriteAnimPackageTestFlag8000(void *pFrames);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, void *pAnimPackageFile, SVEC2 tex, SVEC2 clut,
@@ -379,12 +379,12 @@ typedef struct {
 extern BattleArchiveEntry g_BattleSoundEffectArchiveEntries[];
 extern void ArchiveStartStreamQueue(void *pRequest, s32 arg1, s32 arg2);
 extern void SoundAddSedsEntry(void *pEntry);
-extern void *SoundLoadWdsFile(void *pBuffer, s32 arg1);
+extern void *SoundLoadWdsFile(void *pBuffer, s32 pUnk);
 extern void SoundFreeWdsEntry(void *pWds);
 extern void SoundRemoveSedsEntry(void *pBuffer);
 extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
-extern s32 SoundGetActiveElementMask(s32 arg0);
-extern s16 SoundGetPendingSpuCommandType(s32 arg0);
+extern s32 SoundGetActiveElementMask(s32 id);
+extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
     BattleArchiveRequest request;
@@ -440,7 +440,7 @@ extern void WorkListsFreeAllEntries(void);
 extern void *g_BattleSoundBankMain;
 extern void *g_BattleSceneResources;
 extern u8 g_IsBattle;
-extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode);
+extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);
 extern void *D_800D39C8;
 
 void BattleRunExitSequence(s32 mode) {

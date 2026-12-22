@@ -180,6 +180,8 @@ s32 BattleActorSlotHasFlag80(u8 actorIndex) {
 // byte grid pArgs (0x100 bytes of 8-byte rows) as their second argument.
 extern u8 g_BattleCommandArgs[];
 
+// The definitions (misc4-9) take the script position as BattleCommand ** or BattleSlotArgs **, types
+// local to those units; the opcode table here holds them all as u8 **.
 extern void BattleByteRegAddClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegAddImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegAnd(u8 **ppCommand, u8 slot);

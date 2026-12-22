@@ -125,7 +125,7 @@ extern u8 *g_GfxCurWorkBuffer;
 extern u8 *g_GfxCurWorkBufferEnd;
 extern u_long *g_GfxCurOT;
 
-extern BattleShakeTask *BattleGetShakeTask();
+extern BattleShakeTask *BattleGetShakeTask(void);
 extern void BattleStepShakeTask(BattleShakeTask *pTask);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern BattleColorTintFadeTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,

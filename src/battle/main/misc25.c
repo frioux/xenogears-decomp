@@ -31,9 +31,10 @@ extern u8 g_BattleActorCommandIds[];
 extern void *g_BattleStageData;
 
 extern u_int HeapFree(void* pMem);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern BattleBlock *BattleAllocBlock(u8 *pPool);
 extern s32 BattleFreeBlock(s32, u8 *);
-extern s32 BattleFindGroundTriangle(s32 arg0, s32 arg1, s32 arg2);
+extern s32 BattleFindGroundTriangle(s32 pPoint, s32 startIndex, s32 depth);
 extern void SoundRemoveSedsEntry(s32);
 extern BattleActor *g_BattleActors[];
 extern void BattleStartOrQueueActorAction(void *, void *, void *, void *);

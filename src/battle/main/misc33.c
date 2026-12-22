@@ -99,8 +99,8 @@ typedef struct {
 extern BattleActorSprite *g_BattleActorList[];
 extern u8 *g_BattleSpriteArchive;
 extern s16 g_BattleActorSlotMask;
-extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 arg2);
-extern void BattleUpdateStateStep();
+extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
+extern void BattleUpdateStateStep(); // called without a prototype
 extern s32 D_800C3E20;
 extern u8 g_BattleHexDigitTable[];
 extern u32 g_BattleDecimalDivisors[];
@@ -108,11 +108,12 @@ extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 
 extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleLoadArchiveChunks(s32);
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
-extern void SpriteSetDirection(BattleActorSprite *p, s16 arg1);
+extern void SpriteSetDirection(BattleActorSprite *p, s16 direction);
 extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
-extern void SpritePlayAnimation(BattleActorSprite *p, s32 arg1);
+extern void SpritePlayAnimation(BattleActorSprite *p, s32 animId);
 
 // One 0x18-byte part of a battle sprite: the record ResourceHelperGetSpriteList
 // converts a menu dirent into, with its width/height at 0x6/0x7.
@@ -164,9 +165,8 @@ typedef struct {
 extern BattleNumberEcho *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pWorkCallback, void *pOnFreeCallback);
 extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, BattleSpritePart *pOut, s16 x, s16 y);
-extern void BattleSpawnNumberPopup(BattleActorSprite *p, s32 arg1, s32 arg2);
+extern void BattleSpawnNumberPopup(BattleActorSprite *p, s32 value, s32 kind);
 extern void BattleRemoveSedsEntries(s32);
-extern void BattleUnloadActorArchive();
 extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);

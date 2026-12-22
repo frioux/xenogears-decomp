@@ -116,7 +116,7 @@ extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a re
 extern u8 g_BattleSlotMps[];
 extern u8 g_BattleSlotMaxHps[];
 extern u8 g_BattleSlotBlockFlags[];
-extern u8 BattleRunComboMenu(u8 arg0);
+extern u8 BattleRunComboMenu(u8 actorSlot);
 extern void BattleNoOpCallback(); // called without a prototype
 extern u8 g_BattleCommandCellRow;
 extern u8 g_BattleCommandCellColumn;
@@ -333,7 +333,7 @@ u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row) {
     return result;
 }
 
-extern u8 BattleTrySpendSlotMp(u8 arg0, u8 arg1, u8 arg2);
+extern u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row);
 
 u8 BattleRunAbilityMenu(u8 actorSlot) {
     u8 i;

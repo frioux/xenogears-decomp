@@ -19,9 +19,9 @@
 extern void SoundFreeWdsEntry(SoundWDSEntry *pWds);
 extern void SoundRemoveSedsEntry(void *pSoundFile);
 extern SoundWDSEntry *g_BattleWdsEntry;
-extern SoundWDSEntry *SoundLoadWdsFile(SoundWDSEntry *pWdsFile, s32 arg1);
+extern SoundWDSEntry *SoundLoadWdsFile(SoundWDSEntry *pWdsFile, s32 pUnk);
 extern void SoundAddSedsEntry(SoundFile *pSoundFile);
-extern s16 SoundGetPendingSpuCommandType(s32 arg0);
+extern s16 SoundGetPendingSpuCommandType(s32 flags);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, SpriteAnimPackageFileHeader *pAnimPackageFile,
                                    SVEC2 tex, SVEC2 clut, u32 field_0x3C_1);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
@@ -324,7 +324,8 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
 extern void func_800223B0(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
-extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 arg1, void *pValue);
+// Some declarations here name an object by this unit's own view type, where the definition has another.
+extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 mode, void *pValue);
 extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
 extern void func_80023538(SpriteData *pSpriteData, u8 *pScript);
 extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
@@ -336,7 +337,7 @@ extern void GfxQueueSpriteTileData(void *pData);
 extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
 extern void BattleModelScaleVertices(void *pFrame, s32 shift);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
-extern void BattleQueueActorCommandPreservingSelection(u16 arg0, u16 arg1, void *arg2);
+extern void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, void *command);
 extern void *AnimScriptResolveVariablePointer(SpriteData *pSpriteData, u8 *pIndex);
 extern void AnimScriptStackPushU24(SpriteData *pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData *pSpriteData);

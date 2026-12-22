@@ -15,9 +15,8 @@ extern void WorkListSetTaskCallback();
 extern void func_8001E148(SpriteData* pSpriteData);
 extern void AnimScriptTick(void* pSprite);
 extern s32 SpriteScaleValue(void* pSprite, s32 value);
-extern void BattleEmitTrailSegments();
-extern void BattleReadTrailPoints();
-extern void BattleUpdateTrailTask();
+extern void BattleEmitTrailSegments(); // called without a prototype
+extern void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut);
 extern u8 g_BattleTrailTransformIndices[];
 extern u8* g_BattleTrailArgs;
 extern s16 g_BattleTrailRadius[];
@@ -26,10 +25,6 @@ extern s16 g_BattleTrailOtDepth[];
 extern u8* g_GfxCurWorkBuffer;
 extern u8* g_GfxCurWorkBufferEnd;
 extern u_long* g_GfxCurOT;
-extern void BattleUpdateSpritePolarMotionTask();
-extern void BattleDrawActorLinePrim();
-extern void BattleDrawLinkedActorLinePrim();
-extern void BattleUpdateDistanceWaitTask();
 extern u8* TimerWorkListAllocateTask();
 
 typedef struct {
@@ -145,9 +140,9 @@ extern u16 g_BattleActorSlotMask;
 extern s32 g_AnimScriptExtraTicks;
 extern void* g_BattleDebugSprite;
 
-extern void BattleCopyTexturePagesToActorSlotAreas();
 extern void SoundSetAudioManagerVolumeWithFade(s32* pAudioManager, s32 volume, s32 frames);
 extern void SpriteSetAnimFile(void* pSpriteData, void* pAnimFile);
+// The script opcode handlers below are called with one argument list, whatever each one's definition takes.
 extern void BattleActorUpdateFallMotion(SpriteData* pSpriteData);
 extern void SoundPlaySoundEffectOnFreePair(u32 sound);
 extern void func_801FC898();
@@ -200,8 +195,14 @@ typedef struct {
     /* 0x30 */ s32 animId;
 } BattleSpriteFollowTask; // Size: 0x34
 
+extern void BattleUpdateTrailTask(WorkListEntry* pWork);
+extern void BattleUpdateSpritePolarMotionTask(WorkListEntry* pWork);
+extern void BattleDrawActorLinePrim(WorkListEntry* pWork);
+extern void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork);
+extern void BattleUpdateDistanceWaitTask(WorkListEntry* pWork);
+extern void BattleUpdateSpriteFollowTask(BattleSpriteFollowTask* pTask);
+
 extern BattleSpriteFollowTask* BattleCreateSpriteFollowTask(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleUpdateSpriteFollowTask();
 extern void BattleSetLinkedSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleStartSpritePolarMotionTask(SpriteData* pSpriteData);
 extern void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs);
