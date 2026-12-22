@@ -571,10 +571,9 @@ s32 MenuFindFirstValidSlot(s32 a0) {
     g_Menu->cardSlotState = MENU_CARD_SLOT_STATE_READY;
     return result;
 }
-// PARKED 97.47%, 736 bytes / 184 insns = retail's size. The mirror of func_801CA1D4 with the
-// same residual: case 1's {i + 3 value, menuUnk2 pointer} register swap. Ruled out: no or
-// separate pointer locals, dropping the redundant i + 1 guards, a pointer local in case 0 or
-// case 2.
+// PARKED 97.80%, 736 bytes = retail's size. Same residual as func_801CA1D4: 10 lines, one 'j
+// end; sw selectedSlot' pair lands in the case 2 tail instead of after case 1's second loop.
+// Case 1 indexes the table and g_Menu->menuUnk2 inline (no j / pMenu locals).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 #else
@@ -599,8 +598,7 @@ void func_801C9EF4(s32 a0, s32 a1) {
         if (i < 0x1E) {
             if (i + 1 < 0x1E) {
                 for (; i + 1 < 0x1E; i++) {
-                    j = D_801E9820[i];
-                    if (g_Menu->menuUnk2->slotRecordIndexes[j] != 0xFF) {
+                    if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] != 0xFF) {
                         g_Menu->menuUnk2->selectedSlot = i + 1;
                         break;
                     }
@@ -612,8 +610,7 @@ void func_801C9EF4(s32 a0, s32 a1) {
         i = a1;
         while (i + 3 < 0x1E) {
             pMenu = g_Menu->menuUnk2;
-            j = D_801E9828[i];
-            if (pMenu->slotRecordIndexes[j] == 0xFF || pMenu->slotHasGameSave[j] == 0) {
+            if (pMenu->slotRecordIndexes[D_801E9828[i]] == 0xFF || pMenu->slotHasGameSave[D_801E9828[i]] == 0) {
                 i += 3;
                 continue;
             }
@@ -627,13 +624,11 @@ void func_801C9EF4(s32 a0, s32 a1) {
         if (i < 0x1E) {
             if (i + 1 < 0x1E) {
                 while (i + 1 < 0x1E) {
-                    pMenu = g_Menu->menuUnk2;
-                    j = D_801E9820[i];
-                    if (pMenu->slotRecordIndexes[j] == 0xFF || pMenu->slotHasGameSave[j] == 0) {
+                    if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] == 0xFF || g_Menu->menuUnk2->slotHasGameSave[D_801E9820[i]] == 0) {
                         i++;
                         continue;
                     }
-                    pMenu->selectedSlot = i + 1;
+                    g_Menu->menuUnk2->selectedSlot = i + 1;
                     break;
                 }
             }
@@ -671,12 +666,10 @@ void func_801C9EF4(s32 a0, s32 a1) {
 
 
 
-// PARKED 96.84%, 684 bytes / 171 insns = retail's size. Residual: in case 1 the {i - 3 value,
-// menuUnk2 pointer} registers are swapped (retail value a0, pointer a2 then a1; ours value a2,
-// pointer a0), and case 0 phase 2's hit block is placed after case 2 instead of before it.
-// Ruled out: separate or no pointer locals, for / while / if-else loop shapes, an explicit k =
-// i - 3, a pointer local in case 0 or case 2 (those cross-jump and lose 2 insns); permuter 5
-// min found nothing legitimate.
+// PARKED 97.63%, 684 bytes = retail's size. Residual: 10 lines, one 'j end; sw selectedSlot'
+// pair sits in the case 2 tail instead of after case 1's second loop (cross-jump picks the
+// other copy). Ruled out: case 2 shapes (break/return/negated guard), case 0 inner-loop
+// shapes, permuter 5 min flat.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 #else
@@ -711,13 +704,11 @@ void func_801CA1D4(s32 a0, s32 a1) {
     case 1:
         i = a1;
         while (i - 3 >= 0) {
-            pMenu = g_Menu->menuUnk2;
-            j = D_801E9810[i];
-            if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE || pMenu->slotHasGameSave[j] == 0) {
+            if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9810[i]] == MENU_SLOT_NONE || g_Menu->menuUnk2->slotHasGameSave[D_801E9810[i]] == 0) {
                 i -= 3;
                 continue;
             }
-            pMenu->selectedSlot = i - 3;
+            g_Menu->menuUnk2->selectedSlot = i - 3;
             break;
         }
         if (i - 3 >= 0) {
@@ -727,13 +718,11 @@ void func_801CA1D4(s32 a0, s32 a1) {
         i = pMenu->selectedSlot - 3;
         if (i >= 0) {
             while (i - 1 >= 0) {
-                pMenu = g_Menu->menuUnk2;
-                j = D_801E9818[i];
-                if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE || pMenu->slotHasGameSave[j] == 0) {
+                if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9818[i]] == MENU_SLOT_NONE || g_Menu->menuUnk2->slotHasGameSave[D_801E9818[i]] == 0) {
                     i--;
                     continue;
                 }
-                pMenu->selectedSlot = i - 1;
+                g_Menu->menuUnk2->selectedSlot = i - 1;
                 break;
             }
         }
