@@ -1010,59 +1010,32 @@ void MenuSetCellGridPanelState(u_char mode) {
     }
 }
 
-// 90.38%, 272 bytes vs retail 264 (68 vs 66 insns). The natural nested loops give retail's
-// registers, frame and row loop; the whole residual is that loop.c hoists &g_GameState + 1
-// (retail's $t0) out of the row loop as well as the inner one, which costs an extra saved register.
-// Lead: with 8 more insns in the row loop at loop time (measured with 8 dummy stores) the hoist is
-// refused and everything else is byte-exact, so the original has about 8 loop insns that vanish
-// later, or one more twice-hoisted constant ahead of it. Ruled out: 1500 combinations of
-// pointer/index spelling for the five accesses, index types, separate counters. A goto row loop
-// scores 98.76 but mirrors $s0/$s1 and the buffers.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
-#else
+// Turns the 31 names in g_GameState.strings back from u16 glyph codes into text, up to the
+// first zero code of each.
 void func_801CB184(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
-    u8* pText;
-    StringEntry* pStrings;
+    u8* pSrc;
+    u8* pDest;
     s32 i;
     s32 j;
 
-    pStrings = g_GameState.strings;
     for (i = 0; i < 0x1F; i++) {
-        pText = (u8*)&pStrings[i];
+        pSrc = (u8*)&g_GameState.strings[i];
         for (j = 0; j < 0x14; j += 2) {
-            inBuf[j] = pText[j];
-            inBuf[j + 1] = ((u8*)&g_GameState)[i * 0x14 + j + 1];
-            if (pText[j] == 0 && ((u8*)&g_GameState)[i * 0x14 + j + 1] == 0) {
+            inBuf[j] = pSrc[j];
+            inBuf[j + 1] = ((u8*)&g_GameState.strings[i])[j + 1];
+            if (pSrc[j] == 0 && ((u8*)&g_GameState.strings[i])[j + 1] == 0) {
                 break;
             }
         }
         SystemDecodeGlyphCodesN((u16*)inBuf, outBuf, j / 2);
+        pDest = (u8*)&g_GameState.strings[i];
         for (j = 0; j < 0x14; j++) {
-            ((u8*)&pStrings[i])[j] = outBuf[j];
+            pDest[j] = outBuf[j];
         }
     }
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void MenuApplySaveSlot(u32* pSrc) {
     int i;
