@@ -561,192 +561,11 @@ typedef struct {
 extern s16 func_801E1258(Temp8* pTexture, s32 frameStep);
 extern void func_801E22F8(Temp9* pEntry, SVECTOR* pVector, MATRIX* pLightMatrix, u_long* pOt, s32 packetIndex, s32 scale, s16 ground);
 
-// PARK, round 284: objdiff 98.91% at retail's EXACT 3376 bytes. The OT tail below is
-// SOLVED; what is left is two swapped saved-register pairs.
-//  - the 4 missing instructions were TWO independent things. (1) both OT link pokes
-//    mask BOTH sides of the OR: retail's `and v1,v1,t0` (0xFF000000) on the packet tag
-//    is mirrored by `and v0,v0,t0` on the OT slot, so the slot poke is
-//    `pOt[otz] = (pOt[otz] & 0xFF000000) | ((u32)pPoly & 0xFFFFFF);` and not a bare OR
-//    (round 282's `| `-only form was 8 bytes short by itself, 97.13). (2) retail's
-//    `otz` IS memory-homed in depthBuf[0]'s slot: `depthBuf[0] = otz;` as a separate
-//    statement AFTER the two pokes, then the clamp on `depthBuf[0]` and the `0x6B -
-//    depthBuf[0] / 8` through the array. That store sits before the `slti`, and the
-//    pointer store inside the poke invalidates memory CSE, so gcc reloads it - which
-//    is exactly retail's 3-insn `bgez/addiu 7/sra 3` division. Together: 3360 -> 3376.
-//  - `ColorSlot.age` is **s16**, not u16: retail reads it with `lh` in the 2D path's
-//    `(slot + age) & 7` and with `lhu` only for its own `age++`. s16 also lets the
-//    `(s16)` casts on the age compares go away at no cost.
-//  - still open: the saved-register map. s0=localT, s3=numChildren, s4=i,
-//    s7=pScratch(0x1F800000), fp=pMesh are retail's, but retail has s1=pViewMatrix and
-//    s2=pSkeleton where this body has s1=pSkeleton, s2=pViewMatrix, and retail has
-//    s5=pModel, s6=pViewScratch(0x1F800020) where this body has s5=pViewScratch,
-//    s6=pModel. Both pairs are ADJACENT in gcc's allocation order, i.e. their
-//    n_refs/live_length priorities are within noise of each other and the two
-//    parameter pseudos rank just below their local counterpart here. Every remaining
-//    row (93 of 846) is one of those four register names, the delay-slot placement it
-//    implies, and 2 `addu v0,v0,s2` / `addu v0,s2,v0` operand orders in the 2D colour
-//    path. Measured dead in this round: `pScratch[1].t[0..2]` for the three
-//    pViewScratch t[] writes (identical code), `numChildren = pRoot->numChildren` plus
-//    a reordered pRoot assignment (98.09/3380), `&pRoot->localTransform` for the first
-//    CompMatrix (pRoot and pSkeleton coalesce, no change).
-// Superseded round-283 header, kept for its history:
-// PARK, round 283: objdiff 98.79%, 3360 bytes. Round 282's 97.71 was an ENTRY-BLOCK
-// REGISTER-MAP artefact, not a missing instruction: retail's pSkeleton value dies at
-// the joint loop's head (its $s2 becomes the cursor) and every later use reads the
-// SPILLED copy at 0x78(sp), so the source carries TWO locals for the same field -
-// `pRoot = pModel->pSkeleton;` for the list/colour phases and `pSkeleton` for phase 1
-// and the loop head - and the separate `pMeshLoaded` copy is not needed (one `pMesh`
-// local). Measured on its own: the split alone 98.42/3360, the mesh-copy drop alone
-// 97.59/3372, both 98.79/3360. The entry block's reload of pSkeleton disappears and
-// the prologue's saved-register SET becomes retail's ten.
-// WHAT IS LEFT, all measured from this body:
-//  - TWO saved registers are swapped: s0=localT, s3=numChildren, s5=pModel,
-//    s6=viewScratch(0x1F800020), s7=pScratch(0x1F800000) and fp=pMesh are retail's,
-//    but pSkeleton takes s1 where retail has pViewMatrix there and pViewMatrix takes
-//    s2 (retail's pSkeleton). gcc ranks pSkeleton's 4 refs above pViewMatrix's 2, so
-//    it gets the lower number; the visible rows are the prologue's two swapped
-//    save/restore pairs. Measured dead: `pJoint = pRoot + 1` (98.67/3364, takes the
-//    loop head off pSkeleton), `numChildren = pModel->pSkeleton->numChildren`
-//    (neutral), a live copy `pView = pViewMatrix` for the MulMatrix0 (98.02).
-//  - (OT tail, since solved by round 284 - see the header.) Measured dead: `depthBuf[0]
-//    >>= shift` write-back 97.46/3396, one-statement `otz = depthBuf[0] >> shift`
-//    98.18, ternary clamp and `> 0x2D8` clamp both neutral.
-//  - `addiu v0,i,0x84` at the joint loop head where retail keeps the coalesced cursor
-//    (`addiu s2,s2,0x7C` then `addiu s1,s2,8`); now that pSkeleton dies there,
-//    `pJoint = pSkeleton; pJoint++;` was re-measured and is worse (98.69).
-//  - (the 0x5C/0x5E `lh`/`lhu` pair was `ColorSlot.age` being s16 - fixed in round 284.)
-// PERMUTER: a fourth round from THIS body found nothing (base=1336, best=1336).
-// Superseded round-282 header, kept for its history:
-// PARK, round 282: objdiff 97.71%, 3376 bytes - retail's EXACT size, so every
-// remaining row is a register name or a statement order, not a missing instruction.
-// 31 diff blocks, and most of them are the same thing: the two builds assigned the
-// nine saved registers differently (retail s1=pViewMatrix, s2=pSkeleton,
-// s3=numChildren, s6=viewScratch, s8=pMesh; this body s1=pMeshLoaded,
-// s2=pViewMatrix, s6=numChildren, s8=viewScratch). That map is the wall: objdiff
-// charges a row for every one of those renames.
-// CLOSED IN ROUND 282, each measured on its own from the round-281 body (96.88):
-//  - both OT link pokes OR into the entry instead of masking it off first:
-//    `pOt[otz] = pOt[otz] | ((u32)pPoly & 0xFFFFFF);` 96.88 -> 97.13, -8 bytes.
-//  - the 3D colour path takes the joint index through a local first
-//    (`otz = pEntry->jointIndex; ... &pSkeleton[otz].globalTransform`): 97.08 AT
-//    RETAIL'S 3376 BYTES, and it stays exact from here on.
-//  - the OT shift is two statements (`otz = depthBuf[0]; otz >>= shift;`), not one
-//    expression: 97.18.
-//  - the joint loop's mesh pointer comes from a SECOND copy of `pModel->pMesh` that
-//    is loaded in the entry block (`pMeshLoaded`), assigned to `pMesh` just before
-//    the loop: 97.44. Removing the assignment and using pMeshLoaded directly is
-//    3372 bytes / 97.59 - the copy is load-bearing.
-//  - the model-list latch is `pListEntry++, i++` (pointer first): 97.64. This is the
-//    block whose `nop` delay slot was the last extra instruction.
-//  - the 2D quad index goes through its own s32 temp (`quadIndex`, then
-//    `quadSlot = quadIndex;`): 97.71.
-//  - `LIBGEAR_QUARTER_TURN` names the `+ 0x400` rsin/rcos offset, held in a local
-//    assigned in the entry block (a literal folds back per block); measured neutral.
-// THE PERMUTER IS DONE WITH THIS BODY: three rounds from 96.88 (score 3215 -> 2378)
-// found the `|=` poke, the jointIndex local, the quadSlot split and the 0x400 hoist,
-// and the last round produced only a bogus `numChildren = (pModel->doUpdate == 0)`.
-// CLOSED IN ROUND 281, kept for the record:
-//  - the 2D/3D quad index wants a NARROW local, not `s32 slot`: `u16 quadSlot` (the
-//    `s32` version left it in a callee-saved register). 94.35 -> 94.96%.
-//  - the declaration order of the scratch pointers sets the spilled-slot order:
-//    declaring `pScratch/pViewScratch/pLightScratch` AFTER `modelScale` moves
-//    pSkeleton's home to 0x78, retail's, instead of 0x80.
-//  - retail reads `pModel->pSkeleton` DIRECTLY (a fresh `lw 0x4(s5)`) at two phase-1
-//    sites - `&pModel->pSkeleton[1].globalTransform` and the
-//    `pModel->pSkeleton->translation.y` of the depth clamp - while the joint-loop and
-//    phase-3/5 uses go through the local. Writing the local at those two sites is
-//    what kept it alive across the whole of phase 1. 95.49 -> 96.46% together with
-//    the t[] order below.
-//  - `pViewScratch->t[]`'s source order is t[0], t[1], t[2] (trans.vx, ground,
-//    trans.vz); the "obvious" t[0], t[2], t[1] order is 95.81.
-//  - the 3D colour path holds TWO bank pointers (retail `addiu a0,v1,0x1c` and
-//    `addiu v1,v1,0x3c` off one `8*(1-slot)` scale): `pBankA = &pEntry->screenA[8*(1-slot)]`
-//    and `pBankB = &pEntry->screenB[8*(1-slot)]`, not six indexed reads off one base.
-//    94.96 -> 95.47%.
-//  - `pMesh = pModel->pMesh;` assigned just before the joint loop (not in the entry
-//    block) frees a register there: 96.68 -> 96.88%. Moving `numChildren` the same
-//    way is 96.12 (worse) and swapping scale/numChildren is 96.46.
-//  - joint/section loops: `for (...; i++, p++)` - the increments in the for-clause,
-//    not `p++` at the end of the body - is retail's latch order.
-//  - the light-colour else-arm is m[0][1]=0; m[1][1]=scale; m[2][1]=0 in that order
-//    (retail stores m[2][1] into the branch delay slot). 96.49 -> 96.68%.
-// CLOSED IN ROUND 280, kept for the record:
-//  - the corner depth read-back is `gte_stszotz(&depthBuf[0/1])`, NOT a `gte_stsz3_val`
-//    plus a shift: gte_stszotz already carries mfc2 $19 / nop / sra $12,$12,2 / sw
-//    through the address operand, which is retail's exact four-instruction shape and
-//    why retail materialises sp+0x48 and sp+0x4C once each. 87.94 -> 90.05%, and the
-//    six missing instructions (four `mfc2` nops plus two) come from it. The round-265
-//    note's "a second, nop-bearing SZ3 macro is needed" is WRONG - no header change.
-//  - the OT index is its own register value, not a `depthBuf[0] >>=` write-back:
-//    `otz = depthBuf[0] >> g_GfxOTDepthShift;` and then `pOt[otz]` twice. That keeps
-//    &pOt[otz] in one register across both pokes (retail's a1) instead of re-forming
-//    the address from a memory reload. 90.05 -> 91.57%.
-//  - `pPoly = &pModel->polys[packetIndex];` is assigned AFTER the first
-//    `gte_ldv0/gte_rtps`, immediately before the first `gte_stsxy2`: retail computes
-//    the packet pointer in the RTPS shadow (its `lw t2,0xF8(sp)` sits right after
-//    RTPS) and a hoisted assignment costs a 12-row block. 91.57 -> 93.30%.
-//  - the 3D path's `pSection` was a `Temp9Section*`, so `pSection + 4` scaled by 0x10:
-//    retail's `lhu 0x4(a0)` is `screenA[8 * (1 - quadSlot) + 2]`. Write the six reads
-//    through the u16 arrays. 93.30 -> 94.07%.
-//  - the root-joint CompMatrix is IN PLACE: retail materialises 0x1F800020 in BOTH a1
-//    and a2 (two independent lui/ori pairs, at 0x1034 and in 0x1068's delay slot), so
-//    the call is `CompMatrix(pLightMatrix, pViewScratch, pViewScratch)`, not
-//    `...&pSkeleton->globalTransform, pViewScratch`. 94.07 -> 94.30%.
-//  - ONE loop variable serves all three loops (retail resets `$s4` with
-//    `addu s4,zero,zero` at each head and increments `s4` at the joint loop's latch);
-//    dropping the separate `jointIndex` local is 94.30 -> 94.35, and its only other
-//    effect is to move the permutation around.
-// STILL OPEN (all ALLOCATOR calls: the saved set and the 0xE0 frame match retail
-// exactly, so none of them is over-allocation):
-//  - the saved-register map above.
-//  - pSkeleton has no callee-saved home in the entry block: this body reloads
-//    `lw t2,0x78(sp)` right after storing it, where retail keeps it in $s2 up to
-//    0x1478 (its pJoint cursor then takes s2 over) and only reloads in phase 3/5.
-//    Measured dead: moving numChildren out of the entry block (96.12), swapping
-//    scale/numChildren (96.46), using the local at the two phase-1 sites where retail
-//    loads `0x4(s5)` fresh (96.68), every declaration order of the pointer locals.
-//  - the OT tail keeps `otz` in a register where retail spills it to 0x48(sp) (the
-//    depthBuf[0] slot) and reloads it for the /8, which also gives retail's 3-insn
-//    `bgez / addiu 7 / sra 3` division against 4 here. `depthBuf[0] >>= shift` and
-//    every other write-back spelling is much worse (3416 bytes, 95.99), so the
-//    register form below is the best measured.
-//  - `(pEntry->slot + pEntry->age) & 7` reads both fields with `lh` in retail and
-//    `lhu` here (2 rows; behaviour is identical after the mask). `s16 age` on the
-//    ColorSlot field changes nothing.
-//  - the 2D colour path's two `screenA[2*slot + 1]` / `screenB[2*slot + 1]` reads:
-//    retail `addu v0,v0,s2`, this body `addu v0,s2,v0` (2 rows).
-
-
-// PARKED at 99.23% / 3376 bytes / 832 insns = retail's exact size, 78 differing lines,
-// all inside the phase-1b OT-link block. Re-measured this round from the un-parked body
-// (the note below said 87.92 when it was written).
-// - WHAT CLOSED IT (one edit, 176 -> 78 differing lines, 98.91 -> 99.23): the four
-//   corner RTPS projections plus `otz = depthBuf[0] / otz >>= g_GfxOTDepthShift;` are
-//   wrapped in one `do { } while (0);`. That block boundary alone removed the whole
-//   callee-saved rotation (retail pModel $s5 / pViewMatrix $s1 / pViewScratch $s6 /
-//   pMesh $s2 against our mirror before it). Found by the permuter (best 645 vs 915),
-//   then ported by hand: no instruction, byte or semantic change.
-// - THE RESIDUAL, one named construct: the OT-link block's temporaries. Retail holds
-//   otz in $a0, &pOt[otz] in $a1, the 0x00FFFFFF mask in $a2 and 0xFF000000 in $t0 and
-//   stores `depthBuf[0] = otz` (`sw a0,72(sp)`) BEFORE the `slti a0,a0,729` clamp test;
-//   our body holds otz in $t0, &pOt[otz] in $a0, the mask in $a1/$a3 and puts the
-//   `sw t0,72(sp)` in the clamp branch's delay slot. Same instruction set, different
-//   register roles plus that one displaced store.
-// - Measured on that residual, all 832 insns / 3376 bytes unless noted: closing the
-//   do-while AFTER the clamp and the depthShade store (172 lines, 98.92), a SECOND
-//   do-while around just the two OT tag stores (172 lines, 98.92). Retail's `addu
-//   a3,a3,s5` (index-first) against our `addu a2,s5,a2` is part of the same residual.
-// - Allocator arithmetic (cc1 -da/-dl/-dg, 2.6.0 -O2 -G8): the contested near-miss was
-//   pModel 42 refs / 647 insns (5*42/647 = 0.3246) against the phase-5 pQuadB 10 / 92
-//   (3*10/92 = 0.3261), a 0.5% margin decided by a third allocno ($s5 was held by a
-//   10-ref/92-insn pseudo when pModel was processed). The barrier above is what moved it.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DCEC8);
-#else
+// Draws one model: ground shadow, joints, hanging strips (func_801E22F8), animated textures and
+// the weapon-trail colour entries. The first pSkeleton doubles as the joint cursor.
 void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32 renderMode, s32 frameStep, u_long* pOt, s32 packetIndex) {
     ModelJoint* pSkeleton;
     ModelMesh* pMesh;
-    ModelJoint* pJoint;
     Temp9* pListEntry;
     Temp8* pTexture;
     ColorSlot* pEntry;
@@ -760,17 +579,14 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
     VECTOR vec;
     s32 quadIndex;
     VECTOR trans;
-    s32 depthBuf[2]; // [0] shallowest corner depth, [1] the corner just projected
-    VECTOR proj;
-    SVECTOR swingVec;
+    s32 otz; // shallowest corner depth
+    s32 cornerOtz;
     ModelJoint* pRoot;
-    s32 quarterTurn;
     u16 modelScale;
     MATRIX* pScratch = (MATRIX*)PSX_SCRATCH;
     MATRIX* pViewScratch = &pScratch[1];
     MATRIX* pLightScratch = &pScratch[2];
     s32 depth;
-    s32 otz;
     u16 quadSlot; // the quad bank the 2D/3D paths pick from the entry's slot
     u_int numChildren;
     s32 i;
@@ -782,7 +598,6 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
 
     pSkeleton = pModel->pSkeleton;
     pMesh = pModel->pMesh;
-    quarterTurn = LIBGEAR_QUARTER_TURN;
     modelScale = pModel->scale;
     numChildren = pSkeleton->numChildren;
     pRoot = pModel->pSkeleton;
@@ -848,16 +663,15 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
         gte_rtps();
         pPoly = &pModel->polys[packetIndex];
         gte_stsxy2((u_long*)&pPoly->x0);
-        gte_stszotz(&depthBuf[0]);
+        gte_stszotz(&otz);
 
-        do {
         svec.vx = -pModel->width;
         gte_ldv0(&svec);
         gte_rtps();
         gte_stsxy2((u_long*)&pPoly->x1);
-        gte_stszotz(&depthBuf[1]);
-        if (depthBuf[1] < depthBuf[0]) {
-            depthBuf[0] = depthBuf[1];
+        gte_stszotz(&cornerOtz);
+        if (cornerOtz < otz) {
+            otz = cornerOtz;
         }
 
         svec.vx = pModel->width;
@@ -865,43 +679,38 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
         gte_ldv0(&svec);
         gte_rtps();
         gte_stsxy2((u_long*)&pPoly->x2);
-        gte_stszotz(&depthBuf[1]);
-        if (depthBuf[1] < depthBuf[0]) {
-            depthBuf[0] = depthBuf[1];
+        gte_stszotz(&cornerOtz);
+        if (cornerOtz < otz) {
+            otz = cornerOtz;
         }
 
         svec.vx = -pModel->width;
         gte_ldv0(&svec);
         gte_rtps();
         gte_stsxy2((u_long*)&pPoly->x3);
-        gte_stszotz(&depthBuf[1]);
-        if (depthBuf[1] < depthBuf[0]) {
-            depthBuf[0] = depthBuf[1];
+        gte_stszotz(&cornerOtz);
+        if (cornerOtz < otz) {
+            otz = cornerOtz;
         }
 
-        otz = depthBuf[0];
         otz >>= g_GfxOTDepthShift;
-        } while (0);
-        pModel->polys[packetIndex].tag = (pModel->polys[packetIndex].tag & 0xFF000000) | (pOt[otz] & 0xFFFFFF);
-        pOt[otz] = (pOt[otz] & 0xFF000000) | ((u32)pPoly & 0xFFFFFF);
-        depthBuf[0] = otz;
-        if (depthBuf[0] >= 0x2D9) {
-            depthBuf[0] = 0x2D8;
+        addPrim(&pOt[otz], &pModel->polys[packetIndex]);
+        if (otz >= 0x2D9) {
+            otz = 0x2D8;
         }
-        pModel->depthShade = 0x6B - depthBuf[0] / 8;
+        pModel->depthShade = 0x6B - otz / 8;
     }
 
     MulMatrix0(pViewMatrix, &pSkeleton->globalTransform, pViewScratch);
 
-    pMesh = pMesh;
-    pJoint = pSkeleton + 1;
-    for (i = 1; i < numChildren; i++, pJoint++) {
-        if (pJoint->jointIndex != LIBGEAR_JOINT_INDEX_NONE && pJoint->doRender != 0) {
-            MulMatrix0(pViewScratch, &pJoint->globalTransform, pScratch);
+    pSkeleton++;
+    for (i = 1; i < numChildren; i++, pSkeleton++) {
+        if (pSkeleton->jointIndex != LIBGEAR_JOINT_INDEX_NONE && pSkeleton->doRender != 0) {
+            MulMatrix0(pViewScratch, &pSkeleton->globalTransform, pScratch);
             SetLightMatrix(pScratch);
-            CompMatrix(pLightScratch, &pJoint->globalTransform, pScratch);
+            CompMatrix(pLightScratch, &pSkeleton->globalTransform, pScratch);
 
-            if (pJoint->scale.pad > 0) {
+            if (pSkeleton->scale.pad > 0) {
                 pScratch->m[0][0] = pModel->scale;
                 pScratch->m[0][2] = 0;
                 pScratch->m[1][0] = 0;
@@ -909,7 +718,7 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
                 pScratch->m[2][0] = 0;
                 pScratch->m[2][2] = pModel->scale;
 
-                if (pJoint->scale.pad == 1) {
+                if (pSkeleton->scale.pad == 1) {
                     pScratch->m[0][1] = pLightScratch->m[0][1];
                     pScratch->m[1][1] = pLightScratch->m[1][1];
                     pScratch->m[2][1] = pLightScratch->m[2][1];
@@ -924,8 +733,8 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
             SetTransMatrix(pScratch);
 
             ModelRenderPacket(
-                pMesh->pParts[pJoint->jointIndex],
-                ((void**)&pJoint->pModelPacketBuffer)[packetIndex],
+                pMesh->pParts[pSkeleton->jointIndex],
+                ((void**)&pSkeleton->pModelPacketBuffer)[packetIndex],
                 pOt,
                 renderMode
             );
@@ -934,12 +743,15 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
 
     pListEntry = pModel->pModelListEntries;
     for (i = 0; i < pModel->numModelListEntries; pListEntry++, i++) {
+        VECTOR proj;
+        SVECTOR swingVec;
+
         if (pListEntry->jointIndex < 0) {
             continue;
         }
 
-        swingVec.vx = -g_LibGearSwingScale * rsin(pRoot->rotation.vy + quarterTurn) / 0x1000;
-        swingVec.vz = g_LibGearSwingScale * rcos(pRoot->rotation.vy + quarterTurn) / 0x1000;
+        swingVec.vx = -g_LibGearSwingScale * rsin(pRoot->rotation.vy + LIBGEAR_QUARTER_TURN) / 0x1000;
+        swingVec.vz = g_LibGearSwingScale * rcos(pRoot->rotation.vy + LIBGEAR_QUARTER_TURN) / 0x1000;
         swingVec.vy = pModel->swingOffsetY;
 
         CompMatrix(&pRoot->localTransform, &pRoot[pListEntry->jointIndex].globalTransform, pScratch);
@@ -981,115 +793,108 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
 
     pEntry = (ColorSlot*)pModel->pColorEntries;
     for (i = 0; i < pModel->numColorEntries; i++) {
-        if (pEntry->jointIndex < 0) {
-            pEntry++;
-            continue;
+        if (pEntry->jointIndex >= 0) {
+            pEntry->slot = (pEntry->slot - 1) & 7;
+
+            if (pEntry->is3D == 0) {
+                CompMatrix(pLightScratch, &pRoot[pEntry->jointIndex].globalTransform, pScratch);
+                SetRotMatrix(pScratch);
+                SetTransMatrix(pScratch);
+
+                gte_ldv0(&pEntry->sourceA);
+                gte_rtps();
+                gte_stsxy2((u_long*)&((DVECTOR*)pEntry->screenA)[pEntry->slot]);
+
+                gte_ldv0(&pEntry->sourceB);
+                gte_rtps();
+                gte_stsxy2((u_long*)&((DVECTOR*)pEntry->screenB)[pEntry->slot]);
+
+                pEntry->age++;
+                if (pEntry->age == 0) {
+                    continue;
+                }
+
+                if (pEntry->numFrames < pEntry->age || pEntry->pVertex == NULL) {
+                    pEntry->age = 1;
+                    pEntry->pVertex = LibGearAllocVertex(pEntry->pVertexBuffer, pEntry->isSemiTrans);
+                    pEntry->pVertex->is3D = 0;
+                    pEntry->pVertex->age = 0;
+                    pEntry->pVertex->lifetime = pEntry->lifetime;
+                    pEntry->pVertex->red = pEntry->red;
+                    pEntry->pVertex->green = pEntry->green;
+                    pEntry->pVertex->blue = pEntry->blue;
+                    pEntry->pVertex->redDelta = pEntry->redDelta;
+                    pEntry->pVertex->greenDelta = pEntry->greenDelta;
+                    pEntry->pVertex->blueDelta = pEntry->blueDelta;
+
+                    quadIndex = (pEntry->slot + pEntry->age) & 7;
+                    pEntry->pVertex->x0 = ((DVECTOR*)pEntry->screenA)[quadIndex].vx;
+                    pEntry->pVertex->y0 = ((DVECTOR*)pEntry->screenA)[quadIndex].vy;
+                    pEntry->pVertex->x2 = ((DVECTOR*)pEntry->screenB)[quadIndex].vx;
+                    pEntry->pVertex->y2 = ((DVECTOR*)pEntry->screenB)[quadIndex].vy;
+                }
+
+                pEntry->pVertex->x1 = ((DVECTOR*)pEntry->screenA)[pEntry->slot].vx;
+                pEntry->pVertex->y1 = ((DVECTOR*)pEntry->screenA)[pEntry->slot].vy;
+                pEntry->pVertex->x3 = ((DVECTOR*)pEntry->screenB)[pEntry->slot].vx;
+                pEntry->pVertex->y3 = ((DVECTOR*)pEntry->screenB)[pEntry->slot].vy;
+            } else {
+                CompMatrix(&pRoot->localTransform, &pRoot[pEntry->jointIndex].globalTransform, pScratch);
+                SetRotMatrix(pScratch);
+                SetTransMatrix(pScratch);
+
+                quadSlot = pEntry->slot & 1;
+                pQuadA = (u8*)&pEntry->screenA[8 * quadSlot];
+                pQuadB = (u8*)&pEntry->screenB[8 * quadSlot];
+
+                gte_ldv0(&pEntry->sourceA);
+                gte_mvmva(1, 0, 0, 0, 0);
+                gte_stlvnl(pQuadA);
+
+                gte_ldv0(&pEntry->sourceB);
+                gte_mvmva(1, 0, 0, 0, 0);
+                gte_stlvnl(pQuadB);
+
+                pEntry->age++;
+                if (pEntry->age == 0) {
+                    continue;
+                }
+
+                if (pEntry->numFrames < pEntry->age || pEntry->pVertex == NULL) {
+                    pEntry->age = 1;
+                    pEntry->pVertex = LibGearAllocVertex(pEntry->pVertexBuffer, pEntry->isSemiTrans);
+                    pEntry->pVertex->is3D = 1;
+                    pEntry->pVertex->age = 0;
+                    pEntry->pVertex->lifetime = pEntry->lifetime;
+                    pEntry->pVertex->red = pEntry->red;
+                    pEntry->pVertex->green = pEntry->green;
+                    pEntry->pVertex->blue = pEntry->blue;
+                    pEntry->pVertex->redDelta = pEntry->redDelta;
+                    pEntry->pVertex->greenDelta = pEntry->greenDelta;
+                    pEntry->pVertex->blueDelta = pEntry->blueDelta;
+
+                    pBankA = &pEntry->screenA[8 * (1 - quadSlot)];
+                    pBankB = &pEntry->screenB[8 * (1 - quadSlot)];
+
+                    pEntry->pVertex->x0 = pBankA[0];
+                    pEntry->pVertex->y0 = pBankA[2];
+                    pEntry->pVertex->z0 = pBankA[4];
+                    pEntry->pVertex->x2 = pBankB[0];
+                    pEntry->pVertex->y2 = pBankB[2];
+                    pEntry->pVertex->z2 = pBankB[4];
+                }
+
+                pEntry->pVertex->x1 = *(u16*)(pQuadA + 0);
+                pEntry->pVertex->y1 = *(u16*)(pQuadA + 4);
+                pEntry->pVertex->z1 = *(u16*)(pQuadA + 8);
+                pEntry->pVertex->x3 = *(u16*)(pQuadB + 0);
+                pEntry->pVertex->y3 = *(u16*)(pQuadB + 4);
+                pEntry->pVertex->z3 = *(u16*)(pQuadB + 8);
+            }
         }
-
-        pEntry->slot = (pEntry->slot - 1) & 7;
-
-        if (pEntry->is3D == 0) {
-            CompMatrix(pLightScratch, &pRoot[pEntry->jointIndex].globalTransform, pScratch);
-            SetRotMatrix(pScratch);
-            SetTransMatrix(pScratch);
-
-            gte_ldv0(&pEntry->sourceA);
-            gte_rtps();
-            gte_stsxy2((u_long*)&pEntry->screenA[2 * pEntry->slot]);
-
-            gte_ldv0(&pEntry->sourceB);
-            gte_rtps();
-            gte_stsxy2((u_long*)&pEntry->screenB[2 * pEntry->slot]);
-
-            pEntry->age++;
-            if (pEntry->age == 0) {
-                continue;
-            }
-
-            if (pEntry->numFrames < pEntry->age || pEntry->pVertex == NULL) {
-                pEntry->age = 1;
-                pEntry->pVertex = LibGearAllocVertex(pEntry->pVertexBuffer, pEntry->isSemiTrans);
-                pEntry->pVertex->is3D = 0;
-                pEntry->pVertex->age = 0;
-                pEntry->pVertex->lifetime = pEntry->lifetime;
-                pEntry->pVertex->red = pEntry->red;
-                pEntry->pVertex->green = pEntry->green;
-                pEntry->pVertex->blue = pEntry->blue;
-                pEntry->pVertex->redDelta = pEntry->redDelta;
-                pEntry->pVertex->greenDelta = pEntry->greenDelta;
-                pEntry->pVertex->blueDelta = pEntry->blueDelta;
-
-                quadIndex = (pEntry->slot + pEntry->age) & 7;
-        quadSlot = quadIndex;
-                pEntry->pVertex->x0 = pEntry->screenA[2 * quadSlot];
-                pEntry->pVertex->y0 = pEntry->screenA[2 * quadSlot + 1];
-                pEntry->pVertex->x2 = pEntry->screenB[2 * quadSlot];
-                pEntry->pVertex->y2 = pEntry->screenB[2 * quadSlot + 1];
-            }
-
-            pEntry->pVertex->x1 = pEntry->screenA[2 * pEntry->slot];
-            pEntry->pVertex->y1 = pEntry->screenA[2 * pEntry->slot + 1];
-            pEntry->pVertex->x3 = pEntry->screenB[2 * pEntry->slot];
-            pEntry->pVertex->y3 = pEntry->screenB[2 * pEntry->slot + 1];
-        } else {
-            otz = pEntry->jointIndex;
-            CompMatrix(&pRoot->localTransform, &pRoot[otz].globalTransform, pScratch);
-            SetRotMatrix(pScratch);
-            SetTransMatrix(pScratch);
-
-            quadSlot = pEntry->slot & 1;
-            pQuadA = (u8*)pEntry + 0x1C + 0x10 * quadSlot;
-            pQuadB = (u8*)pEntry + 0x3C + 0x10 * quadSlot;
-
-            gte_ldv0(&pEntry->sourceA);
-            gte_mvmva(1, 0, 0, 0, 0);
-            gte_stlvnl(pQuadA);
-
-            gte_ldv0(&pEntry->sourceB);
-            gte_mvmva(1, 0, 0, 0, 0);
-            gte_stlvnl(pQuadB);
-
-            pEntry->age++;
-            if (pEntry->age == 0) {
-                continue;
-            }
-
-            if (pEntry->numFrames < pEntry->age || pEntry->pVertex == NULL) {
-                pEntry->age = 1;
-                pEntry->pVertex = LibGearAllocVertex(pEntry->pVertexBuffer, pEntry->isSemiTrans);
-                pEntry->pVertex->is3D = 1;
-                pEntry->pVertex->age = 0;
-                pEntry->pVertex->lifetime = pEntry->lifetime;
-                pEntry->pVertex->red = pEntry->red;
-                pEntry->pVertex->green = pEntry->green;
-                pEntry->pVertex->blue = pEntry->blue;
-                pEntry->pVertex->redDelta = pEntry->redDelta;
-                pEntry->pVertex->greenDelta = pEntry->greenDelta;
-                pEntry->pVertex->blueDelta = pEntry->blueDelta;
-
-                pBankA = &pEntry->screenA[8 * (1 - quadSlot)];
-                pBankB = &pEntry->screenB[8 * (1 - quadSlot)];
-
-                pEntry->pVertex->x0 = pBankA[0];
-                pEntry->pVertex->y0 = pBankA[2];
-                pEntry->pVertex->z0 = pBankA[4];
-                pEntry->pVertex->x2 = pBankB[0];
-                pEntry->pVertex->y2 = pBankB[2];
-                pEntry->pVertex->z2 = pBankB[4];
-            }
-
-            pEntry->pVertex->x1 = *(u16*)(pQuadA + 0);
-            pEntry->pVertex->y1 = *(u16*)(pQuadA + 4);
-            pEntry->pVertex->z1 = *(u16*)(pQuadA + 8);
-            pEntry->pVertex->x3 = *(u16*)(pQuadB + 0);
-            pEntry->pVertex->y3 = *(u16*)(pQuadB + 4);
-            pEntry->pVertex->z3 = *(u16*)(pQuadB + 8);
-        }
-
         pEntry++;
     }
 }
-#endif
 
 
 
