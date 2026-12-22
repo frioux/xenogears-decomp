@@ -47,26 +47,6 @@
 // The source word offset BattleUploadImageFrame wraps at: the end of the sub-image source.
 #define BATTLE_UPLOAD_SOURCE_WORD_LIMIT 199
 
-// Partial view of the per-frame battle work block (g_BattleDisplayState). The shared
-// include/battle/battle_work.h owns the type other units read; this view names
-// only the sub-image upload state this unit advances each frame.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x30];
-    /* 0x030 */ u32 sourceWordOffset; // word offset into each sub-image source, 4 words per upload
-    /* 0x034 */ u8 unk34[0x6C];
-    /* 0x0A0 */ u8 effectTimersActive; // BattleUpdateFrameScreenMode0 returns unless set
-    /* 0x0A1 */ u8 unkA1[0x8];
-    /* 0x0A9 */ u8 moveSteps; // position interpolation steps accumulated, 6 per frame
-    /* 0x0AA */ u8 frameCount; // incremented every update; the upload runs on odd values
-    /* 0x0AB */ u8 sizeSteps; // size increment steps accumulated, 1 per frame
-    /* 0x0AC */ u8 unkAC;
-    /* 0x0AD */ u8 gearPanelActive; // BattleDrawGearPanelWanderingCursor returns unless set
-    /* 0x0AE */ u8 unkAE[0x1C];
-    /* 0x0CA */ u8 slotTimersActive; // set to tick the 0x10 prim pool timers down
-    /* 0x0CB */ u8 unkCB[0x4];
-    /* 0x0CF */ u8 battleMenuOpen;
-} BattleUploadState; // Size: 0xD0 (lower bound: other units reach 0xFC)
-
 // Partial view of the battle work block (g_BattleGraphicsWork): the sub-image descriptors
 // LoadImage uploads and the scroll BattleUpdateFrameScreenMode1 animates.
 typedef struct {
@@ -118,7 +98,6 @@ extern void BattleUpdateFrameScreenMode1(u8 skipMenuPoll);
 extern void BattleUpdateFrameScreenMode0(u8 unused);
 extern int rand(void);
 extern BattleUploadWork *g_BattleGraphicsWork;
-extern BattleUploadState *g_BattleDisplayState;
 extern u8 g_BattlePauseActive;
 extern BattlePrimPoolSlot *g_BattlePrimPool;
 extern u8 g_BattleExitState;

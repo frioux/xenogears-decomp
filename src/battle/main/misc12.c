@@ -576,7 +576,6 @@ void BattleAdvanceSlotMenuStateGearCommand(u8 actorSlot) {
         break;
     }
 }
-extern BattleWork *g_BattleDisplayState;
 u32 BattleHandleGearAttackInput(u8 actorSlot) {
     u8 ok;
     u8 first;

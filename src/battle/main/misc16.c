@@ -69,7 +69,6 @@ extern BattleGraphicsWork *g_BattleGraphicsWork;
 #define BATTLE_GRAPHICS_BYTES ((u8 *)g_BattleGraphicsWork)
 extern s32 g_BattlePrimStartIndex[];
 
-extern BattleWork *g_BattleDisplayState;
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 extern BattleSlotRect *g_BattleSlotRects[];
 extern u16 g_SystemPalette1;
@@ -643,7 +642,7 @@ void BattleExpandSlotRects(void) {
             pRect->h += 0x20;
         }
         if (doneCount == 2) {
-            *((u8 *)g_BattleDisplayState + i + 0xBF) = 1;
+            g_BattleDisplayState->rectExpandDone[i] = 1;
         }
         x = pRect->x + (pRect->targetW >> 1) - (pRect->w >> 1);
         y = pRect->y + (pRect->targetH >> 1) - (pRect->h >> 1);

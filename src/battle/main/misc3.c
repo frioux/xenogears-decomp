@@ -74,7 +74,6 @@ extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleAllySpriteOverride;
 extern u8 *g_BattleSpriteArchive;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
-extern BattleWork *g_BattleDisplayState;
 extern s32 g_SystemSemiTransMode;
 extern u16 g_BattleSlotCountdownStarts[];
 extern u16 g_SystemPalette1;
@@ -555,9 +554,9 @@ void BattleInitTextSlotGraphics(void) {
     s32 i;
 
     BattleInitSlotGraphics(5, 8, 0x2A, 0x70, 0x12, 0, 0);
-    ((u8 *)g_BattleDisplayState)[0xB5] = 0;
+    g_BattleDisplayState->primFlags[5] = 0;
     BattleInitSlotGraphics(4, 0x20, 0xC8, 0xF4, 0x12, 0, 0);
-    ((u8 *)g_BattleDisplayState)[0xB4] = 0;
+    g_BattleDisplayState->primFlags[4] = 0;
     for (i = 0; i < 8; i += 2) {
         pBuf = BattleAllocTextBuffer(BATTLE_TEXT_SLOT_BUFFER_SIZE);
         g_BattleTextSlots[i].pBuf = pBuf;

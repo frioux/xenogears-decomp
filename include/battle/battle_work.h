@@ -4,9 +4,8 @@
 #include "psyq/libgpu.h"
 
 // Per-frame battle display state (g_BattleDisplayState): the flags and atlas indices the
-// battle draw units read while building the ordering table. Fields are named from the
-// unit that shows what they hold (misc1, misc2, misc3, misc5, misc12, misc14, misc16);
-// other units reach past 0x104, so 0x108 is a lower bound on the real size.
+// battle draw units read while building the ordering table. misc1's
+// BattleRunScene allocates it at exactly this size.
 typedef struct {
     /* 0x000 */ RECT texWindowRects[6]; // texture windows the tile draw modes are set with: the whole page, then each tile's texel rect
     /* 0x030 */ u32 sourceWordOffset; // word offset into the sub-image source BattleUploadImageFrame loads, 4 words per upload
@@ -85,7 +84,10 @@ typedef struct {
     /* 0x100 */ s32 cursorPackageCount;
     /* 0x104 */ u16 panelScale; // scale the animating panel is drawn at, stepped by 0x66 per sizeStep
     /* 0x106 */ u16 panelAngle; // rotation angle of that draw, stepped by 0x80 per sizeStep
-} BattleWork; // Size: 0x108
+    /* 0x108 */ u8 unk108[0x4];
+} BattleWork; // Size: 0x10C
+
+extern BattleWork *g_BattleDisplayState;
 
 // The per-tile texture parameters BattleInitTilePrims feeds to GetTPage and
 // GetClut (g_BattleGraphicsWork + 0xA234, stride 0x18).

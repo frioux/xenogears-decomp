@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/battle_work.h"
 #include "battle/state.h"
 #include "main/game.h"
 #include "battle/menu.h"
@@ -13,7 +14,6 @@
 // BattleScriptRunReaction (misc4.c) scans for.
 #define BATTLE_SCRIPT_OPCODE_MARKER 0x62
 
-extern u8 *g_BattleDisplayState;
 
 s32 BattleWordRegLeImm(u8 **ppCommand, u8 slot) {
     u8 *pCommand = *ppCommand;
@@ -720,9 +720,9 @@ s32 BattleScriptEvalCondition(u8 **pCursor, u8 slot) {
 }
 
 void BattleReleaseEffectSlotIfChar4(u8 slot) {
-    if (g_BattleWorkBlock.characterIds[slot] == 4 && g_BattleDisplayState[0x8E] != 0) {
+    if (g_BattleWorkBlock.characterIds[slot] == 4 && g_BattleDisplayState->effectSlotActive != 0) {
         BattleFreeSlotBuffers(0);
         BattleFreePacketPrimitives();
-        g_BattleDisplayState[0x8E] = 0;
+        g_BattleDisplayState->effectSlotActive = 0;
     }
 }

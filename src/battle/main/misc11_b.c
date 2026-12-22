@@ -14,7 +14,6 @@
 
 // A slot's targetSlot when the command being built has no target yet.
 #define BATTLE_SLOT_NONE 0xFF
-extern u8 *g_BattleDisplayState;
 // The per-slot digit panels in the graphics work block (BattleDigitPanel in misc2.c).
 typedef struct {
     /* 0x000 */ u8 unk0[0x1E1];
@@ -308,8 +307,8 @@ s32 BattleHandleAttackInput(u8 slot) {
         }
         BattleCancelActorAction();
         g_BattleSoundEnabled = 1;
-        g_BattleDisplayState[0x7B] = 0;
-        g_BattleDisplayState[0xAF] = 0;
+        g_BattleDisplayState->actorSpritePackageCount = 0;
+        g_BattleDisplayState->actorSpriteActive = 0;
         g_BattleCommandQueue->menuState = 1;
         BattleHidePulseTriangles();
         BattleCloseAmmoWindow(slot, 1);
@@ -365,7 +364,7 @@ s32 BattleHandleAttackInput(u8 slot) {
         }
         BattleBuildPathToSlotArea(slot, g_BattleCommandQueue->targetSlot);
     }
-    g_BattleDisplayState[0xAF] = 1;
+    g_BattleDisplayState->actorSpriteActive = 1;
     switch (g_BattleMenuEvent) {
     case 5:
         break;
@@ -385,7 +384,7 @@ s32 BattleHandleAttackInput(u8 slot) {
                 - g_BattleCommandQueue->gaugeCost >= 0) {
             BattlePlaySoundWithBaseId(0x4D);
             BattleAppendCommandRecord(slot);
-            if (g_BattleDisplayState[0xCB] != 0) {
+            if (g_BattleDisplayState->primListsPending != 0) {
                 g_BattleCommandQueue->menuState = 0x64;
                 g_BattleCommandQueue->lastMenuState = 0xFF;
                 g_BattleCommandQueue->colorShift = 1;

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/game.h"
+#include "battle/battle_work.h"
 #include "battle/command_queue.h"
 #include "battle/state.h"
 #include "battle/menu.h"
@@ -27,29 +28,7 @@
 #define BATTLE_COMBO_CELL_COUNT 8
 #define BATTLE_COMBO_STEP_MAX 7
 
-// Partial view of the per-frame battle display state (g_BattleDisplayState); the shared
-// type is BattleWork in include/battle/battle_work.h.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x7C];
-    /* 0x07C */ u8 statRedrawPending[3]; // raised for each slot the action's target mask covers
-    /* 0x07F */ u8 unk7F[0x1D];
-    /* 0x09C */ u8 spriteColumnPending;
-    /* 0x09D */ u8 menuColumnPending;
-    /* 0x09E */ u8 cursorPending;
-    /* 0x09F */ u8 unk9F[0x10];
-    /* 0x0AF */ u8 actorSpriteActive;
-    /* 0x0B0 */ u8 primFlags[4]; // per slot: prim flags the *PrimFlags*Slots pairs below raise
-    /* 0x0B4 */ u8 unkB4[3];
-    /* 0x0B7 */ u8 primState; // which prim set is up; BattleAddDisplayStatePrims switches five ways on it, 0 for none
-    /* 0x0B8 */ u8 rectExpandActive[7]; // per slot: while set, the slot's rect grows toward its target size
-    /* 0x0BF */ u8 rectExpandDone[7]; // per slot: set once w and h reached the target size
-    /* 0x0C6 */ u8 pulseTriangleActive;
-    /* 0x0C7 */ u8 unkC7[4];
-    /* 0x0CB */ u8 primListsPending;
-} BattleDisplayState; // Size: 0xCC
-
 extern u8 g_BattleNumberDigits[];
-extern BattleDisplayState *g_BattleDisplayState;
 extern int ArchiveDataSync(void);
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the work block's characterIds is a second copy.

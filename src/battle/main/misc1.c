@@ -23,7 +23,6 @@ extern u8 g_BattleExitState;
 // The same byte again as an array: its decay is a real address value, so cc1 keeps
 // one `la` for the mode test and the write-back instead of a symbol access each.
 extern u8 g_BattleExitState_bytes[] __asm__("g_BattleExitState");
-extern BattleWork *g_BattleDisplayState;
 extern s32 g_BattleOverlayHeapBlock1;
 extern s32 g_BattleOverlayHeapBlock2;
 extern s32 *g_DebuggerState;

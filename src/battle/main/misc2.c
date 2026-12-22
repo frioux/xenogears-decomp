@@ -60,7 +60,6 @@ extern s32 g_BattleRenderString;
 extern BattlePrimPool *g_BattlePrimPool;
 extern s32 g_BattlePrimStartIndex[];
 extern void *g_BattleSpriteArchive;
-extern BattleWork *g_BattleDisplayState;
 extern BattleSpriteColumnWork *g_BattleSpriteColumnWork;
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
 // state.fuel is the slot's current value, state.maxFuel the value it is filled to

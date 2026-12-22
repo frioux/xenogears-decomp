@@ -91,25 +91,6 @@
 #define BATTLE_QUEUED_ACTION_COUNT 7
 #define BATTLE_QUEUED_ACTION_NONE 0xFF
 
-// Sprite work buffer (g_BattleDisplayState). battle_work.h's BattleWork names the same
-// block but stops at 0xA8, so the flag bytes at 0xB0 and 0xB7 are declared here.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x9C];
-    /* 0x09C */ u8 spriteColumnPending;
-    /* 0x09D */ u8 menuColumnPending;
-    /* 0x09E */ u8 unk9E[0x7];
-    /* 0x0A5 */ u8 spriteColumnPrimStart;
-    /* 0x0A6 */ u8 menuColumnPrimStart;
-    /* 0x0A7 */ u8 unkA7[0x9];
-    /* 0x0B0 */ u8 slot0PrimFlags;
-    /* 0x0B1 */ u8 unkB1[0x6];
-    /* 0x0B7 */ u8 primState;
-    /* 0x0B8 */ u8 unkB8[0x40];
-    /* 0x0F8 */ s32 spriteColumnPackageCount;
-    /* 0x0FC */ s32 menuColumnPackageCount;
-} BattleSpriteWork;
-
-extern BattleSpriteWork *g_BattleDisplayState;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern s32 g_BattlePrimStartIndex[];
 extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
@@ -945,14 +926,14 @@ tensRect.h = 0xD;
         g_BattleGraphicsWork->pPacketPrims->textPending = 1;
         BattleInitSlotGraphics(0, 0x98, 0xA8, 0x8C, 0x28, 0, 1);
         g_BattleDisplayState->primState = 5;
-        ((u8 *)g_BattleDisplayState)[0x8E] = 1;
+        g_BattleDisplayState->effectSlotActive = 1;
     }
 }
 
 void BattleCloseAmmoWindow(u8 slot, u8 releaseEffect) {
     if (g_BattleWorkBlock.characterIds[slot] == 4) {
         g_BattleDisplayState->primState = 0;
-        g_BattleDisplayState->slot0PrimFlags = 0;
+        g_BattleDisplayState->primFlags[0] = 0;
         if (releaseEffect != 0) {
             BattleReleaseEffectSlotIfChar4();
         }

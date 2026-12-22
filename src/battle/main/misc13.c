@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/battle_work.h"
 #include "battle/command_queue.h"
 #include "battle/state.h"
 #include "main/game.h"
@@ -52,7 +53,6 @@
 
 extern u8 *g_BattleCommandSlotRows[];
 extern u8 *g_BattleCommandStatusBytes[];
-extern u8 *g_BattleDisplayState;
 
 extern void BattleApplyQueuedCommandAmounts(u8);
 extern void BattleRunItemAction(); // called without a prototype
@@ -276,7 +276,7 @@ void BattleResolveQueuedCommand(u8 commandRow) {
 
     BattleRecordCommandAmounts(row);
     BattleApplyQueuedCommandAmounts(row);
-    g_BattleDisplayState[0xAD] = 0;
+    g_BattleDisplayState->gearPanelActive = 0;
 }
 void BattleBeginActorAction(u8 actorSlot, u16 slotMask, u16 param) {
     BattleCommandQueue *pQueue = g_BattleCommandQueue;
@@ -301,14 +301,14 @@ void BattleDrawGaugeCount(void) {
     u8 *pWork2;
     u8 *pWork3;
 
-    g_BattleDisplayState[0x7B] = 0;
-    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeValue + 0xF, (s32)((g_BattleDisplayState[0x7B] * 0x50) + (0x9C8 + (s32)(pWork = g_BattleGraphicsWork))), 0x2A, 0xD0);
-    g_BattleDisplayState[0x7B] += count;
-    count = BattleDrawSpritePackage(0x19, (s32)((g_BattleDisplayState[0x7B] * 0x50) + (0x9C8 + (s32)(pWork2 = g_BattleGraphicsWork))), 0x32, 0xD0);
-    g_BattleDisplayState[0x7B] += count;
-    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeMax + 0xF, (s32)((g_BattleDisplayState[0x7B] * 0x50) + (0x9C8 + (s32)(pWork3 = g_BattleGraphicsWork))), 0x3A, 0xD0);
-    g_BattleDisplayState[0x7B] += count;
-    g_BattleDisplayState[0xA4] = g_BattlePrimStartIndex[0];
+    g_BattleDisplayState->actorSpritePackageCount = 0;
+    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeValue + 0xF, (s32)((g_BattleDisplayState->actorSpritePackageCount * 0x50) + (0x9C8 + (s32)(pWork = g_BattleGraphicsWork))), 0x2A, 0xD0);
+    g_BattleDisplayState->actorSpritePackageCount += count;
+    count = BattleDrawSpritePackage(0x19, (s32)((g_BattleDisplayState->actorSpritePackageCount * 0x50) + (0x9C8 + (s32)(pWork2 = g_BattleGraphicsWork))), 0x32, 0xD0);
+    g_BattleDisplayState->actorSpritePackageCount += count;
+    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeMax + 0xF, (s32)((g_BattleDisplayState->actorSpritePackageCount * 0x50) + (0x9C8 + (s32)(pWork3 = g_BattleGraphicsWork))), 0x3A, 0xD0);
+    g_BattleDisplayState->actorSpritePackageCount += count;
+    g_BattleDisplayState->actorSpritePrimStart = g_BattlePrimStartIndex[0];
 }
 void BattleClearCommandKey(void) {
     s32 i;
@@ -539,7 +539,7 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
         g_BattleSpriteColumns->primStart[0xD] = g_BattlePrimStartIndex[0];
         g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandStatusBytes[g_BattleWorkBlock.slots[slot].characterId][0xC - j] + 8;
         g_BattleSpriteColumns->primStart[0xC] = g_BattlePrimStartIndex[0];
-        g_BattleDisplayState[0xA8] = 1;
+        g_BattleDisplayState->spriteWorkListsPending = 1;
         BattleUpdateFrame();
         for (offset = 0; offset < BATTLE_COMMAND_TEXT_BUFFER_COUNT * 4; offset += 4) {
             HeapFree(*(u_long **)((u8 *)g_BattleSlotTextBuffers + offset));
@@ -610,7 +610,7 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
     }
     g_BattleSpriteColumns->primStart[0xD] = g_BattlePrimStartIndex[0];
     g_BattleSpriteColumns->primStart[0xC] = g_BattlePrimStartIndex[0];
-    g_BattleDisplayState[0xA8] = 1;
+    g_BattleDisplayState->spriteWorkListsPending = 1;
     BattleUpdateFrame();
     for (offset = 0; offset < BATTLE_COMMAND_TEXT_BUFFER_COUNT * 4; offset += 4) {
         HeapFree(*(u_long **)((u8 *)g_BattleSlotTextBuffers + offset));
@@ -792,7 +792,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
             g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandStatusMasks[idx];
             g_BattleSpriteColumnWork[0x5D8F] = g_BattlePrimStartIndex[0];
             g_BattleSpriteColumnWork[0x5D91] = g_BattlePrimStartIndex[0];
-            g_BattleDisplayState[0xA8] = 1;
+            g_BattleDisplayState->spriteWorkListsPending = 1;
             BattleUpdateFrame();
             for (offset = 0; offset < 12; offset += 4) {
                 HeapFree(*(u_long **)((u8 *)g_BattleSlotTextBuffers + offset));
@@ -835,7 +835,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
         g_BattleSpriteColumnWork[0x5D90] = g_BattlePrimStartIndex[0];
         g_BattleSpriteColumnWork[0x5D8F] = g_BattlePrimStartIndex[0];
         g_BattleSpriteColumnWork[0x5D91] = g_BattlePrimStartIndex[0];
-        g_BattleDisplayState[0xA8] = 1;
+        g_BattleDisplayState->spriteWorkListsPending = 1;
         BattleUpdateFrame();
         for (offset = 0; offset < 12; offset += 4) {
             HeapFree(*(u_long **)((u8 *)g_BattleSlotTextBuffers + offset));

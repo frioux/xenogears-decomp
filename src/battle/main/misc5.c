@@ -6,17 +6,16 @@
 #include "battle/menu.h"
 #include "battle/script.h"
 
-extern u8 *g_BattleDisplayState;
 extern u16 g_BattleWordTable[];
 
 
 void BattleShowTextSlot(u8 slot) {
-    g_BattleDisplayState[0xB4] = 1;
+    g_BattleDisplayState->primFlags[4] = 1;
     g_BattleTextSlots[slot].enabled = 1;
 }
 
 void BattleHideTextSlot(u8 slot) {
-    g_BattleDisplayState[0xB4] = 0;
+    g_BattleDisplayState->primFlags[4] = 0;
     g_BattleTextSlots[slot].enabled = 0;
 }
 

@@ -15,7 +15,6 @@ typedef struct {
 } BattleTargetOrder; // Size: 0xC
 
 
-extern u8 *g_BattleDisplayState;
 extern u8 *g_BattleSpriteColumnWork;
 extern u8 *g_BattlePrimPool;
 extern BattleTargetOrder g_BattleTurnScan;
@@ -57,21 +56,21 @@ void BattleUpdateGaugeMarks(u8 gaugeMax, u8 gaugeValue) {
                0xC, g_BattleGaugeMarkYOffsets[gaugeMax][i] + 0x5E,
                0x12, g_BattleGaugeMarkYOffsets[gaugeMax][i] + 0x5E);
     }
-    g_BattleDisplayState[0x97] = gaugeValue;
-    g_BattleDisplayState[0x98] = *(u8 *)g_BattlePrimStartIndex;
+    g_BattleDisplayState->primRowCount = gaugeValue;
+    g_BattleDisplayState->primRowStart = *(u8 *)g_BattlePrimStartIndex;
 }
 
 void BattleFreeSlotStringTable(void) {
-    if (g_BattleDisplayState[0xAE] != 0) {
+    if (g_BattleDisplayState->slotStringTableLoaded != 0) {
         HeapFree(g_BattleSlotStringTable);
-        g_BattleDisplayState[0xAE] = 0;
+        g_BattleDisplayState->slotStringTableLoaded = 0;
     }
 }
 
 void BattleLoadSlotStringTable(u8 slot) {
     s32 entryIndex;
 
-    if (g_BattleDisplayState[0xAE] != 0) {
+    if (g_BattleDisplayState->slotStringTableLoaded != 0) {
         return;
     }
     BattleWaitForArchiveSync();
@@ -84,27 +83,27 @@ void BattleLoadSlotStringTable(u8 slot) {
     g_BattleSlotStringTable = (void *)BattleAllocHeapBlock(ArchiveDecodeAlignedSize(entryIndex), 0);
     ArchiveReadFileToBuffer(entryIndex, g_BattleSlotStringTable, 0, 0x80);
     BattleWaitForArchiveSync();
-    g_BattleDisplayState[0xAE] = 1;
+    g_BattleDisplayState->slotStringTableLoaded = 1;
 }
 
 void BattleFreeEntry3StringTable(void) {
-    if (g_BattleDisplayState[0x96] != 0) {
+    if (g_BattleDisplayState->stringTableLoaded != 0) {
         HeapFree(g_BattleEntry3StringTable);
-        g_BattleDisplayState[0x96] = 0;
+        g_BattleDisplayState->stringTableLoaded = 0;
     }
 }
 
 void BattleLoadEntry3StringTable(void) {
     s32 pBuffer;
 
-    if (g_BattleDisplayState[0x96] == 0) {
+    if (g_BattleDisplayState->stringTableLoaded == 0) {
         BattleWaitForArchiveSync();
         BattleSetArchive20Entry3();
         pBuffer = BattleAllocHeapBlock(ArchiveDecodeAlignedSize(3), 0);
         g_BattleEntry3StringTable = (u8 *)pBuffer;
         ArchiveReadFileToBuffer(3, (void *)pBuffer, 0, 0x80);
         BattleWaitForArchiveSync();
-        g_BattleDisplayState[0x96] = 1;
+        g_BattleDisplayState->stringTableLoaded = 1;
     }
 }
 
@@ -150,17 +149,17 @@ void BattleSetupGearCommandPanel(u8 slot) {
         BattleUpdateFrame();
         BattleBuildGearFuelDigits(slot);
         BattleUpdateFrame();
-        g_BattleDisplayState[0xAD] = 1;
-        g_BattleDisplayState[0xC7] = 1;
+        g_BattleDisplayState->gearPanelActive = 1;
+        g_BattleDisplayState->actorPrimListsPending = 1;
     }
 }
 
 void BattleReleaseSpriteColumnWork(u8 slot) {
     s32 index;
 
-    g_BattleDisplayState[0xAD] = 0;
-    g_BattleDisplayState[0xC7] = 0;
-    g_BattleDisplayState[0xA8] = 0;
+    g_BattleDisplayState->gearPanelActive = 0;
+    g_BattleDisplayState->actorPrimListsPending = 0;
+    g_BattleDisplayState->spriteWorkListsPending = 0;
     index = slot * 8;
     if (g_BattleSlotInGear[index] == 2) {
         g_BattleSlotInGear[index] = 1;
@@ -182,11 +181,11 @@ void BattleRunSlotTurnMenu(u8 slot) {
     g_BattleCommandQueue->endRequested = 0;
     g_BattleCommandQueue->actionRowPlus1 = 0;
     g_BattleCommandQueue->gaugeValue = g_BattleCommandQueue->gaugeMax = g_BattleSlotMenuStatus[slot].gaugeMax;
-    ((BattleWork *)g_BattleDisplayState)->panelMode[slot] = 3;
+    g_BattleDisplayState->panelMode[slot] = 3;
     g_BattleCommandQueue->attackCount = 0;
     g_BattleLastMenuEvent = 0xFF;
     g_BattleTaskListBusy = 0;
-    while (((BattleWork *)g_BattleDisplayState)->panelMode[slot] != 1) {
+    while (g_BattleDisplayState->panelMode[slot] != 1) {
         BattleUpdateFrame();
     }
     g_BattleSoundEnabled = 1;
@@ -256,9 +255,9 @@ void BattleRunSlotTurnMenu(u8 slot) {
         if (g_BattleCommandQueue->lastMenuState != g_BattleCommandQueue->menuState) {
             g_BattleCommandQueue->repeatPending = 0;
             g_BattleCommandQueue->lastMenuState = g_BattleCommandQueue->menuState;
-            g_BattleDisplayState[0xCB] = 0;
-            g_BattleDisplayState[0xA3] = BattleBuildMenuPagePrims(slot, g_BattleCommandQueue->menuState, g_BattleCommandQueue->colorShift);
-            g_BattleDisplayState[0xCB] = 1;
+            g_BattleDisplayState->primListsPending = 0;
+            g_BattleDisplayState->primStart = BattleBuildMenuPagePrims(slot, g_BattleCommandQueue->menuState, g_BattleCommandQueue->colorShift);
+            g_BattleDisplayState->primListsPending = 1;
         }
         if (g_BattleMenuEvent == 0xFF) {
             break;
@@ -335,10 +334,10 @@ void BattleRunSlotTurnMenu(u8 slot) {
             break;
         }
     }
-    g_BattleDisplayState[0xCB] = 0;
-    g_BattleDisplayState[0xAF] = 0;
-    ((BattleWork *)g_BattleDisplayState)->panelMode[slot] = 0;
-    ((BattleWork *)g_BattleDisplayState)->panelActive[slot] = 0;
+    g_BattleDisplayState->primListsPending = 0;
+    g_BattleDisplayState->actorSpriteActive = 0;
+    g_BattleDisplayState->panelMode[slot] = 0;
+    g_BattleDisplayState->panelActive[slot] = 0;
     if (g_BattleCommandQueue->gaugeSpent != 0) {
         g_BattleSlotMenuStatus[slot].storedGauge += g_BattleCommandQueue->gaugeValue;
         if (g_BattleSlotMenuStatus[slot].storedGauge > 0x1C) {
@@ -354,7 +353,7 @@ void BattleRunSlotTurnMenu(u8 slot) {
         BattleReleaseEffectSlotIfChar4(slot);
     }
     g_BattleSlotCountdownStarts[1][slot] = g_BattleSlotCountdownStarts[0][slot];
-    ((BattleWork *)g_BattleDisplayState)->statRedrawPending[slot] = 1;
+    g_BattleDisplayState->statRedrawPending[slot] = 1;
     g_BattleQueuedCommandsRunning = 0;
 }
 
