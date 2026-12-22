@@ -164,12 +164,6 @@ def owns_tables(binary, unit):
 
 # Stubs config/not_c.tsv does not list that still must never be briefed, each with its reason.
 NEVER = {
-    # Round 586 re-measured func_80037878 live and proved it a maspsx label-order limit:
-    # 79/79 insns and 316 bytes instruction-identical at 99.94, the only difference the
-    # back-edge displacement from maspsx appending cc1's loop label AFTER the mflo hazard
-    # nop. tools/maspsx is off limits and three lanes had already been spent, so it must
-    # stop being offered (it was still appearing in redo lanes three rounds later).
-    ("slus_006.64/system/archive_b", "func_80037878"): "maspsx-label-order",
     ("slus_006.64/system/menu", "func_8001C76C"): "not-a-function",
 }
 
