@@ -146,7 +146,7 @@ s32 MenuUpdateSubMenuChoice(u_char arg0) {
             }
             break;
         case 2:
-            if (g_MenuOverlayIndex != g_Menu->subMenuChoice) {
+            if (g_MenuOverlayIndex != choice) {
                 g_Menu->unk334 = 3;
                 if (func_801CBD90(arg0)) {
                     result = 0;

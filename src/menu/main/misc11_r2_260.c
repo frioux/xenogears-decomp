@@ -1,5 +1,7 @@
 #include "common.h"
 
+#include "menu/prim_buffer.h"
+#include "menu/save_slot.h"
 #include "system/menu.h"
 
 
@@ -280,44 +282,10 @@ extern u8 g_MenuSlotNameTextureY[];
 extern u16 g_SystemPalette1;
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
-// One party slot's prim context in the scratch prim buffer g_Menu->pPrimBuffer
-// (allocated in misc11's MenuAllocatePrimBuffer): the portrait quad, the slot label,
-// the six three-digit stat strings, the highlight quad, then the counts and render
-// contexts those strings were packed with.  The prims of one string hold two per
-// glyph, one per render context, which is what the [glyph][context] shapes are.
-typedef struct {
-    /* 0x000 */ POLY_FT4 portrait[2]; // Portrait quad, one prim per render context
-    /* 0x050 */ POLY_FT4 labelGlyphs[9][2];
-    /* 0x320 */ POLY_FT4 statGlyphs0[3][2];
-    /* 0x410 */ POLY_FT4 statGlyphs1[3][2];
-    /* 0x500 */ POLY_FT4 statGlyphs2[3][2];
-    /* 0x5F0 */ POLY_FT4 statGlyphs3[3][2];
-    /* 0x6E0 */ POLY_FT4 statGlyphs4[2][2];
-    /* 0x780 */ POLY_FT4 statGlyphs5[2][2];
-    /* 0x820 */ POLY_FT4 highlight[2];
-    /* 0x870 */ u8 statCount0;
-    /* 0x871 */ u8 statCount1;
-    /* 0x872 */ u8 statCount2;
-    /* 0x873 */ u8 statCount3;
-    /* 0x874 */ u8 statCount4;
-    /* 0x875 */ u8 statCount5;
-    /* 0x876 */ u_char labelRenderContext;
-    /* 0x877 */ u_char renderContext;
-    /* 0x878 */ u_char enabled; // Packed by MenuDrawCharacterSlots, 0 = the slot stays blank
-    /* 0x879 */ u_char highlightRenderContext;
-    /* 0x87A */ u_char labelGlyphCount;
-    /* 0x87B */ u8 pad87B;
-} MenuSlotPrimBlock; // Size: 0x87C
-
-typedef struct {
-    MenuSlotQuads quads;
-    MenuSlotPrimBlock slots[3];
-} MenuSlotScreenBuffer;
-
 // Lays out the three party slots' label glyphs, highlight quad and name texture.
 // The (u16)Xs[0] / Ys[0] reads (word arrays, truncated at the call) keep the
 // vertex arguments evaluated after the quad address, as retail does.
-#define SLOT (((MenuSlotScreenBuffer*)g_Menu->pPrimBuffer)->slots[j])
+#define SLOT (((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[j])
 void func_801E61B0(void) {
     s32 i;
     s32 j;
