@@ -893,96 +893,11 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
    it. Everything else is the round-638 allocator hand-out: xa,x0,za,z0,angle,
    phase in s5,s1,s4,s0,s3,s2 against retail's s1,s3,s0,s2,s5,s4, plus both
    (xa+1)<<9 pairs coming out through a temp. */
-// ROUND 665 re-measured two bodies to close the aliasing row: with a SINGLE scratch variable
-// (pScratch->edges everywhere, no pEdge local) the arms' j delay slots carry retail's exact
-// 'ori a0,s1,0x10' and the base stays in s1 for the whole function - 94.04% / 1084 bytes /
-// 271 insns against retail's 1072 / 268, the best score measured on this function. It is
-// +12 bytes because the single variable costs the 8-byte vars area (.frame vars=8, frame 64
-// against retail's 56): the quotients land in s4/s5 instead of retail's a0/a1, one live
-// value too many. The two-variable body below measures 93.41% / 1080 bytes / 270 insns -
-// frame 56, retail's prologue and saved set exactly - and its only structural defect is the
-// 'move s1,s0' aliasing pEdge=pScratch->edges once per arm jump, which is the 2 insns that
-// version is over. So: single variable fixes the tail and spills one value; two variables
-// give retail's frame and add two moves. Neither reaches 1072/268.
-// Also measured: else-arm statement order (x=0x80 before the cornerHeight read) is
-// byte-identical to the read-first order - gcc does not tie the 0x20 store's position to it.
-// Do NOT retry the aliasing row with a third spelling; the two ends are measured.
-// ROUND 665 (redo lane): 94.37% / 1076 bytes / 269 insns against retail's 1072 / 268 - the
-// best body measured on this function, and the first with retail's frame (.frame 56, vars=0,
-// 10 saved, retail's prologue). What closed it, all kept in the body below:
-// - the pEdge alias is GONE. Retail has ONE scratch base (lui s1,0x1F800000 in the beqz delay
-//   slot of the /8 block) live to the end, with s1 recycled from xa; the two-variable
-//   pScratch/pEdge idiom made gcc keep the base in s0 through the arms and emit 'move s1,s0'
-//   in each arm's j delay slot where retail has 'ori a0,s1,0x10'. Writing every tail use as
-//   pScratch->edges[N] removes those two moves and the alias, and (measured, do not skip this)
-//   the same edit also drops the 8-byte vars area the pEdge declaration cost: the two-variable
-//   body was .frame 64 / vars=8, 270 insns / 1080 bytes / 93.41%.
-// - the tail return had to follow the same edit: '((WorldMapPos*)&pScratch->edges[1])->y << 12'
-//   (with the pEdge declaration dropped, leaving it in the return would have read an
-//   uninitialised local - round-274 trap).
-// Residual, 269 vs 268 - ONE instruction, the nop in the beqz delay slot of the tail corner
-// test. Retail hoists the else arm's 'li v1,0x80' into that slot (reorg's eager fill of the
-// branch target); our compile leaves the nop there and materialises the constant inside the
-// arm. Tried and byte-identical: the else arm's statements in the other order (x=0x80 before
-// the cornerHeight read), so the slot is not a statement-order question (levers.md
-// c-a-call-argument-constant-beats: the fill takes the target block's first SCHEDULED insn and
-// sched2 ranks the lhu chain above the store-only constant). The rest of the 116 differing rows
-// are the allocator hand-out: retail homes xa,x0,za,z0,angle,phase in s1,s3,s0,s2,s5,s4 and the
-// quotients in a0/a1, this body in s5,s1,s4,s0,s3,s2 with the quotients in s4/s5 (no vars, so
-// nothing spilled), plus both (xa+1)<<9 pairs coming out through a temp, and the tail's three
-// stores landing after 'move a2,s1' instead of before the ori pair. The four g_WorldMapTileDiagonalAxes
-// reads and 'addiu s0,s1,32' against retail's %lo(D_1F800020) are the same addresses (+8/+0x10/+0x18
-// of 0x8009B244) so those rows are equivalent.
-// Earlier attempts on this function, all re-measured and still worse: heights read back from
-// scratch in the arms 63.88, one shared height variable 66.24, s16 heights 67.35, 2x2 loop 46.68,
-// x1/z1 inlined into the angle sums 71.71, quotients written back into the parameters 91.23,
-// pEdge as a VECTOR* alias 93.41 (see above).
-// ROUND 674 (best: objdiff 94.51% / 1076 bytes / 269 insns against retail's 1072 / 268; 108 differing lines, down from 116 at 94.37).
-// Two levers from levers.md's in-place family closed the instruction-SHAPE residuals (both kept in the body below):
-// we-a-two-statement-in-place-mask-raises-a-pseudos-refs-across-the-floor_log2-step: 'xa = ((u32)x >> 19) & 7;'
-// in one expression makes cc1 shift into a scratch ('srl v1 / andi s5'); writing 'xa = (u32)x >> 19; xa &= 7;' emits
-// retail's in-place 'srl sN,sN,0x13 / andi sN,sN,0x7' (94.37 -> 94.37 alone, but it is what the allocator rows below are
-// relative to).
-// we-an-in-place-division-pulls-a-whole-callee-saved-pair-into-retails-order (same axis, shift instead of div):
-// 'xa = (xa + 1) << 9;' emits 'addiu v0,s5,1 / sll s5,v0,0x9' through a temp, retail has both in place; writing
-// 'xa = xa + 1; xa <<= 9;' gives 'addiu sN,sN,1 / sll sN,sN,0x9' and 94.37 -> 94.51 (116 -> 108 differing lines).
-// NAMED RESIDUAL, 269 vs 268 and all but a few rows: the callee-saved hand-out of the six grid locals. Retail homes
-// za,xa,z0,x0,phase,angle in s0,s1,s2,s3,s4,s5; this body homes z0,x0,phase,za,xa,angle in s0,s1,s2,s3,s4,s5 - i.e.
-// retail is the same priority list rotated so that za/xa come FIRST and phase drops to fifth. The relative order inside
-// each pair (za above xa, z0 above x0) and angle's s5 already agree, so only the group order differs. Measured dead on
-// this body: the def order of the pairs (xa/za defined before x0/z0 or interleaved) is BYTE-IDENTICAL, matching the
-// levers' register-choice entries that say statement and declaration order do not move a hand-out whose allocnos are
-// created in the same instruction stream. Next lane: read the -dg hand-out list (';; N regs to allocate: ...' plus
-// 'Register dispositions') before spelling again; per a-pair-flip-needs-two-more-refs-on-the-losing-side the quotient is
-// floor_log2(refs)*refs/live, and za/xa now have retail's own in-place ref counts, so the flip has to come from live
-// length, not from more references.
-// The one INSTRUCTION shortfall is still the tail's 'beqz' delay-slot nop: retail hoists the else arm's 'li v1,0x80'
-// into it, this body materialises it inside the arm; the else arm's two statements in either order is byte-identical
-// (sched2 ranks the lhu chain first), so that slot is not a statement-order question.
-// Everything else in the body is unchanged from ROUND 665 (see the note above the stub, which lists the nine earlier
-// spellings and their percentages).
-// ROUND 741: 97.35% / 1072 bytes / 268 insns = retail's size and insn count exactly (was 94.51 / 1076 / 269). The permuter found the last instruction: a named constant local 'new_var = 0x80' assigned before the tail flags test and used BOTH as the mask and as the else arm's stored x - that keeps 0x80 live across the branch in a register, so reorg fills the beqz delay slot with retail's 'li v1,128' instead of a nop, and the 4 bytes come back. Semantically identical to the literal (0x80 & flags, store 0x80). Rename new_var to a real constant name when the field round lands.
-// Residual, 29 differing lines, all but two families equivalent-or-scheduling: (1) the three g_WorldMapTileDiagonalAxes reads print 'lw v0,16/24/8(v0)' where retail names the absolute D_8009B254/B25C/B24C (same addresses, +0x10/+0x18/+0x8 of 0x8009B244 - typed-form/second-exception rows); (2) 'addiu s0,s1,32' against retail's 'addiu s0,s1,%lo(D_1F800020)' (same address); (3) retail emits 'sll s3,s1,0x9' (x0) before the z pair, this body after it - sched2, and the source order already matches retail's; (4) THE ONLY REAL ONE, the tail's three stores: retail keeps 'sw zero,40(s1)' and 'sw v0,36(s1)' before the ori a0/a1 pair and leaves 'move a2,s1' in the jal delay slot, this body sinks both stores past the arg setup and reorg then steals the slot for 'sw v0,36'. Measured this round and byte-identical in score: the two tail stores in either order (z,y and y,z both 97.35 / 268). No hand shape left that moves the store/arg-setup boundary.
-// Preset screened: gcc-2.7.2-cdk-psx is far worse (63.10 on this function; every already-matched function in the unit stays 100.00 under it), so the unit is not a cdk unit. Permuter this round: base=585 best=275 (823 iterations, 241 s) - the constant local above; run it again from this body before trying anything else.
-// best 98.30% (1072 bytes = retail 1072, 268 insns both; 25 differing rows, of which 21 are relocation-equivalent). NEW this round: wrapping the two tail edges[2] stores in do { ... } while (0) splits the tail block and keeps them BEFORE the call's ori pair (97.35 -> 98.30, 29 -> 25 rows); a second barrier between the two stores changes nothing (do-while around a lone store is folded). Remaining real residual, all scheduler position with an identical instruction multiset: (a) the tail's 'sw zero,40(s1)' (edges[2].z = 0) sits after the height sll/sra here and before them in retail, (b) sched2 sinks both prologue folds: retail 'srl/andi/sll/srl/andi/sll', ours 'srl/andi/srl/andi/sll/sll'. Both are rank_for_schedule (INSN_PRIORITY) decisions, the class levers.md c-a-call-argument-constant-beats/round-431 calls 'statement order is not the lever'; every statement order measured in the notes above stands. NOTE the do-while is a probe (emits nothing), not shippable C.
-// ROUND 766 re-measured: 98.30% / 1072 bytes / 268 insns = retail's exact size and instruction count, 25 differing rows (21 relocation-equivalent).
-// Two shapes measured this round on the fold-order residual, both dead:
-// (1) an empty do { } while (0); between 'x0 = xa << 9;' and the z pair DOES produce retail's fold order
-//     ('sll s3,s1,0x9' immediately after 'andi s1,s1,0x7') - the round-604 barrier-pin lever works here - but the
-//     region split spills the z PARAMETER: prologue becomes 'sw a1,16(sp)' with an 'lw a3,16(sp)' reload at each
-//     later use, 94.28% / 1092 bytes / 273 insns. Moving 'za = (u32)z >> 19; za &= 7;' to the near side of the
-//     barrier (only 'z0 = za << 9;' beyond it) is the same 94.28 with the same spill, so the cost is the barrier
-//     itself, not which quotient is split.
-// (2) computing 'angle' above the z pair (lazy z0) is BYTE-IDENTICAL to the body below: 98.30 / 1072 / 268, same
-//     two residuals - sched2 restores the source order, as every earlier prologue-order measurement found.
-// So the fold order IS reachable but no body pays for it without the parameter spill; the barrier axis is spent.
-// The two do-while blocks around the tail edges[2] stores are load-bearing for the 98.30 (plain stores = 97.35).
-// ROUND 767: re-measured 98.30% / 1072 bytes / 268 insns = retail's exact size and instruction count, 25 differing rows (21 relocation-equivalent; only the two sched2 placements below are real).
-// Ruled out this round: (a) the two masks from one expression (xa = ((u32)x >> 19) & 7, za likewise, slls on their own lines) is BYTE-IDENTICAL to the two-statement in-place form - 98.30 / 1072 / 268, same two rows - so the delayed x0 sll is a scheduler decision on an identical RTL, not a source-order one;
-// (b) a barrier around the y store only (plain z store, do-while on y) also lands 98.30 and the z store still sinks after the height sll/sra, so the block boundary is not what places it.
-// Permuter re-run from this body: base=155 best=155, 1221 iterations, 181 s, PERMUTER_NONE (the round-741 constant local is already in).
-// Preset screens: gcc-2.6.0-psx 92.39 (and it would drop the preset's --dont-expand-li), gcc-2.7.2-cdk-psx 63.10 - not a preset question.
-// NAMED RESIDUAL: sched2 placement only - retail 'sll s3,s1,0x9' (x0) sits immediately after its andi, ours after both z-pair folds; retail 'sw zero,40(s1)' (edges[2].z = 0) sits before the height sll/sra, ours after. Identical instruction multiset, identical registers, nothing spilled (frame 56, vars=0), so this is rank_for_schedule alone.
+// PARKED at 98.15%, 1072 bytes and 268 insns = retail. Residual (relocation names aside): retail
+// stores edges[2].z = 0 before the sll/sra that sign-extends the corner height, this body after it
+// (two words, plus the call setup's order around them). Ruled out: statement orders, an s16/u16/s32
+// height, x in a variable, setVector, the stores in both arms. A single do-while(0) block does not
+// move it; two of them do (probe, not used).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
 #else
@@ -1003,11 +918,9 @@ s32 func_80093A5C(s32 x, s32 z) {
 
     pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(x, z);
     pScratch = (WorldMapTileGridScratch*)0x1F800000;
-    xa = (u32)x >> 19;
-    xa &= 7;
+    xa = ((u32)x >> 19) % 8;
     x0 = xa << 9;
-    za = (u32)z >> 19;
-    za &= 7;
+    za = ((u32)z >> 19) % 8;
     z0 = za << 9;
 
     angle = g_WorldMapGridAngle + x0;
@@ -1079,12 +992,8 @@ s32 func_80093A5C(s32 x, s32 z) {
         height = (s16)pScratch->cornerHeight[5];
         ((WorldMapPos*)&pScratch->edges[2])->x = new_var;
     }
-    do {
-        ((WorldMapPos*)&pScratch->edges[2])->z = 0;
-    } while (0);
-    do {
-        ((WorldMapPos*)&pScratch->edges[2])->y = height;
-    } while (0);
+    ((WorldMapPos*)&pScratch->edges[2])->z = 0;
+    ((WorldMapPos*)&pScratch->edges[2])->y = height;
     WorldMapInterpolatePlaneHeight((WorldMapPos*)&pScratch->edges[1], (WorldMapPos*)&pScratch->edges[2], (WorldMapPos*)pScratch->edges);
     return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
 }
