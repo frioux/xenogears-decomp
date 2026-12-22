@@ -23,8 +23,7 @@ build_variables = {
     gp_flag = "-G8",
     endianness = "-EL"
 }
-# Per-file keys may sit on Default as well: a unit whose middle run needs 2.7.2 while
-# the rest of the file wants 2.6.0 keeps only that run's key here (round 314, menu/misc7).
+# Per-file keys may sit on Default as well.
 # battle/main/misc19_c is the Default tail of misc19; everything before it
 # (main/misc19, misc19_r2, misc19_r3, misc19_b) is XenoLibrary.
 paths = [ "battle/main/misc19_c." ]
@@ -417,13 +416,7 @@ paths = [ "menu/main/misc9.", "menu/main/misc5.", "menu/main/misc6.", "menu/main
     # divide's `mfhi` in retail's $a1).  Overlay keys carry no `{binary}`
     # placeholder - gears resolves it to slus_006.64, which no menu c_path contains.
     "menu/main/misc11_r2_260.",
-    # menu/main/misc7 was split in round 314 (config/menu.yaml): the head and the tail
-    # are 2.6.0 (func_801D3C4C/4688/49D0 are 100.00 only there, and func_801D3C4C's .s is
-    # byte-identical to shop_menu's 2.6.0-matched ShopMenuInitializeScrollBar), while
-    # MenuSetCharacterWindowContents (the middle run, misc7_r1) is 100.00 only under
-    # Default - one commutative addu operand order that no 2.6.0 spelling moves.
     "menu/main/misc7.",
-    "menu/main/misc7_r2.",
     "menu/main/misc3.",
     # Round 418: the whole unit is 100.0 under 2.6.0 (try_flags --all, every C body) and
     # proved end to end with check_bin menu; func_801D7F50 and func_801D84B4 are the two
@@ -437,7 +430,6 @@ paths = [ "menu/main/misc9.", "menu/main/misc5.", "menu/main/misc6.", "menu/main
     "menu/main/misc8_r1.",
     "menu/main/misc8_r2.",
     "menu/main/misc4.",
-    "menu/main/misc7_r1.",
     "menu/main/misc11_r2.",
     "menu/main/misc11_r2_b.",
 ]
