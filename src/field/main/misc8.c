@@ -148,11 +148,11 @@ void FieldResetActor(int actorIndex) {
     pActor->red = 0x80;
     pActor->attachedGearJoint = 0xFFFF;
 
-    pActor->flags12C_0x10 = 0;
+    pActor->clutRectCount = 0;
     ((ActorFlags130*)&pActor->flags130)->clutSource1 = 0;
     ((ActorFlags130*)&pActor->flags130)->clutSource0 = 0;
     ((ActorFlags130*)&pActor->flags130)->clutRow1 = 0;
-    pActor->flags12C_0x12 = 0;
+    pActor->clutRow0 = 0;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
         pActor->scripts[i].waitTimer = 0;
@@ -610,7 +610,7 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
                 pSprite->step.x = (rsin(a) * scale >> 12) * (s16)pActor->pActorData->scaleX;
                 pSprite->step.z = (-(rcos(a) * scale) >> 12) * (s16)pActor->pActorData->scaleZ;
             } else {
-                u_int modelSlot = pActor->pActorData->flags12C_0xE;
+                u_int modelSlot = pActor->pActorData->gearModelSlot;
 
                 pSprite->step.x = -((s32*)g_LibGearModels[modelSlot])[0x128 / 4] << 16;
                 pSprite->step.z = -((s32*)g_LibGearModels[modelSlot])[0x130 / 4] << 16;
@@ -655,12 +655,12 @@ void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActo
         return;
     }
     if (animationId < FIELD_GEAR_ANIMATION_ID_BASE) {
-        LibGearSetModelAnimation(pFieldActor->pActorData->flags12C_0xE, 0, g_FieldModelAnimationIdsByActor[animationId]);
-        g_FieldModelAnimationIds[pFieldActor->pActorData->flags12C_0xE] = g_FieldModelAnimationIdsByActor[animationId];
+        LibGearSetModelAnimation(pFieldActor->pActorData->gearModelSlot, 0, g_FieldModelAnimationIdsByActor[animationId]);
+        g_FieldModelAnimationIds[pFieldActor->pActorData->gearModelSlot] = g_FieldModelAnimationIdsByActor[animationId];
     } else {
         animationId -= FIELD_GEAR_ANIMATION_ID_BASE;
-        LibGearSetModelAnimation(pFieldActor->pActorData->flags12C_0xE, 0, animationId);
-        g_FieldModelAnimationIds[pFieldActor->pActorData->flags12C_0xE] = animationId;
+        LibGearSetModelAnimation(pFieldActor->pActorData->gearModelSlot, 0, animationId);
+        g_FieldModelAnimationIds[pFieldActor->pActorData->gearModelSlot] = animationId;
     }
 }
 

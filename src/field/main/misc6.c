@@ -1196,7 +1196,7 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
     s32 nModelIndex;
 
     pActor = g_FieldScriptVMCurActor;
-    nModelIndex = pActor->flags12C_0xE;
+    nModelIndex = pActor->gearModelSlot;
     pActor->flags &= ~0x2000;
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
@@ -1204,7 +1204,7 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
         case 1:
-            LibGearFreeModel(pActor->flags12C_0xE);
+            LibGearFreeModel(pActor->gearModelSlot);
             g_FieldActorModelSlotCount--;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
@@ -1238,7 +1238,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
     }
 
     pActor = g_FieldScriptVMCurActor;
-    nSlot = pActor->flags12C_0xE;
+    nSlot = pActor->gearModelSlot;
     pActor->flags &= ~0x2000;
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
 
@@ -1249,7 +1249,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
             break;
 
         case 1:
-            LibGearFreeModel(g_FieldScriptVMCurActor->flags12C_0xE);
+            LibGearFreeModel(g_FieldScriptVMCurActor->gearModelSlot);
             modelId = FieldScriptVMGetArgument(5);
             g_FieldActorModelSlotArchiveBase[nSlot] = modelId * FIELD_ARCHIVE_MODEL_ENTRY_COUNT;
             g_FieldModelStreamQueue[0].archiveIndex = modelId * FIELD_ARCHIVE_MODEL_ENTRY_COUNT + FIELD_ARCHIVE_MODEL_ENTRY;
@@ -1315,7 +1315,7 @@ void FieldScriptVMHandlerAllocateActorModelSlot(void) {
     g_FieldScriptVMCurActor->flags &= ~0x800;
     g_FieldActorModelSlotArchiveBase[g_FieldActorModelSlotCount] = archiveBase;
     g_FieldActorModelSpriteRow[g_FieldActorModelSlotCount] = 0;
-    g_FieldScriptVMCurActor->flags12C_0xE = g_FieldActorModelSlotCount & 7;
+    g_FieldScriptVMCurActor->gearModelSlot = g_FieldActorModelSlotCount & 7;
     g_FieldActorModelSlotCount++;
 }
 
