@@ -541,8 +541,8 @@ textBoxOpen:
     return -1;
 }
 
-void FieldTextBoxMarkInUse(int arg0) {
-    g_FieldTextBoxInUseMask |= 1 << arg0;
+void FieldTextBoxMarkInUse(int textBoxIndex) {
+    g_FieldTextBoxInUseMask |= 1 << textBoxIndex;
 }
 // find_first_unused()?
 int FieldTextBoxFindCurrentActorTextBox(int* pTextBoxIndex) {

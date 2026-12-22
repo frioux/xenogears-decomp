@@ -72,7 +72,7 @@ typedef struct {
     /* 0x40C */ short flags;
     /* 0x40E */ short visibility; // 0 = Visible, -1 = Hidden
     /* 0x410 */ u_short order; // 0-top. 0xffff if window not inited
-    /* 0x412 */ short unk412;
+    /* 0x412 */ short drawOnTop; // drawn over the other boxes and takes input whatever its order
     /* 0x414 */ short status; // Set to 0 to close window. Usually 0xffff (not used in usual window render)
     /* 0x416 */ short ownerActorID;
     /* 0x418 */ short talkingActorID;

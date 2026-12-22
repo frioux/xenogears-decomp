@@ -110,7 +110,7 @@ void FieldInitializeDefaultParticleBanks(short targetActorID) {
         pVec->vx = 0;
         pVec->vz = 0;
         g_FieldDefaultParticleBanks[i].speed = 0x8000;
-        g_FieldDefaultParticleBanks[i].unk50 = 0x800;
+        g_FieldDefaultParticleBanks[i].worldScale = 0x800;
         g_FieldDefaultParticleBanks[i].speedMultiplier = 0x1;
         SetVector(&g_FieldDefaultParticleBanks[i].gravity, 0x0);
         g_FieldDefaultParticleBanks[i].erange = 0x100;
@@ -359,17 +359,17 @@ void FieldParticleRender(ParticlePrimitive* pParticle, MATRIX* pMatWorldToScreen
 }
 
 void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, MATRIX* pMatWorldToScreen) {
-    VECTOR sp18;
+    VECTOR worldOffset;
     SVECTOR rotationVec;
     MATRIX matrix;
     MATRIX transformMatrix;
-    VECTOR sp70;
-    VECTOR sp80;
-    VECTOR sp90;
+    VECTOR sourcePosition;
+    VECTOR verticalOffset;
+    VECTOR rotatedVerticalOffset;
     VECTOR scaleVec;
     long flag;
     FieldActor* pFieldActors;
-    int var_s5;
+    int isActorScaled;
     int delta;
 
     if (pPrim->swait != 0) {
@@ -384,7 +384,7 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
         matrix.t[1] = 0;
         matrix.t[0] = 0;
         
-        var_s5 = 0;
+        isActorScaled = 0;
         switch (PARTICLE_FLAG_TYPE(pParticleBank->flags)) {
             case 3:
                 rotationVec.vx = 0;
@@ -392,11 +392,11 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
                 rotationVec.vz = 0;
                 RotMatrix(&rotationVec, &matrix);
                 pFieldActors = g_FieldActors;
-                sp70.vx = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vx);
-                sp70.vy = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vy);
-                sp70.vz = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vz);
-                pParticleBank->unk50 = pFieldActors[pParticleBank->targetActorID].pActorData->scaleX;
-                var_s5 = 1;
+                sourcePosition.vx = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vx);
+                sourcePosition.vy = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vy);
+                sourcePosition.vz = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vz);
+                pParticleBank->worldScale = pFieldActors[pParticleBank->targetActorID].pActorData->scaleX;
+                isActorScaled = 1;
                 break;
             case 0:
                 rotationVec.vx = 0;
@@ -404,20 +404,20 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
                 rotationVec.vz = 0;
                 RotMatrix(&rotationVec, &matrix);
                 pFieldActors = g_FieldActors;
-                sp70.vx = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vx);
-                sp70.vy = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vy);
-                sp70.vz = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vz);
-                pParticleBank->unk50 = 0x1000;
+                sourcePosition.vx = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vx);
+                sourcePosition.vy = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vy);
+                sourcePosition.vz = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vz);
+                pParticleBank->worldScale = 0x1000;
                 break;
             case 1:
-                LibGearGetJointMatrix(&matrix, &transformMatrix, pParticleBank->unk72, pParticleBank->unk74);
+                LibGearGetJointMatrix(&matrix, &transformMatrix, pParticleBank->modelIndex, pParticleBank->jointIndex);
                 SetRotMatrix(&matrix);
                 SetTransMatrix(&matrix);
                 rotationVec.vx = pParticleBank->pos.vx;
                 rotationVec.vy = pParticleBank->pos.vy;
                 rotationVec.vz = pParticleBank->pos.vz;
-                RotTrans(&rotationVec, &sp70, &flag);
-                pParticleBank->unk50 = 0x1000;
+                RotTrans(&rotationVec, &sourcePosition, &flag);
+                pParticleBank->worldScale = 0x1000;
                 break;
             case 2:
                 matrix = g_FieldActors[pParticleBank->targetActorID].childMatrix;
@@ -426,8 +426,8 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
                 rotationVec.vx = pParticleBank->pos.vx;
                 rotationVec.vy = pParticleBank->pos.vy;
                 rotationVec.vz = pParticleBank->pos.vz;
-                RotTrans(&rotationVec, &sp70, &flag);
-                pParticleBank->unk50 = 0x1000;
+                RotTrans(&rotationVec, &sourcePosition, &flag);
+                pParticleBank->worldScale = 0x1000;
                 break;
         }
         
@@ -439,16 +439,16 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
         rotationVec.vx = pPrim->velocity.vx;
         rotationVec.vy = pPrim->velocity.vy;
         rotationVec.vz = pPrim->velocity.vz;
-        ApplyRotMatrix(&rotationVec, &sp18);
-        VectorNormal(&sp18, &pPrim->velocity);
+        ApplyRotMatrix(&rotationVec, &worldOffset);
+        VectorNormal(&worldOffset, &pPrim->velocity);
         pPrim->velocity.vx = ((pPrim->velocity.vx * pParticleBank->speed) >> 0xC) * pParticleBank->speedMultiplier;
         pPrim->velocity.vy = ((pPrim->velocity.vy * pParticleBank->speed) >> 0xC) * pParticleBank->speedMultiplier;
         pPrim->velocity.vz = ((pPrim->velocity.vz * pParticleBank->speed) >> 0xC) * pParticleBank->speedMultiplier;
         
-        if (var_s5 == 1) {
-            pPrim->position.vx = (pPrim->position.vx * pParticleBank->unk50) >> 0xC;
-            pPrim->position.vy = (pPrim->position.vy * pParticleBank->unk50) >> 0xC;
-            pPrim->position.vz = (pPrim->position.vz * pParticleBank->unk50) >> 0xC;
+        if (isActorScaled == 1) {
+            pPrim->position.vx = (pPrim->position.vx * pParticleBank->worldScale) >> 0xC;
+            pPrim->position.vy = (pPrim->position.vy * pParticleBank->worldScale) >> 0xC;
+            pPrim->position.vz = (pPrim->position.vz * pParticleBank->worldScale) >> 0xC;
         }
         
         SetRotMatrix(&matrix);
@@ -456,9 +456,9 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
         rotationVec.vx = pPrim->position.vx;
         rotationVec.vy = pPrim->position.vy;
         rotationVec.vz = pPrim->position.vz;
-        RotTrans(&rotationVec, &sp18, &flag);
+        RotTrans(&rotationVec, &worldOffset, &flag);
         
-        if (var_s5 == 1) {
+        if (isActorScaled == 1) {
             delta = PSX_DEGREES(90);
             rotationVec.vx = g_FieldCameraPitch - delta;
             rotationVec.vy = -g_CamInterpolation.curAngleY;
@@ -466,22 +466,22 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
             RotMatrixZYX(&rotationVec, &transformMatrix);
             SetRotMatrix(&transformMatrix);
             SetTransMatrix(&transformMatrix);
-            sp80.vx = 0;
-            sp80.vy = sp18.vy;
-            sp80.vz = 0;
-            ApplyRotMatrixLV(&sp80, &sp90);
-            sp18.vx += sp90.vx;
-            sp18.vz += sp90.vz;
-            sp18.vy = sp90.vy;
-            pPrim->position.vx = (sp70.vx + sp18.vx) * (0x1000000 / pParticleBank->unk50);
-            pPrim->position.vy = (sp70.vy + sp18.vy) * (0x1000000 / pParticleBank->unk50);
-            pPrim->position.vz = (sp70.vz + sp18.vz) * (0x1000000 / pParticleBank->unk50);
+            verticalOffset.vx = 0;
+            verticalOffset.vy = worldOffset.vy;
+            verticalOffset.vz = 0;
+            ApplyRotMatrixLV(&verticalOffset, &rotatedVerticalOffset);
+            worldOffset.vx += rotatedVerticalOffset.vx;
+            worldOffset.vz += rotatedVerticalOffset.vz;
+            worldOffset.vy = rotatedVerticalOffset.vy;
+            pPrim->position.vx = (sourcePosition.vx + worldOffset.vx) * (0x1000000 / pParticleBank->worldScale);
+            pPrim->position.vy = (sourcePosition.vy + worldOffset.vy) * (0x1000000 / pParticleBank->worldScale);
+            pPrim->position.vz = (sourcePosition.vz + worldOffset.vz) * (0x1000000 / pParticleBank->worldScale);
             return;
         }
         
-        pPrim->position.vx = ((sp70.vx + sp18.vx) << 12);
-        pPrim->position.vy = ((sp70.vy + sp18.vy) << 12);
-        pPrim->position.vz = ((sp70.vz + sp18.vz) << 12);    
+        pPrim->position.vx = ((sourcePosition.vx + worldOffset.vx) << 12);
+        pPrim->position.vy = ((sourcePosition.vy + worldOffset.vy) << 12);
+        pPrim->position.vz = ((sourcePosition.vz + worldOffset.vz) << 12);    
         return;
     } 
     
@@ -498,9 +498,9 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
     pPrim->color.g = FieldParticleUpdateColor(pPrim->color.g, pPrim->colorDelta.g);
     pPrim->color.b = FieldParticleUpdateColor(pPrim->color.b, pPrim->colorDelta.b);
     
-    scaleVec.vx = pParticleBank->unk50;
-    scaleVec.vy = pParticleBank->unk50;
-    scaleVec.vz = pParticleBank->unk50;
+    scaleVec.vx = pParticleBank->worldScale;
+    scaleVec.vy = pParticleBank->worldScale;
+    scaleVec.vz = pParticleBank->worldScale;
 
     if (pPrim->ewait != 1) {
         FieldParticleRender(pPrim, pMatWorldToScreen, pPrim->zRotation, 

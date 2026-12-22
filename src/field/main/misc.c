@@ -627,8 +627,8 @@ void FieldScriptInitializeParticleSystem(void) {
     }
     g_FieldParticleScript.targetActor = FieldScriptVMGetArgument(1);
     g_FieldParticleScript.modeBits = FieldScriptVMGetArgument(3);
-    g_FieldParticleScript.unk72 = FieldScriptVMGetArgument(5);
-    g_FieldParticleScript.unk74 = FieldScriptVMGetArgument(7);
+    g_FieldParticleScript.modelIndex = FieldScriptVMGetArgument(5);
+    g_FieldParticleScript.jointIndex = FieldScriptVMGetArgument(7);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 9;
     FieldInitializeDefaultParticleBanks(actorIndex);
     switch (g_FieldParticleScript.modeBits) {
@@ -656,8 +656,8 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
     }
     g_FieldParticleScript.targetActor = actorIndex;
     g_FieldParticleScript.modeBits = FieldScriptVMGetArgument(2);
-    g_FieldParticleScript.unk72 = FieldScriptVMGetArgument(4);
-    g_FieldParticleScript.unk74 = FieldScriptVMGetArgument(6);
+    g_FieldParticleScript.modelIndex = FieldScriptVMGetArgument(4);
+    g_FieldParticleScript.jointIndex = FieldScriptVMGetArgument(6);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
     FieldInitializeDefaultParticleBanks(actorIndex);
     switch (g_FieldParticleScript.modeBits) {
@@ -834,8 +834,8 @@ void FieldScriptSetParticleBankParameters(void) {
     flags = FieldScriptVMGetArgument(7);
     flags_2 = (FieldScriptVMGetArgument(9) * 2);
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].flags = flags | flags_2 | g_FieldParticleScript.modeBits;
-    g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].unk72 = g_FieldParticleScript.unk72;
-    g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].unk74 = g_FieldParticleScript.unk74;
+    g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].modelIndex = g_FieldParticleScript.modelIndex;
+    g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].jointIndex = g_FieldParticleScript.jointIndex;
     g_FieldScriptMaxInstructionCount += 4;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0xB;
 }

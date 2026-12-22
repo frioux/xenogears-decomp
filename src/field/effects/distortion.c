@@ -132,12 +132,12 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
         duration = 1;
     
     g_FieldEffects.distortion.duration = duration;
-    g_FieldEffects.distortion.delta1 = (t1 * 0x10000 - g_FieldEffects.distortion.v1) / duration;
-    g_FieldEffects.distortion.delta2 = (t2 * 0x10000 - g_FieldEffects.distortion.v2) / duration;
-    g_FieldEffects.distortion.delta3 = (t3 * 0x10000 - g_FieldEffects.distortion.v3) / duration;
-    g_FieldEffects.distortion.delta4 = (t4 * 0x10000 - g_FieldEffects.distortion.v4) / duration;
-    g_FieldEffects.distortion.delta5 = (t5 * 0x10000 - g_FieldEffects.distortion.v5) / duration;
-    g_FieldEffects.distortion.delta6 = (t6 * 0x10000 - g_FieldEffects.distortion.v6) / duration;
+    g_FieldEffects.distortion.delta1 = (t1 * 0x10000 - g_FieldEffects.distortion.amplitudeX) / duration;
+    g_FieldEffects.distortion.delta2 = (t2 * 0x10000 - g_FieldEffects.distortion.amplitudeY) / duration;
+    g_FieldEffects.distortion.delta3 = (t3 * 0x10000 - g_FieldEffects.distortion.columnPhaseStep) / duration;
+    g_FieldEffects.distortion.delta4 = (t4 * 0x10000 - g_FieldEffects.distortion.rowPhaseStep) / duration;
+    g_FieldEffects.distortion.delta5 = (t5 * 0x10000 - g_FieldEffects.distortion.columnPhaseSpeed) / duration;
+    g_FieldEffects.distortion.delta6 = (t6 * 0x10000 - g_FieldEffects.distortion.rowPhaseSpeed) / duration;
 }
 
 void FieldDistortionDraw(void) {
@@ -160,39 +160,39 @@ void FieldDistortionDraw(void) {
     if (g_FieldEffects.distortion.isFinished == 0) {
         if (g_FieldEffects.distortion.duration > 0) {
 advance:
-            g_FieldEffects.distortion.v1 += g_FieldEffects.distortion.delta1;
-            g_FieldEffects.distortion.v2 += g_FieldEffects.distortion.delta2;
-            g_FieldEffects.distortion.v3 += g_FieldEffects.distortion.delta3;
-            g_FieldEffects.distortion.v4 += g_FieldEffects.distortion.delta4;
-            g_FieldEffects.distortion.v5 += g_FieldEffects.distortion.delta5;
-            g_FieldEffects.distortion.v6 += g_FieldEffects.distortion.delta6;
+            g_FieldEffects.distortion.amplitudeX += g_FieldEffects.distortion.delta1;
+            g_FieldEffects.distortion.amplitudeY += g_FieldEffects.distortion.delta2;
+            g_FieldEffects.distortion.columnPhaseStep += g_FieldEffects.distortion.delta3;
+            g_FieldEffects.distortion.rowPhaseStep += g_FieldEffects.distortion.delta4;
+            g_FieldEffects.distortion.columnPhaseSpeed += g_FieldEffects.distortion.delta5;
+            g_FieldEffects.distortion.rowPhaseSpeed += g_FieldEffects.distortion.delta6;
             g_FieldEffects.distortion.duration--;
         }
     } else if (g_FieldEffects.distortion.duration > 0) {
         goto advance;
     } else {
-        g_FieldEffects.distortion.v6 = 0;
-        g_FieldEffects.distortion.v5 = 0;
-        g_FieldEffects.distortion.v4 = 0;
-        g_FieldEffects.distortion.v3 = 0;
-        g_FieldEffects.distortion.v2 = 0;
-        g_FieldEffects.distortion.v1 = 0;
+        g_FieldEffects.distortion.rowPhaseSpeed = 0;
+        g_FieldEffects.distortion.columnPhaseSpeed = 0;
+        g_FieldEffects.distortion.rowPhaseStep = 0;
+        g_FieldEffects.distortion.columnPhaseStep = 0;
+        g_FieldEffects.distortion.amplitudeY = 0;
+        g_FieldEffects.distortion.amplitudeX = 0;
         g_FieldEffects.distortion.isActive = 0;
     }
 
-    g_FieldEffects.distortion.unk38 += (s16)(g_FieldEffects.distortion.v5 >> 16);
-    g_FieldEffects.distortion.unk3C += (s16)(g_FieldEffects.distortion.v6 >> 16);
-    angle1 = (s16)(g_FieldEffects.distortion.v1 >> 16);
-    angle2 = (s16)(g_FieldEffects.distortion.v2 >> 16);
-    angle3 = (s16)(g_FieldEffects.distortion.v3 >> 16);
-    angle4 = (s16)(g_FieldEffects.distortion.v4 >> 16);
-    phase1 = g_FieldEffects.distortion.unk3C + angle4 * 11;
+    g_FieldEffects.distortion.columnPhase += (s16)(g_FieldEffects.distortion.columnPhaseSpeed >> 16);
+    g_FieldEffects.distortion.rowPhase += (s16)(g_FieldEffects.distortion.rowPhaseSpeed >> 16);
+    angle1 = (s16)(g_FieldEffects.distortion.amplitudeX >> 16);
+    angle2 = (s16)(g_FieldEffects.distortion.amplitudeY >> 16);
+    angle3 = (s16)(g_FieldEffects.distortion.columnPhaseStep >> 16);
+    angle4 = (s16)(g_FieldEffects.distortion.rowPhaseStep >> 16);
+    phase1 = g_FieldEffects.distortion.rowPhase + angle4 * 11;
 
     // The bottom three rows are queued before the first move packet, the other fourteen after it.
     for (row = 14; row < 17; row++) {
         offsetY = (rsin(phase1) * angle2) >> 12;
         phase1 += angle4;
-        phase2 = g_FieldEffects.distortion.unk38;
+        phase2 = g_FieldEffects.distortion.columnPhase;
         for (col = 0; col < DISTORTION_GRID_ROWS; col++) {
             offsetX = (rsin(phase2) * angle1) >> 12;
             phase2 += angle3;
@@ -219,11 +219,11 @@ advance:
 
     addPrim(&g_FieldCurRenderContext->ot1[1], DISTORTION_MOVE_BUFFER());
 
-    phase1 = g_FieldEffects.distortion.unk3C;
+    phase1 = g_FieldEffects.distortion.rowPhase;
     for (row = 0; row < 14; row++) {
         offsetY = (rsin(phase1) * angle2) >> 12;
         phase1 += angle4;
-        phase2 = g_FieldEffects.distortion.unk38;
+        phase2 = g_FieldEffects.distortion.columnPhase;
         for (col = 0; col < DISTORTION_GRID_ROWS; col++) {
             offsetX = (rsin(phase2) * angle1) >> 12;
             phase2 += angle3;

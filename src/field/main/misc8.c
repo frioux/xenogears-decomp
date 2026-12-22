@@ -2750,9 +2750,9 @@ void FieldScriptConfigureDefaultParticleBank(void) {
             g_FieldDefaultParticleBanks[0].flags = 0x14;
             g_FieldDefaultParticleBanks[0].unk0 = 0x1;
             g_FieldDefaultParticleBanks[0].max = 0x10;
-            g_FieldDefaultParticleBanks[0].unk72 = 0x0;
-            g_FieldDefaultParticleBanks[0].unk74 = arg1;
-            g_FieldDefaultParticleBanks[0].unk74 = (arg1 == 0x27) ? 0x20 : 0x22;
+            g_FieldDefaultParticleBanks[0].modelIndex = 0x0;
+            g_FieldDefaultParticleBanks[0].jointIndex = arg1;
+            g_FieldDefaultParticleBanks[0].jointIndex = (arg1 == 0x27) ? 0x20 : 0x22;
             g_FieldDefaultParticleBanks[0].ewait = 0x1000;
             FieldInitializeParticleBanks(g_FieldCurActorIndex);
             g_FieldScriptVMCurActor->scriptInstructionPointer += 8;

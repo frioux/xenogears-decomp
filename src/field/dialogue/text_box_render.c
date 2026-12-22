@@ -92,7 +92,7 @@ void FieldTextBoxInitialize(void) {
         g_FieldTextBoxes[i].status = -1;
         g_FieldTextBoxes[i].order = TEXT_BOX_UNINITIALIZED;
         g_FieldTextBoxes[i].ownerActorID = 0xFF;
-        g_FieldTextBoxes[i].unk412 = 0;
+        g_FieldTextBoxes[i].drawOnTop = 0;
 
         FieldTextBoxInitializePrimitives(i);
         g_FieldTextBoxAllocationStates[i] = -1;
@@ -101,11 +101,11 @@ void FieldTextBoxInitialize(void) {
     }
 }
 
-void FieldTextBoxSetRect(int index, int arg1, int arg2, int arg3, s32 arg4) {
-    g_FieldTextBoxes[index].window.rect.x = arg1;
-    g_FieldTextBoxes[index].window.rect.y = arg2;
-    g_FieldTextBoxes[index].window.rect.w = arg3;
-    g_FieldTextBoxes[index].window.rect.h = arg4;
+void FieldTextBoxSetRect(int index, int x, int y, int width, s32 height) {
+    g_FieldTextBoxes[index].window.rect.x = x;
+    g_FieldTextBoxes[index].window.rect.y = y;
+    g_FieldTextBoxes[index].window.rect.w = width;
+    g_FieldTextBoxes[index].window.rect.h = height;
 }
 
 // Place a portrait quad: x - 1 and x + width when facing right, mirrored when
@@ -432,7 +432,7 @@ int FieldTextBoxFree(short index) {
         g_FieldTextBoxAllocationStates[index] = -1;
         g_FieldTextBoxInUseMask &= (1 << index) ^ 0xFF;
         g_FieldTextBoxes[index].ownerActorID = 0xFF;
-        g_FieldTextBoxes[index].unk412 = 0;
+        g_FieldTextBoxes[index].drawOnTop = 0;
 
         return 0;
     }
@@ -591,9 +591,9 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     g_FieldTextBoxes[textBoxIndex].ownerActorID = curActorIndex;
     g_FieldTextBoxes[textBoxIndex].talkingActorID = actorIndex;
     if (!(faceFlags & 0x800)) {
-        g_FieldTextBoxes[textBoxIndex].unk412 = 0;
+        g_FieldTextBoxes[textBoxIndex].drawOnTop = 0;
     } else {
-        g_FieldTextBoxes[textBoxIndex].unk412 = 1;
+        g_FieldTextBoxes[textBoxIndex].drawOnTop = 1;
     }
 
     width = width * 2 + FIELD_TEXT_BOX_BORDER_WIDTH;
@@ -661,7 +661,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
 
     activeIndex = 0xFF;
     for (i = 0; i < 4; i++) {
-        if (g_FieldTextBoxes[i].unk412 != 0) {
+        if (g_FieldTextBoxes[i].drawOnTop != 0) {
             activeIndex = i;
         }
     }
@@ -672,7 +672,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
     }
 
     for (i = 0; i < 4; i++) {
-        if (g_FieldTextBoxes[i].visibility == 0 && g_FieldTextBoxes[i].unk412 != 0) {
+        if (g_FieldTextBoxes[i].visibility == 0 && g_FieldTextBoxes[i].drawOnTop != 0) {
             pString = &g_FieldTextBoxes[i].string;
             g_FieldTextBoxes[i].continueArrow.visibility = -1;
             if (g_FieldTextBoxes[i].windowOpenTimer == 0) {
