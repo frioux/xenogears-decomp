@@ -86,8 +86,8 @@ static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
     pPoly_->clut = flag ? g_SystemPalette2 : g_SystemPalette1;
 }
 
-u_short MemberChangeMenuIsCharacterFlagSet(u_short value, u_char maskIndex) {
-    return g_MemberChangeMenuCharacterBitMasks[maskIndex] & value;
+u_short MemberChangeMenuIsCharacterFlagSet(u_short flags, u_char characterId) {
+    return g_MemberChangeMenuCharacterBitMasks[characterId] & flags;
 }
 
 void MemberChangeMenuUnk32CManager(u_char isInitialization) {
@@ -270,15 +270,15 @@ void MemberChangeMenuFillVramRectWhite(void) {
     HeapFree(pVramData);
 }
 
-void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s32 arg2, u32 attributes) {
-    s32 var_s1;
+void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s32 texVOffset, u32 attributes) {
+    s32 semiTransBits;
     int i;
     POLY_FT4* pPoly;
     u32 attr  = attributes;
 
     for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         pPoly = &pString->polys[i];
-        var_s1 = 0;
+        semiTransBits = 0;
 
         SetPolyFT4(pPoly);
         SetSemiTrans(pPoly, 0);
@@ -289,7 +289,7 @@ void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s
             pString->palette = (index & 1);
             setTPage(pPoly, 0, 0, 320, 0);
 
-            #define texCoordV  (((index + arg2) / 4) * FONT_LETTER_HEIGHT)
+            #define texCoordV  (((index + texVOffset) / 4) * FONT_LETTER_HEIGHT)
             #define texCoordU  (((index / 2) & 1) << 7)
             setUV4(
                 pPoly,
@@ -302,17 +302,17 @@ void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s
             #undef texCoordU
         } else {
             if (!(attr & 0x80)) {
-                var_s1 = 0x20;
+                semiTransBits = 0x20;
                 SetSemiTrans(pPoly, 1);
-                setRGB0(pPoly, var_s1, var_s1, var_s1);
+                setRGB0(pPoly, semiTransBits, semiTransBits, semiTransBits);
             }
 
             pString->palette = (attr & 0x7F) + 0xFF;
             setTPage(pPoly, 0, 0, 0x180, 0x80);
-            pPoly->tpage = var_s1 | pPoly->tpage;
+            pPoly->tpage = semiTransBits | pPoly->tpage;
 
             #define texCoordU ((index & 1) * 0x60)
-            #define texCoordV (((index / 2) * FONT_LETTER_HEIGHT) + arg2)
+            #define texCoordV (((index / 2) * FONT_LETTER_HEIGHT) + texVOffset)
             setUV4(
                 pPoly,
                 texCoordU,                   texCoordV,
@@ -330,7 +330,7 @@ void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s
     pString->hasVertices = 0;
 }
 
-void MemberChangeMenuRenderMenuStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 arg2, s32 count) {
+void MemberChangeMenuRenderMenuStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count) {
     s32 i;
     RECT *pRect;
     MenuString *pString;
@@ -349,14 +349,14 @@ void MemberChangeMenuRenderMenuStringsToVram(MenuString* pStringList, u_char* pS
         pRect = &pString->vramDest;
         setRECT(pRect,
                 ((u32)(i / 2) % 2 * 32) + 0x140,
-                ((i+arg2) / 4) * FONT_LETTER_HEIGHT,
+                ((i+yOffset) / 4) * FONT_LETTER_HEIGHT,
                 28,
                 FONT_LETTER_HEIGHT
         );
         memcpy(&pString[1].vramDest, pRect, sizeof(RECT));
 
-        MemberChangeMenuInitializeMenuStringPolys(&pStringList[i], i, arg2, 0);
-        MemberChangeMenuInitializeMenuStringPolys(&pStringList[i + 1], i + 1, arg2, 0);
+        MemberChangeMenuInitializeMenuStringPolys(&pStringList[i], i, yOffset, 0);
+        MemberChangeMenuInitializeMenuStringPolys(&pStringList[i + 1], i + 1, yOffset, 0);
 
         LoadImage(pRect, g_Menu->titleStrings[0].pVramBuffer);
         DrawSync(0);
@@ -824,7 +824,7 @@ void MemberChangeMenuSetWindowBorderRight(u_char index, u_short x, u_short y, u_
     }
 }
 
-void MemberChangeMenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char arg5, int zIndex, u_char hasScrollBar) {
+void MemberChangeMenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char useDefaultMatrix, int zIndex, u_char hasScrollBar) {
     MenuWindow* pWindow;
 
     pWindow = g_Menu->windows[index];
@@ -839,7 +839,7 @@ void MemberChangeMenuSetWindow(u_char index, u_short x, u_short y, u_short width
         MemberChangeMenuInitializeScrollBar(index, x, y, width, height);
     }
     pWindow->hasScrollBar = hasScrollBar;
-    pWindow->useDefaultMatrix = arg5;
+    pWindow->useDefaultMatrix = useDefaultMatrix;
     pWindow->zIndex = zIndex;
     pWindow->renderContext = g_Menu->renderContext;
     g_Menu->pManager->shouldRenderWindow[index] = TRUE;
@@ -852,7 +852,7 @@ void MemberChangeMenuFreeWindow(u_char index) {
     HeapFree(g_Menu->windowParameters[index]);
 }
 
-void MemberChangeMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 arg6, int zIndex, u_char hasScrollBar) {
+void MemberChangeMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 useDefaultMatrix, int zIndex, u_char hasScrollBar) {
     MenuWindowParameters* pWindowParams;
 
     if (windowIndex >= MENU_PREALLOCATED_WINDOW_COUNT) {
@@ -874,16 +874,16 @@ void MemberChangeMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, 
         pWindowParams->curWidth = 0;
         pWindowParams->curHeight = 0;
         g_Menu->pManager->isWindowOpening[windowIndex] = 1;
-        pWindowParams->useDefaultMatrix = arg6;
+        pWindowParams->useDefaultMatrix = useDefaultMatrix;
         pWindowParams->zIndex = zIndex;
         return;
     }
 
-    MemberChangeMenuSetWindow(windowIndex, x, y, width, height, arg6, zIndex, hasScrollBar);
+    MemberChangeMenuSetWindow(windowIndex, x, y, width, height, useDefaultMatrix, zIndex, hasScrollBar);
 }
 
 void MemberChangeMenuUpdateWindows(void) {
-    u_char flag;
+    u_char numDimensionsOpen;
     int i;
     MenuWindowParameters* pWindowInfo;
 
@@ -891,23 +891,23 @@ void MemberChangeMenuUpdateWindows(void) {
         pWindowInfo = g_Menu->windowParameters[i];
         if ((g_Menu->pManager->isWindowOpening[i]) && pWindowInfo->isOpen == 0) {
 
-            flag = 0;
+            numDimensionsOpen = 0;
 
             if ((pWindowInfo->curWidth + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->width) {
                 pWindowInfo->curWidth = pWindowInfo->width;
-                flag += 1;
+                numDimensionsOpen += 1;
             } else {
                 pWindowInfo->curWidth += MENU_WINDOW_OPEN_STEP;
             }
 
             if ((pWindowInfo->curHeight + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->height) {
                 pWindowInfo->curHeight = pWindowInfo->height;
-                flag += 1;
+                numDimensionsOpen += 1;
             } else {
                 pWindowInfo->curHeight += MENU_WINDOW_OPEN_STEP;
             }
 
-            if (flag == 2) {
+            if (numDimensionsOpen == 2) {
                 pWindowInfo->isOpen = 1;
             }
 
@@ -1015,7 +1015,7 @@ void MemberChangeMenuRenderBackgroundDim(void) {
     AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
 }
 
-void MemberChangeMenuRenderCharacter(MenuCharacter* pCharacter, u_char isBenched) {
+void MemberChangeMenuRenderCharacter(MenuCharacter* pCharacter, u_char isPartyCharacter) {
     int i;
 
     if (pCharacter->shouldRender) {
@@ -1064,7 +1064,7 @@ void MemberChangeMenuRenderCharacter(MenuCharacter* pCharacter, u_char isBenched
             );
         }
 
-        if (isBenched) {
+        if (isPartyCharacter) {
             for (i = 0; i < pCharacter->polys2D0PrimCount; i++) {
                 AddPrim(
                     &g_Menu->pGfxEnv->ot[4],
@@ -1439,7 +1439,7 @@ void MemberChangeMenuPlaySoundEffect(u_char soundEffectId) {
 void MemberChangeMenuPollInput(void) {
     u8 wasControllerUnplugged;
     u8 isLooping;
-    s32 savedValue;
+    s32 savedSpuChannelMask;
     u8 input;
 
     input = MENU_INPUT_IDLE;
@@ -1451,7 +1451,7 @@ void MemberChangeMenuPollInput(void) {
             if (wasControllerUnplugged == 0) {
                 wasControllerUnplugged++;
                 SoundMuteAllSpuChannels();
-                savedValue = g_SpuChannelMask;
+                savedSpuChannelMask = g_SpuChannelMask;
             }
             continue;
         }
@@ -1459,7 +1459,7 @@ void MemberChangeMenuPollInput(void) {
         isLooping--;
         if (wasControllerUnplugged) {
             SoundEnableAllSpuChannels();
-            g_SpuChannelMask = savedValue;
+            g_SpuChannelMask = savedSpuChannelMask;
         }
     }
 
@@ -1857,7 +1857,7 @@ void MemberChangeMenuUpdateCharacter(MenuCharacter* pCharacter, u_char character
     pCharacter->renderContext = g_Menu->renderContext;
 }
 
-void MemberChangeMenuUpdateCharacters(u_char offset) {
+void MemberChangeMenuUpdateCharacters(u_char scrollOffset) {
     MenuCharacter* pCharacter;
     s32 characterIndex;
     int i;
@@ -1888,7 +1888,7 @@ void MemberChangeMenuUpdateCharacters(u_char offset) {
     pPositionsX = g_MemberChangeMenuBenchedCharPositionsX;
     pPositionsY = g_MemberChangeMenuBenchedCharPositionsY;
     for (i = 0; i < MAX_BENCHED_PARTY_MEMBERS; i++) {
-        characterIndex = offset + i;
+        characterIndex = scrollOffset + i;
         if (characterIndex >= MAX_GAME_CHARACTERS) {
             return;
         }
