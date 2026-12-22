@@ -1332,34 +1332,20 @@ void SpriteSetDirection(SpriteData*, s16);
 
 void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
-// PARKED (97.03%, 144 bytes against retail's 148). Retail copies the loaded rotation.vy before
-// masking it ('lh v0; move v1,v0; andi v0,v0,0x8000'); ours loads it straight into v1. Screened 675
-// spellings of the types (s16/u16/s32), the test, the angle arithmetic and the two stores: none
-// emits the copy.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800831F4);
-#else
 void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
-    s16 current;
-    s16 angle;
-    u32 spare2[2];
 
     if (pActorData->moveModified.vx != 0 || pActorData->moveModified.vz != 0) {
-        current = pActorData->rotation.vy;
-        if (!(current & 0x8000)) {
-            angle = (current + ((direction & 1) ? -0x400 : 0x400)) & 0xFFF;
-            do {
-                pActorData->rotation.vx = angle;
-                pActorData->rotation.vy = angle;
-            } while (0);
+        if (!(pActorData->rotation.vy & 0x8000)) {
+            if (direction & 1) {
+                pActorData->rotation.vy = pActorData->rotation.vx = (pActorData->rotation.vy - 0x400) & 0xFFF;
+            } else {
+                pActorData->rotation.vy = pActorData->rotation.vx = (pActorData->rotation.vy + 0x400) & 0xFFF;
+            }
             FieldSetSpriteStepFromAngle(pSprite, pActorData->rotation.vx, pActor);
-            angle = pActorData->rotation.vy | 0x8000;
-            pActorData->rotation.vx = angle;
-            pActorData->rotation.vy = angle;
+            pActorData->rotation.vy = pActorData->rotation.vx = pActorData->rotation.vy | 0x8000;
         }
     }
 }
-#endif
 
 
 
@@ -1951,58 +1937,24 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
 
 extern s32 g_FieldActorUpdateComplete;
 
-// PARKED (96.01%, 276 bytes / 69 insns = retail's size). One block-placement difference: retail
-// keeps the flags&2 arm's 'return -1' out of line at the very end and folds the flags&4 miss's
-// 'move v0,zero' into that beqz's delay slot; ours does the reverse, and its beqz flags&2 slot
-// holds the pointer copy where retail has a nop. Ruled out: goto to a shared fail label (65-67
-// insns), one || condition, result variable, switch on walkmeshId, static inline tail, if/else-if
-// chain (91.16%), ternary tail, -O3, 2.6.0 and cdk. Without the pointer copy the plain body scores
-// 91.16%.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
-#else
 int func_8008492C(ActorData* pActor) {
-    ActorData* pSelf;
-
-    if (pActor->curWalkmeshTriMaterial & 0x420000) {
-        return -1;
-    }
-    if (g_FieldWalkOverrideActive != 0) {
-        return -1;
-    }
-    if (pActor->moveModified.vx != 0) {
-        return -1;
-    }
-    if (pActor->moveModified.vy != 0) {
-        return -1;
-    }
-    if (pActor->moveModified.vz != 0) {
-        return -1;
-    }
-    if (g_FieldActorUpdateComplete != 1) {
-        return -1;
-    }
-    if (pActor->canInteract != 0xFF) {
-        return -1;
-    }
-    if (pActor->scriptFlags.flags & 0x401800) {
-        return -1;
-    }
-    if (pActor->flags & 1 && pActor->walkmeshId == 0) {
-        return -1;
-    }
-    pSelf = pActor;
-    if (pSelf->flags & 2) {
-        if (pActor->walkmeshId == 1) {
+    if (!(pActor->curWalkmeshTriMaterial & 0x420000) && g_FieldWalkOverrideActive == 0 &&
+        pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0 &&
+        g_FieldActorUpdateComplete == 1 && pActor->canInteract == 0xFF &&
+        !(pActor->scriptFlags.flags & 0x401800)) {
+        if ((pActor->flags & 1) && pActor->walkmeshId == 0) {
             return -1;
         }
+        if ((pActor->flags & 2) && pActor->walkmeshId == 1) {
+            return -1;
+        }
+        if ((pActor->flags & 4) && pActor->walkmeshId == 2) {
+            return -1;
+        }
+        return 0;
     }
-    if (pSelf->flags & 4) {
-        return -(pActor->walkmeshId == 2);
-    }
-    return 0;
+    return -1;
 }
-#endif
 
 
 
