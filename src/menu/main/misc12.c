@@ -816,18 +816,11 @@ void MenuReadPcFile(char* pName, char* pBuffer, int len) {
     PCclose(fd);
 }
 
-// PARKED 98.96 (772 bytes, retail's size). Residual: one argument-order swap at CdControlB(0x15, 0,
-// pStat): retail sets a1 = 0 before forming the status address in s0, ours after. Ruled out: pStat
-// assigned inside the argument or in its own variable, the table or g_MenuCdStatus passed directly,
-// NULL spellings, moving the assignment out of the loop. Leads that fixed the rest: the success
-// path falls to the single return (nested if/else), 'result = 0' sits after the first file read.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E93A0);
-#else
 s32 func_801E93A0(s32 disc) {
     MenuSectorHeader header;
     CdlLOC pos;
     u_char* pStat;
+    u_char* pPoll;
     s32 result;
     s32 ret;
 
@@ -848,18 +841,19 @@ s32 func_801E93A0(s32 disc) {
     }
     CdIntToPos(0, &pos);
     pStat = g_MenuCdStatusTable;
+    pPoll = pStat;
     do {
         Vsync(3);
-        CdControlB(1, 0, pStat);
-    } while ((*pStat & 0x10) == 0);
+        CdControlB(1, 0, pPoll);
+    } while ((*pPoll & 0x10) == 0);
     do {
         Vsync(3);
-        CdControlB(1, 0, pStat);
-    } while ((*pStat & 0x10) != 0);
+        CdControlB(1, 0, pPoll);
+    } while ((*pPoll & 0x10) != 0);
     do {
         Vsync(3);
-        ret = CdControlB(1, 0, pStat);
-    } while (((*pStat & 2) == 0) || (ret == 0));
+        ret = CdControlB(1, 0, pPoll);
+    } while (((*pPoll & 2) == 0) || (ret == 0));
     for (;;) {
         Vsync(3);
         if (CdControlB(0x13, 0, &g_MenuCdStatus) == 0) {
@@ -898,4 +892,3 @@ s32 func_801E93A0(s32 disc) {
     }
     return result;
 }
-#endif
