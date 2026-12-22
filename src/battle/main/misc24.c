@@ -557,7 +557,475 @@ s32 BattleGetSoundBankId(BattleActor *pActor, s32 arg1) {
         return g_BattleSoundBankSecondary->angle << 16;
     }
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AE2A4);
+// The commands of an actor's step script, the list BattleSetupActorMoveCommand installs and
+// func_800AE2A4 runs. Every one opens with the step it belongs to and its opcode; the opcode
+// decides the length.
+typedef struct {
+    /* 0x0 */ s16 step; // run while BattleActor.stepIndex equals it
+    /* 0x2 */ u8 opcode;
+    /* 0x3 */ u8 index;
+    /* 0x4 */ u8 enable; // most opcodes release or switch off entry `index` when this is 0
+    /* 0x5 */ u8 unk5;
+} BattleStepHeader; // Size: 0x6
+
+// Opcode 1: start one of the actor's sprite animations at a point of its model.
+typedef struct {
+    /* 0x00 */ s16 step;
+    /* 0x02 */ u8 opcode;
+    /* 0x03 */ u8 animIndex;
+    /* 0x04 */ u8 targetFlags; // the BattleTestActorCommandMask bits; 0x80 places it on the first actor in the mask
+    /* 0x05 */ u8 partIndex;
+    /* 0x06 */ u16 offsetX;
+    /* 0x08 */ u16 offsetY;
+    /* 0x0A */ u16 offsetZ;
+    /* 0x0C */ u8 groundMode; // low 7 bits: 1 = the actor's ground height, 2 = the stage's point
+    /* 0x0D */ u8 isDirectionAbsolute;
+    /* 0x0E */ s16 direction;
+    /* 0x10 */ s16 scale;
+    /* 0x12 */ u8 useSecondPackage;
+    /* 0x13 */ u8 unk13;
+} BattleStepAnimCommand; // Size: 0x14
+
+// Opcode 2: set up one of the g_BattlePartSlots lights.
+typedef struct {
+    /* 0x00 */ s16 step;
+    /* 0x02 */ u8 opcode;
+    /* 0x03 */ u8 index;
+    /* 0x04 */ u8 enable;
+    /* 0x05 */ u8 isDetached;
+    /* 0x06 */ u8 jointIndex;
+    /* 0x07 */ u8 red;
+    /* 0x08 */ u8 green;
+    /* 0x09 */ u8 blue;
+    /* 0x0A */ u16 x;
+    /* 0x0C */ u16 y;
+    /* 0x0E */ u16 z;
+    /* 0x10 */ u16 strength;
+} BattleStepLightCommand; // Size: 0x12
+
+// Opcodes 3 and 4: start a sprite trail (BattleSetupPositionTween).
+typedef struct {
+    /* 0x00 */ s16 step;
+    /* 0x02 */ u8 opcode;
+    /* 0x03 */ u8 index;
+    /* 0x04 */ u8 enable;
+    /* 0x05 */ u8 spriteIndex;
+    /* 0x06 */ u8 count;
+    /* 0x07 */ u8 divisor;
+    /* 0x08 */ u8 startColor[3];
+    /* 0x0B */ u8 endColor[3];
+    /* 0x0E */ s16 start[3];
+    /* 0x14 */ s16 end[3];
+    /* 0x1A */ u8 semiTrans;
+    /* 0x1B */ u8 unk1B;
+} BattleStepTrailCommand; // Size: 0x1C
+
+// Opcode 5: play one or two sound effects.
+typedef struct {
+    /* 0x0 */ s16 step;
+    /* 0x2 */ u8 opcode;
+    /* 0x3 */ u8 sound;
+    /* 0x4 */ u8 targetFlags;
+    /* 0x5 */ u8 bank;
+    /* 0x6 */ u8 secondSound; // 0 = none
+    /* 0x7 */ u8 stageMode;
+} BattleStepSoundCommand; // Size: 0x8
+
+// Opcode 8: queue an action on every actor the command hits, by the result it got.
+typedef struct {
+    /* 0x0 */ s16 step;
+    /* 0x2 */ u8 opcode;
+    /* 0x3 */ u8 targetFlags;
+    /* 0x4 */ u8 useActorTable;
+    /* 0x5 */ u8 hitAction;
+    /* 0x6 */ u8 alternateHitAction; // instead of hitAction for an actor with flags4A bit 2
+    /* 0x7 */ u8 result5Action;
+    /* 0x8 */ u8 result4Action;
+    /* 0x9 */ u8 result2Action;
+} BattleStepReactionCommand; // Size: 0xA
+
+// Opcode 9: start a texture blend (func_800A3640).
+typedef struct {
+    /* 0x00 */ s16 step;
+    /* 0x02 */ u8 opcode;
+    /* 0x03 */ u8 index;
+    /* 0x04 */ u8 enable;
+    /* 0x05 */ u8 sourceIndex; // 0xFF = none
+    /* 0x06 */ u8 mode; // bit 7: add the actor's blend offset
+    /* 0x07 */ u8 interpolation;
+    /* 0x08 */ u16 x0;
+    /* 0x0A */ u16 y0;
+    /* 0x0C */ u16 x1;
+    /* 0x0E */ u16 y1;
+    /* 0x10 */ u16 color1;
+    /* 0x12 */ u8 effects;
+    /* 0x13 */ u8 width;
+    /* 0x14 */ u8 height;
+    /* 0x15 */ u8 unk15;
+    /* 0x16 */ s16 angleStep;
+    /* 0x18 */ s16 divisor;
+    /* 0x1A */ s16 offset;
+} BattleStepTextureCommand; // Size: 0x1C
+
+typedef union {
+    BattleStepHeader header;
+    BattleStepAnimCommand anim;
+    BattleStepLightCommand light;
+    BattleStepTrailCommand trail;
+    BattleStepSoundCommand sound;
+    BattleStepReactionCommand reaction;
+    BattleStepTextureCommand texture;
+} BattleStepCommand;
+
+typedef struct {
+    /* 0x000 */ u8 fileCount;
+    /* 0x001 */ u8 animIndexBase[0x16F]; // 1-based animation index of each of the slot's files
+} BattleSlotFiles; // Size: 0x170
+
+typedef struct {
+    /* 0x000 */ u8 unk0[0x35F];
+    /* 0x35F */ u8 soundMode;
+    /* 0x360 */ u8 unk360[0x17C];
+    /* 0x4DC */ u16 pointX;
+    /* 0x4DE */ u16 pointY;
+    /* 0x4E0 */ u16 pointZ;
+} BattleStageData; // Size: 0x4E2
+
+// One entry of the battle part-slot table: misc21's BattlePartSlot with the part it hangs off.
+typedef struct {
+    /* 0x00 */ u16 x;
+    /* 0x02 */ u16 y;
+    /* 0x04 */ u16 z;
+    /* 0x06 */ s16 inUse;
+    /* 0x08 */ u16 offsetX;
+    /* 0x0A */ u16 offsetY;
+    /* 0x0C */ u16 offsetZ;
+    /* 0x0E */ u16 unk0E;
+    /* 0x10 */ s16 actorSlot;
+    /* 0x12 */ s16 jointIndex;
+} BattlePartSlot; // Size: 0x14
+
+extern BattleSlotFiles g_BattleSlotFileCount[];
+extern BattlePartSlot g_BattlePartSlots[];
+extern BattleStageData *g_BattleStageData;
+extern MATRIX *g_BattleColorMatrix;
+extern s32 g_BattleCommandRowIndex;
+extern u8 g_BattleSpritePool[];
+extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
+extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
+extern s32 BattleTestActorCommandMask(s32 arg0, s32 arg1);
+extern void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
+                                      BattleStepAnimCommand *pInfo, BattleActor *pModel);
+extern s32 BattleFindTriangleContainingPoint(SVECTOR *pPoint);
+extern void BattleProjectPointOntoIndexedTriangle(SVECTOR *pPoint, s32 index, void *pOut);
+extern void BattleStoreMinusOneS16(BattleActorEntry *pEntry, void *arg1);
+extern s32 BattleSetupPositionTween(BattleActorEntry *pEntry, void *pPool, s16 spriteIndex, s32 project3D, s16 count,
+                                    u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f, s16 x0, s16 y0, s16 z0,
+                                    s16 x1, s16 y1, s16 z1, u16 semiTrans);
+extern void SoundPlaySoundEffectOnFreePair(s32 sound);
+extern void SoundSetElementVolumeById(s32 sound, s32 volume);
+extern void BattleUpdateActorSlotsIfStateExists(void);
+extern void BattleQueueActorCommandPreservingSelection(u16 slot, u16 mask, s32 action);
+extern void BattleFreeImageEntry(Temp8 *pTexture);
+extern void func_800A3640(Temp8 *pTexture, Temp8 *pSource, s32 mode, s32 effects, MATRIX *pRows, s16 x0, s16 y0,
+                          s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, s32 width, s32 height,
+                          s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));
+
+void func_800AE2A4(BattleActor *pActor, u8 *arg1, u8 *arg2) {
+    BattleStepCommand *pCommand;
+    SVECTOR vec;
+    s32 mac[4];
+    s32 projected[4];
+
+    if (pActor->stepIndex < 0) {
+        return;
+    }
+    while (pActor->pointIndex < pActor->pointCount) {
+        pCommand = (BattleStepCommand *)pActor->pPointCursor;
+        if (pActor->stepIndex != pCommand->header.step) {
+            break;
+        }
+        switch (pCommand->header.opcode) {
+        case 1: {
+            s16 slotNumber = 0;
+            MATRIX *pMatrix = (MATRIX *)PSX_SCRATCH;
+            BattleStepAnimCommand *pAnim = &pCommand->anim;
+            s16 animIndex;
+            s32 direction;
+            s16 scale;
+            BattleActor *pTarget;
+            BattleSprite *pSprites;
+            SpriteAnimPackage *pPackage;
+
+            if (pAnim->targetFlags & 0x80) {
+                s16 base = g_BattleSlotFileCount[pActor->actorSlot].animIndexBase[pAnim->animIndex] - 1;
+
+                animIndex = pAnim->animIndex + base;
+            } else {
+                animIndex = pAnim->animIndex;
+            }
+            if ((pAnim->groundMode & 0x80) || (pAnim->targetFlags & 0x80)) {
+                pTarget = g_BattleActors[BattleFindFirstActorInMask()];
+                if (pTarget == NULL) {
+                    slotNumber = BattleFindFirstActorInMask() + 1;
+                    pTarget = pActor;
+                }
+            } else {
+                pTarget = pActor;
+            }
+            if (animIndex >= 0) {
+                if (pAnim->partIndex != 0) {
+                    pSprites = pTarget->pSprites;
+                    CompMatrix(&pSprites->localTransform,
+                               &((BattleSprite *)(pAnim->partIndex * sizeof(BattleSprite) + (s32)pSprites))
+                                    ->globalTransform,
+                               pMatrix);
+                } else {
+                    *pMatrix = pTarget->pSprites->localTransform;
+                }
+                if (slotNumber != 0) {
+                    pMatrix->t[0] = g_BattleSlotPositions[slotNumber - 1].x;
+                    pMatrix->t[1] = g_BattleSlotPositions[slotNumber - 1].y;
+                    pMatrix->t[2] = g_BattleSlotPositions[slotNumber - 1].z;
+                }
+                SetRotMatrix(pMatrix);
+                SetTransMatrix(pMatrix);
+                vec.vx = pAnim->offsetX;
+                vec.vy = pAnim->offsetY;
+                vec.vz = pAnim->offsetZ;
+                gte_ldv0(&vec);
+                gte_mvmva(1, 0, 0, 0, 0);
+                gte_stlvnl(mac);
+                vec.vx = mac[0];
+                vec.vz = mac[2];
+                if ((pAnim->groundMode & 0x7F) == 1) {
+                    vec.vy = pActor->groundY;
+                } else if ((pAnim->groundMode & 0x7F) == 2) {
+                    vec.vx = g_BattleStageData->pointX;
+                    vec.vy = g_BattleStageData->pointY;
+                    vec.vz = g_BattleStageData->pointZ;
+                    BattleProjectPointOntoIndexedTriangle(&vec, BattleFindTriangleContainingPoint(&vec), projected);
+                } else {
+                    vec.vy = mac[1];
+                }
+                if (pAnim->isDirectionAbsolute != 0) {
+                    direction = pAnim->direction;
+                } else {
+                    s32 offset = pAnim->direction + 0x400;
+
+                    direction = pActor->pSprites->rot[1] + offset;
+                }
+                scale = (pAnim->scale * pActor->scale) >> 8;
+                pPackage = &g_SpriteAnimPackageDirs5;
+                if (pAnim->useSecondPackage != 0) {
+                    pPackage = &g_SpriteAnimPackageDirs6;
+                }
+                if (BattleTestActorCommandMask(BattleFindFirstActorInMask(), pAnim->targetFlags) != 0) {
+                    BattleCreateModelPartTask(pPackage, animIndex, &vec, direction, scale, pAnim, pActor);
+                }
+            }
+            pActor->pPointCursor += sizeof(BattleStepAnimCommand);
+            break;
+        }
+        case 2:
+            if (pCommand->header.enable != 0) {
+                u32 index = pCommand->light.index;
+
+                if (index < 2) {
+                    BattleStepLightCommand *pLight = &pCommand->light;
+
+                    if (pCommand->light.isDetached != 0) {
+                        g_BattlePartSlots[index].actorSlot = -1;
+                    } else {
+                        g_BattlePartSlots[index].actorSlot = pActor->actorSlot;
+                    }
+                    g_BattlePartSlots[pLight->index].jointIndex = pLight->jointIndex;
+                    g_BattleColorMatrix->m[0][pLight->index + 1] = pLight->red * 16;
+                    g_BattleColorMatrix->m[1][pLight->index + 1] = pLight->green * 16;
+                    g_BattleColorMatrix->m[2][pLight->index + 1] = pLight->blue * 16;
+                    g_BattlePartSlots[pLight->index].offsetX = pLight->x;
+                    g_BattlePartSlots[pLight->index].offsetY = pLight->y;
+                    g_BattlePartSlots[pLight->index].offsetZ = pLight->z;
+                    g_BattlePartSlots[pLight->index].inUse = pLight->strength;
+                }
+                pActor->pPointCursor += sizeof(BattleStepLightCommand);
+            } else {
+                g_BattlePartSlots[pCommand->header.index].inUse = 0;
+                pActor->pPointCursor += sizeof(BattleStepHeader);
+            }
+            break;
+        case 3:
+        case 4: {
+            BattleStoreMinusOneS16(&((BattleActorEntry *)pActor->pEntries)[pCommand->trail.index], arg2);
+            if (pCommand->trail.enable != 0) {
+                if (pCommand->trail.index < pActor->numEntries) {
+                    BattleSetupPositionTween(&((BattleActorEntry *)pActor->pEntries)[pCommand->trail.index],
+                                             g_BattleSpritePool, pCommand->trail.spriteIndex, pCommand->trail.opcode - 3,
+                                             pCommand->trail.count, pCommand->trail.divisor, pCommand->trail.startColor[0],
+                                             pCommand->trail.startColor[1], pCommand->trail.startColor[2], pCommand->trail.endColor[0],
+                                             pCommand->trail.endColor[1], pCommand->trail.endColor[2], pCommand->trail.start[0],
+                                             pCommand->trail.start[1], pCommand->trail.start[2], pCommand->trail.end[0], pCommand->trail.end[1],
+                                             pCommand->trail.end[2], pCommand->trail.semiTrans);
+                }
+                pActor->pPointCursor += sizeof(BattleStepTrailCommand);
+            } else {
+                pActor->pPointCursor += sizeof(BattleStepHeader);
+            }
+            break;
+        }
+        case 5: {
+            BattleStepSoundCommand *pSound = &pCommand->sound;
+            s32 bankId;
+            s32 soundOffset;
+            s16 volume;
+
+            if (BattleTestActorCommandMask(BattleFindFirstActorInMask(), pSound->targetFlags) != 0) {
+                soundOffset = 0;
+                if (pSound->stageMode == 1 && g_BattleStageData->soundMode != 0) {
+                    SoundPlaySoundEffectOnFreePair(
+                        (((Temp8 *)((Temp8 *)pActor->pSoundBank1)->pStartPixels)->angle << 16) |
+                        (g_BattleStageData->soundMode + 10));
+                }
+                bankId = BattleGetSoundBankId(pActor, pSound->bank);
+                if (g_BattleStageData->soundMode == 3 && pSound->stageMode == 2) {
+                    soundOffset = 8;
+                }
+                SoundPlaySoundEffectOnFreePair(bankId + pSound->sound + soundOffset);
+                if (pSound->secondSound != 0) {
+                    SoundPlaySoundEffectOnFreePair(bankId + pSound->secondSound + soundOffset);
+                }
+                volume = pActor->depthShade;
+                if (g_BattleStageData->soundMode == 3 && pSound->stageMode != 2) {
+                    volume = volume * 60 / 107;
+                }
+                SoundSetElementVolumeById(bankId + pSound->sound + soundOffset, volume);
+                if (pSound->secondSound != 0) {
+                    SoundSetElementVolumeById(bankId + pSound->secondSound + soundOffset, volume);
+                }
+            }
+            pActor->pPointCursor += sizeof(BattleStepSoundCommand);
+            break;
+        }
+        case 6:
+            BattleUpdateActorSlotsIfStateExists();
+            pActor->pPointCursor += 4;
+            break;
+        case 7:
+            pActor->pSprites[pCommand->header.enable].isVisible = pCommand->header.unk5 & 1;
+            pActor->pPointCursor += sizeof(BattleStepHeader);
+            break;
+        case 8: {
+            BattleStepReactionCommand *pReaction = &pCommand->reaction;
+            s32 i;
+            s32 action;
+            s32 useActorTable;
+            s16 savedSlot = g_BattleCurrentActorSlot;
+            u16 savedMask = g_BattleCommandActorMask;
+
+            for (i = 0; i < 13; i++) {
+                if ((pActor->modelBitMask >> i) & 1) {
+                    action = -1;
+                    useActorTable = pReaction->useActorTable;
+                    if (g_BattleActors[i] != NULL && (g_BattleActors[i]->flags4A & 2)) {
+                        useActorTable = 0;
+                    }
+                    switch (g_BattleActorCommandIds[g_BattleCommandRowIndex - 1].unk00[i]) {
+                    case 0:
+                    case 1:
+                        if (g_BattleActors[i] != NULL && (g_BattleActors[i]->flags4A & 2)) {
+                            action = pReaction->alternateHitAction;
+                        } else {
+                            action = pReaction->hitAction;
+                        }
+                        break;
+                    case 5:
+                        action = pReaction->result5Action;
+                        break;
+                    case 4:
+                        action = pReaction->result4Action;
+                        break;
+                    case 2:
+                    case 3:
+                        action = pReaction->result2Action;
+                        break;
+                    }
+                    if (BattleTestActorCommandMask(i, pReaction->targetFlags) == 0) {
+                        action = -1;
+                    }
+                    if (g_BattleActors[i] != NULL && action > 0) {
+                        if (useActorTable != 0) {
+                            BattleSetCurrentActorAndQueueCommand((u8 *)pActor, i, 1 << savedSlot, (void *)action);
+                        } else {
+                            BattleQueueActorCommandPreservingSelection(i, 1 << savedSlot, action);
+                        }
+                    }
+                }
+            }
+            g_BattleCurrentActorSlot = savedSlot;
+            g_BattleCommandActorMask = savedMask;
+            pActor->pPointCursor += sizeof(BattleStepReactionCommand);
+            break;
+        }
+        case 9: {
+            Temp8 *pSource;
+            MATRIX *pRows;
+            s16 (*pInterpolate)(s16, s16, s16);
+            s16 x0;
+            s16 y0;
+            s16 x1;
+            s16 y1;
+            s16 color1;
+
+            if (pCommand->texture.enable != 0) {
+                if (pCommand->texture.index < pActor->numTextures) {
+                    if (pCommand->texture.sourceIndex != 0xFF && pCommand->texture.sourceIndex < pActor->numTextures) {
+                        pSource = &pActor->pTextures[pCommand->texture.sourceIndex];
+                    } else {
+                        pSource = NULL;
+                    }
+                    pRows = NULL;
+                    if ((pCommand->texture.mode & 0x7F) >= 4) {
+                        pRows = g_BattleColorMatrix;
+                    }
+                    pInterpolate = BattleGetAngleOffsetFunction(pCommand->texture.interpolation);
+                    x0 = pCommand->texture.x0;
+                    y0 = pCommand->texture.y0;
+                    x1 = pCommand->texture.x1;
+                    y1 = pCommand->texture.y1;
+                    color1 = pCommand->texture.color1;
+                    if (pCommand->texture.mode & 0x80) {
+                        if (pActor->textureOffsetX < 0) {
+                            break;
+                        }
+                        x0 += pActor->blendOffsetX;
+                        y0 += pActor->blendOffsetY;
+                        if ((pCommand->texture.effects >> 4) == 1) {
+                            x1 += pActor->blendOffsetX;
+                            y1 += pActor->blendOffsetY;
+                        }
+                    }
+                    func_800A3640(&pActor->pTextures[pCommand->texture.index], pSource, pCommand->texture.mode & 0x7F,
+                                  pCommand->texture.effects | 0x700, pRows, x0, y0, 0, x1, y1, color1, x0, y0,
+                                  pCommand->texture.width, pCommand->texture.height, pCommand->texture.angleStep, pCommand->texture.divisor,
+                                  pCommand->texture.offset, pInterpolate);
+                }
+                pActor->pPointCursor += sizeof(BattleStepTextureCommand);
+            } else {
+                BattleFreeImageEntry(&pActor->pTextures[pCommand->texture.index]);
+                pActor->pPointCursor += sizeof(BattleStepHeader);
+            }
+            break;
+        }
+        }
+        pActor->pointIndex++;
+    }
+    pActor->stepIndex++;
+    if (pActor->stepCount >= 0 && pActor->stepIndex >= pActor->stepCount) {
+        pActor->stepIndex = 0;
+        pActor->pointIndex = 0;
+        pActor->pPointCursor = pActor->pPointList;
+    }
+}
 void BattleClearActorCommand(BattleActor *pActor) {
     pActor->stepIndex = -1;
 }
