@@ -211,22 +211,14 @@ extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
 
 // Projects the live particles three at a time with RTPT and links one screen
 // prim per particle into the OT by its projected Z.
-// Parked: 99.78%, 556 / 556 bytes. Residual: in all three OT links the OR result goes to $v0 where
-// retail updates the loaded link in place ('or a0,a0,t7; sw a0,0(v1)'). A static inline link helper
-// (ot, otz, prim; 'link |= 0x03000000' inside) gets the in-place OR and group 2 exact, but swaps
-// link/address ($v1/$a0) in groups 1 and 3; 300+ helper spellings, none exact.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007E020);
-#else
 void func_8007E020(u32* pOt) {
     BattleGteScratch* pScratch;
     BattleParticleQuad* pQuad;
     s32* pOtz;
     BattleSpriteSlot* pParticle;
     u32* pLink;
-    u32* pTag;
     u32 link;
-    u32 masked;
+    u32 value;
     s32 dx;
     s32 dy;
     s32 dz;
@@ -264,32 +256,38 @@ void func_8007E020(u32* pOt) {
             gte_stsz1(pOtz);
             pLink = (u32*)(((pScratch->otz >> 4) << 2) + (u32)pOt);
             link = *pLink;
-            pTag = (u32*)((u32)&pQuad[0] & 0xFFFFFF);
-            *pLink = (u32)pTag;
-            *pTag = link | 0x03000000;
+            value = (u32)&pQuad[0];
+            value &= 0xFFFFFF;
+            *pLink = value;
+            link |= 0x03000000;
+            *(u32*)value = link;
             gte_stsz2(pOtz);
             pLink = (u32*)(((pScratch->otz >> 4) << 2) + (u32)pOt);
             link = *pLink;
-            pTag = (u32*)(masked = (u32)&pQuad[1] & 0xFFFFFF);
-            *pLink = (u32)pTag;
-            *pTag = link | 0x03000000;
+            value = (u32)&pQuad[1];
+            value &= 0xFFFFFF;
+            *pLink = value;
+            link |= 0x03000000;
+            *(u32*)value = link;
             gte_stsz(pOtz);
             pLink = (u32*)(((pScratch->otz >> 4) << 2) + (u32)pOt);
             link = *pLink;
-            pTag = (u32*)((u32)&pQuad[2] & 0xFFFFFF);
-            *pLink = (u32)pTag;
-            *pTag = link | 0x03000000;
+            value = (u32)&pQuad[2];
+            value &= 0xFFFFFF;
+            *pLink = value;
+            link |= 0x03000000;
+            *(u32*)value = link;
             pQuad += 3;
         }
         pParticle->y += pParticle->vy;
         pParticle->vy += 2;
-        if (pParticle->y > 0x10) {
+        value = pParticle->y;
+        if ((s16)value > 0x10) {
             pParticle->y = 0x10;
         }
         pParticle->life--;
     }
 }
-#endif
 
 void BattleClearSpriteTables(void) {
     s32 i;

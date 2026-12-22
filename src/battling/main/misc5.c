@@ -1235,27 +1235,17 @@ void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
     }
 }
 
-// Parked: 98.71%, 528 / 528 bytes. Same OT-link residual as func_8007E020 (misc6): the OR result
-// takes $v0 instead of updating the loaded link, which also rotates the three gte_stsxy address
-// registers. A static inline link helper with 'link |= 0x02000000' gets the in-place OR (middle
-// group exact) but swaps link/address in groups 1 and 3.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007D918);
-#else
 void func_8007D918(u32 *pOt) {
     BattlePrimTemplate *pTemplate;
     BattleSpriteEntry *pEntry;
     u8 *pScratch = (u8 *)0x1F800000;
     u32 *pLink;
-    s16 *pXy0;
-    s16 *pXy1;
-    s16 *pXy2;
     s32 camX;
     s32 camY;
     s32 camZ;
     u32 link;
+    u32 value;
     s32 buffer;
-    s16 y;
     s32 i;
     s32 n;
 
@@ -1283,38 +1273,41 @@ void func_8007D918(u32 *pOt) {
             gte_ldv2((SVECTOR *)(pScratch + 0x10));
             gte_rtpt();
             n = 0;
-            pXy0 = &pTemplate[0].x;
-            pXy1 = &pTemplate[1].x;
-            pXy2 = &pTemplate[2].x;
-            gte_stsxy0(pXy0);
-            gte_stsxy1(pXy1);
-            gte_stsxy2(pXy2);
+            gte_stsxy3(&pTemplate[0].x, &pTemplate[1].x, &pTemplate[2].x);
             gte_stsz1(pScratch + 0xB0);
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
-            *pLink = (u32)(pTemplate + 0) & 0xFFFFFF;
-            *(u32 *)((u32)(pTemplate + 0) & 0xFFFFFF) = link | 0x02000000;
+            value = (u32)&pTemplate[0];
+            value &= 0xFFFFFF;
+            *pLink = value;
+            link |= 0x02000000;
+            *(u32 *)value = link;
             gte_stsz2(pScratch + 0xB0);
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
-            *pLink = (u32)(pTemplate + 1) & 0xFFFFFF;
-            *(u32 *)((u32)(pTemplate + 1) & 0xFFFFFF) = link | 0x02000000;
+            value = (u32)&pTemplate[1];
+            value &= 0xFFFFFF;
+            *pLink = value;
+            link |= 0x02000000;
+            *(u32 *)value = link;
             gte_stsz(pScratch + 0xB0);
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
-            *pLink = (u32)(pTemplate + 2) & 0xFFFFFF;
-            *(u32 *)((u32)(pTemplate + 2) & 0xFFFFFF) = link | 0x02000000;
+            value = (u32)&pTemplate[2];
+            value &= 0xFFFFFF;
+            *pLink = value;
+            link |= 0x02000000;
+            *(u32 *)value = link;
             pTemplate += 3;
         }
-        y = pEntry->y + pEntry->vy;
-        pEntry->y = y;
-        if (y >= pEntry->groundY) {
+        pEntry->y += pEntry->vy;
+        value = pEntry->y;
+        if ((s16)value >= pEntry->groundY) {
             pEntry->life = 0;
         }
         pEntry->vy += 2;
     }
 }
-#endif
 
 
 
