@@ -476,9 +476,6 @@ void MenuOverlayMain(void) {
 // Round 681 un-parked and re-measured: 98.62% / 500 bytes / 125 vs 125 insns, 52 differing lines,
 //    all of them the s0/s1/s2 rotation; the note below is confirmed current, and `register` on the
 //    three locals is one more spelling that leaves it at 98.62 (dead axis).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc1", func_801C6400);
-#else
 void func_801C6400(void) {
     u8* pBuffer;
     s32 i;
@@ -533,7 +530,6 @@ void func_801C6400(void) {
     ArchiveSetIndex(0x10, 0);
     HeapFree(pBuffer);
 }
-#endif
 
 #define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
 #define FIELD_TEX_PAGE(_i)  ((_i) * 6) + 1
