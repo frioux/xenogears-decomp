@@ -446,13 +446,11 @@ extern u16 D_8009AD40[];
         s->otz = s->sz[3];                                                                     \
     }
 
-// PARKED at 98.44% (976 insns, retail's count): the ground renderer, three subdivision levels by
-// depth. Instruction stream is retail's; register allocation differs and the frame is 88 bytes vs
-// 80. (1) The tile x delta / k counter is t0 where retail has a2 (the strength-reduced pPrim+0x24
-// pointers take a2 first). (2) xy0-xy3 are t0/t1/t2/a3 where retail has t6-t9, which also moves the
-// flag pointer, the packed corner and the near grid's x0/z0/y0. Pinning xy0-xy3 with register
-// asm() (not used) leaves only (1), the near-grid registers and the frame. Making the mfc2 outputs
-// read-write sends them to s2-s4 instead.
+// PARKED at 98.53% (objdiff). Register allocation: retail keeps xy0-xy3 in t6-t9 and k/dx in a2;
+// here the xy values outrank the strength-reduced prim pointers. Pinning them (diagnostic only)
+// fixes every other register, leaving k/dx in t0 and the near block's y0 shift order. Writing the
+// tile address as i * sizeof(T) + (s32)buf fixes one addu order. Ruled out: xy locals scoped to the
+// block, nine spellings of the near block, cx/cz updated in place.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80086798);
 #else
