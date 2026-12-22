@@ -505,16 +505,6 @@ void MenuFreeGearScreenBuffers(void) {
 }
 // The gear screen's loop: redraws when the selected party slot changes and runs
 // the sub-menu choices (gear parts, engine, frame, ride on/off).
-// 99.66%, retail's size (453 insns). Only residual: retail keeps `slot` in $s2 and `lastSlot` in
-// $s1, ours is the mirror (global.c hands out by refs weighted by loop depth over live length, and
-// slot ranks higher). Probe that matches: each of the four `lastSlot = 0xFF;` stores wrapped in
-// five nested do {} while (0) (commit 460ba0d19). Lead: lastSlot needs more references or a deeper
-// loop, e.g. a real macro or inline "force redraw" used in a loop, or a variable shared with it.
-// slot is a local that retail reads uninitialised at the entry call; MenuInitializeGearScreenBuffers
-// returns u8. Ruled out: declaration order, other widths for slot/lastSlot, other presets, permuter.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
-#else
 u8 func_801E23CC(void) {
     u8 active;
     u8 lastSlot;
@@ -532,9 +522,9 @@ u8 func_801E23CC(void) {
     while (active != 0) {
         MenuRenderFrame();
         if (slot != lastSlot) {
+            MenuUpdateDressingRoomTotals(slot);
+            MenuDrawGearScreen(slot, 1);
             lastSlot = slot;
-            MenuUpdateDressingRoomTotals(lastSlot);
-            MenuDrawGearScreen(lastSlot, 1);
             stringSet = (g_GameState.gearRide[slot] != 0) ? 6 : 0;
             MenuLoadUnk18E0Strings(stringSet);
             MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, D_801EA56E, g_MenuGearStringIdTable, (u8*)g_Menu->pManager + 0x54, 4, 7, 6);
@@ -651,7 +641,6 @@ u8 func_801E23CC(void) {
     g_Menu->pManager->unk3 = 0;
     return 1;
 }
-#endif
 
 
 
