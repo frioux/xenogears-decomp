@@ -749,7 +749,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
     MenuLoadCardChoiceStrings();
     MenuRenderFrame();
     while (active != 0) {
-        g_Menu->pManager->characterWindowBuilt = 0;
+        g_Menu->pManager->savePreviewBuilt = 0;
         g_Menu->cardSlotState = 1;
         if (firstRun != 0) {
             MenuAllocatePrimBuffer();
@@ -840,7 +840,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
         result = 0;
     }
     g_Menu->pManager->isPanelActive[5] = 0;
-    g_Menu->pManager->characterWindowBuilt = 0;
+    g_Menu->pManager->savePreviewBuilt = 0;
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
     MenuClearBytes(6, g_Menu->pManager->shouldRenderChoiceStrings);

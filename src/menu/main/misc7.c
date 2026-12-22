@@ -734,7 +734,7 @@ extern s32 g_MenuGearWindowWideNumber4X;
 extern s32 g_MenuGearWindowWideNumber4Y;
 extern s32 g_MenuGearWindowWeightX;
 extern s32 g_MenuGearWindowWeightY;
-// The gear window's two stat numbers (unk44, unk48 of the character): each is
+// The gear window's two stat numbers (unk3C, unk40 of the character): each is
 // drawn as up to eight digits, then every prim it produced is grown to its glyph box.
 void MenuSetGearWindowWideNumberPrims(u_char index, u_char isGear) {
     s32 offset;

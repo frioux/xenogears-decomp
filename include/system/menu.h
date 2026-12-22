@@ -334,7 +334,7 @@ typedef struct {
     /* 0x8  */ u8 shouldRenderStatTable;
     /* 0x9  */ u8 shouldRenderSelectionMenu;
     /* 0xA  */ u8 shouldRenderSubmenuStrings; // Gates MenuSubMenuPrims (pSubmenuPrims) string prims
-    /* 0xB  */ u8 characterWindowBuilt; // Set by MenuUpdateCharacterWindow once the window's strings are up; MenuAddCharacterSlotPrims's prims are added only while it is set, MenuClearGlyphTexture clears it
+    /* 0xB  */ u8 savePreviewBuilt; // Set by MenuUpdateSavePreview once the selected save's preview is up; MenuAddSavePreviewPrims's prims are added only while it is set, MenuClearGlyphTexture clears it
     /* 0xC  */ u8 shouldRenderStrings[0x8]; // One flag per g_Menu->optionStrings string
     /* 0x14 */ u8 shouldRenderSubMenuChoiceStrings[0x6]; // One flag per g_Menu->subMenuChoiceStrings
     /* 0x1A */ u8 shouldRenderChoiceStrings[0x6];

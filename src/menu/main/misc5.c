@@ -10,7 +10,7 @@ extern void MenuRenderWindow(s32 menuIndex, u_char hasScrollBar);
 
 extern void MenuAddSubMenuPrims(void);
 extern void MenuAddCardScreenPrims(void);
-extern void MenuAddCharacterSlotPrims(void);
+extern void MenuAddSavePreviewPrims(void);
 extern void MenuRenderWindows(void);
 extern void MenuAddTitleStringPrims(void);
 extern void MenuDelayLoop8(void);
@@ -381,7 +381,7 @@ void MenuAddScreen0Prims(void) {
     MenuAddSpriteGroupPrims();
     MenuRenderPointerCursors();
     MenuRenderSelectionCursor();
-    MenuAddCharacterSlotPrims();
+    MenuAddSavePreviewPrims();
     MenuAddCardScreenPrims();
     MenuAddCharacterWindowPrims();
     MenuAddGearWindowPrims();
@@ -406,7 +406,7 @@ void MenuAddScreen2Prims(void) {
     MenuAddSpriteGroupPrims();
     MenuRenderPointerCursors();
     MenuRenderSelectionCursor();
-    MenuAddCharacterSlotPrims();
+    MenuAddSavePreviewPrims();
     MenuAddCardScreenPrims();
     MenuAddSelectionMenuPrims();
     MenuAddSubMenuPrims();
@@ -418,7 +418,7 @@ void MenuAddScreen6Prims(void) {
     MenuRenderPointerCursors();
     MenuAddSpriteGroupPrims();
     MenuRenderSelectionCursor();
-    MenuAddCharacterSlotPrims();
+    MenuAddSavePreviewPrims();
     MenuAddCardScreenPrims();
     MenuRenderWindows();
     MenuAddSubMenuPrims();

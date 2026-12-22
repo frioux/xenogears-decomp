@@ -73,7 +73,7 @@ extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSi
 
 void MenuClearGlyphTexture(void);
 void MenuBuildGlyphTexture(s32 index);
-void MenuDrawCharacterSlots(s32 chunkIndex);
+void MenuBuildSavePreview(s32 chunkIndex);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 extern void* GetStringEntry(void* pStringData, u32 index);
 extern u16 g_SystemPalette1;
@@ -233,7 +233,7 @@ void MenuInitializeIconQuads(void) {
     }
 }
 
-void MenuDrawCharacterSlots(s32 chunkIndex) {
+void MenuBuildSavePreview(s32 chunkIndex) {
     s32 i = 0;
     MenuSaveSlot* pSave;
 
@@ -256,18 +256,18 @@ void MenuDrawCharacterSlots(s32 chunkIndex) {
     MenuInitializeIconQuads();
 }
 
-void MenuUpdateCharacterWindow(s32 chunkIndex, u_char drawSlots) {
+void MenuUpdateSavePreview(s32 chunkIndex, u_char drawSlots) {
     MenuClearGlyphTexture();
     if (chunkIndex != MENU_SLOT_NONE) {
         if (drawSlots != 0) {
-            MenuDrawCharacterSlots(chunkIndex);
+            MenuBuildSavePreview(chunkIndex);
             MenuBuildGlyphTexture(chunkIndex);
             g_Menu->pPrimBuffer->slotPrimsBuilt = 1;
         } else {
             MenuBuildGlyphTexture(chunkIndex);
             g_Menu->pPrimBuffer->slotPrimsBuilt = 0;
         }
-        g_Menu->pManager->characterWindowBuilt = 1;
+        g_Menu->pManager->savePreviewBuilt = 1;
     }
 }
 

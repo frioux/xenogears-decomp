@@ -31,7 +31,7 @@ extern void MenuMoveSlotCursorRight(s32 filter, s32 slot);
 extern void MenuMoveSlotCursorLeft(s32 filter, s32 slot);
 extern void MenuMoveSlotCursorDown(s32 filter, s32 slot);
 extern void MenuMoveSlotCursorUp(s32 filter, s32 slot);
-extern void MenuUpdateCharacterWindow(s32 chunkIndex, u_char drawSlots);
+extern void MenuUpdateSavePreview(s32 chunkIndex, u_char drawSlots);
 
 // The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
 // reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
@@ -208,7 +208,7 @@ extern u16 g_MenuCellPrimYs[];
 
 // 99.70%, 2084 bytes = retail's size, 3 lines. Retail copies rebuildWindow = waited (move s6,s4)
 // in the delay slot of the FIRST cardStatus test, right after waited = 0, and never sets s6
-// again: rebuildWindow is always 0 in retail and the characterWindowBuilt store at the end is
+// again: rebuildWindow is always 0 in retail and the savePreviewBuilt store at the end is
 // dead code. This body keeps the copy below that if block, which is not what retail does.
 // Written where retail has it, cse1 folds the copy to 'move s6,zero' and combine then drops the
 // final test (its nonzero bits are 0): 9 insns short. So cse must not know waited == 0 at the
@@ -237,7 +237,7 @@ u_char func_801C93A8(void) {
     if (*(u16*)g_Menu->pCardData->cardStatus == 0) {
         MenuFreeWindow2Strings();
         g_Menu->pManager->window2StringsActive = 0;
-        g_Menu->pManager->characterWindowBuilt = 0;
+        g_Menu->pManager->savePreviewBuilt = 0;
         MenuRenderFrame();
         MenuCreateWindow2Strings(0x23);
         g_Menu->cardSlotState = 1;
@@ -331,7 +331,7 @@ u_char func_801C93A8(void) {
     }
     if (status == 0) {
         if (rebuildWindow != 0) {
-            g_Menu->pManager->characterWindowBuilt = 1;
+            g_Menu->pManager->savePreviewBuilt = 1;
         }
         if (g_Menu->pManager->shouldRenderCursors != 0 && g_Menu->pCursors->shouldUpdatePosition[0] != 0) {
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x0 =
@@ -767,7 +767,7 @@ s32 MenuHandleCardSlotInput(s32 filter) {
         break;
     }
     if (g_Menu->pCardData->selectedSlot != g_Menu->pCardData->previousSelectedSlot) {
-        MenuUpdateCharacterWindow(g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]],
+        MenuUpdateSavePreview(g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]],
             g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]);
         g_Menu->pCardData->previousSelectedSlot = g_Menu->pCardData->selectedSlot;
     }
@@ -1021,9 +1021,9 @@ u_char MenuLoadGameFromCard(void) {
             g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pManager->shouldRenderCursors = 0;
-                g_Menu->pManager->characterWindowBuilt = 0;
+                g_Menu->pManager->savePreviewBuilt = 0;
                 g_Menu->cardSlotState = 1;
-                g_Menu->pManager->characterWindowBuilt = 0;
+                g_Menu->pManager->savePreviewBuilt = 0;
                 MenuLoadWindow2Text(0x62, MENU_WINDOW_TEXT_NONE, 0);
                 result = 0;
                 break;
@@ -1062,7 +1062,7 @@ u_char MenuLoadGameFromCard(void) {
                     pBuffer = HeapAlloc(0x2100, 1);
                     offset = 0;
                     pData = pBuffer;
-                    g_Menu->pManager->characterWindowBuilt = 0;
+                    g_Menu->pManager->savePreviewBuilt = 0;
                     MenuSetCardProgressBarState(1);
                     do {
                         MenuRenderFrame();
@@ -1432,7 +1432,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                 goto updateCursor;
             }
             g_Menu->pManager->shouldRenderCursors = 0;
-            g_Menu->pManager->characterWindowBuilt = 0;
+            g_Menu->pManager->savePreviewBuilt = 0;
             g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
             g_Menu->pCardData->previousCardSlotCounts[0] = MENU_SLOT_NONE;
             g_Menu->pCardData->previousCardSlotCounts[1] = MENU_SLOT_NONE;
@@ -1662,7 +1662,7 @@ u_char MenuCopyCardSaveFile(void) {
             g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pCursors->shouldRender[0] = 0;
-                g_Menu->pManager->characterWindowBuilt = 0;
+                g_Menu->pManager->savePreviewBuilt = 0;
                 MenuLoadWindow2Text(0x62, MENU_WINDOW_TEXT_NONE, 0);
                 break;
             }
@@ -1752,7 +1752,7 @@ u_char MenuCopyCardSaveFile(void) {
                     MenuCreateWindow2Strings(0x41);
                     g_Menu->soundEffectsEnabled = 0;
                     g_Menu->pManager->shouldRenderCursors = 0;
-                    g_Menu->pManager->characterWindowBuilt = 0;
+                    g_Menu->pManager->savePreviewBuilt = 0;
                     g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
                     g_Menu->pCardData->previousCardSlotCounts[0] = MENU_SLOT_NONE;
                     g_Menu->pCardData->previousCardSlotCounts[1] = MENU_SLOT_NONE;

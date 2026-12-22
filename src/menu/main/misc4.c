@@ -67,7 +67,7 @@ u_char MenuEraseCardSaveFile(void) {
             g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pCursors->shouldRender[0] = 0;
-                g_Menu->pManager->characterWindowBuilt = 0;
+                g_Menu->pManager->savePreviewBuilt = 0;
                 MenuLoadWindow2Text(0x62, MENU_WINDOW_TEXT_NONE, 0);
                 break;
             }
@@ -80,7 +80,7 @@ u_char MenuEraseCardSaveFile(void) {
                 if (MenuLoadWindow2Text(0x56, 0x59, 1) != 0) {
                     MenuCreateWindow2Strings(0x50);
                     g_Menu->pManager->shouldRenderCursors = 0;
-                    g_Menu->pManager->characterWindowBuilt = 0;
+                    g_Menu->pManager->savePreviewBuilt = 0;
                     g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
                     if (g_Menu->pCardData->selectedSlot < MENU_CARD_SLOT_COUNT) {
                         memcpy(path, &g_MenuCardPathPrefix0, 6);
@@ -781,14 +781,14 @@ void MenuAddCardScreenPrims(void) {
         }
     }
 }
-// Draws the character window's prims: without a packed slot list the menu glyph cells
+// Draws the preview of the selected card save: without party slot prims the menu glyph cells
 // and the selected character's portrait quad, with one the per-slot portrait, label and
-// stat strings plus the slot highlight, then the dim quad behind them.  Kicked off by
-// the character window's own prim add (misc5), so it only runs while that window is up.
-void MenuAddCharacterSlotPrims(void) {
+// stat strings plus the slot highlight, then the dim quad behind them.  Runs while
+// savePreviewBuilt is set.
+void MenuAddSavePreviewPrims(void) {
     s32 i;
 
-    if (!g_Menu->pManager->characterWindowBuilt) {
+    if (!g_Menu->pManager->savePreviewBuilt) {
         return;
     }
     if (g_Menu->pPrimBuffer->slotPrimsBuilt == 0) {
