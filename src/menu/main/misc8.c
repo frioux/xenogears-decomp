@@ -48,7 +48,7 @@ extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 length, s32 mode);
 #define MENU_STAT_VALUE_COUNT 9 // stat values MenuCopyEquipmentToPanel copies out of the dressing room
 #define MENU_EQUIPMENT_ROW_COUNT 5 // rows of the character panel; the two gear panels draw 4
 
-// The buffer g_Menu->pEquipmentPanel points at (HeapAlloc(0x2AC) in MenuLoadEquipmentPanel):
+// The buffer g_Menu->pEquipmentPanel points at (HeapAlloc(0x2AC) in misc10.c):
 // one MenuString per equipment row, then the ids those rows draw the name of.
 typedef struct {
     /* 0x000 */ MenuString strings[MENU_EQUIPMENT_ROW_COUNT];

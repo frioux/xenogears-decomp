@@ -2893,7 +2893,7 @@ void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s3
 }
 
 // Swings one hanging strip's points, keeps them out of its spheres and above the ground, then
-// lights and draws the triangles between them. battle/main/misc23 func_800A7948 is the same body.
+// lights and draws the triangles between them. battle/main/misc23 BattleUpdateAndDrawCloth is the same body.
 void LibGearUpdateAndDrawCloth(LibGearCloth* pCloth, SVECTOR* pSway, MATRIX* pViewMatrix, u_long* pOt, s32 packetIndex, s32 scale,
                    s16 ground) {
     VECTOR delta;
@@ -3126,7 +3126,7 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
 }
 
 // Resets a model's script state and points it at its animation tables.
-// (battle/misc24 func_800AA898 is the twin).
+// (battle/misc24 BattleInitActorScript is the twin).
 void LibGearResetModelScriptState(Model* pModel, s32 pPool, u32 pScriptTable, u32 pAnimations) {
     pModel->pScriptTable = (u32*)pScriptTable;
     pModel->pSecondaryWad = 0;
@@ -3307,7 +3307,7 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
 s32 LibGearSetupKeyframeObjectsKeepPose(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, u16* pFrame, s32 loops, s32 objectType);
 
 // The model animation script interpreter: resumes the script whose condition was met, then
-// runs opcodes until one has to wait. A cut-down copy of battle's func_800AAD54; opcodes that
+// runs opcodes until one has to wait. A cut-down copy of battle's BattleRunActorScript; opcodes that
 // only make sense there are kept as empty cases.
 void LibGearRunModelScript(Model* pModel, LibGearJointObjectPool* pPool, s32 result, s32 frames, s32 steps) {
     VECTOR moved;

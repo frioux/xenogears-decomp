@@ -184,7 +184,7 @@ s16 (*BattleGetInterpolationFunc(s32 interpolation))(s16 angle, s16 divisor, s16
 }
 
 // Resets an actor's script state and points it at its action tables.
-// (lib_gear func_801E3534 is the twin).
+// (lib_gear LibGearResetModelScriptState is the twin).
 void BattleInitActorScript(BattleActor *pActor, s32 pPool, s32 actionTable, s32 actionTableLow) {
     pActor->pScriptTable = actionTable;
     pActor->pBuffer = 0;

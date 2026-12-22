@@ -29,7 +29,7 @@
 // The actor slots the u16 slot mask walks one bit apiece (BattleCollectMaskedSlotActors;
 // the per-slot byte tables in misc12/misc32 hold this many entries).
 #define BATTLE_ACTOR_SLOT_COUNT 11
-// BattleTestSlotBit range: the 49 slot bits BattleSetFlag10000IfAllSlotBitsSet walks
+// BattleTestSlotBit range: the 49 slot bits BattleEnableExtraEntryIfAllSlotBitsSet walks
 #define BATTLE_SLOT_BIT_COUNT 49
 // byte stride of one slot record in the g_BattleSlotRecordFlags/8 tables
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
@@ -205,7 +205,7 @@ typedef struct {
     /* 0x4C */ void* pSpecialAnimFile; // used when the animation id is negative
     /* 0x50 */ u32 pSedsFile; // the SEDS bank BattleLoadActorArchiveChunks hands this sprite (src/battle/main/misc30.c)
     /* 0x54 */ u32 unk54;
-    /* 0x58 */ void* pCurAnimation; // the SpriteAnimPackageAnimationsData entry the animation id selected
+    /* 0x58 */ void* pCurAnimation; // the SpriteAnimPackageFileAnimationsData entry the animation id selected
     /* 0x5C */ u32 unk5C;
     /* 0x60 */ u32 unk60;
     /* 0x64 */ void* pSpriteBytecode; // the animation script instruction pointer
@@ -331,7 +331,7 @@ typedef struct {
 // it names.
 typedef struct {
     /* 0x00 */ u8 unk00[0x4];
-    /* 0x04 */ u8 extraWeaponIds[4]; // the gearAmmo record equipped in each weapon slot, as in GearState
+    /* 0x04 */ u8 extraWeaponIds[4]; // the gearAmmo record equipped in each weapon slot, as in GameGear
     /* 0x08 */ u8 unk08[0x8];
     /* 0x10 */ GearWeaponData weaponData[3]; // sel == 3 lands in unk28, as in retail
     /* 0x28 */ u8 unk28[0x10];

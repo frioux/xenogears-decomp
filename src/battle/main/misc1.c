@@ -28,7 +28,7 @@ typedef struct {
     /* 0x0A4 */ u16 gearEffectFlags1; // BattleSlotState.activeEffectFlags1, 0xC000 as above
     /* 0x0A6 */ u8 unkA6[0x12];
     // The hp pair in 1/256ths that the display value ratios are taken of, as in
-    // misc8.c's BattleSlotEntry.
+    // misc8.c.
     /* 0x0B8 */ s32 scaledHp;
     /* 0x0BC */ s32 scaledMaxHp;
     /* 0x0C0 */ u8 unkC0[0x20];

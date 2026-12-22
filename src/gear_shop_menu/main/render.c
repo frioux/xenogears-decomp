@@ -731,7 +731,6 @@ void GearShopMenuChangeCurrentGear(u_char mode) {
     }
 }
 
-// GearShopMenuUpdate ??? MenuExplanationGraphics
 void GearShopMenuBuildPurchaseExplanations(u8 renderContext) {
     int i;
 
@@ -752,7 +751,6 @@ void GearShopMenuBuildPurchaseExplanations(u8 renderContext) {
     g_Menu->pShop->explanationsRenderCtx = g_Menu->renderContext;
 }
 
-// GearShopMenuUpdate ??? MenuExplanationGraphics
 void GearShopMenuBuildSellExplanations(void) {
     int i;
 
@@ -862,7 +860,6 @@ void GearShopMenuBuildTransactionSummary(u32 startingBalance, u32 totalPrice, u3
     g_Menu->pShop->shouldRenderPrices = 1;
 }
 
-// GearShopMenuSetFinalPriceGraphics ?
 void GearShopMenuBuildFinalPriceGraphics(int number, u8 isFuelPrice) {
 
     s32 i;

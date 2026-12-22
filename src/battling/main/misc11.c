@@ -59,7 +59,7 @@ extern u32 g_NearColor;
 extern u8 g_BattleSpanLowerBound[];
 extern u8 g_BattleSpanUpperBound[];
 /* The battle span render params block BattleRenderShadedSpans copies to
-   0x1F800120 (misc2.c's BattleGridParams): four 8-byte shade entries, then
+   0x1F800120 (g_BattleSpanRenderParams): four 8-byte shade entries, then
    the tpage/clut pair of each of the four span textures. */
 typedef struct {
     /* 0x0 */ u16 tpage;

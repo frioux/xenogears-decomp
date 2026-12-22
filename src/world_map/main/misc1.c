@@ -1749,7 +1749,7 @@ void WorldMapAllocShadowBuffers(void) {
     }
     pSrc = (WorldMapChunk*)g_WorldMapShadowPrims[0];
     pDst = (WorldMapChunk*)g_WorldMapShadowPrims[1];
-    // the copy is the whole slot prim buffer, counted in WorldMapChunks
+    // the copy is the whole slot prim buffer, counted in WorldMapChunk units
     pEnd = pSrc + WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4) / sizeof(WorldMapChunk);
     do {
         *pDst++ = *pSrc++;

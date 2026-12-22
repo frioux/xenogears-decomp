@@ -200,7 +200,7 @@ typedef struct {
     /* 0x4C */ void* pSpecialAnimFile; // used when animation id is negative
     /* 0x50 */ u32 pSedsFile; // SEDS sound bank the animation script plays from
     /* 0x54 */ u32 field_0x54;
-    /* 0x58 */ void* pCurAnimation; // Points to animation entry in SpriteAnimPackageAnimationsData
+    /* 0x58 */ void* pCurAnimation; // Points to animation entry in SpriteAnimPackageFileAnimationsData
     /* 0x5C */ u32 field_0x5C;
     /* 0x60 */ u32 field_0x60;
     /* 0x64 */ void* pSpriteBytecode; // IP

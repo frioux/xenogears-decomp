@@ -7,7 +7,7 @@ the same assembly (tools/scripts/cc1_equiv.sh); diff_func.sh and make check, on 
 compilers, remain the judge of a match.
 
     tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N] [--keep N] [permuter args...]
-    tools/scripts/permute.sh battle/main/misc8 func_8007CDD0 --minutes 10
+    tools/scripts/permute.sh battle/main/misc8 BattleByteRegSetFromAreaPair --minutes 10
 
 The permuter makes thousands of small random edits to a function's C (new temporaries,
 reordered declarations and statements, swapped operands, changed integer types) and
@@ -174,8 +174,8 @@ rm -f "$3.s"
 def patch_scoring():
     """Make the permuter compare D_ symbols the way the linker does.
 
-    `D_800D3400[i].unk20` assembles to reloc D_800D3400 with addend 0x20 where the
-    original names D_800D3420; the linked bytes are the same (diff_func.sh folds this
+    `g_BattleSlotRegs[i].unk20` assembles to reloc g_BattleSlotRegs with addend 0x20 where the
+    original names g_BattleSlotWordRegs; the linked bytes are the same (diff_func.sh folds this
     too). Without the fold every typed global is a permanent penalty and nothing
     reaches 0.
     """

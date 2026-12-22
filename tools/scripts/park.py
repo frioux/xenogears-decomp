@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Move one function between "parked" and "converted" inside a unit.
 
-    tools/scripts/park.py unpark src/battle/main/misc28.c func_800B63F0
-    tools/scripts/park.py repark src/battle/main/misc28.c func_800B63F0 \\
+    tools/scripts/park.py unpark src/battle/main/misc28.c <Func>
+    tools/scripts/park.py repark src/battle/main/misc28.c <Func> \\
         --note "register swap in the loop guard under cdk."
 
 `repark --note` replaces the park note above the function (also on a body that is still parked)
@@ -18,7 +18,7 @@ A *park* is a near-miss C body kept next to its stub as real code:
 
     // notes
     #ifndef NON_MATCHING
-    INCLUDE_ASM("asm/...", func_800B63F0);
+    INCLUDE_ASM("asm/...", <Func>);
     #else
     <declarations only this body needs>
     <the body>

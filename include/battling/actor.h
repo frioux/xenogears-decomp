@@ -31,7 +31,7 @@
 // while it is set.
 #define BATTLE_ACTOR_FLAG_FACING_AWAY 0x1000000
 // flags bit 27: the actor is on the second player's side, so it drives gauge record 1,
-// g_BattlePlayer2Vibration and the right-hand HUD column.
+// Player 2's vibration flag and the right-hand HUD column.
 #define BATTLE_ACTOR_FLAG_PLAYER2 0x8000000
 // The same bit as an index into the per-side tables.
 #define BATTLE_ACTOR_SIDE(p) (((p)->flags >> 27) & 1)

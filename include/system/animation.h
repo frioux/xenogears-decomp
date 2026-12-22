@@ -52,7 +52,7 @@ extern u_long* g_GfxCurOT;
 
 
 int g_GfxWorkBufferSize;
-s32 g_GfxSpriteTileListHeads; // LinkedLists of SpriteTileData pointers
+s32 g_GfxSpriteTileListHeads; // heads of the two per-context sprite tile lists
 s32 D_80059304;
 void* g_GfxWorkBuffers;
 int g_GfxCurContext;

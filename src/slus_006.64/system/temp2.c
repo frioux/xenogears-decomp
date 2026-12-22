@@ -391,7 +391,6 @@ void GfxSetBaseMatrix(MATRIX* matrix) {
 // Loops over the linked list given by g_GfxImageList[g_GfxCurContext].
 // LoadImage on entries with an address, ClearImage otherwise.
 // Set the list to NULL afterwards.
-// GfxShapeTransfer
 void GfxFlushImageList(void) {
     Image* pListHead;
     Image* pImage;
@@ -466,7 +465,6 @@ void GfxQueueSpriteTileData(void* pData) {
     }
 }
 
-// GfxQueueShapeTransfer
 // Add Image to current g_GfxImageList[g_GfxCurContext] linked list
 //
 // height is declared s16 so that cdk's gcc loads the incoming stack word

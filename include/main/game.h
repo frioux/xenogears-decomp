@@ -103,7 +103,7 @@ typedef struct {
     /* 0x50 */ u_short mp;
     /* 0x52 */ u_short maxMp;
     // No code in the program reads or writes these two bytes. The battle copy of this
-    // record keeps a u16 here whose low byte BattleAdjustSlotAmountByCondition bumps by
+    // record keeps a u16 here whose low byte BattleResolveGearSlotActionState bumps by
     // the action's row.
     /* 0x54 */ u8 unk54[2];
     // The same character id the battle copy of this record keeps at this offset
@@ -164,12 +164,12 @@ typedef struct {
 typedef struct {
     /* 0x00 */ u16 flags; // OR'ed into GameGear.accessoryEffectFlags3's top nibble once conditionKind reads 100, see MenuApplyGearWeapons
     /* 0x02 */ u8 attack;
-    // The weapon record's bytes 0x10 and 0x11, as BattleGearWeaponRecord (include/battle/actor.h)
-    // names them: BattleApplyGearWeaponRecord copies its chance and conditionKind over these two,
-    // and BattleTryApplyCondition rolls the chance as a percent and switches on the kind.
+    // The weapon record's bytes 0x10 and 0x11, as BattleGearAmmoRecord (include/battle/actor.h)
+    // names them: BattleLoadGearAmmo copies its chance and conditionKind over these two,
+    // and BattleTryApplyGearCondition rolls the chance as a percent and switches on the kind.
     /* 0x03 */ u8 chance;
     /* 0x04 */ u8 conditionKind;
-    /* 0x05 */ u8 weaponId; // the weapon this cached record holds, see BattleGearHasWeaponId
+    /* 0x05 */ u8 weaponId; // the weapon this cached record holds, see BattleIsGearAmmoForEquippedWeapon
     /* 0x06 */ u16 unk6;
 } GearWeaponData;
 

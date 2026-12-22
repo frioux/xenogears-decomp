@@ -664,7 +664,7 @@ void BattleFreeColorTint(void) {
     HeapFree(g_BattleColorTintWork);
 }
 // Builds one hanging strip: its points from the resource, two textured triangles per cell between
-// neighbouring point columns, and the spheres it is kept out of. Twin of lib_gear func_801E1A14.
+// neighbouring point columns, and the spheres it is kept out of. Twin of lib_gear LibGearInitializeCloth.
 void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
                    s32 numSpheres, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {

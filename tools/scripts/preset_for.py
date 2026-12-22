@@ -6,8 +6,7 @@
 The lookup is the one `gears` does - last preset whose `paths` lists the unit
 wins, because later presets overwrite earlier ones - and the `paths` array is
 read in full, multi-line included. Getting this wrong by hand cost two rounds:
-round 171 told a worker `battle/misc19` was XenoBattle260 (it is Default) and
-round 172 nearly repeated it for `battle/misc13`.
+one round told a worker the wrong preset for its unit and the next nearly repeated it.
 """
 import re
 import sys

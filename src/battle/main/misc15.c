@@ -123,7 +123,7 @@ extern u8 g_BattleCommandCellColumn;
 
 // Partial view of the battle command cell state based at g_BattleRevivedSlotFlags: the command flags
 // word, the per-cell use counters (g_BattleCommandCellUses) and the per-cell command ids
-// (D_800D2CE0, which the rest of the code reaches as g_BattleCommandGridIds), the last
+// (g_BattleCommandGridIds), the last
 // two indexed by the cursor cell.
 typedef struct {
     /* 0x00 */ u16 flags;

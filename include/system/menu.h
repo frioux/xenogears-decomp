@@ -831,8 +831,8 @@ typedef struct {
 } MenuArrowCursor; // Size: 0x78
 
 typedef struct {
-    /* 0x00 */ u8 *pModelSource; // Archive entry loaded next to pModelArchive, handed to func_801E742C as its ModelSource
-    /* 0x04 */ u8 *pModelArchive; // Archive entry loaded next to pModelSource, handed to func_801E742C as its ModelArchive
+    /* 0x00 */ u8 *pModelSource; // Archive entry loaded next to pModelArchive, handed to LibGearCreateModel as its ModelSource
+    /* 0x04 */ u8 *pModelArchive; // Archive entry loaded next to pModelSource, handed to LibGearCreateModel as its ModelArchive
     /* 0x08 */ SVECTOR position; // Becomes the gear model skeleton's translation when the model is created
     /* 0x10 */ u16 unk10;
     /* 0x12 */ s8 isModelCreated; // Set by GearShopMenuCreateGearModel, cleared before LibGearFreeModel
@@ -874,7 +874,7 @@ typedef struct {
     /* 0x220  */ VECTOR cameraPosition;
     /* 0x230  */ MATRIX modelMatrix;
     /* 0x250  */ u8 unk250[0x48];
-    /* 0x298  */ MATRIX viewMatrix; // Gear model view matrix, handed to LibGearRenderFrame beside modelMatrix and used as func_801DCEC8's pViewMatrix
+    /* 0x298  */ MATRIX viewMatrix; // Gear model view matrix, handed to LibGearRenderFrame beside modelMatrix and used as LibGearRenderModelWithEffects's pViewMatrix
     /* 0x2B8  */ MATRIX colorMatrix; // Gear model colour matrix, handed to SetColorMatrix through g_LibGearColorMatrix
     /* 0x2D8  */ u32 idleFrameCount;
     /* 0x2DC  */ MenuResourceDirectory *resources;

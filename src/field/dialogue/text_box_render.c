@@ -469,7 +469,7 @@ typedef struct {
 // The VRAM strip each text box uploads its glyph row to: x, y per box
 extern u_short g_FieldTextBoxStringVramPositions[];
 extern s32 g_FieldTextBoxAllocationCursor;
-// FieldDialogs is only ever handed straight back to GetStringEntry here.
+// g_FieldDialogs is only ever handed straight back to GetStringEntry here.
 extern void* g_FieldDialogs;
 extern u_char* GetStringEntry(void* pDialogs, s32 dialogIndex);
 // The string init takes the values unsigned: the VRAM strip and the two extents

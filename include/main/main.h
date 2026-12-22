@@ -56,7 +56,7 @@ typedef struct {
  * handlers[3] = 0x8002E8DC
  * handlers[4] = 0x8002E038
  * handlers[5] = 0x8002E038
- * pFnInitPrims = func_8002CDCC (ModelPacketInitPolyF3)
+ * pFnInitPrims = ModelPacketInitPolyF3
  * nodeStride = 0x00000008
  * primStride = 0x00000004
  * packetStride = 0x00000014

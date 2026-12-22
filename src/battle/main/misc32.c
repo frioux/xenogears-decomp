@@ -716,7 +716,7 @@ void BattleNumberSpriteTaskNoOp(void) {
 
 // The battle's static timer task block (g_BattleNumberSpriteTask): the timer entry, the work entry
 // BattleDrawNumberSpriteTask draws, and the number sprite that entry transforms. Its colour word,
-// part count and parts sit 0x10 lower than misc33's BattleSpriteBody because the two
+// part count and parts sit 0x10 lower than misc33's BattleNumberEcho because the two
 // work-list entries come in front of them.
 typedef struct {
     /* 0x00 */ WorkListEntry timerEntry;

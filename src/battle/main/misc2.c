@@ -19,7 +19,7 @@ typedef union {
     /* 0x0 */ u8 level;
 } BattleColorRamp;
 
-// g_BattlePulseTrianglePrims: the eight POLY_G3 triangles BattleInitPulseTriangles
+// g_BattlePulseTrianglePrims: the eight POLY_G3 triangles BattleInitPulseTrianglePrims
 // builds, then the ramp and flags BattleUpdatePulseTriangles pulses them with.
 typedef struct {
     /* 0x00 */ POLY_G3 prims[8];

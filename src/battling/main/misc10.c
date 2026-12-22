@@ -103,7 +103,7 @@ void BattleAddSharedPrim(void);
 // BattleRelocateBlockPointers has fixed up its +0x30 offset. It is the block the
 // actor's script pointer (+0x8FC) addresses, so the fields the units that read
 // the script name carry their names: src/battling/main/misc2.c's ActorScript (the
-// part indices, the two scales, the facing) and misc1.c's BattleScriptBlock (the
+// part indices, the two scales, the facing) and misc1.c's BattleActorScriptHeader (the
 // render pair).
 typedef struct {
     /* 0x00 */ u8 basePartIndex;
