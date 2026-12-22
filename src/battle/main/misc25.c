@@ -561,14 +561,6 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s1
 // position from its start to its target and publishes the result: slots 0..6 into their
 // own word, 7 and 8 into the two slot vectors. A block whose tag is D_800C3B84 reports
 // to D_800C3B88 - bit 1 while it still runs, bit 2 once it has finished and been freed.
-// PARKED 99.41% (2120 bytes / 528 insns, retail's size), gcc 2.6.3. One residual: the orbitR rsin
-// divide. Retail 'mflo s0 / bgez s0 / addiu s0,s0,0xFFF / sra s0,s0,0xC' (delay slot of jal rcos);
-// ours biases in v0 then 'sra s0,v0,0xC' before the jal: it needs divide operand and target in one
-// register. Measured dead: staged divide, '/=', '/ -4096', negated product, separate product
-// variable, permuter x8. The sibling orbitY divide matches in the fused form.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B026C);
-#else
 void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     u16 vec[3];
     s32 i;
@@ -648,10 +640,9 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
             if (slot == 8) {
                 orbitY = (D_800C3B98 * rcos(D_800C3B94)) / 4096;
                 orbitR = (D_800C3B98 * rsin(D_800C3B94)) / 4096;
-                orbitR = -orbitR;
-                x += (orbitR * rcos(D_800C3B90)) / 4096;
+                x += (-orbitR * rcos(D_800C3B90)) / 4096;
                 y += -orbitY - D_800C3B9C;
-                z = z + ((orbitR * rsin(D_800C3B90)) / 4096);
+                z += (-orbitR * rsin(D_800C3B90)) / 4096;
                 vec[0] = x;
                 vec[1] = y;
                 vec[2] = z;
@@ -752,7 +743,6 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     }
     D_800C3B8C = 0;
 }
-#endif
 
 
 
