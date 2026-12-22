@@ -433,17 +433,9 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
     g_Menu->unk35C->renderContext = *(u_char*)&g_Menu->renderContext;
 }
 
-// 99.78%, exact size (2144 b). Only residual: retail stores rowX with sw (0x28(sp) slot) and
-// loads it with lhu at the MenuSetQuadVertices call; as s16 ours stores it with sh. As s32 the call
-// gets lw + andi (539 insns, 99.33); a local s16-x prototype gives lw (2 lines) but breaks
-// func_801D8644. Union/struct/array/volatile spellings of rowX are all worse.
-// The pExtraIds[i] subscript (not a walking pointer) is what gives retail's registers.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
-#else
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
-    s16 rowX;
+    s32 rowX;
     s32 rowTableOfs;
     RECT rect;
     u8* pWeaponIds;
@@ -559,7 +551,6 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     g_Menu->pManager->shouldRenderPanel[1] = 1;
     HeapFree(pHeap);
 }
-#endif
 
 
 
