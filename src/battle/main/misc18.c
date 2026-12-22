@@ -80,7 +80,7 @@ extern void BattleSetSlotEntryFieldsTo2000(u8, u8);
 // reaches through a second base of its own.
 extern BattleTableEntry g_BattleWorkBlock[];
 extern u8 g_BattleSlotStateFlags[][0x170];
-extern u8 D_800CCE44[][0x170];
+extern u8 g_BattleSlotConditionTimer1[][0x170];
 // The per-slot byte at +0x02 of the same 0x170-byte slot family: BattleComputeActionAttackValue scales a
 // character 8 slot's action amount by it / 4.
 extern u8 g_BattleSlotAmountPercent[][0x170];
@@ -1558,7 +1558,7 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
             break;
         }
     }
-    pTimer = D_800CCE44[slot];
+    pTimer = g_BattleSlotConditionTimer1[slot];
     pTimer[timerIndex] = duration;
 }
 // Rolls one slot's condition timers down and returns the mask of the conditions

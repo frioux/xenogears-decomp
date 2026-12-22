@@ -25,7 +25,6 @@ extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses;
 extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
 extern SpriteData *g_BattleActingSprite;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern DISPENV D_800C4A7C;
 extern void *g_BattleActorArchiveBuffer;
 extern void BattleRunFrame(void);
 extern void SpritePlayAnimation(void *, s32);
@@ -255,7 +254,7 @@ extern s32 g_SystemStreamedFileData;
 extern void *D_80059520;
 extern void *g_SystemStreamedFileBuffer;
 extern u8 D_800CCB94[];
-extern u8 D_800C4A39[];
+extern u8 g_BattleDrawEnvColor[];
 
 void BattleLoadStage(s32 stage) {
     u8 *pBase;
@@ -294,9 +293,9 @@ void BattleLoadStage(s32 stage) {
     ArchiveCdDataSync(0);
     BattleInitializeStage();
     colorFlag = func_801E7210(&g_SystemStreamedFileData, D_80059520, g_SystemStreamedFileBuffer, D_800CCB94,
-                              D_800CCB94 + 0x20, D_800C4A39);
+                              D_800CCB94 + 0x20, g_BattleDrawEnvColor);
     g_BattleStateWork.buffers[0].drawEnv.isbg = colorFlag;
-    BattleSetColorSources(D_800C4A39, &g_BattleStateWork.buffers[1].drawEnv.r0);
+    BattleSetColorSources(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
 }
 
 
@@ -344,7 +343,7 @@ void BattleInitDispEnvAndDrawEnv(void) {
     BattleStateWork *pEnv;
 
     SetGeomOffset(0xA0, 0xA4);
-    pBase = (u8 *)&D_800C4A7C;
+    pBase = (u8 *)&g_BattleStateWork.buffers[0].dispEnv;
     SetDefDispEnv((DISPENV *)pBase, 0, BATTLE_DISP_HEIGHT, BATTLE_DISP_WIDTH, BATTLE_DISP_HEIGHT);
     SetDefDispEnv((DISPENV *)(pBase + 0x4070), 0, 0, BATTLE_DISP_WIDTH, BATTLE_DISP_HEIGHT);
     SetDefDrawEnv((DRAWENV *)(pBase - 0x5C), 0, 0, BATTLE_DISP_WIDTH, BATTLE_DISP_HEIGHT);

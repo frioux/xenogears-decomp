@@ -141,9 +141,9 @@ extern u16 g_SystemPalette2;
 extern u8 g_BattleGearActionRows[];
 extern u8 g_BattleCharacterActionRows[];
 extern u8 g_BattleActionRowIconSprites[];
-extern u8 D_800D2F69[];
-extern u8 D_800D2F6A[];
-extern u8 D_800D2F6B[];
+extern u8 g_BattleActionRowIconAltPalettes[];
+extern u8 g_BattleActionRowIconUs[];
+extern u8 g_BattleActionRowIconVs[];
 extern u8 g_BattleSlotFlags[];
 extern void *g_BattleSlotStringTable;
 extern u8 g_BattleComboMenuSpriteIds[];  // 16 sprite ids, one per battle party column
@@ -186,13 +186,13 @@ extern u_long *g_BattleTextWorkspace;
 extern void* bzero(u_char* pDst, int size);
 extern u_int HeapFree(void* pMem);
 extern u8 *g_BattleCommandQueue;
-extern u8 D_800C3DE1[];
+extern u8 g_BattleComboPickedCells[];
 extern u8 *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
 extern u8 *g_BattleTargetCommandCounter;
 extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register across both guard reads, as retail does
 extern void *g_BattleActionHandlers[];
-extern u8 D_800D2DB8; // cleared by BattleRunCurrentActionRow ahead of the row, and what it returns
+extern u8 g_BattleActionRowResult; // cleared by BattleRunCurrentActionRow ahead of the row, and what it returns
 extern u8 g_BattleOutOfAmmoFlag;
 void BattleClearAllSlotStates(void);
 void BattleExecuteActionRow(void);
@@ -240,7 +240,7 @@ extern u8 g_BattleGearRowCosts[];
 // one, BattleDrawActionRowIcons the gear one, and BattleRunCurrentActionRow reaches the character
 // table inside the work block at +0x1058 with the same stride. battle/main/misc19 names the pair.
 
-// The bytes of one icon's entry in the row-icon tables: D_800D2F69/6A/6B are three byte views of
+// The bytes of one icon's entry in the row-icon tables: g_BattleActionRowIconAltPalettes/6A/6B are three byte views of
 // the four-byte records BattleLoadActionRowGraphics fills, and the two icon drawers below index
 // those and g_BattleActionRowIconSprites with the icon's id times this.
 #define BATTLE_ACTION_ROW_ICON_STRIDE 4
@@ -456,13 +456,13 @@ void BattleDrawAbilityIcons(u8 slot, u8 column, u8 line) {
         break;
     }
     BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattlePrimStartIndex[0]],
-                           0xDA, 0xAA, D_800D2F6A[row * BATTLE_ACTION_ROW_ICON_STRIDE], D_800D2F6B[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[row * BATTLE_ACTION_ROW_ICON_STRIDE]);
+                           0xDA, 0xAA, g_BattleActionRowIconUs[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconVs[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[row * BATTLE_ACTION_ROW_ICON_STRIDE]);
     g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattlePrimStartIndex[0]].clut =
-        D_800D2F69[row * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
+        g_BattleActionRowIconAltPalettes[row * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
     BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattlePrimStartIndex[0]],
-                           0xFE, 0xAA, D_800D2F6A[col * BATTLE_ACTION_ROW_ICON_STRIDE], D_800D2F6B[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[col * BATTLE_ACTION_ROW_ICON_STRIDE]);
+                           0xFE, 0xAA, g_BattleActionRowIconUs[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconVs[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[col * BATTLE_ACTION_ROW_ICON_STRIDE]);
     g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattlePrimStartIndex[0]].clut =
-        D_800D2F69[col * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
+        g_BattleActionRowIconAltPalettes[col * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
 }
 void BattleDrawAbilityDescription(u8 slot, u8 column, u8 line) {
     RECT rect;
@@ -701,7 +701,7 @@ drawSlotCell:
     if (((u8 *)g_BattleCommandQueue + i)[0x2C4] == BATTLE_QUEUED_ACTION_NONE) {
         goto cellsDone;
     }
-    g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(D_800C3DE1[keyIndex] + 0x39,
+    g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(g_BattleComboPickedCells[keyIndex + 1] + 0x39,
         (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE, iconX >> 16,
         0x4A);
     if (i != 0) {
@@ -844,15 +844,15 @@ void BattleDrawActionRowIcons(u8 slot, u8 command) {
         break;
     }
     BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattlePrimStartIndex[0]],
-                            0x24, 0xA6, D_800D2F6A[row * BATTLE_ACTION_ROW_ICON_STRIDE],
-                            D_800D2F6B[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[row * BATTLE_ACTION_ROW_ICON_STRIDE]);
+                            0x24, 0xA6, g_BattleActionRowIconUs[row * BATTLE_ACTION_ROW_ICON_STRIDE],
+                            g_BattleActionRowIconVs[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[row * BATTLE_ACTION_ROW_ICON_STRIDE]);
     g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattlePrimStartIndex[0]].clut =
-        D_800D2F69[row * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
+        g_BattleActionRowIconAltPalettes[row * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
     BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattlePrimStartIndex[0]],
-                            0x48, 0xA6, D_800D2F6A[col * BATTLE_ACTION_ROW_ICON_STRIDE],
-                            D_800D2F6B[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[col * BATTLE_ACTION_ROW_ICON_STRIDE]);
+                            0x48, 0xA6, g_BattleActionRowIconUs[col * BATTLE_ACTION_ROW_ICON_STRIDE],
+                            g_BattleActionRowIconVs[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[col * BATTLE_ACTION_ROW_ICON_STRIDE]);
     g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattlePrimStartIndex[0]].clut =
-        D_800D2F69[col * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
+        g_BattleActionRowIconAltPalettes[col * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
 }
 void BattleDrawSlotCommandDescription(u8 slot, u8 command) {
     RECT rect;
@@ -1029,7 +1029,7 @@ u8 BattleRunCurrentActionRow(void) {
     u8 i;
 
     BattleClearAllSlotStates();
-    D_800D2DB8 = 0;
+    g_BattleActionRowResult = 0;
     g_BattleOutOfAmmoFlag = 0;
     g_BattleActingSlotIndex = g_BattleCurWorkBlock->actorIndex;
     g_BattleActingSlot = &g_BattleCurWorkBlock->slots[g_BattleActingSlotIndex];
@@ -1124,7 +1124,7 @@ u8 BattleRunCurrentActionRow(void) {
         }
     }
     BattleAccumulateSlotValueByRowFlag();
-    return D_800D2DB8;
+    return g_BattleActionRowResult;
 }
 
 void BattleResolveSlotActionState(void) {

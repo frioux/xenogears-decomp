@@ -40,7 +40,7 @@ typedef struct {
     /* 0x18 */ u8 unk18[0x10];
 } BattleActionRow; // Size: 0x28
 
-// The word at +0 of one 0x170-byte slot row (D_800CCD1C): bit 0x800 keeps the slot's bit in the
+// The word at +0 of one 0x170-byte slot row (g_BattleSlotBlockFlags): bit 0x800 keeps the slot's bit in the
 // mask BattleQueueCommandF3WithSlotMask queues. src/battle/main/misc13.c declares the same row.
 typedef struct {
     /* 0x000 */ u16 flags;
@@ -109,7 +109,7 @@ extern u16 BattleSlotBitMaskInverted(u8 arg0);
 extern u8 g_BattleCommandCodes[];
 extern u16 g_BattleCommandSlotMasks[];
 extern u8 g_BattleCommandSlotIds[];
-extern u8 D_800CCD1C[];
+extern u8 g_BattleSlotBlockFlags[];
 extern u8 g_BattleCommandGridIds[];
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the battle overlay's g_BattleActorCharIds is a second copy.
@@ -135,13 +135,13 @@ extern u8 g_BattleSlotFlags[];
 extern u16 g_BattleTargetSlotMask;
 extern u8 g_BattleTargetSlot;
 extern u8 g_BattleCharacterActionRows[];
-extern u8 D_800CCD38[];
-extern u8 D_800CCD36[];
+extern u8 g_BattleSlotMps[];
+extern u8 g_BattleSlotMaxHps[];
 // The count byte at offset 0x13 of each action row, which retail reaches through its own label
 // (the first row's, D_800CDD40 + 0x13 and D_800CEF10 + 0x13).
 extern u8 g_BattleCharacterRowCosts[];
 extern u8 g_BattleGearRowCosts[];
-extern u8 D_800CCD1C[];
+extern u8 g_BattleSlotBlockFlags[];
 extern u8 g_BattleActorCharIds[];
 extern u8 g_BattleGearActionRows[];
 extern void BattleClearQueuedCommandAmounts(void);
@@ -232,7 +232,7 @@ void BattleQueueCommandF3WithSlotMask(u16 slotMask, u8 actorSlot) {
     for (i = 0, off = MAX_PARTY_MEMBERS * sizeof(BattleCommandRow); i < BATTLE_OTHER_SLOT_COUNT; i++) {
         idx = i + MAX_PARTY_MEMBERS;
         if (BattleMaskHasSlotBit(mask, idx) != 0) {
-            if ((((BattleCommandRow *)(D_800CCD1C + off))->flags & 0x800) == 0) {
+            if ((((BattleCommandRow *)(g_BattleSlotBlockFlags + off))->flags & 0x800) == 0) {
                 mask &= BattleSlotBitMaskInverted(idx);
             }
         }
@@ -354,12 +354,12 @@ u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row) {
     }
     // The three accesses to this row's flags word spell the same address through different labels
     // (gcc merges a repeated symbol + index address into one register and drops three instructions).
-    if (*(u16 *)(D_800CCD38 + actorSlot * sizeof(BattleCommandRow)) >= mpCost && known != 0) {
+    if (*(u16 *)(g_BattleSlotMps + actorSlot * sizeof(BattleCommandRow)) >= mpCost && known != 0) {
         BattleClearPrimFlagsFourSlots(1);
         g_BattleDisplayState->pulseTriangleActive = 1;
         if (BattleRunTargetSlotSelection(targetFlags, actorSlot, 0) != 0) {
-            *(u16 *)(D_800CCD36 + actorSlot * sizeof(BattleCommandRow) + 2) =
-                *(u16 *)(D_800CCD1C + actorSlot * sizeof(BattleCommandRow) + 0x1C) - mpCost;
+            *(u16 *)(g_BattleSlotMaxHps + actorSlot * sizeof(BattleCommandRow) + 2) =
+                *(u16 *)(g_BattleSlotBlockFlags + actorSlot * sizeof(BattleCommandRow) + 0x1C) - mpCost;
             result = 1;
         } else {
             g_BattleDisplayState->pulseTriangleActive = 0;
@@ -824,7 +824,7 @@ u8 BattleRunQueuedSlotCommands(u8 actorSlot) {
         BattleBuildPathToSlotArea(actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot);
         g_BattleQueuedCommandsRunning = result;
         BattleBeginSlotApproach(actorSlot);
-        if ((((BattleCommandRow *)(D_800CCD1C + g_BattleCommandQueue->slots[actorSlot].targetSlot * sizeof(BattleCommandRow)))->flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) != 0) {
+        if ((((BattleCommandRow *)(g_BattleSlotBlockFlags + g_BattleCommandQueue->slots[actorSlot].targetSlot * sizeof(BattleCommandRow)))->flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) != 0) {
             g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
             g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_SLOT;
             g_BattleCommandSlotMasks[g_BattleCommandQueue->count * 36] = BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);

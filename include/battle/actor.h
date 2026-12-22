@@ -30,7 +30,7 @@
 #define BATTLE_ACTOR_SLOT_COUNT 11
 // BattleTestSlotBit range: the 49 slot bits BattleSetFlag10000IfAllSlotBitsSet walks
 #define BATTLE_SLOT_BIT_COUNT 49
-// byte stride of one slot record in the D_800C3EB7/8 tables
+// byte stride of one slot record in the g_BattleSlotRecordFlags/8 tables
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
 // activeSlotMask holds one bit per actor slot, low bit first: the low MAX_PARTY_MEMBERS bits are
 // the party slots and the bits above them up to bit 10 are the other actors. A row runs for one
@@ -502,7 +502,7 @@ typedef struct {
     /* 0x10 */ u8 weaponSlotFlags; // which weapon slots the row needs a gear part for (character 4, the one with four guns): bit 0x80 extraWeaponIds[0], 0x10 and 0x20 extraWeaponIds[3]
     /* 0x11 */ u8 power; // multiplies the target's stat to give the action's amount
     /* 0x12 */ u8 unk12;
-    /* 0x13 */ u8 budgetCost; // what selecting or running the row costs: BattleTrySpendSlotMp and misc11's queued-command handler compare it with the slot's command gauge (D_800CCD1C + 0x1C) and subtract it, misc17 draws it as the row's number, and BattleInitPartyStats doubles or halves it for every row of both tables
+    /* 0x13 */ u8 budgetCost; // what selecting or running the row costs: BattleTrySpendSlotMp and misc11's queued-command handler compare it with the slot's command gauge (g_BattleSlotBlockFlags + 0x1C) and subtract it, misc17 draws it as the row's number, and BattleInitPartyStats doubles or halves it for every row of both tables
     /* 0x14 */ u8 chanceBonus; // added to the acting slot's percent before the rand() % 100 roll
     /* 0x15 */ u8 evadeModifier; // read as s8, added to the defender's evade in the hit-chance roll
     /* 0x16 */ u8 opcode; // selects the handler from the g_BattleRowOpcodeHandlers table

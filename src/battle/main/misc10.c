@@ -1,14 +1,14 @@
 #include "common.h"
 #include "main/game.h"
 
-// The battle actor slots: D_800C3EB7 holds a 0x1C-byte record per slot, and the loops here walk
+// The battle actor slots: g_BattleSlotRecordFlags holds a 0x1C-byte record per slot, and the loops here walk
 // the non-party ones. Same value as include/battle/actor.h's BATTLE_ACTOR_SLOT_COUNT; duplicated
 // here because this unit does not include that header.
 // owned by include/battle/actor.h; this unit carries its own externs and cannot include it
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
 
 #define BATTLE_ACTOR_SLOT_COUNT 11
-// Bytes per slot record in D_800C3EB7: the stride of the byte-indexed walk and of the one flag
+// Bytes per slot record in g_BattleSlotRecordFlags: the stride of the byte-indexed walk and of the one flag
 // byte read through it.
 // The non-party actor slots: slot numbers MAX_PARTY_MEMBERS through BATTLE_ACTOR_SLOT_COUNT - 1,
 // which are the ones the slot register file is indexed from 0 for.
@@ -40,7 +40,7 @@ typedef struct {
     /* 0x1 */ u8 unk1[3];
 } BattleStatusEntry; // Size: 0x4
 
-extern u8 D_800C3EB7[];
+extern u8 g_BattleSlotRecordFlags[];
 extern BattleTableEntry g_BattleSlotEntries[];
 extern u8 g_BattleActorCharIds[];
 extern u8 *g_BattleDisplayState;
@@ -160,7 +160,7 @@ s32 BattleOtherSlotsAllFlag80(void) {
 
     for (; i < BATTLE_OTHER_SLOT_COUNT; i++) {
         if ((g_BattleLivingSlotMask >> 5) != 0) {
-            if ((D_800C3EB7[flagOffset] & 0x80) == 0) {
+            if ((g_BattleSlotRecordFlags[flagOffset] & 0x80) == 0) {
                 result = 0;
                 break;
             }
@@ -173,7 +173,7 @@ s32 BattleOtherSlotsAllFlag80(void) {
 s32 BattleActorSlotHasFlag80(u8 actorIndex) {
     s32 slot = actorIndex + MAX_PARTY_MEMBERS;
 
-    return D_800C3EB7[slot * BATTLE_ACTOR_SLOT_STRIDE] >> 7;
+    return g_BattleSlotRecordFlags[slot * BATTLE_ACTOR_SLOT_STRIDE] >> 7;
 }
 // The per-opcode handlers BattleExecScriptOpcode dispatches to. They live in misc4..misc9.c
 // and in the still-unmatched stubs of this overlay; the grid-write ones take the

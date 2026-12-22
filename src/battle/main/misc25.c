@@ -31,7 +31,6 @@ extern u16 g_BattleCommandActorMask;
 extern u8 g_BattleCurrentActorSlot;
 extern u8 g_BattleExtraMatrixFlag;
 extern BattleBlock *g_BattleBlockSlots[];
-extern s32 D_800C3BCC[];
 extern s32 g_BattlePrimCursor;
 extern s32 g_BattlePrimCount;
 extern s32 g_BattleCommandRowIndex;
@@ -166,7 +165,7 @@ s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, u16 *pOut) {
     *pOut = 1 << (id & 0xFF);
     return id & 0xFF;
 }
-extern BattleTableEntry D_800CCD1E[];
+extern BattleTableEntry g_BattleSlotAffinityFlags[];
 extern u8 BattleGetActorActionConditionMask(u8);
 
 s32 BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut) {
@@ -180,7 +179,7 @@ s32 BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut) {
             if ((conditions & 4) && (pActor->flags4A & 0x100)) {
                 pActor->commands[0] = 0x1B;
             } else if ((conditions & BATTLE_ACTION_CONDITION_LOW_HP) && (pActor->flags4A & 0x80)) {
-                if (!(D_800CCD1E[pActor->actorSlot].flags & 1)) {
+                if (!(g_BattleSlotAffinityFlags[pActor->actorSlot].flags & 1)) {
                     pActor->commands[0] = 6;
                 }
             } else if (!(pActor->flags4A & 0x400)) {
@@ -514,7 +513,7 @@ void BattleFreeActorBuffer(BattleActor *pActor) {
 
 void BattleClearBlockSlots(void) {
     s32 i = BATTLE_BLOCK_SLOT_COUNT - 1;
-    s32 *pSlot = D_800C3BCC;
+    s32 *pSlot = (s32 *)&g_BattleBlockSlots[8];
 
     for (; i >= 0; i--) {
         *pSlot-- = 0;

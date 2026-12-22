@@ -18,7 +18,7 @@
 // Command id that goes with a slot's action: BattleAdvanceCommandStep writes it into
 // g_BattleCommandSlotIds beside the slot mask (battle/main/misc15.c names the same byte).
 #define BATTLE_COMMAND_ID_SLOT 0xF3
-// Bit of a command row's flags word (D_800CCD1C, read as BattleCommandRow below) that marks
+// Bit of a command row's flags word (g_BattleSlotBlockFlags, read as BattleCommandRow below) that marks
 // the row as already queued; BattleAdvanceCommandStep only records its command when set.
 #define BATTLE_COMMAND_ROW_FLAG_QUEUED 0x800
 // The command slot rows BattleCheckCommandKeyStatusBit walks (g_BattleCommandSlotRows):
@@ -62,7 +62,7 @@ extern u16 g_BattleActionStateFlags;
 extern u16 g_BattleActionParam;
 extern u8 g_BattleActionActorSlot;
 extern u8 g_BattleActionSlotIndex;
-// The word at +0 of one 0x170-byte command row (D_800CCD1C): bit 0x800 marks a row
+// The word at +0 of one 0x170-byte command row (g_BattleSlotBlockFlags): bit 0x800 marks a row
 // whose action is already queued.
 typedef struct {
     /* 0x000 */ u16 flags;
@@ -142,7 +142,7 @@ extern u16 BattleMaskHasSlotBit(u16, u8);
 extern u8 g_BattleCommandCodes[];
 extern u8 g_BattleCommandSlotIds[];
 extern u8 g_BattleCommandStepTable[][3];
-extern BattleCommandRow D_800CCD1C[];
+extern BattleCommandRow g_BattleSlotBlockFlags[];
 extern BattleTableEntry g_BattleWorkBlock[];
 extern void BattleMoveSlotToTargetArea(u8, u8);
 extern void BattleMoveGearSlotToTargetArea(u8, u8);
@@ -1035,7 +1035,7 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
         ((BattleQueueView *)g_BattleCommandQueue)->step = ((BattleQueueView *)g_BattleCommandQueue)->step + 1;
     }
     slot = actorSlot;
-    if (D_800CCD1C[((BattleQueueView *)g_BattleCommandQueue)->rows[slot].targetSlot].flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) {
+    if (g_BattleSlotBlockFlags[((BattleQueueView *)g_BattleCommandQueue)->rows[slot].targetSlot].flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) {
         g_BattleCommandCodes[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = actorSlot;
         g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_SLOT;
         g_BattleCommandRecords[((BattleQueueView *)g_BattleCommandQueue)->numRecords].param =

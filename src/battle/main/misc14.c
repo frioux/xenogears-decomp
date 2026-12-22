@@ -90,8 +90,8 @@ typedef struct {
 extern u16 g_BattleStatusBitMasks[];
 extern u16 g_BattleSlotBitMasks[];
 extern u8 g_BattleDisplayMode;
-extern u8 D_800CCDC4[];
-extern u8 D_800CCDC6[];
+extern u8 g_BattleSlotFuels[];
+extern u8 g_BattleSlotMaxFuels[];
 extern u8 g_BattleValueDigitSpriteIds[];
 extern s32 g_BattleLerpStepsPerFrame;
 extern u8 g_BattleLerpDirX;
@@ -108,7 +108,7 @@ extern u8 g_BattleLerpDone;
 extern BattleActorAnimFlags* D_800D32F8[];
 extern void func_801DF270(void);
 extern void func_801DF4C0(void);
-extern u8 D_800D2C36;
+extern u8 g_BattleActionPenaltyPercent;
 extern u8 g_BattleValueDigits[];
 extern u8 D_800CDCB8[];
 extern u8 D_800CDCBC[];
@@ -116,7 +116,7 @@ extern u8 D_800CDCD0[];
 extern u8 D_800CDCD4[];
 extern u8 g_BattleAlternateSpriteFlag;
 extern u16 g_BattleStatusFlags;
-extern u16 D_800D2C3A;
+extern u16 g_BattleActionChanceAmount;
 extern s32 g_BattleCursorWanderDestinations[];
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern void BattleSetupLinearMove(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
@@ -181,14 +181,14 @@ extern u8 g_BattleDebugFontLoaded;
 extern void BattlePlaySoundIfEnabled(u8 arg0);
 extern void FontSetExternalBuffer(void* pFont);
 extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 maxLetters, u32 flags, s32 texpageX, s32 texpageY, s32 clutX, s32 clutY, void* pCompressedFontFile);
-extern u8 D_800C3CF8[];
-extern u8 D_800C3CFB[];
+extern u8 g_BattleGearAttackDigits[];
+extern u8 g_BattleGearChanceDigits[];
 extern u8 g_BattleSceneRunning;
 extern u8 g_BattleGearAttackLevel;
-extern u8 D_800D2C35;
+extern u8 g_BattleActionAgility;
 extern u8 g_BattleCursorScrollState;
 extern s32 g_BattleCursorScrollY;
-extern u16 D_800D2C2A;
+extern u16 g_BattleActionAttackAmount;
 extern void BattleTickSlotCountdowns(void);
 extern void BattlePollMenuEvent(s32 arg0);
 extern void BattleParseNumberToDigits(u32 arg0);
@@ -363,9 +363,9 @@ void BattleBuildGearAttackDigits(void) {
     s32 off;
     s32 off2;
 
-    BattleParseNumberToDigits(D_800D2C2A);
+    BattleParseNumberToDigits(g_BattleActionAttackAmount);
     while (i < 5) {
-        s32 digit = D_800C3CF8[i++];
+        s32 digit = g_BattleGearAttackDigits[i++];
         if (digit != BATTLE_VALUE_DIGIT_NONE) {
             off = g_BattleSpriteColumnWork[0x5D78] * BATTLE_SPRITE_PACKAGE_SIZE + 0x4E70;
             g_BattleSpriteColumnWork[0x5D78] += BattleDrawSpritePackage(digit + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x46);
@@ -387,12 +387,12 @@ void BattleBuildGearChanceDigits(void) {
 
     columnBase = 0x4FB0;
     if (g_BattleGearAttackLevel < 4) {
-        BattleParseNumberToDigits(D_800D2C3A);
+        BattleParseNumberToDigits(g_BattleActionChanceAmount);
         i = 0;
         n = 0;
         pitch = 0x11A << 16;
         while (i < 2) {
-            s32 digit = D_800C3CFB[i++];
+            s32 digit = g_BattleGearChanceDigits[i++];
             if (digit != BATTLE_VALUE_DIGIT_NONE) {
                 off = g_BattleSpriteColumnWork[0x5D79] * BATTLE_SPRITE_PACKAGE_SIZE + 0x4FB0;
                 g_BattleSpriteColumnWork[0x5D79] += BattleDrawSpritePackage(digit + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x4E);
@@ -418,7 +418,7 @@ void BattleBuildGearPenaltyDigits(void) {
     s32 off2;
 
     columnBase = 0x50A0;
-    BattleParseNumberToDigits(D_800D2C36);
+    BattleParseNumberToDigits(g_BattleActionPenaltyPercent);
     for (i = 0; i < BATTLE_STATUS_DIGIT_COUNT; i++) {
         if (g_BattleValueDigits[i] != BATTLE_VALUE_DIGIT_NONE) {
             off = g_BattleSpriteColumnWork[0x5D7A] * BATTLE_SPRITE_PACKAGE_SIZE + 0x50A0;
@@ -441,9 +441,9 @@ void BattleBuildGearAgilityDigits(void) {
     s32 off;
     s32 off2;
 
-    BattleParseNumberToDigits(D_800D2C35);
+    BattleParseNumberToDigits(g_BattleActionAgility);
     while (i < 2) {
-        s32 digit = D_800C3CFB[i++];
+        s32 digit = g_BattleGearChanceDigits[i++];
         if (digit != BATTLE_VALUE_DIGIT_NONE) {
             off = g_BattleSpriteColumnWork[0x5D7B] * BATTLE_SPRITE_PACKAGE_SIZE + 0x51E0;
             g_BattleSpriteColumnWork[0x5D7B] += BattleDrawSpritePackage(digit + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x5E);
@@ -461,7 +461,7 @@ void BattleBuildGearFuelDigits(u8 slot) {
     s32 pitch = 0x20 << 16;
 
     g_BattleSpriteColumnWork[0x5D7C] = 0;
-    BattleParseNumberToDigits(*(u16*)(D_800CCDC4 + slot * 0x170));
+    BattleParseNumberToDigits(*(u16*)(g_BattleSlotFuels + slot * 0x170));
     while (i < BATTLE_VALUE_DIGIT_COUNT) {
         s32 digit = g_BattleValueDigitSpriteIds[i++];
         if (digit != BATTLE_VALUE_DIGIT_NONE) {
@@ -472,7 +472,7 @@ void BattleBuildGearFuelDigits(u8 slot) {
     }
     g_BattleSpriteColumnWork[0x5D8B] = g_BattlePrimStartIndex;
     g_BattleSpriteColumnWork[0x5D7D] = 0;
-    BattleParseNumberToDigits(*(u16*)(D_800CCDC6 + slot * 0x170));
+    BattleParseNumberToDigits(*(u16*)(g_BattleSlotMaxFuels + slot * 0x170));
     i = 0;
     pitch = 0x48 << 16;
     for (; i < BATTLE_VALUE_DIGIT_COUNT; i++) {

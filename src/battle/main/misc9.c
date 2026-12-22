@@ -29,7 +29,7 @@ typedef struct {
 
 
 extern BattleOpRegs g_BattleSlotRegs[];
-extern u32 D_800D2C60[];
+extern u32 g_BattleNonPartySlotAmounts[];
 extern u8 g_BattleNonPartySlotStates[];
 extern u8 g_BattlePendingCharIndex;
 extern u8 *g_BattlePrimPool;
@@ -253,7 +253,7 @@ void BattleStoreActorSlotMatchedTagMask(BattleCommand **ppCmd, u8 slot) {
 }
 
 void BattleClearSlotAmountSetState4(u8 slot) {
-    D_800D2C60[slot] = 0;
+    g_BattleNonPartySlotAmounts[slot] = 0;
     g_BattleNonPartySlotStates[slot] = 4;
 }
 void BattleDwordRegAdd(BattleCommand **ppCmd, u8 slot) {

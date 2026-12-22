@@ -56,7 +56,7 @@ extern s32 BattleScriptEvalCondition(u8** arg0, u8 arg1);
 // One 4-byte group of the per-slot script flags at g_BattleSlotScriptFlags, a group per
 // non-party slot at a (slot - MAX_PARTY_MEMBERS) * 4 stride. Battle code also names three of
 // the four bytes by absolute address: +0x0 is g_BattleSlotScriptFlags, +0x1 D_800C3D19,
-// +0x2 D_800C3D1A and +0x3 D_800C3D1B.
+// +0x2 g_BattleSlotScriptTargetedFlags and +0x3 g_BattleSlotScriptRemovedFlags.
 typedef struct {
     /* 0x0 */ u8 hasScanScript; // the script at BattleSlotRegs.pScanCursor is to be run
     /* 0x1 */ u8 hasRunScript;  // and the one at pRunCursor
@@ -96,15 +96,12 @@ extern void BattleClearQueuedCommandAmounts(void);
 extern s32 BattleFindLowestCountdownOtherSlot(u8 arg0);
 extern void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3);
 extern s32 BattleSlotByteVarGetSet(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
-extern u8 D_800D340C[];
-extern BattleTableEntry D_800CCD1C[];
+extern BattleTableEntry g_BattleSlotBlockFlags[];
 extern void BattleSetOverlayArg(u8 arg0);
 
 extern u8 g_BattleCommandSlotMasks[];
 extern u8 g_BattleCommandCodes[];
 extern u8 g_BattleSlotNameStringIds[];
-extern u8 D_800D3404[];
-extern u8 D_800D3408[];
 extern BattleTableEntry g_BattleWorkBlock[];
 extern u16 BattleMaskHasSlotBit(u16 arg0, u8 arg1);
 extern void BattleBeginActionAndPatchQueueMask(u8 arg0, u8 arg1, u8 arg2);
@@ -456,7 +453,7 @@ s32 BattleScriptRunReaction(u8 actorSlot) {
     value = 0;
     slot = actorSlot - MAX_PARTY_MEMBERS;
     if ((g_BattleSlotEntries[slot + MAX_PARTY_MEMBERS].flags & 0x8000) != 0) {
-        if ((D_800CCD1C[slot + MAX_PARTY_MEMBERS].flags & 0x800) == 0) {
+        if ((g_BattleSlotBlockFlags[slot + MAX_PARTY_MEMBERS].flags & 0x800) == 0) {
             goto done;
         }
     }
@@ -493,10 +490,10 @@ done:
 // Walks the command script of every non-party slot that has one, running each opcode through
 // BattleExecScriptOpcode. The cursor and the two script-flag bytes come from typed tables; the two
 // 0x170-byte flag words below keep a byte offset, because reading them as
-// g_BattleSlotEntries[slot].flags / D_800CCD1C[slot].flags drops the loop's 0x170-byte induction
+// g_BattleSlotEntries[slot].flags / g_BattleSlotBlockFlags[slot].flags drops the loop's 0x170-byte induction
 // variable and rearranges the saved registers (88.08%, 496 bytes, retail 500). Measured against the
 // typed body, only the folded relocations differ: %hi(g_BattleSlotRegs) + 12 for D_800D340C and
-// %hi(g_BattleSlotScriptFlags) + 1/+2 for D_800C3D19/D_800C3D1A (99.76%, same 500 bytes, same link).
+// %hi(g_BattleSlotScriptFlags) + 1/+2 for D_800C3D19/g_BattleSlotScriptTargetedFlags (99.76%, same 500 bytes, same link).
 // The g_BattleCommandSlotIds fill below is the command byte of every 0x48-byte record, walked as a byte offset
 // into the record table because the typed spelling loses the walk's induction variable.
 void BattleScriptRunTargetedSlotScripts(void) {
@@ -532,7 +529,7 @@ void BattleScriptRunTargetedSlotScripts(void) {
         flags = *(u16*)((u8*)g_BattleSlotEntries + entryOffset);
         p = g_BattleCommandArgs;
         if ((flags & 0x8000) != 0) {
-            if ((*(u16*)((u8*)D_800CCD1C + entryOffset) & 0x800) == 0) {
+            if ((*(u16*)((u8*)g_BattleSlotBlockFlags + entryOffset) & 0x800) == 0) {
                 continue;
             }
         }

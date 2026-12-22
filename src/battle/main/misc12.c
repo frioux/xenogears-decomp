@@ -88,10 +88,7 @@ extern u16 BattleSlotBitMask(u8);
 extern u8 BattlePairTargetable(u8, u8);
 extern u8 *g_BattleCommandQueue;
 extern u8 g_BattleTargetCandidates[];
-extern u8 D_800C3E9B[];
-extern u16 D_800C3EC0[];
 extern long ratan2(long y, long x);
-extern u8 D_800C3E9B[];
 extern u8 g_BattleTargetCandidateCount;
 extern u8 BattleBuildTargetCandidateListByArea(u8);
 
@@ -124,13 +121,13 @@ typedef struct {
 } BattleSlotMenuEntry; // Size: 0x170
 
 extern u8 g_BattleSlotEnabledFlags[];
-extern u8 D_800C3EB7[][BATTLE_ACTOR_SLOT_STRIDE];
+extern u8 g_BattleSlotRecordFlags[][BATTLE_ACTOR_SLOT_STRIDE];
 // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
 extern u8 *g_BattleSlotParamTable;
 extern BattleSlotMenuEntry g_BattleSlotEntries[];
 // The same slot table seen from +0xA4, so its `activeEffectFlags1` is the entry's stateActiveEffectFlags1.
-extern BattleSlotMenuEntry D_800CCE08[];
+extern BattleSlotMenuEntry g_BattleSlotGearEffectFlags[];
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 
 
@@ -859,13 +856,13 @@ u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot) {
 
     targetable = 0;
     if (g_BattleSlotEnabledFlags[targetSlot] != 0) {
-        if (D_800C3EB7[targetSlot][0] == 0) {
+        if (g_BattleSlotRecordFlags[targetSlot][0] == 0) {
             if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
                 if (*(g_BattleSlotParamTable + (g_BattleSlotRecords[actorSlot].tag * 0x40 +
                                                g_BattleSlotRecords[targetSlot].tag * 8) + 0x140) == 0) {
                     targetable = (g_BattleSlotEntries[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
                 }
-            } else if ((D_800CCE08[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0) {
+            } else if ((g_BattleSlotGearEffectFlags[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0) {
                 targetable = 1;
             }
         }
@@ -877,7 +874,7 @@ u8 BattleActorTargetableWithOverride(u8 targetSlot, u8 ignoreFlags) {
 
     targetable = 0;
     if (g_BattleSlotEnabledFlags[targetSlot] != 0) {
-        if (D_800C3EB7[targetSlot][0] == 0) {
+        if (g_BattleSlotRecordFlags[targetSlot][0] == 0) {
             if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
                 if (ignoreFlags == 0) {
                     targetable = (g_BattleSlotEntries[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
@@ -886,7 +883,7 @@ u8 BattleActorTargetableWithOverride(u8 targetSlot, u8 ignoreFlags) {
                 }
             } else {
                 if (ignoreFlags == 0) {
-                    if ((D_800CCE08[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0) {
+                    if ((g_BattleSlotGearEffectFlags[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0) {
                         targetable = 1;
                     }
                 } else {
@@ -986,7 +983,7 @@ u8 BattleBuildTargetCandidateListByGroup(u8 group, u8 ignoreFlags, u8 partyFirst
 
     fill = BATTLE_SLOT_NONE;
     i = BATTLE_SLOT_COUNT - 1;
-    p = D_800C3E9B;
+    p = g_BattleTargetCandidates + 0xB;
     for (; i >= 0; i--) {
         *p-- = fill;
     }
@@ -1047,7 +1044,7 @@ u8 BattleBuildTargetCandidateList(u8 actorSlot) {
     remaining = BATTLE_OTHER_SLOT_COUNT;
     fill = BATTLE_SLOT_NONE;
     i = BATTLE_SLOT_COUNT - 1;
-    p = D_800C3E9B;
+    p = g_BattleTargetCandidates + 0xB;
     for (; i >= 0; i--) {
         *p-- = fill;
     }
@@ -1225,7 +1222,6 @@ u16 BattleGetSameAreaSlotMask(void) {
     return mask;
 }
 extern u16 BattleSlotBitMaskInverted(u8);
-extern u8 D_800C3E9A[];
 // flags IS the flags word (it is reassigned per flagsMode below): keeping it a
 // parameter, rather than copying it into a local, is what makes gcc home it
 // into $s6 before slot's copy in the entry block.
@@ -1289,7 +1285,7 @@ u16 BattleSelectTargetCandidates(u16 flags, u16 givenFlags, u8 slot, u8 flagsMod
                         g_BattleTargetSlotMask &= BattleSlotBitMaskInverted(i);
                     }
                 } else {
-                    if ((*(u16 *)((u8 *)D_800CCE08 + entryOffset) & 0x8000) != 0) {
+                    if ((*(u16 *)((u8 *)g_BattleSlotGearEffectFlags + entryOffset) & 0x8000) != 0) {
                         g_BattleTargetSlot = i;
                         g_BattleTargetCandidates[n] = i;
                         n++;
@@ -1309,7 +1305,7 @@ u16 BattleSelectTargetCandidates(u16 flags, u16 givenFlags, u8 slot, u8 flagsMod
         g_BattleTargetSlotMask = BattleSlotBitMask(slot);
         fill = BATTLE_SLOT_NONE;
         n = BATTLE_ACTOR_SLOT_COUNT - 1;
-        p = D_800C3E9A;
+        p = g_BattleTargetCandidates + 0xA;
         for (; n >= 0; n--) {
             *p-- = fill;
         }

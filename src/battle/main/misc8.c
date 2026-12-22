@@ -25,7 +25,6 @@ typedef struct {
 extern BattleSlotRow g_BattleSlotRows[];
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 extern s16 g_BattleSlotCountdownTimers[];
-extern s16 D_800D2E0C[];
 extern u8 g_BattleNonPartySlotStates[];
 extern u8 g_BattleCommandCellUses[];
 extern u8 g_BattleCommandGridIds[];
@@ -33,8 +32,7 @@ extern u8 g_BattleSlotEnabledFlags[];
 // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
 extern u8 g_BattleSlotCharacterIds[];
-extern u8 D_800CCDEC[];
-extern u8 D_800C3EB7[];
+extern u8 g_BattleSlotRecordFlags[];
 extern u8 *g_BattleSlotParamTable;
 extern u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
 extern u16 BattleSlotBitMask(u8 arg0);
@@ -113,8 +111,8 @@ void BattlePickActorSlotByLowestCountdown(BattleSlotArgs **ppArgs, u8 row) {
     s32 actorSlot = row + 3;
 
     for (; i < 0xB; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->tag) != 0 && best >= D_800D2E0C[i - 3] && i != actorSlot) {
-            best = D_800D2E0C[i - 3];
+        if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->tag) != 0 && best >= g_BattleSlotCountdownTimers[i] && i != actorSlot) {
+            best = g_BattleSlotCountdownTimers[i];
             bestSlot = i;
         }
     }
@@ -355,7 +353,7 @@ void BattlePickActorSlotWithFlag80(BattleSlotArgs **ppArgs, u8 row) {
     for (; i < 0xB; i++, recordOffset += 0x1C) {
         u8 candidate = i;
 
-        if (BattleSlotFlagsC002Clear(candidate, (*ppArgs)->tag) != 0 && (D_800C3EB7[recordOffset] & 0x80) != 0) {
+        if (BattleSlotFlagsC002Clear(candidate, (*ppArgs)->tag) != 0 && (g_BattleSlotRecordFlags[recordOffset] & 0x80) != 0) {
             *pCandidate++ = candidate;
             count++;
         }

@@ -96,7 +96,6 @@ typedef struct {
     /* 0x46 */ u16 slotMask;
 } BattleActorRow; // Size: 0x48
 
-extern BattleActorRow D_800C3FB8[];
 extern BattleActorSprite *g_BattleActorList[];
 extern u8 g_BattleBlockingEffectActive;
 extern s16 g_BattleDigitTextureIds[];
@@ -567,7 +566,7 @@ void BattleReloadStageFile(void) {
     g_BattleStageFileLoadDone = 1;
 }
 extern int ControllerGetButtonState(int controllerIndex);
-extern u16 D_800D30E4;
+extern u16 g_BattleFrameStartVsync;
 
 extern u16 g_BattleWaitFrameCountdown;
 extern int Vsync(s32 mode);
@@ -612,7 +611,7 @@ void BattleUpdatePadState(void) {
     pWork->padHistory[0].current = pWork->padCurrent[0];
     pWork->padHistory[0].pressed = pWork->padPressed[0];
     pWork->padHistory[0].released = pWork->padReleased[0];
-    pWork->padHistory[0].vsyncCount = D_800D30E4;
+    pWork->padHistory[0].vsyncCount = g_BattleFrameStartVsync;
 }
 
 void BattleResetStateGlobals(void) {

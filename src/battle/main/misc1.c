@@ -90,29 +90,27 @@ extern u8 g_BattleSkipStringId;
 extern u16 g_BattleActionSlotMask;
 extern u16 g_BattleSlotFlag8000Mask;
 extern u8 *g_BattleSkipStringBank;
-// D_800D39C0 and D_800D39C6 are row 7 of the screen slot table at
+// g_BattleSkipTextBuffer and g_BattleSkipTextWidth are row 7 of the screen slot table at
 // g_BattleTextSlotRects (0x800D39B8 - 0x800D3718 = 7 * 0x60): its pBuf at +0x8,
 // with the VRAM rect 8 bytes ahead of it, and its textWidth at +0xE. Spelled
 // through the row's fields because g_BattleTextSlotRects[7] puts the same
 // instructions on a folded g_BattleTextSlotRects+0x2A0 relocation.
-extern u_long *D_800D39C0[];
-extern u8 D_800D39C6;
+extern u_long *g_BattleSkipTextBuffer[];
+extern u8 g_BattleSkipTextWidth;
 extern u8 *GetStringEntry(u8 *, s32);
 extern u8 g_BattleMenuEvent;
 extern u8 g_BattleActorCountdownState[];
 extern u8 g_BattlePendingCharIndex;
 extern u8 g_BattleTurnScan[];
-extern u8 D_800D2DD8[];
-extern u8 D_800D2DE3[];
-extern u16 D_800D2E04[];
+extern u8 g_BattleTurnOrder[];
 extern u16 g_BattleSlotDisplayValues[];
 extern u16 g_BattleSlotCountdownTimers[];
 extern u16 g_BattleCommandCellFlags;
 extern u16 BattleMaskHasSlotBit(u16, u8);
 extern u16 BattleSlotBitMask(u8);
 extern u16 BattleSlotBitMaskInverted(u8);
-extern u8 D_800C3EB7[][BATTLE_ACTOR_SLOT_STRIDE];
-extern BattleStatusEntry D_800C3D1B[];
+extern u8 g_BattleSlotRecordFlags[][BATTLE_ACTOR_SLOT_STRIDE];
+extern BattleStatusEntry g_BattleSlotScriptRemovedFlags[];
 extern u16 g_BattleActorSlotDoneMask;
 extern u16 g_BattlePendingSlotMask;
 extern u8 g_BattleCommandSlotIds[];
@@ -150,10 +148,10 @@ extern u8 g_BattleTextSlotWidths; // row 0's text width, +0xE of g_BattleTextSlo
 // width that came out of the render at +0xE.
 extern u8 g_BattleTextSlotBuffers[];
 extern u8 *g_BattleTextStringBank;
-extern BattleTableEntry D_800CCD1C[];
+extern BattleTableEntry g_BattleSlotBlockFlags[];
 extern u8 g_BattleSlotNameStringIds[];
-extern BattleStatusEntry D_800C3D1A[]; // one per actor slot 3..10
-extern u8 D_800C3EBA[];
+extern BattleStatusEntry g_BattleSlotScriptTargetedFlags[]; // one per actor slot 3..10
+extern u8 g_BattleSlotRecordSideFlags[];
 extern u8 D_800D2CA4[];
 extern u16 g_BattleClock;
 extern u8 D_800D36C0;
@@ -182,7 +180,7 @@ extern u8 g_BattleCountdownsEnabled;
 extern u8 g_BattleSlotEnabledFlags[];
 extern BattleSlotRow g_BattleSlotEntries[];
 extern BattleSlotRow g_BattleSlotEntriesBase[];
-extern BattleSlotRow D_800CCE08[];
+extern BattleSlotRow g_BattleSlotGearEffectFlags[];
 extern u16 g_BattleSlotHpDigitRemainder; // hp display value, split into digits by BattleBuildSlotHpDigits
 extern u16 g_BattleSlotDigitsHp; // the same hp, kept for the gauge
 extern u16 g_BattleSlotMaxHpDigitRemainder; // max hp display value, split into digits by BattleBuildSlotHpDigits
@@ -190,13 +188,12 @@ extern u16 g_BattleSlotDigitsMaxHp; // the same max hp
 extern s32 g_BattleSlotGearHpDigitRemainder; // scaled hp display value, split into digits by BattleBuildSlotHpDigits
 extern s32 g_BattleSlotDigitsGearHp; // the same scaled hp
 extern s32 g_BattleSlotDigitsGearMaxHp; // scaled max hp, only stored
-extern u16 D_800CCD6C[];
-extern u16 D_800CCD6E[];
-extern u8 D_800CCE44[];
-extern u16 D_800CCD68[];
+extern u16 g_BattleSlotActiveEffectFlags3[];
+extern u16 g_BattleSlotAccessoryEffectFlags3[];
+extern u8 g_BattleSlotConditionTimer1[];
 extern u16 g_BattleSlotCountdownToggles[];
 extern u8 g_BattleValueDigitSpriteIds[];
-extern BattleTableEntry D_800CCDC4[]; // per-slot table family, stride 0x170
+extern BattleTableEntry g_BattleSlotFuels[]; // per-slot table family, stride 0x170
 extern void BattleParseNumberToDigits(u32);
 
 // The battle teardown reads the sub-system globals below; none of them has a
@@ -458,7 +455,7 @@ void BattleRunScene(void) {
                     value = *(u16 *)((u8 *)g_BattleSlotEntries + offset);
                     value &= 0x8000;
                     ((BattlePoolDeadFlags *)g_BattlePrimPool)->flags[i] = value;
-                    value |= *(u16 *)((u8 *)D_800CCE08 + offset) & 0x8000;
+                    value |= *(u16 *)((u8 *)g_BattleSlotGearEffectFlags + offset) & 0x8000;
                     ((BattlePoolDeadFlags *)g_BattlePrimPool)->flags[i] = value;
                     offset += 0x170;
                     i++;
@@ -578,8 +575,8 @@ void BattleShowWaitSkipText(void) {
 
     if (g_BattleSkipStringId != 0 && (g_BattleActionSlotMask & g_BattleSlotFlag8000Mask) == 0) {
         pString = GetStringEntry(g_BattleSkipStringBank, g_BattleSkipStringId);
-        D_800D39C6 = SystemRenderStringEntry(pString, D_800D39C0[0], BATTLE_TEXT_SLOT_BUFFER_SIZE, 1);
-        LoadImage((RECT *)&D_800D39C0[-2], D_800D39C0[0]);
+        g_BattleSkipTextWidth = SystemRenderStringEntry(pString, g_BattleSkipTextBuffer[0], BATTLE_TEXT_SLOT_BUFFER_SIZE, 1);
+        LoadImage((RECT *)&g_BattleSkipTextBuffer[-2], g_BattleSkipTextBuffer[0]);
         for (i = BATTLE_SKIP_WAIT_FRAMES; i != 0; i--) {
             BattleUpdateFrame();
         }
@@ -675,8 +672,8 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
         if (commandsPrepared == 0) {
             BattleScriptRunActorTurn(g_BattleCommandQueue->actorIndex,
                 g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].activeEffectFlags2 & 0x2000);
-            if ((D_800C3EB7[g_BattleCommandQueue->actorIndex][0] & 0x80) == 0 &&
-                (D_800CCD1C[g_BattleCommandQueue->actorIndex].flags & 0x400) == 0) {
+            if ((g_BattleSlotRecordFlags[g_BattleCommandQueue->actorIndex][0] & 0x80) == 0 &&
+                (g_BattleSlotBlockFlags[g_BattleCommandQueue->actorIndex].flags & 0x400) == 0) {
                 g_BattleDisplayState->textSlotStringDrawn = 1;
                 g_BattleTextSlotWidths = SystemRenderStringEntry(
                     GetStringEntry(g_BattleTextStringBank, g_BattleSlotNameStringIds[g_BattleCommandQueue->actorIndex]),
@@ -696,7 +693,7 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
         BattleSetOverlayArg(0);
     } else {
         for (i = 7; i >= 0; i--) {
-            D_800C3D1A[i].flag = 0;
+            g_BattleSlotScriptTargetedFlags[i].flag = 0;
         }
         setXYWH(&((BattleDrawWorkBlock *)g_BattleGraphicsWork)->polys[g_BattlePrimStartIndex[0]],
             g_BattleCommandQueue->actorIndex * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10), 8, 0x18, 0x18);
@@ -722,7 +719,7 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
         BattleSetOverlayArg(0);
         for (i = 0; i < 8; i++) {
             if (BattleMaskHasSlotBit(g_BattleActionSlotMask, (u8)(i + 3)) != 0) {
-                D_800C3D1A[i].flag = 1;
+                g_BattleSlotScriptTargetedFlags[i].flag = 1;
             }
         }
         BattleScriptRunTargetedSlotScripts();
@@ -732,7 +729,7 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
     ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->visible = 0;
     for (i = 0, offset = 0; i < 0xB; i++, offset += 0x1C) {
         g_BattleCommandQueue->rows[i].targetRow = BattleBuildTargetCandidateListByArea(i);
-        D_800C3EBA[offset] =
+        g_BattleSlotRecordSideFlags[offset] =
             BattleActorPosXGreaterThan(i, g_BattleCommandQueue->rows[i].targetRow);
     }
     BattleLoadActorSlotAnimation(BattleFindLowestCountdownOtherSlot(g_BattleCommandQueue->actorIndex));
@@ -799,8 +796,8 @@ void BattleRunNextReadyTurn(void) {
     if (g_BattlePendingSlotMask == 0) {
         if (g_BattlePendingCharIndex != 0) {
             g_BattleCommandQueue->actorIndex = g_BattlePendingCharIndex;
-            D_800D2DE3[g_BattlePendingCharIndex] = 1;
-            D_800D2E04[g_BattlePendingCharIndex] = 0;
+            g_BattleActorCountdownState[g_BattlePendingCharIndex - 1] = 1;
+            g_BattleSlotCountdownTimers[g_BattlePendingCharIndex - 1] = 0;
             g_BattlePendingCharIndex = 0;
         } else {
             g_BattleCommandQueue->actorIndex = 0;
@@ -810,7 +807,7 @@ void BattleRunNextReadyTurn(void) {
             ready = 1;
             count = 0xB;
             do {
-                readySlot = D_800D2DD8[i];
+                readySlot = g_BattleTurnOrder[i];
                 if (g_BattleActorCountdownState[readySlot] == ready) {
                     g_BattleCommandQueue->actorIndex = readySlot + 1;
                     if ((*pScanCursor = i + 1) == count) {
@@ -846,7 +843,7 @@ void BattleUpdateLivingSlotMask(void) {
                 g_BattleSlotEntriesBase[i].flags = 0;
             }
             g_BattleActorCountdownState[i] = 0xFF;
-        } else if (D_800C3EB7[i][0] == 0) {
+        } else if (g_BattleSlotRecordFlags[i][0] == 0) {
             g_BattleLivingSlotMask |= BattleSlotBitMask(i);
         }
     }
@@ -862,7 +859,7 @@ void BattleUpdateLivingSlotMask(void) {
                     g_BattleSlotEntriesBase[i].flags = 0;
                     g_BattleActorCountdownState[i] = 0xFF;
                 }
-            } else if (D_800C3EB7[i][0] == 0 && D_800C3D1B[i - 3].flag == 0) {
+            } else if (g_BattleSlotRecordFlags[i][0] == 0 && g_BattleSlotScriptRemovedFlags[i - 3].flag == 0) {
                 g_BattleLivingSlotMask |= BattleSlotBitMask(i);
             }
         } else {
@@ -873,7 +870,7 @@ void BattleUpdateLivingSlotMask(void) {
                     g_BattleSlotEntries[i].gearHp = 0;
                     g_BattleActorCountdownState[i] = 0xFF;
                 }
-            } else if (D_800C3EB7[i][0] == 0 && D_800C3D1B[i - 3].flag == 0) {
+            } else if (g_BattleSlotRecordFlags[i][0] == 0 && g_BattleSlotScriptRemovedFlags[i - 3].flag == 0) {
                 g_BattleLivingSlotMask |= BattleSlotBitMask(i);
             }
         }
@@ -1100,7 +1097,7 @@ void BattleRenderActorValueDigits(s32 slot) {
     if (pSlotGraphics[0x853D] == 1) {
         amount = g_BattleSlotMenuStatus[slot].storedGauge;
     } else {
-        amount = D_800CCDC4[slot].flags;
+        amount = g_BattleSlotFuels[slot].flags;
     }
     BattleParseNumberToDigits(amount);
 

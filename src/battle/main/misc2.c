@@ -89,14 +89,14 @@ extern u8 g_BattleSlotActorIds[];
 // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSlotFlags[];
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
-// D_800CCDC4 is the slot's current value, D_800CCDC6 the value it is filled to
-extern BattleTableEntry D_800CCDC4[];
-extern BattleTableEntry D_800CCDC6[];
+// g_BattleSlotFuels is the slot's current value, g_BattleSlotMaxFuels the value it is filled to
+extern BattleTableEntry g_BattleSlotFuels[];
+extern BattleTableEntry g_BattleSlotMaxFuels[];
 // the same table family seen from its other fields: the entry's +0x50 word and the
 // two +0xA8 words, indexed 0xB8 words apart (the 0x170-byte stride)
 extern u16 g_BattleSlotEntries[];
-extern u16 D_800CCD6C[];
-extern u16 D_800CCD6E[];
+extern u16 g_BattleSlotActiveEffectFlags3[];
+extern u16 g_BattleSlotAccessoryEffectFlags3[];
 extern s16 g_BattleSlotCountdownTimers[];
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 
@@ -566,8 +566,8 @@ void BattleBuildSlotGaugePrims(void) {
             setRGB1(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]], 0, 0xFF, 0);
             break;
         case 2:
-            value = D_800CCDC4[slot].flags;
-            full = D_800CCDC6[slot].flags;
+            value = g_BattleSlotFuels[slot].flags;
+            full = g_BattleSlotMaxFuels[slot].flags;
             // the gauge is 56 pixels wide at 100 percent
             width = value * 100 / full * 5600 / 10000;
             setXY4(&HUD_PRIMS->gauges[slot * 2 + g_BattlePrimStartIndex[0]],
@@ -615,7 +615,7 @@ void BattleBuildPartyGaugePrims(void) {
                        slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x2C) + ((u16)width[slot] + 1), 0x1E);
                 setUVWH(&HUD_PRIMS->gaugeBars[slot * 2 + g_BattlePrimStartIndex[0]],
                         (TILES[0].texPageX & 0x3F) << 1, TILES[0].texPageY, width[slot] * 2, 4);
-                if (((D_800CCD6C[slot * 0xB8] | D_800CCD6E[slot * 0xB8]) & 0x8000) != 0) {
+                if (((g_BattleSlotActiveEffectFlags3[slot * 0xB8] | g_BattleSlotAccessoryEffectFlags3[slot * 0xB8]) & 0x8000) != 0) {
                     clut = GAUGE_CLUTS[3];
                 } else if ((g_BattleSlotEntries[slot * 0xB8] & 0x1000) != 0) {
                     clut = GAUGE_CLUTS[2];
@@ -627,7 +627,7 @@ void BattleBuildPartyGaugePrims(void) {
             } else {
                 width[slot] = (100 - g_BattleSlotCountdownTimers[slot]) * 5600 / 10000;
                 if (g_BattleSlotFlags[flagsOff] != 0 && g_BattleActorCharIds[slot] != 7) {
-                    width[slot] = (D_800CCDC4[slot].flags * 100 / D_800CCDC6[slot].flags) * 5600 / 10000;
+                    width[slot] = (g_BattleSlotFuels[slot].flags * 100 / g_BattleSlotMaxFuels[slot].flags) * 5600 / 10000;
                 }
                 setXY4(&HUD_PRIMS->gaugeBars[6 + g_BattlePrimStartIndex[0]],
                        0xC, 0xCE, 0xC, 0xCE - width[slot] * 2, 0x14, 0xCE, 0x14, 0xCE - width[slot] * 2);

@@ -198,7 +198,7 @@ extern u16 g_BattleTweenVectorAngle;
 extern u8 g_BattleExtraMatrixFlag;
 extern u16 g_BattleShadeAngle;
 extern u8 g_BattleStateBit;
-extern u8 D_800D330A[];
+extern u8 g_BattleLightStrengths[];
 extern BattleStageData *g_BattleStageData;
 extern void BattleCreateBlockPool(u8 *, s32);
 extern void BattleCreateSpritePool(u8 *, s32);
@@ -1109,7 +1109,7 @@ void BattleInitializeStage(void) {
         g_BattleMeshSlots[i].pParts = NULL;
     }
     for (i = 0x14; i >= 0; i -= 0x14) {
-        *(u16 *)(D_800D330A + i) = 0;
+        *(u16 *)(g_BattleLightStrengths + i) = 0;
     }
 }
 // The two resolved archive buffers BattleCreateActorFromArchive hands BattleCreateActor. Both open
@@ -1153,7 +1153,7 @@ typedef struct {
 #define BATTLE_MODEL_SLOT_COUNT 20
 extern s32 g_BattleMeshSlotIndex;
 extern u8 *g_BattleModelFileBuffer;
-extern u8 D_800C3EB7[];
+extern u8 g_BattleSlotRecordFlags[];
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_80030988(s16, s16, s32, s32);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
@@ -1336,7 +1336,7 @@ void BattleCreateActor(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc2
     }
     pActor->actorSlot = slot;
     pActor->unk22 = 0;
-    if (D_800C3EB7[slot * BATTLE_ACTOR_SLOT_STRIDE] != 0) {
+    if (g_BattleSlotRecordFlags[slot * BATTLE_ACTOR_SLOT_STRIDE] != 0) {
         if (slot < BATTLE_ACTOR_SLOT_COUNT) {
             pActor->doUpdate = 0;
         } else {
@@ -1412,7 +1412,7 @@ extern int ArchiveDecodeAlignedSize(unsigned int);
 extern void ArchiveStartStreamQueue(Misc23ArchiveEntry *, s32, s32);
 extern u8 g_BattleSlotGearIds[];
 extern u8 g_BattleSlotFileCount[];
-extern u8 D_800C3509[];
+extern u8 g_BattleGearFileCounts[];
 
 // Misc23ArchiveEntry seen as the zero-terminated file list it is filled as.
 typedef struct {
@@ -1434,9 +1434,9 @@ void BattleLoadActorFiles(s32 slot) {
     HeapChangeCurrentUser(4, NULL);
     textIndex = g_BattleSlotGearIds[slot * 0x170];
     count = g_BattleSlotFileCount[slot * 0x170];
-    pTable = D_800C3509;
+    pTable = g_BattleGearFileCounts;
     fileIndex = textIndex << 1;
-    if (D_800C3509[fileIndex] < count) {
+    if (g_BattleGearFileCounts[fileIndex] < count) {
         count = 0;
     }
     g_BattleArchiveEntry = HeapAlloc(0x20, 1);

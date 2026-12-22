@@ -25,7 +25,6 @@ extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses;
 extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
 extern SpriteData *g_BattleActingSprite;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern DISPENV D_800C4A7C;
 extern void *g_BattleActorArchiveBuffer;
 extern void BattleRunFrame(void);
 extern void SpritePlayAnimation(void *, s32);

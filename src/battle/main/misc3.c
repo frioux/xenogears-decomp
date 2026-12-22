@@ -139,12 +139,9 @@ extern u8 g_BattleTextSlotBuffers[];
 extern u8 g_BattlePrimBuffer[];
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 extern u8 g_SystemBackdropColor[];
-extern u8 D_800D2F3C[];
-extern u8 D_800D2F3D[];
-extern u8 D_800D2F3E[];
-extern u8 D_800D2F3F[];
+extern u8 g_BattleActionRowLabelSprites[];
 extern u8 g_BattleActionRowIconSprites[];
-extern u8 D_800D2F69[];
+extern u8 g_BattleActionRowIconAltPalettes[];
 extern u8 *g_BattleDigitImageBuffers[];
 
 
@@ -279,14 +276,14 @@ void BattleLoadActionRowGraphics(void) {
         // form the slot address after the call and base-first, as retail does
         *(pSlot = pBuf + i) = BattleAllocTextBuffer(BATTLE_ACTION_ROW_TEXT_CAPACITY);
         bzero(*pSlot, BATTLE_TEXT_BUFFER_BYTES);
-        D_800D2F3C[iconOffset] = SystemRenderStringEntry(GetStringEntryFromBank12(i + BATTLE_ACTION_ROW_LABEL_ID_BASE), *pSlot, BATTLE_ACTION_ROW_TEXT_CAPACITY, 0);
+        g_BattleActionRowLabelSprites[iconOffset] = SystemRenderStringEntry(GetStringEntryFromBank12(i + BATTLE_ACTION_ROW_LABEL_ID_BASE), *pSlot, BATTLE_ACTION_ROW_TEXT_CAPACITY, 0);
         iconWidth = SystemRenderStringEntry(GetStringEntryFromBank12(i + BATTLE_ACTION_ROW_ICON_ID_BASE), *pSlot, BATTLE_ACTION_ROW_TEXT_CAPACITY, 1);
         g_BattleActionRowIconSprites[iconOffset] = iconWidth;
         pEntry = (u8 *)(g_BattleActionRowIconSprites + iconOffset);
-        D_800D2F3E[iconOffset] = pEntry[2] = 0x78;
-        D_800D2F3F[iconOffset] = pEntry[3] = iconV;
-        D_800D2F3D[iconOffset] = 0;
-        D_800D2F69[iconOffset] = 1;
+        g_BattleActionRowLabelSprites[iconOffset + 2] = pEntry[2] = 0x78;
+        g_BattleActionRowLabelSprites[iconOffset + 3] = pEntry[3] = iconV;
+        g_BattleActionRowLabelSprites[iconOffset + 1] = 0;
+        g_BattleActionRowIconAltPalettes[iconOffset] = 1;
         rect.x = 0x3DE;
         rect.y = vramY;
         rect.w = 0x1E;

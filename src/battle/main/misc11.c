@@ -68,7 +68,7 @@ typedef struct {
 extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
 extern void BattleHidePulseTriangles(void);
 extern void BattleCloseAmmoWindow(u8 arg0, u8 arg1);
-extern u16 D_800D2C0C[];
+extern u16 g_BattleActionRowCosts[];
 extern void BattleBuildGearActionWork(u8 arg0);
 extern void BattleBuildSpritePrimLists(); // called without a prototype
 extern void BattleBuildGearFuelDigits(u8 arg0);
@@ -97,7 +97,7 @@ typedef struct {
     /* 0x0 */ u16 points;
     /* 0x2 */ u8 unk2[0x16E];
 } BattleSlotPoints; // Size: 0x170
-extern BattleSlotPoints D_800CCD38[];
+extern BattleSlotPoints g_BattleSlotMps[];
 extern u8 g_BattleCharacterRowCosts[];
 extern u8 g_BattleMenuEvent;
 extern u8 g_BattleLastMenuEvent;
@@ -236,7 +236,7 @@ void BattleSetupGearCommandPanel(u8 slot) {
 
     BattleBuildGearActionWork(slot);
     for (i = 2; i < 5; i++) {
-        value = D_800D2C0C[i - 2];
+        value = g_BattleActionRowCosts[i - 2];
         STAT_DIGITS(slot)[i * 4 + 8] = 0xFF;
         STAT_DIGITS(slot)[i * 4 + 9] = 0xFF;
         STAT_DIGITS(slot)[i * 4 + 10] = 0xFF;
@@ -575,8 +575,8 @@ void BattleRunAutoSlotCommand(u8 slot) {
     case 2:
         actionRow = action[1] + 0x16;
         cost = g_BattleCharacterRowCosts[slot * 0x5F0 + actionRow * 0x28];
-        if (D_800CCD38[slot].points >= cost) {
-            D_800CCD38[slot].points -= cost;
+        if (g_BattleSlotMps[slot].points >= cost) {
+            g_BattleSlotMps[slot].points -= cost;
             SLOT_MENU->commandId = action[1];
             BattleQueueOneActorCommand(slot);
             isDeclined = 0;
