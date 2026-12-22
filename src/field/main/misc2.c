@@ -1200,103 +1200,6 @@ void FieldMatrixCopyTransform(MATRIX* dest, MATRIX* source) {
     dest->m[2][2] = source->m[2][2];
 }
 
-// 97.44% / 1432 bytes (retail is 1428: 0x80074108..0x8007469C, 357 insns). What it is: an
-// 8-row sprite sheet fill from D_800AFC08 into D_800AFD24 (a row zeroed when
-// g_Scene.dollyStop & D_800ADC24[i]), a RECT at 0x800B004C with w = 0x80 and
-// LoadImage(&rect, D_800AFD24), SetGeomScreen(0x80), SetGeomOffset(0x10A, 0xA6), a
-// FieldMatrixLookAt whose pEye is (0, g_CameraEye.vy - g_CameraAt.vy,
-// -FieldGetVec2Magnitude(...) << 16) with a zero pAt, the identity/CompMatrix/MulMatrix*
-// chain over the 0x10/0x30/0x50/0x70/0x90 stack matrices, and two
-// g_FieldCompassDisabled / g_FieldSkipCounter / g_FieldDisableCompassRender guarded passes:
-// FieldRenderQuad over the compass quad (slot 0x14) with matCoord, then
-// FieldRenderQuadScreenRect plus 20 FieldRenderQuad over the D_800B06BC quads and 4 more
-// from slot 0x15 with matProj. Tail patches a prim's top byte between
-// D_800B1E00[g_FieldCurRenderContextIndex] and the context's ot3[0], then
-// SetGeomOffset(0xA0, 0x70) and SetGeomScreen(g_Scene.sceneScrZ). Frame 0xF8.
-//
-// The structure is right - every call, branch, loop, stack slot, stack-argument store and
-// the WHOLE first half (sheet fill, LoadImage, the camera vectors, LookAt, the CompMatrix
-// chain) is instruction-identical. Residuals, all measured this round (round 340):
-// 1. ONE INSTRUCTION OVER, still the blocker, and it can never link as it stands. The last
-//    FieldRenderQuad loop (D_800B0FEC, i = 0x15..0x18) needs the per-iteration copy of the
-//    induction pointer at the TOP of the body (`addu a1,s1,zero` preceded only by the loop
-//    label, increment `addiu s1,s1,0x70` right after it, empty latch), which is what frees
-//    the back-edge delay slot for the 0xFFFFFF `lui`. This build always produces the OTHER
-//    loop.c form: a preheader initialiser plus the copy in the latch, so the copy takes the
-//    delay slot and the `lui` moves after the loop - one instruction more than retail.
-//    Diagnosed as loop.c's move_movables turning the per-iteration copy of a biv into a
-//    SECOND biv; every spelling tried keeps the latch copy: `pQuad++` in the argument
-//    (95.62, and its preheader order is wrong too), `pQuad` + a separate `pQuad++`
-//    (95.13), `pCurrentQuad = pQuad++` (95.62), do-while with the increments in the body
-//    (95.18), `goto` loop (95.56), `for (;;)` + if/else + break (94.82, 1436 bytes). The
-//    BEST is the strength-reduced index `&D_800B0FEC[i - 0x15]`, which is the only spelling
-//    that also reproduces retail's preheader order (`ori s0,0x15`; `ori s2,0x80D4`;
-//    `lui/addiu s1`) - 97.44.
-//    Round 341 sharpened that and measured four more shapes. The delta is EXACTLY ONE insn,
-//    and it is the preheader initialiser of the second biv (`addu a1,s1,zero` before the
-//    loop, paid for by the latch copy `addu a1,s1,zero` in the branch delay slot). Retail
-//    has ONE `a1 = s1` at the head of the body and no initialiser. The copy itself cannot
-//    go away: the pointer biv is bumped before the `jal`, so the argument needs its own
-//    register. The three shapes settle the body order, which is the tell: retail is [copy,
-//    `addiu a2,sp,0x10`, s1 bump, s0 bump], the index spelling is [a2, s1 bump, s0 bump]
-//    plus the latch copy, and every pointer spelling is [s1 bump, a2, s0 bump] plus the
-//    latch copy (96.28). Measured this round and no better: `pCurrentQuad = &D_800B0FEC[i -
-//    0x15];` passed as the argument (byte-identical to the index form - cse merges it),
-//    read-and-bump `&D_800B0FEC[i++ - 0x15]` with an empty for-increment (97.34; it moves
-//    both bumps to the very top of the body, ahead of the a2), the round-318
-//    guard-plus-bottom-test (`i = 0x15; if (i < 0x19) { do { ...; i++; } while (i < 0x19);`
-//    - byte-identical to the for form), and `pQuad++` in the argument plus
-//    `pCurrentQuad = pQuad; pQuad++;` in source order (96.28). So unlike round 338 the loop
-//    CONSTRUCT is not a lever here: for, while, do-while and guard+bottom-test all
-//    normalise to one shape. Not a preset question either - try_flags measured 2.6.0 at
-//    97.44 (identical) and 2.7.2-cdk at 78.20. permute.sh cannot run on this function at
-//    all: its parser rejects the file (`conversion to non-scalar type requested`, base.c
-//    fails to compile), so the register-order search is unavailable - which is why this is
-//    parked with the number instead of permuted.
-// 2. The tail's three ot3[0] accesses: retail keeps the context in $a2 and the prim word in
-//    $a1, with the 0xFFFFFF mask in $a3 (its `lui` filling the three guard delay slots) and
-//    the D_800B1E00 base materialised BEFORE the index shifts. This build puts the context
-//    in $a3, the mask in $t1 and the D_800B1E00 base after the shifts - same instruction
-//    count, one register rotation over. `pRenderContext`/`pOverlayTag` locals are required
-//    (inlining the global reloads it after the tag store, 3 extra insns). Same count.
-// 3. SOLVED this round - do not re-derive: the camera base. Retail keeps ONE register
-//    (`lui/addiu` of g_CameraEye + 0x4) and reaches the up vector as `addiu a3,s0,0x1C`
-//    with NO relocation. A partial view struct declared in this file and based at
-//    `&g_CameraEye.vy` reproduces it exactly (`FieldCameraVectors` below: eyeY at 0x0 is
-//    g_CameraEye.vy, `up` at 0x1C is g_CameraUp). Writing g_CameraEye.vy / g_CameraUp by
-//    name instead gives two separate symbol materialisations (the subobject-base wall).
-// 4. SOLVED this round: the trigger-zone screen offsets. Retail reaches 0x800ADC34 as
-//    g_pFieldTriggerZones + 0x40 (the symbol is at 0x800ADBF4) and reads it with `lh`, so
-//    the source took `((s16 *)((u8 *)&g_pFieldTriggerZones + 0x40))[k]`; spelling them as
-//    D_800ADC24[8 + k*2] links to the same bytes but objdiff can never agree on the reloc.
-//    The masks above them stay D_800ADC24 (retail names that symbol). The counter starts at
-//    0x10 because 0x700 / 0x70 = 16, so the trigger quads are D_800B06BC[0x10..0x13], and
-//    D_800B0F7C / D_800B0FEC are the quads at D_800B06BC + 20 and + 21 (Quad is 0x70 bytes),
-//    which is why their references carry no offset.
-// 5. `li s2,0x80D4` and `addiu a2,sp,0x70` land one slot apart from retail inside both quad
-//    loop preheaders (harmless reorder; the index spelling above fixes loop 3's).
-//
-// Host-side tip that made this round cheap: `.venv/bin/elfObjDisasm --functions <Func> -a
-// build/src/field/main/misc2.c.o /tmp/out` disassembles the compiled object (relocations
-// resolved, labels printed) without docker, so a loop's exact instruction order can be read
-// instead of inferred from diff_func's side-by-side.
-//
-// Round 415 re-measured the parked body: 97.44% / 1432 bytes / 358 insns against retail's
-// 357, so it still cannot link. The residual is confirmed as ONE instruction: loop 3's
-// back-edge delay slot holds `move a1,s1` (a dead second-biv increment) where retail has
-// the tail's `lui a3,0xFF0000`. Re-measured loop 3 spelled `pQuad = D_800B0FEC;` with
-// `pQuad++` in the argument: 96.28% / 1432, the SAME +1 latch copy, plus the wrong
-// preheader order (`lui/addiu s1` before `li s0,0x15`; retail has it after) - so the index
-// spelling stays the best. NEW fact that narrows it: the trip count is NOT the trigger. The
-// compass loop (loop 1) is the same construct, and giving it loop 3's bound (0x18, four
-// iterations) still produces retail's body-top copy with a `nop` back-edge slot and NO
-// latch copy. Our loop 1 and loop 3 compiled bodies are the same sequence ([move a1,s1,
-// addiu s1, addiu a2, addiu s0]) yet only loop 3 gains the latch copy, and loop 3 is the
-// only one whose fall-through is a duplicate `lui` that reorg could have taken for the slot.
-// So the trigger is loop 3's context (the third guard's register state, which is also why
-// the tail keeps the mask in $t1 where retail has $a3 - residual 2), not the loop
-// construct. Source-side spellings of this loop are exhausted; next lead is the tail's
-// register rotation, which shares that state.
 extern long FieldGetVec2Magnitude(long x, long z);
 extern void FieldRenderQuad(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
 extern void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
@@ -1311,8 +1214,6 @@ extern u16 D_800AFC08[]; // Sprite sheet whose rows are copied into D_800AFD24
 extern u16 D_800AFD24[]; // Sprite sheet uploaded to VRAM once every direction mask is resolved
 extern RECT D_800B004C; // LoadImage rect of the sprite sheet
 extern Quad D_800B06BC[]; // Trigger zone quads, then the compass and screen overlay quads
-extern Quad D_800B0F7C[]; // Compass quad
-extern Quad D_800B0FEC[]; // Screen overlay quads
 extern u8 D_800B1E00[];
 
 // The camera vector block seen from the eye's y component: retail keeps that address in a
@@ -1330,144 +1231,9 @@ typedef struct {
 #define FIELD_SPRITE_SHEET_ROW_WIDTH 16
 #define FIELD_SPRITE_SHEET_WIDTH 0x80
 #define FIELD_OVERLAY_PRIM_SIZE 0xC0
-#define FIELD_PRIM_WORD_MASK 0xFFFFFF
-#define FIELD_PRIM_TOP_BYTE 0xFF000000
 
-// Round 428 (park lane) re-measured the index spelling: 97.44% / 1432 bytes / 358 insns against
-// retail's 357, so it still cannot link. The old note holds. New measurements, do not redo:
-// - Retail's loop 2 DOES use the init+latch second biv (preheader 'addu a1,s5,zero', latch
-//   'addu a1,s1,zero'), which is exactly what this build emits for loop 3 - so the shape is
-//   not wrong by itself. Retail's loops 1 and 3 have the body-top copy instead, and only
-//   loop 3 of ours gets the second biv.
-// - Loop 3 spelled 'pQuad++' in the argument measures 96.28 and STILL gets the init+latch
-//   biv, so it is strictly worse than the index spelling (it also puts 'la s1' before
-//   'li s0,0x15' in the preheader). A FRESH pointer local for loop 3 ('pCurrentQuad') is
-//   byte-identical to that, so the copy's pseudo identity is not the trigger.
-// - The tail's base spelled '&D_800B1E00[i * FIELD_OVERLAY_PRIM_SIZE]' is byte-identical to
-//   'D_800B1E00 + i * FIELD_OVERLAY_PRIM_SIZE': it does NOT move 'la D_800B1E00' ahead of the
-//   index shifts where retail has it, so that spelling is not residual 2's lever either.
-// Named cause of the link blocker: loop 3's argument copy becomes a second biv whose
-// preheader initialiser is the +1 insn; the trigger is loop 3's register state (residual 2),
-// not the loop construct.
-// NOTE to whoever un-parks this body: the declarations below are live on purpose (the parked
-// body needs them in scope to compile) EXCEPT g_FieldActors, which must stay undeclared here:
-// include/field/actor.h has 'extern FieldActor* volatile g_FieldActors', and re-declaring it
-// without the volatile makes the already-matched FieldAnyActorHasFlag8000 100 -> 108 bytes
-// (check_bin.sh field catches it; diff_func cannot).
-// Round 428: 97.44 / 1432 bytes re-measured with the declarations below live and g_FieldActors
-// taken from actor.h (the file's own), so the number is what an un-park sees today.
-// Round 441 (park lane): re-measured 97.44 / 1432 bytes / 358 insns against retail's 357, and the
-// extra instruction is loop.c's derived biv for the loop-3 call argument in BOTH directions -
-// cc1's own output (build/src/field/main/misc2.c.s) has `move $5,$17` before the loop label AND
-// in the bne delay slot, while retail's loop 3 has ONE copy inside the body and the tail's
-// `lui a3,0xff` in the slot. Three more loop-3 shapes measured, all 358 insns:
-// - `i = 0x15; pQuad = D_800B0FEC; do { call(...pQuad...); pQuad++; i++; } while (i < 0x19);`
-//   96.31 (also swaps $s0/$s1 roles).
-// - `pQuad = D_800B0FEC; for (i = 0x15; i < 0x19; i++) { call(...pQuad...); pQuad++; }` 96.34.
-// - `pCurrentQuad = &D_800B0FEC[i - 0x15];` as the loop body's FIRST statement: byte-identical to
-//   the index form (copy-propagated away), 97.44.
-// The preheader copy and the latch copy come as a pair in every spelling, so the pointer pseudos'
-// identity and the loop construct are both ruled out - this is loop.c's decision alone.
-// Preset leg closed on this body: gcc-2.7.2-cdk 78.20, gcc-2.6.0 97.44 (same shape), 2.7.2 -O3
-// compile-fails, so the derived biv is not a compiler-version fact.
-// Open question for the next lane: retail's loops 2 and 3 differ under the SAME compiler (loop 2
-// keeps init+latch, loop 3 keeps only a body copy), and the one source difference between them is
-// the `i - 0x15` additive offset in loop 3's subscript. That subtract is where the unmeasured
-// cause is; nothing about the loop's spelling moves it.
-// Round 454 (redo lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's
-// 357 at index spelling. The residual is ONE instruction: retail's loop 3 copies its argument in
-// the BODY (single 'addu a1,s1,zero' right after the loop label), ours has the same copy hoisted
-// out - 'move a1,s1' in the preheader plus a re-copy in the bne delay slot after 'addiu s1,s1,0x70'
-// - i.e. loop.c replaced the body movable with the init+latch pair. Only loop 3 does this; loops 1
-// and 2 in this same body match retail (loop 1 body copy, loop 2 init+latch, exactly as retail).
-// New measurements this round, do not redo:
-// - TRIP COUNT IS NOT THE TRIGGER. Loop 1 has the SAME body and the SAME 'pQuad++' argument
-//   spelling as loop 3 and keeps its body copy when its bound is changed to 0x16 (2 iterations,
-//   358 insns) and to 0x18 (4 iterations, the same count as loop 3, 358 insns). So the movable's
-//   savings/iteration-count analysis is ruled out; the decision depends on the loop's surrounding
-//   RTL, not on the loop body, its bound or its position as a spelled loop.
-// - A DIFFERENT COUNTER PSEUDO for loop 3 ('k' instead of the function-wide 'i', same index
-//   spelling) still hoists: 96.42% / 1432 bytes (worse tail registers), so the shared counter
-//   variable is ruled out too.
-// permute.sh CANNOT run on this body: its parser rejects the preprocessed base
-// ('/tmp/permuter_xxx.c:2041: conversion to non-scalar type requested'), so this park has had no
-// permuter pass; a future lane would have to simplify the body before it can.
-// Untried and unmeasured: nothing in the loop-3 spelling; the remaining question is what in the
-// surrounding RTL (register pressure and the addresses live across loops 2 and 3) flips loop.c's
-// move_movables for an otherwise identical loop.
-// Round 467 (park lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's
-// 357, and the +1 is exactly the round-454 residual: our loop 3 is [move a1,s1 in the preheader]
-// [addiu a2,sp,0x10][addiu s1,s1,0x70][addiu s0,s0,1] with the copy repeated in the back-edge
-// delay slot, retail is [addu a1,s1,zero at the loop label][addiu a2][bump][bump] with the tail's
-// lui a3,0xFF0000 taken for that slot. New measurement, do not redo: the ONE-ARRAY spelling
-// &D_800B06BC[i] for the third loop (D_800B0FEC IS D_800B06BC[0x15], i.e. 0x800B0FEC + Quad
-// stride arithmetic, so this is the realistic form and its preheader only needs the same folded
-// 0x800B0FEC immediate) measures 97.41% / 1432 / 358 - the same latch copy plus one reloc-name
-// row, so the index ADDEND is not what flips loop.c either. That closes the last untried item and
-// matches tools/rounds/levers.md (g-movable-copy-hoist-is-context-not-spelling and
-// g-a-plus-one-in-the-loop-test-is-what-hoists-the-argument-copy): with a bare test, no addend and
-// every pointer form hoisting, the decision is loop.c's and no source spelling reaches the
-// body-copy form. NOTE for the next lane: residual 2 (the tail's $a3/$t1 mask rotation) CANNOT be
-// the cause of residual 1 - loop optimization runs before register allocation, so the two are
-// independent, and BOTH would have to be closed to reach 100.
-// Round 581 lane: re-measured 97.44% / 1432 bytes / 358 insns against retail's 357 - the note above
-// is not stale, and nothing on it was re-tried. lever.py on 'movable copy hoist loop' returns
-// g-movable-copy-hoist-is-context-not-spelling, whose measured body IS this function: the movables
-// call is loop.c's and runs before regalloc, so residual 2 cannot feed residual 1 and no spelling of
-// loop 3 reaches the body-copy form. Below 99%, so no permuter pass is owed (permute.sh cannot parse
-// this body in any case). Do not un-park this one without a new idea about loop.c.
-// Round 652 lane (redo): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's 357.
-// The residual is NOT the strength-reduced index: the loop-3 body is byte-identical to retail
-// ([move a1,s1][addiu a2,sp,0x10][addiu s1,s1,0x70][addiu s0,s0,1]) and the ONE extra instruction is a
-// copy of that body's first insn sitting in the back-edge delay slot - loop.c's end-of-loop copy, or
-// reorg's thread fill - where retail's slot holds the tail's 'lui a3,0xff' (a fall-through fill).
-// New measurements this round, do not redo: loop 3 as 'pQuad = D_800B0FEC; for (i = 0x15; i < 0x19;
-// i++, pQuad++)' with 'pQuad' as the argument = 96.28% / 358 / 69 differing lines (the latch copy
-// stays, so the pointer form is not the trigger); an EMPTY 'do { } while (0);' barrier between the
-// 16-iteration quad loop and the loop-3 for is byte-identical to the base (97.44 / 358), so the
-// block-boundary lever does not reach a latch copy; and splitting the tail's overlay-tag pointer into
-// 'pOverlayTag = (u32*)D_800B1E00;' plus a separate '= (u32*)((u8*)pOverlayTag + index * stride)' (the
-// spelling retail's early 'lui a1,%hi(D_800B1E00)' hints at) is 96.93% / 358 / 61 lines - fewer
-// differing lines, worse score, still 358 - so residual 2 is not statement order either.
-// What is left after those four measurements: 4 ordering swaps (loop-1 preheader 'li s2,0x80D4' vs the
-// 'lui/addiu s1' pair; loop-1 body 'addiu a2,sp,0x70' before vs after 'addiu s1,s1,0x70'; the loop-3
-// latch copy; the tail's late D_800B1E00 base) - all four are pre-regalloc insert/move decisions or
-// reorg slot fills and nothing tried in five rounds moves any of them. permute.sh still cannot parse
-// this body ('conversion to non-scalar type requested').
-// Round 672 lane (park lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's 357 - the note above is not stale and nothing on it was re-tried except item (1) below.
-// NEW MEASUREMENT THIS ROUND, and it CONTRADICTS the six-round conclusion that loop 3's copy is
-// loop.c's move_movables decision: writing loop 3 with a GOTO BACK EDGE
-// ('i = 0x15; pQuad = D_800B0FEC; ScreenOverlayQuad: FieldRenderQuad(ot, pQuad, &matProj, idx);
-// pQuad++; i++; if (i < 0x19) goto ScreenOverlayQuad;') is 96.80% / 1432 bytes / 358 insns - i.e.
-// the goto proves loop.c did NOT run (its 0x80D4 hoist is gone: 'li $4,0x80d4' and the context
-// reload now sit INSIDE the body, which retail also has) yet the 'move $5,$17' argument copy is
-// STILL in the preheader with a duplicate in the back-edge delay slot. So the copy's placement is
-// not loop.c's movable pass at all, and the goto lever (g-a-goto-back-edge-stops-loop-c-hoisting-
-// an-invariant-symbol-address) does NOT reach it. The cost of the goto form is the lost constant
-// hoist, so it is strictly worse.
-// Where that leaves the residual: the 0x80D4 hoist and the copy placement are TWO different passes.
-// Retail's loop 2 keeps the copy in the preheader+latch (as ours does for BOTH loops) and retail's
-// loop 3 keeps it in the body, so the pass that differs is the one that runs after loop.c and
-// before/inside regalloc - unmeasured candidates: reorg's thread-slot fill (retail's slot holds the
-// tail's fresh 'lui a3,0xFF0000', ours the copy) and the allocator's handling of an argument that is
-// a plain copy of a biv. A future lane should look at cc1's post-loop dumps (dbr/reorg) rather than
-// at any more loop-3 spellings: nine spellings and one preset screen have all been measured.
-// 
-// Round 692 lane (park lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns (retail 357). twin_for: no twin; preset leg already closed (cdk 78.20, 2.6.0 97.44), not re-run.
-// NEW SYNTHESIS - this re-classifies three of the five remaining hunks and is the lead for the next lane: the 0x00FFFFFF mask pseudo (FIELD_PRIM_WORD_MASK - needed in the guard chain's two branch delay slots, at the loop-3 exit and three times in the tail) is allocated $a3 in retail and $t1 ($9) here, and nearly everything left follows from that ONE register choice. Hunk 2 is the same block with 'lui/ori a3' vs 'lui/ori t1' in the same slots; the whole tail differs only by which pseudo has which register (retail: a1 = hi/lo base of D_800B1E00 loaded FIRST, v1 = index chain, a2 = render context, a3 = mask, 'addu v1,v1,a1', 'lw a1,0(v1)'; ours: base folded into the index chain, context in a3, mask in t1). So the earlier note's '4 ordering swaps, all pre-regalloc' is wrong about these: they are one allocator decision, not statement order.
-// The loop-3 back-edge slot follows from it too. Pre-reorg cc1 output has 'bne $2,$0,$L186' followed by 'li $9,0x00ff0000'; reorg duplicated the target's 'move $5,$17' into the slot instead of moving that 'li $9' in, while retail moves the equivalent 'lui a3,0xff' down. So the slot fill is conditional on the mask's register (a3 is fillable there, $9 is not), NOT loop.c's copy decision - which is consistent with the goto-form measurement below that killed the loop.c theory.
-// Therefore: the next lane should attack the mask pseudo's register (force its first def into $a3 - e.g. reorder the two tail statements, or move the first use of the mask into a block where $9 is live), not loop-3 spellings; ten of those are measured. Still 358 vs 357 bytes, so nothing here can link.
-// Round 734 lane (park lane): un-parked, re-measured, then NEW BEST 97.49% / 61 differing lines / 1432 bytes / 358 insns against retail's 357 (was 97.44 / 63 lines). The mover: loop 1's increment moved into the for clause as 'pQuad++, i++' (pointer first, counter second) with the call passing 'pQuad' - retail's body order 'move a1,s1' / 'addiu a2,sp,0x70' / 'addiu s1,s1,0x70' / 'addiu s0,s0,1' now matches exactly; 'i++, pQuad++' (counter first) gives 'move a1,s1' / 'addiu a2' / 'addiu s0,s0,1' / 'addiu s1,s1,0x70' and 97.43, and 'pQuad++' inside the call gives the original 63-line order. So loop 1's in-block order IS source-sensitive and the for-clause order is the knob.
-// NEW STRUCTURAL FACT that kills the round-692 'one allocator decision' synthesis: hunk 1 (loop 1's preheader, the misplaced 'li s2,0x80D4' relative to the 'lui/addiu s1' base init) sits at 0x80074398, BEFORE the mask pseudo's first definition at 0x80074494, so the mask register cannot cause it - there are TWO independent residuals, not one. Loop 1's remaining half is only the preheader order: retail emits the hoisted 0x80D4 const before the biv base init, ours the reverse (loop.c movable-vs-biv-init emission order; no source handle found).
-// Also measured this round, all byte-identical to the 61-line body (1432 / 358): swapping the tail's two leading statements ('pOverlayTag = ...' before 'pRenderContext = g_FieldCurRenderContext;'), which retail's own insn order ('lui/addiu a1' base first, then the index chain) suggests - so the base-early-vs-base-late tail difference is not statement order either.
-// Blocking residual unchanged: the loop-3 back-edge slot. Retail's slot holds the mask pair's 'lui a3,0xff' MOVED from the fall-through; ours holds a DUPLICATE of the loop head's 'move a1,s1' plus a separate 'lui t1' after it - that duplicate is the 358th instruction and the only thing keeping the body from linking. Both compiles are instruction-identical at that point apart from the mask's register, so the reorg decision is downstream of the mask hand-out (a3 vs t1), and the tail's map follows it (retail a1=base/a2=context/a3=mask, ours v0=base/a3=context/t1=mask). Eleven loop-3 spellings and one preset screen have now been measured; the remaining route is the mask pseudo's register, which no spelling tried has moved.
-// Round 745 lane (park lane): un-parked, re-measured 97.49% / 61 differing lines / 1432 bytes / 358 insns against retail's 357 - the round-734 note is NOT stale, and the round-692/734 synthesis (mask pseudo a3 vs t1) is confirmed as the register half of the residual.
-// NEW MEASUREMENTS THIS ROUND, do not redo: LOCAL DECLARATION ORDER IS NOT A HANDLE. Two permutations, both byte-identical to the 61-line body (97.49 / 1432 / 358): (1) 'u32 *pOverlayTag; RenderContext *pRenderContext;' moved to the TOP of the scalar block (ahead of pCamera/pActor/pQuad), which is the knob AGENTS.md 3.4 names for register allocation; (2) the whole scalar block moved ABOVE the MATRIX/SVECTOR/VECTOR block with every int/pointer declaration reversed and 'i','k' first. Retail's mask-register hand-out and loop-1's preheader order survive both, so neither is qty-number driven - they come from the RTL's own qty birth order, not from declaration order.
-// State of the three residuals (all previously measured, none moved): (a) loop-1 preheader - retail emits the hoisted 0x80D4 const before the biv base init, ours the reverse; (b) the mask pseudo in $a3 (retail) vs $t1 (ours) at three sites; (c) the loop-3 back-edge slot, retail 'lui a3,0xff' moved from the fall-through, ours a DUPLICATE of the loop head's 'move a1,s1' - the 358th instruction and the only thing keeping the body from linking. (a) sits at 0x80074398, before the mask's first def at 0x80074494, so (a) and (b)/(c) are independent: BOTH must close and only (a) has no handle in twelve rounds. 100% is therefore not reachable from any source spelling measured so far; see tools/rounds/levers.md g-movable-copy-hoist-is-context-not-spelling.
-// Still open for a future lane: cc1's post-loop dumps (dbr/reorg) on this body, i.e. what makes reorg prefer a target duplicate over the fall-through move. permute.sh cannot parse the body ('conversion to non-scalar type requested'), so the permuter has never run on it.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80074108);
-#else
+// Fills the direction sprite sheet, then draws the compass, the trigger zone arrows and the
+// screen overlay quads.
 void func_80074108(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
     MATRIX matView; // 0x30
@@ -1479,10 +1245,6 @@ void func_80074108(void) {
     VECTOR vecAt; // 0xC8
     FieldCameraVectors* pCamera;
     FieldActor* pActor;
-    RenderContext* pRenderContext;
-    Quad* pQuad;
-    Quad* pCurrentQuad;
-    u32* pOverlayTag;
     s16 nTargetAngle;
     u8 nDollyStop;
     int nMagnitude;
@@ -1540,9 +1302,8 @@ void func_80074108(void) {
     CompMatrix(&matProj, &matWork, &matCoord);
 
     if (g_FieldCompassDisabled == 0 && g_FieldSkipCounter == 0 && g_FieldDisableCompassRender == 0) {
-        pQuad = D_800B0F7C;
-        for (i = 0x14; i < 0x15; pQuad++, i++) {
-            FieldRenderQuad(g_FieldCurRenderContext->ot3, pQuad, &matCoord,
+        for (i = 0x14; i < 0x15; i++) {
+            FieldRenderQuad(g_FieldCurRenderContext->ot3, &D_800B06BC[i], &matCoord,
                 g_FieldCurRenderContextIndex);
         }
     }
@@ -1582,22 +1343,16 @@ void func_80074108(void) {
         }
 
         for (i = 0x15; i < 0x19; i++) {
-            FieldRenderQuad(g_FieldCurRenderContext->ot3, &D_800B0FEC[i - 0x15], &matProj,
+            FieldRenderQuad(g_FieldCurRenderContext->ot3, &D_800B06BC[i], &matProj,
                 g_FieldCurRenderContextIndex);
         }
     }
 
-    pRenderContext = g_FieldCurRenderContext;
-    pOverlayTag = (u32*)(D_800B1E00 + g_FieldCurRenderContextIndex * FIELD_OVERLAY_PRIM_SIZE);
-    *pOverlayTag = (*pOverlayTag & FIELD_PRIM_TOP_BYTE) |
-        (pRenderContext->ot3[0] & FIELD_PRIM_WORD_MASK);
-    pRenderContext->ot3[0] = (pRenderContext->ot3[0] & FIELD_PRIM_TOP_BYTE) |
-        ((u32)pOverlayTag & FIELD_PRIM_WORD_MASK);
+    addPrim(g_FieldCurRenderContext->ot3, D_800B1E00 + g_FieldCurRenderContextIndex * FIELD_OVERLAY_PRIM_SIZE);
 
     SetGeomOffset(0xA0, 0x70);
     SetGeomScreen(g_Scene.sceneScrZ);
 }
-#endif
 
 
 
