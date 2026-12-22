@@ -2,6 +2,7 @@
 #include "system/memory.h"
 #include "psyq/libgpu.h"
 #include "system/controller.h"
+#include "battling/option.h"
 
 // the battle tile grid is 128 rows by 128 columns of 4-byte cells
 #define BATTLE_GRID_CELL_COUNT 16384
@@ -31,8 +32,6 @@ extern s32 g_BattleEntryCount;
 extern s32 g_BattleSlotConfirmLatched;
 extern u16 g_BattleOptionTextList0NextListIndex;
 extern u16 g_BattleOptionTextList1NextListIndex;
-extern u8 g_BattlePlayer1ComControlled;
-extern u8 g_BattlePlayer2ComControlled;
 
 extern void BattleClearTextSpriteEntries(void);
 extern void BattleInitTutorialMessage(void);
@@ -565,8 +564,8 @@ void BattleUpdateOptionTextInput(void) {
             g_BattleStateAdvanceRequested = 1;
             break;
         }
-        g_BattlePlayer1ComControlled = 0;
-        g_BattlePlayer2ComControlled = 1;
+        g_BattleOptionBytes.player1ComControlled = 0;
+        g_BattleOptionBytes.player2ComControlled = 1;
         break;
     case 2:
         g_BattleSlotConfirmLatched = 1;
@@ -585,8 +584,8 @@ void BattleUpdateOptionTextInput(void) {
         if (g_BattleSlotConfirmFlags == 3) {
             g_BattleStateAdvanceRequested = 1;
         }
-        g_BattlePlayer1ComControlled = 0;
-        g_BattlePlayer2ComControlled = 0;
+        g_BattleOptionBytes.player1ComControlled = 0;
+        g_BattleOptionBytes.player2ComControlled = 0;
         break;
     case 3:
         switch (g_BattleSlotConfirmFlags) {
@@ -602,8 +601,8 @@ void BattleUpdateOptionTextInput(void) {
             g_BattleStateAdvanceRequested = 1;
             break;
         }
-        g_BattlePlayer1ComControlled = 1;
-        g_BattlePlayer2ComControlled = 1;
+        g_BattleOptionBytes.player1ComControlled = 1;
+        g_BattleOptionBytes.player2ComControlled = 1;
         break;
     case 4:
         switch (g_BattleSlotConfirmFlags) {
@@ -619,8 +618,8 @@ void BattleUpdateOptionTextInput(void) {
             g_BattleStateAdvanceRequested = 1;
             break;
         }
-        g_BattlePlayer1ComControlled = 0;
-        g_BattlePlayer2ComControlled = 1;
+        g_BattleOptionBytes.player1ComControlled = 0;
+        g_BattleOptionBytes.player2ComControlled = 1;
         break;
     case 5:
         switch (g_BattleSlotConfirmFlags) {
@@ -644,8 +643,8 @@ void BattleUpdateOptionTextInput(void) {
             g_BattleStateAdvanceRequested = 1;
             break;
         }
-        g_BattlePlayer1ComControlled = 0;
-        g_BattlePlayer2ComControlled = 1;
+        g_BattleOptionBytes.player1ComControlled = 0;
+        g_BattleOptionBytes.player2ComControlled = 1;
         break;
     }
     BattleDrawVibrationOptions();

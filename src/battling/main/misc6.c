@@ -871,7 +871,6 @@ typedef struct {
 
 extern BattleCursorOffset g_BattleCursorArrowOffsets[];
 extern POLY_FT4 g_BattleFighterSelectPrims[];
-extern u8 g_StrBattleVersus[];
 extern s32 g_BattleCursorIndex0;
 extern s32 g_BattleCursorIndex1;
 extern s32 g_BattleSlotConfirmFlags;
@@ -889,7 +888,7 @@ s32 BattleTestSlotBit(s32 slot);
 
 // Slides the two cursors (36 pixels, decaying to 0) after an index change, then draws each
 // cursor's entry sprite, its arrow parts and the two entries' names.
-void BattleDrawFighterSelection(void) {
+void BattleDrawFighterSelection(void* pOt, s32 arg) {
     POLY_FT4* pPkt;
     s32 tmp[8]; // unused: reproduces the original's 0x20 of stack locals
     s32 delta;
@@ -977,7 +976,7 @@ void BattleDrawFighterSelection(void) {
     }
 
     BattleSetTextCursor(0xA0, 0x78);
-    BattleDrawTextCentered(g_StrBattleVersus);
+    BattleDrawTextCentered("VS");
     BattleSetTextCursor(0x50, 0x78);
     if (BattleTestSlotBit(g_BattleEntries[g_BattleCursorIndex0][0]) != 0) {
         BattleSetMarkedTextColor(g_BattleSlot0TextColor);

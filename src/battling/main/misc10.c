@@ -66,8 +66,6 @@ extern u8 g_BattleSlot1EntryId;
 extern u8 g_BattleSlot0EntryId;
 extern u8 g_BattleRotatedPartModel[];
 extern u8 g_BattleControlFlags;
-extern u8 g_BattlePlayer1ComControlled;
-extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleMotionSpeedScale;
 extern u8* g_BattleRootOrderingTable;
 extern u8* g_BattleEffectImageActive;
@@ -421,11 +419,7 @@ extern u16 g_BattleFrameWaitCount;
 extern u8 g_BattleIsEventBattle;
 extern u8 g_BattleStageLightIndex;
 extern u8 g_BattleRubberBandEnabled;
-extern u8 g_BattleDifficultyLevel;
-extern u8 g_BattleMatchCount;
 
-extern u8 g_BattlePlayer1ComControlled;
-extern u8 g_BattlePlayer2ComControlled;
 extern s32 g_BattleStateAdvanceRequested;
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleFrameCounter;
@@ -700,16 +694,16 @@ void BattleSetBothSidesCom(void) {
     g_BattleControlFlags &= ~BATTLE_CONTROL_FLAG_USER;
     BattleClearScreen(0);
     BattleSetScreenMode(5);
-    g_BattlePlayer2ComControlled = 1;
-    g_BattlePlayer1ComControlled = 1;
+    g_BattleOptionBytes.player2ComControlled = 1;
+    g_BattleOptionBytes.player1ComControlled = 1;
     g_BattleMode = 6;
 }
 
 void BattleSetBothSidesUser(void) {
     u8 flags = g_BattleControlFlags;
 
-    g_BattlePlayer2ComControlled = 0;
-    g_BattlePlayer1ComControlled = 0;
+    g_BattleOptionBytes.player2ComControlled = 0;
+    g_BattleOptionBytes.player1ComControlled = 0;
     g_BattleControlFlags = flags | BATTLE_CONTROL_FLAG_USER;
 }
 
@@ -878,16 +872,16 @@ reinit:
         g_BattleIsEventBattle = 1;
         g_BattleRubberBandEnabled = 0;
     }
-    g_BattleDifficultyLevel = g_BattleRequestedDifficultyLevel;
-    g_BattleMatchCount = g_BattleRequestedMatchCount;
+    g_BattleOptionBytes.difficultyLevel = g_BattleRequestedDifficultyLevel;
+    g_BattleOptionBytes.matchCount = g_BattleRequestedMatchCount;
     g_BattleTransitionFlag = 0;
     BattleFreeSpriteArchive();
     g_BattleStartEntry0 = D_8005061E;
     g_BattleStartEntry1 = D_8005061F;
-    g_BattlePlayer1ComControlled = 0;
+    g_BattleOptionBytes.player1ComControlled = 0;
     switch (g_BattleRequestedMode) {
     case 0:
-        g_BattlePlayer2ComControlled = 1;
+        g_BattleOptionBytes.player2ComControlled = 1;
         BattleSetScreenMode(1);
         g_BattleMode = 1;
         BattleLoadSelectionTextures(g_BattleStartEntry0, g_BattleStartEntry1);
@@ -896,12 +890,12 @@ reinit:
         }
         break;
     case 1:
-        g_BattlePlayer2ComControlled = 1;
+        g_BattleOptionBytes.player2ComControlled = 1;
         BattleSetScreenMode(1);
         g_BattleMode = 4;
         break;
     case 2:
-        g_BattlePlayer2ComControlled = 0;
+        g_BattleOptionBytes.player2ComControlled = 0;
         BattleSetScreenMode(7);
         g_BattleMode = 5;
         BattleInitTutorialMessage();

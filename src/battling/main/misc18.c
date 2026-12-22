@@ -207,7 +207,6 @@ extern s32 g_BattleActorDistance2D;
 extern s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork);
 extern s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork);
 extern void BattleResetMessageQueue(BattleActor* p);
-extern u8 g_BattleDifficultyLevel;
 extern BattleWork g_BattleWorkSlots;
 extern BattleWork g_BattleWorkSlotPlayer2;
 extern BattleActionMessages g_BattleActionMessages[];
@@ -850,7 +849,7 @@ void BattleDispatchWorkState(BattleActor* pActor) {
 
     if ((pActor->flags & 0x40) != 0) {
         pWork = pActor->pWork;
-        pWork->difficulty = g_BattleDifficultyLevel;
+        pWork->difficulty = g_BattleOptionBytes.difficultyLevel;
         switch (pWork->state) {
         case 0:
             BattleUpdateWorkState0(pActor, pWork);

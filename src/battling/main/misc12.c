@@ -232,8 +232,6 @@ extern u_long* g_BattleRootOrderingTable;
 extern s32 D_80050618;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;
-extern char g_BattlePolygonCountFormat[];
-extern char g_BattleCpuGpuTimeFormat[];
 extern char g_BattleFrameRateFormat[];
 extern void* BattleCreateTask(void* pEntry, u32 arg1, u32 stackTop, s32 size);
 extern void func_8008BB3C(void* pWork);
@@ -289,10 +287,10 @@ loop:
         BattleDebugScrollHeapDump();
     }
     if (g_BattleDebugFlags & 1) {
-        FontPrintf(g_BattlePolygonCountFormat, g_BattleEmittedPacketCount, g_BattleFramePolyCount);
+        FontPrintf("POLYGON:%4d/%4d\n", g_BattleEmittedPacketCount, g_BattleFramePolyCount);
     }
     if (g_BattleDebugFlags & 2) {
-        FontPrintf(g_BattleCpuGpuTimeFormat, cpuTime, g_BattleGpuTime);
+        FontPrintf("CPU/GPU:%4d/%3d\n", cpuTime, g_BattleGpuTime);
     }
     if (g_BattleDebugFlags & 4) {
         FontPrintf(g_BattleFrameRateFormat, frameRate);

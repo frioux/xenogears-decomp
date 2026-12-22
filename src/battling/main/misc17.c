@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "battling/vblank.h"
+#include "battling/option.h"
 
 #define BATTLE_SPU_ADDR_BASE 0x60000
 #define BATTLE_SOUND_ID_NONE 0xFF
@@ -70,8 +71,6 @@ extern u8 g_BattleDrawBufferIndex;
 extern POLY_FT4 g_BattleEffectPolys[2];
 extern TILE g_BattleEffectTiles[2];
 extern DR_MODE g_BattleEffectDrawModes[2];
-extern u8 g_BattleAiBehaviorLevel;
-extern u8 g_BattlePlayer2ComControlled;
 
 // The four-word sound data block a slot owns (a position, per
 // BattleUpdateSoundSlotPositions) and that BattleAcquireSoundSlot copies in.
@@ -669,28 +668,25 @@ void BattleDispatchWorkStateAtDifficulty(BattleActor* pActor, BattleWork* pWork,
     BattleDispatchWorkState(pActor);
 }
 void BattleRunActorStateHandler(BattleActor* pActor) {
-    BattleWork* pWork;
-    BattleWork** ppWork;
+    BattleWork* pWork = pActor->pWork;
+    s32 level;
 
-    // The extra indirection is load-bearing: gcc sinks a plain `pActor->pWork`
-    // load below the flag store, retail loads it right after the prologue.
-    ppWork = &pActor->pWork;
-    pWork = *ppWork;
-    g_BattlePlayer2ComControlled = 1;
-    if (g_BattleAiAppliedBehaviorLevel != g_BattleAiBehaviorLevel) {
+    g_BattleOptionBytes.player2ComControlled = 1;
+    level = g_BattleOptionBytes.aiBehaviorLevel;
+    if (g_BattleAiAppliedBehaviorLevel != level) {
         pWork->delay = 0;
         pWork->maxDistance = 0;
         pActor->flags &= ~2;
         pActor->distance = 0;
         pActor->flags &= ~0x38;
         pWork->flags.flags &= ~0x2000;
-        g_BattleAiAppliedBehaviorLevel = g_BattleAiBehaviorLevel;
+        g_BattleAiAppliedBehaviorLevel = level;
         pActor->facingOffset = pActor->sideBaseAngle + BATTLE_ANGLE_HALF_TURN;
     }
     if (pWork->flags.flags & 0x2000) {
         pActor->flags |= 2;
     }
-    switch (g_BattleAiBehaviorLevel) {
+    switch (g_BattleOptionBytes.aiBehaviorLevel) {
     case 2:
     case 8:
     case 9:
@@ -705,7 +701,7 @@ void BattleRunActorStateHandler(BattleActor* pActor) {
         }
         break;
     }
-    switch (g_BattleAiBehaviorLevel) {
+    switch (g_BattleOptionBytes.aiBehaviorLevel) {
     case 3:
         BattleQueueRandomMessagesAndDelay(pActor, pWork, 0);
         break;
@@ -740,7 +736,7 @@ void BattleRunActorStateHandler(BattleActor* pActor) {
         BattleDispatchWorkStateAtDifficulty(pActor, pWork, 2);
         return;
     case 2:
-        g_BattlePlayer2ComControlled = 0;
+        g_BattleOptionBytes.player2ComControlled = 0;
         return;
     case 1:
         BattleToggleActionFlag2000(pActor, pWork);

@@ -36,16 +36,6 @@ typedef struct {
 
 extern BattlingSlot g_BattleLineSlots[];
 
-// The count word of a line slot, addressed through its own symbol: splat puts
-// g_BattleLineSlot0Count 0x30 bytes past g_BattleLineSlots, i.e. at slot 0's count, and the
-// original object reaches it with that symbol rather than off the slot base.
-typedef struct {
-    /* 0x00 */ s16 count;
-    /* 0x02 */ u8 pad2[0x32];
-} BattlingLineSlotCount; // Size: 0x34
-
-extern BattlingLineSlotCount g_BattleLineSlot0Count[];
-
 extern void *BattleAllocLineSlot();
 extern void BattleInitGaugeEnv(void *);
 
@@ -651,11 +641,10 @@ void BattleCreateLineSlot(s32 pStart, s32 *pEnd, s32 colorMask, s16 lifetime) {
 }
 
 void BattleClearLineSlots(void) {
-    s32 offset;
+    s32 i;
 
-    // A byte-offset walk: the original tests the offset itself, not an index.
-    for (offset = 0x141C; offset >= 0; offset -= 0x34) {
-        *(s16 *)((u8 *)g_BattleLineSlot0Count + offset) = 0;
+    for (i = 0; i < 100; i++) {
+        g_BattleLineSlots[i].count = 0;
     }
 }
 
@@ -664,7 +653,7 @@ void BattleDrawLineSlots(void *pOt) {
     s32 i;
 
     for (i = 0; i < 0x64; i++) {
-        if (g_BattleLineSlot0Count[i].count != 0) {
+        if (g_BattleLineSlots[i].count != 0) {
             BattlingSlot *pSlot = &g_BattleLineSlots[i];
 
             pSlot->count--;

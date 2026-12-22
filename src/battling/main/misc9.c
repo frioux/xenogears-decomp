@@ -69,7 +69,6 @@ extern s16 g_BattleCombatant1DownCount;
 extern int rand(void);
 
 extern s32 g_BattleElapsedFrames;
-extern char g_StrBattleElapsedTimeFormat[];
 extern void BattleDrawTextLeft(char* p);
 
 // The light payload func_80030A30 normalizes into the light vector table: a
@@ -914,7 +913,7 @@ void BattleDrawElapsedTime(void) {
 
     frames = g_BattleElapsedFrames;
     minuteFrames = frames % BATTLE_TIMER_FRAMES_PER_MINUTE;
-    Sprintf(buf, g_StrBattleElapsedTimeFormat, frames / BATTLE_TIMER_FRAMES_PER_MINUTE,
+    Sprintf(buf, "%02d'%02d''%02d", frames / BATTLE_TIMER_FRAMES_PER_MINUTE,
             minuteFrames / BATTLE_TIMER_FRAMES_PER_SECOND,
             (frames % BATTLE_TIMER_FRAMES_PER_SECOND) * BATTLE_TIMER_HUNDREDTHS_MAX / BATTLE_TIMER_FRAMES_PER_SECOND);
     BattleDrawTextLeft(buf);

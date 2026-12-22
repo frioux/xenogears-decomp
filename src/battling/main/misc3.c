@@ -4,6 +4,7 @@
 #include "system/controller.h"
 #include "system/memory.h"
 #include "battling/actor.h"
+#include "battling/option.h"
 
 // Denominator of a 0..100 percent (misc2's BATTLE_GAUGE_FRACTION_SCALE is the 0..255 one).
 #define BATTLE_PERCENT_SCALE 100
@@ -697,8 +698,6 @@ void BattlePrintMessageQueue(BattleActor* p) {
 extern s32 BattleGetScreenMode(void);
 extern void BattleSetTextCursor(s32 a0, s32 a1);
 extern s32 g_BattleMotionSpeedScale;
-extern u8 g_BattlePlayer2Vibration;
-extern u8 g_BattlePlayer1Vibration;
 extern u32 g_BattleActionGaugeValues[];
 // One 0x14-byte record per battle slot. The draw code in BattleDrawFrameHud reads
 // the same record's +0xC and +0x10 words.
@@ -1257,7 +1256,7 @@ s32 BattleUpdateControllerActuator(BattleActor* p, s32 duration) {
         if (g_BattleMode != 2 && g_BattleMode != 4) {
             return;
         }
-        if (!(g_BattlePlayer2Vibration & 1)) {
+        if (!(g_BattleOptionBytes.player2Vibration & 1)) {
             return;
         }
         if (flags & 0x40) {
@@ -1265,7 +1264,7 @@ s32 BattleUpdateControllerActuator(BattleActor* p, s32 duration) {
         }
         ControllerSetActuatorDuration(1, duration);
     } else {
-        if (!(g_BattlePlayer1Vibration & 1)) {
+        if (!(g_BattleOptionBytes.player1Vibration & 1)) {
             return;
         }
         if (flags & 0x40) {

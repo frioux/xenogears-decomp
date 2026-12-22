@@ -2,6 +2,7 @@
 #include "psyq/libgte.h"
 #include "system/controller.h"
 #include "battling/actor.h"
+#include "battling/option.h"
 
 // g_BattleElapsedFrames stops counting here.
 #define BATTLE_ELAPSED_FRAMES_MAX 179999
@@ -47,13 +48,7 @@ extern s32 g_BattleElapsedFrames;
 extern s32 g_BattleRoundNumber;
 extern s16 g_BattleCombatant1DownCount;
 extern s16 g_BattleCombatant0DownCount;
-extern s16 g_BattleMotionSpeedScaleOption;
 extern u8 g_BattleTextPadIndex;
-extern u8 g_BattleFrameRateLevel[];
-extern u8 g_BattlePlayer1ComControlled;
-extern u8 g_BattlePlayer2ComControlled;
-extern u8 g_BattleMotionSpeedLevel;
-extern u8 g_BattleAiBehaviorLevel;
 typedef struct {
     /* 0x00 */ u8 pad00[0x2C];
     // Tested for zero to pick the scratch slot in BattleResetResultScene.
@@ -68,38 +63,12 @@ extern s32 g_BattleCameraRigRadius;
 extern s32 g_BattleTransitionCountdown;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleResultSide;
-extern s32 g_BattleCameraTarget;
 extern u8* g_BattleEffect;
 extern BattleActorScriptView* g_pBattleActor0Script;
 extern BattleActorScriptView* g_pBattleActor1Script;
 extern u8 g_BattleScratchVariantTag;
 extern u8 g_BattleScratchVariantValue;
-extern s32 g_BattleActor1PosY;
-extern s32 g_BattleActor0PosY;
-extern s32 g_BattleActor1PrevPosY;
-extern s32 g_BattleActor0PrevPosY;
-extern s32 g_BattleCameraTargetY;
-extern s32 g_BattleCameraTargetZ;
-extern s32 g_BattleCameraPos;
-extern s32 g_BattleCameraPosY;
-extern s32 g_BattleCameraPosZ;
 extern u8 g_BattleStateSlotIndex;
-extern s32 g_BattleSavedPositions;
-extern s32 g_BattleSavedActor1PosY;
-extern s32 g_BattleSavedActor0Pos;
-extern s32 g_BattleSavedActor0PosY;
-extern s32 g_BattleSavedActor1EdgeMidPos;
-extern s32 g_BattleSavedActor1EdgeMidPosY;
-extern s32 g_BattleSavedActor0EdgeMidPos;
-extern s32 g_BattleSavedActor0EdgeMidPosY;
-extern s32 g_BattleActor1EdgeMidPos;
-extern s32 g_BattleActor0EdgeMidPos;
-extern s32 g_BattleActor1PrevEdgeMidPos;
-extern s32 g_BattleActor0PrevEdgeMidPos;
-extern s32 g_BattleActor1PrevPosition;
-extern s32 g_BattleActor0PrevPosition;
-extern s16 g_BattleActor1SideBaseAngle;
-extern s16 g_BattleActor0SideBaseAngle;
 extern u8 g_BattleCameraSpinDirection;
 extern u8 g_BattleStageLightIndex;
 extern u8 g_BattleInputEnabled;
@@ -160,6 +129,12 @@ typedef struct {
     /* 0x8 */ s32 z;
     /* 0xC */ s32 w;
 } Vec4; // Size: 0x10
+
+extern Vec4 g_BattleCameraTarget;
+extern Vec4 g_BattleCameraPos;
+// What BattleStartReplay saves for BattleRestoreSavedPositions: actor 1's and actor 0's
+// position, then their edge midpoints.
+extern Vec4 g_BattleSavedPositions[4];
 
 typedef struct ActorScript ActorScript;
 typedef struct ActorPart ActorPart;
@@ -283,10 +258,7 @@ extern void BattleInitSemiTransQuadPacket(Actor* p);
 extern void BattleInitActorWork(Actor* p);
 
 struct Actor {
-    /* 0x000 */ s32 x;
-    /* 0x004 */ s32 y;
-    /* 0x008 */ s32 z;
-    /* 0x00C */ u8 pad0C[0x4];
+    /* 0x000 */ Vec4 position;
     /* 0x010 */ s32 vx;
     /* 0x014 */ s32 vy;
     /* 0x018 */ s32 vz;
@@ -484,12 +456,12 @@ s32 BattlePushActorsApart(Actor* p, Actor* q) {
         edge2.x -= q->prevPosition.x;
         edge2.y -= q->prevPosition.y;
         edge2.z -= q->prevPosition.z;
-        edge1.x += p->x;
-        edge1.y += p->y;
-        edge1.z += p->z;
-        edge2.x += q->x;
-        edge2.y += q->y;
-        edge2.z += q->z;
+        edge1.x += p->position.x;
+        edge1.y += p->position.y;
+        edge1.z += p->position.z;
+        edge2.x += q->position.x;
+        edge2.y += q->position.y;
+        edge2.z += q->position.z;
         dist = BattleVectorDistance2D(&edge1, &edge2);
         radiusSum = radiusP + radiusQ;
         if (dist < radiusSum) {
@@ -512,10 +484,10 @@ s32 BattlePushActorsApart(Actor* p, Actor* q) {
             }
             speedP = ((speedP * dist) << 8) / speedSum;
             speedQ = ((speedQ * dist) << 8) / speedSum;
-            p->x += (rcos(dist0) * speedQ) >> 20;
-            p->z += (rsin(dist0) * speedQ) >> 20;
-            q->x -= (rcos(dist0) * speedP) >> 20;
-            q->z -= (rsin(dist0) * speedP) >> 20;
+            p->position.x += (rcos(dist0) * speedQ) >> 20;
+            p->position.z += (rsin(dist0) * speedQ) >> 20;
+            q->position.x -= (rcos(dist0) * speedP) >> 20;
+            q->position.z -= (rsin(dist0) * speedP) >> 20;
         }
     }
 }
@@ -531,7 +503,7 @@ void BattleActorUpdateGroundMovement(Actor* p) {
     }
     BattleMovePointInsideRadius(p, &p->vx, 0x3E80);
     p->flags &= ~BATTLE_ACTOR_FLAG_GROUNDED;
-    if (p->floorY < p->y + p->vy) {
+    if (p->floorY < p->position.y + p->vy) {
         p->flags |= BATTLE_ACTOR_FLAG_GROUNDED;
         if (p->state == 4) {
             if (!(p->stateFlags & 0x10)) {
@@ -547,17 +519,17 @@ void BattleActorUpdateGroundMovement(Actor* p) {
         } else {
             p->vy = 0;
         }
-        p->y = p->floorY;
+        p->position.y = p->floorY;
     }
-    p->x += p->vx;
-    p->y += p->vy;
-    p->z += p->vz;
+    p->position.x += p->vx;
+    p->position.y += p->vy;
+    p->position.z += p->vz;
 }
 
 void BattleActorSetPartTransform(Actor* p) {
-    p->pPart->x = p->x;
-    p->pPart->y = p->y;
-    p->pPart->z = p->z;
+    p->pPart->x = p->position.x;
+    p->pPart->y = p->position.y;
+    p->pPart->z = p->position.z;
     p->pPart->angle = p->angle;
 }
 
@@ -591,9 +563,9 @@ void BattleActorResetForRound(Actor* p) {
 
     pPart = p->pPart;
     pScript = p->pScript;
-    p->z = 0;
-    p->y = 0;
-    p->x = 0;
+    p->position.z = 0;
+    p->position.y = 0;
+    p->position.x = 0;
     p->vz = 0;
     p->vy = 0;
     p->vx = 0;
@@ -671,15 +643,6 @@ void BattleActorResetForRound(Actor* p) {
     p->hitsTaken = 0;
     ((ActorStateBits*)&p->stateFlags)->dashExhausted = 0;
 }
-
-
-
-
-
-
-
-
-
 
 void BattleActorUpdateVertexPositionsAndEffects(Actor* p) {
     ActorScript* pScript = p->pScript;
@@ -776,22 +739,8 @@ void BattleActorUpdateVertexPositionsAndEffects(Actor* p) {
     ((ActorStateBits*)&p->stateFlags)->prevMode = ((ActorStateBits*)&p->stateFlags)->mode;
 }
 
-
-
-
-
-
-
-
-
 extern u8 g_BattleEventStarted;
 extern s32 g_BattleFacingAngle;
-// The camera target's and the camera position's x words, declared a second time as
-// arrays: taking the address of a scalar folds back to the symbol at every use, while
-// an array decays to a value, which is what makes cc1 hold `&g_BattleCameraTarget` in
-// a callee-saved register across the rcos/rsin calls as retail does.
-extern s32 g_BattleCameraTargetAddr[] __asm__("g_BattleCameraTarget");
-extern s32 g_BattleCameraPosAddr[] __asm__("g_BattleCameraPos");
 extern s32 BattleVectorDistance2D(Vec4*, Vec4*);
 extern s32 BattleVectorLength2D(Vec4*);
 
@@ -812,38 +761,33 @@ void BattleOrbitCameraAroundCombatants(Actor* p1, Actor* p2) {
     s32 lenA;
     s32 lenB;
     s32 height;
-    s32* pTargetX;
-    s32* pCamPos;
-    s32* pZ;
 
     if (g_BattleEventStarted != 0) {
         return;
     }
-    angle = ratan2(p1->x - p2->x, p1->z - p2->z);
-    dist2d = BattleVectorDistance2D((Vec4*)p1, (Vec4*)p2);
+    angle = ratan2(p1->position.x - p2->position.x, p1->position.z - p2->position.z);
+    dist2d = BattleVectorDistance2D(&p1->position, &p2->position);
     g_BattleFacingAngle = angle;
     g_BattleActorDistance2D = dist2d;
-    dist = BattleVectorDistance((Vec4*)p1, (Vec4*)p2);
+    dist = BattleVectorDistance(&p1->position, &p2->position);
     radius = dist * 2 / 3 + BATTLE_CAMERA_ORBIT_RADIUS_BASE;
-    pTargetX = g_BattleCameraTargetAddr;
-    *pTargetX = (p1->x + p2->x) / 2;
-    g_BattleCameraTargetY = (p1->y + p2->y) / 2 - BATTLE_CAMERA_TARGET_Y_OFFSET;
-    pZ = &p2->z;
-    g_BattleCameraTargetZ = (p1->z + *pZ) / 2;
+    g_BattleCameraTarget.x = (p1->position.x + p2->position.x) / 2;
+    g_BattleCameraTarget.y = (p1->position.y + p2->position.y) / 2 - BATTLE_CAMERA_TARGET_Y_OFFSET;
+    g_BattleCameraTarget.z = (p1->position.z + p2->position.z) / 2;
 
     // The two candidate points on the orbit, seen from the camera. Their y words are
     // never set here - retail reads the frame slot back unset - but the length test
     // below is 2D, so only x and z matter.
-    posA.x = *pTargetX + ((rcos(angle - BATTLE_ANGLE_QUARTER_TURN) * radius) >> 12);
-    posA.z = g_BattleCameraTargetZ + ((rsin(angle - BATTLE_ANGLE_QUARTER_TURN) * radius) >> 12);
-    posB.x = *pTargetX + ((rcos(angle + BATTLE_ANGLE_QUARTER_TURN) * radius) >> 12);
-    posB.z = g_BattleCameraTargetZ + ((rsin(angle + BATTLE_ANGLE_QUARTER_TURN) * radius) >> 12);
-    posA.x -= g_BattleCameraPos;
-    posA.y -= g_BattleCameraPosY;
-    posA.z -= g_BattleCameraPosZ;
-    posB.x -= g_BattleCameraPos;
-    posB.y -= g_BattleCameraPosY;
-    posB.z -= g_BattleCameraPosZ;
+    posA.x = g_BattleCameraTarget.x + ((rcos(angle - BATTLE_ANGLE_QUARTER_TURN) * radius) >> 12);
+    posA.z = g_BattleCameraTarget.z + ((rsin(angle - BATTLE_ANGLE_QUARTER_TURN) * radius) >> 12);
+    posB.x = g_BattleCameraTarget.x + ((rcos(angle + BATTLE_ANGLE_QUARTER_TURN) * radius) >> 12);
+    posB.z = g_BattleCameraTarget.z + ((rsin(angle + BATTLE_ANGLE_QUARTER_TURN) * radius) >> 12);
+    posA.x -= g_BattleCameraPos.x;
+    posA.y -= g_BattleCameraPos.y;
+    posA.z -= g_BattleCameraPos.z;
+    posB.x -= g_BattleCameraPos.x;
+    posB.y -= g_BattleCameraPos.y;
+    posB.z -= g_BattleCameraPos.z;
     lenA = BattleVectorLength2D(&posA);
     lenB = BattleVectorLength2D(&posB);
     if (lenB < lenA) {
@@ -861,23 +805,22 @@ void BattleOrbitCameraAroundCombatants(Actor* p1, Actor* p2) {
         dist = BATTLE_CAMERA_ORBIT_HEIGHT_MAX;
     }
     height = dist + BATTLE_CAMERA_HEIGHT_BASE;
-    posA.y = g_BattleCameraTargetY - height;
-    posA.x = g_BattleCameraTarget + ((rcos(angle + g_BattleCameraAngleStep) * radius) >> 12);
-    posA.z = g_BattleCameraTargetZ + ((rsin(angle + g_BattleCameraAngleStep) * radius) >> 12);
-    pCamPos = g_BattleCameraPosAddr;
-    posB.x = (posA.x - *pCamPos) / g_BattleCameraLerpFrames;
-    posB.z = (posA.z - g_BattleCameraPosZ) / g_BattleCameraLerpFrames;
-    BattleMovePointInsideRadius((Vec4*)pCamPos, &posB, 0x3A00);
-    *pCamPos += posB.x;
-    g_BattleCameraPosZ += posB.z;
+    posA.y = g_BattleCameraTarget.y - height;
+    posA.x = g_BattleCameraTarget.x + ((rcos(angle + g_BattleCameraAngleStep) * radius) >> 12);
+    posA.z = g_BattleCameraTarget.z + ((rsin(angle + g_BattleCameraAngleStep) * radius) >> 12);
+    posB.x = (posA.x - g_BattleCameraPos.x) / g_BattleCameraLerpFrames;
+    posB.z = (posA.z - g_BattleCameraPos.z) / g_BattleCameraLerpFrames;
+    BattleMovePointInsideRadius(&g_BattleCameraPos, &posB, 0x3A00);
+    g_BattleCameraPos.x += posB.x;
+    g_BattleCameraPos.z += posB.z;
     // Reusing lenA (dead since the length test) rather than a local of its own: a
     // fresh pseudo here lands in v0, and retail keeps the value in the s0 that the
     // camera position's address dies in.
-    lenA = BattleGetFloorHeightAtPosition((Vec4*)pCamPos, 0) - BATTLE_CAMERA_FLOOR_CLEARANCE;
+    lenA = BattleGetFloorHeightAtPosition(&g_BattleCameraPos, 0) - BATTLE_CAMERA_FLOOR_CLEARANCE;
     if (lenA < posA.y) {
         posA.y = lenA;
     }
-    g_BattleCameraPosY += (posA.y - g_BattleCameraPosY) / g_BattleCameraLerpFrames;
+    g_BattleCameraPos.y += (posA.y - g_BattleCameraPos.y) / g_BattleCameraLerpFrames;
     g_BattleCameraLerpFrames = BATTLE_CAMERA_LERP_FRAMES_DEFAULT;
 }
 
@@ -885,13 +828,13 @@ void BattleInitOptionDefaults(void) {
     BattleEffectInitContext();
     BattleEffectCreateWork();
     BattleApplyOptionWord();
-    g_BattlePlayer1ComControlled = 1;
-    g_BattleMotionSpeedLevel = 3;
+    g_BattleOptionBytes.player1ComControlled = 1;
+    g_BattleOptionBytes.motionSpeedLevel = 3;
     g_BattleMotionSpeedScale = 0x100;
-    g_BattlePlayer2ComControlled = 0;
-    g_BattleFrameRateLevel[0] = 0;
-    g_BattleAiBehaviorLevel = 0;
-    g_BattleMotionSpeedScaleOption = 0x100;
+    g_BattleOptionBytes.player2ComControlled = 0;
+    g_BattleOptionBytes.frameRateLevel = 0;
+    g_BattleOptionBytes.aiBehaviorLevel = 0;
+    g_BattleOptionBytes.motionSpeedScale = 0x100;
 }
 
 void BattleNoop(void) {
@@ -936,7 +879,7 @@ char BattleResetForNextRound(void) {    g_BattleActor1.sideBaseAngle = BATTLE_AN
     g_BattleFrameSkipCountdown = 0;
     g_BattleRoundNumber++;
     SystemStringReset(g_BattleMessageWindow);
-    g_BattleFrameRateLevel[0] = 0;
+    g_BattleOptionBytes.frameRateLevel = 0;
     if (g_BattleTransitionFlag != 0) {
         switch ((g_BattleRoundNumber - 1) % BATTLE_STAGE_LIGHT_ROUND_CYCLE) {
         case 3:
@@ -1013,14 +956,14 @@ void BattleUpdateFight(Actor* p1, Actor* p2) {
         return;
     }
 
-    g_BattleFrameSkipCountdown = g_BattleFrameRateLevel[0];
+    g_BattleFrameSkipCountdown = g_BattleOptionBytes.frameRateLevel;
     p1->pState = &p1->stateSlots[g_BattleStateSlotIndex];
     p2->pState = &p2->stateSlots[g_BattleStateSlotIndex];
     p1->pNextState = p1->pState;
     g_BattleStateSlotIndex++;
     p2->pNextState = p2->pState;
-    ((ActorFlagBits*)&p1->flags)->comControlled = g_BattlePlayer1ComControlled;
-    ((ActorFlagBits*)&p2->flags)->comControlled = g_BattlePlayer2ComControlled;
+    ((ActorFlagBits*)&p1->flags)->comControlled = g_BattleOptionBytes.player1ComControlled;
+    ((ActorFlagBits*)&p2->flags)->comControlled = g_BattleOptionBytes.player2ComControlled;
 
     BattleActorUpdateEffectSlots(p1);
     BattleActorUpdateEffectSlots(p2);
@@ -1125,14 +1068,14 @@ void BattleStartReplay(s32 frameCount) {
     } else {
         g_BattleTransitionCountdown = BATTLE_TRANSITION_COUNTDOWN_MAX;
     }
-    *(VECTOR*)&g_BattleSavedPositions = *(VECTOR*)&g_BattleActor1;
-    *(VECTOR*)&g_BattleSavedActor0Pos = *(VECTOR*)&g_BattleActor0;
-    *(VECTOR*)&g_BattleSavedActor1EdgeMidPos = *(VECTOR*)&g_BattleActor1EdgeMidPos;
-    *(VECTOR*)&g_BattleSavedActor0EdgeMidPos = *(VECTOR*)&g_BattleActor0EdgeMidPos;
-    g_BattleSavedActor0EdgeMidPosY = 0x100;
-    g_BattleSavedActor1EdgeMidPosY = 0x100;
-    g_BattleSavedActor0PosY = 0x100;
-    g_BattleSavedActor1PosY = 0x100;
+    g_BattleSavedPositions[0] = g_BattleActor1.position;
+    g_BattleSavedPositions[1] = g_BattleActor0.position;
+    g_BattleSavedPositions[2] = g_BattleActor1.edgeMidPos;
+    g_BattleSavedPositions[3] = g_BattleActor0.edgeMidPos;
+    g_BattleSavedPositions[3].y = 0x100;
+    g_BattleSavedPositions[2].y = 0x100;
+    g_BattleSavedPositions[1].y = 0x100;
+    g_BattleSavedPositions[0].y = 0x100;
 }
 
 // One frame of the battle's own update, run on both combatants: it points their
@@ -1178,8 +1121,8 @@ void BattleUpdateReplay(Actor* p1, Actor* p2) {
 
     p1->prevEdgeMidPos = p1->edgeMidPos;
     p2->prevEdgeMidPos = p2->edgeMidPos;
-    p1->prevPosition = *(Vec4*)&p1->x;
-    p2->prevPosition = *(Vec4*)&p2->x;
+    p1->prevPosition = p1->position;
+    p2->prevPosition = p2->position;
 
     g_BattleEffectEntryCount = 0;
     if (g_BattleCameraLerpFrames >= 2) {
@@ -1253,10 +1196,6 @@ void BattleActorSetDefeatAnim(Actor* p) {
     p->flags |= 0x2000400;
 }
 
-// The camera target and position as whole vectors.
-extern Vec4 g_BattleCameraTargetVec __asm__("g_BattleCameraTarget");
-extern Vec4 g_BattleCameraPosVec __asm__("g_BattleCameraPos");
-
 // Loads the script's camera offsets and puts the camera at a random angle round the actor.
 void BattleInitCameraAroundActor(Actor* p) {
     ActorScript* pScript = p->pScript;
@@ -1269,19 +1208,15 @@ void BattleInitCameraAroundActor(Actor* p) {
     g_BattleCameraRigRadius = pScript->cameraRadius;
     SetGeomScreen(0x200);
     angle = rand();
-    y = p->y;
-    g_BattleCameraTargetVec.y = y;
-    g_BattleCameraTargetVec.x = p->x;
-    g_BattleCameraTargetVec.z = p->z;
+    y = p->position.y;
+    g_BattleCameraTarget.y = y;
+    g_BattleCameraTarget.x = p->position.x;
+    g_BattleCameraTarget.z = p->position.z;
     y -= 0x400;
-    g_BattleCameraPosVec.y = y - g_BattleCameraRigYOffset;
-    g_BattleCameraPosVec.x = g_BattleCameraTargetVec.x + (((rcos(angle) << 2) * g_BattleCameraRigRadius) >> 12);
-    g_BattleCameraPosVec.z = g_BattleCameraTargetVec.z + (((rsin(angle) << 2) * g_BattleCameraRigRadius) >> 12);
+    g_BattleCameraPos.y = y - g_BattleCameraRigYOffset;
+    g_BattleCameraPos.x = g_BattleCameraTarget.x + (((rcos(angle) << 2) * g_BattleCameraRigRadius) >> 12);
+    g_BattleCameraPos.z = g_BattleCameraTarget.z + (((rsin(angle) << 2) * g_BattleCameraRigRadius) >> 12);
 }
-
-
-
-
 
 void BattleResetResultScene(void) {
     BattleActorScriptView* pWinnerScript;
@@ -1301,10 +1236,10 @@ void BattleResetResultScene(void) {
         variantValue = -1;
     }
     g_BattleScratchVariantValue = variantValue;
-    g_BattleActor1PosY = 0x100;
-    g_BattleActor0PosY = 0x100;
-    g_BattleActor1PrevPosY = 0x100;
-    g_BattleActor0PrevPosY = 0x100;
+    g_BattleActor1.position.y = 0x100;
+    g_BattleActor0.position.y = 0x100;
+    g_BattleActor1.prevPosition.y = 0x100;
+    g_BattleActor0.prevPosition.y = 0x100;
 }
 
 // Set while the battle's camera debug display is up.
@@ -1326,7 +1261,6 @@ extern void func_800379C8(char*, s32);
 // is within 0x200 of the actor.  While the debug display flag is up the d-pad and
 // the shoulder buttons move the orbit offsets and print all four of them.
 void BattleUpdateCameraPosition(Actor* p) {
-    Vec4* pCam;
     Vec4 pos;
     u16 buttons;
 
@@ -1363,17 +1297,16 @@ void BattleUpdateCameraPosition(Actor* p) {
     }
 
     pos = p->midPosition;
-    pos.y = p->y - g_BattleCameraRigTargetYOffset;
+    pos.y = p->position.y - g_BattleCameraRigTargetYOffset;
     BattleStepCameraTargetTowardVector(&pos, 8);
-    pos.y = p->y - g_BattleCameraRigYOffset;
-    pos.x = p->x + ((rcos(p->angle + g_BattleCameraRigAngleOffset) * g_BattleCameraRigRadius) >> 12);
-    pos.z = p->z + ((rsin(p->angle + g_BattleCameraRigAngleOffset) * g_BattleCameraRigRadius) >> 12);
+    pos.y = p->position.y - g_BattleCameraRigYOffset;
+    pos.x = p->position.x + ((rcos(p->angle + g_BattleCameraRigAngleOffset) * g_BattleCameraRigRadius) >> 12);
+    pos.z = p->position.z + ((rsin(p->angle + g_BattleCameraRigAngleOffset) * g_BattleCameraRigRadius) >> 12);
     BattleMoveCameraPosTowardVector(&pos, 0x10);
 
-    pCam = (Vec4*)&g_BattleCameraPos;
-    while (BattleVectorDistance(pCam, (Vec4*)p) < BATTLE_CAMERA_MIN_DISTANCE) {
-        g_BattleCameraPosY -= 2;
-        pCam->x -= 2;
+    while (BattleVectorDistance(&g_BattleCameraPos, &p->position) < BATTLE_CAMERA_MIN_DISTANCE) {
+        g_BattleCameraPos.y -= 2;
+        g_BattleCameraPos.x -= 2;
     }
 }
 
@@ -1385,33 +1318,20 @@ void BattleRestoreSavedPositions(void) {
     g_BattleTransitionCountdown = 150;
     g_BattleMotionSpeedScale = 0x100;
     SetGeomScreen(0x200);
-    *(Vec4*)&g_BattleActor1 = ((Vec4*)&g_BattleSavedPositions)[0];
-    *(Vec4*)&g_BattleActor0 = ((Vec4*)&g_BattleSavedPositions)[1];
-    g_BattleActor1.edgeMidPos = ((Vec4*)&g_BattleSavedPositions)[2];
-    g_BattleActor0.edgeMidPos = ((Vec4*)&g_BattleSavedPositions)[3];
+    g_BattleActor1.position = g_BattleSavedPositions[0];
+    g_BattleActor0.position = g_BattleSavedPositions[1];
+    g_BattleActor1.edgeMidPos = g_BattleSavedPositions[2];
+    g_BattleActor0.edgeMidPos = g_BattleSavedPositions[3];
     g_BattleActor1.prevEdgeMidPos = g_BattleActor1.edgeMidPos;
     g_BattleActor0.prevEdgeMidPos = g_BattleActor0.edgeMidPos;
-    g_BattleActor1.prevPosition = *(Vec4*)&g_BattleActor1;
-    g_BattleActor0.prevPosition = *(Vec4*)&g_BattleActor0;
+    g_BattleActor1.prevPosition = g_BattleActor1.position;
+    g_BattleActor0.prevPosition = g_BattleActor0.position;
     if (g_BattleResultSide == 0) {
         BattleInitCameraAroundActor(&g_BattleActor1);
     } else {
         BattleInitCameraAroundActor(&g_BattleActor0);
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 extern char g_StrBattleDrawGame[];
 extern char g_StrBattleResultVictor[];
@@ -1511,8 +1431,8 @@ void BattleUpdateResultScreen(Actor* p1, Actor* p2) {
     }
 
     floorY = BattleGetFloorHeightAtPosition(&g_BattleCameraPos, 0) - g_BattleCameraRigYOffset;
-    if (floorY < g_BattleCameraPosY) {
-        g_BattleCameraPosY = floorY;
+    if (floorY < g_BattleCameraPos.y) {
+        g_BattleCameraPos.y = floorY;
     }
 
     p1->unk48 = 0;
