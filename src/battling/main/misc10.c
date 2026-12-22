@@ -1625,148 +1625,6 @@ typedef struct {
 // The vertex offsets the packets above are filled from: eight halfword pairs.
 extern u16 D_800917F4[];
 
-// PARKED 96.78%, retail EXACT 1516 bytes, 379 vs 379 instructions. Every remaining
-// difference is inside ONE basic block: the meter[2]/meter[3] packet stores after
-// the gauge loop (72 diff lines, nothing else in the function differs).
-//
-// FIXED THIS ROUND, 96.16 -> 96.78: THE GAUGE LOOP'S STATEMENT ORDER. The previous
-// note claimed the loop body's statement order was proven right by its store order,
-// but sched2 is on in this preset (levers.md h-sched2-is-on-so-order-is-the-
-// schedulers-not-the-sources), so the store order is the SCHEDULER'S output and
-// proves nothing about the source. Reordering the body to y0 first, then the
-// gauge len/SetRGBC pair, then the gaugeMirror len/SetRGBC pair, then y1, y2, then
-// the three `0x140 - x` statements reproduced retail's loop exactly: the preheader
-// hoist order (`li t7,0x4`, `lui/ori t5,0x2000FF00`, `li t6,0x140` - each
-// loop-invariant constant materialises in order of FIRST USE, so 0x140 belongs
-// last, which is where retail has it) and the load interleave (y0, y1, x0, y2, x1,
-// x2), while the stores still land in retail's order.
-//
-// REMAINING, one residual, a register hand-out: retail gives the nine hoisted meter
-// constant words a1,t2,t1,a3,a2,t0,t5,t4,t3 and keeps v0 for the hoisted
-// gaugeMirror[1].y0 load, v1 for 0x1E and a0 for the len 5; our compile takes v1 for
-// the 0x280000FF word and never touches t4/t5 (the registers the gauge loop's dead
-// constants held). Because our v0 is busy with the constant chain, the `lhu 0x292`
-// cannot be hoisted above the 0x1E group, so the whole block rotates - the
-// block-local find_free_reg scan-start class.
-// MEASURED THIS ROUND, all 1516 bytes / 379 insns:
-//  - 96.59: the gaugeMirror[1].y0 read put in a u16 local before the 0x1E group and
-//    stored after it, to lengthen its live range - cse propagated the load to its use
-//    and the hand-out did not move.
-//  - preset screens (2.6.0, cdk) and a 4-minute permuter, on the previous body: the
-//    permuter's one edit scored LOWER when ported, so it was reverted.
-//  - loop shape (settled, do not re-derive): gauge[3] plus gaugeMirror[3] (one biv,
-//    offsets 576/636 off pEnv); gauge[6] with gauge[i + 3] makes a second giv (+4
-//    bytes) and a walking pointer re-bases onto pEnv + 0x284 (+0 bytes).
-//  - the earlier index-0xE fix (barPrim[0].x1 wants D_800917F4[0xE]) still holds: all
-//    forty BattleCopyVertexOffsetAdd/Flip calls are register-identical to retail.
-// ROUND RE-MEASURE, still 96.78% / retail EXACT 1516 bytes / 379 insns: the residual is
-// now PROVEN to be sched1 freedom plus the block-local hand-out, not the position of
-// the two `--` statements. This preset runs BOTH schedulers (-fschedule-insns is on:
-// with `-fno-schedule-insns` alone the nine meter constants stop being hoisted to the
-// top of the block and are re-materialised inline one at a time). Retail its shape -
-// the gaugeMirror[1].y0 load at 0x292 sitting between `sh 0x722` and the 0x1E group,
-// the .x2 load at 0x298 after it, and both `addiu -1` / `sh` at the tail - is what
-// retail sched1 produced, i.e. its two load VALUES are live across the nine hoisted
-// constants and therefore own v0/v1, which is what pushes the constants to
-// a1,t2,t1,a3,a2,t0,t5,t4,t3. Source position cannot pin those loads: every
-// intervening store is a constant offset off the same base (s8), which 2.7.2
-// memrefs_conflict_p proves disjoint, so sched1 sinks or hoists them freely.
-// MEASURED THIS ROUND (all with the unit preset; nothing else in the function moved):
-//  - 95.95%, 380 insns / 1520 bytes: the two `--` moved to the END of the function.
-//    sched1 hoisted the 0x292 load to the top of the block (v1) but left the 0x298
-//    one as an inline load/addiu/store trio, and the load-delay slot became a real
-//    `nop`, hence +1 instruction. Constants then a0,t4,t3,t1,a3,t2,t0,a2,a1.
-//  - 96.77%, 379 insns / 1516 bytes: both reads into u16 locals at their source
-//    positions, both stores at the end. sched1 hoisted BOTH loads to the top of the
-//    block (above `lui v0,0x280000`) into v1 and a0; the constants then start at a1
-//    (retail) but run t5,t4,t2,t0,t3,t1,a3,a2, not retail t2,t1,a3,a2,t0,t5,t4,t3.
-//  - still settled: the body below is the best of the three (96.78); the 96.59
-//    gaugeMirror-u16-local and the preset screens from the earlier round stand.
-// ROUND 566 RE-MEASURE: 96.78 / 379 insns / 1516 bytes confirmed on the body below,
-// and one new shape measured dead - BOTH decrement reads as u16 locals declared at
-// the top of the function, read before the meter[0].SetRGBC pair (so their live
-// ranges span the whole block) and stored as `= v - 1` after the last SetXY3:
-// 96.77% / 379 insns / 1516 bytes, 70 differing lines against this body's 72. It is
-// the closest shape yet in STRUCTURE - sched1 hoists both loads to just below the
-// nine constant pairs (v1, a0), the nine meter words get retail's exact register SET
-// (a1,t0,t1,t2,t3,t4,t5,a2,a3, no v0/v1/a0), the 0x280000FF word gets retail's a1,
-// and the eleven packet stores come out in retail's exact order (740,744,748,752,
-// 756,sb763,764,768,772,776,780) - but the nine-word hand-out is a rotation of
-// retail's (a1,t5,t4,t2,t0,t3,t1,a3,a2 against a1,t2,t1,a3,a2,t0,t5,t4,t3) and the
-// three small constants collapse into one register (v0,v0,v0 against v0,v1,a0). That
-// collapse is the whole cascade: retail's v0 holds the 0x658 load, so 0x1E takes v1
-// and 5 takes a0. That body keeps BOTH reads live from the top, which occupies v1 and
-// a0, so the three small constants all share v0 and retail's split is unreachable;
-// any body that leaves the reads at their source position instead has sched1 sink or
-// hoist them out of it. No source spelling found that pins a block-local load between
-// two constant groups (same verdict as a-block-local-address-pair-is-one-rotation-step).
-// PARKED 96.78%, retail's EXACT 1516 bytes / 379 insns (re-measured this round, unchanged).
-// NEW THIS ROUND, the residual is now QUANTIFIED AS A PURE SCAN-START OFFSET: this body's nine meter
-// constant words come out in retail's EXACT internal order but two registers low - ours
-// v1,t0,a3,a1,a0,a2,t3,t2,t1 against retail's a1,t2,t1,a3,a2,t0,t5,t4,t3, i.e. every one of the nine is
-// retail's register minus exactly 2 (a uniform +2 shift over all nine, no other difference in the block).
-// So the hand-out ORDER is already right and the ONLY thing missing is that three registers (v0,v1,a0) are
-// held by live values when local-alloc scans block 6's qtys in retail: the two gaugeMirror[1] reads plus the
-// 0x1E/0x5 groups fill v0,v1,a0 there and only v0,v1 here. The complementary body (both reads named into u16
-// locals at their source positions, stores at the end) DOES get the scan start right - its nine words are
-// a1,t5,t4,t2,t0,t3,t1,a3,a2, the same SET 5..13 retail has, first register a1 exactly - but rotates the
-// internal order, so the start and the order are coupled through those reads' live ranges (sched1 places
-// them; the two shapes are 96.78 / 96.77, one line apart).
-// MEASURED THIS ROUND, 379 insns / 1516 bytes: reading the two halves through volatile
-// ('mirrorY0 = *(volatile u16*)&pEnv->gaugeMirror[1].y0;' at the source position of each '--', both stores
-// at the tail) is 96.77% and does NOT pin them - sched1 hoists even a volatile load to the block head
-// (leaving only the addiu/sh at the tail), giving the second shape above exactly. So volatile is not the
-// pin the sched1-free-body lever suggests, for a block-local load.
-// CLASS: a-block-local-address-pair-is-one-rotation-step / local-alloc block-local qty scan; the knob that
-// would close it is the number of registers the four short-lived values hold when the nine constants are
-// scanned, and every source form tried moves the order with it. Do not re-brief the volatile spelling.
-// ROUND 643 (park lane): re-un-parked and re-measured LIVE at 96.78% / 1516 bytes / 379 insns (retail exact
-// size), first diff read whole, so the long note below still stands. NEW EVIDENCE this round, read off cc1 own
-// .s instead of the diff, and it names the chain in one line: our body hoists only EIGHT of the nine meter
-// constants (v1,t0,a3,a1,a0,a2,t3,t2) and rematerialises the ninth (0x480136, split lui/ori across the
-// read2 load), because v0,v1,a0 are free when local-alloc scans them; retail hoists all nine
-// (a1,t2,t1,a3,a2,t0,t5,t4,t3) because its v0 holds the gaugeMirror[1].y0 load, which is live to the tail,
-// v1 holds the 0x1E group then the read2 load, and a0 holds the len 5. Upstream of that: sched1 leaves our
-// lhu 658 at the BOTTOM of the block (its only consumers are the addiu/sh pair at the tail, so its range
-// never spans the 0x1E or len groups), where retail sched1 hoisted it to just after the 0x13 group. So the
-// whole 72-line residual is ONE sched1 position, and no source spelling found in six rounds moves it.
-// MEASURED THIS ROUND, 379 insns / 1516 bytes each: the mixed body (read1 into a s16 local at its source
-// position with its store moved to the tail, read2 left inline) is 95.77 / 78 lines - sched1 still hoists
-// read1 to the block head, above the 0x28000000 pair, so it overlaps the small-constant chain. That is the
-// same failure as the recorded 96.77 shape, so read-at-source-with-a-tail-store is closed for BOTH reads
-// individually, not just for the pair. Permuter on this family: 3 runs, last base 265 best 265 (NONE);
-// preset axis closed by round 447 (2.6.0 99.24, cdk 91.22, -G0 99.24). PARKED, do not re-brief.
-// ROUND 663 (park lane), re-measured 96.78 / 379 insns / 1516 bytes. Two more shapes closed, both worse:
-//  - 96.59 / 76 lines: read1 taken into a u16 local at the TOP of the meter block (before meter[0].SetRGBC)
-//    and stored as `mirrorY0 - 1` at the read's source position, read2 left as an inline `--`. cc1's own .s
-//    shows read2 HOISTED above the 0x28000000 pair (v1, live to the tail) and read1 SUNK to just before its
-//    addiu - the two swap places - and the nine words come out v1,t0,a3,a1,a0,a2,t3,t2,t1 again.
-//  - 95.85 / 380 insns / 1520 bytes: read1 at the top, read2 at its source position, BOTH stores at the tail.
-//    That one emits a DUPLICATED `sh v0,658` (380 insns), so it is the wrong shape, not a tie.
-// Conclusion unchanged: the load's scheduled position and the nine-word hand-out are one knob, and no reading
-// of the two decrements tried in seven rounds moves the load to retail's position without breaking the order.
-// ROUND 692 (park lane): re-measured LIVE at 96.78 / 379 insns / 1516 bytes, first diff read whole, and the
-// block-BARRIER axis (the round-564 do-while re-rank lever) is measured DEAD in the wrong direction: one empty
-// `do { } while (0);` before the first `--` is 87.59 / 78 differing lines, and the same barrier after the
-// second `--` (before the meter[0].len group) is 87.55 / 76 lines. A barrier splits the single block, so the
-// nine meter[2]/[3] constant words stop being hoisted and are re-materialised inline one at a time - the
-// residual NEEDS the block to stay whole, which is why it is the sched1 load position plus the block-local
-// hand-out and nothing else. Do not re-brief the barrier on this function.
-// ROUND 701 (redo lane): re-measured LIVE at 96.78 / 1516 bytes / 379 insns (retail exact), first diff read whole; the long note above stands. ONE new shape measured and closed: the two small
-// constants retail keeps in separate registers (0x1E in v1, the len 5 in a0) given named locals at the top of the function (u16 yInner = 0x1E; u8 lenMeter = 5;) is 94.60 / 1524 bytes / 381 insns - each
-// local costs its own li, so the collapse retail has is cse's, not a source variable. Do not re-try the named-local spelling.
-// ROUND 710 (redo lane): re-measured LIVE, first diff read whole: 96.78% / 379 vs 379 insns / 1516 bytes (retail exact). The residual is unchanged and is ALL of the 72 diff lines: it lives in the single straight-line meter block after the gauge loop, i.e. the sched1 position of the 'lhu 0x292' load (retail hoists it between the 0x13 group and the 0x1E group; ours sinks it below the len-5 group) plus the block-local hand-out it drives (our nine meter words start two registers low and the ninth is rematerialised). NEW THIS ROUND, the PRESET axis is measured dead on the CURRENT bodies, not on an old one: gcc-2.6.0 scores this function 96.20 (not the 99.24 in the older note) AND drops the already-matched BattleBuildFlippedTexturedQuad to 99.22, so the unit cannot switch. Do not re-run the 2.6.0/2.7.2-cdk screen on this unit and do not re-brief the barrier, volatile, named-local or store-at-tail spellings; all are measured dead in the notes above.
-// ROUND 733 (park lane): re-measured LIVE, first diff read whole: 96.78% / 379 vs 379 insns / 1516 bytes (retail exact). The
-// SOURCE-POSITION axis for the two decrements is now measured EMPTY, not merely dead: with both 'pEnv->gaugeMirror[1].y0--;'
-// and '.x2--;' moved from their retail positions to the TOP of the meter block (before meter[0].SetRGBC) the compiled unit is
-// BYTE-IDENTICAL to this body (diff of two diff_func runs is empty, 72 lines both), i.e. sched1 places those two loads and the
-// source statement order inside the block is worth nothing. Also measured this round: the two '--' made ADJACENT at y0's own
-// position (x2 moved up next to it) is byte-identical again, 96.78 / 72 lines. So the only remaining knob is the one the note
-// above names (which registers are live when local-alloc scans the nine merged meter constants) and no reordering of those
-// statements reaches it. Do not re-brief source order for this block.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80085EC8);
-#else
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
 
@@ -1887,27 +1745,21 @@ void func_80085EC8(Misc10GaugeEnv* pEnv) {
 
     Misc10SetRGBC(&pEnv->meter[0], 0, 0, 0, 0x28);
     Misc10SetRGBC(&pEnv->meter[1], 0, 0, 0, 0x28);
-    pEnv->meter[0].x1 = 0x63;
-    pEnv->meter[0].x3 = 0x5E;
-    pEnv->meter[0].y1 = 9;
-    pEnv->meter[0].y0 = 9;
-    pEnv->meter[0].y3 = 0x14;
-    pEnv->meter[0].y2 = 0x14;
-    pEnv->meter[1].x2 = 0x122;
-    pEnv->meter[1].x0 = 0x122;
-    pEnv->meter[1].x1 = 0xE3;
-    pEnv->meter[1].x3 = 0xDE;
-    pEnv->meter[1].y1 = 0x13;
-    pEnv->meter[1].y0 = 0x13;
-    pEnv->gaugeMirror[1].y0--;
-    pEnv->meter[0].x2 = 0x1E;
-    pEnv->meter[0].x0 = 0x1E;
-    pEnv->meter[1].y3 = 0x1E;
-    pEnv->meter[1].y2 = 0x1E;
-    pEnv->gaugeMirror[1].x2--;
     pEnv->meter[0].len = 5;
     pEnv->meter[1].len = 5;
     pEnv->meter[2].len = 5;
+    pEnv->meter[0].x1 = 0x63;
+    pEnv->meter[0].x3 = 0x5E;
+    pEnv->meter[0].y0 = pEnv->meter[0].y1 = 9;
+    pEnv->meter[0].y2 = pEnv->meter[0].y3 = 0x14;
+    pEnv->meter[0].x0 = pEnv->meter[0].x2 = 0x1E;
+    pEnv->meter[1].x0 = pEnv->meter[1].x2 = 0x122;
+    pEnv->meter[1].x1 = 0xE3;
+    pEnv->meter[1].x3 = 0xDE;
+    pEnv->meter[1].y0 = pEnv->meter[1].y1 = 0x13;
+    pEnv->meter[1].y2 = pEnv->meter[1].y3 = 0x1E;
+    pEnv->gaugeMirror[1].y0--;
+    pEnv->gaugeMirror[1].x2--;
     Misc10SetRGBC(&pEnv->meter[2], 0xFF, 0, 0, 0x28);
     Misc10SetXY0(&pEnv->meter[2], 6, 0x32);
     Misc10SetXY1(&pEnv->meter[2], 0xA, 0x36);
@@ -1920,7 +1772,6 @@ void func_80085EC8(Misc10GaugeEnv* pEnv) {
     Misc10SetXY2(&pEnv->meter[3], 0x13A, 0x4C);
     Misc10SetXY3(&pEnv->meter[3], 0x136, 0x48);
 }
-#endif
 
 
 
