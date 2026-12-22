@@ -196,8 +196,7 @@ void MovieMain(void) {
         }
         FontPrintf("    ERROR %2d Sect %2d:%2d FM%3d\n", g_ArchiveReadRetryCount, g_ArchiveCdHaltCompleteCount,
                    g_ArchiveCdHaltErrorCount, g_ArchiveDebugStreamFrameNumber);
-        FontPrintf("    LesMem%2d NoMem%2d Skp%3d
-", g_ArchiveCdLessMemoryCount, g_ArchiveCdReadRetryExhaustedCount,
+        FontPrintf("    LesMem%2d NoMem%2d Skp%3d\n", g_ArchiveCdLessMemoryCount, g_ArchiveCdReadRetryExhaustedCount,
                    g_MovieStreamSkipCount, g_MovieRequestTotalFrames);
         step = 1;
         direction = MovieUpdatePadCursor(0, MOVIE_MENU_ITEM_COUNT - 1, &action);
