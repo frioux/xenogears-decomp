@@ -86,28 +86,28 @@ extern void WorldMapUpdateL2R2PressEdge(void);
 s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapPlayer *pPlayer) {
     switch (g_WorldMapPad1Held >> 12) {
     case 1:
-        pPlayer->angle = g_WorldMapCameraRot->vy;
+        pPlayer->angle = g_WorldMapCameraRot.vy;
         break;
     case 2:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
         break;
     case 3:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + 0x200) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + 0x200) & WORLD_MAP_ANGLE_MASK;
         break;
     case 4:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
         break;
     case 6:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + 0x600) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + 0x600) & WORLD_MAP_ANGLE_MASK;
         break;
     case 8:
-        pPlayer->angle = (g_WorldMapCameraRot->vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
         break;
     case 9:
-        pPlayer->angle = (g_WorldMapCameraRot->vy - 0x200) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy - 0x200) & WORLD_MAP_ANGLE_MASK;
         break;
     case 12:
-        pPlayer->angle = (g_WorldMapCameraRot->vy - 0x600) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy - 0x600) & WORLD_MAP_ANGLE_MASK;
         break;
     }
     if (g_WorldMapPad1Held & 0xF000) {
@@ -138,28 +138,28 @@ s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapPlayer *pPlayer) {
 s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapPlayer *pPlayer) {
     switch (g_WorldMapPad1Held >> 12) {
     case 1:
-        pPlayer->angle = g_WorldMapCameraRot->vy;
+        pPlayer->angle = g_WorldMapCameraRot.vy;
         break;
     case 2:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
         break;
     case 3:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + 0x200) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + 0x200) & WORLD_MAP_ANGLE_MASK;
         break;
     case 4:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
         break;
     case 6:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + 0x600) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + 0x600) & WORLD_MAP_ANGLE_MASK;
         break;
     case 8:
-        pPlayer->angle = (g_WorldMapCameraRot->vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
         break;
     case 9:
-        pPlayer->angle = (g_WorldMapCameraRot->vy - 0x200) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy - 0x200) & WORLD_MAP_ANGLE_MASK;
         break;
     case 12:
-        pPlayer->angle = (g_WorldMapCameraRot->vy - 0x600) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy - 0x600) & WORLD_MAP_ANGLE_MASK;
         break;
     }
     if (g_WorldMapPad1Held & 0xF000) {
@@ -186,28 +186,28 @@ s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapPlayer *pPlayer) {
 s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
     switch (g_WorldMapPad1Held >> 12) {
     case 1:
-        pPlayer->angle = g_WorldMapCameraRot->vy;
+        pPlayer->angle = g_WorldMapCameraRot.vy;
         break;
     case 2:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
         break;
     case 3:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + 0x200) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + 0x200) & WORLD_MAP_ANGLE_MASK;
         break;
     case 4:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
         break;
     case 6:
-        pPlayer->angle = (g_WorldMapCameraRot->vy + 0x600) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy + 0x600) & WORLD_MAP_ANGLE_MASK;
         break;
     case 8:
-        pPlayer->angle = (g_WorldMapCameraRot->vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
         break;
     case 9:
-        pPlayer->angle = (g_WorldMapCameraRot->vy - 0x200) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy - 0x200) & WORLD_MAP_ANGLE_MASK;
         break;
     case 12:
-        pPlayer->angle = (g_WorldMapCameraRot->vy - 0x600) & WORLD_MAP_ANGLE_MASK;
+        pPlayer->angle = (g_WorldMapCameraRot.vy - 0x600) & WORLD_MAP_ANGLE_MASK;
         break;
     }
     if (g_WorldMapPad1Held & 0xF000) {
@@ -277,10 +277,10 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
             nVel += 0x10000;
         }
         if (nPad & 0xA00C) {
-            nStep = __builtin_abs(g_WorldMapCameraRot->vz - nTurn) >> 4;
+            nStep = __builtin_abs(g_WorldMapCameraRot.vz - nTurn) >> 4;
             nTol = 0x1000;
         }
-        pRotZ = &g_WorldMapCameraRot->vz;
+        pRotZ = &g_WorldMapCameraRot.vz;
         nAngle = *pRotZ;
         if (nAngle != nTurn) {
             nDelta = nAngle - nTurn;
@@ -306,7 +306,7 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
     }
     pPlayer->work.vehicle.heading += pPlayer->work.vehicle.turnRate;
     pPlayer->angle = (pPlayer->work.vehicle.heading >> 12) & 0xFFF;
-    g_WorldMapCameraRot->vy = pPlayer->angle;
+    g_WorldMapCameraRot.vy = pPlayer->angle;
     switch (pPlayer->work.vehicle.pitchState) {
     case 0:
         pPlayer->work.vehicle.pitchState = 1;
@@ -376,7 +376,7 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
             }
         }
     }
-    pRotY = &g_WorldMapCameraRot->vy;
+    pRotY = &g_WorldMapCameraRot.vy;
     pPlayer->dirX = rcos(pRotY[0]);
     pPlayer->dirY = rcos(pPlayer->work.vehicle.pitch >> 12);
     pPlayer->dirZ = -rsin(pRotY[0]);
@@ -387,7 +387,7 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
         }
     }
     if (g_WorldMapPad1Released & 0x40) {
-        if ((pPlayer->work.vehicle.speed == 0) & (g_WorldMapCameraRot->vz == 0)) {
+        if ((pPlayer->work.vehicle.speed == 0) & (g_WorldMapCameraRot.vz == 0)) {
             return 4;
         }
     }
@@ -411,10 +411,10 @@ s32 WorldMapModeInitFollowCamera(s32 idx) {
 
     pPlayer = g_WorldMapSlots + idx;
     *(VECTOR *)&pPlayer->x = g_WorldMapScrollTarget;
-    g_WorldMapCameraRot->vz = 0;
-    g_WorldMapViewRotationY[0] = g_WorldMapPlayerAngle;
+    g_WorldMapCameraRot.vy = g_WorldMapPlayerAngle;
+    g_WorldMapCameraRot.vz = 0;
     pPlayer->work.follow.targetYaw = g_WorldMapPlayerAngle;
-    pPlayer->work.follow.yaw = (s16)g_WorldMapViewRotationY[0] << 12;
+    pPlayer->work.follow.yaw = g_WorldMapCameraRot.vy << 12;
     nMode = g_WorldMapMode;
     if (nMode < 8) {
         if (nMode >= 6) {
@@ -458,13 +458,13 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
         pPlayer->command = 0;
         pPlayer->state = 2;
         pPlayer->work.follow.targetYaw = g_WorldMapPlayerAngle;
-        nRotY = g_WorldMapCameraRot->vy;
+        nRotY = g_WorldMapCameraRot.vy;
         pPlayer->work.follow.yaw = nRotY << 12;
         break;
     case 1:
         pPlayer->command = 0;
         pPlayer->state = 0;
-        nRotY = g_WorldMapCameraRot->vy;
+        nRotY = g_WorldMapCameraRot.vy;
         pPlayer->work.follow.targetYaw = nRotY;
         break;
     case 2:
@@ -507,7 +507,7 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
     // States 0 and 1 both end by ramping the view yaw toward the slot's target yaw; the
     // label is the shared tail (retail has one copy of it, reached by a jump from state 1).
     ramp:
-        nRotY = g_WorldMapCameraRot->vy;
+        nRotY = g_WorldMapCameraRot.vy;
         if (nRotY != pPlayer->work.follow.targetYaw) {
             nDelta = pPlayer->work.follow.targetYaw - nRotY;
             nAbs = __builtin_abs(nDelta);
@@ -519,7 +519,7 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
                 }
             }
             pPlayer->work.follow.yaw = (pPlayer->work.follow.yaw + ((nDelta << 12) >> 3)) & 0xFFFFFF;
-            g_WorldMapCameraRot->vy = pPlayer->work.follow.yaw >> 12;
+            g_WorldMapCameraRot.vy = pPlayer->work.follow.yaw >> 12;
         } else {
             pPlayer->work.follow.yaw = nRotY << 12;
         }
@@ -531,7 +531,7 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
         }
         goto ramp;
     case 2:
-        nDelta = g_WorldMapCameraRot->vy;
+        nDelta = g_WorldMapCameraRot.vy;
         nDelta = pPlayer->work.follow.targetYaw - nDelta;
         nAbs = __builtin_abs(nDelta);
         if (nAbs >= 0x801) {
@@ -550,8 +550,8 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
             }
         }
         pPlayer->work.follow.yaw = (pPlayer->work.follow.yaw + ((nDelta << 12) >> 3)) & 0xFFFFFF;
-        g_WorldMapCameraRot->vy = pPlayer->work.follow.yaw >> 12;
-        if ((g_WorldMapCameraRot->vy == pPlayer->work.follow.targetYaw) & (pPlayer->work.follow.isScrolling == 0)) {
+        g_WorldMapCameraRot.vy = pPlayer->work.follow.yaw >> 12;
+        if ((g_WorldMapCameraRot.vy == pPlayer->work.follow.targetYaw) & (pPlayer->work.follow.isScrolling == 0)) {
             pPlayer->state = 3;
             WorldMapStartSlot(7, 0xB);
         }
@@ -571,7 +571,7 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
     case 0xF:
         break;
     case 0x10:
-        nDelta = g_WorldMapCameraRot->vy;
+        nDelta = g_WorldMapCameraRot.vy;
         nDelta = pPlayer->work.follow.targetYaw - nDelta;
         nAbs = __builtin_abs(nDelta);
         if (nAbs >= 0x801) {
@@ -590,8 +590,8 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
             }
         }
         pPlayer->work.follow.yaw = (pPlayer->work.follow.yaw + ((nDelta << 12) >> 5)) & 0xFFFFFF;
-        g_WorldMapCameraRot->vy = pPlayer->work.follow.yaw >> 12;
-        if ((g_WorldMapCameraRot->vy == pPlayer->work.follow.targetYaw) & (pPlayer->work.follow.isScrolling == 0)) {
+        g_WorldMapCameraRot.vy = pPlayer->work.follow.yaw >> 12;
+        if ((g_WorldMapCameraRot.vy == pPlayer->work.follow.targetYaw) & (pPlayer->work.follow.isScrolling == 0)) {
             pPlayer->state = 3;
         }
         break;
@@ -660,7 +660,7 @@ s32 WorldMapModeInitCameraPath(s32 idx) {
     case 5:
         pPlayer->work.cameraPath.level = 3;
         g_WorldMapCameraHeight = 0x460000;
-        g_WorldMapCameraRot->vx = -0x260;
+        g_WorldMapCameraRot.vx = -0x260;
         pPlayer->work.cameraPath.pAngles = g_WorldMapCameraPathAnglesModes1To5;
         pPlayer->work.cameraPath.pHeights = g_WorldMapCameraPathHeightsModes1To5;
         break;
@@ -669,7 +669,7 @@ s32 WorldMapModeInitCameraPath(s32 idx) {
     case 7:
         pPlayer->work.cameraPath.level = 3;
         g_WorldMapCameraHeight = 0x280000;
-        g_WorldMapCameraRot->vx = -0x260;
+        g_WorldMapCameraRot.vx = -0x260;
         pPlayer->work.cameraPath.pAngles = g_WorldMapCameraPathAnglesMode7;
         pPlayer->work.cameraPath.pHeights = g_WorldMapCameraPathHeightsMode7;
         break;
@@ -732,9 +732,9 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
             pPlayer->work.cameraPath.level = nPoint;
             pPlayer->work.cameraPath.targetHeight = g_WorldMapPathPointHeights[nPoint];
             pPlayer->work.cameraPath.targetPitch = pPath[pPlayer->work.cameraPath.level];
-            pPlayer->work.cameraPath.pitch = g_WorldMapCameraRot->vx << 12;
+            pPlayer->work.cameraPath.pitch = g_WorldMapCameraRot.vx << 12;
         }
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         break;
     case 1:
         if (pPlayer->stateTimer >= 5) {
@@ -764,8 +764,8 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
                 g_WorldMapCameraHeight = nHeight - 0x2000;
             }
         }
-        if (pPlayer->work.cameraPath.targetPitch != g_WorldMapCameraRot->vx) {
-            nDelta = (pPlayer->work.cameraPath.targetPitch - g_WorldMapCameraRot->vx) << 12;
+        if (pPlayer->work.cameraPath.targetPitch != g_WorldMapCameraRot.vx) {
+            nDelta = (pPlayer->work.cameraPath.targetPitch - g_WorldMapCameraRot.vx) << 12;
             if (nDelta < 0) {
                 pPlayer->work.cameraPath.pitch += nDelta >> 5;
             } else if (pPlayer->work.cameraPath.level == 0) {
@@ -773,9 +773,9 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
             } else {
                 pPlayer->work.cameraPath.pitch += 0x799;
             }
-            g_WorldMapCameraRot->vx = pPlayer->work.cameraPath.pitch >> 12;
+            g_WorldMapCameraRot.vx = pPlayer->work.cameraPath.pitch >> 12;
         }
-        pRot = g_WorldMapCameraRot;
+        pRot = &g_WorldMapCameraRot;
         if ((pPlayer->work.cameraPath.targetHeight == g_WorldMapCameraHeight) & (pPlayer->work.cameraPath.targetPitch == *pRot)) {
             pPlayer->state = 0;
         }
@@ -787,7 +787,7 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
         g_WorldMapPathFrame.at.vy = g_WorldMapCameraTarget.vy >> 12;
         break;
     case 3:
-        pRot = g_WorldMapCameraRot;
+        pRot = &g_WorldMapCameraRot;
         if (pPlayer->work.cameraPath.targetPitch != *pRot) {
             *pRot += 2;
         }
@@ -818,8 +818,8 @@ s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs) {
     s32 j;
     s32 k;
 
-    u16 v = *(u16 *)&g_WorldMapCameraRot->vy;
-    u16 a = *(u16 *)&g_WorldMapCameraRot->vz;
+    u16 v = *(u16 *)&g_WorldMapCameraRot.vy;
+    u16 a = *(u16 *)&g_WorldMapCameraRot.vz;
 
     nBase = g_WorldMapScrollTarget.vy >> 12;
     *(u16 *)0x1F8000AA = v;
@@ -934,10 +934,7 @@ s32 WorldMapUpdateScreenCenterY(s32 idx) {
     }
     return nRet;
 }
-// The two fade-rectangle quads: prim 0 is the template this init fills in, prim 1
-// its copy.  Retail reaches every field through its own absolute symbol, so the
-// typed spelling below is reloc-only: objdiff reads 97.62% because the %lo addends
-// differ, and check_bin world_map is the proof it links identically.
+// The two fade-rectangle quads: prim 0 is the template this init fills in, prim 1 its copy.
 extern POLY_G4 g_WorldMapFadePrims[];
 extern DR_TPAGE g_WorldMapFadeTpage;
 
@@ -976,17 +973,7 @@ s32 WorldMapModeInitFadeRect(s32 idx) {
     g_WorldMapFadePrims[1].y3 = 0xD8;
     return 1;
 }
-// The frame render context g_WorldMapRenderContext points at (partial view: the head of
-// the ordering table the fade primitives are linked into).
-typedef struct {
-    /* 0x00 */ u8 pad0[0x70];
-    /* 0x70 */ u_long *pOt[2];
-} WorldMapRenderContext; // partial view
 
-extern WorldMapRenderContext *g_WorldMapRenderContext;
-// Address taken as array decay in the fade-rect update (&symbol folds to the %hi/%lo macro
-// form; the decayed array stays in a register).
-extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 
 #define WORLD_MAP_FADE_RECT_TPAGE_X 0x380
 #define WORLD_MAP_FADE_RECT_TPAGE_Y 0x100
@@ -1025,8 +1012,8 @@ s32 WorldMapUpdateScreenFade(s32 idx) {
         setRGB1(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
         setRGB2(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
         setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
-        addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
-        addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
+        addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
+        addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapFadeTpage);
         pPlayer->work.fade.level -= g_WorldMapFadeStep;
         if (pPlayer->work.fade.level < 0) {
             nRet = 3;
@@ -1040,8 +1027,8 @@ s32 WorldMapUpdateScreenFade(s32 idx) {
         setRGB1(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
         setRGB2(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
         setRGB3(&g_WorldMapFadePrims[g_WorldMapPrimPacketIndex], pPlayer->work.fade.level, pPlayer->work.fade.level, pPlayer->work.fade.level);
-        addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
-        addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
+        addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex]);
+        addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapFadeTpage);
         pPlayer->work.fade.level += g_WorldMapFadeStep;
         if (pPlayer->work.fade.level >= WORLD_MAP_FADE_LEVEL_MAX) {
             pPlayer->work.fade.level = WORLD_MAP_FADE_LEVEL_MAX;

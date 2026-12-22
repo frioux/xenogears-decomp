@@ -51,16 +51,16 @@
 // Owned by include/main/game.h (identical value); this unit does not include it.
 #define WORLD_MAP_ANGLE_MASK 0xFFF
 
-// a POLY_FT4's packet length in words past its tag (same define as misc10.c)
+// a POLY_FT4's packet length in words past its tag (same define as misc9.c)
 #define WORLD_MAP_PRIM_TAG_LEN 9
 
 // A POLY_FT4's primitive code byte, and the neutral shade WorldMapSetupPrimTemplates sets
-// all three of the template's colour channels to (same defines as misc10.c and misc7.c)
+// all three of the template's colour channels to (same defines as misc9.c and misc7.c)
 #define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
 #define WORLD_MAP_SHADE_NEUTRAL 0x80
 
 // the VRAM page and clut WorldMapSetupPrimTemplates points its prims at (same defines as
-// misc10.c)
+// misc9.c)
 #define WORLD_MAP_PRIM_TPAGE_X 0x340
 #define WORLD_MAP_PRIM_TPAGE_Y 0x100
 #define WORLD_MAP_PRIM_CLUT_X 0x100
@@ -95,7 +95,7 @@
 // The states every slot handler in this unit hands back as the slot's next state;
 // WorldMapUpdateSlots (misc15.c) stores it and runs the update handler every frame while it
 // is 1. State 3 does nothing further, which is what the no-op handlers return (same defines
-// as misc10.c).
+// as misc9.c).
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
@@ -181,12 +181,6 @@ typedef struct {
     /* 0x594 */ u8 pad594[0xC];
 } WorldMapState; // Size: 0x5A0
 
-// The world map frame render context g_WorldMapRenderContext points at: partial view of the
-// two ordering table heads it fills each frame.
-typedef struct {
-    /* 0x00 */ u8 pad0[0x70];
-    /* 0x70 */ u_long *pOt[2];
-} WorldMapRenderContext; // partial view
 
 extern WorldMapActor *g_WorldMapSlots;
 extern u16 g_WorldMapSlotStateIds;
@@ -203,10 +197,6 @@ extern void SoundPlaySoundEffectOnFreePair(s32);
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
-extern s32 g_WorldMapWorkBuffer1;
-extern s32 g_WorldMapWorkBuffer2;
-extern s32 g_WorldMapTilePrimBuffer;
-extern s32 g_WorldMapTilePrimBufferCopy;
 extern s32 g_WorldMapDecompressedMapData;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
@@ -215,22 +205,14 @@ extern s32 g_WorldMapExitFlag;
 // the same halfword seen as a 2-element array: taking &<scalar global> is folded back
 // into a bare memory operand, while the array's decay stays in a register
 extern s16 g_WorldMapGridWrapFlags;
-extern WorldMapRenderContext *g_WorldMapRenderContext;
-extern void WorldMapBuildViewMatrixFromRotation(void *p);
 extern void WorldMapBuildViewMatrix(void *p);
-extern void WorldMapUpdateGridOrigin(s32 *p);
-extern void WorldMapBuildTileIdGrid(s32 *p);
-extern void WorldMapClipGridCells(s32 *p);
-extern void WorldMapDrawTerrain(u_long *pOt0, u_long *pOt1, s32 *pState);
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1);
-extern s32 g_WorldMapMoveCloudsCallback;
 extern void WorldMapDrawFadeFrames(s32, s32, s32, s32);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32);
 extern void SoundAddSedsEntry(u8 *);
 extern void ArchiveSetIndex(s32, s32);
-extern void WorldMapSetGridPosition(WorldMapPos4 *);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32);
@@ -253,7 +235,6 @@ extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngl
 extern int rand(void);
 extern s32 WorldMapUpdateFallingModel(s32 index);
 extern WorldMapPathPoint g_WorldMapCameraPathPoints[];
-extern void WorldMapExtractRotationFromMatrix(MATRIX *, SVECTOR *);
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundFadeElementVolumeById(s32, s32, s32);
 extern void SoundSetElementVolumeById(s32, s32);
@@ -284,13 +265,13 @@ void WorldMapExitToMap10E(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = *(u16 *)&g_WorldMapCameraRot->vy;
+    v = *(u16 *)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x10E;
     g_NextMapFlags = 0;
     g_WorldMapExitFlag = 1;
@@ -306,9 +287,9 @@ s32 WorldMapInitCameraPathFlight(s32 index) {
     p->work.pathFlight.speed = 0;
     p->work.pathFlight.point = 0;
     p->work.pathFlight.position = 0;
-    g_WorldMapCameraRot->vz = 0;
-    g_WorldMapCameraRot->vy = 0;
-    g_WorldMapCameraRot->vx = 0;
+    g_WorldMapCameraRot.vz = 0;
+    g_WorldMapCameraRot.vy = 0;
+    g_WorldMapCameraRot.vx = 0;
     g_WorldMapRotationMatrixValid = 1;
     SoundPlaySoundEffectOnFreePair((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4);
     p->stateTimer = 24;
@@ -354,7 +335,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
         ((SVECTOR *)&g_WorldMapPathFrame.at)->vy = g_WorldMapCameraTarget.vy >> 12;
     }
     WorldMapBuildViewMatrix(&g_WorldMapPathFrame);
-    WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, g_WorldMapCameraRot);
+    WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, &g_WorldMapCameraRot);
     switch ((s16)p->state) {
     case 0:
         p->work.pathFlight.speed = p->work.pathFlight.speed + 5;
@@ -434,152 +415,9 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
 
 
 
-// ROUND 675 redo lane: un-parked, whole first diff read, re-measured 95.49% / 1060 bytes (retail's exact
-// size) / 265 insns / 76 differing lines - the note below is honest, not a stale-object reading.
-// The 76 lines are 3 real residuals plus ~30 rows of label/jtbl NAMING (retail's .L80078194+0x2c vs our
-// <WorldMapUpdateCameraPathFlight+0x358>, jtbl_8006FB40 vs .rodata), which objdiff cannot fold.
-// NEW measurements this round:
-// - The entry two-read form 'pPoint = &g_WorldMapCameraPathPoints[p->work.pathFlight.position >> 12];' + fence +
-//   'p->work.pathFlight.point = p->work.pathFlight.position >> 12;' (no grid local) is BYTE-IDENTICAL to the stored body: same 1060 bytes,
-//   so cc1 still merges the two field reads into ONE lw across the fence. Two consequences: the
-//   do{}while(0) fence does NOT split a block for cse, and the entry register-family rotation
-//   (retail grid v0 / base a0 / shifted v1 vs ours v1 / v0 / a0) is invariant to the two-read spelling as
-//   well, not just to the single-temp ones the round-654 note lists.
-// - WHAT THE FENCE ACTUALLY IS: a sched2 fence with no effect on cse, which is why every residual below is
-//   a scheduling decision and not statement order.
-// - The TWO remaining non-naming residuals are the SAME construct at the two call sites: the argument setup
-//   (case 0: li a0,8 / ori a1,s1,0xa0 / move a2,zero; tail: move a0,s1 / ori a1,s1,0x10) sits at the arm
-//   head in retail and after the fence in our compile. Fence-free the hoist happens but the store positions
-//   are lost (94.96, round 654); with the fence the store positions are retail's and the hoist is lost
-//   (95.49). Arg locals cannot buy it back: gcc rematerialises the copies at the call (round 654, 95.49
-//   identical). Case 0's other half is a one-for-one swap in that hoisted set (retail hoists the three
-//   copies and leaves li v0,-0x20D late; we hoist li v0,-0x20D and leave move a2,zero late).
-// So the three residuals are one closed wall, not three. Do not re-spell statement order on this body.
 
 
 
-// ROUND 655 (redo lane: un-parked, whole first diff read, re-measured) - still 95.49% / 1060
-//   bytes / 265 insns, 76 differing lines, which is retail's exact size. Four further spellings,
-//   ALL byte-identical to the stored body, so these three residuals are invariant to the C at
-//   this level and every equivalence below is already applied by gcc's CSE/rematerialisation:
-//   - SPLITTING THE SHARED pVec PSEUDO (lever 4): a second local `SVECTOR *pSpriteVec` used only
-//     in case 0 measures the same 95.49 / 76; so does assigning that pointer as case 0's FIRST
-//     statement (retail's account-copies sit at the arm head, so the address pseudo would then be
-//     born earlier in the pre-sched1 stream). Removing the case-0 barrier with that spelling is
-//     94.16 / 78, i.e. the barrier, not the pointer split, is what buys case 0.
-//   - the pointer-form entry address `&g_WorldMapCameraPathPoints[0] + grid` (lever 5,
-//     ARRAY-vs-POINTER) -> identical 95.49 / 76.
-//   - `WorldMapGetTileDistance(pScratch, pScratch + 4)` instead of the two WorldMapPos4 casts ->
-//     identical (gcc re-forms retail's `ori a1,s1,0x10` either way).
-//   What each residual IS, precisely, so a later lane need not re-derive it: (entry) the insn
-//   order is retail's byte for byte (lw / lui+addiu / sra / sll / addu / sw) and only the register
-//   FAMILY is rotated, so it is a global-alloc priority tie and not source order; (case 0) retail
-//   hoists `move a2,zero` to the arm head and leaves `li v0,-0x20D` at its store, this body the
-//   reverse - a one-for-one swap in the hoisted set, not an extra instruction; (tail) the same
-//   swap between the two argument copies (`move a0,s1` / `ori a1,s1,0x10`) and the last store
-//   `sw v1,24(s1)`, which fills retail's jal slot. Both swap residuals are sched1's hoist choice
-//   and are tied to the store positions the body currently gets right: every spelling that
-//   changes the pre-sched1 stream (see the case-0 measurements above) flips both at once.
-// ROUND 654 re-measured the stored body (95.49% / 1060 bytes = retail's exact size) and closed
-//   two more routes, each measured:
-//   - THE TYPED PATH-FRAME ARRAY LEVER THAT CLOSED misc5_b's WorldMapUpdatePathCamera DOES NOT APPLY HERE.
-//     Writing the six tail stores through `extern SVECTOR g_WorldMapPathFrameVectors[]
-//     __asm__("g_WorldMapPathFrame");` (g_WorldMapPathFrameVectors[1].vx/.vy/.vz then
-//     [0].vx/.vy/.vz, same three do-while pairs) measures 92.52% / 1048 bytes / 262 insns, 3
-//     short. Retail's tail is SIX separate scalars, one `lui at,%hi(D_...)` per lh, which is the
-//     opposite of misc5_b's shared base, so the D_ scalars are the correct shape here and the
-//     tail residual stays one thing: where the two call-argument copies sit (see (3)).
-//   - case 0's arg-copy hoist IS reachable: with the do{}while(0) after `p->state = p->state + 1;`
-//     REMOVED, sched2 hoists `li a0,8 / ori a1,s1,0xa0 / move a2,zero` to the arm head exactly as
-//     retail does and keeps `li v0,-0x20D` late, but the state++ pair then sinks below the
-//     g_WorldMapCameraTarget load: 94.96% / 1060 / 262 insns / 75 differing lines. A barrier
-//     between `p->work.pathFlight.speed = 0x80;` and `p->state = p->state + 1;` instead is 93.71 / 84 lines. One
-//     barrier buys the store positions and loses the arg hoist, the other way round is 93.71, so
-//     the two are exclusive from source; the barrier (95.49) is kept.
-//   - entry: the do{}while(0) before `p->work.pathFlight.point = grid;` is the only spelling that keeps retail's
-//     lw/sra/sll/addu/sw order and it costs the register family (retail grid=$v0, base=$a0,
-//     shifted=$v1; this body grid=$v1, base=$v0, shifted=$a0). WITHOUT the barrier, or with
-//     `pPoint = &g_WorldMapCameraPathPoints[grid = p->work.pathFlight.position >> 12];`, the family IS retail's
-//     (`lw v0 / lui v1 / sra v0 / sw v0,84 / sll v0 / addu a0,v0,v1`) but the sw moves above the
-//     sll: 94.83% / 70 differing lines with the case-0 barrier kept, 94.30% / 70 with both
-//     removed. So on this function judge by the differing-line count and the instruction diff,
-//     not by objdiff's fuzzy number.
-// ROUND 636 re-measure (un-parked, whole first diff read): still 95.49% / 1060 bytes, i.e.
-//   the note below is honest, not a stale-object reading. NEW this round, all dead:
-//   - PRESET is settled, do not re-screen: try_flags --sweep over gcc {2.6.0, 2.7.2-cdk,
-//     2.7.2} x -O{1,2,3} x -G{4,8} x -mcpu{3000,r8000} gives 2.7.2 -O2/-O3 = 95.49 (every
-//     G and cpu), 2.6.0 = 89.83, cdk = 84.30, -O1 = 59-61. cdk -G0 (the '$at' lead) destroys
-//     the unit: WorldMapStartActorScript 40.59, WorldMapInitCutsceneTimeline 41.07,
-//     WorldMapUpdateSpriteGroup10Position 64.70 against 100.00 each under the unit flags.
-//   - -fschedule-insns (the hypothesis that sched1, not sched2, is what hoists retail's
-//     argument copies to the block head in case 0 and in the tail): compiled with the flag
-//     appended to this unit's cc_flags, WorldMapUpdateCameraPathFlight measures 95.49 with byte-identical
-//     output, so either 2.7.2 rejects it here or sched1 does not produce retail's order.
-//   - dropping the `grid` local and writing the field twice
-//     ('pPoint = &g_WorldMapCameraPathPoints[p->work.pathFlight.position >> 12];' then
-//     'p->work.pathFlight.point = p->work.pathFlight.position >> 12;', no barrier) DOES give retail's grid in $v0, but sched2
-//     then sinks the sw to straight after the sra (before the sll), so base lands in $v1 and
-//     the sll reuses $v0. That is the coupling in (1) below: the sw position IS what makes
-//     retail's sll need a fresh register, so the two cannot be fixed separately.
-// 95.49%, 1060 bytes = retail's exact size, 265 insns; no twin (twin_for.py). Structure is
-// decoded; three residuals left, all scheduler/allocator ties:
-//   (1) entry - the ORDER is retail's now (lw / lui+addiu / sra / sll / addu / sw) thanks to
-//       the do{}while(0) before the p->work.pathFlight.point store, but the register family is rotated:
-//       retail grid=$v0, base=$a0, shifted=$v1; this body grid=$v1, base=$v0, shifted=$a0.
-//       Writing 'p->work.pathFlight.point = grid;' BEFORE the pPoint assignment gives retail's grid in $v0
-//       but sinks the sw back above the sll (93.50); a barrier before the address
-//       computation is 92.21 / 1064; the cast sum with the offset term first is
-//       byte-identical to this body.
-//   (2) case 0 - the do/while after 'p->state = p->state + 1;' buys retail's store position
-//       (94.16; without it 93.63), but sched2 then keeps the call's arg setup (li a0,8 /
-//       ori a1,s1 / move a2,zero) below the state stores where retail hoists it to the top
-//       of the arm, and li v0,-0x20D one load early. A second barrier after
-//       'p->work.pathFlight.speed = 0x80;' is 94.06 / 1064, one instruction over.
-//   (3) tail - SOLVED as far as the loads: retail pairs each two globals' lh,lh,sll,sll,sw,sw
-//       and the body now does too, because the six stores are grouped in THREE PER-PAIR
-//       do{}while(0) blocks (one block around all six is 90.71; two blocks, leaving pair 3
-//       plain, is the same 95.49 with 88 differing lines instead of 76 - its sw 24 does reach
-//       the jal delay slot but the two arg copies land between the loads and the slls). What
-//       is left in the tail is ONE coupling: retail's two arg copies (addu a0,s1,zero /
-//       ori a1,s1,0x10) are at the HEAD of the if block, and its third pair's sw 24(s1) then
-//       fills the jal delay slot; this body emits sw 24 before the call and the copies after,
-//       with ori a1 in the slot. A barrier region cannot host the copies, and a one-block body
-//       cannot pair the loads, so the two halves are mutually exclusive from source.
-//       Measured dead for that pair: building the two arguments as s32* locals BEFORE the
-//       blocks (pFrom = (s32 *)pScratch; pTo = (s32 *)((u8 *)pScratch + 0x10);) and storing
-//       through them so both are live across the three blocks - identical, 95.49 / 76; the
-//       same via WorldMapPos4 pDst - identical; the arg copies are emitted at the call site
-//       and only sched1 can hoist them, and only within their own block.
-// BODY REQUIREMENTS: the switch must be 'switch ((s16)p->state)' (a u16 switch expression
-//   makes gcc emit lhu + andi 0xffff + sltiu where retail has lh + sltiu) and
-//   D_8009BD42/48/4A must be s16 (retail loads all six tail values with lh). The parked
-//   WorldMapUpdateCutsceneTimeline body below wants those three globals as u16 for its own match - reconcile
-//   when that one is taken.
-// permute.sh (3 min, -j2, from this body): PERMUTER_BETTER base=1265 best=1044, whose only
-//   edit hoists 'volatile int new_var; new_var = D_8009BD4C;' ABOVE the two calls and uses
-//   it at the tail store. Rejected: it reads that global before WorldMapBuildViewMatrix and
-//   WorldMapExtractRotationFromMatrix where retail loads it after them (stale-value code),
-//   and ported it measures 93.25 / 1068 bytes / 267 insns.
-// Dead spellings, measured: the six tail values hoisted into s32 locals (identical code);
-//   the tail as a typed WorldMapPos4 pair (identical); a do/while around the six stores
-//   (90.71); the natural x,y,z store order (91.53); the permuter's two-statement vx form
-//   'pVec->vx = g_WorldMapCameraTarget; pVec->vx = (pVec->vx >> 12) + 0x32;' (95.26 but one
-//   extra sw, 1064 bytes). Preset ruled out: gcc-2.6.0 89.83, gcc-2.7.2-cdk 80.85, -O3 does
-//   not compile.
-// g_WorldMapPathFrame/D_8009BD42/D_8009BD44 are the SVECTOR at 0x8009BD40 and
-//   g_WorldMapPathFrameCopy/4A/4C the one at 0x8009BD48; D_8009BD50/54/58 are the three words of the
-//   vector at 0x8009BD50. WorldMapInterpolateQuadraticVector takes the s32* out as its last
-//   (stack) argument, as misc5's caller does. The jump table is at the START of this unit's
-//   .rodata range and its 8th word is the .align 3 pad before jtbl_8006FB60, so the C switch
-//   has to emit exactly 7 entries for the layout to hold (it does).
-// ROUND 583 probe: both schedulers are ON and load-bearing, so these three residuals are
-//   sched output, not source order. Recompiling the unit's own .i with the unit's cc1/flags
-//   plus one extra flag: as built 94.16 / 1060 bytes; -fno-schedule-insns2 86.07 / 1064;
-//   -fno-schedule-insns 73.40 / 1108; both off 63.15 / 1120. Retail's final order is only
-//   reachable through sched1+sched2, i.e. it is their choice given a near-identical stream.
-// ROUND 583 also measured: 'pPoint = (WorldMapPathPoint *)((u8 *)g_WorldMapCameraPathPoints
-//   + (grid << 3))' is BYTE-IDENTICAL to '&g_WorldMapCameraPathPoints[grid]' (the base
-//   pseudo, not the index term, picks up the addu's register either way).
 
 
 s32 WorldMapInitActorAtScrollPosition(s32 index) {
@@ -682,7 +520,7 @@ s32 WorldMapEnterNop(void) {
 }
 
 s32 WorldMapUpdateFrameWithoutGridSprites(void) {
-    s32 *pState;
+    VECTOR *pState;
 
     if (g_WorldMapRotationMatrixValid == 0) {
         WorldMapBuildViewMatrixFromRotation(&g_WorldMapPathFrame);
@@ -700,7 +538,7 @@ s32 WorldMapUpdateFrameWithoutGridSprites(void) {
     }
     pState = &g_WorldMapCameraTarget;
     WorldMapClipGridCells(pState);
-    WorldMapDrawTerrain(g_WorldMapRenderContext->pOt[0], g_WorldMapRenderContext->pOt[1], pState);
+    WorldMapDrawTerrain(g_WorldMapRenderContext->pOt, g_WorldMapRenderContext->pTilePrims, pState);
     g_WorldMapWaveAngle = g_WorldMapWaveAngle + WORLD_MAP_GRID_ANGLE_STEP;
     WorldMapDrawSky();
     WorldMapDrawBackdrop();
@@ -728,7 +566,7 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
-    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     WorldMapLoadSedsBank();
@@ -779,13 +617,13 @@ void WorldMapExitToMap110(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = *(u16 *)&g_WorldMapCameraRot->vy;
+    v = *(u16 *)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x110;
     g_NextMapFlags = 0;
     g_WorldMapExitFlag = 1;
@@ -804,9 +642,9 @@ s32 WorldMapInitCutsceneTimeline(s32 index) {
     p->work.cutscene.unused58 = 0;
     p->work.cutscene.unused54 = 0;
     p->work.cutscene.unused50 = 0;
-    g_WorldMapCameraRot->vx = -0xC0;
-    g_WorldMapCameraRot->vy = 0x680;
-    g_WorldMapCameraRot->vz = 0;
+    g_WorldMapCameraRot.vx = -0xC0;
+    g_WorldMapCameraRot.vy = 0x680;
+    g_WorldMapCameraRot.vz = 0;
     p->stateTimer = 64;
     p->work.model.scaleStep = 0;
     return WORLD_MAP_SLOT_STATE_UPDATE;
@@ -860,7 +698,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         break;
     case 4: {
         p->stateTimer = p->stateTimer - 1;
-        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         ((SVECTOR *)(pScratch + 0xA0))->vx = rand() % 12 - 6;
         ((SVECTOR *)(pScratch + 0xA0))->vy = rand() % 12 - 6;
         g_WorldMapPathFrame.eye.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
@@ -879,7 +717,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
     }
     case 5: {
         p->stateTimer = p->stateTimer - 1;
-        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         ((SVECTOR *)(pScratch + 0xA0))->vx = rand() % 4 - 2;
         ((SVECTOR *)(pScratch + 0xA0))->vy = rand() % 4 - 2;
         g_WorldMapPathFrame.eye.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
@@ -933,9 +771,9 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
             break;
         }
         g_WorldMapCameraHeight = 0x960000;
-        g_WorldMapCameraRot->vx = -0x30;
-        g_WorldMapCameraRot->vy = 0x40;
-        g_WorldMapCameraRot->vz = 0;
+        g_WorldMapCameraRot.vx = -0x30;
+        g_WorldMapCameraRot.vy = 0x40;
+        g_WorldMapCameraRot.vz = 0;
         p->stateTimer = 0x10;
         p->state = p->state + 1;
         break;
@@ -952,7 +790,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         break;
     }
     if (p->state != 4 && p->state != 5) {
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     }
     return 1;
 }
@@ -965,63 +803,6 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
 
 
 
-/* 85.84%, 1592 bytes; retail is 1588. Full decode, and the CALLEE-SAVED SET, the
-   FRAME (0x28) and every register number are retail's exactly: $s0 = &g_WorldMapPathFrame,
-   $s1 = 0x2AAAAAAB, $s2 = p, $s3 = 0x1F800000. What is left is the schedule of the four
-   volatile halfword read-modify-writes in cases 4 and 5, plus one load-delay nop.
-   - switch ((s16)p->state): 19 entries (0-7, 16, 17, 18; 8-15 default). The table's
-     trailing 0 word at 0xBC is the .align 3 pad before the next table, so the C switch
-     reproduces the whole misc4 rodata range.
-   - THE ADDRESS THAT MUST LIVE IN $s0 ACROSS THE rmw CALLS: retail materialises
-     `lui $s0,%hi(g_WorldMapPathFrame)` / `addiu $s0,$s0,%lo` INSIDE each of case 4 and
-     case 5 and reuses it (`addu a0,s0,zero` for the WorldMapBuildPathFrame argument, `lhu 0(s0)` /
-     `sh 0(s0)` after the two rand()s), while the tail's third call uses a plain `la a0`.
-     Three things are needed together, and all three were measured:
-       1. the pointer must be assigned INSIDE the arm (an entry-block assignment gives one
-          materialisation for the whole function: 1580 bytes, -8);
-       2. it must be a BLOCK-SCOPED local declared in the arm (`case 4: { u16 *pFrame = ...`),
-          because a function-scope local assigned in the arm keeps its allocno priority and
-          steals $s2/$s1/$s0: the whole register family rotates and 83.84%/1600;
-       3. its base must be an ARRAY-typed alias: `extern u16 g_WorldMapPathFrameHalf[]
-          __asm__("g_WorldMapPathFrame");` then `u16 *pFrame = (u16 *)&g_WorldMapPathFrame;`.
-          `&<scalar global>` is folded back into a bare memory operand (or a `la` for the
-          argument) by cse - measured 83.30%/1596, and the same fold kills `(u16 *)(mem_addr)&sym`,
-          a `s16 *` local, volatile on the pointer and on the pointee, and a do/while.
-          This is levers.md's a-pointer-local-to-a-scalar-global-always-folds / the round-474
-          array-decay alias; tools/scripts/cc1_probe.sh reproduces it in 10 s.
-   - the shake halfwords at 0x1F8000A0/0xA2 are read twice in one block, so they are
-     `*(volatile u16 *)(pScratch + 0xA0)`; pScratch must be a `u8 *` local (absolute casts
-     give lui $at per access, a base+0xA0 pointer local loses retail's 0xA0($s3)).
-   - D_8009BD42/48/4A can stay `s16` (the u16 the old note asked for is not needed: `+=` of a
-     u16 load into an s16 global emits retail's lhu/sll-free sh pair).
-   THE RESIDUAL (cases 4 and 5, ~8 insns each): retail groups the four loads, then the two
-     `addu`s, then the two stores (`lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu g_WorldMapPathFrameCopy;
-     lhu a2,0xA0(s3); addu v1,v1,a1; addu a0,a0,a2; sh v1,0(s0); sh a0,g_WorldMapPathFrameCopy`) and
-     issues the arm's SECOND `rand()` before that group, in that jal's delay slot, so its
-     `% 12` multiply chain interleaves with the loads. Measured here:
-       - both `rand()` stores first (`*(volatile ...0xA0) = rand()%12-6;` then `...0xA2`):
-         84.05%/1592, the second jal lands in retail's place but the loads are NOT hoisted
-         (a `nop` after each single load);
-       - retail's source order with the second value held in an `s32 jitter` local and stored
-         after the pathFrame/g_WorldMapPathFrameCopy updates (THE BODY BELOW): 85.84%/1592, the loads still
-         not hoisted and the jx store is not moved into the jal's delay slot (+1 insn);
-       - the plain order (jx store, jx updates, then `rand()`): 85.71%/1592.
-     So the remaining difference is sched2's choice of load grouping, not a source shape:
-     below the 99% permuter gate, park it.
-   NAMED CAUSE OF THE MISSING HOIST (round 531): in BOTH arms retail's FIRST global load
-     (g_WorldMapPathFrameCopy in case 4, D_8009BD42 in case 5) is issued BEFORE the pathFrame store -
-     `lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu g_WorldMapPathFrameCopy; lhu a2,0xA0(s3)`, i.e. that global
-     load is what fills the second volatile load's delay slot - while every LATER global load
-     sits at its own statement. `sh 0(s0)` is a store through a pointer that may alias the
-     globals, so cc1 cannot hoist a global load above it: by levers.md's
-     l-a-field-read-early-in-retail-that-ours-does-late-is-a-source-local the read was a
-     statement of its own. Measured this round: `acc42 = D_8009BD42;` placed just before the
-     pathFrame update in case 5 is BYTE-IDENTICAL to the plain body (85.84%/1592, same 223
-     differing lines) - cc1 forwards the single use into the `+=` and the load goes back to
-     its statement, so the local has to be live across something for the order to hold.
-     Re-measured round 531 from scratch (un-park, whole first diff read): 85.84% /
-     1592 bytes / 398 insns against retail's 1588 / 397, the note's number reproduces exactly.
-   Register numbering is fully determined by the three points above; do not re-hunt it. */
 
 
 s32 WorldMapInitActorRotationMatrix(s32 index) {
@@ -1404,28 +1185,6 @@ s32 WorldMapUpdateSpriteGroup10Position(s32 index) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
-/* 92.11%: a `s16 *dst = (s16 *)((u8 *)PSX_SCRATCH + 0xA0)` local (rather than
-   three separate `*(s16 *)(PSX_SCRATCH + 0xA0/0xA2/0xA4)` casts, which scored
-   67.74%) puts the lui/ori for $a1 where the original has them, and the stores
-   reach the right addresses. Only difference left: gcc hoists the 2nd load
-   before the 1st store (and puts the 1st value in $a0), so the three
-   load/store pairs are not adjacent as in the original.
-s32 WorldMapUpdateSpriteGroup10Position(s32 index) {
-    WorldMapActor *p;
-    WorldMapState *s;
-    s16 *dst;
-
-    p = g_WorldMapSlots + index;
-    s = g_WorldMapGroups;
-    p->command = 0;
-    dst = (s16 *)((u8 *)PSX_SCRATCH + 0xA0);
-    dst[0] = s->x;
-    dst[1] = s->y;
-    dst[2] = s->z;
-    WorldMapInitSpriteGroupSprites(0xA, (s32)dst, 0);
-    return 3;
-}
-*/
 void WorldMapInitializeModeWithScaledGroups(void) {
     RECT rect;
 
@@ -1447,7 +1206,7 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
-    g_WorldMapMoveCloudsCallback = (s32)WorldMapMoveClouds;
+    g_WorldMapMoveCloudsCallback = WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
     ArchiveCdDataSync(0);
     WorldMapLoadSedsBank();
@@ -1498,13 +1257,13 @@ void WorldMapExitToMap11A(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = *(u16 *)&g_WorldMapCameraRot->vy;
+    v = *(u16 *)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x11A;
     g_NextMapFlags = 0;
     g_WorldMapExitFlag = 1;

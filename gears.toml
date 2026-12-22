@@ -130,31 +130,17 @@ build_variables = {
 }
 paths = [ "lib_gear/main/main." ]
 
-# world_map's original object is addiu-dominant (2483 `addiu $r,$zero,imm` vs 23
-# `ori`), so ASPSX >= 2.50 left `li` to the assembler: maspsx must not expand it.
-#
-# EVERY unit is listed by name, never as a `world_map/` directory key: gears
-# resolves presets by iterating a HashMap of path keys and taking the first key
-# that the unit path contains, so a directory key plus a per-file key makes the
-# choice depend on HashMap order, i.e. random per `gears` run. That is how
-# world_map/main/misc13 silently lost `--expand-div` and broke the overlay.
+# The whole world_map overlay is one configuration: Default's gcc 2.7.2 with no small data, `li`
+# left to the assembler (`addiu`, not `ori`) and the ASPSX division trap (`break 7`, `break 6`).
+# Every function matches under it. The overlay's own 4-byte globals are never reached through
+# $gp, so it cannot have been built at -G8.
 [[build_preset]]
 name = "XenoWorldMap"
 build_variables = {
-    maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
+    gp_flag = "-G0",
+    maspsx_flags = "--dont-expand-li --expand-div --use-comm-section --run-assembler"
 }
-paths = [
-    "world_map/main/misc1.",
-    "world_map/main/misc3.",
-    "world_map/main/misc4.",
-    "world_map/main/misc9.",
-    "world_map/main/misc11.",
-    "world_map/main/misc11_b.",
-    "world_map/main/misc11_c.",
-    "world_map/main/misc12.",
-    "world_map/main/misc12_b.",
-    "world_map/main/misc15."
-]
+paths = [ "world_map/" ]
 
 # battling/main/misc12 is a -G0 unit, proven the way section 5 asks for:
 # func_80088940 is 100.0% under -G0 and 44.86% under Default -G8, and all six
@@ -181,28 +167,6 @@ build_variables = {
 }
 paths = [
     "battling/main/misc15."
-]
-
-# world_map is addiu-dominant AND expands div: both flags, not either.
-[[build_preset]]
-name = "XenoWorldMapDiv"
-build_variables = {
-    maspsx_flags = "--dont-expand-li --expand-div --use-comm-section --run-assembler"
-}
-paths = [
-    "world_map/main/misc2.",
-    "world_map/main/misc5.",
-    "world_map/main/misc5_b.",
-    "world_map/main/misc6.",
-    "world_map/main/misc6_b.",
-    "world_map/main/misc7.",
-    "world_map/main/misc8.",
-    "world_map/main/misc8_b.",
-    "world_map/main/misc8_c.",
-    "world_map/main/misc10.",
-    "world_map/main/misc13.",
-    "world_map/main/misc14.",
-    "world_map/main/misc16."
 ]
 
 # The battle overlay is three compiler configurations, each one contiguous address range.

@@ -8,6 +8,8 @@
 #include "psyq/inline_c.h"
 #include "world_map/world_map.h"
 
+extern WorldMapSlot *g_WorldMapSlots;
+
 // the map display buffer the menu mode moves to and from the offscreen VRAM position
 // (same defines as misc4.c)
 #define WORLD_MAP_SCREEN_WIDTH 320
@@ -84,17 +86,6 @@ typedef struct {
     /* 0x0 */ u32 data[0xA0];
 } WorldMapTrailBlock; // Size: 0x280
 
-typedef struct {
-    /* 0x00 */ u8 pad0[0x24];
-    /* 0x24 */ u16 hidden;
-    /* 0x26 */ u16 pad26;
-    /* 0x28 */ s32 x;
-    /* 0x2C */ s32 y;
-    /* 0x30 */ s32 z;
-    /* 0x34 */ u8 pad34[0x24];
-    /* 0x58 */ s32 trailDelay;
-    /* 0x5C */ u8 pad5C[0x24];
-} WorldMapActor; // Size: 0x80
 
 typedef struct {
     /* 0x0 */ s16 vx;
@@ -110,18 +101,11 @@ extern void ArchiveCdDataSync(s32 arg0);
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void* g_MenuResourcesFile;
 extern void* g_WorldMapDecompressBuffer;
-extern u8* g_WorldMapRenderContext;
 extern u_long* g_WorldMapSavedVramTexture;
 extern u_long* g_WorldMapSavedVramStrip;
 extern s32 g_WorldMapSavedModeFlag;
 extern u_char g_FieldPlayerWalkmeshMaterial;
 
-// 12.4 fixed point world map position (same type as misc13.c)
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-} WorldMapPos; // Size: 0xC
 
 extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
@@ -142,9 +126,6 @@ extern u8* g_WorldMapTileGroupData[];
 extern u8 g_GameSkinRecords[];
 extern u8 g_GameSelectedSkinIndex;
 
-extern WorldMapActor* g_WorldMapSlots;
-extern u8* g_WorldMapShadowPrims;
-extern u8* g_WorldMapShadowPrimsCopy;
 extern Vector16* g_WorldMapShadows;
 extern s32 g_WorldMapDecompressedMapData;
 extern s32 g_WorldMapModelData;
@@ -170,8 +151,8 @@ extern u8 g_WorldMapFrameAnimSprites[];
 extern u8 g_SoundBankLoadBuffer[];
 
 void WorldMapFreeShadowBuffers(void) {
-    HeapFree(g_WorldMapShadowPrimsCopy);
-    HeapFree(g_WorldMapShadowPrims);
+    HeapFree(g_WorldMapShadowPrims[1]);
+    HeapFree(g_WorldMapShadowPrims[0]);
     HeapFree(g_WorldMapShadows);
 }
 
@@ -207,11 +188,7 @@ typedef struct {
 } WorldMapShadowScratch; // Size: 0x170
 
 // Draws a quad lying on the ground at every slot position added this frame, then
-// empties the list. The object differs from splat's only in the %lo(D_1F800xxx) names it
-// gave the scratchpad addiu immediates; the linked bytes are identical.
-// The load-bearing shapes: the empty case 0 (the switch's compare tree), pScratch set
-// inside the if (prologue order), and the composite matrix loaded as two macros (a third
-// use keeps 0x1F800110 in a register).
+// empties the list.
 void WorldMapDrawShadows(void) {
     long flag;
     WorldMapShadowScratch* pScratch;
@@ -239,7 +216,7 @@ void WorldMapDrawShadows(void) {
         pScratch->unitZ.vx = 0;
         pScratch->unitZ.vy = 0;
         pScratch->unitZ.vz = 0x1000;
-        pPrim = ((POLY_FT4**)&g_WorldMapShadowPrims)[g_WorldMapPrimPacketIndex];
+        pPrim = g_WorldMapShadowPrims[g_WorldMapPrimPacketIndex];
         camX = g_WorldMapCameraTarget.vx;
         camZ = g_WorldMapCameraTarget.vz;
         for (i--; i != -1; i--, pPos++) {
@@ -319,7 +296,7 @@ void WorldMapDrawShadows(void) {
                     depth = pScratch->scale.vx;
                 }
                 if (depth < 0x1000) {
-                    addPrim(&(*(u_long**)(g_WorldMapRenderContext + 0x70))[depth >> 4], pPrim);
+                    addPrim(&g_WorldMapRenderContext->pOt[depth >> 4], pPrim);
                     pPrim++;
                 }
             }
@@ -505,8 +482,8 @@ void WorldMapSaveState(void) {
     pSave->randomTimers = *(SlotBlock*)g_WorldMapEncounterTimers;
     pSave->trail = *(WorldMapTrailBlock*)g_WorldMapTrail;
     pSave->trailCursor = g_WorldMapTrailCursor;
-    *(s32*)&pSave->cameraRot.vx = *(s32*)&g_WorldMapCameraRot->vx;
-    *(s32*)&pSave->cameraRot.vz = *(s32*)&g_WorldMapCameraRot->vz;
+    *(s32*)&pSave->cameraRot.vx = *(s32*)&g_WorldMapCameraRot.vx;
+    *(s32*)&pSave->cameraRot.vz = *(s32*)&g_WorldMapCameraRot.vz;
     pSave->cameraHeight = g_WorldMapCameraHeight;
     pSave->fadeLevel = g_WorldMapScreenCenterY;
     *(s32*)&pSave->gridOrigin.vx = *(s32*)&g_WorldMapGridOrigin.vx;
@@ -533,7 +510,7 @@ void WorldMapLoadState(void) {
     g_WorldMapEncounterTimerCount = pSave->randomTimerCount;
     g_WorldMapEncounterTimerCountdown = pSave->randomTimerCountdown;
     *(WorldMapTrailBlock*)g_WorldMapTrail = pSave->trail;
-    g_WorldMapCameraRot[0] = pSave->cameraRot;
+    g_WorldMapCameraRot = pSave->cameraRot;
     g_WorldMapScroll = pSave->scroll;
     g_WorldMapGridOrigin = pSave->gridOrigin;
     g_WorldMapCameraTarget = pSave->cameraTarget;
@@ -543,8 +520,6 @@ void WorldMapLoadState(void) {
 }
 
 extern s16 g_NextMapRotationY;
-extern void* g_WorldMapTilePrimBuffer;
-extern void* g_WorldMapTilePrimBufferCopy;
 extern void WorldMapQueueTwoFileLoads(void);
 extern int ArchiveDataSync(void);
 extern void LZSSDecompress(void* pSrc, void* pDst);
@@ -561,7 +536,7 @@ void WorldMapEnterMenuMode(void) {
     pFlags = &g_GameState.worldMapMenuActive;
     pOut = (s16*)(pFlags + 3);
     *pFlags = 1;
-    g_NextMapRotationY = (g_WorldMapCameraRot->vy + 0x2000) & 0x3FFF;
+    g_NextMapRotationY = (g_WorldMapCameraRot.vy + 0x2000) & 0x3FFF;
     for (; i < MAX_PARTY_MEMBERS; i++, pOut++) {
         *pOut = g_GameState.gearRide[i];
     }
@@ -573,8 +548,8 @@ void WorldMapEnterMenuMode(void) {
     WorldMapFreeSpritePrimBuffers();
     WorldMapFreeCloudPrimBuffers();
     WorldMapFreePrimTemplateBuffers();
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     // probe the heap base to size the decompression buffer
     pTemp = HeapAlloc(4, 1);
     HeapFree(pTemp);
@@ -646,7 +621,7 @@ void WorldMapExitMenuMode(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, 0, 0);
     MoveImage(&rect, 0, 0xD8);
-    ClearOTagR(*(u_long**)(g_WorldMapRenderContext + 0x70), WORLD_MAP_OT_TAG_COUNT);
+    ClearOTagR(g_WorldMapRenderContext->pOt, WORLD_MAP_OT_TAG_COUNT);
     ArchiveCdDataSync(0);
     WorldMapLoadTextureClut();
     rect.x = 0x180;
@@ -677,7 +652,7 @@ void WorldMapExitMenuMode(void) {
 }
 
 void WorldMapSyncGearRideActors(void) {
-    WorldMapActor* pActors;
+    WorldMapSlot* pActors;
     u8 ride;
     s32 count;
     s32 i;
@@ -690,14 +665,14 @@ void WorldMapSyncGearRideActors(void) {
                 pActors[i + 1].x = pActors[i + 4].x;
                 pActors[i + 1].y = pActors[i + 4].y;
                 pActors[i + 1].z = pActors[i + 4].z;
-                pActors[i + 1].trailDelay = pActors[i + 4].trailDelay;
+                pActors[i + 1].work.party.trailDelay = pActors[i + 4].work.party.trailDelay;
             } else {
                 ((s16*)((u8*)g_GameState.pad1838 + 0x122))[i * 3] = 0x400;
                 pActors[i + 4].x = pActors[i + 1].x;
                 pActors[i + 4].y = pActors[i + 1].y;
                 pActors[i + 4].z = pActors[i + 1].z;
                 pActors[i + 4].hidden = 0;
-                pActors[i + 4].trailDelay = pActors[i + 1].trailDelay;
+                pActors[i + 4].work.party.trailDelay = pActors[i + 1].work.party.trailDelay;
             }
         }
     }
@@ -713,9 +688,7 @@ void WorldMapSyncGearRideActors(void) {
 }
 
 // Weighted random pick from the 16 tile counts in the group's zone row: pick a value in
-// 1..sum, then decrement the next non-zero tile once per unit. The base/row split into two
-// statements is load-bearing (one expression lets gcc fold 0x200 and zone-1 into +0x1F0 and
-// lose the walk's addiu; separate variables also give retail's addu operand order).
+// 1..sum, then decrement the next non-zero tile once per unit.
 s32 WorldMapRollEncounter(s32 pPosition, s32 progress) {
     u8 buf[0x10];
     s32 zone;
@@ -828,7 +801,7 @@ void WorldMapDrawLandmarkGear(void) {
             D_801E8644 = (s16*)&g_WorldMapColorMatrix;
             SetBackColor(0x40, 0x40, 0x40);
             LibGearRenderFrame(&g_WorldMapViewMatrix, (s32)&g_WorldMapLightMatrix,
-                               *(s32**)(g_WorldMapRenderContext + 0x70), g_WorldMapPrimPacketIndex, 1);
+                               g_WorldMapRenderContext->pOt, g_WorldMapPrimPacketIndex, 1);
         }
     }
 }
@@ -841,16 +814,8 @@ void WorldMapFlushDrawAndCache(void) {
     FlushCache();
     ExitCriticalSection();
 }
-// One of the two swap buffers at g_WorldMapGfxEnvs: the draw and disp env a frame is
-// staged through, and the two ordering table heads it fills.
-typedef struct {
-    /* 0x00 */ DRAWENV drawEnv; // Size: 0x5C
-    /* 0x5C */ DISPENV dispEnv; // Size: 0x14
-    /* 0x70 */ u_long* pOt[2];
-} WorldMapGfxEnv; // Size: 0x78
 
 extern int g_SpuChannelMask;
-extern WorldMapGfxEnv g_WorldMapGfxEnvs[2];
 extern u_short g_C1ButtonState;
 extern u_short g_C1ButtonStatePressedOnce;
 extern u_short g_C1ButtonStateReleased;

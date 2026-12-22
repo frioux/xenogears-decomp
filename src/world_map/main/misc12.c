@@ -5,7 +5,7 @@
 #include "system/controller.h"
 #include "world_map/world_map.h"
 
-// an angle is a 4096-step turn counter. Owned by misc8_b.c (identical value); this unit does
+// an angle is a 4096-step turn counter. Owned by misc9.c (identical value); this unit does
 // not include it. WorldMapFindStepDirection walks the whole turn in these steps looking for a
 // facing the slot can step in.
 #define WORLD_MAP_ANGLE_FULL_TURN 0x1000
@@ -214,7 +214,7 @@ s32 WorldMapInitVehicle(s32 idx) {
     g_WorldMapGroups->entry[0].hidden = pPlayer->hidden;
     pScratchPos[0x50] = -(pPlayer->work.vehicle.pitch >> 12);
     pScratchPos[0x51] = pPlayer->angle;
-    pScratchPos[0x52] = g_WorldMapCameraRot->vz;
+    pScratchPos[0x52] = g_WorldMapCameraRot.vz;
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[0].matrix);
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[1].matrix);
     WorldMapSetGameStatePosition(&pPlayer->x);
@@ -241,11 +241,6 @@ s32 WorldMapInitVehicle(s32 idx) {
 
 
 
-// objdiff reads 99.80% here and always will: the two differences are both spellings of
-// retail's bytes, not different bytes (check_bin OK). One is the switch's table operand
-// (`jtbl_80070A30` against `.rodata`), the other is `addiu $s0,$s2,%lo(D_1F8000A0)`, which
-// this body writes as the folded literal 0xA0 off the same base register. Reaching the
-// reloc by naming the symbol costs the shared base (388 bytes, 93.12).
 s32 WorldMapModeInitVehicle(s32 idx) {
     WorldMapPlayer *pPlayer;
     u16 *pScratchPos;
@@ -283,7 +278,7 @@ s32 WorldMapModeInitVehicle(s32 idx) {
     }
     pScratchPos[0x50] = -(pPlayer->work.vehicle.pitch >> 12);
     pScratchPos[0x51] = pPlayer->angle;
-    pScratchPos[0x52] = g_WorldMapCameraRot->vz;
+    pScratchPos[0x52] = g_WorldMapCameraRot.vz;
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[0].matrix);
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[1].matrix);
     return nRet;
@@ -321,7 +316,6 @@ extern s16 WorldMapGetTileKindValue(s16, s16);
 extern s32 WorldMapFindStepDirection(s32 *, s32 *, s32);
 extern void WorldMapFindZoneAtPosition(void *, s32, s32, u8 *, u8 *);
 extern s32 WorldMapSelectAreaAtPosition(void *, s32);
-extern void WorldMapQueueZoneEntry(s32, s32 *, s32, s32);
 extern s32 WorldMapMoveActorTowardTarget(WorldMapPlayer *pPlayer);
 extern void WorldMapBuildDirectionFromPositions(s32 *, s32 *, u32 *, s16 *);
 extern void WorldMapPlayBgmFromBuffer(s32, s32);
@@ -354,7 +348,7 @@ typedef struct {
 } WorldMapModeScratch;
 
 
-#define WORLD_MAP_CAMERA_ROLL (*(s16 *)&g_WorldMapCameraRot->vz)
+#define WORLD_MAP_CAMERA_ROLL (*(s16 *)&g_WorldMapCameraRot.vz)
 
 // The mode-7 party slot's per-state update: 0-4 walk and drive, 8-0x14 board and leave,
 // 0x20-0x39 the scripted entries and exits.
@@ -541,7 +535,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 pPlayer->work.vehicle.targetY = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z);
                 pScratch->rot.vx = -(pPlayer->work.vehicle.pitch >> 12);
                 pScratch->rot.vy = pPlayer->angle;
-                pScratch->rot.vz = g_WorldMapCameraRot->vz;
+                pScratch->rot.vz = g_WorldMapCameraRot.vz;
                 pScratch->sprite.vx = pPlayer->x >> 12;
                 pScratch->sprite.vy = pPlayer->y >> 12;
                 pScratch->sprite.vz = pPlayer->z >> 12;
@@ -947,7 +941,7 @@ turn:
         if (--pPlayer->stateTimer < 0) {
             g_NextMapId = 0x50;
             g_NextMapFlags = 1;
-            g_NextMapRotationY = g_WorldMapCameraRot->vy;
+            g_NextMapRotationY = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_WorldMapExitFlag = 1;
@@ -1015,7 +1009,7 @@ walk:
         if (--pPlayer->stateTimer < 0) {
             g_NextMapId = 0x120;
             g_NextMapFlags = 6;
-            g_NextMapRotationY = g_WorldMapCameraRot->vy;
+            g_NextMapRotationY = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_WorldMapExitFlag = 1;
@@ -1108,7 +1102,7 @@ rise:
     case 0x39:
         if (--pPlayer->stateTimer < 0) {
             g_NextMapId = 0x1F0;
-            g_NextMapRotationY = g_WorldMapCameraRot->vy;
+            g_NextMapRotationY = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_NextMapFlags = 0;
