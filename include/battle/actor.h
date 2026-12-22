@@ -135,6 +135,13 @@ typedef struct {
     /* 0x12 */ s16 endFrame; // frame the interpolation runs to
 } BattleBlock; // Size: 0x14
 
+// The blocks BattleAllocJointObject hands out.
+typedef struct {
+    /* 0x0 */ BattleBlock* pBlocks;
+    /* 0x4 */ u16 freeIndex; // lowest index that may be free: the search starts here
+    /* 0x6 */ u16 capacity;
+} BattleBlockPool; // Size: 0x8
+
 // One part of an actor's model: its own transform plus the command queue, and
 // the element type of a battle actor's sprite array (stride 0x7C). Element 0 is
 // the root, which owns the skeleton and the per-part queue heads; the rest link
@@ -149,7 +156,7 @@ typedef struct {
     /* 0x0A */ u16 count; // number of elements in the array, this one included
     /* 0x0C */ MATRIX localTransform;
     /* 0x2C */ MATRIX globalTransform;
-    /* 0x4C */ SVECTOR scale;
+    /* 0x4C */ SVECTOR scale; // pad is a draw mode: 1 and 2 turn the part to the camera, and the stage model has more
     /* 0x54 */ s16 rot[3];
     /* 0x5A */ u16 pad5A;
     /* 0x5C */ s32 pos[3];
@@ -258,7 +265,7 @@ typedef struct {
 // side's Model (include/libgear/main.h) is the same layout and names the
 // height/attach/position fields below the same way.
 typedef struct {
-    /* 0x000 */ void* pMesh; // the actor's mesh; BattleFreeModelMesh frees it
+    /* 0x000 */ ModelMesh* pMesh; // the actor's mesh; BattleFreeModelMesh frees it
     /* 0x004 */ BattleSprite* pSprites;
     /* 0x008 */ s32 pScriptTable; // address of the s32 table of scripts a queued command id indexes
     /* 0x00C */ s32 pBuffer; // the block BattleFreeActorBuffer HeapFree()s; its +4 holds a pointer into the action-value table
@@ -340,7 +347,7 @@ typedef struct {
     /* 0x10E */ u8 numTextures; // 0x30-byte upload records at pTextures
     /* 0x10F */ u8 unk10F;
     /* 0x110 */ BattleTrail* pTrails; // numTrails of them
-    /* 0x114 */ mem_addr pCloths; // numCloths entries, freed one by one with BattleFreeCloth
+    /* 0x114 */ LibGearCloth* pCloths; // numCloths entries, freed one by one with BattleFreeCloth
     /* 0x118 */ LibGearTextureAnimation* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
 } BattleActor; // Size: 0x11C
 

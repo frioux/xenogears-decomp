@@ -22,8 +22,8 @@ extern u16 g_BattleCurrentActorSlot;
 extern BattleActor *g_BattleActors[];
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleFreeJointObjectPool(u8 *);
-extern void BattleStartOrQueueAnimation(void *, void *, void *, void *);
+extern void BattleFreeJointObjectPool(BattleBlockPool *);
+extern void BattleStartOrQueueAnimation(BattleActor *, BattleActor *, BattleBlockPool *, void *);
 extern void BattleFreeTextureAnimation(void *);
 extern void BattleRestoreUntintedColors(void);
 extern void BattleInitializeTextureAnimation(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
@@ -86,123 +86,19 @@ typedef struct {
     /* 0x2E4 */ BattleColorBlock gradColors[2];
 } BattlePartColorView; // Size: 0x32C
 
-// One 0x10-byte record of BattleCloth::pSpheres: a sphere the cloth is kept
-// out of.
-typedef struct {
-    /* 0x0 */ u16 sourceX; // the sphere centre in its joint's space; x/y/z below are it transformed
-    /* 0x2 */ u16 sourceY;
-    /* 0x4 */ u16 sourceZ;
-    /* 0x6 */ u16 jointIndex;
-    /* 0x8 */ s16 x;
-    /* 0xA */ s16 y;
-    /* 0xC */ s16 z;
-    /* 0xE */ s16 radius; // 4096 = its own size
-} BattleClothSphere; // Size: 0x10
-
-// One point of a cloth (stride 0x18), hanging from the one before it in its column.
-typedef struct {
-    /* 0x0  */ s16 linkLength; // distance to the next point of the column; 0 ends the column
-    /* 0x2  */ s16 gravity; // added to the direction's y before it is normalised
-    /* 0x4  */ s16 x;
-    /* 0x6  */ s16 y;
-    /* 0x8  */ s16 z;
-    /* 0xA  */ s16 numNormals;
-    /* 0xC  */ s32 nx;
-    /* 0x10 */ s32 ny;
-    /* 0x14 */ s32 nz;
-} BattleClothPoint; // Size: 0x18
-
-// One textured triangle of a cloth: its three points, then one Gouraud triangle per display buffer.
-typedef struct {
-    /* 0x0 */ s16 pointIndex0;
-    /* 0x2 */ s16 pointIndex1;
-    /* 0x4 */ s16 pointIndex2;
-    /* 0x6 */ s16 pad6;
-    /* 0x8 */ POLY_GT3 polys[2];
-} BattleClothTriangle; // Size: 0x58
-
-// Hanging cloth: one record of BattleActor.pCloths.
-typedef struct {
-    /* 0x0  */ u16 spriteIndex; // the joint it hangs from; negative: the entry is free
-    /* 0x2  */ u16 pad2;
-    /* 0x4  */ s16 numVectors; // SVECTOR count for pVectors
-    /* 0x6  */ s16 numTriangles; // count of pTriangles
-    /* 0x8  */ s16 numPoints; // point count of the block pPoints[0] starts
-    /* 0xA  */ s16 numSpheres; // count of pSpheres
-    /* 0xC  */ u8 red0; // the colours of its front and back
-    /* 0xD  */ u8 green0;
-    /* 0xE  */ u8 blue0;
-    /* 0xF  */ u8 red1;
-    /* 0x10 */ u8 green1;
-    /* 0x11 */ u8 blue1;
-    /* 0x12 */ u16 pad12;
-    /* 0x14 */ SVECTOR *pVectors;
-    /* 0x18 */ BattleClothSphere *pSpheres;
-    /* 0x1C */ BattleClothPoint **pPoints; // one run of points per vector
-    /* 0x20 */ BattleClothTriangle *pTriangles;
-} BattleCloth; // Size: 0x24
-
-// 0xE-byte node of the tree rooted at g_BattleTriangles, indexed by g_BattleTriangleCount.
-typedef struct {
-    /* 0x0 */ s16 vertexIndex0; // the triangle's three vertices, indexes into g_BattleTriangleVertices
-    /* 0x2 */ s16 vertexIndex1;
-    /* 0x4 */ s16 vertexIndex2;
-    /* 0x6 */ s16 neighborIndex0; // the triangles across its three edges, searched in this order; negative = none
-    /* 0x8 */ s16 neighborIndex1;
-    /* 0xA */ s16 neighborIndex2;
-    /* 0xC */ u8 unkC;
-    /* 0xD */ u8 visitStamp; // set to g_BattleTriangleVisitStamp once the triangle was tested
-} BattleTriangle; // Size: 0xE
-
-// The streamed stage record g_BattleStageData points at. misc29.c declares the
-// same record as BattleStageData and owns the two SVEC origins at 0x47C/0x482.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x344];
-    /* 0x344 */ s16 modelScale; // scaled into an actor's scale when its caller passes no skeleton entries
-    /* 0x346 */ u8 unk346[0x2];
-    /* 0x348 */ s16 blockPoolSize;  // size passed to BattleInitializeJointObjectPool
-    /* 0x34A */ s16 spritePoolSize; // size passed to BattleInitializeTrailPool
-    /* 0x34C */ s16 maxX;
-    /* 0x34E */ s16 minX;
-    /* 0x350 */ s16 minZ;
-    /* 0x352 */ s16 maxZ;
-    /* 0x354 */ u8 unk354[0x120];
-    /* 0x474 */ u8 backColorRed; // the colour SetBackColor is given
-    /* 0x475 */ u8 backColorGreen;
-    /* 0x476 */ u8 backColorBlue;
-    /* 0x477 */ u8 unk477[0x1];
-    /* 0x478 */ u8 spriteColorRed; // the colour the actor's screen quads are drawn in
-    /* 0x479 */ u8 spriteColorGreen;
-    /* 0x47A */ u8 spriteColorBlue;
-    /* 0x47B */ u8 unk47B[0xD];
-} BattleStageData; // Size: 0x488
-
-// One slot of the model part list table BattleInitializeMesh fills in: the parts
-// and their count, or a NULL pParts while the slot is free. BattleInitActorSystem
-// clears all BATTLE_MODEL_SLOT_COUNT of them.
-typedef struct {
-    /* 0x0 */ void **pParts;
-    /* 0x4 */ u32 count;
-} BattleModelPartList; // Size: 0x8
-
-extern BattleModelPartList g_BattleMeshSlots[];
 
 extern s32 g_GfxOTDepthShift;
 extern s32 g_BattleActorStepTimer;
 extern u16 g_BattleClothSwayPhase;
 extern u16 g_BattleShadeAngle;
-extern u8 g_BattleLightStrengths[];
-extern BattleStageData *g_BattleStageData;
-extern void BattleInitializeJointObjectPool(u8 *, s32);
+extern void BattleInitializeJointObjectPool(BattleBlockPool *, s32);
 extern void BattleFreeModelMesh(void *, s32);
 extern void SoundRemoveSedsEntry(void *);
-extern void BattleReleaseSkeletonObjects(u8 *, void *);
-extern void BattleReleaseSkeletonObjectsByType(u8 *, void *, u8);
+extern void BattleReleaseSkeletonObjects(BattleBlockPool *, BattleSprite *);
+extern void BattleReleaseSkeletonObjectsByType(BattleBlockPool *, BattleSprite *, u8);
 extern void BattleFreeModelSkeleton(void *);
 extern void BattleFreeActorBuffer(void *);
 
-extern s32 g_BattleTriangleVertices;
-extern s32 g_BattleTriangles;
 extern u8 g_BattleTriangleVisitStamp;
 extern s32 BattleSearchTriangleNeighbors(s32, s32, s32);
 
@@ -231,7 +127,7 @@ s32 BattleFindGroundTriangle(s32 pPoint, s32 startIndex, s32 depth) {
     }
     g_BattleTriangleVisitStamp = 1;
     for (i = 0; i < g_BattleTriangleCount; i++) {
-        ((BattleTriangle *)(i * 14 + g_BattleTriangles))->visitStamp = 0;
+        g_BattleTriangles[i].visitStamp = 0;
     }
     return result;
 }
@@ -297,11 +193,11 @@ s32 BattleSearchTriangleNeighbors(s32 pPoint, s32 index, s32 depth) {
     if (index < 0) {
         return -1;
     }
-    if (((BattleTriangle *)(index * 14 + g_BattleTriangles))->visitStamp != g_BattleTriangleVisitStamp) {
-        ((BattleTriangle *)(index * 14 + g_BattleTriangles))->visitStamp = g_BattleTriangleVisitStamp;
-        result = BattleTestPointInTriangle((void *)(((BattleTriangle *)(index * 14 + g_BattleTriangles))->vertexIndex0 * 8 + g_BattleTriangleVertices),
-                               (void *)(((BattleTriangle *)(index * 14 + g_BattleTriangles))->vertexIndex1 * 8 + g_BattleTriangleVertices),
-                               (void *)(((BattleTriangle *)(index * 14 + g_BattleTriangles))->vertexIndex2 * 8 + g_BattleTriangleVertices), pPoint);
+    if (g_BattleTriangles[index].visitStamp != g_BattleTriangleVisitStamp) {
+        g_BattleTriangles[index].visitStamp = g_BattleTriangleVisitStamp;
+        result = BattleTestPointInTriangle(&g_BattleTriangleVertices[g_BattleTriangles[index].vertexIndex0],
+                               &g_BattleTriangleVertices[g_BattleTriangles[index].vertexIndex1],
+                               &g_BattleTriangleVertices[g_BattleTriangles[index].vertexIndex2], pPoint);
         if (result == -1) {
             return index;
         }
@@ -309,15 +205,15 @@ s32 BattleSearchTriangleNeighbors(s32 pPoint, s32 index, s32 depth) {
     if (depth <= 0) {
         return -1;
     }
-    result = BattleSearchTriangleNeighbors(pPoint, ((BattleTriangle *)(index * 14 + g_BattleTriangles))->neighborIndex0, depth - 1);
+    result = BattleSearchTriangleNeighbors(pPoint, g_BattleTriangles[index].neighborIndex0, depth - 1);
     if (result >= 0) {
         return result;
     }
-    secondResult = BattleSearchTriangleNeighbors(pPoint, ((BattleTriangle *)(index * 14 + g_BattleTriangles))->neighborIndex1, depth - 1);
+    secondResult = BattleSearchTriangleNeighbors(pPoint, g_BattleTriangles[index].neighborIndex1, depth - 1);
     if (secondResult >= 0) {
         return secondResult;
     }
-    thirdResult = BattleSearchTriangleNeighbors(pPoint, ((BattleTriangle *)(index * 14 + g_BattleTriangles))->neighborIndex2, depth - 1);
+    thirdResult = BattleSearchTriangleNeighbors(pPoint, g_BattleTriangles[index].neighborIndex2, depth - 1);
     if (thirdResult < 0) {
         thirdResult = -1;
     }
@@ -663,15 +559,15 @@ void BattleFreeColorTint(void) {
 }
 // Builds one hanging strip: its points from the resource, two textured triangles per cell between
 // neighbouring point columns, and the spheres it is kept out of. Twin of lib_gear LibGearInitializeCloth.
-void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
+void BattleInitializeCloth(LibGearCloth *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
                    s32 numSpheres, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
     SVECTOR *pVector;
-    BattleClothPoint** pPoints;
-    BattleClothPoint *pPointData;
-    BattleClothPoint *pPoint;
-    BattleClothTriangle *pTriangle;
-    BattleClothSphere *pSphere;
+    LibGearClothPoint** pPoints;
+    LibGearClothPoint *pPointData;
+    LibGearClothPoint *pPoint;
+    LibGearClothTriangle *pTriangle;
+    LibGearClothSphere *pSphere;
     u16 *pCount;
     u16 *pData;
     u8 *pIndex;
@@ -709,7 +605,7 @@ void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scal
 
     numExtra = pCur[pEntry->numVectors];
     pEntry->numPoints = numExtra + pEntry->numVectors;
-    pPoints = HeapAlloc(pEntry->numVectors * sizeof(BattleClothPoint *), 0);
+    pPoints = HeapAlloc(pEntry->numVectors * sizeof(LibGearClothPoint *), 0);
     if (pPoints == NULL) {
         pEntry->pVectors = NULL;
         HeapFree(NULL);
@@ -720,7 +616,7 @@ void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scal
     pCount = pCur;
     pData = pCount + pEntry->numVectors + 1;
     pIndex = (u8 *)(pData + numExtra);
-    pPoint = HeapAlloc((numExtra + pEntry->numVectors) * sizeof(BattleClothPoint), 0);
+    pPoint = HeapAlloc((numExtra + pEntry->numVectors) * sizeof(LibGearClothPoint), 0);
     if (pPoint == NULL) {
         pEntry->pVectors = NULL;
         HeapFree(NULL);
@@ -752,7 +648,7 @@ void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scal
     }
 
     pCount = pCur;
-    pTriangle = HeapAlloc(pEntry->numTriangles * sizeof(BattleClothTriangle), 0);
+    pTriangle = HeapAlloc(pEntry->numTriangles * sizeof(LibGearClothTriangle), 0);
     if (pTriangle == NULL) {
         pEntry->pVectors = NULL;
         HeapFree(NULL);
@@ -809,16 +705,16 @@ void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scal
     pEntry->blue1 = blue1;
     pEntry->numSpheres = numSpheres;
     if ((s16)numSpheres > 0) {
-        pSphere = HeapAlloc((s16)numSpheres * sizeof(BattleClothSphere), 0);
+        pSphere = HeapAlloc((s16)numSpheres * sizeof(LibGearClothSphere), 0);
         if (pSphere == NULL) {
             pEntry->numSpheres = 0;
         }
         pEntry->pSpheres = pSphere;
         for (i = 0; i < pEntry->numSpheres; i++) {
-            pSphere->sourceX = 0;
-            pSphere->sourceY = 0;
-            pSphere->sourceZ = 0;
-            pSphere->jointIndex = 0;
+            pSphere->vector.vx = 0;
+            pSphere->vector.vy = 0;
+            pSphere->vector.vz = 0;
+            pSphere->vector.pad = 0;
             pSphere->x = 0;
             pSphere->y = 0;
             pSphere->z = 0;
@@ -832,7 +728,7 @@ void BattleInitializeCloth(BattleCloth *pEntry, u16 *pCur, s32 rowBase, s32 scal
 
 // Swings the points of one cloth, keeps them out of its spheres,
 // then lights and draws the triangles between them.
-void BattleUpdateAndDrawCloth(BattleCloth *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
+void BattleUpdateAndDrawCloth(LibGearCloth *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
                    s16 groundY) {
     VECTOR delta;
     SVECTOR normal;
@@ -844,9 +740,9 @@ void BattleUpdateAndDrawCloth(BattleCloth *pEntry, SVECTOR *pVec, MATRIX *pMatri
     s32 flag;
     s32 opz;
     s32 otz;
-    BattleClothPoint *pPoint;
-    BattleClothTriangle *pTriangle;
-    BattleClothSphere *pSphere;
+    LibGearClothPoint *pPoint;
+    LibGearClothTriangle *pTriangle;
+    LibGearClothSphere *pSphere;
     s32 i;
     s32 len;
     s16 radius;
@@ -1035,7 +931,7 @@ void BattleUpdateAndDrawCloth(BattleCloth *pEntry, SVECTOR *pVec, MATRIX *pMatri
     }
 }
 
-void BattleFreeCloth(BattleCloth *pBlock) {
+void BattleFreeCloth(LibGearCloth *pBlock) {
     if (pBlock->pVectors != NULL) {
         HeapFree(pBlock->pVectors);
         // the point block is reached through the first run pointer into it
@@ -1050,13 +946,13 @@ void BattleFreeCloth(BattleCloth *pBlock) {
 }
 
 void BattleInitActorSystem(void) {
-    u8 *pBuf;
+    BattleBlockPool *pBuf;
     s32 i;
     s32 j;
     u32 *pWord;
     s32 blockPoolSize;
 
-    pBuf = g_BattleBlockPool;
+    pBuf = &g_BattleBlockPool;
     g_BattleActorStepTimer = 0;
     g_BattleClothSwayPhase = 0;
     g_BattleActorShadowsEnabled = 0;
@@ -1065,7 +961,7 @@ void BattleInitActorSystem(void) {
     blockPoolSize = g_BattleStageData->blockPoolSize;
     g_BattleActorDrawEnabled = 1;
     BattleInitializeJointObjectPool(pBuf, blockPoolSize);
-    BattleInitializeTrailPool(&g_BattleTrailQuadPool, g_BattleStageData->spritePoolSize);
+    BattleInitializeTrailPool(&g_BattleTrailQuadPool, g_BattleStageData->trailPoolSize);
     BattleClearCameraTweens();
     j = 0x1F;
     // clears the 32 g_BattleActors words, from g_BattleStageActor (the last of them) down
@@ -1078,8 +974,8 @@ void BattleInitActorSystem(void) {
     for (i = 19; i >= 0; i--) {
         g_BattleMeshSlots[i].pParts = NULL;
     }
-    for (i = 0x14; i >= 0; i -= 0x14) {
-        *(u16 *)(g_BattleLightStrengths + i) = 0;
+    for (i = sizeof(BattleLight); i >= 0; i -= sizeof(BattleLight)) {
+        ((BattleLight *)((u8 *)g_BattleLights + i))->strength = 0;
     }
 }
 // The two resolved archive buffers BattleCreateActorFromArchive hands BattleCreateActor. Both open
@@ -1126,10 +1022,10 @@ extern u8 *g_BattleModelFileBuffer;
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void ModelSetEnvMapUvTransform(s16, s16, s32, s32);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
-extern void BattleInitializeCloth(BattleCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
+extern void BattleInitializeCloth(LibGearCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
-extern void BattleResetActorScriptState(BattleActor *, u8 *, void *, void *);
-extern BattleModelPartList *BattleInitializeMesh(u8 *, BattleModelPartList *);
+extern void BattleResetActorScriptState(BattleActor *, BattleBlockPool *, void *, void *);
+extern ModelMesh *BattleInitializeMesh(u8 *, ModelMesh *);
 extern BattleSprite *BattleInitializeSkeleton(void *, void *, s32, s32, s16, s16, s16, s16);
 extern s32 ModelFileTrimHeapBlock(void *);
 extern s32 ModelUnresolvePointers(void *);
@@ -1138,7 +1034,7 @@ extern void SoundAddSedsEntry(void *);
 
 void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, BattleModelFiles *pModelBuffer, s16 textureX,
                    s16 textureY, s16 clutX, s16 clutY, s16 *pSpawnPos) {
-    BattleModelPartList *pPartList;
+    ModelMesh *pPartList;
     BattleActor *pActor;
     u8 *pImage;
     u8 *pFile;
@@ -1146,7 +1042,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     void **ppBlocks;
     void **ppParts;
     LibGearTextureAnimation *pSoundBank;
-    BattleCloth *pBlocks;
+    LibGearCloth *pBlocks;
     u16 *pData;
     u8 *pModelFile;
     s32 blockSize;
@@ -1280,11 +1176,11 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     pActor->numCloths = ((BattleModelHeader *)pData)->numCloths;
     if (pActor->numCloths != 0) {
         pData = ((BattleModelHeader *)pData)->data;
-        pBlocks = HeapAlloc(pActor->numCloths * sizeof(BattleCloth), 0);
-        pActor->pCloths = (void *)pBlocks;
+        pBlocks = HeapAlloc(pActor->numCloths * sizeof(LibGearCloth), 0);
+        pActor->pCloths = pBlocks;
         for (i = 0; i < pActor->numCloths; i++, pBlocks++) {
             count = (s16)pData[0x11];
-            pBlocks->spriteIndex = pData[0];
+            pBlocks->jointIndex = pData[0];
             pData++;
             BattleInitializeCloth(pBlocks, ppBlocks[i + 2], *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++,
                           *(s16 *)pData++,
@@ -1293,11 +1189,11 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
                           *(u8 *)pData);
             pData += 2;
             for (k = 0; k < count; k++) {
-                pBlocks->pSpheres[k].jointIndex = *pData++;
+                pBlocks->pSpheres[k].vector.pad = *pData++;
                 pBlocks->pSpheres[k].radius = *pData++;
-                pBlocks->pSpheres[k].sourceX = *pData++;
-                pBlocks->pSpheres[k].sourceY = *pData++;
-                pBlocks->pSpheres[k].sourceZ = *pData++;
+                pBlocks->pSpheres[k].vector.vx = *pData++;
+                pBlocks->pSpheres[k].vector.vy = *pData++;
+                pBlocks->pSpheres[k].vector.vz = *pData++;
             }
         }
     }
@@ -1315,8 +1211,8 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     if ((flags & 0x40) == 0) {
         ppParts = pPartBuffer->ppParts;
         pActor->pSoundBank1 = (u8 *)pPartBuffer->pSoundBank;
-        BattleResetActorScriptState(pActor, g_BattleBlockPool, &ppParts[2], ppParts[1]);
-        BattleStartOrQueueAnimation(pActor, pActor, g_BattleBlockPool, NULL);
+        BattleResetActorScriptState(pActor, &g_BattleBlockPool, &ppParts[2], ppParts[1]);
+        BattleStartOrQueueAnimation(pActor, pActor, &g_BattleBlockPool, NULL);
         BattleSnapActorToGround(pActor);
     }
     if ((flags & 0x2) == 0) {
@@ -1509,7 +1405,7 @@ extern u16 g_BattleHighlightedSlotMask;
 extern s32 g_ModelRenderTestFlags;
 extern s32 BattleGetActorRadius(s32);
 extern void BattlePushActorOutOfCircles(s32);
-extern void BattleStepCameraTweens(void *, s32, s32, s32);
+extern void BattleStepCameraTweens(BattleBlockPool *, s32, s32, s32);
 extern u16 g_BattleShadeScale;
 
 /* Three statements below are split where the original programmer would have
@@ -1591,11 +1487,11 @@ void BattleUpdateAndDrawActors(MATRIX *pViewMatrix, MATRIX *pLightMatrix, u_long
     }
     for (i = 0; i < 32; i++) {
         if (g_BattleActors[i] != 0) {
-            BattleStepActorAnimation(g_BattleActors[i], g_BattleBlockPool, step, quadIndex, g_BattleActorStepIncrement);
+            BattleStepActorAnimation(g_BattleActors[i], &g_BattleBlockPool, step, quadIndex, g_BattleActorStepIncrement);
         }
     }
     if (g_BattleCameraTweensActive != 0) {
-        BattleStepCameraTweens(g_BattleBlockPool, step, 0, quadIndex);
+        BattleStepCameraTweens(&g_BattleBlockPool, step, 0, quadIndex);
     }
     for (i = 0; i < 32; i++) {
         if (g_BattleActors[i] != 0) {
@@ -1634,7 +1530,7 @@ void BattleFreeAllActors(void) {
     for (i = 0; i < 0x1F; i++) {
         BattleFreeActor(i);
     }
-    BattleFreeJointObjectPool(g_BattleBlockPool);
+    BattleFreeJointObjectPool(&g_BattleBlockPool);
     BattleFreeTrailPool(&g_BattleTrailQuadPool);
 }
 
@@ -1658,16 +1554,16 @@ void BattleFreeActor(s32 actorSlot) {
         }
         if ((u32)(actorSlot - 0x13) >= 0xC) {
             if ((*ppSlot)->pSprites != NULL) {
-                BattleReleaseSkeletonObjects(g_BattleBlockPool, (*ppSlot)->pSprites);
-                BattleReleaseSkeletonObjectsByType(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
+                BattleReleaseSkeletonObjects(&g_BattleBlockPool, (*ppSlot)->pSprites);
+                BattleReleaseSkeletonObjectsByType(&g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
                 BattleFreeModelSkeleton((*ppSlot)->pSprites);
                 (*ppSlot)->pMesh = NULL;
                 (*ppSlot)->pSprites = NULL;
             }
             BattleFreeActorBuffer(*ppSlot);
         } else if ((*ppSlot)->pSprites != NULL) {
-            BattleReleaseSkeletonObjects(g_BattleBlockPool, (*ppSlot)->pSprites);
-            BattleReleaseSkeletonObjectsByType(g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
+            BattleReleaseSkeletonObjects(&g_BattleBlockPool, (*ppSlot)->pSprites);
+            BattleReleaseSkeletonObjectsByType(&g_BattleBlockPool, (*ppSlot)->pSprites, 0xFF);
             HeapFree((*ppSlot)->pSprites);
         }
         if (g_BattleActors[actorSlot]->numTrails != 0) {
@@ -1681,9 +1577,9 @@ void BattleFreeActor(s32 actorSlot) {
         }
         if (g_BattleActors[actorSlot]->numCloths != 0) {
             for (i = 0; i < g_BattleActors[actorSlot]->numCloths; i++) {
-                BattleFreeCloth((BattleCloth *)g_BattleActors[actorSlot]->pCloths + i);
+                BattleFreeCloth(g_BattleActors[actorSlot]->pCloths + i);
             }
-            HeapFree((void *)g_BattleActors[actorSlot]->pCloths);
+            HeapFree(g_BattleActors[actorSlot]->pCloths);
         }
         HeapFree(g_BattleActors[actorSlot]);
         g_BattleActors[actorSlot] = NULL;
@@ -1699,7 +1595,7 @@ void BattleSetActorAnimation(u16 actorSlot, u16 actorMask, void *command) {
     g_BattleCommandActorMask = actorMask;
     ((u8 *)g_BattleActors[actorSlot])[0x35] = 0;
     if (g_BattleActors[actorSlot] != NULL) {
-        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
+        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, command);
     }
 }
 
@@ -1714,7 +1610,7 @@ void BattleQueueTrackedActorCommand(u16 actorSlot, u16 actorMask, void *command)
     g_BattleCommandRowIndex = 1;
     g_BattleStateWork.commands[0].kinds[BattleFindFirstActorInMask()] = 0;
     if (g_BattleActors[actorSlot] != NULL) {
-        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
+        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, command);
     }
 }
 void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, void *command) {
@@ -1728,7 +1624,7 @@ void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, vo
     ((u8 *)g_BattleActors[actorSlot])[0x35] = 0;
     if (g_BattleActors[actorSlot] != NULL) {
         if ((s32)actorSlot != BattleFindFirstActorInMask()) {
-            BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
+            BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, command);
         }
     }
     g_BattleCurrentActorSlot = savedSlot;

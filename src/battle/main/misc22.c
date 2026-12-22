@@ -16,66 +16,14 @@
 // scale by: GfxFadePalette clamps the level it is handed here.
 #define BATTLE_INTERPOLATE_FRAME_MAX 32
 
-typedef struct {
-    /* 0x0 */ s16 vx;
-    /* 0x2 */ s16 vy;
-    /* 0x4 */ s16 vz;
-    /* 0x6 */ s16 pad6;
-} BattleSVec; // Size: 0x8
 
-typedef struct {
-    /* 0x0 */ s16 x;
-    /* 0x2 */ s16 y;
-    /* 0x4 */ s16 w;
-    /* 0x6 */ s16 h;
-} BattleRect; // Size: 0x8
-
-
-typedef struct {
-    /* 0x0 */ s16 pixels[3];
-} BattleTexelRow; // Size: 0x6
-
-// The texture animation record the script commands of BattleRunActorStepScript fill in through
-// BattleInitializeTextureAnimation: the region's pixel buffers, the fade mode and the angle that walks the
-// blend value. Every entry allocated keeps its own copies, all pixelCount pixels wide.
-typedef struct {
-    /* 0x0 */ void *pTarget; // the image this one is copied into; when set, the upload is left to it
-    /* 0x4 */ u16 *pPixels; // the region's own pixels, uploaded back to VRAM when the record is freed
-    /* 0x8 */ u16 *pStartPixels; // the colours a fade or blend starts from
-    /* 0xC */ u16 *pResultPixels; // where a fade or blend writes; modes 0 and 1 upload this
-    /* 0x10 */ u8 mode; // below 4 the region at pPixels is uploaded back to VRAM when freed
-    /* 0x11 */ u8 isDirty; // set when another image copies pixels into this one
-    /* 0x12 */ s16 pixelCount; // rect28.w * rect28.h: the count the pixel helpers loop over
-    /* 0x14 */ u16 angle; // advanced by angleStep per step, first argument of pInterpolate
-    /* 0x16 */ u16 angleStep;
-    /* 0x18 */ u16 prevFrame; // the value pInterpolate last returned; the same value again skips the work
-    /* 0x1A */ u16 isLoaded; // nonzero while pPixels/pStartPixels/pResultPixels are held
-    /* 0x1C */ BattleTexelRow *pRows; // region rows, indexed by rect28.y + row
-    /* 0x20 */ s16 divisor; // second argument of pInterpolate
-    /* 0x22 */ s16 offset; // third argument of pInterpolate
-    /* 0x24 */ s16 (*pInterpolate)(u16 angle, s16 divisor, s16 offset); // one of the BattleInterpolate* functions
-    /* 0x28 */ BattleRect rect28;
-} BattleTextureAnimation; // Size: 0x30
-
-typedef struct {
-    /* 0x0 */ s16 vertexIndex0; // the triangle's three vertices, indexes into g_BattleTriangleVertices
-    /* 0x2 */ s16 vertexIndex1;
-    /* 0x4 */ s16 vertexIndex2;
-    /* 0x6 */ u8 pad6[6];
-    /* 0xC */ u8 unkC;
-    /* 0xD */ u8 padD;
-} BattleTriangle; // Size: 0xE
-
-extern BattleSVec *g_BattleTriangleVertices; // vertex table the battle scene sets up
 extern s32 g_GfxOTDepthShift;
-extern BattleTriangle *g_BattleTriangles; // triangle table
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleProjectPointOntoTriangle(void *, void *, void *, s32, s32);
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
 extern s32 g_BattleStageSkeleton;
 extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
-extern void *g_BattleStageData;
 extern void *g_BattleStageQuadBanks[2];
 extern void *g_BattleBackdropData;
 extern LineScroll g_BattleLineScrolls[];
@@ -84,19 +32,17 @@ extern void HeapFreeIfNotNull(void *p);
 extern void GfxLineScrollFree(LineScroll *pLineScroll);
 extern u_int HeapFree(void* pMem);
 
-// The battle image list's texture animation records.
-typedef struct {
-    /* 0x000 */ u8 unk0[0x10E];
-    /* 0x10E */ u8 numImages;
-    /* 0x10F */ u8 unk10F[0x9];
-    /* 0x118 */ BattleTextureAnimation *pImages;
-} BattleActorTextures;
-extern BattleActorTextures *g_BattleStageActor;
+extern BattleActor *g_BattleStageActor;
 extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
 extern void BattleDrawStageModel(); // called without a prototype
 extern void BattleDrawScrollingBackdrop(); // called without a prototype
 extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pEye, SVECTOR *pLookAt, MATRIX *pMatrix,
                                u_long *pOt, s32 band);
+
+// One row of the colour matrix LibGearTextureAnimation.pRows points at.
+typedef struct {
+    /* 0x0 */ s16 pixels[3];
+} BattleTexelRow; // Size: 0x6
 
 s32 BattleAllocTrailQuad(LibGearTrailPool *pPool, s16 semiTrans) {
     LibGearTrailQuad *pSpr;
@@ -180,7 +126,7 @@ void BattleRenderTrailQuads(LibGearTrailPool *pBuffer, MATRIX *pMatrix, s32 step
         pSpr->blue -= pSpr->blueDelta * step;
     }
 }
-s32 BattleInitializeTrail(BattleTrail *pTrail, void *pPool, s16 spriteIndex, s32 project3D, s16 numFrames,
+s32 BattleInitializeTrail(BattleTrail *pTrail, LibGearTrailPool *pPool, s16 spriteIndex, s32 project3D, s16 numFrames,
                   u16 lifetime, u8 startRed, u8 startGreen, u8 startBlue, u8 endRed, u8 endGreen, u8 endBlue,
                   s16 startVx, s16 startVy, s16 startVz, s16 endVx, s16 endVy, s16 endVz, u16 semiTrans) {
     if (pTrail != 0) {
@@ -253,8 +199,8 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
 // Sets up an animated image: picks which of the three pixel buffers it needs from flags, fills them
 // from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
-BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation *pImage, void *pTarget, u16 mode, u32 flags,
-                                 BattleTexelRow *pRows, s16 x0, s16 y0, s16 colour0,
+LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimation *pImage, void *pTarget, u16 mode, u32 flags,
+                                 s16 (*pRows)[3], s16 x0, s16 y0, s16 colour0,
                                  s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 requestedWidth,
                                  u32 requestedHeight, s16 angleStep, s16 divisor, s16 offset,
                                  s16 (*pInterpolate)(u16 angle, s16 divisor, s16 offset)) {
@@ -285,7 +231,7 @@ BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation 
     pImage->divisor = divisor;
     pImage->offset = offset;
     pImage->pInterpolate = pInterpolate;
-    pImage->pRows = pRows;
+    pImage->pRows = (s16 *)pRows;
 
     if ((mode & 1) == 0) {
         mask = flags & 0xFD0F;
@@ -305,10 +251,10 @@ BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation 
         case 1:
             half = ((s16)w + 1) / 2;
             w = half * 2;
-            pImage->rect28.x = x;
-            pImage->rect28.y = y;
-            pImage->rect28.w = w;
-            pImage->rect28.h = h;
+            pImage->rect.x = x;
+            pImage->rect.y = y;
+            pImage->rect.w = w;
+            pImage->rect.h = h;
             pImage->pixelCount = w * h;
             if (mask & 0x100) {
                 pImage->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
@@ -347,17 +293,17 @@ BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation 
                 case 2:
                     fill = (((colour1 & 0x3F) << 10) + ((y1 & 0x1F) << 5)) | (x1 & 0x1F);
                     for (row = 0; row < (s16)w * (s16)h; row++) {
-                        pImage->pStartPixels[row] = fill;
+                        ((u16 *)pImage->pStartPixels)[row] = fill;
                     }
                     break;
             }
             break;
         case 4:
         case 5:
-            pImage->rect28.x = x;
-            pImage->rect28.y = y;
-            pImage->rect28.w = w;
-            pImage->rect28.h = h;
+            pImage->rect.x = x;
+            pImage->rect.y = y;
+            pImage->rect.w = w;
+            pImage->rect.h = h;
             pImage->pixelCount = w * h;
             if (mask & 0x100) {
                 pImage->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
@@ -372,7 +318,7 @@ BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation 
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
-                            pImage->pPixels[row * (s16)w + col] = pRows[(s16)y0 + row].pixels[(s16)x0 + col];
+                            pImage->pPixels[row * (s16)w + col] = pRows[(s16)y0 + row][(s16)x0 + col];
                         }
                     }
                     break;
@@ -399,7 +345,7 @@ BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation 
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
-                            pImage->pStartPixels[row * (s16)w + col] = pRows[(s16)y1 + row].pixels[(s16)x1 + col];
+                            ((u16 *)pImage->pStartPixels)[row * (s16)w + col] = pRows[(s16)y1 + row][(s16)x1 + col];
                         }
                     }
                     break;
@@ -417,7 +363,7 @@ BattleTextureAnimation *BattleInitializeTextureAnimation(BattleTextureAnimation 
                                     colour = colour1;
                                     break;
                             }
-                            pImage->pStartPixels[row * (s16)w + col] = colour;
+                            ((u16 *)pImage->pStartPixels)[row * (s16)w + col] = colour;
                         }
                     }
                     break;
@@ -433,10 +379,10 @@ extern void GfxBlendPalette(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSr
 
 // Advances an animated image and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pTarget into that image's pixels. Returns the frame, -1 when unused.
-s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) {
-    BattleTextureAnimation *pTarget;
-    BattleRect srcRect;
-    BattleRect dstRect;
+s32 BattleUpdateTextureAnimation(LibGearTextureAnimation *pImage, s32 frameStep) {
+    LibGearTextureAnimation *pTarget;
+    RECT srcRect;
+    RECT dstRect;
     s16 frame;
     s16 pixelCount;
     s32 result;
@@ -464,14 +410,14 @@ s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) 
         case 0:
             GfxFadePalette(pImage->pixelCount, frame, pImage->pResultPixels, pImage->pPixels);
             if (pImage->pTarget == 0) {
-                LoadImage(&pImage->rect28, pImage->pResultPixels);
+                LoadImage(&pImage->rect, pImage->pResultPixels);
             }
             break;
         case 1:
             pixelCount = pImage->pixelCount;
             GfxBlendPalette(pixelCount, frame, pImage->pResultPixels, pImage->pStartPixels, pImage->pPixels);
             if (pImage->pTarget == 0) {
-                LoadImage(&pImage->rect28, pImage->pResultPixels);
+                LoadImage(&pImage->rect, pImage->pResultPixels);
             }
             break;
         case 4:
@@ -491,23 +437,23 @@ s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) 
         }
 
         // Clip the copy to the overlap of the two regions
-        if (pTarget->rect28.x < pImage->rect28.x) {
-            dstRect.x = pImage->rect28.x - pTarget->rect28.x;
+        if (pTarget->rect.x < pImage->rect.x) {
+            dstRect.x = pImage->rect.x - pTarget->rect.x;
             srcRect.x = 0;
-            dstRect.w = pTarget->rect28.x + pTarget->rect28.w - pImage->rect28.x;
+            dstRect.w = pTarget->rect.x + pTarget->rect.w - pImage->rect.x;
         } else {
             dstRect.x = 0;
-            srcRect.x = pTarget->rect28.x - pImage->rect28.x;
-            dstRect.w = pImage->rect28.x + pImage->rect28.w - pTarget->rect28.x;
+            srcRect.x = pTarget->rect.x - pImage->rect.x;
+            dstRect.w = pImage->rect.x + pImage->rect.w - pTarget->rect.x;
         }
-        if (pTarget->rect28.y < pImage->rect28.y) {
-            dstRect.y = pImage->rect28.y - pTarget->rect28.y;
+        if (pTarget->rect.y < pImage->rect.y) {
+            dstRect.y = pImage->rect.y - pTarget->rect.y;
             srcRect.y = 0;
-            dstRect.h = pTarget->rect28.y + pTarget->rect28.h - pImage->rect28.y;
+            dstRect.h = pTarget->rect.y + pTarget->rect.h - pImage->rect.y;
         } else {
             dstRect.y = 0;
-            srcRect.y = pTarget->rect28.y - pImage->rect28.y;
-            dstRect.h = pImage->rect28.y + pImage->rect28.h - pTarget->rect28.y;
+            srcRect.y = pTarget->rect.y - pImage->rect.y;
+            dstRect.h = pImage->rect.y + pImage->rect.h - pTarget->rect.y;
         }
 
         if (dstRect.w > 0 && dstRect.h > 0) {
@@ -517,15 +463,15 @@ s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) 
                 pSrcBase = pImage->pResultPixels;
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pTarget->rect28.w] =
-                            (pSrcBase + srcRect.x + x)[(srcRect.y + y) * pImage->rect28.w];
+                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pTarget->rect.w] =
+                            (pSrcBase + srcRect.x + x)[(srcRect.y + y) * pImage->rect.w];
                     }
                 }
             } else {
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pTarget->rect28.w] =
-                            pImage->pRows[srcRect.y + y].pixels[srcRect.x + x];
+                        (pDstBase + dstRect.x + x)[(dstRect.y + y) * pTarget->rect.w] =
+                            ((BattleTexelRow *)pImage->pRows)[srcRect.y + y].pixels[srcRect.x + x];
                     }
                 }
             }
@@ -537,11 +483,11 @@ s32 BattleUpdateTextureAnimation(BattleTextureAnimation *pImage, s32 frameStep) 
     return result;
 }
 
-void BattleFreeTextureAnimation(BattleTextureAnimation *pImage) {
+void BattleFreeTextureAnimation(LibGearTextureAnimation *pImage) {
     if (pImage->isLoaded != 0) {
         if (pImage->pPixels != 0) {
             if (pImage->mode < BATTLE_IMAGE_MODE_ROW_BASED) {
-                LoadImage(&pImage->rect28, pImage->pPixels);
+                LoadImage(&pImage->rect, pImage->pPixels);
             }
             HeapFree(pImage->pPixels);
             pImage->pPixels = 0;
@@ -557,50 +503,36 @@ void BattleFreeTextureAnimation(BattleTextureAnimation *pImage) {
         pImage->isLoaded = 0;
     }
 }
-void BattleFadeColorMatrix(BattleTextureAnimation *pImage, s16 scale) {
+void BattleFadeColorMatrix(LibGearTextureAnimation *pImage, s16 scale) {
     s32 i;
     s32 j;
     u16 *pSrc = pImage->pPixels;
 
-    for (i = 0; i < pImage->rect28.h; i++) {
-        for (j = 0; j < pImage->rect28.w; j++) {
-            s16 *pRow = pImage->pRows[pImage->rect28.y + i].pixels;
+    for (i = 0; i < pImage->rect.h; i++) {
+        for (j = 0; j < pImage->rect.w; j++) {
+            s16 *pRow = &pImage->pRows[(pImage->rect.y + i) * 3];
 
-            pRow[pImage->rect28.x + j] = *pSrc * scale / BATTLE_INTERPOLATE_FRAME_MAX;
+            pRow[pImage->rect.x + j] = *pSrc * scale / BATTLE_INTERPOLATE_FRAME_MAX;
             pSrc++;
         }
     }
 }
-void BattleBlendColorMatrix(BattleTextureAnimation *pImage, s16 scale) {
+void BattleBlendColorMatrix(LibGearTextureAnimation *pImage, s16 scale) {
     s32 i;
     s32 j;
     u16 *pSrc1 = pImage->pPixels;
     u16 *pSrc2 = pImage->pStartPixels;
 
-    for (i = 0; i < pImage->rect28.h; i++) {
-        for (j = 0; j < pImage->rect28.w; j++) {
-            s16 *pRow = pImage->pRows[pImage->rect28.y + i].pixels;
+    for (i = 0; i < pImage->rect.h; i++) {
+        for (j = 0; j < pImage->rect.w; j++) {
+            s16 *pRow = &pImage->pRows[(pImage->rect.y + i) * 3];
 
-            pRow[pImage->rect28.x + j] = *pSrc2 + (*pSrc1 - *pSrc2) * scale / BATTLE_INTERPOLATE_FRAME_MAX;
+            pRow[pImage->rect.x + j] = *pSrc2 + (*pSrc1 - *pSrc2) * scale / BATTLE_INTERPOLATE_FRAME_MAX;
             pSrc1++;
             pSrc2++;
         }
     }
 }
-// One entry per light of the battle scene: the position the part ends up at
-// (x/y/z, written by this function) and, for the parts that are driven by an
-// actor's joint, the actor to follow plus the source position to transform.
-typedef struct {
-    /* 0x00 */ u16 x;
-    /* 0x02 */ u16 y;
-    /* 0x04 */ u16 z;
-    /* 0x06 */ s16 strength; // zero = the part is not laid out from a joint this frame
-    /* 0x08 */ SVECTOR sourcePos;
-    /* 0x10 */ s16 actorIndex;
-    /* 0x12 */ s16 jointIndex;
-} BattleLight; // Size: 0x14
-
-extern BattleLight g_BattleLights[];
 extern u8 g_BattleSlotMaxHpCopy[];
 
 void BattleTransformLights(BattleActor **ppActors) {
@@ -617,7 +549,7 @@ void BattleTransformLights(BattleActor **ppActors) {
     k = 0;
     do {
         if (g_BattleLights[k].strength != 0) {
-            s16 index = g_BattleLights[k].actorIndex;
+            s16 index = g_BattleLights[k].actorSlot;
             BattleActor *pActor;
 
             if (index >= 0 && (pActor = ppActors[index]) != 0) {
@@ -628,16 +560,16 @@ void BattleTransformLights(BattleActor **ppActors) {
                 CompMatrix(&pSprites->localTransform, &pJoint->globalTransform, pMatrix);
                 SetRotMatrix(pMatrix);
                 SetTransMatrix(pMatrix);
-                gte_ldv0(&g_BattleLights[k].sourcePos);
+                gte_ldv0(&g_BattleLights[k].offset);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(vec);
                 *pX = *(u16 *)&vec[0];
                 *pY = *(u16 *)&vec[1];
                 *pZ = *(u16 *)&vec[2];
             } else {
-                *pX = g_BattleLights[k].sourcePos.vx;
-                *pY = g_BattleLights[k].sourcePos.vy;
-                *pZ = g_BattleLights[k].sourcePos.vz;
+                *pX = g_BattleLights[k].offset.vx;
+                *pY = g_BattleLights[k].offset.vy;
+                *pZ = g_BattleLights[k].offset.vz;
             }
         }
         pZ += 10;
@@ -650,16 +582,16 @@ void BattleTransformLights(BattleActor **ppActors) {
 // tint on the scratchpad stack, then draws the stage parts and ground layers.
 void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 unused, u_long *pOt, s32 packetIndex,
                    SVECTOR *pEye, SVECTOR *pLookAt, s32 otIndex) {
-    BattleActorTextures *pList;
-    BattleTextureAnimation *pImage;
+    BattleActor *pList;
+    LibGearTextureAnimation *pImage;
     s32 i;
 
     if (pLight != NULL) {
         SetLightMatrix(pLight);
     }
     pList = g_BattleStageActor;
-    pImage = pList->pImages;
-    for (i = 0; i < g_BattleStageActor->numImages; i++, pImage++) {
+    pImage = pList->pTextures;
+    for (i = 0; i < g_BattleStageActor->numTextures; i++, pImage++) {
         BattleUpdateTextureAnimation(pImage, g_BattleActorStepIncrement);
     }
     SetTempStack(SCRATCH_STACK_TOP);
@@ -703,27 +635,7 @@ void BattleFreeSceneResources(void) {
         GfxLineScrollFree(&g_BattleLineScrolls[i]);
     }
 }
-typedef struct {
-    /* 0x00 */ u8 unk00[0x7];
-    /* 0x07 */ u8 isVisible; // nonzero = the part is drawn
-    /* 0x08 */ u16 jointIndex; // indexes the mesh's pParts; 0xFFFF = no part
-    /* 0x0A */ u16 count;
-    /* 0x0C */ MATRIX localTransform;
-    /* 0x2C */ MATRIX globalTransform;
-    /* 0x4C */ u8 unk4C[0x6];
-    /* 0x52 */ u16 drawMode; // selects how the part is drawn and which packet path it takes
-    /* 0x54 */ s16 rot[3];
-    /* 0x5A */ u16 pad5A;
-    /* 0x5C */ s32 pos[3];
-    /* 0x68 */ void *packets[5]; // one render packet per packetIndex
-} BattleJoint; // Size: 0x7C
-
-typedef struct {
-    /* 0x0 */ void **pParts;
-    /* 0x4 */ u32 count;
-} BattleModelPartList; // Size: 0x8
-
-void BattleDrawStageModel(BattleModelPartList *pMesh, BattleJoint *pSkeleton, MATRIX *pMatrix,
+void BattleDrawStageModel(ModelMesh *pMesh, BattleSprite *pSkeleton, MATRIX *pMatrix,
                    s32 unusedLight, s32 unused, u_long *pOt, s32 packetIndex, s32 otIndex) {
     MATRIX *pMat = (MATRIX *)((u8 *)PSX_SCRATCH + 0x40);
     s32 oldShift;
@@ -738,8 +650,8 @@ void BattleDrawStageModel(BattleModelPartList *pMesh, BattleJoint *pSkeleton, MA
     for (i = 0; i < numChildren; i++, pSkeleton++) {
         if (pSkeleton->jointIndex != BATTLE_PART_NO_JOINT && pSkeleton->isVisible != 0) {
             CompMatrix(pMatrix, &pSkeleton->globalTransform, pMat);
-            // drawMode - 1 modulo 2^16, so modes 0 and 1 both land below 2
-            drawModeMinusOne = pSkeleton->drawMode + 0xFFFF;
+            // the draw mode - 1 modulo 2^16, so modes 0 and 1 both land below 2
+            drawModeMinusOne = (u16)pSkeleton->scale.pad + 0xFFFF;
             if ((u16)drawModeMinusOne < 2) {
                 pMat->m[0][0] = 0x1000;
                 pMat->m[0][2] = 0;
@@ -747,7 +659,7 @@ void BattleDrawStageModel(BattleModelPartList *pMesh, BattleJoint *pSkeleton, MA
                 pMat->m[1][2] = 0;
                 pMat->m[2][0] = 0;
                 pMat->m[2][2] = 0x1000;
-                if ((s16)pSkeleton->drawMode == 1) {
+                if ((s16)pSkeleton->scale.pad == 1) {
                     pMat->m[0][1] = pMatrix->m[0][1];
                     pMat->m[1][1] = pMatrix->m[1][1];
                     pMat->m[2][1] = pMatrix->m[2][1];
@@ -759,7 +671,7 @@ void BattleDrawStageModel(BattleModelPartList *pMesh, BattleJoint *pSkeleton, MA
             }
             SetRotMatrix(pMat);
             SetTransMatrix(pMat);
-            switch ((s16)pSkeleton->drawMode) {
+            switch ((s16)pSkeleton->scale.pad) {
             case 4:
                 flags = 2;
                 break;
@@ -776,16 +688,16 @@ void BattleDrawStageModel(BattleModelPartList *pMesh, BattleJoint *pSkeleton, MA
                 flags = 0;
                 break;
             }
-            if ((s16)pSkeleton->drawMode == 0) {
+            if ((s16)pSkeleton->scale.pad == 0) {
                 void *pPart = pMesh->pParts[pSkeleton->jointIndex];
 
                 g_GfxOTDepthShift = 0x10;
-                ModelRenderPacket(pPart, pSkeleton->packets[packetIndex], pOt + otIndex - 1,
+                ModelRenderPacket(pPart, (&pSkeleton->pModelPacketBuffer)[packetIndex], pOt + otIndex - 1,
                                   flags);
             } else {
                 g_GfxOTDepthShift = oldShift;
                 ModelRenderPacket(pMesh->pParts[pSkeleton->jointIndex],
-                                  pSkeleton->packets[packetIndex], pOt, flags);
+                                  (&pSkeleton->pModelPacketBuffer)[packetIndex], pOt, flags);
             }
         }
     }

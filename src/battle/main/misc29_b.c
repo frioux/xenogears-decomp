@@ -221,14 +221,6 @@ void BattleLoadStageActor(s32 stage) {
     BattleStartStageActorAnimation();
     g_BattleStageLoadQueued = 1;
 }
-/* The streamed stage data behind g_BattleStageData: the two origins BattleInitStageDisplay
-   publishes as the anim group and slot vector state. */
-typedef struct {
-    /* 0x000 */ u8 unk0[0x47C];
-    /* 0x47C */ SVEC cameraTarget;
-    /* 0x482 */ SVEC cameraEye;
-} BattleStageData; // Size: 0x488
-
 extern void SoundLoadAndPlaySedsBank(void);
 extern void func_801E8588(void);
 extern void func_801E91E8(void);
@@ -292,7 +284,6 @@ typedef struct {
     /* 0x6 */ u16 unk6;
 } BattleStageOrigin; // Size: 0x8
 
-extern BattleStageData *g_BattleStageData;
 extern BattleStageOrigin g_BattleCameraWantedEye[2];
 extern BattleStageOrigin g_BattleCameraEye[2];
 extern SVEC g_BattleCameraLookAt;
@@ -307,14 +298,14 @@ void BattleInitStageDisplay(s32 stage) {
     func_801E62E0(stage);
     SoundFreeWdsEntry((void *)g_GameWdsEntrySlot3);
 
-    SpriteSetSVec(&g_BattleCameraWantedEye[0].vec, g_BattleStageData->cameraEye.x, g_BattleStageData->cameraEye.y,
-                  g_BattleStageData->cameraEye.z);
-    SpriteSetSVec(&g_BattleCameraEye[0].vec, g_BattleStageData->cameraEye.x, g_BattleStageData->cameraEye.y,
-                  g_BattleStageData->cameraEye.z);
-    SpriteSetSVec(&g_BattleCameraWantedEye[1].vec, g_BattleStageData->cameraTarget.x, g_BattleStageData->cameraTarget.y,
-                  g_BattleStageData->cameraTarget.z);
-    SpriteSetSVec(&g_BattleCameraLookAt, g_BattleStageData->cameraTarget.x, g_BattleStageData->cameraTarget.y,
-                  g_BattleStageData->cameraTarget.z);
+    SpriteSetSVec(&g_BattleCameraWantedEye[0].vec, g_BattleStageData->cameras[0].eye.x, g_BattleStageData->cameras[0].eye.y,
+                  g_BattleStageData->cameras[0].eye.z);
+    SpriteSetSVec(&g_BattleCameraEye[0].vec, g_BattleStageData->cameras[0].eye.x, g_BattleStageData->cameras[0].eye.y,
+                  g_BattleStageData->cameras[0].eye.z);
+    SpriteSetSVec(&g_BattleCameraWantedEye[1].vec, g_BattleStageData->cameras[0].target.x, g_BattleStageData->cameras[0].target.y,
+                  g_BattleStageData->cameras[0].target.z);
+    SpriteSetSVec(&g_BattleCameraLookAt, g_BattleStageData->cameras[0].target.x, g_BattleStageData->cameras[0].target.y,
+                  g_BattleStageData->cameras[0].target.z);
     SetDispMask(1);
 }
 
