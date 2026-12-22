@@ -727,70 +727,13 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
     return nFileSize;
 }
 
-// Spelling constraints of the body below (all measured, keep them):
-//   - FontPrintf(g_StrMovieNewline) takes ONE argument, as MovieDebugSectorViewer calls it;
-//     passing the path costs a `move a1,zero`.
-//   - the hex/dec format is an if/else, not a ternary: cross-jumping then merges the two
-//     FontPrintf calls and hoists `move a1,s0` above the branch, as retail does.
-//   - ONE variable for the archive path: `pFileName = ArchiveGetFilePath(j + 1);` tested and
-//     then walked. With a separate pPath gcc tests the return value directly and fills the
-//     `beqz` delay slot with the copy where retail keeps a nop.
-//   - the older 99.66% / 1236-byte in-body body is NOT a usable base (it re-inits `j` at the
-//     loop header, an infinite listing) and the "plain 2.7.2 98.5" figure in the first notes
-//     was a -G8 number; with this unit's -G0 it is 95.11.
-// func_80075D8C: parked at 99.91%, 1232 bytes / 308 insns = retail's EXACT size and count.
-// The residual is ONE construct: which of $s5/$s6 holds which hoisted constant, plus the
-// emission order that follows the hand-out. Retail's preheader (all three are loop.c hoists,
-// inserted just before .L80075DE4 and after the two `addu s2/s3,zero` source statements) is
-//   ori s6,0x1249 / ori s4,0x1 / ori s5,0x5C
-// ours is ori s6,0x5C / ori s5,0x1249 / ori s4,0x1: `count` (two uses, both emitting
-// `addiu v0/1,s6,-20`) and `separator` (one use, live from the preheader to the deep scan)
-// are swapped. Both are long-range callee-saved candidates and the loser needs a priority
-// step no statement position gives it (lever 589: declaration order does not move this tie).
-// How the body got here, in order (all source shapes, not flags):
-//   1. the inner sector scan's back edge must be a GOTO (`if (j < entry + 0x14) goto sectorLine;`)
-//      - lever a-goto-back-edge-stops-loop-c-hoisting-an-invariant-symbol-address: with no loop
-//      note loop.c derives no giv, so retail's three inline `addiu a0,s0,1` come back
-//      (96.43 -> 98.50).
-//   2. `s32 separator = '\\'` as a source local live across the calls forces the 0x5C into a
-//      callee-saved register and reaches retail's size (98.50 -> 99.91). The char literal
-//      inline is `li a0,0x5c` inside the loop (98.50 / 1224 / 306) - loop.c hoists it out of
-//      the inner while only, never out of the outer do-while - and a `char separator` costs an
-//      `andi` (99.58 / 1236 / 309). Retail's 0x5C sitting at HOIST position (after the 0x1
-//      hoist) rather than at a source statement's position is the hint for a next lane: a
-//      spelling whose 0x5C is loop.c-hoisted into a callee-saved register AND whose `count`
-//      outranks it.
-// Round 654 (this redo lane) re-measured the park and closed four more spellings:
-//   - `count = 0x1249;` hoisted before the loop: gcc folds both clamps to `li 0x1235`
-//     (99.33 / 1228 / 307), so `count` must keep its def inside the do-while;
-//   - the three preheader statements reordered (separator first): hand-out unchanged, only the
-//     emission order moves (99.26) - emission follows the hand-out, not source order;
-//   - `separator` initialised inside the loop (re-confirmed dead);
-//   - permuter 3 min / 1363 iterations from THIS body: PERMUTER_NONE, base=40 best=40 (the two
-//     earlier runs, on the in-body and the outside-init bodies, were NONE as well).
-// Also measured dead in earlier rounds: for-loop form 95.49, `while (++j < entry + 0x14)`
-// 96.43, a `next = j + 1` local 96.49, `1 + j` 96.43, and the presets (-O3 77.96, -O1 91.72,
-// 2.7.2-cdk 82.0, plain 2.7.2 with this unit's -G0 95.11) against XenoMovie260G0's 99.91.
-// Frame/registers are retail's (0x48, s0-s6); MovieDrawBuffer and the
-// g_MovieDebugDrawBuffers[] buffers (0x18 bytes before each g_MovieStreamSlots[] MovieSlot)
-// came out of this function.
-// Round 663 CLOSED the swap with cc1's own allocator dump - it is not reachable from source:
-// build/src/<unit>.c.i.greg/.lreg (`cc1 -da -dl -dg`) read
-//   ;; 12 regs to allocate: 81 83 80 91 112 75 74 77 78 87 76 82
-//   dispositions 75 in 16 (s0) 74 in 17 77 in 18 78 in 19 87 in 20 76 in 21 82 in 22
-// i.e. the hand-out is strictly descending `floor_log2(refs) * refs / live_length` (verified
-// for all twelve), count (76) 5 refs / 392 insns = 0.0255 and separator (82) 4 refs /
-// 394 = 0.0203, so count is processed FIRST and takes the lower of the last two free
-// registers. Retail wants separator first, which needs separator at 6 refs (2*6/394 = 0.0306)
-// or count at 3. Retail's own stream pins both: s6 is one def plus two `addiu ...,s6,-0x14`
-// uses, s5 one def plus one `bne` use, and in this cc1 a plus-operand reference counts 2
-// while a jump-compare reference counts 3, so the two extra references separator would need
-// are two emitted uses (a `subu` before the `bnez`) that retail does not have. Moving
-// `separator = '\\';` inside the do-while swaps the two live lengths (394/392) and changes
-// only the preheader emission order - measured 99.90%, not better.  Throwing one register
-// away from the queue cannot help either: the 7th callee-saved value would land in s7, which
-// retail's 0x48 frame does not save. Permuter, 4th run on this exact body: PERMUTER_NONE
-// base=40 best=40 after 1395 iterations (three earlier runs on the two older bodies: NONE).
+/* Parked at 99.91% (1232 bytes, retail's size). Only the preheader hand-out of
+   two hoisted constants differs: retail li s6,0x1249 / li s4,1 / li s5,0x5C, ours
+   li s6,0x5C / li s5,0x1249 / li s4,1 (count and separator swap $s5/$s6). No
+   match: an inline basename helper (with the separator literal or as an argument)
+   is 97.3-98.0% because 0x5C is not hoisted out of the outer loop.
+   Keep in the body: FontPrintf(g_StrMovieNewline) with one argument, the hex/dec
+   choice as if/else, one variable for the path, the sector loop as a goto. */
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80075D8C);
 #else
@@ -1019,7 +962,6 @@ typedef struct {
     /* 0x2A0 */ u8 unk2A0[0x8];
 } MovieRenderLocals; // Size: 0x2A8
 
-// func_80076488: the notes below are the history from 94.35%; the current best body and residuals are the ROUND 726 lines at the bottom of this note.
 /* Parked at 98.24% (1104 bytes, retail's size). Only the entry block differs:
    retail loads g_MovieStreamArchiveSection into $v0 above `addiu sp` and copies
    clearRect through $a2/$v1/$a0; ours loads it after the copy and uses
