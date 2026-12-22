@@ -2268,11 +2268,244 @@ void FieldSetSpriteColorRGB(SpriteData* pSpriteData, u_char* pColor) {
     }
 }
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80075B44);
+// The gear model record g_FieldActorModelPointers holds and the placement record
+// at +0x4, as far as func_80075B44 writes them.
+typedef struct {
+    /* 0x00 */ u8 unk0[0x56];
+    /* 0x56 */ u16 rotationY;
+    /* 0x58 */ u8 unk58[4];
+    /* 0x5C */ s32 x;
+    /* 0x60 */ u8 unk60[4];
+    /* 0x64 */ s32 z;
+} FieldGearPlacement;
 
-extern s32 g_FieldP2RenderToggle;
+typedef struct {
+    /* 0x00 */ u32 unk0;
+    /* 0x04 */ FieldGearPlacement* pPlacement;
+    /* 0x08 */ u8 unk8[0x14];
+    /* 0x1C */ s16 scale;
+    /* 0x1E */ u8 unk1E[0x16];
+    /* 0x34 */ u8 visible;
+    /* 0x35 */ u8 unk35[0x15];
+    /* 0x4A */ u16 flags;
+    /* 0x4C */ u8 unk4C[0x14];
+    /* 0x60 */ s16 y;
+} FieldGearModel;
+
+extern FieldGearModel* g_FieldActorModelPointers[];
+extern s32 D_800B220C[];
+extern int FieldGetCameraDirection(void);
+extern void SpriteSetColor(SpriteData* pSpriteData, u8 red, u8 green, u8 blue);
+extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt);
+extern void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, s32 top);
+extern void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, s32 bottom);
+extern CVECTOR g_NearColor;
+extern u8 g_FieldFogDisabled;
 extern s32 g_FieldSceneReloadFlags;
+extern s32 g_FieldP2RenderToggle;
 extern s32 g_GfxOTDepthShift;
+
+// Draws every field actor's sprite, or places its gear model.
+void func_80075B44(u_long* pOt, s32 renderContextIndex) {
+    SVECTOR offset;
+    SVECTOR origin;
+    VECTOR scale;
+    MATRIX screenMatrix;
+    MATRIX unusedMatrix; // never touched; retail's frame has its 0x20 bytes here
+    MATRIX cameraMatrix;
+    CVECTOR color;
+    s32 sxy;
+    s32 p;
+    s32 flag;
+    s32 otz;
+    s32 dip;
+    s32 cameraDirection;
+    s32 dir;
+    s32 secondOtz;
+    s32 scaleX;
+    s32 scaleY;
+    s32 scaleZ;
+    FieldActor* pActor;
+    ActorData* pData;
+    SpriteData* pSprite;
+    u16 status;
+    u32 flags134;
+    u32 flags;
+    u32 material;
+    s32 x;
+    s32 y;
+    int gearIndex;
+    int i;
+
+    dip = (s16)g_Scene.sceneDIP;
+    cameraDirection = (u16)FieldGetCameraDirection();
+    FieldMatrixCopyTransform(&cameraMatrix, &g_Scene.camRotationMatrix);
+    origin.vx = 0;
+    origin.vz = 0;
+    origin.vy = -((dip / 3) * 2);
+
+    gearIndex = 0;
+    for (i = 0; i < g_FieldActiveActorCount; i++) {
+        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActors);
+        status = pActor->status;
+        if (!(status & 0x40)) {
+            continue;
+        }
+        pData = pActor->pActorData;
+        pSprite = pActor->pSpriteData;
+        flags = pData->flags;
+        pActor->childMatrix = pActor->transformMatrix;
+        if (!(flags & 0x2000)) {
+            gte_SetRotMatrixRows_gpr(&g_Scene.worldToScreenMatrix);
+            gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][0]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&screenMatrix.m[0][0]);
+            gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][1]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&screenMatrix.m[0][1]);
+            gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][2]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&screenMatrix.m[0][2]);
+            gte_SetTransMatrix_gpr(&g_Scene.worldToScreenMatrix);
+            gte_ldlv0(&g_FieldActors[i].transformMatrix.t[0]);
+            gte_mvmva(1, 0, 0, 0, 0);
+            gte_stlvnl(&screenMatrix.t[0]);
+            gte_SetRotMatrixRows_gpr(&screenMatrix);
+            gte_SetTransMatrix_gpr(&screenMatrix);
+            gte_ldv0(&origin);
+            gte_rtps();
+            gte_stsxy(&sxy);
+            gte_stdp(&p);
+            gte_stflg(&flag);
+            gte_stszotz(&otz);
+            y = sxy >> 16;
+            x = (s16)sxy;
+            if ((u32)(y + 9) < 0x143 && (u32)(x + 0x27) < 0x18F) {
+                pData->flags &= ~0x200;
+            } else {
+                pData->flags |= 0x200;
+            }
+            if (g_FieldP2RenderToggle != 0) {
+                continue;
+            }
+            if (status & 0x20) {
+                continue;
+            }
+            if (flag < 0) {
+                continue;
+            }
+            scaleX = ((s16)pData->scaleX * 3) >> 2;
+            scale.vx = scaleX;
+            scaleY = ((s16)pData->scaleY * 3) >> 2;
+            scale.vy = scaleY;
+            scaleZ = ((s16)pData->scaleZ * 3) >> 2;
+            scale.vz = scaleZ;
+            if (pData->characterId == 7 && g_FieldSceneReloadFlags != 0) {
+                scale.vx = (scaleX * 5) >> 2;
+                scale.vy = (scaleY * 5) >> 2;
+                scale.vz = (scaleZ * 5) >> 2;
+            }
+            pSprite->pBase->transformMatrix = cameraMatrix;
+            ScaleMatrix(&pSprite->pBase->transformMatrix, &scale);
+            material = g_FieldActors[i].pActorData->curWalkmeshTriMaterial;
+            if (material & 0x200000) {
+                dir = (cameraDirection - (((material >> 11) - 2) & 7)) & 7;
+                if (dir != 0) {
+                    if (dir < 4U) {
+                        offset.vx = 0;
+                        offset.vy = -0x80;
+                        offset.vz = 0;
+                        otz = RotTransPers(&offset, (long*)&sxy, (long*)&p, (long*)&flag);
+                    } else if (dir < 8U) {
+                        if (dir >= 5U) {
+                            offset.vx = 0;
+                            offset.vy = 0x80;
+                            offset.vz = 0;
+                            otz = RotTransPers(&offset, (long*)&sxy, (long*)&p, (long*)&flag);
+                        }
+                    }
+                }
+            }
+            if (g_FieldFogDisabled == 0 && g_FieldFogEnabled != 0) {
+                gte_ldrgb(&g_NearColor);
+                gte_dpcs();
+                gte_strgb(&color);
+                SpriteSetColor(g_FieldActors[i].pSpriteData, color.r, color.g, color.b);
+            }
+            otz >>= g_GfxOTDepthShift;
+            if (otz >= 2) {
+                otz -= 2;
+            }
+            if ((u16)(pData->curAnimationId + 0x22) < 2) {
+                if (pData->flags & 0x2000000) {
+                    continue;
+                }
+                SpriteSetColor(pSprite, pData->red, pData->green, pData->blue);
+                ((u8*)pSprite)[0x3D] = 0xEF;
+                SpriteDrawFrame(pSprite, &pOt[otz] - 16);
+                offset.vx = 0;
+                offset.vy = 0x12C;
+                offset.vz = 0;
+                secondOtz = RotTransPers(&offset, (long*)&sxy, (long*)&p, (long*)&flag) >> g_GfxOTDepthShift;
+                SpriteSetColor(pSprite, pData->red2, pData->green2, pData->blue2);
+                ((u8*)pSprite)[0x3D] = 0xF7;
+                SpriteDrawFrame(pSprite, &pOt[secondOtz]);
+                continue;
+            }
+            ((u8*)pSprite)[0x3D] = 0;
+            if (pData->flags & 0x2000000) {
+                continue;
+            }
+            flags134 = pData->flags134;
+            if (!(flags134 & 0x60)) {
+                FieldSetSpriteColorRGB(pSprite, &pData->red);
+                SpriteDrawFrame(pSprite, &pOt[otz]);
+                continue;
+            }
+            if ((flags134 >> 5) & 1) {
+                FieldSetSpriteColorRGB(pSprite, &pData->red);
+                offset.vx = 0;
+                offset.vy = (pData->spriteClipY - dip / 3) * 2;
+                offset.vz = 0;
+                secondOtz = RotTransPers(&offset, (long*)&sxy, (long*)&p, (long*)&flag) >> g_GfxOTDepthShift;
+                if (secondOtz >= 2) {
+                    secondOtz -= 2;
+                }
+                SpriteDrawFrameKeepTop(pSprite, &pOt[secondOtz], pData->spriteClipY);
+            }
+            if (((u32)pData->flags134 >> 5) & 2) {
+                FieldSetSpriteColorRGB(pSprite, &pData->red2);
+                SpriteDrawFrameKeepBottom(pSprite, &pOt[otz], pData->spriteClipY);
+            }
+        } else {
+            if (g_FieldDisableGearRender != 0) {
+                continue;
+            }
+            if (!(pData->scriptFlags.flags & 0x10000) && !(pData->curWalkmeshTriMaterial & 0x200002) &&
+                !(pData->flags & 0x800)) {
+                g_FieldActorModelPointers[gearIndex]->flags &= ~1;
+            } else {
+                g_FieldActorModelPointers[gearIndex]->flags |= 1;
+            }
+            if (!(status & 0x20)) {
+                g_FieldActorModelPointers[gearIndex]->visible = 1;
+            } else {
+                g_FieldActorModelPointers[gearIndex]->visible = 0;
+            }
+            if (!(pData->flags & 0x20000)) {
+                g_FieldActorModelPointers[gearIndex]->pPlacement->rotationY = pData->rotation.vz + 0xC00;
+            } else {
+                pData->rotation.vy = pData->rotation.vz = g_FieldActorModelPointers[gearIndex]->pPlacement->rotationY - 0xC00;
+            }
+            g_FieldActorModelPointers[gearIndex]->scale = ((s16)pData->scaleX * D_800B220C[gearIndex]) >> 12;
+            g_FieldActorModelPointers[gearIndex]->y = pData->position.vy >> 16;
+            g_FieldActorModelPointers[gearIndex]->pPlacement->x = pData->position.vx >> 16;
+            g_FieldActorModelPointers[gearIndex]->pPlacement->z = pData->position.vz >> 16;
+            pData->flags &= ~0x200;
+            gearIndex++;
+        }
+    }
+}
 
 // 99.52%: retail exact 1472 bytes / 362 insns, whole stream instruction-identical,
 // 64 differing lines and every one of them a callee-saved register NAME. The only
