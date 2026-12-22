@@ -586,6 +586,9 @@ arguments after the GTE command and gcc materialises them in the entry block.
   `BattleDecodePartAnim`, `MenuReadCardSaves`).
 - Do not hard-code addresses in C; name the symbol in `symbol_addrs` instead.
 - Do not edit `tools/gcc-*`, `tools/maspsx` (submodule) or `tools/gears/prebuilt`.
+  A maspsx fix upstream lacks goes in `tools/patches/maspsx-*.patch`, which
+  `tools/scripts/patch_maspsx.sh` applies before every build; it needs a retail function
+  as evidence and must leave every other unit's output unchanged.
 - Do not commit anything from `disc/`.
 - Keep `symbol_addrs` and headers in sync; a name that exists in only one place
   breaks the next person's build.

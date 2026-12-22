@@ -1,0 +1,23 @@
+diff --git a/maspsx/__init__.py b/maspsx/__init__.py
+index 9f2fc3d..a1955c9 100644
+--- a/maspsx/__init__.py
++++ b/maspsx/__init__.py
+@@ -762,11 +762,13 @@ class MaspsxProcessor:
+                                     ]
+                                 )
+                             else:
+-                                res.extend(
+-                                    [
+-                                        expand_move(inst),
+-                                        "nop  # DEBUG: mflo/mfhi with mult/div/rem and 1 instruction",
+-                                    ]
++                                res.append(expand_move(inst))
++                                label = self.get_next_instruction(skip=skip)
++                                if is_label(label):
++                                    res.append(label)
++                                    skip += 1
++                                res.append(
++                                    "nop  # DEBUG: mflo/mfhi with mult/div/rem and 1 instruction"
+                                 )
+ 
+                 elif inst == next_next_instruction:

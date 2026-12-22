@@ -96,12 +96,14 @@ shell: docker
 	docker run --rm -it --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && exec bash'
 else
 build:
+	tools/scripts/patch_maspsx.sh
 	$(MAKE) clean; \
 	$(GEARS) matching; \
 	ninja -t clean; \
 	ninja -j$(NUMPROC)
 
 objdiff-config:
+	tools/scripts/patch_maspsx.sh
 	$(MAKE) clean; \
 	$(GEARS) report; \
 	sed -i 's/ -DNON_MATCHING -DSKIP_ASM / -DSKIP_ASM /' build.ninja; \
