@@ -1974,82 +1974,14 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
    calling SystemEncodeGlyphCodes and copying the buffer back; the "id == 0xFF"
    arm is out of line at the end of the body (beq to it). Fixed-width copy of
    0x10 halfwords from g_BattleWordTable to g_MenuBattleWordTableShadow at the top. */
-// MEASURED DEAD (round 580): reaching the walker's flip by EXTENDING THE INDEX'S live range
-// upward instead of shortening the walker's - sharing one variable for the 0x10-entry
-// halfword copy loop and the later loops ('for (i = 0; i < 0x10; i++) g_MenuBattleWordTableShadow[i] =
-// g_BattleWordTable[i];' instead of the separate 'n') scores 95.12% / 836 bytes / 209 insns with
-// 56 differing rows: the copy loop's counter leaves $a1 for a saved register and the
-// $s0/$s1 pair does NOT flip. So neither end of that quotient is reachable from the source;
-// the walker needs 12 refs (it has 11) or live_length <= 34 (it has 36).
-// Re-measured again (round 457 redo lane): un-parked, compiled, scored 96.29% / 836 bytes / 209 insns - unchanged, the body in the note above is the best one. Do not un-park again without a NEW idea for the walker's allocno quotient: the ~4% margin (2393 vs 2291) needs the walker's live_length <= 34 or 12 refs, and its def is a dependency-free la that loop.c hoists to the head of the preheader (both source positions measured identical), so statement order cannot move it.
-// ROUND 620 re-measured 96.29% / 836 bytes / 209 insns (retail's exact size and count). The ENTIRE diff is the
-// $s0/$s1 rename (48 rows): retail keeps the text walker pText in $s0 and the loop index i in $s1, this body mirrors
-// them. NEW THIS ROUND, and it corrects the old note: the loop PREHEADER is instruction-identical to retail's, so the
-// ~4-insn live-length gap the note claimed ('retail forms the walker address in the fifth slot, ours in the first') does
-// NOT exist in the emission - the walker's live_length is 36 on both sides and only its refs/live QUOTIENT ordering
-// differs, i.e. the pivot is an RTL ref that cse folds and the .s cannot show. Two spellings measured this round:
-//   * an empty 'do { } while (0);' between the three header stores and 'pText = (u8*)g_GameState.strings;' (a block
-//     boundary meant to stop sched2 hoisting the la) is BYTE-IDENTICAL - the empty block is optimized away. Dead.
-//   * a SEPARATE per-loop counter for the text loop ('s32 k; for (k = 0; k < 0x1F; k++)', the char loop keeping i) is
-//     95.93% / 836 / 209 with 68 rows: the walker DOES take retail's $s0 (the whole point) but k then lands in $s2, so
-//     the freed $s1 goes to another loop-live pseudo (the &outBuf giv in retail's $s2), trading one mirror for another.
-//     That is the one shape that reaches retail's walker register - and round 645 CLOSED that invitation: with the
-//     separate text-loop counter the walker does take $s0, but the char-loop index (now no longer live across the
-//     SystemEncodeGlyphCodes call) leaves the saved set for $a1 ('move a1,zero' where retail has 'move s1,zero') and
-//     the freed $s1 goes to the &outBuf giv, so 68 rows of mirror replace the 48. Retail's single index variable is
-//     confirmed by its own two 'addu s1,zero,zero' at both loop heads. Do not retry either direction.
-// PARKED 98.01% (836 bytes vs retail's 836, 209 insns vs 209 - identical size; 10 differing rows are ONLY the $s0/$s1 swap).
-// Retail: text walker pText in $s0, shared loop index i in $s1. This body mirrors them (i in $s0, pText in $s1).
-// CAUSE: gcc-2.6.0's allocno sort is floor_log2(refs)*refs/live_length with NO size term (levers.md
-// an-allocno-sorts-on-refs-times-log-refs-over-live-with-no-size-term): index 4*28/117 = 0.957, walker 3*11/36 =
-// 0.917. The walker needs live_length <= 34 or 12 refs to take $s0 first; the index needs 123 live or 15 refs.
-// Nothing in the source moves either:
-// its def is a dependency-free la that loop.c hoists to the head of the preheader (both source positions measured
-// byte-identical in round 620), and the index's refs/live are fixed by retail's own reload-per-statement emission.
-// ROUND THIS LANE re-measured 96.29 / 836 / 209 and re-measured the per-loop-counter shape at 95.93 / 836 / 209:
-// with a SEPARATE text-loop counter (s32 k) the char-loop index's live range no longer spans the
-// SystemEncodeGlyphCodes call, so it drops out of the saved set into $a1 ('move a1,zero' where retail has
-// 'move s1,zero') and the freed $s1 goes to the &outBuf giv: walker does reach $s0, but two mirrors replace one.
-// This CONFIRMS retail's index is ONE variable defined twice ('addu s1,zero,zero' at both loop heads), so the
-// 96.29 body's structure is right and only the allocno quotient order differs. Do not retry the separate-counter
-// shape; below the 99 gate, so no permuter run.
-// ROUND 666: 96.29 -> 98.01% (836 bytes / 209 insns = retail's exact size and count; 48 -> 10 differing rows) by ONE edit that flips the allocno pair: wrap the header group in a one-iteration do-while barrier, as
-//     pSlot->spuChannelMask = g_SpuChannelMask;
-//     do { pSlot->unk1F = 0; pSlot->index = index; pText = (u8*)g_GameState.strings; } while (0);
-// (retail's own statements as far as the C can say; the barrier is only an allocation barrier). That body gives retail's map (pText $s0, i $s1) and keeps every other instruction, so the 'quotient is unreachable from the source' verdict in the older notes is WRONG - see levers.md a-do-while-barrier-around-a-group-reorders-the-callee-saved-hand-out. Measured dead on the way (all 836 bytes / 209 insns unless noted): the for-init form 'for (i = 0, pText = ...)' 96.50 / 48 rows (no flip), an empty do-while(0) between the stores and the walker 96.50, a barrier around the char-loop if-arm 96.50, a barrier around the three header stores alone 96.50, a barrier around {mask store, walker} with the two byte stores after it 96.77 / 14 rows (flip, but the preheader order is worse), and 'pText = (u8*)&g_GameState;' (same la) 98.01 / 10 rows identical to the strings spelling.
-// RESIDUAL (10 rows, one cause): the preheader's instruction ORDER. Retail emits move i,0 / &inBuf / &outBuf / lw mask / la walker / sb / sb / sw; this body emits la walker FIRST, then move i,0 / &inBuf / lw mask / &outBuf / sb / sb / sw. So the walker's la sits 5 slots early (and the &outBuf giv 2 late) - the la is placed at the head of the loop preheader whatever the source order (measured from three different source positions, including inside the barrier before and after the mask store), i.e. it is loop.c inserting the invariant at the preheader head. Every spelling that moved the OTHER insns moved nothing for the la. Reporting it as the single remaining blocker rather than hunting more.
-// ROUND 691 re-measured 98.01% / 836 bytes / 209 insns (retail's exact size and count), 10 rows, the same
-// preheader order. Two new spellings measured on this body, both dead: (a) the walker derived per iteration from
-// the index inside the loop ('pText = (u8*)&g_GameState.strings[i];' with the 'pText += 0x14;' latch removed, so
-// the walker becomes a real giv instead of a moved invariant) is 95.53% / 852 bytes / 213 insns with a FIFTH save
-// ($s5) and a 0x60 frame - the giv form costs a callee-saved register, which is the whole point of the 98.01 body;
-// (b) the mask store moved INTO the barrier after the two byte stores (source order sb, sb, sw, walker) is 96.77% /
-// 836 / 209 with 14 rows: the load then lands after the two byte stores and the outBuf addiu stays 2 slots late.
-// So the la / mask-lw / outBuf-addiu order is sched2's ordering of the same eight instructions in every spelling
-// tried - the multiset is retail's, the order is not, and nothing measured reaches it. Do not un-park without a
-// mechanism for the preheader SCHEDULE (not for the source positions: they are all byte-identical or worse).
-// ROUND 675 (kept from the previous park) measured on this same body: (a) the mask load hoisted into a source local
-// ('s32 mask; pSlot->spuChannelMask = mask = g_SpuChannelMask;') is BYTE-IDENTICAL, 98.01 / 10 rows - so the mask lw
-// is not a source-position knob either; (b) swapping the inner copy loop's two statements ('outBuf[j] = 0;' before
-// 'inBuf[j] = pText[j];') is 97.44 / 28 rows - it moves the movable hand-out (s4/s2 swap homes) and leaves the la
-// exactly where it was.
-// ROUND 742 lane: re-measured 98.01% / 836 bytes / 209 insns (retail's exact size and count) and re-tried two more
-// preheader orders, both dead: pText assigned FIRST inside the barrier (before the two byte stores) is BYTE-IDENTICAL
-// 98.01 / 10 rows - the la's head-of-preheader slot does not follow source position; and the two byte stores in their
-// own do-while(0) with the mask store outside it and the walker in a third block is 96.77 / 836 / 209 with 14 rows
-// (the la still first, and &outBuf then lands after the lw). Preset screened too: the unit preset gcc-2.6.0 is the
-// best of the four (2.6.0 -O2 98.01, 2.6.0 -O3 98.01, 2.7.2 93.66, cdk -G8 80.13), so the preheader slot order is
-// not a compiler-version question. levers.md an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader is
-// the named mechanism: a symbol-address initialiser is emitted ahead of a loaded one in the preheader whatever the
-// source order, and the slot order inside that block is sched2's. Parked at 98.01 with this one 2-slot residual.
-
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
-#else
+// Fills the save-slot header from the party and writes the game state out. The name
+// strings are reached through a base pointer indexed per iteration: that makes the
+// walker a loop-reduced giv, initialised where retail has it.
 void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
     u8* pText;
+    StringEntry* pStrings;
     s32 i;
     s32 j;
     s32 n;
@@ -2072,12 +2004,11 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
         }
     }
     pSlot->spuChannelMask = g_SpuChannelMask;
-    do {
-        pSlot->unk1F = 0;
-        pSlot->index = index;
-        pText = (u8*)g_GameState.strings;
-    } while (0);
+    pSlot->unk1F = 0;
+    pSlot->index = index;
+    pStrings = g_GameState.strings;
     for (i = 0; i < 0x1F; i++) {
+        pText = (u8*)&pStrings[i];
         for (j = 0; j < 0x14; j++) {
             inBuf[j] = pText[j];
             outBuf[j] = 0;
@@ -2086,7 +2017,6 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
         for (j = 0; j < 0x14; j++) {
             pText[j] = outBuf[j];
         }
-        pText += 0x14;
     }
     if (g_MenuSaveSlotForceDiscOne == 0) {
         discNumber = ArchiveGetDiscNumber() - 1;
@@ -2097,7 +2027,6 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     MenuSaveSlotWriteGameState(pSlot);
     func_801CB184();
 }
-#endif
 
 
 
