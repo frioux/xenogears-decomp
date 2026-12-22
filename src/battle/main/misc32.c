@@ -2,6 +2,8 @@
 #include "psyq/libgte.h"
 #include "system/animation.h"
 #include "battle/sprite.h"
+#include "battle/sprite.h"
+#include "battle/state.h"
 
 extern void func_8001F6B0(void *pObj);
 extern void GfxQueueSpriteTileData(void *pData);
@@ -10,7 +12,6 @@ extern void TimerWorkListRemoveTask(void *pTask);
 // left unprototyped: the ramp passes a third argument the callee (misc31) does not read
 extern void BattleSetSpriteColorFromAngle();
 extern MATRIX g_BattleViewMatrix;
-extern u8 g_BattleStateWork[];
 
 /* Built with XenoBattleTailCdk0 (gcc-2.7.2-cdk, -G0). With -G0 the cdk cc1 splits
    every absolute symbol access itself (`lui $r,%hi(sym)` / `%lo(sym)($r)`, any free
@@ -78,13 +79,12 @@ extern void BattleSpriteColorTaskTick(BattleSpriteColorTask *pTask);
 extern void *TimerWorkListAllocateTask(void *pData, s32 dataSize);
 
 // Pulses the current slot's sprite colour: retires the task still running for another
-// slot, then makes one for this slot's sprite out of the two per-slot pointer tables the
-// battle state work block ends with (0x8C8C is the sprite misc33 animates, 0x8CB8 the
-// record TimerWorkListAllocateTask takes).
+// slot, then makes one for this slot's sprite out of the state block's per-slot sprite and
+// effect record tables.
 void BattleStartSpriteColorPulse(void) {
     BattleSpriteColorTask *pTask;
     SpriteData *pSpriteData;
-    u8 *pBase;
+    BattleStateWork *pWork;
 
     if (g_BattleSpriteColorTask != NULL) {
         if (g_BattleSpriteColorTask->slot == g_BattleSpriteColorTaskSlot) {
@@ -92,11 +92,11 @@ void BattleStartSpriteColorPulse(void) {
         }
         BattleFreeSpriteColorTask(0);
     }
-    pBase = g_BattleStateWork;
-    if (*(SpriteData **)(pBase + pBase[0xA72] * 4 + 0x8CB8) == NULL) {
+    pWork = &g_BattleStateWork;
+    if (pWork->slotEffects[pWork->pulseSlot] == NULL) {
         return;
     }
-    pTask = TimerWorkListAllocateTask(*(SpriteData **)(pBase + pBase[0xA72] * 4 + 0x8CB8), 0xC);
+    pTask = TimerWorkListAllocateTask(pWork->slotEffects[pWork->pulseSlot], 0xC);
     g_BattleSpriteColorTask = pTask;
     TimerWorkListSetTaskCallback(pTask, BattleSpriteColorTaskTick);
     WorkListTaskSetOnFreeCallback(&pTask->entry, BattleFreeSpriteColorTask);
@@ -104,9 +104,9 @@ void BattleStartSpriteColorPulse(void) {
         g_NumFlaggedTimerWorkListEntries--;
     }
     pTask->entry.unk14_3 = 0; // clears the flagged bit the work list just set
-    pSpriteData = *(SpriteData **)(pBase + pBase[0xA72] * 4 + 0x8C8C);
+    pSpriteData = pWork->slotSprites[pWork->pulseSlot];
     pTask->pSpriteData = pSpriteData;
-    pTask->slot = pBase[0xA72];
+    pTask->slot = pWork->pulseSlot;
     pSpriteData->prim &= 0xFE;
 }
 extern s16 g_BattleActorMask;
@@ -126,23 +126,13 @@ extern WorkListEntry *TimerWorkListFindEntryForDataAndCallback(void *pData, void
 extern void BattleStartEffectColorRamp(BattleEffectSlotRecord *pRecord);
 extern void BattleApplyEffectSpriteColorRamp(BattleEffectTask *pTask);
 
-// The tail of the battle state work block, as this unit's effects reach it: the render
-// context func_800B1F6C's double buffer is indexed by, then the per-slot pointer tables.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x8C84];
-    /* 0x8C84 */ s32 renderContext; // which of the two prim buffers the draw uses
-    /* 0x8C88 */ u8 unk8C88[0x4];
-    /* 0x8C8C */ SpriteData *slotSprites[11];
-    /* 0x8CB8 */ BattleEffectSlotRecord *slotEffects[11];
-} BattleStateWorkTail;
-
 // Applies the battle's slot mask to the per-slot effects: turns the sprite colour pulse on
 // when any slot is masked in and off when none is, then walks the slot records in mask
 // order, starting the ramp of a masked-in slot that has no timer entry yet and running the
 // entry's on-free callback for a masked-out one. The records come from the tail of the work
 // block, whose 0x8CB8 offset is what makes gcc split the address the way retail does.
 void BattleApplySlotMaskToEffects(u16 mask) {
-    BattleStateWorkTail *pWork;
+    BattleStateWork *pWork;
     BattleEffectSlotRecord *pRecord;
     WorkListEntry *pEntry;
     s32 i;
@@ -153,7 +143,7 @@ void BattleApplySlotMaskToEffects(u16 mask) {
     } else {
         BattleFreeSpriteColorTask(0);
     }
-    pWork = (BattleStateWorkTail *)g_BattleStateWork;
+    pWork = &g_BattleStateWork;
     for (i = 0; i != 0xB; i++, mask >>= 1) {
         if (mask & 1) {
             pRecord = pWork->slotEffects[i];
@@ -201,7 +191,7 @@ void BattleDrawEffectColorRamp(WorkListEntry *pEntry) {
     SetRotMatrix(&mtx);
     SetTransMatrix(&mtx);
     func_800B1F6C(pData->pFrame,
-                  pData->pPrimBuffers[((BattleStateWorkTail *)g_BattleStateWork)->renderContext],
+                  pData->pPrimBuffers[g_BattleStateWork.bufferIndex],
                   g_GfxCurOT, 0, 0, 0);
 }
 
@@ -361,74 +351,35 @@ extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern void BattleAttachEffectSprite(Misc32ActorSprite *pSprite, s32 value, s32 kind);
 extern void BattleAttachCommandRowEffect(s32 slot);
 
-typedef struct {
-    u8 unk0[0x138];        // 0x000
-    u16 commandValues[11]; // 0x138 the value the slot's effect sprite draws
-    u8 pad14E[0x2];        // 0x14E
-    u8 commandKinds[11];   // 0x150 the effect kind; 0xFF: the slot has no command
-    u8 pad15B[0x1];        // 0x15B
-    u16 timers[11];        // 0x15C published as g_BattleEffectTimer
-    u8 pad172[0x2];        // 0x172
-    u8 colorModes[11];     // 0x174 published as g_BattleColorMode
-    u8 pad17F[0x1];        // 0x17F
-} BattleCommandRowTable;  // Size: 0x180
 
 // Skips a slot whose row has no command, no command value or no sprite, and hands the
-// row's kind and the sprite to BattleAttachEffectSprite after publishing the row's
-// timer and colour mode. The row is g_BattleStateWork + (g_BattleCommandRowIndex - 1) *
-// 0x48, re-derived after the call because retail reloads that global there; its four
-// per-slot arrays are the block misc12 reaches as g_BattleCommandRows[], so the view
-// below starts at g_BattleStateWork and carries the 0x138 offset the arguments need.
-// Every shape here is load-bearing (found by permuter, re-verified one edit at a time):
-// the s32 timer local next to the u8 colour-mode local fixes which of the two loads
-// retail schedules first, and the re-derivation goes through the u8 * because a single
-// cast expression costs the jal its `move a0,t0` delay slot.
+// row's kind and the sprite to BattleAttachEffectSprite after publishing the row's timer and
+// colour mode.
 void BattleAttachCommandRowEffect(s32 slot) {
-    u8 *pBase;
-    BattleCommandRowTable *pRow;
+    BattleStateWork *pWork = &g_BattleStateWork;
     s32 nextTimer;
-    u8 *pRowAddr;
     u8 colorMode;
     void *pSprite;
     s32 kind;
 
-    pBase = g_BattleStateWork;
-    pRow = (BattleCommandRowTable *)(pBase + (g_BattleCommandRowIndex - 1) * 0x48);
-    if (pRow->commandKinds[slot] == 0xFF) {
+    if (pWork->commands[g_BattleCommandRowIndex - 1].kinds[slot] == 0xFF) {
         return;
     }
-    if (pRow->commandValues[slot] == 0xFFFF) {
+    if (pWork->commands[g_BattleCommandRowIndex - 1].amounts[slot] == 0xFFFF) {
         return;
     }
-    pSprite = *(void **)(pBase + slot * 4 + 0x8C8C);
+    pSprite = pWork->slotSprites[slot];
     if (pSprite == NULL) {
         return;
     }
-    kind = pRow->commandKinds[slot];
-    nextTimer = pRow->timers[slot];
-    colorMode = pRow->colorModes[slot];
+    kind = pWork->commands[g_BattleCommandRowIndex - 1].kinds[slot];
+    nextTimer = pWork->commands[g_BattleCommandRowIndex - 1].effectTimers[slot];
+    colorMode = pWork->commands[g_BattleCommandRowIndex - 1].colorModes[slot];
     g_BattleEffectTimer = nextTimer;
     g_BattleColorMode = colorMode;
-    BattleAttachEffectSprite(pSprite, pRow->commandValues[slot], kind);
-    pRowAddr = pBase + (g_BattleCommandRowIndex - 1) * 0x48;
-    pRow = (BattleCommandRowTable *)pRowAddr;
-    pRow->commandValues[slot] = 0xFFFF;
+    BattleAttachEffectSprite(pSprite, pWork->commands[g_BattleCommandRowIndex - 1].amounts[slot], kind);
+    pWork->commands[g_BattleCommandRowIndex - 1].amounts[slot] = 0xFFFF;
 }
-
-// The command rows again, as an array stepped from the first row's commandKinds. How
-// many there are is a guess: nothing this unit reads depends on it.
-typedef struct {
-    /* 0x00 */ u8 commandKinds[11];
-    /* 0x0B */ u8 unkB[0x3D];
-} BattleCommandRow; // Size: 0x48
-
-// g_BattleStateWork, as far as the command rows and the slots' sprites go.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x150];
-    /* 0x0150 */ BattleCommandRow rows[9];
-    /* 0x03D8 */ u8 unk3D8[0x88B4];
-    /* 0x8C8C */ void *sprites[11];
-} BattleCommandWork; // Size: 0x8CB8
 
 void BattleUpdateCommandRows(void) {
     s32 i;
@@ -436,11 +387,11 @@ void BattleUpdateCommandRows(void) {
 
     found = 0;
     for (i = 0; i != 11; i++) {
-        if (((BattleCommandWork *)g_BattleStateWork)->rows[g_BattleCommandRowIndex - 1].commandKinds[i] == 7) {
+        if (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i] == 7) {
             found = 1;
         }
-        if (((BattleCommandWork *)g_BattleStateWork)->sprites[i] != NULL &&
-            (D_800C3E1C != ((BattleCommandWork *)g_BattleStateWork)->sprites[i] || !found)) {
+        if (g_BattleStateWork.slotSprites[i] != NULL &&
+            (D_800C3E1C != g_BattleStateWork.slotSprites[i] || !found)) {
             BattleAttachCommandRowEffect(i);
         }
     }
