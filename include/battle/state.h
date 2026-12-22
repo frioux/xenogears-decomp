@@ -44,7 +44,7 @@ typedef struct {
     /* 0x16 */ u16 slotMask; // the slots it acts on; the start-anim-task command keeps its task id here
     /* 0x18 */ u8 kinds[BATTLE_ACTOR_SLOT_COUNT]; // per slot: the kind of the amount, or the animation id / code of the command
     /* 0x23 */ u8 actorSlot; // the slot that acts
-    /* 0x24 */ u16 effectTimers[BATTLE_ACTOR_SLOT_COUNT]; // published as g_BattleEffectTimer
+    /* 0x24 */ u16 effectTimers[BATTLE_ACTOR_SLOT_COUNT]; // published as g_BattleEffectNumber
     /* 0x3A */ u16 param;    // the command's argument word
     /* 0x3C */ u8 colorModes[BATTLE_ACTOR_SLOT_COUNT];    // published as g_BattleColorMode
     /* 0x47 */ u8 command;   // the command code; BATTLE_COMMAND_NONE-style 0xFF when empty
@@ -144,7 +144,7 @@ typedef struct {
     /* 0x8D48 */ u8 unk8D48[0x60];
     /* 0x8DA8 */ u8 unk8DA8;
     /* 0x8DA9 */ u8 unk8DA9[3];
-    /* 0x8DAC */ s32 waitFrames; // the frame wait func_800BE790 keeps
+    /* 0x8DAC */ s32 waitFrames; // the frame wait BattleRunFrame keeps
     /* 0x8DB0 */ u8 unk8DB0[0x88];
     /* 0x8E38 */ BattleTableEntry entries[BATTLE_ACTOR_SLOT_COUNT]; // g_BattleWorkBlock
 } BattleStateWork;

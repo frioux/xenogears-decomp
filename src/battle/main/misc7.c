@@ -79,13 +79,13 @@ u8 GameRandomByteRange(int, u8);
 extern u16 BattleRandomRange(u16 arg0, u16 arg1);
 u8 BattleSlotFlagsC002ClearRecordIdle(u8, u8);
 u16 BattleSlotBitMask(u8);
-extern u8 BattleFindFirstFlagTableMatch(u16 arg0);
+extern u8 BattleFindFirstMaskedSlot(u16 arg0);
 extern s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
 extern s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 
 void BattleByteRegSetMatched(BattleCommand **ppCommand, u8 slot) {
     u16 *pWordRegs = g_BattleSlotRegs[slot].wordRegs;
-    u8 matchedSlot = BattleFindFirstFlagTableMatch(pWordRegs[(*ppCommand)->operand3]);
+    u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppCommand)->operand3]);
     u8 varValue = BattleSlotByteVarGetSet(matchedSlot, (*ppCommand)->operand2, 0, 1);
     u8 *pByteRegs = g_BattleSlotRegs[slot].byteRegs;
 
@@ -93,7 +93,7 @@ void BattleByteRegSetMatched(BattleCommand **ppCommand, u8 slot) {
 }
 s32 BattleByteRegCopyToMatchedSlot(BattleCommand **ppCommand, u8 slot, u8 row) {
     u8 nextRow = row;
-    u8 matchedSlot = BattleFindFirstFlagTableMatch(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
+    u8 matchedSlot = BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
 
     if (matchedSlot < MAX_PARTY_MEMBERS) {
         g_BattleCommandArgs[0].opcode = 0x20;
@@ -105,14 +105,14 @@ s32 BattleByteRegCopyToMatchedSlot(BattleCommand **ppCommand, u8 slot, u8 row) {
 }
 void BattleWordRegCopyFromMatchedSlot(BattleCommand **ppCommand, u8 slot) {
     u16 *pWordRegs = g_BattleSlotRegs[slot].wordRegs;
-    u8 matchedSlot = BattleFindFirstFlagTableMatch(pWordRegs[(*ppCommand)->operand3]);
+    u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppCommand)->operand3]);
 
     pWordRegs[(*ppCommand)->operand1] = BattleSlotWordVarGetSet(matchedSlot, (*ppCommand)->operand2, 0, 1);
 }
 s32 BattleWordRegCopyToMatchedSlot(BattleCommand **ppCommand, u8 slot, u8 row) {
     u16 *pWordRegs = g_BattleSlotRegs[slot].wordRegs;
     u8 nextRow = row;
-    u8 matchedSlot = BattleFindFirstFlagTableMatch(pWordRegs[(*ppCommand)->operand3]);
+    u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppCommand)->operand3]);
 
     if (matchedSlot < MAX_PARTY_MEMBERS) {
         g_BattleCommandArgs[0].opcode = 0x20;
@@ -125,7 +125,7 @@ s32 BattleWordRegCopyToMatchedSlot(BattleCommand **ppCommand, u8 slot, u8 row) {
 void BattleDwordRegSetFromSlotArgs(BattleCommand **ppCommand, u8 slot) {
     switch ((*ppCommand)->operand2) {
     case BATTLE_SLOT_ARG_SOURCE_HP: {
-        u8 matchedSlot = BattleFindFirstFlagTableMatch(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
+        u8 matchedSlot = BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
 
         g_BattleSlotRegs[slot].dwordRegs[(*ppCommand)->operand1] = g_BattleSlotFileCount[matchedSlot].hp;
         break;
@@ -137,7 +137,7 @@ void BattleDwordRegSetFromSlotArgs(BattleCommand **ppCommand, u8 slot) {
 }
 s32 BattleSlotArgsStoreDwordFromReg(BattleCommand **ppCommand, u8 slot, u8 row) {
     u8 nextRow = row;
-    u8 matchedSlot = BattleFindFirstFlagTableMatch(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
+    u8 matchedSlot = BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
 
     if (matchedSlot < MAX_PARTY_MEMBERS) {
         g_BattleCommandArgs[0].opcode = 0x20;
@@ -242,7 +242,7 @@ void BattleWordRegSetRandomRange(BattleCommand **ppCommand, u8 slot) {
 
     pWordRegs[(*ppCommand)->operand1] = value;
 }
-void BattlePickRandomFreeCharSlot(BattleCommand **ppCommand, u8 actorIndex) {
+void BattlePickPartySlotOnFoot(BattleCommand **ppCommand, u8 actorIndex) {
     u8 tried[MAX_PARTY_MEMBERS];
 
     tried[0] = tried[1] = tried[2] = 0;
@@ -259,7 +259,7 @@ void BattlePickRandomFreeCharSlot(BattleCommand **ppCommand, u8 actorIndex) {
         }
     }
 }
-void BattlePickFreeCharSlotWithSameTag(BattleCommand **ppCommand, u8 actorIndex) {
+void BattlePickPartySlotOnFootInSameArea(BattleCommand **ppCommand, u8 actorIndex) {
     u8 tried[MAX_PARTY_MEMBERS];
 
     tried[0] = tried[1] = tried[2] = 0;
@@ -278,7 +278,7 @@ void BattlePickFreeCharSlotWithSameTag(BattleCommand **ppCommand, u8 actorIndex)
         }
     }
 }
-void BattlePickFreeActorSlotWithSameTag(BattleCommand **ppCommand, u8 actorIndex) {
+void BattlePickActorSlotOnFootInSameArea(BattleCommand **ppCommand, u8 actorIndex) {
     u8 candidates[BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS];
     s32 i = MAX_PARTY_MEMBERS;
     s32 count = 0;

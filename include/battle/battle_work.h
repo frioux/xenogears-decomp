@@ -66,13 +66,13 @@ typedef struct {
     /* 0x0AE */ u8 slotStringTableLoaded; // set while g_BattleSlotStringTable holds the slot's archive string table
     /* 0x0AF */ u8 actorSpriteActive; // set while the actor's sprite group at gfx+0x9C8 is live
     /* 0x0B0 */ u8 primFlags[4]; // per slot: prim flags the *PrimFlags*Slots pairs raise
-    /* 0x0B4 */ u8 textSlotEnabled; // raised with the slot's screen-slot enabled flag by BattleSetSlotFlagB4, cleared by BattleClearSlotFlagB4
-    /* 0x0B5 */ u8 textSlotStringDrawn; // raised when func_80071B94 renders the slot's name string, cleared with textSlotEnabled
+    /* 0x0B4 */ u8 textSlotEnabled; // raised with the slot's screen-slot enabled flag by BattleShowTextSlot, cleared by BattleHideTextSlot
+    /* 0x0B5 */ u8 textSlotStringDrawn; // raised when BattleRunSlotTurn renders the slot's name string, cleared with textSlotEnabled
     /* 0x0B6 */ u8 unkB6;
     /* 0x0B7 */ u8 primState; // which prim set is up: the *PrimFlags*Slots setters store 0-3, 0 for none
     /* 0x0B8 */ u8 rectExpandActive[7]; // per slot: while set, the slot's rect grows toward its target size
     /* 0x0BF */ u8 rectExpandDone[7]; // per slot: set once w and h reached the target size
-    /* 0x0C6 */ u8 pulseTriangleActive; // BattleUpdateRotationBuffer returns unless set
+    /* 0x0C6 */ u8 pulseTriangleActive; // BattleUpdatePulseTriangles returns unless set
     /* 0x0C7 */ u8 actorPrimListsPending; // set while the actor's prim lists in g_BattleSpriteColumnWork are to be added
     /* 0x0C8 */ u8 packagePending; // set when a package of BattlePrimPool is to be added
     /* 0x0C9 */ u8 objectRenderPending;

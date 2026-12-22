@@ -22,13 +22,13 @@ extern BattleActor *g_BattleActors[];
 
 extern void BattleFreeBlockPool(u8 *);
 extern void BattleFreeSpritePool(u8 *);
-extern void func_800A9FF0(s32);
+extern void BattleFreeActor(s32);
 extern void BattleAppendActorCommandBytes(void *, void *, void *, void *);
 extern s32 BattleFindFirstActorInMask(void);
 extern void BattleFreeImageEntry(void *);
-extern void BattleCopyColorTintToRenderData(void);
+extern void BattleRestoreUntintedColors(void);
 extern void BattleSetCurrentSpriteAndTarget(s32, s32);
-extern void func_800A3640(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
+extern void BattleInitImageEntry(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
 
 extern u8 *g_BattleImageList;
 // The stage image the tint is applied to. Its unused byte at +0x11 is the "tint changed" flag.
@@ -52,7 +52,7 @@ typedef struct {
 } BattleColorTint; // Size: 0x6
 extern BattleColorTint g_BattleColorTintParams[4];
 
-// One 8-byte colour record of the sprite palette stream BattleCopyColorTintToRenderData copies the
+// One 8-byte colour record of the sprite palette stream BattleRestoreUntintedColors copies the
 // tint bytes into: the three bytes it writes, then five the stream leaves unused.
 typedef struct {
     /* 0x0 */ u8 red;
@@ -75,7 +75,7 @@ typedef struct {
     /* 0x3  */ u8 pad3[0x15];
 } BattleColorSlot; // Size: 0x18
 
-// BattleCopyColorTintToRenderData's view of g_BattleSpriteRenderData: the two per-slot colour
+// BattleRestoreUntintedColors's view of g_BattleSpriteRenderData: the two per-slot colour
 // arrays it writes, at the two strides the renderer walks them with.
 typedef struct {
     /* 0x0000 */ u8 unk0[0x16E0];
@@ -118,7 +118,7 @@ typedef struct {
     /* 0x14 */ s32 nz;
 } Misc23TrailPoint; // Size: 0x18
 
-// One 0x58-byte textured trail segment func_800A7064 builds: the point indices
+// One 0x58-byte textured trail segment BattleInitModelListEntry builds: the point indices
 // the segment spans, then the two Gouraud triangles that cover them.
 typedef struct {
     /* 0x0 */ s16 pointIndex0;
@@ -190,7 +190,7 @@ typedef struct {
     /* 0x4 */ u32 count;
 } BattleModelPartList; // Size: 0x8
 
-extern BattleModelPartList D_800C3ACC[];
+extern BattleModelPartList g_BattleMeshSlots[];
 
 extern s32 g_GfxOTDepthShift;
 extern s32 g_BattleActorStepTimer;
@@ -339,10 +339,10 @@ void BattleSetColorSources(s32 sourceA, s32 sourceB) {
     g_BattleColorSourceB = (u8 *)sourceB;
 }
 
-extern s16 D_800D2D2C;
-extern s16 D_800D2D30;
-extern s16 D_800D2D34;
-extern s16 D_800C3EA8;
+extern s16 g_BattleStageImageWidth;
+extern s16 g_BattleStageImageX;
+extern s16 g_BattleStageImageY;
+extern s16 g_BattleStageImageHeight;
 
 void BattleInitColorTintTable(void) {
     Temp8 *pTexture;
@@ -361,7 +361,7 @@ void BattleInitColorTintTable(void) {
         }
         pTexture++;
     }
-    func_800A3640(&g_BattleImage, 0, 1, 0x601, 0, D_800D2D30, D_800D2D34, 0, 0, 0, 0, D_800D2D30, D_800D2D34, D_800D2D2C, D_800C3EA8, 0, 0, 0, 0);
+    BattleInitImageEntry(&g_BattleImage, 0, 1, 0x601, 0, g_BattleStageImageX, g_BattleStageImageY, 0, 0, 0, 0, g_BattleStageImageX, g_BattleStageImageY, g_BattleStageImageWidth, g_BattleStageImageHeight, 0, 0, 0, 0);
     g_BattleImage.pResultPixels = NULL;
     g_BattleColorTintBase = HeapAlloc(0x88, 1);
     g_BattleColorTintWork = HeapAlloc(0x88, 1);
@@ -429,7 +429,7 @@ void BattleInitColorTintTable(void) {
     pDst[1] = g_BattleColorSourceB[1];
     pDst[2] = g_BattleColorSourceB[2];
 }
-void BattleSetActorRectParams(s32 tintIndex, s32 mode, s32 weight, s32 red, s32 green, s32 blue) {
+void BattleSetColorTint(s32 tintIndex, s32 mode, s32 weight, s32 red, s32 green, s32 blue) {
     if (tintIndex < 4) {
         if (mode >= 0) {
             g_BattleImage.unk11 = 1;
@@ -445,7 +445,7 @@ void BattleSetActorRectParams(s32 tintIndex, s32 mode, s32 weight, s32 red, s32 
     }
 }
 
-void BattleCopyColorTintToRenderData(void) {
+void BattleRestoreUntintedColors(void) {
     u8 *pSrc;
     s32 i;
 
@@ -586,7 +586,7 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
 extern void func_80025D4C(s32, u16 *, u16 *, u16 *, s32, s32, s32, s32, s32);
 extern void func_80026F44(s32, s32, void *, void *);
 
-void func_800A6AE8(void) {
+void BattleApplyStageColorTints(void) {
     u32 *pData;
     s32 i;
     s32 j;
@@ -598,7 +598,7 @@ void func_800A6AE8(void) {
         return;
     }
     g_BattleImage.unk11 = 0;
-    memcpy(g_BattleImage.pStartPixels, g_BattleImage.pPixels, D_800D2D2C * D_800C3EA8 * 2);
+    memcpy(g_BattleImage.pStartPixels, g_BattleImage.pPixels, g_BattleStageImageWidth * g_BattleStageImageHeight * 2);
     memcpy(g_BattleColorTintWork, g_BattleColorTintBase, 0x88);
     for (i = 0; i < 4; i++) {
         if (g_BattleColorTintParams[i].isActive == 0) {
@@ -609,12 +609,12 @@ void func_800A6AE8(void) {
         case 1:
         case 2:
         case 3:
-            func_80025D4C(D_800D2D2C * D_800C3EA8, g_BattleImage.pStartPixels, g_BattleImage.pStartPixels,
+            func_80025D4C(g_BattleStageImageWidth * g_BattleStageImageHeight, g_BattleImage.pStartPixels, g_BattleImage.pStartPixels,
                           g_BattleImage.pStartPixels, g_BattleColorTintParams[i].red, g_BattleColorTintParams[i].green,
                           g_BattleColorTintParams[i].blue, g_BattleColorTintParams[i].mode, g_BattleColorTintParams[i].weight);
             break;
         case 4:
-            func_80026F44(D_800D2D2C * D_800C3EA8, g_BattleColorTintParams[i].weight, g_BattleImage.pStartPixels,
+            func_80026F44(g_BattleStageImageWidth * g_BattleStageImageHeight, g_BattleColorTintParams[i].weight, g_BattleImage.pStartPixels,
                           g_BattleImage.pPixels);
             break;
         }
@@ -678,13 +678,13 @@ void BattleUploadAndFreeImageResources(void) {
         DrawSync(0);
         BattleFreeImageEntry(&g_BattleImage);
     }
-    BattleCopyColorTintToRenderData();
+    BattleRestoreUntintedColors();
     HeapFree(g_BattleColorTintBase);
     HeapFree(g_BattleColorTintWork);
 }
 // Builds one hanging strip: its points from the resource, two textured triangles per cell between
 // neighbouring point columns, and the spheres it is kept out of. Twin of lib_gear func_801E1A14.
-void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
+void BattleInitModelListEntry(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 texX, s16 texY, s16 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
     SVECTOR *pVector;
@@ -862,7 +862,7 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s16 t
 
 // Swings the trail points of one model list entry, keeps them out of its spheres,
 // then lights and draws the triangles between them.
-void func_800A7948(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
+void BattleUpdateAndDrawModelListEntry(Misc23Block *pEntry, SVECTOR *pVec, MATRIX *pMatrix, u_long *pOt, s32 bufferIndex, s32 scale,
                    s16 groundY) {
     VECTOR delta;
     SVECTOR normal;
@@ -1106,18 +1106,18 @@ void BattleInitializeStage(void) {
     }
     // 20 entries
     for (i = 19; i >= 0; i--) {
-        D_800C3ACC[i].pParts = NULL;
+        g_BattleMeshSlots[i].pParts = NULL;
     }
     for (i = 0x14; i >= 0; i -= 0x14) {
         *(u16 *)(D_800D330A + i) = 0;
     }
 }
-// The two resolved archive buffers func_800A979C hands func_800A8BF0. Both open
+// The two resolved archive buffers BattleCreateActorFromArchive hands BattleCreateActor. Both open
 // with a count of relocatable words that ResolveArchiveEntryPointers fixes, then
 // the blocks those words point at.
 typedef struct {
     /* 0x0 */ u32 pointerCount;
-    /* 0x4 */ void **ppParts; // [1] is the part block func_800AA898 takes, [2] its address
+    /* 0x4 */ void **ppParts; // [1] is the part block BattleInitActorScript takes, [2] its address
     /* 0x8 */ Temp8 *pSoundBank; // whose +8 SEDS entry becomes the actor's sound bank 1
 } Misc23PartBuffer;
 
@@ -1151,15 +1151,15 @@ typedef struct {
 
 #define BATTLE_ACTOR_ARRAY_COUNT 32
 #define BATTLE_MODEL_SLOT_COUNT 20
-extern s32 D_800C3B6C;
-extern u8 *D_800C3B70;
+extern s32 g_BattleMeshSlotIndex;
+extern u8 *g_BattleModelFileBuffer;
 extern u8 D_800C3EB7[];
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_80030988(s16, s16, s32, s32);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
-extern void func_800A7064(Misc23Block *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
+extern void BattleInitModelListEntry(Misc23Block *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
-extern void func_800AA898(BattleActor *, u8 *, void *, void *);
+extern void BattleInitActorScript(BattleActor *, u8 *, void *, void *);
 extern BattleModelPartList *BattleInitializeMesh(u8 *, BattleModelPartList *);
 extern BattleSprite *BattleCreateModelSkeleton(void *, void *, s32, s32, s16, s16, s16, s16);
 extern s32 ModelFileTrimHeapBlock(void *);
@@ -1169,7 +1169,7 @@ extern void SoundAddSedsEntry(void *);
 extern void BattleAllocActorEntryArray(BattleActor *);
 extern void BattleSnapActorToGround(BattleActor *);
 
-void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 textureX,
+void BattleCreateActor(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 textureX,
                    s16 textureY, s16 clutX, s16 clutY, s16 *pSpawnPos) {
     BattleModelPartList *pPartList;
     BattleActor *pActor;
@@ -1239,16 +1239,16 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
             }
         }
         func_8002DDE4(pImage, (s16)i, textureX, textureY, (s16)i, clutX, clutY);
-        D_800C3B70 = HeapAlloc(blockSize, 1);
-        memcpy(D_800C3B70, pFile, blockSize);
-        for (D_800C3B6C = 0; D_800C3B6C < BATTLE_MODEL_SLOT_COUNT; D_800C3B6C++) {
-            if (D_800C3ACC[D_800C3B6C].pParts == NULL) {
+        g_BattleModelFileBuffer = HeapAlloc(blockSize, 1);
+        memcpy(g_BattleModelFileBuffer, pFile, blockSize);
+        for (g_BattleMeshSlotIndex = 0; g_BattleMeshSlotIndex < BATTLE_MODEL_SLOT_COUNT; g_BattleMeshSlotIndex++) {
+            if (g_BattleMeshSlots[g_BattleMeshSlotIndex].pParts == NULL) {
                 break;
             }
         }
-        BattleInitializeMesh(D_800C3B70, &D_800C3ACC[D_800C3B6C]);
+        BattleInitializeMesh(g_BattleModelFileBuffer, &g_BattleMeshSlots[g_BattleMeshSlotIndex]);
     }
-    pActor->pMesh = &D_800C3ACC[D_800C3B6C];
+    pActor->pMesh = &g_BattleMeshSlots[g_BattleMeshSlotIndex];
     if ((flags & 0x40) == 0) {
         if (pActor->flags4A & 0x4) {
             pActor->pSprites = BattleCreateModelSkeleton(pActor->pMesh, pFileEnd, 2, 0, 0, 0, 0, 0);
@@ -1319,7 +1319,7 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
             count = (s16)pData[0x11];
             pBlocks->spriteIndex = pData[0];
             pData++;
-            func_800A7064(pBlocks, ppBlocks[i + 2], *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++,
+            BattleInitModelListEntry(pBlocks, ppBlocks[i + 2], *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++, *(s16 *)pData++,
                           *(s16 *)pData++,
                           count, textureX + *pData++, textureY + *pData++, *pData++, *pData++, clutX + *pData++, clutY,
                           *(u8 *)pData++, *(u8 *)pData++, *(u8 *)pData++, *(u8 *)pData++, *(u8 *)pData++,
@@ -1348,17 +1348,17 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
     if ((flags & 0x40) == 0) {
         ppParts = pPartBuffer->ppParts;
         pActor->pSoundBank1 = (u8 *)pPartBuffer->pSoundBank;
-        func_800AA898(pActor, g_BattleBlockPool, &ppParts[2], ppParts[1]);
+        BattleInitActorScript(pActor, g_BattleBlockPool, &ppParts[2], ppParts[1]);
         BattleAppendActorCommandBytes(pActor, pActor, g_BattleBlockPool, NULL);
         BattleSnapActorToGround(pActor);
     }
     if ((flags & 0x2) == 0) {
-        ModelFileTrimHeapBlock(D_800C3B70);
-        ModelUnresolvePointers(D_800C3B70);
-        pData = (u16 *)HeapGetNextBlockHeader((HeapBlock *)D_800C3B70);
+        ModelFileTrimHeapBlock(g_BattleModelFileBuffer);
+        ModelUnresolvePointers(g_BattleModelFileBuffer);
+        pData = (u16 *)HeapGetNextBlockHeader((HeapBlock *)g_BattleModelFileBuffer);
         pModelFile = HeapAlloc((s32)pData, 0);
-        memcpy(pModelFile, D_800C3B70, (s32)pData);
-        HeapFree(D_800C3B70);
+        memcpy(pModelFile, g_BattleModelFileBuffer, (s32)pData);
+        HeapFree(g_BattleModelFileBuffer);
         BattleFreeModelMesh(pActor->pMesh, 0);
         BattleInitializeMesh(pModelFile, pActor->pMesh);
         pActor->pModelFile = (mem_addr)pModelFile;
@@ -1377,7 +1377,7 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
 
 
 
-// Archive entry allocated by func_800A9540 / BattleAllocateArchiveFilePair, stored in g_BattleArchiveEntry.
+// Archive entry allocated by BattleLoadActorFiles / BattleAllocateArchiveFilePair, stored in g_BattleArchiveEntry.
 // A list of {archive file index, buffer that file is decoded into} pairs: the
 // file index at 0x0/0x8/0x10/0x18 is the argument ArchiveDecodeAlignedSize and
 // ArchiveStartStreamQueue take, so the list is terminated by a zero pair. The 0x18-byte
@@ -1398,7 +1398,7 @@ typedef struct {
 } Misc23ArchiveEntry; // Size: 0x20
 
 // The current archive position, saved around the index switch in
-// func_800A9540. Retail's frame reserves 0x10 bytes for it; only the first two
+// BattleLoadActorFiles. Retail's frame reserves 0x10 bytes for it; only the first two
 // words are ever read.
 typedef struct {
     /* 0x0 */ s32 alignedIndex;
@@ -1410,7 +1410,7 @@ typedef struct {
 extern Misc23ArchiveEntry *g_BattleArchiveEntry;
 extern int ArchiveDecodeAlignedSize(unsigned int);
 extern void ArchiveStartStreamQueue(Misc23ArchiveEntry *, s32, s32);
-extern u8 g_BattleSlotTextIndex[];
+extern u8 g_BattleSlotGearIds[];
 extern u8 g_BattleSlotFileCount[];
 extern u8 D_800C3509[];
 
@@ -1421,7 +1421,7 @@ typedef struct {
     /* 0x4 */ void *pBuffer;
 } Misc23ArchiveFile; // Size: 0x8
 
-void func_800A9540(s32 slot) {
+void BattleLoadActorFiles(s32 slot) {
     Misc23ArchiveFile *pFile;
     Misc23ArchivePos pos;
     s32 count;
@@ -1432,7 +1432,7 @@ void func_800A9540(s32 slot) {
     ArchiveGetArchiveOffsetIndices(&pos.alignedIndex, &pos.remainder);
     ArchiveSetIndex(0x28, 1);
     HeapChangeCurrentUser(4, NULL);
-    textIndex = g_BattleSlotTextIndex[slot * 0x170];
+    textIndex = g_BattleSlotGearIds[slot * 0x170];
     count = g_BattleSlotFileCount[slot * 0x170];
     pTable = D_800C3509;
     fileIndex = textIndex << 1;
@@ -1500,9 +1500,9 @@ typedef struct {
 
 extern void ResolveArchiveEntryPointers(u32 *);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
-extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
+extern void BattleCreateActor(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
 
-void func_800A979C(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clutY) {
+void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clutY) {
     s16 *pSrc;
     s32 i;
     Misc23ArchiveData *pData;
@@ -1513,7 +1513,7 @@ void func_800A979C(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clu
     s32 slot;
     s32 part;
 
-    func_800A8BF0(actorSlot, 0, g_BattleArchiveEntry->pBuffer2, g_BattleArchiveEntry->pBuffer1, textureX, textureY, clutX, clutY, 0);
+    BattleCreateActor(actorSlot, 0, g_BattleArchiveEntry->pBuffer2, g_BattleArchiveEntry->pBuffer1, textureX, textureY, clutX, clutY, 0);
     g_BattleActors[actorSlot]->isBusy = 1;
     g_BattleActors[actorSlot]->unk22 = 1;
     pData = (Misc23ArchiveData *)g_BattleArchiveEntry->pBuffer3;
@@ -1533,7 +1533,7 @@ void func_800A979C(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clu
                 }
                 part = i + 0xD; // two part slots per actor, from slot 13 up
                 slot = actorSlot * 2 + part;
-                func_800A8BF0(slot, flags, pBuf, pData->pBlockEnd, textureX, textureY, clutX, clutY, 0);
+                BattleCreateActor(slot, flags, pBuf, pData->pBlockEnd, textureX, textureY, clutX, clutY, 0);
                 g_BattleActors[slot]->parentJointIndex = *pSrc++;
                 g_BattleActors[slot]->parentActorSlot = actorSlot;
                 g_BattleActors[slot]->isAttached = 2;
@@ -1574,13 +1574,13 @@ extern u8 BattleClampScaledByte(s16, s16, s32);
 extern s32 BattleGetActorHeight(s32);
 extern s32 BattleGetActorRadius(s32);
 extern void BattlePushActorOutOfCircle(s32, s32, s32, s32);
-extern void BattleSteerActorTowardCircles(s32);
+extern void BattlePushActorOutOfCircles(s32);
 extern void BattleSpriteUpdateWorldPosition(BattleActor *);
-extern void BattleTransformPartPositions(BattleActor **);
+extern void BattleUpdateLightPositions(BattleActor **);
 extern s32 BattleStepActorAnimation(BattleActor *pActor, u8 *arg1, s32 arg2, u8 *arg3, s32 arg4);
 extern void BattleDrawActor(BattleActor *, MATRIX *, MATRIX *, s32, s32, u_long *, s32);
 extern void BattleRenderSpriteSlots(u8 *, MATRIX *, s32, u_long *, s32);
-extern void func_800B026C(void *, s32, s32, s32);
+extern void BattleStepCameraTweens(void *, s32, s32, s32);
 extern u16 g_BattleShadeScale;
 
 /* Three statements below are split where the original programmer would have
@@ -1657,7 +1657,7 @@ void BattleUpdateAndDrawActors(MATRIX *pLightMatrix, MATRIX *pViewMatrix, u_long
                     }
                 }
             }
-            BattleSteerActorTowardCircles(g_BattleCurrentActorSlot);
+            BattlePushActorOutOfCircles(g_BattleCurrentActorSlot);
         }
     }
     for (i = 0; i < 32; i++) {
@@ -1666,7 +1666,7 @@ void BattleUpdateAndDrawActors(MATRIX *pLightMatrix, MATRIX *pViewMatrix, u_long
         }
     }
     if (g_BattleBlockPoolStepPending != 0) {
-        func_800B026C(g_BattleBlockPool, step, 0, quadIndex);
+        BattleStepCameraTweens(g_BattleBlockPool, step, 0, quadIndex);
     }
     for (i = 0; i < 32; i++) {
         if (g_BattleActors[i] != 0) {
@@ -1675,7 +1675,7 @@ void BattleUpdateAndDrawActors(MATRIX *pLightMatrix, MATRIX *pViewMatrix, u_long
             }
         }
     }
-    BattleTransformPartPositions(g_BattleActors);
+    BattleUpdateLightPositions(g_BattleActors);
     SetColorMatrix(g_BattleColorMatrix);
     if (g_BattleStateBit != 0) {
         for (i = 0; i < 0x1F; i++) {
@@ -1699,17 +1699,17 @@ void BattleUpdateAndDrawActors(MATRIX *pLightMatrix, MATRIX *pViewMatrix, u_long
     BattleRenderSpriteSlots(g_BattleSpritePool, pLightMatrix, step, pOt, quadIndex);
 }
 
-void BattleFreeAllModelSlots(void) {
+void BattleFreeAllActors(void) {
     s32 i;
 
     for (i = 0; i < 0x1F; i++) {
-        func_800A9FF0(i);
+        BattleFreeActor(i);
     }
     BattleFreeBlockPool(g_BattleBlockPool);
     BattleFreeSpritePool(g_BattleSpritePool);
 }
 
-void func_800A9FF0(s32 actorSlot) {
+void BattleFreeActor(s32 actorSlot) {
     BattleActor **ppActors;
     BattleActor **ppSlot;
     s32 i;
@@ -1760,8 +1760,8 @@ void func_800A9FF0(s32 actorSlot) {
         g_BattleActors[actorSlot] = NULL;
     }
     if (actorSlot < 3) {
-        func_800A9FF0(actorSlot * 2 + 0xD);
-        func_800A9FF0(actorSlot * 2 + 0xE);
+        BattleFreeActor(actorSlot * 2 + 0xD);
+        BattleFreeActor(actorSlot * 2 + 0xE);
     }
 }
 

@@ -80,8 +80,8 @@ extern void TimerWorkListRemoveTask(void *pEntry);
 extern u_int HeapFree(void* pMem);
 extern void GfxQueueSpriteTileData(void *pArg);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
-extern SVECTOR D_800C3594[3];
-extern SVECTOR D_800C35AC[3];
+extern SVECTOR g_BattleShatterUpperVertices[3];
+extern SVECTOR g_BattleShatterLowerVertices[3];
 extern void ReadGeomOffset(long *ofx, long *ofy);
 extern long ReadGeomScreen(void);
 extern void SetGeomOffset(long ofx, long ofy);
@@ -97,8 +97,8 @@ extern void SpriteDrawModelPartsInBaseMatrix(void *pTask);
 extern long ratan2(long y, long x);
 extern void func_8002DDE4(void *pImg, s32 arg1, s32 arg2, s32 arg3);
 extern s32 WorkListsAddTasks(s32 arg0, s32 arg1, void *pFn1, void *pFn2, void *pFn3);
-extern void func_800B7424(s32 arg0);
-extern void BattleCreateWorkTask(void);
+extern void BattleInitScreenShatter(s32 arg0);
+extern void BattleCreateShatterTask(void);
 extern void BattleUpdateEffectTable(BattleEffectTask *pTask);
 extern void BattleStoreGfxOrderingTable(BattleEffectTask *pTask);
 extern void BattleDestroyWorkTask(u8 *pTask);
@@ -172,7 +172,7 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
     func_800223B0(pActor, angle);
 }
 
-void func_800B65B0(BattleSpriteState *pSprite, u8 *pArgs) {
+void BattleSteerActorStepTowardTarget(BattleSpriteState *pSprite, u8 *pArgs) {
     SVECTOR targetRot;
     SVECTOR curRot;
     VECTOR diff;
@@ -312,7 +312,7 @@ void BattleActorCopyVectorFromSource(SpriteData *pSprite) {
     pSprite->step.y = pSrc->step.y;
     pSprite->step.z = pSrc->step.z;
 }
-void BattleScriptCall8001FC4C4WithActorState(SpriteData *pSprite, s8 *pArg) {
+void BattleScriptCall801FC4C4WithActorState(SpriteData *pSprite, s8 *pArg) {
     s32 x2;
     s8 *p;
     s32 x1;
@@ -334,11 +334,11 @@ void BattleScriptCall8001FC4C4WithActorState(SpriteData *pSprite, s8 *pArg) {
     pSprite->pBase->pFramesData = NULL;
     pSprite->pBase->pCurRenderFramesData = NULL;
 }
-void BattleScriptCall8001FC53CWithScaledBytes(u8 *pArg, s8 *pArgs) {
+void BattleScriptCall801FC53CWithScaledBytes(u8 *pArg, s8 *pArgs) {
     pArgs += (pArgs[1] << 8) | (u8)pArgs[0];
     func_801FC53C(pArg, (u8)pArgs[0] << 4, (u8)pArgs[1], pArgs[2] << 3, (u8)pArgs[3] << 3, pArgs[4] << 3, (u8)pArgs[5]);
 }
-void BattleMoveScreenImageToVram(void) {
+void BattleStartScreenShatter(void) {
     RECT rect;
 
     rect.x = 0;
@@ -346,7 +346,7 @@ void BattleMoveScreenImageToVram(void) {
     rect.w = 0x140;
     rect.h = 0xE0;
     MoveImage(&rect, 0x2C0, 0x100);
-    BattleCreateWorkTask();
+    BattleCreateShatterTask();
 }
 void BattleSetRotationZFromVelocity(BattleSpriteState *pSprite) {
     pSprite->pBase->rotation.z = ratan2(pSprite->step.y >> 8, pSprite->step.x >> 8);
@@ -374,7 +374,7 @@ void BattleSetRotationFromVelocity(BattleSpriteState *pSprite) {
     pSprite->pBase->rotation.x = 0;
     pSprite->flags |= 0x10000000;
 }
-void BattleClearRecordTable8(SpriteData *pSprite) {
+void BattleClearSpriteDirectionTransforms(SpriteData *pSprite) {
     s32 i;
 
     if (pSprite->pBase == NULL) {
@@ -480,7 +480,7 @@ void BattleStoreGfxOrderingTable(BattleEffectTask *pTask) {
    is projected by RotTransPers3 and linked into the saved ordering table at
    depth >> 6.  A record whose posZ is nearer than 0x40 is skipped; the dimmer
    index is the state block's bufferIndex, and i selects the vertex
-   set D_800C3594 or D_800C35AC.
+   set g_BattleShatterUpperVertices or g_BattleShatterLowerVertices.
    otIndex keeps the >> 6 ahead of the ordering-table load. */
 
 void BattleDrawEffectTable(BattleEffectTask *pTask) {
@@ -518,9 +518,9 @@ void BattleDrawEffectTable(BattleEffectTask *pTask) {
                 SetRotMatrix(&mtx);
                 SetTransMatrix(&mtx);
                 if (i == 0) {
-                    pVertices = D_800C3594;
+                    pVertices = g_BattleShatterUpperVertices;
                 } else {
-                    pVertices = D_800C35AC;
+                    pVertices = g_BattleShatterLowerVertices;
                 }
                 otIndex = RotTransPers3(pVertices, pVertices + 1, pVertices + 2, pColor->sxy[0],
                                         pColor->sxy[1], pColor->sxy[2], &depth, &flag) >> 6;
@@ -541,6 +541,6 @@ void BattleDestroyWorkTask(u8 *pTask) {
     TimerWorkListRemoveTask(pTask);
     GfxQueueSpriteTileData(pTask);
 }
-void BattleCreateWorkTask(void) {
-    func_800B7424(WorkListsAddTasks(0x10F7C, 0, BattleUpdateEffectTable, BattleStoreGfxOrderingTable, BattleDestroyWorkTask));
+void BattleCreateShatterTask(void) {
+    BattleInitScreenShatter(WorkListsAddTasks(0x10F7C, 0, BattleUpdateEffectTable, BattleStoreGfxOrderingTable, BattleDestroyWorkTask));
 }

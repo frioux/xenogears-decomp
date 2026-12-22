@@ -13,18 +13,18 @@
 // g_BattleBlockSlots holds the blocks BattleAllocBlock hands out, one per battle slot.
 #define BATTLE_BLOCK_SLOT_COUNT 9
 
-extern u8 D_800C3B84;
-extern u8 D_800C3B88;
-extern u8 D_800C3B8C;
-extern s16 D_800C3B90;
-extern s16 D_800C3B94;
-extern s16 D_800C3B98;
-extern u16 D_800C3B9C;
-extern s16 D_800C3BA0;
-extern s16 D_800C3BA4;
-extern u16 D_800C3BA8;
-extern SVECTOR g_BattleSlotVectors[];
-extern SVECTOR g_BattleSlotVectorsB;
+extern u8 g_BattleCameraTweenTag;
+extern u8 g_BattleCameraTweenStatus;
+extern u8 g_BattleCameraTweenFromNow;
+extern s16 g_BattleCameraTweenYaw;
+extern s16 g_BattleCameraTweenPitch;
+extern s16 g_BattleCameraTweenDistance;
+extern u16 g_BattleCameraTweenHeight;
+extern s16 g_BattleCameraTweenTargetYaw;
+extern s16 g_BattleCameraTweenTargetDistance;
+extern u16 g_BattleCameraTweenTargetHeight;
+extern SVECTOR g_BattleCameraEye[];
+extern SVECTOR g_BattleCameraLookAt;
 
 extern u8 g_BattleAnimCommandsSuppressed;
 extern u16 g_BattleCommandActorMask;
@@ -48,17 +48,17 @@ extern void SoundRemoveSedsEntry(s32);
 extern void BattleClearBlockSlots(void);
 extern u8 g_BattleBlockPool[];
 extern BattleActor *g_BattleActors[];
-extern void func_800A9FF0(s32);
+extern void BattleFreeActor(s32);
 extern void BattleAppendActorCommandBytes(void *, void *, void *, void *);
-extern void func_800BE790(void);
+extern void BattleRunFrame(void);
 typedef struct {
     /* 0x0 */ u16 x;
     /* 0x2 */ s16 y;
     /* 0x4 */ u16 z;
 } BattleQueryPoint; // Size: 0x6
 
-extern s32 BattleFindNearestActorForPoint(u16 *, BattleQueryPoint *);
-extern s16 func_800B0B14(s32 quadIndex);
+extern s32 BattlePushPointOutOfActors(u16 *, BattleQueryPoint *);
+extern s16 BattleGetCameraGroundHeight(s32 quadIndex);
 
 typedef struct BattleModelNode BattleModelNode;
 
@@ -122,9 +122,9 @@ typedef struct {
     /* 0x352 */ s16 maxZ;
 } BattleStreamData;
 
-extern BattleFrame D_800C3BD0[];
+extern BattleFrame g_BattleCurrentModelFrame[];
 
-s16 BattleComputeScaledSine(s32 *pAxis, VECTOR *pV0, VECTOR *pV1, s32 divisor) {
+s16 BattleComputeLocalAxisCoordinate(s32 *pAxis, VECTOR *pV0, VECTOR *pV1, s32 divisor) {
     s32 normal[3];
     s32 dot;
     s32 length;
@@ -318,7 +318,7 @@ void BattleModelQueueTransformCommand(BattleModel *pModel, u8 *pPool, BattleMode
         }
     }
 }
-void BattleSetModelNodeFlagRecursive(BattleModel *pModel, BattleModelNode *pNode, s32 flags) {
+void BattleSetPartVisibility(BattleModel *pModel, BattleModelNode *pNode, s32 flags) {
     BattleModelNode *pChild;
     s32 i;
 
@@ -328,7 +328,7 @@ void BattleSetModelNodeFlagRecursive(BattleModel *pModel, BattleModelNode *pNode
         for (i = 1; i < pModel->pNodes->count; i++) {
             pChild++;
             if (pChild->pParent == pNode) {
-                BattleSetModelNodeFlagRecursive(pModel, pChild, flags);
+                BattleSetPartVisibility(pModel, pChild, flags);
             }
         }
     }
@@ -559,9 +559,9 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, s32 opcode, s32 tag, s16 x,
 }
 // Runs every queued movement command for `frames` frames. A block interpolates its sprite
 // position from its start to its target and publishes the result: slots 0..6 into their
-// own word, 7 and 8 into the two slot vectors. A block whose tag is D_800C3B84 reports
-// to D_800C3B88 - bit 1 while it still runs, bit 2 once it has finished and been freed.
-void func_800B026C(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
+// own word, 7 and 8 into the two slot vectors. A block whose tag is g_BattleCameraTweenTag reports
+// to g_BattleCameraTweenStatus - bit 1 while it still runs, bit 2 once it has finished and been freed.
+void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
     u16 eye[3];
     s32 i;
     u16 x;
@@ -590,7 +590,7 @@ void func_800B026C(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
     BattleActor *pTarget;
     BattleSprite *pTargetSprite;
 
-    D_800C3B88 = 0;
+    g_BattleCameraTweenStatus = 0;
     for (i = 0; i < frames; i++) {
         for (slot = 0; slot < 9; slot++) {
             pSlotBlock = g_BattleBlockSlots[slot];
@@ -633,29 +633,29 @@ void func_800B026C(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
                 z = pBlock->targetZ;
             }
             if (slot == 7) {
-                y -= D_800C3BA8;
-                x += (-D_800C3BA4 * rcos(D_800C3BA0)) / 4096;
-                z += (-D_800C3BA4 * rsin(D_800C3BA0)) / 4096;
+                y -= g_BattleCameraTweenTargetHeight;
+                x += (-g_BattleCameraTweenTargetDistance * rcos(g_BattleCameraTweenTargetYaw)) / 4096;
+                z += (-g_BattleCameraTweenTargetDistance * rsin(g_BattleCameraTweenTargetYaw)) / 4096;
             }
             if (slot == 8) {
-                orbitY = (D_800C3B98 * rcos(D_800C3B94)) / 4096;
-                orbitR = (D_800C3B98 * rsin(D_800C3B94)) / 4096;
-                x += (-orbitR * rcos(D_800C3B90)) / 4096;
-                y += -orbitY - D_800C3B9C;
-                z += (-orbitR * rsin(D_800C3B90)) / 4096;
+                orbitY = (g_BattleCameraTweenDistance * rcos(g_BattleCameraTweenPitch)) / 4096;
+                orbitR = (g_BattleCameraTweenDistance * rsin(g_BattleCameraTweenPitch)) / 4096;
+                x += (-orbitR * rcos(g_BattleCameraTweenYaw)) / 4096;
+                y += -orbitY - g_BattleCameraTweenHeight;
+                z += (-orbitR * rsin(g_BattleCameraTweenYaw)) / 4096;
                 eye[0] = x;
                 eye[1] = y;
                 eye[2] = z;
-                if (BattleSteerActorsTowardPoint((u16 *)&g_BattleSlotVectorsB, eye) != 0) {
+                if (BattlePushCameraOutOfActors((u16 *)&g_BattleCameraLookAt, eye) != 0) {
                     x = eye[0];
                     z = eye[2];
                 }
-                height = func_800B0B14(quadIndex);
+                height = BattleGetCameraGroundHeight(quadIndex);
                 if ((s16)y > (s16)height) {
                     y = height;
                 }
             }
-            if (D_800C3B8C != 0 && slot >= 7) {
+            if (g_BattleCameraTweenFromNow != 0 && slot >= 7) {
                 pTween->startX = x;
                 pTween->startY = y;
                 pTween->startZ = z;
@@ -695,53 +695,53 @@ void func_800B026C(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
                 if (!(slot < 7)) {
                     pBlock->curFrame = pBlock->endFrame - 1;
                 } else {
-                    if (pBlock->tag == D_800C3B84) {
-                        D_800C3B88 |= 2;
+                    if (pBlock->tag == g_BattleCameraTweenTag) {
+                        g_BattleCameraTweenStatus |= 2;
                     }
                     BattleFreeBlock(pPool, (u8 *)pBlock);
                     g_BattleBlockSlots[slot] = NULL;
                 }
             } else {
-                if (pBlock->tag == D_800C3B84) {
-                    D_800C3B88 |= 1;
+                if (pBlock->tag == g_BattleCameraTweenTag) {
+                    g_BattleCameraTweenStatus |= 1;
                 }
             }
             switch (slot) {
             case 0:
-                D_800C3B90 = outX;
+                g_BattleCameraTweenYaw = outX;
                 break;
             case 1:
-                D_800C3BA0 = outX;
+                g_BattleCameraTweenTargetYaw = outX;
                 break;
             case 2:
-                D_800C3B94 = outX;
+                g_BattleCameraTweenPitch = outX;
                 break;
             case 3:
-                D_800C3B98 = outX;
+                g_BattleCameraTweenDistance = outX;
                 break;
             case 4:
-                D_800C3BA4 = outX;
+                g_BattleCameraTweenTargetDistance = outX;
                 break;
             case 5:
-                D_800C3BA8 = outX;
+                g_BattleCameraTweenTargetHeight = outX;
                 break;
             case 6:
-                D_800C3B9C = outX;
+                g_BattleCameraTweenHeight = outX;
                 break;
             case 7:
-                g_BattleSlotVectorsB.vx = outX;
-                g_BattleSlotVectorsB.vy = outY;
-                g_BattleSlotVectorsB.vz = outZ;
+                g_BattleCameraLookAt.vx = outX;
+                g_BattleCameraLookAt.vy = outY;
+                g_BattleCameraLookAt.vz = outZ;
                 break;
             case 8:
-                g_BattleSlotVectors[0].vx = outX;
-                g_BattleSlotVectors[0].vy = outY;
-                g_BattleSlotVectors[0].vz = outZ;
+                g_BattleCameraEye[0].vx = outX;
+                g_BattleCameraEye[0].vy = outY;
+                g_BattleCameraEye[0].vz = outZ;
                 break;
             }
         }
     }
-    D_800C3B8C = 0;
+    g_BattleCameraTweenFromNow = 0;
 }
 
 s16 BattleIsPointWithinBounds(s16 *pPos) {
@@ -753,13 +753,13 @@ s16 BattleIsPointWithinBounds(s16 *pPos) {
     }
     return 0;
 }
-extern s16 D_800C3542;
-extern u16 D_800C3544;
-extern s16 D_800C3546;
+extern s16 g_BattleCameraGroundTriangle;
+extern u16 g_BattleCameraGroundHeight;
+extern s16 g_BattleCameraGroundQuadIndex;
 
 // The ground height 0x200 units ahead of the camera position, on the line to its target; the
 // last triangle found is kept as the next search's start.
-s16 func_800B0B14(s32 quadIndex) {
+s16 BattleGetCameraGroundHeight(s32 quadIndex) {
     u8 groundPoint[0x10];
     s16 vec[3];
     s16 result;
@@ -771,32 +771,32 @@ s16 func_800B0B14(s32 quadIndex) {
     s32 sz;
     s32 len;
 
-    dx = g_BattleSlotVectorsB.vx - g_BattleSlotVectors[0].vx;
-    dy = (g_BattleSlotVectorsB.vy - g_BattleSlotVectors[0].vy) / 4;
-    dz = g_BattleSlotVectorsB.vz - g_BattleSlotVectors[0].vz;
+    dx = g_BattleCameraLookAt.vx - g_BattleCameraEye[0].vx;
+    dy = (g_BattleCameraLookAt.vy - g_BattleCameraEye[0].vy) / 4;
+    dz = g_BattleCameraLookAt.vz - g_BattleCameraEye[0].vz;
     len = SquareRoot0(dx * dx + dy * dy + dz * dz) + 1;
     sx = (dx << 9) / len;
     sy = (dy << 9) / len;
     sz = (dz << 9) / len;
-    vec[0] = g_BattleSlotVectors[0].vx + sx;
-    vec[1] = g_BattleSlotVectors[0].vy + sy;
-    vec[2] = g_BattleSlotVectors[0].vz + sz;
+    vec[0] = g_BattleCameraEye[0].vx + sx;
+    vec[1] = g_BattleCameraEye[0].vy + sy;
+    vec[2] = g_BattleCameraEye[0].vz + sz;
     result = -1;
-    if (BattleIsPointWithinBounds(vec) != 0 && quadIndex != D_800C3546) {
-        D_800C3546 = quadIndex;
-        result = BattleFindGroundTriangle(vec, D_800C3542, 5);
+    if (BattleIsPointWithinBounds(vec) != 0 && quadIndex != g_BattleCameraGroundQuadIndex) {
+        g_BattleCameraGroundQuadIndex = quadIndex;
+        result = BattleFindGroundTriangle(vec, g_BattleCameraGroundTriangle, 5);
         if (result < 0) {
             result = BattleFindTriangleContainingPoint(vec);
         }
         if (result >= 0) {
-            D_800C3542 = result;
+            g_BattleCameraGroundTriangle = result;
         }
     }
     if (result >= 0) {
-        BattleProjectPointOntoIndexedTriangle(vec, D_800C3542, groundPoint);
-        D_800C3544 = vec[1];
+        BattleProjectPointOntoIndexedTriangle(vec, g_BattleCameraGroundTriangle, groundPoint);
+        g_BattleCameraGroundHeight = vec[1];
     } else {
-        vec[1] = D_800C3544;
+        vec[1] = g_BattleCameraGroundHeight;
     }
     return vec[1];
 }
@@ -804,7 +804,7 @@ s16 func_800B0B14(s32 quadIndex) {
 extern s32 BattleGetActorHeight(s32 index);
 extern s32 BattleGetActorRadius(s32 index);
 
-s32 BattleFindNearestActorForPoint(u16 *pPos, BattleQueryPoint *pOut) {
+s32 BattlePushPointOutOfActors(u16 *pPos, BattleQueryPoint *pOut) {
     s32 i;
     u16 radius;
     s16 bestSlot;
@@ -863,7 +863,7 @@ s32 BattleFindNearestActorForPoint(u16 *pPos, BattleQueryPoint *pOut) {
         return 0;
     }
 }
-s32 BattleSteerActorsTowardPoint(u16 *pTarget, u16 *pPoint) {
+s32 BattlePushCameraOutOfActors(u16 *pTarget, u16 *pPoint) {
     s16 offset[3];
     s32 len;
 
@@ -872,7 +872,7 @@ s32 BattleSteerActorsTowardPoint(u16 *pTarget, u16 *pPoint) {
     len = SquareRoot0(offset[0] * offset[0] + offset[2] * offset[2]) + 1;
     offset[0] = (offset[0] << 9) / len;
     offset[2] = (offset[2] << 9) / len;
-    return BattleFindNearestActorForPoint(offset, pPoint);
+    return BattlePushPointOutOfActors(offset, pPoint);
 }
 void BattlePushActorOutOfCircle(s32 index, s32 x, s32 z, s32 dist) {
     BattleActor **pBase = g_BattleActors;
@@ -933,7 +933,7 @@ s32 BattleTestActorCommandMask(s32 slot, s32 mask) {
     }
     return result;
 }
-extern s32 BattleGetAdjustedWaitCountdown(void);
+extern s32 BattleGetPendingTaskCount(void);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveStopTransfer(s32);
 
@@ -958,11 +958,11 @@ void BattleWaitAndFreeActorBuffers(void) {
                 }
             }
         }
-        if (BattleGetAdjustedWaitCountdown() != 0) {
+        if (BattleGetPendingTaskCount() != 0) {
             isWaiting = 1;
         }
         if (isWaiting != 0) {
-            func_800BE790();
+            BattleRunFrame();
             continue;
         }
         break;
@@ -986,13 +986,13 @@ void BattleWaitAndFreeActorBuffers(void) {
         if (isWaiting == 0) {
             break;
         }
-        func_800BE790();
+        BattleRunFrame();
     }
 }
 void BattleSetExtraMatrixFlag(void) {
     g_BattleExtraMatrixFlag = 1;
 }
-void BattleWaitForOtherActorAnimations(s32 slot) {
+void BattleRemoveOtherPartyActors(s32 slot) {
     s32 i;
     s32 isAnimating;
     BattleActor *pActor;
@@ -1012,12 +1012,12 @@ void BattleWaitForOtherActorAnimations(s32 slot) {
                 }
             }
         }
-        func_800BE790();
+        BattleRunFrame();
     } while (isAnimating != 0);
-    func_800BE790();
+    BattleRunFrame();
     for (i = 0; i < 3; i++) {
         if (i != slot) {
-            func_800A9FF0(i);
+            BattleFreeActor(i);
         }
     }
 }

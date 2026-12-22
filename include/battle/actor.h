@@ -51,30 +51,30 @@
 // A digit table entry that leaves its position blank.
 #define BATTLE_VALUE_DIGIT_NONE 0xFF
 // The digit positions BattleParseNumberToDigits fills g_BattleValueDigitSpriteIds
-// with, and the number BattleDrawSlotValueDigitColumns draws.
+// with, and the number BattleBuildGearFuelDigits draws.
 #define BATTLE_VALUE_DIGIT_COUNT 4
-// The digit positions of the status number BattleDrawSlotStatusDigits draws: one glyph
-// per entry of D_800C3CFA, an entry that is blank is skipped.
+// The digit positions of the status number BattleDrawAbilityTitle draws: one glyph
+// per entry of g_BattleValueDigits, an entry that is blank is skipped.
 #define BATTLE_STATUS_DIGIT_COUNT 3
 // The first of the action rows the actor's 42-row block holds (rows 0x25..0x28), read
 // by both the action-row tables and the gear table's icon rows.
 #define BATTLE_ACTION_ROW_FIRST 0x25
-// Byte stride of one actor's block in the character action-row table (g_BattleCellActionRows
+// Byte stride of one actor's block in the character action-row table (g_BattleCharacterActionRows
 // and the class/gear row tables next to it): indexed by the actor slot.
 #define BATTLE_ACTOR_ROW_STRIDE 0x5F0
-// Byte stride of one actor's block in the gear action-row table (g_BattleActionRows).
+// Byte stride of one actor's block in the gear action-row table (g_BattleGearActionRows).
 #define BATTLE_GEAR_ROW_STRIDE 0x690
 // Byte stride of one icon record in the action-row icon tables.
 #define BATTLE_ACTION_ROW_ICON_STRIDE 4
 // Byte stride of one slot's record in g_BattleSlotFlags (the 8-byte BattleSlotFlag records).
 #define BATTLE_SLOT_FLAGS_STRIDE 8
 // The low nibble of an action row's flags is the id of the icon in the row's second icon
-// slot: BattleDrawSlotStatusCellIcons and BattleDrawActionRowIcons switch on it to pick the
+// slot: BattleDrawAbilityIcons and BattleDrawActionRowIcons switch on it to pick the
 // icon out of the icon tables, and an id with no case of its own draws the first icon.
 #define BATTLE_ACTION_ROW_ICON_MASK 0xF
 // g_BattleActorCharIds holds this in a slot no character occupies.
 #define BATTLE_SLOT_CHARACTER_NONE 0x7F
-// The hp stat's cap: BattleSetSlotConditionActionValue clamps maxHp to it.
+// The hp stat's cap: BattleRollFormulaDamage clamps maxHp to it.
 #define BATTLE_HP_MAX 9999
 // state.flags bit that selects the gear-side status word over the actor's.
 #define BATTLE_SLOT_GEAR_STATUS_FLAG 0x80
@@ -213,7 +213,7 @@ typedef struct {
 
 // A battle participant. g_BattleActors[] holds one pointer per slot. Only the
 // fields read by src/battle/main/misc24 and misc25 are named. The size is the one
-// func_800AAD54 allocates and copies when it clones an actor. The gear
+// BattleRunActorScript allocates and copies when it clones an actor. The gear
 // side's Model (include/libgear/main.h) is the same layout and names the
 // height/attach/position fields below the same way.
 typedef struct {
@@ -241,10 +241,10 @@ typedef struct {
     /* 0x035 */ u8 unk35;
     /* 0x036 */ u8 skipGroundSnap; // non-zero: BattleSnapActorToGround leaves the sprite's y alone
     /* 0x037 */ u8 useScaledMatrices; // non-zero: the step runs BattleUpdateScaledSpriteTransforms, which folds each part's scale into its parent matrix (libgear's Model.useScaledMatrices)
-    /* 0x038 */ u8 isBusy; // keeps BattleWaitAndFreeActorBuffers and BattleWaitForOtherActorAnimations waiting while it is set
-    /* 0x039 */ u8 depthShade; // set from the OT depth every frame (BattleDrawActor), and func_800AE2A4 scales it into the actor's sound volume
+    /* 0x038 */ u8 isBusy; // keeps BattleWaitAndFreeActorBuffers and BattleRemoveOtherPartyActors waiting while it is set
+    /* 0x039 */ u8 depthShade; // set from the OT depth every frame (BattleDrawActor), and BattleRunActorStepScript scales it into the actor's sound volume
     /* 0x03A */ s16 savedActorMask; // command 0x6F stores g_BattleCommandActorMask here (-1 when its operand is 0); command 0x70 branches only while it still matches
-    /* 0x03C */ u16 blockTag; // func_800A0838 compares it with each queued block's tag and sets that block's result bits
+    /* 0x03C */ u16 blockTag; // BattleUpdateJointObjects compares it with each queued block's tag and sets that block's result bits
     /* 0x03E */ u16 swingOffsetY; // vy of the swing vector BattleDrawActor displaces every trail point by; an actor script opcode stores it, as in libgear's Model at this offset
     /* 0x040 */ u16 frameTimer; // the wait opcode's frame counter: incremented by the frame count and reset when it reaches the operand
     /* 0x042 */ u16 repeatCount; // the repeat opcode's counter: incremented per re-entry and reset when it reaches the operand
@@ -255,14 +255,14 @@ typedef struct {
     /* 0x04C */ s32 pArrivalScript; // script offset resumed when the actor is within arrivalDistance
     /* 0x050 */ s32 pWaitScript; // script offset resumed when waitTimer reaches waitFrames
     /* 0x054 */ s32 pGroundScript; // script offset resumed when the ground projection puts the sprite lower than its gravity
-    /* 0x058 */ s16 followTargetId; // target id func_800AEF68 resolves every frame to write posX/posY/posZ from that actor's position; 0 = none
+    /* 0x058 */ s16 followTargetId; // target id BattleUpdateActorFollowTarget resolves every frame to write posX/posY/posZ from that actor's position; 0 = none
     /* 0x05A */ s16 followJointIndex; // which of that actor's sprites the composed matrix comes from
     /* 0x05C */ u8 parentActorSlot; // g_BattleActors slot of the actor whose transform this one inherits; 0xFF = none
     /* 0x05D */ u8 isAttached;
     /* 0x05E */ s16 parentJointIndex; // which of the parent's sprites this one hangs off
     /* 0x060 */ s16 groundY; // height of the ground point BattleSnapActorToGround projected onto
-    /* 0x062 */ u8 hasSedsEntry1; // a SEDS entry is open for pSoundBank1; func_800A9FF0 removes it
-    /* 0x063 */ u8 hasSedsEntry2; // and one for pSoundBank2; func_800AAD54 opens it and BattleFreeActorBuffer removes it
+    /* 0x062 */ u8 hasSedsEntry1; // a SEDS entry is open for pSoundBank1; BattleFreeActor removes it
+    /* 0x063 */ u8 hasSedsEntry2; // and one for pSoundBank2; BattleRunActorScript opens it and BattleFreeActorBuffer removes it
     /* 0x064 */ u16 localX; // the parent-relative position the parent matrix rotates into posX/posY/posZ, as in libgear's Model
     /* 0x066 */ u16 localY;
     /* 0x068 */ u16 localZ;
@@ -279,16 +279,16 @@ typedef struct {
     /* 0x08E */ s16 moveDistance; // the distance a move command stops at: the distance commands scale its operand by the actor's size, and command 0x2E copies it into arrivalDistance
     /* 0x090 */ s16 textureOffsetX; // added to the material records' texture x, as in libgear's Model; negative = no offset
     /* 0x092 */ u16 textureOffsetY;
-    /* 0x094 */ u16 blendOffsetX; // added to the command's x, as in libgear's Model (func_800AE2A4)
+    /* 0x094 */ u16 blendOffsetX; // added to the command's x, as in libgear's Model (BattleRunActorStepScript)
     /* 0x096 */ u16 blendOffsetY; // and to its y
     /* 0x098 */ s16 stepIndex; // the move command's current step; -1 = none installed
     /* 0x09A */ s16 stepCount; // steps the move command runs; -1 = repeat forever
     /* 0x09C */ s16 pointIndex; // points of the current step already run
     /* 0x09E */ s16 pointCount; // points in the current step
-    /* 0x0A0 */ mem_addr pPointCursor; // the point being run; func_800AE2A4 advances it
+    /* 0x0A0 */ mem_addr pPointCursor; // the point being run; BattleRunActorStepScript advances it
     /* 0x0A4 */ mem_addr pPointList; // where pPointCursor restarts after the last step
     /* 0x0A8 */ mem_addr pModelFile; // the loaded model file; freed just before BattleFreeModelMesh(pMesh)
-    /* 0x0AC */ mem_addr pModelSource; // the model's source record; func_800A9FF0 releases it, as LibGearFreeModel does
+    /* 0x0AC */ mem_addr pModelSource; // the model's source record; BattleFreeActor releases it, as LibGearFreeModel does
     /* 0x0B0 */ u8* pSoundBank1; // the libgear texture-upload record whose +8 SEDS entry feeds battle sound bank 1
     /* 0x0B4 */ u8* pSoundBank2; // and bank 2
     /* 0x0B8 */ POLY_FT4 polys[2]; // the screen quads BattleDrawActor fills, one per double-buffered frame: quadIndex picks one
@@ -305,12 +305,12 @@ typedef struct {
 
 // The per-slot action state a slot entry carries at +0xA4 (0xCC bytes): the
 // status words, the scaled stats and the slot's copy of the equipped weapon
-// records. g_BattleCurSlotState and g_BattleTargetSlotState point at the acting and the defending
+// records. g_BattleCurSlotState and g_BattleActingSlotState point at the acting and the defending
 // slot's copy of it. Only the fields read by src/battle/main's misc18, misc19 and
 // misc20 are named.
 // The 0xA4 bytes from +0 up hold the gear record's layout: the equipped weapon records, hp/maxHp,
 // the int16 stats, the effect flag words and the equipment bonuses sit at the offsets GameGear
-// (include/main/game.h) declares them at, and misc18's func_80097D5C adds each bonus into the stat
+// (include/main/game.h) declares them at, and misc18's BattleInitPartyStats adds each bonus into the stat
 // it names.
 typedef struct {
     /* 0x00 */ u8 unk00[0x4];
@@ -319,10 +319,10 @@ typedef struct {
     /* 0x10 */ GearWeaponData weaponData[3]; // sel == 3 lands in unk28, as in retail
     /* 0x28 */ u8 unk28[0x10];
     // The fuel gauge, at the offsets GameGear keeps it at: a battle start writes 9900 into both,
-    // and func_8009A2D4 reads fuel < maxFuel >> 3 as the low-hp condition.
+    // and BattleBuildGearActionWork reads fuel < maxFuel >> 3 as the low-hp condition.
     /* 0x38 */ u16 fuel;
     /* 0x3A */ u16 maxFuel;
-    /* 0x3C */ u8 engineOutput; // multiplied by attack to give the gear's attack (misc19's func_8009A2D4)
+    /* 0x3C */ u8 engineOutput; // multiplied by attack to give the gear's attack (misc19's BattleBuildGearActionWork)
     /* 0x3D */ u8 pad3D;
     /* 0x3E */ u8 unk3E; // attackPower plus the accessory bonus, as attack
     /* 0x3F */ u8 attack; // the multiplier engineOutput turns into the gear's attack (BattleComputeActionAttackValue)
@@ -332,13 +332,13 @@ typedef struct {
     /* 0x46 */ u16 unk46;
     /* 0x48 */ u8 unk48;
     /* 0x49 */ u8 pad49;
-    /* 0x4A */ u8 weightPenalty; // subtracted from agility when the slot's stats are built (func_80097D5C), as in GameGear
+    /* 0x4A */ u8 weightPenalty; // subtracted from agility when the slot's stats are built (BattleInitPartyStats), as in GameGear
     /* 0x4B */ u8 pad4B;
     /* 0x4C */ u8 damageReductionFromEquipment; // added into damageReduction (0x9C) when the slot's stats are built, as the other bonuses beside it are
     /* 0x4D */ u8 responsivenessFromEquipment; // added into responsiveness (0x9F) when the slot's stats are built
     /* 0x4E */ u8 agilityFromEquipment; // added into agility, minus weightPenalty
     /* 0x4F */ u8 unk4F;
-    /* 0x50 */ u8 statBonuses[0x10]; // per-index bonus added back into a stat: [0..3] into agility (BattleResetSlotConditionCounters), [4] into amountMultiplier, [6] into the attack at 0x3E/0x3F
+    /* 0x50 */ u8 statBonuses[0x10]; // per-index bonus added back into a stat: [0..3] into agility (BattlePatchInitialPartyStats), [4] into amountMultiplier, [6] into the attack at 0x3E/0x3F
     /* 0x60 */ u32 hp; // scaled current hp
     /* 0x64 */ u32 maxHp; // scaled max hp
     /* 0x68 */ u16 weight; // weightFromEquipment and unk46 are added to it
@@ -360,7 +360,7 @@ typedef struct {
 // The status penalty percent that takes an action's whole value: an entry at or above it
 // zeroes the value, and one below it scales the value by what is left.
 #define BATTLE_STATUS_PENALTY_PERCENT_MAX 20
-    /* 0x98 */ u8 agility; // copied from the slot entry's agility and clamped the same way: BattleResetSlotConditionCounters keeps it at most 0x10
+    /* 0x98 */ u8 agility; // copied from the slot entry's agility and clamped the same way: BattlePatchInitialPartyStats keeps it at most 0x10
     /* 0x99 */ u8 penaltyPercent; // the slot's own value and the action's amount are scaled by (100 - it) / 100
     /* 0x9A */ u8 unk9A[0x2];
     /* 0x9C */ u8 damageReduction; // scales an action's amount by (BATTLE_ACTION_POWER_FULL / 2 - it) / BATTLE_ACTION_POWER_FULL, capped one below half
@@ -368,7 +368,7 @@ typedef struct {
     /* 0x9E */ u8 amountMultiplier; // quarter units the action's value is multiplied by, 4 = unchanged; BattleScaleValueByMultiplierByte uses 4 in place of a clear byte or an armed activeEffectFlags1 bit 0x100
     /* 0x9F */ s8 responsiveness; // the attacker adds half of it to its hit, the defender all of it to its evade
     /* 0xA0 */ u8 unkA0[0x4];
-    /* 0xA4 */ u8 commandCounter; // g_BattleCommandCounter points at it: advanced per row and set from g_BattleCommandCharIndex for the higher rows
+    /* 0xA4 */ u8 commandCounter; // g_BattleCommandCounter points at it: advanced per row and set from g_BattleGearAttackLevel for the higher rows
     /* 0xA5 */ u8 commandCounterMax; // what commandCounter is clamped to; BattleResetActorStats zeroes it
     /* 0xA6 */ u8 unkA6[0x10];
     /* 0xB6 */ u8 flags; // bit 0x80 selects the gear-side status words (activeEffectFlags2) over the actor's (activeEffectFlags4)
@@ -386,21 +386,21 @@ typedef struct {
     /* 0x002 */ u8 chance; // percent, rolled against rand() % 100 by BattleTryApplySlotCondition
     /* 0x003 */ u8 conditionKind; // passed as that function's kind word; its bits pick the condition word to clear
     // The four equipped-weapon records GameCharacter keeps at 0x00 (GameCharacterSlot): the
-    // cached attack of each sits at +0x4 of its record, which is what func_80097D5C sums into
+    // cached attack of each sits at +0x4 of its record, which is what BattleInitPartyStats sums into
     // the snapshot attack of character 4, the one with four guns (records 0 and 3).
     /* 0x004 */ u8 weaponSlot0Attack; // GameCharacterSlot.attack of the first record
     /* 0x005 */ u8 unk05[0x3]; // the rest of that record: unk5, characterId, unk7
     /* 0x008 */ GameCharacterSlot weaponSlots[3]; // records 1-3
     /* 0x020 */ u8 unk20[0x8]; // GameCharacter.unk20: no code reads or writes it
     // The equipment bonuses of the character record these 0xA4 bytes are (include/main/game.h,
-    // GameCharacter at the same offsets): misc18's func_80097D5C adds each to the stat it names.
+    // GameCharacter at the same offsets): misc18's BattleInitPartyStats adds each to the stat it names.
     /* 0x028 */ u8 attackFromEquipment;
     /* 0x029 */ u8 defenseFromEquipment;
     /* 0x02A */ u8 agilityFromEquipment;
     /* 0x02B */ u8 etherFromEquipment;
     /* 0x02C */ u8 etherDefenseFromEquipment;
     /* 0x02D */ u8 defenseFromAccessories;
-    /* 0x02E */ u8 equipmentPercents[0x2]; // GameCharacter's hit and evade percentages from equipment, in that order; func_80097D5C adds [0] to evade and [1] to hit
+    /* 0x02E */ u8 equipmentPercents[0x2]; // GameCharacter's hit and evade percentages from equipment, in that order; BattleInitPartyStats adds [0] to evade and [1] to hit
     /* 0x030 */ u8 accessoryEffectFlags8; // as in GameCharacter: the type-8 accessory flag word, summed per accessory
     /* 0x031 */ u8 mpPercentFromAccessories; // the character record's field of this offset and name: percent of maxMp added to both mp and maxMp at battle init
     /* 0x032 */ u16 accessoryEffectFlags5; // the type-5 accessory flag word, as in GameCharacter: bit 0x40 doubles the condition timer, the 0x400/0x200 pair picks a drop rate
@@ -409,7 +409,7 @@ typedef struct {
     /* 0x038 */ u16 element; // the slot's own element mask in the low 6 bits, as the row's element: bit 0x40 raises the affinity multiplier from 15 to 18
     /* 0x03A */ u16 actionCount; // the per-action counter of the character record at this offset: BattleResolveSlotActionState adds one per action that landed and clamps it at 0xFDE8
     // The four words GameCharacter keeps at these offsets (include/main/game.h): the two wide
-    // numbers the gear window draws and the two a jump-table case of BattleApplyActionRowToSlot
+    // numbers the gear window draws and the two a jump-table case of BattleApplyItemToSlot
     // stores 1 into. misc18 copies the first two into the work block as whole words.
     /* 0x03C */ u32 unk3C;
     /* 0x040 */ u32 unk40;
@@ -419,7 +419,7 @@ typedef struct {
     /* 0x04E */ u16 maxHp; // both scaled by BATTLE_ACTOR_HP_SCALE into state.hp / state.maxHp
     /* 0x050 */ u16 mp; // the same current/max pair as hp/maxHp: scaled by 10 into slotAmounts
     /* 0x052 */ u16 maxMp; // drawn as a gauge target like maxHp; the growth copy caps mp and maxMp at 99
-    /* 0x054 */ u8 comboCount; // BattleAdjustSlotAmountByCondition raises it by the action's row and func_8009A2D4 multiplies the amount by 5 + it
+    /* 0x054 */ u8 comboCount; // BattleAdjustSlotAmountByCondition raises it by the action's row and BattleBuildGearActionWork multiplies the amount by 5 + it
     /* 0x055 */ u8 statWeightBonus; // added into statWeights[rowIndex] beside accessoryEffectFlags10
     /* 0x056 */ u8 characterId; // indexes the per-character g_GameState table
     /* 0x057 */ u8 unk57;
@@ -438,15 +438,15 @@ typedef struct {
     // BattleRenderActorValueDigits draws it as the slot's number.
     /* 0x062 */ u16 commandPoints;
     /* 0x064 */ u8 pad64[0xB];
-    /* 0x06F */ u8 extraWeaponIds[5]; // the gearWeapons record index of each extra weapon slot, as in GameCharacter: BattleDecrementGearPartUse spends the gear part count of [0] and [3]
+    /* 0x06F */ u8 extraWeaponIds[5]; // the gearWeapons record index of each extra weapon slot, as in GameCharacter: BattleSpendAmmo spends the gear part count of [0] and [3]
     /* 0x074 */ u8 pad74[0x6]; // GameCharacter's accessorySlots[3] and the bytes after them
     // The effect words run in pairs: each activeEffectFlags word holds one bit per effect the slot
     // currently has, and the accessoryEffectFlags word right after it holds those same bits as
     // granted permanently by a worn accessory. Battle code ORs the two (the pair answers "already
     // has this effect"), and BattleDecrementSlotConditionTimers counts a timer in
     // BattleSlotState.conditionTimers down only for a bit the accessory word lacks, so an effect
-    // the accessory grants never expires. BattleInitActiveSlotAction clears all five active words.
-    /* 0x07A */ u16 conditionFlags; // one bit per condition, initialised to 0x1FBF at reset; a cleared bit makes the slot's status draw (BattleDrawCharStatusIfMaskUnset)
+    // the accessory grants never expires. BattleComputeReviveAmount clears all five active words.
+    /* 0x07A */ u16 conditionFlags; // one bit per condition, initialised to 0x1FBF at reset; a cleared bit makes the slot's status draw (BattleDrawSlotCommandDetail)
     /* 0x07C */ u16 activeEffectFlags1;
     /* 0x07E */ u16 accessoryEffectFlags1; // the accessory effect flag words of GameCharacter sit at these same offsets: a set bit makes the slot refuse the condition
     /* 0x080 */ u16 activeEffectFlags2;
@@ -457,7 +457,7 @@ typedef struct {
     /* 0x08A */ u16 accessoryEffectFlags4;
     /* 0x08C */ u16 activeEffectFlags7;
     /* 0x08E */ u16 accessoryEffectFlags7;
-    /* 0x090 */ u16 statWeights[8]; // the dressing-room stat weights of GameCharacter, at its offsets; func_8009BE0C copies the first seven over
+    /* 0x090 */ u16 statWeights[8]; // the dressing-room stat weights of GameCharacter, at its offsets; BattleStoreSlotResults copies the first seven over
     /* 0x0A0 */ u8 gearId; // the gear the slot's character has equipped, as in GameCharacter
     /* 0x0A1 */ u8 accessoryEffectFlags10; // as in GameCharacter: the type-10 accessory flag word, summed per accessory
     /* 0x0A2 */ u8 unkA2[0x2];
@@ -469,10 +469,10 @@ typedef struct {
 // comparison ops test against, indexed by the operand byte that follows the
 // opcode.
 typedef struct {
-    /* 0x00 */ u8* pScriptCursor; // the script BattleScriptResetActorState walks
+    /* 0x00 */ u8* pScriptCursor; // the script BattleScriptRunActorTurn walks
     /* 0x04 */ u8 unk04[0x4];
-    /* 0x08 */ u8* pScanCursor; // the script BattleScriptScanForOpcode62 scans
-    /* 0x0C */ u8* pRunCursor; // the script BattleRunActiveSlotScripts walks (same byte stream as pScriptCursor)
+    /* 0x08 */ u8* pScanCursor; // the script BattleScriptRunReaction scans
+    /* 0x0C */ u8* pRunCursor; // the script BattleScriptRunTargetedSlotScripts walks (same byte stream as pScriptCursor)
     /* 0x10 */ u32 dwordRegs[4];
     /* 0x20 */ u16 wordRegs[8];
     /* 0x30 */ u8 byteRegs[0x10];
@@ -492,11 +492,11 @@ typedef struct {
     /* 0x10 */ u8 weaponSlotFlags; // which weapon slots the row needs a gear part for (character 4, the one with four guns): bit 0x80 extraWeaponIds[0], 0x10 and 0x20 extraWeaponIds[3]
     /* 0x11 */ u8 power; // multiplies the target's stat to give the action's amount
     /* 0x12 */ u8 unk12;
-    /* 0x13 */ u8 budgetCost; // what selecting or running the row costs: BattleTrySpendSlotActionBudget and misc11's queued-command handler compare it with the slot's command gauge (D_800CCD1C + 0x1C) and subtract it, misc17 draws it as the row's number, and func_80097D5C doubles or halves it for every row of both tables
+    /* 0x13 */ u8 budgetCost; // what selecting or running the row costs: BattleTrySpendSlotMp and misc11's queued-command handler compare it with the slot's command gauge (D_800CCD1C + 0x1C) and subtract it, misc17 draws it as the row's number, and BattleInitPartyStats doubles or halves it for every row of both tables
     /* 0x14 */ u8 chanceBonus; // added to the acting slot's percent before the rand() % 100 roll
     /* 0x15 */ u8 evadeModifier; // read as s8, added to the defender's evade in the hit-chance roll
-    /* 0x16 */ u8 opcode; // selects the handler from the D_800C34DC table
-    /* 0x17 */ u8 comboCost; // what the row costs in the 7-cell combo menu: func_8008C81C reads it per command and subtracts it from g_BattleSlotDisplayValue[slot] when the command is picked
+    /* 0x16 */ u8 opcode; // selects the handler from the g_BattleRowOpcodeHandlers table
+    /* 0x17 */ u8 comboCost; // what the row costs in the 7-cell combo menu: BattleRunComboMenu reads it per command and subtracts it from g_BattleSlotDisplayValue[slot] when the command is picked
     /* 0x18 */ u8 chanceSource; // which field the condition chance is read from
     /* 0x19 */ u8 pad19;
     /* 0x1A */ u8 amountSource; // which stat the condition amount is scaled from

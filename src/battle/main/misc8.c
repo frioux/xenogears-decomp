@@ -32,18 +32,18 @@ extern BattleSlotRow g_BattleSlotRows[];
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 extern s16 g_BattleSlotCountdownTimers[];
 extern s16 D_800D2E0C[];
-extern u8 g_BattleRowStatValues[];
+extern u8 g_BattleNonPartySlotStates[];
 extern u8 g_BattleCommandCellUses[];
 extern u8 g_BattleCommandGridIds[];
 extern u8 g_BattleSlotEnabledFlags[];
-extern u8 g_BattleSlotBank14TextRows[];
+extern u8 g_BattleSlotCharacterIds[];
 extern u8 D_800CCDEC[];
 extern u8 D_800C3EB7[];
 extern BattleSlotFlag g_BattleSlotFlags[];
 extern u8 *g_BattleSlotParamTable;
 extern u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1);
 extern u16 BattleSlotBitMask(u8 arg0);
-extern u8 BattleFindFirstFlagTableMatch(u16 arg0);
+extern u8 BattleFindFirstMaskedSlot(u16 arg0);
 extern u8 BattleSlotFlagsC000Clear(u8 arg0);
 extern u8 BattleSlotFlagsC002Clear(u8 arg0, u8 arg1);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
@@ -92,7 +92,7 @@ void BattlePickActorSlotWithDifferentTag(BattleSlotArgs **ppArgs, u8 row) {
         pResultRegs[reg] = slotMask;
     }
 }
-void BattlePickCharSlotByLowestSlotWord(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickPartySlotByLowestCountdown(BattleSlotArgs **ppArgs, u8 row) {
     u16 *pWordRegs;
     u16 slotMask;
     u8 best = 0xFF;
@@ -109,7 +109,7 @@ void BattlePickCharSlotByLowestSlotWord(BattleSlotArgs **ppArgs, u8 row) {
     pWordRegs = g_BattleSlotRows[row].wordRegs;
     pWordRegs[(*ppArgs)->slot] = slotMask;
 }
-void BattlePickActorSlotByLowestSlotWord(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickActorSlotByLowestCountdown(BattleSlotArgs **ppArgs, u8 row) {
     u16 *pWordRegs;
     u16 slotMask;
     u8 best = 0xFF;
@@ -127,7 +127,7 @@ void BattlePickActorSlotByLowestSlotWord(BattleSlotArgs **ppArgs, u8 row) {
     pWordRegs = g_BattleSlotRows[row].wordRegs;
     pWordRegs[(*ppArgs)->slot] = slotMask;
 }
-void BattlePickCharSlotByLowestEntryWord(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickPartySlotByLowestHp(BattleSlotArgs **ppArgs, u8 row) {
     u16 *pWordRegs;
     u16 slotMask;
     u16 best = 0xFFFF;
@@ -144,7 +144,7 @@ void BattlePickCharSlotByLowestEntryWord(BattleSlotArgs **ppArgs, u8 row) {
     pWordRegs = g_BattleSlotRows[row].wordRegs;
     pWordRegs[(*ppArgs)->slot] = slotMask;
 }
-void BattlePickActorSlotByLowestEntryWord(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickActorSlotByLowestHp(BattleSlotArgs **ppArgs, u8 row) {
     u16 *pWordRegs;
     u16 slotMask;
     u16 best = 0xFFFF;
@@ -180,7 +180,7 @@ void BattlePickCharSlotWithSameTag(BattleSlotArgs **ppArgs, u8 row) {
         }
     }
 }
-void BattlePickCharSlotByFlagRetry(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickPartySlotInGear(BattleSlotArgs **ppArgs, u8 row) {
     u8 tried[3];
     u16 *pWordRegs = g_BattleSlotRows[row].wordRegs;
 
@@ -203,7 +203,7 @@ void BattlePickCharSlotByFlagRetry(BattleSlotArgs **ppArgs, u8 row) {
         }
     }
 }
-void BattlePickSlotByFlagTable(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickActorSlotInGear(BattleSlotArgs **ppArgs, u8 row) {
     u8 candidates[8];
     s32 i = 3;
     s32 count = 0;
@@ -258,7 +258,7 @@ void BattleStoreSlotParamTableByte(u8 **ppCommand, u8 slot) {
     u8 slotTag;
     s32 targetOffset;
 
-    targetSlot = BattleFindFirstFlagTableMatch(pWordRegs[(*ppCommand)[2]]);
+    targetSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppCommand)[2]]);
     pByteRegs = g_BattleSlotRows[slot].byteRegs;
     targetTag = g_BattleSlotRecords[targetSlot].tag;
     slotTag = g_BattleSlotRecords[slot + 3].tag;
@@ -275,7 +275,7 @@ void BattleStoreCharSlotMatchedTagCount(BattleSlotArgs **ppArgs, u8 row) {
 
     for (; i < 3; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0) {
-            u8 matchedSlot = BattleFindFirstFlagTableMatch(pWordRegs[(*ppArgs)->tag]);
+            u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppArgs)->tag]);
 
             if (g_BattleSlotRecords[i].tag == g_BattleSlotRecords[matchedSlot].tag) {
                 count++;
@@ -291,7 +291,7 @@ void BattleStoreActorSlotMatchedTagCount(BattleSlotArgs **ppArgs, u8 row) {
 
     for (; i < 0xB; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0) {
-            u8 matchedSlot = BattleFindFirstFlagTableMatch(pWordRegs[(*ppArgs)->tag]);
+            u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppArgs)->tag]);
 
             if (g_BattleSlotRecords[i].tag == g_BattleSlotRecords[matchedSlot].tag) {
                 count++;
@@ -320,7 +320,7 @@ void BattleWriteRowFieldBytes(BattleSlotArgs **ppArgs, u8 *pGrid, u8 slot, u8 ro
 void BattleStoreGoldWord32(BattleSlotArgs **ppArgs, u8 row) {
     g_BattleSlotRows[row].dwordRegs[(*ppArgs)->slot] = g_GameState.gold;
 }
-void BattlePickSlotByActorTag(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickSlotByCharacterId(BattleSlotArgs **ppArgs, u8 row) {
     u8 candidates[0x10];
     s32 i = 0;
     s32 count = 0;
@@ -332,7 +332,7 @@ void BattlePickSlotByActorTag(BattleSlotArgs **ppArgs, u8 row) {
     for (; i < 0xB; i++, recordOffset += 0x170) {
         u8 candidate = i;
 
-        if (BattleSlotFlagsC000Clear(candidate) != 0 && g_BattleSlotBank14TextRows[recordOffset] == (*ppArgs)->tag) {
+        if (BattleSlotFlagsC000Clear(candidate) != 0 && g_BattleSlotCharacterIds[recordOffset] == (*ppArgs)->tag) {
             *pCandidate++ = candidate;
             count++;
         }
@@ -345,8 +345,8 @@ void BattlePickSlotByActorTag(BattleSlotArgs **ppArgs, u8 row) {
         pResultRegs[reg] = slotMask;
     }
 }
-void BattleStoreStatWord32(BattleSlotArgs **ppArgs, u8 row) {
-    g_BattleSlotRows[row].dwordRegs[(*ppArgs)->slot] = g_BattleRowStatValues[row];
+void BattleDwordRegSetSlotState(BattleSlotArgs **ppArgs, u8 row) {
+    g_BattleSlotRows[row].dwordRegs[(*ppArgs)->slot] = g_BattleNonPartySlotStates[row];
 }
 void BattlePickActorSlotWithFlag80(BattleSlotArgs **ppArgs, u8 row) {
     u8 candidates[8];
@@ -373,7 +373,7 @@ void BattlePickActorSlotWithFlag80(BattleSlotArgs **ppArgs, u8 row) {
         pResultRegs[reg] = slotMask;
     }
 }
-void BattlePickCharSlotByEntryFlags(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickPartySlotWithEffect8000(BattleSlotArgs **ppArgs, u8 row) {
     u8 tried[3];
     u16 *pWordRegs = g_BattleSlotRows[row].wordRegs;
 
@@ -383,7 +383,7 @@ void BattlePickCharSlotByEntryFlags(BattleSlotArgs **ppArgs, u8 row) {
         s32 picked = GameRandomByteRange(0, 2);
         u8 partySlot = picked;
         u8 isTried = tried[partySlot];
-        /* second live copy of the row pointer, as in BattlePickCharSlotByFlagRetry */
+        /* second live copy of the row pointer, as in BattlePickPartySlotInGear */
         u16 *pLoopWordRegs = g_BattleSlotRows[row].wordRegs;
         u32 flags;
 
@@ -419,7 +419,7 @@ void BattleStoreActorSlotFlagsC000ClearCount(BattleSlotArgs **ppArgs, u8 row) {
     }
     g_BattleSlotRows[row].byteRegs[(*ppArgs)->slot] = count;
 }
-void BattlePickCharSlotByLowestEntryDwordInUse(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickPartySlotByLowestGearHp(BattleSlotArgs **ppArgs, u8 row) {
     u16 *pWordRegs;
     u16 slotMask;
     u32 best = -1;
@@ -437,7 +437,7 @@ void BattlePickCharSlotByLowestEntryDwordInUse(BattleSlotArgs **ppArgs, u8 row) 
     pWordRegs = g_BattleSlotRows[row].wordRegs;
     pWordRegs[(*ppArgs)->slot] = slotMask;
 }
-void BattlePickActorSlotByLowestEntryWordInUse(BattleSlotArgs **ppArgs, u8 row) {
+void BattlePickActorSlotByLowestHpInGear(BattleSlotArgs **ppArgs, u8 row) {
     u16 *pWordRegs;
     u16 slotMask;
     u32 best = -1;

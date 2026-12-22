@@ -105,7 +105,7 @@ typedef struct {
 } BattleImageTask; // Size: 0x50
 
 extern BattleScreenFadeTask *g_BattleScreenFadeTask;
-extern BattleScaleTask *g_BattleScaleTask;
+extern BattleScaleTask *g_BattleShakeTask;
 extern u8 g_BattleScreenFadeOwnBuffer;
 extern BattleImageTask *g_BattleImageTask; // the image task, while one is running
 // the two statically allocated fades: one the overlay owns, one shared
@@ -114,9 +114,9 @@ extern BattleScreenFadeTask g_BattleStaticScreenFadeTask;
 extern BattleScreenFadeTask *g_BattleOwnedScreenFade; // the owned one, once it is set up
 // the scale the frame being drawn is drawn at, mirrored to the other field of
 // the interlaced pair on every other frame
-extern s16 g_BattleDrawScaleX;
-extern s16 g_BattleDrawScaleY;
-extern s16 g_BattleDrawScaleZ;
+extern s16 g_BattleCameraShakeOffsetX;
+extern s16 g_BattleCameraShakeOffsetY;
+extern s16 g_BattleCameraShakeOffsetZ;
 extern u8 g_BattleScreenFadeBlocked; // set while a fade is already being driven outside the battle
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
@@ -125,10 +125,10 @@ extern u8 *g_GfxCurWorkBuffer;
 extern u8 *g_GfxCurWorkBufferEnd;
 extern u_long *g_GfxCurOT;
 
-extern BattleScaleTask *BattleGetScaleTask();
-extern void BattleStepScaleTask(BattleScaleTask *pTask);
+extern BattleScaleTask *BattleGetShakeTask();
+extern void BattleStepShakeTask(BattleScaleTask *pTask);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
-extern void BattleSetActorRectParams(s32, s32, s32, s32, s32, s32);
+extern void BattleSetColorTint(s32, s32, s32, s32, s32, s32);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern BattleImageTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pDrawCallback, void *pFreeCallback);
@@ -142,7 +142,7 @@ typedef struct {
     s16 y;
 } BattleActorSlotPos;
 extern BattleActorSlotPos g_BattleActorSlotSpawnPos[3];
-extern RECT D_800C3C9C;
+extern RECT g_BattleVramCopyRect;
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
@@ -176,7 +176,7 @@ typedef union {
 // A saved primitive of a battle model frame (pFrame->primsOffset, walked by
 // BattleGetPrimitiveBufferSize): the length of the GPU packet it becomes, the
 // length of the record itself, its code byte, then the entries and finally the
-// u16 part indices func_800B1F6C transforms. A textured record lists one entry
+// u16 part indices BattleDrawModelPrims transforms. A textured record lists one entry
 // per vertex before the colour entries, and drops the colours (into a flat
 // 0x80) when bit 0 of flags is clear.
 typedef struct {
@@ -185,7 +185,7 @@ typedef struct {
     /* 0x02 */ u8 flags; // bit 0: the record carries per-vertex colours
     /* 0x03 */ u8 code;
     /* 0x04 */ BattlePrimEntry entries[8]; // texture entries, then colour entries
-    /* 0x24 */ u16 index[4]; // part indices func_800B1F6C transforms
+    /* 0x24 */ u16 index[4]; // part indices BattleDrawModelPrims transforms
 } BattleModelPrim; // Size: 0x2C
 
 // Current frame published to the rest of the battle code.
@@ -206,7 +206,7 @@ typedef struct {
     /* 0xC */ BattleFrame frames[1];
 } BattleFrameTable;
 
-extern BattleFrame D_800C3BD0[];
+extern BattleFrame g_BattleCurrentModelFrame[];
 
 s32 BattleResolveFramePointers(u8 *pData, s32 index) {
     BattleFrameTable *pTable;
@@ -215,7 +215,7 @@ s32 BattleResolveFramePointers(u8 *pData, s32 index) {
 
     pTable = (BattleFrameTable *)pData;
     pSrc = &pTable->frames[index];
-    pDst = D_800C3BD0;
+    pDst = g_BattleCurrentModelFrame;
     *pDst = *pSrc;
     if ((pTable->flags & 1) == 0) {
         pDst->parts = pDst->parts + (mem_addr)pSrc;
@@ -273,7 +273,7 @@ void BattleAdvancePrimitiveCursor(void) {
 
 // Expands a model frame's saved primitives into the GPU packets the frame is
 // drawn from: the packet code and semi-transparency mode are applied here and
-// func_800B1F6C fills in the transformed vertices. abr is the semi-transparency
+// BattleDrawModelPrims fills in the transformed vertices. abr is the semi-transparency
 // mode the texture pages are stamped with, zero meaning none.
 void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 shadeTex) {
     BattleModelPrim *pSrc;
@@ -595,7 +595,7 @@ extern s32 g_GfxOTDepthShift;
 // A vertex or a normal of the record being read, by its place in the index array.
 #define BATTLE_MESH_VERTEX(pTable, i) ((SVECTOR *)((pRec->index[i] << 3) + (u32)(pTable)))
 
-void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s32 depthBias,
+void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s32 depthBias,
                    s32 shadeMode) {
     BattleModelMeshPrim *pRec;
     SVECTOR *pPart;
@@ -968,7 +968,7 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
 // Applies the model's tint to the colour bytes of every packet a frame expands
 // to, one channel sum per vertex, and mirrors them into the packet copy the
 // second render context draws from. Only the colours are written here: the
-// vertex and texture coordinates come from the passes that call func_800B1F6C.
+// vertex and texture coordinates come from the passes that call BattleDrawModelPrims.
 void BattleShadeModelPrims(BattleModelFrame *pFrame, u8 *pDst, u8 *pDstCopy, s32 addR, s32 addG, s32 addB) {
     BattleModelPrim *pSrc;
     s32 count;
@@ -1233,7 +1233,7 @@ void BattleNoOp3(void) {
 // out of the countdown left; once it is spent settle on the target. The scale is
 // then published, negated on every other frame for the interlaced draw, and the
 // task releases itself once it has settled at a zero scale with nothing left.
-void BattleStepScaleTask(BattleScaleTask *pTask) {
+void BattleStepShakeTask(BattleScaleTask *pTask) {
     s32 step[3];
 
     if (pTask->framesLeft == 0) {
@@ -1258,47 +1258,47 @@ void BattleStepScaleTask(BattleScaleTask *pTask) {
     }
     pTask->frame++;
     if (pTask->frame & 2) {
-        g_BattleDrawScaleX = -pTask->current.vx;
+        g_BattleCameraShakeOffsetX = -pTask->current.vx;
     } else {
-        g_BattleDrawScaleX = pTask->current.vx;
+        g_BattleCameraShakeOffsetX = pTask->current.vx;
     }
     if (pTask->frame & 2) {
-        g_BattleDrawScaleY = -pTask->current.vy;
+        g_BattleCameraShakeOffsetY = -pTask->current.vy;
     } else {
-        g_BattleDrawScaleY = pTask->current.vy;
+        g_BattleCameraShakeOffsetY = pTask->current.vy;
     }
     if (pTask->frame & 2) {
-        g_BattleDrawScaleZ = -pTask->current.vz;
+        g_BattleCameraShakeOffsetZ = -pTask->current.vz;
     } else {
-        g_BattleDrawScaleZ = pTask->current.vz;
+        g_BattleCameraShakeOffsetZ = pTask->current.vz;
     }
     if (pTask->current.vx == 0 && pTask->current.vy == 0 && pTask->current.vz == 0 && pTask->framesLeft == 0) {
         pTask->entry.onFreeCallback(pTask);
     }
 }
 
-void BattleFreeScaleTask(void *pEntry) {
+void BattleFreeShakeTask(void *pEntry) {
     TimerWorkListRemoveTask(pEntry);
     HeapFree(pEntry);
-    g_BattleScaleTask = NULL;
+    g_BattleShakeTask = NULL;
 }
 
 // Returns the one scale task, allocating it on first use and restarting the
 // ease from wherever the scale currently sits on every later call.
-BattleScaleTask *BattleGetScaleTask(void) {
+BattleScaleTask *BattleGetShakeTask(void) {
     BattleScaleTask *pTask;
 
-    if (g_BattleScaleTask == NULL) {
+    if (g_BattleShakeTask == NULL) {
         pTask = (BattleScaleTask *)TimerWorkListAllocateTask(NULL,
                     sizeof(BattleScaleTask) - sizeof(WorkListEntry));
-        TimerWorkListSetTaskCallback(pTask, BattleStepScaleTask);
-        WorkListTaskSetOnFreeCallback(pTask, BattleFreeScaleTask);
+        TimerWorkListSetTaskCallback(pTask, BattleStepShakeTask);
+        WorkListTaskSetOnFreeCallback(pTask, BattleFreeShakeTask);
         pTask->start.vx = 0;
         pTask->start.vy = 0;
         pTask->start.vz = 0;
-        g_BattleScaleTask = pTask;
+        g_BattleShakeTask = pTask;
     } else {
-        pTask = g_BattleScaleTask;
+        pTask = g_BattleShakeTask;
         pTask->start.vx = pTask->current.vx;
         pTask->start.vy = pTask->current.vy;
         pTask->start.vz = pTask->current.vz;
@@ -1306,15 +1306,15 @@ BattleScaleTask *BattleGetScaleTask(void) {
     return pTask;
 }
 
-void BattleCreateTimedScaleTask(BattleScaleVector *pTarget, s32 frames) {
-    BattleScaleTask *pTask = BattleGetScaleTask();
+void BattleCreateTimedShakeTask(BattleScaleVector *pTarget, s32 frames) {
+    BattleScaleTask *pTask = BattleGetShakeTask();
 
     pTask->target.vx = pTarget->vx;
     pTask->target.vy = pTarget->vy;
     pTask->target.vz = pTarget->vz;
     pTask->framesLeft = frames * BATTLE_TIMER_STEPS_PER_FRAME;
     pTask->halfLength = frames * BATTLE_TIMER_STEPS_PER_FRAME;
-    BattleStepScaleTask(pTask);
+    BattleStepShakeTask(pTask);
 }
 
 // One step of the fade: while the timer runs, move the colour from the start
@@ -1453,7 +1453,7 @@ setTarget:
     BattleStepScreenFade(pTask);
 }
 
-s32 BattleGetActorFlag41(void) {
+s32 BattleGetScreenFadeAbr(void) {
     if (g_BattleScreenFadeTask != NULL) {
         return g_BattleScreenFadeTask->abr;
     }
@@ -1502,7 +1502,7 @@ void BattleApplyImageTaskTint(WorkListEntry *pEntry) {
 
     if (pTask->applied != pTask->current) {
         pTask->applied = pTask->current;
-        BattleSetActorRectParams(0, pTask->blendMode, 0x20 - pTask->current,
+        BattleSetColorTint(0, pTask->blendMode, 0x20 - pTask->current,
                       pTask->r, pTask->g, pTask->b);
     }
 }
@@ -1510,7 +1510,7 @@ void BattleApplyImageTaskTint(WorkListEntry *pEntry) {
 
 // Starts the image task's ease toward `end` over length frames, creating the task
 // (and the colour tint table it applies) if none is running.
-void func_800B3CD4(s32 end, s32 length, s32 blendMode, s16 r, s16 g, s16 b) {
+void BattleStartColorTintFade(s32 end, s32 length, s32 blendMode, s16 r, s16 g, s16 b) {
     BattleImageTask *pTask;
     u8 *pBlock;
 
@@ -1541,26 +1541,26 @@ void func_800B3CD4(s32 end, s32 length, s32 blendMode, s16 r, s16 g, s16 b) {
 }
 // Copies the 64x256 VRAM areas at x = 0x280, 0x240 and 0x200, y = 0x100, to the three
 // actor-slot spawn positions.
-void func_800B3E04(void) {
+void BattleCopyTexturePagesToActorSlotAreas(void) {
     u8 *pBlock;
 
     pBlock = HeapAlloc(0x1000, 0);
     SetTempStack(pBlock + 0xF00);
-    D_800C3C9C.x = 0x280;
-    D_800C3C9C.y = 0x100;
-    D_800C3C9C.w = 0x40;
-    D_800C3C9C.h = 0x100;
-    MoveImage(&D_800C3C9C, g_BattleActorSlotSpawnPos[0].x, g_BattleActorSlotSpawnPos[0].y);
-    D_800C3C9C.x = 0x240;
-    D_800C3C9C.y = 0x100;
-    D_800C3C9C.w = 0x40;
-    D_800C3C9C.h = 0x100;
-    MoveImage(&D_800C3C9C, g_BattleActorSlotSpawnPos[1].x, g_BattleActorSlotSpawnPos[1].y);
-    D_800C3C9C.x = 0x200;
-    D_800C3C9C.y = 0x100;
-    D_800C3C9C.w = 0x40;
-    D_800C3C9C.h = 0x100;
-    MoveImage(&D_800C3C9C, g_BattleActorSlotSpawnPos[2].x, g_BattleActorSlotSpawnPos[2].y);
+    g_BattleVramCopyRect.x = 0x280;
+    g_BattleVramCopyRect.y = 0x100;
+    g_BattleVramCopyRect.w = 0x40;
+    g_BattleVramCopyRect.h = 0x100;
+    MoveImage(&g_BattleVramCopyRect, g_BattleActorSlotSpawnPos[0].x, g_BattleActorSlotSpawnPos[0].y);
+    g_BattleVramCopyRect.x = 0x240;
+    g_BattleVramCopyRect.y = 0x100;
+    g_BattleVramCopyRect.w = 0x40;
+    g_BattleVramCopyRect.h = 0x100;
+    MoveImage(&g_BattleVramCopyRect, g_BattleActorSlotSpawnPos[1].x, g_BattleActorSlotSpawnPos[1].y);
+    g_BattleVramCopyRect.x = 0x200;
+    g_BattleVramCopyRect.y = 0x100;
+    g_BattleVramCopyRect.w = 0x40;
+    g_BattleVramCopyRect.h = 0x100;
+    MoveImage(&g_BattleVramCopyRect, g_BattleActorSlotSpawnPos[2].x, g_BattleActorSlotSpawnPos[2].y);
     ResetTempStack();
     HeapFree(pBlock);
 }

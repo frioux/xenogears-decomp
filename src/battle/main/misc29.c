@@ -23,11 +23,11 @@ extern int ArchiveDataSync(void);
 extern u8 D_800D2FDC;
 extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
 extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
-extern SpriteData *D_800C3E1C;
+extern SpriteData *g_BattleActingSprite;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern DISPENV D_800C4A7C;
 extern void *g_BattleActorArchiveBuffer;
-extern void func_800BE790(void);
+extern void BattleRunFrame(void);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetCallback(void *, void *);
 extern void ArchiveStopTransfer(s32);
@@ -45,7 +45,7 @@ typedef struct {
     /* 0x18 */ void *pNext;
 } BattleTimerEntry; // Size: 0x1C
 
-// One spawned effect sprite of the block func_800B7424 fills, the layout of misc28's
+// One spawned effect sprite of the block BattleInitScreenShatter fills, the layout of misc28's
 // BattleEffect: its rotation and spin, the 16.16 position the matrix pass measures, the
 // two textures it draws (POLY_FT3s of the same tile), and the matrix-transformed
 // velocity ApplyMatrixLV leaves at 0x68.
@@ -75,12 +75,12 @@ typedef struct {
 #define BATTLE_EFFECT_COLS 20
 
 /* The work buffer carved out at battle init: the timer and work list entries the
-   task lists hang the block on (misc28's BattleCreateWorkTask removes both again),
+   task lists hang the block on (misc28's BattleCreateShatterTask removes both again),
    then the frame counter and effect records of misc28's BattleEffectTable. */
 typedef struct {
     /* 0x00000 */ BattleTimerEntry timerEntry; // the entry TimerWorkListRemoveTask takes
     /* 0x0001C */ BattleTimerEntry workEntry;  // the entry WorkListRemoveTask takes
-    /* 0x00038 */ s32 frameCount;              // zeroed by func_800B7424, raised once per update pass
+    /* 0x00038 */ s32 frameCount;              // zeroed by BattleInitScreenShatter, raised once per update pass
     // misc28's BattleEffect records: one per triangle, [upper left or lower right][row][column]
     /* 0x0003C */ BattleEffectSprite effects[2][BATTLE_EFFECT_ROWS][BATTLE_EFFECT_COLS];
 } BattleWorkBuffer; // Size: 0x10F7C
@@ -90,11 +90,11 @@ void BattleAllocWorkBuffer(void) {
 
     pWork->timerEntry.unk4 = pWork;
     pWork->workEntry.unk4 = pWork;
-    func_800B7424(pWork);
+    BattleInitScreenShatter(pWork);
 }
-extern s32 g_BattleEffectSparkOffset[3]; // the offset ApplyMatrixLV rotates, its z jittered per sprite
+extern s32 g_BattleShatterLaunchVelocity[3]; // the offset ApplyMatrixLV rotates, its z jittered per sprite
 
-BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
+BattleWorkBuffer *BattleInitScreenShatter(BattleWorkBuffer *pWork) {
     VECTOR squared;
     SVECTOR angles;
     MATRIX matrix;
@@ -131,8 +131,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                     pSprite->posY = row * 0x200 - 0xCA0;
                     pSprite->posZ = 0x4000;
                 }
-                g_BattleEffectSparkOffset[2] = -0x1F40000;
-                g_BattleEffectSparkOffset[2] += -(rand() % 1000) << 16;
+                g_BattleShatterLaunchVelocity[2] = -0x1F40000;
+                g_BattleShatterLaunchVelocity[2] += -(rand() % 1000) << 16;
                 Square0((VECTOR *)&pSprite->posX, &squared);
                 pSprite->timer = (radius / 32 - (dist = SquareRoot0(squared.vx + squared.vy))) / 0x800;
                 pSprite->timer = dist / 0x400;
@@ -143,7 +143,7 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 angles.vy = dist;
                 angles.vz = angle;
                 RotMatrixZYX(&angles, &matrix);
-                ApplyMatrixLV(&matrix, (VECTOR *)g_BattleEffectSparkOffset, (VECTOR *)pSprite->velocity);
+                ApplyMatrixLV(&matrix, (VECTOR *)g_BattleShatterLaunchVelocity, (VECTOR *)pSprite->velocity);
                 pSprite->gravity = 0x70800 - ((rand() % 1600) << 8);
                 pSprite->rotStepX = (rand() & 0xFF) - 0x7F;
                 pSprite->rotStepY = (rand() & 0xFF) - 0x7F;
@@ -182,7 +182,7 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
 extern u_long *g_BattleSavedGfxOT;
 extern void func_801E5840(u8 fileIndex);
 
-void func_800B7870(void) {
+void BattleRunScreenShatterTransition(void) {
     RECT rect;
     BattleWorkBuffer *pWork;
     u16 *pImage;

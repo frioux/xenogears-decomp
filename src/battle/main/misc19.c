@@ -12,10 +12,10 @@ extern BattleWorkBlock* g_BattleCurWorkBlock;
 extern BattleTableEntry g_BattleWorkBlock[];
 
 extern int rand(void);
-extern void func_8009BE0C(void);
+extern void BattleStoreSlotResults(void);
 
 extern BattleRow* g_BattleCurrentRow;
-extern u8 g_BattleCommandCharIndex;
+extern u8 g_BattleGearAttackLevel;
 
 // The evade and hit percents BattleResetActorStats puts a slot's stats back to.
 #define BATTLE_STAT_EVADE_RESET 20
@@ -23,7 +23,7 @@ extern u8 g_BattleCommandCharIndex;
 
 // The commandMask of a character who has every one of the 13 learnable command rows.
 #define BATTLE_COMMAND_MASK_ALL 0xFFF8
-extern u8 g_BattleSlotConditions[][0x170];
+extern u8 g_BattleSlotStateFlags[][0x170];
 extern BattleTableEntry* g_BattleActingSlot;
 extern void BattleSetActorScaledHp(u8 slot, BattleTableEntry* pSource);
 extern u8 g_BattleCurSlotIndex;
@@ -65,7 +65,7 @@ s32 BattleGetActorConditionCode(u8 slot) {
     }
     return pSlot->hp < (pSlot->maxHp >> 3) ? 5 : 0;
 }
-u16 FieldScriptClearAnimationOverrideIfFlag16(u8 slot) {
+u16 BattleGetActorStatusEffectBits(u8 slot) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];
     u16 flags1 = pSlot->activeEffectFlags1;
     u16 bits = 0;
@@ -95,7 +95,7 @@ u16 FieldScriptClearAnimationOverrideIfFlag16(u8 slot) {
 }
 // BattleRow.chanceBonus (+0x14 of the row) plus BattleTableEntry.ether (+0x5B), clamped
 // at 100.
-s32 func_8009A258(u8 slot, u8 row) {
+s32 BattleGetEtherSuccessPercent(u8 slot, u8 row) {
     s32 rowsOffset = slot * 0x5F0 + 0x1058;
     u8* pRow = (u8*)rowsOffset + (u32)g_BattleCurWorkBlock;
     u8* pSlot;
@@ -132,7 +132,7 @@ typedef struct {
 // condition timer 7. The else arm's `amount++` reads `amount` uninitialised, as retail does.
 // The lines printing g_BattleWorkBlock+354 / +50 against D_800CCE4A / D_800CCD1A link to the
 // same bytes.
-void func_8009A2D4(u8 slot) {
+void BattleBuildGearActionWork(u8 slot) {
     BattleTableEntry* pEntry = &g_BattleWorkBlock[slot];
     BattleSlotState* pState = (BattleSlotState*)((u8*)&g_BattleWorkBlock[slot] + 0xA4);
     u8* pCondition = (u8*)&g_BattleWorkBlock[slot] + 0x148;
@@ -268,7 +268,7 @@ typedef struct {
     /* 0x5818 */ BattlePartyRecord party[BATTLE_SLOT_COUNT];
 } BattleWorkBlockParty;
 
-s32 BattleIsCharacterInParty(u8 recordIndex) {
+s32 BattleIsAmmoForEquippedWeapon(u8 recordIndex) {
     BattlePartyRecord* pRecord = &((BattleWorkBlockParty*)g_BattleCurWorkBlock)->party[recordIndex];
     u8 id = pRecord->characterId;
 
@@ -297,7 +297,7 @@ s32 BattleIsCharacterInParty(u8 recordIndex) {
 // 76.74%. The pRecord offset in `recordOffset` is its own statement or gcc moves the 0x54F8 addend onto the
 // block pointer (`addiu` on the wrong register), and `pBlockSlot` is spelled index-first or the `addu`
 // operands swap.
-void BattleFillPartySlotWeaponRecord(u8 recordIndex, u8 defaultRow) {
+void BattleLoadAmmo(u8 recordIndex, u8 defaultRow) {
     s32 recordOffset;
     u8* pRecord;
     u8 id;
@@ -344,16 +344,16 @@ void BattleFillPartySlotWeaponRecord(u8 recordIndex, u8 defaultRow) {
 }
 
 
-s32 BattleResetRowIndexAndMaybeRefreshStats(void) {
+s32 BattleTryEscape(void) {
     g_BattleCurWorkBlock->rowIndex = 0;
     if (rand() % 100 < 50) {
-        func_8009BE0C();
+        BattleStoreSlotResults();
         return 1;
     }
     return 0;
 }
 
-void BattleSetSlotFlag15A1(u8 slot) {
+void BattleSetSlotGuard(u8 slot) {
     g_BattleCurWorkBlock->rowIndex = 0;
     g_BattleCurWorkBlock->slots[slot].state.flags |= 1;
     if ((g_BattleCurWorkBlock->slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) &&
@@ -361,12 +361,12 @@ void BattleSetSlotFlag15A1(u8 slot) {
         g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags1 &= 0xFE4F;
         g_BattleCurWorkBlock->slots[slot].activeEffectFlags1 &= 0xEFFF;
     }
-    if (g_BattleCommandCharIndex == 4) {
+    if (g_BattleGearAttackLevel == 4) {
         g_BattleCurWorkBlock->commandCode = 0x3D;
     }
 }
 
-void BattleClearSlotFlag15A1(u8 slot) {
+void BattleClearSlotGuard(u8 slot) {
     g_BattleCurWorkBlock->slots[slot].state.flags &= ~1;
 }
 
@@ -518,7 +518,7 @@ void BattleResetSlotEffectWords(u8 slot) {
         }
     }
 }
-void BattleDecrementGearPartUse(void) {
+void BattleSpendAmmo(void) {
     u8 rowIndex = g_BattleCurWorkBlock->rowIndex;
     s32 partIndex;
 
@@ -670,7 +670,7 @@ void BattleInitItemInventoryAndConditionMasks(void) {
     g_GameState.conditionRows[10].unk1B = 7;
 }
 
-void func_8009B46C(u16* pAmount) {
+void BattleBoostAmountByAllyHp(u16* pAmount) {
     u8 count = 0;
     u8 i;
     s32 multiplier;
@@ -682,7 +682,7 @@ void func_8009B46C(u16* pAmount) {
         BattleSlotState* pState = &pSlot->state;
 
         if (pSlot->characterId == 0) {
-            if (g_BattleSlotConditions[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
+            if (g_BattleSlotStateFlags[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
                 if (pState->hp < (pState->maxHp >> 1)) {
                     count++;
                 }
@@ -699,7 +699,7 @@ void func_8009B46C(u16* pAmount) {
             }
         }
         if (pSlot->characterId == 3) {
-            if (g_BattleSlotConditions[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
+            if (g_BattleSlotStateFlags[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
                 if (pState->hp < (pState->maxHp >> 1)) {
                     count++;
                 }
@@ -863,13 +863,13 @@ void BattleSetCommandCodeForSlotKindFlag(u8 kind, u16 flag) {
 }
 
 
-void BattleRollActorActionCondition(u8 slot, u8* pInfo, s16* pStatus) {
+void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
     BattleTableEntry* pSlot = &g_BattleWorkBlock[slot];
     u16 mask;
     u8 count;
     u8 bit;
 
-    if (g_BattleSlotConditions[slot][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
+    if (g_BattleSlotStateFlags[slot][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
         mask = 1;
     } else {
         if (rand() % BATTLE_PERCENT_ROLL_RANGE < 10 && !(pSlot->conditionFlags & 0x100) && *pStatus == 0) {
@@ -936,12 +936,12 @@ void BattleRollActorActionCondition(u8 slot, u8* pInfo, s16* pStatus) {
         pInfo[1] = 2;
     }
 }
-void BattleSetSlotActionStateAndAmount(void) {
+void BattleComputeGearHealAmount(void) {
     g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] =
         (u32)(g_BattleCurrentRow->power * ((BattleSlotState*)g_BattleCurSlotState)->maxHp) / 20;
 }
-void func_8009BE0C(void) {
+void BattleStoreSlotResults(void) {
     BattleTableEntry* p;
     BattleSlotState* pState;
     GameCharacter* pChar;
@@ -959,7 +959,7 @@ void func_8009BE0C(void) {
         pState = (BattleSlotState*)((u8*)&g_BattleWorkBlock[i] + 0xA4);
         pChar = &g_GameState.characters[p->characterId];
         pGear = &g_GameState.gears[p->gearId];
-        if (p->characterId == 7 && (g_BattleSlotConditions[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
+        if (p->characterId == 7 && (g_BattleSlotStateFlags[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
             p->hp = (pState->hp + 1) / BATTLE_ACTOR_HP_SCALE;
             if (p->hp == 0) {
                 p->hp = 1;

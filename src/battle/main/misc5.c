@@ -12,9 +12,9 @@ extern u8 g_BattleSlotEnabledFlags[];
 // slot's text texture is loaded into, the buffer that texture is rendered into,
 // the slot's enable flag and the width the rendered string came out at. Only the
 // enable flag, set by BattleSet/ClearSlotFlagB4 and cleared for every slot by
-// src/battle/main/misc1.c's BattleClearAllSlotFlagB4, is touched here; the other
-// three are written by misc1.c's func_80071B94 and misc3.c's BattleQueueCommandFA, which
-// reach them through the g_BattleTextSlotRects (+0x0), g_BattleTextSlotBuffers (+0x8) and g_BattleTextSlotFlags
+// src/battle/main/misc1.c's BattleHideAllTextSlots, is touched here; the other
+// three are written by misc1.c's BattleRunSlotTurn and misc3.c's BattleQueueCommandFA, which
+// reach them through the g_BattleTextSlotRects (+0x0), g_BattleTextSlotBuffers (+0x8) and g_BattleTextSlotWidths
 // (+0xE) symbols.
 typedef struct {
     /* 0x00 */ RECT rect; // the VRAM rect the slot's text texture is loaded into
@@ -125,8 +125,8 @@ typedef struct {
     /* 0x144 */ u8 unk144[0x2C];
 } BattleSlotVarEntry; // Size: 0x170
 
-// One 0x1C-byte entry of the slot record table at D_800C3E9C; only the byte at
-// 0x1B (the entry's high-bit flag) is read here. D_800C3E9C sits 0x18 before the
+// One 0x1C-byte entry of the slot record table at g_BattleTrailRadius; only the byte at
+// 0x1B (the entry's high-bit flag) is read here. g_BattleTrailRadius sits 0x18 before the
 // table's tag records at 0x800C3EB4, so this byte is the same one
 // src/battle/main/misc8.c and misc9.c name BattleSlotRecord.flags (record +3).
 typedef struct {
@@ -138,23 +138,23 @@ typedef struct {
 
 extern BattleScreenSlot g_BattleTextSlotRects[];
 extern BattleSlotFlagEntry g_BattleSlotEntries[];
-extern BattleSlotRecord D_800C3E9C[];
+extern BattleSlotRecord g_BattleTrailRadius[];
 extern BattleSlotRegs g_BattleSlotRegs[];
 extern BattleSlotVarEntry g_BattleWorkBlock[];
 
-void BattleSetSlotFlagB4(u8 slot) {
+void BattleShowTextSlot(u8 slot) {
     g_BattleDisplayState[0xB4] = 1;
     g_BattleTextSlotRects[slot].enabled = 1;
 }
 
-void BattleClearSlotFlagB4(u8 slot) {
+void BattleHideTextSlot(u8 slot) {
     g_BattleDisplayState[0xB4] = 0;
     g_BattleTextSlotRects[slot].enabled = 0;
 }
 
 extern u16 BattleMaskHasSlotBit(u16, u8);
 
-u8 BattleFindFirstFlagTableMatch(u16 slotMask) {
+u8 BattleFindFirstMaskedSlot(u16 slotMask) {
     s32 i;
 
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
@@ -342,7 +342,7 @@ s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
 u8 BattleSlotFlagsC002ClearRecordIdle(u8 slot, u8 ignoreFlag20) {
     u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[slot] != 0 && D_800C3E9C[slot].flags == 0 &&
+    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleTrailRadius[slot].flags == 0 &&
         (g_BattleSlotEntries[slot].flags & 0xC002) == 0) {
         if (ignoreFlag20 != 0) {
             result = 1;
@@ -372,7 +372,7 @@ u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20) {
 u8 BattleSlotFlagsC000Clear(u8 slot) {
     u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[slot] != 0 && D_800C3E9C[slot].flags == 0) {
+    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleTrailRadius[slot].flags == 0) {
         result = (g_BattleSlotEntries[slot].flags & 0xC000) == 0;
     }
     return result;
@@ -463,7 +463,7 @@ void BattleByteRegSubImmClamp(BattleCommand **pCommand, u8 slot) {
     }
     pRow[p->operand1] = res;
 }
-void func_8007AA60(BattleCommand **pCommand, u8 slot) {
+void BattleByteRegMulImmClamp(BattleCommand **pCommand, u8 slot) {
     u8 *pRow = g_BattleSlotRegs[slot].byteRegs;
     BattleCommand *p = *pCommand;
     s16 v = pRow[p->operand1] * p->operand2;

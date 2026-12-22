@@ -58,8 +58,8 @@ typedef struct {
     /* 0x0F */ u8 unkF[0x51];
 } BattleScreenSlot; // Size: 0x60
 
-// One 8-byte record of the tile table at g_BattleCommandTiles, which callers index
-// by command: BattleQueueCommandSlotAndTile reads its two bytes as the 16-bit tile it stores in the
+// One 8-byte record of the tile table at g_BattleCommandArgValues, which callers index
+// by command: BattleCommitQueuedCommand reads its two bytes as the 16-bit tile it stores in the
 // command record's param.
 typedef struct {
     /* 0x00 */ u8 tileLo;
@@ -105,19 +105,19 @@ typedef struct {
 extern u8 *g_BattlePulseTrianglePrims;
 extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleActorCharIds[];
-extern u8 D_800D3294;
+extern u8 g_BattleAllySpriteOverride;
 extern u8 *g_BattleSpriteArchive;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern u8 *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
-extern BattleCommandTile g_BattleCommandTiles[];
+extern BattleCommandTile g_BattleCommandArgValues[];
 extern s32 g_SystemSemiTransMode;
 extern u8 g_BattleSlotEnabledFlags[];
 extern u8 g_BattleActorCountdownState[];
 extern u16 g_BattleSlotDisplayValues[];
 extern u8 g_BattleTextSlotCount;
 extern u8 *g_BattleTextStringBank;
-extern u8 g_BattleTextActorStringIds[];
+extern u8 g_BattleCommandArgMessageIds[];
 extern BattleScreenSlot g_BattleTextSlotRects[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
@@ -231,7 +231,7 @@ void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 w, s16 h) {
     p->u3 = u + w;
     p->v3 = v + h;
 }
-void func_80076D58(POLY_FT4 *p, u8 useAltPalette, u8 page) {
+void BattleInitSpritePrimPair(POLY_FT4 *p, u8 useAltPalette, u8 page) {
     s32 i;
 
     for (i = 0; i < 2; i++) {
@@ -314,24 +314,24 @@ void BattleInitPacketPrimitives(void) {
     g_BattleGraphicsWork->pPacketPrims->textPending = 0;
     g_BattleGraphicsWork->pPacketPrims->cellPending = 0;
     g_BattleGraphicsWork->pPacketPrims->labelDrawn = 0;
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->textQuads[0], 0, 1);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->textQuads[1], 0, 1);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->textQuads[2], 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->textQuads[3], 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->titleQuads, 0, 1);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->digitQuads, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->digitQuads + 2, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->digitQuads + 4, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->lineQuads[0], 0, 3);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->lineQuads[1], 1, 3);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->rowIconQuads, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->targetIconQuads, 1, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->cellIconQuads, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->cellPanelQuads, 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->numberQuads[0], 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->numberQuads[1], 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->numberQuads[2], 0, 2);
-    func_80076D58(g_BattleGraphicsWork->pPacketPrims->numberQuads[3], 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->textQuads[0], 0, 1);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->textQuads[1], 0, 1);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->textQuads[2], 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->textQuads[3], 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->titleQuads, 0, 1);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->digitQuads, 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->digitQuads + 2, 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->digitQuads + 4, 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->lineQuads[0], 0, 3);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->lineQuads[1], 1, 3);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->rowIconQuads, 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->targetIconQuads, 1, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->cellIconQuads, 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->cellPanelQuads, 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->numberQuads[0], 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->numberQuads[1], 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->numberQuads[2], 0, 2);
+    BattleInitSpritePrimPair(g_BattleGraphicsWork->pPacketPrims->numberQuads[3], 0, 2);
 }
 void BattleInitTilePrims(POLY_FT4 *p, u8 index) {
     s32 i;
@@ -453,7 +453,7 @@ void BattleInitPulseTrianglePrims(void) {
     g_BattleDisplayState->pulseTriangleActive = 1;
 }
 
-void BattleClearFlagC6(void) {
+void BattleHidePulseTriangles(void) {
     g_BattleDisplayState->pulseTriangleActive = 0;
 }
 
@@ -462,7 +462,7 @@ void BattleClearFlagC6(void) {
 // the texel parameters of the four tile textures, and the display state's six RECTs
 // and four draw modes are pointed at them. The four DR_MODE packets sit at gfx +
 // 0x8908, 0xC apart, inside what battle_work.h still calls unk6417.
-void func_80077990(void) {
+void BattleInitTileTextures(void) {
     BattleGraphicsWork *pGfx;
     RECT *pRects;
     BattleTilePageCoords *pPageCoords;
@@ -672,7 +672,7 @@ void BattleInitTextSlotGraphics(void) {
 // An empty party slot in g_BattleActorCharIds.
 #define BATTLE_CHAR_ID_EMPTY 0x7F
 // The character sprite every party member but the first is drawn with while
-// D_800D3294 (the character override) is set.
+// g_BattleAllySpriteOverride (the character override) is set.
 #define BATTLE_OVERRIDE_CHAR_ID 0xB
 // Halfwords a texture page is shifted by per party member to pack the three
 // sprites side by side in VRAM.
@@ -689,7 +689,7 @@ void BattleLoadPartyMemberTextures(u8 *pTimData, u8 firstSpriteId) {
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleActorCharIds[i] != BATTLE_CHAR_ID_EMPTY) {
             charId = g_BattleActorCharIds[i];
-            if (D_800D3294 != 0 && i > 0 && i < MAX_PARTY_MEMBERS) {
+            if (g_BattleAllySpriteOverride != 0 && i > 0 && i < MAX_PARTY_MEMBERS) {
                 charId = BATTLE_OVERRIDE_CHAR_ID;
             }
             OpenTIM((u_long *)(pTimData + charId * BATTLE_CHAR_TIM_BYTES));
@@ -745,11 +745,11 @@ void BattleResetSlotDisplayValues(u8 *pOutFlags) {
         i++;
     } while (i < BATTLE_ACTOR_SLOT_COUNT);
 }
-void BattleQueueCommandSlotAndTile(u8 actorSlotId, u8 argIndex) {
+void BattleCommitQueuedCommand(u8 actorSlotId, u8 argIndex) {
     u8 *pQueue;
     u16 param;
 
-    param = (g_BattleCommandTiles[argIndex].tileHi << 8) | g_BattleCommandTiles[argIndex].tileLo;
+    param = (g_BattleCommandArgValues[argIndex].tileHi << 8) | g_BattleCommandArgValues[argIndex].tileLo;
     g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].actorSlot = actorSlotId;
     pQueue = g_BattleCommandQueue;
     g_BattleCommandRecords[pQueue[0x2DA]].param = param;
@@ -764,7 +764,7 @@ void BattleQueueCommandFA(u8 argIndex, u8 actorSlotId) {
 
     if (g_BattleTextSlotCount < BATTLE_TEXT_SLOT_MAX) {
         g_BattleTextSlotRects[g_BattleTextSlotCount].textWidth =
-            SystemRenderStringEntry(GetStringEntry(g_BattleTextStringBank, g_BattleTextActorStringIds[argIndex * 8]),
+            SystemRenderStringEntry(GetStringEntry(g_BattleTextStringBank, g_BattleCommandArgMessageIds[argIndex * 8]),
                                     g_BattleTextSlotRects[g_BattleTextSlotCount].pBuf,
                                     BATTLE_TEXT_SLOT_BUFFER_SIZE,
                                     g_BattleTextSlotCount & 1);

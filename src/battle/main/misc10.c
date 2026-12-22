@@ -15,7 +15,7 @@
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 
 // The one script opcode BattleExecScriptOpcode has no handler for: it only marks the script, which
-// BattleScriptScanForOpcode62 (misc4.c) scans for.
+// BattleScriptRunReaction (misc4.c) scans for.
 #define BATTLE_SCRIPT_OPCODE_MARKER 0x62
 
 // The per-slot battle register file (g_BattleSlotRegs[slot]): the dword, word and
@@ -44,8 +44,8 @@ extern u8 D_800C3EB7[];
 extern BattleTableEntry g_BattleSlotEntries[];
 extern u8 g_BattleActorCharIds[];
 extern u8 *g_BattleDisplayState;
-extern BattleStatusEntry g_BattleCharSlotUsage[];
-extern u16 g_BattleStateFlags;
+extern BattleStatusEntry g_BattleAreaOccupancy[];
+extern u16 g_BattleLivingSlotMask;
 extern BattleSlotRegs g_BattleSlotRegs[];
 
 s32 BattleWordRegLeImm(u8 **ppCommand, u8 slot) {
@@ -145,21 +145,21 @@ s32 BattleTableEntryFlag8000(u8 **ppCommand) {
 
     return g_BattleSlotEntries[pCommand[1]].flags >> 15;
 }
-s32 BattleSlotCountIsZero(u8 **ppCommand) {
+s32 BattleAreaHasNoUsers(u8 **ppCommand) {
     u8 *pCommand = *ppCommand;
 
-    return g_BattleCharSlotUsage[pCommand[1]].users == 0;
+    return g_BattleAreaOccupancy[pCommand[1]].users == 0;
 }
 s32 BattleStateWordLowBitsClear(void) {
-    return (g_BattleStateFlags & 3) == 0;
+    return (g_BattleLivingSlotMask & 3) == 0;
 }
-s32 func_8007EEE8(void) {
+s32 BattleOtherSlotsAllFlag80(void) {
     s32 result = 1;
     s32 i = 0;
     s32 flagOffset = MAX_PARTY_MEMBERS * BATTLE_ACTOR_SLOT_STRIDE;
 
     for (; i < BATTLE_OTHER_SLOT_COUNT; i++) {
-        if ((g_BattleStateFlags >> 5) != 0) {
+        if ((g_BattleLivingSlotMask >> 5) != 0) {
             if ((D_800C3EB7[flagOffset] & 0x80) == 0) {
                 result = 0;
                 break;
@@ -201,31 +201,31 @@ extern void BattleByteRegSubImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegXor(u8 **ppCommand, u8 slot);
 extern void BattleByteRegXorImm(u8 **ppCommand, u8 slot);
 extern void BattleClearByteRegs(u8 slot);
-extern void BattleClearSlotDwordAndSetStat4(u8 slot);
+extern void BattleClearSlotAmountSetState4(u8 slot);
 extern void BattleClearWordRegs(u8 slot);
 extern void BattleDwordRegDivImm(u8 **ppCommand, u8 slot);
-extern void BattleGetFontGlyph(u8 **ppCommand);
+extern void BattleAreaPairValueStoreImm(u8 **ppCommand);
 extern void BattleGridCopyRow(u8 **ppCommand, u8 *pArgs);
 extern s32 BattleGridWriteByteAdvanceRow(u8 **ppCommand, u8 *pArgs, u8 row);
 extern void BattleGridWriteByteReg(u8 **ppCommand, u8 *pArgs, u8 slot, u8 row);
 extern s32 BattleGridWriteOpcodeRow(u8 **ppCommand, u8 *pArgs, u8 slot, u8 row);
-extern void BattlePickActorSlotByLowestEntryWord(u8 **ppCommand, u8 slot);
-extern void BattlePickActorSlotByLowestEntryWordInUse(u8 **ppCommand, u8 slot);
-extern void BattlePickActorSlotByLowestSlotWord(u8 **ppCommand, u8 slot);
+extern void BattlePickActorSlotByLowestHp(u8 **ppCommand, u8 slot);
+extern void BattlePickActorSlotByLowestHpInGear(u8 **ppCommand, u8 slot);
+extern void BattlePickActorSlotByLowestCountdown(u8 **ppCommand, u8 slot);
 extern void BattlePickActorSlotWithDifferentTag(u8 **ppCommand, u8 slot);
 extern void BattlePickActorSlotWithFlag80(u8 **ppCommand, u8 slot);
-extern void BattlePickCharSlotByEntryFlags(u8 **ppCommand, u8 slot);
-extern void BattlePickCharSlotByFlagRetry(u8 **ppCommand, u8 slot);
-extern void BattlePickCharSlotByLowestEntryDwordInUse(u8 **ppCommand, u8 slot);
-extern void BattlePickCharSlotByLowestEntryWord(u8 **ppCommand, u8 slot);
-extern void BattlePickCharSlotByLowestSlotWord(u8 **ppCommand, u8 slot);
+extern void BattlePickPartySlotWithEffect8000(u8 **ppCommand, u8 slot);
+extern void BattlePickPartySlotInGear(u8 **ppCommand, u8 slot);
+extern void BattlePickPartySlotByLowestGearHp(u8 **ppCommand, u8 slot);
+extern void BattlePickPartySlotByLowestHp(u8 **ppCommand, u8 slot);
+extern void BattlePickPartySlotByLowestCountdown(u8 **ppCommand, u8 slot);
 extern void BattlePickCharSlotWithDifferentTag(u8 **ppCommand, u8 slot);
 extern void BattlePickCharSlotWithSameTag(u8 **ppCommand, u8 slot);
-extern void BattlePickSlotByActorTag(u8 **ppCommand, u8 slot);
-extern void BattlePickSlotByFlagTable(u8 **ppCommand, u8 slot);
+extern void BattlePickSlotByCharacterId(u8 **ppCommand, u8 slot);
+extern void BattlePickActorSlotInGear(u8 **ppCommand, u8 slot);
 extern void BattleResetDisplayValues();
 extern void BattleSetPendingCharIndex(u8 **ppCommand, u8 slot);
-extern void BattleSetSlotRecordByteAndRelease(u8 **ppCommand, s32 slot);
+extern void BattleSetActorSlotFlags(u8 **ppCommand, s32 slot);
 extern void BattleSlotSetByteField(u8 **ppCommand, u8 slot);
 extern void BattleSlotSetWordField(u8 **ppCommand, u8 slot);
 extern void BattleSlotStoreDwordFromWordReg(u8 **ppCommand, u8 slot);
@@ -243,7 +243,7 @@ extern void BattleStoreCharSlotTagCount(u8 **ppCommand, u8 slot);
 extern void BattleStoreCommandUseCount(u8 **ppCommand, u8 slot);
 extern void BattleStoreGoldWord32(u8 **ppCommand, u8 slot);
 extern void BattleStoreSlotParamTableByte(u8 **ppCommand, u8 slot);
-extern void BattleStoreStatWord32(u8 **ppCommand, u8 slot);
+extern void BattleDwordRegSetSlotState(u8 **ppCommand, u8 slot);
 extern void BattleWordRegAddClamp(u8 **ppCommand, u8 slot);
 extern void BattleWordRegAddImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleWordRegAnd(u8 **ppCommand, u8 slot);
@@ -267,7 +267,7 @@ extern void BattleWordTableStoreReg(u8 **ppCommand, u8 slot);
 extern void BattleWriteRowFieldBytes(u8 **ppCommand, u8 *pArgs, u8 slot, u8 row);
 extern void BattleWriteWorkBufferWord(u8 **ppCommand);
 extern void BattleDwordRegSetImm(u8 **ppCommand, u8 slot);
-extern void func_8007AA60(u8 **ppCommand, u8 slot);
+extern void BattleByteRegMulImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleWordRegSubImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleWordRegMulImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleWordRegDivImm(u8 **ppCommand, u8 slot);
@@ -279,26 +279,26 @@ extern void BattleWordTableLoadReg(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegSetReg(u8 **ppCommand, u8 slot);
 extern void BattleWordRegSetFromByteReg(u8 **ppCommand, u8 slot);
 extern void BattleStoreCommandBytes(u8 **ppCommand, u8 *pArgs, u8 row);
-extern void BattlePickRandomFreeCharSlot(u8 **ppCommand, u8 slot);
-extern void BattlePickFreeCharSlotWithSameTag(u8 **ppCommand, u8 slot);
-extern void BattlePickFreeActorSlotWithSameTag(u8 **ppCommand, u8 slot);
-extern void BattlePickSlotFromOperatorWord(u8 **ppCommand, s32 slot);
-extern void BattlePickActorSlotFromOperatorWord(u8 **ppCommand, s32 slot);
-extern void BattlePickPartySlotFromOperatorWordWithFlag(u8 **ppCommand, s32 slot);
-extern void BattlePickSlotFromOperatorWordFlagged(u8 **ppCommand, s32 slot);
-extern void BattlePickPartySlotFromOperatorWordTag1(u8 **ppCommand, s32 slot);
-extern void BattlePickPartySlotFromOperatorWordWithFlagTag1(u8 **ppCommand, s32 slot);
+extern void BattlePickPartySlotOnFoot(u8 **ppCommand, u8 slot);
+extern void BattlePickPartySlotOnFootInSameArea(u8 **ppCommand, u8 slot);
+extern void BattlePickActorSlotOnFootInSameArea(u8 **ppCommand, u8 slot);
+extern void BattlePickPartySlotByWordVarBits(u8 **ppCommand, s32 slot);
+extern void BattlePickActorSlotByWordVarBits(u8 **ppCommand, s32 slot);
+extern void BattlePickPartySlotByWordVarBitsInGear(u8 **ppCommand, s32 slot);
+extern void BattlePickActorSlotByWordVarBitsInGear(u8 **ppCommand, s32 slot);
+extern void BattlePickPartySlotByWordVarBitsAnyEffect20(u8 **ppCommand, s32 slot);
+extern void BattlePickPartySlotByWordVarBitsInGearAnyEffect20(u8 **ppCommand, s32 slot);
 extern void BattleStoreActorSlotFlagMask(u8 **ppCommand, u8 slot);
 extern void BattleStoreCharSlotMatchedTagMask(u8 **ppCommand, u8 slot);
 extern void BattleStoreActorSlotMatchedTagMask(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegAdd(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegSub(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegMulImm(u8 **ppCommand, u8 slot);
-extern void BattleSetStatusBitAllSlots(); // called without a prototype
+extern void BattleSetPartyConditionBit(); // called without a prototype
 
 extern void BattleScriptCursorSkipWord(u8 **ppCommand);
 // Comparison opcodes whose definitions live in misc9.c.
-extern s32 BattleSetTextScale(u8 **ppCommand, u8 slot);
+extern s32 BattleByteRegEqImm(u8 **ppCommand, u8 slot);
 extern s32 BattleWordRegEqImm(u8 **ppCommand, s32 slot);
 extern s32 BattleByteRegLeImm(u8 **ppCommand, u8 slot);
 
@@ -335,7 +335,7 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
         BattleByteRegSubImmClamp(ppCommand, slot);
         break;
     case 0x0A:
-        func_8007AA60(ppCommand, slot);
+        BattleByteRegMulImmClamp(ppCommand, slot);
         break;
     case 0x0B:
         BattleByteRegDivImm(ppCommand, slot);
@@ -497,13 +497,13 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
         BattleWordRegSetRandomRange(ppCommand, slot);
         break;
     case 0x40:
-        BattlePickRandomFreeCharSlot(ppCommand, slot);
+        BattlePickPartySlotOnFoot(ppCommand, slot);
         break;
     case 0x41:
-        BattlePickFreeCharSlotWithSameTag(ppCommand, slot);
+        BattlePickPartySlotOnFootInSameArea(ppCommand, slot);
         break;
     case 0x42:
-        BattlePickFreeActorSlotWithSameTag(ppCommand, slot);
+        BattlePickActorSlotOnFootInSameArea(ppCommand, slot);
         break;
     case 0x43:
         BattlePickCharSlotWithDifferentTag(ppCommand, slot);
@@ -512,25 +512,25 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
         BattlePickActorSlotWithDifferentTag(ppCommand, slot);
         break;
     case 0x45:
-        BattlePickCharSlotByLowestSlotWord(ppCommand, slot);
+        BattlePickPartySlotByLowestCountdown(ppCommand, slot);
         break;
     case 0x46:
-        BattlePickActorSlotByLowestSlotWord(ppCommand, slot);
+        BattlePickActorSlotByLowestCountdown(ppCommand, slot);
         break;
     case 0x47:
-        BattlePickCharSlotByLowestEntryWord(ppCommand, slot);
+        BattlePickPartySlotByLowestHp(ppCommand, slot);
         break;
     case 0x48:
-        BattlePickActorSlotByLowestEntryWord(ppCommand, slot);
+        BattlePickActorSlotByLowestHp(ppCommand, slot);
         break;
     case 0x49:
         BattlePickCharSlotWithSameTag(ppCommand, slot);
         break;
     case 0x4A:
-        BattlePickCharSlotByFlagRetry(ppCommand, slot);
+        BattlePickPartySlotInGear(ppCommand, slot);
         break;
     case 0x4B:
-        BattlePickSlotByFlagTable(ppCommand, slot);
+        BattlePickActorSlotInGear(ppCommand, slot);
         break;
     case 0x4C:
         BattleStoreCharSlotTagCount(ppCommand, slot);
@@ -557,16 +557,16 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
         BattleStoreGoldWord32(ppCommand, slot);
         break;
     case 0x54:
-        BattlePickSlotByActorTag(ppCommand, slot);
+        BattlePickSlotByCharacterId(ppCommand, slot);
         break;
     case 0x55:
-        BattleStoreStatWord32(ppCommand, slot);
+        BattleDwordRegSetSlotState(ppCommand, slot);
         break;
     case 0x56:
         BattlePickActorSlotWithFlag80(ppCommand, slot);
         break;
     case 0x57:
-        BattlePickCharSlotByEntryFlags(ppCommand, slot);
+        BattlePickPartySlotWithEffect8000(ppCommand, slot);
         break;
     case 0x58:
         BattleStoreCharSlotFlagsC000ClearCount(ppCommand, slot);
@@ -575,33 +575,33 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
         BattleStoreActorSlotFlagsC000ClearCount(ppCommand, slot);
         break;
     case 0x5A:
-        BattlePickCharSlotByLowestEntryDwordInUse(ppCommand, slot);
+        BattlePickPartySlotByLowestGearHp(ppCommand, slot);
         break;
     case 0x5B:
-        BattlePickActorSlotByLowestEntryWordInUse(ppCommand, slot);
+        BattlePickActorSlotByLowestHpInGear(ppCommand, slot);
         break;
     case 0x5C:
-        BattlePickSlotFromOperatorWord(ppCommand, slot);
+        BattlePickPartySlotByWordVarBits(ppCommand, slot);
         break;
     case 0x5D:
-        BattlePickActorSlotFromOperatorWord(ppCommand, slot);
+        BattlePickActorSlotByWordVarBits(ppCommand, slot);
         break;
     case 0x5E:
-        BattlePickPartySlotFromOperatorWordWithFlag(ppCommand, slot);
+        BattlePickPartySlotByWordVarBitsInGear(ppCommand, slot);
         break;
     case 0x5F:
-        BattlePickSlotFromOperatorWordFlagged(ppCommand, slot);
+        BattlePickActorSlotByWordVarBitsInGear(ppCommand, slot);
         break;
     case 0x60:
-        BattlePickPartySlotFromOperatorWordTag1(ppCommand, slot);
+        BattlePickPartySlotByWordVarBitsAnyEffect20(ppCommand, slot);
         break;
     case 0x61:
-        BattlePickPartySlotFromOperatorWordWithFlagTag1(ppCommand, slot);
+        BattlePickPartySlotByWordVarBitsInGearAnyEffect20(ppCommand, slot);
         break;
-    case BATTLE_SCRIPT_OPCODE_MARKER: // no handler: it only marks the script (BattleScriptScanForOpcode62)
+    case BATTLE_SCRIPT_OPCODE_MARKER: // no handler: it only marks the script (BattleScriptRunReaction)
         break;
     case 0x63:
-        BattleSetSlotRecordByteAndRelease(ppCommand, slot);
+        BattleSetActorSlotFlags(ppCommand, slot);
         break;
     case 0x64:
         BattleWordRegSetSlotBitMask(ppCommand, slot);
@@ -619,7 +619,7 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
         BattleStoreActorSlotMatchedTagMask(ppCommand, slot);
         break;
     case 0x69:
-        BattleClearSlotDwordAndSetStat4(slot);
+        BattleClearSlotAmountSetState4(slot);
         break;
     case 0x6A:
         BattleDwordRegAdd(ppCommand, slot);
@@ -637,10 +637,10 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
         BattleWriteWorkBufferWord(ppCommand);
         break;
     case 0x71:
-        BattleSetStatusBitAllSlots(ppCommand, slot);
+        BattleSetPartyConditionBit(ppCommand, slot);
         break;
     case 0x72:
-        BattleGetFontGlyph(ppCommand);
+        BattleAreaPairValueStoreImm(ppCommand);
         break;
     case 0x73:
         BattleSetPendingCharIndex(ppCommand, slot);
@@ -657,7 +657,7 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
     return row & 0xFF;
 }
 
-s32 func_8007F8C0(u8 **pCursor, u8 slot) {
+s32 BattleScriptEvalCondition(u8 **pCursor, u8 slot) {
     u8 result = 0;
     u8 isOr = 0;
     u8 anyTrue = 0;
@@ -672,7 +672,7 @@ s32 func_8007F8C0(u8 **pCursor, u8 slot) {
             isOr = 1;
             break;
         case 0x81:
-            result = BattleSetTextScale(pCursor, slot);
+            result = BattleByteRegEqImm(pCursor, slot);
             break;
         case 0x82:
             result = BattleWordRegEqImm(pCursor, slot);
@@ -735,13 +735,13 @@ s32 func_8007F8C0(u8 **pCursor, u8 slot) {
             result = BattleTableEntryFlag8000(pCursor);
             break;
         case 0x96:
-            result = BattleSlotCountIsZero(pCursor);
+            result = BattleAreaHasNoUsers(pCursor);
             break;
         case 0x97:
             result = BattleStateWordLowBitsClear();
             break;
         case 0x98:
-            result = func_8007EEE8();
+            result = BattleOtherSlotsAllFlag80();
             break;
         case 0x9B:
             result = BattleActorSlotHasFlag80(slot);

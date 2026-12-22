@@ -17,7 +17,7 @@
 // the ones that do), and a skeleton entry whose index is 0xFFFF owns no mesh part.
 #define BATTLE_BLOCK_TAG_NONE 0xFF
 #define BATTLE_JOINT_INDEX_NONE 0xFFFF
-// The g_BattlePartSlots entries BattleDrawActor builds the actor's view rows from.
+// The g_BattleLights entries BattleDrawActor builds the actor's view rows from.
 #define BATTLE_PART_SLOT_COUNT 2
 
 typedef struct {
@@ -166,11 +166,11 @@ extern void ModelAllocatePackets(ModelPart* pPart, void** ppPacket, void** ppPac
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void ModelPacketSetBaseClut(s16 x, s16 y);
-extern s32 func_800A3E98(void* pRecord, s32 arg1);
-extern void func_800A7948(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 arg4, s32 arg5,
+extern s32 BattleUpdateImageEntry(void* pRecord, s32 arg1);
+extern void BattleUpdateAndDrawModelListEntry(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 arg4, s32 arg5,
                           s16 arg6);
 extern s32 BattleAllocSpriteSlot(void* pPool, s16 arg1);
-extern BattlePartSlot g_BattlePartSlots[];
+extern BattlePartSlot g_BattleLights[];
 extern u8 g_BattleExtraMatrixFlag;
 extern s32 g_GfxOTDepthShift;
 extern s16 g_BattleTweenVectorScale;
@@ -552,8 +552,8 @@ void BattleFreeModelMesh(BattleModelPartList* pList, s32 freeLight) {
    and the sprite loop bumps the walker in memory; `(k + pTween->projectedStart)`
    is the only spelling that gives retail's index-first addu.
    Residual: the slot scale is read through BattlePartSlot
-   (g_BattlePartSlots[i].x), where retail's object names the field addresses
-   D_800D3306/3308/330A (g_BattlePartSlots is 0x800D3304, so those are its +2/+4/+6
+   (g_BattleLights[i].x), where retail's object names the field addresses
+   D_800D3306/3308/330A (g_BattleLights is 0x800D3304, so those are its +2/+4/+6
    fields), so objdiff reads 99.97%; the linked bytes are identical
    (tools/scripts/check_bin.sh battle: OK). The actor scale is read as `*(u16*)&`
    because actor.h types it `s16` and retail loads it `lhu`. */
@@ -593,19 +593,19 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
     pSprites = pSprite;
     count = pSprites->count;
     for (i = 0; i < BATTLE_PART_SLOT_COUNT; i++) {
-        if (g_BattlePartSlots[i].inUse != 0) {
-            s16 dx = g_BattlePartSlots[i].x - (u16)pSprite->pos[0];
-            s16 dy = g_BattlePartSlots[i].y -
+        if (g_BattleLights[i].inUse != 0) {
+            s16 dx = g_BattleLights[i].x - (u16)pSprite->pos[0];
+            s16 dy = g_BattleLights[i].y -
                      ((pSprite->pos[1] - pActor->height * (scale * pSprite->scale.vy >> 12)) >> 13);
-            s16 dz = g_BattlePartSlots[i].z - (u16)pSprite->pos[2];
+            s16 dz = g_BattleLights[i].z - (u16)pSprite->pos[2];
             s32 denominator = SquareRoot0(dx * dx + dy * dy + dz * dz) + 1;
 
             pViewMatrix->m[i + 1][0] =
-                (dx << 12) / denominator * g_BattlePartSlots[i].inUse / (g_BattlePartSlots[i].inUse + denominator);
+                (dx << 12) / denominator * g_BattleLights[i].inUse / (g_BattleLights[i].inUse + denominator);
             pViewMatrix->m[i + 1][1] =
-                (dy << 12) / denominator * g_BattlePartSlots[i].inUse / (g_BattlePartSlots[i].inUse + denominator);
+                (dy << 12) / denominator * g_BattleLights[i].inUse / (g_BattleLights[i].inUse + denominator);
             pViewMatrix->m[i + 1][2] =
-                (dz << 12) / denominator * g_BattlePartSlots[i].inUse / (g_BattlePartSlots[i].inUse + denominator);
+                (dz << 12) / denominator * g_BattleLights[i].inUse / (g_BattleLights[i].inUse + denominator);
         } else {
             pViewMatrix->m[i + 1][0] = 0;
             pViewMatrix->m[i + 1][1] = 0;
@@ -757,12 +757,12 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
                 pPoint->y = (u16)macPoint[1];
                 pPoint->z = (u16)macPoint[2];
             }
-            func_800A7948(pModelList, &tweenVec, pLightMatrix, pOt, quadIndex, scale16, pActor->groundY);
+            BattleUpdateAndDrawModelListEntry(pModelList, &tweenVec, pLightMatrix, pOt, quadIndex, scale16, pActor->groundY);
         }
     }
     pTexture = pActor->pTextures;
     for (i = 0; i < pActor->numTextures; i++, pTexture++) {
-        func_800A3E98(pTexture, texParam);
+        BattleUpdateImageEntry(pTexture, texParam);
     }
     pTween = (BattleSpriteTween*)pActor->pEntries;
     for (i = 0; i < pActor->numEntries; i++) {
@@ -873,7 +873,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
     }
 }
 // The LIBGEAR_* constants and the JointObject view below duplicate
-// lib_gear/main/main.c's file-local spellings, where func_800A0838's twin lives.
+// lib_gear/main/main.c's file-local spellings, where BattleUpdateJointObjects's twin lives.
 #define LIBGEAR_JOINT_OPCODE_MASK 0xF
 #define LIBGEAR_JOINT_OBJECT_SET 0
 #define LIBGEAR_JOINT_OBJECT_RELATIVE 1
@@ -942,7 +942,7 @@ typedef struct {
 
 // Steps every joint's queued rotation, translation and scale object by one frame. Returns the
 // LIBGEAR_JOINT_UPDATE_* bits: the low byte for objects of type objectType, the next for any.
-s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
+s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
     JointObject* pObject;
     JointObjectTween* pTween; // pObject seen as an interpolation
@@ -1531,7 +1531,7 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
 
 
 
-s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
+s32 BattleQueueSpriteKeyframeTweens(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
                   u32 absolute, u32 blockFlags, s32 tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pStaleBlock;
@@ -1757,7 +1757,7 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
     pBlock->inUse = 0;
     return index;
 }
-s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, s32 tagArg) {
+s32 BattleSetupSpriteKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, s32 tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pLoaded;
     BattleBlock* pFreed;
