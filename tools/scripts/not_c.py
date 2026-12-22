@@ -93,6 +93,11 @@ def signals(name, ops):
             self_address = True
         elif self_address and op == "jalr":
             out.add("self-call")
+    # cc1 multiplies signed operands with `mult`; `multu` with the high half never read is
+    # libgte's hand-written 16-bit product
+    mnemonics = {op for op, _ in ops}
+    if "multu" in mnemonics and "mfhi" not in mnemonics:
+        out.add("multu-lo-only")
     if saves_outside_frame(ops):
         out.add("save-outside-frame")
     if t0_scratch(ops):
