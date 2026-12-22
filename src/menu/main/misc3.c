@@ -375,26 +375,28 @@ s32 MenuIsSlotUsable(s32 a0) {
     case 0:
         if (pMenu->cardSlotCounts[0] != 0 || pMenu->cardSlotCounts[1] != 0) {
             j = g_MenuCardSlotOrder[idx];
-            if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0) {
-                if (pMenu->slotRecordIndexes[j] != MENU_SLOT_NONE) {
-                    break;
-                }
+            if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] == 0) {
+                result = 0;
+            } else if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE) {
+                result = 0;
             }
+        } else {
+            result = 0;
         }
-        result = 0;
         break;
     case 1:
         if (pMenu->cardSlotCounts[0] != 0 || pMenu->cardSlotCounts[1] != 0) {
             j = g_MenuCardSlotOrder[idx];
-            if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0) {
-                if (pMenu->slotRecordIndexes[j] != MENU_SLOT_NONE) {
-                    if (pMenu->slotHasGameSave[j] != 0) {
-                        break;
-                    }
-                }
+            if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] == 0) {
+                result = 0;
+            } else if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE) {
+                result = 0;
+            } else if (pMenu->slotHasGameSave[j] == 0) {
+                result = 0;
             }
+        } else {
+            result = 0;
         }
-        result = 0;
         break;
     case 2:
         j = g_MenuCardSlotOrder[idx];
@@ -405,10 +407,6 @@ s32 MenuIsSlotUsable(s32 a0) {
     }
     if (result != 0) {
         g_Menu->cardSlotState = MENU_CARD_SLOT_STATE_READY;
-    }
-    /* keeping `idx` live here is what makes the allocator put the result flag in a2 */
-    if (idx) {
-        return result;
     }
     return result;
 }
