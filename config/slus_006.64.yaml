@@ -97,8 +97,9 @@ segments:
       - [0xA16C, c, main/main_loop]
       - [0xA9E4, c, system/kernel_menu]
       - [0xADCC, c, system/temp3]
-      # A separate object: it defines g_GameResumeScene and g_GameEncounterLoadPending
-      # (%gp_rel here), which temp3's GameSetUpDisplayAndChangeState reaches with %hi/%lo.
+      # A separate object, built with gcc 2.6.3 where temp3 is 2.7.2: it defines g_GameResumeScene
+      # and g_GameEncounterLoadPending (%gp_rel here), which temp3's GameSetUpDisplayAndChangeState
+      # reaches with %hi/%lo.
       - [0xC170, c, system/temp3_b]
       - [0xC5DC, c, system/menu]
       - [0xD0DC, c, system/work_list]

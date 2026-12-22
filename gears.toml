@@ -52,6 +52,7 @@ build_variables = {
 }
 paths = [
     "{binary}/system/sound.",
+    "{binary}/system/temp3_b.",
     "shop_menu/main/misc.",
     "member_change_menu/main/misc.",
     "gear_shop_menu/main/main.",

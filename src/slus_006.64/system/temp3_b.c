@@ -28,12 +28,6 @@ typedef struct {
 
 #define GAME_NAMES ((GameNameBytes*)&g_GameState)
 
-// PARKED: matches under gcc 2.6.3 (-G8), as do the unit's other four functions; the unit is built
-// with 2.7.2 until gears.toml moves it. The same routine in the menu, MenuDecodeGameStateStrings
-// (gcc 2.6.3), is spelled the same way.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", GameLoadDefaultState);
-#else
 void GameLoadDefaultState(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
@@ -68,7 +62,6 @@ void GameLoadDefaultState(void) {
     g_MenuSavedMainMenuChoice = 6;
     g_GameResumeScene = 0;
 }
-#endif
 
 extern u8 g_SystemStreamedFileIndex;
 extern s32 g_SystemStreamedFileBuffer;

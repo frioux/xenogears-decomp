@@ -5,6 +5,3 @@ slus_006.64/psyq/libcd/bios	-	volatile-decl	2
 slus_006.64/psyq/libcd/cdread	-	volatile-decl	1
 slus_006.64/psyq/libgpu	-	volatile-decl	1
 slus_006.64/psyq/libgpu_c	-	volatile-decl	7
-slus_006.64/system/model	ModelLoadImageList	bare-do-while-block	1
-slus_006.64/system/sound	func_8003C6E8	param-copy	1
-slus_006.64/system/system	SystemRenderStringEntry	bare-do-while-block	1

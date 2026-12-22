@@ -3,5 +3,4 @@ battling/main/misc14	BattleDecodePartAnim	yes		98.04	592	148	592	148	yes
 field/main/misc12	FieldScriptVMStepActorWalk	yes		99.43	1076	269	1080	270	no
 menu/main/misc3	MenuReadCardSaves	yes		99.74	2084	521	2084	521	yes
 slus_006.64/system/archive_b	SystemSelectionSort	yes		99.94	316	79	316	79	yes
-slus_006.64/system/temp3_b	GameLoadDefaultState	yes		98.25	416	104	412	103	no
 world_map/main/misc9	WorldMapDrawClouds	yes		98.55	3960	990	3960	990	yes
