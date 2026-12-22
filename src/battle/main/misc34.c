@@ -320,7 +320,7 @@ void BattleReleaseAllActorSlots(void) {
     pSprite = D_800C3E1C;
     slot = SPRITE_SLOT(pSprite);
     for (i = 0; i != MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleStateWork.slots[i].inUse != 0) {
+        if (g_BattleStateWork.slots[i].isGear != 0) {
             if (g_BattleActorSlotMode != 2 || i != slot) {
                 if (g_BattleStateWork.slots[i].actorId < 0x11) {
                     BattleQueueActorSlotTask(i);
@@ -443,7 +443,7 @@ void func_800BFE48(void) {
     u16 clearedBits;
 
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (g_BattleStateWork.slots[i].inUse == 0) {
+        if (g_BattleStateWork.slots[i].isGear == 0) {
             pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL && BattleGetActorConditionCode(i) != 8) {
                 switch ((s8)pSprite->flags_0xAC.bytes[3]) {
@@ -463,7 +463,7 @@ void func_800BFE48(void) {
     }
     func_800C0564();
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (g_BattleStateWork.slots[i].inUse == 0) {
+        if (g_BattleStateWork.slots[i].isGear == 0) {
             pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL && BattleGetActorConditionCode(i) != 8 &&
                 (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
@@ -485,7 +485,7 @@ void func_800BFE48(void) {
         }
     }
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (g_BattleStateWork.slots[i].inUse == 0) {
+        if (g_BattleStateWork.slots[i].isGear == 0) {
             pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL) {
                 if ((s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
@@ -494,7 +494,7 @@ void func_800BFE48(void) {
                 func_800C0314();
                 if (BattleGetActorConditionCode(i) != 8) {
                     anim = g_BattleConditionAnimIds[BattleGetActorConditionCode(i)];
-                    if (g_BattleStateWork.slots[i].inUse == 0 &&
+                    if (g_BattleStateWork.slots[i].isGear == 0 &&
                         (anim != 0x15 || ((g_BattleActorSlotDoneMask >> SPRITE_SLOT(pSprite)) & 1) != 0)) {
                         if (anim == 1) {
                             anim = (s8)pSprite->flags_0xB0.bytes[0];
@@ -590,7 +590,7 @@ s32 func_800C0314(void) {
                 continue;
             }
             pSprite->animScriptWaitTimer = 0;
-            if (g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].inUse != 0) {
+            if (g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].isGear != 0) {
                 flag = 1;
                 g_BattleActors[SPRITE_SLOT(pSprite)]->isBusy = 1;
                 func_800BEE2C(SPRITE_SLOT(pSprite), SPRITE_SLOT(pSprite), 0x15);
@@ -632,7 +632,7 @@ void func_800C0564(void) {
         for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
             pSprite = g_BattleStateWork.slotSprites[i];
             if (pSprite != NULL) {
-                if (g_BattleStateWork.slots[i].inUse != 0) {
+                if (g_BattleStateWork.slots[i].isGear != 0) {
                     if (pSprite->pSpriteBytecode != NULL) {
                         needsWait = 1;
                     }

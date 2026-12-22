@@ -614,7 +614,7 @@ void BattleInitFrameRenderState(void) {
 
     g_BattleLiveSlotCount = 0;
     for (; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (g_BattleStateWork.slots[i].actorId < 0x11 && g_BattleStateWork.slots[i].inUse != 0) {
+        if (g_BattleStateWork.slots[i].actorId < 0x11 && g_BattleStateWork.slots[i].isGear != 0) {
             g_BattleLiveSlotCount++;
         }
     }
@@ -685,7 +685,7 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
     BattleCollectRowActorsAndLinkTarget(BattleSetCurrentActorSprite(slot));
     g_BattleActorAnimationIndex = 0;
     pSprite = g_BattleState->pSprite;
-    if (g_BattleStateWork.slots[slot].inUse == 0) {
+    if (g_BattleStateWork.slots[slot].isGear == 0) {
         BattleFreeWdsEntry();
         g_BattleSoundArchiveLoaded = 0;
         BattleSetAnimTaskShort(0xC0);
@@ -722,7 +722,7 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
     }
 done:
     if (arg0 == 0) {
-        if (g_BattleStateWork.slots[slot].inUse != 0) {
+        if (g_BattleStateWork.slots[slot].isGear != 0) {
             func_800BEE2C(slot, g_BattleStateWork.commands[g_BattleCommandRowIndex].slotMask, 2);
         } else {
             SpriteSetCallback(pSprite, BattleApplyStateStep);
@@ -730,7 +730,7 @@ done:
         }
     } else {
         step = 4;
-        if (g_BattleStateWork.slots[slot].inUse != 0) {
+        if (g_BattleStateWork.slots[slot].isGear != 0) {
             step = 9;
         }
         BattleSetStateStep(step);
@@ -769,7 +769,7 @@ void BattleActorInitSpriteFromSlot(void) {
     pWork = &g_BattleStateWork;
     pSprite = g_BattleState->pSprite;
     index = SPRITE_SLOT(pSprite);
-    if (pWork->slots[index].inUse != 0) {
+    if (pWork->slots[index].isGear != 0) {
         func_800BEE2C(index, 0, 0x1F);
     } else {
         pSprite->position.x = pWork->slots[g_BattleState->actorIndex].x << 16;

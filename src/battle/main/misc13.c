@@ -244,7 +244,7 @@ void func_80085618(u8 row) {
         case 5:
         case 7:
         case 8:
-            if (g_BattleStateWork.slots[i].inUse == 0) {
+            if (g_BattleStateWork.slots[i].isGear == 0) {
                 if ((s16)g_BattleStateWork.entries[i].hp - (s16)g_BattleStateWork.commands[row].amounts[i] > 0) {
                     g_BattleStateWork.entries[i].hp -= g_BattleStateWork.commands[row].amounts[i];
                 } else {
@@ -273,7 +273,7 @@ void func_80085618(u8 row) {
             ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
         case 2:
-            if (g_BattleStateWork.slots[i].inUse != 0 && g_BattleSlotCurveRunning == 0) {
+            if (g_BattleStateWork.slots[i].isGear != 0 && g_BattleSlotCurveRunning == 0) {
                 if ((g_BattleStateWork.entries[i].state.hp += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.entries[i].state.maxHp) {
                     g_BattleStateWork.entries[i].state.hp = g_BattleStateWork.entries[i].state.maxHp;
                 }
@@ -293,7 +293,7 @@ void func_80085618(u8 row) {
             }
             break;
         case 3:
-            if (g_BattleStateWork.slots[i].inUse == 0 || g_BattleSlotCurveRunning != 0) {
+            if (g_BattleStateWork.slots[i].isGear == 0 || g_BattleSlotCurveRunning != 0) {
                 if ((g_BattleStateWork.entries[i].mp += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.entries[i].maxMp) {
                     g_BattleStateWork.entries[i].mp = g_BattleStateWork.entries[i].maxMp;
                 }

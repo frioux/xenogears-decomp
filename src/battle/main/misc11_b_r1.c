@@ -51,7 +51,6 @@ extern void BattleResetSlotEffectWords(u8 arg0);
 extern void BattleFinishActorAnimationAndReleaseSlot(s32 index);
 extern void BattleReleaseCharSlot(u8 arg0);
 extern u8 g_BattleSlotConditions[];
-extern u8 g_BattleSlotReleasedFlags[];
 extern u8 g_BattleActorCharIds[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 extern u8 g_BattleCommandSlotMasks[];

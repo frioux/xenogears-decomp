@@ -667,7 +667,7 @@ void BattleUpdateStateStep(BattleState* pState) {
 
                 pActor = g_BattleActorList;
                 index = SPRITE_SLOT(pActor);
-                if (index < MAX_PARTY_MEMBERS && g_BattleStateWork.slots[index].inUse == 0 &&
+                if (index < MAX_PARTY_MEMBERS && g_BattleStateWork.slots[index].isGear == 0 &&
                     g_BattleStateWork.commands[rowIndex = g_BattleCommandRowIndex - 1].kinds[index] == 7) {
                     BattleSetSpriteTemplate(pActor);
                     SpritePlayAnimation(pActor, 0x1B);
@@ -779,7 +779,7 @@ void BattleLoadActorSlotAnimation(s32 index) {
     g_FlagTimerWorkListAdds = 0;
     BattleWaitAndFreeActorBuffers();
     pWork = &g_BattleStateWork;
-    if (pWork->slots[index].inUse != 0) {
+    if (pWork->slots[index].isGear != 0) {
         BattleUnloadActorArchive();
         BattleLoadSoundWdsFile();
     } else if (index < MAX_PARTY_MEMBERS) {

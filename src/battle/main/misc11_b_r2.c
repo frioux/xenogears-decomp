@@ -3,6 +3,7 @@
 #include "battle/actor.h"
 #include "psyq/libgpu.h"
 #include "battle/menu_row.h"
+#include "battle/state.h"
 
 // Played when the pressed menu event has no command bound to it.
 #define BATTLE_SOUND_MENU_DENIED 0x4F
@@ -52,11 +53,9 @@ extern void BattleResetSlotEffectWords(u8 arg0);
 extern void BattleFinishActorAnimationAndReleaseSlot(s32 index);
 extern void BattleReleaseCharSlot(u8 arg0);
 extern u8 g_BattleSlotConditions[][0x170];
-extern u8 g_BattleSlotReleasedFlags[][BATTLE_ACTOR_SLOT_STRIDE];
 extern u8 g_BattleActorCharIds[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 extern u8 g_BattleCommandSlotMasks[];
-extern u8 g_BattleCommandRecords[];
 extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1);
 extern u8 D_800D2C0C[];
@@ -366,7 +365,7 @@ void BattleMarkSlotReleased(u8 arg0) {
             *(u8 *)(pWork + 0x853D) = 2;
         }
     } while (0);
-    g_BattleSlotReleasedFlags[arg0][0] = 1;
+    g_BattleSlotRecords[arg0].isGear = 1;
     ((BattleActorSlots *)g_BattleCommandQueue)->charRedrawFlags[arg0] = 1;
     for (; i < MAX_PARTY_MEMBERS; i++) {
         if (g_GameState.partyMembers[i] == g_BattleActorCharIds[arg0] && g_FieldPlayerWalkmeshMaterial == 0) {

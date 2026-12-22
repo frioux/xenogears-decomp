@@ -779,7 +779,7 @@ void func_800BC460(u32 actorMask) {
                     distance = radius;
                 }
 
-                if (g_BattleStateWork.slots[i].inUse != 0 && D_800C3688 == 0) {
+                if (g_BattleStateWork.slots[i].isGear != 0 && D_800C3688 == 0) {
                     vertex.vy -= pSprite->field_0x36;
                     RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                     sxy.vx -= 160;
