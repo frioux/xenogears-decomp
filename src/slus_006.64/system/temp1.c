@@ -1395,57 +1395,36 @@ extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
 
-#define ANIM_FIELD_TYPE_SHIFT 13
+typedef struct {
+    u8 unk0[0x40];
+    u32 unk0x40_0 : 13;
+    u32 type : 4;
+} AnimTypeView;
 
-// 82.67% (400 bytes / 100 insns; retail 420 / 105) - the 5 missing instructions are retail's parameter copy (addu a2,a0 at entry + addu a0,a2 before each of the 4 BattleInitAnimTask calls) and none of the shapes tried reproduces them: a plain pAnimTask arg folds to a0 with no copy, and an extra AnimTask* local initialised from the parameter ('pOwner', tested this round) is CSE'd straight back to a0 inside the arms while taking a1 at entry - 408 bytes / 102 insns, 80.55%, and the arm masks then also land in a1.
-// ROUND 752 park at 88.38% (was 82.67): retail 420 bytes / 105 insns, this body 392 / 98, 82 differing lines.
-// THE FIND THIS ROUND: the case-10/11 store is written BEFORE the call, not after. Retail case 10 is
-//   addu a0,a2,zero / jal func_800BC158 / sh zero,0x34(s0) - the store is the JAL DELAY SLOT, so it
-//   precedes the jal in the stream and therefore in the source: curSpriteFrame = 0; then the call.
-//   The old park had the call first and got a nop in that slot plus a sunk store (82.67); the swap is
-//   worth 5.7 points on its own. Case 12/13 already had curSpriteFrame = 1 before the call; same reading.
-// 5 OF THE 7 MISSING INSTRUCTIONS ARE THE PARAMETER ROUND-TRIP: retail has addu a2,a0,zero at entry
-//   and addu a0,a2,zero before each of the four func_800BC158 calls, while the two address
-//   computations (addiu s0,a0,0x38 before the copy, addiu s2,a0,0x1C in the beqz delay slot, both
-//   reading the INCOMING a0) and the case-7 TimerWorkListSetTaskCallback argument all read a0. So the
-//   arms' argument is a SECOND source-level pointer that a0 and a2 both carry. Unreachable from C:
-//   AnimTask *pAnim = pAnimTask; used in the four arms measures 408 bytes / 102 insns / 80.55% with
-//   the local in a1 and BOTH addius routed through it, i.e. cse/global-alloc merge the two pseudos and
-//   the arms then need no copy at all because a0 still holds the value. Declared first, declared last,
-//   with initialiser, as a statement after the declarations, and chained (animType = newType = ...) are
-//   all byte-identical or worse; this is lever a-a-surviving-copy-of-a-live-pointer from the other side,
-//   so treat the class as closed unless a spelling puts the value in a register cse cannot see.
-// THE OTHER 2 are retail's move s1,v0 at the end of each case-12/13 arm (retail: andi v0,v0,0xF /
-//   sll v1,v0,0xD / or a1,a1,v1 / move s1,v0, i.e. the new type is computed in a caller-saved temp and
-//   copied into animType last). This body computes it in place (andi s1,v0,0xF) and shifts from s1.
-//   animType = newType = ..., newType = ...; animType = newType; and the plain single expression all
-//   coalesce to the same 98 instructions.
-// NEXT LANE, untested lead for those 2: retail masks flags EARLY (and a1,v0,a1 immediately after the
-//   load, before the shift chain, with the 0xFFFE1FFF constant hoisted to the arm head) where this body
-//   emits and v1,v1,a1 AFTER the chain and keeps flags alive in v1. A source that masks into its own
-//   local first - flags = pSpriteData->field_0x40; masked = flags & 0xFFFE1FFF; then the type chain off
-//   flags and pSpriteData->field_0x40 = masked | (animType << 13) - is the shape that forces that order
-//   and may be what gives the temp its own register.
-// Header: spelling the arm type as two statements (animType = field >> 13; animType &= 0xF) is what
-//   produces retail's in-place srl s1,v0,13 / andi s1,s1,0xF.
-// Presets on the previous body: -G0 82.67, gcc-2.7.2-psx 59.52, gcc-2.6.0 59.52; the unit is
-//   XenoGraphics = gcc-2.7.2-cdk -O2 -G8 and that stays.
+// PARK 90.19% (400 bytes / 100 insns; retail 420 / 105). The arm type is a bitfield
+// (AnimTypeView) stored through `newType`. Residual: retail copies the parameter to a2
+// at entry (`addu a2,a0`) and passes it to the four func_800BC158 calls with
+// `addu a0,a2`, while the two address computations and the case-7 call keep using a0;
+// ours leaves it in a0, so the arms have no copy and the mask/flags registers shift
+// (a1/v0 retail, v1 ours). An `AnimTask* pOwner` copy for the four calls gets the
+// registers the other way round (copy in a0, parameter in a1; 88.08%), with or without
+// the case-7 call using it, and in any declaration order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80024730);
 #else
 void func_80024730(AnimTask* pAnimTask) {
     SpriteData* pSpriteData = &pAnimTask->spriteData;
     WorkListEntry* pTask = &pAnimTask->task2;
-    s32 newType;
     s32 animType;
+    s32 newType;
 
-    animType = pSpriteData->field_0x40 >> ANIM_FIELD_TYPE_SHIFT;
-    animType &= 0xF;
+    animType = ((AnimTypeView*)pSpriteData)->type;
     switch (animType) {
     case 12:
         pSpriteData->curSpriteFrame = 1;
-        animType = newType = (((pSpriteData->field_0x40 >> ANIM_FIELD_TYPE_SHIFT) & 0xF) - 2) & 0xF;
-        pSpriteData->field_0x40 = (pSpriteData->field_0x40 & 0xFFFE1FFF) | (newType << ANIM_FIELD_TYPE_SHIFT);
+        newType = (((AnimTypeView*)pSpriteData)->type - 2) & 0xF;
+        ((AnimTypeView*)pSpriteData)->type = newType;
+        animType = newType;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
         pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
@@ -1460,8 +1439,9 @@ void func_80024730(AnimTask* pAnimTask) {
         break;
     case 13:
         pSpriteData->curSpriteFrame = 1;
-        animType = newType = (((pSpriteData->field_0x40 >> ANIM_FIELD_TYPE_SHIFT) & 0xF) - 2) & 0xF;
-        pSpriteData->field_0x40 = (pSpriteData->field_0x40 & 0xFFFE1FFF) | (newType << ANIM_FIELD_TYPE_SHIFT);
+        newType = (((AnimTypeView*)pSpriteData)->type - 2) & 0xF;
+        ((AnimTypeView*)pSpriteData)->type = newType;
+        animType = newType;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
         pSpriteData->position.y = g_BattleAnimPositionGroupA.y;
