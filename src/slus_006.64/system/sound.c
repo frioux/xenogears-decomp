@@ -1431,40 +1431,6 @@ int SoundSpuMemoryAllocateBlockFit(int size) {
     return allocAddress;
 }
 
-// PARKED round 604 re-measure (unchanged since 564): 98.82% / 296 bytes / 74 insns = retail's exact size and
-// instruction stream; the residual is ONE mirrored callee-saved pair, retail pPrevBlock=$s0 / address=$s1
-// against this body's swap (30 differing lines, all of them that pair). The pair is a documented ceiling, and
-// round 604 added the argument from retail's own operands: -dl reads address 8 refs / 43 insns = 2.233 against
-// pPrevBlock 8 refs / 44 insns = 2.180, and the emitted operands rank them the same way (s1 has 7 register
-// operands - def move + addu a3 + two slt + slt a1 + sw 4(a0) + the return move - against s0's 6: def lui/addiu
-// + addu t0 + lh + def addu s0,a0 + lhu + sh), so retail hands $s0 to the LOSER of both quotient terms. Both ends
-// of each range are pinned by retail's own stream (pPrevBlock: def = prologue lui/addiu, last use = the
-// 'sh a1,2(s0)' in the j delay slot; address: 'move s1,a1' and 'move v0,s1'), so the flip would need 9 refs or a
-// <= 42-insn range, i.e. an instruction that is not in the stream. Tried and dead on this body, all at 296 bytes
-// / 74 insns: freeAddress read off 'g_SoundSpuMemoryBlocks[0].spuAddress + .size' instead of the pPrevBlock deref
-// (byte-identical - cc1 folds both to the same four abs-symbol insns), do { ... } while (0) around the insert
-// group and an empty do-while between the loop and the alloc test (both byte-identical: a label is not a
-// barrier for a GLOBAL live range), all four values as plain assignments in retail's emission order (98.82),
-// nSpace declared first (97.30, pair retail's but 'move a2,zero' 3 insns early), declaration-only nSpace (98.22,
-// nSpace displaced to a1), 'int startAddress = address;' (92.91), separate ifs (87-90.51), pPrevBlock defined
-// after the global read (87.91 / 300 / 75: pair retail's but 'addiu s0,v0,-4' plus an extra 'addiu v0,v0,4',
-// i.e. the flip costs 4 bytes). Preset is not the question: gcc-2.7.2 -O2 -G8 reproduces this map exactly and
-// 2.7.2-cdk is 91.08. A 3-minute permuter run from this body reached base=85 best=60 and its only find was the
-// spelling below, so do not permute it again.
-// The ONLY body that flips the pair (97.16, 2 differing lines) declares 'int nSpace;' uninitialised and zeroes it
-// as the loop body's first statement - UB on the path where the while test fails at once, and retail's own stream
-// proves its zero is pre-loop (the 'move a2,zero' sits four insns before 'beqz v0,.L80039644'), so it is not
-// shippable. Verdict: no body emitting these 74 instructions ranks the pair retail's way; park on the arithmetic.
-// Round 658 re-measured the un-parked body: 98.82% / 296 bytes / 74 insns / 30 differing lines, exactly round 604's reading (the mirrored pPrevBlock/address pair and nothing else). Read the round 604 note above in full before re-entering: the pair is pinned by -dl arithmetic (8 refs both; live 44 vs 43), so the flip needs 9 refs or <=42 insns, i.e. an instruction retail does not have. lever.py points back at a-temporary-only-zeroed-inside-the-loop-flips-a-saved-pair (round 510, this very function) whose only flipping spelling is UB and unshippable. Not permuted again (round 428's run found only that UB edit).
-// Round 678: re-measured un-parked at 98.82% / 296 bytes / 74 insns / 30 differing lines = round 658's reading (the mirrored pPrevBlock/address saved pair, nothing else).
-// NEW axis measured this round: the block-barrier lever (rounds 612/637 - a do-while around a group that CONTAINS A BRANCH, which the round 604 note's straight-line insert group and empty do-while do not cover). Both shapes are worse, and neither flips the pair:
-// (1) the whole insert tail (SoundSpuMemoryGetFreeBlock + its if + the six stores) in one do-while(0) = 87.95% / 296 / 74 with 42 differing lines: the jal group sinks below the store group, so the barrier does move blocks here but not the saved pair;
-// (2) the while body in one do-while(0) = 75.61% / 296 / 74 with 35 differing lines (the jal moves up into the nSpace arm's slot). Reverted to the plain body.
-// So the barrier axis is measured-dead on this body; round 433/604's refs-over-live arithmetic (8 refs both, live 44 against 43) still stands as the reason.
-// Worth reading before re-entering: the matched neighbour SoundSpuMemoryAllocateBlock (same unit, 0x29BB8) is the near-twin of this function and DID match with retail's hand-out, but its live value is a LOCAL (address, 5 refs, $s0) against a 6-ref pointer ($s1) - i.e. its two saved pseudos rank the opposite way to this function's param-vs-pointer pair, so its arrangement does not transfer.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundSpuMemoryAllocateBlockAtAddress);
-#else
 int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
     SoundSpuMemoryBlock* pPrevBlock = g_SoundSpuMemoryBlocks;
     int nSpace = 0;
@@ -1483,8 +1449,8 @@ int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
             nSpace = pBlock->spuAddress - freeAddress;
             break;
         }
-        freeAddress = pBlock->spuAddress + pBlock->size;
         pPrevBlock = pBlock;
+        freeAddress = pBlock->spuAddress + pBlock->size;
     }
 
     if (nSpace < size || address < freeAddress) {
@@ -1506,23 +1472,6 @@ int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
 
     return address;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 int SoundSpuMemoryFreeBlock(int targetAddress) {
     SoundSpuMemoryBlock* pCurBlock;
