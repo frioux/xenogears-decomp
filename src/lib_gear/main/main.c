@@ -4942,98 +4942,11 @@ int LibGearGetModelDistance(Model* pModel) {
     return SquareRoot0(dx * dx + dy * dy + dz * dz);
 }
 
-// 95.39% with the header's Model::sourceJointIndex now s16 (it scored 93.15% while it was
-// u8[2], which made the attempt below test the field's address instead of loading
-// it). What already reproduces exactly: the reload of
-// sourceModelSlot after the bit-scan loop, the sequential (not else-if) test chain on
-// 0xFE/0xFD/0xFC/0xFA, the CompMatrix / SetRotMatrix / gte_ldv0 + gte_mvmva body
-// and the 0x88 tail, including the 0x38 frame (which needs a 24-byte GTE result
-// buffer, hence value[12], not value[6]).
-// Remaining delta: the original computes `type - 1` TWICE from two different
-// registers -- `move a1,v1` early, then `addiu v0,a1,-1` for the range test and
-// `addiu a0,v1,-1` for the stored index -- so its two operands are distinct
-// pseudos. Every single-local spelling tried (s16/s32/u32 local, repeated
-// `pModel->sourceModelSlot` reads, a separate `rawType` copy) makes gcc 2.6 CSE them into
-// one addiu, which costs one instruction and shifts every later label.
-// Screened: 93.15 attempt above; 95.39 best (2.6.0), 92.13 under 2.7.2-cdk - not a preset problem.
-// Round 62: 99.18% (464 bytes, the original's size). The last instruction is
-// `addiu a0,v1,-1` in the original where this compiles to `move a0,v1`: gcc CSEs
-// the `sourceModelSlot - 1` of the range test into the stored index. What got the body from
-// 95.39 to 99.18 is the `pModel2` copy of the pointer in the 0xFD arm, which makes
-// the sourceModelSlot copy land in the register retail uses (retail `lh v1` + `move a1,v1`,
-// here `lh a1` + `move v1,a1`); it is an allocator workaround, not plausible
-// source, and it is the only remaining delta besides that one addiu. Two permuter
-// runs (790 + 30 iterations, base 231) found nothing past it, and screening the
-// FD arm against a cast or against `pModel->modelSlot` directly brings it back to
-// 95.39. Making the store read through pModel2 instead of pModel is the same
-// 99.18 (the test's subtract and the store's are still the same pseudo).
-// Round 76: 99.87%, same 464 bytes, instruction multiset identical to retail.
-// The permuter put the range test through a boolean temporary (`inRange`) and
-// that removed the CSE'd `sourceModelSlot - 1`; a second block around the 0xFA store
-// (which jump-optimisation deletes again, but only after cse has seen it) is
-// what moves the four type tests onto the load register. Left in the diff: the
-// 0xFD and 0xFC tests read `a1` here and `v1` in retail, and the range subtract
-// is `addiu v0,v1,-1` here against `addiu v0,a1,-1` -- registers only, no
-// instruction or size delta, so this is the cse reg_eqv tie-break. Without the
-// `pModel2` copy the body is 460 bytes and 98.58%. Permuter: 1389 iterations
-// found base 26 -> 15 (this body), 2062 more from it found nothing better.
-// Round 110 (near-miss park round): three more shapes measured, all re-park at
-// 99.87%/464 bytes. (1) `pModel2 = pModel;` moved above the 0xFE test drops the
-// a1 copy and the body shrinks to 460 bytes/98.58%, so the copy is born from the
-// pModel2->sourceModelSlot read in the 0xFD arm and that read must stay first. (2) reading
-// the range test through pModel2 (either with the FD arm on pModel or with the
-// pointer kept only for `pModel2->modelSlot`) makes cse emit a SECOND `lh v1,88(s0)`
-// -> 468 bytes: gcc only folds the pModel2 read into the pModel load when it is
-// the first post-loop read. (3) an `s16 type = pModel->sourceModelSlot;` local, in place of
-// the pModel2 read, is cse'd away entirely (no copy, 460 bytes). A fourth
-// permuter run (854 iters, -j 2) from this body found nothing (base=best=15).
-// Conclusion: retail's `a1` is used exactly once, by the range subtract, and its
-// def sits in the 0xFE delay slot; ours puts the equivalent copy on the 0xFD/0xFC
-// compares instead. Same instruction multiset, same size, only reg_eqv's choice of
-// which use takes a1 differs - not reachable from source without a reload.
-// objdiff 99.87%, 464 bytes = retail's size (permuter score 15; it was 215, and
-// objdiff 99.35%, while the global was still declared s16). The ONE fix the permuter
-// found is the global's type: g_LibGearCurrentModelIndex is a u16 in retail, which
-// loads it with `lhu %lo(...)(at)` here - func_801E5D44's note above (`lh`) is the
-// only contrary evidence and is a different, still-parked body.
-// WHAT IS LEFT, one reg_eqv tie: the compare chain (0xFD/0xFC/0xFA) reads the
-// sourceModelSlot value from a1 in our build and from v1 in retail, and the range
-// subtract `addiu v0,?, -1` takes the other register of the pair. Same instruction
-// multiset, same 464 bytes, the `move a1,v1` copy sits in the 0xFE bne delay slot on
-// both sides - only which of the two equivalent pseudos each use reads differs.
-// Tried on top of the u16 type (all re-parked, none better): a separate
-// `s16 slot = pModel2->sourceModelSlot` feeding the range test (98.02%, 468 bytes),
-// dropping the inRange temporary for an inline `if ((u32)(pModel->sourceModelSlot - 1) < 0x7F)`
-// (97.97%, 468 bytes), and a fresh 4-minute permuter run (1810 iters, -j 2) which
-// returned NONE (base=best=15). The earlier shapes listed above were all measured
-// with the s16 declaration, so they are worth one more pass only if the allocator
-// question is ever reopened.
-// Round 217: permuter-out's only edit (the u16 global) was already in this body;
-// re-measured live at 99.87%/464 bytes, and another 4-minute run (-j 2, 1616
-// iterations) returned NONE, base=best=15, as the two earlier runs did. One new
-// hand shape: swapping the 0xFD and 0xFC arms (mutually exclusive, so semantics
-// unchanged) scores 99.84% - worse - so the remaining reg_eqv tie stands.
-// Round 245: permuter-out handed this park back again (its diff is the u16 global,
-// already here); re-measured live at 99.87%/464 bytes, and two more 4-minute runs
-// (-j 2, 1711 and 688 iterations) both returned NONE, base=best=15 - five such runs
-// now. One new hand shape: a long-lived `s16 slot = pModel->sourceModelSlot` set
-// just before the 0xFD arm and read only by the range test is simply cse'd into
-// the same pseudo, leaving the identical three-line residual. Measured dry; do not
-// re-open unless the allocator question is.
-// Round 370: re-measured live at 99.87%/464 bytes (retail size). The three residual
-// insns are the documented reg_eqv tie: retail bne v1,v0 x2 + addiu v0,a1,-1, ours
-// bne a1,v0 x2 + addiu v0,v1,-1. Copy slot, size and multiset are identical.
-// Round 540 (audit pick): un-parked and re-measured live at 99.87%/464 bytes (retail's size, 115 vs 115 insns, 6 differing lines). One hand attempt found nothing new (every untried axis of rounds 62-370 is already measured) and a sixth permuter run (2184 iterations, -j 2, 241 s) returned NONE, base=best=15. Residual unchanged and named: the caller-saved tie between the sourceModelSlot load pseudo and its cse copy - retail compares on v1 (the load dest, all three tests) and subtracts from a1 (the copy, one use), ours compares on a1 twice and one test plus the subtract on v1. Same instruction multiset, same 464 bytes. Not reachable from source: the copy's def sits in the 0xFE bne delay slot on both sides.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E63A8);
-#else
 void func_801E63A8(Model* pModel) {
-    Model* pModel2;
     Model* pSource;
     MATRIX* pMatrix;
-    u_short value[12];
+    long value[4];
     s32 index;
-    int inRange;
     s32 jointIndex;
     Temp3* pObject;
 
@@ -5049,22 +4962,16 @@ void func_801E63A8(Model* pModel) {
     if (pModel->sourceModelSlot == 0xFE) {
         index = g_LibGearCurrentModelIndex;
     }
-    pModel2 = pModel;
-    if (pModel2->sourceModelSlot == 0xFD) {
-        index = pModel2->modelSlot;
+    if (pModel->sourceModelSlot == 0xFD) {
+        index = pModel->modelSlot;
     }
     if (pModel->sourceModelSlot == 0xFC) {
         index = pModel->linkedModelSlot;
     }
     if (pModel->sourceModelSlot == 0xFA) {
-        if (pModel2) {
-            index = 0xA;
-        } else {
-            index = 0xA;
-        }
+        index = 0xA;
     }
-    inRange = ((u32)(pModel->sourceModelSlot - 1)) < 0x7F;
-    if (inRange) {
+    if (pModel->sourceModelSlot > 0 && pModel->sourceModelSlot < 0x80) {
         index = pModel->sourceModelSlot - 1;
     }
 
@@ -5098,19 +5005,18 @@ void func_801E63A8(Model* pModel) {
     gte_stlvnl(value);
 
     pModel->posX = value[0];
-    pModel->posY = value[2];
-    pModel->posZ = value[4];
+    pModel->posY = value[1];
+    pModel->posZ = value[2];
 
     pObject = pModel->pSkeleton->pRotationObject;
     if (pObject != NULL) {
         if ((u32)(pObject->opcode - 7) < 2) {
             pObject->targetX = value[0];
-            pObject->targetY = value[2];
-            pObject->targetZ = value[4];
+            pObject->targetY = value[1];
+            pObject->targetZ = value[2];
         }
     }
 }
-#endif
 
 
 
