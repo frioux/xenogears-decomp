@@ -81,11 +81,8 @@ typedef struct {
 } WorldMapPos; // Size: 0xC
 
 extern WorldMapActor *g_WorldMapSlots;
-extern s32 g_WorldMapMode;
 extern WorldMapTrail g_WorldMapTrail[];
 extern s16 g_WorldMapTrailCursor;
-extern s32 g_WorldMapPlayerRotation;
-extern void *g_WorldMapActorAnimFile2[];
 
 extern s32 WorldMapInitPartyActorSlot(WorldMapActor *, s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, void *);

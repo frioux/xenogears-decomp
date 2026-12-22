@@ -114,8 +114,6 @@ typedef struct WorldMapEntry {
 
 extern WorldMapActor *g_WorldMapSlots; // actors, 0x80 apart
 extern WorldMapEntry *g_WorldMapGroups; // sprite sets, 0x54 apart
-extern s16 g_WorldMapSpriteSetCount; // g_WorldMapGroups entry count
-extern s32 g_WorldMapPrimPacketIndex;
 typedef struct {
     /* 0x00 */ VECTOR scale;
     /* 0x10 */ u8 pad10[0x90];
@@ -169,22 +167,16 @@ typedef struct {
 extern ModelFileHeader *g_WorldMapModelData;
 extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
-extern s16 g_WorldMapModelPointerCount;
-extern MATRIX g_WorldMapLightMatrix;
 extern s32 g_GfxOTDepthShift;
-extern s32 g_WorldMapStepTriangleIndex;
-extern s32 g_WorldMapStepSpriteSet;
 
 extern void ModelPartFreeLightData(void *pModelPart);
 extern int Vsync(int mode);
-extern void WorldMapFreeTileCells(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern void WorldMapSetGridPosition(void *p);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 WorldMapFindTrianglesAtPosition(WorldMapPos *pPos, s32 setIndex);
 extern void WorldMapBuildSpritePrims(WorldMapEntry *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
 extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapScreenCenterY;
 extern void HeapFree(void *pMem);
 extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
@@ -200,41 +192,16 @@ extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
-extern void WorldMapFreeTileAnimEntries(void);
-extern void WorldMapFreeFrameAnimEntries(void);
-extern void WorldMapFreeSpriteGroupTable(void);
-extern void WorldMapFreePrimTemplateBuffers(void);
-extern void WorldMapFreeSlotPool(void);
-extern void WorldMapFreeSpriteSets(void);
 extern void ModelLoadTextureBlock(void *pBlock);
-extern void *g_WorldMapLoadedFileData;
-extern u16 g_WorldMapTextureClutIds[];
 extern FadeParams g_WorldMapClutFadeFactors;
 
-extern MATRIX g_WorldMapIdentityMatrix;
-extern MATRIX g_WorldMapModeMatrix;
-extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapMode4EntryTriggered;
 extern void (*g_WorldMapMoveCloudsCallback)(void);
-extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
-extern void WorldMapDecompressMapData(void);
-extern void WorldMapAllocSlotPool(void);
-extern void WorldMapComputeClipPlaneVectors(void);
 extern int ArchiveCdDataSync(int);
-extern void WorldMapLoadSedsBank(void);
-extern void WorldMapLoadTextureClut(void);
-extern void WorldMapInitSpriteSets(void);
-extern void WorldMapLoadClutAndTpageIds(void);
-extern void WorldMapInitTileAnimEntries(void);
-extern void WorldMapInitFrameAnimEntries(void);
-extern void WorldMapInitSpriteGroupTables(void);
 extern void SoundAddSedsEntry(void *);
 extern int ArchiveSetIndex(int, int);
 extern void WorldMapAddSlot(void *, void *);
-extern void WorldMapInitTilePrimBuffers(void);
-extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
 extern void WorldMapRunSlotScript(void);
@@ -248,10 +215,7 @@ extern void WorldMapApproachScrollTarget(WorldMapActor *pActor, void *pScratch);
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, SVECTOR *pPos, s16 *pRot);
-extern s32 WorldMapInitSlotSpriteGroups(s32);
-extern s32 WorldMapUpdateSlotSpriteGroups(s32);
 extern u8 *g_WorldMapRenderContext;
-extern MATRIX g_WorldMapViewMatrix;
 extern void WorldMapWrapDelta(void *pDelta);
 extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
 extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 mode);

@@ -26,35 +26,13 @@
 
 extern s32 WorldMapResolveStep(s32 *pPos, s32 *pRot, s32 *pOut, s32 nSpeed, s32 nMode);
 extern void WorldMapSetSpriteSetParent(int, int);
-extern s32 g_WorldMapProjectionDistance;
-extern s32 g_WorldMapPathPointHeights[];
 extern u16 D_1F8000A8;
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern void WorldMapWrapPosition(void *p);
-extern u16 g_WorldMapPad1Released;
-extern s16 g_WorldMapMode4AreaId;
-extern s32 g_WorldMapMode4EntryTriggered;
-extern u8 *WorldMapGetTileEntry(s32 x, s32 z);
-extern u8 g_WorldMapZoneId;
-extern s16 g_WorldMapAreaId;
-extern u8 g_WorldMapZoneProximity;
 extern void *g_WorldMapAreaRect;
-extern u32 g_WorldMapZoneAreaRects[3];
-extern u16 g_WorldMapPad1Held;
-extern s32 g_WorldMapL2R2Pressed;
-extern s32 g_WorldMapL2R2PressedLast;
-extern s32 g_WorldMapL2R2PressEdge;
 extern s32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapMode;
-extern s32 g_WorldMapPlayerRotation;
-extern s32 g_WorldMapQueuedCharacterCount;
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
-extern s32 g_WorldMapCameraHeight;
 extern s16 g_WorldMapPlayerAngle;
-extern s16 g_WorldMapCameraPathAnglesModes1To5[];
-extern s16 g_WorldMapCameraPathAnglesMode7[];
-extern s16 g_WorldMapCameraPathHeightsModes1To5[];
-extern s16 g_WorldMapCameraPathHeightsMode7[];
 extern s32 g_WorldMapRotationMatrixValid;
 
 typedef struct {
@@ -352,18 +330,13 @@ extern s32 SoundPlaySoundEffectOnFreePair(s32);
 extern s32 WorldMapGetWaveHeight(s32, s32);
 extern s32 WorldMapResolveFlightStep(s32 *, u32 *, s32 *, s32, s32);
 extern s32 g_SoundAudioManager;
-extern s16 g_WorldMapZoneEntryCount;
 extern void *g_MenuSedsFile;
 extern s32 g_WorldMapSoundBankBuffer;
-extern s32 g_WorldMapSoundBankFileIndex;
 extern s32 g_WorldMapMode7SoundBankBuffer;
-extern s32 g_WorldMapMode7SoundBankFileIndex;
 extern s16 g_NextMapId;
 extern s16 g_NextMapFlags;
 extern u16 g_NextMapRotationY;
 extern s32 g_WorldMapExitFlag;
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
 extern s16 g_WorldMapVehicleRoute1X[];
 extern s16 g_WorldMapVehicleRoute1Z[];
 extern s16 g_WorldMapVehicleRoute2X[];
@@ -371,7 +344,6 @@ extern s16 g_WorldMapVehicleRoute2Z[];
 
 extern s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer);
 extern s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer);
-extern s32 g_WorldMapTpageAbr;
 
 typedef struct {
     /* 0x00 */ VECTOR pos;

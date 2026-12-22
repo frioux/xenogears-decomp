@@ -103,25 +103,17 @@ typedef struct {
     /* 0x6 */ u16 pad6;
 } Vector16; // Size: 0x8
 
-extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
-extern void WorldMapLoadTextureClut(void);
-extern void WorldMapInitTilePrimBuffers(void);
-extern void WorldMapInitPrimTemplateBuffers(void);
-extern void WorldMapAllocSpritePrimBuffers(void);
 extern void SystemTransferPaletteToVRAM(short xDest, short yDest);
 extern void ControllerResetState(void);
 extern void ArchiveCdDataSync(s32 arg0);
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void* g_MenuResourcesFile;
 extern void* g_WorldMapDecompressBuffer;
-extern s32 g_WorldMapReloadFileIndex;
-extern void* g_WorldMapLoadedFileData;
 extern u8* g_WorldMapRenderContext;
 extern u_long* g_WorldMapSavedVramTexture;
 extern u_long* g_WorldMapSavedVramStrip;
 extern s32 g_WorldMapSavedModeFlag;
-extern s32 g_WorldMapMode4EntryTriggered;
 extern u_char g_FieldPlayerWalkmeshMaterial;
 
 // 12.4 fixed point world map position (same type as misc13.c)
@@ -134,17 +126,12 @@ typedef struct {
 extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z);
-extern s32 g_WorldMapPrimPacketIndex;
-extern MATRIX g_WorldMapLightMatrix;
-extern MATRIX g_WorldMapViewMatrix;
-extern MATRIX g_WorldMapIdentityMatrix;
 extern void LibGearRenderFrame(MATRIX* pMatrix, s32 arg1, s32* pOT, s32 arg3, s32 arg4);
 
 extern u32 g_WorldMapSaveBlock[];
 extern u8 g_WorldMapTrail[];
 extern s32 g_WorldMapScreenCenterY;
 extern s16 g_WorldMapTrailCursor;
-extern s32 g_WorldMapCameraHeight;
 extern s16 g_WorldMapPlayerAngle;
 
 extern s32 WorldMapGetTileGroup(s32 arg0);
@@ -156,7 +143,6 @@ extern u8 g_GameSkinRecords[];
 extern u8 g_GameSelectedSkinIndex;
 
 extern WorldMapActor* g_WorldMapSlots;
-extern s32 g_WorldMapMode;
 extern u8* g_WorldMapShadowPrims;
 extern u8* g_WorldMapShadowPrimsCopy;
 extern Vector16* g_WorldMapShadows;
@@ -556,14 +542,9 @@ void WorldMapLoadState(void) {
     g_WorldMapScreenCenterY = pSave->fadeLevel;
 }
 
-extern s32 g_WorldMapPrimPacketIndex;
 extern s16 g_NextMapRotationY;
 extern void* g_WorldMapTilePrimBuffer;
 extern void* g_WorldMapTilePrimBufferCopy;
-extern void* g_WorldMapCompressedMapData;
-extern void WorldMapWaitForQueuedLoads(void);
-extern void WorldMapFreeSpritePrimBuffers(void);
-extern void WorldMapFreePrimTemplateBuffers(void);
 extern void WorldMapQueueTwoFileLoads(void);
 extern int ArchiveDataSync(void);
 extern void LZSSDecompress(void* pSrc, void* pDst);
@@ -870,12 +851,6 @@ typedef struct {
 
 extern int g_SpuChannelMask;
 extern WorldMapGfxEnv g_WorldMapGfxEnvs[2];
-extern u16 g_WorldMapPad1Released;
-extern u16 g_WorldMapPad2Released;
-extern u16 g_WorldMapPad1Pressed;
-extern u16 g_WorldMapPad2Pressed;
-extern u16 g_WorldMapPad1Held;
-extern u16 g_WorldMapPad2Held;
 extern u_short g_C1ButtonState;
 extern u_short g_C1ButtonStatePressedOnce;
 extern u_short g_C1ButtonStateReleased;

@@ -135,7 +135,6 @@ typedef struct {
 
 extern void SystemStringFree(void* pString);
 extern s32 WorldMapGetTileValue(WorldMapPos* p);
-extern u8* WorldMapGetTileEntry(s32 x, s32 z);
 extern long SquareRoot0(long a);
 extern long ratan2(long y, long x);
 extern int rcos(int a);
@@ -159,9 +158,6 @@ extern s32 g_WorldMapTileShapeHalfAxis[];
 extern s32 g_WorldMapTileShapeHalfAxisZ[];
 extern s32 g_WorldMapTileShapeHalfOrigin[];
 extern s32 g_WorldMapTileShapeHalfOriginZ[];
-extern s32 g_WorldMapTileColumns;
-extern s32 g_WorldMapTileRows;
-extern s16 g_WorldMapAreaId;
 extern u16 g_WorldMapAreaNamePanelFlags;
 extern s32 SystemStringInit(void* pString, s16 a, s16 b, s16 c, s16 d, s16 e, s16 f);
 extern void WorldMapBuildTilePlaneNormal(WorldMapPos* p, s32 x, s32 z);
@@ -173,8 +169,6 @@ extern u8* GetStringEntry(u8* pData, s32 index);
 extern u8* g_WorldMapSlots;
 extern WorldMapRenderContext* g_WorldMapRenderContext;
 extern u8* g_WorldMapStringTable;
-extern s32 g_WorldMapPrimPacketIndex;
-extern s16 g_WorldMapMode4AreaId;
 extern POLY_FT4 g_WorldMapAreaNamePanelPrim[];
 extern u16 GetTPage(int tp, int abr, int x, int y);
 extern u16 GetClut(int x, int y);

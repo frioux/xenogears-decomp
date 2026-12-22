@@ -5,10 +5,7 @@
 #include "psyq/memory.h"
 #include "world_map/world_map.h"
 
-// vy of g_WorldMapCameraRot seen as its own array: WorldMapScrollCameraActor holds its
-// address in a register for the yaw updates, which the member access does not give.
-extern s16 g_WorldMapViewRotationY[];
-// And the rotation itself with its size known: the same function reads vx directly.
+// g_WorldMapCameraRot with its size known: the same function reads vx directly.
 extern SVECTOR g_WorldMapCameraRotSized __asm__("g_WorldMapCameraRot");
 
 // g_SoundControlFlags bit: an SPU transfer command is in flight (owned by
@@ -201,15 +198,12 @@ typedef struct {
 
 extern WorldMapActor *g_WorldMapSlots;
 extern WorldMapRoot *g_WorldMapGroups;
-extern u16 g_WorldMapScriptStateIds[];
-extern u16 g_WorldMapScriptStateFrames[];
 extern u16 g_WorldMapSlotScales[];
 extern u16 g_WorldMapGroupInitialScale[];
 extern WorldMapPath g_WorldMapActorScripts[];
 extern u8 g_WorldMapActorScriptFrames[];
 extern u32 g_WorldMapScreenCenterY;
 extern u32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapAreaIndex;
 
 extern int WorldMapSetupPrimTemplates(void *, void *, int);
 extern void WorldMapSetSpriteSetParent(int, int);
@@ -219,14 +213,6 @@ extern int WorldMapGetWaveHeight(int, int);
 extern void SoundSetAudioManagerVolumeWithFade(void *, int, int);
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *);
-extern void WorldMapFreeSpriteSets(void);
-extern void WorldMapFreeSpritePrimBuffers(void);
-extern void WorldMapFreeTileAnimEntries(void);
-extern void WorldMapFreeFrameAnimEntries(void);
-extern void WorldMapFreeSpriteGroupTable(void);
-extern void WorldMapFreePrimTemplateBuffers(void);
-extern void WorldMapFreeTileCells(void);
-extern void WorldMapFreeSlotPool(void);
 // the sound-effect bank header, read for the sed id this overlay's effects are
 // played from. The field is the one SoundFile declares at 0x14; this unit does
 // not include include/system/sound.h (its g_SoundControlFlags is wider than the
@@ -256,20 +242,10 @@ typedef struct {
 } WorldMapAreaSfxIds; // Size: 0x6
 
 extern WorldMapAreaSfxIds g_WorldMapAreaSfxIds[];
-extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
-extern void WorldMapDecompressMapData(void);
-extern void WorldMapAllocSlotPool(void);
-extern MATRIX g_WorldMapIdentityMatrix;
-extern MATRIX g_WorldMapModeMatrix;
-extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
-extern s32 g_WorldMapMode4EntryTriggered;
 extern void (*g_WorldMapMoveCloudsCallback)(void);
-extern void WorldMapComputeClipPlaneVectors(void);
 extern int ArchiveCdDataSync(int);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern s16 g_WorldMapSpawnPositions[];
@@ -277,19 +253,10 @@ extern s16 g_WorldMapSpawnPositionsY[];
 extern s16 g_WorldMapSpawnPositionsZ[];
 extern s16 g_WorldMapAreaSpawnPositions[];
 extern s16 g_WorldMapAreaSpawnPositionsZ[];
-extern s32 g_WorldMapPrimPacketIndex;
 extern void WorldMapSetPrimColors(u8 *, s32, s32, s32, s32);
 extern void WorldMapBuildPolyFT4Templates(WorldMapGroup *, u8 *, int, int);
-extern void WorldMapInitSpriteSets(void);
-extern void WorldMapLoadTextureClut(void);
-extern void WorldMapLoadClutAndTpageIds(void);
-extern void WorldMapQueueFileLoads(void);
-extern void WorldMapInitTileAnimEntries(void);
-extern void WorldMapInitFrameAnimEntries(void);
-extern void WorldMapInitSpriteGroupTables(void);
 extern void *g_GameCurLoadedWDS;
 extern void *SoundLoadWdsFile(void *, void *);
-extern void *g_WorldMapWdsFileBuffer;
 extern void WorldMapSetGridPosition(s32 *);
 extern void WorldMapUpdateLoadQueue(void);
 extern int Vsync(int);
@@ -297,15 +264,12 @@ extern int WorldMapGetQueuedLoadCount(void);
 extern u16 g_SoundControlFlags;
 extern void SoundAddSedsEntry(void *);
 extern int ArchiveDecodeAlignedSize(u32);
-extern s32 g_WorldMapSoundBankFileIndex;
 extern u8 g_SoundBankLoadBuffer[];
 extern void *g_WorldMapSoundBankBuffer;
 extern void *SoundCreateAudioManagerOnHeap(void *);
 extern s32 *g_SoundAudioManager;
 extern void SoundPlayAudioManager(s32 *, int, int);
 extern void WorldMapAddSlot(void *, void *);
-extern void WorldMapInitTilePrimBuffers(void);
-extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
 extern int WorldMapSetActorScriptTables(int);
@@ -320,9 +284,6 @@ extern int WorldMapInitGroup9And10Actor(int);
 extern int WorldMapUpdateGroup9And10Actor(int);
 extern void WorldMapEnterNop(void);
 extern void WorldMapUpdateFrameWithoutGridSprites(void);
-extern void WorldMapLoadSedsBank(void);
-extern void WorldMapRelocateMapEntryOffsets(void);
-extern void WorldMapAllocSpritePrimBuffers(void);
 extern void WorldMapInitNop(void);
 extern void WorldMapUpdateFrame(void);
 extern void WorldMapInitSlotAtScrollPosition(void);
@@ -335,7 +296,6 @@ extern void SoundPlaySoundEffectOnFreePair(s32);
 extern int WorldMapInitCameraTargetsAtPlayerPosition(int);
 extern int WorldMapUpdateCameraSlot(int);
 extern int WorldMapInitActorScript(int);
-extern s32 g_WorldMapCameraHeight;
 extern int rand(void);
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 

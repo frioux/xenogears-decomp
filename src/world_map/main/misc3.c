@@ -83,9 +83,6 @@ typedef struct {
     /* 0x70 */ u_long* pOt[2];
 } WorldMapRenderContext; // partial view
 
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
-extern s32 g_WorldMapTpageAbr;
 
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern void WorldMapExpireGroupTrailEntries(s32 arg0);
@@ -97,7 +94,6 @@ extern void WorldMapInitSpriteGroupSprites(s32 arg0, void* arg1, s32 arg2);
 extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
 extern void SoundFadeElementVolumeById(s32 arg0, s32 arg1, s32 arg2);
 
-extern s32 g_WorldMapCameraHeight;
 extern SoundFile* g_MenuSedsFile;
 
 extern WorldMapScriptSlot* g_WorldMapSlots;
@@ -118,22 +114,9 @@ extern void WorldMapDrawTerrain(u_long* pOt0, u_long* pOt1, s32* pState);
 
 extern void WorldMapBuildViewMatrixFromRotation(s32* p);
 extern void WorldMapBuildViewMatrix(s32* p);
-extern void WorldMapEmitSpriteTrailEntries(void);
-extern void WorldMapDrawGridSprites(void);
-extern void WorldMapDrawSpriteSets(void);
 extern void WorldMapUpdateGridOrigin(s32* p);
 extern void WorldMapBuildTileIdGrid(s32* p);
-extern void WorldMapWaitForLoadSlotFree(void);
 extern void WorldMapClipGridCells(s32* p);
-extern void WorldMapDrawClouds(void);
-extern void WorldMapFreeSpriteSets(void);
-extern void WorldMapFreeSpritePrimBuffers(void);
-extern void WorldMapFreeTileAnimEntries(void);
-extern void WorldMapFreeFrameAnimEntries(void);
-extern void WorldMapFreeSpriteGroupTable(void);
-extern void WorldMapFreePrimTemplateBuffers(void);
-extern void WorldMapFreeTileCells(void);
-extern void WorldMapFreeSlotPool(void);
 extern void HeapFree(void* pMem);
 
 typedef s32 (*WorldMapScriptHandler)(WorldMapScriptSlot* pSlot, s32 arg1, s16 arg2, s16 arg3);
@@ -413,32 +396,13 @@ s32 WorldMapApproachValue(s32 current, s32 target, s32 step) {
     }
     return current;
 }
-extern MATRIX g_WorldMapIdentityMatrix;
-extern MATRIX g_WorldMapModeMatrix;
-extern s32 g_WorldMapMode4EntryTriggered;
 extern void (*g_WorldMapMoveCloudsCallback)(void);
-extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
-extern void WorldMapDecompressMapData(void);
-extern void WorldMapDecompressMapTables(void);
-extern void WorldMapAllocSlotPool(void);
-extern void WorldMapComputeClipPlaneVectors(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
-extern void WorldMapLoadSedsBank(void);
-extern void WorldMapLoadTextureClut(void);
-extern void WorldMapInitSpriteSets(void);
-extern void WorldMapLoadClutAndTpageIds(void);
-extern void WorldMapRelocateMapEntryOffsets(void);
-extern void WorldMapAllocSpritePrimBuffers(void);
-extern void WorldMapInitTileAnimEntries(void);
-extern void WorldMapInitFrameAnimEntries(void);
-extern void WorldMapInitSpriteGroupTables(void);
 extern void SoundAddSedsEntry(void* pSeds);
 extern s32 ArchiveSetIndex(s32 arg0, s32 arg1);
 extern void WorldMapAddSlot(void* p0, void* p1);
-extern void WorldMapInitTilePrimBuffers(void);
-extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
 extern void WorldMapInitSlotAngleStep8(void);
@@ -560,9 +524,6 @@ s32 WorldMapInitLookAroundCamera(s32 slotIndex) {
     *(WorldMapBytes8 *)&g_WorldMapPathFrame.at = *(WorldMapBytes8 *)0x1F8000A0;
     return 1;
 }
-extern u16 g_WorldMapPad1Released;
-extern u16 g_WorldMapPad1Held;
-extern s32 g_WorldMapProjectionDistance;
 
 // Best attempt: 97.71%, 158 instructions / 632 bytes; retail is 157 / 628. ONE instruction left.
 //    What moved it here from the old 94.04% park: the ASM-LABEL ARRAY spellings

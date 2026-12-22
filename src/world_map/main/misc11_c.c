@@ -87,12 +87,8 @@ typedef struct {
 } WorldMapPos; // Size: 0xC
 
 extern WorldMapActor *g_WorldMapSlots;
-extern s32 g_WorldMapMode;
-extern s16 g_WorldMapZoneEntryCount;
 extern WorldMapEntry g_WorldMapZoneEntries[];
 extern void *g_WorldMapActorAnimFiles[];
-extern void *g_WorldMapCharacterAnimFiles;
-extern void *g_WorldMapCharacter2AnimFiles;
 extern void WorldMapWrapDeltaScaled(WorldMapPos *);
 
 extern s32 WorldMapInitPartyActorSlot(WorldMapActor *, s32);
@@ -101,8 +97,6 @@ extern void WorldMapGetGameStatePosition(void *);
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern s16 WorldMapGetTileHalfIndex(void *);
 extern s32 WorldMapGetTilePlaneHeight(s32, s32);
-extern void *g_WorldMapActorAnimFile1[];
-extern void *g_WorldMapActorAnimFile2[];
 extern WorldMapSprite *SpriteAllocFromAnimFile(void *, s16, s16, s16, s16, s16);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetScale(void *, s16);
@@ -111,7 +105,6 @@ extern s32 rcos(s32);
 extern s32 rsin(s32);
 extern void WorldMapBuildDirectionFromPositions(WorldMapPos *, WorldMapPos *, s32 *, s16 *);
 extern s32 WorldMapStartSlot(s32, s32);
-extern s32 g_WorldMapPlayerRotation;
 extern WorldMapTrail g_WorldMapTrail[];
 extern u16 g_WorldMapPlayerAngle;
 extern s16 g_WorldMapTrailCursor;
@@ -121,12 +114,6 @@ extern s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapActor *);
 extern s16 WorldMapGetTileKindValue(s16, s16);
 extern s32 WorldMapResolveStep(s32 *, s32 *, s32 *, s32, s32);
 extern s32 WorldMapSelectAreaAtPosition(WorldMapPos *, s32);
-extern s32 g_WorldMapQueuedCharacterCount;
-extern u16 g_WorldMapZoneTrailFlags[];
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
-extern u8 g_WorldMapZoneId;
-extern u8 g_WorldMapZoneProximity;
 extern void WorldMapFindZoneAtPosition(WorldMapPos *, s32, s32, u8 *, u8 *);
 extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapActor *, WorldMapScreenPos *);
 extern int WorldMapMoveActorTowardTarget(WorldMapActor *);

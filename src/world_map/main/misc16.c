@@ -69,8 +69,6 @@ typedef struct {
 
 extern WorldMapMisc16Grid g_WorldMapPrevGridTileIds;
 extern WorldMapMisc16Grid g_WorldMapGridTileIds;
-extern s32 g_WorldMapTileColumns;
-extern s32 g_WorldMapTileRows;
 
 extern WorldMapMisc16TblEntry D_800523F0[];
 
@@ -174,10 +172,7 @@ typedef struct {
 } WorldMapMisc16TileMask; // Size: 0xC8
 
 extern WorldMapMisc16Clip g_WorldMapGridCellClipMasks[];
-extern s16 g_WorldMapGridCellClipResult[];
 extern WorldMapMisc16TileMask g_WorldMapQuadrantClipMasks[];
-extern MATRIX g_WorldMapGridMatrix;
-extern MATRIX g_WorldMapViewMatrix;
 extern s32 WorldMapClipQuad(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, WorldMapMisc16Point* p2, WorldMapMisc16Point* p3);
 
 // the scratchpad while the grid cells are clipped
@@ -332,17 +327,11 @@ s32 WorldMapClipQuad(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, WorldMapM
     }
     return (s16)(nXZ1 | nXZ0 | nYZ0 | nYZ1) == 0;
 }
-extern s32 g_WorldMapTileCellFileIndex;
-extern s32 g_WorldMapTileCellColumnFileIndex;
 extern s16 g_WorldMapGridCornerTileIndices[];
 extern u8* g_WorldMapTileCellPointers[];
 extern u32 ArchiveGetDebugTable(void);
 extern s32 ArchiveDecodeSector(s32 entryIndex);
 extern u8* ArchiveGetFilePath(s32 entryIndex);
-extern s32 WorldMapAddCdRequest(s32 x, s32 y, s32 z);
-extern s32 WorldMapAddFileLoadRequest(s32 x, s32 y, s32 z, s32 w);
-extern s32 WorldMapSubmitCdRequests(void);
-extern s32 WorldMapSubmitFileLoads(void);
 
 // Frees the tile images that left the grid, then queues loads for the cells that entered it,
 // from the CD or from files: the two edge rows, the two edge columns, then the corners.
@@ -476,8 +465,6 @@ void WorldMapUpdateGridCells(void) {
     }
 }
 
-extern u16 g_WorldMapTileClutIds[];
-extern u16 g_WorldMapTpageIds[];
 extern s32 g_WorldMapTerrainPrimCount;
 extern void WorldMapDrawTerrainBlock(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect);
 extern void WorldMapEmitTerrainBlockPrims(u32* pSrc, u8* p1, u8* p2);

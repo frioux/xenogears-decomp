@@ -31,17 +31,11 @@ typedef struct {
 } SoundSedsBank; // Size: unknown, only +0x14 is read
 
 extern WorldMapActor *g_WorldMapSlots;
-extern u16 g_WorldMapScriptStateIds[];
-extern u16 g_WorldMapScriptStateFrames[];
 extern SoundSedsBank *g_MenuSedsFile;
-extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundPlaySoundEffectOnFreePair(s32);
 extern u32 g_WorldMapRotationMatrixValid;
 extern u32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapCameraHeight;
 extern int rand(void);
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 

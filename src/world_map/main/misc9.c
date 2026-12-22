@@ -23,7 +23,6 @@
 // A rotated angle is a 12-bit fraction of a turn
 #define WORLD_MAP_ANGLE_MASK 0xFFF
 
-extern s32 g_WorldMapLevelIndex;
 extern u16 g_WorldMapWaypointModelIds[];
 extern u_char* g_WorldMapPrimBlocks;
 extern u_char* g_WorldMapCloudPositions;
@@ -41,14 +40,10 @@ extern u16 g_WorldMapYawSecondLayerIds[];
 extern u16 g_WorldMapRollLayerIds[];
 extern u16 g_WorldMapRollSecondLayerIds[];
 
-extern MATRIX g_WorldMapViewMatrix;
-extern MATRIX g_WorldMapIdentityMatrix;
 extern s16 g_WorldMapSpritePrimWriteIndex;
 extern u32* g_WorldMapRenderContext;
 extern u_char* g_WorldMapCloudSteps;
-extern s16 g_WorldMapGridCellClipResult[];
 extern s16 g_WorldMapGridTileIds[];
-extern s32 g_WorldMapPrimPacketIndex;
 
 
 void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1);
@@ -130,9 +125,6 @@ extern WorldMapCloudOffset g_WorldMapCloudOffsetsX[];
 extern WorldMapCloudOffset g_WorldMapCloudOffsetsZ[];
 extern int rand(void);
 
-// The eight waypoint tiles of the current world map zone, in 1/4096 tile units
-extern u16 g_WorldMapWaypointTileX[8];
-extern u16 g_WorldMapWaypointTileZ[8];
 
 // 0x20 headings of the waypoint-following model, a ring its followers read behind it.
 extern WorldMapPathEntry g_WorldMapWaypointHeadings[];

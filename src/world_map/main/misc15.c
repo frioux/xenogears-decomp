@@ -102,16 +102,11 @@ typedef struct {
 
 extern Misc15Slot *g_WorldMapSlots;
 extern void *g_WorldMapTileCellPointers[];
-extern MATRIX g_WorldMapIdentityMatrix;
-extern MATRIX g_WorldMapGridMatrix;
 extern u32 g_WorldMapTileCellPointersLast[];
 extern u8 *g_WorldMapTilePrimBuffer;
 extern u8 *g_WorldMapTilePrimBufferCopy;
-extern s32 g_WorldMapLoadQueueHead;
 extern s32 g_WorldMapCdReadRetryTimer;
-extern s32 g_WorldMapCdReadState;
 extern Misc15CdRequest *g_WorldMapCdRequestQueue[16];
-extern void *g_WorldMapFileLoadRequestQueue[16];
 extern void WorldMapBuildTileIdGrid(s32);
 extern void WorldMapSubmitTileCellLoads(void);
 
@@ -124,8 +119,6 @@ extern s32 g_WorldMapCdReadBytesLeft;
 extern u8 *g_WorldMapCdReadDest;
 extern s32 D_8009BE48;
 extern s32 D_8009CCB0;
-extern s32 g_WorldMapCdReadErrorCount;
-extern s32 g_WorldMapCdRetryCount;
 extern void WorldMapCdReadCallback(s32 mode, u8 *pResult);
 extern void WorldMapCdReadyCallback(s32 mode, u8 *pResult);
 extern s32 g_WorldMapCdSectorBuffer;
@@ -401,7 +394,6 @@ void WorldMapExtractRotationFromMatrix(MATRIX *pMtx, Misc15Rot *pRot) {
 }
 
 
-extern MATRIX g_WorldMapViewMatrix;
 
 // Scratchpad work area of the look-at builder: the view axes, all length 0x1000.
 #define LOOK_AT_DELTA ((VECTOR *)0x1F800000)
@@ -613,8 +605,6 @@ extern void ModelLoadTextureBlock(void *pBlock);
 
 extern u8 *g_WorldMapTexturePackData;
 extern u8 g_WorldMapColorFactors[];
-extern u16 g_WorldMapTileClutIds[];
-extern u16 g_WorldMapTpageIds[];
 extern u16 g_WorldMapTpageIds2[];
 
 void WorldMapLoadClutAndTpageIds(void) {
@@ -725,14 +715,9 @@ void WorldMapFreeTileCells(void) {
     }
 }
 
-extern s32 g_WorldMapTileCellFileIndex;
 extern s16 g_WorldMapGridTileIds[];
 extern s32 ArchiveDecodeSector(s32 entryIndex);
 extern u8 *ArchiveGetFilePath(s32 entryIndex);
-extern s32 WorldMapAddCdRequest(s32 x, s32 y, s32 z);
-extern s32 WorldMapAddFileLoadRequest(s32 x, s32 y, s32 z, s32 w);
-extern s32 WorldMapSubmitCdRequests(void);
-extern s32 WorldMapSubmitFileLoads(void);
 
 void WorldMapSubmitTileCellLoads(void) {
     u32 first;

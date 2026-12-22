@@ -190,10 +190,8 @@ typedef struct {
 
 extern WorldMapActor *g_WorldMapSlots;
 extern u16 g_WorldMapSlotStateIds;
-extern u16 g_WorldMapSlotStateFrames[];
 extern WorldMapState *g_WorldMapGroups;
 extern s32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapRotationMatrixValid;
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
 extern int WorldMapSetupPrimTemplates(WorldMapEntry *, POLY_FT4 *, s32);
@@ -205,13 +203,6 @@ extern void SoundPlaySoundEffectOnFreePair(s32);
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
-extern void WorldMapFreeSpriteSets(void);
-extern void WorldMapFreeTileAnimEntries(void);
-extern void WorldMapFreeFrameAnimEntries(void);
-extern void WorldMapFreeSpriteGroupTable(void);
-extern void WorldMapFreePrimTemplateBuffers(void);
-extern void WorldMapFreeTileCells(void);
-extern void WorldMapFreeSlotPool(void);
 extern s32 g_WorldMapWorkBuffer1;
 extern s32 g_WorldMapWorkBuffer2;
 extern s32 g_WorldMapTilePrimBuffer;
@@ -227,35 +218,16 @@ extern s16 g_WorldMapGridWrapFlags;
 extern WorldMapRenderContext *g_WorldMapRenderContext;
 extern void WorldMapBuildViewMatrixFromRotation(void *p);
 extern void WorldMapBuildViewMatrix(void *p);
-extern void WorldMapEmitSpriteTrailEntries(void);
-extern void WorldMapDrawSpriteSets(void);
 extern void WorldMapUpdateGridOrigin(s32 *p);
 extern void WorldMapBuildTileIdGrid(s32 *p);
-extern void WorldMapWaitForLoadSlotFree(void);
 extern void WorldMapClipGridCells(s32 *p);
 extern void WorldMapDrawTerrain(u_long *pOt0, u_long *pOt1, s32 *pState);
-extern void WorldMapDrawClouds(void);
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1);
-extern MATRIX g_WorldMapIdentityMatrix;
-extern MATRIX g_WorldMapModeMatrix;
-extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapMode4EntryTriggered;
 extern s32 g_WorldMapMoveCloudsCallback;
-extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(s32, s32, s32, s32);
 extern s32 ArchiveDataSync(void);
-extern void WorldMapDecompressMapData(void);
-extern void WorldMapAllocSlotPool(void);
-extern void WorldMapComputeClipPlaneVectors(void);
 extern void ArchiveCdDataSync(s32);
-extern void WorldMapLoadSedsBank(void);
-extern void WorldMapInitSpriteSets(void);
-extern void WorldMapLoadTextureClut(void);
-extern void WorldMapLoadClutAndTpageIds(void);
-extern void WorldMapInitTileAnimEntries(void);
-extern void WorldMapInitFrameAnimEntries(void);
-extern void WorldMapInitSpriteGroupTables(void);
 extern void SoundAddSedsEntry(u8 *);
 extern void ArchiveSetIndex(s32, s32);
 extern void WorldMapSetGridPosition(WorldMapPos4 *);
@@ -281,18 +253,11 @@ extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngl
 extern int rand(void);
 extern s32 WorldMapUpdateFallingModel(s32 index);
 extern WorldMapPathPoint g_WorldMapCameraPathPoints[];
-extern MATRIX g_WorldMapViewMatrix;
 extern void WorldMapExtractRotationFromMatrix(MATRIX *, SVECTOR *);
-extern void WorldMapInterpolateQuadraticVector(s32, s16 *, s16 *, s16 *, s32 *);
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundFadeElementVolumeById(s32, s32, s32);
 extern void SoundSetElementVolumeById(s32, s32);
 extern s32 WorldMapGetTileDistance(s32 *, s32 *);
-// The camera jitter halfwords the path-frame update accumulates. WorldMapUpdateCameraPathFlight reads all
-// six of them with lh, so they are s16; the parked WorldMapUpdateCutsceneTimeline body wants u16 for its
-// own match and will have to reconcile this when it is converted.
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
 extern s32 WorldMapUpdateGroup14And15Scale(s32);
 extern s32 WorldMapUpdateSpriteGroup9Position(s32);
 extern s32 WorldMapInitFallingModel(s32);
@@ -304,8 +269,6 @@ extern s32 WorldMapInitActorRotationMatrix(s32);
 extern s32 WorldMapUpdateActorTerrainHeight(s32);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
-extern void WorldMapInitTilePrimBuffers(void);
-extern void WorldMapInitPrimTemplateBuffers(void);
 
 void WorldMapExitToMap10E(void) {
     u16 v;

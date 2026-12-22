@@ -5,7 +5,6 @@
 #include "psyq/inline_c.h"
 #include "world_map/world_map.h"
 
-extern s32 g_WorldMapLevelIndex;
 extern u16 g_WorldMapLevelSpriteSetIdsHeightOffset[];
 extern u16 g_WorldMapLevelSpriteSetIds[];
 extern void* g_WorldMapPrimTemplateBuffer[];
@@ -239,8 +238,6 @@ typedef struct WorldMapSceneLayer {
 } WorldMapSceneLayer; // Size: 0x54
 
 extern WorldMapSpriteGroup* g_WorldMapSpriteGroups;
-extern s32 g_WorldMapMode;
-extern s32 g_WorldMapPlayerRotation;
 extern WorldMapTrailEntry* g_WorldMapTrailEntries;
 extern WorldMapPlayer* g_WorldMapSlots;
 extern WorldMapSceneLayer* g_WorldMapGroups;
@@ -913,9 +910,6 @@ typedef struct {
     /* 0x70 */ u_long* pOt[2];
 } WorldMapRenderEnv; // partial view: this routine only links through the first table
 
-extern MATRIX g_WorldMapViewMatrix;
-extern MATRIX g_WorldMapIdentityMatrix;
-extern s32 g_WorldMapPrimPacketIndex;
 extern WorldMapTrailEntry* g_WorldMapTrailEntries;
 extern WorldMapRenderEnv* g_WorldMapRenderContext;
 extern void WorldMapWrapDeltaScaled(s32* pDelta);

@@ -26,35 +26,13 @@ typedef struct {
 
 extern s32 WorldMapResolveStep(s32 *pPos, s32 *pRot, s32 *pOut, s32 nSpeed, s32 nMode);
 extern void WorldMapSetSpriteSetParent(int, int);
-extern s32 g_WorldMapProjectionDistance;
-extern s32 g_WorldMapPathPointHeights[];
 extern u16 D_1F8000A8;
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern void WorldMapWrapPosition(void *p);
-extern u16 g_WorldMapPad1Released;
-extern s16 g_WorldMapMode4AreaId;
-extern s32 g_WorldMapMode4EntryTriggered;
-extern u8 *WorldMapGetTileEntry(s32 x, s32 z);
-extern u8 g_WorldMapZoneId;
-extern s16 g_WorldMapAreaId;
-extern u8 g_WorldMapZoneProximity;
 extern WorldMapRect *g_WorldMapAreaRect;
-extern u32 g_WorldMapZoneAreaRects[3];
-extern u16 g_WorldMapPad1Held;
-extern s32 g_WorldMapL2R2Pressed;
-extern s32 g_WorldMapL2R2PressedLast;
-extern s32 g_WorldMapL2R2PressEdge;
 extern s32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapMode;
-extern s32 g_WorldMapPlayerRotation;
-extern s32 g_WorldMapQueuedCharacterCount;
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
-extern s32 g_WorldMapCameraHeight;
 extern s16 g_WorldMapPlayerAngle;
-extern s16 g_WorldMapCameraPathAnglesModes1To5[];
-extern s16 g_WorldMapCameraPathAnglesMode7[];
-extern s16 g_WorldMapCameraPathHeightsModes1To5[];
-extern s16 g_WorldMapCameraPathHeightsMode7[];
 extern s32 g_WorldMapRotationMatrixValid;
 
 typedef struct {
@@ -427,9 +405,6 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
 
 
 
-// vy of g_WorldMapCameraRot seen as its own array: WorldMapModeInitFollowCamera needs
-// retail's la of this address, which the member access does not give.
-extern s16 g_WorldMapViewRotationY[];
 s32 WorldMapModeInitFollowCamera(s32 idx) {
     WorldMapPlayer *pPlayer;
     s32 nMode;
@@ -965,7 +940,6 @@ s32 WorldMapUpdateScreenCenterY(s32 idx) {
 // differ, and check_bin world_map is the proof it links identically.
 extern POLY_G4 g_WorldMapFadePrims[];
 extern DR_TPAGE g_WorldMapFadeTpage;
-extern s32 g_WorldMapTpageAbr;
 
 s32 WorldMapModeInitFadeRect(s32 idx) {
     WorldMapPlayer *pPlayer;
@@ -1010,8 +984,6 @@ typedef struct {
 } WorldMapRenderContext; // partial view
 
 extern WorldMapRenderContext *g_WorldMapRenderContext;
-extern s32 g_WorldMapPrimPacketIndex;
-extern s32 g_WorldMapFadeActive;
 // Address taken as array decay in the fade-rect update (&symbol folds to the %hi/%lo macro
 // form; the decayed array stays in a register).
 extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
