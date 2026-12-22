@@ -189,33 +189,26 @@ but it puts nResult in $v1 and copies v1->v0 at every exit. No body gets $v0
 live AND a $v1 test copy: gcc 2.7.2 folds the known-zero call result through the
 branch, so the guard exits always materialise a value. All earlier screens
 (2.6.0, cdk, -O1, -O3, -G0, permuter 84.49) still stand. */
+// Lane s3-f4: 90.68% / 144 bytes (retail 148), was 87.57. The tail after the stream test as a static inline helper returning -1
+// gives retail's exits and the -1 in the first delay slot. Residual: retail copies the sync result ('move v1,v0'), sets v0 = -1
+// once, and loads the three guards through v1; this body keeps them in v0 and rematerialises 'li v0,-1' in each delay slot.
+// The same body with the guards inline in the caller is 78.38, the old goto-done body inside the helper 87.57.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
 #else
-s32 func_80078BC8(void) {
-    s32 nSyncStatus;
-    s32 nResult;
+static inline s32 FieldIsLoadBusy(void) {
+    if (ArchiveDataSync() != 0 || g_GameWdsBankLoadState != 0 || g_FieldSpecialAnimLoadPending != 0 ||
+        g_FieldScreenImageStored != 0) {
+        return -1;
+    }
+    return -(g_FieldPartyModelLoadState != 0xFF);
+}
 
+s32 func_80078BC8(void) {
     if (g_FieldArchiveStreamActive != 0) {
         return -1;
     }
-    nSyncStatus = ArchiveDataSync();
-    nResult = -1;
-    if (nSyncStatus != 0) {
-        goto done;
-    }
-    if (g_GameWdsBankLoadState != 0) {
-        goto done;
-    }
-    if (g_FieldSpecialAnimLoadPending != 0) {
-        goto done;
-    }
-    if (g_FieldScreenImageStored != 0) {
-        goto done;
-    }
-    nResult = -(g_FieldPartyModelLoadState != 0xFF);
-done:
-    return nResult;
+    return FieldIsLoadBusy();
 }
 #endif
 
