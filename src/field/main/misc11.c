@@ -4,6 +4,8 @@
 #include "field/main.h"
 #include "field/camera.h"
 #include "field/actor.h"
+#include "field/world.h"
+#include "field/state.h"
 #include "field/script_vm.h"
 #include "field/text_box.h"
 #include "field/particles.h"
@@ -54,17 +56,7 @@
 #define FIELD_INVENTORY_KIND_GEAR_PARTS 4
 
 extern s32 g_FieldCurActorIndex;
-extern s32 g_PlayerActorIndex;
 
-extern u8 g_FieldFogNearR;
-extern u8 g_FieldFogNearG;
-extern u8 g_FieldFogNearB;
-extern u8 g_FieldFogFarR;
-extern u8 g_FieldFogFarG;
-extern u8 g_FieldFogFarB;
-extern s16 g_FieldFogNearDistance;
-extern s16 g_FieldFogFarDistance;
-extern s16 g_FieldFogEnabled;
 
 void FieldUpdateActorRenderModes(void);
 
@@ -82,11 +74,7 @@ void FieldScriptVMHandlerSetFogColor(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0x11;
 }
 
-typedef struct { u8 value; } FieldScriptGlobalU8;
 
-extern FieldScriptGlobalU8 g_FieldClearColorR;
-extern FieldScriptGlobalU8 g_FieldClearColorG;
-extern FieldScriptGlobalU8 g_FieldClearColorB;
 
 void FieldScriptVMHandlerSetScrollLimits(void) {
     g_Scene.scrollLimits[0] = FieldScriptVMGetInstructionArgumentS16(1);
@@ -97,9 +85,9 @@ void FieldScriptVMHandlerSetScrollLimits(void) {
 }
 
 void FieldScriptVMHandlerSetClearColor(void) {
-    g_FieldClearColorR.value = FieldScriptVMGetArgument(1);
-    g_FieldClearColorG.value = FieldScriptVMGetArgument(3);
-    g_FieldClearColorB.value = FieldScriptVMGetArgument(5);
+    g_FieldClearColorR = FieldScriptVMGetArgument(1);
+    g_FieldClearColorG = FieldScriptVMGetArgument(3);
+    g_FieldClearColorB = FieldScriptVMGetArgument(5);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 
@@ -112,9 +100,6 @@ extern s16 g_FieldImageDestX[FIELD_IMAGE_SLOT_COUNT];
 extern s16 g_FieldImageDestY[FIELD_IMAGE_SLOT_COUNT];
 extern u_short g_FieldImageDrawIndex;
 
-// objdiff reads 99.46% because splat's expected asm names the interior addresses
-// (D_800AF5EA/EC/EE): the .y/.w/.h element offsets become displacements off
-// g_FieldImageRects, which resolve to those same addresses. check_bin: OK.
 
 void FieldMoveOrClearImageRect(int x, int y, int w, int h, int texX, int texY, int clear) {
     int index = g_FieldImageDrawIndex & (FIELD_IMAGE_SLOT_COUNT - 1);
@@ -225,8 +210,6 @@ void FieldUpdateLineScrolls(void) {
     }
 }
 
-// objdiff reads 99.50% for the same reason as FieldMoveOrClearImageRect: splat names the
-// interior address D_800AFFAC, this indexes g_FieldLineScrolls.lengths/.pDatas; check_bin: OK.
 void FieldScriptVMHandlerWriteLineScrollByte(void) {
     int index;
     int offset;
@@ -289,7 +272,6 @@ int FieldScriptVMAdvanceIpReturnAlt(void) {
     return ip;
 }
 
-extern u_int* g_FieldWalkmeshMaterialFlags;
 
 void FieldScriptSetRecordByte(int index, int byteIndex, u_int value);
 void FieldResetCurrentActorMovement(void);
@@ -330,8 +312,6 @@ void FieldScriptSetRecordByte(int index, int byteIndex, u_int value) {
     }
 }
 
-extern s32 g_FieldFrameDelay;
-extern s16 g_FieldTextScaleDivisor;
 
 void FieldScriptVMHandlerSetFrameDelayAndTextScale(void) {
     int arg = FieldScriptVMGetArgument(1);
@@ -391,7 +371,6 @@ void FieldScriptVMHandlerSetDirectionFromRotation(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-extern u_int g_FieldSavedPlayerScriptFlags[];
 
 extern s32 g_FieldMapChangeGate;
 extern s32 g_FieldEntryStateGate;
@@ -413,46 +392,9 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // snapped onto its target
 #define FIELD_ACTOR_STUCK_FRAME_MAX 65
 
-/* 91.82% (904 bytes, retail 908). The block-order wall is broken: retail inlines the
-   ARRIVAL block right after the `slt radius,distance` test and its walking arm's
-   give-up test branches BACK into it, and a single shared arrival reaches that layout
-   where three if/else spellings and a duplicated arrival (cross-jumped onto the later
-   copy) all put the arrival block last at 48.90%. It takes a label:
-       if (radius < distance) goto walk;
-   arrived: <arrival>; return 0;
-   walk:    <stuck counter>; if (stuck < MAX) { ...; return -1; } goto arrived;
-   Residual, measured, in order of size:
-   (1) the entry copies of arg2/arg3 (x/z) take the wrong callee-saved registers: mine
-       s1/s0, retail s0/s1, and the copy of x lands at the END of the entry block
-       instead of in the prologue. s0 goes to whichever of the two gets the LATE copy:
-       `x = arg2` before the calls gives x=s1 + a late copy of z (91.82), `x = arg2`
-       after curZ gives x=s0 + a late copy of x (91.18) - retail has BOTH in the
-       prologue and x in s0, which no spelling tried produces;
-   (2) the arrival block's argument setup is hoisted: `addu a0,s7,zero` and
-       `addu a1,zero,zero` float above `lhu 0x106(s2)` (retail fills that branch's
-       delay slot with `nop` and emits the a0 copy second), and the
-       g_PlayerActorIndex load is hoisted above the `ori 0x8000`;
-   (3) `li v0,-1` and `li a0,8` swap places in the prologue.
-   Also measured: dropping the rotationAngle local and reusing arg3 gives retail's
-   exact 908 bytes but 91.01%, so the missing instruction is in one of the above.
-   Round 470 re-measured and added three spellings, all worse or equal: `z = arg3;`
-   made unconditional at the top (retail's both-copies-in-the-prologue shape) gives
-   x=s1 / z=s0 at ENTRY - the pair is mirrored, not the positions - and the else arm
-   then loses its join copy, 91.42% / 896 bytes / 224 insns (so the `else z = arg3;`
-   is load-bearing for the `move a3,s1` join copy); naming the two parameters x/z
-   instead of arg2/arg3 (no local copies at all) measures the same prologue as the
-   plain body, so the tie is not local-vs-parameter. The hand-out is a global-allocno
-   priority contest (z wins $s0 whichever way the statements are ordered), not a
-   statement-order one - see levers.md a-global-allocno-priority-is. */
-
-// g_PlayerActorIndex read as an array element, so that gcc does not move the
-// load above the stores through pSpriteData and pActorData
-extern s32 g_PlayerActorIndexView[] __asm__("g_PlayerActorIndex");
-
 // Walks the player towards a point (by default one in front of the script actor,
 // turned by arg0), returning -1 until it has arrived or is stuck
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
-    FieldActor* pFieldActor;
     ActorData* pActorData;
     SpriteData* pSpriteData;
     IVEC3 delta;
@@ -467,9 +409,8 @@ s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     s32 curZ;
 
     g_FieldControl.isRandomEncountersEnabled = -1;
-    pFieldActor = (FieldActor*)(g_PlayerActorIndex * sizeof(FieldActor) + (s32)g_FieldActors);
-    pActorData = pFieldActor->pActorData;
-    pSpriteData = pFieldActor->pSpriteData;
+    pActorData = g_FieldActors[g_PlayerActorIndex].pActorData;
+    pSpriteData = g_FieldActors[g_PlayerActorIndex].pSpriteData;
     pActorData->flags |= 0x38;
     pSpriteData->moveSpeed = 0x80000;
     radius = FieldGetVec1Magnitude(pSpriteData->moveSpeed >> 16) * 2;
@@ -512,7 +453,7 @@ arrived:
     pActorData->rotation.vy = rotation;
     pSpriteData->moveSpeed = 0;
     pActorData->curAnimationId = 0;
-    FieldSetGearModelAnimationForActor(pSpriteData, 0, &g_FieldActors[g_PlayerActorIndexView[0]]);
+    FieldSetGearModelAnimationForActor(pSpriteData, 0, &g_FieldActors[g_PlayerActorIndex]);
     g_FieldScriptVMStopFlag = 1;
     pActorData->scripts[pActorData->curScriptIndex].flags_0 = 0xFFFF;
     pActorData->scripts[pActorData->curScriptIndex].flags_0x17 = 0;
@@ -547,16 +488,6 @@ walk:
 }
 
 
-
-
-
-
-
-
-
-
-
-
 void FieldPlayerSetMapTransitionFlag(void);
 
 void FieldScriptVMHandlerMapTransitionWithArgs(void) {
@@ -571,17 +502,17 @@ void FieldScriptVMHandlerMapTransitionWithArgs(void) {
 
     arg1 = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5));
     arg3 = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5));
-    if (g_FieldSavedPlayerScriptFlags[0] == 0) {
-        g_FieldSavedPlayerScriptFlags[0] = g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags;
+    if (g_FieldSavedPlayerScriptFlags == 0) {
+        g_FieldSavedPlayerScriptFlags = g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags;
     }
     FieldPlayerSetMapTransitionFlag();
     if (func_80092894(0, 1, arg1, arg3)) {
         return;
     }
-    if (!(g_FieldSavedPlayerScriptFlags[0] & FIELD_SCRIPT_FLAG_MAP_TRANSITION)) {
+    if (!(g_FieldSavedPlayerScriptFlags & FIELD_SCRIPT_FLAG_MAP_TRANSITION)) {
         g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_MAP_TRANSITION;
     }
-    g_FieldSavedPlayerScriptFlags[0] = 0;
+    g_FieldSavedPlayerScriptFlags = 0;
 }
 
 void FieldScriptVMHandlerMapTransition(void) {
@@ -695,7 +626,6 @@ void FieldScriptVMHandlerRestoreMap(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-extern u8 g_FieldScriptSoundEffectBank;
 extern u8 g_SoundEffectBankIndex;
 extern u8 g_GameSelectedSkinIndex;
 extern u8 g_GameSelectedSkinLoadPending;
@@ -851,8 +781,6 @@ void FieldScriptVMHandlerRequestFieldState5(void) {
 // Random encounter stuff
 
 // These are likely part of a struct
-extern s8 g_FieldRandomEncounterFlag[];
-extern s8 g_FieldCompassDisabled[];
 
 extern s32 g_FieldMapChangeGate;
 extern s32 g_FieldEntryStateGate;
@@ -870,16 +798,16 @@ void FieldScriptVMSetSceneEncounterFlag(void) {
 
 void FieldScriptVMClearRandomEncounterFlags(void) {
     g_FieldControl.isRandomEncountersEnabled = 0;
-    g_FieldRandomEncounterFlag[0] = 0;
-    g_FieldCompassDisabled[0] = 0;
+    g_FieldRandomEncounterFlag = 0;
+    g_FieldCompassDisabled = 0;
     g_Scene.flags &= 0x3FFF;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMSetRandomEncounterFlags(void) {
     g_FieldControl.isRandomEncountersEnabled = -1;
-    g_FieldRandomEncounterFlag[0] = 1;
-    g_FieldCompassDisabled[0] = 1;
+    g_FieldRandomEncounterFlag = 1;
+    g_FieldCompassDisabled = 1;
     g_Scene.flags |= FIELD_SCENE_RANDOM_ENCOUNTER_FLAGS;
     if ((g_FieldMapChangeGate == 0) || (g_FieldEntryStateGate == 0)) {
         g_FieldScriptVMStopFlag = 1; // Stop script VM execution?
@@ -890,22 +818,22 @@ void FieldScriptVMSetRandomEncounterFlags(void) {
 }
 
 void FieldScriptVMClearFlag21D0(void) {
-    g_FieldRandomEncounterFlag[0] = 0x0;
+    g_FieldRandomEncounterFlag = 0x0;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMSetFlag21D0(void) {
-    g_FieldRandomEncounterFlag[0] = 0x1;
+    g_FieldRandomEncounterFlag = 0x1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptEnableCompass(void) {
-    g_FieldCompassDisabled[0] = 0x0;
+    g_FieldCompassDisabled = 0x0;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptDisableCompass(void) {
-    g_FieldCompassDisabled[0] = 0x1;
+    g_FieldCompassDisabled = 0x1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
@@ -1633,26 +1561,14 @@ void FieldScriptCheckTriggerZone(void) {
     g_FieldScriptMaxInstructionCount += 1;
 }
 
-// MATCH (192 bytes / 48 insns, retail's exact size; check_bin OK). objdiff reads 99.79 because
-// the one %hi/%lo pair is `g_Scene + 0x180` here and `g_FieldActors` in splat's expected asm:
-// both name 0x800AFB10, so the linked bytes are identical. The base has to survive copy
-// propagation for retail's shape (`la base` / `addiu a0,base,-0xAC` / `lw a1,0(base)`): a bare
-// symbol base (`&g_FieldActors`) always folds the -0xAC into one %lo, and a struct-typed
-// pointer variable folds into two independent pairs - only a struct-member address reached
-// through a (u8*) cast stays in a register. misc8's FieldActorWorldToScreenPosition (parked
-// 95.25) is the same function and should take this same spelling; untested there.
 void FieldProjectActorOriginToScreen(int* pScreenX, int* pScreenY) {
     SVECTOR origin;
     MATRIX transformMatrix;
     long sxy;
     long p;
     long flag;
-    FieldActor** pActorList;
 
-    // The actor list pointer sits 0xAC bytes after g_Scene.worldToScreenMatrix
-    // (0x800AFB10 = the g_FieldActors symbol); retail anchors both on that one base.
-    pActorList = (FieldActor**)((u8*)&g_Scene.worldToScreenMatrix + 0xAC);
-    CompMatrix((MATRIX*)((u8*)pActorList - 0xAC), &(*pActorList)[FieldScriptVMGetActorIndexOrDefault(1)].childMatrix, &transformMatrix);
+    CompMatrix(&g_Scene.worldToScreenMatrix, &g_FieldActors[FieldScriptVMGetActorIndexOrDefault(1)].childMatrix, &transformMatrix);
     origin.vx = 0;
     origin.vy = 0;
     origin.vz = 0;
@@ -1719,18 +1635,6 @@ void FieldScriptCheckActorWalkmeshId(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(4);
 }
 
-
-
-
-
-
-typedef struct {
-    /* 0x0 */ undefined8 unk0[0xC];
-    /* 0xC */ u8 material;
-    /* 0xD */ undefined8 padD;
-} FieldWalkmeshTriangle; // Size: 0xE
-
-extern FieldWalkmeshTriangle* g_FieldWalkmeshTriangles[];
 
 void FieldScriptCheckActorWalkmeshMaterial(void) {
     ActorData* pActor;

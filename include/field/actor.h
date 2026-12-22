@@ -300,7 +300,36 @@ typedef union {
         u_int scriptFlags_0x18: 1;
         u_int scriptFlags_0x19: 6;
     } fields;
+    // Overlapping views of bits 8-10
+    struct {
+        u_int : 8;
+        u_int move: 3; // Compared with bits 5-7 of the walkmesh triangle material (P, G, C)
+        u_int : 21;
+    } walkmesh;
+    struct {
+        u_int : 9;
+        u_int layer: 2;
+        u_int : 21;
+    } layers;
 } ActorScriptFlags;
+
+// Layouts of ActorData::flags130 and ActorData::flags134. The members themselves are plain words
+// because most of the overlay masks and shifts them whole.
+typedef struct {
+    u_int unk0: 9;
+    u_int unk9: 10;
+    u_int unk13: 9;
+    u_int modelKind: 2;
+    u_int unk1E: 2;
+} ActorFlags130;
+
+typedef struct {
+    u_int clutIndex: 4;
+    u_int skipAnimTick: 1;
+    u_int unk5: 2; // Set by FieldScriptVMHandlerSetActorFlags134
+    u_int hasTargetTrack: 1; // pTargetTrack is allocated
+    u_int unk8: 24;
+} ActorFlags134;
 
 // Snapshot of the script arguments, allocated on the heap behind
 // ActorData::pScriptArgs by the indirect-argument handlers.
@@ -391,7 +420,7 @@ typedef struct {
     /* 0x124 */ short specialAnimArchiveIndex; // -1 when no special anim file is loaded
     /* 0x126 */ u_char spriteSource; // Bit 0x80: index into g_FieldSpriteData, else a party index into g_PartyDataBuffers
     /* 0x127 */ u_char spriteId;
-    /* 0x128 */ short modelAnimation;
+    /* 0x128 */ u_short modelAnimation; // Model slot << 12 | animation id, 0xFFFF = none
     /* 0x12A */ u_short unk12A;
 
 
@@ -408,8 +437,8 @@ typedef struct {
     u_int flags12C_0x1C: 4;
 
 
-    int flags130;
-    int flags134;
+    /* 0x130 */ int flags130; // ActorFlags130
+    /* 0x134 */ int flags134; // ActorFlags134
 } ActorData;
 
 typedef struct {
