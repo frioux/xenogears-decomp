@@ -1470,42 +1470,21 @@ void FieldPlayerSetMapTransitionFlag(void) {
     g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_MAP_TRANSITION;
 }
 
-// g_FieldActors is volatile, so retail re-reads the base once per component pair:
-// the three pointer locals keep those reloads where the original has them.
 // pPosition views the 16.16 fixed-point position as its halves: 1, 3 and 5 are
 // the integer vx, vy and vz.
 void FieldActorApplyPositionTransform(void) {
-    FieldActor* pFieldActor;
-    FieldActor* pFieldActor1;
-    FieldActor* pFieldActor2;
     SpriteData* pSpriteData;
     ActorData* pActor;
     s16* pPosition;
-    s32 x;
-    s32 y;
-    s32 z;
-    s32 offset;
     u16 curY;
 
     pActor = g_FieldScriptVMCurActor;
-    offset = g_FieldCurActorIndex * sizeof(FieldActor);
-    pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
     pPosition = (s16*)&pActor->position;
+    pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
 
-    x = pPosition[1];
-    pSpriteData = pFieldActor->pSpriteData;
-    pFieldActor->transformMatrix.t[0] = x;
-    pFieldActor1 = (FieldActor*)(offset + (s32)g_FieldActors);
-    pFieldActor->childMatrix.t[0] = x;
-
-    y = pPosition[3];
-    pFieldActor2 = (FieldActor*)(offset + (s32)g_FieldActors);
-    pFieldActor1->transformMatrix.t[1] = y;
-    pFieldActor1->childMatrix.t[1] = y;
-
-    z = pPosition[5];
-    pFieldActor2->transformMatrix.t[2] = z;
-    pFieldActor2->childMatrix.t[2] = z;
+    g_FieldActors[g_FieldCurActorIndex].childMatrix.t[0] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[0] = pPosition[1];
+    g_FieldActors[g_FieldCurActorIndex].childMatrix.t[1] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[1] = pPosition[3];
+    g_FieldActors[g_FieldCurActorIndex].childMatrix.t[2] = g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[2] = pPosition[5];
 
     pSpriteData->position.x = pActor->position.vx;
     pSpriteData->position.y = pActor->position.vy;

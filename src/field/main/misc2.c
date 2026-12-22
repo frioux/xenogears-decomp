@@ -60,49 +60,14 @@ void FieldComputeSceneMatrices(void) {
     SetTransMatrix(&g_Scene.worldToScreenMatrix);
 }
 
-// 85.50%: everything matches but one register. The original keeps the *address*
-// &g_FieldActors in $s1 across the RotMatrix call and loads the pointer through it
-// for the 2nd and 3rd actor base (`lw a1,0($s1)`, `lw a0,0($s1)`), which costs one
-// callee-saved slot (frame 0x30; ours 0x28 and 156 bytes vs 164). gcc 2.7.2
-// rematerialises the symbol address instead in every form tried: three block-scoped
-// pointer locals off `&g_FieldActors[i]` (84.62%), the same with the first block
-// written offset-first `(FieldActor*)(i * 0x5C + (int)g_FieldActors)` to get the
-// original's `addu v1,s0,v1` operand order (84.38%), and a function-scope
-// `FieldActor** ppActors = &g_FieldActors` read as `(*ppActors)[i]` (85.50%, the
-// best, below): the pseudo is a constant symbol address, so it is rematerialised
-// rather than saved. `long scale[3]` (not VECTOR) is required - the original
-// stores the three scales with 32-bit `sw` at sp+0x10/0x14/0x18. The scale reads
-// are signed (`lh`), so the u_short ActorData::scaleX/Y/Z are read through (s16).
-// Also tried, all 85.50%: `FieldActor* volatile* ppActors`, offset-first
-// `(FieldActor*)(actorIndex * 0x5C + (int)*ppActors)` in all three blocks, and
-// `ppActors` assigned before the scale block. gcc folds the symbol address into a
-// fresh %hi/%lo pair at each dereference in every form; retail's own `lui/addiu
-// s1` says the base is a constant there, so this is not the runtime-base case.
-// Not a preset question either (try_flags on the 85.50% form): -O3 85.25, -G4
-// 85.25, gcc-2.6.0 84.62, gcc-2.7.2-cdk 85.25 - so the unit cannot be switched to
-// cdk on this function's account. Same wall as func_8007254C and FieldRenderGearFrame
-// below: every one of this unit's convertible stubs is parked on it.
-// screened: Default 85.50 (best), cdk 85.50, 2.6.0 84.62 - not the preset; still the $s1 rematerialisation wall.
-
 void FieldActorApplyRotationAndScale(int actorIndex) {
     long scale[3];
-    FieldActor** ppActors;
 
-    {
-        FieldActor* pActor = (FieldActor*)(actorIndex * 0x5C + (int)g_FieldActors);
-        scale[0] = (s16)pActor->pActorData->scaleX;
-        scale[1] = (s16)pActor->pActorData->scaleY;
-        scale[2] = (s16)pActor->pActorData->scaleZ;
-    }
-    ppActors = &g_FieldActors;
-    {
-        FieldActor* pActor = &(*ppActors)[actorIndex];
-        RotMatrix(&pActor->rotation, &pActor->transformMatrix);
-    }
-    {
-        FieldActor* pActor = &(*ppActors)[actorIndex];
-        ScaleMatrix(&pActor->transformMatrix, (VECTOR*)scale);
-    }
+    scale[0] = (s16)g_FieldActors[actorIndex].pActorData->scaleX;
+    scale[1] = (s16)g_FieldActors[actorIndex].pActorData->scaleY;
+    scale[2] = (s16)g_FieldActors[actorIndex].pActorData->scaleZ;
+    RotMatrix(&g_FieldActors[actorIndex].rotation, &g_FieldActors[actorIndex].transformMatrix);
+    ScaleMatrix(&g_FieldActors[actorIndex].transformMatrix, (VECTOR*)scale);
 }
 // 85.25%: two findings. (1) The three pointer loads the original does into
 // $v1/$a1/$a0 come out of *block-scoped* pointer locals - one declaration
@@ -2305,6 +2270,11 @@ extern s32 g_FieldSceneReloadFlags;
 extern s32 g_FieldP2RenderToggle;
 extern s32 g_GfxOTDepthShift;
 
+// This function alone still needs the actor array pointer volatile: the unit is built -G0, and
+// there cc1 keeps the plain member's address in a register across the loop, which retail does
+// not. Under -G8 (the other field units' setting) the plain g_FieldActors gives retail's code.
+extern FieldActor* volatile g_FieldActorsVolatile __asm__("g_FieldActors");
+
 // Draws every field actor's sprite, or places its gear model.
 void func_80075B44(u_long* pOt, s32 renderContextIndex) {
     SVECTOR offset;
@@ -2346,7 +2316,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
 
     gearIndex = 0;
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActors);
+        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActorsVolatile);
         status = pActor->status;
         if (!(status & 0x40)) {
             continue;
@@ -2357,17 +2327,17 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
         pActor->childMatrix = pActor->transformMatrix;
         if (!(flags & 0x2000)) {
             gte_SetRotMatrixRows_gpr(&g_Scene.worldToScreenMatrix);
-            gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][0]);
+            gte_ldclmv(&g_FieldActorsVolatile[i].transformMatrix.m[0][0]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][0]);
-            gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][1]);
+            gte_ldclmv(&g_FieldActorsVolatile[i].transformMatrix.m[0][1]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][1]);
-            gte_ldclmv(&g_FieldActors[i].transformMatrix.m[0][2]);
+            gte_ldclmv(&g_FieldActorsVolatile[i].transformMatrix.m[0][2]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][2]);
             gte_SetTransMatrix_gpr(&g_Scene.worldToScreenMatrix);
-            gte_ldlv0(&g_FieldActors[i].transformMatrix.t[0]);
+            gte_ldlv0(&g_FieldActorsVolatile[i].transformMatrix.t[0]);
             gte_mvmva(1, 0, 0, 0, 0);
             gte_stlvnl(&screenMatrix.t[0]);
             gte_SetRotMatrixRows_gpr(&screenMatrix);
@@ -2407,7 +2377,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
             }
             pSprite->pBase->transformMatrix = cameraMatrix;
             ScaleMatrix(&pSprite->pBase->transformMatrix, &scale);
-            material = g_FieldActors[i].pActorData->curWalkmeshTriMaterial;
+            material = g_FieldActorsVolatile[i].pActorData->curWalkmeshTriMaterial;
             if (material & 0x200000) {
                 dir = (cameraDirection - (((material >> 11) - 2) & 7)) & 7;
                 if (dir != 0) {
@@ -2430,7 +2400,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
                 gte_ldrgb(&g_NearColor);
                 gte_dpcs();
                 gte_strgb(&color);
-                SpriteSetColor(g_FieldActors[i].pSpriteData, color.r, color.g, color.b);
+                SpriteSetColor(g_FieldActorsVolatile[i].pSpriteData, color.r, color.g, color.b);
             }
             otz >>= g_GfxOTDepthShift;
             if (otz >= 2) {
@@ -2965,7 +2935,15 @@ void FieldLoadTIM(u_long* pTimData) {
 }
 
 
+// volatile: retail reads it twice back to back for the first call
 extern volatile s32 g_PlayerActorIndex;
+
+// The player index as a struct member: a sprite or actor store may then change it, so it is
+// read again after each one
+typedef struct {
+    s32 index;
+} PlayerActorIndex;
+extern PlayerActorIndex g_PlayerActorIndexView __asm__("g_PlayerActorIndex");
 extern s32 g_FieldSpriteUpdateIndex;
 extern s32 D_800B2364;
 extern s32 D_800B2368;
@@ -2978,19 +2956,17 @@ void FieldSnapPartyToPlayer(void) {
     int i;
     SpriteData* pSpriteData;
     FieldActor* pActor;
-    FieldActor* pCurActor;
     int partyId;
-    ActorData* pPlayerData;
-    FieldActor* pFieldActors;
     int actorIndex;
     int playerIndex;
+    FieldActor* pFieldActors;
+    ActorData* pPlayerData;
 
     actorIndex = g_PlayerActorIndex;
     playerIndex = g_PlayerActorIndex;
     pFieldActors = g_FieldActors;
     pPlayerData = g_FieldActors[playerIndex].pActorData;
-    func_80084A40(actorIndex, ((s16*)&pPlayerData->position.vy)[1], &pFieldActors[actorIndex],
-        pPlayerData);
+    func_80084A40(actorIndex, ((s16*)&pPlayerData->position.vy)[1], &pFieldActors[actorIndex], pPlayerData);
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         pActor = &g_FieldActors[i];
@@ -3002,18 +2978,17 @@ void FieldSnapPartyToPlayer(void) {
         if (partyId == -1) {
             continue;
         }
-        pCurActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
-        pSpriteData = pCurActor->pSpriteData;
+        pSpriteData = g_FieldActors[i].pSpriteData;
         if (partyId == 0) {
             continue;
         }
-        func_80084A40(i, ((s16*)&pCurActor->pActorData->position.vy)[1], pActor, pData);
-        *(volatile int*)&pSpriteData->position.x = ((SpriteData*)g_FieldActors[g_PlayerActorIndex].pSpriteData)->position.x;
-        *(volatile int*)&pSpriteData->position.y = ((SpriteData*)g_FieldActors[g_PlayerActorIndex].pSpriteData)->position.y;
-        *(volatile int*)&pSpriteData->position.z = ((SpriteData*)g_FieldActors[g_PlayerActorIndex].pSpriteData)->position.z;
-        *(volatile int*)&pActor->transformMatrix.t[0] = g_FieldActors[g_PlayerActorIndex].transformMatrix.t[0];
-        *(volatile int*)&pActor->transformMatrix.t[1] = g_FieldActors[g_PlayerActorIndex].transformMatrix.t[1];
-        *(volatile int*)&pActor->transformMatrix.t[2] = g_FieldActors[g_PlayerActorIndex].transformMatrix.t[2];
+        func_80084A40(i, ((s16*)&g_FieldActors[i].pActorData->position.vy)[1], pActor, pData);
+        pSpriteData->position.x = ((SpriteData*)g_FieldActors[g_PlayerActorIndexView.index].pSpriteData)->position.x;
+        pSpriteData->position.y = ((SpriteData*)g_FieldActors[g_PlayerActorIndexView.index].pSpriteData)->position.y;
+        pSpriteData->position.z = ((SpriteData*)g_FieldActors[g_PlayerActorIndexView.index].pSpriteData)->position.z;
+        pActor->transformMatrix.t[0] = g_FieldActors[g_PlayerActorIndexView.index].transformMatrix.t[0];
+        pActor->transformMatrix.t[1] = g_FieldActors[g_PlayerActorIndexView.index].transformMatrix.t[1];
+        pActor->transformMatrix.t[2] = g_FieldActors[g_PlayerActorIndexView.index].transformMatrix.t[2];
     }
 
     D_800B2368 = 0;

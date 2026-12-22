@@ -40,9 +40,6 @@ extern s32 g_FieldPartyActorSlots[];
 // FieldWalkPartyActorToPoint's direction argument that keeps the actor's current facing
 #define FIELD_WALK_DIRECTION_NONE 0xFF
 
-// g_FieldActors is volatile, which stops gcc from filling the delay slot of a call
-// that follows an index through it; read the pointer through a plain lvalue instead.
-#define FIELD_ACTORS (*((FieldActor**)(void*)&g_FieldActors))
 
 /* 98.11% / 1080 bytes (retail 1080 EXACT) / 270 insns. Parked attempt.
    FIELD ROUND 601 - the 97.96% / 1076-byte wall of rounds 408-552 was ONE missing
@@ -61,7 +58,7 @@ extern s32 g_FieldPartyActorSlots[];
    after the CUR load) and reads the lhu pair cur-then-target. Same instruction
    multiset, same 1080 bytes, same callee-saved map.
    MEASURED THIS ROUND, none better: target-first operand order + barrier
-   97.20% / 1084 (adds a second nop); FIELD_ACTORS() lvalue instead of the plain
+   97.20% / 1084 (adds a second nop); g_FieldActors() lvalue instead of the plain
    volatile global - byte-identical 98.11; `s16 targetRange = pTargetActor->solidRange;`
    before the barrier with the sum over the local 97.37% / 1080; decomp-permuter
    4 min / -j2 PERMUTER_BETTER base=505 best=407 whose only change is DELETING the
@@ -102,7 +99,7 @@ extern s32 g_FieldPartyActorSlots[];
 // g_FieldScriptVMCurActor lui, so target-first is 1076, or 1084 with the barrier (97.20). The
 // 1080th byte therefore exists ONLY in the cur-first order, and the placement of the two symbol
 // loads inside that block is sched2's, not the source's: leave this parked.
-// ROUND 659 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Three more spellings byte-identical or worse: target-first operand order re-confirmed 97.20 / 1084 (a second nop after the sunk cur load), the FIELD_ACTORS() non-volatile lvalue at the case-2 table access byte-identical 98.11, and an incomplete-array asm-label alias for the cur global (extern ActorData* g_FieldScriptVMCurActorSlot[] __asm__("g_FieldScriptVMCurActor"); read as [0]->solidRange) byte-identical 98.11 - the cur pointer's pseudo still lands after lw s0, so the buy is cc1's expand order, not the declaration.
+// ROUND 659 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Three more spellings byte-identical or worse: target-first operand order re-confirmed 97.20 / 1084 (a second nop after the sunk cur load), the g_FieldActors() non-volatile lvalue at the case-2 table access byte-identical 98.11, and an incomplete-array asm-label alias for the cur global (extern ActorData* g_FieldScriptVMCurActorSlot[] __asm__("g_FieldScriptVMCurActor"); read as [0]->solidRange) byte-identical 98.11 - the cur pointer's pseudo still lands after lw s0, so the buy is cc1's expand order, not the declaration.
 // ROUND 742 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Two more spellings measured: target-first operand order with a barrier on BOTH sides of the pTargetActor statement is 97.20 / 1084 (identical to the single barrier - the second barrier is free), and in that target-first shape cc1 puts the target lhu in v1 (retail v0) and needs a nop after the sunk cur load, so retail's 1080 bytes exist only in the cur-first order. Nothing left; parked again.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
@@ -219,7 +216,7 @@ void FieldScriptVMWriteCurCharacterID(void) {
 }
 
 void FieldScriptVMWritePartyLeaderCharacterID(void) {
-    ActorData* pActor = FIELD_ACTORS[g_PlayerActorIndex].pActorData;
+    ActorData* pActor = g_FieldActors[g_PlayerActorIndex].pActorData;
 
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), pActor->characterId);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -471,8 +468,8 @@ void FieldScriptSetActorRotationTowardActor(void) {
 
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         if (FieldScriptVMGetActorIndex(2) != ACTOR_ID_INVALID) {
-            pTargetActor = FIELD_ACTORS[FieldScriptVMGetActorIndex(2)].pActorData;
-            pActor = FIELD_ACTORS[FieldScriptVMGetActorIndex(1)].pActorData;
+            pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(2)].pActorData;
+            pActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
             rotation = -ratan2(
                 pTargetActor->position.vz - pActor->position.vz,
                 pTargetActor->position.vx - pActor->position.vx

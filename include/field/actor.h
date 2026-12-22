@@ -550,7 +550,16 @@ typedef struct {
 } ScriptsFile;
 
 extern int g_FieldNumActors;
-extern FieldActor* volatile g_FieldActors;
+// The actor array pointer is a struct member, not volatile: retail reloads it after a store
+// through an actor, which is what gcc does when the store may alias a member, and caches it
+// otherwise. cc1 also derives its address from g_Scene's (FieldProjectActorOriginToScreen),
+// so the original struct was probably a larger field state block; only this member is known.
+typedef struct {
+    FieldActor* actors;
+} FieldActorList;
+
+extern FieldActorList g_FieldActorList __asm__("g_FieldActors");
+#define g_FieldActors (g_FieldActorList.actors)
 
 extern ActorData* g_FieldScriptVMCurActor;
 extern void* g_FieldScriptVMCurScriptData;

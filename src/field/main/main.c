@@ -18,9 +18,6 @@ extern s32 g_FieldWdsBankReloadPending;
 extern s32 g_PlayerActorIndex;
 extern s16 g_Unknown_800B2344;
 
-// g_FieldActors is volatile; reading it through a non-volatile lvalue reproduces
-// the original's delay-slot filling.
-#define FIELD_ACTORS (*((FieldActor**)(void*)&g_FieldActors))
 
 extern s32 g_GameSceneMapNum;
 extern int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1);
@@ -834,7 +831,7 @@ s32 func_80077E10(void) {
     if (g_FieldWdsBankReloadPending != 1 || g_Unknown_800B2344 != 0) {
         return 0;
     }
-    return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
+    return -((g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }
 #endif
 
@@ -1186,7 +1183,7 @@ void FieldMain(void) {
                 walkmeshUpdateStarted = 1;
                 FieldUpdatePlayerWalkmeshMaterial();
                 if (g_FieldRequestCode == 0xFF &&
-                    !(FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800) &&
+                    !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800) &&
                     g_FieldPlayerWalkmeshMaterial == 0) {
                     func_800ACE90();
                 }
@@ -1199,7 +1196,7 @@ void FieldMain(void) {
                 g_FieldStreamSceneActive = 0;
             }
             if (g_FieldRequestCode != 0xFF && g_FieldCurRenderContextIndex == 0 &&
-                !(FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800)) {
+                !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800)) {
                 FieldTextBoxFreeAll();
                 func_800799D4();
                 g_FieldRequestCode = 0xFF;

@@ -2235,10 +2235,10 @@ void FieldScriptRemovePartyMemberSlot(void) {
                 break;
             }
             if (g_PartySlots->slot0 != FIELD_PARTY_SLOT_NONE && g_FieldPartyActorSlots[0] != FIELD_PARTY_SLOT_NONE) {
-                // Volatile so sched1 keeps the store here, in retail's load delay slot; that
-                // keeps the copied slot value short-lived, so local_alloc gives it $v0.
+                // Both accesses volatile so sched1 keeps the store ahead of the reload of the
+                // actor array, in retail's load delay slot.
                 *(volatile s32*)&g_PlayerActorIndex = g_FieldPartyActorSlots[0];
-                pActor = g_FieldActors[g_FieldPartyActorSlots[0]].pActorData;
+                pActor = (*(FieldActor* volatile*)&g_FieldActors)[g_FieldPartyActorSlots[0]].pActorData;
                 pActor->scriptFlags.flags = (pActor->scriptFlags.flags | 0x4400) & ~0x80;
             } else {
                 g_PlayerActorIndex = 0;
@@ -2762,9 +2762,6 @@ void FieldScriptSetParentActor(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-// g_FieldActors is volatile, which stops gcc from filling the delay slot of the
-// call below; read the pointer through a non-volatile lvalue to get it back.
-#define FIELD_ACTORS (*((FieldActor**)(void*)&g_FieldActors))
 
 void FieldScriptWriteActorFlags1(void) {
     ActorData* pActorData;
@@ -2772,7 +2769,7 @@ void FieldScriptWriteActorFlags1(void) {
 
     actorIndex = FieldScriptVMGetActorIndex(1);
     if (actorIndex != ACTOR_ID_INVALID) {
-        pActorData = FIELD_ACTORS[actorIndex].pActorData;
+        pActorData = g_FieldActors[actorIndex].pActorData;
         FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), pActorData->scriptFlags.flags);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -2784,7 +2781,7 @@ void FieldScriptWriteActorFlags2(void) {
 
     actorIndex = FieldScriptVMGetActorIndex(1);
     if (actorIndex != ACTOR_ID_INVALID) {
-        pActorData = FIELD_ACTORS[actorIndex].pActorData;
+        pActorData = g_FieldActors[actorIndex].pActorData;
         FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), ((u_short*)&pActorData->scriptFlags)[1]);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -2796,7 +2793,7 @@ void FieldScriptWriteActorFlags3(void) {
 
     actorIndex = FieldScriptVMGetActorIndex(1);
     if (actorIndex != ACTOR_ID_INVALID) {
-        pActorData = FIELD_ACTORS[actorIndex].pActorData;
+        pActorData = g_FieldActors[actorIndex].pActorData;
         FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), pActorData->flags);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -2808,7 +2805,7 @@ void FieldScriptWriteActorFlags4(void) {
 
     actorIndex = FieldScriptVMGetActorIndex(1);
     if (actorIndex != ACTOR_ID_INVALID) {
-        pActorData = FIELD_ACTORS[actorIndex].pActorData;
+        pActorData = g_FieldActors[actorIndex].pActorData;
         FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), ((u_short*)&pActorData->flags)[1]);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
