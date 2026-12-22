@@ -1428,18 +1428,17 @@ extern u16 g_WorldMapCloudUvs[];
         s->otz = s->sz[3];                                                                     \
     }
 
-// PARKED 98.54%, 3960 bytes = retail; register allocation only. Retail keeps xy0-xy3 in t6-t9 in all
-// three draw loops, j in t1, pPrim in t3 and &s->flag in s0; here each loop's xy set takes the lowest
-// free temporaries and pushes j, pPrim and &s->flag up.
-// What the bytes say: xy0-xy3 are one set of variables shared by the loops (the first loop has a3, t0
-// and t2 free and still uses t6-t9), given registers after j, pPrim and the near loop's reduced
-// pointers. By reference counts that needs them live over some 514-658 insns; declared at function
-// level they are live over about 187. They are not live around the whole tile loop, as an earlier note
-// had it: the matrix macros at the top of that loop clobber t6. Pinning xy to t6-t9 (diagnostic only)
-// leaves just k and the near quad's y0 shift.
-// Ruled out: the configuration (-G0/-G8, 2.6.3), the scope of xy, separate variables for the tile
-// offset, the packed edge corner or the near quad's far corner, pairs, arrays and unions for xy, and a
-// single do-while(0) macro around the depth, link, xy, uv or counter statements in any combination.
+// PARKED 99.36%, 3960 bytes = retail. The only residual is which registers hold xy0-xy3: with those four
+// pinned to t6-t9 (diagnostic; pins are not allowed) this body matches every instruction.
+// Retail keeps them in t6-t9 in all three draw loops; here each loop's set takes the lowest free
+// temporaries, which pushes j, pPrim and &s->flag up.
+// Ordinary variables cannot get retail's assignment: gcc would have to allocate them after j, pPrim and
+// the reduced pointers, and in the order xy0, xy1, xy2, xy3. xy3 is set last and stored with the others,
+// so its shorter life ranks it first at equal reference counts (it takes the lowest register here).
+// Best lead: the original declared them as fixed registers, as its asm macros name t4-t6.
+// Ruled out: the configuration (-G0/-G8, 2.6.3), the scope of xy, pairs, arrays and unions for xy, a
+// single do-while(0) macro around any statement group, and separate variables for the tile offset or
+// the packed edge corner (both also break the pinned match).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", WorldMapDrawClouds);
 #else
@@ -1640,17 +1639,13 @@ void WorldMapDrawClouds(void) {
             }
         } else {
             for (j = 0; j < 3; j++) {
-                s16 x0 = s->coarseQuads[0].vx;
-                s16 z0 = s->coarseQuads[0].vz;
-                s16 y0 = s->coarseQuads[0].vy;
-
-                s->quad[0].vx = s->quad[2].vx = x0;
-                s->quad[0].vz = s->quad[1].vz = z0;
-                k = x0 + 0x180;
-                l = z0 - 0x180;
+                k = s->quad[0].vx = s->quad[2].vx = s->coarseQuads[0].vx;
+                l = s->quad[0].vz = s->quad[1].vz = s->coarseQuads[0].vz;
+                k += 0x180;
+                l -= 0x180;
                 s->quad[1].vx = s->quad[3].vx = k;
                 s->quad[2].vz = s->quad[3].vz = l;
-                s->quad[0].vy = s->quad[1].vy = s->quad[2].vy = s->quad[3].vy = y0 - j * 8;
+                s->quad[0].vy = s->quad[1].vy = s->quad[2].vy = s->quad[3].vy = s->coarseQuads[0].vy - j * 8;
                 gte_ldv0(&s->quad[0]);
                 gte_rtps();
                 gte_stflg(&s->flag);
