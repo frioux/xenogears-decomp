@@ -714,9 +714,9 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     }
 }
 
-u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
-    s32 ok = 1;
-    s32 idx;
+u8 BattleCheckActorCommandAvailable(u8 arg0, u8 arg1) {
+    u8 ok = 1;
+    u8 idx;
 
     idx = arg0 + (g_BattleCommandQueue[0x2CC] + 1) * 3;
     if (g_BattleCommandQueue[0x2D6] != 0) {
@@ -724,7 +724,7 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
             idx = arg0 + 0xC;
         }
         if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
-                               g_BattleCommandStatusMasks[idx & 0xFF]) != 0) {
+                               g_BattleCommandStatusMasks[idx]) != 0) {
             if (g_BattleCommandQueue[0x2CC] != BATTLE_COMMAND_NONE && g_BattleCommandCharIndex[0] != 4 && g_BattleCommandCharIndex[0] < g_BattleCommandQueue[0x2CC] + 1) {
                 ok = 0;
             }
@@ -799,7 +799,7 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     return arg1;
 }
 
-s32 func_80086F98(u8 arg0, u8 arg1) {
+u8 func_80086F98(u8 arg0, u8 arg1) {
     s32 i;
     u8 maskIdx;
     u8 spriteId;
