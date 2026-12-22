@@ -1872,75 +1872,18 @@ storeback:
 extern u_int* g_FieldWalkmeshMaterialFlags;
 extern u_char g_FieldPartyMoveInProgress;
 
-// Best attempt: 94.08% (1916 bytes = retail's exact size, 211 differing lines). Round 586
-// found the two instructions the old 92.80 body was short of and closed the frame:
-// 1. EARLY EXIT: retail branches FORWARD from its `beq s0,-1` to the ONE `li v0,-1` that
-//    sits just before the epilogue and that the nClip tail also falls into. Written as
-//    `if (nTri == -1) return -1;` cc1 emits an out-of-line `j epilogue / li v0,-1`
-//    instead. `if (nTri == -1) goto returnMinusOne;` with the label on the final
-//    `return -1;` reproduces retail's shared block: 1908 bytes, 93.54.
-// 2. nMode TAIL: retail has TWO copies of `j epilogue / move v0,zero`; `if (nMode != -1)
-//    { call } return 0;` emits one. `if (nMode == -1) return 0; call; return 0;` emits
-//    both and is exactly the 8 bytes (1) was missing: retail's 1916 and 94.08. The two
-//    edits belong together - either alone is 8 bytes off in opposite directions.
-// 3. FRAME: `u_long unusedFrame[2]` declared after the one address-taken VECTOR takes the
-//    lowest free var slot and moves the frame 0x88 -> 0x90, all ten saves to 0x68..0x8C
-//    and the three incoming stack-arg reads to 0xA0/0xA4/0xA8, all retail's exact
-//    offsets (92.81 against 92.80 on the old shape; 211 differing lines against 219 now).
-//    Its cost is below and it is worth the run only because of the saves/args.
-// WHAT IS LEFT, and it is one thing: retail's phantom 8 bytes of var area are the SLOT
-// ABOVE its last spill (0x60..0x67, never read or written anywhere in its .s), while an
-// expand-era slot always takes the LOWEST free offset - so the pad lands at 0x28 and
-// pushes pPos/pActor/nSavedTri/nFlagMask/nPos/i/nStop one slot up (0x30..0x60 against
-// retail's 0x28..0x58). Every remaining difference in the loop, the material-flag re-read
-// and the loop tail is that shift; a reload-era pad cannot be requested from source (see
-// tools/rounds/levers.md j-a-dead-aggregate-never-pads-the-top-of-the-frame).
-// Secondary residuals: (a) prologue - retail keeps pPos->vz's full word for nPos's low
-// half and re-loads both vz halves for the pOut->vz store, cc1 narrows to `lh 10(pPos)`;
-// (b) retail's nStop block stores 1 once per path where cc1 stores 0 and then 1;
-// (c) retail places the `j .L8007C364 / addiu s0,-1` fail block before the loop head,
-// cc1 emits it after the nClip tail.
-// Measured this round on the 1916-byte shape: posX/posZ locals for nPos (92.82, 1900),
-// the same on the old tail (92.77, 1900), no pad at all (94.07, 219 lines). Older notes
-// measured nPos last (93.14, 1924) and the pre-round-498 tail. Not run: the permuter -
-// the lane rule gates it at 99% and no random edit can add a stack slot.
-// Round 614 un-parked this body and re-measured it: 94.08% / 1916 bytes / 211 differing
-// lines, i.e. the park's own number, so it is still the best shape known. Preset screened
-// on it as well: gcc 2.6.0 94.04, gcc 2.7.2-cdk 85.42 - the missing eighth spill slot at
-// 0x60 is not a compiler-version residual either, and an expand-era pad can only be tried
-// with every matched function of the unit staying at 100.0 (not measured: the unit is Default).
-// ROUGH: the `goto` and the dead `unusedFrame` array are match-only spellings.
-// Round 673 re-measured the park as-is: 94.08% / 1916 bytes (retail's size) / 211 differing
-// lines. NEW evidence: cc1's own .frame line for this body reads
-// `vars= 80, regs= 10/0, args= 24, extra= 0` and `normal`'s address is formed with
-// `addu $2,$sp,32`, so the object's layout is args 0x00..0x17, vars 0x18..0x67 (10 slots),
-// regs 0x68..0x8C - i.e. the dead slot order, not the size, is the residual: ours is
-// normal@0x20, pad@0x28, the seven spills@0x30..0x60; retail's are normal@0x20, spills@0x28..0x58,
-// hole@0x60. Tried this round and measured the same 94.08: the pad declared first among the
-// locals (215 differing lines, so slot order did move, the score did not).
-// Round 673 also read retail's own address-formation: it passes &normal as `addiu $v0,$sp,0x18`
-// (this body uses `addu $2,$sp,32`), so retail's slots low-to-high are normal@0x18, DEAD@0x20,
-// the seven spills@0x28..0x58, DEAD@0x60, while this body's are DEAD@0x18, normal@0x20,
-// pad@0x28, seven spills@0x30..0x60. Both frames are 0x90 with two dead slots; the residual is
-// that in retail `normal` is the FIRST-allocated slot and its two dead slots straddle the run
-// (0x20 and the top 0x60), in this body one dead slot is allocated before `normal` and the pad
-// right after it. So the source needs `normal` allocated first and one dead 8-byte slot
-// allocated right after it; declaring the pad first (measured above) does not do that.
-// Round 653 redo re-measured: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines; the park's number is current. NEW this round: the full sp-operand histogram of both objects - retail 0x28:4 0x30:3 0x38:4 0x40:4 0x48:4 0x50:5 0x58:3, then the ten saves at 0x68..0x8C and an unread hole at 0x60..0x67; this body carries the SAME seven values with the SAME access counts shifted +8 (0x30..0x60) plus the dead pad at 0x28. So the eighth slot is the entire residual and it is a reload-era slot, not an expand object. Retail's callee set here is NormalClip x6 plus FieldGetTrianglePlaneHeight x1, all scalar returns, so the hole cannot be a -fpcc-struct-return temp for a discarded aggregate (the only late-RTL way to get an unreferenced slot). Presets already screened on this body: gcc 2.6.0 94.04, gcc 2.7.2-cdk 85.42, both worse. Not a permuter job - no random edit adds a stack slot.
-// Round 693 (park lane) re-measured the park as-is: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines, so the note above is current. Two NEW measurements this round, both read off the sp map in build/src/field/main/misc4.c.s:
-// (1) `u_long unusedFrame[2]` declared LAST (it was 4th, right after `normal`) moves `normal` from sp+0x20 onto retail's sp+0x18 (`addu $2,$sp,24`) at the same 94.08% and the same 0x90 frame, so the parked body below carries that declaration order. On THIS preset (gcc-2.7.2-psx -O2 -G8, NOT cdk) the dead array lands at 0x28 - BELOW the reload spills, not above them - so the cdk find in levers.md k-an-unused-aggregate-local-fills-retail-s-unreferenced-frame-hole does not transfer here.
-// (2) With NO pad at all the frame is 0x88 and the slot map is retail's for EVERY slot retail references: normal@0x18, one dead slot@0x20, and the seven spills at 0x28..0x58 on retail's exact offsets, with retail's access counts (5/3/4/4/4/5/3) except 0x28 reading 5 times against retail's 4 - one extra pPos reload. That body measures 94.07% / 219 lines. Consequence: the entire frame residual is retail's ONE unreferenced 8-byte var slot at 0x60..0x67 and the 0x90 frame it makes, i.e. a slot allocated AFTER the reload spills, while every decl-order position for a dead array allocates before them.
-// Still open, unchanged from the notes above: the prologue's narrow `lh 10(pPos)` where retail keeps the full word (`lw 8(pPos)` + `sra 16`), retail storing nStop as one `sw 1` per path where cc1 stores 0 then 1, and retail's fail block sitting before the loop head.
-// Round 746 park lane re-measured the parked body as-is: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines, so the note above is current and nothing moved. NEW this round: the score is NOT the frame. The no-pad 0x88 body (round 693) keeps retail's slot map for every slot retail references and still reads 94.07% / 219 differing lines, and this round's full diff shows the residual spread over the whole 479 instruction body, not a shifted loop: the PROLOGUE keeps pVec in a call-clobbered t0 in retail (move t0,a0) while our body reads pVec->vx and pVec->vz straight off the parameter register and reloads pPos/pActor from their home slots in a different order; nPos's low half comes back as lh 10(pPos) against retail's lw 8(pPos) plus sra 16, because retail loads the vz word twice instead of narrowing it; and the nStop block stores zero and then one where retail stores one once per path. Those three plus the +8 spill shift are the 211 lines. Nothing new tried this round - the park's own measured-dead list already covers decl order, pad position, gcc 2.6.0 (94.04) and gcc 2.7.2-cdk (85.42), and a fifth spelling of a frame slot no source construct allocates is not worth another run.
-// Round 746 also measured one NEW spelling of the nStop residual and it is dead: writing the flag as one expression, `nStop = (nFlags & 0x400000) != 0 || nMode == 0x80;`, instead of the parked body's `nStop = 0; if ((nFlags & 0x400000) || nMode == 0x80) { nStop = 1; }` pair compiles BYTE-IDENTICALLY - same 1916 bytes, same 94.08%, same 211 differing lines, and build/src/field/main/misc4.c.s still holds `sw zero,96(sp)` before `sw t1,96(sp)` - so cc1 2.7.2 materialises the boolean only one way and retail's one-store-per-path shape is not a source choice. The nStop item stays closed.
-// (exact size; residual is retail's 8th stack slot)
-// Lane s3-f4: 97.37% / 1912 bytes (retail 1916; was 94.08 / 1916). Levers that moved it: the four-local position hoist, 'pOut->vz' written before
-// 'pOut->vy = 0', 'nStop' as if/else (not init-then-override), and case 6 as '< 0 {n1,2} else {n2,4}'. Residual: (1) retail reloads pPos from its spill
-// slot before reading pos->vx where this reads it through a1 (the one missing insn), (2) the two operands of the script-flag '&' load in the opposite
-// order, (3) retail has an unreferenced 8-byte slot above its reload spills; the dead array reproduces the 0x90 frame but below them (+8 offsets).
+// 99.92%, 1916 bytes = retail. The movement mask is a bitfield of scriptFlags, and the early exit
+// is a plain 'return -1'. Only the frame differs: retail's is 0x90 and ours 0x88, one 8-byte slot
+// above the spills that nothing uses, as in func_8007C694 and func_8007D3D4.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
 #else
+typedef union {
+    struct {
+        u_int : 8;
+        u_int move : 3;
+    } b;
+} FieldMoveFlagsView;
 int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
@@ -1961,13 +1904,12 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     s32 movX;
     s32 posZ;
     s32 movZ;
-    u_long unusedFrame[2];
 
     nTri = pActor->walkmeshTriIds[pActor->walkmeshId];
     pTri = g_FieldWalkmeshTriangles[pActor->walkmeshId];
     pVerts = g_FieldWalkmeshVertices[pActor->walkmeshId];
     if (nTri == -1) {
-        goto returnMinusOne;
+        return -1;
     }
 
     posX = pPos->vx;
@@ -2052,7 +1994,7 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
 
         nFlags = g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & nFlagMask;
         *pFlags = nFlags;
-        if ((((pActor->scriptFlags.flags >> 8) & 7) & (nFlags >> 5)) != 0) {
+        if ((((FieldMoveFlagsView*)&pActor->scriptFlags)->b.move & (nFlags >> 5)) != 0) {
             nTri = -1;
             break;
         }
@@ -2108,7 +2050,6 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
         pPoints[1].vz = pVerts[pTri[nSavedTri].v0].vz;
         break;
     }
-returnMinusOne:
     return -1;
 }
 #endif
@@ -2139,12 +2080,11 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
     return value;
 }
 
-// 99.92%, 1704 bytes = retail. Only the frame differs: retail's is 0x80 and ours 0x78, with the
-// saves at 0x58 instead of 0x50 and every spill slot at retail's offset, i.e. retail has one more
-// 8-byte slot above the spills that nothing reads or writes (a local array lands below the spills,
-// so it is not one). The layer / movement masks are bitfields of scriptFlags (FieldWalkFlagsView).
-// Tried without effect on the slot: nMask initialised, nFlagMask as if or ternary, a triangle
-// pointer local, walkmeshId in a local.
+// 99.92%, 1704 bytes = retail. The layer / movement masks are bitfields of scriptFlags. Only the
+// frame differs: retail's is 0x80 and ours 0x78, one 8-byte slot above the spills that nothing
+// uses, as in func_8007BEF4 and func_8007D3D4 (a local array lands below the spills, so it is not
+// one). Tried without effect on the slot: nMask initialised, nFlagMask as if or ternary, a triangle
+// pointer local, walkmeshId in a local, narrower casts in the packed positions.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
 #else
