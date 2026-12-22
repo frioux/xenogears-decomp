@@ -545,7 +545,7 @@ const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};
 
 // The 0x100-byte block the loader copies into the sprite placement table
 typedef struct {
-    /* 0x00 */ u8 unk0[0x100];
+    /* 0x00 */ u8 spritePlacements[0x100];
 } FieldSceneFileHeader; // Size: 0x100
 
 // Per-sprite-id placement table, stride 8 (the table misc2.c walks too)
@@ -561,7 +561,7 @@ extern FieldSpritePlacement g_FieldSpritePlacements[];
 // Quad table the field renders its table-mode primitives from: the 4x4 grid
 // FieldLoad fills by index, then 5 fixed quads at ids 4..8
 typedef struct {
-    /* 0x0 */ u8 unk0[0x70];
+    /* 0x0 */ Quad quad;
 } FieldTableQuad; // Size: 0x70
 
 extern FieldTableQuad g_FieldCompassQuads[];
