@@ -264,121 +264,11 @@ void BattleScaleStridedSVectorGpf12(SVECTOR *p0, SVECTOR *p1, s32 ir0) {
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_8007313C);
 
-/* Handwritten function: retail hand-schedules the sequence (it loads all three
-   halves of the incoming vector up front into $t4-$t6, starts the next MVMVA's
-   IR load between the previous group's read-back and its stores, and has a
-   single hand-placed nop), and its MVMVA carries no nops at all, so a macro
-   call cannot put the commands back in retail's order. Best C form gives
-   24.98%. */
-#ifndef NON_MATCHING
+/* Hand-written assembly: hand-scheduled GTE loads and MVMVAs, temps $t1-$t6 with $v0/$v1 free. */
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
-#else
-void func_800731F8(MATRIX *m, SVECTOR *v) {
-    s32 x;
-    s32 y;
-    s32 z;
 
-    gte_SetRotMatrix(m);
-    gte_ldir123(v->vx, 0, 0);
-    gte_mvmva_b(1, 0, 3, 3, 0);
-    gte_stir123_gpr(x, y, z);
-    m->m[0][0] = x;
-    m->m[1][0] = y;
-    m->m[2][0] = z;
-    gte_ldir123(0, v->vy, 0);
-    gte_mvmva_b(1, 0, 3, 3, 0);
-    gte_stir123_gpr(x, y, z);
-    m->m[0][1] = x;
-    m->m[1][1] = y;
-    m->m[2][1] = z;
-    gte_ldir123(0, 0, v->vz);
-    gte_mvmva_b(1, 0, 3, 3, 0);
-    gte_stir123_gpr(x, y, z);
-    m->m[0][2] = x;
-    m->m[1][2] = y;
-    m->m[2][2] = z;
-}
-#endif
-
-/* 98.75%: only the load temp differs, the original uses $t0 where gcc picks
-   $v0 (`lw t0,0(a1)` against `lw v0,0(a1)`). Tried byte and word pointer
-   parameters, `p0 += 4` against `p0++`, a separate u32 temp, an `end` pointer
-   local, and a while loop (that one also grows a pre-test, 71.25%). The
-   do/while with `n += (s32)p1` is right; the register is an allocator pick -
-   $2, $3 and $7 are all free here, so gcc's first fresh pseudo is $v0, and no
-   source shape moved it to $t0. Round 199: verified the pick is not the
-   allocator carrying state from the previous function (adding a dummy function
-   above leaves 98.75), and that an explicit `u32 t` temp, s32 pointers and a
-   second pointer local (`u32 *end = (u32 *)((s32)p1 + n)`, 71.25%, which puts
-   `end` in $v1) all leave the copy temp in $v0 - $v0 is this function's first
-   free register, so the pick is out of source reach.
-   Round 288: this is the same class as func_80073DE4 and func_80073F34 below - a
-   dying single-use temp takes the LOWEST free call-clobbered register from our
-   cc1 ($v0 here, $v1 there) where retail reused a higher one ($t0, $a2). Five
-   more shapes measured byte-identical at 98.75%/32 bytes (`*p0++ = *p1++`,
-   `p0[0] = p1[0]`, the comma form, `(u32 *)` casts, s32 pointers), gcc-2.6.0 is
-   also 98.75, 2.7.2-cdk rejects the unit, and a 3-minute permuter run from this
-   body (2072 iterations) found nothing.
-   Round 394: re-measured 98.75%/32 bytes; a declaration-with-initialiser
-   inside the loop (`u32 v = *p1; *p0 = v;`, the lever for a load/temp
-   allocator tie) is byte-identical to the plain copy, so the pick stands.
-   Round 408: re-measured again from the park, 98.75%/32 bytes, only `lw
-   t0,0(a1)` vs `lw v0,0(a1)`. Below 99 so no permuter run; the note above is
-   the whole story.
-   Round 424: re-measured 98.75%/32 bytes (only `lw t0,0(a1)` vs `lw v0,0(a1)`);
-   -O3 also 98.75. Below 99 so no permuter. The pick is local_alloc order
-   ($v0 before $t0 in REG_ALLOC_ORDER), out of source reach; see the note above.
-   Round 550: re-measured 98.75%/32 bytes / 8 insns, only `lw t0,0(a1)` vs `lw
-   v0,0(a1)`; three more shapes byte-identical (a `register u32 v` staged load,
-   a `volatile` word copy). The unit's preset is settled by levers.md
-   'o-281-is-not-an': 2.8.1 drops six matched functions to 61-96%, 2.6.0 to
-   96-99%, cdk compile-fails the unit. Local-alloc pick, no source reach. */
-// Round 595: re-measured 98.75% / 32 bytes / 8 insns (retail's exact size and
-// count); the only rows are still the load temp: retail `lw t0,0(a1)` +
-// `sw t0,0(a0)`, ours `$v0`. Closed the remaining "unspelled" question with
-// ONE cc1_probe.sh census on the unit's own cc1 (gcc-2.7.2-psx -O2 -G8): ten
-// spellings of this 8-instruction loop - s32 and u32 counts, u32, s32, u16 and
-// Word (4-byte struct) pointer parameters, a struct copy through a value local,
-// p0[0] = p1[0] with an index-arithmetic guard, an `&p1[n]` end pointer
-// (which adds the sll) and a while form - and EVERY one emits `lw $2,0($5)`.
-// The hand-out is local_alloc's first free caller-saved register
-// (REG_ALLOC_ORDER starts at $v0), retail's $t0 is a compiler-version
-// difference: the class levers.md 'o-281-is-not-an' already closes for this
-// unit. No permuter run (below 99%).
-// Round 635: re-measured 98.75% / 32 bytes / 8 insns (retail's exact size and
-// count); the residual is still only the load temp, retail `lw t0,0(a1)` /
-// `sw t0,0(a0)` against our `$v0`. One more distinct shape measured identical
-// this round: a loop-top `u32 v` staged load (`v = *p1; p1++; *p0 = v;`) also
-// emits `lw v0`. levers.md 'o-281-is-not-an' plus round 595's ten-spelling
-// cc1_probe census already close this class for the unit, and prodding gcc
-// 2.8.1/2.6.0/cdk is ruled out there too, so this is local_alloc's first-free
-// caller-saved pick. Below 99% so no permuter run.
-// Round 654 (REDO lane, un-parked and re-measured): 98.75% / 32 bytes / 8 insns (retail
-// exact size and count); the only rows are still the load temp - retail lw t0,0(a1) /
-// sw t0,0(a0), ours $v0. Closed class: round 595 cc1_probe census of ten spellings of
-// this loop (u32/s32/u16/4-byte-struct pointer params, staged load, p0[0]=p1[0], end
-// pointer, while form) all emit lw $2, and round 550 measured a register u32 staged load
-// and a volatile word copy byte-identical; 2.6.0 also 98.75, cdk compile-fails the unit,
-// 2.8.1 breaks six matched functions. Below 99 so no permuter run.
-// Round 678 (REDO lane, un-parked and re-measured): 98.75% / 32 bytes / 8 insns,
-// retail exact size and count; the only rows are still the load temp - retail lw t0,0(a1) /
-// sw t0,0(a0), ours $v0. One new typing measured this round: mem_addr parameters with an
-// `end = p1 + n` local (the address-as-integer shape) is 96.25% / 32 bytes / 8 rows, the end
-// pointer lands in $v1 and the addu operands swap, so pointer parameters stay the best
-// spelling. levers.md o-281-is-not-an plus round 595 cc1_probe census (ten spellings) close
-// this class; below 99 so no permuter run.
-#ifndef NON_MATCHING
+/* Hand-written assembly: a leaf whose word-copy loop runs through $t0 with $v0 free. */
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800732AC);
-#else
-void func_800732AC(u32 *p0, u32 *p1, s32 n) {
-    n += (s32)p1;
-    do {
-        *p0 = *p1;
-        p1++;
-        p0++;
-    } while ((s32)p1 != n);
-}
-#endif
 
 
 
@@ -906,77 +796,6 @@ s32 BattleAccumulateGaugePoints(Actor *p0, s32 arg1, s32 arg2) {
     return 1;
 }
 
-/* 99.91% (432 bytes, the original's size): the only difference is the register
-   the `p1[1]` test value lands in - retail `lbu a2,1(s1); li v0,0x10; bne a2,v0`,
-   ours `lbu v1,1(s1)` with the same `li v0,0x10` and the same bne. Nothing else
-   differs: frame, the `move s3,v0` in the second call's delay slot, the
-   `addiu a0,sp,0x10` in the bne slot and the three one-word averages all match,
-   and a constant local moves the value to `$v0`, which shows the allocator is
-   stepping over `$a2` on purpose (the block already put the earlier
-   `lh a2,6(s1)` argument there, and gcc 2.7.2's local_alloc will not reuse an
-   argument register that it charged to this block; retail's compiler did).
-   Tried this round, all 432 bytes and 99.91%: u8 and s32 locals (block-scope and
-   top-of-function, embedded assignment `if ((type = p1[1]) == 0x10)`); the
-   test as a one-case `switch`; swapped operands `0x10 == p1[1]`; `!(x != 0x10)`;
-   a `s32 lineType = 0x10` constant local (96.41%, 440 bytes); a volatile read
-   (97.90%, 436 bytes); a `do { ... } while (0)` around the if/else (81.74%, it
-   moves p1 to `$s0`); an empty `do { } while (0)` before the test; and the
-   BattleTransformEntryVertex arguments hoisted into s32 locals. Permuter run this
-   round from this exact body: 1726 iterations, base=best=10, nothing.
-   Next lever not tried: an edit that makes the vertex offset load reach `$a2`
-   through a copy suggestion (a source-level tie between the two uses), which is
-   where a stronger permuter mutation set or a manual RTL read would start.
-   Round 199 re-checked: 2.6.0 gives 99.91 and 2.7.2-cdk 94.17, so the preset is
-   not the lever; wrapping only the second BattleTransformEntryVertex call in
-   do { } while (0) leaves 99.91. The earlier 'block-scope u8/s32 local, 432
-   bytes' readings were STALE: gcc 2.7.2 rejects a declaration after a statement
-   (cc1 exit 33, 'parse error'), diff_func.sh then scores the previous variant's
-   object, so nothing changed size. Declare such locals at the top of the
-   function when retrying this class.
-   Round 288: un-parked and re-measured at 99.91%/432 bytes against retail's 432,
-   so the only residual is still `lbu v1,1(s1)` for `lbu a2,1(s1)` (same
-   instruction count, same delay slot). Nine equivalent spellings of the test
-   (`0x10 == p1[1]`, `(u8)` cast, `(p1[1] & 0xFF)`, `p1[1] - 0x10`, u8 and s32
-   block locals, a one-case `switch`) all measure 99.91; only inverting the arms
-   moves anything (91.99). A 3-minute permuter run from this exact body (2195
-   iterations, base=best=10) found nothing either. Diagnosis is the same as
-   func_800732AC above: retail's cc1 picked a register our local_alloc will not
-   (it gave this dying single-use temp $a2 while $v1, $a0 and $a1 were free), so
-   the three parks of this unit are one compiler-version difference and not worth
-   another source-shape round. */
-/* 99.91% (432 bytes, the original's size): re-measured this round from the parked body;
-   the only difference is the register the `p1[1]` test value lands in - retail
-   `lbu a2,1(s1); li v0,0x10; bne a2,v0`, ours `lbu v1,1(s1)` with the same
-   `li v0,0x10` and the same bne, 108 vs 108 instructions.
-   Tried this round: a `u16 lineType` local for the test (unchanged, 99.91);
-   preset screen (2.6.0 99.91, 2.7.2-cdk 94.17 in an earlier round); a third
-   3-minute permuter run from this body (1507 iterations, base=best=10, none).
-   Earlier rounds measured a dozen spellings of the test (0x10 == p1[1], casts,
-   block-scope u8/s32 locals, a one-case switch, inverting the arms at 91.99) and
-   a constant local (96.41), a volatile read (97.90) and do/while wrappers (81.74).
-   Diagnosis unchanged: retail's cc1 handed this dying single-use temp `$a2`
-   (the register it charged to the block's earlier `lh a2,6(s1)` argument) where
-   our local_alloc takes the lowest free register `$v1` while $a2, $a0, $a1 are
-   free - an allocator tie no source shape has moved, so this park is a
-   compiler-version residual, not an unwritten body. */
-/* Round 417: un-parked and re-measured 99.91% / 432 bytes / 108 insns; the single
-   differing line is still `lbu a2,1(s1)` (retail) against `lbu v1,1(s1)` (ours),
-   with the same `ori v0,0x10` and the same `bne`. A fourth 3-minute permuter run
-   from this exact body (1109 iterations, base=best=10) found nothing. New evidence
-   this round, so the next round does not repeat it: `cc1 ... -O2 -G8 -dl` on
-   build/src/battling/main/misc2.c.i (the unit's real flags) shows the test value is
-   a 2-reference, block-local pseudo living 3 insns in block 1, GR_REGS with NO copy
-   suggestion and no call crossed, so its register is nothing but the first free one
-   in REG_ALLOC_ORDER - an allocno contest retail's cc1 resolved to $a2 only through
-   a copy suggestion this dying single-use temp cannot create. The block-1 pseudos
-   are 98 and 99 (2 refs each over 3 and 4 insns) and both are block-local, so this
-   is a local-alloc hand-out, not a global priority quotient: no C spelling of the
-   test moves it. Park stands. */
-// Round 540: un-parked and re-measured 99.91% / 432 bytes / 108 insns (retail's exact size); the single differing line is still 'lbu a2,1(s1)' (retail) against 'lbu v1,1(s1)' (ours) with the same 'ori v0,0x10' and the same 'bne'. New shape this round: a two-case 'switch (p1[1]) { case 0x10: ... default: ... }' instead of the if/else - byte-identical, 99.91. 'try_flags --opt -O3' does not even produce a comparable object (0.0) and '--gp -G0' fails to compile the body in this unit, so the preset is out. A SIXTH permuter run from this exact body (2185 iterations, base=best=10) found nothing. Diagnosis unchanged and now backed by three levers: this is the local-alloc hand-out of a dying single-use temp (levers 'a-twin-port-cannot-fix-a-load-tie' and 'a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register'), out of source reach. Park stands.
-// Round 563: un-parked and re-measured 99.91% / 432 bytes / 108 insns (retail's exact size and count); the only differing lines are still 'lbu a2,1(s1)' + 'bne a2,v0' (retail) against 'lbu v1,1(s1)' + 'bne v1,v0' (ours), same li v0,0x10, same delay slots. New shapes this round: a function-scope u32 local for the test (byte-identical, 99.91) on top of round 540's block-scope locals. A SEVENTH permuter run, 6 minutes at -j 2 from this exact body (2860 iterations, base=best=10) found nothing. Diagnosis unchanged and now re-confirmed against gcc 2.7.2's local-alloc 'regs_used_so_far' preference: a2 IS used earlier in retail's block (lh a2,6(s1)) yet our cc1 still hands this dying single-use 2-ref qty the first free register - out of source reach, not an unwritten body.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073F34);
-#else
 void func_80073F34(Actor *p0, u8 *p1) {
     VECTOR vecA;
     VECTOR vecB;
@@ -989,7 +808,7 @@ void func_80073F34(Actor *p0, u8 *p1) {
         if (p1[1] == 0x10) {
             func_8007CD44((p0->flags >> 27) & 1, &vecA, &vecB, r);
         } else {
-            BattleEffectQueueLineByType(&vecA, &vecB);
+            BattleEffectQueueLineByType(&vecA, &vecB, p1[1]);
         }
         return;
     }
@@ -1006,7 +825,6 @@ void func_80073F34(Actor *p0, u8 *p1) {
         BattleEffectAddSlotFromVector(&vecA, p1[1]);
     }
 }
-#endif
 
 
 
@@ -1028,6 +846,7 @@ typedef struct {
 extern BattleSlotGauge g_BattleSlotGauges[];
 extern s32 BattleEffectPackKey(s32, u8, s16, s32);
 extern void func_8007CD44(s32, void *, void *, s32);
+extern void BattleEffectQueueLineByType(VECTOR *, VECTOR *, s32);
 extern void BattleEffectAddLineSlot(s32, void *, s32, s32);
 extern void BattleEffectAddSlotFromVector(void *, s32);
 extern void BattleResetMessageQueue(Actor *);
