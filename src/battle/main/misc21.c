@@ -1538,37 +1538,10 @@ typedef struct {
     u8 tag;
 } BattleTagArg;
 
-// 99.16% - 1144 bytes / 286 insns = retail's EXACT size, so this body can link. PARKED: the 8
-// remaining differing lines are TWO sites, both a reload of a spilled pseudo that retail NARROWED and we
-// widen, and neither is reachable from source (permuter run 3 min / 1218 iterations from this body = NONE,
-// base = best).
-// (a) `lbu t0,0x8C(sp)` x2 vs our `lw` for `pBlock->flags = blockFlags` (6th parm): retail's byte store
-//     carried `(subreg:QI (mem:SI 0x8C))` and reload narrowed it to a byte-0 read of the arg home. The
-//     same param must ALSO be SImode MEM, because retail masks in place with `lw/andi 0x1/sw 0x8C(sp)`.
-// (b) `lhu t0,0x10(sp)` x2 vs our `lw` for `pBlock->endFrame = frames` (4th parm, spilled at 0x10 by
-//     `sw a3` + `sw 1`): retail narrowed a `(subreg:HI (reg:SI))` reload to the HIGH half of the slot;
-//     we widen-load and store the low half.
-// MEASURED THIS ROUND, do not redo:
-//   (1) 6th parm as the 1-byte BattleTagArg aggregate (`blockFlags.tag &= 1`) gives retail's `lbu 0x8C`
-//       but turns the entry mask into `lbu/andi/sb 0x8C` - still 99.16%, i.e. the two sites trade.
-//   (2) try_flags on this function: 2.6.0/unit flags 99.16, 2.7.2 98.74, 2.7.2-cdk 92.62 - and the
-//       unit's matched functions break under 2.7.2 (BattleUpdateSpriteTransforms 99.81), so no preset.
-// R664 PORT (this is the battle twin of lib_gear func_801DF0B4): the 7th parameter (tag) is the 1-byte
-// struct BattleTagArg, not u32 - a byte SCALAR parm gets a pseudo cc1 hoists and spills (lw), a 1-byte
-// aggregate stays in memory and is read in place. 98.74 -> 99.16, 12 -> 8 lines, no other change.
-// EARLIER PARK NOTES (kept: 95.94/98.74 history, 12-line residual, address-of the params measured at
-// 94.59% with the frame re-laid to 0x70, u8 local copy-propagated away, 4-byte union param read lw):
-//    Ported the STRUCTURE from the lib_gear sibling func_801DF0B4 (same 286-insn body): tag test on the
-//    QUEUED block first, BattleAllocBlock as the NULL else, one shared 'if (pBlock != NULL) INIT else FREE'
-//    after it, the tag-0xFF and rot/pos-equal edges both going to a label below the FREE block, plus
-//    retail's init store order (inUse, flags, opcode, tag) - 95.94% / 288 insns -> 98.74% / 286.
-//    '*(u8*)&blockFlags' does reach retail's widths (lbu 132(sp) / lbu 136(sp) / lhu 124(sp)) but taking
-//    the address re-lays the frame to 0x70 with the args at 0x80/0x84/0x88, 1136 bytes / 284 / 94.59%.
-//    6th parm written as a 4-byte UNION { u32 word; u8 byte; } keeps the word RMW and the frame but the
-//    byte read is still lw. 4th parm as a 2-byte struct gives the lhu read but 'sra a3,0x10 / sh a3,16(sp)'
-//    entries and 288 / 1152 / 97.93.
-// levers.md: j-a-byte-store-of-a-spilled-parameter-reloads-wide (round-664 counter-case does not extend
-// to a slot retail itself accesses wide) and e-a-slot-written-word-and-read-halfword.
+// PARKED 99.16% (1144 bytes, retail 1144). Residual: six narrow reloads of spilled words that
+// gcc 2.6.0 widens to `lw`: `lbu 0x8C(sp)` x2 (flags = blockFlags), `lbu 0x90(sp)` x2 (tag) and
+// `lhu 0x10(sp)` x2 (endFrame = frames). Same residual as lib_gear/main/main func_801DF0B4; narrower
+// parameter types, casts and address-of were measured and re-lay the frame instead.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
 #else
@@ -1803,167 +1776,12 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
     return index;
 }
 /* Round 583: 95.83%, 712 bytes vs retail's 720 / 178 insns vs 180 (the body in
-// git at f7591945c's parent measured 94.33% at retail's EXACT 720/180 - it is the
-// same body without the tableOffset temp; keep it in mind as the linkable shape).
-//    Five changes this round, each measured (85.01 -> 90.47 -> 92.35 -> 94.33 -> 95.83),
-//    ported from lib_gear's closed twin func_801DF7F4:
-//    1. `flags &= 1;` ON THE PARAMETER, not a flagA local: retail masks it in place
-//       (`andi s6,s6,0x1`, s6 = a3) and the whole callee-saved hand-out follows.
-//    2. the inverted NULL test with TWO pseudos (`pLoaded` tested, `pBlock` filled):
-//       retail's `lw v0,-4(s0)` / `beqz` / `addu v1,v0,zero` join copy.
-//    3. the 3rd parameter IS the frame cursor (`u16* pFrame`, header read through
-//       ((BattleAnimData*)pFrame)), so retail's `addiu s1,s1,0x18` is in place and
-//       the prologue/header block (`lhu 6(s1)`, `lhu 0xC(s1)`, `lhu 0xA(s0)`, ...)
-//       now matches retail instruction for instruction. There are no C callers.
-//    4. `pBlock->opcode = pBytes[n];` BEFORE `pBlock->tag = tagArg.tag;` - that one swap
-//       put our fill block at retail's size (182 -> 180 insns, 728 -> 720 bytes).
-//    5. `tableOffset = pFrame[0];` into a temp before the curFrame/endFrame stores
-//       (found by the permuter, 1430 -> 1104; semantics unchanged) - retail's
-//       `lhu v0,0(s1)` sits between the tag/opcode stores and the two `sh`.
-//    Residual, ONE class, both halves: retail reads the 5th (stack) argument with
-//    `lbu t0,0x58(sp)` and needs a delay-slot `nop`; `u32 tag` gives `lw` (no nop,
-//    gcc fills the slot with the opcode lbu) and that is exactly the 2 instructions
-//    / 8 bytes we are short. `u8 tag` makes gcc copy the argument to a fresh stack
-//    slot: 724/181 at 91.73%, and a `u8 tagByte = tag;` local 728/182 at 93.12%, so
-//    both are measured dead ends. Everything else - prologue, saved set ($s0-$s8,
-//    $fp ordering), loop tail, both free tails, the frame size 0x48 and the only
-//    spilled local (`limit` at 0x10(sp)) - is retail's.
-//    The free tails still read the queued block into $a1 where retail's fill uses
-//    $v1 (retail's two arms got different registers; ours coalesced both onto $a1).
-//    Two findings from the older body, still true:
-//    1. BUG in every version before round 552:
-//    1. BUG in every earlier version of this body: the loop tail was
-//       `pFrame += 3` on a u16*, i.e. +6 bytes after the +2 of the p70 half, so
-//       8 bytes a pass where retail advances 6 (`addiu s1,s1,2` then `+0x4`).
-//       `pFrame += 2` is the fix. The wrong stride cost no bytes (one addiu
-//       either way), so neither objdiff nor the size ever showed it.
-//    2. the null test belongs on the OTHER side: `if (pBlock != NULL) { if
-//       (pBlock->tag == 0xFF) goto next; } else { pBlock = BattleAllocBlock(...) }`
-//       instead of `if (pBlock == NULL) {alloc} else if (tag) goto`. Found by the
-//       permuter (base 3636 -> best 3034) and worth 75.12 -> 80.12 alone; the
-//       same inversion in the p74 half (which the permuter never reached) took it
-//       to 85.01 and dropped the duplicated NULL test.
-//    Residuals, both localised to the block-init sequence:
-//    a. +2 instructions, exactly one extra nop in each fill block. Ours is
-//       `sb inUse / sb flags / lw t0,0x58(sp) / nop / sb tag / lbu opcode / ... /
-//       lhu pFrame[0] / nop / addu`, retail's is `sb / sb / lbu opcode /
-//       lbu t0,0x58(sp) / nop / sb tag / sb opcode / lhu pFrame[0] / sh / sh /
-//       addu`: retail's two consecutive lbu share one delay nop and its lhu is
-//       filled by the two sh. Same store order, different scheduling. `u8 tag`
-//       gives retail's `lbu` reload but gcc then copies the argument to a stack
-//       slot and the body grows to 732/183 (85.31).
-//    b. the {s6,s7,fp} rotation: retail flagA=s6, 0xFF=s7, endFrame=fp; ours
-//       flagA=s8, 0xFF=s6, endFrame=s7, and pSprites keeps a second register
-//       ($s5) alive across the preheader where retail walks s0 itself.
-//    lib_gear's identical func_801DF7F4 is parked too. */
-// Round 583: 95.83%, 712 bytes vs retail's 720 / 178 insns vs 180 (prior body: 94.33% at retail's exact 720/180).
-// Round 617: 97.81%, 712 bytes vs retail's 720 / 178 insns vs 180 (was 95.83 with a `u32 tag`).
-//    The lever is the TYPE of the 5th parameter. `u32 tag` compiles to
-//    `lw t0,0x58(sp)` where retail has `lbu t0,0x58(sp)`, and a plain `u8 tag`
-//    makes cc1 2.6.0 give the byte parm a pseudo that it hoists into the entry
-//    block and spills (frame 0x50, 716/179, 95.67) - so the byte has to arrive as
-//    a 1-byte STRUCT (BattleTagArg above): a BLK-mode memory parm gets no pseudo,
-//    and `lbu t0,0x58(sp)` then matches retail at retail's own frame 0x48.
-//    Still not a match: both halves are 1 instruction / 4 bytes short. Retail
-//    schedules `lbu v0,0(s5)` (opcode) BEFORE `lbu t0,0x58(sp)` (tag) and leaves
-//    the tag load's delay slot empty (maspsx nop); we emit the two loads the
-//    other way round and fill that slot with the opcode lbu. Writing the tag
-//    store first in C is 728/182, 95.71. Two more residuals, measured:
-//    the fill arm reads `move a1,v0` / `sb ...,(a1)` where retail uses `$v1` for
-//    the fill and `$a1` only for the free tail, and `addu v0,v0,s3` where retail
-//    has `addu v0,s3,v0` - `&pTable[tableOffset]` and `tableOffset +
-//    (u32)pTable` are both byte-identical to `pTable + tableOffset` here.
-//    Everything else (frame, saved set, preheader, both free tails, loop tail) is
-//    retail's instruction for instruction.
-// Round 635: re-measured 97.81%, 712 bytes / 178 insns vs retail's 720/180 - the note below is exact, nothing stale. The residual is a SHARED BLOCKER with lib_gear/main/main's byte-identical twin func_801DF7F4 (parked 96.84% there): retail's two fills are IDENTICAL 5-insn groups (lbu opcode; lbu tag; nop; sb tag; sb opcode) while gcc 2.6.0 emits 4 (opcode load hoisted, the tag load filling its delay slot) for every statement order - the twin lane measured both orders, the temp-local spelling and all twelve declaration permutations, all byte-identical. New this round: gcc-2.7.2-cdk 95.02 on this body, so the unit's 2.6.0 preset is not the gap.\n
-// Round 645: 97.81%, 712 bytes / 178 insns vs retail's 720/180 - re-measured, and the
-//    round-644 lever 3 (the twin's complete KeyframeBlock type in place of this unit's
-//    truncated BattleAnimData) is byte-NEUTRAL on this body: 97.81 either way, so it is
-//    now spelled through KeyframeBlock and can stay.
-//    NEW this round: the exact-size half of the blocker is measured, and it is ONE
-//    scheduling decision apart. Dropping the tableOffset temp and reading pFrame[0]
-//    inline in the pointer add (pValue = (mem_addr)(pTable + pFrame[0]);) puts the two
-//    fill loads in retail's order (lbu opcode at 0(s5) BEFORE lbu tag at 0x58(sp)), and
-//    the body then measures retail's EXACT 720 bytes / 180 insns - but sched2 fills the
-//    tag load's delay slot with the two curFrame/endFrame sh stores and pushes the
-//    lhu pFrame[0] past them behind a nop, so the block is retail's multiset in the
-//    wrong order: 95.83%, 56 differing lines. Retail's block is
-//    sb/sb/lbu opcode/lbu tag/nop/sb tag/sb opcode/lhu/sh/sh/addu/sw/sw, this body's is
-//    sb/sb/lbu/lbu/sh/sh/sb/sb/lhu/nop/addu/sw/sw (the inline form; the temp form is one
-//    insn short because its tag load's slot is filled by the opcode load).
-//    So the two halves are now pinned: the tableOffset temp buys retail's sh/lhu ORDER
-//    and costs the load order (with it gcc swaps BOTH pairs: lbu tag/lbu opcode then
-//    sb tag/sb opcode), while the inline form buys the load order and costs the sh
-//    order. Everything else in the function (prologue, saved set, frame 0x48,
-//    preheader, both free tails, loop tail, the lbu 0x58(sp) stack-argument read) is
-//    retail's on both bodies.
-//    Measured dead this round: the free arms reading through pLoaded instead of pBlock
-//    (97.09, 100 differing lines - it splits the fill's pseudo off $a1 and makes the
-//    rest worse), and the tag store written before the opcode store (95.71, 728/182:
-//    with the temp both loads then keep a nop each, +2 insns). Still open on both
-//    halves: the fill arm holds retail's $v1 in $a1 (retail's free tail uses $a1, so
-//    its fill and free arms are two different pseudos) and retail's addu v0,s3,v0
-//    against this body's addu v0,v0,s3 (the inline form above gets retail's operand
-//    order for free, so that row follows the load order).
-// Round 645: 97.92%, 712 bytes / 178 insns against retail 720/180 - the best body so far.
-//    What bought it (measured, off the 97.81 park): dropping the tableOffset temp and
-//    reading pFrame[0] inline in the pointer add, placed BETWEEN the tag store and the
-//    curFrame/endFrame stores. That one statement move fixes the lhu/sh order AND the
-//    addu operand order for free (retail s "addu v0,s3,v0"; every earlier body had
-//    "addu v0,v0,s3"), so the whole fill block is now retail instruction for instruction
-//    except the two loads.
-//    THE ONLY RESIDUAL LEFT, and it is one instruction per half: retail loads the opcode
-//    (lbu v0,0(s5)) BEFORE the tag (lbu t0,0x58(sp)) and therefore has to leave the tag
-//    load s delay slot empty (nop); this body emits them the other way round and fills
-//    that slot with the opcode load, so both halves are 1 insn / 4 bytes short (712 vs
-//    720). Nothing else differs: prologue, saved set, frame 0x48, preheader, the
-//    lbu 0x58(sp) stack-argument read from the BattleTagArg struct (round 617 lever), both
-//    free tails, loop tail and the addu operand order are all retail.
-//    Measured dead this round, do not redo: KeyframeBlock type (byte-neutral here, kept
-//    because it is the twin s header and reads correctly); tableOffset temp (buys the
-//    load order s opposite - swap BOTH pairs - and loses the sh/lhu and addu rows);
-//    tableOffset inline at its old position after the sh s (720/180, retail s exact size,
-//    but sched2 fills the tag load s slot with the two sh stores and pushes the lhu past
-//    them behind a nop: 95.83); free arms reading pLoaded instead of pBlock (97.09);
-//    tag store before opcode store (95.71, 728/182, both loads then keep a nop).
-//    The register row that remains: our fill arm holds retail s $v1 in $a1 (retail s free
-//    tail uses $a1, i.e. its fill and free arms are two pseudos; ours coalesce).
-// Round 659: 98.64%, 712 bytes / 178 insns against retail's 720 / 180 - a NEW best off the
-//    round-645 park (97.92). What closed the whole 90-line register row: the FREE arms get
-//    their own variable (pFreed) instead of reusing pBlock. With one shared pBlock, gcc
-//    coalesced the fill arm and the free arm into a single pseudo and every use ran in $a1;
-//    with two variables the fill block is $v1 and the free tail $a1 - retail's exact split.
-//    Store order, addu operand order, frame 0x48, saved set, preheader, both free tails and
-//    the loop tail are all retail's from there.
-//    THE ONLY RESIDUAL, 1 insn / 4 bytes per half: retail's fill is sb inUse / sb flags /
-//    lbu opcode 0(s5) / lbu tag 0x58(sp) / nop / sb tag / sb opcode; this body gets sb/sb /
-//    lbu tag / lbu opcode / sb tag / sb opcode. Both loads are independent and sched2 hoists
-//    the tag load above the opcode load because that hides BOTH load delays (0 nops), while
-//    retail's order leaves the tag load's slot empty (1 nop). Retail's schedule is the worse
-//    one; no C spelling asks for it.
-//    PROOF of that mechanism, in this same TU: the matched sibling BattleSetupSpriteKeyframe-
-//    Objects emits retail's exact 5-insn fill (lbu opcode / lbu tag / nop / sb tag / sb
-//    opcode) - because ITS pBytes is reloaded from a stack slot right before the load, so
-//    hoisting the tag load over it would cost a nop and sched2 leaves the order alone. This
-//    function keeps pBytes in $s5 (retail does too: addiu s5,s1,4 in the beq delay), so the
-//    swap is free and sched2 takes it.
-//    Measured dead this round, do not redo: opcode/tag temps ahead of the stores (copy-
-//    propagated away, byte-identical 712); the opcode temp live ACROSS the two sb stores
-//    (720 / 180 = retail's exact size, but the load lands one insn EARLY, before sb inUse,
-//    and in $a0 not $v0 - 97.72; closest body yet, the shape to build on if that load can be
-//    sunk by one); store order tag-then-opcode with the split pseudo (728 / 182, 96.54 -
-//    both loads keep a nop, same as the round-583 note with the shared pseudo, so that axis
-//    is closed either way). Still open on every body: the fill and free arms are now two
-//    pseudos but retail's fill also differs in nothing else.
-// Round 668: this body is 97.78 percent, 720 bytes / 180 insns = retail s EXACT size and count, with FOUR differing lines. Parked instead of the older 98.64 body (712 bytes / 178 insns, 8 bytes SHORT, unlinkable): this one is one statement position from retail.
-// Body: an `opcode` temp read AFTER sb inUse and BEFORE sb flags, stores tag-then-opcode.
-// What it buys: the opcode load is pinned below sb v0,0(v1) by a WAR on $v0 (retail s own register) and cannot be SINKED across a store while the store cannot be hoisted above it, so the emitted order is the RTL order; both loads now sit in retail s slots.
-// ONLY RESIDUAL, both fills: the opcode load is one slot early - retail has sb inUse / sb flags / lbu v0 / lbu t0 / nop / sb t0 / sb v0, this body sb inUse / lbu v0 / sb flags / lbu t0 / nop / sb t0 / sb v0.
-// Measured DEAD this round, do not redo: the load statement placed after the flags store (retail s own slot) is copy-propagated into the opcode store and collapses to the 712 four-insn fill - three spellings (u8 temp, u32 temp, tag store between the load and its use); the load statement before sb inUse gives 720/180 but in $a0 a slot early the other way (97.72); an empty do-while around the flags store (712, and it moves pPool into $s5); the tag-as-temp pair (folds to 712); temp plus inline tag store (728/182).
-// Round 688 re-measure (redo lane), all against retail 720 bytes / 180 insns: this body 97.78% / 720 / 4 differing lines, nothing stale.
-// Also dead this round, one run each, do not redo: the temp AFTER the flags store with the tag store between it and its use (712 / 178, 98.64 - sched2 emits lbu tag / lbu opcode / sb tag / sb opcode, i.e. it swaps the two independent loads and the tag delay slot is filled by the opcode load); the DIRECT spelling with no temp at all (`pBlock->opcode = pBytes[N]; pBlock->tag = tagArg.tag;`, the round-597 lever that gives the lib_gear twin retail's fill) which is byte-identical to that 712 body here - same swap; and an empty do { } while (0); placed BETWEEN the opcode load and the tag store to pin the load order, byte-identical 712 (this unit's do-while barrier does nothing in this fill block: the swap it would have to block is between two independent LOADS, and sched2 only needs a register conflict to leave them alone, which two simultaneously-live temps cannot have).
-// The mechanism, stated once: in the 720 body the opcode load is pinned BETWEEN sb inUse (WAR on its own $v0) and sb flags (a store sched2 cannot sink a load across), so it keeps RTL order one slot early; drop sb flags below it (the 712 bodies) and the two loads become adjacent and swappable, and sched2 always swaps them because that hides both load delays and costs retail its nop. Retail's own order needs the tag load to depend on the opcode load, which no C spelling of two independent reads can express.
-// Round 741 re-measure + preset screen, do not redo: live body 97.78% / 720 / 180, retail's EXACT size and insn count, 4 differing lines (the opcode lbu one slot early in both fills). gcc-2.7.2-cdk on this exact body 94.97, so the load slot is not a compiler-version question (round 635's 95.02 was the 712 body). Retailed order needs the opcode lbu AFTER sb flags; with the temp before the flags store the emitted stream IS the source stream and sched2 moves nothing, with it after the flags store the two loads go adjacent and sched2 swaps them (712/178, 8 bytes short, unlinkable) - and gcc 2.6.0 sched2 never hoists a load across a store, which is why the 720 body cannot have both. Twin lib_gear/main/main func_801DF7F4 is the same function and is proved dead the same way (its round-693 -fno-schedule-insns2 probe: retail's fill IS the pre-sched2 order, and -fno-schedule-insns2 drops 49 of this unit's 69 functions).
+// PARKED 97.78% (720 bytes, retail 720; 4 differing lines). Residual: in both fills retail emits
+// `sb inUse / sb flags / lbu opcode 0(s5) / lbu tag 0x58(sp) / nop / sb tag / sb opcode`, this body
+// loads the opcode one slot early (before `sb flags`). Retail reloads the spilled tag with `lbu`, as
+// lib_gear/main/main func_801DF7F4 does: with a plain `s32` tag parameter gcc 2.6.0 reloads it with
+// `lw`, hence the one-byte BattleTagArg struct. Ruled out: the opcode temp after the flags store
+// (712 bytes, the two loads swap), no temp (same), 2.7.2-cdk (94.97%).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
 #else
