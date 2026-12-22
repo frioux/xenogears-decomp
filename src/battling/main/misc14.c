@@ -871,34 +871,9 @@ void BattleFreeWorkBuffer(void *pMem) {
     HeapFree(pMem);
 }
 
-// Best attempt: objdiff 94.29%, 28 bytes / 7 insns = retail's exact size; ONLY the two load temps
-// differ (retail $t0/$t1, ours $v0/$v1). The instruction sequence, both symbols and the store
-// displacements are identical.
-// The wall is named and closed: this is a leaf, call-free, single-block body, so the two load QTYs
-// never reach global_alloc and local-alloc's register scan hands them the first free register -
-// every cc1 under tools/ starts that scan at $2, retail's landed at $8. Already measured dead:
-// -G0, gcc-2.6.0, gcc-2.7.2-cdk, -O1, -O3, an 8-byte struct copy (70.71 - it also bases the second
-// load off one symbol), a struct pointer, a cc1_probe sweep (two separate locals, a u32* destination,
-// a long long copy, a non-void return, a dead re-read, volatile sources) and a 2-minute permuter run.
-// Its sibling func_8008BB1C has the same $t0-against-$v0 tie with the store direction reversed, so
-// the two are one compiler trait, not two spelling questions. twin_for.py: no twin.
-// Round 557: un-parked and re-measured 94.29 / 28 bytes / 7 insns, unchanged; re-parked.
-// Round 614: re-measured 94.29 / 28 bytes / 7 insns (only $t0/$t1 vs $v0/$v1), and confirmed in-tree that the handwritten claim is literal: asm/battling/nonmatchings/main/misc14/func_8008BB3C.s line 1 is splat's '/* Handwritten function */' and that routine's first two stores are $sp -> g_BattleDebugSavedSp and $a0 -> g_BattleDebugSavedArg, i.e. these two globals are a hand-written register/stack dump's scratch words. func_8008BB00 and its sibling func_8008BB1C are hand-written code, not cc1 output, so the register choice is the region author's and no spelling reaches it. Closed; do not give this pair another lane.
-// Park: 94.29% / 28 bytes / 7 insns = retail's exact size; only the two load temps differ (retail $t0/$t1 = $8/$9, ours $v0/$v1), every instruction and the order identical. Retail's registers are a +6 shift of the whole hand-out, not a mirror swap, so it needs $2-$7 LIVE at the load group - impossible in a 7-insn leaf that never reaches global_alloc; see lever a-call-free-single-block-temp-in-t0-is-a-compiler-trait (this function and its sibling func_8008BB1C are the only lui $t0 hits in the unit, and the glabel right after them, func_8008BB3C, is a marked handwritten register-file dump to these same two globals). Round 652 re-measured 94.29 / 28 / 7 (struct-field body, best), 94.29 under gcc-2.6.0, and a u32* + pDst[0]/pDst[1] body at 52.14 / 32 / 8 (it reuses one temp and slides the store between the loads). Also dead before: -G0, gcc-2.7.2-cdk, cdk with -G0 (76.25), -O1/-O3, an 8-byte struct copy (70.71), a struct pointer, a cc1_probe sweep and a 2-minute permuter run. Do not give this pair another lane.
-// Round 672 redo: un-parked and re-measured 94.29 / 28 bytes / 7 insns (retail 28 / 7), diff identical to rounds 557-652 (only the two load temps, retail $t0/$t1 against our $v0/$v1). The lever's cheap screen re-run this round - 'lui $t0' appears in the whole unit only in this stub, its sibling func_8008BB1C and the marked-handwritten func_8008BB3C - so the preset branch does not apply; below 99% means no permuter run (two already NONE). Closed; do not give this pair another lane.
-// ROUND 693 REDO (this lane's one assigned function): un-parked, first output read whole (no COMPILE FAILED), re-measured
-// 94.29% / 28 bytes / 7 insns = retail 28 / 7, 12 differing lines, every one of them only the temp NAME: retail
-// $t0/$t1 = $8/$9, ours $v0/$v1. Named residual: a call-free one-block leaf never reaches global_alloc, so
-// local-alloc hands both load QTYs the lowest free register, and every cc1 in tools/ starts that scan at $2.
-// Re-measured this round on top of the round-672 record: gcc-2.6.0 -O2 -G8 = 94.29 (the same $v0 body), gcc-2.7.2-cdk
-// -O2 -G8 = compile-failed unit-wide (declarations after statements, so NOT a score for this body), and lever.py
-// a-call-free-single-block-temp-in-t0-is-a-compiler-trait re-read in full.
-// Below 99%, so per the lane rules no permuter run (two earlier runs NONE). The region is the retail author's
-// hand-written code: the next glabel, func_8008BB3C, carries splat's Handwritten-function marker and dumps $sp and
-// $a0 to these same two globals. Closed - do not give this pair another lane.
-// Round 723: the un-parked body below measures 94.29% / 28 bytes / 7 insns (retail's exact size,
-// 12 differing lines) - the residual is only which temp takes each $v1/$t1 store.
-// Round 745: un-parked, first output read whole (no COMPILE FAILED), re-measured 94.29% / 28 bytes / 7 insns = retail 28 / 7; the only residual is the temp NAME at both loads and both stores (retail $t0/$t1, ours $v0/$v1), every instruction, symbol and displacement identical. Same body and number as rounds 557-723, and the region is the retail author's hand-written dump code (func_8008BB3C after it carries splat's Handwritten marker and dumps $sp/$a0 to these same two globals). Below 99%, so per the lane rules no permuter run (two earlier NONE) and no check_bin.
+// Parked: 94.29%, 28 / 28 bytes. Handwritten assembly, not cc1 output: retail loads each global with
+// $t0/$t1 as both address and value (lui $t0 / lw $t0,%lo($t0)) and keeps $v0/$v1 free in a
+// four-load leaf; it is half of the register save/restore pair around func_8008BB3C (handwritten).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 #else
@@ -920,47 +895,8 @@ void func_8008BB00(Misc14Entry *pDst) {
 
 
 
-// Best attempt: objdiff 97.50%, 32 bytes = retail's exact 8 instructions; ONLY the reused
-// load temp differs (retail keeps it in $t0, ours in $v0). The lever
-// a-call-free-single-block-temp-in-t0-is-a-compiler-trait (written from this function and its
-// sibling func_8008BB00) closes the axis: a leaf, call-free, one-block body never reaches
-// global_alloc, so local-alloc's scan hands the qty the first free register and every cc1 in
-// tools/ starts at $2. Already measured and dead for this pair: -G0, gcc-2.6.0, gcc-2.7.2-cdk,
-// -O1 and -O3, an 8-byte struct copy (70.71), a struct pointer, a cc1_probe spelling sweep and a
-// 2-minute permuter run. Retail's $8 temp is its compiler's REG_ALLOC_ORDER, not a spelling.
-// Round 508: un-parked and re-measured, 97.50 / 32 bytes / 8 insns, unchanged; no twin.
-// Round 560: re-measured 97.50 / 32 bytes / 8 insns. New dead spelling: the two assignments
-// written without the shared local ('g_BattleDebugSavedSp = pSrc->unk0; g_BattleDebugSavedArg = pSrc->color;') hoists
-// both loads and splits them into $v0/$v1 at 73.12 / 32 bytes - so the single reused pseudo is
-// what keeps retail's one-temp-then-both-stores order. Only $8 instead of $2 is left.
-// Round 606: the $t0 is the REGION's author, not a preset - this tail is handwritten debug code:
-// the next glabel func_8008BB3C carries splat's '/* Handwritten function */' marker and dumps the
-// whole register file to g_BattleDebugSavedSp, and its sibling func_8008BB00 puts the ADDRESS and the value
-// both in $t0 ('lui $t0,%hi(g_BattleDebugSavedSp)' / 'lw $t0,%lo(g_BattleDebugSavedSp)($t0)'), which no cc1 in tools/
-// emits. So the lever's 'suspect the unit preset' branch does not apply and neither does a probe.
-// Round 641 redo: un-parked and re-measured 97.50 / 32 bytes / 8 insns (retail 32 / 8); the ONLY residual
-// is the load temp, retail $t0 against our $v0, at both loads and both stores.
-// Re-measured this round on the cdk -G0 combination the notes never recorded as tried: gcc-2.7.2-cdk --gp -G0
-// gives 76.25 (its at-free store form replaces the lui $at), and gcc-2.6.0 gives 97.5 - the same $v0 body.
-// So the pair of presets is closed too: -G8/2.6.0/2.7.2 land on $v0, cdk -G0 on a different shape entirely.
-// The wall stays the round-606 one: a call-free single-block leaf never reaches global_alloc, local-alloc's
-// scan takes the lowest free general register (every cc1 here starts at $2), and retail's $t0 is the region
-// author's or its allocator's choice. Do not give this function another lane.
-// Round 679 redo: un-parked and re-measured 97.50% / 32 bytes / 8 insns (retail 32 / 8) - the same 8 differing
-// lines, $t0 in retail against $v0 here at both loads and both stores, every instruction and displacement identical.
-// The lever's unit census re-run this round: `grep -l 'lui $t0'` over this unit's asm hits ONLY func_8008BB00
-// (whose $t0 holds the ADDRESS as well as the value), and the glabel right after this pair carries splat's
-// '/* Handwritten function */', so the preset branch does not apply and the $tN temps are the region author's.
-// Round 661 redo: un-parked and re-measured 97.50 / 32 bytes / 8 insns (retail 32 / 8); residual unchanged - the reused load temp is $t0 in retail, $v0 here, at both loads and both stores. lever.py re-read (a-call-free-single-block-temp-in-t0-is-a-compiler-trait): its round-550 probe result closes the last degree of freedom on this shape - local-alloc's leaf hand-out is a strict {$2,$3,...} walk and even forcing $v0 busy only moves the pseudo to $v1, never to $8, so no source spelling, preset or register-pressure trick reaches retail's register. The region is the retail author's (func_8008BB3C after it is a marked handwritten register-file dump). Do not give this function another lane.
-// Round 670: re-measured 97.50 / 32 bytes / 8 insns (retail 32 / 8); only the reused load temp differs, retail $t0 against our $v0 at both loads and both stores. Applied the two ROUND-670 checks before accepting the closed verdict: (a) statement position - the only reorder is read-both-then-store-both, which with one shared local IS this body and with two locals is 73.12 / 32 / 8 (both loads hoisted, $v0/$v1); (b) a block-scoped local per store instead of the shared function-scope one measures the same 73.12 / 32 alive (both loads hoisted). Arithmetic closes it: local-alloc hands the lowest free general register, so retail's $8 needs $2-$7 live at the load group and an 8-instruction leaf with one 2-ref qty cannot occupy six. Region is hand-written (func_8008BB3C after it is a marked handwritten register-file dump to these same two globals; the sibling func_8008BB00 puts an ADDRESS in $t0). Closed; do not give this function another lane.
-// Round 693 redo: un-parked, first output read whole (no COMPILE FAILED), re-measured 97.50% / 32 bytes / 8 insns
-// (retail 32 / 8); the only residual is the reused load temp, retail $t0 ($8) against our $v0 ($2), at both loads
-// and both stores, every instruction, order and displacement identical. lever.py re-read
-// (a-call-free-single-block-temp-in-t0-is-a-compiler-trait): local-alloc ranks a call-free single-block leaf from $2
-// and only one 2-ref pseudo exists, so retail's $8 needs six live registers this body cannot have. Two spellings this
-// round that the notes do not record, both identical at 97.50: "register u32 value", and a source-side pointer body
-// (u32 *pSrc, pSrc[0]/pSrc[1], shared local) - so the parameter type is not the lever either.
-// 97.50 is below 99, so per the lane rules no check_bin.sh and no permuter run (two earlier runs NONE).
+// Parked: 97.50%, 32 / 32 bytes. Handwritten assembly like func_8008BB00: the only residual is retail's
+// $t0 where cc1 takes $v0, and it sits between func_8008BB00 and the handwritten func_8008BB3C.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
 #else
