@@ -289,89 +289,9 @@ s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
     return 0;
 }
 
-// best: 98.71%, 1148 bytes / 287 insns = retail's exact size, every branch offset and every
-// relocation right, frame and saved set exact (0x28 with ra/s1/s0, pPlayer in s1,
-// &g_WorldMapViewRotationY across the two rcos calls in s0).
-// Closed in round 405: the abs in the two ramp blocks. Retail's `bgez / move rd,rs /
-// negu rd,rd` pair is what cc1 emits for `__builtin_abs(x)`, not for any hand-written
-// ternary or if/else: every copy-variable spelling (`nAbs = (d < 0) ? -d : d;`, an if/else
-// either polarity, `nAbs = d; if (...) nAbs = -nAbs;`) is coalesced into ONE pseudo before
-// register allocation (a -dc dump shows `(reg 87) = 107 - 82` then `(reg 87) = -(reg 87)`),
-// so reorg fills the bgez slot with a duplicate `slt` and the body is one instruction short
-// of retail's shape. `__builtin_abs` keeps the copy: 98.03 -> 98.52. That also needs TWO abs
-// locals, one per ramp block (`nAbs`, `nAbsVel`): a single shared one gives both blocks the
-// same register where retail uses a1 then a0 - two locals, 98.52 -> 98.71, and the whole
-// second ramp block (0x5C, the 16.16 velocity ramp) is then instruction-for-instruction
-// retail's, `move a0,v0 / negu a0,a0` included.
-// What is left is ONE register rotation inside `case 1:` and nothing else: retail keeps
-// nTurn in $v1 (and the pad value in $a0), this body keeps nTurn in $a0 (pad in $v1), and
-// the rest of the block's caller-saved names follow (nTol t2 vs t1, pRotZ t1 vs t2, nAngle
-// a0 + copy a2 vs a1 + copy v1). It is a global-alloc priority contest for $a0 between the
-// pad value and nTurn; measured and unchanged by: eight declaration orders, `u32 nPad`
-// instead of `u16`, reading g_WorldMapPad1Held inline at all five tests instead of through
-// the local (cse merges the loads either way), block-scoped locals inside `case 1:` (98.01),
-// the `if (d >= 0)` if/else abs (95.78, 292 insns), gcc-2.7.2-cdk (93.66, and it drops three
-// matched neighbours off 100, so the preset is right), and a 4-minute permuter run from the
-// 98.03 body - not re-run on this one, so a fresh permute is a fair next attempt.
-// Spellings that ARE load-bearing, measured one at a time from 91.2% to here:
-// - `extern s16 g_WorldMapViewRotationY[];` and `pRotY[0]` for both rcos arguments. With a
-//   scalar extern gcc uses the %hi/%lo macro form twice and the function loses a saved
-//   register (1144 bytes, s1 never used).
-// - `pRotZ = g_WorldMapViewRotationZ;` (array decay, as a statement, not `&global`): that is
-//   what makes retail's lui+addiu into t1 with the lh and the sh both through it.
-// - inside case 1 the FIRST initialisation is `nVel = 0`, which is the one reorg puts in
-//   the dispatch's branch delay slot, as retail does. nTurn = 0 first puts nTurn there.
-// - the tail is `pPlayer->angle = (pPlayer->unk58 >> 12) & 0xFFF;` followed by
-//   `g_WorldMapViewRotationY[0] = pPlayer->angle;`. Reading the field back keeps the shift
-//   on the sum's register after the 0x58 store; a separate angle local puts `sra` into a
-//   fresh register before the store (97.4%).
-// - the ramp's add/sub is a conditional expression, `(x < t) ? (x + s) : (x - s)`, which is
-//   what emits retail's bnez / addu / subu / shared store.
-// - the 0x80 block really does test g_WorldMapPad1Held & 0x80 twice (retail re-reads the
-//   global between the step and the clamp).
-// - the first ramp block keeps the delta in place (`if (nDelta < 0) nDelta = -nDelta;` then
-//   `nStep = nDelta >> 4`), which is retail's bare `negu v0,v0` with no copy - only the two
-//   later ramp blocks use __builtin_abs.
-// Field evidence for the struct: 0x64 is a phase counter here (0 then 1), not the camera-path
-// pointer the camera modes store in it; 0x4A moveSpeed is read with `lh` (so s16); 0x6C is
-// compared with slti (s32).
-// No jtbl in this stub, so parking it costs no layout work.
-// Mode 1's per-frame slot update: ramps the slot's yaw (0x58, a 12.12 fixed-point angle,
-// with 0x5C as its angular velocity) toward the direction the pad asks for, tilts the pitch
-// accumulator 0x70 up/down, and rebuilds the slot's forward vector from both. The command
-// byte 0x64 is the phase: 0 seeds the ramp from the current angle, 1 runs it.
-// best: 99.58%, 1148 bytes / 287 insns = retail's exact size, frame and saved set exact.
-// Round 476 took this from 98.71 to 99.56 with two edits, both measured:
-// - write the yaw ramp's store as 'ptr = cond ? a+b : a-b;' instead of assigning the
-//   same value to a local and then storing it (the ternary's result is what retail
-//   stores, and the local was one pseudo too many for local-alloc): 92.10-era note's
-//   'keep the shift on the sum register' hint was about a different arm.
-// - the clamp pair at 0x60 needs TWO locals, nLimit and nRange: retail keeps the
-//   negative limit in $v0 and the positive one in $v1, which one shared local cannot do
-//   (a single nLimit gave both the same register). That edit alone took 99.46 -> 99.56.
-// CLOSED in round 764: the branch-target row. Retail's second 'if (g_WorldMapPad1Held &
-// 0x80)' (the clamp guard, a re-read of the global after the 0x60 store) jumps to the ramp
-// block when it fails - i.e. retail's source had ONE ramp block reached from both the
-// outer test's failure and the inner test's. The spelling that gives it is a LABEL at the
-// head of the outer 'else' block that the inner guard's 'else' jumps to ('else { goto
-// decay; }' on the clamp guard, '} else { decay: if (unk60 != 0) ... }' on the pad test):
-// every branch offset then matches and the score goes 99.56 -> 99.58. Duplicating the ramp
-// instead (nested 'else if (unk60 != 0)' inside the pad block, or two top-level pad ifs each
-// with its own ramp) is NOT cross-jumped: 295-296 insns / 1180-1184 bytes / 96.4-96.8.
-// That residual is the only one left:
-// (1) the 'nTol = 0x1000' constant: retail emits 'li t2,4096' in the lh load-delay slot
-//     and a nop in the bgez slot, this body the reverse - cc1 emits the li as the bgez
-//     delay slot in build/src/world_map/main/misc12_b.c.s, so it is a sched2 placement
-//     and not source order: unchanged by writing the assignment before the nDelta
-//     computation, after it, wrapped in a 'do { } while (0)' block, or joined to the
-//     delta's statement with a comma operator (all four compile byte-identically).
-// A 4-minute permuter run from the 98.71 body found the ramp-store edit above; a 3-minute
-// run from THIS body (1095 iterations, -j 2) found nothing (base=120 best=120), so the row
-// is parked at the last reachable shape. gcc-2.7.2-cdk drops three matched neighbours and
-// scores 93.66, so the preset is right.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80090FB4);
-#else
+// Mode 1's per-frame slot update: ramps the slot's yaw (unk58, 12.12 fixed point, with unk5C as
+// its angular velocity) toward the pad direction, tilts the pitch accumulator unk70, and rebuilds
+// the slot's forward vector from both. unk64 is the phase: 0 seeds the ramp, 1 runs it.
 s32 func_80090FB4(WorldMapPlayer *pPlayer) {
     s16 *pRotY;
     s16 *pRotZ;
@@ -416,12 +336,8 @@ s32 func_80090FB4(WorldMapPlayer *pPlayer) {
             nVel += 0x10000;
         }
         if (nPad & 0xA00C) {
-            nDelta = g_WorldMapViewRotationZ[0] - nTurn;
+            nStep = __builtin_abs(g_WorldMapViewRotationZ[0] - nTurn) >> 4;
             nTol = 0x1000;
-            if (nDelta < 0) {
-                nDelta = -nDelta;
-            }
-            nStep = nDelta >> 4;
         }
         pRotZ = g_WorldMapViewRotationZ;
         nAngle = *pRotZ;
@@ -541,7 +457,6 @@ s32 func_80090FB4(WorldMapPlayer *pPlayer) {
     }
     return 0;
 }
-#endif
 
 
 
@@ -969,32 +884,9 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
 
 
 
-// best: 98.57%, 572 bytes / 143 insns = retail's exact size, 5 differing lines. ROUND 725
-// CLOSED THE THREE-WAY CALLEE-SAVED ROTATION that rounds 476-663 parked as quotient-closed:
-// the losing allocno (nX, which needs +3 refs to cross its floor_log2 step) buys them from a
-// TWO-STATEMENT MASK SPLIT WITH BOTH MASKS APPLIED AFTER BOTH SUMS -
-//   nX = g_WorldMapCameraTarget + ((g_WorldMapPathFrame - 0x180) << 12);
-//   nY = g_WorldMapCameraTargetZ - ((D_8009BD44 + 0x180) << 12);
-//   nX &= 0xFFF80000;
-//   nY &= 0xFFF80000;
-// 94.16 -> 98.57%, 63 -> 5 differing lines, same 572/143, retail's nX=s3 / nBest=s4 / i=s5.
-// Applying only nX's mask in its own statement is the intermediate step (43 lines).
-// The outer loop is a `while (i < 3)` with `i++; pIn++; pTrack++; pOfs++;` at the bottom; a
-// `for (i = 0; i < 3; i++)` latch puts the i++ last instead of first and displaces three
-// instructions (43 -> 5 lines).
-// LEFT: ONE instruction displaced - retail's `move s4,zero` (the loop head's nBest = 0) sits
-// after the WorldMapBuildPathFrame address setup and before the `*pIn` load; this body hoists
-// it to the block top. Moving `nBest = 0;` below the `*pIn` store is byte-identical (re-measured
-// this round). The other 2 differing lines, `addiu a3,s1,168` against retail's `addiu a3,s1,0`
-// + R_MIPS_LO16 D_1F8000A8, link to the same bytes.
-// History, do not re-try: the -da/-dl quotient arithmetic on the OLD body (nX 5 refs / 31 insns
-// vs nBest 12 / 56 and i 10 / 86) is what made this look closed - the pseudo set was the
-// problem, not the numbers. The do-while barrier was measured worse in all three placements
-// (83.94 / 84.78 / 82.09) and try_flags gave cdk 81.45, -O3 compile-fails, -G0 92.80 on the old
-// body, so the preset is right.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80091FF8);
-#else
+// Picks the camera path point: for each of the three points it builds the path frame, samples a
+// 6x6 patch of tile heights around the camera position, and stops at the first point that clears
+// them; the previous point nLimit is kept when its height is within 0x40.
 s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     s32 *pTrack;
     u8 *pScratch;
@@ -1017,7 +909,6 @@ s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     pTrack = g_WorldMapPathPointHeights;
     i = 0;
     while (i < 3) {
-        nBest = 0;
         *(u16 *)(pScratch + 0xA8) = *pIn;
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, *pTrack - (g_WorldMapProjectionDistance / 2 << 12), (u16 *)(pScratch + 0xA8));
         nX = g_WorldMapCameraTarget + ((g_WorldMapPathFrame - 0x180) << 12);
@@ -1025,7 +916,7 @@ s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
         nX &= 0xFFF80000;
         nY &= 0xFFF80000;
         *(s32 *)(pScratch + 8) = nY;
-        for (j = 0; j < 6; j++) {
+        for (nBest = 0, j = 0; j < 6; j++) {
             *(s32 *)pScratch = nX;
             for (k = 0; k < 6; k++) {
                 WorldMapWrapPosition(pScratch);
@@ -1059,7 +950,6 @@ s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     }
     return i;
 }
-#endif
 
 
 
