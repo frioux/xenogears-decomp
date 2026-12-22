@@ -9,6 +9,86 @@ To add a lever: append a block under the heading that matches what the diff show
 
 Headings are ordered by what a worker SEES in a diff. Each heading has a `symptoms:` line (what the diff looks like) and a `try:` line (words to pass to lever.py).
 
+## Start here: what decided matches in the strong-model lanes
+
+Plausible source only: write what a programmer (or a macro they used) could have written; byte-exact is not enough
+(AGENTS.md section 6). A probe that moves the diff is a clue to what the compiler needs, not a technique: find the source.
+
+### Root causes first (check these before any register theory)
+- `mflo $t0` for retail's `mflo v0`, `lw` where retail re-reads a spill with `lbu`/`lhu`, an "unreachable" residual ->
+  wrong compiler preset: `try_flags.sh <unit> <Func> </dev/null`, then rewrite the body plainly under the closer one.
+- Unit rodata mixes strings and jump tables oddly, or addresses never use `$gp` as expected -> check `-G` (some are `-G0`).
+- `lw / and ~mask / or / sw` chains, `ori`/`and` with a field mask, one flag bit copied to another, `& 3` against
+  `(>> 2) & 3` -> bitfields, never hand-written `(x & ~m) | (y & m)` (`SpriteBitsView`, `ActorFlagBits`/`ActorStateBits`).
+- Between bitfield writes to two words, statement order decides forward vs reload; cast to the view at each use.
+- Hand-kept offsets, `goto` loops, pointer locals for fixed globals, extra temporaries -> delete the cleverness:
+  a `for` over a typed struct array, index the symbol directly; gcc derives retail's saved pointers itself.
+- A function that looks like one already matched (overlays share code) -> `twin_for.py --bin <bin> <Func>`; port it.
+- A `lw a1` before a call that nothing seems to use -> the callee takes more arguments: check its real definition.
+- An unexplained `lw; sw` of a word parameter -> an EARLIER parameter is `s16`. `lhu` in one place and `lw` in
+  another on one global -> it is `s32`, passed to a `u16` parameter.
+- `andi a1,a1,1` in place on a parameter -> copy it to a `u16`/`u8` local. Read at an offset the struct lacks -> a
+  pad array is the wrong length: check the layout against the asm before trusting a parked body.
+- `gte_*` compiles to `jal` -> include `psyq/inline_c.h`. `psyq/stdlib.h` does not compile; use `psyq/rand.h`.
+- Not C? A saved register stored beyond the frame, `$t8/$t9` used with lower temporaries free -> leave the stub.
+
+### GTE
+- Register rotation or frame 8 bytes too big around `gte_SetRotMatrix_gpr(&m)` / `gte_SetRotTransMatrix_gpr(&m)` ->
+  `gte_SetRotMatrixRows_gpr(&m); gte_SetTransMatrix_gpr(&m);` (same code, one more use of `&m`).
+- `nop; nop; <op>` -> `gte_nop(); gte_nop(); gte_avsz4_b();` / `gte_nccs_b()`. Wrong word from `gte_rtir()` / `gte_rt()`
+  -> `gte_mvmva(1,0,3,3,0)` / `gte_mvmva(1,0,0,0,0)`.
+- Scratchpad: mixed `lui/ori` pointer registers and absolute loads -> a typed pointer local assigned first
+  (`VECTOR* pView = (VECTOR*)0x1F800000;`, then `&pView[i]`, `pView[i].vz`).
+- Absolute stores, but the address in `$t0` for the GTE load -> store through literal casts, assign the pointer after.
+- A global load that should sit above scratchpad stores -> store struct members (`((SVECTOR*)p)->vx`), not `*(s16*)`.
+- `lui` of the scratchpad base outside a loop -> assign it first after the `continue` guard, or first in the guard `if`.
+- `sw $sp,0($t0)` stack switch -> `SetTempStack`/`ResetTempStack` (`system/temp_stack.h`).
+
+### Primitives and Psy-Q macros
+- Different hoisting around separate `u`/`v`/`x`/`y` stores -> use the macro (`setUV3`, `setXYWH`, ...).
+- Base-first `addu` and a late `base + i*stride + off` -> index the typed buffer struct
+  (`buf->slots[i].polys[n]`), not `u8*` plus a stride constant.
+- `step * j` multiplies retail keeps but yours reduces -> no element pointer local; name `p->polys[k]` inline.
+
+### Loops and induction variables
+- A high stack slot stepping like a counter is a reduced `step * i`: write the product, not an accumulator.
+- Increment in the back-branch delay slot -> `for (;; n++) { ...; if (x) break; }`.
+- Count reloaded, loop counts down -> `i = count; for (i--; i != -1; i--)`.
+- Entry test's loaded base must not be reused -> `for (j = 0, size = a[0].x; size > 0; j++, size = a[j].x)`.
+- Retail builds a `p+1` induction variable -> `default: continue;` in the switch and one `p++` after it.
+- `&elem` and `&elem->member` share (or do not share) a register -> swap indexed `p[i]` and walking `p++`.
+- Constant 1 hoisted out of the loop -> `1 << slot` written inline in both call arguments, not a local.
+- Back-branch delay slot left empty -> the function returns `s32` and never uses it.
+
+### Stores, reloads and aliasing
+- Retail reloads or will not hoist a global -> a struct member or array element (`g_Walkmesh.triCount`, `p = g_X; p[0]`
+  with `extern s16 g_X[];`), not a bare scalar and never `volatile`.
+- Address of a small global kept in a register under `-G8` -> declare it an unsized array (`extern T x[];`).
+- Neighbouring globals addressed off one base (`-0x40`, `+0x44`) -> an overlay struct cast over the first symbol.
+- Two identical `addu base+index` with different `lw` offsets -> two pointer locals (cse merges one).
+- Index-first `addu` -> `(T*)(i * sizeof(T) + (s32)base)`.
+- One store per path -> `if (c) n = 1; else n = 0;`. A max as if/else keeps two stores; assign each arm straight to
+  the global. Several switch arms storing derived values -> repeat the whole expression (a macro), no shared local.
+- A block of stores right but permuted -> source statement order is store order; try plain struct-offset order.
+- Late `li`/`sw`, or a store in a `jal` delay slot -> write `result = -1;` (or set the flag) AFTER the call.
+- Wrong load order -> read operands in the initialiser: `s16 x = p->rot[0] + *pScript++;`.
+- `i * 0x20` shift must precede `expr` -> `y = i * 0x20 + (v = expr);`.
+
+### Register order, natural levers
+- Registers swapped or the whole set shifted -> one variable reused for successive roles (index, offset, search
+  index), or shared across switch cases; conversely split one that retail keeps in two registers.
+- Allocation off with the right shape -> the declared type (`s16`/`u16`/`s32`) and declaration order.
+- Last `sltu` lands in `$v0` -> `if (a && b && c) return 1; return 0;`, not `return a && b && c;`.
+- Switch arms that must cross-jump -> an early `return 1;` rather than `else return 1;`.
+- Compare tree rooted differently -> an empty `case 0: break;`.
+
+### Stack frame
+- Frame too small or spill offsets off by 8 -> an unused local (`VECTOR x[3];`, `SVECTOR`, an oversized array);
+  arrays take the lowest slots in declaration order.
+- A block-local whose slot retail does not reuse -> a smaller type (`s16 axis[3]`, not `SVECTOR`).
+
+## register choice / allocator tie
+
 - id: a-pointer-local-assigned-before-a-volatile-store-keeps-the-base-live-across-it | keywords: regalloc, pointer, volatile, store, prologue, callee-saved, load, hoist
   **REPLACING TWO SEPARATE `g->field` READS AROUND A VOLATILE PRIM STORE WITH ONE POINTER LOCAL ASSIGNED BEFORE THE STORE IS WHAT PUTS RETAIL'S POINTER LOAD ABOVE THE STORE AND RESTORES THE THIRD CALLEE-SAVED REGISTER - the global's load is otherwise emitted after the store with a `nop` in front of it, i.e. one instruction more and a different saved set** (round 474, battle/main/misc2 func_80075938, XenoLibrary = gcc-2.6.0; `pState = g_BattleDisplayState;` with `if (pState->primListsPending != 0) pState->unk82 = 1;` measured 93.40 -> 94.12% and 181 -> 159 differing lines, and the prologue became retail's exact `sw ra,0x2C / sw s2,0x28 / sw s1,0x24 / sw s0,0x20` with the constant 0xC in `$s2`). Retail reads that pointer into `$a1` between the two halves of the clut store's address calculation, so a body that names the pointer once gets the same scheduling window.
 
