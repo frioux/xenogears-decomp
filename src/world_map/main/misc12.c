@@ -214,7 +214,7 @@ s32 WorldMapInitVehicle(s32 idx) {
     g_WorldMapGroups->entry[0].hidden = pPlayer->hidden;
     pScratchPos[0x50] = -(pPlayer->work.vehicle.pitch >> 12);
     pScratchPos[0x51] = pPlayer->angle;
-    pScratchPos[0x52] = g_WorldMapCameraRot->vz;
+    pScratchPos[0x52] = g_WorldMapCameraRot.vz;
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[0].matrix);
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[1].matrix);
     WorldMapSetGameStatePosition(&pPlayer->x);
@@ -283,7 +283,7 @@ s32 WorldMapModeInitVehicle(s32 idx) {
     }
     pScratchPos[0x50] = -(pPlayer->work.vehicle.pitch >> 12);
     pScratchPos[0x51] = pPlayer->angle;
-    pScratchPos[0x52] = g_WorldMapCameraRot->vz;
+    pScratchPos[0x52] = g_WorldMapCameraRot.vz;
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[0].matrix);
     RotMatrixYXZ((SVECTOR *)&pScratchPos[0x50], &g_WorldMapGroups->entry[1].matrix);
     return nRet;
@@ -354,7 +354,7 @@ typedef struct {
 } WorldMapModeScratch;
 
 
-#define WORLD_MAP_CAMERA_ROLL (*(s16 *)&g_WorldMapCameraRot->vz)
+#define WORLD_MAP_CAMERA_ROLL (*(s16 *)&g_WorldMapCameraRot.vz)
 
 // The mode-7 party slot's per-state update: 0-4 walk and drive, 8-0x14 board and leave,
 // 0x20-0x39 the scripted entries and exits.
@@ -541,7 +541,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 pPlayer->work.vehicle.targetY = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z);
                 pScratch->rot.vx = -(pPlayer->work.vehicle.pitch >> 12);
                 pScratch->rot.vy = pPlayer->angle;
-                pScratch->rot.vz = g_WorldMapCameraRot->vz;
+                pScratch->rot.vz = g_WorldMapCameraRot.vz;
                 pScratch->sprite.vx = pPlayer->x >> 12;
                 pScratch->sprite.vy = pPlayer->y >> 12;
                 pScratch->sprite.vz = pPlayer->z >> 12;
@@ -947,7 +947,7 @@ turn:
         if (--pPlayer->stateTimer < 0) {
             g_NextMapId = 0x50;
             g_NextMapFlags = 1;
-            g_NextMapRotationY = g_WorldMapCameraRot->vy;
+            g_NextMapRotationY = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_WorldMapExitFlag = 1;
@@ -1015,7 +1015,7 @@ walk:
         if (--pPlayer->stateTimer < 0) {
             g_NextMapId = 0x120;
             g_NextMapFlags = 6;
-            g_NextMapRotationY = g_WorldMapCameraRot->vy;
+            g_NextMapRotationY = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_WorldMapExitFlag = 1;
@@ -1108,7 +1108,7 @@ rise:
     case 0x39:
         if (--pPlayer->stateTimer < 0) {
             g_NextMapId = 0x1F0;
-            g_NextMapRotationY = g_WorldMapCameraRot->vy;
+            g_NextMapRotationY = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_NextMapFlags = 0;

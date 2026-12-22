@@ -67,39 +67,15 @@ extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flag
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 extern void WorldMapGetGameStatePosition(void* pVector);
 
-// The stream request table at g_WorldMapStreamQueue: g_WorldMapStreamQueue and the D_ symbols
-// that follow are its entries, one object each, NOT g_WorldMapStreamQueue[n]. Round 359 measured the
-// indexed spelling on both WorldMapQueue*FileLoads bodies and it changes the instruction stream:
-// one `StreamDataQueueEntry[]` object makes gcc materialise the base into $s0 in the prologue
-// (WorldMapQueueFileLoads 344 bytes vs retail's 340, frame 0x20 vs 0x18, and `move a0,s0` at the
-// ArchiveStartStreamQueue call), and the entry-0 store then folds into the `la` gcc emits for the
-// queue argument (WorldMapQueueTwoFileLoads 160 bytes vs retail's 164). Retail reaches every entry
-// field through its own %hi/%lo absolute symbol, which is what the per-entry objects reproduce.
-// g_WorldMapPlayerPosition/B0/B4 are the 12.4 fixed point position written by
-// WorldMapGetGameStatePosition.
 extern void* g_MenuResourcesFile;
 extern void* g_MenuSedsFile;
-extern void* g_WorldMapWorkBuffer1;
-extern void* g_WorldMapWorkBuffer2;
 extern void* g_WorldMapDecompressedMapData;
 extern s32 g_WorldMapTexturePackFileIndex;
 extern void* g_WorldMapTexturePackData;
 extern s32 g_WorldMapCompressedMapFileIndex;
 extern s32 g_WorldMapSedsBankFileIndex;
-extern StreamDataQueueEntry g_WorldMapStreamQueue;
-// The queue seen as the array it is: WorldMapQueueThreeFileLoads reaches entry 0 through the base (retail
-// stores it with a register, `sh v1,0(a0)`), and only the array type stops cse folding the
-// base back into a bare %hi/%lo symbol store. The asm label keeps the reloc name the
-// neighbours and the original object use for the same address.
-extern StreamDataQueueEntry g_WorldMapStreamQueueEntries[] __asm__("g_WorldMapStreamQueue");
-extern void* g_WorldMapStreamQueueEntryData;
-extern StreamDataQueueEntry g_WorldMapStreamQueueEntry1;
-extern StreamDataQueueEntry g_WorldMapStreamQueueEntry2;
-extern StreamDataQueueEntry g_WorldMapStreamQueueEntry3;
-extern StreamDataQueueEntry g_WorldMapStreamQueueEntry4;
-extern StreamDataQueueEntry g_WorldMapStreamQueueEntry5;
-extern void* g_WorldMapPartyActorAnimFile0[3];
-extern void* g_WorldMapActorAnimFiles[3];
+// The archive reads queued for a scene, ended by an entry whose archiveIndex is 0.
+extern StreamDataQueueEntry g_WorldMapStreamQueue[];
 
 typedef struct {
     /* 0x0 */ s16 x;
@@ -110,13 +86,6 @@ typedef struct {
 
 extern WorldMapPoint* g_WorldMapPoints;
 
-// One of the two swap buffers at g_WorldMapGfxEnvs: the draw and disp env a frame is
-// staged through, and the two ordering table heads it fills.
-typedef struct {
-    /* 0x00 */ DRAWENV drawEnv; // Size: 0x5C
-    /* 0x5C */ DISPENV dispEnv; // Size: 0x14
-    /* 0x70 */ u_long* pOt[2];
-} WorldMapGfxEnv; // Size: 0x78
 
 // The fog colour SetFarColor takes; WorldMapBuildFadedCluts multiplies the texture colours by
 // the same three factors.
@@ -126,8 +95,6 @@ typedef struct {
     /* 0x2 */ u8 b;
 } WorldMapColorFactors; // Size: 0x3
 
-extern WorldMapGfxEnv* g_WorldMapRenderContext;
-extern WorldMapGfxEnv g_WorldMapGfxEnvs[2];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 extern u8 g_MenuDebugEnabled;
 extern u_char g_WorldMapCdSyncResult;
@@ -302,7 +269,7 @@ void WorldMapMain(void) {
             }
             pRect = g_WorldMapAreaRect;
             g_GameState.mapNum = pRect->mapNum;
-            g_GameState.entryAngle = g_WorldMapCameraRot->vy;
+            g_GameState.entryAngle = g_WorldMapCameraRot.vy;
             g_GameState.nextMapFlags = pRect->mapFlags;
         }
         g_GameState.fieldScriptMemory[2] = g_WorldMapMapIndex + 0x400;
@@ -370,7 +337,7 @@ void WorldMapMainLoop(void) {
         }
         g_WorldMapRenderContext = pEnv;
         g_WorldMapPrimPacketIndex = (g_WorldMapPrimPacketIndex == 0);
-        ClearOTagR(pEnv->pOt[0], WORLD_MAP_OT_SIZE);
+        ClearOTagR(pEnv->pOt, WORLD_MAP_OT_SIZE);
         GfxSetRenderContext(g_WorldMapPrimPacketIndex);
         SpriteAnimFrameListFlush();
         WorldMapUpdateSlots();
@@ -461,7 +428,7 @@ void WorldMapMainLoop(void) {
         WorldMapUpdateTileAnimEntries();
         WorldMapUpdateFrameAnimEntries();
         SetGeomOffset(WORLD_MAP_SCREEN_WIDTH / 2, g_WorldMapScreenCenterY);
-        DrawOTag(g_WorldMapRenderContext->pOt[0] + (WORLD_MAP_OT_SIZE - 1));
+        DrawOTag(g_WorldMapRenderContext->pOt + (WORLD_MAP_OT_SIZE - 1));
     } while (g_WorldMapLoopActive != 0);
     ResetGraph(1);
     if (g_WorldMapPrimPacketIndex == 0) {
@@ -518,7 +485,7 @@ s32 WorldMapUpdateRoamingFrame(void) {
     }
     pState = &g_WorldMapCameraTarget;
     WorldMapClipGridCells(pState);
-    WorldMapDrawTerrain(g_WorldMapRenderContext->pOt[0], g_WorldMapRenderContext->pOt[1], pState);
+    WorldMapDrawTerrain(g_WorldMapRenderContext->pOt, g_WorldMapRenderContext->pTilePrims, pState);
     g_WorldMapWaveAngle = g_WorldMapWaveAngle + WORLD_MAP_GRID_ANGLE_STEP;
     WorldMapDrawSky();
     WorldMapDrawBackdrop();
@@ -583,13 +550,12 @@ void WorldMapQueuePartyActorAnimLoads(void) {
     s32 nGearId;
     s32 i;
     s32 j;
-    StreamDataQueueEntry* pQueue;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         partyId = g_GameState.partyMembers[i];
         characterId = partyId;
         if (characterId != CHARACTER_ID_NONE) {
-            g_WorldMapPartyActorAnimFile0[i] = HeapAlloc(ArchiveDecodeAlignedSize(characterId + 2), 0);
+            g_WorldMapPartyActorAnimFiles[i] = HeapAlloc(ArchiveDecodeAlignedSize(characterId + 2), 0);
             gearId = g_GameState.characters[characterId].gearId;
             // loop 2's slot index: it only lands in $a0 if its live range starts down here
             j = gearId;
@@ -601,7 +567,7 @@ void WorldMapQueuePartyActorAnimLoads(void) {
             }
         } else {
             g_WorldMapActorAnimFiles[i] = 0;
-            g_WorldMapPartyActorAnimFile0[i] = 0;
+            g_WorldMapPartyActorAnimFiles[i] = 0;
         }
     }
     i = 0;
@@ -609,58 +575,54 @@ void WorldMapQueuePartyActorAnimLoads(void) {
     for (j = 0; j < MAX_PARTY_MEMBERS; j++) {
         characterId = g_GameState.partyMembers[j];
         if (characterId != CHARACTER_ID_NONE) {
-            g_WorldMapStreamQueueEntries[i].archiveIndex = characterId + 2;
-            g_WorldMapStreamQueueEntries[i].pData = g_WorldMapPartyActorAnimFile0[j];
+            g_WorldMapStreamQueue[i].archiveIndex = characterId + 2;
+            g_WorldMapStreamQueue[i].pData = g_WorldMapPartyActorAnimFiles[j];
             g_WorldMapQueuedCharacterCount++;
             i++;
             nGearId = g_GameState.characters[characterId].gearId;
             if (nGearId != GEAR_ID_NONE) {
-                g_WorldMapStreamQueueEntries[i].archiveIndex = nGearId + 0x13;
-                g_WorldMapStreamQueueEntries[i].pData = g_WorldMapActorAnimFiles[j];
+                g_WorldMapStreamQueue[i].archiveIndex = nGearId + 0x13;
+                g_WorldMapStreamQueue[i].pData = g_WorldMapActorAnimFiles[j];
                 i++;
             }
         }
     }
-    g_WorldMapStreamQueueEntries[i].archiveIndex = 0;
-    pQueue = &g_WorldMapStreamQueue;
-    g_WorldMapStreamQueueEntries[i].pData = 0;
-    ArchiveStartStreamQueue(pQueue, 0, 0);
+    g_WorldMapStreamQueue[i].archiveIndex = 0;
+    g_WorldMapStreamQueue[i].pData = 0;
+    ArchiveStartStreamQueue(g_WorldMapStreamQueue, 0, 0);
 }
 
 
 void WorldMapQueueThreeFileLoads(void) {
-    void* pBuffer;
-    StreamDataQueueEntry* pQueue;
-
     g_WorldMapTexturePackData = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapTexturePackFileIndex), 1);
     g_WorldMapLoadedFileData = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapReloadFileIndex), 1);
-    pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapCompressedMapFileIndex), 1);
-    pQueue = g_WorldMapStreamQueueEntries;
-    g_WorldMapDecompressedMapData = pBuffer;
-    g_WorldMapStreamQueueEntry3.archiveIndex = 0;
-    g_WorldMapStreamQueueEntryData = pBuffer;
-    g_WorldMapStreamQueueEntry3.pData = 0;
-    pQueue->archiveIndex = g_WorldMapCompressedMapFileIndex;
-    g_WorldMapStreamQueueEntry1.archiveIndex = g_WorldMapTexturePackFileIndex;
-    g_WorldMapStreamQueueEntry2.archiveIndex = g_WorldMapReloadFileIndex;
-    g_WorldMapStreamQueueEntry1.pData = g_WorldMapTexturePackData;
-    g_WorldMapStreamQueueEntry2.pData = g_WorldMapLoadedFileData;
-    ArchiveStartStreamQueue(pQueue, 0, 0);
+    g_WorldMapDecompressedMapData = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapCompressedMapFileIndex), 1);
+    g_WorldMapStreamQueue[0].archiveIndex = g_WorldMapCompressedMapFileIndex;
+    g_WorldMapStreamQueue[1].archiveIndex = g_WorldMapTexturePackFileIndex;
+    g_WorldMapStreamQueue[2].archiveIndex = g_WorldMapReloadFileIndex;
+    g_WorldMapStreamQueue[3].archiveIndex = 0;
+    g_WorldMapStreamQueue[0].pData = g_WorldMapDecompressedMapData;
+    g_WorldMapStreamQueue[1].pData = g_WorldMapTexturePackData;
+    g_WorldMapStreamQueue[2].pData = g_WorldMapLoadedFileData;
+    g_WorldMapStreamQueue[3].pData = 0;
+    ArchiveStartStreamQueue(g_WorldMapStreamQueue, 0, 0);
 }
 
 void WorldMapQueueTwoFileLoads(void) {
-    void* pBuffer;
+    s32 i;
 
     g_MenuResourcesFile = HeapAlloc(ArchiveDecodeAlignedSize(WORLD_MAP_MENU_RESOURCES_ARCHIVE_INDEX), 1);
-    pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(WORLD_MAP_COMPRESSED_MAP_ARCHIVE_INDEX), 1);
-    g_WorldMapStreamQueue.archiveIndex = WORLD_MAP_COMPRESSED_MAP_ARCHIVE_INDEX;
-    g_WorldMapCompressedMapData = pBuffer;
-    g_WorldMapStreamQueueEntryData = pBuffer;
-    g_WorldMapStreamQueueEntry1.archiveIndex = WORLD_MAP_MENU_RESOURCES_ARCHIVE_INDEX;
-    g_WorldMapStreamQueueEntry2.archiveIndex = 0;
-    g_WorldMapStreamQueueEntry2.pData = 0;
-    g_WorldMapStreamQueueEntry1.pData = g_MenuResourcesFile;
-    ArchiveStartStreamQueue(&g_WorldMapStreamQueue, 0, 0);
+    g_WorldMapCompressedMapData = HeapAlloc(ArchiveDecodeAlignedSize(WORLD_MAP_COMPRESSED_MAP_ARCHIVE_INDEX), 1);
+    i = 0;
+    g_WorldMapStreamQueue[i].archiveIndex = WORLD_MAP_COMPRESSED_MAP_ARCHIVE_INDEX;
+    g_WorldMapStreamQueue[i].pData = g_WorldMapCompressedMapData;
+    i++;
+    g_WorldMapStreamQueue[i].archiveIndex = WORLD_MAP_MENU_RESOURCES_ARCHIVE_INDEX;
+    g_WorldMapStreamQueue[i].pData = g_MenuResourcesFile;
+    i++;
+    g_WorldMapStreamQueue[i].archiveIndex = 0;
+    g_WorldMapStreamQueue[i].pData = 0;
+    ArchiveStartStreamQueue(g_WorldMapStreamQueue, 0, 0);
 }
 
 extern s32 g_WorldMapAudioManagerLoaded;
@@ -671,32 +633,33 @@ extern void* g_WorldMapMode7SoundBankBuffer;
 extern void* g_WorldMapBattleMusicFileBuffer;
 
 void WorldMapQueueFileLoads(void) {
-    void* pBuffer;
+    s32 i;
 
     g_WorldMapAudioManagerLoaded++;
-    g_WorldMapStreamQueue.archiveIndex = g_WorldMapWdsFileIndex;
-    pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapWdsFileIndex), 1);
-    g_WorldMapWdsFileBuffer = pBuffer;
-    g_WorldMapStreamQueueEntryData = pBuffer;
-    g_WorldMapStreamQueueEntry1.archiveIndex = g_WorldMapSoundBankFileIndex;
-    pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapSoundBankFileIndex), 0);
-    g_WorldMapSoundBankBuffer = pBuffer;
-    g_WorldMapStreamQueueEntry1.pData = pBuffer;
-    g_WorldMapStreamQueueEntry2.archiveIndex = g_WorldMapSedsBankFileIndex;
-    pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapSedsBankFileIndex), 0);
-    g_MenuSedsFile = pBuffer;
-    g_WorldMapStreamQueueEntry2.pData = pBuffer;
-    g_WorldMapStreamQueueEntry3.archiveIndex = g_WorldMapMode7SoundBankFileIndex;
-    pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapMode7SoundBankFileIndex), 0);
-    g_WorldMapMode7SoundBankBuffer = pBuffer;
-    g_WorldMapStreamQueueEntry3.pData = pBuffer;
-    g_WorldMapStreamQueueEntry4.archiveIndex = g_WorldMapBattleMusicFileIndex;
-    pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapBattleMusicFileIndex), 0);
-    g_WorldMapBattleMusicFileBuffer = pBuffer;
-    g_WorldMapStreamQueueEntry4.pData = pBuffer;
-    g_WorldMapStreamQueueEntry5.archiveIndex = 0;
-    g_WorldMapStreamQueueEntry5.pData = 0;
-    ArchiveStartStreamQueue(&g_WorldMapStreamQueue, 0, 0);
+    i = 0;
+    g_WorldMapStreamQueue[i].archiveIndex = g_WorldMapWdsFileIndex;
+    g_WorldMapWdsFileBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapWdsFileIndex), 1);
+    g_WorldMapStreamQueue[i].pData = g_WorldMapWdsFileBuffer;
+    i++;
+    g_WorldMapStreamQueue[i].archiveIndex = g_WorldMapSoundBankFileIndex;
+    g_WorldMapSoundBankBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapSoundBankFileIndex), 0);
+    g_WorldMapStreamQueue[i].pData = g_WorldMapSoundBankBuffer;
+    i++;
+    g_WorldMapStreamQueue[i].archiveIndex = g_WorldMapSedsBankFileIndex;
+    g_MenuSedsFile = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapSedsBankFileIndex), 0);
+    g_WorldMapStreamQueue[i].pData = g_MenuSedsFile;
+    i++;
+    g_WorldMapStreamQueue[i].archiveIndex = g_WorldMapMode7SoundBankFileIndex;
+    g_WorldMapMode7SoundBankBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapMode7SoundBankFileIndex), 0);
+    g_WorldMapStreamQueue[i].pData = g_WorldMapMode7SoundBankBuffer;
+    i++;
+    g_WorldMapStreamQueue[i].archiveIndex = g_WorldMapBattleMusicFileIndex;
+    g_WorldMapBattleMusicFileBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapBattleMusicFileIndex), 0);
+    g_WorldMapStreamQueue[i].pData = g_WorldMapBattleMusicFileBuffer;
+    i++;
+    g_WorldMapStreamQueue[i].archiveIndex = 0;
+    g_WorldMapStreamQueue[i].pData = 0;
+    ArchiveStartStreamQueue(g_WorldMapStreamQueue, 0, 0);
 }
 
 void WorldMapLoadSedsBank(void) {
@@ -950,10 +913,6 @@ void WorldMapInitializeRoamingMode(void) {
 }
 
 extern u16 g_NextMapFlags[];
-extern void* g_WorldMapTilePrimBuffer;
-extern void* g_WorldMapTilePrimBufferCopy;
-extern void* g_WorldMapPartyActorAnimFile0[3];
-extern void* g_WorldMapActorAnimFiles[3];
 
 extern void SoundSetAudioManagerVolumeWithFade(void* p, s32 arg1, s32 arg2);
 extern void SoundStopAllElements(void);
@@ -1007,14 +966,14 @@ void WorldMapFreeAreaResources(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     for (i = 0; i < 3; i++) {
-        if (g_WorldMapPartyActorAnimFile0[i] != NULL) {
-            HeapFree(g_WorldMapPartyActorAnimFile0[i]);
+        if (g_WorldMapPartyActorAnimFiles[i] != NULL) {
+            HeapFree(g_WorldMapPartyActorAnimFiles[i]);
         }
         if (g_WorldMapActorAnimFiles[i] != NULL) {
             HeapFree(g_WorldMapActorAnimFiles[i]);
@@ -1138,10 +1097,10 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
     count--;
     for (; count != -1; count--) {
         pEnv = (pEnv == g_WorldMapGfxEnvs) ? pEnv + 1 : g_WorldMapGfxEnvs;
-        ClearOTagR(pEnv->pOt[0], WORLD_MAP_OT_SIZE);
-        addPrim(&pEnv->pOt[0][1], &pFt4s[0]);
-        addPrim(&pEnv->pOt[0][1], &pFt4s[1]);
-        addPrim(&pEnv->pOt[0][1], &pFt4s[2]);
+        ClearOTagR(pEnv->pOt, WORLD_MAP_OT_SIZE);
+        addPrim(&pEnv->pOt[1], &pFt4s[0]);
+        addPrim(&pEnv->pOt[1], &pFt4s[1]);
+        addPrim(&pEnv->pOt[1], &pFt4s[2]);
         nPrim ^= 1;
         // the sum has to stay integer arithmetic: `&pG4s[nPrim]` flips the addu operands
         pG4 = (POLY_G4*)(nPrim * sizeof(POLY_G4) + (s32)pG4s);
@@ -1149,14 +1108,14 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
         setRGB1(pG4, i, i, i);
         setRGB2(pG4, i, i, i);
         setRGB3(pG4, i, i, i);
-        addPrim(&pEnv->pOt[0][0], pG4);
-        addPrim(&pEnv->pOt[0][0], pTpage);
+        addPrim(&pEnv->pOt[0], pG4);
+        addPrim(&pEnv->pOt[0], pTpage);
         DrawSync(0);
         Vsync(0);
         PutDispEnv(&pEnv->dispEnv);
         PutDrawEnv(&pEnv->drawEnv);
         i += colorStep;
-        DrawOTag(&pEnv->pOt[0][WORLD_MAP_OT_SIZE - 1]);
+        DrawOTag(&pEnv->pOt[WORLD_MAP_OT_SIZE - 1]);
     }
     DrawSync(0);
     Vsync(0);
@@ -1332,8 +1291,8 @@ void WorldMapDecompressMapTables(void) {
 }
 
 void WorldMapAllocWorkBuffers(void) {
-    g_WorldMapWorkBuffer1 = HeapAlloc(WORLD_MAP_WORK_BUFFER_SIZE, 0);
-    g_WorldMapWorkBuffer2 = HeapAlloc(WORLD_MAP_WORK_BUFFER_SIZE, 0);
+    g_WorldMapGfxEnvs[0].pOt = HeapAlloc(WORLD_MAP_WORK_BUFFER_SIZE, 0);
+    g_WorldMapGfxEnvs[1].pOt = HeapAlloc(WORLD_MAP_WORK_BUFFER_SIZE, 0);
 }
 
 
@@ -1435,7 +1394,7 @@ void WorldMapDrawBackdrop(void) {
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
-    *(u16*)0x1F800002 = g_WorldMapCameraRot->vy;
+    *(u16*)0x1F800002 = g_WorldMapCameraRot.vy;
     RotMatrixYXZ(&pScratch->viewRotation, (MATRIX*)0x1F800028);
     *(s32*)0x1F800044 = 0;
     *(s32*)0x1F800040 = 0;
@@ -1451,7 +1410,7 @@ void WorldMapDrawBackdrop(void) {
                              (long*)&pPrim->xy2, (long*)&pPrim->xy3,
                              &pScratch->interpolated, &pScratch->flag);
         if (pScratch->flag >= 0) {
-            addPrim((P_TAG*)((u32*)g_WorldMapRenderContext->pOt[0] + (nOtz >> g_GfxOTDepthShift)), (P_TAG*)pPrim);
+            addPrim((P_TAG*)((u32*)g_WorldMapRenderContext->pOt + (nOtz >> g_GfxOTDepthShift)), (P_TAG*)pPrim);
         }
     }
 }
@@ -1511,7 +1470,7 @@ void WorldMapDrawSky(void) {
     s32 uvFlip;
 
     // u in the low byte, v in the high one: the texture slides sideways with the camera's yaw
-    uv = (*(u16*)&g_WorldMapCameraRot[0].vy >> 2) & 0x7F;
+    uv = (*(u16*)&g_WorldMapCameraRot.vy >> 2) & 0x7F;
     uvFlip = uv | 0x80;
     *(u16*)&g_WorldMapSkyPrims[0][g_WorldMapPrimPacketIndex].u0 =
         *(u16*)&g_WorldMapSkyPrims[1][g_WorldMapPrimPacketIndex].u0 = uv;
@@ -1524,7 +1483,7 @@ void WorldMapDrawSky(void) {
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
-    *(u16*)0x1F800002 = *(u16*)&g_WorldMapCameraRot->vy;
+    *(u16*)0x1F800002 = *(u16*)&g_WorldMapCameraRot.vy;
     RotMatrixYXZ(&pScratch->viewRotation, (MATRIX*)0x1F800038);
     *(s32*)0x1F800054 = 0;
     *(s32*)0x1F800050 = 0;
@@ -1541,7 +1500,7 @@ void WorldMapDrawSky(void) {
                              &pScratch->tileOtz, &pScratch->tileOtzFlag);
     }
     if (pScratch->tileOtzFlag >= 0) {
-        pOt = (P_TAG*)((u32*)g_WorldMapRenderContext->pOt[0] + (nOtz >> g_GfxOTDepthShift));
+        pOt = (P_TAG*)((u32*)g_WorldMapRenderContext->pOt + (nOtz >> g_GfxOTDepthShift));
         addPrim(pOt, (P_TAG*)&g_WorldMapSkyDrawModes[1]);
         addPrim(pOt, (P_TAG*)&g_WorldMapSkyPrims[0][g_WorldMapPrimPacketIndex]);
         addPrim(pOt, (P_TAG*)&g_WorldMapSkyPrims[1][g_WorldMapPrimPacketIndex]);
@@ -1565,9 +1524,6 @@ void WorldMapDrawSky(void) {
 // The minimap's two textured quads; the second is a copy of the first.
 extern POLY_FT4 g_WorldMapMinimapQuads[2];
 extern DR_TPAGE g_WorldMapMinimapDrawTpage;
-// Seen as an array of unknown size, so it is not small data and cc1 keeps its address in a
-// register across the addPrim, as retail does.
-extern DR_TPAGE g_WorldMapOverlayDrawTpages[] __asm__("g_WorldMapMinimapDrawTpage");
 extern TILE g_WorldMapMinimapMarkerTiles[0x40];
 
 // A projected map triangle, in GPU packet order: colour, screen pair, colour, pair, colour,
@@ -1712,7 +1668,7 @@ void WorldMapDrawMinimap(void) {
     for (i = 0, pGteMatrix = (MATRIX*)0x1F8000F0, pTarget = &g_WorldMapScrollTarget; i < 4; i++, pVertex += 3, pTri++) {
         pScratch->rotation.vy = 0;
         pScratch->rotation.vx = 0;
-        pScratch->rotation.vz = g_WorldMapCameraRot->vy;
+        pScratch->rotation.vz = g_WorldMapCameraRot.vy;
         RotMatrix(&pScratch->rotation, pGteMatrix);
         pScratch->matrixTransX = (pTarget[0] >> 12) / 315 + 0x30;
         pScratch->matrixTransZ = g_WorldMapProjectionDistance;
@@ -1723,12 +1679,12 @@ void WorldMapDrawMinimap(void) {
         gte_ldv3(pVertex, pVertex + 1, pVertex + 2);
         gte_rtpt();
         gte_stsxy3(&pTri->x0, &pTri->x1, &pTri->x2);
-        addPrim(g_WorldMapRenderContext->pOt[0], pTri);
+        addPrim(g_WorldMapRenderContext->pOt, pTri);
     }
 
     // one bit per marker
     pTileFlags = (u32*)&g_GameState.fieldScriptMemory[0xFE];
-    addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapOverlayDrawTpages);
+    addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapMinimapDrawTpage);
     nTileFlags = *pTileFlags;
     pTile = &g_WorldMapMinimapMarkerTiles[g_WorldMapPrimPacketIndex * 0x20];
     for (i = 0; i < 0x20; i++, pTile++) {
@@ -1753,18 +1709,16 @@ void WorldMapDrawMinimap(void) {
                 pTile->y0 = ((u16*)g_WorldMapMinimapMarkerPositions)[i * 2 + 1] + 0x78;
                 break;
             }
-            addPrim(g_WorldMapRenderContext->pOt[0], pTile);
+            addPrim(g_WorldMapRenderContext->pOt, pTile);
         }
         nTileFlags >>= 1;
     }
-    addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapMinimapQuads[g_WorldMapPrimPacketIndex]);
+    addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapMinimapQuads[g_WorldMapPrimPacketIndex]);
 }
 
 
 
 extern void* g_WorldMapShadows;
-extern void* g_WorldMapShadowPrims;
-extern void* g_WorldMapShadowPrimsCopy;
 
 typedef struct {
     /* 0x0 */ s16 x;
@@ -1789,8 +1743,8 @@ void WorldMapAllocShadowBuffers(void) {
     s32 i;
 
     g_WorldMapShadows = HeapAlloc(WORLD_MAP_SHADOW_COUNT * sizeof(WorldMapShadow), 0);
-    g_WorldMapShadowPrims = HeapAlloc(WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4), 0);
-    g_WorldMapShadowPrimsCopy = HeapAlloc(WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4), 0);
+    g_WorldMapShadowPrims[0] = HeapAlloc(WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4), 0);
+    g_WorldMapShadowPrims[1] = HeapAlloc(WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4), 0);
     pSlot = (WorldMapShadow*)g_WorldMapShadows;
     for (i = WORLD_MAP_SHADOW_COUNT - 1; i != -1; i--) {
         pSlot->z = 0;
@@ -1798,7 +1752,7 @@ void WorldMapAllocShadowBuffers(void) {
         pSlot->x = 0;
         pSlot++;
     }
-    pPrim = (POLY_FT4*)g_WorldMapShadowPrims;
+    pPrim = (POLY_FT4*)g_WorldMapShadowPrims[0];
     for (i = WORLD_MAP_SHADOW_COUNT - 1; i != -1; i--) {
         setPolyFT4(pPrim);
         pPrim->r0 = 0x40;
@@ -1817,8 +1771,8 @@ void WorldMapAllocShadowBuffers(void) {
         SetSemiTrans(pPrim, 1);
         pPrim++;
     }
-    pSrc = (WorldMapChunk*)g_WorldMapShadowPrims;
-    pDst = (WorldMapChunk*)g_WorldMapShadowPrimsCopy;
+    pSrc = (WorldMapChunk*)g_WorldMapShadowPrims[0];
+    pDst = (WorldMapChunk*)g_WorldMapShadowPrims[1];
     // the copy is the whole slot prim buffer, counted in WorldMapChunks
     pEnd = pSrc + WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4) / sizeof(WorldMapChunk);
     do {

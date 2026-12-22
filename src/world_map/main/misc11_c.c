@@ -88,7 +88,6 @@ typedef struct {
 
 extern WorldMapActor *g_WorldMapSlots;
 extern WorldMapEntry g_WorldMapZoneEntries[];
-extern void *g_WorldMapActorAnimFiles[];
 extern void WorldMapWrapDeltaScaled(WorldMapPos *);
 
 extern s32 WorldMapInitPartyActorSlot(WorldMapActor *, s32);
@@ -622,7 +621,7 @@ int WorldMapModeInitPartyActor1(int index) {
 int WorldMapInitPartyActorSprite1(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
 
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapActorAnimFile1[0], 0x100, 0x1FC, 0x160, 0x140, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapActorAnimFiles[1], 0x100, 0x1FC, 0x160, 0x140, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x2000);
     pActor->pSprite->flags &= ~4;

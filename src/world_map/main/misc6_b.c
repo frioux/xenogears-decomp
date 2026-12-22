@@ -134,13 +134,13 @@ int WorldMapUpdateCameraSlot(int index) {
     case 1:
         pActor->state = 1;
         pActor->command = 0;
-        g_WorldMapCameraRot->vx = 0x10;
-        g_WorldMapCameraRot->vy = 0x8E0;
-        g_WorldMapCameraRot->vz = 0;
+        g_WorldMapCameraRot.vx = 0x10;
+        g_WorldMapCameraRot.vy = 0x8E0;
+        g_WorldMapCameraRot.vz = 0;
         pActor->work.cameraEase.height = 0x800000;
-        pActor->work.cameraEase.targetPitch = pActor->work.cameraEase.pitch = (g_WorldMapCameraRot->vx << 12);
+        pActor->work.cameraEase.targetPitch = pActor->work.cameraEase.pitch = (g_WorldMapCameraRot.vx << 12);
         g_WorldMapCameraHeight = 0x800000;
-        pActor->work.cameraEase.targetYaw = pActor->work.cameraEase.yaw = g_WorldMapCameraRot->vy << 12;
+        pActor->work.cameraEase.targetYaw = pActor->work.cameraEase.yaw = g_WorldMapCameraRot.vy << 12;
         break;
     case 2:
         pActor->state = 2;
@@ -154,7 +154,7 @@ int WorldMapUpdateCameraSlot(int index) {
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     }
     switch (pActor->state) {
     case 1:
@@ -174,7 +174,7 @@ int WorldMapUpdateCameraSlot(int index) {
         nDelta = pActor->work.cameraEase.targetPitch - pActor->work.cameraEase.pitch;
         if (nDelta != 0) {
             nValue = (s32)(pActor->work.cameraEase.pitch = (pActor->work.cameraEase.pitch + (nDelta >> 4)));
-            g_WorldMapCameraRot->vx = nValue >> 12;
+            g_WorldMapCameraRot.vx = nValue >> 12;
         }
         nDelta = (pActor->work.cameraEase.targetYaw = pActor->work.cameraEase.targetYaw - 0x10000);
         if (nDelta <= 0x2DFFFF) {
@@ -183,7 +183,7 @@ int WorldMapUpdateCameraSlot(int index) {
         nDelta = pActor->work.cameraEase.targetYaw - pActor->work.cameraEase.yaw;
         if (nDelta != 0) {
             nValue = (pActor->work.cameraEase.yaw = pActor->work.cameraEase.yaw + (nDelta >> 5));
-            g_WorldMapCameraRot->vy = nValue >> 12;
+            g_WorldMapCameraRot.vy = nValue >> 12;
         }
         break;
     case 0:

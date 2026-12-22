@@ -5,8 +5,7 @@
 #include "psyq/memory.h"
 #include "world_map/world_map.h"
 
-// g_WorldMapCameraRot with its size known: the same function reads vx directly.
-extern SVECTOR g_WorldMapCameraRotSized __asm__("g_WorldMapCameraRot");
+// &g_WorldMapCameraRot with its size known: the same function reads vx directly.
 
 // g_SoundControlFlags bit: an SPU transfer command is in flight (owned by
 // include/system/sound.h, which this unit does not include)
@@ -223,10 +222,6 @@ typedef struct {
 } SoundSedsBank; // Size: unknown, only +0x14 is read
 
 extern SoundSedsBank *g_MenuSedsFile;
-extern u8 *g_WorldMapWorkBuffer1;
-extern u8 *g_WorldMapWorkBuffer2;
-extern u8 *g_WorldMapTilePrimBuffer;
-extern u8 *g_WorldMapTilePrimBufferCopy;
 extern u8 *g_WorldMapDecompressedMapData;
 extern u16 g_NextMapId;
 extern u16 g_NextMapRotationY;
@@ -551,17 +546,17 @@ void WorldMapExitToMap1A1(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     nIndex = g_WorldMapAreaIndex;
     g_NextMapId = 0x1A1;
     exitMode = g_WorldMapAreaExitModes[nIndex];
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = (u16)g_WorldMapCameraRot->vy;
+    g_NextMapRotationY = (u16)g_WorldMapCameraRot.vy;
     g_NextMapFlags = exitMode;
 }
 
@@ -760,30 +755,30 @@ s32 WorldMapScrollCameraActor(int index) {
     case 0:
         g_WorldMapCameraHeight = 0x500000;
         pActor->command = 0;
-        g_WorldMapCameraRotSized.vx = 0x150;
-        g_WorldMapViewRotationY[0] = 0xF50;
-        g_WorldMapCameraRotSized.vz = 0;
+        g_WorldMapCameraRot.vx = 0x150;
+        g_WorldMapCameraRot.vy = 0xF50;
+        g_WorldMapCameraRot.vz = 0;
         break;
     case 1:
         g_WorldMapCameraHeight = 0x4D0000;
         pActor->command = 0;
-        g_WorldMapCameraRotSized.vx = 0xC60;
-        g_WorldMapViewRotationY[0] = 0x380;
-        g_WorldMapCameraRotSized.vz = 0;
+        g_WorldMapCameraRot.vx = 0xC60;
+        g_WorldMapCameraRot.vy = 0x380;
+        g_WorldMapCameraRot.vz = 0;
         break;
     case 2:
         g_WorldMapCameraHeight = 0x400000;
         pActor->command = 0;
-        g_WorldMapCameraRotSized.vx = 0x30;
-        g_WorldMapViewRotationY[0] = 0x160;
-        g_WorldMapCameraRotSized.vz = 0;
+        g_WorldMapCameraRot.vx = 0x30;
+        g_WorldMapCameraRot.vy = 0x160;
+        g_WorldMapCameraRot.vz = 0;
         break;
     case 3:
         g_WorldMapCameraHeight = 0x400000;
         pActor->command = 0;
-        g_WorldMapCameraRotSized.vx = 0x30;
-        g_WorldMapViewRotationY[0] = 0x960;
-        g_WorldMapCameraRotSized.vz = 0;
+        g_WorldMapCameraRot.vx = 0x30;
+        g_WorldMapCameraRot.vy = 0x960;
+        g_WorldMapCameraRot.vz = 0;
         break;
     case 4:
         pActor->state = 1;
@@ -795,9 +790,9 @@ s32 WorldMapScrollCameraActor(int index) {
         pActor->shakeAmount = 0x1000;
         g_WorldMapCameraHeight = 0x200000;
         pActor->command = 0;
-        g_WorldMapCameraRotSized.vx = -0x58;
-        g_WorldMapViewRotationY[0] = 0xE58;
-        g_WorldMapCameraRotSized.vz = 0;
+        g_WorldMapCameraRot.vx = -0x58;
+        g_WorldMapCameraRot.vy = 0xE58;
+        g_WorldMapCameraRot.vz = 0;
         break;
     case 6:
         pActor->state = 5;
@@ -814,9 +809,9 @@ s32 WorldMapScrollCameraActor(int index) {
         pActor->shakeAmount = 0x1000;
         g_WorldMapCameraHeight = 0x400000;
         pActor->command = 0;
-        g_WorldMapCameraRotSized.vx = 0xE0;
-        g_WorldMapViewRotationY[0] = 0x798;
-        g_WorldMapCameraRotSized.vz = 0;
+        g_WorldMapCameraRot.vx = 0xE0;
+        g_WorldMapCameraRot.vy = 0x798;
+        g_WorldMapCameraRot.vz = 0;
         break;
     case 23:
         pActor->state = 0x18;
@@ -826,7 +821,7 @@ s32 WorldMapScrollCameraActor(int index) {
     }
     if (g_WorldMapRotationMatrixValid == 0) {
         WorldMapWrapPosition((VECTOR *)&pActor->x);
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRotSized);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     }
     switch (pActor->state) {
     case 0:
@@ -844,12 +839,12 @@ s32 WorldMapScrollCameraActor(int index) {
             g_WorldMapScroll.vz += 0x6D300;
         }
         WorldMapWrapPosition((VECTOR *)&pActor->x);
-        g_WorldMapViewRotationY[0] -= 8;
-        g_WorldMapCameraRotSized.vx += pActor->work.scrollCamera.rate >> 12;
+        g_WorldMapCameraRot.vy -= 8;
+        g_WorldMapCameraRot.vx += pActor->work.scrollCamera.rate >> 12;
         pActor->work.scrollCamera.rate += 0x300;
         g_WorldMapCameraHeight += 0x8000;
-        if (g_WorldMapCameraRotSized.vx > WORLD_MAP_CAMERA_ROT_MAX) {
-            g_WorldMapCameraRotSized.vx = WORLD_MAP_CAMERA_ROT_MAX;
+        if (g_WorldMapCameraRot.vx > WORLD_MAP_CAMERA_ROT_MAX) {
+            g_WorldMapCameraRot.vx = WORLD_MAP_CAMERA_ROT_MAX;
         }
         break;
     case 2:
@@ -873,11 +868,11 @@ s32 WorldMapScrollCameraActor(int index) {
         }
         WorldMapWrapPosition((VECTOR *)&pActor->x);
         g_WorldMapCameraHeight += 0x20000;
-        g_WorldMapViewRotationY[0] += 0x20;
-        g_WorldMapCameraRotSized.vx -= 4;
+        g_WorldMapCameraRot.vy += 0x20;
+        g_WorldMapCameraRot.vx -= 4;
         break;
     case 4:
-        g_WorldMapViewRotationY[0] += pActor->work.scrollCamera.rate >> 12;
+        g_WorldMapCameraRot.vy += pActor->work.scrollCamera.rate >> 12;
         pActor->work.scrollCamera.rate -= 0x800;
         if (pActor->work.scrollCamera.rate < 0) {
             pActor->work.scrollCamera.rate = 0;
@@ -904,12 +899,12 @@ s32 WorldMapScrollCameraActor(int index) {
             g_WorldMapScroll.vz += 0x6D300;
         }
         WorldMapWrapPosition((VECTOR *)&pActor->x);
-        g_WorldMapViewRotationY[0] -= 8;
-        g_WorldMapCameraRotSized.vx += pActor->work.scrollCamera.rate >> 12;
+        g_WorldMapCameraRot.vy -= 8;
+        g_WorldMapCameraRot.vx += pActor->work.scrollCamera.rate >> 12;
         pActor->work.scrollCamera.rate += 0x300;
         g_WorldMapCameraHeight += 0x8000;
-        if (g_WorldMapCameraRotSized.vx > WORLD_MAP_CAMERA_ROT_MAX) {
-            g_WorldMapCameraRotSized.vx = WORLD_MAP_CAMERA_ROT_MAX;
+        if (g_WorldMapCameraRot.vx > WORLD_MAP_CAMERA_ROT_MAX) {
+            g_WorldMapCameraRot.vx = WORLD_MAP_CAMERA_ROT_MAX;
         }
         break;
     case 17:
@@ -931,16 +926,16 @@ s32 WorldMapScrollCameraActor(int index) {
             g_WorldMapScroll.vz += 0x6D300;
         }
         WorldMapWrapPosition((VECTOR *)&pActor->x);
-        g_WorldMapViewRotationY[0] -= 8;
-        g_WorldMapCameraRotSized.vx += pActor->work.scrollCamera.rate >> 12;
+        g_WorldMapCameraRot.vy -= 8;
+        g_WorldMapCameraRot.vx += pActor->work.scrollCamera.rate >> 12;
         pActor->work.scrollCamera.rate += 0x300;
         g_WorldMapCameraHeight += 0x8000;
-        if (g_WorldMapCameraRotSized.vx > WORLD_MAP_CAMERA_ROT_MAX) {
-            g_WorldMapCameraRotSized.vx = WORLD_MAP_CAMERA_ROT_MAX;
+        if (g_WorldMapCameraRot.vx > WORLD_MAP_CAMERA_ROT_MAX) {
+            g_WorldMapCameraRot.vx = WORLD_MAP_CAMERA_ROT_MAX;
         }
         break;
     case 25:
-        g_WorldMapViewRotationY[0] -= pActor->work.scrollCamera.settleRate >> 12;
+        g_WorldMapCameraRot.vy -= pActor->work.scrollCamera.settleRate >> 12;
         pActor->work.scrollCamera.settleRate -= 0x200;
         if (pActor->work.scrollCamera.settleRate < 0) {
             pActor->work.scrollCamera.settleRate = 0;
@@ -1548,13 +1543,13 @@ void WorldMapExitToMap84(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    exitMode = (u16)g_WorldMapCameraRot->vy;
+    exitMode = (u16)g_WorldMapCameraRot.vy;
     g_NextMapId = 0x84;
     g_NextMapFlags = 2;
     g_WorldMapExitFlag = 1;

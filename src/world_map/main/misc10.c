@@ -7,15 +7,8 @@
 
 extern u16 g_WorldMapLevelSpriteSetIdsHeightOffset[];
 extern u16 g_WorldMapLevelSpriteSetIds[];
-extern void* g_WorldMapPrimTemplateBuffer[];
-extern void* g_WorldMapPrimTemplateBufferCopy;
 extern s16 g_WorldMapSpriteSetIds[];
 
-extern void* g_WorldMapPartyActorAnimFile0;
-// 0x8009CD34 is word 0 of the per-party-actor anim file set table (0x8009CD38/0x8009CD3C follow
-// it). The element spelling is load-bearing: read as a scalar the 6-argument call's index shift
-// takes $v0 instead of retail's $v1 and a stack-argument store sinks in front of it (76.69%).
-extern void* g_WorldMapPartyActorAnimFileSets[] __asm__("g_WorldMapPartyActorAnimFile0");
 
 extern void HeapFree(void* pMem);
 extern void* SpriteAllocFromAnimFile(void* pArg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
@@ -446,7 +439,7 @@ void WorldMapInitPrimTemplateBuffers(void) {
     s32 i;
 
     g_WorldMapPrimTemplateBuffer[0] = HeapAlloc(WORLD_MAP_PRIM_TEMPLATE_POOL_SIZE, 1);
-    g_WorldMapPrimTemplateBufferCopy = HeapAlloc(WORLD_MAP_PRIM_TEMPLATE_POOL_SIZE, 1);
+    g_WorldMapPrimTemplateBuffer[1] = HeapAlloc(WORLD_MAP_PRIM_TEMPLATE_POOL_SIZE, 1);
     pPrim = g_WorldMapPrimTemplateBuffer[0];
     for (i = WORLD_MAP_PRIM_TEMPLATE_COUNT - 1; i != -1; i--) {
         // the GPU takes the packet's word count from the tag's high byte; a POLY_FT4 is 9 words past its tag
@@ -458,7 +451,7 @@ void WorldMapInitPrimTemplateBuffers(void) {
         pPrim++;
     }
     pSrc = g_WorldMapPrimTemplateBuffer[0];
-    pDst = g_WorldMapPrimTemplateBufferCopy;
+    pDst = g_WorldMapPrimTemplateBuffer[1];
     pEnd = pSrc + WORLD_MAP_PRIM_TEMPLATE_POOL_SIZE / sizeof(Block16);
     do {
         *pDst = *pSrc;
@@ -468,7 +461,7 @@ void WorldMapInitPrimTemplateBuffers(void) {
 }
 void WorldMapFreePrimTemplateBuffers(void) {
     HeapFree(g_WorldMapPrimTemplateBuffer[0]);
-    HeapFree(g_WorldMapPrimTemplateBufferCopy);
+    HeapFree(g_WorldMapPrimTemplateBuffer[1]);
 }
 
 void WorldMapInitSpriteGroupSprites(s32 groupIndex, SVECTOR* pPos, s16* pRot) {
@@ -905,13 +898,8 @@ typedef struct {
 extern u16 g_WorldMapTrailEntryUvs[];
 extern SVECTOR g_WorldMapTrailEntryQuads[][4];
 
-typedef struct {
-    /* 0x00 */ u8 pad00[0x70];
-    /* 0x70 */ u_long* pOt[2];
-} WorldMapRenderEnv; // partial view: this routine only links through the first table
 
 extern WorldMapTrailEntry* g_WorldMapTrailEntries;
-extern WorldMapRenderEnv* g_WorldMapRenderContext;
 extern void WorldMapWrapDeltaScaled(s32* pDelta);
 
 #define WORLD_MAP_TRAIL_SCREEN_W 320
@@ -990,7 +978,7 @@ void WorldMapDrawTrailEntries(void) {
                     *(u16*)&pPrim->u1 = g_WorldMapTrailEntryUvs[pEntry->trailFlags.status.active * 4 + 1];
                     *(u16*)&pPrim->u2 = g_WorldMapTrailEntryUvs[pEntry->trailFlags.status.active * 4 + 2];
                     *(u16*)&pPrim->u3 = g_WorldMapTrailEntryUvs[pEntry->trailFlags.status.active * 4 + 3];
-                    addPrim(&g_WorldMapRenderContext->pOt[0][pScratch->otz >> 4], (P_TAG*)pPrim);
+                    addPrim(&g_WorldMapRenderContext->pOt[pScratch->otz >> 4], (P_TAG*)pPrim);
                     pPrim++;
                 }
             }
@@ -1008,7 +996,7 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     s32 i;
 
     pActor = &g_WorldMapSlots[index];
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
                                               WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
                                               WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
@@ -1080,12 +1068,12 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
 // 100.00%. The only residual the 76.69% park had was the head's allocation: retail hoists
 // `sll v1,a0,0x7` to insn 3 and sinks the sixth stack argument's store past `sw ra` (the
 // h-stack-arg-store-sink-is-a-war-tie family). Reading the anim file as an array ELEMENT
-// (g_WorldMapPartyActorAnimFileSets[0]) instead of a scalar is what flips it, as in
+// (g_WorldMapPartyActorAnimFiles[0]) instead of a scalar is what flips it, as in
 // misc11.c's g_WorldMapCharacterAnimFileSets - no source order reaches it.
 s32 WorldMapInitPartyActorSlotSprite(s32 slotIndex) {
     WorldMapPlayer* pActor = &g_WorldMapSlots[slotIndex];
 
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
                                               WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
                                               WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
@@ -1107,7 +1095,7 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 slotIndex) {
     s32 i;
 
     pActor = &g_WorldMapSlots[slotIndex];
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
                                               WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
                                               WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);

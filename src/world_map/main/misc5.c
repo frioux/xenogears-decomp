@@ -142,10 +142,6 @@ extern int rand(void);
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
 extern SoundSedsBank *g_MenuSedsFile;
-extern s32 g_WorldMapWorkBuffer1;
-extern s32 g_WorldMapWorkBuffer2;
-extern s32 g_WorldMapTilePrimBuffer;
-extern s32 g_WorldMapTilePrimBufferCopy;
 extern s32 g_WorldMapDecompressedMapData;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
@@ -266,9 +262,9 @@ int WorldMapInitShakingCamera(int idx) {
 
     g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapCameraHeight = 0x1C0000;
-    g_WorldMapCameraRot->vx = 0x40;
-    g_WorldMapCameraRot->vy = 0x480;
-    g_WorldMapCameraRot->vz = 0;
+    g_WorldMapCameraRot.vx = 0x40;
+    g_WorldMapCameraRot.vy = 0x480;
+    g_WorldMapCameraRot.vz = 0;
     pPlayer = g_WorldMapSlots + idx;
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
@@ -296,18 +292,18 @@ int WorldMapUpdateShakingCamera(s32 idx) {
         g_WorldMapCameraHeight = 0x640000;
         pPlayer->command = 0;
         pPlayer->state = 0;
-        g_WorldMapCameraRot->vx = -0x1E0;
-        g_WorldMapCameraRot->vy = 0x480;
-        g_WorldMapCameraRot->vz = 0;
+        g_WorldMapCameraRot.vx = -0x1E0;
+        g_WorldMapCameraRot.vy = 0x480;
+        g_WorldMapCameraRot.vz = 0;
         break;
     case 3:
         pPlayer->command = 0;
         pPlayer->state = 0;
         g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
         g_WorldMapCameraHeight = 0x1E0000;
-        g_WorldMapCameraRot->vx = 0x40;
-        g_WorldMapCameraRot->vy = 0x418;
-        g_WorldMapCameraRot->vz = 0;
+        g_WorldMapCameraRot.vx = 0x40;
+        g_WorldMapCameraRot.vy = 0x418;
+        g_WorldMapCameraRot.vz = 0;
         g_WorldMapRotationMatrixValid = 0;
         break;
     case 4:
@@ -329,7 +325,7 @@ int WorldMapUpdateShakingCamera(s32 idx) {
     switch (pPlayer->state) {
     case 0:
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      g_WorldMapCameraRot);
+                      &g_WorldMapCameraRot);
         break;
     case 1:
         pPlayer->work.shake.amplitude += 0x200;
@@ -338,7 +334,7 @@ int WorldMapUpdateShakingCamera(s32 idx) {
             pPlayer->state = 0;
         }
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      g_WorldMapCameraRot);
+                      &g_WorldMapCameraRot);
         break;
     case 2:
         pPlayer->work.shake.amplitude -= 0x200;
@@ -347,7 +343,7 @@ int WorldMapUpdateShakingCamera(s32 idx) {
             pPlayer->state = 0;
         }
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      g_WorldMapCameraRot);
+                      &g_WorldMapCameraRot);
         break;
     case 3:
         pPlayer->work.shake.amplitude -= 0x100;
@@ -356,7 +352,7 @@ int WorldMapUpdateShakingCamera(s32 idx) {
             pPlayer->state = 0;
         }
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      g_WorldMapCameraRot);
+                      &g_WorldMapCameraRot);
         break;
     case 4:
         g_WorldMapCameraTarget.vz += 0x3A000;
@@ -371,16 +367,16 @@ int WorldMapUpdateShakingCamera(s32 idx) {
         g_WorldMapPathFrame.eye.vy = (g_WorldMapCameraTarget.vy >> 12) - 0x40;
         g_WorldMapPathFrame.eye.vz = (g_WorldMapCameraTarget.vz - nOffsetZ) >> 12;
         WorldMapBuildViewMatrix((s32 *)&g_WorldMapPathFrame);
-        WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, (SVECTOR *)g_WorldMapCameraRot);
+        WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, (SVECTOR *)&g_WorldMapCameraRot);
         break;
     case 5:
-        pViewRotationY = &g_WorldMapCameraRot->vy;
+        pViewRotationY = &g_WorldMapCameraRot.vy;
         *pViewRotationY += 4;
         if (*pViewRotationY > 0x600) {
             pPlayer->state = 0;
         }
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      g_WorldMapCameraRot);
+                      &g_WorldMapCameraRot);
         break;
     }
     pScratchPos[0x50] = rand() % (pPlayer->work.shake.amplitude >> 12) - (pPlayer->work.shake.amplitude >> 13);
@@ -793,13 +789,13 @@ void WorldMapExitToMap111(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = g_WorldMapCameraRot->vy;
+    v = g_WorldMapCameraRot.vy;
     g_NextMapId = 0x111;
     g_NextMapFlags = 2;
     g_WorldMapExitFlag = 1;

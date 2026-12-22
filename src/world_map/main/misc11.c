@@ -129,13 +129,6 @@ typedef struct {
 
 extern WorldMapActor *g_WorldMapSlots;
 extern WorldMapEntry g_WorldMapZoneEntries[];
-extern void *g_WorldMapActorAnimFiles[];
-// 0x8009CD38 and 0x8009CD3C are consecutive words of one per-character anim file set table.
-// The array-element spelling is load-bearing: read as scalars, cc1 gives the index shift $v0 and
-// sinks a stack-argument store (93.37%), the element form gives it $v1 as retail has it. Aliases
-// because the matched neighbours already use the scalar declaration.
-extern void *g_WorldMapCharacterAnimFileSets[] __asm__("g_WorldMapCharacterAnimFiles");
-extern void *g_WorldMapCharacter2AnimFileSets[] __asm__("g_WorldMapCharacter2AnimFiles");
 extern void WorldMapWrapDeltaScaled(WorldMapPos *);
 
 extern s32 WorldMapInitPartyActorSlot(WorldMapActor *, s32);
@@ -500,7 +493,7 @@ int WorldMapModeInitActorSlot(int index) {
     s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
 
     if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
-        pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapCharacterAnimFiles, 0x110, 0x1E0, 0x150, 0x100, 0x40);
+        pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[1], 0x110, 0x1E0, 0x150, 0x100, 0x40);
         SpritePlayAnimation(pActor->pSprite, 0);
         SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
         pActor->pSprite->flags &= ~4;
@@ -565,7 +558,7 @@ int WorldMapModeInitCharacterSprite1(int index) {
     s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
 
     if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
-        pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapCharacterAnimFiles, 0x110, 0x1E0, 0x150, 0x100, 0x40);
+        pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[1], 0x110, 0x1E0, 0x150, 0x100, 0x40);
         SpritePlayAnimation(pActor->pSprite, 0);
         SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
         pActor->pSprite->flags &= ~4;
@@ -578,7 +571,7 @@ int WorldMapInitCharacterSlotSprite(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     u16 angle;
 
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapCharacterAnimFileSets[0], 0x110, 0x1E0, 0x150, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[1], 0x110, 0x1E0, 0x150, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     pActor->pSprite->flags &= ~4;
@@ -739,7 +732,7 @@ int WorldMapModeInitActorSlot2(int index) {
     s32 mode;
 
     if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
-        pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapCharacter2AnimFiles, 0x120, 0x1E0, 0x160, 0x100, 0x40);
+        pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[2], 0x120, 0x1E0, 0x160, 0x100, 0x40);
         SpritePlayAnimation(pActor->pSprite, 0);
         SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
         pActor->pSprite->flags &= ~4;
@@ -806,7 +799,7 @@ int WorldMapModeInitCharacterSprite2(int index) {
     s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
 
     if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
-        pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapCharacter2AnimFiles, 0x120, 0x1E0, 0x160, 0x100, 0x40);
+        pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[2], 0x120, 0x1E0, 0x160, 0x100, 0x40);
         SpritePlayAnimation(pActor->pSprite, 0);
         SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
         pActor->pSprite->flags &= ~4;
@@ -831,7 +824,7 @@ int WorldMapInitCharacter2SlotSprite(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     u16 angle;
 
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapCharacter2AnimFileSets[0], 0x120, 0x1E0, 0x160, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[2], 0x120, 0x1E0, 0x160, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     pActor->pSprite->flags &= ~4;

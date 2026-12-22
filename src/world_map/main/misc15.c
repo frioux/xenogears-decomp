@@ -6,9 +6,8 @@
 #include "psyq/libgpu.h"
 #include "world_map/world_map.h"
 
-#define WORLD_MAP_TILE_PRIM_BUFFER_SIZE 0x10000
-#define WORLD_MAP_TILE_PRIM_STRIDE 0x20
-#define WORLD_MAP_TILE_PRIM_COUNT (WORLD_MAP_TILE_PRIM_BUFFER_SIZE / WORLD_MAP_TILE_PRIM_STRIDE)
+#define WORLD_MAP_TILE_PRIM_COUNT 0x800
+#define WORLD_MAP_TILE_PRIM_BUFFER_SIZE (WORLD_MAP_TILE_PRIM_COUNT * sizeof(POLY_FT3))
 
 // g_WorldMapSlots: WorldMapAllocSlotPool allocates this many Misc15Slot entries and
 // every walk of the pool in this file stops here.
@@ -81,10 +80,6 @@ typedef struct {
     /* 0x8 */ u8 *dest;
 } Misc15CdChunk; // Size: 0xC
 
-typedef struct {
-    /* 0x0 */ u32 pad0[4];
-} Misc15Block16; // Size: 0x10
-
 // g_WorldMapPathFrame: the path position, the point the camera looks at (only
 // targetY is ever written, targetX/targetZ stay 0) and the frame's up axis.
 typedef struct {
@@ -103,8 +98,6 @@ typedef struct {
 extern Misc15Slot *g_WorldMapSlots;
 extern void *g_WorldMapTileCellPointers[];
 extern u32 g_WorldMapTileCellPointersLast[];
-extern u8 *g_WorldMapTilePrimBuffer;
-extern u8 *g_WorldMapTilePrimBufferCopy;
 extern s32 g_WorldMapCdReadRetryTimer;
 extern Misc15CdRequest *g_WorldMapCdRequestQueue[16];
 extern void WorldMapBuildTileIdGrid(s32);
@@ -445,9 +438,9 @@ void WorldMapBuildViewMatrixFromRotation(Misc15Rot *p) {
     *pMtx = g_WorldMapIdentityMatrix;
     *(MATRIX *)0x1F800110 = *pMtx;
     *(MATRIX *)0x1F800130 = *pMtx;
-    RotMatrixX(-g_WorldMapCameraRot->vx, pMtx);
-    RotMatrixY(-g_WorldMapCameraRot->vy, (MATRIX *)0x1F800110);
-    RotMatrixZ(-g_WorldMapCameraRot->vz, (MATRIX *)0x1F800130);
+    RotMatrixX(-g_WorldMapCameraRot.vx, pMtx);
+    RotMatrixY(-g_WorldMapCameraRot.vy, (MATRIX *)0x1F800110);
+    RotMatrixZ(-g_WorldMapCameraRot.vz, (MATRIX *)0x1F800130);
     MulMatrix0(pMtx, (MATRIX *)0x1F800110, (MATRIX *)0x1F800150);
     MulMatrix0((MATRIX *)0x1F800130, (MATRIX *)0x1F800150, &g_WorldMapViewMatrix);
     ((SVECTOR *)0x1F8000A0)->vx = -(u16)p->rotX;
@@ -562,42 +555,19 @@ void WorldMapUpdateSlots(void) {
     }
 }
 
-// Resets both tile prim buffers for the whole runtime: they are allocated once
-// here and only ever read afterwards.
-extern u8 *g_WorldMapTilePrimBufferSlots[] __asm__("g_WorldMapTilePrimBuffer");
+// Allocates the two frames' terrain primitives and fills in what never changes.
 void WorldMapInitTilePrimBuffers(void) {
-    u8 **ppBuffer;
-    u8 *pBuffer;
-    u8 *pSlot;
-    Misc15Block16 *pSrc;
-    Misc15Block16 *pDst;
-    mem_addr primBufferEnd;
+    POLY_FT3 *pPrim;
     s32 i;
 
-    ppBuffer = g_WorldMapTilePrimBufferSlots;
-    *ppBuffer = HeapAlloc(WORLD_MAP_TILE_PRIM_BUFFER_SIZE, 1);
-    g_WorldMapTilePrimBufferCopy = HeapAlloc(WORLD_MAP_TILE_PRIM_BUFFER_SIZE, 1);
-    pBuffer = *ppBuffer;
-    pSlot = pBuffer;
-    i = 0;
-    do {
-        i++;
-        pSlot[3] = 7;
-        pSlot[7] = 0x24;
-        pSlot[4] = 0x80;
-        pSlot[5] = 0x80;
-        pSlot[6] = 0x80;
-        pSlot += WORLD_MAP_TILE_PRIM_STRIDE;
-    } while (i < WORLD_MAP_TILE_PRIM_COUNT);
-    pSrc = (Misc15Block16 *)g_WorldMapTilePrimBuffer;
-    pDst = (Misc15Block16 *)g_WorldMapTilePrimBufferCopy;
-    // The end address is built in place: retail keeps the constant and the sum in
-    // one register ($t0), which only an add onto the constant's own variable gives.
-    primBufferEnd = WORLD_MAP_TILE_PRIM_BUFFER_SIZE;
-    primBufferEnd += (mem_addr)pSrc;
-    do {
-        *pDst++ = *pSrc++;
-    } while ((mem_addr)pSrc != primBufferEnd);
+    g_WorldMapGfxEnvs[0].pTilePrims = HeapAlloc(WORLD_MAP_TILE_PRIM_BUFFER_SIZE, 1);
+    g_WorldMapGfxEnvs[1].pTilePrims = HeapAlloc(WORLD_MAP_TILE_PRIM_BUFFER_SIZE, 1);
+    pPrim = g_WorldMapGfxEnvs[0].pTilePrims;
+    for (i = 0; i < WORLD_MAP_TILE_PRIM_COUNT; i++, pPrim++) {
+        setPolyFT3(pPrim);
+        setRGB0(pPrim, 0x80, 0x80, 0x80);
+    }
+    memcpy(g_WorldMapGfxEnvs[1].pTilePrims, g_WorldMapGfxEnvs[0].pTilePrims, WORLD_MAP_TILE_PRIM_BUFFER_SIZE);
 }
 
 extern void *LZSSHeapDecompress(void *pCompressedData, int flags);

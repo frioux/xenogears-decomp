@@ -140,13 +140,6 @@ extern long ratan2(long y, long x);
 extern int rcos(int a);
 extern int rsin(int a);
 
-// The world map frame render context g_WorldMapRenderContext points at: partial view of the
-// two ordering table heads it fills each frame (the same view misc4.c and misc7.c
-// declare); a head's first word is the packet this unit's g_WorldMapAreaNamePanelPrim entry links in.
-typedef struct {
-    /* 0x00 */ u8 pad0[0x70];
-    /* 0x70 */ WorldMapPrim *pOt[2];
-} WorldMapRenderContext; // partial view
 
 extern u8 g_WorldMapAreaNameString[];
 extern u8 g_WorldMapMode4AreaNameString[];
@@ -158,7 +151,6 @@ extern s32 g_WorldMapTileShapeHalfAxis[];
 extern s32 g_WorldMapTileShapeHalfAxisZ[];
 extern s32 g_WorldMapTileShapeHalfOrigin[];
 extern s32 g_WorldMapTileShapeHalfOriginZ[];
-extern u16 g_WorldMapAreaNamePanelFlags;
 extern s32 SystemStringInit(void* pString, s16 a, s16 b, s16 c, s16 d, s16 e, s16 f);
 extern void WorldMapBuildTilePlaneNormal(WorldMapPos* p, s32 x, s32 z);
 extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos* p0, WorldMapPos* p1, WorldMapPos* p2);
@@ -167,7 +159,6 @@ extern void SystemStringPushBuffer(void* pString, void* pData);
 extern void func_80034888(void* pString, u32 unk, u32 arg);
 extern u8* GetStringEntry(u8* pData, s32 index);
 extern u8* g_WorldMapSlots;
-extern WorldMapRenderContext* g_WorldMapRenderContext;
 extern u8* g_WorldMapStringTable;
 extern POLY_FT4 g_WorldMapAreaNamePanelPrim[];
 extern u16 GetTPage(int tp, int abr, int x, int y);
@@ -182,7 +173,7 @@ s32 WorldMapInitAreaNameString(void) {
     g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
     SystemStringInit(pBuffer, 0x3C0, 0x180, 0xA0, 0x78, 0x20, 1);
     g_WorldMapAreaNameString[0x68] = 8;
-    g_WorldMapAreaNamePanelFlags |= 2;
+    *(u16*)&g_WorldMapAreaNameString[0x10] |= 2;
     SystemStringResetIfIdle(pBuffer);
     return 1;
 }
@@ -211,7 +202,7 @@ s32 WorldMapUpdateAreaNameString(s32 index) {
         }
         break;
     }
-    func_80034888(g_WorldMapAreaNameString, (u32)g_WorldMapRenderContext->pOt[0], (u32)g_WorldMapPrimPacketIndex);
+    func_80034888(g_WorldMapAreaNameString, (u32)g_WorldMapRenderContext->pOt, (u32)g_WorldMapPrimPacketIndex);
     return 1;
 }
 
@@ -220,15 +211,10 @@ void WorldMapFreeAreaNameString(void) {
 }
 
 s32 WorldMapInitMode4AreaNameString(void) {
-    // The array-typed alias keeps one address register across the read-modify-write.
-    extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
-    u16 flags;
-
-    g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
+        g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
     SystemStringInit(g_WorldMapMode4AreaNameString, 0x3C0, 0x18D, 0xA0, 0x78, 0x20, 4);
-    flags = g_WorldMapMode4AreaNamePanelFlags[0];
     g_WorldMapMode4AreaNameString[0x68] = 8;
-    g_WorldMapMode4AreaNamePanelFlags[0] = flags | 2;
+    *(u16*)&g_WorldMapAreaNameString[0x10] |= 2;
     SystemStringResetIfIdle(g_WorldMapMode4AreaNameString);
 setPolyFT4(g_WorldMapAreaNamePanelPrim);
 setXYWH(g_WorldMapAreaNamePanelPrim, 0x98, 0x70, 0x90, 0x44);
@@ -271,9 +257,9 @@ s32 WorldMapUpdateMode4AreaNameString(s32 index) {
         }
         break;
     }
-    func_80034888(g_WorldMapMode4AreaNameString, (u32)g_WorldMapRenderContext->pOt[0], (u32)g_WorldMapPrimPacketIndex);
+    func_80034888(g_WorldMapMode4AreaNameString, (u32)g_WorldMapRenderContext->pOt, (u32)g_WorldMapPrimPacketIndex);
     if (pSlot->state == WORLD_MAP_SLOT_STATE_NAMED) {
-        addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapAreaNamePanelPrim[g_WorldMapPrimPacketIndex]);
+        addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapAreaNamePanelPrim[g_WorldMapPrimPacketIndex]);
     }
     return 1;
 }

@@ -3,6 +3,7 @@
 
 #include "common.h"
 #include "psyq/libgte.h"
+#include "psyq/libgpu.h"
 
 // The view WorldMapBuildPathFrame fills and WorldMapBuildViewMatrix turns into the view
 // matrix: the eye, the point looked at, and the up vector.
@@ -194,10 +195,29 @@ typedef union {
     } slotScale;
 } WorldMapSlotWork; // Size: 0x28
 
+// One of the two frames that swap: the draw and display environments, the ordering table and
+// the buffer the terrain primitives are built in.
+typedef struct {
+    /* 0x00 */ DRAWENV drawEnv;
+    /* 0x5C */ DISPENV dispEnv;
+    /* 0x70 */ u_long *pOt;
+    /* 0x74 */ POLY_FT3 *pTilePrims;
+} WorldMapGfxEnv; // Size: 0x78
+
+extern WorldMapGfxEnv g_WorldMapGfxEnvs[2];
+// The frame being built.
+extern WorldMapGfxEnv *g_WorldMapRenderContext;
+
+// Primitive buffers, one per frame; the second starts as a copy of the first.
+extern POLY_FT4 *g_WorldMapSpritePrims[2];
+extern POLY_FT4 *g_WorldMapCloudPrims[2];
+extern POLY_FT4 *g_WorldMapPrimTemplateBuffer[2];
+extern POLY_FT4 *g_WorldMapShadowPrims[2];
+
 // Positions are x/y/z with 12 fraction bits.
 extern VECTOR g_WorldMapScroll;
 // Pitch (vx), yaw (vy) and roll (vz) of the camera.
-extern SVECTOR g_WorldMapCameraRot[];
+extern SVECTOR g_WorldMapCameraRot;
 extern WorldMapPathFrame g_WorldMapPathFrame;
 extern VECTOR g_WorldMapCameraTarget;
 extern VECTOR g_WorldMapPlayerPosition;
@@ -319,10 +339,9 @@ extern void WorldMapFreeSlotPool(void);
 extern s32 g_WorldMapProjectionDistance;
 extern MATRIX g_WorldMapViewMatrix;
 extern s16 g_WorldMapZoneEntryCount;
-extern void *g_WorldMapCharacterAnimFiles;
-extern void *g_WorldMapCharacter2AnimFiles;
-extern void *g_WorldMapActorAnimFile1[];
-extern void *g_WorldMapActorAnimFile2[];
+// The sprite animation files of the three party members, on foot and in their gears.
+extern void *g_WorldMapPartyActorAnimFiles[3];
+extern void *g_WorldMapActorAnimFiles[3];
 extern u16 g_WorldMapZoneTrailFlags[];
 extern u8 g_WorldMapZoneId;
 extern u8 g_WorldMapZoneProximity;
@@ -334,9 +353,6 @@ extern s16 g_WorldMapCameraPathAnglesModes1To5[];
 extern s16 g_WorldMapCameraPathAnglesMode7[];
 extern s16 g_WorldMapCameraPathHeightsModes1To5[];
 extern s16 g_WorldMapCameraPathHeightsMode7[];
-// vy of g_WorldMapCameraRot seen as its own array: some functions need its address held or
-// loaded on its own, which the member access does not give.
-extern s16 g_WorldMapViewRotationY[];
 extern s32 g_WorldMapLoadQueueHead;
 extern void* g_WorldMapFileLoadRequestQueue[16];
 extern s32 g_WorldMapStepSpriteSet;

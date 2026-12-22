@@ -181,12 +181,6 @@ typedef struct {
     /* 0x594 */ u8 pad594[0xC];
 } WorldMapState; // Size: 0x5A0
 
-// The world map frame render context g_WorldMapRenderContext points at: partial view of the
-// two ordering table heads it fills each frame.
-typedef struct {
-    /* 0x00 */ u8 pad0[0x70];
-    /* 0x70 */ u_long *pOt[2];
-} WorldMapRenderContext; // partial view
 
 extern WorldMapActor *g_WorldMapSlots;
 extern u16 g_WorldMapSlotStateIds;
@@ -203,10 +197,6 @@ extern void SoundPlaySoundEffectOnFreePair(s32);
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
-extern s32 g_WorldMapWorkBuffer1;
-extern s32 g_WorldMapWorkBuffer2;
-extern s32 g_WorldMapTilePrimBuffer;
-extern s32 g_WorldMapTilePrimBufferCopy;
 extern s32 g_WorldMapDecompressedMapData;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
@@ -215,7 +205,6 @@ extern s32 g_WorldMapExitFlag;
 // the same halfword seen as a 2-element array: taking &<scalar global> is folded back
 // into a bare memory operand, while the array's decay stays in a register
 extern s16 g_WorldMapGridWrapFlags;
-extern WorldMapRenderContext *g_WorldMapRenderContext;
 extern void WorldMapBuildViewMatrixFromRotation(void *p);
 extern void WorldMapBuildViewMatrix(void *p);
 extern void WorldMapUpdateGridOrigin(s32 *p);
@@ -284,13 +273,13 @@ void WorldMapExitToMap10E(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = *(u16 *)&g_WorldMapCameraRot->vy;
+    v = *(u16 *)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x10E;
     g_NextMapFlags = 0;
     g_WorldMapExitFlag = 1;
@@ -306,9 +295,9 @@ s32 WorldMapInitCameraPathFlight(s32 index) {
     p->work.pathFlight.speed = 0;
     p->work.pathFlight.point = 0;
     p->work.pathFlight.position = 0;
-    g_WorldMapCameraRot->vz = 0;
-    g_WorldMapCameraRot->vy = 0;
-    g_WorldMapCameraRot->vx = 0;
+    g_WorldMapCameraRot.vz = 0;
+    g_WorldMapCameraRot.vy = 0;
+    g_WorldMapCameraRot.vx = 0;
     g_WorldMapRotationMatrixValid = 1;
     SoundPlaySoundEffectOnFreePair((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4);
     p->stateTimer = 24;
@@ -354,7 +343,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
         ((SVECTOR *)&g_WorldMapPathFrame.at)->vy = g_WorldMapCameraTarget.vy >> 12;
     }
     WorldMapBuildViewMatrix(&g_WorldMapPathFrame);
-    WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, g_WorldMapCameraRot);
+    WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, &g_WorldMapCameraRot);
     switch ((s16)p->state) {
     case 0:
         p->work.pathFlight.speed = p->work.pathFlight.speed + 5;
@@ -700,7 +689,7 @@ s32 WorldMapUpdateFrameWithoutGridSprites(void) {
     }
     pState = &g_WorldMapCameraTarget;
     WorldMapClipGridCells(pState);
-    WorldMapDrawTerrain(g_WorldMapRenderContext->pOt[0], g_WorldMapRenderContext->pOt[1], pState);
+    WorldMapDrawTerrain(g_WorldMapRenderContext->pOt, g_WorldMapRenderContext->pTilePrims, pState);
     g_WorldMapWaveAngle = g_WorldMapWaveAngle + WORLD_MAP_GRID_ANGLE_STEP;
     WorldMapDrawSky();
     WorldMapDrawBackdrop();
@@ -779,13 +768,13 @@ void WorldMapExitToMap110(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = *(u16 *)&g_WorldMapCameraRot->vy;
+    v = *(u16 *)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x110;
     g_NextMapFlags = 0;
     g_WorldMapExitFlag = 1;
@@ -804,9 +793,9 @@ s32 WorldMapInitCutsceneTimeline(s32 index) {
     p->work.cutscene.unused58 = 0;
     p->work.cutscene.unused54 = 0;
     p->work.cutscene.unused50 = 0;
-    g_WorldMapCameraRot->vx = -0xC0;
-    g_WorldMapCameraRot->vy = 0x680;
-    g_WorldMapCameraRot->vz = 0;
+    g_WorldMapCameraRot.vx = -0xC0;
+    g_WorldMapCameraRot.vy = 0x680;
+    g_WorldMapCameraRot.vz = 0;
     p->stateTimer = 64;
     p->work.model.scaleStep = 0;
     return WORLD_MAP_SLOT_STATE_UPDATE;
@@ -860,7 +849,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         break;
     case 4: {
         p->stateTimer = p->stateTimer - 1;
-        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         ((SVECTOR *)(pScratch + 0xA0))->vx = rand() % 12 - 6;
         ((SVECTOR *)(pScratch + 0xA0))->vy = rand() % 12 - 6;
         g_WorldMapPathFrame.eye.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
@@ -879,7 +868,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
     }
     case 5: {
         p->stateTimer = p->stateTimer - 1;
-        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         ((SVECTOR *)(pScratch + 0xA0))->vx = rand() % 4 - 2;
         ((SVECTOR *)(pScratch + 0xA0))->vy = rand() % 4 - 2;
         g_WorldMapPathFrame.eye.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
@@ -933,9 +922,9 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
             break;
         }
         g_WorldMapCameraHeight = 0x960000;
-        g_WorldMapCameraRot->vx = -0x30;
-        g_WorldMapCameraRot->vy = 0x40;
-        g_WorldMapCameraRot->vz = 0;
+        g_WorldMapCameraRot.vx = -0x30;
+        g_WorldMapCameraRot.vy = 0x40;
+        g_WorldMapCameraRot.vz = 0;
         p->stateTimer = 0x10;
         p->state = p->state + 1;
         break;
@@ -952,7 +941,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         break;
     }
     if (p->state != 4 && p->state != 5) {
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     }
     return 1;
 }
@@ -1498,13 +1487,13 @@ void WorldMapExitToMap11A(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapWorkBuffer1);
-    HeapFree(g_WorldMapWorkBuffer2);
-    HeapFree(g_WorldMapTilePrimBuffer);
-    HeapFree(g_WorldMapTilePrimBufferCopy);
+    HeapFree(g_WorldMapGfxEnvs[0].pOt);
+    HeapFree(g_WorldMapGfxEnvs[1].pOt);
+    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
+    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = *(u16 *)&g_WorldMapCameraRot->vy;
+    v = *(u16 *)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x11A;
     g_NextMapFlags = 0;
     g_WorldMapExitFlag = 1;

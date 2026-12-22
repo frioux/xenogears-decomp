@@ -350,7 +350,7 @@ int WorldMapModeInitPartyActor2(int index) {
 int WorldMapInitPartyActorSprite2(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
 
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapActorAnimFile2[0], 0x100, 0x1FB, 0x280, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapActorAnimFiles[2], 0x100, 0x1FB, 0x280, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x2000);
     pActor->pSprite->flags &= ~4;

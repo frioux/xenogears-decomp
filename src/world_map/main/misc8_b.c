@@ -300,10 +300,6 @@ extern s32 g_WorldMapScreenCenterY;
 extern void HeapFree(void *pMem);
 extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
 extern void *g_MenuSedsFile;
-extern s32 g_WorldMapWorkBuffer1;
-extern s32 g_WorldMapWorkBuffer2;
-extern s32 g_WorldMapTilePrimBuffer;
-extern s32 g_WorldMapTilePrimBufferCopy;
 extern s32 g_WorldMapDecompressedMapData;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
@@ -330,14 +326,7 @@ extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos *p0, WorldMapPos *p1, Worl
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, SVECTOR *pPos, s16 *pRot);
-// Partial view of the render environment g_WorldMapRenderContext points at: the
-// sprite pass only reaches the first ordering table.
-typedef struct {
-    /* 0x00 */ u8 pad00[0x70];
-    /* 0x70 */ u_long *pOt[2];
-} WorldMapRenderEnv;
 
-extern WorldMapRenderEnv *g_WorldMapRenderContext;
 extern void WorldMapWrapDelta(void *pDelta);
 extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
 extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 mode);
@@ -621,7 +610,7 @@ void WorldMapDrawSpriteSets(void) {
             continue;
         }
         ModelRenderPacket(g_WorldMapGroups[i].pModel, g_WorldMapGroups[i].pPackets[g_WorldMapPrimPacketIndex],
-                          g_WorldMapRenderContext->pOt[0], g_WorldMapModelRenderModes[(s16)g_WorldMapGroups[i].flags]);
+                          g_WorldMapRenderContext->pOt, g_WorldMapModelRenderModes[(s16)g_WorldMapGroups[i].flags]);
     }
 }
 // Round 164: un-parked and repaired - the park did not compile (pScale and pB had
@@ -1017,7 +1006,7 @@ void WorldMapDrawSlotSprites(void) {
     pActor = g_WorldMapSlots;
     for (; i < WORLD_MAP_ACTOR_SLOT_COUNT; i++, pActor++) {
         if ((pActor->hidden == 0) & (pActor->pSprite != 0) & (pProj->depth[i] < WORLD_MAP_SPRITE_SZ_MAX)) {
-            SpriteDrawFrame(pActor->pSprite, g_WorldMapRenderContext->pOt[0] + (pProj->depth[i] >> 4));
+            SpriteDrawFrame(pActor->pSprite, g_WorldMapRenderContext->pOt + (pProj->depth[i] >> 4));
             d = pActor->angle - pActor->work.script.facing;
             if (d < 0) {
                 d += WORLD_MAP_ANGLE_FULL_TURN;
@@ -1040,7 +1029,7 @@ void WorldMapDrawSlotSprites(void) {
                     pActor->work.script.facing = d;
                 }
             }
-            func_800223B0(pActor->pSprite, (d - *(u16 *)&g_WorldMapCameraRot->vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK);
+            func_800223B0(pActor->pSprite, (d - *(u16 *)&g_WorldMapCameraRot.vy - WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK);
             AnimScriptTick(pActor->pSprite);
         }
     }
