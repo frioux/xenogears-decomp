@@ -84,8 +84,8 @@ extern u8 *g_BattleSpriteColumnWork;
 // and the prim index each list was built at. (battle/main/misc2.c has the full view.)
 typedef struct {
     /* 0x0000 */ u8 unk0[0x5640];
-    /* 0x5640 */ u8 commandRowArea[0x640]; // prims of the lists a command row's sprites go in
-    /* 0x5C80 */ u8 statusArea[0xF0];      // prims of the list the status digits go in
+    /* 0x5640 */ u8 commandRowPrims[0x640]; // prims of the lists a command row's sprites go in
+    /* 0x5C80 */ u8 statusPrims[0xF0];      // prims of the list the status digits go in
     /* 0x5D70 */ u8 packageCount[0x13];    // packages each list holds
     /* 0x5D83 */ u8 primStart[0x13];       // prim index each list was built at
     /* 0x5D96 */ u8 unk5D96[0xE];
@@ -541,7 +541,7 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
         }
         g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(spriteId,
                                     (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                          (s32)g_BattleSpriteColumns->commandRowArea),
+                                          (s32)g_BattleSpriteColumns->commandRowPrims),
                                     i * 0x10 + 0x50, 0xD0 - row * 0x10);
     }
     j = 0;
@@ -577,7 +577,7 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
                 if (g_BattleCommandQueue[0x2E4] == 0) {
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(7,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 i * 0x10 + 0x50, 0xD0 - row * 0x10);
                 } else {
                     i -= 1;
@@ -622,11 +622,11 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
                 if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(8,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 i * 0x10 + 0x54, 0xD0 - row * 0x10);
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(7,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 (i + 1) * 0x10 + 0x54, 0xD0 - row * 0x10);
                     row = BattleDrawAttackNameRow(slot, row, i,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0x13 - j],
@@ -649,11 +649,11 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
                 if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].commandDisabled[2] == 0) {
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(9,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 i * 0x10 + 0x58, 0xD0 - row * 0x10);
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(7,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
-                                                      (s32)g_BattleSpriteColumns->commandRowArea),
+                                                      (s32)g_BattleSpriteColumns->commandRowPrims),
                                                 (i + 1) * 0x10 + 0x58, 0xD0 - row * 0x10);
                     BattleDrawAttackNameRow(slot, row, i,
                                   g_BattleCommandStatusBytes[g_BattleWorkBlock[slot].characterId][0x16 - j],

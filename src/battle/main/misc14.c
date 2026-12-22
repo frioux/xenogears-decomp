@@ -116,7 +116,7 @@ extern void BattleSetPrimGrey80BlendAdd(u8* p);
 extern Temp8* g_BattleSoundBankMain;
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
 extern void BattleBuildStatusIconSprites(void);
-extern void BattleBuildBlendedSprite(void);
+extern void BattleBuildBoosterSprite(void);
 extern void BattleBuildGearAttackLevelSprites(void);
 extern void BattleBuildGearAttackDigits(void);
 extern void BattleBuildGearChanceDigits(void);
@@ -290,7 +290,7 @@ void BattleBuildStatusIconSprites(void) {
     g_BattleSpriteColumnWork[0x5DA0] = g_BattlePrimStartIndex;
     *(u16*)(g_BattleSpriteColumnWork + 0x5DA2) = 0;
 }
-void BattleBuildBlendedSprite(void) {
+void BattleBuildBoosterSprite(void) {
     s32 spriteId;
     s32 primOffset;
     s32 i;
@@ -461,7 +461,7 @@ void BattleBuildGearFuelDigits(u8 slot) {
 void BattleBuildSpritePrimLists(void) {
     BattleDrawSlotSpriteColumns();
     BattleBuildStatusIconSprites();
-    BattleBuildBlendedSprite();
+    BattleBuildBoosterSprite();
     BattleBuildGearAttackLevelSprites();
     BattleBuildGearAttackDigits();
     BattleBuildGearChanceDigits();

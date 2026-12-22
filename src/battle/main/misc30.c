@@ -54,12 +54,12 @@ extern u_long* g_GfxCurOT;
 // that header (it holds tentative definitions of main-exe globals), so the layout is
 // repeated. Its bitfields at 0x10/0x14 are whole words to this unit.
 typedef struct {
-    /* 0x00 */ void* unk0;
+    /* 0x00 */ void* pOwner;
     /* 0x04 */ struct BattleActorSprite* pSpriteData; // the task's own spriteData in every entry this unit builds
     /* 0x08 */ void* onTriggerCallback;
     /* 0x0C */ void* onFreeCallback;
-    /* 0x10 */ u32 unk10;
-    /* 0x14 */ u32 unk14;
+    /* 0x10 */ u32 taskId;
+    /* 0x14 */ u32 ownerTaskId;
     /* 0x18 */ struct WorkListEntry* pNext;
 } WorkListEntry; // Size: 0x1C
 
@@ -100,24 +100,24 @@ typedef struct BattleActorSprite {
     /* 0x24 */ void* pVramData; // the SpriteAnimPackage whose pFrames the animation test reads
     /* 0x28 */ u8 unk28[0x6];
     /* 0x2E */ s16 otDepth;
-    /* 0x30 */ s16 otDepthBias; // added to otDepth
+    /* 0x30 */ s16 otDepthOffset; // added to otDepth
     /* 0x32 */ s16 direction;
     /* 0x34 */ u8 unk34[0x8];
     /* 0x3C */ u32 flags; // 0x4: transform matrix dirty
     /* 0x40 */ u8 unk40[0x8];
-    /* 0x48 */ s32 unk48; // only tested against 0, to advance to step 7 when a command starts
+    /* 0x48 */ s32 pDefaultAnimFile; // only tested against 0, to advance to step 7 when a command starts
     /* 0x4C */ u8 unk4C[0x4];
     /* 0x50 */ u32 pSedsFile; // the SEDS bank BattleLoadActorArchiveChunks hands this sprite
     /* 0x54 */ u8 unk54[0x10];
     /* 0x64 */ void* pSpriteBytecode;
     /* 0x68 */ void* pCallback; // the slot SpriteSetCallback stores into
-    /* 0x6C */ void* field_0x6C;
+    /* 0x6C */ void* pAnimTask; // the AnimTask that owns the sprite
     /* 0x70 */ u8 unk70[0x4];
     /* 0x74 */ struct BattleActorSprite* pTargetEntitySprite;
-    /* 0x78 */ u32 field_0x78;
+    /* 0x78 */ u32 groundTriangleIndex; // the stage triangle it stands on
     /* 0x7C */ SpriteDataI3* pAnimState; // the sprite's animation state record
     /* 0x80 */ s16 field_0x80;
-    /* 0x82 */ s16 field_0x82;
+    /* 0x82 */ s16 motionScale; // 4.12 factor of its step speeds
     /* 0x84 */ s16 groundY;
     /* 0x86 */ u8 unk86[0x2];
     /* 0x88 */ u8 unk88[0x16];
@@ -373,7 +373,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             SpriteSetCallback(pSprite, NULL);
             g_BattleState->actionDone = 1;
             if (BattlePlayNewDeathAnimations() == 0) {
-                if (((SpriteSlotView*)pSprite)->unkA8_28 != 0) {
+                if (((SpriteSlotView*)pSprite)->animScriptState != 0) {
                     return;
                 }
                 if (g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].flags != 0) {
@@ -616,7 +616,7 @@ void BattleUpdateStateStep(BattleState* pState) {
                 }
                 g_BattleCommandQueuedAfterStageAnim = 0;
             }
-            if (pSprite->unk48 != 0) {
+            if (pSprite->pDefaultAnimFile != 0) {
                 BattleSetStateStep(7);
             }
         }
@@ -773,7 +773,7 @@ void BattleActorStartJumpToTarget(BattleActorSprite* pSprite) {
     s32 angle;
 
     SpriteSetSVec(&vec, pSprite->targetPosition.x, pSprite->targetPosition.y, pSprite->targetPosition.z);
-    index = BattleFindGroundTriangle((s16*)&vec, pSprite->field_0x78, 4);
+    index = BattleFindGroundTriangle((s16*)&vec, pSprite->groundTriangleIndex, 4);
     if (index < 0) {
         index = BattleFindTriangleContainingPoint(&vec);
     }
@@ -817,7 +817,7 @@ void BattleActorUpdateFallMotion(BattleActorSprite* pSprite) {
         pSprite->moveSpeed = 0;
     }
     SpriteSetSVec(&vec, pSprite->targetPosition.x, pSprite->targetPosition.y, pSprite->targetPosition.z);
-    index = BattleFindGroundTriangle((s16*)&vec, pSprite->field_0x78, 4);
+    index = BattleFindGroundTriangle((s16*)&vec, pSprite->groundTriangleIndex, 4);
     if (index < 0) {
         index = BattleFindTriangleContainingPoint(&vec);
     }
@@ -844,13 +844,13 @@ void BattleActorUpdateGroundHeightAndTriangle(BattleActorSprite* pSprite) {
     vec[1] = coord;
     coord = pSprite->position.parts.zWhole;
     vec[2] = coord;
-    index = BattleFindGroundTriangle(vec, pSprite->field_0x78, 4);
+    index = BattleFindGroundTriangle(vec, pSprite->groundTriangleIndex, 4);
     if (index < 0) {
         index = BattleFindTriangleContainingPoint(vec);
     }
     BattleProjectPointOntoIndexedTriangle(vec, index, out);
     pSprite->groundY = vec[1];
-    pSprite->field_0x78 = index;
+    pSprite->groundTriangleIndex = index;
 }
 // The two unused slots keep the caller's argument area at retail's offsets.
 AnimTask* BattleCreateAnimTask(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unk5, s16 posX,
@@ -863,9 +863,9 @@ AnimTask* BattleCreateAnimTask(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, 
     pSprite = (BattleActorSprite*)&pTask->spriteData;
     pTask->task1.pSpriteData = pSprite;
     pTask->task2.pSpriteData = pSprite;
-    pTask->task2.unk0 = NULL;
+    pTask->task2.pOwner = NULL;
     SpriteInitFromAnimFileWithClut(pSprite, pAnimFile, clutX, clutY, texX, texY, unk5, clut);
-    pSprite->field_0x6C = pTask;
+    pSprite->pAnimTask = pTask;
     pSprite->position.value.x = posX << 16;
     pSprite->position.value.y = posY << 16;
     pSprite->position.value.z = posZ << 16;
@@ -873,8 +873,8 @@ AnimTask* BattleCreateAnimTask(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, 
     pSprite->flags |= 4;
     pSprite->direction = direction;
     SpriteSetScale(pSprite, 0x2000);
-    pSprite->field_0x82 = 0x2000;
-    pSprite->field_0x78 = 0;
+    pSprite->motionScale = 0x2000;
+    pSprite->groundTriangleIndex = 0;
     SpritePlayAnimation(pSprite, animId);
     return pTask;
 }
@@ -905,7 +905,7 @@ void BattleActorDrawProjected(AnimTask* pTask) {
     SetRotMatrix(&g_BattleViewMatrix);
     SetTransMatrix(&g_BattleViewMatrix);
     otz = (RotTransPers(&vec, &out.sxy, (u_long*)&out.sxy, &out.flag) >> g_GfxOTDepthShift) +
-          pSprite->otDepthBias;
+          pSprite->otDepthOffset;
     if (out.flag & 0x8000) {
         otz = 0;
     }

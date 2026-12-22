@@ -210,18 +210,18 @@ typedef struct {
     /* 0x60 */ u32 unk60;
     /* 0x64 */ void* pSpriteBytecode; // the animation script instruction pointer
     /* 0x68 */ void* pCallback; // the slot SpriteSetCallback stores into
-    /* 0x6C */ void* unk6C;
-    /* 0x70 */ void* unk70;
+    /* 0x6C */ void* pAnimTask; // the AnimTask that owns the sprite
+    /* 0x70 */ void* pLinkedSprite; // the sprite script op 0x98 waits on
     /* 0x74 */ void* pTargetEntitySprite; // the sprite this one is pointed at
-    /* 0x78 */ u32 unk78;
+    /* 0x78 */ u32 groundTriangleIndex; // the stage triangle it stands on
     /* 0x7C */ void* pAnimState; // the sprite's animation state record
     /* 0x80 */ s16 unk80;
-    /* 0x82 */ s16 unk82;
+    /* 0x82 */ s16 motionScale; // 4.12 factor of its step speeds
     /* 0x84 */ s16 groundY; // the y the sprite settles against: its position is clamped to groundY << 16
     /* 0x86 */ u16 allocatedDataSize;
     /* 0x88 */ u32 unk88;
     /* 0x8C */ u8 stackIndex;
-    /* 0x8D */ u8 unk8D;
+    /* 0x8D */ u8 linkedAnimId; // the animation of pLinkedSprite script op 0x98 waits for
     /* 0x8E */ u8 stack[0x10];
     /* 0x9E */ s16 animScriptWaitTimer;
     /* 0xA0 */ SVEC targetPosition;

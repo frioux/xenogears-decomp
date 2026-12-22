@@ -59,15 +59,15 @@ extern s16 SoundGetPendingSpuCommandType(s32 flags);
 // header (it holds tentative definitions of main-exe globals), so the layout is
 // repeated. The distance task's block starts with one of these.
 typedef struct WorkListEntry {
-    /* 0x00 */ void *unk0;
-    /* 0x04 */ void *unk4;
+    /* 0x00 */ void *pOwner;
+    /* 0x04 */ void *pData;
     /* 0x08 */ void *onTriggerCallback;
     /* 0x0C */ void (*onFreeCallback)(void *);
-    /* 0x10 */ u32 unk10: 29; // address of the task this entry belongs to, without its tag bits
+    /* 0x10 */ u32 taskId: 29; // from a counter raised on every add
     /* 0x10 */ u32 unk10_1: 1;
     /* 0x10 */ u32 unk10_2: 1;
     /* 0x10 */ u32 unk10_3: 1;
-    /* 0x14 */ u32 unk14: 29;
+    /* 0x14 */ u32 ownerTaskId: 29; // the taskId of the entry this one was added under
     /* 0x14 */ u32 unk14_1: 1;
     /* 0x14 */ u32 unk14_2: 1;
     /* 0x14 */ u32 unk14_3: 1;
@@ -352,13 +352,13 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
 
     pOwner = (WorkListEntry *)pSprite->field_0x6C;
     for (pEntry = g_TimerWorkList; pEntry != NULL; pEntry = pEntry->pNext) {
-        if (pEntry->unk0 != pOwner) {
+        if (pEntry->pOwner != pOwner) {
             continue;
         }
-        if (pEntry->unk14 != pOwner->unk10 || (pEntry->unk14_1 & 1) == 0) {
+        if (pEntry->ownerTaskId != pOwner->taskId || (pEntry->unk14_1 & 1) == 0) {
             continue;
         }
-        pTaskSprite = (SpriteData *)pEntry->unk4;
+        pTaskSprite = (SpriteData *)pEntry->pData;
         if (pTaskSprite->pVramData != &g_SpriteAnimPackageDirs5) {
             continue;
         }

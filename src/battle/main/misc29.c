@@ -32,12 +32,12 @@ extern void ArchiveStopTransfer(s32);
    include/system/animation.h lays out, repeated here, that header holding tentative
    definitions of main-exe globals an overlay unit cannot include. */
 typedef struct {
-    /* 0x00 */ void *pData; // the block the entry is added for (WorkListsAddTasks passes it)
-    /* 0x04 */ void *unk4;
+    /* 0x00 */ void *pOwner; // the block the entry is added for (WorkListsAddTasks passes it)
+    /* 0x04 */ void *pData;
     /* 0x08 */ void *onTriggerCallback;
     /* 0x0C */ void *onFreeCallback;
     /* 0x10 */ u32 taskId; // taken from work_list.c's counter on every add
-    /* 0x14 */ u32 unk14;
+    /* 0x14 */ u32 ownerTaskId;
     /* 0x18 */ void *pNext;
 } BattleTimerEntry; // Size: 0x1C
 
@@ -84,8 +84,8 @@ typedef struct {
 void BattleAllocScreenShatter(void) {
     BattleScreenShatter *pWork = HeapAlloc(sizeof(BattleScreenShatter), 1);
 
-    pWork->timerEntry.unk4 = pWork;
-    pWork->workEntry.unk4 = pWork;
+    pWork->timerEntry.pData = pWork;
+    pWork->workEntry.pData = pWork;
     BattleInitScreenShatter(pWork);
 }
 extern s32 g_BattleShatterLaunchVelocity[3]; // the offset ApplyMatrixLV rotates, its z jittered per sprite

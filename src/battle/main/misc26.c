@@ -23,12 +23,12 @@
 // that header (it holds tentative definitions of main-exe globals), so the
 // layout is repeated here.
 typedef struct WorkListEntry {
-    /* 0x00 */ void *unk0;
-    /* 0x04 */ void *unk4;
+    /* 0x00 */ void *pOwner;
+    /* 0x04 */ void *pData;
     /* 0x08 */ void (*onTriggerCallback)(void *pTask);
     /* 0x0C */ void (*onFreeCallback)(void *pTask);
-    /* 0x10 */ u32 unk10;
-    /* 0x14 */ u32 unk14;
+    /* 0x10 */ u32 taskId;
+    /* 0x14 */ u32 ownerTaskId;
     /* 0x18 */ struct WorkListEntry *pNext;
 } WorkListEntry; // Size: 0x1C
 
@@ -1351,7 +1351,7 @@ void BattleFreeScreenFadeTask(BattleScreenFadeTask *pTask) {
 // Draws the fade as one semi-transparent quad over the whole screen. The 0x50
 // asked of the work buffer is more than the quad and its draw mode take.
 void BattleDrawScreenFade(WorkListEntry *pEntry) {
-    BattleScreenFadeTask *pTask = pEntry->unk4;
+    BattleScreenFadeTask *pTask = pEntry->pData;
     u8 *pBuf = g_GfxCurWorkBuffer;
     POLY_F4 *pPoly;
     DR_MODE *pMode;
@@ -1418,15 +1418,15 @@ created:
     TimerWorkListAddTask(NULL, &pTask->timerEntry);
     pDraw = &pTask->drawEntry;
     WorkListAddTask(&pTask->timerEntry, pDraw);
-    pTask->timerEntry.unk14 &= 0x7FFFFFFF; // clears the flagged bit the work list just set
+    pTask->timerEntry.ownerTaskId &= 0x7FFFFFFF; // clears the flagged bit the work list just set
     if (g_FlagTimerWorkListAdds != 0) {
         g_NumFlaggedTimerWorkListEntries--;
     }
     TimerWorkListSetTaskCallback(pTask, BattleStepScreenFade);
     WorkListSetTaskCallback(pDraw, BattleDrawScreenFade);
     WorkListTaskSetOnFreeCallback(pTask, BattleFreeScreenFadeTask);
-    pTask->timerEntry.unk4 = pTask;
-    pTask->drawEntry.unk4 = pTask;
+    pTask->timerEntry.pData = pTask;
+    pTask->drawEntry.pData = pTask;
     pTask->unk40 = 0;
     pTask->startR = 0;
     pTask->startG = 0;
@@ -1491,7 +1491,7 @@ void BattleFreeColorTintFade(BattleColorTintFadeTask *pTask) {
 // Re-applies the colour tint the image task eases whenever its value has moved
 // since the last application.
 void BattleApplyColorTintFade(WorkListEntry *pEntry) {
-    BattleColorTintFadeTask *pTask = pEntry->unk4;
+    BattleColorTintFadeTask *pTask = pEntry->pData;
 
     if (pTask->applied != pTask->current) {
         pTask->applied = pTask->current;

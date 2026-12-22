@@ -40,12 +40,12 @@ typedef struct {
 // (it holds tentative definitions of main-exe globals), so the layout is repeated. pData is
 // what the entry's callback works on: the block the entry was allocated in, or a SpriteData.
 typedef struct WorkListEntry {
-    /* 0x00 */ void* unk0;
+    /* 0x00 */ void* pOwner;
     /* 0x04 */ void* pData;
     /* 0x08 */ void* onTriggerCallback;
     /* 0x0C */ void (*onFreeCallback)(void*);
-    /* 0x10 */ u32 unk10;
-    /* 0x14 */ u32 unk14;
+    /* 0x10 */ u32 taskId;
+    /* 0x14 */ u32 ownerTaskId;
     /* 0x18 */ struct WorkListEntry* pNext;
 } WorkListEntry; // Size: 0x1C
 

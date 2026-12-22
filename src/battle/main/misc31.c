@@ -119,8 +119,8 @@ extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
 typedef struct {
     /* 0x00 */ BattleFixed16Vector position;
     /* 0x0C */ u8 unkC[0x22];
-    /* 0x2E */ s16 otDepth; // projected depth + otDepthBias, 0 when the projection clips
-    /* 0x30 */ s16 otDepthBias;
+    /* 0x2E */ s16 otDepth; // projected depth + otDepthOffset, 0 when the projection clips
+    /* 0x30 */ s16 otDepthOffset;
     /* 0x32 */ u8 unk32[0x4];
     /* 0x36 */ u16 height;
     /* 0x38 */ u16 halfHeight;
@@ -153,7 +153,7 @@ void BattleUpdateActorSpriteDepth(u8 *pTask) {
     SetRotMatrix(&g_BattleViewMatrix);
     SetTransMatrix(&g_BattleViewMatrix);
     nOTOffset = (RotTransPers(&vec, &sxy, &sxy, &flag) >> g_GfxOTDepthShift) +
-                pSprite->otDepthBias;
+                pSprite->otDepthOffset;
     if (flag & 0x8000) {
         nOTOffset = 0;
     }
