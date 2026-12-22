@@ -714,7 +714,7 @@ extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8, u8);
 extern void BattlePlaySoundWithBaseId(u8);
 extern int func_80086F98(u8, u8);
-extern u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1);
+extern u32 BattleCheckActorCommandAvailable(u8, u8);
 extern void BattleAppendCommandRecord(u8);
 extern s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1);
 extern void BattleDrawSlotValueDigitColumns(u8);

@@ -169,7 +169,7 @@ extern u8 g_BattleSlotPageIndex;
 extern u16 g_BattleStatDigitXOffsets[];
 extern u16 g_BattleSlotScreenOrigins[];
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern void BattleDrawSpritePackageHalfScale(s32 arg0, s32 arg1, s16 arg2, s16 arg3);
+extern s32 BattleDrawSpritePackageHalfScale(s32, s32, s16, s16);
 extern void BattleSetPrimGrey40BlendSub(POLY_FT4 *);
 extern void *g_BattleSpriteArchive;
 extern u8 g_BattleSlotFlags[];
