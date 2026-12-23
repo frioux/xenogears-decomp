@@ -9,6 +9,7 @@
 #include "battling/text.h"
 #include "system/sound.h"
 #include "battling/vblank.h"
+#include "battling/mode.h"
 #include "main/game.h"
 #include "system/memory.h"
 #include "psyq/stdio.h"
@@ -16,7 +17,7 @@
 extern void BattleSetScreenMode(int mode);
 
 void BattleEndTutorial(void) {
-    BattleSetScreenMode(3);
+    BattleSetScreenMode(BATTLE_SCREEN_MODE_TILE_BLACK);
     SystemStringFree(&g_BattleTutorialWindow);
 }
 
@@ -628,8 +629,8 @@ extern s32 g_BattleEventStep;
 void BattleInitTutorialMessage(void) {
     g_BattleOptionBytes.player1ComControlled = 0;
     g_BattleOptionBytes.player2ComControlled = 0;
-    BattleSetScreenMode(7);
-    g_BattleMode = 5;
+    BattleSetScreenMode(BATTLE_SCREEN_MODE_TUTORIAL);
+    g_BattleMode = BATTLE_MODE_TUTORIAL;
     g_BattleRubberBandEnabled = 0;
     SystemStringInit(&g_BattleTutorialWindow, 0x140, 0x70, 0xA2, 0x2A, 0x1C, 8);
     SystemStringPushBuffer(&g_BattleTutorialWindow, GetStringEntry(g_BattleMessageStringTable, 0x42));
@@ -1033,7 +1034,7 @@ void BattleFreeRenderScene(void) {
     BattleFreeNodeTree(g_BattleNodeTree);
     BattleSetScreenResolution(0x140, 0xDA);
     SetGeomScreen(0xC0);
-    BattleSetScreenMode(3);
+    BattleSetScreenMode(BATTLE_SCREEN_MODE_TILE_BLACK);
     BattleSetTextScale(0x100);
     BattleResetTextPrimQueue();
 }
@@ -1116,20 +1117,20 @@ void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene) {
     }
     if (g_BattleRenderToggleCount & 1) {
         textY = 0x86;
-        if (g_BattleMode == 2 || g_BattleMode == 3) {
+        if (g_BattleMode == BATTLE_MODE_VS_PLAYER || g_BattleMode == BATTLE_MODE_COM_VS_COM) {
             textY = 0x9A;
         }
         BattleSetTextScale(0x1C0);
         BattleSetTextCursor(0x18, textY);
         BattleDrawTextLeft("WINNER");
-        if (g_BattleMode != 2 && g_BattleMode != 3) {
+        if (g_BattleMode != BATTLE_MODE_VS_PLAYER && g_BattleMode != BATTLE_MODE_COM_VS_COM) {
             BattleDrawTextLeft("LEVEL");
         }
         BattleDrawTextLeft("MATCHES");
         BattleDrawTextLeft("TIME");
         BattleSetTextCursor(0xA8, textY);
         BattleDrawTextLeft(g_BattleFighterRecords[pActor->typeId].pName);
-        if (g_BattleMode != 2 && g_BattleMode != 3) {
+        if (g_BattleMode != BATTLE_MODE_VS_PLAYER && g_BattleMode != BATTLE_MODE_COM_VS_COM) {
             sprintf(text, "%s", BattleGetDifficultyText());
             BattleDrawTextLeft(text);
         }

@@ -14,11 +14,6 @@
 // segments each outline function connects
 #define BATTLE_HEXAGON_SEGMENT_COUNT 6
 #define BATTLE_ARC_SEGMENT_COUNT 3
-// the screen modes BattleSetScreenMode handles, by what each one does
-#define BATTLE_SCREEN_MODE_TILE_BLACK 3
-#define BATTLE_SCREEN_MODE_START_REPLAY 4
-#define BATTLE_SCREEN_MODE_INIT_SCENE 6
-#define BATTLE_SCREEN_MODE_RESTORE_POSITIONS 8
 #define BATTLE_STAGE_LIGHT_ROW_SIZE 17 // bytes of one stage-light row: colour, back colour, far colour, fog, flag
 #define BATTLE_LIGHT_ALPHA_FADE_STEP 24 // light alpha the actor's light loses per frame
 #define BATTLE_ACTOR_STATE_EFFECT_COLOR 0x20 // actor state: its light takes its target's effect colour
@@ -39,6 +34,7 @@
 #include "battling/actor.h"
 #include "battling/hud.h"
 #include "battling/text.h"
+#include "battling/mode.h"
 #include "psyq/stdio.h"
 
 extern s32 g_BattleSavedScreenMode;
@@ -854,7 +850,7 @@ s32 BattleRenderCameraFrame(BattleLightGroup* pGroup) {
     if (g_BattleSavedScreenMode == BATTLE_SCREEN_MODE_START_REPLAY) {
         goto checkMode;
     }
-    if (g_BattleMode == 4) {
+    if (g_BattleMode == BATTLE_MODE_PRACTICE) {
         goto drawHud;
     }
     if (g_BattleSavedScreenMode == BATTLE_SCREEN_MODE_RESTORE_POSITIONS) {
@@ -863,7 +859,7 @@ s32 BattleRenderCameraFrame(BattleLightGroup* pGroup) {
     BattleQueueGaugePrims(&g_BattleActor1, &g_BattleActor0);
     goto done;
 checkMode:
-    if (g_BattleMode != 4) {
+    if (g_BattleMode != BATTLE_MODE_PRACTICE) {
         goto done;
     }
 drawHud:

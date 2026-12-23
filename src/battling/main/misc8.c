@@ -6,6 +6,7 @@
 #include "battling/display.h"
 #include "battling/model.h"
 #include "battling/text.h"
+#include "battling/mode.h"
 #include "battling/hud.h"
 #include "system/archive.h"
 #include "system/graphics.h"
@@ -71,7 +72,7 @@ void BattleStartTutorial(void) {
 }
 
 void BattleSetCurrentTextList(s32 listIndex) {
-    if (listIndex == 0xFF) {
+    if (listIndex == BATTLE_TEXT_LIST_PREVIOUS) {
         g_BattleCurrentTextList = g_BattlePrevTextList;
     } else {
         g_BattlePrevTextList = g_BattleCurrentTextList;
@@ -86,10 +87,10 @@ s32 BattleIsDefaultTextList(void) {
 void BattleInitTextWindow(void) {
     SoundStopAllElements();
     g_BattleCurrentTextList = 0;
-    BattleSetCurrentTextList(3);
-    g_BattleTextLists[3].row = 0;
-    g_BattleTextLists[4].row = 0;
-    g_BattleMode = 0;
+    BattleSetCurrentTextList(BATTLE_TEXT_LIST_MAIN);
+    g_BattleTextLists[BATTLE_TEXT_LIST_MAIN].row = 0;
+    g_BattleTextLists[BATTLE_TEXT_LIST_MATCH_OPTIONS].row = 0;
+    g_BattleMode = BATTLE_MODE_NONE;
     g_BattleTextWindowVisible = 0;
     BattleClearTextSpriteEntries();
     g_BattleStateAdvanceRequested = 0;
@@ -154,7 +155,7 @@ void BattleSaveScreenImage(void) {
 // Clears the screen mode, shows the text window and keeps the screen image to restore.
 #define OPEN_TEXT_WINDOW() \
     do { \
-        BattleSetScreenMode(0); \
+        BattleSetScreenMode(BATTLE_SCREEN_MODE_TEXT_WINDOW); \
         g_BattleTextWindowVisible = 1; \
         g_BattleScreenRestoreCount = 0; \
         g_BattleScreenRestorePending = 1; \
@@ -163,17 +164,17 @@ void BattleSaveScreenImage(void) {
 
 void BattleStartTextScreen(s32 screenKind) {
     SoundStopAllElements();
-    BattlePlaySoundEffectById(0x1F);
-    if (screenKind == 1) {
+    BattlePlaySoundEffectById(BATTLE_SOUND_OPEN_MENU);
+    if (screenKind == BATTLE_TEXT_SCREEN_PAUSE) {
         g_BattleCurrentTextList = 0;
-        BattleSetCurrentTextList(0);
-        g_BattleTextLists[0].row = 0;
+        BattleSetCurrentTextList(BATTLE_TEXT_LIST_PAUSE);
+        g_BattleTextLists[BATTLE_TEXT_LIST_PAUSE].row = 0;
         g_BattleTextLists[2].row = 1;
         OPEN_TEXT_WINDOW();
-    } else if (screenKind == 2) {
+    } else if (screenKind == BATTLE_TEXT_SCREEN_PRACTICE_PAUSE) {
         g_BattleCurrentTextList = 0;
-        BattleSetCurrentTextList(7);
-        g_BattleTextLists[7].row = 1;
+        BattleSetCurrentTextList(BATTLE_TEXT_LIST_PRACTICE_PAUSE);
+        g_BattleTextLists[BATTLE_TEXT_LIST_PRACTICE_PAUSE].row = 1;
         OPEN_TEXT_WINDOW();
     }
     else {
@@ -339,7 +340,7 @@ void BattleLayoutTextWindowList(BattleTextList *pList) {
     pFrame = &pList->frames[0];
     for (; i < pList->count; i++) {
         pEntry = &pList->pEntries[i];
-        if (pEntry->flags & 2) {
+        if (pEntry->flags & BATTLE_TEXT_ENTRY_ALIGNED) {
             pEntry->xOffset = maxHalfWidth;
         }
     }
@@ -357,7 +358,7 @@ void BattleInitTextLists(void) {
     u32 i;
     BattleTextList *pList;
 
-    for (i = 0, pList = g_BattleTextLists; i < 8; i++, pList++) {
+    for (i = 0, pList = g_BattleTextLists; i < BATTLE_TEXT_LIST_COUNT; i++, pList++) {
         BattleLayoutTextWindowList(pList);
     }
     g_BattleCurrentTextList = 0;
@@ -405,7 +406,7 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
     s32 stickY;
     s32 stickX;
 
-    if (padIndex == 0 || pList == &g_BattleTextLists[7]) {
+    if (padIndex == 0 || pList == &g_BattleTextLists[BATTLE_TEXT_LIST_PRACTICE_PAUSE]) {
         BattleSetTextSpriteEntry(g_BattleTextEntryCursor, 0);
         g_BattleTextEntryCursor = pList->pEntries[pList->row].messageId;
     }
@@ -426,36 +427,36 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
         stickY = g_C1LeftStickYAxis - 0x80;
         stickX = g_C1LeftStickXAxis - 0x80;
     }
-    if ((padType == 3 || padType == 4) && SquareRoot0(stickY * stickY + stickX * stickX) >= 0x41) {
+    if ((padType == CONTROLLER_TYPE_ANALOG_PAD || padType == CONTROLLER_TYPE_ANALOG_STICK) && SquareRoot0(stickY * stickY + stickX * stickX) >= 0x41) {
         if (g_BattleStickPushSoundPlayed == 0) {
-            BattlePlaySoundEffectById(0x24);
+            BattlePlaySoundEffectById(BATTLE_SOUND_BUZZER);
             g_BattleStickPushSoundPlayed = 1;
         }
     } else {
         g_BattleStickPushSoundPlayed = 0;
     }
     pCallback = pEntry->pCallback;
-    if (pCallback != 0 && ((pEntry->flags & 1) || (g_BattleButtonStateNewlyPressed & CTRL_BTN_CIRCLE))) {
-        if ((pEntry->flags & 1) == 0) {
-            BattlePlaySoundEffectById(0x21);
+    if (pCallback != 0 && ((pEntry->flags & BATTLE_TEXT_ENTRY_AUTO_CALL) || (g_BattleButtonStateNewlyPressed & CTRL_BTN_CIRCLE))) {
+        if ((pEntry->flags & BATTLE_TEXT_ENTRY_AUTO_CALL) == 0) {
+            BattlePlaySoundEffectById(BATTLE_SOUND_CONFIRM);
         }
         pCallback(pEntry->pCallbackArg);
     }
     pCurrentList = g_BattleCurrentTextList;
     if (pCurrentList != 0) {
         if (g_BattleButtonStateNewlyPressed & CTRL_BTN_CROSS) {
-            if (padIndex != 1 || pList != &g_BattleTextLists[6]) {
-                if (pCurrentList == &g_BattleTextLists[pList->nextListIndex] && (pList->nextListIndex < 5 || pList->nextListIndex > 6)) {
-                    soundId = 0x24;
+            if (padIndex != 1 || pList != &g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER2]) {
+                if (pCurrentList == &g_BattleTextLists[pList->nextListIndex] && (pList->nextListIndex < BATTLE_TEXT_LIST_PLAYER1 || pList->nextListIndex > BATTLE_TEXT_LIST_PLAYER2)) {
+                    soundId = BATTLE_SOUND_BUZZER;
                 } else {
                     BattleSetCurrentTextList(pList->nextListIndex);
-                    soundId = 0x22;
+                    soundId = BATTLE_SOUND_CANCEL;
                 }
                 BattlePlaySoundEffectById(soundId);
             }
         }
         if (g_BattleButtonStatePressRepeat & CTRL_BTN_UP) {
-            BattlePlaySoundEffectById(0x1E);
+            BattlePlaySoundEffectById(BATTLE_SOUND_CURSOR);
             pList->row--;
             if (pList->row < 0) {
                 pList->row = pList->count - 1;
@@ -465,7 +466,7 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
             }
         }
         if (g_BattleButtonStatePressRepeat & CTRL_BTN_DOWN) {
-            BattlePlaySoundEffectById(0x1E);
+            BattlePlaySoundEffectById(BATTLE_SOUND_CURSOR);
             pList->row++;
             if (pList->pEntries[pList->row].flags & BATTLE_TEXT_ENTRY_DISABLED) {
                 pList->row++;
@@ -485,7 +486,7 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
 
 void BattleUpdateOptionTextInput(void) {
     switch (g_BattleMode) {
-    case 1:
+    case BATTLE_MODE_VS_COM:
         switch (g_BattleSlotConfirmFlags) {
         case 0:
             g_BattleSlotConfirmLatched = 0;
@@ -493,7 +494,7 @@ void BattleUpdateOptionTextInput(void) {
             break;
         case 1:
             g_BattleSlotConfirmLatched = 1;
-            BattleUpdateTextPadInput(&g_BattleTextLists[6], 0);
+            BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER2], 0);
             break;
         case 3:
             g_BattleStateAdvanceRequested = 1;
@@ -502,17 +503,17 @@ void BattleUpdateOptionTextInput(void) {
         g_BattleOptionBytes.player1ComControlled = 0;
         g_BattleOptionBytes.player2ComControlled = 1;
         break;
-    case 2:
+    case BATTLE_MODE_VS_PLAYER:
         g_BattleSlotConfirmLatched = 1;
         if (g_BattleSlotConfirmFlags & 1) {
-            g_BattleOptionTextList[0].nextListIndex = 5;
+            g_BattleOptionTextList[0].nextListIndex = BATTLE_TEXT_LIST_PLAYER1;
         } else {
-            g_BattleOptionTextList[0].nextListIndex = 4;
+            g_BattleOptionTextList[0].nextListIndex = BATTLE_TEXT_LIST_MATCH_OPTIONS;
         }
         if (g_BattleSlotConfirmFlags & 2) {
-            g_BattleOptionTextList[1].nextListIndex = 5;
+            g_BattleOptionTextList[1].nextListIndex = BATTLE_TEXT_LIST_PLAYER1;
         } else {
-            g_BattleOptionTextList[1].nextListIndex = 4;
+            g_BattleOptionTextList[1].nextListIndex = BATTLE_TEXT_LIST_MATCH_OPTIONS;
         }
         BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
         BattleUpdateTextPadInput(g_BattleOptionTextList + 1, 1);
@@ -522,7 +523,7 @@ void BattleUpdateOptionTextInput(void) {
         g_BattleOptionBytes.player1ComControlled = 0;
         g_BattleOptionBytes.player2ComControlled = 0;
         break;
-    case 3:
+    case BATTLE_MODE_COM_VS_COM:
         switch (g_BattleSlotConfirmFlags) {
         case 0:
             g_BattleSlotConfirmLatched = 0;
@@ -530,7 +531,7 @@ void BattleUpdateOptionTextInput(void) {
             break;
         case 1:
             g_BattleSlotConfirmLatched = 1;
-            BattleUpdateTextPadInput(&g_BattleTextLists[6], 0);
+            BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER2], 0);
             break;
         case 3:
             g_BattleStateAdvanceRequested = 1;
@@ -539,7 +540,7 @@ void BattleUpdateOptionTextInput(void) {
         g_BattleOptionBytes.player1ComControlled = 1;
         g_BattleOptionBytes.player2ComControlled = 1;
         break;
-    case 4:
+    case BATTLE_MODE_PRACTICE:
         switch (g_BattleSlotConfirmFlags) {
         case 0:
             g_BattleSlotConfirmLatched = 0;
@@ -547,7 +548,7 @@ void BattleUpdateOptionTextInput(void) {
             break;
         case 1:
             g_BattleSlotConfirmLatched = 1;
-            BattleUpdateTextPadInput(&g_BattleTextLists[6], 0);
+            BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER2], 0);
             break;
         case 3:
             g_BattleStateAdvanceRequested = 1;
@@ -556,7 +557,7 @@ void BattleUpdateOptionTextInput(void) {
         g_BattleOptionBytes.player1ComControlled = 0;
         g_BattleOptionBytes.player2ComControlled = 1;
         break;
-    case 5:
+    case BATTLE_MODE_TUTORIAL:
         switch (g_BattleSlotConfirmFlags) {
         case 0:
             BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
@@ -600,7 +601,7 @@ void BattleUpdateTextWindow(void) {
         BattleUpdateOptionTextInput();
     } else {
         if (pList != 0) {
-            if (g_C1ButtonStateNewlyPressed & 1) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_L2) {
                 if (g_BattleScreenRestoreCount < 5) {
                     g_BattleScreenRestoreCount++;
                     BattleRestoreScreenImage();

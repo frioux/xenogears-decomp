@@ -7,6 +7,7 @@
 #include "battling/option.h"
 #include "battling/text.h"
 #include "battling/hud.h"
+#include "battling/mode.h"
 #include "psyq/stdio.h"
 
 // The rows of the two option text lists.
@@ -72,7 +73,7 @@ void BattleResumeFromTextWindow(void) {
     s32 tmp[2]; // reproduces the original's unused 8-byte stack slot
 
     g_BattleScreenCopyRequest = 1;
-    BattleSetScreenMode(1);
+    BattleSetScreenMode(BATTLE_SCREEN_MODE_FIGHT);
     g_BattleCurrentTextList = 0;
     BattleClearTextSpriteEntries();
     ((ActorStateBits*)&g_BattleActor1.stateFlags)->prevMode = 3;
@@ -82,7 +83,7 @@ void BattleResumeFromTextWindow(void) {
 void BattleResetTextListState(void) {
     s32 tmp[2]; // reproduces the original's unused 8-byte stack slot
 
-    BattleSetScreenMode(1);
+    BattleSetScreenMode(BATTLE_SCREEN_MODE_FIGHT);
     g_BattleCurrentTextList = 0;
     BattleClearTextSpriteEntries();
 }
@@ -91,16 +92,16 @@ void BattleExitOptionsScreen(void) {
     s32 mode;
     s32 current;
 
-    BattleStartTextScreen(0);
+    BattleStartTextScreen(BATTLE_TEXT_SCREEN_NONE);
     if (g_BattleOptionBytes.matchCount != 0) {
-        mode = 3;
+        mode = BATTLE_SCREEN_MODE_TILE_BLACK;
     } else {
         current = g_BattleRoundNumber;
         if (current == 1) {
-            mode = 3;
+            mode = BATTLE_SCREEN_MODE_TILE_BLACK;
         } else {
             g_BattleRoundNumber = current - 1;
-            mode = 6;
+            mode = BATTLE_SCREEN_MODE_INIT_SCENE;
         }
     }
     BattleSetScreenMode(mode);
@@ -180,7 +181,7 @@ void BattleDrawVibrationOptions(void) {
         g_BattleSlot0TextColor = 0;
     }
     BattleSetTextCursor(0x50, 0x8C);
-    if (ControllerGetType(0) == 4 && g_BattleOptionBytes.player1ComControlled == 0) {
+    if (ControllerGetType(0) == CONTROLLER_TYPE_ANALOG_STICK && g_BattleOptionBytes.player1ComControlled == 0) {
         if (isChoosing) {
             BattleSetRowTextColor(pList, 1);
         }
@@ -201,7 +202,7 @@ void BattleDrawVibrationOptions(void) {
         g_BattleSlot1TextColor = 0;
     }
     BattleSetTextCursor(0xF0, 0x8C);
-    if (ControllerGetType(1) == 4 && g_BattleOptionBytes.player2ComControlled == 0) {
+    if (ControllerGetType(1) == CONTROLLER_TYPE_ANALOG_STICK && g_BattleOptionBytes.player2ComControlled == 0) {
         if (isChoosing) {
             BattleSetRowTextColor(pList, 1);
         }
@@ -259,13 +260,13 @@ s32 BattleStepOptionValue(s32 value, s32 max, s32 flags) {
     } else {
         buttons = g_BattleButtonStateNewlyPressed;
     }
-    if (buttons & 0x2000) {
+    if (buttons & CTRL_BTN_RIGHT) {
         value += step;
     }
-    if (buttons & 0x8000) {
+    if (buttons & CTRL_BTN_LEFT) {
         value -= step;
     }
-    if (buttons & 0xA000) {
+    if (buttons & (CTRL_BTN_RIGHT | CTRL_BTN_LEFT)) {
         moved = 1;
     }
     if (flags & 1) {
@@ -286,7 +287,7 @@ s32 BattleStepOptionValue(s32 value, s32 max, s32 flags) {
         }
     }
     if (moved) {
-        BattlePlaySoundEffectById(0x20);
+        BattlePlaySoundEffectById(BATTLE_SOUND_CHANGE_VALUE);
     }
     return value;
 }
@@ -338,21 +339,21 @@ void BattleHandleSelectionInputPad0(void) {
     s32 wasSame;
 
     if (g_BattleCurrentTextPadIndex == 0) {
-        if (g_C1ButtonStateNewlyPressed & 0x40) {
+        if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CROSS) {
             g_BattleSlotConfirmFlags &= -2;
             BattleFreeSlotEntry(0);
-            BattlePlaySoundEffectById(0x22);
+            BattlePlaySoundEffectById(BATTLE_SOUND_CANCEL);
         }
     }
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
         wasSame = (g_BattleCursorIndex0 == g_BattleCursorIndex1);
         do {
             g_BattleCursorIndex0 = BattleStepOptionValue(g_BattleCursorIndex0, g_BattleEntryCount - 1, 3);
-        } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & 1) == 0 && !wasSame);
+        } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & CTRL_BTN_L2) == 0 && !wasSame);
         if (g_BattleCurrentTextPadIndex == 0) {
-            if (g_C1ButtonStateNewlyPressed & 0x20) {
+            if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
                 g_BattleSlotConfirmFlags |= 1;
-                BattlePlaySoundEffectById(0x21);
+                BattlePlaySoundEffectById(BATTLE_SOUND_CONFIRM);
                 BattleLoadSlotEntry(0, g_BattleEntries[g_BattleCursorIndex0]->typeId);
             }
         }
@@ -362,13 +363,13 @@ void BattleHandleSelectionInputPad0(void) {
 void BattleHandleSelectionInputPad1(void) {
     s32 wasSame;
 
-    if (g_BattleButtonStateNewlyPressed & 0x40) {
-        if (g_BattleMode == 2) {
+    if (g_BattleButtonStateNewlyPressed & CTRL_BTN_CROSS) {
+        if (g_BattleMode == BATTLE_MODE_VS_PLAYER) {
             g_BattleSlotConfirmFlags &= -3;
         } else {
             g_BattleSlotConfirmFlags = 0;
             BattleFreeSlotEntry(1);
-            BattlePlaySoundEffectById(0x22);
+            BattlePlaySoundEffectById(BATTLE_SOUND_CANCEL);
             return;
         }
     }
@@ -376,10 +377,10 @@ void BattleHandleSelectionInputPad1(void) {
         wasSame = (g_BattleCursorIndex0 == g_BattleCursorIndex1);
         do {
             g_BattleCursorIndex1 = BattleStepOptionValue(g_BattleCursorIndex1, g_BattleEntryCount - 1, 3);
-        } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & 1) == 0 && !wasSame);
-        if (g_BattleButtonStateNewlyPressed & 0x20) {
+        } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & CTRL_BTN_L2) == 0 && !wasSame);
+        if (g_BattleButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             g_BattleSlotConfirmFlags |= 2;
-            BattlePlaySoundEffectById(0x21);
+            BattlePlaySoundEffectById(BATTLE_SOUND_CONFIRM);
             BattleLoadSlotEntry(1, g_BattleEntries[g_BattleCursorIndex1]->typeId);
         }
     }
@@ -503,20 +504,20 @@ void BattleInitOptionsScreen(s32 mode) {
         g_BattleSpriteArchiveFreed = 1;
     }
     g_BattleMode = mode;
-    if (mode == 4) {
-        g_BattleOptionTextList[0].nextListIndex = 3;
+    if (mode == BATTLE_MODE_PRACTICE) {
+        g_BattleOptionTextList[0].nextListIndex = BATTLE_TEXT_LIST_MAIN;
     } else {
-        g_BattleOptionTextList[0].nextListIndex = 4;
+        g_BattleOptionTextList[0].nextListIndex = BATTLE_TEXT_LIST_MATCH_OPTIONS;
     }
-    g_BattleOptionTextList[1].nextListIndex = 5;
-    if (mode == 3) {
+    g_BattleOptionTextList[1].nextListIndex = BATTLE_TEXT_LIST_PLAYER1;
+    if (mode == BATTLE_MODE_COM_VS_COM) {
         g_BattleOptionPages[0][0].messageId = 0x27;
         g_BattleOptionPages[1][0].messageId = 0x28;
     } else {
         g_BattleOptionPages[0][0].messageId = 0x25;
         g_BattleOptionPages[1][0].messageId = 0x26;
     }
-    BattleSetScreenMode(1);
+    BattleSetScreenMode(BATTLE_SCREEN_MODE_FIGHT);
     g_BattleSlotConfirmFlags = 0;
     g_BattleCursor1Offset = 0;
     g_BattleCursor1Step = 0;
@@ -524,5 +525,5 @@ void BattleInitOptionsScreen(s32 mode) {
     g_BattleCursor0Step = 0;
     g_BattlePrevCursorIndex0 = g_BattleCursorIndex0;
     g_BattlePrevCursorIndex1 = g_BattleCursorIndex1;
-    BattleSetCurrentTextList(5);
+    BattleSetCurrentTextList(BATTLE_TEXT_LIST_PLAYER1);
 }

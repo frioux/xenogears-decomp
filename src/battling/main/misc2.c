@@ -11,6 +11,7 @@
 #include "battling/effect.h"
 #include "battling/text.h"
 #include "battling/hud.h"
+#include "battling/mode.h"
 #include "main/game.h"
 #include "system/font.h"
 #include "psyq/stdio.h"
@@ -541,10 +542,10 @@ s32 BattleAccumulateGaugePoints(BattlingActor *pActor, s32 points, s32 category)
     s16 total;
     s32 levels;
 
-    if (g_BattleMode == 4) {
+    if (g_BattleMode == BATTLE_MODE_PRACTICE) {
         return 1;
     }
-    if (g_BattleMode == 6) {
+    if (g_BattleMode == BATTLE_MODE_DEMO) {
         return 1;
     }
     total = pActor->gaugePoints + points;
@@ -556,7 +557,7 @@ s32 BattleAccumulateGaugePoints(BattlingActor *pActor, s32 points, s32 category)
     if (levels >= pActor->gaugeValue) {
         pActor->gaugePoints = total - points;
         pActor->gaugeLevel = 0;
-        if (BattleGetScreenMode() != 4) {
+        if (BattleGetScreenMode() != BATTLE_SCREEN_MODE_START_REPLAY) {
             BattlePlaySoundEffectById(0x2E);
         }
         return 0;
@@ -637,8 +638,8 @@ void BattleActorProcessScriptAttack(BattlingActor *pActor, BattleScriptEntry *pE
         return;
     }
     if (pEntry->id == 0x20) {
-        if ((BattleAccumulateGaugePoints(pActor, pActor->breakThresholdOffset, 1) != 0 && BattleGetScreenMode() != 4) ||
-            (BattleGetScreenMode() == 4 && pActor->pNextState->shotFired)) {
+        if ((BattleAccumulateGaugePoints(pActor, pActor->breakThresholdOffset, 1) != 0 && BattleGetScreenMode() != BATTLE_SCREEN_MODE_START_REPLAY) ||
+            (BattleGetScreenMode() == BATTLE_SCREEN_MODE_START_REPLAY && pActor->pNextState->shotFired)) {
             if (single == 0) {
                 posA.vx = (posA.vx + posB.vx) / 2;
                 posA.vy = (posA.vy + posB.vy) / 2;
@@ -1046,17 +1047,17 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
     }
     if (g_BattleRoundOver != 0) {
         if (g_BattleRoundOverFrames++ >= 0x3D) {
-            if (g_BattleResultSide == 2) {
-                screenMode = 2;
+            if (g_BattleResultSide == BATTLE_RESULT_DRAW) {
+                screenMode = BATTLE_SCREEN_MODE_ROUND_END;
             } else {
-                screenMode = 4;
+                screenMode = BATTLE_SCREEN_MODE_START_REPLAY;
             }
             BattleSetScreenMode(screenMode);
             printf("gm");
             HeapAlloc(1, 0);
             printf(" fin\n");
         }
-        if (g_BattleResultSide == 2) {
+        if (g_BattleResultSide == BATTLE_RESULT_DRAW) {
             BattleDrawTextCentered("DRAW GAME");
         } else {
             BattleDrawTextCentered("KNOCK OUT!!");
@@ -1065,7 +1066,7 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
         if (pSecond->flags & 0x800000) {
             g_BattleRoundOver = 1;
             g_BattleInputEnabled = 0;
-            g_BattleResultSide = 2;
+            g_BattleResultSide = BATTLE_RESULT_DRAW;
             g_BattleBothCombatantsDownCount++;
         } else {
             u32 flags;
@@ -1074,7 +1075,7 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
             g_BattleInputEnabled = 0;
             flags = pSecond->flags;
             g_BattleRoundOver = 1;
-            g_BattleResultSide = 1;
+            g_BattleResultSide = BATTLE_RESULT_PLAYER2_WIN;
             if (flags & 0x40) {
                 g_BattleTextPadIndex = 0;
             } else {
@@ -1086,10 +1087,10 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
         g_BattleActor1.downCount++;
         g_BattleRoundOver = 1;
         g_BattleInputEnabled = 0;
-        g_BattleResultSide = 0;
+        g_BattleResultSide = BATTLE_RESULT_PLAYER1_WIN;
         g_BattleTextPadIndex = 0;
         BattleSetResultCode(1);
-        if ((pSecond->flags & 0x40) && g_BattleMode != 3) {
+        if ((pSecond->flags & 0x40) && g_BattleMode != BATTLE_MODE_COM_VS_COM) {
             printf("00");
             HeapAlloc(1, 2);
             printf(" fin\n");
@@ -1101,13 +1102,13 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
     }
     if (g_BattlePromptTimer != 0) {
         if (g_BattlePromptTimer < 0x1E) {
-            if (BattleGetScreenMode() != 7 && g_BattleMode != 4) {
+            if (BattleGetScreenMode() != BATTLE_SCREEN_MODE_TUTORIAL && g_BattleMode != BATTLE_MODE_PRACTICE) {
                 BattleDrawTextCentered("FIGHT!!");
             }
             g_BattleInputEnabled = 1;
         } else if (g_BattlePromptTimer < 0x3C) {
-            if (BattleGetScreenMode() != 7) {
-                if (g_BattleMode == 4) {
+            if (BattleGetScreenMode() != BATTLE_SCREEN_MODE_TUTORIAL) {
+                if (g_BattleMode == BATTLE_MODE_PRACTICE) {
                     BattleDrawTextCentered("START");
                     if (g_BattleRubberBandEnabled != 0) {
                         BattleDrawTextCentered("");
@@ -1122,8 +1123,8 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
                 }
             }
         } else {
-            if (BattleGetScreenMode() != 7) {
-                if (g_BattleMode == 4) {
+            if (BattleGetScreenMode() != BATTLE_SCREEN_MODE_TUTORIAL) {
+                if (g_BattleMode == BATTLE_MODE_PRACTICE) {
                     BattleDrawTextCentered("PRACTICE");
                     if (g_BattleRubberBandEnabled != 0) {
                         BattleDrawTextCentered("");
@@ -1491,7 +1492,7 @@ void BattleActorBeginFrame(BattlingActor* p) {
 
     p->stepDistance = 0;
     p->hitType = 0;
-    if (BattleGetScreenMode() != 7) {
+    if (BattleGetScreenMode() != BATTLE_SCREEN_MODE_TUTORIAL) {
         ((ActorFlagBits*)&p->flags)->dashing = 0;
         ((ActorFlagBits*)&p->flags)->guardInput = 0;
     }
@@ -1520,7 +1521,7 @@ void BattleDrawFrameHud(BattlingActor* p) {
     if (p->flags & BATTLE_ACTOR_FLAG_PLAYER2) {
         x = 0xB4;
     }
-    if (g_BattleMode != 4) {
+    if (g_BattleMode != BATTLE_MODE_PRACTICE) {
         y = 0xB2;
     }
     BattleSetTextCursor(x, y);
@@ -1906,7 +1907,7 @@ s32 BattleUpdateActorStatus(BattlingActor* p) {
     p->gaugeValue -= p->damage;
     if (p->gaugeLevel != 0) {
         if (p->soundTimer == 0) {
-            if (BattleGetScreenMode() != 4) {
+            if (BattleGetScreenMode() != BATTLE_SCREEN_MODE_START_REPLAY) {
                 BattlePlaySoundEffectById(0x2D);
             }
             p->soundTimer = 0x14;
@@ -1932,7 +1933,7 @@ s32 BattleUpdateActorStatus(BattlingActor* p) {
     }
     p->gaugeLevel = 0;
     p->damage = 0;
-    if (g_BattleMode != 4 && p->gaugeValue == 0 && g_BattleMode != 6 && !((ActorFlagBits*)&p->flags)->knockedOut) {
+    if (g_BattleMode != BATTLE_MODE_PRACTICE && p->gaugeValue == 0 && g_BattleMode != BATTLE_MODE_DEMO && !((ActorFlagBits*)&p->flags)->knockedOut) {
         p->modelIndex = 0xD;
         p->prevPartIndex = BATTLE_PART_INDEX_NONE;
         ((ActorFlagBits*)&p->flags)->modelChange = 1;
@@ -1992,12 +1993,12 @@ void BattleActorBeginKnockback(BattlingActor* p, s32 angle, s32 shift, s32 lift)
 s32 BattleUpdateControllerActuator(BattlingActor* p, s32 duration) {
     u32 flags;
 
-    if (BattleGetScreenMode() == 4) {
+    if (BattleGetScreenMode() == BATTLE_SCREEN_MODE_START_REPLAY) {
         return;
     }
     flags = p->flags;
     if (flags & BATTLE_ACTOR_FLAG_PLAYER2) {
-        if (g_BattleMode != 2 && g_BattleMode != 4) {
+        if (g_BattleMode != BATTLE_MODE_VS_PLAYER && g_BattleMode != BATTLE_MODE_PRACTICE) {
             return;
         }
         if (!(g_BattleOptionBytes.player2Vibration & 1)) {
@@ -2777,7 +2778,7 @@ void BattleActorUpdateVertexPositionsAndEffects(BattlingActor* p) {
         BattleSpawnParticleSlots(&p->edgeMidPos, &p->prevEdgeMidPos);
     }
 
-    if (BattleGetScreenMode() != 7 && (p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000 && p->edgeMidPos.vy >= 0x81 &&
+    if (BattleGetScreenMode() != BATTLE_SCREEN_MODE_TUTORIAL && (p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000 && p->edgeMidPos.vy >= 0x81 &&
         p->prevEdgeMidPos.vy < 0x80) {
         BattlePlaySoundEffectByIdx(p, 0x3A, &p->edgeMidPos, 2);
     }
@@ -2959,7 +2960,7 @@ char BattleResetForNextRound(void) {
     BattleEffectSetSpawnTimer(0);
     g_BattleRoundOver = 0;
     g_BattleRoundOverFrames = 0;
-    g_BattleResultSide = 0;
+    g_BattleResultSide = BATTLE_RESULT_PLAYER1_WIN;
     g_BattlePromptTimer = BATTLE_PROMPT_TIMER_DEFAULT;
     g_BattleTransitionFrames = 0;
     g_BattleEffectEntryCount = 0;
@@ -3043,7 +3044,7 @@ void BattleUpdateFight(BattlingActor* p1, BattlingActor* p2) {
                 if ((((g_C1ButtonStateNewlyPressed | g_C2ButtonStateNewlyPressed) & CTRL_BTN_START) &&
                      g_BattlePromptTimer < 0x14) ||
                     ControllerGetType(0) == 0 ||
-                    (ControllerGetType(1) == 0 && g_BattleMode == 2)) {
+                    (ControllerGetType(1) == 0 && g_BattleMode == BATTLE_MODE_VS_PLAYER)) {
                     if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_START) || ControllerGetType(0) == 0) {
                         g_BattleTextPadIndex = 0;
                     } else if (p2->flags & 0x40) {
@@ -3053,10 +3054,10 @@ void BattleUpdateFight(BattlingActor* p1, BattlingActor* p2) {
                         g_BattleTextPadIndex = 1;
                     }
                     if (g_BattleIsEventBattle == 0) {
-                        if (g_BattleMode == 4) {
-                            BattleStartTextScreen(2);
+                        if (g_BattleMode == BATTLE_MODE_PRACTICE) {
+                            BattleStartTextScreen(BATTLE_TEXT_SCREEN_PRACTICE_PAUSE);
                         } else {
-                            BattleStartTextScreen(1);
+                            BattleStartTextScreen(BATTLE_TEXT_SCREEN_PAUSE);
                         }
                     }
 skipFacing:
@@ -3074,7 +3075,7 @@ skipFacing:
         if (g_BattleElapsedFrames != BATTLE_ELAPSED_FRAMES_MAX) {
             g_BattleElapsedFrames++;
         }
-        if (g_BattleMode == 4) {
+        if (g_BattleMode == BATTLE_MODE_PRACTICE) {
             BattleRunActorStateHandler(p2);
         } else {
             BattleDispatchWorkState(p1);
@@ -3190,12 +3191,12 @@ void BattleUpdateReplay(BattlingActor* p1, BattlingActor* p2) {
     ControllerMergeStates();
     if (g_BattleTextPadIndex == 1) {
         if (g_C2ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
-            BattleSetScreenMode(8);
+            BattleSetScreenMode(BATTLE_SCREEN_MODE_RESTORE_POSITIONS);
         }
         buttons = g_C2ButtonState;
     } else {
         if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
-            BattleSetScreenMode(8);
+            BattleSetScreenMode(BATTLE_SCREEN_MODE_RESTORE_POSITIONS);
         }
         buttons = g_C1ButtonState;
     }
@@ -3226,7 +3227,7 @@ void BattleUpdateReplay(BattlingActor* p1, BattlingActor* p2) {
         BattleRandomizeCameraSpin();
     }
     if (g_BattleTransitionCountdown == 0) {
-        BattleSetScreenMode(8);
+        BattleSetScreenMode(BATTLE_SCREEN_MODE_RESTORE_POSITIONS);
     }
     g_BattleTransitionCountdown--;
 }
@@ -3368,7 +3369,7 @@ void BattleRestoreSavedPositions(void) {
     g_BattleActor0.prevEdgeMidPos = g_BattleActor0.edgeMidPos;
     g_BattleActor1.prevPosition = g_BattleActor1.position;
     g_BattleActor0.prevPosition = g_BattleActor0.position;
-    if (g_BattleResultSide == 0) {
+    if (g_BattleResultSide == BATTLE_RESULT_PLAYER1_WIN) {
         BattleInitCameraAroundActor(&g_BattleActor1);
     } else {
         BattleInitCameraAroundActor(&g_BattleActor0);
@@ -3400,13 +3401,13 @@ void BattleUpdateResultScreen(BattlingActor* p1, BattlingActor* p2) {
         buttons = g_C1ButtonStateNewlyPressed;
     }
     if (buttons & CTRL_BTN_CIRCLE) {
-        BattleSetScreenMode(2);
+        BattleSetScreenMode(BATTLE_SCREEN_MODE_ROUND_END);
     }
 
     g_BattleTransitionCountdown--;
     if (g_BattleTransitionCountdown == -1) {
-        if (g_BattleCameraDebugEnabled == 0 || g_BattleMode == 3) {
-            BattleSetScreenMode(2);
+        if (g_BattleCameraDebugEnabled == 0 || g_BattleMode == BATTLE_MODE_COM_VS_COM) {
+            BattleSetScreenMode(BATTLE_SCREEN_MODE_ROUND_END);
         } else {
             p1->flags |= 0x2000000;
             g_BattleTransitionCountdown = BATTLE_TRANSITION_PASS_START;
@@ -3416,37 +3417,37 @@ void BattleUpdateResultScreen(BattlingActor* p1, BattlingActor* p2) {
     BattleSetTextCursor(0xA0, 0xA0);
 
     switch (g_BattleResultSide) {
-    case 0:
+    case BATTLE_RESULT_PLAYER1_WIN:
         BattleUpdateCameraPosition(p1);
         switch (g_BattleMode) {
-        case 1:
+        case BATTLE_MODE_VS_COM:
             BattleDrawTextCentered("YOU WERE VICTORIOUS");
             break;
-        case 2:
+        case BATTLE_MODE_VS_PLAYER:
             BattleDrawTextCentered("1PLAYER VICTORY");
             break;
-        case 3:
+        case BATTLE_MODE_COM_VS_COM:
             BattleDrawTextCentered("COM1 VICTORY");
             break;
         }
         break;
-    case 1:
+    case BATTLE_RESULT_PLAYER2_WIN:
         BattleUpdateCameraPosition(p2);
         switch (g_BattleMode) {
-        case 1:
+        case BATTLE_MODE_VS_COM:
             BattleDrawTextCentered("YOU WERE DEFEATED");
             sprintf(buf, "     BY %s", g_BattleFighterRecords[p2->typeId].pName);
             BattleDrawTextCentered(buf);
             break;
-        case 2:
+        case BATTLE_MODE_VS_PLAYER:
             BattleDrawTextCentered("2PLAYER VICTORY");
             break;
-        case 3:
+        case BATTLE_MODE_COM_VS_COM:
             BattleDrawTextCentered(g_StrBattleResultCom2Victory);
             break;
         }
         break;
-    case 2:
+    case BATTLE_RESULT_DRAW:
         BattleDrawTextCentered("DRAW GAME");
         break;
     }
