@@ -2565,7 +2565,7 @@ void SoundLoadAudioManagerSequenceHeader(AudioManager* pManager) {
     }
 
     pManager->flags |= SOUND_MANAGER_FLAG_SEQUENCE_LOADED;
-    pManager->unk_0x12 = pSeq->elementSoundId;
+    pManager->elementSoundId = pSeq->elementSoundId;
     pManager->elementCount = pSeq->elementCount;
     pManager->sndId = pSeq->sndId;
     pManager->unk_0x18 = pSeq->unk18;
@@ -2583,7 +2583,7 @@ void SoundLoadAudioManagerSequenceHeader(AudioManager* pManager) {
 
 void SoundResetAudioManager(AudioManager* pManager) {
     pManager->flags = 2;
-    pManager->unk_0x12 = 0x7FFF;
+    pManager->elementSoundId = 0x7FFF;
     pManager->sndId = 0;
     pManager->unk_0x18 = 0x7F;
     pManager->elementCount = g_SoundEffectElementCount;
