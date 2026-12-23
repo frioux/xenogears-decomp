@@ -29,4 +29,7 @@ extern BattleSpriteEntry* g_BattleSpriteEntries;
 extern BattleParticle* g_BattleParticleSlots;
 extern TILE* g_BattleSpritePrimBuffers[]; // the debris prims, one array per draw buffer
 
+// Entries in the 0xA-byte sprite-entry table and in each 0xC-byte primitive template buffer.
+#define BATTLE_SPRITE_ENTRY_MAX 255
+
 #endif

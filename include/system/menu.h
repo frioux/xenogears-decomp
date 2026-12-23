@@ -1039,4 +1039,46 @@ extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered 
 extern void* g_MenuResourcesFile;
 extern u8 g_MenuSavedMainMenuChoice;
 
+// Confirmation window choices
+#define MENU_CHOICE_NO 0
+#define MENU_CHOICE_YES 1
+// Selection modes
+#define MENU_AUTO_ADVANCE 0
+#define MENU_MANUAL_CHOICE 0xFF
+// Controller START: the MENU_INPUT_* group has no name for it
+#define MENU_INPUT_START 0xB
+
+// Menu screen size in pixels
+#define MENU_SCREEN_WIDTH 320
+#define MENU_SCREEN_HEIGHT 224
+#define MENU_SCREEN_CENTER_X (MENU_SCREEN_WIDTH / 2)
+#define MENU_SCREEN_CENTER_Y (MENU_SCREEN_HEIGHT / 2)
+// Pixels a window grows by per frame while its opening tween runs
+#define MENU_WINDOW_OPEN_STEP 0x20
+
+// Font glyph codes SystemDecodeGlyphCodesN turns into texture tiles: '0'..'9' start at
+// MENU_GLYPH_DIGIT_0, and a digit cell that holds no digit is drawn as the blank glyph
+#define MENU_GLYPH_DIGIT_0 0x10
+#define MENU_GLYPH_BLANK 0xC3
+
+// The largest value of a percentage stat (hit and evade)
+#define MENU_STAT_PERCENT_MAX 99
+// Gear panel numbers: hp/maxHp are 32-bit and drawn in five digit cells, fuel/maxFuel
+// are 16-bit and drawn in four
+#define MENU_GEAR_HP_DIGIT_COUNT 5
+#define MENU_GEAR_FUEL_DIGIT_COUNT 4
+// Digits drawn of each of a save slot's two stats: MenuParseNumberToDigits leaves the
+// value in the tail of g_Menu->digits, any leading digit marked MENU_DIGIT_NONE
+#define MENU_SLOT_STAT_DIGIT_COUNT 3
+// Where those digits start in g_Menu->digits
+#define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
+
+// The six values a texture metadata table holds per texture
+#define FIELD_TEX_COUNT(_i) (((_i) * 6) + 0)
+#define FIELD_TEX_PAGE(_i)  (((_i) * 6) + 1)
+#define FIELD_CLUT_X(_i)    (((_i) * 6) + 2)
+#define FIELD_CLUT_Y(_i)    (((_i) * 6) + 3)
+#define FIELD_TPAGE_X(_i)   (((_i) * 6) + 4)
+#define FIELD_TPAGE_Y(_i)   (((_i) * 6) + 5)
+
 #endif

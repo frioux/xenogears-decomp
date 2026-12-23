@@ -1,18 +1,7 @@
 #ifndef __GEAR_SHOP
 #define __GEAR_SHOP
 
-#define SHOP_DATA_INITIALIZE 0x0
-#define SHOP_DATA_FREE 0x10
-
 #define MAX_NUM_SUBMENU_OPTIONS 0x4
-
-// Confirmation window choices
-#define MENU_CHOICE_NO 0
-#define MENU_CHOICE_YES 1
-
-// Selection modes
-#define MENU_AUTO_ADVANCE 0
-#define MENU_MANUAL_CHOICE 0xFF
 
 #define EFFECTSTATE_UPDATE_X 0x01
 #define EFFECTSTATE_UPDATE_Y 0x02
@@ -210,5 +199,16 @@ void GearShopMenuApplyGearWeapons(MenuDressingRoom* dressingRoom, u8 gearId);
 s32 GearShopMenuGetGearWeightClassExcess(u8 index);
 
 s32 GearShopMenuRenderBuyItemRows(s32 scrollOffset, s32 funds, u8* pItemAffordable);
+
+// Available characters needed before the shoulder button UI is shown
+#define MENU_SHOULDER_BUTTON_MIN_CHARACTERS 2
+// MenuManager.finalPriceRenderState values
+#define MENU_FINAL_PRICE_OFF 0
+#define MENU_FINAL_PRICE_DRAWN 1
+#define MENU_FINAL_PRICE_BUILT 2
+// MenuManager.mainMenuChoice values in shop mode: the option that opens each submenu
+#define MENU_MAIN_CHOICE_SELL 1
+#define MENU_MAIN_CHOICE_BUY 2
+#define MENU_MAIN_CHOICE_TUNE_UP 3
 
 #endif

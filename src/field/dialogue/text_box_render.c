@@ -440,8 +440,6 @@ void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY
     *pScreenX = ((short*) &sxy)[0];
 }
 
-#define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
-
 // The VRAM strip each text box uploads its glyph row to: x, y per box
 extern u_short g_FieldTextBoxStringVramPositions[];
 extern s32 g_FieldTextBoxAllocationCursor;

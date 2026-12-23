@@ -15,8 +15,6 @@
 
 // MDEC status register
 #define MDEC_STATUS_BUSY 0x20000000
-// DMA channel control
-#define DMA_CHCR_BUSY 0x1000000
 
 // Bits of the MDEC decode command word
 #define MDEC_CMD_SET_DECODE_DEPTH_15BIT 0x8000000 // output 15-bit pixels instead of 24

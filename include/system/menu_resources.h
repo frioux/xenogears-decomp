@@ -170,4 +170,7 @@ extern void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index, s3
 
 extern s32 ResourceHelperGetSpriteList(MenuResourceDirectory* dir, u32 index, MenuResourceSprite* out, s16 x, s16 y);
 
+// Menu resource id of the 'E' drawn over the portrait of a character that can equip the item
+#define MENU_TEX_EQUIP_MARK 0xE
+
 #endif

@@ -14,8 +14,6 @@
 
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF
-// g_FieldRequestCode while no field request is pending.
-#define FIELD_REQUEST_CODE_NONE 0xFF
 // ActorData::dialogCursorPosition while the box uses the script's choice lines.
 #define FIELD_DIALOG_CURSOR_NONE 0xFF
 
@@ -49,8 +47,6 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
-#define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
 // Script command: set the first and number of selectable lines from the script byte.
 void FieldScriptVMHandlerSetTextBoxChoiceLines(void) {

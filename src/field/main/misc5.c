@@ -39,13 +39,7 @@
 // g_FieldZoomFadeScale is ramped by FIELD_ZOOM_FADE_SCALE_STEP per frame, up to
 // FIELD_ZOOM_FADE_SCALE_MAX; at FIELD_ZOOM_FADE_SCALE_UNITY the zoom fade draws
 // its tiles 1:1
-#define FIELD_ZOOM_FADE_SCALE_MAX 0x22C0
-#define FIELD_ZOOM_FADE_SCALE_STEP 0x20
 #define FIELD_ZOOM_FADE_SCALE_UNITY 0x1000
-
-// The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
-// polygon colour (so >> 16 is the 0..0xFF channel value)
-#define FIELD_FADE_COLOR_MAX 0x800000
 
 // Frames a fade lasts when a scene teardown resets the fade duration to its
 // default
@@ -85,9 +79,6 @@
 // FIELD_SAVED_FRAMEBUFFER_HEIGHT tall halves, one per saved buffer
 #define FIELD_SAVED_FRAMEBUFFER_VRAM_X 0x200
 #define FIELD_SAVED_FRAMEBUFFER_HEIGHT 0x80
-
-// FieldStream::id value when the field is not playing a streamed sequence
-#define FIELD_STREAM_ID_NONE 0xFF
 
 // Stream frames the text segment is shown on, the frame it stops drawing text
 // at, and how far one text frame advances the stream

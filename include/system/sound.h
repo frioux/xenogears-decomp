@@ -3,8 +3,7 @@
 
 #include "psyq/libspu.h"
 #include "psyq/libcd.h"
-
-#define NUM_VOICES 24
+#include "psyq/libspu_regs.h"
 
 #define NUM_NOTES_PER_OCTAVE 12
 

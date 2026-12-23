@@ -9,9 +9,6 @@
 // Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
 extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
-// gear hp/maxHp are 32-bit, so their window numbers have five digits
-#define MENU_GEAR_HP_DIGIT_COUNT 5
-
 void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height);
 void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height);
 void MenuSetWindowBorderTop(u_char index, u_short x, u_short y, u_short width);
@@ -406,7 +403,6 @@ void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
     g_Menu->pManager->shouldRenderCharacterWindows[index] = 1;
     pWindow->renderContext = g_Menu->renderContext;
 }
-#define MENU_GEAR_FUEL_DIGIT_COUNT 4
 
 // x pixels one gear window row takes: the window's width grows by it per row, and a
 // row's number, name and portrait start that much further left than the row before

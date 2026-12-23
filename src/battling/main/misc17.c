@@ -7,6 +7,7 @@
 #include "battling/actor.h"
 #include "system/sound.h"
 #include "battling/effect.h"
+#include "psyq/libspu_regs.h"
 
 #define BATTLE_SPU_ADDR_BASE 0x60000
 #define BATTLE_SOUND_ID_NONE 0xFF
@@ -20,7 +21,6 @@
 #define BATTLE_SOUND_VOLUME_MIN 40
 // An element's volume and pan are 7-bit levels: SoundSetElementVolumeByIndex and
 // SoundSetElementPanByIndex shift them left 8, and pan is centred mid-range.
-#define SPU_VOL_MAX 0x7F
 #define SPU_PAN_MAX 0x7F
 #define SPU_PAN_CENTER 0x40
 // Where the effect image sits in VRAM: LoadImage uploads the rect there and the

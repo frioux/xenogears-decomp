@@ -77,6 +77,9 @@ void PadStop(void);
 }
 #endif
 
+// DMA channel control register: the transfer is running
+#define DMA_CHCR_BUSY 0x1000000
+
 #endif /* _LIBETC_H_ */
 
 

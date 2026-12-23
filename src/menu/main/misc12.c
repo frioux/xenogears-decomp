@@ -34,13 +34,6 @@ typedef struct {
 #define MENU_SELECTED_RESOURCE_OFFSET 0xD
 // Scratch buffer one rendered character name image is built in before LoadImage
 
-// Digits MenuBuildSlotHpDigits draws of each of the two slot stats it formats:
-// MenuParseNumberToDigits leaves the value in the tail of g_Menu->digits, any
-// leading digit marked MENU_DIGIT_NONE.
-#define MENU_SLOT_STAT_DIGIT_COUNT 3
-// Where those digits start in g_Menu->digits.
-#define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
-
 extern MenuSectorHeader g_MenuEmptySectorHeader;
 
 extern u_char g_MenuCdStatus[]; // CdControlB's result bytes, the drive status first

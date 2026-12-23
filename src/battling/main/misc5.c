@@ -9,9 +9,6 @@
 #include "battling/actor.h"
 #include "psyq/rand.h"
 
-// Entries in the 0xA-byte sprite-entry table and in each 0xC-byte primitive template buffer.
-#define BATTLE_SPRITE_ENTRY_MAX 255
-
 // One entry of the effect action table g_BattleEffectActions: the two per-frame texture
 // offset tables, the texel size of the quad and the CLUT/tpage it draws with.
 typedef struct {

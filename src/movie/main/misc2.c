@@ -8,12 +8,10 @@
 #include "movie/movie.h"
 #include "system/sound.h"
 #include "system/memory.h"
+#include "psyq/libspu_regs.h"
 
 // The marker every movie stream file's header starts with (MovieFileHeader.magic).
 #define MOVIE_FILE_HEADER_MAGIC 0x160
-
-// The SPU's maximum volume, which SoundPlayAudioManager takes as its volume.
-#define SPU_VOL_MAX 0x7F
 
 extern s32 SoundGetPendingSpuCommandType(u32 flags);
 

@@ -14,13 +14,6 @@
 #include "field/stream.h"
 #include "psyq/rand.h"
 
-// ActorData::flags bit 20, and a script slot's priority while it holds no priority: the
-// same two names src/field/scripts/virtual_machine.c uses for this slot bookkeeping.
-#define ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE 0x100000
-#define ACTOR_SCRIPT_PRIORITY_NONE 0xF
-// g_FieldRequestCode while no request is pending; field/main/main.c arms one from here.
-#define FIELD_REQUEST_CODE_NONE 0xFF
-
 // Write-only
 extern s16 D_800AFD20;
 // Write-only: the party trail index when a jump starts

@@ -105,4 +105,6 @@ extern FieldPortraitSlot g_FieldPortraitSlots[FIELD_PORTRAIT_SLOT_COUNT];
 extern void FieldTextBoxInitializePrimitives(int index);
 extern s32 FieldTextBoxOpen(s32 actorIndex, s32 mode);
 
+#define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
+
 #endif

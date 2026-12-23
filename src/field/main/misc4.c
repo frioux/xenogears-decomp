@@ -27,18 +27,12 @@
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value), FIELD_FADE_COLOR_STEP
 // at a time
-#define FIELD_FADE_COLOR_MAX 0x800000
 #define FIELD_FADE_COLOR_STEP 0x40000
 
 // Frames the field keeps rendering while it fades out, and while it waits for a
 // requested disc change
 #define FIELD_FADE_FRAME_COUNT 0x20
 #define FIELD_DISC_CHANGE_FRAME_COUNT 8
-
-// g_FieldZoomFadeScale is ramped by FIELD_ZOOM_FADE_SCALE_STEP per frame, up to
-// FIELD_ZOOM_FADE_SCALE_MAX (0x1000 is 1:1)
-#define FIELD_ZOOM_FADE_SCALE_MAX 0x22C0
-#define FIELD_ZOOM_FADE_SCALE_STEP 0x20
 
 // WDS bank the field asks for when the game is changing discs
 #define FIELD_DISC_CHANGE_WDS_BANK 0xE
@@ -296,8 +290,6 @@ void FieldEnterScene(void) {
     FieldLoadFont();
     g_FieldTransitionActive = 0;
 }
-
-#define FIELD_ENCOUNTER_SLOT_EMPTY 0xFFFF
 
 // Number of formations the encounter table covers: one weight per formation
 #define FIELD_ENCOUNTER_COUNT 16

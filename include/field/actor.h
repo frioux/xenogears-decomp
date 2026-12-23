@@ -391,4 +391,9 @@ extern void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex);
 extern void FieldRestoreActorAnimStates(void);
 extern int FieldWalkmeshTraceMoveWithFlags(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags);
 
+// ActorData::flags bit 20: the actor is excluded from the routine pass entirely
+#define ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE 0x100000
+// A script slot's priority while it holds no priority
+#define ACTOR_SCRIPT_PRIORITY_NONE 0xF
+
 #endif

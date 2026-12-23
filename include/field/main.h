@@ -348,4 +348,19 @@ extern int FieldInventoryAddItem(u_int nItemId);
 extern void FieldReleaseWdsEntry(void);
 extern u16* g_FieldFadedPaletteBuffer;
 
+// g_FieldRequestCode while no field request is pending
+#define FIELD_REQUEST_CODE_NONE 0xFF
+// What every slot of g_FieldState.encounterSlots is reset to before the distinct step
+// counts are drawn, so a slot still holding it was never filled
+#define FIELD_ENCOUNTER_SLOT_EMPTY 0xFFFF
+// FieldScene.flags, beside FIELD_SCENE_INTERPOLATING_SCREEN_Z
+#define FIELD_SCENE_INTERPOLATING_SCALE 0x1
+#define FIELD_SCENE_INTERPOLATING_DIP 0x8
+// The field fades between black and this 16.16 fixed point polygon colour (>> 16 is the
+// 0..0xFF channel value)
+#define FIELD_FADE_COLOR_MAX 0x800000
+// g_FieldZoomFadeScale is ramped by the step per frame up to the maximum (0x1000 is 1:1)
+#define FIELD_ZOOM_FADE_SCALE_MAX 0x22C0
+#define FIELD_ZOOM_FADE_SCALE_STEP 0x20
+
 #endif

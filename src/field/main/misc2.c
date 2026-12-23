@@ -28,18 +28,11 @@
 
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
-// FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
-// FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
-#define FIELD_SCENE_INTERPOLATING_SCALE 0x1
-#define FIELD_SCENE_INTERPOLATING_DIP 0x8
-
 // One of the eight movement directions in 4096-step angle units (4096 / 8)
 #define FIELD_ANGLE_DIRECTION_STEP 0x200
 // Frames a scene angle interpolation runs for
 #define FIELD_SCENE_ANGLE_FRAME_COUNT 8
 
-// g_FieldCameraMode: the dolly camera
-#define FIELD_CAMERA_MODE_DOLLY 2
 // The at/eye step distances decay down to this and stop there
 #define FIELD_CAMERA_STEP_DISTANCE_MIN 8
 

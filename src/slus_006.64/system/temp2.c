@@ -9,14 +9,6 @@
 
 typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 
-// flags_0xA8 packs the frame counter (bits 11..16) and the script index (bits
-// 22..27); both are read and written whole, so they live in masks.
-#define ANIM_SCRIPT_FRAME_COUNTER_MASK 0xFFFE07FF
-#define ANIM_SCRIPT_FRAME_COUNTER_SHIFT 11
-#define ANIM_SCRIPT_SCRIPT_INDEX_MASK 0xF03FFFFF
-#define ANIM_SCRIPT_SCRIPT_INDEX_SHIFT 22
-#define ANIM_SCRIPT_COUNTER_MASK 0x3F
-#define ANIM_SCRIPT_COUNTER(word, shift) (((u32)(word) >> (shift)) & ANIM_SCRIPT_COUNTER_MASK)
 // Bits 28-29 of flags_0xA8 are SpriteBitsView.animScriptState; 0x10000000 sets it to 1.
 #define ANIM_SCRIPT_MODE_MASK 0xCFFFFFFF
 #define ANIM_SCRIPT_MODE_SET 0x10000000
@@ -26,7 +18,6 @@ typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 #define ANIM_SCRIPT_SPEED_MASK 0xFFF
 #define ANIM_SCRIPT_SPEED_SCALE 256
 #define ANIM_SCRIPT_ANIM_ID_DEFAULT 0x3F
-#define ANIM_SCRIPT_FLIP_BIT 8
 // The 0xBE frame/offset word: bits 11-14 hold a frame count minus one, bits 0-8 a
 // frame offset, bit 6 the flip the frame carries and bit 10 whether to set it.
 #define ANIM_SCRIPT_FRAME_COUNT_SHIFT 11

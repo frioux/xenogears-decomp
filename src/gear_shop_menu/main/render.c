@@ -15,15 +15,6 @@
 #define MENU_TEX_SPARKLE_GLYPH_0 0x167
 #define MENU_TEX_OPTION_HIGHLIGHT_GLYPH_0 0x172
 
-// Menu resource id of the 'E' drawn over the portrait of a character that can equip the item
-#define MENU_TEX_EQUIP_MARK 0xE
-
-// Font glyph code of '0'; a digit n is glyph code MENU_GLYPH_DIGIT_0 + n
-#define MENU_GLYPH_DIGIT_0 0x10
-
-// Font glyph code drawn in a digit cell that holds no digit
-#define MENU_GLYPH_BLANK 0xC3
-
 // Stat label glyphs drawn across the HP, fuel and weight rows of the gear panel
 #define MENU_GEAR_STAT_LABEL_GLYPH_COUNT 14
 
@@ -50,25 +41,8 @@
 #define MENU_HIGHLIGHT_STATE_REVERSING 3
 #define MENU_HIGHLIGHT_STATE_RETURNING 4
 
-// MenuManager.finalPriceRenderState values
-#define MENU_FINAL_PRICE_OFF 0
-#define MENU_FINAL_PRICE_DRAWN 1
-#define MENU_FINAL_PRICE_BUILT 2
-
-// MenuManager.mainMenuChoice values in shop mode: the option that opens each submenu
-#define MENU_MAIN_CHOICE_SELL 1
-#define MENU_MAIN_CHOICE_BUY 2
-#define MENU_MAIN_CHOICE_TUNE_UP 3
-
-// Gear panel numbers: hp/maxHp are u32 and drawn in five digit cells, fuel/maxFuel are u16 and drawn in four
-#define MENU_GEAR_HP_DIGIT_COUNT 5
-#define MENU_GEAR_FUEL_DIGIT_COUNT 4
-
 // g_GameState.strings id of the first gear name; the name of gear n is at MENU_GEAR_NAME_STRING_ID_FIRST + n
 #define MENU_GEAR_NAME_STRING_ID_FIRST 0xB
-
-// Available characters needed before the shoulder button UI is shown
-#define MENU_SHOULDER_BUTTON_MIN_CHARACTERS 2
 
 // MenuManager.subMenuPrevChoice while no option has been selected yet
 
