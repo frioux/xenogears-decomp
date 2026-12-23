@@ -38,21 +38,15 @@
 #define MENU_PANEL_EXTRA_WEAPON_IDS 0x2A1
 #define MENU_PANEL_ACCESSORY_IDS 0x2A6
 
-extern u8 g_MenuItemRowStringIds[][8]; // 8 u8 string IDs per panel
 extern u8 g_MenuCharacterRowStringIds[][6]; // 6 u8 string IDs per panel
 extern u16 g_MenuInventoryWindowHeight;
 extern u8 g_DressingRoomItemIds[];
 extern u8 g_DressingRoomItemQuantities[]; // one quantity per g_DressingRoomItemIds entry
 extern s32 g_MenuInventoryRowCount;
 extern u16 g_MenuInventoryScrollStep;
-extern u8 g_MenuPanelRowXOffsets[];
-extern u8 g_MenuColumnRowStringIds[];
-extern u8 g_MenuCharactersAllocated;
-extern u8 g_MenuRowDigitTextureIds[]; // u8 [13][5] texture ids; the per-character column masks follow it
 // One 16-bit column mask per character: column i of a character is drawn in the
 // ink colour unless its bit is clear.
 extern u16 g_MenuColumnShadeMasks[];
-extern u8 g_ShopIndex;
 extern u16 g_MenuEquipmentSlotRowY[][2];
 // The value rows of the two quad groups of the ability panel, one 0x38-byte array per
 // group (14 columns each), right after g_MenuEquipmentSlotRowY's own 8 rows.
@@ -73,46 +67,11 @@ typedef struct {
     /* 0x26 */ u8 unk26[0x2];
 } MenuEquipmentSlotRecord; // Size: 0x28
 
-void MenuCreateScrollHandle(s32 x, s32 y, s32 height);
-void MenuBuildArrowCursorPrim(s32 position, s32 topRow, u_char layout, u_char cursorIndex);
-void MenuFreeArrowCursor(u_char index);
-void MenuStartOpenAnimation(void);
-void MenuTweenCharacterWindows(s32 isCreate, s32 isSubmenuOpening);
 void MenuSwapInventoryItems(s32 index0, s32 index1);
-void MenuRenderFrame(void);
-void MenuHidePointerCursors(void);
-void MenuFreeWindow(s32 index);
-void MenuLoadResourceSet(s32 index);
-void MenuFreeScrollBarHandle(void);
-void MenuClearBytes(s32 count, void* pBuffer);
-void MenuLoadStringsFromIds(s32 count, void* pStringList, void* pStringIdList, void* pUnused);
-void MenuSetupPointerCursors(s32 mode);
-void MenuInitializeArrowCursor(s32 index);
-void MenuCreateShoulderButtonUi(s32 position, s32 forGears);
-void MenuCopyGearEquipmentSlots(MenuDressingRoom* pDressingRoom, s32 gearId);
-void MenuInitializeWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char animateOpen, u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar);
-void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u8 row, u8 col, u8 mode);
-void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, s32 gearId);
-void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode);
-void MenuSetWindowBorderShading(s32 mode, u_char index);
-u16 MenuAndBitMaskLsbFirst(u32 mask, u8 index);
-void MenuPlaySoundEffect(u_char soundEffectId);
-s32 MenuStepPartySlot(s32 slot, u_char direction, u_char gearScreen);
-void MenuBuildItemPrims(s32 column, s32 topRow);
-void MenuSetAllPrimsShadingMode(s32 shadingMode);
-void MenuBuildPartyCharacterPrims(s32 panelKind);
-void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
-u16 MenuAndBitMaskMsbFirst(u32 mask, u8 index);
-void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear, u_char row);
-void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
-void MenuBuildEquipmentRows(u8 partySlot, u8 layout, u8 fromPanel, u8 isGear);
-extern u32 MenuAndBitMaskLsbFirst32(u32 mask, u8 index);
 u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtraGroup, u_char isGear);
-void MenuDrawStatTable(u8 partySlot, u8 isEquipScreen, u8 showDelta, u8 statGroup);
-void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 characterId);
-void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
+// misc10 defines slotIndex as u8; the call here passes the whole word.
+void MenuApplyAbilityHeal(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, s32 slotIndex, u8 isGear);
 
 u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
     MenuShopItem* pItem;
@@ -1027,17 +986,17 @@ s32 MenuRunAbilityMenu(u_char partySlot, u_char playOpenAnimation) {
     return 1;
 }
 
-void MenuCreateEquipList(u32 isGear) {
+void MenuCreateEquipList(u_char isGear) {
     MenuManager* pManager;
 
     g_Menu->pEquipList = HeapAlloc(sizeof(MenuEquipList), 0);
     bzero(g_Menu->pEquipList, sizeof(MenuEquipList));
     pManager = g_Menu->pManager;
-    MenuLoadStringsFromIds(MENU_CHARACTER_ROW_STRING_COUNT, g_Menu->characterRowStrings, g_MenuCharacterRowStringIds[isGear & 0xFF], pManager->shouldRenderCharacterRowStrings);
+    MenuLoadStringsFromIds(MENU_CHARACTER_ROW_STRING_COUNT, g_Menu->characterRowStrings, g_MenuCharacterRowStringIds[isGear], pManager->shouldRenderCharacterRowStrings);
     MenuLoadResourceSet(7);
     MenuSetupPointerCursors(3);
     MenuInitializeArrowCursor(0);
-    MenuCreateShoulderButtonUi(1, isGear & 0xFF);
+    MenuCreateShoulderButtonUi(1, isGear);
 }
 
 void MenuFreeEquipList(void) {
@@ -1082,7 +1041,7 @@ void MenuCreateListWindow(u_char isExtraGroup, u_char isGear) {
     }
 
     for (i = start; i < count; i++) {
-        MenuSetRowQuadVertices(MENU_CHARACTER_ROW_STRING_COUNT, g_Menu->characterRowStrings, g_MenuCharacterRowStringIds[isGear & 0xFF], g_MenuPanelRowXOffsets,
+        MenuSetRowQuadVertices(MENU_CHARACTER_ROW_STRING_COUNT, g_Menu->characterRowStrings, g_MenuCharacterRowStringIds[isGear], g_MenuPanelRowXOffsets,
                       g_Menu->pManager->shouldRenderCharacterRowStrings, (u8)i, (u8)i, 3);
     }
 

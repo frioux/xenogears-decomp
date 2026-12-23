@@ -3,8 +3,10 @@
 #include "menu/save_slot.h"
 #include "menu/prim_buffer.h"
 #include "menu/main.h"
+#include "system/graphics.h"
+#include "system/memory.h"
+#include "psyq/libapi.h"
 
-extern u8 g_GearPilotIds[];
 extern u8 MenuGetGearWeightClassExcess(u8 gearId);
 
 void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
@@ -243,11 +245,6 @@ void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
     size = sizeof(pSlot->partyInventoryBlock);
     memcpy(pSlot->partyInventoryBlock, g_GameState.unk1920, size);
 }
-
-void MenuApplyGearFrame(MenuDressingRoom*, u8);
-void MenuApplyGearArmor(MenuDressingRoom*, u8);
-void MenuApplyGearEngine(MenuDressingRoom*, u8);
-void MenuApplyGearAccessories(MenuDressingRoom*, u8);
 
 void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingRoom) {
     GameCharacter* pSaveCharacter;
@@ -494,9 +491,6 @@ typedef struct {
     /* 0x2 */ u16 pad2;
 } MenuGlyphCellPos; // Size: 0x4
 
-void MenuInitializePolyFt4(POLY_FT4* pPoly);
-void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
-
 void MenuInitializeCellQuadPrims(s32 index) {
     MenuCellPrimBlock* pBlock;
     u16* pX;
@@ -624,8 +618,6 @@ void MenuInitializeSlotHighlightPrims(void) {
 extern s32 g_MenuSlotResourceXs[];
 extern s32 g_MenuSlotResourceYs[];
 extern s32 g_MenuSlotResourceIds[];
-extern u16 g_SystemPalette1;
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
 // Lays out the three party slots' label glyphs, highlight quad and name texture.
 // The (u16)Xs[0] / Ys[0] reads (word arrays, truncated at the call) keep the
@@ -789,7 +781,6 @@ void MenuBuildGlyphTexture(s32 index) {
     HeapFree(pTexture);
 }
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
-void MenuSetPlayTimeDigits(u32 value);
 
 extern s32 g_MenuPlayTimeQuadXs[];
 
@@ -830,7 +821,6 @@ void MenuDrawSlotSprite(u8 slot, MenuSaveSlot* pSave) {
 #define MENU_SLOT_STAT_DIGIT_COUNT 3
 // Where those digits start in g_Menu->digits.
 #define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
-void MenuParseNumberToDigits(u32 number);
 
 extern u32 g_MenuSlotDigitX;
 extern u32 g_MenuSlotDigitY;

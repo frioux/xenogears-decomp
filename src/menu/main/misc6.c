@@ -4,6 +4,7 @@
 #include "system/menu.h"
 #include "menu/main.h"
 #include "system/string.h"
+#include "system/graphics.h"
 
 // Pixels a window grows by per frame while its opening tween runs
 #define MENU_WINDOW_OPEN_STEP 0x20
@@ -16,42 +17,10 @@
 #define MENU_SOUND_CHARACTER_WINDOWS_OPEN 0x5D
 #define MENU_SOUND_MAIN_MENU_OPEN 0x5E
 
-extern u8 g_MenuOverlayIndex;
-
-void MenuRenderFrame(void);
-void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
-void MenuAddDimEffectPrims(void);
-void MenuAddScreen0Prims(void);
-void MenuAddScreen2Prims(void);
-void MenuAddScreen6Prims(void);
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
-void MenuPlaySoundEffect(u_char soundEffectId);
-void MenuInitializeWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char animateOpen, u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar);
-void MenuInitializeWindowGraphics(u_char windowIndex);
-void MenuFreeWindow(u_char index);
-void MenuSetGoldDigits(u_char x, u_char y);
-void MenuSetPlayTimeDigitPrims(u_char x, u_char y);
-void MenuSetGearWindowContents(u_char index, u_char isGear);
-void MenuSetGearWindowQuads(u_char partySlot, u_char showShoulderButtons, u_char isRiding);
-void MenuDrawStatTable(u_char partySlot, s32 isEquipScreen, s32 showDelta, u_char statGroup);
-void MenuBuildEquipmentRows(u_char partySlot, s32 layout, s32 fromPanel, u_char isGear);
 
-void MenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar);
-void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening);
-void MenuLoadCharacterNameTexture(u_char nameId, u_char textureSlot);
-void MenuRevealSelectionMenu(s32 count, u32* pEntries);
-void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
-
-extern u32 g_MenuMainSelectionResourceIds[];
 extern u32 g_MenuShoulderButtonArrowX[];
 extern u32 g_MenuShoulderButtonArrowY[];
-extern u32 g_MenuCursorXPositions[9]; // Cursor x positions
-extern s32 g_MenuCursorYPositions[9]; // Cursor y positions
-
-void MenuInitializePolyFt4(POLY_FT4* pPoly);
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
 
 // Row origins and texture-space u/v of one drawn string; the u/v pair is the low
 // half of a 4-byte entry, so both arrays are indexed with the entry, not the halfword.
@@ -185,8 +154,6 @@ void MenuHidePointerCursors(void) {
     g_Menu->pManager->shouldRenderCursors = 0;
 }
 
-void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
-
 void MenuLoadSubMenuChoiceStrings(u_char show) {
     s32 i;
 
@@ -244,13 +211,6 @@ void MenuUpdatePlayTimeDigits(void) {
         MenuSetPlayTimeDigitPrims(0xD0, 0xCA);
     }
 }
-void MenuStartWindowTween(s32 startX, s32 startY, s32 endX, s32 endY, u_char stepCount, u_char index);
-void MenuUpdateWindowTween(u_char index);
-void MenuSetCharacterWindowContents(u_char index, u_char characterId);
-void MenuLoadStringsFromIds(s32 count, void* pStrings, void* pStringIds, void* pRenderFlags);
-void MenuClearBytes(s32 count, void* pBytes);
-
-extern u8 g_MenuMainRowStringIds[];
 
 void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening) {
     u_char characterId;

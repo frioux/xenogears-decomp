@@ -4,11 +4,10 @@
 #include "system/menu.h"
 #include "menu/gear_window.h"
 #include "menu/main.h"
+#include "system/graphics.h"
 
 // gear hp/maxHp are 32-bit, so their window numbers have five digits
 #define MENU_GEAR_HP_DIGIT_COUNT 5
-
-void MenuParseNumberToDigits(u32 number);
 
 void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height);
 void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height);
@@ -46,12 +45,7 @@ extern s32 g_MenuCharacterUnk63DigitsX;
 extern s32 g_MenuCharacterUnk63DigitsY;
 extern u16 g_MenuCharacterPortraitX;
 extern u16 g_MenuCharacterPortraitY;
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
-void MenuInitializePolyFt4(POLY_FT4* pPoly);
 
-void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
 s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuSetGearWindowNamePrims(u_char index, u_char isGear);
@@ -77,7 +71,6 @@ void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, 
     MenuSetQuadVertices(pWindow->vertsScrollBarEmpty, x, y + 8, 8, height - 8);
 }
 
-void MenuSetPolySemiTransGrey(P_TAG* pTag);
 void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height) {
     MenuWindow* pWindow = g_Menu->windows[index];
     u16 left;

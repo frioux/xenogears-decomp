@@ -4,6 +4,7 @@
 #include "main/game.h"
 #include "menu/main.h"
 #include "system/string.h"
+#include "system/memory.h"
 
 // Percentage at or above which a dressing-room row gets its stat-value bar drawn.
 #define MENU_STAT_PERCENT_BAR_MIN 50
@@ -37,51 +38,12 @@
 #define MENU_ACCESSORY_STAT_EVADE_PERCENT 0x200
 #define MENU_ACCESSORY_STAT_DEFENSE_FLAT 0x100
 
-extern u8 g_GearPilotIds[];
-extern u8 g_MenuPanelRowXOffsets[];
 extern u8 g_FieldGearToggleBlocked;
-extern u8 g_MenuRowDigitTextureIds[];
 
-void MenuLoadStringsFromIds(u8, void*, u8*, void*);
-u32 MenuAndBitMaskMsbFirst(u32, u8);
-void MenuSetStringTexturePrims(MenuString*, u8, s32, s32);
 void MenuBuildDressingRoomRowPrims(u8, u8, u8*, u32);
-void MenuApplyGearFrame(MenuDressingRoom*, u8);
-void MenuApplyGearArmor(MenuDressingRoom*, u8);
-void MenuApplyGearEngine(MenuDressingRoom*, u8);
-void MenuApplyGearAccessories(MenuDressingRoom*, u8);
-void MenuApplyGearWeapons(MenuDressingRoom*, u8);
-void MenuLoadResourceSet(u8);
-void MenuFreeShoulderButtonUi(void);
-void MenuFreeWindow(u8);
-void MenuRenderFrame(void);
-void MenuClearBytes(u8, u8*);
-void MenuLoadSubMenuChoiceStrings(u8);
-void MenuCreateShoulderButtonUi(u8, u8);
-void MenuShutdown(void);
-void MenuClearSubMenuChoiceFlags(void);
-void MenuPlaySoundEffect(u8);
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory*, u32, POLY_FT4*, s32, s32, s32, s32);
 void SystemDecodeGlyphCodesN(u16*, u8*, int);
-void MenuSetStringPrimitives(MenuString*, s32, s32, s32);
-s32 MenuStepPartySlot(s32, u8, u8);
 void MenuBuildDressingRoomRows(u8);
-void MenuSetRowQuadVertices(s32, void*, void*, void*, void*, u8, u8, u8);
-void MenuInitializeWindow(u_char, u_char, u_char, u_char, u16, u_char, u_char, u32, u_char);
-void MenuApplyEquippedItemBonuses(MenuDressingRoom*, u8);
-void MenuComputeCharacterStats(MenuDressingRoom*, u8);
-void MenuSetSubMenuChoiceStringVertices(void);
-void MenuTweenCharacterWindows(s32, s32);
-void MenuBuildEquipmentRows(u8, u8, u8, u8);
-void MenuRevealSubMenuChoicePrims(u8);
-void MenuStartOpenAnimation(void);
-void MenuHidePointerCursor(void);
-void MenuMovePointerCursor(s32, u8);
-void MenuUpdateDressingRoomTotals(u_char);
-void MenuSetGearWindowQuads(s32, u8, u8);
-void MenuDrawStatTable(u8, u8, u8, u8);
-void MenuDrawGearScreen(u_char, u_char);
-void MenuSetSubMenuChoicePrims(u8);
 
 int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation) {
     g_Menu->pStatPrims = HeapAlloc(0x32F4, 0);

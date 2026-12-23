@@ -10,54 +10,22 @@
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601
 
-extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
 extern u_char g_MenuMainTitleStringIds[]; // String IDs of the menu strings
 
-void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
-
 u_char MenuRunSelectedChoice(u_char choiceBase);
-void MenuRenderFrame(void);
-void MenuPlaySoundEffect(u_char soundEffectId);
-void MenuHidePointerCursor(void);
-void MenuClearBytes(s32 count, void* pBuffer);
-void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u_char row,
-    u_char col, u_char mode);
-void MenuSetSelectionMenuPrims(u_char count, u_char selected, s32* pEntries);
-void MenuLoadStringsFromIds(s32 count, void* pStringList, void* pStringIdList, void* pUnused);
-void MenuRevealSelectionMenu(s32 count, void* pEntries);
-extern int ArchiveGetDiscNumber(void);
-void MenuWaitForDiscChange(u_char index);
+// misc3 defines it returning u_char; the caller here tests the whole word.
 s32 MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
-void MenuStartOpenAnimation(void);
-void MenuSetupPointerCursors(s32 mode);
+extern int ArchiveGetDiscNumber(void);
 
-extern s32 g_MenuMainSelectionResourceIds[];
-extern u8 g_MenuMainRowStringIds[];
-extern u8 g_MenuMainRowXOffsets[];
+extern u32 g_MenuMainRowXOffsets[];
 extern s32 g_MenuLoadGameSelectionResourceIds[];
 extern u8 g_MenuLoadGameRowStringIds[];
-extern u8 g_MenuLoadGameRowXOffsets[];
-extern u8 g_MenuSoftResetEnabled;
-void MenuHidePointerCursors(void);
-void MenuCreateMainMenu(void);
-void MenuSetupScreen(void);
+extern u32 g_MenuLoadGameRowXOffsets[];
 extern void ArchiveCdDataSync(int mode);
 
-extern u8 g_MenuCardChangeDetectionEnabled;
-extern u8 g_MenuWindowTextBackPressed;
-extern u8 g_MenuSaveSlotForceDiscOne;
-
-extern u8 g_ShopIndex;
 extern u8 g_GameDiscChangeRequest;
 extern u8 g_MenuSavedMainMenuChoice;
-void MenuTweenCharacterWindows(s32 isCreate, s32 isSubmenuOpening);
 
-void MenuStartCloseAnimation(void);
-void MenuFreeSubMenuPanels(u8 choiceBase);
-void MenuFreeShoulderButtonUi(void);
-u8 MenuRunCharacterDressingRoomLoop(void);
-s32 MenuRunSubMenuChoiceLoop(s32 cancelFails, s32 saveOnce);
-s32 MenuRunSoundModeMenu(void);
 void GameLoadDefaultState(void);
 
 u_char MenuRunSelectedChoice(u_char choiceBase) {
@@ -580,8 +548,6 @@ void MenuLoadResourceFiles(void) {
     HeapFree(pFileHandle);
 }
 
-u_short MenuAndBitMaskLsbFirst(u_short mask, u_char index);
-
 void MenuBuildAvailableCharacters(void) {
     u32 mask;
     s32 i;
@@ -698,8 +664,6 @@ void MenuInitializeWindowBorders(void) {
 // Screen size in pixels; the dim effect quad covers the whole framebuffer.
 #define MENU_SCREEN_WIDTH 320
 #define MENU_SCREEN_HEIGHT 224
-
-extern void MenuSetPolyG4Gradient(POLY_G4* pPoly, u_char r, u_char g, u_char b);
 
 void MenuInitializeCursorPrims(void) {
     RECT rect;

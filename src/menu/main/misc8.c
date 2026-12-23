@@ -8,6 +8,7 @@
 #include "main/game.h"
 #include "menu/main.h"
 #include "system/string.h"
+#include "system/memory.h"
 
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with
@@ -19,9 +20,6 @@
 #define MENU_STAT_VALUE_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_VALUE_DIGIT_COUNT)
 #define MENU_STAT_DELTA_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_DELTA_DIGIT_COUNT)
 
-extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
-extern u16 g_MenuItemRowStringIds[]; // String IDs of the menu strings
-extern s32 g_MenuCardSlotTotals[];
 extern s32 g_MenuStatBarValue;
 extern s32 g_MenuStatBarSavedValue;
 extern s32 g_MenuStatBarDelta;
@@ -33,7 +31,7 @@ extern CdlCB g_MenuSavedCdSyncCallback;
 extern CdlCB g_MenuSavedCdReadyCallback;
 extern CdlCB g_MenuSavedCdReadCallback;
 extern u8 g_MenuSoundModeStringIds[];
-extern u8 g_MenuSubMenuRowXOffsets[];
+extern u32 g_MenuSubMenuRowXOffsets[];
 extern s32 g_MenuShoulderButtonIconTexIds[]; // String IDs of the menu scroll bar textures
 extern s32 g_MenuStatRowLabelOffsetX[]; // X offset of each stat row of the stat table
 extern s32 g_MenuStatRowLabelOffsetY[]; // Y offset of each stat row of the stat table
@@ -58,31 +56,11 @@ typedef struct {
     /* 0x2AB */ u8 pad2AB;
 } MenuEquipmentPanel; // Size: 0x2AC
 
-void MenuSetupPointerCursors(s32 mode);
-void MenuFreeScrollBarHandle(void);
-void MenuFreeWindow(s32 index);
-void MenuLoadResourceSet(s32 index);
 void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup);
-void MenuLoadStringsFromIds(s32 count, void* pStrings, void* pStringIds, void* pFlags);
-void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u8 row, u8 col, u8 mode);
-void MenuRevealSubMenuChoicePrims(s32 arg0);
-void MenuSetSubMenuChoicePrims(s32 selected);
-void MenuClearBytes(s32 count, void* pBuffer);
 s32 SoundGetVolumeMode(void);
 void SoundSetVolumeMode(s32 arg0);
-void MenuClearGlyphTexture(void);
-void MenuFreeCellPrimBlocks(void);
-void MenuFreePrimBuffer(void);
 void Vsync(s32 mode);
-void MenuCloseCardEvents(void);
-void MenuRenderFrame(void);
-void MenuCreateWindow2Strings(s32 stringIndex);
-void MenuFreeWindow2Strings(void);
-void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode);
-void MenuSetWindowBorderShading(s32 mode, u_char index);
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
-void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
-void MenuSetPolySemiTransGrey(P_TAG* pTag);
 
 void MenuSetGearWindowQuads(s32 partySlot, u_char showShoulderButtons, u_char isRiding) {
     u_char selected = (isRiding == 0);
@@ -357,7 +335,7 @@ void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char s
     }
 }
 
-void MenuDrawStatTable(s32 partySlot, u_char isEquipScreen, s32 showDelta, s32 statGroup) {
+void MenuDrawStatTable(u_char partySlot, u_char isEquipScreen, u_char showDelta, u_char statGroup) {
     s32 width = 0x98;
     s32 height = 0x26;
     u_char value;
@@ -653,29 +631,12 @@ s32 MenuBeginCardOperation(void) {
     }
     return result;
 }
-extern u8 g_ShopIndex;
-extern u8 g_MenuCharactersAllocated; // Set once the three MenuCharacter records have been allocated
-extern u8 g_MenuColumnRowStringIds[];
-extern u8 g_MenuPanelRowXOffsets[];
 extern s32 g_MenuCharacterLabelXPositions[]; // X positions of the character panel label glyphs, first row of the layout
 extern s32 g_MenuGearCharacterLabelXPositions[]; // The same X positions, second row of the layout
 extern s32 g_MenuCharacterLabelYPositions[]; // Y positions of the label glyphs of the first row
 extern s32 g_MenuGearCharacterLabelYPositions[]; // Y positions of the label glyphs of the second row
 
-void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char characterId, u_char localIndex, s32 positionsX, s32 positionsY, u_char isGear);
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
-void MenuSetRowQuadVertices(s32 count, void* pStrings, void* pStringIds, void* pXOffsets, void* pShouldRender,
-                            u8 row, u8 col, u8 mode);
-void MenuAllocatePrimBuffer(void);
-void MenuCreateCellPrimBlocks(void);
-void MenuStartOpenAnimation(void);
-void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening);
 s32 MenuBeginCardOperation(void);
-void MenuHidePointerCursor(void);
-s32 MenuUpdateSubMenuChoice(u_char saveOnce);
-extern u8 g_MenuCardSaveListStale;
-extern u8 g_MenuSoftResetEnabled;
-void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 void* GetItemName(int entryId);
 void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 

@@ -8,6 +8,30 @@
 #include "menu/prim_buffer.h"
 #include "menu/save_slot.h"
 
+// Which overlay the menu was entered as, and which shop it opens
+extern u8 g_MenuOverlayIndex;
+extern u8 g_ShopIndex;
+extern u8 g_MenuSoftResetEnabled;
+extern u8 g_GearPilotIds[];
+extern s32 g_MenuCardSlotTotals[];
+extern s32 g_MenuCardSlotOrder[];
+extern u8 g_MenuCardCheckInterval;
+extern u8 g_MenuCardSaveListStale;
+extern u8 g_MenuCardChangeDetectionEnabled;
+extern u8 g_MenuWindowTextBackPressed;
+extern u8 g_MenuSaveSlotForceDiscOne;
+extern u8 g_MenuCharactersAllocated; // Set once the three MenuCharacter records have been allocated
+extern s32 g_MenuMainSelectionResourceIds[];
+// String ids of a screen's rows, one byte each
+extern u8 g_MenuMainRowStringIds[];
+extern u8 g_MenuItemRowStringIds[][MENU_ITEM_ROW_STRING_COUNT]; // per panel
+extern u8 g_MenuColumnRowStringIds[];
+extern u8 g_MenuRowDigitTextureIds[]; // [13][5] texture ids
+// X offset of each row's text from its cursor, as MenuSetRowQuadVertices reads them
+extern u32 g_MenuPanelRowXOffsets[];
+extern u32 g_MenuCursorXPositions[];
+extern s32 g_MenuCursorYPositions[];
+
 extern u16 g_MenuAbilityListWindowWidth[][2];
 extern u16 g_MenuAbilityTotalWindowX[][2];
 extern u16 g_MenuAbilityTotalWindowWidth[][2];
@@ -63,8 +87,8 @@ extern s32 g_MenuSlotMaxMpDigitX;
 extern s32 g_MenuSlotMaxMpDigitY;
 extern s32 g_MenuPanelNameX[];
 extern u_char g_MenuSubMenuChoiceLabelStringIds[]; // String IDs of the menu strings
-extern u16 g_MenuSaveChoiceStringIds[]; // String IDs of the menu strings
-extern u16 g_MenuLoadChoiceStringIds[]; // String IDs of the menu strings
+extern u8 g_MenuSaveChoiceStringIds[]; // String IDs of the menu strings
+extern u8 g_MenuLoadChoiceStringIds[]; // String IDs of the menu strings
 extern u8 g_MenuCardEventsOpen;
 // The glyph-upload scratch block at 0x801EA8C0, whose base byte misc11 names: the
 // 0x20-byte CLUT a save chunk's icon is copied into at +0x4, and the two RECTs that
@@ -79,22 +103,69 @@ extern RECT g_MenuSlotIconClutRect[];
 extern s16 g_MenuSubMenuCursorXPositions[][2];
 extern s16 g_MenuSubMenuCursorYPositions[][2];
 
+// misc1.c
 void MenuInitializeCardState(void);
+void MenuBuildAvailableCharacters(void);
+void MenuResetRenderContext(void);
+void MenuResetAnimationCounters(void);
+void MenuInitializeMenuStrings(void);
+void MenuInitializeWindowBorders(void);
+void MenuInitializeCursorPrims(void);
+void MenuLoadResourceSet(u8 index);
+
+// misc2.c
+void MenuSetupScreen(void);
+void MenuRenderFrame(void);
+void MenuSetPlayTimeDigits(u32 value);
+void MenuParseNumberToDigits(u32 number);
+void MenuSetPolyG4Gradient(POLY_G4* pPoly, u_char r, u_char g, u_char b);
+void MenuStartWindowTween(s32 startX, s32 startY, s32 endX, s32 endY, u_char stepCount, u_char index);
+void MenuUpdateWindowTween(u_char index);
+void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
+void MenuPlaySoundEffect(u_char soundEffectId);
+u16 MenuAndBitMaskMsbFirst(u16 mask, u8 index);
+u16 MenuAndBitMaskLsbFirst(u16 mask, u8 index);
+u32 MenuAndBitMaskLsbFirst32(u32 mask, u8 index);
+void MenuWaitForDiscChange(u8 index);
+void MenuCloseCardEvents(void);
+void MenuWaitCardOperationFrames(u8 index);
+
+// misc3.c
+void MenuRunCardSlotOperations(void);
 u_char MenuReadCardSaves(void);
+s32 MenuIsSlotUsable(s32 filter);
+s32 MenuFindFirstValidSlot(s32 filter);
 void MenuMoveSlotCursorRight(s32 filter, s32 slot);
 void MenuMoveSlotCursorLeft(s32 filter, s32 slot);
 void MenuMoveSlotCursorDown(s32 filter, s32 slot);
 void MenuMoveSlotCursorUp(s32 filter, s32 slot);
+s32 MenuHandleCardSlotInput(s32 filter);
+void MenuResetSlotSelection(void);
 void MenuDecodeGameStateStrings(void);
 u_char MenuLoadGameFromCard(void);
-u_char MenuSaveGameToCard(u_char saveOnce);
+u_char MenuSaveGameToCard(u_char saveOnceArg);
 u_char MenuCopyCardSaveFile(void);
+
+// misc4.c
+s32 MenuUpdateSubMenuChoice(u_char saveOnce);
+void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char characterId, u_char partySlot, s32 positionsX,
+    s32 positionsY, u_char isGear);
+void MenuRenderTransformedQuads(s32 count, SVECTOR* pVertices, POLY_FT4* pPolys, s32 renderContext);
+void MenuRenderString(int length, POLY_FT4* pPolys, int renderContext);
+void MenuAddPointerCursorPrims(void);
+void MenuRenderPointerCursors(void);
+void MenuAddGoldAndPlayTimePrims(void);
+void MenuAddCharacterWindowPrims(void);
 void MenuAddGearWindowPrims(void);
 void MenuAddStatTablePrims(void);
 void MenuAddEquipmentPanelPrims(void);
+void MenuAddSelectionMenuPrims(void);
 void MenuAddSubMenuPrims(void);
 void MenuAddCardScreenPrims(void);
 void MenuAddSavePreviewPrims(void);
+void MenuRenderQuad(SVECTOR* pVertices, POLY_FT4* pPolys, s32 polyIndex, s32 otIndex);
+
+// misc5.c
 void MenuAddTitleStringPrims(void);
 void MenuAddItemRowStringPrims(void);
 void MenuAddCharacterRowStringPrims(void);
@@ -102,38 +173,145 @@ void MenuAddCommandHeadingPrim(void);
 void MenuAddModalStringPrims(void);
 void MenuAddGearChoicePrims(void);
 void MenuAddSoundModePrims(void);
+void MenuAddDimEffectPrims(void);
 void MenuAddItemPanelPrims(void);
 void MenuAddAbilityPanelPrims(void);
 void MenuAddEquipListPrims(void);
 void MenuAddCommandPanelPrims(void);
+void MenuAddScreen0Prims(void);
+void MenuAddScreen2Prims(void);
+void MenuAddScreen6Prims(void);
+
+// misc6.c
+void MenuAddScreenPrims(void);
+void MenuUpdateTransitionEffect(void);
+void MenuStartOpenAnimation(void);
+void MenuStartCloseAnimation(void);
+void MenuMovePointerCursor(s32 slot, u8 doInit);
+void MenuHidePointerCursor(void);
+void MenuSetupPointerCursors(u_char mode);
+void MenuHidePointerCursors(void);
+void MenuLoadSubMenuChoiceStrings(u_char show);
+void MenuClearSubMenuChoiceFlags(void);
+void MenuSetSubMenuChoiceStringVertices(void);
+void MenuUpdatePlayTimeDigits(void);
+void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening);
+void MenuCreateMainMenu(void);
+void MenuDrawGearScreen(u_char partySlot, u_char isGear);
+void MenuCreateWindow2Strings(u_char stringIndex);
+void MenuFreeWindow2Strings(void);
+void MenuCreateScrollHandle(s32 x, s32 y, s32 height);
+void MenuFreeScrollBarHandle(void);
+void MenuCreateShoulderButtonUi(u_char position, u_char forGears);
+void MenuFreeShoulderButtonUi(void);
+void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear, u_char row);
+void MenuInitializeWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char animateOpen,
+    u_char useDefaultMatrix, s32 zIndex, u_char hasScrollBar);
+void MenuUpdateWindowAnimations(void);
+
+// misc7.c
+void MenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char useDefaultMatrix,
+    s32 zIndex, u_char hasScrollBar);
+void MenuFreeWindow(u_char index);
+void MenuSetCharacterWindowContents(u_char index, u_char characterId);
+void MenuSetGoldDigits(s32 x, s32 y);
+void MenuSetPlayTimeDigitPrims(s32 x, s32 y);
 void MenuSetGearWindowWeightDigits(u_char index, u_char isGear);
+void MenuSetGearWindowContents(u_char index, u_char isGear);
+
+// misc8.c
+void MenuSetGearWindowQuads(s32 partySlot, u_char showShoulderButtons, u_char isRiding);
 void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char statGroup);
+void MenuDrawStatTable(u_char partySlot, u_char isEquipScreen, u_char showDelta, u_char statGroup);
+void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u_char isGear);
+s32 MenuStepPartySlot(s32 slot, u_char direction, u_char gearScreen);
+s32 MenuRunSoundModeMenu(void);
+void MenuOpenCardEvents(void);
+void MenuShutdown(void);
+s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce);
 void MenuInitializeItemPanel(void);
 void MenuFreeItemPanel(void);
 void MenuBuildItemRows(s32 topRow);
-u_char MenuRunItemUseLoop(s32 topRow, s32 column);
+void MenuBuildItemPrims(s32 column, s32 topRow);
+void MenuInitializeArrowCursor(u_char index);
+void MenuBuildArrowCursorPrim(s32 position, s32 topRow, u_char layout, u_char cursorIndex);
+void MenuFreeArrowCursor(u_char index);
+void MenuSetAllPrimsShadingMode(u_char shadingMode);
+void MenuBuildPartyCharacterPrims(s32 panelKind);
+
+// misc9.c
+u8 MenuRunItemUseLoop(s32 topRow, s32 column);
 s32 MenuRunItemMenu(void);
-void MenuFreeAbilityPanel(u8);
+void MenuFreeAbilityPanel(u_char panelKind);
 void MenuBuildAbilityList(u_char partySlot, u_char panelKind);
 void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind);
 void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind);
-void MenuRunAbilityScreen(u8, u8, u_short);
+void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short panelKind);
 s32 MenuRunAbilityMenu(u_char partySlot, u_char playOpenAnimation);
 void MenuFreeEquipList(void);
 void MenuFreeEquipMenu(void);
-int MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_char isExtraGroup, u_char isGear);
-void MenuRunEquipScreen(u8, u8, u8);
+s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_char isExtraGroup, u_char isGear);
+void MenuUpdateDressingRoomTotals(u_char partySlot);
+void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGear);
+
+// misc10.c
 int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation);
 void MenuInitializeCommandPanel(void);
 u8 MenuRunGearScreen(void);
-s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 characterId, u8 itemId);
+u8 MenuRunCharacterDressingRoomLoop(void);
+void MenuFreeSubMenuPanels(u8 choiceBase);
+s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex);
+void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex);
+void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 charIndex);
+void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex);
+void MenuCopyGearEquipmentSlots(MenuDressingRoom* pDressingRoom, u8 gearId);
+void MenuApplyGearFrame(MenuDressingRoom* pDressingRoom, u8 gearIndex);
+void MenuApplyGearArmor(MenuDressingRoom* pDressingRoom, u8 gearIndex);
+void MenuApplyGearEngine(MenuDressingRoom* pDressingRoom, u8 gearIndex);
+
+// misc11.c
+void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId);
+void MenuApplyGearWeapons(MenuDressingRoom* pDressingRoom, u8 gearId);
 void MenuSetGearRepairFuelCost(MenuDressingRoom* pDressingRoom, u8 gearId);
+void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot);
+void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingRoom);
+void MenuFillInventoryTables(void);
+void MenuResetConditionMasks(void);
+void MenuInitializeWindowGraphics(u_char windowIndex);
+void MenuCreateCellPrimBlocks(void);
+void MenuFreeCellPrimBlocks(void);
 void MenuBuildSlotLabelPrims(void);
+void MenuAllocatePrimBuffer(void);
+void MenuFreePrimBuffer(void);
+void MenuClearGlyphTexture(void);
+void MenuBuildGlyphTexture(s32 index);
+void MenuBuildPlayTimePrims(MenuSaveSlot* pSave);
+void MenuDrawSlotSprite(u8 slot, MenuSaveSlot* pSave);
+void MenuDrawSlotResourceSprites(u8 slot, MenuSaveSlot* pSave);
+
+// misc12.c
 void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave);
 void MenuBuildSlotMpDigits(u8 index, MenuSaveSlot* pSave);
 void MenuBuildSavePreview(s32 chunkIndex);
 void MenuUpdateSavePreview(s32 chunkIndex, u_char drawSlots);
 void MenuLoadSlotIcon(s32 index);
+void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
+void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
+void MenuLoadStringsFromIds(u_char count, MenuString* pStringList, u_char* pStringIdList, void* pUnused);
+void MenuClearBytes(u_char count, u_char* pBuffer);
+void MenuSetRowQuadVertices(s32 count, MenuString* pRows, u8* pStringIds, u32* pXOffsets, u8* pFlags, u_char row,
+    u_char col, u_char mode);
+void MenuRevealSelectionMenu(s32 count, s32* pEntries);
+void MenuRevealSubMenuChoicePrims(u_char selected);
+void MenuSetSelectionMenuPrims(u_char count, u_char selected, s32* pEntries);
+void MenuSetSubMenuChoicePrims(u_char selected);
+void MenuLoadCharacterNameTexture(u_char nameId, u_char textureSlot);
+void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode);
+void MenuSetWindowBorderShading(u8 windowIndex, u8 isShaded);
+void MenuSetPolySemiTransGrey(P_TAG* pTag);
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
+void MenuInitializePolyFt4(POLY_FT4* pPoly);
+void MenuPauseCdDrive(void);
 s32 MenuLoadDiscArchive(s32 disc);
 
 #endif

@@ -5,23 +5,12 @@
 #include "menu/prim_buffer.h"
 #include "menu/stat_prims.h"
 #include "menu/main.h"
+#include "system/graphics.h"
+#include "psyq/libapi.h"
 
-extern u8 g_MenuOverlayIndex;
 extern u_char MenuEraseCardSaveFile(void);
-extern void MenuSetupPointerCursors(s32 mode);
-extern void MenuHidePointerCursors(void);
 
-extern void MenuResetSlotSelection(void);
-extern s32 MenuIsSlotUsable(s32 filter);
-extern s32 MenuFindFirstValidSlot(s32 filter);
-extern u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
-extern s32 MenuHandleCardSlotInput(s32 filter);
-extern void MenuCreateWindow2Strings(u_char stringIndex);
-extern void MenuFreeWindow2Strings(void);
-extern void MenuPlaySoundEffect(u_char soundEffectId);
-extern void MenuRenderFrame(void);
-extern s32 g_MenuCardSlotOrder[];
-extern u8 g_MenuCardSaveListStale;
+u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
 
 // The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
 // reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
@@ -167,13 +156,8 @@ s32 MenuUpdateSubMenuChoice(u_char saveOnce) {
 #define MENU_SELECTION_TINT_NORMAL 0x80 // r0/g0/b0 of an enabled one
 #define MENU_TEX_BALL_CURSOR_13_ACTIVE 0x122 // MENU_TEX_BALL_CURSOR_13 in its active form, drawn beside the selected memory card
 
-void MenuParseNumberToDigits(u32 number);
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern s32 g_MenuCharacterLabelGlyphIds[];
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
-void MenuInitializePolyFt4(POLY_FT4* pPoly);
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
 // Character info window: the LV/HP/MP label glyphs and the small portrait, then
 // the prim that holds them. isGear picks the glyph/UV row, the prim width and the

@@ -25,9 +25,6 @@ extern u16 g_MenuBitMasksLsbFirst[]; // Bit masks, LSB first
 extern u16 g_MenuBitMasksMsbFirst[]; // Bit masks, MSB first
 extern u32 g_MenuBitMasksLsbFirst32[];
 extern s32 g_MenuCardEventErrorCodes[]; // Card result to error code
-extern u8 g_MenuCardCheckInterval;
-extern s32 g_MenuCardSlotTotals[];
-extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
 
 s32 MenuWaitForCardEvent(void);
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
@@ -35,16 +32,10 @@ extern int Vsync(int mode);
 
 s32 MenuCheckCardSlot(u8 index);
 extern void MenuPollInput(void);
-extern void MenuUpdateTransitionEffect(void);
-extern void MenuUpdatePlayTimeDigits(void);
-extern void MenuAddScreenPrims(void);
 extern void MenuUpdateCardStatus(void);
-extern void MenuRunCardSlotOperations(void);
 extern void GameRandomByteRange(s32 arg0, u8 arg1);
 extern void GameCheckAndHandleSoftReset(void);
 extern s32* g_DebuggerState; // -1 when no debugger is attached
-extern int g_PlayTimeVBlanks;
-extern u8 g_MenuSoftResetEnabled;
 extern s32 ArchiveGetDiscNumber(void);
 extern int ControllerGetType(int controllerIndex);
 extern int ControllerPopState(void);
@@ -52,18 +43,6 @@ extern void ControllerResetState(void);
 extern void SoundEnableAllSpuChannels(void);
 extern void SoundMuteAllSpuChannels(void);
 extern int ControllerIsStateStackFull(void);
-void MenuStartOpenAnimation(void);
-void MenuSetupPointerCursors(s32 mode);
-void MenuHidePointerCursors(void);
-s32 MenuCreateWindow2Strings(u8 stringIndex);
-s32 MenuFreeWindow2Strings(void);
-void MenuPauseCdDrive(void);
-void MenuBuildAvailableCharacters(void);
-void MenuResetRenderContext(void);
-void MenuResetAnimationCounters(void);
-void MenuInitializeMenuStrings(void);
-void MenuInitializeWindowBorders(void);
-void MenuInitializeCursorPrims(void);
 
 void MenuSetupScreen(void) {
     g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
@@ -371,10 +350,10 @@ u16 MenuGetInvertedBitMaskMsbFirst(u8 index) {
 u16 MenuGetInvertedBitMaskLsbFirst(u8 index) {
     return ~g_MenuBitMasksLsbFirst[index];
 }
-u32 MenuAndBitMaskMsbFirst(u32 mask, u8 index) {
+u16 MenuAndBitMaskMsbFirst(u16 mask, u8 index) {
     return g_MenuBitMasksMsbFirst[index] & mask;
 }
-u32 MenuAndBitMaskLsbFirst(u32 mask, u8 index) {
+u16 MenuAndBitMaskLsbFirst(u16 mask, u8 index) {
     return g_MenuBitMasksLsbFirst[index] & mask;
 }
 u32 MenuAndBitMaskLsbFirst32(u32 mask, u8 index) {

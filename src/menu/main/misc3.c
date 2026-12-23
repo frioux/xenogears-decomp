@@ -3,6 +3,8 @@
 #include "system/menu.h"
 #include "psyq/libapi.h"
 #include "menu/main.h"
+#include "system/controller.h"
+#include "system/memory.h"
 
 // The arrays pCardData indexes as card * MENU_CARD_RECORD_COUNT + record hold 16 records
 // per card, so a flat record index divides by it to get the card it is on.
@@ -16,17 +18,9 @@ extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
 extern u16 g_BattleWordTable[0x10];
 extern u16 g_MenuBattleWordTableShadow[0x10];
-extern int g_PlayTimeVBlanks;
-extern s32 g_MenuCardSlotOrder[];
-extern void MenuSaveSlotReadGameState(MenuSaveSlot*, MenuDressingRoom*);
-extern int MenuCreateWindow2Strings(u_char);
 extern u_char MenuWaitWindowInputOrCardChange(u_char);
-extern int MenuFreeWindow2Strings(void);
 extern int MenuEnumerateCardSaveFiles(u_char);
-extern void MenuRenderFrame(void);
-extern u_char MenuConfirmationWindow(u_char, u_char, u_char);
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
-extern s32 g_MenuCardSlotTotals[];
 
 // The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
 // reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
@@ -121,11 +115,7 @@ int MenuReadFileChunk(u8* pPath, u8* pBuffer) {
     return 0;
 }
 
-extern void MenuWaitCardOperationFrames(u_char index);
 extern u32 g_MenuSaveTitleTemplate[];
-extern u8 g_MenuCardSaveListStale;
-extern u8 g_MenuCardChangeDetectionEnabled;
-extern u8 g_MenuWindowTextBackPressed;
 
 /* The prefix is a 6-byte block move out of an 8-byte {u32; s16} aggregate (a
    6-byte 4-aligned type cannot be declared in C), so it is a memcpy of 6; a
@@ -187,9 +177,7 @@ void MenuMarkSlotsWithGameSave(int card) {
     }
 }
 
-extern void MenuOpenCardEvents(void);
 extern void Vsync(s32 count);
-extern u8 g_MenuCardCheckInterval;
 
 u_char MenuReadCardSaves(void) {
     char path[0x40];
@@ -1081,9 +1069,6 @@ u_char MenuFindFreeChunkIndex(u_char card, u_char chunkIndex) {
 
 extern int ArchiveGetDiscNumber(void);
 extern int SystemEncodeGlyphCodes(u8* pInput, u16* pOutput);
-extern u8 g_MenuSaveSlotForceDiscOne;
-
-extern void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot);
 
 // Fills the save-slot header from the party and writes the game state out. The name
 // strings are reached through a base pointer indexed per iteration: that makes the
