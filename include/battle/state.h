@@ -162,4 +162,10 @@ typedef struct {
 
 extern BattleSlotLayout *g_BattleSlotLayout; // the stage's streamed file, set by BattleRunScene
 
+// The two bytes below are only read here; what sets them is outside the battle overlay's C.
+// Non-zero: the battle ends through the overlay's last pass even with the turn loop disabled.
+extern u8 g_BattleForceOverlayExitCall;
+// Non-zero: BattleRunExitSequence plays no exit animation.
+extern u8 g_BattleSkipExitAnimation;
+
 #endif

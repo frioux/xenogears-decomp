@@ -1176,3 +1176,5 @@ g_BattleActionOperands = 0x800D2CA4;
 g_BattleTurnLoopDisabled = 0x800D2FC4;
 g_BattleLastMenuActorSlot = 0x800D36C0;
 g_BattleStageActorArchiveLoadStarted = 0x800D2FDC;
+g_BattleSkipExitAnimation = 0x800D2D50;
+g_BattleForceOverlayExitCall = 0x800C3D44;
