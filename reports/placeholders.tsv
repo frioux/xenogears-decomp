@@ -31,7 +31,6 @@ include/system	unk_fields	4
 include/system	unk_written	15	
 include/system	unk_unused	120	
 include/world_map	unk_unused	1	
-movie_player	func_stub	12	
 movie_player	data	1	
 slus_006.64	main_data	13	field 1, slus_006.64 13
 src/battle	unk_written	1	
