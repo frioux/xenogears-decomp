@@ -293,7 +293,7 @@ s32 BattleStepOptionValue(s32 value, s32 max, s32 flags) {
 }
 
 void BattleMoveDifficultyCursor(void) {
-    g_BattleOptionBytes.difficultyLevel = BattleStepOptionValue(g_BattleOptionBytes.difficultyLevel, 2, 0);
+    g_BattleOptionBytes.difficultyLevel = BattleStepOptionValue(g_BattleOptionBytes.difficultyLevel, BATTLE_DIFFICULTY_HARD, 0);
 }
 
 void BattleMoveSpeedCursor(void) {
@@ -332,7 +332,7 @@ s32 BattleMoveOnOffCursor(void) {
 }
 
 void BattleMoveComBehaviorCursor(void) {
-    g_BattleOptionBytes.aiBehaviorLevel = BattleStepOptionValue(g_BattleOptionBytes.aiBehaviorLevel, 0xD, 3);
+    g_BattleOptionBytes.aiBehaviorLevel = BattleStepOptionValue(g_BattleOptionBytes.aiBehaviorLevel, BATTLE_AI_BEHAVIOR_HARD_BATTLE, 3);
 }
 
 void BattleHandleSelectionInputPad0(void) {

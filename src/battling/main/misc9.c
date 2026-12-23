@@ -16,7 +16,6 @@
 #define BATTLE_ARC_SEGMENT_COUNT 3
 #define BATTLE_STAGE_LIGHT_ROW_SIZE 17 // bytes of one stage-light row: colour, back colour, far colour, fog, flag
 #define BATTLE_LIGHT_ALPHA_FADE_STEP 24 // light alpha the actor's light loses per frame
-#define BATTLE_ACTOR_STATE_EFFECT_COLOR 0x20 // actor state: its light takes its target's effect colour
 #define BATTLE_CAMERA_DROP_MAX 768 // furthest the camera is pushed below the combatants' midpoint
 // the screen area BattleClearScreen blacks out: the width is the horizontal
 // resolution mode the battle picked, the height covers both draw buffers

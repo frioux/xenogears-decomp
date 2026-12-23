@@ -60,4 +60,7 @@ typedef struct {
     /* 0x32 */ u16 pad32;
 } BattleWork; // Size: 0x34
 
+// BattleWorkFlags bits, as masks of the whole word.
+#define BATTLE_WORK_FLAG_GUARD 0x2000 // setFlag2: the COM holds guard
+
 #endif

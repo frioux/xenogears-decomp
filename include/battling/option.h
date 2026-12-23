@@ -22,6 +22,27 @@ typedef struct {
 
 extern BattleOptionBytes g_BattleOptionBytes;
 
+// BattleOptionBytes.difficultyLevel and BattleWork.difficulty, indexing g_BattleDifficultyNames.
+#define BATTLE_DIFFICULTY_EASY 0
+#define BATTLE_DIFFICULTY_NORMAL 1
+#define BATTLE_DIFFICULTY_HARD 2
+
+// BattleOptionBytes.aiBehaviorLevel, indexing g_BattleAiBehaviorNames.
+#define BATTLE_AI_BEHAVIOR_BYSTANDER 0
+#define BATTLE_AI_BEHAVIOR_ON_GUARD 1
+#define BATTLE_AI_BEHAVIOR_CONTROLLER2 2
+#define BATTLE_AI_BEHAVIOR_UP_AND_AT_EM 3
+#define BATTLE_AI_BEHAVIOR_SLOWPOKE 4
+#define BATTLE_AI_BEHAVIOR_MAGIC_FIRER 5
+#define BATTLE_AI_BEHAVIOR_MAGIC_JUMPER 6
+#define BATTLE_AI_BEHAVIOR_KANGAROO 7
+#define BATTLE_AI_BEHAVIOR_GIVE_CHASE 8
+#define BATTLE_AI_BEHAVIOR_RUN_AWAY 9
+#define BATTLE_AI_BEHAVIOR_BACK_DASH 10
+#define BATTLE_AI_BEHAVIOR_EASY_BATTLE 11
+#define BATTLE_AI_BEHAVIOR_NORMAL_BATTLE 12
+#define BATTLE_AI_BEHAVIOR_HARD_BATTLE 13
+
 // The bits of g_GameState.battleSlotBits, one per entry of the battle select screen: BattleInitOptionsScreen
 // uploads as many entry images, and BattleEnableExtraEntryIfAllSlotBitsSet tests every bit.
 #define BATTLE_SLOT_BIT_COUNT 49

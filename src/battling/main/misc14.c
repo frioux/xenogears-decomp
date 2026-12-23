@@ -8,6 +8,7 @@
 #include "battling/model.h"
 #include "psyq/libapi.h"
 #include "system/graphics.h"
+#include "battling/heap.h"
 
 // .bss/.sdata of the overlay (supplied by splat's asm segments)
 extern u8 g_BattleDrawBufferIndex;
@@ -281,7 +282,7 @@ BattleModelBlock *BattleRelocateBlockPointers(BattleModelBlock *pData) {
 void BattleLoadRelocatedArchiveEntry(s32 entryIndex) {
     void *pBuffer;
 
-    HeapSetCurrentContentType(0xA);
+    HeapSetCurrentContentType(BATTLE_HEAP_HRC);
     pBuffer = HeapAlloc(ArchiveDecodeSize(entryIndex), 0);
     ArchiveReadFileToBuffer(entryIndex, pBuffer, 0, 0);
     ArchiveCdDataSync(0);
@@ -303,6 +304,14 @@ void BattleResetPartAnim(BattleAnim *pAnim) {
     }
 }
 
+// The low bits of BattleAnimSpec.channel: the node component it animates.
+#define BATTLE_ANIM_CHANNEL_ROTATE_X 3
+#define BATTLE_ANIM_CHANNEL_ROTATE_Y 4
+#define BATTLE_ANIM_CHANNEL_ROTATE_Z 5
+#define BATTLE_ANIM_CHANNEL_TRANSLATE_X 6
+#define BATTLE_ANIM_CHANNEL_TRANSLATE_Y 7
+#define BATTLE_ANIM_CHANNEL_TRANSLATE_Z 8
+
 void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleModelNode *pNode) {
     u32 base = (u32)pScript;
     BattleAnimConfig *pCfg = (BattleAnimConfig *)pScript;
@@ -314,7 +323,7 @@ void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleMode
 
     pAnim->pConfig = pCfg;
     pScript = pCfg->specs;
-    HeapSetCurrentContentType(0x10);
+    HeapSetCurrentContentType(BATTLE_HEAP_ANM);
     pEntry = HeapAlloc(pCfg->entryCount * sizeof(BattleAnimKey) + pCfg->trackCount * sizeof(BattleAnimTrack), 0);
     pAnim->pEntries = pEntry;
     pTrack = (BattleAnimTrack *)(pEntry + pCfg->entryCount);
@@ -323,27 +332,27 @@ void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleMode
         pPart = pNodes[pScript->nodeIndex];
         pEntry->target = pScript->value;
         switch (pScript->channel & 0x7F) {
-        case 3:
+        case BATTLE_ANIM_CHANNEL_ROTATE_X:
             pEntry->pValue = (u16 *)&pPart->rotation.vx;
             pEntry->isAngle = 1;
             break;
-        case 4:
+        case BATTLE_ANIM_CHANNEL_ROTATE_Y:
             pEntry->pValue = (u16 *)&pPart->rotation.vy;
             pEntry->isAngle = 1;
             break;
-        case 5:
+        case BATTLE_ANIM_CHANNEL_ROTATE_Z:
             pEntry->pValue = (u16 *)&pPart->rotation.vz;
             pEntry->isAngle = 1;
             break;
-        case 6:
+        case BATTLE_ANIM_CHANNEL_TRANSLATE_X:
             pEntry->pValue = (u16 *)&pPart->sourcePos.vx;
             pEntry->isAngle = 0;
             break;
-        case 7:
+        case BATTLE_ANIM_CHANNEL_TRANSLATE_Y:
             pEntry->pValue = (u16 *)&pPart->sourcePos.vy;
             pEntry->isAngle = 0;
             break;
-        case 8:
+        case BATTLE_ANIM_CHANNEL_TRANSLATE_Z:
             pEntry->pValue = (u16 *)&pPart->sourcePos.vz;
             pEntry->isAngle = 0;
             break;
@@ -356,27 +365,27 @@ void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleMode
         pTrack->pScript = (u8 *)(pScript->value + base);
         pTrack->pScriptStart = (u8 *)(pScript->value + base);
         switch (pScript->channel & 0x7F) {
-        case 3:
+        case BATTLE_ANIM_CHANNEL_ROTATE_X:
             pTrack->pValue = (u16 *)&pPart->rotation.vx;
             pTrack->isAngle = 1;
             break;
-        case 4:
+        case BATTLE_ANIM_CHANNEL_ROTATE_Y:
             pTrack->pValue = (u16 *)&pPart->rotation.vy;
             pTrack->isAngle = 1;
             break;
-        case 5:
+        case BATTLE_ANIM_CHANNEL_ROTATE_Z:
             pTrack->pValue = (u16 *)&pPart->rotation.vz;
             pTrack->isAngle = 1;
             break;
-        case 6:
+        case BATTLE_ANIM_CHANNEL_TRANSLATE_X:
             pTrack->pValue = (u16 *)&pPart->sourcePos.vx;
             pTrack->isAngle = 0;
             break;
-        case 7:
+        case BATTLE_ANIM_CHANNEL_TRANSLATE_Y:
             pTrack->pValue = (u16 *)&pPart->sourcePos.vy;
             pTrack->isAngle = 0;
             break;
-        case 8:
+        case BATTLE_ANIM_CHANNEL_TRANSLATE_Z:
             pTrack->pValue = (u16 *)&pPart->sourcePos.vz;
             pTrack->isAngle = 0;
             break;
@@ -407,7 +416,7 @@ BattleModelNode *BattleCreateModelTree(BattleModelBlock *pBlock) {
     u32 i;
 
     ModelResolvePointers(pData);
-    HeapSetCurrentContentType(0x12);
+    HeapSetCurrentContentType(BATTLE_HEAP_ELIST);
     pNodes = HeapAlloc(count * 4, 0);
     pModel = BattleCreateEntryList();
     pRoot = BattleCreateObject();
@@ -438,7 +447,7 @@ BattleModelNode *BattleCreateModelTree(BattleModelBlock *pBlock) {
     if (pScripts != NULL) {
         // pData, the model file above, carries the script table from here on.
         pData = pScripts;
-        HeapSetCurrentContentType(0x11);
+        HeapSetCurrentContentType(BATTLE_HEAP_MOTION);
         pAnim = HeapAlloc(((BattleScriptTable *)pData)->count * sizeof(BattleAnim), 0);
         pModel->pAnims = pAnim;
         pModel->animCount = ((BattleScriptTable *)pData)->count;
@@ -612,7 +621,7 @@ BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stackWords) 
     s32 i;
     u32 stackTop;
 
-    HeapSetCurrentContentType(3);
+    HeapSetCurrentContentType(BATTLE_HEAP_TASK);
     pTask = HeapAlloc(0x84, 2);
     for (i = 0x1F; i >= 0; i--) {
         pTask->regs[i] = 0;

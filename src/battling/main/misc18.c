@@ -5,7 +5,6 @@
 // The gauge's full value. An actor's break threshold is this minus its
 // breakThresholdOffset, and the points within BATTLE_BREAK_PROXIMITY_RANGE above
 // that threshold are the proximity BattleGetActorBreakProximity reports as 1.
-#define BATTLE_GAUGE_FULL 0x1000
 #define BATTLE_BREAK_PROXIMITY_RANGE 0x200
 // The offset between the map's centre and the field coordinates. Both position
 // tests shift the point by it before asking which side of the centre it is on
@@ -219,12 +218,12 @@ void BattleSetActorFlag2AndClearQueue(BattlingActor* pActor, BattleWork* pWork) 
     u8 difficulty;
 
     difficulty = pWork->difficulty;
-    if (difficulty >= 2) {
+    if (difficulty >= BATTLE_DIFFICULTY_HARD) {
         pActor->flags |= 2;
         BattleResetMessageQueue(pActor);
         return;
     }
-    if (difficulty != 0) {
+    if (difficulty != BATTLE_DIFFICULTY_EASY) {
         if (!(pWork->flags.bits.random & 1)) {
             return;
         }
@@ -241,7 +240,7 @@ void BattleEnterWorkState0(BattlingActor* pActor) {
     pWork = pActor->pWork;
     pWork->phase = 0;
     pWork->state = 0;
-    pWork->delay = (2 - pWork->difficulty) * 30 + 0x5A;
+    pWork->delay = (BATTLE_DIFFICULTY_HARD - pWork->difficulty) * 30 + 0x5A;
     BattleRollWorkActionFlags(pWork);
 }
 void BattleUpdateWorkState0(BattlingActor* pActor, BattleWork* pWork) {
@@ -256,7 +255,7 @@ void BattleUpdateWorkState0(BattlingActor* pActor, BattleWork* pWork) {
     if (g_BattleActorDistance2D < 0x200) {
         if (pWork->flags.bits.attackRoll != 0) {
             BattleEnterWorkState1(pActor);
-        } else if (pWork->difficulty != 0) {
+        } else if (pWork->difficulty != BATTLE_DIFFICULTY_EASY) {
             BattleEnterWorkState2(pActor, 1);
         }
         if (pActor->pTarget->actionPhase == 2) {
@@ -321,7 +320,7 @@ void BattleQueueMessagesAndSetScaledDelay(BattlingActor* pActor, BattleWork* pWo
     } else {
         one = 1;
         BattleQueueRandomMessages(pActor);
-        pWork->delay = (2 - pWork->difficulty) * 20 + (rand() % 20 + one);
+        pWork->delay = (BATTLE_DIFFICULTY_HARD - pWork->difficulty) * 20 + (rand() % 20 + one);
     }
     BattleRollWorkActionFlags(pWork);
 }
@@ -357,7 +356,7 @@ s32 BattleQueueActionMessages(BattlingActor* pActor, BattleWork* pWork) {
         choice--;
     }
     one = 1;
-    pWork->delay = (2 - pWork->difficulty) * 20 + (rand() % 20 + one);
+    pWork->delay = (BATTLE_DIFFICULTY_HARD - pWork->difficulty) * 20 + (rand() % 20 + one);
     BattleRollWorkActionFlags(pWork);
     return 0;
 }
@@ -370,9 +369,9 @@ void BattleEnterWorkState1(BattlingActor* pActor) {
     pWork->state = 1;
     BattleQueueMessagesAndSetScaledDelay(pActor, pWork);
     difficulty = pWork->difficulty;
-    if (difficulty >= 2) {
+    if (difficulty >= BATTLE_DIFFICULTY_HARD) {
         pWork->ticks = rand() % 8 + 1;
-    } else if (difficulty != 0) {
+    } else if (difficulty != BATTLE_DIFFICULTY_EASY) {
         pWork->ticks = rand() % 6 + 1;
     } else {
         pWork->ticks = rand() % 4 + 1;
@@ -412,7 +411,7 @@ void BattleUpdateWorkState1(BattlingActor* pActor, BattleWork* pWork) {
     if (pActor->actionPhase != 2 && pActor->pTarget->actionPhase == 2) {
         BattleSetActorFlag2AndClearQueue(pActor, pWork);
     }
-    if (pActor->pTarget->nearestEffectDistance > 0x200 && pActor->pTarget->nearestEffectDistance < 0x600 && pWork->difficulty != 0) {
+    if (pActor->pTarget->nearestEffectDistance > 0x200 && pActor->pTarget->nearestEffectDistance < 0x600 && pWork->difficulty != BATTLE_DIFFICULTY_EASY) {
         BattleSetActorFlag2AndClearQueue(pActor, pWork);
     }
     if (--pWork->delay > 0) {
@@ -487,14 +486,14 @@ void BattleUpdateWorkState3(BattlingActor* pActor, BattleWork* pWork) {
     }
     if (pActor->pTarget->pNearestEffect->mode == 1) {
         distance = pActor->pTarget->nearestEffectDistance;
-        if (distance < 0x500 && pWork->difficulty != 0) {
+        if (distance < 0x500 && pWork->difficulty != BATTLE_DIFFICULTY_EASY) {
             pWork->setFlag8000 = 1;
             angle = -0x400;
             if (pWork->flags.bits.attackRoll != 0) {
                 angle = 0x400;
             }
             pWork->targetAngle = angle;
-            if (pWork->difficulty >= 2 && (rand() & 0xFF) < pWork->actionChance1 &&
+            if (pWork->difficulty >= BATTLE_DIFFICULTY_HARD && (rand() & 0xFF) < pWork->actionChance1 &&
                 BattleRollActorActionChance(pActor, 0) != 0 && pWork->flags.bits.attackRoll != 0) {
                 if ((rand() & 3) == 0) {
                     BattleQueueMessage(pActor, 4);
@@ -566,14 +565,14 @@ void BattleUpdateWorkState2(BattlingActor* pActor, BattleWork* pWork) {
     }
     if (pActor->pTarget->pNearestEffect->mode == 1) {
         distance = pActor->pTarget->nearestEffectDistance;
-        if (distance < 0x500 && pWork->difficulty != 0) {
+        if (distance < 0x500 && pWork->difficulty != BATTLE_DIFFICULTY_EASY) {
             pWork->setFlag8000 = 1;
             angle = -0x400;
             if (pWork->flags.bits.attackRoll != 0) {
                 angle = 0x400;
             }
             pWork->targetAngle = angle;
-            if (pWork->difficulty >= 2 && BattleRollActorActionChance(pActor, 0) != 0 &&
+            if (pWork->difficulty >= BATTLE_DIFFICULTY_HARD && BattleRollActorActionChance(pActor, 0) != 0 &&
                 pWork->flags.bits.attackRoll != 0) {
                 if ((rand() & 3) == 0) {
                     BattleQueueMessage(pActor, 4);
@@ -692,7 +691,7 @@ void BattleDispatchWorkState(BattlingActor* pActor) {
         if (pWork->setFlag8000 != 0) {
             pActor->flags |= 0x8000;
         }
-        if ((pWork->flags.flags & 0x2000) != 0) {
+        if ((pWork->flags.flags & BATTLE_WORK_FLAG_GUARD) != 0) {
             pActor->flags |= 2;
         }
         BattleUpdateActorApproach(pActor, pWork->targetAngle, pWork->maxDistance);

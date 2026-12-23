@@ -32,6 +32,26 @@
 #define BATTLE_EFFECT_MODE_GROW 1
 #define BATTLE_EFFECT_MODE_HOMING 2
 #define BATTLE_EFFECT_MODE_STRAIGHT 3
+// BattlePartMode.mode: what the part animation does when it ends.
+#define BATTLE_PART_MODE_ONCE 0 // goes on to next
+#define BATTLE_PART_MODE_LOOP 1 // restarts, or goes on to next
+#define BATTLE_PART_MODE_HOLD 2 // waits for BATTLE_ACTOR_FLAG_RELEASE_ANIM
+#define BATTLE_PART_MODE_STAY 3 // stays on its last frame
+// The id of a BATTLE_SCRIPT_ATTACK entry.
+#define BATTLE_ATTACK_SHOT 0x20 // the message 3 action, labelled ETHER
+#define BATTLE_ATTACK_PROJECTILE_BASE 0x20 // ids 0x21..0x26 launch effect template id - this
+#define BATTLE_ATTACK_NO_TRAIL 0x40
+// The id of a BATTLE_SCRIPT_EFFECT entry.
+#define BATTLE_SCRIPT_EFFECT_BEAM 0x10
+#define BATTLE_SCRIPT_EFFECT_LINE_BASE 0x20 // line of width index id - this
+// The low bits of a hit's attack id: how the target reacts.
+#define BATTLE_HIT_KIND_MASK 7
+#define BATTLE_HIT_KIND_NO_LIFT 1
+#define BATTLE_HIT_KIND_LIFT 2
+#define BATTLE_HIT_KIND_KNOCKBACK 3
+// BattleAccumulateGaugePoints: what the gauge is spent on.
+#define BATTLE_GAUGE_SPEND_SHOT 1
+#define BATTLE_GAUGE_SPEND_DASH 2
 #define BATTLE_SCRIPT_STEP_END 0xFF
 /* First byte of the script entry a step addresses. */
 #define BATTLE_SCRIPT_ATTACK 0
@@ -321,13 +341,13 @@ void BattleSpawnEffectSlot(VECTOR *pPos, VECTOR *pPrevPos, BattlingActor *pActor
 
     /* Retail scans nine slots although the actor holds eight, and rejects a
        find at the last index rather than an exhausted scan. */
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < BATTLE_EFFECT_SLOT_COUNT + 1; i++) {
         if (pActor->effectSlots[i].active == 0) {
             pSlot = &pActor->effectSlots[i];
             break;
         }
     }
-    if (i == 8) {
+    if (i == BATTLE_EFFECT_SLOT_COUNT) {
         return;
     }
     pTarget = pActor->pTarget;
@@ -373,7 +393,7 @@ s32 BattleActorUpdateEffectSlots(BattlingActor *pActor) {
 
     pActor->nearestEffectDistance = 0x10000;
     BattleEffectSetColor(&pActor->effectColor);
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < BATTLE_EFFECT_SLOT_COUNT; i++) {
         pSlot = &pActor->effectSlots[i];
         if (pSlot->active) {
             if (--pSlot->life == -1) {
@@ -495,12 +515,12 @@ void BattleCommitSlotStates(BattlingActor *pActor) {
     BattleHitSlot *pSlot;
     s32 i;
 
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < BATTLE_HIT_SLOT_COUNT; i++) {
         pSlot = &pActor->slots[i];
-        if (pSlot->slotFlags.byte.state == 2) {
-            pSlot->slotFlags.byte.state = 1;
+        if (pSlot->slotFlags.byte.state == BATTLE_HIT_SLOT_WRITTEN) {
+            pSlot->slotFlags.byte.state = BATTLE_HIT_SLOT_PREVIOUS;
         } else {
-            pSlot->slotFlags.byte.state = 0;
+            pSlot->slotFlags.byte.state = BATTLE_HIT_SLOT_FREE;
         }
     }
 }
@@ -515,11 +535,11 @@ void BattleStoreSlotPositions(VECTOR *pPos, VECTOR *pEndPos, s32 single, BattleS
     pSlot->pos = *pPos;
     pSlot->endPos = *pEndPos;
     flags = pSlot->slotFlags.flags;
-    flags &= ~2;
+    flags &= ~BATTLE_HIT_SLOT_POINT;
     flags |= single << 1;
     pSlot->partIndex = partIndex;
     pSlot->slotFlags.flags = flags;
-    pSlot->slotFlags.byte.state = 2;
+    pSlot->slotFlags.byte.state = BATTLE_HIT_SLOT_WRITTEN;
     pSlot->slotFlags.byte.gaugePercent = pActor->gaugePercent;
     pSlot->pActionEntry = pActor->pActionEntry;
     pSlot->slotFlags.byte.actionId = pEntry->id;
@@ -530,7 +550,7 @@ s32 BattleActorCanAddGaugePoints(BattlingActor *pActor, s32 points) {
     s32 total;
 
     total = (s16)pActor->gaugePoints + points;
-    if (total > 0x1000) {
+    if (total > BATTLE_GAUGE_FULL) {
         if ((total - 0xFF1) / BATTLE_GAUGE_POINTS_PER_LEVEL >= pActor->gaugeValue) {
             return 0;
         }
@@ -550,10 +570,10 @@ s32 BattleAccumulateGaugePoints(BattlingActor *pActor, s32 points, s32 category)
     }
     total = pActor->gaugePoints + points;
     pActor->gaugePoints = total;
-    if (total < 0x1001) {
+    if (total < BATTLE_GAUGE_FULL + 1) {
         return 1;
     }
-    levels = (total - 0x1000) / BATTLE_GAUGE_POINTS_PER_LEVEL;
+    levels = (total - BATTLE_GAUGE_FULL) / BATTLE_GAUGE_POINTS_PER_LEVEL;
     if (levels >= pActor->gaugeValue) {
         pActor->gaugePoints = total - points;
         pActor->gaugeLevel = 0;
@@ -562,13 +582,13 @@ s32 BattleAccumulateGaugePoints(BattlingActor *pActor, s32 points, s32 category)
         }
         return 0;
     }
-    pActor->gaugePoints = 0x1000;
+    pActor->gaugePoints = BATTLE_GAUGE_FULL;
     pActor->gaugeLevel = levels;
     switch (category) {
-    case 1:
+    case BATTLE_GAUGE_SPEND_SHOT:
         pActor->gaugeLevelsMode1 += (s16)levels;
         break;
-    case 2:
+    case BATTLE_GAUGE_SPEND_DASH:
         pActor->gaugeLevelsMode2 += (s16)levels;
         break;
     }
@@ -584,7 +604,7 @@ void BattleActorSpawnScriptEffect(BattlingActor *pActor, BattleScriptEntry *pEnt
     BattleTransformEntryVertex(pActor, pEntry->partIndex0, pEntry->vertexNumber0, &posA);
     if (BattleEffectIsTwoVertexType(pEntry->id) != 0) {
         BattleTransformEntryVertex(pActor, pEntry->partIndex1, pEntry->vertexNumber1, &posB);
-        if (pEntry->id == 0x10) {
+        if (pEntry->id == BATTLE_SCRIPT_EFFECT_BEAM) {
             BattleEffectAddBeamSlot(BATTLE_ACTOR_SIDE(pActor), &posA, &posB, key);
         } else {
             BattleEffectQueueLineByType(&posA, &posB, pEntry->id);
@@ -598,8 +618,8 @@ void BattleActorSpawnScriptEffect(BattlingActor *pActor, BattleScriptEntry *pEnt
         posA.vz = (posA.vz + posB.vz) / 2;
     }
     BattleEffectSetColor(&pActor->effectColor);
-    if (pEntry->id >= 0x20) {
-        BattleEffectAddLineSlot(BATTLE_ACTOR_SIDE(pActor), &posA, key, pEntry->id - 0x20);
+    if (pEntry->id >= BATTLE_SCRIPT_EFFECT_LINE_BASE) {
+        BattleEffectAddLineSlot(BATTLE_ACTOR_SIDE(pActor), &posA, key, pEntry->id - BATTLE_SCRIPT_EFFECT_LINE_BASE);
     } else {
         BattleEffectAddSlotFromVector(&posA, pEntry->id);
     }
@@ -621,7 +641,7 @@ void BattleActorProcessScriptAttack(BattlingActor *pActor, BattleScriptEntry *pE
     key = BattleEffectPackKey(BATTLE_ACTOR_SIDE(pActor), pEntry->partIndex0, pEntry->vertexNumber0, 0);
     if (pEntry->partIndex0 == pEntry->partIndex1 && pEntry->vertexNumber0 == pEntry->vertexNumber1) {
         BattleTransformEntryVertex(pActor, pEntry->partIndex0, pEntry->vertexNumber0, &posA);
-        if (pActor->pActionEntry->drawTrail != 0 && (pEntry->id & 0x40) == 0) {
+        if (pActor->pActionEntry->drawTrail != 0 && (pEntry->id & BATTLE_ATTACK_NO_TRAIL) == 0) {
             BattleEffectAddLineSlot(BATTLE_ACTOR_SIDE(pActor), &posA, key, 0);
         }
         posB = posA;
@@ -629,7 +649,7 @@ void BattleActorProcessScriptAttack(BattlingActor *pActor, BattleScriptEntry *pE
     } else {
         BattleTransformEntryVertex(pActor, pEntry->partIndex0, pEntry->vertexNumber0, &posA);
         BattleTransformEntryVertex(pActor, pEntry->partIndex1, pEntry->vertexNumber1, &posB);
-        if (pActor->pActionEntry->drawTrail != 0 && (pEntry->id & 0x40) == 0) {
+        if (pActor->pActionEntry->drawTrail != 0 && (pEntry->id & BATTLE_ATTACK_NO_TRAIL) == 0) {
             BattleEffectAddBeamSlot(BATTLE_ACTOR_SIDE(pActor), &posA, &posB, key);
         }
         single = 0;
@@ -637,8 +657,8 @@ void BattleActorProcessScriptAttack(BattlingActor *pActor, BattleScriptEntry *pE
     if (active == 0) {
         return;
     }
-    if (pEntry->id == 0x20) {
-        if ((BattleAccumulateGaugePoints(pActor, pActor->breakThresholdOffset, 1) != 0 && BattleGetScreenMode() != BATTLE_SCREEN_MODE_START_REPLAY) ||
+    if (pEntry->id == BATTLE_ATTACK_SHOT) {
+        if ((BattleAccumulateGaugePoints(pActor, pActor->breakThresholdOffset, BATTLE_GAUGE_SPEND_SHOT) != 0 && BattleGetScreenMode() != BATTLE_SCREEN_MODE_START_REPLAY) ||
             (BattleGetScreenMode() == BATTLE_SCREEN_MODE_START_REPLAY && pActor->pNextState->shotFired)) {
             if (single == 0) {
                 posA.vx = (posA.vx + posB.vx) / 2;
@@ -675,29 +695,29 @@ void BattleActorProcessScriptAttack(BattlingActor *pActor, BattleScriptEntry *pE
     case 0x25:
     case 0x26:
         if (single != 0) {
-            BattleSpawnEffectSlot(&posA, 0, pActor, pEntry->id - 0x20, percent, key);
+            BattleSpawnEffectSlot(&posA, 0, pActor, pEntry->id - BATTLE_ATTACK_PROJECTILE_BASE, percent, key);
         } else {
-            BattleSpawnEffectSlot(&posA, &posB, pActor, pEntry->id - 0x20, percent, key);
+            BattleSpawnEffectSlot(&posA, &posB, pActor, pEntry->id - BATTLE_ATTACK_PROJECTILE_BASE, percent, key);
         }
         break;
     default:
         found = 0;
-        for (i = 0; i < 16; i++) {
+        for (i = 0; i < BATTLE_HIT_SLOT_COUNT; i++) {
             pSlot = &pActor->slots[i];
-            if (pSlot->slotFlags.byte.state == 1 && pSlot->key == key && pSlot->updatedFrame != g_BattleFrameCounter) {
+            if (pSlot->slotFlags.byte.state == BATTLE_HIT_SLOT_PREVIOUS && pSlot->key == key && pSlot->updatedFrame != g_BattleFrameCounter) {
                 BattleStoreSlotPositions(&posA, &posB, single, pEntry, pSlot, pEntry->partIndex0, pActor);
-                pSlot->slotFlags.flags &= ~1;
+                pSlot->slotFlags.flags &= ~BATTLE_HIT_SLOT_NEW;
                 pSlot->updatedFrame = g_BattleFrameCounter;
                 return;
             }
         }
         if (!found) {
-            for (i = 0; i < 16 && !found; i++) {
+            for (i = 0; i < BATTLE_HIT_SLOT_COUNT && !found; i++) {
                 pSlot = &pActor->slots[i];
-                if (pSlot->slotFlags.byte.state == 0) {
+                if (pSlot->slotFlags.byte.state == BATTLE_HIT_SLOT_FREE) {
                     BattleStoreSlotPositions(&posA, &posB, single, pEntry, pSlot, pEntry->partIndex0, pActor);
                     pSlot->key = key;
-                    pSlot->slotFlags.flags |= 1;
+                    pSlot->slotFlags.flags |= BATTLE_HIT_SLOT_NEW;
                     pSlot->updatedFrame = g_BattleFrameCounter;
                     return;
                 }
@@ -752,11 +772,11 @@ void BattleActorRunModelScript(BattlingActor *pActor, s16 frame, s16 count) {
                         switch (pEntry->type) {
                         case BATTLE_SCRIPT_ATTACK:
                             if (frame == p->start) {
-                                pActor->flags |= 0x4000000;
+                                pActor->flags |= BATTLE_ACTOR_FLAG_ATTACK_ACTIVE;
                             }
                             BattleActorProcessScriptAttack(pActor, pEntry, (pActor->flags >> 26) & 1);
                             if (frame == p->end) {
-                                pActor->flags &= ~0x4000000;
+                                pActor->flags &= ~BATTLE_ACTOR_FLAG_ATTACK_ACTIVE;
                             }
                             break;
                         case BATTLE_SCRIPT_SOUNDS:
@@ -865,16 +885,16 @@ void BattleActorUpdateAnimation(BattlingActor *pActor) {
     pAnim = &pActor->pModelNode->payload.pModel->pAnims[pActor->modelIndex];
     pState->modelChange = 0;
     partIndex = pActor->modelIndex;
-    if ((u8)partIndex != pActor->prevPartIndex || (pActor->flags & 0x10000000) != 0) {
+    if ((u8)partIndex != pActor->prevPartIndex || (pActor->flags & BATTLE_ACTOR_FLAG_RESTART_ANIM) != 0) {
         pMode = &g_BattlePartModeTable[partIndex];
         pActor->prevPartIndex = partIndex;
-        pActor->flags = (pActor->flags | 0x1000) & ~0x800;
-        if ((pActor->flags & 0x10000000) == 0) {
+        pActor->flags = (pActor->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~0x800;
+        if ((pActor->flags & BATTLE_ACTOR_FLAG_RESTART_ANIM) == 0) {
             pActor->frameLimit = pActor->pPartTimings[pActor->modelIndex].frameLimit;
         }
-        if (pActor->flags & 0x02000000) {
+        if (pActor->flags & BATTLE_ACTOR_FLAG_SNAP_NEXT_ANIM) {
             pActor->frameLimit = 1;
-            pActor->flags &= ~0x02000000;
+            pActor->flags &= ~BATTLE_ACTOR_FLAG_SNAP_NEXT_ANIM;
         }
         pActor->animSpeed = (pActor->pPartTimings[pActor->modelIndex].animSpeed * pActor->speedScale) / 256;
         pAnim = &pActor->pModelNode->payload.pModel->pAnims[pActor->modelIndex];
@@ -882,9 +902,9 @@ void BattleActorUpdateAnimation(BattlingActor *pActor) {
         BattleResetPartAnim(pAnim);
         pActor->frameAccum = 0;
         pActor->lastFrame = -1;
-        pActor->flags &= ~0x10000000;
+        pActor->flags &= ~BATTLE_ACTOR_FLAG_RESTART_ANIM;
         pState->modelChange = 1;
-        if (pMode->mode == 2) {
+        if (pMode->mode == BATTLE_PART_MODE_HOLD) {
             pActor->savedModelIndex = pActor->modelIndex;
         } else {
             pActor->savedModelIndex = 0;
@@ -907,67 +927,67 @@ void BattleActorUpdateAnimation(BattlingActor *pActor) {
         i++;
     }
     switch (pMode->mode) {
-    case 0:
-        if ((pActor->flags & 0x800) == 0) {
+    case BATTLE_PART_MODE_ONCE:
+        if ((pActor->flags & BATTLE_ACTOR_FLAG_ANIM_FINISHED) == 0) {
             ended = BattleStepPartAnim(pAnim, frames, pActor->frameLimit);
             stateFrameDelta = frames;
             stateFrameLimit = pActor->frameLimit;
             flags = pActor->flags;
-            flags &= ~0x800;
+            flags &= ~BATTLE_ACTOR_FLAG_ANIM_FINISHED;
             flags |= (ended & 1) << 11;
             pActor->flags = flags;
-            if (pActor->flags & 0x800) {
+            if (pActor->flags & BATTLE_ACTOR_FLAG_ANIM_FINISHED) {
                 if (pMode->next == -1) {
-                    pActor->flags &= ~0x1000;
+                    pActor->flags &= ~BATTLE_ACTOR_FLAG_MODEL_CHANGE;
                 } else {
                     pActor->modelIndex = pMode->next;
                 }
             }
         }
         break;
-    case 1:
-        pActor->flags &= ~0x1000;
+    case BATTLE_PART_MODE_LOOP:
+        pActor->flags &= ~BATTLE_ACTOR_FLAG_MODEL_CHANGE;
         ended = BattleStepPartAnim(pAnim, frames, pActor->frameLimit);
         stateFrameDelta = frames;
         stateFrameLimit = pActor->frameLimit;
         flags = pActor->flags;
-        flags &= ~0x800;
+        flags &= ~BATTLE_ACTOR_FLAG_ANIM_FINISHED;
         flags |= (ended & 1) << 11;
         pActor->flags = flags;
-        if (pActor->flags & 0x800) {
-            pActor->flags |= 0x10000000;
+        if (pActor->flags & BATTLE_ACTOR_FLAG_ANIM_FINISHED) {
+            pActor->flags |= BATTLE_ACTOR_FLAG_RESTART_ANIM;
             if (pMode->next != -1) {
                 pActor->modelIndex = pMode->next;
             }
         }
         break;
-    case 2:
-        pActor->flags &= ~0x1000;
-        if ((pActor->flags & 0x800) == 0) {
+    case BATTLE_PART_MODE_HOLD:
+        pActor->flags &= ~BATTLE_ACTOR_FLAG_MODEL_CHANGE;
+        if ((pActor->flags & BATTLE_ACTOR_FLAG_ANIM_FINISHED) == 0) {
             ended = BattleStepPartAnim(pAnim, frames, pActor->frameLimit);
             stateFrameDelta = frames;
             stateFrameLimit = pActor->frameLimit;
             flags = pActor->flags;
-            flags &= ~0x800;
+            flags &= ~BATTLE_ACTOR_FLAG_ANIM_FINISHED;
             flags |= (ended & 1) << 11;
             pActor->flags = flags;
         }
-        if (pActor->flags & 0x400) {
+        if (pActor->flags & BATTLE_ACTOR_FLAG_RELEASE_ANIM) {
             if (pMode->next == -1) {
-                pActor->flags &= ~0x1000;
+                pActor->flags &= ~BATTLE_ACTOR_FLAG_MODEL_CHANGE;
             } else {
                 pActor->modelIndex = pMode->next;
             }
-            pActor->flags &= ~0x400;
+            pActor->flags &= ~BATTLE_ACTOR_FLAG_RELEASE_ANIM;
         }
         break;
-    case 3:
-        if ((pActor->flags & 0x800) == 0) {
+    case BATTLE_PART_MODE_STAY:
+        if ((pActor->flags & BATTLE_ACTOR_FLAG_ANIM_FINISHED) == 0) {
             ended = BattleStepPartAnim(pAnim, frames, pActor->frameLimit);
             stateFrameDelta = frames;
             stateFrameLimit = pActor->frameLimit;
             flags = pActor->flags;
-            flags &= ~0x800;
+            flags &= ~BATTLE_ACTOR_FLAG_ANIM_FINISHED;
             flags |= (ended & 1) << 11;
             pActor->flags = flags;
         }
@@ -1040,7 +1060,7 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
     if (!BattleIsGaugeAboveFraction(pFirst, 0x60) || !BattleIsGaugeAboveFraction(pSecond, 0x60)) {
         if (g_BattleIsEventBattle != 0 && !BattleCheckPositionPastMapCenter(pFirst) &&
             !BattleCheckPositionPastMapCenter(pSecond)) {
-            g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].mode = 1;
+            g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].mode = BATTLE_PART_MODE_LOOP;
             g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].next = BATTLE_PART_INDEX_EVENT;
             BattleStartEvent();
         }
@@ -1062,8 +1082,8 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
         } else {
             BattleDrawTextCentered("KNOCK OUT!!");
         }
-    } else if (pFirst->flags & 0x800000) {
-        if (pSecond->flags & 0x800000) {
+    } else if (pFirst->flags & BATTLE_ACTOR_FLAG_KNOCKED_OUT) {
+        if (pSecond->flags & BATTLE_ACTOR_FLAG_KNOCKED_OUT) {
             g_BattleRoundOver = 1;
             g_BattleInputEnabled = 0;
             g_BattleResultSide = BATTLE_RESULT_DRAW;
@@ -1076,21 +1096,21 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
             flags = pSecond->flags;
             g_BattleRoundOver = 1;
             g_BattleResultSide = BATTLE_RESULT_PLAYER2_WIN;
-            if (flags & 0x40) {
+            if (flags & BATTLE_ACTOR_FLAG_COM) {
                 g_BattleTextPadIndex = 0;
             } else {
                 g_BattleTextPadIndex = 1;
             }
             BattleSetResultCode(0);
         }
-    } else if (pSecond->flags & 0x800000) {
+    } else if (pSecond->flags & BATTLE_ACTOR_FLAG_KNOCKED_OUT) {
         g_BattleActor1.downCount++;
         g_BattleRoundOver = 1;
         g_BattleInputEnabled = 0;
         g_BattleResultSide = BATTLE_RESULT_PLAYER1_WIN;
         g_BattleTextPadIndex = 0;
         BattleSetResultCode(1);
-        if ((pSecond->flags & 0x40) && g_BattleMode != BATTLE_MODE_COM_VS_COM) {
+        if ((pSecond->flags & BATTLE_ACTOR_FLAG_COM) && g_BattleMode != BATTLE_MODE_COM_VS_COM) {
             printf("00");
             HeapAlloc(1, 2);
             printf(" fin\n");
@@ -1302,7 +1322,7 @@ s32 BattleActorResolveHits(BattlingActor* pActor) {
     basePos = pActor->baseVertexPos;
     damage = 0;
     hitType = 0;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < BATTLE_EFFECT_SLOT_COUNT; i++) {
         pShot = &pActor->pTarget->effectSlots[i];
         if (!pShot->active) {
             continue;
@@ -1332,21 +1352,21 @@ s32 BattleActorResolveHits(BattlingActor* pActor) {
             continue;
         }
         pActor->lightAlpha = 0xFF;
-        pActor->stateFlags |= 0x20;
+        pActor->stateFlags |= BATTLE_ACTOR_STATE_EFFECT_COLOR;
         amount = pShot->percent;
         hitAngle = (ratan2(pShot->velocity.vx, pShot->velocity.vz) - pActor->angle) & 0xFFF;
         if ((u32)(hitAngle - 0x601) >= 0x3FF) {
             if (pActor->flags & 4) {
-                BattlePlayActorSoundPair(pActor, 0xF, &hitPos, 1);
+                BattlePlayActorSoundPair(pActor, BATTLE_ACTOR_SOUND_GUARD, &hitPos, 1);
                 amount = amount / 2;
                 pActor->lightAlpha = 0x80;
             } else {
-                BattlePlayActorSoundPair(pActor, 0xC, &hitPos, 1);
+                BattlePlayActorSoundPair(pActor, BATTLE_ACTOR_SOUND_HIT, &hitPos, 1);
             }
         } else {
             amount = amount * 2;
             hitType = 3;
-            BattlePlayActorSoundPair(pActor, 0xC, &hitPos, 1);
+            BattlePlayActorSoundPair(pActor, BATTLE_ACTOR_SOUND_HIT, &hitPos, 1);
         }
         stateTimer = pActor->stateTimer;
         reentryTimer = pActor->knockbackReentryTimer;
@@ -1364,16 +1384,16 @@ s32 BattleActorResolveHits(BattlingActor* pActor) {
         pShot->active = 0;
         break;
     }
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < BATTLE_HIT_SLOT_COUNT; i++) {
         pHitSlot = &pActor->pTarget->slots[i];
-        if (pHitSlot->slotFlags.byte.state != 1) {
+        if (pHitSlot->slotFlags.byte.state != BATTLE_HIT_SLOT_PREVIOUS) {
             continue;
         }
-        if (pHitSlot->slotFlags.flags & 1) {
+        if (pHitSlot->slotFlags.flags & BATTLE_HIT_SLOT_NEW) {
             continue;
         }
         hit = 0;
-        if (pHitSlot->slotFlags.flags & 2) {
+        if (pHitSlot->slotFlags.flags & BATTLE_HIT_SLOT_POINT) {
             if (basePos.vy < pHitSlot->pos.vy && pHitSlot->pos.vy < centerPos.vy) {
                 amount = ((pHitSlot->pos.vy - centerPos.vy) << 12) / (basePos.vy - centerPos.vy);
                 hitPos.vx = (((amount * (basePos.vx - centerPos.vx))) >> 12) + centerPos.vx;
@@ -1394,23 +1414,23 @@ s32 BattleActorResolveHits(BattlingActor* pActor) {
         if (!hit) {
             continue;
         }
-        pActor->pTarget->flags &= ~0x4000000;
+        pActor->pTarget->flags &= ~BATTLE_ACTOR_FLAG_ATTACK_ACTIVE;
         hitPos.vx = g_BattleHitPointX;
         hitPos.vz = g_BattleHitPointZ;
         if (pActor->flags & 4) {
-            BattlePlayActorSoundPair(pActor, 0xF, &hitPos, 1);
+            BattlePlayActorSoundPair(pActor, BATTLE_ACTOR_SOUND_GUARD, &hitPos, 1);
             amount = pHitSlot->slotFlags.byte.gaugePercent >> 1;
             g_BattleEffectPos = hitPos;
             g_BattleEffectEntryCount = 4;
             pActor->lightAlpha = 0xC0;
-            pActor->stateFlags |= 0x20;
+            pActor->stateFlags |= BATTLE_ACTOR_STATE_EFFECT_COLOR;
         } else {
             BattlePlayActorSoundPair(pActor, pHitSlot->soundId, &hitPos, 1);
             BattleEffectAddSlotFromVector(&hitPos, 0);
             g_BattleEffectPos = hitPos;
             g_BattleEffectEntryCount = 0x10;
             pActor->lightAlpha = 0xFF;
-            pActor->stateFlags &= ~0x20;
+            pActor->stateFlags &= ~BATTLE_ACTOR_STATE_EFFECT_COLOR;
             amount = pHitSlot->slotFlags.byte.gaugePercent;
         }
         pActor->hitReactionTimer = amount;
@@ -1551,7 +1571,7 @@ short BattleActorTryBackstep(BattlingActor* p) {
     if (g_BattleActorDistance2D >= 0x201) {
         return;
     }
-    if (p->actionPhase == 4) {
+    if (p->actionPhase == BATTLE_ACTION_PHASE_BACKSTEP) {
         return;
     }
     flags = p->flags;
@@ -1566,7 +1586,7 @@ short BattleActorTryBackstep(BattlingActor* p) {
     }
     if ((flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) != 0x20000000 || (p->typeFlags & 2)) {
         BattleResetMessageQueue(p);
-        BattleQueueMessage(p, 5);
+        BattleQueueMessage(p, BATTLE_MESSAGE_BACKSTEP);
     }
 }
 
@@ -1617,7 +1637,7 @@ s32 BattleUpdateActorMoveInput(BattlingActor* p) {
         }
     }
     flags = p->flags;
-    if (flags & 0x40) {
+    if (flags & BATTLE_ACTOR_FLAG_COM) {
         return;
     }
     if (g_BattleCameraSpinDirection != ((flags >> 17) & 1)) {
@@ -1634,23 +1654,23 @@ s32 BattleUpdateActorMoveInput(BattlingActor* p) {
         p->flags = spinFlags;
     }
     if (newPresses & CTRL_BTN_TRIANGLE) {
-        BattleQueueMessage(p, 1);
+        BattleQueueMessage(p, BATTLE_MESSAGE_ATTACK_TRIANGLE);
         p->message12Count++;
     }
     if (newPresses & CTRL_BTN_CIRCLE) {
-        BattleQueueMessage(p, 2);
+        BattleQueueMessage(p, BATTLE_MESSAGE_ATTACK_CIRCLE);
         p->message12Count++;
     }
     if (newPresses & CTRL_BTN_R1) {
-        BattleQueueMessage(p, 3);
+        BattleQueueMessage(p, BATTLE_MESSAGE_SHOT);
         p->message3Count++;
     }
     if (newPresses & CTRL_BTN_SQUARE) {
         BattleResetMessageQueue(p);
-        BattleQueueMessage(p, 4);
+        BattleQueueMessage(p, BATTLE_MESSAGE_JUMP);
     }
     if (buttons & CTRL_BTN_CROSS) {
-        p->flags |= 0x8000;
+        p->flags |= BATTLE_ACTOR_FLAG_DASHING;
     }
     if (newPresses & CTRL_BTN_CROSS) {
         BattleResetMessageQueue(p);
@@ -1659,10 +1679,10 @@ s32 BattleUpdateActorMoveInput(BattlingActor* p) {
     if (buttons & CTRL_BTN_L1) {
         p->flags |= 2;
         BattleResetMessageQueue(p);
-        p->flags |= 0x100;
+        p->flags |= BATTLE_ACTOR_FLAG_MOVE_LOCKED;
         decayStep *= 4;
     } else {
-        p->flags &= ~0x38;
+        p->flags &= ~BATTLE_ACTOR_FLAG_GUARD_FRAMES_MASK;
     }
     if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x60000000 && !(p->typeFlags & 4)) {
         rampStep = p->inputRampStep / 2;
@@ -1672,7 +1692,7 @@ s32 BattleUpdateActorMoveInput(BattlingActor* p) {
     if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000 && (p->typeFlags & 4)) {
         rampStep = p->inputRampStep / 2;
     }
-    if (p->flags & 0x100) {
+    if (p->flags & BATTLE_ACTOR_FLAG_MOVE_LOCKED) {
         decayStep = decayStep * 2 / 3;
         canMove = 0;
     } else {
@@ -1803,10 +1823,10 @@ s32 BattleUpdateActorMoveInput(BattlingActor* p) {
     } else {
         p->flags &= ~BATTLE_ACTOR_FLAG_FACING_AWAY;
     }
-    if ((p->flags & 0x80000) && p->distance != 0) {
+    if ((p->flags & BATTLE_ACTOR_FLAG_SPAWNING_VERTEX_EFFECTS) && p->distance != 0) {
         diff = __builtin_abs((moveAngle & 0xFFF) - ((ratan2(stickY - BATTLE_STICK_AXIS_CENTER, stickX - BATTLE_STICK_AXIS_CENTER) + BATTLE_ANGLE_QUARTER_TURN) & 0xFFF));
         if (diff >= 0x201) {
-            p->flags |= 0x80000;
+            p->flags |= BATTLE_ACTOR_FLAG_SPAWNING_VERTEX_EFFECTS;
         }
     }
 }
@@ -1817,7 +1837,7 @@ s32 BattleUpdateActorStatus(BattlingActor* p) {
     if (p->flashTimer != 0) {
         p->flashTimer -= 0x10;
     }
-    if (p->state == 5) {
+    if (p->state == BATTLE_ACTOR_STATE_KNOCKED_OUT) {
         return;
     }
     if (p->stateTimer >= 0x15) {
@@ -1841,16 +1861,16 @@ s32 BattleUpdateActorStatus(BattlingActor* p) {
         ((ActorFlagBits*)&p->flags)->hitDir = BATTLE_ACTOR_HIT_DIR_STOP >> 20;
     }
     if (p->actionPhaseTimer != 0) {
-        p->actionPhase = 4;
+        p->actionPhase = BATTLE_ACTION_PHASE_BACKSTEP;
         p->actionPhaseTimer--;
-    } else if (p->actionPhase == 4) {
-        p->actionPhase = 0;
+    } else if (p->actionPhase == BATTLE_ACTION_PHASE_BACKSTEP) {
+        p->actionPhase = BATTLE_ACTION_PHASE_NONE;
     }
     if (p->knockbackTimer != 0) {
         p->knockbackTimer--;
     }
     if (p->gaugePoints != 0) {
-        if (p->state & 1) {
+        if (p->state & BATTLE_ACTOR_STATE_MOVING) {
             if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x60000000) {
                 if (p->typeFlags & 4) {
                     p->gaugePoints -= 8;
@@ -1869,35 +1889,35 @@ s32 BattleUpdateActorStatus(BattlingActor* p) {
             p->gaugePoints = 0;
         }
     }
-    if (p->state == 4) {
+    if (p->state == BATTLE_ACTOR_STATE_KNOCKBACK) {
         if (p->knockbackTimer == 0) {
-            p->state = 0;
-            p->actionPhase = 0;
+            p->state = BATTLE_ACTOR_STATE_STILL;
+            p->actionPhase = BATTLE_ACTION_PHASE_NONE;
         }
     } else {
         if (p->floorY - 0x30 < p->position.vy) {
             p->state &= ~2;
         }
         if (p->distance != 0) {
-            p->state |= 1;
+            p->state |= BATTLE_ACTOR_STATE_MOVING;
         } else {
             p->state &= ~1;
         }
     }
     if (((ActorFlagBits*)&p->flags)->animFinished) {
         switch (p->savedModelIndex) {
-        case 9:
+        case BATTLE_PART_INDEX_LYING:
             if (p->knockbackTimer == 0) {
                 ((ActorFlagBits*)&p->flags)->releaseAnim = 1;
             }
             break;
-        case 0xF:
-            if (p->actionPhase != 4) {
+        case BATTLE_PART_INDEX_BACKSTEP:
+            if (p->actionPhase != BATTLE_ACTION_PHASE_BACKSTEP) {
                 ((ActorFlagBits*)&p->flags)->releaseAnim = 1;
             }
             break;
-        case 2:
-            if (p->state & 2) {
+        case BATTLE_PART_INDEX_AIRBORNE:
+            if (p->state & BATTLE_ACTOR_STATE_AIRBORNE) {
                 ((ActorFlagBits*)&p->flags)->releaseAnim = 1;
             }
             break;
@@ -1916,7 +1936,7 @@ s32 BattleUpdateActorStatus(BattlingActor* p) {
     } else {
         p->soundTimer = 0;
     }
-    if (g_BattleIsEventBattle != 0 && BattleIsGaugeAboveFraction(p, 0x50) == 0 && (p->flags & 0x8000000)) {
+    if (g_BattleIsEventBattle != 0 && BattleIsGaugeAboveFraction(p, 0x50) == 0 && (p->flags & BATTLE_ACTOR_FLAG_PLAYER2)) {
         p->gaugeValue = p->gaugeMax * 0x50 / 0x100;
     }
     if (p->gaugeValue < 0) {
@@ -1934,14 +1954,14 @@ s32 BattleUpdateActorStatus(BattlingActor* p) {
     p->gaugeLevel = 0;
     p->damage = 0;
     if (g_BattleMode != BATTLE_MODE_PRACTICE && p->gaugeValue == 0 && g_BattleMode != BATTLE_MODE_DEMO && !((ActorFlagBits*)&p->flags)->knockedOut) {
-        p->modelIndex = 0xD;
+        p->modelIndex = BATTLE_PART_INDEX_KNOCKED_OUT;
         p->prevPartIndex = BATTLE_PART_INDEX_NONE;
         ((ActorFlagBits*)&p->flags)->modelChange = 1;
-        p->state = 5;
-        p->actionPhase = 0;
+        p->state = BATTLE_ACTOR_STATE_KNOCKED_OUT;
+        p->actionPhase = BATTLE_ACTION_PHASE_NONE;
         ((ActorFlagBits*)&p->flags)->releaseAnim = 1;
         p->vy -= 0x50;
-        if (p->flags & 0x8000000) {
+        if (p->flags & BATTLE_ACTOR_FLAG_PLAYER2) {
             p->pushVx -= rcos(g_BattleFacingAngle) >> 9;
             p->pushVz -= rsin(g_BattleFacingAngle) >> 9;
         } else {
@@ -1976,15 +1996,15 @@ s32 lift;
 
 void BattleActorBeginKnockback(BattlingActor* p, s32 angle, s32 shift, s32 lift) {
     p->flags |= BATTLE_ACTOR_FLAG_MODEL_CHANGE;
-    p->modelIndex = 8;
+    p->modelIndex = BATTLE_PART_INDEX_KNOCKBACK;
     p->prevPartIndex = BATTLE_PART_INDEX_NONE;
     p->knockbackTimer = 0x3C;
     p->knockbackReentryTimer = 0x28;
     p->stateTimer = 0x28;
-    p->state = 4;
-    p->actionPhase = 0;
-    p->stateFlags &= ~0x10;
-    p->flags &= ~0x400;
+    p->state = BATTLE_ACTOR_STATE_KNOCKBACK;
+    p->actionPhase = BATTLE_ACTION_PHASE_NONE;
+    p->stateFlags &= ~BATTLE_ACTOR_STATE_KNOCKBACK_LANDED;
+    p->flags &= ~BATTLE_ACTOR_FLAG_RELEASE_ANIM;
     BattleActorApplyImpulse(p, angle, shift, lift);
 }
 
@@ -2004,7 +2024,7 @@ s32 BattleUpdateControllerActuator(BattlingActor* p, s32 duration) {
         if (!(g_BattleOptionBytes.player2Vibration & 1)) {
             return;
         }
-        if (flags & 0x40) {
+        if (flags & BATTLE_ACTOR_FLAG_COM) {
             return;
         }
         ControllerSetActuatorDuration(1, duration);
@@ -2012,7 +2032,7 @@ s32 BattleUpdateControllerActuator(BattlingActor* p, s32 duration) {
         if (!(g_BattleOptionBytes.player1Vibration & 1)) {
             return;
         }
-        if (flags & 0x40) {
+        if (flags & BATTLE_ACTOR_FLAG_COM) {
             return;
         }
         ControllerSetActuatorDuration(0, duration);
@@ -2033,8 +2053,8 @@ short BattleActorUpdateHitReaction(BattlingActor* p) {
     rumbleDuration = 4;
     p->hitReactionFrames++;
     if (p->knockbackTimer != 0) {
-        if (p->modelIndex == 9) {
-            p->modelIndex = 0xC;
+        if (p->modelIndex == BATTLE_PART_INDEX_LYING) {
+            p->modelIndex = BATTLE_PART_INDEX_LYING_HIT;
             p->prevPartIndex = BATTLE_PART_INDEX_NONE;
             p->flags |= BATTLE_ACTOR_FLAG_MODEL_CHANGE;
             goto done;
@@ -2048,21 +2068,21 @@ short BattleActorUpdateHitReaction(BattlingActor* p) {
         midHeight = (p->baseVertexPos.vy - p->edgeMidPos.vy) * 2 / 3 + p->edgeMidPos.vy;
         if (p->hitPosition.vy < midHeight) {
             if ((flags & BATTLE_ACTOR_HIT_DIR_MASK) == BATTLE_ACTOR_HIT_DIR_DOWN) {
-                p->modelIndex = 7;
+                p->modelIndex = BATTLE_PART_INDEX_HIT_REPEAT;
                 p->prevPartIndex = BATTLE_PART_INDEX_NONE;
                 p->flags = (p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_HIT_DIR_MASK;
             } else {
-                p->modelIndex = 6;
+                p->modelIndex = BATTLE_PART_INDEX_HIT_DOWN;
                 p->prevPartIndex = BATTLE_PART_INDEX_NONE;
                 p->flags = ((p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_HIT_DIR_MASK) | BATTLE_ACTOR_HIT_DIR_DOWN;
             }
         } else {
             if ((flags & BATTLE_ACTOR_HIT_DIR_MASK) == BATTLE_ACTOR_HIT_DIR_UP) {
-                p->modelIndex = 7;
+                p->modelIndex = BATTLE_PART_INDEX_HIT_REPEAT;
                 p->prevPartIndex = BATTLE_PART_INDEX_NONE;
                 p->flags = (p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_HIT_DIR_MASK;
             } else {
-                p->modelIndex = 5;
+                p->modelIndex = BATTLE_PART_INDEX_HIT_UP;
                 p->prevPartIndex = BATTLE_PART_INDEX_NONE;
                 p->flags = ((p->flags | BATTLE_ACTOR_FLAG_MODEL_CHANGE) & ~BATTLE_ACTOR_HIT_DIR_MASK) | BATTLE_ACTOR_HIT_DIR_UP;
             }
@@ -2074,17 +2094,17 @@ short BattleActorUpdateHitReaction(BattlingActor* p) {
         pushAngle += BATTLE_ANGLE_HALF_TURN;
     }
     hasLift = 1;
-    switch ((p->hitType - 1) & 7) {
-    case 2:
-        p->modelIndex = 6;
+    switch ((p->hitType - 1) & BATTLE_HIT_KIND_MASK) {
+    case BATTLE_HIT_KIND_LIFT:
+        p->modelIndex = BATTLE_PART_INDEX_HIT_DOWN;
         p->prevPartIndex = BATTLE_PART_INDEX_NONE;
         p->flags |= BATTLE_ACTOR_FLAG_MODEL_CHANGE;
         BattleActorApplyImpulse(p, pushAngle, 0xC, 0x64);
         break;
-    case 3:
+    case BATTLE_HIT_KIND_KNOCKBACK:
         BattleActorBeginKnockback(p, pushAngle, 0xB, 0x80);
         break;
-    case 1:
+    case BATTLE_HIT_KIND_NO_LIFT:
         hasLift = 0;
         /* fallthrough */
     default:
@@ -2115,14 +2135,14 @@ BattleActionSlot* BattleActorSelectActionEntry(BattlingActor* p, s32 isTriangle)
 }
 
 void BattleActorStartVertexEffects(BattlingActor* p) {
-    p->flags |= 0x80000;
+    p->flags |= BATTLE_ACTOR_FLAG_SPAWNING_VERTEX_EFFECTS;
 }
 
 void BattleUpdateActorState(BattlingActor* p) {
     BattleActionSlot* pAction;
     s32 lunge;
 
-    if (p->state == 5) {
+    if (p->state == BATTLE_ACTOR_STATE_KNOCKED_OUT) {
         return;
     }
     if (p->hitType != 0) {
@@ -2139,35 +2159,35 @@ void BattleUpdateActorState(BattlingActor* p) {
         BattleResetMessageQueue(p);
     }
     if (((ActorFlagBits*)&p->flags)->animFinished) {
-        if (p->actionPhase != 4) {
-            p->actionPhase = 0;
+        if (p->actionPhase != BATTLE_ACTION_PHASE_BACKSTEP) {
+            p->actionPhase = BATTLE_ACTION_PHASE_NONE;
         }
     }
-    if (p->actionPhase == 0 && p->state != 4) {
+    if (p->actionPhase == BATTLE_ACTION_PHASE_NONE && p->state != BATTLE_ACTOR_STATE_KNOCKBACK) {
         switch (BattleDequeueMessage(p)) {
-        case 1:
+        case BATTLE_MESSAGE_ATTACK_TRIANGLE:
             if (p->actionWaitTimer == 0) {
                 pAction = BattleActorSelectActionEntry(p, 1);
                 goto actionEntry;
             }
             break;
-        case 2:
+        case BATTLE_MESSAGE_ATTACK_CIRCLE:
             if (p->actionWaitTimer == 0) {
                 pAction = BattleActorSelectActionEntry(p, 0);
                 goto actionEntry;
             }
             break;
         actionEntry:
-            if (!(p->state & 2)) {
+            if (!(p->state & BATTLE_ACTOR_STATE_AIRBORNE)) {
                 if (pAction->modelOffset != 0) {
-                    p->modelIndex = pAction->modelOffset + 0x12;
+                    p->modelIndex = pAction->modelOffset + BATTLE_PART_INDEX_ACTION_BASE;
                     p->prevPartIndex = BATTLE_PART_INDEX_NONE;
                     ((ActorFlagBits*)&p->flags)->modelChange = 1;
                     if (pAction->lunge != 0) {
                         lunge = 1;
                     }
                     ((ActorFlagBits*)&p->flags)->actionStarted = 1;
-                    p->actionPhase = 2;
+                    p->actionPhase = BATTLE_ACTION_PHASE_ACTION;
                     p->pActionEntry = pAction;
                     p->gaugePercent = p->pActionRow->actionPercents[p->actionIndex - 1] * p->pActionRow->scale / BATTLE_PERCENT_SCALE;
                 } else {
@@ -2176,88 +2196,88 @@ void BattleUpdateActorState(BattlingActor* p) {
                 }
             }
             break;
-        case 0:
+        case BATTLE_MESSAGE_NONE:
             BattleResetMessageQueue(p);
             break;
-        case 3:
+        case BATTLE_MESSAGE_SHOT:
             if (p->actionWaitTimer == 0 && p->pActionRow->percent != 0 && p->typeId != 0x29) {
-                if (p->state & 2) {
-                    p->modelIndex = 4;
+                if (p->state & BATTLE_ACTOR_STATE_AIRBORNE) {
+                    p->modelIndex = BATTLE_PART_INDEX_SHOT_AIRBORNE;
                     p->prevPartIndex = BATTLE_PART_INDEX_NONE;
                     ((ActorFlagBits*)&p->flags)->modelChange = 1;
                 } else {
-                    p->modelIndex = 3;
+                    p->modelIndex = BATTLE_PART_INDEX_SHOT;
                     p->prevPartIndex = BATTLE_PART_INDEX_NONE;
                     ((ActorFlagBits*)&p->flags)->modelChange = 1;
                 }
                 lunge = 1;
-                p->actionPhase = 2;
+                p->actionPhase = BATTLE_ACTION_PHASE_ACTION;
                 ((ActorFlagBits*)&p->flags)->actionStarted = 1;
             }
             break;
-        case 4:
+        case BATTLE_MESSAGE_JUMP:
             if (p->knockbackTimer != 0) {
                 return;
             }
-            if (!(p->state & 2)) {
+            if (!(p->state & BATTLE_ACTOR_STATE_AIRBORNE)) {
                 BattleEffectAddSlotFromVector(&p->edgeMidPos, 9);
                 p->vy -= 0x8C;
-                p->state |= 2;
-                BattleActorStopSound(p, 0xA);
-                BattlePlayActorSoundPair(p, 0xA, &p->edgeMidPos, 2);
+                p->state |= BATTLE_ACTOR_STATE_AIRBORNE;
+                BattleActorStopSound(p, BATTLE_ACTOR_SOUND_JUMP);
+                BattlePlayActorSoundPair(p, BATTLE_ACTOR_SOUND_JUMP, &p->edgeMidPos, 2);
             }
             break;
-        case 5:
-            p->modelIndex = 0xF;
+        case BATTLE_MESSAGE_BACKSTEP:
+            p->modelIndex = BATTLE_PART_INDEX_BACKSTEP;
             p->prevPartIndex = BATTLE_PART_INDEX_NONE;
             ((ActorFlagBits*)&p->flags)->modelChange = 1;
-            BattlePlayActorSoundPair(p, 0xE, &p->position, 2);
+            BattlePlayActorSoundPair(p, BATTLE_ACTOR_SOUND_BACKSTEP, &p->position, 2);
             p->actionPhaseTimer = 6;
-            p->actionPhase = 4;
+            p->actionPhase = BATTLE_ACTION_PHASE_BACKSTEP;
             break;
         }
     }
     p->animSpeedBonus = 0;
     ((ActorFlagBits*)&p->flags)->guarding = 0;
     switch (p->state) {
-    case 0:
+    case BATTLE_ACTOR_STATE_STILL:
         p->targetAngle = 0;
         switch (p->actionPhase) {
-        case 0:
+        case BATTLE_ACTION_PHASE_NONE:
             if (((ActorFlagBits*)&p->flags)->guardInput) {
-                p->modelIndex = 0x11;
+                p->modelIndex = BATTLE_PART_INDEX_GUARD;
                 if (((ActorFlagBits*)&p->flags)->guardFrames == 2) {
                     ((ActorFlagBits*)&p->flags)->guarding = 1;
                 } else {
                     ((ActorFlagBits*)&p->flags)->guardFrames++;
                 }
             } else {
-                p->modelIndex = 0;
+                p->modelIndex = BATTLE_PART_INDEX_STAND;
             }
             break;
-        case 2:
+        case BATTLE_ACTION_PHASE_ACTION:
             if (lunge != 0) {
                 p->steerSpeed += 0x40;
             }
             break;
-        case 4:
+        case BATTLE_ACTION_PHASE_BACKSTEP:
             BattleActorStartVertexEffects(p);
             break;
         }
         p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);
         break;
-    case 1:
+    case BATTLE_ACTOR_STATE_MOVING:
         p->animSpeedBonus = p->distance * p->speedScale / 4096;
         switch (p->actionPhase) {
-        case 0:
-            p->modelIndex = 1;
+        case BATTLE_ACTION_PHASE_NONE:
+            p->modelIndex = BATTLE_PART_INDEX_MOVE;
             break;
-        case 2:
+        case BATTLE_ACTION_PHASE_ACTION:
             if (lunge != 0) {
                 p->steerSpeed += 0x40;
             }
             break;
-        case 4:
+        case BATTLE_ACTION_PHASE_BACKSTEP:
             BattleActorStartVertexEffects(p);
             break;
         }
@@ -2266,52 +2286,52 @@ void BattleUpdateActorState(BattlingActor* p) {
             ((ActorFlagBits*)&p->flags)->dashing = 0;
         }
         break;
-    case 2:
+    case BATTLE_ACTOR_STATE_AIRBORNE:
         p->distance = 0;
         p->steerSpeed = 0;
         p->targetAngle = 0;
-        if (p->actionPhase == 0) {
-            p->modelIndex = 2;
+        if (p->actionPhase == BATTLE_ACTION_PHASE_NONE) {
+            p->modelIndex = BATTLE_PART_INDEX_AIRBORNE;
         }
         break;
-    case 3:
-        if (p->actionPhase == 0) {
-            p->modelIndex = 2;
+    case BATTLE_ACTOR_STATE_MOVING | BATTLE_ACTOR_STATE_AIRBORNE:
+        if (p->actionPhase == BATTLE_ACTION_PHASE_NONE) {
+            p->modelIndex = BATTLE_PART_INDEX_AIRBORNE;
         }
         break;
-    case 4:
+    case BATTLE_ACTOR_STATE_KNOCKBACK:
         p->distance = 0;
         break;
     }
     p->stepDistance = p->distance * p->stepScale * p->speedScale >> 16;
-    if (!(p->flags & 0x8000)) {
-        p->stateFlags &= ~0x40;
+    if (!(p->flags & BATTLE_ACTOR_FLAG_DASHING)) {
+        p->stateFlags &= ~BATTLE_ACTOR_STATE_DASH_EXHAUSTED;
     }
-    if (p->flags & 0x8000) {
-        if (p->actionPhase == 0 && !(p->stateFlags & 0x40) && p->stepDistance >= 0x31 && (u32)(p->state - 2) >= 2) {
-            if (BattleAccumulateGaugePoints(p, 0x20, 2) != 0) {
+    if (p->flags & BATTLE_ACTOR_FLAG_DASHING) {
+        if (p->actionPhase == BATTLE_ACTION_PHASE_NONE && !(p->stateFlags & BATTLE_ACTOR_STATE_DASH_EXHAUSTED) && p->stepDistance >= 0x31 && (u32)(p->state - 2) >= 2) {
+            if (BattleAccumulateGaugePoints(p, 0x20, BATTLE_GAUGE_SPEND_DASH) != 0) {
                 p->stepDistance *= 2;
                 p->animSpeedBonus *= 2;
             } else {
                 ((ActorFlagBits*)&p->flags)->dashing = 0;
-                p->stateFlags |= 0x40;
+                p->stateFlags |= BATTLE_ACTOR_STATE_DASH_EXHAUSTED;
             }
             if (g_BattleCameraLerpFrames >= 2) {
                 g_BattleCameraLerpFrames = 1;
             }
         }
     }
-    if (p->state == 0 || (p->stateFlags & 0x40)) {
+    if (p->state == BATTLE_ACTOR_STATE_STILL || (p->stateFlags & BATTLE_ACTOR_STATE_DASH_EXHAUSTED)) {
         ((ActorFlagBits*)&p->flags)->dashing = 0;
     }
 }
 
 void BattleActorApplyCenterPosition(BattlingActor* p) {
     p->position = p->edgeMidPos;
-    p->modelIndex = 0;
-    p->state = 0;
-    p->actionPhase = 0;
-    p->flags |= 0x2000000;
+    p->modelIndex = BATTLE_PART_INDEX_STAND;
+    p->state = BATTLE_ACTOR_STATE_STILL;
+    p->actionPhase = BATTLE_ACTION_PHASE_NONE;
+    p->flags |= BATTLE_ACTOR_FLAG_SNAP_NEXT_ANIM;
 }
 
 /* 89.19%: every call, both lerp limiter paths, the actionPhase==4 reset, the 0x40000
@@ -2345,10 +2365,10 @@ void BattleActorUpdateVelocity(BattlingActor* p) {
     p->prevEdgeMidPos = p->edgeMidPos;
     speed = p->stepDistance;
     facingTarget = g_BattleFacingAngle;
-    if (p->flags & 0x8000000) {
+    if (p->flags & BATTLE_ACTOR_FLAG_PLAYER2) {
         facingTarget += BATTLE_ANGLE_HALF_TURN;
     }
-    if (p->state == 0) {
+    if (p->state == BATTLE_ACTOR_STATE_STILL) {
         if (p->angleOffset != 0) {
             p->facingAngle = facingTarget;
         } else {
@@ -2357,7 +2377,7 @@ void BattleActorUpdateVelocity(BattlingActor* p) {
         if (g_BattleCameraLerpFrames >= 5) {
             g_BattleCameraLerpFrames = 4;
         }
-    } else if (p->state == 1) {
+    } else if (p->state == BATTLE_ACTOR_STATE_MOVING) {
         if (g_BattleActorDistance2D >= 0x101) {
             if (p->angleOffset != 0) {
                 p->facingAngle = facingTarget;
@@ -2369,7 +2389,7 @@ void BattleActorUpdateVelocity(BattlingActor* p) {
             g_BattleCameraLerpFrames = 2;
         }
     }
-    if (p->actionPhase == 4) {
+    if (p->actionPhase == BATTLE_ACTION_PHASE_BACKSTEP) {
         speed = -(p->actionPhaseTimer * 0x50) / 3;
         p->angle = facingTarget;
         p->facingAngle = facingTarget;
@@ -2382,20 +2402,20 @@ void BattleActorUpdateVelocity(BattlingActor* p) {
     } else {
         p->angle = p->facingAngle + p->angleOffset;
     }
-    if (p->actionPhase == 2) {
-        if ((p->flags & 1) || (p->state & 2)) {
+    if (p->actionPhase == BATTLE_ACTION_PHASE_ACTION) {
+        if ((p->flags & 1) || (p->state & BATTLE_ACTOR_STATE_AIRBORNE)) {
             p->actionAngle = facingTarget;
         }
         p->angle = p->actionAngle;
-        p->flags = (p->flags | 0x100) & 0xFFF7FFFF;
+        p->flags = (p->flags | BATTLE_ACTOR_FLAG_MOVE_LOCKED) & 0xFFF7FFFF;
     } else {
-        p->flags &= ~0x100;
+        p->flags &= ~BATTLE_ACTOR_FLAG_MOVE_LOCKED;
     }
     if (p->flags & BATTLE_ACTOR_FLAG_GROUNDED) {
         p->vx = -(rcos(p->facingAngle + p->angleOffset) * speed) >> 12;
         p->vz = -(rsin(p->facingAngle + p->angleOffset) * speed) >> 12;
     } else {
-        p->flags &= 0xFFF7FFFF;
+        p->flags &= ~BATTLE_ACTOR_FLAG_SPAWNING_VERTEX_EFFECTS;
     }
     p->vy += 0xA;
     if (p->steerSpeed != 0 && p->position.vy == p->floorY) {
@@ -2437,7 +2457,7 @@ void BattleActorUpdateVelocity(BattlingActor* p) {
         pushRetention = 0;
         break;
     }
-    if (p->state == 4) {
+    if (p->state == BATTLE_ACTOR_STATE_KNOCKBACK) {
         pushRetention = 0xFF;
     }
     if (p->flags & BATTLE_ACTOR_FLAG_GROUNDED) {
@@ -2605,12 +2625,12 @@ void BattleActorUpdateGroundMovement(BattlingActor* p) {
     p->flags &= ~BATTLE_ACTOR_FLAG_GROUNDED;
     if (p->floorY < p->position.vy + p->vy) {
         p->flags |= BATTLE_ACTOR_FLAG_GROUNDED;
-        if (p->state == 4) {
-            if (!(p->stateFlags & 0x10)) {
-                BattlePlayActorSoundPair(p, 0xD, &p->position, 2);
+        if (p->state == BATTLE_ACTOR_STATE_KNOCKBACK) {
+            if (!(p->stateFlags & BATTLE_ACTOR_STATE_KNOCKBACK_LANDED)) {
+                BattlePlayActorSoundPair(p, BATTLE_ACTOR_SOUND_LAND, &p->position, 2);
                 BattleUpdateControllerActuator(p, 6);
             }
-            p->stateFlags |= 0x10;
+            p->stateFlags |= BATTLE_ACTOR_STATE_KNOCKBACK_LANDED;
             if (p->vy >= BATTLE_ACTOR_BOUNCE_VY_MIN) {
                 p->vy = -p->vy / 3;
             } else {
@@ -2680,14 +2700,14 @@ void BattleActorResetForRound(BattlingActor* p) {
     p->inputRampStep = 0x10;
     p->inputDecayStep = 0x10;
     p->unkA8 = 0x60;
-    p->gaugeValue = 0x12C;
-    p->prevGaugeValue = 0x12C;
-    p->gaugeMax = 0x12C;
+    p->gaugeValue = BATTLE_GAUGE_VALUE_MAX;
+    p->prevGaugeValue = BATTLE_GAUGE_VALUE_MAX;
+    p->gaugeMax = BATTLE_GAUGE_VALUE_MAX;
     p->breakThresholdOffset = 0x480;
     p->flashTimer = 0xF0;
     p->angle = 0;
-    p->state = 0;
-    p->actionPhase = 0;
+    p->state = BATTLE_ACTOR_STATE_STILL;
+    p->actionPhase = BATTLE_ACTION_PHASE_NONE;
     p->gaugePoints = 0;
     p->gaugeLevel = 0;
     p->soundTimer = 0;
@@ -2699,24 +2719,24 @@ void BattleActorResetForRound(BattlingActor* p) {
     p->knockbackReentryTimer = 0;
     p->hitReactionTimer = 0;
     p->knockbackTimer = 0;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < BATTLE_EFFECT_SLOT_COUNT; i++) {
         p->effectSlots[i].active = 0;
         p->effectSlots[i].life = 0;
     }
-    for (i = 0xF; i >= 0; i--) {
-        p->slots[i].slotFlags.byte.state = 0;
+    for (i = BATTLE_HIT_SLOT_COUNT - 1; i >= 0; i--) {
+        p->slots[i].slotFlags.byte.state = BATTLE_HIT_SLOT_FREE;
     }
     p->unkF4 = 1;
     BattleResetMessageQueue(p);
-    p->prevPartIndex = 0xFF;
+    p->prevPartIndex = BATTLE_PART_INDEX_NONE;
     ((ActorFlagBits*)&p->flags)->modelChange = 0;
     ((ActorFlagBits*)&p->flags)->snapNextAnim = 1;
     ((ActorFlagBits*)&p->flags)->spinDir = 1;
-    p->modelIndex = 0;
+    p->modelIndex = BATTLE_PART_INDEX_STAND;
     p->actionPhaseTimer = 0;
     p->facingOffset = p->sideBaseAngle + 0x800;
-    ((ActorStateBits*)&p->stateFlags)->prevMode = 0;
-    ((ActorStateBits*)&p->stateFlags)->mode = 0;
+    ((ActorStateBits*)&p->stateFlags)->prevMode = BATTLE_ACTOR_MODE_STILL;
+    ((ActorStateBits*)&p->stateFlags)->mode = BATTLE_ACTOR_MODE_STILL;
     ((ActorFlagBits*)&p->flags)->knockedOut = 0;
     p->stepScale = pScript->stepScale;
     speedScale = pScript->speedScale;
@@ -2755,7 +2775,7 @@ void BattleActorUpdateVertexPositionsAndEffects(BattlingActor* p) {
     p->edgeMidPos.vy = (points[0][1] + points[1][1]) / 2;
     p->edgeMidPos.vz = (points[0][2] + points[1][2]) / 2;
 
-    if ((p->flags & 0x80000) && (p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) != 0x20000000 && !(p->typeFlags & 1)) {
+    if ((p->flags & BATTLE_ACTOR_FLAG_SPAWNING_VERTEX_EFFECTS) && (p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) != 0x20000000 && !(p->typeFlags & 1)) {
         BattleEffectAddSlotFromVector(points[0], 9);
         BattleEffectAddSlotFromVector(points[1], 9);
     }
@@ -2792,44 +2812,44 @@ void BattleActorUpdateVertexPositionsAndEffects(BattlingActor* p) {
     p->midPosition.vz = (p->edgeMidPos.vz + p->baseVertexPos.vz) / 2;
     p->midPosition.vy = (p->edgeMidPos.vy + p->baseVertexPos.vy) / 2;
 
-    if ((p->flags & 0x8000) && p->actionPhase == 0 && (p->state & 1)) {
+    if ((p->flags & BATTLE_ACTOR_FLAG_DASHING) && p->actionPhase == BATTLE_ACTION_PHASE_NONE && (p->state & BATTLE_ACTOR_STATE_MOVING)) {
         BattleEffectSetColor(&p->effectColor);
         side = BATTLE_ACTOR_SIDE(p);
         BattleEffectAddBeamSlot(side, &p->baseVertexPos, &p->edgeMidPos, side);
-        if (!(p->flags & 0x10000)) {
-            BattleActorStopSound(p, 8);
-            BattlePlayActorSoundPair(p, 8, &p->edgeMidPos, 2);
+        if (!(p->flags & BATTLE_ACTOR_FLAG_PREV_DASHING)) {
+            BattleActorStopSound(p, BATTLE_ACTOR_SOUND_DASH_START);
+            BattlePlayActorSoundPair(p, BATTLE_ACTOR_SOUND_DASH_START, &p->edgeMidPos, 2);
         }
     }
 
-    if (p->actionPhase != 4) {
-        if (p->state != 1) {
-            ((ActorStateBits*)&p->stateFlags)->mode = 0;
+    if (p->actionPhase != BATTLE_ACTION_PHASE_BACKSTEP) {
+        if (p->state != BATTLE_ACTOR_STATE_MOVING) {
+            ((ActorStateBits*)&p->stateFlags)->mode = BATTLE_ACTOR_MODE_STILL;
         } else {
-            ((ActorStateBits*)&p->stateFlags)->mode = 1;
-            if (p->flags & 0x8000) {
-                ((ActorStateBits*)&p->stateFlags)->mode = 2;
+            ((ActorStateBits*)&p->stateFlags)->mode = BATTLE_ACTOR_MODE_MOVE;
+            if (p->flags & BATTLE_ACTOR_FLAG_DASHING) {
+                ((ActorStateBits*)&p->stateFlags)->mode = BATTLE_ACTOR_MODE_DASH;
             }
         }
-        if (p->actionPhase == 2) {
-            ((ActorStateBits*)&p->stateFlags)->mode = 3;
+        if (p->actionPhase == BATTLE_ACTION_PHASE_ACTION) {
+            ((ActorStateBits*)&p->stateFlags)->mode = BATTLE_ACTOR_MODE_ACTION;
         }
     }
 
     if (((ActorStateBits*)&p->stateFlags)->mode != ((ActorStateBits*)&p->stateFlags)->prevMode) {
         switch (((ActorStateBits*)&p->stateFlags)->mode) {
-        case 0:
-        case 3:
-            BattleActorStopSound(p, 7);
-            BattleActorStopSound(p, 9);
+        case BATTLE_ACTOR_MODE_STILL:
+        case BATTLE_ACTOR_MODE_ACTION:
+            BattleActorStopSound(p, BATTLE_ACTOR_SOUND_MOVE);
+            BattleActorStopSound(p, BATTLE_ACTOR_SOUND_DASH);
             break;
-        case 1:
-            BattlePlayActorSoundPair(p, 7, &p->position, 2);
-            BattleActorStopSound(p, 9);
+        case BATTLE_ACTOR_MODE_MOVE:
+            BattlePlayActorSoundPair(p, BATTLE_ACTOR_SOUND_MOVE, &p->position, 2);
+            BattleActorStopSound(p, BATTLE_ACTOR_SOUND_DASH);
             break;
-        case 2:
-            BattlePlayActorSoundPair(p, 9, &p->edgeMidPos, 2);
-            BattleActorStopSound(p, 7);
+        case BATTLE_ACTOR_MODE_DASH:
+            BattlePlayActorSoundPair(p, BATTLE_ACTOR_SOUND_DASH, &p->edgeMidPos, 2);
+            BattleActorStopSound(p, BATTLE_ACTOR_SOUND_MOVE);
             break;
         }
     }
@@ -2928,7 +2948,7 @@ void BattleInitOptionDefaults(void) {
     g_BattleMotionSpeedScale = 0x100;
     g_BattleOptionBytes.player2ComControlled = 0;
     g_BattleOptionBytes.frameRateLevel = 0;
-    g_BattleOptionBytes.aiBehaviorLevel = 0;
+    g_BattleOptionBytes.aiBehaviorLevel = BATTLE_AI_BEHAVIOR_BYSTANDER;
     g_BattleOptionBytes.motionSpeedScale = 0x100;
 }
 
@@ -2970,7 +2990,7 @@ char BattleResetForNextRound(void) {
     BattleResetEvent();
     g_BattleInputEnabled = 0;
     D_800928F0 = 0;
-    g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].mode = 0;
+    g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].mode = BATTLE_PART_MODE_ONCE;
     g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].next = 0;
     g_BattleFrameSkipCountdown = 0;
     g_BattleRoundNumber++;
@@ -3047,7 +3067,7 @@ void BattleUpdateFight(BattlingActor* p1, BattlingActor* p2) {
                     (ControllerGetType(1) == 0 && g_BattleMode == BATTLE_MODE_VS_PLAYER)) {
                     if ((g_C1ButtonStateNewlyPressed & CTRL_BTN_START) || ControllerGetType(0) == 0) {
                         g_BattleTextPadIndex = 0;
-                    } else if (p2->flags & 0x40) {
+                    } else if (p2->flags & BATTLE_ACTOR_FLAG_COM) {
                         // Leaves the pad index alone and skips the facing update below.
                         goto skipFacing;
                     } else {
@@ -3238,12 +3258,12 @@ void BattleActorSetVictoryAnim(BattlingActor* p) {
         p->animSpeed = 0x10;
         p->animSpeedBonus = 0;
         p->modelIndex = BATTLE_PART_INDEX_VICTORY;
-        p->flags |= 0x400;
+        p->flags |= BATTLE_ACTOR_FLAG_RELEASE_ANIM;
     } else {
         p->animSpeed = 0x10;
         p->animSpeedBonus = 0;
-        p->modelIndex = 0;
-        p->flags |= 0x400;
+        p->modelIndex = BATTLE_PART_INDEX_STAND;
+        p->flags |= BATTLE_ACTOR_FLAG_RELEASE_ANIM;
     }
 }
 
@@ -3251,8 +3271,8 @@ void BattleActorSetDefeatAnim(BattlingActor* p) {
     g_BattleMotionSpeedScale = 0x100;
     p->animSpeed = 0x10;
     p->animSpeedBonus = 0;
-    p->modelIndex = 9;
-    p->flags |= 0x2000400;
+    p->modelIndex = BATTLE_PART_INDEX_LYING;
+    p->flags |= BATTLE_ACTOR_FLAG_SNAP_NEXT_ANIM | BATTLE_ACTOR_FLAG_RELEASE_ANIM;
 }
 
 // Loads the script's camera offsets and puts the camera at a random angle round the actor.
@@ -3288,10 +3308,10 @@ void BattleResetResultScene(void) {
     BattleInitSoundSlots();
     pWinnerScript = (g_BattleResultSide != 0) ? g_BattleActor0.pScript : g_BattleActor1.pScript;
     if (pWinnerScript->flags != 0) {
-        g_BattlePartModeTable[BATTLE_PART_INDEX_VICTORY].mode = 1;
+        g_BattlePartModeTable[BATTLE_PART_INDEX_VICTORY].mode = BATTLE_PART_MODE_LOOP;
         variantValue = BATTLE_PART_INDEX_VICTORY;
     } else {
-        g_BattlePartModeTable[BATTLE_PART_INDEX_VICTORY].mode = 2;
+        g_BattlePartModeTable[BATTLE_PART_INDEX_VICTORY].mode = BATTLE_PART_MODE_HOLD;
         variantValue = -1;
     }
     g_BattlePartModeTable[BATTLE_PART_INDEX_VICTORY].next = variantValue;
@@ -3389,8 +3409,8 @@ void BattleUpdateResultScreen(BattlingActor* p1, BattlingActor* p2) {
     if (g_BattleTransitionCountdown == BATTLE_TRANSITION_PASS_START) {
         BattleResetResultScene();
     }
-    p1->flags &= ~0x40;
-    p2->flags &= ~0x40;
+    p1->flags &= ~BATTLE_ACTOR_FLAG_COM;
+    p2->flags &= ~BATTLE_ACTOR_FLAG_COM;
     BattleActorBeginFrame(p1);
     BattleActorBeginFrame(p2);
     g_BattleEffectEntryCount = 0;
@@ -3409,9 +3429,9 @@ void BattleUpdateResultScreen(BattlingActor* p1, BattlingActor* p2) {
         if (g_BattleCameraDebugEnabled == 0 || g_BattleMode == BATTLE_MODE_COM_VS_COM) {
             BattleSetScreenMode(BATTLE_SCREEN_MODE_ROUND_END);
         } else {
-            p1->flags |= 0x2000000;
+            p1->flags |= BATTLE_ACTOR_FLAG_SNAP_NEXT_ANIM;
             g_BattleTransitionCountdown = BATTLE_TRANSITION_PASS_START;
-            p2->flags |= 0x2000000;
+            p2->flags |= BATTLE_ACTOR_FLAG_SNAP_NEXT_ANIM;
         }
     }
     BattleSetTextCursor(0xA0, 0xA0);
@@ -3471,7 +3491,7 @@ void BattleUpdateResultScreen(BattlingActor* p1, BattlingActor* p2) {
     BattlePushActorsApart(p1, p2);
     BattleActorSetPartTransform(p2);
     BattleActorSetPartTransform(p1);
-    if (p1->flags & 0x800000) {
+    if (p1->flags & BATTLE_ACTOR_FLAG_KNOCKED_OUT) {
         BattleActorSetVictoryAnim(p2);
         BattleActorSetDefeatAnim(p1);
     } else {

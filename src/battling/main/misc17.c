@@ -8,6 +8,7 @@
 #include "system/sound.h"
 #include "battling/effect.h"
 #include "psyq/libspu_regs.h"
+#include "battling/work.h"
 
 #define BATTLE_SPU_ADDR_BASE 0x60000
 #define BATTLE_SOUND_ID_NONE 0xFF
@@ -463,7 +464,7 @@ void BattleUpdateActorApproach(BattlingActor* pActor, s16 targetAngle, s16 maxDi
 
     step = pActor->inputRampStep;
     backStep = pActor->inputDecayStep;
-    if (pActor->flags & 0x100) {
+    if (pActor->flags & BATTLE_ACTOR_FLAG_MOVE_LOCKED) {
         backStep = backStep * 2 / 3;
         canAdvance = 0;
     } else {
@@ -494,30 +495,30 @@ void BattleQueueRandomMessagesAndDelay(BattlingActor* pActor, BattleWork* pWork,
     pWork->delay = longDelay ? BATTLE_ACTION_DELAY_SHORT : BATTLE_ACTION_DELAY_MIN;
 }
 void BattleQueueMessage3AndDelay60(BattlingActor* pActor, BattleWork* pWork) {
-    BattleQueueMessage(pActor, 3);
+    BattleQueueMessage(pActor, BATTLE_MESSAGE_SHOT);
     pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
 void BattleToggleActionFlag2000(BattlingActor* pActor, BattleWork* pWork) {
     u32 flags;
 
     flags = pWork->flags.flags;
-    pWork->flags.flags = (flags & ~0x2000) | ((((flags >> 13) & 1) ^ 1) << 13);
-    if (pWork->flags.flags & 0x2000) {
-        pActor->flags |= 2;
+    pWork->flags.flags = (flags & ~BATTLE_WORK_FLAG_GUARD) | ((((flags >> 13) & 1) ^ 1) << 13);
+    if (pWork->flags.flags & BATTLE_WORK_FLAG_GUARD) {
+        pActor->flags |= BATTLE_ACTOR_FLAG_GUARD_INPUT;
         pWork->delay = BATTLE_ACTION_DELAY_LONG;
     } else {
-        pActor->flags &= ~2;
-        pActor->flags &= ~0x38;
+        pActor->flags &= ~BATTLE_ACTOR_FLAG_GUARD_INPUT;
+        pActor->flags &= ~BATTLE_ACTOR_FLAG_GUARD_FRAMES_MASK;
         pWork->delay = BATTLE_ACTION_DELAY_SHORT;
     }
 }
 void BattleQueueMessages4Then3Delay60(BattlingActor* pActor, BattleWork* pWork) {
-    BattleQueueMessage(pActor, 4);
-    BattleQueueMessage(pActor, 3);
+    BattleQueueMessage(pActor, BATTLE_MESSAGE_JUMP);
+    BattleQueueMessage(pActor, BATTLE_MESSAGE_SHOT);
     pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
 void BattleQueueMessage4AndDelay60(BattlingActor* pActor, BattleWork* pWork) {
-    BattleQueueMessage(pActor, 4);
+    BattleQueueMessage(pActor, BATTLE_MESSAGE_JUMP);
     pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
 void BattleSetRandomFacingAround800(BattlingActor* pActor, BattleWork* pWork) {
@@ -567,23 +568,23 @@ void BattleRunActorStateHandler(BattlingActor* pActor) {
     if (g_BattleAiAppliedBehaviorLevel != level) {
         pWork->delay = 0;
         pWork->maxDistance = 0;
-        pActor->flags &= ~2;
+        pActor->flags &= ~BATTLE_ACTOR_FLAG_GUARD_INPUT;
         pActor->distance = 0;
-        pActor->flags &= ~0x38;
-        pWork->flags.flags &= ~0x2000;
+        pActor->flags &= ~BATTLE_ACTOR_FLAG_GUARD_FRAMES_MASK;
+        pWork->flags.flags &= ~BATTLE_WORK_FLAG_GUARD;
         g_BattleAiAppliedBehaviorLevel = level;
         pActor->facingOffset = pActor->sideBaseAngle + BATTLE_ANGLE_HALF_TURN;
     }
-    if (pWork->flags.flags & 0x2000) {
-        pActor->flags |= 2;
+    if (pWork->flags.flags & BATTLE_WORK_FLAG_GUARD) {
+        pActor->flags |= BATTLE_ACTOR_FLAG_GUARD_INPUT;
     }
     switch (g_BattleOptionBytes.aiBehaviorLevel) {
-    case 2:
-    case 8:
-    case 9:
-    case 11:
-    case 12:
-    case 13:
+    case BATTLE_AI_BEHAVIOR_CONTROLLER2:
+    case BATTLE_AI_BEHAVIOR_GIVE_CHASE:
+    case BATTLE_AI_BEHAVIOR_RUN_AWAY:
+    case BATTLE_AI_BEHAVIOR_EASY_BATTLE:
+    case BATTLE_AI_BEHAVIOR_NORMAL_BATTLE:
+    case BATTLE_AI_BEHAVIOR_HARD_BATTLE:
         break;
     default:
         pWork->delay -= 1;
@@ -593,46 +594,46 @@ void BattleRunActorStateHandler(BattlingActor* pActor) {
         break;
     }
     switch (g_BattleOptionBytes.aiBehaviorLevel) {
-    case 3:
+    case BATTLE_AI_BEHAVIOR_UP_AND_AT_EM:
         BattleQueueRandomMessagesAndDelay(pActor, pWork, 0);
         break;
-    case 4:
+    case BATTLE_AI_BEHAVIOR_SLOWPOKE:
         BattleQueueRandomMessagesAndDelay(pActor, pWork, 1);
         break;
-    case 5:
+    case BATTLE_AI_BEHAVIOR_MAGIC_FIRER:
         BattleQueueMessage3AndDelay60(pActor, pWork);
         break;
-    case 6:
+    case BATTLE_AI_BEHAVIOR_MAGIC_JUMPER:
         BattleQueueMessages4Then3Delay60(pActor, pWork);
         break;
-    case 7:
+    case BATTLE_AI_BEHAVIOR_KANGAROO:
         BattleQueueMessage4AndDelay60(pActor, pWork);
         break;
-    case 9:
+    case BATTLE_AI_BEHAVIOR_RUN_AWAY:
         BattleSetRandomFacingAround800(pActor, pWork);
         break;
-    case 8:
+    case BATTLE_AI_BEHAVIOR_GIVE_CHASE:
         BattleSetRandomFacingAround0(pActor, pWork);
         break;
-    case 10:
+    case BATTLE_AI_BEHAVIOR_BACK_DASH:
         BattleCheckStateAndSetDelay60(pActor, pWork);
         break;
-    case 11:
-        BattleDispatchWorkStateAtDifficulty(pActor, pWork, 0);
+    case BATTLE_AI_BEHAVIOR_EASY_BATTLE:
+        BattleDispatchWorkStateAtDifficulty(pActor, pWork, BATTLE_DIFFICULTY_EASY);
         return;
-    case 12:
-        BattleDispatchWorkStateAtDifficulty(pActor, pWork, 1);
+    case BATTLE_AI_BEHAVIOR_NORMAL_BATTLE:
+        BattleDispatchWorkStateAtDifficulty(pActor, pWork, BATTLE_DIFFICULTY_NORMAL);
         return;
-    case 13:
-        BattleDispatchWorkStateAtDifficulty(pActor, pWork, 2);
+    case BATTLE_AI_BEHAVIOR_HARD_BATTLE:
+        BattleDispatchWorkStateAtDifficulty(pActor, pWork, BATTLE_DIFFICULTY_HARD);
         return;
-    case 2:
+    case BATTLE_AI_BEHAVIOR_CONTROLLER2:
         g_BattleOptionBytes.player2ComControlled = 0;
         return;
-    case 1:
+    case BATTLE_AI_BEHAVIOR_ON_GUARD:
         BattleToggleActionFlag2000(pActor, pWork);
         break;
-    case 0:
+    case BATTLE_AI_BEHAVIOR_BYSTANDER:
     default:
         pWork->delay = 1;
         break;

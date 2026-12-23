@@ -25,6 +25,7 @@ typedef struct {
 } BattleAction; // Size: 0x14
 
 // An effect slot. The type says which of the three states below it keeps.
+#define BATTLE_EFFECT_POOL_SIZE 60    // the slots of g_BattleEffectSlots
 #define BATTLE_EFFECT_SLOT_SPRITE 0 // an animated sprite at one point
 #define BATTLE_EFFECT_SLOT_LINE 1   // a point of a trail, joined to the previous tick's point
 #define BATTLE_EFFECT_SLOT_BEAM 2   // an edge of a trail, joined to the previous tick's edge
@@ -278,7 +279,7 @@ void BattleEffectInitTextures(BattleTextureArchive *pArchive) {
     pAction->sizeIndex = 2;
 
     pSlot = g_BattleEffectSlots;
-    for (i = 0; i < 0x3C; i++, pSlot++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pSlot++) {
         pPacket = &pSlot->packets[0];
         setlen(pPacket, 9);
         *(u32 *)&pPacket->r0 = 0x2C808080;
@@ -331,7 +332,7 @@ void BattleEffectUpdateSlots(void) {
     u32 tick;
     u32 queuedCount;
 
-    for (i = 0; i < 0x3C; i++, pSlot++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pSlot++) {
         if (pSlot->active != 0) {
             if (pSlot->frame == pSlot->frameCount) {
                 pSlot->active = 0;
@@ -355,7 +356,7 @@ void BattleEffectClearSlots(void) {
     BattleSlot *pSlot = g_BattleEffectSlots;
     s32 i;
 
-    for (i = 0; i < 0x3C; i++, pSlot++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pSlot++) {
         pSlot->active = 0;
     }
 }
@@ -413,7 +414,7 @@ void BattleEffectDrawSpriteSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) 
     gte_SetRotTransMatrix_gpr(pMatrix);
 
     pSlot = g_BattleEffectSlots;
-    for (i = 0; i < 0x3C; i++, pSlot++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pSlot++) {
         if (pSlot->active == 0) {
             continue;
         }
@@ -500,12 +501,12 @@ void BattleEffectAddSlot(SVECTOR *pVec, s32 action) {
     POLY_FT4 *pPacket;
     s32 i;
 
-    for (i = 0; i < 0x3C; i++, pSlot++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pSlot++) {
         if (pSlot->active == 0) {
             break;
         }
     }
-    if (i == 0x3C) {
+    if (i == BATTLE_EFFECT_POOL_SIZE) {
         return;
     }
     pSlot->active = 1;
@@ -561,7 +562,7 @@ void BattleEffectDrawLineSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
     gte_SetRotMatrix_gpr(pMatrix);
 
     pSlot = g_BattleEffectSlots;
-    for (i = 0, pV0 = (SVECTOR *)0x1F800010; i < 0x3C; i++, pSlot++) {
+    for (i = 0, pV0 = (SVECTOR *)0x1F800010; i < BATTLE_EFFECT_POOL_SIZE; i++, pSlot++) {
         if (pSlot->active == 0 || pSlot->type != BATTLE_EFFECT_SLOT_LINE) {
             continue;
         }
@@ -684,7 +685,7 @@ void BattleEffectAddLineSlot(s32 side, VECTOR *pVec, u32 key, s32 widthIndex) {
     s32 i;
 
     pEntry = g_BattleEffectSlots;
-    for (i = 0; i < 0x3C; i++, pEntry++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pEntry++) {
         if (pEntry->active != 0) {
             if (pEntry->state.line.key == key) {
                 if (pEntry->state.line.spawnFrame == g_BattleFrameCounter) {
@@ -695,12 +696,12 @@ void BattleEffectAddLineSlot(s32 side, VECTOR *pVec, u32 key, s32 widthIndex) {
     }
 
     pSlot = g_BattleEffectSlots;
-    for (i = 0; i < 0x3C; i++, pSlot++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pSlot++) {
         if (pSlot->active == 0) {
             break;
         }
     }
-    if (i == 0x3C) {
+    if (i == BATTLE_EFFECT_POOL_SIZE) {
         return;
     }
 
@@ -737,7 +738,7 @@ void BattleEffectAddLineSlot(s32 side, VECTOR *pVec, u32 key, s32 widthIndex) {
     pSlot->state.line.halfWidth = g_BattleEffectHalfWidths[widthIndex];
 
     pEntry = g_BattleEffectSlots;
-    for (i = 0; i < 0x3C; i++, pEntry++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pEntry++) {
         if (pEntry->active != 0 && pEntry->state.line.key == key && pEntry != pSlot && pEntry->type == BATTLE_EFFECT_SLOT_LINE && pEntry->state.line.spawnTick == (u16)(g_BattleEffectSpawnTick - 1)) {
             pSlot->state.line.pPartner = pEntry;
         }
@@ -762,7 +763,7 @@ void BattleEffectDrawBeamSlots(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
 
     gte_SetRotMatrix_gpr(pMatrix);
     pSlot = g_BattleEffectSlots;
-    for (i = 0; i < 0x3C; i++, pSlot++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pSlot++) {
         if (pSlot->active == 0 || pSlot->type != BATTLE_EFFECT_SLOT_BEAM || pSlot->state.beam.pPartner == NULL) {
             continue;
         }
@@ -820,7 +821,7 @@ void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key) {
     s32 v;
     s32 i;
 
-    for (i = 0; i < 0x3C; i++, pEntry++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pEntry++) {
         if (pEntry->active != 0) {
             if (pEntry->state.beam.key == key) {
                 if (pEntry->state.beam.spawnFrame == g_BattleFrameCounter) {
@@ -831,12 +832,12 @@ void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key) {
     }
 
     pSlot = g_BattleEffectSlots;
-    for (i = 0; i < 0x3C; i++, pSlot++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pSlot++) {
         if (pSlot->active == 0) {
             break;
         }
     }
-    if (i == 0x3C) {
+    if (i == BATTLE_EFFECT_POOL_SIZE) {
         return;
     }
 
@@ -877,7 +878,7 @@ void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key) {
 
     prevTick = g_BattleEffectSpawnTick - 1;
     pEntry = g_BattleEffectSlots;
-    for (i = 0; i < 0x3C; i++, pEntry++) {
+    for (i = 0; i < BATTLE_EFFECT_POOL_SIZE; i++, pEntry++) {
         if (pEntry->active != 0 && pEntry->state.beam.key == key && pEntry != pSlot && pEntry->type == BATTLE_EFFECT_SLOT_BEAM && pEntry->state.beam.spawnTick == prevTick) {
             pSlot->state.beam.pPartner = pEntry;
         }
@@ -1193,13 +1194,13 @@ void BattleInitSpriteBuffers(void) {
     TILE *pTemplate;
     s32 i;
 
-    g_BattleParticleSlots = HeapAlloc(0x1950, 0);
-    pTemplateBuf = HeapAlloc(0x21C0, 0);
+    g_BattleParticleSlots = HeapAlloc(BATTLE_SPRITE_SLOT_MAX * sizeof(BattleParticle), 0);
+    pTemplateBuf = HeapAlloc(BATTLE_SPRITE_SLOT_MAX * sizeof(TILE), 0);
     g_BattleSpritePrimBuffers[0] = pTemplateBuf;
-    g_BattleSpritePrimBuffers[1] = HeapAlloc(0x21C0, 0);
+    g_BattleSpritePrimBuffers[1] = HeapAlloc(BATTLE_SPRITE_SLOT_MAX * sizeof(TILE), 0);
     pSlot = g_BattleParticleSlots;
     pTemplate = pTemplateBuf;
-    for (i = 0; i < 0x21C; i++, pSlot++, pTemplate++) {
+    for (i = 0; i < BATTLE_SPRITE_SLOT_MAX; i++, pSlot++, pTemplate++) {
         setlen(pTemplate, 3);
         *(u32 *)&pTemplate->r0 = 0x60FFD0A0;
         pTemplate->w = rand() % 3 + 2;
@@ -1212,7 +1213,7 @@ void BattleInitSpriteBuffers(void) {
         pSlot->vy = 0;
         pSlot->vx = 0;
     }
-    BattleCopyWords(g_BattleSpritePrimBuffers[1], g_BattleSpritePrimBuffers[0], 0x21C0);
+    BattleCopyWords(g_BattleSpritePrimBuffers[1], g_BattleSpritePrimBuffers[0], BATTLE_SPRITE_SLOT_MAX * sizeof(TILE));
 }
 
 

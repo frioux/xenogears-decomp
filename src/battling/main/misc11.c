@@ -702,6 +702,9 @@ void BattleClearSlotBit(s32 slot) {
 // Bit of g_GameState.battleOptionFlags that enables the extra entry BattleAppendExtraQueueEntry queues.
 #define BATTLE_OPTION_EXTRA_ENTRY 0x10000
 
+// BattleOptionBits.mode of an option word BattlePackOptionWord has written.
+#define BATTLE_OPTION_WORD_VALID 1
+
 // g_GameState.battleOptionFlags split the way BattleApplyOptionWord decodes it: a 4-bit mode
 // word (which it compares against 1), the two vibration bits, the match count and
 // the difficulty level.
@@ -746,7 +749,7 @@ s32 BattleEnableExtraEntryIfAllSlotBitsSet(void) {
     u32* pFlags;
 
     for (slot = 0; slot < BATTLE_SLOT_BIT_COUNT; slot++) {
-        if (slot != 0x16) {
+        if (slot != BATTLE_EXTRA_FIGHTER) {
             if (BattleTestSlotBit(slot) == 0) {
                 return 0;
             }
@@ -767,7 +770,7 @@ void BattlePackOptionWord(void) {
         return;
     }
     pFlags = (BattleOptionBits*)&g_GameState.battleOptionFlags;
-    pFlags->mode = 1;
+    pFlags->mode = BATTLE_OPTION_WORD_VALID;
     pFlags->player1Vibration = g_BattleOptionBytes.player1Vibration;
     pFlags->player2Vibration = g_BattleOptionBytes.player2Vibration;
     pFlags->matchCount = g_BattleOptionBytes.matchCount;
@@ -786,7 +789,7 @@ void BattleApplyOptionWord(void) {
     pFlags = &g_GameState.battleOptionFlags;
     flags = *pFlags;
     g_BattleExtraEntryQueued = 0;
-    if ((flags & 0xF) == 1) {
+    if ((flags & 0xF) == BATTLE_OPTION_WORD_VALID) {
         g_BattleOptionBytes.player1Vibration = (flags >> 4) & 1;
         g_BattleOptionBytes.player2Vibration = (flags >> 5) & 1;
         g_BattleOptionBytes.matchCount = (flags >> 6) & 0x7F;
@@ -804,7 +807,7 @@ void BattleApplyOptionWord(void) {
         g_BattleOptionBytes.player1Vibration = 0;
         g_BattleOptionBytes.player2Vibration = 0;
         g_BattleOptionBytes.matchCount = 2;
-        g_BattleOptionBytes.difficultyLevel = 0;
+        g_BattleOptionBytes.difficultyLevel = BATTLE_DIFFICULTY_EASY;
         BattlePackOptionWord();
     }
 }

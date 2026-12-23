@@ -15,8 +15,44 @@
 // next part are rewritten at run time: the event fade's and the victory pose.
 #define BATTLE_PART_INDEX_EVENT 10
 #define BATTLE_PART_INDEX_VICTORY 16
+// The other values of modelIndex, by what picks them.
+#define BATTLE_PART_INDEX_STAND 0
+#define BATTLE_PART_INDEX_MOVE 1
+#define BATTLE_PART_INDEX_AIRBORNE 2
+#define BATTLE_PART_INDEX_SHOT 3 // the message 3 action on the ground
+#define BATTLE_PART_INDEX_SHOT_AIRBORNE 4
+#define BATTLE_PART_INDEX_HIT_UP 5 // the hit reaction for BATTLE_ACTOR_HIT_DIR_UP
+#define BATTLE_PART_INDEX_HIT_DOWN 6 // and the one for BATTLE_ACTOR_HIT_DIR_DOWN
+#define BATTLE_PART_INDEX_HIT_REPEAT 7 // the alternate for a second hit in one direction
+#define BATTLE_PART_INDEX_KNOCKBACK 8
+#define BATTLE_PART_INDEX_LYING 9 // follows KNOCKBACK and lasts while knockbackTimer runs
+#define BATTLE_PART_INDEX_LYING_HIT 12 // a hit while LYING
+#define BATTLE_PART_INDEX_KNOCKED_OUT 13
+#define BATTLE_PART_INDEX_BACKSTEP 15
+#define BATTLE_PART_INDEX_GUARD 17
+#define BATTLE_PART_INDEX_ACTION_BASE 18 // plus BattleActionSlot.modelOffset
+// flags bit 0: an action started this frame.
+#define BATTLE_ACTOR_FLAG_ACTION_STARTED 0x1
+// flags bit 1: guard is held (L1).
+#define BATTLE_ACTOR_FLAG_GUARD_INPUT 0x2
+// flags bit 2: the guard is up; hits are weakened.
+#define BATTLE_ACTOR_FLAG_GUARDING 0x4
+// flags bits 3-5: frames the guard has been held, the guardFrames bitfield.
+#define BATTLE_ACTOR_FLAG_GUARD_FRAMES_MASK 0x38
+// flags bit 6: the computer plays this actor.
+#define BATTLE_ACTOR_FLAG_COM 0x40
+// flags bit 8: the directions do not move the actor (guarding or in an action).
+#define BATTLE_ACTOR_FLAG_MOVE_LOCKED 0x100
+// flags bit 10: a held part animation may go on to the next one.
+#define BATTLE_ACTOR_FLAG_RELEASE_ANIM 0x400
+// flags bit 11: the part animation reached its end.
+#define BATTLE_ACTOR_FLAG_ANIM_FINISHED 0x800
 // flags bit 12: a new modelIndex was picked.
 #define BATTLE_ACTOR_FLAG_MODEL_CHANGE 0x1000
+// flags bit 15: the dash button (CROSS) is held.
+#define BATTLE_ACTOR_FLAG_DASHING 0x8000
+// flags bit 16: dashing as of the previous frame.
+#define BATTLE_ACTOR_FLAG_PREV_DASHING 0x10000
 // flags bit 17: the camera spin direction this actor's facing is already turned for,
 // compared with g_BattleCameraSpinDirection and set from it (BattleUpdateActorMoveInput).
 #define BATTLE_ACTOR_FLAG_SPIN_DIR 0x20000
@@ -24,6 +60,8 @@
 // and sets it again when the floor stops the fall; the walk velocity and its push damping
 // only apply while it is set, and message 5 needs both actors on the ground.
 #define BATTLE_ACTOR_FLAG_GROUNDED 0x40000
+// flags bit 19: the actor's swept points spawn effects.
+#define BATTLE_ACTOR_FLAG_SPAWNING_VERTEX_EFFECTS 0x80000
 // flags bits 20-22: the direction of the actor's hit reaction. BattleActorUpdateHitReaction
 // sets DOWN or UP as it picks the reaction model for the height of hitPosition, and clears the
 // field instead when that direction is already set, so repeated hits alternate two models.
@@ -33,21 +71,84 @@
 // Both direction bits at once: what BattleUpdateActorStatus leaves in the field once
 // hitReactionTimer has run out.
 #define BATTLE_ACTOR_HIT_DIR_STOP 0x300000
+// flags bit 23: the actor is out of gauge.
+#define BATTLE_ACTOR_FLAG_KNOCKED_OUT 0x800000
 // flags bit 24: BattleUpdateActorMoveInput keeps it set while the input direction points into
 // the half-turn window behind the actor's facing; BattleActorTryBackstep refuses
 // while it is set.
 #define BATTLE_ACTOR_FLAG_FACING_AWAY 0x1000000
+// flags bit 25: the next part animation starts with a frame limit of 1.
+#define BATTLE_ACTOR_FLAG_SNAP_NEXT_ANIM 0x2000000
+// flags bit 26: the attack script entry running can hit.
+#define BATTLE_ACTOR_FLAG_ATTACK_ACTIVE 0x4000000
 // flags bit 27: the actor is on the second player's side, so it drives gauge record 1,
 // Player 2's vibration flag and the right-hand HUD column.
 #define BATTLE_ACTOR_FLAG_PLAYER2 0x8000000
 // The same bit as an index into the per-side tables.
 #define BATTLE_ACTOR_SIDE(p) (((p)->flags >> 27) & 1)
+// flags bit 28: the part animation restarts, keeping its frame limit.
+#define BATTLE_ACTOR_FLAG_RESTART_ANIM 0x10000000
 // flags bits 29-30: the grid cell type BattleGetGridCellAtPosition reports for the actor's
 // position, shifted in every frame by BattleActorUpdateGroundMovement.
 #define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 
+// BattlingActor.stateFlags, besides the two mode fields.
+#define BATTLE_ACTOR_STATE_KNOCKBACK_LANDED 0x10
+#define BATTLE_ACTOR_STATE_EFFECT_COLOR 0x20 // actor state: its light takes its target's effect colour
+#define BATTLE_ACTOR_STATE_DASH_EXHAUSTED 0x40
+
+// The mode field of stateFlags: what the actor's looping sound and effects follow.
+#define BATTLE_ACTOR_MODE_STILL 0
+#define BATTLE_ACTOR_MODE_MOVE 1
+#define BATTLE_ACTOR_MODE_DASH 2
+#define BATTLE_ACTOR_MODE_ACTION 3
+
+// BattlingActor.state: MOVING and AIRBORNE are bits, the last two are set on their own.
+#define BATTLE_ACTOR_STATE_STILL 0
+#define BATTLE_ACTOR_STATE_MOVING 1
+#define BATTLE_ACTOR_STATE_AIRBORNE 2
+#define BATTLE_ACTOR_STATE_KNOCKBACK 4
+#define BATTLE_ACTOR_STATE_KNOCKED_OUT 5
+
+// BattlingActor.actionPhase.
+#define BATTLE_ACTION_PHASE_NONE 0
+#define BATTLE_ACTION_PHASE_ACTION 2
+#define BATTLE_ACTION_PHASE_BACKSTEP 4
+
+// The messages BattleQueueMessage takes; BattleDequeueMessage returns NONE from an empty queue.
+#define BATTLE_MESSAGE_NONE 0
+#define BATTLE_MESSAGE_ATTACK_TRIANGLE 1
+#define BATTLE_MESSAGE_ATTACK_CIRCLE 2
+#define BATTLE_MESSAGE_SHOT 3 // R1
+#define BATTLE_MESSAGE_JUMP 4 // SQUARE
+#define BATTLE_MESSAGE_BACKSTEP 5
+
+// Indices into BattlingActor.pSoundTable (BattlePlayActorSoundPair, BattleActorStopSound).
+#define BATTLE_ACTOR_SOUND_MOVE 7
+#define BATTLE_ACTOR_SOUND_DASH_START 8
+#define BATTLE_ACTOR_SOUND_DASH 9
+#define BATTLE_ACTOR_SOUND_JUMP 10
+#define BATTLE_ACTOR_SOUND_HIT 12
+#define BATTLE_ACTOR_SOUND_LAND 13
+#define BATTLE_ACTOR_SOUND_BACKSTEP 14
+#define BATTLE_ACTOR_SOUND_GUARD 15
+
+// gaugePoints fills up to this.
+#define BATTLE_GAUGE_FULL 0x1000
+// The gauge a round starts with.
+#define BATTLE_GAUGE_VALUE_MAX 300
 // Denominator of a 0..255 gauge fraction.
 #define BATTLE_GAUGE_FRACTION_SCALE 255
+
+#define BATTLE_HIT_SLOT_COUNT 16
+#define BATTLE_EFFECT_SLOT_COUNT 8
+// BattleHitSlotFlags.byte.flags
+#define BATTLE_HIT_SLOT_NEW 0x1 // written into a free slot this frame: not tested yet
+#define BATTLE_HIT_SLOT_POINT 0x2 // both ends of the edge are one point
+// BattleHitSlotFlags.byte.state; BattleCommitSlotStates ages them each frame.
+#define BATTLE_HIT_SLOT_FREE 0
+#define BATTLE_HIT_SLOT_PREVIOUS 1 // written by the last script frame: it can hit
+#define BATTLE_HIT_SLOT_WRITTEN 2
 
 typedef struct {
     u32 actionStarted : 1;
@@ -350,10 +451,10 @@ typedef struct BattlingActor {
     /* 0x00F8 */ u8 padF8[0x4];
     /* 0x00FC */ s32 angleOffset;
     /* 0x0100 */ s32 hitType;
-    /* 0x0104 */ BattleHitSlot slots[16];
+    /* 0x0104 */ BattleHitSlot slots[BATTLE_HIT_SLOT_COUNT];
     /* 0x0644 */ s32 gaugePercent;
     /* 0x0648 */ s32 facingAngle;
-    /* 0x064C */ BattleEffectSlot effectSlots[8];
+    /* 0x064C */ BattleEffectSlot effectSlots[BATTLE_EFFECT_SLOT_COUNT];
     /* 0x086C */ u8 pad86C[0x88];
     // The distance from the actor to the nearest active effect slot and that slot,
     // recorded every frame by BattleActorUpdateEffectSlots (0x10000 when none is active); the state

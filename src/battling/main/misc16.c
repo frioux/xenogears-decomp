@@ -7,6 +7,7 @@
 #include "battling/effect.h"
 #include "battling/model.h"
 #include "psyq/rand.h"
+#include "battling/heap.h"
 
 
 // Palette entries g_BattleEffectClut holds.
@@ -128,7 +129,7 @@ BattleEffect* BattleEffectCreateWorkKind(s32 kindIndex, s32 spawnShape) {
     BattleEffect* pWork;
     BattleEffectKind* pKind;
 
-    HeapSetCurrentContentType(0x15);
+    HeapSetCurrentContentType(BATTLE_HEAP_PT_SRC);
     pWork = HeapAlloc(sizeof(BattleEffect), 0);
     pWork->range.vx = 0x1000;
     pWork->range.vy = 0x1000;
@@ -192,7 +193,7 @@ void BattleEffectAllocEntries(BattleEffect* pWork, s32 count) {
         HeapDelayedFree(pWork->pEntries, 3);
     }
     pWork->count = count;
-    HeapSetCurrentContentType(0x14);
+    HeapSetCurrentContentType(BATTLE_HEAP_PARTICLE);
     pEntry = (pWork->pEntries = HeapAlloc(pWork->entrySize * pWork->count, 0));
     pInitEntry = pWork->pInitEntry;
     for (i = 0; i < pWork->count; i++) {

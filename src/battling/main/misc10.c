@@ -14,15 +14,13 @@
 #include "main/game.h"
 #include "psyq/libetc.h"
 #include "system/font.h"
+#include "battling/debug.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
 #define BATTLE_TEX_DEPTH_4BIT 0
 #define BATTLE_TEX_DEPTH_8BIT 1
 #define BATTLE_TEX_DEPTH_16BIT 2
-
-// g_BattleControlFlags bit 0: set while the player, not the COM, drives both sides.
-#define BATTLE_CONTROL_FLAG_USER 0x1
 
 // The size HeapAlloc gives the 128x128 battle grid the archive decompresses into,
 // and the ordering table BattleCreateOrderingTablePair splits in two.
