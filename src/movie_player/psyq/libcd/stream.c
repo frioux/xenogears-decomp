@@ -35,6 +35,8 @@
 #define DMA_CHCR_CDROM 0x11000000
 #define DMA_CHCR_CDROM_CHOPPING 0x11400100
 #define DMA_TIMEOUT 0x10000
+// Byte 2 of DICR: one interrupt enable bit per DMA channel
+#define DICR_ENABLE_BYTE (((u_char*)g_pStDicr)[2])
 
 // CD-ROM delay/size and common delay register settings
 #define ST_CDROM_DELAY_DMA 0x20943
@@ -243,12 +245,14 @@ void StSetMask(u_long mask, u_long start, u_long end) {
     g_StEndFrame = end;
 }
 
-// Parked: 99.34%, 2408 of 2416 bytes. The body is 604 of 604 instructions, MATCH, with
-// `volatile u_short status[4];`: retail stores both halfwords and reads status[1] back. A volatile
-// local is a probe unless that is how the library declared it (as MDEC_in_sync's counter is).
-// A union read through its bytes (`lbu` for `lhu`) and an inline copy do not reload as retail does.
-// Also kept from that match: the discarded ring id read in the not-video branch and the volatile
-// read of frameCount, each needed for its retail load.
+// Parked: 99.34%, 602 of 604 instructions. The one difference: retail stores both status halfwords
+// and reads status[1] back (`sh; sh; lhu; nop`), where cc1 forwards the stored value.
+// Lead: MATCH with `volatile u_short status[4];`, and also with three scalars, `volatile u_short
+// dummy, status, status2;`. StDmaExecute below proves that this author declares volatile locals (its
+// `dummy` is stored and never read), but nothing shows these to be such, so they are not used.
+// Ruled out: a struct, a pointer, a copy loop, the other store order, a bitfield or short view (all
+// forwarded or longer). Reading the pair as one u_long does reload, but the second `sh` then has no
+// dependency on the load and moves into the branch delay slot (1 instruction off).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StCdInterrupt);
 #else
@@ -316,7 +320,7 @@ void StCdInterrupt(void) {
     *g_pStComDelayReg = ST_COM_DELAY;
 
     if (g_StStartPending == 1 && g_StStartFrame != 0) {
-        if (g_StStartFrame != (u_short)g_StSectorHeader->frameCount) {
+        if (g_StStartFrame != StRingFrame(g_StSectorHeader)) {
             StRingId(g_StSectorHeader) = StFREE;
             if (g_StEmuAddr != 0) {
                 g_StEmuIndex++;
@@ -339,7 +343,7 @@ void StCdInterrupt(void) {
     }
 
     if (g_StSectorCount != g_StSectorHeader->secCount ||
-        (g_StFrameCount != 0 && g_StFrameCount != (u_short)g_StSectorHeader->frameCount)) {
+        (g_StFrameCount != 0 && g_StFrameCount != StRingFrame(g_StSectorHeader))) {
         g_StFrameCount = 0;
         g_StSectorCount = 0;
         StInitRingStatus(g_StRingFrameStartIndex, g_StRingWriteIndex - g_StRingFrameStartIndex);
@@ -353,7 +357,7 @@ void StCdInterrupt(void) {
     }
 
     if (g_StSectorHeader->secCount == 0) {
-        g_StFrameCount = *(volatile u_short*)&g_StSectorHeader->frameCount;
+        g_StFrameCount = StRingFrame(g_StSectorHeader);
         g_StSectorCount = 0;
         if (g_StEndFrame != 0 && g_StFrameCount >= g_StEndFrame) {
             g_StFrameCount = 0;
@@ -450,13 +454,6 @@ void StMemCopy(u_long* dst, u_long* src, u_long words, long interrupt) {
     }
 }
 
-// Parked: the interrupt-enable arms get other registers than retail's (which computes the mask
-// once, in the branch delay slot, and shares one `sb`), and the DMA pointer and DPCR accesses are
-// scheduled differently. Local or volatile pointer, value and mask variables, a ternary, a
-// struct for the DICR bytes and both DPCR operand orders were tried. 74.77%, 112 of 111 instructions.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StDmaExecute);
-#else
 typedef struct {
     /* 0x0 */ u_long madr;
     /* 0x4 */ u_long bcr;
@@ -469,6 +466,9 @@ void StDmaExecute(long channel, u_long* address, u_long blocks, u_long blockSize
     volatile u_long dummy;
     u_long count;
     volatile u_long* pRegister;
+    u_long value;
+    u_long enable;
+    u_char dicrEnable;
 
     count = 0;
     while (DMA_CHANNELS[channel].chcr & DMA_CHCR_BUSY) {
@@ -479,12 +479,23 @@ void StDmaExecute(long channel, u_long* address, u_long blocks, u_long blockSize
         count++;
     }
     if (interrupt == 1) {
-        ((volatile u_char*)g_pStDicr)[2] |= 1 << channel;
+        dicrEnable = DICR_ENABLE_BYTE;
+        dicrEnable |= 1 << channel;
+        DICR_ENABLE_BYTE = dicrEnable;
+        dummy = *g_pStDicr;
     } else {
-        ((volatile u_char*)g_pStDicr)[2] &= ~(1 << channel);
+        dicrEnable = DICR_ENABLE_BYTE;
+        dicrEnable &= ~(1 << channel);
+        DICR_ENABLE_BYTE = dicrEnable;
+        dummy = *g_pStDicr;
     }
-    dummy = *g_pStDicr;
-    *g_pStDpcr |= 1 << (channel * 4 + 3);
+    value = channel << 2;
+    value += 3;
+    enable = 1;
+    enable <<= value;
+    value = *g_pStDpcr;
+    value |= enable;
+    *g_pStDpcr = value;
     pRegister = &DMA_CHANNELS[channel].madr;
     *pRegister++ = (u_long)address;
     *pRegister++ = (blocks << 16) | blockSize;
@@ -493,4 +504,3 @@ void StDmaExecute(long channel, u_long* address, u_long blocks, u_long blockSize
     *pRegister = control;
     dummy = *pRegister;
 }
-#endif
