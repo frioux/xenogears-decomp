@@ -236,6 +236,10 @@ typedef struct {
 #define  StBUSY       0x0003
 #define  StLOCK       0x0004
 
+// The id of a ring entry: one of the states above, or the id of the sector read into it. The CD
+// data interrupt and its DMA share it with the reader of the ring.
+#define  StRingId(header) (*(volatile u_short*)&(header)->id)
+
 #define  EDC 0
 #define  SECTOR_SIZE (512)	/* Sector Size (word) */
 #define  HEADER_SIZE (8)	/* Header Size (word) */

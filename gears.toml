@@ -31,7 +31,7 @@ build_variables = {
     optimization_flag = "-O3",
     gp_flag = "-G0"
 }
-paths = [ "{binary}/psyq", "movie_player/psyq" ]
+paths = [ "{binary}/psyq", "movie_player/psyq/libpress/", "movie_player/psyq/libspu/" ]
 
 # The old compiler of this game is gcc 2.6.3 (Psy-Q 3.5), not 2.6.0. Every preset that
 # used to name 2.6.0 names 2.6.3, which narrows a reload of a spilled stack argument to
@@ -283,3 +283,14 @@ build_variables = {
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
 paths = [ "movie/", "movie_player/main/" ]
+
+# The movie player's streaming unit of libcd is PSY-Q at -O2: StCdInterrupt calls StInitRingStatus
+# and StDataCallback, both defined above it, which -O3 inlines (88% against 97%).
+[[build_preset]]
+name = "PSY-Q-Stream"
+build_variables = {
+    maspsx_flags = "--aspsx-version=2.56 --expand-div --use-comm-section --run-assembler",
+    optimization_flag = "-O2",
+    gp_flag = "-G0"
+}
+paths = [ "movie_player/psyq/libcd/stream." ]

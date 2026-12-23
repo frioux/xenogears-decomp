@@ -1,31 +1,496 @@
 #include "common.h"
+#include "psyq/libapi.h"
+#include "psyq/libcd.h"
+#include "psyq/stdio.h"
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StSetRing);
+// Words of a StHEADER
+#define ST_HEADER_WORDS 8
+// Words of stream data in one Form 1 sector
+#define ST_SECTOR_WORDS 504
+// Words of one sector in the emulation buffer: header and data
+#define ST_EMU_SECTOR_WORDS 512
+// Bytes of the CD-ROM sector header (CdlLOC and mode) and subheader that precede the data
+#define ST_LOC_BYTES 4
+#define ST_SUBHEADER_BYTES 8
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", CdRead2);
+// StHEADER id of a video sector
+#define ST_VIDEO_SECTOR_ID 0x160
+#define ST_TYPE_CHANNEL(type) (((type) >> 10) & 0x1F)
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", func_801D5900);
+// g_StLastStatus: how the last data interrupt ended
+#define ST_STATUS_NOT_DMA_READY 1
+#define ST_STATUS_SEEK_ERROR 3
+#define ST_STATUS_RING_FULL 4
+#define ST_STATUS_NOT_VIDEO 5
+#define ST_STATUS_LOST_SECTOR 6
+#define ST_STATUS_END_FRAME 7
+#define ST_STATUS_NO_ROOM 8
+#define ST_STATUS_REWIND_BUSY 9
+#define ST_STATUS_OK 10
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StClearRing);
+// The registers of DMA channel 0; the other channels follow
+#define DMA_CHANNELS ((volatile StDmaChannel*)0x1F801080)
+#define DMA_CHCR_BUSY 0x1000000
+#define DMA_CHANNEL_CDROM 3
+#define DMA_CHCR_CDROM 0x11000000
+#define DMA_CHCR_CDROM_CHOPPING 0x11400100
+#define DMA_TIMEOUT 0x10000
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StUnSetRing);
+// CD-ROM delay/size and common delay register settings
+#define ST_CDROM_DELAY_DMA 0x20943
+#define ST_CDROM_DELAY 0x20843
+#define ST_CDROM_DELAY_CHOPPING 0x21020843
+#define ST_COM_DELAY_DMA 0x1323
+#define ST_COM_DELAY 0x1325
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", func_801D5A04);
+// CD-ROM index/status register: the data FIFO is not empty
+#define CD_STATUS_DATA_REQUEST 0x40
+// CD-ROM request register: want data
+#define CD_REQUEST_DATA 0x80
+// CD status byte returned by CdReady
+#define CD_STAT_SEEK_ERROR 0x04
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StGetBackloc);
+extern volatile u_char* g_pCdIndexReg;
+extern volatile u_char* g_pCdRequestReg;
+extern volatile u_char* g_pStCdIndexReg;
+extern volatile u_char* g_pStCdDataReg;
+extern volatile u_char* g_pStCdRequestReg;
+extern volatile u_long* g_pStCdromDelayReg;
+extern volatile u_long* g_pStComDelayReg;
+extern volatile u_long* g_pStDpcr;
+extern volatile u_long* g_pStDicr;
+extern volatile u_long* g_pStDma1Chcr;
+extern volatile u_long* g_pStDma3Chcr;
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StSetStream);
+extern void* DsDataCallback(void (*func)());
+extern CdlCB DsReadyCallback(CdlCB func);
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StFreeRing);
+extern long g_StUsesDsCallbacks;
+extern long g_StNoSectorHeader; // the sectors read do not start with their header
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", func_801D5C34);
+extern StHEADER* g_StRingAddr;
+extern u_long g_StRingSize;
+extern u_long g_StRingReadIndex;       // next frame StGetNext hands out
+extern u_long g_StRingWriteIndex;      // where the next sector goes
+extern u_long g_StRingFrameStartIndex; // first sector of the frame being read
+extern long g_StFrameEndPending;
+extern short g_StSectorCount;
+extern u_long g_StFrameCount;
+extern StHEADER* g_StSectorHeader;
+extern u_long* g_StFrameData;
+extern CdlLOC g_StBackLoc;
+extern u_long g_StBackFrame;
+extern long g_StRgb24;
+extern u_long g_StChannel;
+extern u_long g_StNextChannel;
+extern void (*g_StFrameCallback)();
+extern void (*g_StEndCallback)();
+extern u_long g_StStartFrame;
+extern u_long g_StEndFrame;
+extern u_long g_StStartPending;
+extern u_long* g_StEmuAddr;
+extern u_long g_StEmuIndex;
+extern long g_StLastStatus;
+extern long g_StCdIntrFlag;
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StGetNext);
+void StDataReadyCallback(void);
+void StDataCallback(void);
+void StInitRingStatus(u_long start, u_long count);
+void StMemCopy(u_long* dst, u_long* src, u_long words, long interrupt);
+void StDmaExecute(long channel, u_long* address, u_long blocks, u_long blockSize, u_long control,
+                  u_char interrupt, long unused);
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StSetMask);
+void StSetRing(u_long* ringAddr, u_long ringSize) {
+    g_StRingAddr = (StHEADER*)ringAddr;
+    g_StRingSize = ringSize;
+    StClearRing();
+}
 
+int CdRead2(long mode) {
+    u_char param;
+
+    param = mode;
+    CdControl(CdlSetmode, &param, 0);
+    if (mode & CdlModeStream) {
+        if (mode & CdlModeSize1) {
+            g_StNoSectorHeader = 0;
+        } else {
+            g_StNoSectorHeader = 1;
+        }
+        CdDataCallback(StDataCallback);
+        CdReadyCallback((CdlCB)StDataReadyCallback);
+    }
+    return CdControl(CdlReadS, 0, 0);
+}
+
+void StDataReadyCallback(void) { StCdInterrupt(); }
+
+void StClearRing(void) {
+    g_StRingReadIndex = 0;
+    g_StRingFrameStartIndex = 0;
+    g_StRingWriteIndex = 0;
+    g_StFrameEndPending = 0;
+    StInitRingStatus(0, g_StRingSize);
+    g_StCdIntrFlag = 0;
+    g_StSectorCount = 0;
+    g_StFrameCount = 0;
+}
+
+void StUnSetRing(void) {
+    EnterCriticalSection();
+    if (g_StUsesDsCallbacks == 1) {
+        DsDataCallback(0);
+        DsReadyCallback(0);
+    } else {
+        CdDataCallback(0);
+        CdReadyCallback(0);
+    }
+    *g_pCdIndexReg = 0;
+    *g_pCdRequestReg = 0;
+    ExitCriticalSection();
+}
+
+void StDataCallback(void) {
+    StHEADER* pHeader;
+
+    pHeader = &g_StRingAddr[g_StRingFrameStartIndex];
+    StRingId(pHeader) = StCOMPLETE;
+    g_StBackLoc = pHeader->loc;
+    g_StBackFrame = pHeader->frameCount;
+    g_StRingFrameStartIndex = g_StRingWriteIndex;
+    if (g_StFrameCallback != 0) {
+        g_StFrameCallback();
+    }
+    g_StFrameEndPending = 0;
+}
+
+int StGetBackloc(CdlLOC* loc) {
+    if (g_StNoSectorHeader != 0) {
+        return -1;
+    }
+    CdIntToPos(CdPosToInt(&g_StBackLoc) + 1, loc);
+    return g_StBackFrame;
+}
+
+void StSetStream(u_long mode, u_long start_frame, u_long end_frame, void (*func1)(), void (*func2)()) {
+    StSetMask(1, start_frame, end_frame);
+    g_StEmuAddr = 0;
+    g_StFrameCallback = func1;
+    g_StRgb24 = mode & 1;
+    g_StChannel = 0;
+    g_StNextChannel = 0;
+    g_StSectorCount = 0;
+    g_StFrameCount = 0;
+    g_StEndCallback = func2;
+}
+
+u_long StFreeRing(u_long* base) {
+    long index;
+    long i;
+    short id;
+    short count;
+    StHEADER* pHeader;
+    StHEADER* pEntry;
+
+    index = (base - (u_long*)(g_StRingAddr + g_StRingSize)) / ST_SECTOR_WORDS;
+    pHeader = &g_StRingAddr[index];
+    id = *(short*)pHeader;
+    count = pHeader->nSectors;
+    if (id != StLOCK) {
+        return 1;
+    }
+    for (i = 0; i < count; i++) {
+        pEntry = &g_StRingAddr[i + index];
+        *(u_short*)pEntry = StFREE;
+    }
+    g_StRingReadIndex = i + index;
+    return 0;
+}
+
+void StInitRingStatus(u_long start, u_long count) {
+    u_long i;
+    StHEADER* pHeader;
+
+    for (i = 0; i < count; i++) {
+        pHeader = &g_StRingAddr[i + start];
+        *(u_long*)pHeader = StFREE;
+    }
+}
+
+u_long StGetNext(u_long** addr, u_long** header) {
+    StHEADER* pHeader;
+
+    pHeader = &g_StRingAddr[g_StRingReadIndex];
+    if (StRingId(pHeader) == StREWIND) {
+        g_StRingReadIndex = 0;
+        if (g_StEndFrame != 0) {
+            StRingId(pHeader) = StFREE;
+        }
+        pHeader = &g_StRingAddr[g_StRingReadIndex];
+    }
+    if (StRingId(pHeader) == StCOMPLETE) {
+        StRingId(pHeader) = StLOCK;
+        *addr = (u_long*)(g_StRingAddr + g_StRingSize) + g_StRingReadIndex * ST_SECTOR_WORDS;
+        *header = (u_long*)pHeader;
+        return 0;
+    }
+    return 1;
+}
+
+void StSetMask(u_long mask, u_long start, u_long end) {
+    g_StStartPending = mask;
+    g_StStartFrame = start;
+    g_StEndFrame = end;
+}
+
+// Parked: 99.34%, 2408 of 2416 bytes. The body is 604 of 604 instructions, MATCH, with
+// `volatile u_short status[4];`: retail stores both halfwords and reads status[1] back. A volatile
+// local is a probe unless that is how the library declared it (as MDEC_in_sync's counter is).
+// A union read through its bytes (`lbu` for `lhu`) and an inline copy do not reload as retail does.
+// Also kept from that match: the discarded ring id read in the not-video branch and the volatile
+// read of frameCount, each needed for its retail load.
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StCdInterrupt);
+#else
+void StCdInterrupt(void) {
+    u_short status[4];
+    CdlLOC loc;
+    u_char result[8];
+    u_long i;
+    u_long control;
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", func_801D66C4);
+    if (g_StFrameEndPending == 1) {
+        return;
+    }
+    if (g_StRgb24 != 0 && (*g_pStDma1Chcr & DMA_CHCR_BUSY)) {
+        g_StCdIntrFlag = 1;
+        if (g_StEmuAddr != 0) {
+            g_StEmuIndex++;
+        }
+        g_StLastStatus = ST_STATUS_NOT_DMA_READY;
+        return;
+    }
+    if (CdReady(1, result) == CdlDiskError) {
+        return;
+    }
+    status[1] = result[0];
+    status[2] = result[1];
+    if (status[1] & CD_STAT_SEEK_ERROR) {
+        g_StLastStatus = ST_STATUS_SEEK_ERROR;
+        return;
+    }
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", func_801D66F8);
+    g_StSectorHeader = &g_StRingAddr[g_StRingWriteIndex];
+    if (StRingId(g_StSectorHeader) != StFREE) {
+        if (g_StEmuAddr != 0) {
+            g_StEmuIndex++;
+        }
+        g_StLastStatus = ST_STATUS_RING_FULL;
+        return;
+    }
+
+    *g_pStCdIndexReg = 0;
+    *g_pStCdRequestReg = 0;
+    *g_pStCdIndexReg = 0;
+    *g_pStCdRequestReg = CD_REQUEST_DATA;
+    *g_pStCdromDelayReg = ST_CDROM_DELAY_DMA;
+    *g_pStComDelayReg = ST_COM_DELAY_DMA;
+    if (g_StNoSectorHeader == 0) {
+        for (i = 0; i < ST_LOC_BYTES; i++) {
+            ((u_char*)&loc)[i] = *g_pStCdDataReg;
+        }
+        for (i = 0; i < ST_SUBHEADER_BYTES; i++) {
+            *g_pStCdDataReg;
+        }
+    }
+    control = DMA_CHCR_CDROM;
+    if (g_StEmuAddr != 0) {
+        StMemCopy((u_long*)g_StSectorHeader, g_StEmuAddr + g_StEmuIndex * ST_EMU_SECTOR_WORDS, ST_HEADER_WORDS, 0);
+    } else {
+        StDmaExecute(DMA_CHANNEL_CDROM, (u_long*)g_StSectorHeader, 0, ST_HEADER_WORDS, control, 0, 0);
+    }
+    while (*g_pStDma3Chcr & DMA_CHCR_BUSY) {
+    }
+    g_StSectorHeader->loc = loc;
+    *g_pStCdromDelayReg = ST_CDROM_DELAY;
+    *g_pStComDelayReg = ST_COM_DELAY;
+
+    if (g_StStartPending == 1 && g_StStartFrame != 0) {
+        if (g_StStartFrame != (u_short)g_StSectorHeader->frameCount) {
+            StRingId(g_StSectorHeader) = StFREE;
+            if (g_StEmuAddr != 0) {
+                g_StEmuIndex++;
+            }
+            return;
+        }
+        g_StStartPending = 0;
+    }
+
+    if (StRingId(g_StSectorHeader) != ST_VIDEO_SECTOR_ID ||
+        ST_TYPE_CHANNEL(g_StSectorHeader->type) != g_StChannel) {
+        if (g_StEmuAddr != 0) {
+            g_StEmuIndex = 0;
+        } else {
+            StRingId(g_StSectorHeader);
+        }
+        g_StLastStatus = ST_STATUS_NOT_VIDEO;
+        StRingId(g_StSectorHeader) = StFREE;
+        return;
+    }
+
+    if (g_StSectorCount != g_StSectorHeader->secCount ||
+        (g_StFrameCount != 0 && g_StFrameCount != (u_short)g_StSectorHeader->frameCount)) {
+        g_StFrameCount = 0;
+        g_StSectorCount = 0;
+        StInitRingStatus(g_StRingFrameStartIndex, g_StRingWriteIndex - g_StRingFrameStartIndex);
+        g_StRingWriteIndex = g_StRingFrameStartIndex;
+        StRingId(g_StSectorHeader) = StFREE;
+        if (g_StEmuAddr != 0) {
+            g_StEmuIndex++;
+        }
+        g_StLastStatus = ST_STATUS_LOST_SECTOR;
+        return;
+    }
+
+    if (g_StSectorHeader->secCount == 0) {
+        g_StFrameCount = *(volatile u_short*)&g_StSectorHeader->frameCount;
+        g_StSectorCount = 0;
+        if (g_StEndFrame != 0 && g_StFrameCount >= g_StEndFrame) {
+            g_StFrameCount = 0;
+            g_StSectorCount = 0;
+            StInitRingStatus(g_StRingFrameStartIndex, g_StRingWriteIndex - g_StRingFrameStartIndex);
+            g_StRingWriteIndex = g_StRingFrameStartIndex;
+            StRingId(g_StSectorHeader) = StFREE;
+            g_StStartPending = 1;
+            if (g_StEndCallback != 0) {
+                g_StEndCallback();
+            }
+            if (g_StEmuAddr != 0) {
+                g_StEmuIndex++;
+            }
+            g_StLastStatus = ST_STATUS_END_FRAME;
+            return;
+        }
+        if (g_StRingSize - g_StRingWriteIndex - 1 < g_StSectorHeader->nSectors) {
+            if (g_StEndFrame == 0) {
+                StRingId(g_StSectorHeader) = StREWIND;
+                g_StStartPending = 1;
+                if (g_StEndCallback != 0) {
+                    g_StEndCallback();
+                }
+                if (g_StEmuAddr != 0) {
+                    g_StEmuIndex++;
+                }
+                g_StLastStatus = ST_STATUS_NO_ROOM;
+                return;
+            }
+            if ((short)g_StRingAddr->id != StFREE) {
+                StRingId(g_StSectorHeader) = StFREE;
+                if (g_StEmuAddr != 0) {
+                    g_StEmuIndex++;
+                }
+                g_StLastStatus = ST_STATUS_REWIND_BUSY;
+                return;
+            }
+            StRingId(g_StSectorHeader) = StREWIND;
+            g_StRingWriteIndex = 0;
+            for (i = 0; i < ST_HEADER_WORDS; i++) {
+                ((u_long*)g_StRingAddr)[i] = ((u_long*)g_StSectorHeader)[i];
+            }
+            g_StSectorHeader = g_StRingAddr;
+        }
+        g_StRingFrameStartIndex = g_StRingWriteIndex;
+    }
+
+    g_StLastStatus = ST_STATUS_OK;
+    g_StSectorCount++;
+    g_StFrameData = (u_long*)(g_StRingAddr + g_StRingSize) + g_StRingWriteIndex * ST_SECTOR_WORDS;
+    control = DMA_CHCR_CDROM;
+    if (g_StRgb24 != 0) {
+        *g_pStCdromDelayReg = ST_CDROM_DELAY_DMA;
+        *g_pStComDelayReg = ST_COM_DELAY_DMA;
+    } else {
+        *g_pStCdromDelayReg = ST_CDROM_DELAY_CHOPPING;
+        control = DMA_CHCR_CDROM_CHOPPING;
+    }
+
+    if (g_StSectorHeader->nSectors - 1 == g_StSectorHeader->secCount) {
+        g_StFrameEndPending = 1;
+        if (g_StEmuAddr != 0) {
+            StMemCopy(g_StFrameData, g_StEmuAddr + g_StEmuIndex * ST_EMU_SECTOR_WORDS + ST_HEADER_WORDS, ST_SECTOR_WORDS, 1);
+            g_StEmuIndex++;
+        } else {
+            StDmaExecute(DMA_CHANNEL_CDROM, g_StFrameData, 0, ST_SECTOR_WORDS, control, 1, 0);
+        }
+        g_StSectorCount = 0;
+        g_StFrameCount = 0;
+        g_StChannel = g_StNextChannel;
+    } else {
+        if (g_StEmuAddr != 0) {
+            StMemCopy(g_StFrameData, g_StEmuAddr + g_StEmuIndex * ST_EMU_SECTOR_WORDS + ST_HEADER_WORDS, ST_SECTOR_WORDS, 0);
+            g_StEmuIndex++;
+        } else {
+            StDmaExecute(DMA_CHANNEL_CDROM, g_StFrameData, 0, ST_SECTOR_WORDS, control, 0, 0);
+        }
+    }
+    *g_pStComDelayReg = ST_COM_DELAY;
+    StRingId(g_StSectorHeader) = StBUSY;
+    g_StRingWriteIndex++;
+    if (g_StEmuAddr != 0 && g_StFrameEndPending != 0) {
+        StDataCallback();
+    }
+}
+#endif
+
+void StMemCopy(u_long* dst, u_long* src, u_long words, long interrupt) {
+    u_long i;
+
+    for (i = 0; i < words; i++) {
+        *dst++ = *src++;
+    }
+}
+
+// Parked: the interrupt-enable arms get other registers than retail's (which computes the mask
+// once, in the branch delay slot, and shares one `sb`), and the DMA pointer and DPCR accesses are
+// scheduled differently. Local or volatile pointer, value and mask variables, a ternary, a
+// struct for the DICR bytes and both DPCR operand orders were tried. 74.77%, 112 of 111 instructions.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StDmaExecute);
+#else
+typedef struct {
+    /* 0x0 */ u_long madr;
+    /* 0x4 */ u_long bcr;
+    /* 0x8 */ u_long chcr;
+    /* 0xC */ u_long unkC;
+} StDmaChannel; // Size: 0x10
+
+void StDmaExecute(long channel, u_long* address, u_long blocks, u_long blockSize, u_long control,
+                  u_char interrupt, long unused) {
+    volatile u_long dummy;
+    u_long count;
+    volatile u_long* pRegister;
+
+    count = 0;
+    while (DMA_CHANNELS[channel].chcr & DMA_CHCR_BUSY) {
+        if (count == DMA_TIMEOUT) {
+            printf("DMA STATUS ERROR %x\n", DMA_CHANNELS[channel].chcr);
+            break;
+        }
+        count++;
+    }
+    if (interrupt == 1) {
+        ((volatile u_char*)g_pStDicr)[2] |= 1 << channel;
+    } else {
+        ((volatile u_char*)g_pStDicr)[2] &= ~(1 << channel);
+    }
+    dummy = *g_pStDicr;
+    *g_pStDpcr |= 1 << (channel * 4 + 3);
+    pRegister = &DMA_CHANNELS[channel].madr;
+    *pRegister++ = (u_long)address;
+    *pRegister++ = (blocks << 16) | blockSize;
+    while ((*g_pStCdIndexReg & CD_STATUS_DATA_REQUEST) == 0) {
+    }
+    *pRegister = control;
+    dummy = *pRegister;
+}
+#endif
