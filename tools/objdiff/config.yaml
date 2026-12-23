@@ -10,43 +10,47 @@ categories:
   - id: field
     name: Field Overlay
     paths:
-      - field
+      - field/
   - id: battling
     name: Battling Overlay
     paths:
-      - battling
+      - battling/
   - id: world_map
     name: World Map Overlay
     paths:
-      - world_map
+      - world_map/
   - id: movie
     name: Movie Overlay
     paths:
-      - movie
+      - movie/
   - id: menu
     name: Menu Overlay
     paths:
-      - menu
+      - menu/
   - id: battle
     name: Battle Overlay
     paths:
-      - battle
+      - battle/
   - id: member_change_menu
     name: Member Change Menu Overlay
     paths:
-      - member_change_menu
+      - member_change_menu/
   - id: shop_menu
     name: Shop Menu Overlay
     paths:
-      - shop_menu
+      - shop_menu/
   - id: gear_shop_menu
     name: Gear Shop Menu Overlay
     paths:
-      - gear_shop_menu
+      - gear_shop_menu/
   - id: lib_gear
     name: Gear Library Overlay
     paths:
-      - lib_gear
+      - lib_gear/
+  - id: battle_end
+    name: Battle End Overlay
+    paths:
+      - battle_end/
 
 expected_paths:
   asm: expected/asm

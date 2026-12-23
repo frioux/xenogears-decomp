@@ -7,7 +7,7 @@ build = 'build'
 
 [compilation]
 binary = "slus_006.64"
-overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear"]
+overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end"]
 target = 'mips-linux-gnu'
 
 [[build_preset]]
@@ -189,6 +189,7 @@ paths = [
     "battle/main/misc18.",
     "battle/main/misc19.",
     "battle/main/misc20.",
+    "battle_end/",
 ]
 
 [[build_preset]]
