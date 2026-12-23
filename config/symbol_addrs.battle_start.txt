@@ -1,0 +1,14 @@
+
+BattleStartUpdateTileFade = 0x801E7F4C;
+BattleStartDrawTileFadeTask = 0x801E8088;
+BattleStartDrawTileFade = 0x801E80B4;
+BattleStartFreeTileFade = 0x801E827C;
+BattleStartDestroyTileFadeTask = 0x801E82B0;
+BattleStartAllocTileFade = 0x801E82EC;
+BattleStartInitTileFade = 0x801E8320;
+BattleStartRunTileFadeTransition = 0x801E8588;
+BattleStartRunHeldTileFadeTransition = 0x801E893C;
+g_BattleStartTileFadeHoldDepth = 0x801E963C;
+g_BattleStartTileFadeOT = 0x801E96B8;
+g_BattleStartTileFadeUpperVertices = 0x801E9640;
+g_BattleStartTileFadeLowerVertices = 0x801E9658;
