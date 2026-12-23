@@ -10,6 +10,7 @@
 
 #include "gear_shop/gear_shop.h"
 #include "psyq/libsn.h"
+#include "psyq/rand.h"
 #include "system/string.h"
 
 // Options of the Tune up / Buy / Sell / Exit menu, i.e. the range mainMenuChoice runs over

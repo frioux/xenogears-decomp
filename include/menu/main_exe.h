@@ -5,6 +5,7 @@
 #include "system/controller.h"
 #include "system/graphics.h"
 #include "system/memory.h"
+#include "system/menu_resources.h"
 #include "system/sound.h"
 
 // Main executable functions and data the menu overlays use and no header of the main
@@ -35,6 +36,9 @@ s32 SoundGetVolumeMode(void);
 void SoundMuteAllSpuChannels(void);
 void SoundPlaySoundEffectOnLastPair(s32 soundId);
 void SoundSetVolumeMode(s32 mode);
+
+// Defined with u16 x, y, scale and u8 mirror flags; no caller masks them.
+s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
 void* GetItemName(int entryId);
 void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);

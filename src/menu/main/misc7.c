@@ -4,6 +4,7 @@
 #include "system/menu.h"
 #include "menu/gear_window.h"
 #include "menu/main.h"
+#include "menu/main_exe.h"
 #include "menu/panels.h"
 #include "system/graphics.h"
 
@@ -47,7 +48,6 @@ extern s32 g_MenuCharacterUnk63DigitsY;
 extern u16 g_MenuCharacterPortraitX;
 extern u16 g_MenuCharacterPortraitY;
 
-s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 void MenuSetGearWindowNamePrims(u_char index, u_char isGear);
 void MenuSetCharacterIconPrims(u_char isGear);
 void MenuSetGearWindowHpDigits(u_char index, u_char isGear);
