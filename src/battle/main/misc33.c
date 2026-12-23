@@ -274,7 +274,7 @@ s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base) {
 }
 extern s32 g_BattleFrameDepth;
 extern u8 g_BattleLightMatrix[];
-extern void func_80280A9C(void);
+extern void BattleDebugUpdate(void);
 extern void BattlePollDebugSlowMotion(void);
 
 void BattleRunFrame(void) {
@@ -298,7 +298,7 @@ void BattleRunFrame(void) {
     if (g_DebugTable != -1) {
         BattlePollDebugSlowMotion();
         pollhost();
-        func_80280A9C();
+        BattleDebugUpdate();
     }
     GfxSetRenderContext(pWork->bufferIndex);
     BattleUpdateCamera();
