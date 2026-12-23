@@ -6,11 +6,14 @@
 #include "field/camera.h"
 #include "field/particles.h"
 #include "field/world.h"
+#include "field/gear.h"
+#include "field/game.h"
+#include "psyq/libgte.h"
+#include "psyq/rand.h"
 
-extern s32 g_GfxOTDepthShift;
 extern u8 g_FieldParticleDirectionByOctant[8];
 
-static inline SetVector(SVECTOR* pVec, short value) {
+static inline void SetVector(SVECTOR* pVec, short value) {
     pVec->vx = value;
     pVec->vy = value;
     pVec->vz = value;
@@ -87,7 +90,7 @@ void FieldParticlesFreeAll(void) {
     FieldRenderSync();
 }
 
-void FieldInitializeDefaultParticleBanks(short targetActorID) {
+void FieldInitializeDefaultParticleBanks(int targetActorID) {
     int i;
     int j;
     SVECTOR* pVec;

@@ -3,6 +3,7 @@
 
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "system/sound.h"
 
 #define setRGB(obj, _color) obj.r0 = obj.g0 = obj.b0 = _color
 
@@ -189,8 +190,8 @@ extern void FieldUpdateFrame(void);
 extern int FieldWalkmeshFindTriangle(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern void FieldZoomFadeEffectUpdate(void);
 extern s32 g_FieldActiveActorCount;
-extern s32 g_FieldActorModelSlotDataBuffers[];
-extern s32 g_FieldActorModelSlotSpriteBuffers[];
+extern void* g_FieldActorModelSlotDataBuffers[];
+extern void* g_FieldActorModelSlotSpriteBuffers[];
 extern s32 g_FieldActorUpdateComplete;
 extern s32 g_FieldBattleGate;
 extern s32 g_FieldBattlingGate;
@@ -230,7 +231,7 @@ extern MATRIX g_FieldPreviousViewMatrix;
 extern s32 g_FieldRequestCode;
 extern void* g_FieldSavedFramebuffer1;
 extern void* g_FieldSavedFramebuffers[];
-extern s32 g_FieldSavedWdsEntrySlot3;
+extern SoundWDSEntry* g_FieldSavedWdsEntrySlot3;
 extern u8 g_FieldSceneLoaded;
 extern s32 g_FieldScratchpadOffset;
 extern s32 g_FieldScreenImageStored;
@@ -250,5 +251,109 @@ extern s32 g_FieldWalkOverrideY;
 extern s32 g_FieldWdsBankReloadPending;
 extern s32 g_FieldZoomFadeScale;
 extern s32 g_pFieldHeapTopMarker;
+
+extern int FieldAllocScratchpad(int size);
+extern void FieldAdvanceGameState(int state);
+extern int FieldAnyActorUsesOT2(void);
+extern int FieldCameraFindBoundaryEdge(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut);
+extern s32 FieldCheckLoadsPending(void);
+extern void FieldClearAndSwapOTagInternal(void);
+extern void FieldCopyScreenToVram(int x, int y);
+extern void FieldEnterScene(void);
+extern void FieldFreeScratchpad(int size);
+extern int FieldGetMouseState(int controllerIndex, int* pOut);
+extern long FieldGetVec3Magnitude(long x, long y, long z);
+extern void FieldImageConvert24BitTo15Bit(int nIndex);
+extern void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex);
+extern void FieldInitCompassShadowQuads(void);
+extern void FieldInitScreenStripSprites(void);
+extern void FieldInitShadowQuad(Quad* pQuad);
+extern void FieldInitializeControllersAndMouse(void);
+extern void FieldInitializeRenderContexts(void);
+extern s32 FieldInventoryFindEmptySlotById(s32 itemId);
+extern s32 FieldInventoryFindSlotById(s32 itemId);
+extern u_char* FieldInventoryGetIdsArray(int itemId);
+extern u_char* FieldInventoryGetQuantitiesArray(int itemId);
+extern void FieldLoadAndCreateObjectModels(void);
+extern void FieldLoadTIM(u_long* pTimData);
+extern int FieldMathInterpolateAngle(int from, int to, int delta);
+extern void FieldMatrixCopyRotation(MATRIX* dest, MATRIX* source);
+extern void FieldMatrixCopyTranslation(MATRIX* dest, MATRIX* source);
+extern void FieldMatrixLookAt(MATRIX* pMatLookAt, VECTOR* pEye, VECTOR* pAt, VECTOR* pUp);
+extern void FieldMatrixSetIdentity(MATRIX* dest);
+extern void FieldRenderFrame(void);
+extern void FieldRenderQuad(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
+extern void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
+extern void FieldResetCamera(void);
+extern void FieldRunMapTransition(void);
+extern void FieldRunMenu(void);
+extern void FieldRunScriptFadeEffect(void);
+extern void FieldRunStreamedSequence(void);
+extern void FieldScheduleRandomEncounters(void);
+extern void FieldSetClipDimensions(int x, int y, int w, int h);
+extern void FieldSetControllerBuffers(void* controllerBuffer1, void* controllerBuffer2);
+extern void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8);
+extern void FieldSetMouseLimits(int minX, int maxX, int minY, int maxY);
+extern void FieldSetMousePosition(int mouseIndex, int xMovement, int yMovement);
+extern void FieldSetMouseSpeed(u_short xSpeed, u_short ySpeed);
+extern void FieldSetScreenDimensions(void);
+extern void FieldShowAreaMap(void);
+extern int FieldTickSkipCounter(void);
+extern void FieldUpdateActors(void);
+extern void FieldUpdateGearToggleBlocked(void);
+extern void FieldUpdateLineScrolls(void);
+extern int FieldUpdateRandomEncounter(void);
+extern void FieldWaitForArchiveSync(void);
+extern void FieldWaitForSceneMapFileLoad(void);
+extern void FieldZoomFadeEffectInitialize(int nSemiTrans, int nABR);
+extern void FieldZoomFadeEffectLoadTextures(int nSemiTrans, int nABR);
+extern void FieldZoomFadeEffectSetPolygonColor(int color);
+
+// The text crawl and the sprite sheets drawn over the field
+extern void FieldDrawScreenStripSprites(void);
+extern void FieldDrawSprite(int index, int x, int y, int type);
+extern void FieldDrawTextCrawl(void);
+extern void FieldFreeSpriteList(void);
+extern void FieldFreeSpritePrimitives(void);
+extern void FieldFreeTextRender(void);
+extern void FieldInitSpriteList(void);
+extern void FieldInitSpriteSheetPrims(void);
+extern void FieldInitTextRender(void);
+extern void FieldSetSpriteColor(int index, int red, int green, int blue);
+extern void FieldUpdateSpriteSheetPrims(void);
+extern void FieldUpdateTextRender(void);
+extern void FieldUploadTextCrawlTextures(void);
+
+// Sequences, wave banks and the sounds actors play
+extern void FieldAdvanceSedsSequence(void);
+extern void FieldClearActorSoundSlots(void);
+extern int FieldFinishWdsFileLoad(void);
+extern void FieldFreeSedsFile(void);
+extern void FieldLoadSedsFile(int unused);
+extern void FieldLoadStreamSeds(void);
+extern void FieldPlaySoundElementPair(int soundId, int volume, int pan, int pairIndex);
+extern void FieldReleaseActorSoundSlot(u_int actorIndex);
+extern void FieldStartWdsBankLoad(int bankIndex, int unused);
+extern void FieldStopSedsPlayback(void);
+extern void FieldUpdateProximitySoundSlots(void);
+extern int FieldUpdateWdsAndAudioLoad(s32 bankIndex);
+
+// The two pads as FieldPollControllers last sampled them
+extern u16 g_FieldP1ButtonsHeld;
+extern u16 g_FieldP1ButtonsNewlyPressed;
+extern u16 g_FieldP1ButtonsPressRepeat;
+extern u16 g_FieldP2ButtonsHeld;
+extern u16 g_FieldP2ButtonsNewlyPressed;
+extern u16 g_FieldP2ButtonsPressRepeat;
+// Read by the menu and the shop as their mode when a script opens them
+extern u16 g_FieldScriptMainMenuMode;
+extern s32 g_FieldFadeUpdateMode; // Fades advance only while this is 2, the one value FieldMain stores
+extern s32 g_FieldProfileStartTime; // A Vsync(1) sample
+extern u16 g_FieldCompassClut[]; // CLUT copied once per direction into g_FieldCompassDirectionCluts
+extern Quad g_FieldCompassQuads[]; // The compass plate (0x0-0xF), its four markers, the needle (0x14), then the shadows
+extern void FieldMatrixCopy(MATRIX* dest, MATRIX* source);
+extern int FieldInventoryAddItem(u_int nItemId);
+extern void FieldReleaseWdsEntry(void);
+extern u16* g_FieldFadedPaletteBuffer;
 
 #endif

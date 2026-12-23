@@ -13,17 +13,16 @@
 #include "psyq/libgte.h"
 #include "system/model.h"
 #include "field/script_vm.h"
-#include "field/script_vm.h"
-#include "field/script_vm.h"
-#include "field/script_vm.h"
-#include "field/script_vm.h"
 #include "system/archive.h"
 #include "system/animation.h"
+#include "field/particles.h"
+#include "field/text_box.h"
+#include "field/graphics.h"
+#include "field/gear.h"
+#include "field/game.h"
+#include "psyq/memory.h"
 
-extern void ArchiveCdDataSync(int mode);
-
-extern void ModelSetDirectionalLight(int index, ModelLight* pLight);
-extern void ModelSetLightMatrix(MATRIX* pMatrix);
+extern void ModelSetDirectionalLight(u16 index, ModelLight* pLight);
 
 // Aims the camera and loads the map's three lights and ambient colour from pData.
 // The camera vectors g_CameraEye, g_CameraAt and g_CameraUp sit just below the scene.
@@ -87,29 +86,11 @@ void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) 
     LZSSDecompress(pCompressed, pDecompressed);
 }
 
-extern void* g_FieldDialogs;
-
 extern void WorkListsFreeAllEntries(void);
-extern void GfxFlushImageList(void);
-extern void GfxSetRenderContext(int context);
 extern void GfxFreeWorkBuffers(void);
-extern void FieldFreeActorData(int actorIndex);
 extern void ModelRestorePartVertices(ModelPoseState* pPose);
-extern void GfxLineScrollFree(void* pLineScroll);
-extern void FontFree(void);
-extern void LibGearShutdown(void);
-extern void FieldFreeSpritePrimitives(void);
+extern void GfxLineScrollFree(LineScroll* pLineScroll);
 extern void HeapFreeIfNotNull(void* pData);
-
-typedef struct {
-    s16 numLineScrolls;
-    s16 pad2;
-    void* pLineScrolls[32]; // 0x4
-    u8* pDatas[32];         // 0x84
-    s16 lengths[32];        // 0x104
-} LineScrollTable; // Size: 0x144
-
-extern LineScrollTable g_FieldLineScrolls;
 
 void FieldFree(void) {
     FieldActorModelData* pModelData;
@@ -175,7 +156,7 @@ void FieldFree(void) {
     FieldFreeSpritePrimitives();
 }
 
-void FieldLoadTIMWithClut(u_long *pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight) {
+void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight) {
     TIM_IMAGE* pTIM;
     TIM_IMAGE tim;   
 
@@ -205,10 +186,6 @@ void FieldLoadTIMWithClut(u_long *pTimData, short x, short y, short clutX, short
         LoadImage(tim.prect, tim.paddr);
     }
 }
-
-extern s32 g_GameSceneMapNum;
-
-extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
 
 void FieldStartMapImageStream(void) {
     int* pStreamFile;
@@ -250,34 +227,16 @@ void FieldMatrixSetIdentity(MATRIX* dest) {
     dest->t[0] = 0;
 }
 
+// Only ever zeroed
+extern s32 D_800B14A4;
+extern void func_8028125C(void);
+
 // Puts the whole field system back into its power-on state: every field global
 // gets its default, the clip rectangle and the pad are reset, and the camera
 // matrices are rebuilt. FieldLoad calls it once while it builds a scene.
-extern s16 g_FieldP1ButtonsHeld;
-extern s16 g_FieldP2ButtonsHeld;
-extern s16 g_FieldP1ButtonsNewlyPressed;
-extern s16 g_FieldP2ButtonsNewlyPressed;
-extern s16 g_FieldP1ButtonsPressRepeat;
-extern s16 g_FieldP2ButtonsPressRepeat;
-extern s32 g_GameAudioManagerVolumeRestorePending;
-// Only ever zeroed
-extern s32 D_800B14A4;
-extern s16 g_FieldScriptMainMenuMode;
-extern s32 g_FieldParticleCurActor;
-extern s32 g_GamePartySkinsInitialized;
-extern s32 g_FieldPartyActorSlots[];
-extern s32 g_FieldPartyGearActorIndices[];
-extern s32 g_GfxOTDepthShift;
-extern void func_8028125C(void);
-extern void FieldResetCamera(void);
-extern void FieldClearActorSoundSlots(void);
-extern void FieldInitializeParticles(void);
-extern void FieldSetClipDimensions(short x, short y, short w, short h);
-extern void ControllerResetState(void);
-
+//
 // The paired rotation op writes two 0x6-byte vectors, vx/vz/vy order (see
 // FieldScriptSetRotationVectorPair in misc.c).
-extern void FieldInitScreenStripSprites(void);
 // Order-sensitive: cc1 emits a constant's `li` where the assignment that produces it sits, so
 // each fill value below is named in a local before its loop and `i` is counted outside the
 // `for`. Written inline, gcc re-materialises the constant next to the store instead.
@@ -485,16 +444,12 @@ void FieldResetState(void) {
     FieldInitScreenStripSprites();
 }
 
-extern s16 g_FieldPortraitSlots[3][3];
-// g_FieldPortraitSlots[i].state (0x800B06A4 + 2)
-extern s16 g_FieldPortraitSlotStates[3][3];
-
 void FieldResetPortraitSlots(void) {
     int i;
 
-    for (i = 0; i < 3; i++) {
-        g_FieldPortraitSlots[i][0] = 0xFF;
-        g_FieldPortraitSlotStates[i][0] = 0xFF;
+    for (i = 0; i < FIELD_PORTRAIT_SLOT_COUNT; i++) {
+        g_FieldPortraitSlots[i].portraitId = 0xFF;
+        g_FieldPortraitSlots[i].state = 0xFF;
     }
 
     g_FieldPortraitSlotCursor = 0;
@@ -502,66 +457,22 @@ void FieldResetPortraitSlots(void) {
 
 // --- FieldLoad: reads the staged field scene file into the field globals -----
 
-extern void* g_GameStagedFileBuffer;
-extern s32 g_GameStagedFileTag;
 extern s32 g_GameStagedFileIndex;
-extern s32 g_FieldEntryRoutineFinished;
 extern u8 g_GameEncounterRecords[];
 
-extern void FieldResetState(void);
-extern void FieldInitCompassShadowQuads(void);
-extern void FieldInitCameraAndLights(s16* pData);
-extern void FieldAllocActorData(int actorIndex);
-extern void FieldCreateActorSprites(void);
 extern void func_802812A4(void);
-extern void FieldLoadTIM(u_long* pTimData);
-extern void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex);
-extern void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8);
+// Called with its three u16 parameters as sign-extended shorts, so its unit had no full prototype
+extern GfxQuadBanks* GfxPanoramaCreate();
 extern void GfxLoadClutsAccelerated(u8* pData, int x, u16 y);
 extern void WorkListsReset(void);
-extern void FieldTextBoxInitialize(void);
-extern void FieldFadeInitialize(void);
-extern void FieldLoadAndCreateObjectModels(void);
-extern void FieldLoadActorAnimationFiles(void);
-extern int FieldAnyActorUsesOT2(void);
-extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, s32 allocFlags);
-
-typedef struct {
-    /* 0x0 */ s32 vx;
-    /* 0x4 */ s32 vy;
-    /* 0x8 */ s32 vz;
-    /* 0xC */ s32 pad;
-} FieldVector3; // Size: 0x10
-
-// FieldLoad copies this onto the stack and never reads the copy
-const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};
 
 // The 0x100-byte block the loader copies into the sprite placement table
 typedef struct {
     /* 0x00 */ u8 spritePlacements[0x100];
 } FieldSceneFileHeader; // Size: 0x100
-
-// Per-sprite-id placement table, stride 8 (the table misc2.c walks too)
-typedef struct {
-    /* 0x0 */ u16 texX;
-    /* 0x2 */ u16 texY;
-    /* 0x4 */ u16 clut;
-    /* 0x6 */ s16 clutLoaded;
-} FieldSpritePlacement; // Size: 0x8
-
-extern FieldSpritePlacement g_FieldSpritePlacements[];
-
-// Quad table the field renders its table-mode primitives from: the 4x4 grid
-// FieldLoad fills by index, then 5 fixed quads at ids 4..8
-typedef struct {
-    /* 0x0 */ Quad quad;
-} FieldTableQuad; // Size: 0x70
-
-extern FieldTableQuad g_FieldCompassQuads[];
-extern FieldTableQuad g_FieldCompassMarkerQuads[];
 
 // The header pointers the renderer reads (field/main/misc4.c uses the same names)
 extern s32 g_FieldWalkmeshMaterialCount;
@@ -601,23 +512,22 @@ void FieldLoad(void) {
     s32 count;
     s32 i;
     s32 j;
-    FieldVector3 defaultVector;
+    VECTOR defaultVector = {0, -100, 2000, 0}; // never read
 
-    defaultVector = D_8006FAF4;
     FieldResetState();
 
     *(FieldSceneFileHeader*)g_FieldSpritePlacements = *(FieldSceneFileHeader*)g_GameStagedFileBuffer;
 
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 4; j++) {
-            FieldInitCompassQuad((Quad*)&g_FieldCompassQuads[i * 4 + j], j, i, 0);
+            FieldInitCompassQuad(&g_FieldCompassQuads[i * 4 + j], j, i, 0);
         }
     }
-    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[0], 4, 4, 1);
-    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[1], 5, 5, 1);
-    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[2], 6, 6, 1);
-    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[3], 7, 7, 1);
-    FieldInitCompassQuad((Quad*)&g_FieldCompassMarkerQuads[4], 8, 8, 1);
+    FieldInitCompassQuad(&g_FieldCompassQuads[0x10], 4, 4, 1);
+    FieldInitCompassQuad(&g_FieldCompassQuads[0x11], 5, 5, 1);
+    FieldInitCompassQuad(&g_FieldCompassQuads[0x12], 6, 6, 1);
+    FieldInitCompassQuad(&g_FieldCompassQuads[0x13], 7, 7, 1);
+    FieldInitCompassQuad(&g_FieldCompassQuads[0x14], 8, 8, 1);
     FieldInitCompassShadowQuads();
 
     size = STAGED_SIZE(SCENE_SECTION_TIM_PACKAGE) + 0x10;

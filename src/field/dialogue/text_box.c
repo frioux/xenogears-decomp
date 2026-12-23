@@ -8,8 +8,10 @@
 #include "field/state.h"
 #include "field/camera.h"
 #include "field/stream.h"
-#include "field/stream.h"
 #include "system/archive.h"
+#include "field/graphics.h"
+#include "field/game.h"
+#include "system/memory.h"
 
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF
@@ -17,9 +19,6 @@
 #define FIELD_REQUEST_CODE_NONE 0xFF
 // ActorData::dialogCursorPosition while the box uses the script's choice lines.
 #define FIELD_DIALOG_CURSOR_NONE 0xFF
-
-extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
-extern s32 g_FieldPartyActorSlots[];
 
 void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     int nTextBoxIndex;
@@ -43,7 +42,7 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
         }
         
         if (!(lowerFlags & 0x1)) {
-            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x12 != 7) {
+            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority != 7) {
                 FieldScriptVMHandlerEndScript();
             }
             g_FieldTextBoxes[nTextBoxIndex].status = 0;
@@ -51,7 +50,6 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
@@ -83,7 +81,7 @@ void FieldScriptVMHandlerSetTextBoxChoiceLines(void) {
 }
 
 s32 FieldCheckActorFacingCamera(void) {
-    return ((g_FieldScriptVMCurActor->direction - (FieldGetCameraDirection() & 0xffff)) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) < 5;
+    return ((g_FieldScriptVMCurActor->flags12C.fields.direction - (FieldGetCameraDirection() & 0xffff)) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) < 5;
 }
 
 // Reset text box?
@@ -149,31 +147,11 @@ void FieldScriptVMHandlerOpenTextBoxMode3(void) {
 }
 
 int FieldTextBoxCheckPortraitIdAvailable(int targetId);
-extern s32 ArchiveCdDataSync(s32 arg0);
-extern u32 ArchiveDecodeAlignedSize(u32 entryIndex);
-extern void ArchiveStartStreamQueue(void* pRequest, s32 arg1, s32 arg2);
-extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY,
-                                 short clutWidth, short clutHeight);
 
-// The text box can keep three face textures loaded at a time.
-typedef struct {
-    /* 0x0 */ s16 portraitId;
-    /* 0x2 */ s16 state; // 0 = free, 1 = loading, 2 = loaded
-    /* 0x4 */ s16 hasSecondTexture;
-} FieldPortraitSlot; // Size: 0x6
-
-// One archive read; the array of these handed to ArchiveStartStreamQueue ends with a zero entry.
-typedef struct {
-    /* 0x0 */ u16 archiveIndex;
-    /* 0x2 */ u16 pad2;
-    /* 0x4 */ void* pBuffer;
-} FieldArchiveRequest; // Size: 0x8
-
-extern FieldPortraitSlot g_FieldPortraitSlots[3];
 // Where the two TIMs of each portrait go in VRAM, eight shorts per slot:
 // x, y, clutX, clutY of the first and then of the second.
 extern s16 g_FieldPortraitVramPositions[];
-extern FieldArchiveRequest g_FieldPortraitArchiveRequests[];
+extern StreamDataQueueEntry g_FieldPortraitArchiveRequests[];
 extern u8 g_FieldPortraitArchiveEntries[]; // the two archive entry indices of each portrait face
 extern u_long* g_FieldPortraitTimData;
 extern u_long* g_FieldPortraitSecondTimData;
@@ -212,7 +190,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
 
     for (i = 0; i < 3; i++) {
         if (g_FieldPortraitSlots[i].portraitId == faceId) {
-            g_FieldScriptVMCurActor->portraitSlot = i;
+            g_FieldScriptVMCurActor->flags12C.fields.portraitSlot = i;
             return 0;
         }
     }
@@ -233,7 +211,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
         return -1;
     }
 
-    g_FieldScriptVMCurActor->portraitSlot = g_FieldPortraitSlotCursor;
+    g_FieldScriptVMCurActor->flags12C.fields.portraitSlot = g_FieldPortraitSlotCursor;
     ArchiveSetIndex(4, 0);
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].portraitId = faceId;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = 1;
@@ -246,7 +224,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
     g_FieldPortraitArchiveRequests[i].archiveIndex = entryIndex;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
     g_FieldPortraitTimData = pBuffer;
-    g_FieldPortraitArchiveRequests[i].pBuffer = pBuffer;
+    g_FieldPortraitArchiveRequests[i].pData = pBuffer;
 
     i++;
     if (g_FieldPortraitArchiveEntries[faceId * 2 + 1] != g_FieldPortraitArchiveEntries[faceId * 2]) {
@@ -256,12 +234,12 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
         g_FieldPortraitArchiveRequests[i].archiveIndex = entryIndex;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
         g_FieldPortraitSecondTimData = pBuffer;
-        g_FieldPortraitArchiveRequests[i].pBuffer = pBuffer;
+        g_FieldPortraitArchiveRequests[i].pData = pBuffer;
         i = 2;
     }
 
     g_FieldPortraitArchiveRequests[i].archiveIndex = 0;
-    g_FieldPortraitArchiveRequests[i].pBuffer = NULL;
+    g_FieldPortraitArchiveRequests[i].pData = NULL;
     ArchiveStartStreamQueue(g_FieldPortraitArchiveRequests, 0, 0);
     return -1;
 }
@@ -283,21 +261,9 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
     return 0;
 }
 
-// The dialog data the two text size lookups read; system.c owns its layout.
-typedef struct FieldDialogData FieldDialogData;
-
-extern FieldDialogData* g_FieldDialogs;
-extern int DialogGetWidth(FieldDialogData* pDialogData, int dialogIndex);
-extern int DialogGetHeight(FieldDialogData* pDialogData, int dialogIndex);
-extern s32 FieldTextBoxLoadPortrait(s32 faceId);
-extern int FieldTextBoxHasFreeSlot(void);
-extern int FieldTextBoxGetBottomIndex(void);
-extern int FieldTextBoxAllocateTop(void);
+extern int DialogGetWidth(void* pDialogData, int dialogIndex);
+extern int DialogGetHeight(void* pDialogData, int dialogIndex);
 extern void FieldTextBoxMarkInUse(int textBoxIndex);
-extern void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY, int height);
-extern void FieldTextBoxSetUp(short x, short y, u16 dialogIndex, s32 textBoxIndex, s32 width,
-                          s32 height, s32 curActorIndex, s32 actorIndex, s32 mode,
-                          s32 flags, u32 faceFlags);
 
 // Text box flag bits, see g_FieldTextBoxes[].flags in include/field/text_box.h.
 #define FIELD_TEXT_BOX_FLAG_TOP 0x1
@@ -401,7 +367,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     y = 0x10;
     switch ((faceFlags >> 4) & 0x3) {
     case FIELD_TEXT_BOX_POSITION_FROM_ACTOR:
-        if (!(((g_FieldScriptVMCurActor->direction - (FieldGetCameraDirection() & 0xFFFF)) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) < 5)) {
+        if (!(((g_FieldScriptVMCurActor->flags12C.fields.direction - (FieldGetCameraDirection() & 0xFFFF)) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) < 5)) {
             if (flagsUnion & FIELD_TEXT_BOX_FLAG_BOTTOM) {
                 goto layoutBelow;
             }

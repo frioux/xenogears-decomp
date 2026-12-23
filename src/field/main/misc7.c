@@ -8,8 +8,9 @@
 #include "field/text_box.h"
 #include "field/world.h"
 #include "field/state.h"
-
-extern FieldActor* g_FieldScriptVMCurFieldActor;
+#include "field/effects.h"
+#include "field/game.h"
+#include "psyq/libgte.h"
 
 void FieldScriptVMHandlerStopVM(void) {
     g_FieldScriptVMStopFlag = 1;
@@ -50,13 +51,13 @@ int FieldGetPlayerActorDirection(void) {
 void FieldScriptVMHandlerMoveToActor(void) {
     ActorData* pActorData;
 
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 2;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 2;
     pActorData = g_FieldActors[SCRIPT_READ_U8_REL(1)].pActorData;
     g_FieldScriptVMCurActor->moveStep.vx = CONV_TO_GTE(pActorData->position.vx);
     g_FieldScriptVMCurActor->moveStep.vz = CONV_TO_GTE(pActorData->position.vz);
     g_FieldScriptVMCurActor->moveStep.vy = CONV_TO_GTE(pActorData->position.vy);
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(5);
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0xFFFF) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FieldScriptVMGetArgument(5);
     }
     if (FieldScriptVMStepActorMove(FieldScriptVMGetArgument(5)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
@@ -66,26 +67,26 @@ void FieldScriptVMHandlerMoveToActor(void) {
 void FieldScriptVMHandlerMoveToActorUnbounded(void) {
     ActorData* pActorData;
 
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 2;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 2;
     pActorData = g_FieldActors[SCRIPT_READ_U8_REL(1)].pActorData;
     g_FieldScriptVMCurActor->moveStep.vx = CONV_TO_GTE(pActorData->position.vx);
     g_FieldScriptVMCurActor->moveStep.vz = CONV_TO_GTE(pActorData->position.vz);
     g_FieldScriptVMCurActor->moveStep.vy = CONV_TO_GTE(pActorData->position.vy);
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
     if (FieldScriptVMStepActorMove(0xFFFF) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
     }
 }
 
 void FieldScriptVMHandlerMoveByOffset(void) {
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 == 0) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 1;
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode == 0) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 1;
         g_FieldScriptVMCurActor->moveStep.vx = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vx);
         g_FieldScriptVMCurActor->moveStep.vy = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vy);
         g_FieldScriptVMCurActor->moveStep.vz = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz);
     }
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(8);
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0xFFFF) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FieldScriptVMGetArgument(8);
     }
     if (FieldScriptVMStepActorMove(FieldScriptVMGetArgument(8)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
@@ -93,27 +94,27 @@ void FieldScriptVMHandlerMoveByOffset(void) {
 }
 
 void FieldScriptVMHandlerMoveByOffsetUnbounded(void) {
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 == 0) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 1;
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode == 0) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 1;
         g_FieldScriptVMCurActor->moveStep.vx = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vx);
         g_FieldScriptVMCurActor->moveStep.vy = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vy);
         g_FieldScriptVMCurActor->moveStep.vz = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz);
     }
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
     if (FieldScriptVMStepActorMove(0xFFFF) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
     }
 }
 
 void FieldScriptVMHandlerMoveInDirection(void) {
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 == 0) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 3;
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode == 0) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 3;
         g_FieldScriptVMCurActor->moveStep.vx = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vx);
         g_FieldScriptVMCurActor->moveStep.vy = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vy);
         g_FieldScriptVMCurActor->moveStep.vz = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz);
     }
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(5);
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0xFFFF) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FieldScriptVMGetArgument(5);
     }
     if (FieldScriptVMStepActorMove(FieldScriptVMGetArgument(5)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
@@ -121,8 +122,8 @@ void FieldScriptVMHandlerMoveInDirection(void) {
 }
 
 void FieldScriptVMHandlerContinueMovement(void) {
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(8);
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0xFFFF) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FieldScriptVMGetArgument(8);
     }
     if (FieldScriptVMStepActorMove(FieldScriptVMGetArgument(8)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
@@ -130,7 +131,7 @@ void FieldScriptVMHandlerContinueMovement(void) {
 }
 
 void FieldScriptVMHandlerContinueMovementUnbounded(void) {
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
     if (FieldScriptVMStepActorMove(0xFFFF) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
     }
@@ -171,7 +172,7 @@ int FieldScriptVMStepActorMove(int frameLimit) {
     magnitude = FieldGetVec1Magnitude(pSpriteData->moveSpeed >> 15) + 1;
     radius = 0; // a declaration initialiser would put this zero in the prologue
 
-    switch (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17) {
+    switch (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode) {
     case 0:
         x = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5));
         z = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5));
@@ -226,7 +227,7 @@ int FieldScriptVMStepActorMove(int frameLimit) {
     pActor = g_FieldScriptVMCurActor;
     pActor->scriptFlags.flags |= 0x400000;
 
-    if (pActor->scripts[pActor->curScriptIndex].flags_0 == 0
+    if (pActor->scripts[pActor->curScriptIndex].moveFramesLeft == 0
         || magnitude + radius >= distance) {
         if (state == -1) {
             if (frameLimit != 0) {
@@ -242,8 +243,8 @@ int FieldScriptVMStepActorMove(int frameLimit) {
             }
         }
         g_FieldScriptVMCurActor->scriptYPos = (g_FieldScriptVMCurActor->position.vy + move.vy) >> 16;
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 0;
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 0;
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
         return 0;
     }
     if (state == -1) {
@@ -253,15 +254,15 @@ int FieldScriptVMStepActorMove(int frameLimit) {
     }
     g_FieldScriptVMCurActor->scriptYPos = (g_FieldScriptVMCurActor->position.vy + move.vy) >> 16;
     g_FieldScriptVMCurActor->scriptFlags.flags |= 0x40000;
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0--;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft--;
     g_FieldScriptVMStopFlag = 1;
     return -1;
 }
 
 void FieldScriptVMHandlerWalkToActor(void) {
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 2;
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(2);
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 2;
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0xFFFF) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FieldScriptVMGetArgument(2);
     }
     if (FieldScriptVMStepActorWalk(FieldScriptVMGetArgument(2)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
@@ -269,22 +270,22 @@ void FieldScriptVMHandlerWalkToActor(void) {
 }
 
 void FieldScriptVMHandlerWalkToActorUnbounded(void) {
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 2;
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 2;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
     if (FieldScriptVMStepActorWalk(0xFFFF) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
     }
 }
 
 void FieldScriptVMHandlerWalkInDirection(void) {
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 == 0) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 3;
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode == 0) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 3;
         g_FieldScriptVMCurActor->moveStep.vx = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vx);
         g_FieldScriptVMCurActor->moveStep.vy = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vy);
         g_FieldScriptVMCurActor->moveStep.vz = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz);
     }
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(3);
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0xFFFF) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FieldScriptVMGetArgument(3);
     }
     if (FieldScriptVMStepActorWalk(FieldScriptVMGetArgument(3)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
@@ -292,14 +293,14 @@ void FieldScriptVMHandlerWalkInDirection(void) {
 }
 
 void FieldScriptVMHandlerWalkByOffset(void) {
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 == 0) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 1;
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode == 0) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 1;
         g_FieldScriptVMCurActor->moveStep.vx = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vx);
         g_FieldScriptVMCurActor->moveStep.vy = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vy);
         g_FieldScriptVMCurActor->moveStep.vz = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz);
     }
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(6);
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0xFFFF) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FieldScriptVMGetArgument(6);
     }
     if (FieldScriptVMStepActorWalk(FieldScriptVMGetArgument(6)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
@@ -307,22 +308,22 @@ void FieldScriptVMHandlerWalkByOffset(void) {
 }
 
 void FieldScriptVMHandlerWalkByOffsetUnbounded(void) {
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 == 0) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 1;
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode == 0) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 1;
         g_FieldScriptVMCurActor->moveStep.vx = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vx);
         g_FieldScriptVMCurActor->moveStep.vy = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vy);
         g_FieldScriptVMCurActor->moveStep.vz = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz);
     }
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
     if (FieldScriptVMStepActorWalk(0xFFFF) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
     }
 }
 
 void FieldScriptVMHandlerWalkToPosition(void) {
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 0;
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(6);
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 0;
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0xFFFF) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FieldScriptVMGetArgument(6);
     }
     if (FieldScriptVMStepActorWalk(FieldScriptVMGetArgument(6)) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
@@ -435,13 +436,13 @@ void FieldScriptVMHandlerTeleportActor(void) {
 }
 
 void FieldScriptVMHandlerMoveActorAtSpeedUnbounded(void) {
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
     FieldScriptVMHandlerMoveActorAtSpeed(0);
 }
 
 void FieldScriptVMHandlerMoveActorAtSpeedWithFrameCount(void) {
-    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0xFFFF) {
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = FieldScriptVMGetArgument(0xB);
+    if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0xFFFF) {
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FieldScriptVMGetArgument(0xB);
     }
     FieldScriptVMHandlerMoveActorAtSpeed(1);
 }
@@ -471,7 +472,7 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
     }
     
     animationId = 1;
-    g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0xX = 1;
+    g_FieldScriptVMCurActor->scriptFlags.fields.isOffWalkmesh = 1;
     if (SCRIPT_READ_U8_REL(1) == 0) {
         targetX = CONV_FROM_GTE(FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0x8)));
         targetZ = CONV_FROM_GTE(FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0x8)));
@@ -501,9 +502,9 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
         }
         g_FieldScriptVMCurActor->scriptInstructionPointer += 9;
     } else {
-        if (g_FieldScriptVMCurActor->frameCounter <= 0 || g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 == 0) {
+        if (g_FieldScriptVMCurActor->frameCounter <= 0 || g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft == 0) {
             g_FieldScriptVMCurActor->scriptInstructionPointer -= 9;
-            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 != 0) {
+            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft != 0) {
                 prevPosition.x = g_FieldScriptVMCurActor->position.vx;
                 prevPosition.y = g_FieldScriptVMCurActor->position.vy;
                 prevPosition.z = g_FieldScriptVMCurActor->position.vz;
@@ -520,7 +521,7 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
             } else {
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 0xD;
             }
-            g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
+            g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
         } else {
             g_FieldScriptVMCurActor->position.vx += g_FieldScriptVMCurActor->moveStep.vx;
             g_FieldScriptVMCurActor->position.vz += g_FieldScriptVMCurActor->moveStep.vz;
@@ -528,7 +529,7 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
             g_FieldScriptVMCurActor->moveModified.vx = g_FieldScriptVMCurActor->moveStep.vx;
             g_FieldScriptVMCurActor->moveModified.vy = g_FieldScriptVMCurActor->moveStep.vy;
             g_FieldScriptVMCurActor->moveModified.vz = g_FieldScriptVMCurActor->moveStep.vz;
-            g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0--;
+            g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft--;
             g_FieldScriptVMStopFlag = 1;
         }
         g_FieldScriptVMCurActor->frameCounter--;
@@ -545,15 +546,13 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
     }
     
     if (g_FieldScriptVMCurActor->curAnimationId != animationId &&  
-        !g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x18
+        !g_FieldScriptVMCurActor->scriptFlags.fields.isAnimationLocked
     ) {
         g_FieldScriptVMCurActor->curAnimationId = animationId;
         FieldSetActorAnimation(pSprite, animationId, g_FieldScriptVMCurFieldActor, g_FieldScriptVMCurActor);
     }
     FieldSetSpriteStepFromAngle(pSprite, g_FieldScriptVMCurActor->rotation.vx, g_FieldScriptVMCurFieldActor);
 }
-
-extern int FieldGetVec2Angle(IVEC3* pVec);
 
 // Jumps the script actor to a target over a number of frames: the first byte's
 // low two bits pick how the duration is given, and case 3 steps the jump
@@ -684,8 +683,8 @@ launch:
 }
 
 void FieldScriptVMHandlerWalkToPositionUnbounded(void) {
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 0;
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 0;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
     if (FieldScriptVMStepActorWalk(0xFFFF) == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 0x6;
     }

@@ -14,14 +14,13 @@
 #include "field/state.h"
 #include "field/stream.h"
 #include "field/script_vm.h"
-#include "field/script_vm.h"
-#include "field/stream.h"
-#include "field/stream.h"
-#include "field/stream.h"
-#include "field/stream.h"
 #include "field/panorama.h"
-#include "field/script_vm.h"
-#include "field/script_vm.h"
+#include "field/gear.h"
+#include "field/game.h"
+#include "psyq/libgte.h"
+#include "psyq/rand.h"
+#include "psyq/memory.h"
+#include "psyq/libapi.h"
 
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value), FIELD_FADE_COLOR_STEP
@@ -74,10 +73,6 @@
 // GetTPage parameters then the two GetClut ones
 #define FIELD_COMPASS_QUAD_TEX_PARAM_COUNT 6
 
-extern int FieldUpdateWdsAndAudioLoad(s32 arg0);
-extern s32 g_GameWdsBankLoadState;
-extern s32 g_GameRequestedWdsBankIndex;
-
 // Ticks down the countdown timer, returning the value it held after the tick
 int FieldTickSkipCounter(void) {
     int nCount;
@@ -93,8 +88,6 @@ int FieldTickSkipCounter(void) {
     }
     return nCount;
 }
-
-extern int ArchiveDataSync(void);
 
 // Returns 0 once every field load has finished, -1 while one is still running
 s32 FieldCheckLoadsPending(void) {
@@ -142,29 +135,9 @@ void FieldBrightenVramCluts(void) {
     }
 }
 
-extern u_char g_GameDiscChangeRequest;
 extern u_char g_FieldDiscChangeFade;
-extern s32 g_GameStagedFileSyncCount;
-extern s32 g_GamePartySkinsInitialized;
-extern SoundWDSEntry* g_GameCurLoadedWDS;
 
 extern s32 g_WorldMapAudioManagerLoaded;
-extern s32 g_GameLoadedWdsBankIndex;
-extern s32 g_GameReusePendingAudioManager;
-extern s32 g_SoundPendingAudioManager;
-
-extern void FieldWaitForSceneMapFileLoad(void);
-extern void FieldImageConvert24BitTo15Bit(int nIndex);
-extern void FieldInitializeRenderContexts(void);
-extern void FieldCopyScreenToVram(int x, int y);
-extern void FieldZoomFadeEffectLoadTextures(int nSemiTrans, int nABR);
-extern void LibGearSetDirectKeyframes(u32 shouldRender);
-extern void FieldZoomFadeEffectSetPolygonColor(int color);
-extern void FieldStartWdsBankLoad(int arg0, int arg1);
-extern void ControllerResetState(void);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern void FieldRestoreActorsOnReturn(void);
-extern void FontFree(void);
 
 // Loads the scene map, fades the field in, runs it until the state machine
 // leaves state 1 and then tears the field down
@@ -332,13 +305,8 @@ void FieldEnterScene(void) {
 #define FIELD_ENCOUNTER_COUNT 16
 
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
-extern u_char g_GameEncounterIndex;
-extern u_char g_GameEncounterLoadPending;
-extern void FieldScheduleRandomEncounters(void);
-extern void LoadGameStateOverlay(int);
+extern void* LoadGameStateOverlay(unsigned int overlayIndex);
 extern void func_80281204(int);
-extern int rand(void);
-extern s32 g_FieldWorldMapGate;
 
 // Counts the encounter slots down and, when one expires, picks a battle formation
 // by g_FieldEncounterWeights and starts the battle.
@@ -423,11 +391,8 @@ foundSlot:
     }
 }
 
-extern s16 g_GameWdsEntryReleased;
-extern void FieldFinishWdsFileLoad(void);
 extern void GameStartEncounterLoad(void);
-extern void ArchiveCdDataSync(int);
-extern void ChangeGameState(int);
+extern void ChangeGameState(unsigned int state);
 
 // Field game state machine: one case per transition
 void FieldAdvanceGameState(int state) {
@@ -558,27 +523,11 @@ void FieldRenderSyncAndFlush(void) {
 extern void* g_MenuResourcesFile;
 extern u_char g_MenuDebugEnabled;
 extern u_char g_MenuOverlayIndex;
-extern s32 g_GfxOTDepthShift;
-extern s32 g_GameSceneMapNum;
-extern s32 g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
-extern s32 g_GamePartyUsesGearSkins;
-extern s32 g_GamePartyQueuedSkinKind;
-extern void* g_PartyDataBuffers[MAX_PARTY_MEMBERS];
 extern u_long* g_MenuGfxEnvOtBuffer0[2];
-extern u16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
 // x,y pairs: the source and VRAM corner of each strip
 extern s16 g_FieldMenuVramStripSources[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
 extern s16 g_FieldMenuVramStripBackups[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
-extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
-extern int ArchiveDecodeAlignedSize(u32 entryIndex);
-extern void LZSSDecompress(void* pSrc, void* pDst);
 extern void MenuMain(void);
-extern void FieldScriptMemoryWriteU16(int index, int value);
-extern void FieldPartyFreeSkinDataBuffers(void);
-extern void FieldPartyAllocateSkinDataBuffers(void);
-extern void FieldScriptRunFirstActorRoutine3(void);
-extern void GamePartySyncSkinData(void);
-extern void GamePartySyncStreamedData(void);
 
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
@@ -1076,8 +1025,7 @@ void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, i
 
 // Controller stuff
 // --------------------
-extern s32 g_pFieldControllerBuffer1;
-extern s32 g_pFieldControllerBuffer2;
+extern s8* g_pFieldControllerBuffers[2]; // The raw pad reports of the two ports
 
 extern u_short g_FieldMouseSpeedX;
 extern u_short g_FieldMouseSpeedY;
@@ -1089,8 +1037,8 @@ extern int g_FieldMousePositionsX[2];
 extern int g_FieldMousePositionsY[2];
 
 void FieldSetControllerBuffers(void* controllerBuffer1, void* controllerBuffer2) {
-    g_pFieldControllerBuffer1 = controllerBuffer1;
-    g_pFieldControllerBuffer2 = controllerBuffer2;
+    g_pFieldControllerBuffers[0] = controllerBuffer1;
+    g_pFieldControllerBuffers[1] = controllerBuffer2;
 }
 
 void FieldSetMouseLimits(int minX, int maxX, int minY, int maxY) {
@@ -1117,22 +1065,22 @@ int FieldGetMouseState(int controllerIndex, int* pOut) {
 
     FieldUpdateMousePosition(controllerIndex);
     pOut[0] = g_FieldMousePositionsX[controllerIndex] / g_FieldMouseSpeedX;
-    pPad = (s8**)&g_pFieldControllerBuffer1;
+    pPad = g_pFieldControllerBuffers;
     pOut[1] = g_FieldMousePositionsY[controllerIndex] / g_FieldMouseSpeedY;
     pOut[2] = -0x100;
-    pOut[3] = ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][4];
+    pOut[3] = g_pFieldControllerBuffers[controllerIndex][4];
     pOut[4] = pPad[controllerIndex][5];
-    if (!((s8**)&g_pFieldControllerBuffer1)[controllerIndex][0]
-        && ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][1] == FIELD_PAD_TYPE_MOUSE) {
+    if (!g_pFieldControllerBuffers[controllerIndex][0]
+        && g_pFieldControllerBuffers[controllerIndex][1] == FIELD_PAD_TYPE_MOUSE) {
         pOut[2] = ~pPad[controllerIndex][3] & 0xC;
     }
 }
 
 void FieldUpdateMousePosition(int controllerIndex) {
-    if (((s8**)&g_pFieldControllerBuffer1)[controllerIndex][0] == 0
-        && ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][1] == FIELD_PAD_TYPE_MOUSE) {
-        g_FieldMousePositionsX[controllerIndex] += ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][4];
-        g_FieldMousePositionsY[controllerIndex] += ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][5];
+    if (g_pFieldControllerBuffers[controllerIndex][0] == 0
+        && g_pFieldControllerBuffers[controllerIndex][1] == FIELD_PAD_TYPE_MOUSE) {
+        g_FieldMousePositionsX[controllerIndex] += g_pFieldControllerBuffers[controllerIndex][4];
+        g_FieldMousePositionsY[controllerIndex] += g_pFieldControllerBuffers[controllerIndex][5];
         if (g_FieldMousePositionsX[controllerIndex] > g_FieldMouseLimitMaxX) {
             g_FieldMousePositionsX[controllerIndex] = g_FieldMouseLimitMaxX;
         } else if (g_FieldMousePositionsX[controllerIndex] < g_FieldMouseLimitMinX) {
@@ -1395,7 +1343,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
     pActor->curYPos = (pActor->position.vy + pVec->vy) >> 16;
     return 0;
 }
-int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, int angle) {
+int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle) {
     VECTOR v;
     VECTOR savedV;
     SVECTOR out;

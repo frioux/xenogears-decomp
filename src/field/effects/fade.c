@@ -2,9 +2,6 @@
 #include "field/main.h"
 #include "field/effects.h"
 
-// Fades advance only while this is 2, the one value main.c stores
-extern int g_FieldFadeUpdateMode;
-
 void FieldFadeInitialize(void) {
     FieldFadeInitializePrimitives(0);
     FieldFadeInitializePrimitives(1);
@@ -53,7 +50,7 @@ void FieldFadeUpdate(int index) {
     }
 }
 
-void FieldFadeUpdateAndDraw(u_long *ot) {
+void FieldFadeUpdateAndDraw(u_long* ot, int contextIndex) {
     if (g_FieldFadeUpdateMode == 2) {
         FieldFadeUpdate(0);
         FieldFadeUpdate(1);

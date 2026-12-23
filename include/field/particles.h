@@ -130,4 +130,14 @@ extern FieldParticleScript g_FieldParticleScript;
 // Shared by several field units
 extern void FieldParticlesFreeAll(void);
 
+extern void FieldInitializeDefaultParticleBanks(int targetActorID);
+extern int FieldInitializeParticleBanks(int actorIndex);
+extern void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, int nTextureMode);
+extern void FieldInitializeParticles(void);
+extern void FieldParticleActorStop(int actorIndex, int mode);
+extern void FieldParticlesTickAndRender(void);
+
+extern void FieldParticleStart(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, int* pTimer);
+extern void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, MATRIX* pMatWorldToScreen);
+
 #endif

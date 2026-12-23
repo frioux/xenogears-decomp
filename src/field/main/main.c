@@ -1,4 +1,5 @@
 #include "common.h"
+#include "libgear/main.h"
 #include "field/actor.h"
 #include "field/main.h"
 #include "psyq/libgpu.h"
@@ -14,21 +15,14 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/stream.h"
-#include "field/stream.h"
 #include "field/text_box.h"
-#include "field/stream.h"
-#include "field/stream.h"
-#include "field/stream.h"
 #include "system/sound.h"
 #include "system/kernel.h"
+#include "field/graphics.h"
+#include "field/gear.h"
+#include "field/game.h"
 
 extern int g_FrameDeltaTime;
-
-extern void ArchiveCdDataSync(int mode);
-
-extern s32 g_GameSceneMapNum;
-extern int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1);
-void FieldInitializeControllersAndMouse(void);
 
 void FieldInitializeControllers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
@@ -48,11 +42,6 @@ extern s16 D_800C2690;
 extern s16 D_800C2692;
 extern s16 D_800C38FC;
 extern s16 D_800C38FE;
-extern u_long g_FieldCompassClut[];
-
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY,
-                                 short clutWidth, short clutHeight);
 
 // Six values per texture: x, y, clutX, clutY, clutWidth, clutHeight
 extern s16 g_FieldUITextureRects[];
@@ -85,7 +74,7 @@ void FieldLoadUITextures(void) {
     g_FieldCompassClutRect[0].y = 0xFB;
     g_FieldCompassClutRect[0].w = 0x10;
     g_FieldCompassClutRect[0].h = 1;
-    StoreImage(g_FieldCompassClutRect, g_FieldCompassClut);
+    StoreImage(g_FieldCompassClutRect, (u_long*)g_FieldCompassClut);
     DrawSync(0);
     HeapFree(g_GameUITextureFileBuffer);
 }
@@ -112,10 +101,6 @@ void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5
     pOut->m[2][2] = x8;
 }
 
-extern StreamDataQueueEntry g_FieldModelStreamQueue[];
-extern void FieldWaitForArchiveSync(void);
-extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
-
 // Starts the stream that reloads every model slot and the gear overlay
 void FieldStartObjectModelStream(void) {
     int i;
@@ -141,14 +126,14 @@ void FieldStartObjectModelStream(void) {
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
         g_FieldModelStreamQueue[i * 2 + 1].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BB;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BB), 1);
-        g_FieldActorModelSlotSpriteBuffers[i] = (s32)pBuffer;
+        g_FieldActorModelSlotSpriteBuffers[i] = pBuffer;
         g_FieldModelStreamQueue[i * 2 + 1].pData = pBuffer;
     }
 
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
         g_FieldModelStreamQueue[i * 2].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BA;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BA), 0);
-        g_FieldActorModelSlotDataBuffers[i] = (s32)pBuffer;
+        g_FieldActorModelSlotDataBuffers[i] = pBuffer;
         g_FieldModelStreamQueue[i * 2].pData = pBuffer;
     }
 
@@ -161,13 +146,6 @@ void FieldStartObjectModelStream(void) {
     ArchiveStartStreamQueue(g_FieldModelStreamQueue, 0, 0);
 }
 
-extern s32* g_LibGearColorMatrix;
-extern void* g_LibGearModels[];
-
-extern void LibGearInitialize(s16 arg0);
-extern void LibGearCreateModel(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5, s32 arg6,
-                          s32 arg7, SVECTOR* pVector);
-
 // Loads each model slot's gear model from the buffers the stream filled
 void FieldCreateStreamedObjectModels(void) {
     s32 i;
@@ -177,7 +155,7 @@ void FieldCreateStreamedObjectModels(void) {
         FieldWaitForArchiveSync();
         FieldRenderSyncAndFlush();
         LibGearInitialize(g_FieldGearObjectCapacity);
-        g_LibGearColorMatrix = (s32*)&g_FieldLightColorMatrix;
+        g_LibGearColorMatrix = (s16*)&g_FieldLightColorMatrix;
         SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
         for (i = 0; i < g_FieldActorModelSlotCount; i++) {
             pVector = &g_FieldState.modelSlotVectors[i];
@@ -185,10 +163,10 @@ void FieldCreateStreamedObjectModels(void) {
             pVector->vy = 0;
             pVector->vz = 0;
             LibGearCreateModel(i, 0, g_FieldActorModelSlotDataBuffers[i], g_FieldActorModelSlotSpriteBuffers[i],
-                          (s16)(0x240 - (i + g_FieldActorModelSpriteRow[i]) * 0x40), 0x100, 0,
-                          (s16)(i + 0xFC), pVector);
-            HeapFree((void*)g_FieldActorModelSlotSpriteBuffers[i]);
-            g_FieldState.modelSlotScales[i] = *(s16*)((u8*)g_LibGearModels[i] + 0x1C);
+                          0x240 - (i + g_FieldActorModelSpriteRow[i]) * 0x40, 0x100, 0,
+                          i + 0xFC, pVector);
+            HeapFree(g_FieldActorModelSlotSpriteBuffers[i]);
+            g_FieldState.modelSlotScales[i] = g_LibGearModels[i]->scale;
         }
         HeapChangeCurrentUser(8, NULL);
     }
@@ -198,8 +176,6 @@ void FieldLoadAndCreateObjectModels(void) {
     FieldStartObjectModelStream();
     FieldCreateStreamedObjectModels();
 }
-
-extern void* g_PartyDataBuffers[];
 
 void FieldPartyAllocateSkinDataBuffers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
@@ -219,8 +195,6 @@ void FieldPartyFreeSkinDataBuffers(void) {
     HeapFree(g_PartyDataBuffers[1]);
     HeapFree(g_PartyDataBuffers[2]);
 }
-
-extern s32 g_FieldProfileStartTime;
 
 // The last string of its original object: the byte after the terminator is linker garbage,
 // not the zero cc1 would pad a literal with, so it has to be spelled out.
@@ -248,63 +222,14 @@ s32 FieldIsWdsReloadBlocked(void) {
 }
 
 // FieldMain's field-state globals; none of them have a home header yet.
-extern s32 g_DebugTable;
-extern s32 g_FieldWdsFileEntry;
-extern s32 g_SoundWdsEntryFile3;
-extern s32 g_GameWdsEntrySlot3;
-extern s32 g_GamePartySkinsInitialized;
-extern s32 g_GamePartyMemberSkins[3];
-extern s32 g_GameWdsBankHeaderReadPending;
-extern s32 g_GameWdsStreamInProgress;
-extern s32 g_FieldFadeUpdateMode;
 extern u16 g_NextMapFlags;
 extern u16 g_NextMapRotationY;
 extern u16 g_GamePendingWdsBankIndex;
-extern s8 g_GameDiscChangeRequest;
-extern s32 g_GameRequestedWdsBankIndex;
-extern s32 g_GamePartyUsesGearSkins;
-extern u8 g_SoundEffectBankIndex;
-extern s32 g_GameLoadedWdsBankIndex;
-extern s32 g_GameReusePendingAudioManager;
-extern s32 g_GameWdsBankLoadState;
-extern u16 g_FieldP1ButtonsPressRepeat;
-extern u16 g_FieldP1ButtonsHeld;
-extern u16 g_FieldP2ButtonsPressRepeat;
-extern u16 g_FieldScriptMainMenuMode;
-extern s8 g_ShopIndex;
-extern s32 g_GameStagedFileTag;
-extern HeapBlock* g_GameStagedFileBuffer;
-extern s32 g_GameStagedFileSyncCount;
-extern s32 g_GamePartyQueuedSkinKind;
-extern s32 g_GameAudioManagerVolumeRestorePending;
 
-extern void FieldUpdateDeltaTime(void);
-extern void FieldLoadSedsFile(s32 flags);
-extern void FieldInitializeDefaultParticleBanks(s32 actorIndex);
-extern void FieldEnterScene(void);
-extern void FieldRunScriptFadeEffect(void);
-extern void FieldRunMapTransition(void);
-extern void FieldFreeSedsFile(void);
-extern void FieldUpdateGearToggleBlocked(void);
-extern void FieldTickSkipCounter(void);
-extern void FieldRunStreamedSequence(void);
-extern void FieldAdvanceGameState(s32 state);
-extern s32 FieldScriptMemoryWriteU16(s32 index, u16 value);
-extern void FieldStartWdsBankLoad(s16 bankIndex, s32 arg1);
-extern s32 FieldCheckLoadsPending(void);
 extern void func_802811EC(void);
-extern void FieldSaveStateToSaveBlock(void);
-extern void FieldRunMenu(void);
-extern void FieldShowAreaMap(void);
-extern void FieldPartyToggleGears(void);
-extern void ControllerResetState(void);
-extern void GameCheckAndHandleSoftReset(void);
 extern void SoundMuteAllSpuChannels(void);
 extern void SoundEnableAllSpuChannels(void);
 extern void GraphicsDrawPauseLetters(s16 x, s16 y);
-extern void SoundSetAudioManagerVolumeWithFade(s32 audioManager, s32 volume, s32 frames);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern s32 ArchiveDataSync(void);
 extern s32 ControllerGetType(s32 port);
 
 void FieldMain(void) {

@@ -11,6 +11,8 @@
 #include "system/controller.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "psyq/libgte.h"
+#include "field/script_vm.h"
 
 // Frame counter shared by every text box: it cycles 0..4 and picks the frame
 // rect the cursor and the continue arrow are drawn with.
@@ -23,9 +25,6 @@ extern s16 g_FieldTextBoxFrameRects[];
 #define TEXT_BOX_ARROW_RECT 13
 
 extern void SystemStringSetHighlightRow(SystemString* pString, int row);
-
-// Field's own pad button state, filled by FieldPollControllers.
-extern u_short g_FieldP1ButtonsPressRepeat;
 
 // The clip rects of the sixteen draw modes below.
 extern RECT g_FieldDrawModeRects[];
@@ -448,18 +447,9 @@ void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
-// The portrait index sits in bits 1-3 of ActorData's script flag word at 0x12C,
-// which the header declares only as bitfields (a bitfield read narrows the load).
-typedef struct {
-    /* 0x000 */ undefined8 unk0[0x12C];
-    /* 0x12C */ u_int scriptFlags;
-} ActorScriptFlagWord;
-
 // The VRAM strip each text box uploads its glyph row to: x, y per box
 extern u_short g_FieldTextBoxStringVramPositions[];
 extern s32 g_FieldTextBoxAllocationCursor;
-// g_FieldDialogs is only ever handed straight back to GetStringEntry here.
-extern void* g_FieldDialogs;
 // The string init takes the values unsigned: the VRAM strip and the two extents
 // are passed without a sign extension.
 extern void SystemStringInit(SystemString* pString, s32 vramX, s32 vramY, s32 x, s32 y, s32 maxWidth,
@@ -536,10 +526,10 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     if (pActorData->faceId != 0xFF && !(boxFlags & 0x2)) {
         if (!(boxFlags & 0x402)) {
             FieldTextBoxSetPortraitUV(textBoxIndex,
-                ((((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE) | 1);
+                ((pActorData->flags12C.flags >> 1) & 0xE) | 1);
         } else {
             FieldTextBoxSetPortraitUV(textBoxIndex,
-                (((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE);
+                (pActorData->flags12C.flags >> 1) & 0xE);
         }
         g_FieldTextBoxes[textBoxIndex].portraitID =
             g_FieldActors[curActorIndex].pActorData->faceId;
@@ -616,13 +606,8 @@ void FieldTextBoxFreeAll(void) {
     }
 }
 
-extern void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index);
-
 // Frames counted by this function; the low two bits clock g_FieldTextBoxFrameIndex.
 extern s32 g_FieldTextBoxAnimationTicks;
-// Field's own pad button state, filled by FieldPollControllers.
-extern u_short g_FieldP1ButtonsNewlyPressed;
-
 void FieldTextBoxRender(u_long* pOt, int ctx) {
     s32 order[4];
     s32 count;

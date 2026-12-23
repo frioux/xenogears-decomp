@@ -8,12 +8,12 @@
 #include "field/text_box.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/game.h"
+#include "psyq/libgte.h"
 
-extern s32 g_FieldPartyTrailIndices[MAX_PARTY_MEMBERS];
 extern u16 g_FieldCameraRelativeAngleLUT[];
 extern u16 g_FieldFacingAngleLUT[];
 extern s16 g_FieldCameraDirectionDelta[];
-extern s32 g_FieldPartyActorSlots[];
 
 #define FIELD_WALK_STUCK_FRAME_LIMIT 65
 
@@ -86,7 +86,7 @@ int FieldScriptVMStepActorWalk(int arg0) {
     curX = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vx);
     curZ = CONV_TO_GTE(g_FieldScriptVMCurActor->position.vz);
 
-    switch (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17) {
+    switch (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode) {
     case 1:
         x = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)) + g_FieldScriptVMCurActor->moveStep.vx;
         z = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5)) + g_FieldScriptVMCurActor->moveStep.vz;
@@ -126,7 +126,7 @@ int FieldScriptVMStepActorWalk(int arg0) {
     pTailActor = g_FieldScriptVMCurActor;
     pTailActor->scriptFlags.flags |= 0x400000;
 
-    if (pTailActor->scripts[pTailActor->curScriptIndex].flags_0 == 0
+    if (pTailActor->scripts[pTailActor->curScriptIndex].moveFramesLeft == 0
         || magnitude + radius >= distance) {
         if (arg0 != 0) {
             if (!(pTailActor->scriptFlags.flags & 0x8000)) {
@@ -138,13 +138,13 @@ int FieldScriptVMStepActorWalk(int arg0) {
             g_FieldScriptVMCurActor->rotation.vy = g_FieldScriptVMCurActor->rotation.vx = FieldGetVec2Angle(&delta);
         }
 
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0 = 0xFFFF;
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x17 = 0;
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 0;
         g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x02200800;
         return 0;
     }
 
-    pTailActor->scripts[pTailActor->curScriptIndex].flags_0--;
+    pTailActor->scripts[pTailActor->curScriptIndex].moveFramesLeft--;
     rotation = FieldGetVec2Angle(&delta);
     g_FieldScriptVMStopFlag = 1;
     g_FieldScriptVMCurActor->rotation.vx = rotation;
@@ -542,9 +542,6 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
     }
     g_Scene.flags &= 0xDFFF;
 }
-
-int FieldGetVec2Angle(IVEC3*);
-void FieldScriptPlaceActorOnWalkmesh(int, int);
 
 int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
     ActorData* pActor;

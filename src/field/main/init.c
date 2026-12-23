@@ -6,6 +6,7 @@
 #include "psyq/libetc.h"
 #include "system/controller.h"
 #include "system/model.h"
+#include "field/game.h"
 
 void FieldInitializeControllersAndMouse(void) {
     FieldSetControllerBuffers(g_C1Buffer, g_C1Buffer + 0x22);
@@ -16,7 +17,7 @@ void FieldInitializeControllersAndMouse(void) {
     FieldSetMouseLimits(0, 0x12C, 0xA, 0xDC);
 }
 
-void FieldSetClipDimensions(short x, short y, short w, short h) {
+void FieldSetClipDimensions(int x, int y, int w, int h) {
     g_FieldRenderContexts[0].drawEnvs[0].clip.y = y;
     g_FieldRenderContexts[0].drawEnvs[0].clip.x = x;
     g_FieldRenderContexts[0].drawEnvs[0].clip.w = w;
