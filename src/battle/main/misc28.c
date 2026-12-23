@@ -25,7 +25,7 @@ extern void ModelLoadImageList(void *pImg, s32 arg1, s32 arg2, s32 arg3);
 extern void BattleCreateShatterTask(void);
 extern void BattleDrawShatterTask(WorkListEntry *pTask);
 extern void BattleDestroyShatterTask(BattleScreenShatter *pTask);
-extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
+extern void BattleEffectCreateShatter(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleActorSprite *pActor, s16 direction);
 extern void BattleEffectCreateWave(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
 void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
@@ -238,7 +238,7 @@ void BattleScriptShatterModel(SpriteData *pSprite, s8 *pArg) {
         x2 = (u8)p[2] << 13;
         x3 = (u8)p[3] << 13;
     }
-    func_801FC4C4(pSprite->pBase->pDirTransforms, pSprite->pBase->pFramesData,
+    BattleEffectCreateShatter(pSprite->pBase->pDirTransforms, pSprite->pBase->pFramesData,
                   &pSprite->pBase->transformMatrix, x1, x2, x3, (u8)p[4] << 4, (u8)p[5] << 2);
     pSprite->pBase->pDirTransforms = NULL;
     pSprite->pBase->pFramesData = NULL;

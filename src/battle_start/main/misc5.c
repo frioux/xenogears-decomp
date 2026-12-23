@@ -161,7 +161,8 @@ BattleStartRipple *BattleStartAllocRipple(void) {
     return func_801E8DF0(pRipple);
 }
 
-// Parked at 93.6% (253 insns vs retail 254). Residual: retail strength-reduces the phases pointer,
+// Parked at 93.6% (253 insns vs retail 254). Untried lead: phases[i] stored in both branches
+// (retail stores it straight from v0 through its own pointer). Residual: retail strength-reduces the phases pointer,
 // hoists (v - 0x65) << 4 into the vertex loop preheader and keeps a copy of the first x giv; ours
 // keeps v reduced and indexes phases by i. The sister BattleStartInitTileFade matched with x/y
 // centre variables; the same spellings here did not.

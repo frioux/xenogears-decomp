@@ -112,10 +112,11 @@ typedef enum {
 
 // Loads a stage: its model, ground mesh, lights and the layers drawn behind it.
 // Returns whether the screen has to be cleared each frame.
-// Parked at 90.45% (1760 bytes vs retail's 1808, 440 insns vs 449). Retail selects the ground mesh
-// pointers without branches (sltu/negu/and) and keeps the stage model argument on the stack; ours
-// branches and keeps the argument in s8. Ruled out: a ternary, an explicit -(offset != 0) mask,
-// assigning NULL under a test, and gcc 2.7.2, 2.7.2-cdk for the unit (both score worse).
+// Parked: 448 of retail's 449 instructions, about 80 lines different. Retail selects the ground mesh
+// pointers without branches (sltu/negu/and), reuses the section pointer for them and for the four
+// table entries, tests pBase apart from the two arguments, and sets pSource after the stage model's
+// block. Ruled out: a ternary, an explicit -(offset != 0) mask, assigning NULL under a test, and gcc
+// 2.7.2, 2.7.2-cdk for the unit (both score worse).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle_start/nonmatchings/main/misc3", func_801E7210);
 #else
@@ -180,6 +181,7 @@ extern u8 g_BattleStageStatPenalties[4];
 
 u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel, MATRIX* pLightMatrix,
                  MATRIX* pColorMatrix, u8* pClearColor) {
+    BattleStartStageData* pStage;
     u8* tableEntries[4];
     u8* pBase;
     u8* pSource;
@@ -242,6 +244,7 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
     if (pBase == NULL) {
         return 0;
     }
+    pStage = (BattleStartStageData*)pBase;
     memcpy(pBase, pSource, size);
     HeapUnpinBlock((HeapBlock*)(pSource - 4));
     HeapFree(pSource - 4);
@@ -266,9 +269,9 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
     pTables = (ResolvedArchive*)pSection;
     ResolveArchiveEntryPointers((SystemOffsetTable*)pTables);
     pTable = pTables->entries[0];
-    pSettings = &((BattleStartStageData*)pBase)->settings;
+    pSettings = &pStage->settings;
     if (pModel != NULL) {
-        BattleResetActorScriptState(g_BattleStageActor, &g_BattleBlockPool, (s32)pTables->entries[1], 0);
+        BattleResetActorScriptState(g_BattleStageActor, &g_BattleBlockPool, (s32)&pTables->entries[1], 0);
         BattleStartOrQueueAnimation(g_BattleStageActor, g_BattleStageActor, &g_BattleBlockPool, 0);
         BattleComputeJointMatrices((BattleSprite*)g_BattleStageSkeleton, g_BattleStageActor->scale);
     }
@@ -278,29 +281,29 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
     }
     pCircles = (u16*)tableEntries[0];
     circleCount = *pCircles++;
-    pLightMatrix->m[0][0] = ((BattleStartStageData*)pBase)->lightDirection[0];
-    pLightMatrix->m[0][1] = ((BattleStartStageData*)pBase)->lightDirection[1];
-    pLightMatrix->m[0][2] = ((BattleStartStageData*)pBase)->lightDirection[2];
+    pLightMatrix->m[0][0] = pStage->lightDirection[0];
+    pLightMatrix->m[0][1] = pStage->lightDirection[1];
+    pLightMatrix->m[0][2] = pStage->lightDirection[2];
     pLightMatrix->m[1][0] = 0;
     pLightMatrix->m[1][1] = 0;
     pLightMatrix->m[1][2] = 0;
     pLightMatrix->m[2][0] = 0;
     pLightMatrix->m[2][1] = 0;
     pLightMatrix->m[2][2] = 0;
-    pColorMatrix->m[0][0] = ((BattleStartStageData*)pBase)->lightColor[0];
+    pColorMatrix->m[0][0] = pStage->lightColor[0];
     pColorMatrix->m[0][1] = 0;
     pColorMatrix->m[0][2] = 0;
-    pColorMatrix->m[1][0] = ((BattleStartStageData*)pBase)->lightColor[1];
+    pColorMatrix->m[1][0] = pStage->lightColor[1];
     pColorMatrix->m[1][1] = 0;
     pColorMatrix->m[1][2] = 0;
-    pColorMatrix->m[2][0] = ((BattleStartStageData*)pBase)->lightColor[2];
+    pColorMatrix->m[2][0] = pStage->lightColor[2];
     g_BattleCircles = pCircles;
     g_BattleCircleCount = circleCount;
     g_BattleColorMatrix = pColorMatrix;
     pColorMatrix->m[2][1] = 0;
     pColorMatrix->m[2][2] = 0;
     SetColorMatrix(pColorMatrix);
-    SetBackColor(((BattleStartStageData*)pBase)->backColor[0], ((BattleStartStageData*)pBase)->backColor[1], ((BattleStartStageData*)pBase)->backColor[2]);
+    SetBackColor(pStage->backColor[0], pStage->backColor[1], pStage->backColor[2]);
     for (i = 0; i < BATTLE_START_STAGE_LAYER_COUNT; i++) {
         pLayer = &pSettings->layers[i];
         switch (pLayer->type) {

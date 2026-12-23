@@ -22,6 +22,7 @@ void BattleEffectDrawSpriteQuads(SpriteFrameData *pQuads, s32 count, s32 x, s32 
 
 // Parked: 59 instructions, as retail, 3 of them different. Retail shifts quadCount in the register it
 // was loaded into, and steps its second quad pointer from tileY where this steps it from width.
+// Lead: a second read of tileY in the loop fixes the pointer (decomp-permuter, duplicated if arms).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle_effect_4/nonmatchings/main/main", func_801FC000);
 #else

@@ -167,19 +167,13 @@ void func_801FC1A8(WorkListEntry *pTask) {
 }
 #endif
 
-// Parked at 99.2% (596 of 596 instructions, gcc-2.7.2-cdk). Residual: saved registers are permuted
-// (retail keeps the model in s0, the transform in s2, the task in s4, the frame count in s1; ours
-// s4, s1, s2, s0) and a few spin registers. Tried: count/pointer copies, declaration and statement
-// order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_effect_3/nonmatchings/main/main", func_801FC4C4);
-#else
-void func_801FC4C4(BattleModelFrame *pModel, u8 *pPrims, MATRIX *pTransform, s32 gravity, s32 speed,
+void BattleEffectCreateShatter(void *pData, u8 *pPrims, MATRIX *pTransform, s32 gravity, s32 speed,
                    s32 speedRange, s32 spinRange, s32 frames) {
     SVECTOR center;
     SVECTOR rotation;
     VECTOR velocity;
     MATRIX matrix;
+    BattleModelFrame *pModel;
     BattleEffectShatter *pShatter;
     BattleEffectShard *pShard;
     u8 *pBuffer;
@@ -199,14 +193,15 @@ void func_801FC4C4(BattleModelFrame *pModel, u8 *pPrims, MATRIX *pTransform, s32
                                                         (WorkListCallback_t)BattleEffectUpdateShatter,
                                                         (WorkListCallback_t)func_801FC1A8,
                                                         (WorkListCallback_t)BattleEffectDestroyShatter);
+    pModel = pData;
     pShatter->pModel = pModel;
     count = pModel->primCount;
     pShatter->count = count;
     pShard = HeapAlloc(count * sizeof(BattleEffectShard), 0);
     pShatter->pShards = pShard;
     pShatter->transform = *pTransform;
-    size = BattleGetPrimitiveBufferSize(pModel);
     pShatter->framesLeft = frames;
+    size = BattleGetPrimitiveBufferSize(pModel);
     if (pPrims == NULL) {
         pBuffer = HeapAlloc(size * 2, 0);
         BattleExpandModelPrims(pModel, pBuffer, 0, 1);
@@ -375,4 +370,3 @@ void func_801FC4C4(BattleModelFrame *pModel, u8 *pPrims, MATRIX *pTransform, s32
         pPacket = (BattleEffectShatterPacket *)((u8 *)pPacket + (pPacket->length + 1) * 4);
     }
 }
-#endif

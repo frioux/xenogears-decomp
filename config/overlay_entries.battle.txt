@@ -25,7 +25,7 @@ BattleEventRunScripts = 0x801E879C; // type:func
 BattleEffectCreateWave = 0x801FC53C; // type:func
 
 // battle_effect_3
-func_801FC4C4 = 0x801FC4C4; // type:func
+BattleEffectCreateShatter = 0x801FC4C4; // type:func
 
 // battle_effect_4
 BattleEffectCreateSpriteRow = 0x801FC7B0; // type:func
