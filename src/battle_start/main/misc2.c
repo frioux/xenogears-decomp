@@ -91,7 +91,7 @@ extern s16 SoundGetPendingSpuCommandType(s32 flags);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleEnableActorShadows(void);
 
-void func_801E6314(BattleStartEnemyFile* pFile);
+void BattleStartLoadEnemyActors(BattleStartEnemyFile* pFile);
 void BattleStartCreateEnemySprites(BattleStartEnemyFile* pFile);
 void BattleStartCreateSlotSprite(s32 slot, s32 bufferIndex, s32 animId);
 void BattleStartQueuePartyFiles(StreamDataQueueEntry* pQueue);
@@ -115,116 +115,107 @@ void BattleStartSpawnLoadTask(u8* pEnemyFile) {
 
 // Creates every enemy of the encounter's actor file: a model, or the animation
 // file and palette a sprite is created from later.
-// Parked at 81.15% (1024 bytes vs retail's 1012, 256 insns vs 255). Residual is register allocation
-// across the whole body: retail spills the slot counter and keeps the entry cursor in s8 with
-// &entry->clut in s5, ours spills the cursor. Ruled out: a copy of i for the actor call, a s16
-// local for the texture column, sharing kept as -1/0 and masked per call, an enemy index in place
-// of the slot counter, declaration order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_start/nonmatchings/main/misc2", func_801E6314);
-#else
-void func_801E6314(BattleStartEnemyFile* pFile) {
+void BattleStartLoadEnemyActors(BattleStartEnemyFile* pFile) {
     s16 texColumns[16]; // where each sprite texture was uploaded
     s32 actorIds[BATTLE_ACTOR_SLOT_COUNT];
-    BattleStartEnemyEntry* pEntry;
-    u8* pBase;
+    RECT unused; // retail's frame has 8 bytes nothing reads
     s32 count;
     s32 entry;
     s32 texCount;
     s32 slot;
+    s32 dataBase; // where the actor file would start if g_BattleEnemyData were its end
+    BattleStartEnemyEntry* pEntry;
+    BattleStartEnemyEntry* pOther;
     s32 enemy;
     s32 i;
-    s32 actor;
     s32 j;
+    s32 k;
+    u32 actor;
     s32 model;
     s32 shares;
     s32 mode;
-    s32 sharing;
     s32 texX;
-    s16 modelTexX;
+    s32 texture;
     s32 headerSize;
 
     texCount = 0;
     slot = MAX_PARTY_MEMBERS;
-    for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        actorIds[i] = g_BattleStateWork.slots[i].actorId;
+    for (texX = 0; texX != BATTLE_ACTOR_SLOT_COUNT; texX++) {
+        actorIds[texX] = g_BattleStateWork.slots[texX].actorId;
     }
     texX = (pFile->texturePages << 6) + BATTLE_START_ENEMY_TEX_X;
-    entry = 0;
     count = pFile->count;
     headerSize = count * sizeof(BattleStartEnemyEntry) + 8;
     g_BattleEnemyData = HeapAlloc(pFile->size - headerSize, 0);
     memcpy(g_BattleEnemyData, (u8*)pFile + headerSize, pFile->size - headerSize);
     pEntry = pFile->entries;
-    pBase = g_BattleEnemyData - headerSize;
-    for (; entry != count; entry++) {
+    dataBase = (s32)g_BattleEnemyData - headerSize;
+    for (entry = 0; entry != count; entry++) {
         if (pEntry->isModel != 0) {
             if (pEntry->textureOffset < BATTLE_START_SHARED_COUNT) {
                 continue;
             }
-            enemy = slot - MAX_PARTY_MEMBERS;
             model = 0;
-            texX += 0x40;
+            enemy = slot - MAX_PARTY_MEMBERS;
             g_BattleStateWork.partyBuffers[slot].pBuffer = NULL;
-            shares = 0;
-            for (i = MAX_PARTY_MEMBERS; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-                if (actorIds[i] == enemy) {
+            texX += 0x40;
+            for (j = MAX_PARTY_MEMBERS, shares = 0; j != BATTLE_ACTOR_SLOT_COUNT; j++) {
+                if (enemy == actorIds[j]) {
                     shares++;
                 }
             }
             // Later models with this one's textures stand in as this one.
-            for (j = entry + 1; j != count; j++) {
-                if (pFile->entries[j].isModel != 0 && pFile->entries[j].textureOffset == entry) {
-                    for (i = MAX_PARTY_MEMBERS; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-                        if (actorIds[i] == j) {
-                            actorIds[i] = enemy;
+            for (j = entry + 1, pOther = pEntry + 1; j != count; j++, pOther++) {
+                if (pOther->isModel != 0 && pOther->textureOffset == entry) {
+                    for (k = MAX_PARTY_MEMBERS; k != BATTLE_ACTOR_SLOT_COUNT; k++) {
+                        if (j == actorIds[k]) {
+                            actorIds[k] = enemy;
                             shares++;
                         }
                     }
                 }
             }
-            sharing = shares >= 2 ? -1 : 0;
-            modelTexX = texX - 0x40;
             for (i = MAX_PARTY_MEMBERS; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-                if (actorIds[i] < BATTLE_START_ENEMY_ID_COUNT && actorIds[i] == enemy &&
-                    i != 0) {
-                    mode = shares >= 2 ? 2 : 0;
-                    if (model != 0) {
-                        mode = 7;
-                        if (shares == model + 1) {
-                            mode = 5;
-                        }
-                    }
+                if (actorIds[i] < BATTLE_START_ENEMY_ID_COUNT && actorIds[i] == enemy) {
                     actor = i;
-                    BattleCreateActor(actor, mode | 0x80, pBase + pEntry->fileOffset,
-                                      (u8*)pFile + pEntry->textureOffset, modelTexX, 0x100, 0,
-                                      actor - (model - 0x1C0), NULL);
-                    model++;
-                    BattleCreateModelActorSprite(actor);
+                    if (actor != 0) {
+                        mode = shares >= 2 ? 2 : 0;
+                        if (model != 0) {
+                            mode = 7;
+                            if (shares == model + 1) {
+                                mode = 5;
+                            }
+                        }
+                        mode |= 0x80;
+                        BattleCreateActor(actor, mode, (void*)(pEntry->fileOffset + dataBase),
+                                          (void*)(pEntry->textureOffset + (s32)pFile), texX - 0x40, 0x100, 0,
+                                          actor - (model - 0x1C0), NULL);
+                        model++;
+                        BattleCreateModelActorSprite(actor);
+                    }
                 }
             }
         } else {
-            i = pEntry->textureOffset;
-            if ((u32)i >= BATTLE_START_SHARED_COUNT) {
-                GfxLoadClutsAccelerated((u8*)pFile + i, texX, 0x100);
-                i = texCount;
-                texColumns[i] = texX;
-                texCount = i + 1;
-                texX += SpriteGetPositionX((SpriteData*)((u8*)pFile + pEntry->textureOffset)) << 6;
+            if (pEntry->textureOffset < BATTLE_START_SHARED_COUNT) {
+                texture = pEntry->textureOffset;
+            } else {
+                GfxLoadClutsAccelerated((void*)(pEntry->textureOffset + (s32)pFile), texX, 0x100);
+                texture = texCount++;
+                texColumns[texture] = texX;
+                texX += SpriteGetPositionX((SpriteData*)(pEntry->textureOffset + (s32)pFile)) << 6;
                 if (texX > BATTLE_START_TEX_X_END) {
                     texX = 0;
                 }
             }
+            g_BattleStateWork.partyBuffers[slot].pBuffer = (void*)(pEntry->fileOffset + dataBase);
             g_BattleStateWork.partyBuffers[slot].texY = 0x100;
-            g_BattleStateWork.partyBuffers[slot].pBuffer = pBase + pEntry->fileOffset;
-            g_BattleStateWork.partyBuffers[slot].texX = texColumns[i];
+            g_BattleStateWork.partyBuffers[slot].texX = texColumns[texture];
             g_BattleStateWork.partyBuffers[slot].clut = pEntry->clut;
         }
         pEntry++;
         slot++;
     }
 }
-#endif
 
 // Creates the sprite of every enemy slot that has no model.
 void BattleStartCreateEnemySprites(BattleStartEnemyFile* pFile) {
@@ -442,7 +433,7 @@ void BattleStartCreateEnemies(void* pEntry) {
     if (ArchiveDataSync() == 0) {
         pStack = HeapAlloc(0x4000, 1);
         SetTempStack(pStack + 0x3FFC);
-        func_801E6314((BattleStartEnemyFile*)pTask->pEnemyFile);
+        BattleStartLoadEnemyActors((BattleStartEnemyFile*)pTask->pEnemyFile);
         BattleStartCreateEnemySprites((BattleStartEnemyFile*)pTask->pEnemyFile);
         ResetTempStack();
         HeapFree(pStack);
