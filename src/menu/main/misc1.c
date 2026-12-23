@@ -456,12 +456,12 @@ void MenuInitializeCardState(void) {
     HeapFree(pBuffer);
 }
 
-#define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
-#define FIELD_TEX_PAGE(_i)  ((_i) * 6) + 1
-#define FIELD_CLUT_X(_i)    ((_i) * 6) + 2
-#define FIELD_CLUT_Y(_i)    ((_i) * 6) + 3
-#define FIELD_TPAGE_X(_i)   ((_i) * 6) + 4
-#define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
+#define FIELD_TEX_COUNT(_i) (((_i) * 6) + 0)
+#define FIELD_TEX_PAGE(_i)  (((_i) * 6) + 1)
+#define FIELD_CLUT_X(_i)    (((_i) * 6) + 2)
+#define FIELD_CLUT_Y(_i)    (((_i) * 6) + 3)
+#define FIELD_TPAGE_X(_i)   (((_i) * 6) + 4)
+#define FIELD_TPAGE_Y(_i)   (((_i) * 6) + 5)
 
 
 

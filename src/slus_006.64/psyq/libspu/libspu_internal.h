@@ -270,7 +270,7 @@ typedef struct {
     ReverbRegisters m_Regs;
 } ReverbPreset;
 
-#define SPU_RAM_SIZE                   512 * 1024 // 512KB of SPU RAM
+#define SPU_RAM_SIZE                   (512 * 1024) // 512KB of SPU RAM
 #define _SPU_RAM_SIZE                  (SPU_RAM_SIZE >> 3) // SPU-ranged address
 #define SPU_DECODED_DATA_AREA_START    0x0
 #define SPU_DECODED_DATA_AREA_SIZE     0x1000  // 4KB decoded data area 0x000-0xFFF

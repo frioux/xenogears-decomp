@@ -552,7 +552,7 @@ void FieldParticleStart(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, i
         initialPosition.vz = 0;
     }
 
-    rotation = g_CamInterpolation.curAngleY + PSX_ANGLE(g_FieldActors[pParticleBank->targetActorID].pActorData->rotation.vz);
+    rotation = PSX_ANGLE(g_CamInterpolation.curAngleY + g_FieldActors[pParticleBank->targetActorID].pActorData->rotation.vz);
     direction = g_FieldParticleDirectionByOctant[rotation >> 9];
     
     initialPosition.vx += pParticleBank->pos.vx + pParticleBank->directions[direction].x;

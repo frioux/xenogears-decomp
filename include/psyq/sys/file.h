@@ -13,7 +13,7 @@
 /* Flag for open() */
 #define O_RDONLY        FREAD
 #define O_WRONLY        FWRITE
-#define O_RDWR          FREAD|FWRITE
+#define O_RDWR          (FREAD|FWRITE)
 #define O_CREAT         FCREAT  /* open with file create */
 #define O_NOBUF         FNBUF	/* no device buffer and console interrupt */
 #define O_NBLOCK        FNBLOCK	/* non blocking mode */
