@@ -477,15 +477,10 @@ typedef struct {
 // at these offsets) and the 0xCC after them are the battle copy of it.
 // Only the fields read by src/battle/main/misc18 and misc19 are named.
 typedef struct {
-    /* 0x000 */ u16 flags;
-    /* 0x002 */ u8 chance; // percent, rolled against rand() % 100 by BattleTryApplySlotCondition
-    /* 0x003 */ u8 conditionKind; // passed as that function's kind word; its bits pick the condition word to clear
-    // The four equipped-weapon records GameCharacter keeps at 0x00 (GameCharacterSlot): the
-    // cached attack of each sits at +0x4 of its record, which is what BattleInitPartyStats sums into
-    // the snapshot attack of character 4, the one with four guns (records 0 and 3).
-    /* 0x004 */ u8 weaponSlot0Attack; // GameCharacterSlot.attack of the first record
-    /* 0x005 */ u8 unk05[0x3]; // the rest of that record: unk5, characterId, unk7
-    /* 0x008 */ GameCharacterSlot weaponSlots[3]; // records 1-3
+    // BattleTryApplySlotCondition is given the weapon's chance, a percentage, and conditionKind, whose
+    // bits pick the condition word to clear. Character 4 is the one with four guns:
+    // BattleInitPartyStats sums the attack of guns 0 and 3 into its snapshot attack.
+    /* 0x000 */ CharacterWeaponData weaponData[4];
     /* 0x020 */ u8 unk20[0x8]; // GameCharacter.unk20: no code reads or writes it
     // The equipment bonuses of the character record these 0xA4 bytes are (include/main/game.h,
     // GameCharacter at the same offsets): misc18's BattleInitPartyStats adds each to the stat it names.

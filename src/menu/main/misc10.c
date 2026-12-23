@@ -954,26 +954,26 @@ void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex)
 
     pWeapon = pDressingRoom->pWeaponsData;
     pWeapon += pChar->weaponId[0];
-    pChar->slots[0].attack = pWeapon->attack;
-    pChar->slots[0].flags = pWeapon->slotFlags;
-    pChar->slots[0].chance = pWeapon->chance;
-    pChar->slots[0].conditionKind = pWeapon->conditionKind;
+    pChar->weaponData[0].attack = pWeapon->attack;
+    pChar->weaponData[0].flags = pWeapon->slotFlags;
+    pChar->weaponData[0].chance = pWeapon->chance;
+    pChar->weaponData[0].conditionKind = pWeapon->conditionKind;
     if (pChar->characterId == 4) {
         pWeapon = pDressingRoom->pWeaponsData;
         pWeapon += pChar->extraWeaponIds[0];
-        pChar->slots[0].attack = pWeapon->attack;
-        pChar->slots[0].flags = pWeapon->slotFlags;
-        pChar->slots[0].chance = pWeapon->chance;
-        pChar->slots[0].conditionKind = pWeapon->conditionKind;
+        pChar->weaponData[0].attack = pWeapon->attack;
+        pChar->weaponData[0].flags = pWeapon->slotFlags;
+        pChar->weaponData[0].chance = pWeapon->chance;
+        pChar->weaponData[0].conditionKind = pWeapon->conditionKind;
         pWeapon = pDressingRoom->pWeaponsData;
         pWeapon += pChar->extraWeaponIds[3];
-        pChar->slots[3].attack = pWeapon->attack;
-        pChar->slots[3].flags = pWeapon->slotFlags;
-        pChar->slots[3].chance = pWeapon->chance;
-        pChar->slots[3].conditionKind = pWeapon->conditionKind;
+        pChar->weaponData[3].attack = pWeapon->attack;
+        pChar->weaponData[3].flags = pWeapon->slotFlags;
+        pChar->weaponData[3].chance = pWeapon->chance;
+        pChar->weaponData[3].conditionKind = pWeapon->conditionKind;
     }
-    if (pChar->slots[0].conditionKind == 0x64) {
-        pChar->accessoryEffectFlags7 |= pChar->slots[0].flags;
+    if (pChar->weaponData[0].conditionKind == 0x64) {
+        pChar->accessoryEffectFlags7 |= pChar->weaponData[0].flags;
     }
 }
 
@@ -982,9 +982,9 @@ void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 charIndex) {
 
     pChar = &g_GameState.characters[charIndex];
     if (pChar->characterId == 4) {
-        pDressingRoom->statValues[0] = (pChar->slots[0].attack + pChar->slots[3].attack) * 6 / 10;
+        pDressingRoom->statValues[0] = (pChar->weaponData[0].attack + pChar->weaponData[3].attack) * 6 / 10;
     } else {
-        pDressingRoom->statValues[0] = pChar->attack + pChar->attackFromEquipment + pChar->slots[0].attack;
+        pDressingRoom->statValues[0] = pChar->attack + pChar->attackFromEquipment + pChar->weaponData[0].attack;
     }
     pDressingRoom->statValues[1] = pChar->hitPercentage + pChar->hitPercentageFromEquipment;
     pDressingRoom->statValues[2] = pChar->defense + pChar->defenseFromEquipment + pChar->defenseFromAccessories;

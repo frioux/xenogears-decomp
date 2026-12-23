@@ -37,7 +37,7 @@ s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get) {
 
     switch (reg) {
     case 0:
-        p = &g_BattleWorkBlock.slots[slot].weaponSlot0Attack;
+        p = &g_BattleWorkBlock.slots[slot].weaponData[0].attack;
         break;
     case 1:
         p = &g_BattleWorkBlock.slots[slot].characterId;

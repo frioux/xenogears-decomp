@@ -235,9 +235,9 @@ typedef struct {
     /* 0x4 */ u_short price;
     /* 0x6 */ u8 equipGroup; // group id
     /* 0x7 */ u8 unk7;
-    /* 0x8 */ u16 slotFlags; // Copied into GameCharacterSlot.flags
-    /* 0xA */ u8 chance; // Copied into GameCharacterSlot.chance
-    /* 0xB */ u8 conditionKind; // Copied into GameCharacterSlot.conditionKind
+    /* 0x8 */ u16 slotFlags; // Copied into CharacterWeaponData.flags
+    /* 0xA */ u8 chance; // Copied into CharacterWeaponData.chance
+    /* 0xB */ u8 conditionKind; // Copied into CharacterWeaponData.conditionKind
     /* 0xC */ u8 attack;
     /* 0xD */ u8 unkD[3];
 } MenuShopWeapon; // Size: 0x10
@@ -453,7 +453,8 @@ typedef struct {
 
 // TODO: these are placeholders so the struct is the right size
 typedef struct {
-    /* 0x00 */ u8 unk0[4];
+    /* 0x00 */ u8 weaponFileIndex; // these four are copied into the GameGear fields of the same name
+    /* 0x01 */ u8 weaponAnimIndexBase[3];
     /* 0x04 */ u32 equipFlags;
     /* 0x08 */ u16 price;
     /* 0x0A */ u16 unkA;

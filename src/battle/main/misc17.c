@@ -940,8 +940,6 @@ u8 BattleRunCurrentActionRow(void) {
     BattleTableEntry *pSlot;
     u16 flags;
     u32 mask;
-    GameCharacterSlot *pWeaponSlots;
-    GameCharacterSlot *pWeaponSlot;
     s32 weaponSlot;
     BattleRow *pRow;
     u8 i;
@@ -982,9 +980,7 @@ u8 BattleRunCurrentActionRow(void) {
     if (g_BattleActingSlot->characterId == 4) {
         if ((u8)(g_BattleCurWorkBlock->rowIndex - 4) < 2) {
             weaponSlot = g_BattleCurWorkBlock->rowIndex - 3;
-            pWeaponSlots = (GameCharacterSlot *)g_BattleActingSlot;
-            pWeaponSlot = pWeaponSlots + weaponSlot;
-            g_BattleCurrentRow->element = pWeaponSlot->attack;
+            g_BattleCurrentRow->element = g_BattleActingSlot->weaponData[weaponSlot].attack;
         }
     }
     if (g_BattleActingSlot->activeEffectFlags2 & 0x20) {

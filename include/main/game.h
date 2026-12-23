@@ -45,26 +45,21 @@
 #define MAX_GOLD_AMOUNT 9999999
 
 
-// One of the four 0x8-byte records at the head of a GameCharacter: the cached
-// stats of one equipped weapon at +0x0..+0x4, written by
-// MenuApplyEquippedItemBonuses, and, in g_GameState.characters[4], the id of the
-// character in that battle party slot at +0x6.
+// The cached stats of one weapon a character has equipped, written by MenuApplyEquippedItemBonuses.
 typedef struct {
     /* 0x0 */ u16 flags; // OR'ed into GameCharacter.accessoryEffectFlags7 while conditionKind reads 0x64
-    // The equipped weapon record's bytes 0xA and 0xB, written by MenuApplyEquippedItemBonuses. The
-    // battle copy of this record (BattleTableEntry, include/battle/actor.h, whose first 0xA4 bytes
-    // are the GameCharacter record) names the same two offsets: BattleApplyActorConditionTimer
+    // The equipped weapon record's bytes 0xA and 0xB, written by MenuApplyEquippedItemBonuses. BattleApplyActorConditionTimer
     // passes them as the condition's chance and kind.
     /* 0x2 */ u8 chance;
     /* 0x3 */ u8 conditionKind;
     /* 0x4 */ u8 attack;
     /* 0x5 */ u8 unk5;
-    /* 0x6 */ u8 characterId;
+    /* 0x6 */ u8 weaponId; // the weapon this record holds: BattleIsAmmoForEquippedWeapon matches ammo to character 4's guns by it
     /* 0x7 */ u8 unk7;
-} GameCharacterSlot; // Size: 0x8
+} CharacterWeaponData; // Size: 0x8
 
 typedef struct {
-    /* 0x00 */ GameCharacterSlot slots[4];
+    /* 0x00 */ CharacterWeaponData weaponData[4];
     // No code in the program reads or writes these eight bytes.
     /* 0x20 */ u8 unk20[8];
     /* 0x28 */ u8 attackFromEquipment;
@@ -154,7 +149,7 @@ typedef struct {
     /* 0x88 */ u16 activeEffectFlags4;
     /* 0x8A */ u16 accessoryEffectFlags4;
     /* 0x8C */ u16 activeEffectFlags7;
-    /* 0x8E */ u16 accessoryEffectFlags7; // also gains GameCharacterSlot.flags once that slot's conditionKind reads 0x64
+    /* 0x8E */ u16 accessoryEffectFlags7; // also gains CharacterWeaponData.flags once that weapon's conditionKind reads 0x64
     /* 0x90 */ u16 rowUseCounts[8]; // uses of each of the first seven action rows (BattleResolveSlotActionState); MenuGetCommandLearnPercent weighs them against the per-character MenuCommandLearnTable; one item effect adds 10 to each
     /* 0xA0 */ u_char gearId;
     /* 0xA1 */ u8 accessoryEffectFlags10; // the type-10 accessory flag word, summed not OR'ed, see MenuApplyEquippedItemBonuses
@@ -218,7 +213,11 @@ typedef struct {
     /* 0x55 */ u8 accessoryBonuses[GEAR_ACCESSORY_BONUS_COUNT];
     /* 0x58 */ u16 unk58;
     /* 0x5A */ u16 unk5A;
-    /* 0x5C */ u8 unk5C[4];
+    // From the weapon the gear carries: which of the gear's extra battle files it needs (one-based, 0
+    // for none; BattleLoadActorFiles), then per weapon slot the one-based animation index a step
+    // script's animation numbers count from (BattleRunActorStepScript).
+    /* 0x5C */ u8 weaponFileIndex;
+    /* 0x5D */ u8 weaponAnimIndexBase[3];
     /* 0x60 */ u32 hp;
     /* 0x64 */ u32 maxHp;
     /* 0x68 */ u16 weight;

@@ -84,7 +84,7 @@ void BattleApplyScriptConditionTimer(void) {
 void BattleApplyActorConditionTimer(void) {
     BattleTableEntry *pActor = g_BattleActingSlot;
 
-    if (BattleTryApplySlotCondition(pActor->chance, pActor->conditionKind, pActor->flags) == 1) {
+    if (BattleTryApplySlotCondition(pActor->weaponData[0].chance, pActor->weaponData[0].conditionKind, pActor->weaponData[0].flags) == 1) {
         BattleRow *pRow = g_BattleCurrentRow;
 
         BattleSetSlotConditionTimer(g_BattleCurSlotIndex, pRow->conditionKind, pRow->conditionFlags, BATTLE_CONDITION_TIMER_FIXED_COUNT);
@@ -578,7 +578,7 @@ s16 BattleComputeActionAttackValue(void) {
         }
     } else {
         for (i = 0; i < 4; i++) {
-            weaponAttacks[i] = ((GameCharacter *)g_BattleActingSlot)->slots[i].attack;
+            weaponAttacks[i] = g_BattleActingSlot->weaponData[i].attack;
         }
         attack = g_BattleActingSlot->attack;
     }
@@ -901,9 +901,9 @@ void BattleInitPartyStats(void) {
             g_BattleActingSlot->characterId = 10;
         }
         if (g_BattleActingSlot->characterId == 4) {
-            g_BattleCurWorkBlock->stats[i].attack = g_BattleActingSlot->weaponSlot0Attack + g_BattleActingSlot->weaponSlots[2].attack;
+            g_BattleCurWorkBlock->stats[i].attack = g_BattleActingSlot->weaponData[0].attack + g_BattleActingSlot->weaponData[3].attack;
         } else {
-            g_BattleCurWorkBlock->stats[i].attack = g_BattleActingSlot->attack + g_BattleActingSlot->weaponSlot0Attack;
+            g_BattleCurWorkBlock->stats[i].attack = g_BattleActingSlot->attack + g_BattleActingSlot->weaponData[0].attack;
         }
         g_BattleCurWorkBlock->stats[i].hit = g_BattleActingSlot->hit;
         g_BattleCurWorkBlock->stats[i].defense = g_BattleActingSlot->defense + g_BattleActingSlot->defenseFromAccessories;

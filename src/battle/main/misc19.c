@@ -220,7 +220,7 @@ void BattleBuildGearActionWork(u8 slot) {
 }
 
 u8 BattleGetGameCharacterField5(u8 characterId) {
-    return g_GameState.characters[characterId].slots[0].unk5;
+    return g_GameState.characters[characterId].weaponData[0].unk5;
 }
 
 s32 BattleIsAmmoForEquippedWeapon(u8 recordIndex) {
@@ -229,14 +229,14 @@ s32 BattleIsAmmoForEquippedWeapon(u8 recordIndex) {
 
     s32 found;
 
-    if (g_GameState.characters[4].slots[0].characterId == id) {
+    if (g_GameState.characters[4].weaponData[0].weaponId == id) {
         found = TRUE;
-    } else if (g_GameState.characters[4].slots[1].characterId == id) {
+    } else if (g_GameState.characters[4].weaponData[1].weaponId == id) {
         found = TRUE;
-    } else if (g_GameState.characters[4].slots[2].characterId == id) {
+    } else if (g_GameState.characters[4].weaponData[2].weaponId == id) {
         found = TRUE;
     } else {
-        found = g_GameState.characters[4].slots[3].characterId == id;
+        found = g_GameState.characters[4].weaponData[3].weaponId == id;
     }
     return found;
 }
@@ -252,22 +252,22 @@ void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
 
     row = defaultRow;
 
-    if (g_GameState.characters[4].slots[0].characterId == id) {
+    if (g_GameState.characters[4].weaponData[0].weaponId == id) {
         row = 0;
     }
-    if (g_GameState.characters[4].slots[1].characterId == id) {
+    if (g_GameState.characters[4].weaponData[1].weaponId == id) {
         row = 1;
     }
-    if (g_GameState.characters[4].slots[2].characterId == id) {
+    if (g_GameState.characters[4].weaponData[2].weaponId == id) {
         row = 2;
     }
-    if (g_GameState.characters[4].slots[3].characterId == id) {
+    if (g_GameState.characters[4].weaponData[3].weaponId == id) {
         row = 3;
     }
-    g_GameState.characters[4].slots[row].attack = pRecord->attack;
-    g_GameState.characters[4].slots[row].conditionKind = pRecord->conditionKind;
-    g_GameState.characters[4].slots[row].chance = pRecord->chance;
-    g_GameState.characters[4].slots[row].conditionKind = pRecord->conditionKind;
+    g_GameState.characters[4].weaponData[row].attack = pRecord->attack;
+    g_GameState.characters[4].weaponData[row].conditionKind = pRecord->conditionKind;
+    g_GameState.characters[4].weaponData[row].chance = pRecord->chance;
+    g_GameState.characters[4].weaponData[row].conditionKind = pRecord->conditionKind;
     g_GameState.characters[4].extraWeaponIds[row] = itemId;
     g_GameState.gearPartsIds[0x6C + itemId] = pRecord->roundCount;
     g_GameState.characters[4].extraWeaponIds[row] = itemId;
@@ -275,12 +275,10 @@ void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
         BattleTableEntry* pBlockSlot = (BattleTableEntry*)(i * 0x170 + (u32)g_BattleCurWorkBlock);
 
         if (pBlockSlot->characterId == 4) {
-            GameCharacterSlot* pSlot = (GameCharacterSlot*)((u8*)pBlockSlot + row * 8);
-
-            pSlot->attack = pRecord->attack;
-            pSlot->conditionKind = pRecord->conditionKind;
-            pSlot->chance = pRecord->chance;
-            pSlot->conditionKind = pRecord->conditionKind;
+            pBlockSlot->weaponData[row].attack = pRecord->attack;
+            pBlockSlot->weaponData[row].conditionKind = pRecord->conditionKind;
+            pBlockSlot->weaponData[row].chance = pRecord->chance;
+            pBlockSlot->weaponData[row].conditionKind = pRecord->conditionKind;
             pBlockSlot->extraWeaponIds[row] = itemId;
         }
     }

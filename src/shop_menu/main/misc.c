@@ -2733,11 +2733,11 @@ void ShopMenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 character
     pCharacter = &g_GameState.characters[characterIndex];
 
     if (pCharacter->characterId == MENU_CHARACTER_ID_BILLY) {
-        pDressingRoom->statValues[0] = pCharacter->slots[0].attack + pCharacter->slots[3].attack;
+        pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + pCharacter->weaponData[3].attack;
     } else {
-        pDressingRoom->statValues[0] = pCharacter->slots[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
+        pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
     }
-    pDressingRoom->statValues[0] = pCharacter->slots[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
+    pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
     pDressingRoom->statValues[1] = pCharacter->hitPercentage + pCharacter->hitPercentageFromEquipment;
     pDressingRoom->statValues[2] = pCharacter->defenseFromAccessories + (pCharacter->defense + pCharacter->defenseFromEquipment);
     pDressingRoom->statValues[3] = pCharacter->evadePercentage + pCharacter->evadePercentageFromEquipment;
