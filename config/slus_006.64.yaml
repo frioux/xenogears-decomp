@@ -71,7 +71,10 @@ segments:
     type: code
     start: 0x800
     vram: 0x80010000
-    bss_size: 0x40000 # yolo
+    # start() zeroes the words from 0x800592BC (the last word of .sdata, g_CurGameStateOverlayBuffer)
+    # to 0x8006FAEC (g_MainBssLastWord). The NOLOAD part here runs from 0x800592C0 to 0x8006FAF0,
+    # g_HeapStart, where the first overlay loads.
+    bss_size: 0x16830
     bss_contains_common: True
     align: 4
     subsegments:
@@ -287,5 +290,7 @@ segments:
       - { vram: 0x80059318, type: scommon, name: system/memory }
       - { vram: 0x80059348, type: scommon, name: system/heap_debug }
       - { vram: 0x80059350, type: bss }
+  # File padding, not data: the PS-X EXE is a multiple of 0x800 bytes. These zeros load over the
+  # start of the bss, which start() clears.
   - [0x49AC0, rodatabin]
   - [0x4A000]

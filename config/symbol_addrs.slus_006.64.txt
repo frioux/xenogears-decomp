@@ -1990,6 +1990,7 @@ g_BattleActorSpritesSuspended = 0x800C3664;
 g_BattleActingSprite = 0x800C3E1C;
 g_BattleExitPlaysMovie = 0x800D3338;
 g_BattleDispEnv = 0x800C4A7C;
+g_MainBssLastWord = 0x8006FAEC; // size:0x4 last word start() clears, one below g_HeapStart
 g_HeapStart = 0x8006FAF0;
 ResetStackPointer = 0x80019548;
 _SN_write = 0x8004C530;
