@@ -256,7 +256,7 @@ s32 BattleCheckCommandKeyStatusBit(u8 menuEvent, u8 slot) {
     if (g_BattleCommandQueue->commandKeyLength == 0) {
         goto done;
     }
-    if (menuEvent != 4) {
+    if (menuEvent != BATTLE_MENU_EVENT_CIRCLE) {
         goto done;
     }
     i = 0;

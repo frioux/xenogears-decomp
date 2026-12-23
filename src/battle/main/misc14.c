@@ -582,12 +582,12 @@ void BattleUpdateFrameScreenMode1(u8 skipMenuPoll) {
         }
     }
     switch (g_BattleCursorScrollState) {
-    case 1:
-    case 3:
+    case BATTLE_CURSOR_SCROLL_NEXT_WRAP:
+    case BATTLE_CURSOR_SCROLL_DOWN:
         g_BattleCursorScrollY += 1;
         break;
-    case 2:
-    case 4:
+    case BATTLE_CURSOR_SCROLL_PREV_WRAP:
+    case BATTLE_CURSOR_SCROLL_UP:
         g_BattleCursorScrollY -= 1;
         break;
     }

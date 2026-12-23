@@ -250,7 +250,7 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
     primIndex = 4;
     primCount = 0;
     g_BattleCursorScrollY = 0;
-    g_BattleCursorScrollState = 0;
+    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
     g_BattleDisplayState->primListsPending = 0;
     BattleInitSlotGraphics(0, 0x1C, 0xA0, 0xAC, 0x38, 0, 1);
     BattleInitSlotGraphics(1, 0x20, 0x2C, 0x118, 0x70, 0, 1);
@@ -285,7 +285,7 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
         case BATTLE_MENU_EVENT_CURSOR_RIGHT:
             if (j * 2 + i != 0xF) {
                 if (i + 1 == 0xC) {
-                    g_BattleCursorScrollState = 1;
+                    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NEXT_WRAP;
                 } else {
                     i++;
                 }
@@ -294,7 +294,7 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
         case BATTLE_MENU_EVENT_CURSOR_LEFT:
             if (j * 2 + i > 0) {
                 if (i == 0 && j != 0) {
-                    g_BattleCursorScrollState = 2;
+                    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_PREV_WRAP;
                 } else {
                     i--;
                 }
@@ -303,7 +303,7 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
         case BATTLE_MENU_EVENT_CURSOR_DOWN:
             if (j * 2 + i < 0xE) {
                 if (i + 2 >= 0xC) {
-                    g_BattleCursorScrollState = 3;
+                    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_DOWN;
                 } else {
                     i += 2;
                 }
@@ -312,7 +312,7 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
         case BATTLE_MENU_EVENT_CURSOR_UP:
             if (j * 2 + i >= 2) {
                 if (i < 2 && j != 0) {
-                    g_BattleCursorScrollState = 4;
+                    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_UP;
                 } else {
                     i -= 2;
                 }
@@ -322,34 +322,34 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
         // Each arm stores the same expression it compares against, so the scroll
         // target is computed once and reaches the store in the compare's register.
         switch (g_BattleCursorScrollState) {
-        case 1:
+        case BATTLE_CURSOR_SCROLL_NEXT_WRAP:
             if (g_BattleCursorScrollY >= (j + 1) * 16) {
                 g_BattleCursorScrollY = (j + 1) * 16;
                 j++;
                 i--;
-                g_BattleCursorScrollState = 0;
+                g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
             }
             break;
-        case 2:
+        case BATTLE_CURSOR_SCROLL_PREV_WRAP:
             if (g_BattleCursorScrollY < (j - 1) * 16) {
                 g_BattleCursorScrollY = (j - 1) * 16;
                 j--;
                 i++;
-                g_BattleCursorScrollState = 0;
+                g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
             }
             break;
-        case 3:
+        case BATTLE_CURSOR_SCROLL_DOWN:
             if (g_BattleCursorScrollY >= (j + 1) * 16) {
                 g_BattleCursorScrollY = (j + 1) * 16;
                 j++;
-                g_BattleCursorScrollState = 0;
+                g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
             }
             break;
-        case 4:
+        case BATTLE_CURSOR_SCROLL_UP:
             if (g_BattleCursorScrollY < (j - 1) * 16) {
                 g_BattleCursorScrollY = (j - 1) * 16;
                 j--;
-                g_BattleCursorScrollState = 0;
+                g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
             }
             break;
         }
@@ -499,7 +499,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
     primIndex = 4;
     primCount = 0;
     g_BattleCursorScrollY = 0;
-    g_BattleCursorScrollState = 0;
+    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
     g_BattleDisplayState->primListsPending = 0;
     BattleInitSlotGraphics(0, 0x20, 0x58, 0x118, 0x78, 0, 1);
     BattleInitSlotGraphics(1, 0x10, 0x2C, 0x128, 0x28, 0, 1);
@@ -546,7 +546,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
         case BATTLE_MENU_EVENT_CURSOR_RIGHT:
             if (j * 2 + i != 0x2F) {
                 if (i + 1 == 0x10) {
-                    g_BattleCursorScrollState = 1;
+                    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NEXT_WRAP;
                 } else {
                     i++;
                 }
@@ -555,7 +555,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
         case BATTLE_MENU_EVENT_CURSOR_LEFT:
             if (j * 2 + i > 0) {
                 if (i == 0 && j != 0) {
-                    g_BattleCursorScrollState = 2;
+                    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_PREV_WRAP;
                 } else {
                     i--;
                 }
@@ -564,7 +564,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
         case BATTLE_MENU_EVENT_CURSOR_DOWN:
             if (j * 2 + i < 0x2E) {
                 if (i + 2 >= 0x10) {
-                    g_BattleCursorScrollState = 3;
+                    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_DOWN;
                 } else {
                     i += 2;
                 }
@@ -573,7 +573,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
         case BATTLE_MENU_EVENT_CURSOR_UP:
             if (j * 2 + i >= 2) {
                 if (i < 2 && j != 0) {
-                    g_BattleCursorScrollState = 4;
+                    g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_UP;
                 } else {
                     i -= 2;
                 }
@@ -581,27 +581,27 @@ u8 BattleRunItemMenu(u8 actorSlot) {
             break;
         }
         switch (g_BattleCursorScrollState) {
-        case 1:
+        case BATTLE_CURSOR_SCROLL_NEXT_WRAP:
             g_BattleCursorScrollY = (j + 1) * 13;
             j++;
             i--;
-            g_BattleCursorScrollState = 0;
+            g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
             break;
-        case 2:
+        case BATTLE_CURSOR_SCROLL_PREV_WRAP:
             g_BattleCursorScrollY = (j - 1) * 13;
             j--;
             i++;
-            g_BattleCursorScrollState = 0;
+            g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
             break;
-        case 3:
+        case BATTLE_CURSOR_SCROLL_DOWN:
             g_BattleCursorScrollY = (j + 1) * 13;
             j++;
-            g_BattleCursorScrollState = 0;
+            g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
             break;
-        case 4:
+        case BATTLE_CURSOR_SCROLL_UP:
             g_BattleCursorScrollY = (j - 1) * 13;
             j--;
-            g_BattleCursorScrollState = 0;
+            g_BattleCursorScrollState = BATTLE_CURSOR_SCROLL_NONE;
             break;
         }
     } while (result == 2);

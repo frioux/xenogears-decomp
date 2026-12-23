@@ -79,6 +79,11 @@ extern BattleCommandQueue *g_BattleCommandQueue;
 #define BATTLE_MENU_STATE_NONE 0xFF
 
 // Menu command indices: BattleCommandSlot.commandDisabled and g_BattleCommandBitMasks.
+// The action BattleRollAutoCommand picks for BattleRunAutoSlotCommand.
+#define BATTLE_AUTO_ACTION_ATTACK 1
+#define BATTLE_AUTO_ACTION_ABILITY 2
+#define BATTLE_AUTO_ACTION_CALL_GEAR 4
+
 #define BATTLE_COMMAND_INDEX_SQUARE_ATTACK 0
 #define BATTLE_COMMAND_INDEX_TRIANGLE_ATTACK 1
 #define BATTLE_COMMAND_INDEX_CIRCLE_ATTACK 2

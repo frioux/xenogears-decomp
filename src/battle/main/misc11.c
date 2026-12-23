@@ -360,7 +360,7 @@ void BattleQueueCommandFE(u8 slot) {
 
 void BattleFinishCommandAndFreeMenuAssets(void) {
     g_BattleCommandQueue->commandFinished = 1;
-    if (g_BattleCommandQueue->actorIndex < 3 && g_BattleAutoCommandRunning == 0) {
+    if (g_BattleCommandQueue->actorIndex < MAX_PARTY_MEMBERS && g_BattleAutoCommandRunning == 0) {
         BattleFreeSlotStringTable();
         BattleFreeEntry3StringTable();
         BattleReleaseSpriteColumnWork(g_BattleCommandQueue->actorIndex);
@@ -390,14 +390,14 @@ void BattleRunAutoSlotCommand(u8 slot) {
     g_BattleCommandQueue->eventHandled = 0;
     BattleClearSlotGuard(slot);
     BattleRollAutoCommand(slot, action, (u8 *)&g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_CALL_GEAR]);
-    if (action[0] == 1 || action[0] == 2) {
+    if (action[0] == BATTLE_AUTO_ACTION_ATTACK || action[0] == BATTLE_AUTO_ACTION_ABILITY) {
         count = 0;
         for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
             if (BattlePairTargetable(slot, i) != 0) {
                 targets[count++] = i;
             }
         }
-        while ((g_BattleTargetSlot = targets[GameRandomByteRange(0, 0xA)]) == 0xFF ||
+        while ((g_BattleTargetSlot = targets[GameRandomByteRange(0, BATTLE_ACTOR_SLOT_COUNT - 1)]) == 0xFF ||
                g_BattleTargetSlot == slot) {
         }
     }
@@ -407,7 +407,7 @@ void BattleRunAutoSlotCommand(u8 slot) {
     BattleUpdateFrame();
     g_BattleAutoCommandRunning = 1;
     switch (action[0]) {
-    case 1:
+    case BATTLE_AUTO_ACTION_ATTACK:
         g_BattleAttackerMovedToArea = 0;
         if (g_BattleWorkBlock.characterIds[slot] != 4) {
             g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = slot;
@@ -428,7 +428,7 @@ void BattleRunAutoSlotCommand(u8 slot) {
         BattleAdvanceCommandStep(slot, action[1] + 1);
         BattleQueueCommandFE(slot);
         break;
-    case 2:
+    case BATTLE_AUTO_ACTION_ABILITY:
         actionRow = action[1] + 0x16;
         cost = g_BattleWorkBlock.actorRows[slot][actionRow].mpCost;
         if (g_BattleWorkBlock.slots[slot].mp >= cost) {
@@ -438,7 +438,7 @@ void BattleRunAutoSlotCommand(u8 slot) {
             isDeclined = 0;
         }
         break;
-    case 4:
+    case BATTLE_AUTO_ACTION_CALL_GEAR:
         BattleCallInGear(slot);
         isDeclined = 0;
         g_BattleCommandQueue->eventHandled = 1;

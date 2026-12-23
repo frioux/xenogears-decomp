@@ -438,7 +438,7 @@ void BattleAdvanceSlotMenuStateGearEscape(u8 actorSlot) {
     case BATTLE_MENU_EVENT_SQUARE:
     case BATTLE_MENU_EVENT_TRIANGLE:
         if (BattleTryEscape(g_BattleCommandQueue->actorIndex) != 0) {
-            g_BattleExitState = 0x40;
+            g_BattleExitState = BATTLE_EXIT_ESCAPED;
         }
         g_BattleCommandQueue->eventHandled = 1;
         break;
