@@ -6,6 +6,7 @@
 #include "field/camera.h"
 #include "field/particles.h"
 #include "field/world.h"
+#include "field/gear.h"
 
 extern s32 g_GfxOTDepthShift;
 extern u8 g_FieldParticleDirectionByOctant[8];

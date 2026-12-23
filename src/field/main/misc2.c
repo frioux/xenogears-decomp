@@ -1,5 +1,6 @@
 #include "common.h"
 #include "psyq/libsn.h"
+#include "libgear/main.h"
 #include "field/main.h"
 #include "field/actor.h"
 #include "field/world.h"
@@ -19,6 +20,7 @@
 #include "field/effects.h"
 #include "field/particles.h"
 #include "field/text_box.h"
+#include "field/gear.h"
 
 // FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
 // FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
@@ -1008,7 +1010,6 @@ void FieldPollControllers(void) {
 extern s32 g_ModelEmittedPacketCount;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelRenderTestFlags;
-extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
 extern void ModelUpdatePartPose(ModelPoseState* pPose);
 extern void ModelSetLightMatrix(MATRIX* pMatrix);
 extern void ModelSetBackColor12(s32 x, s32 y, s32 z);
@@ -1174,8 +1175,8 @@ void FieldRenderGearFrame(void) {
         if (g_FieldActorModelSlotCount != 0) {
             FieldUpdateDistanceLights();
             SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
-            LibGearRenderFrame(&g_Scene.worldToScreenMatrix, (u8*)&g_FieldState.lightMatrix,
-                &g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex, 1);
+            LibGearRenderFrame(&g_Scene.worldToScreenMatrix, &g_FieldState.lightMatrix,
+                g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex, 1);
         }
         if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
             func_80281B00("GEAR      ");
@@ -1393,31 +1394,6 @@ void FieldSetSpriteColorRGB(SpriteData* pSpriteData, u_char* pColor) {
     }
 }
 
-// The gear model record g_LibGearModels holds and the placement record
-// at +0x4, as far as FieldRenderActorSprites writes them.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x56];
-    /* 0x56 */ u16 rotationY;
-    /* 0x58 */ u8 unk58[4];
-    /* 0x5C */ s32 x;
-    /* 0x60 */ u8 unk60[4];
-    /* 0x64 */ s32 z;
-} FieldGearPlacement;
-
-typedef struct {
-    /* 0x00 */ u32 pMesh;
-    /* 0x04 */ FieldGearPlacement* pPlacement;
-    /* 0x08 */ u8 unk8[0x14];
-    /* 0x1C */ s16 scale;
-    /* 0x1E */ u8 unk1E[0x16];
-    /* 0x34 */ u8 doUpdate;
-    /* 0x35 */ u8 unk35[0x15];
-    /* 0x4A */ u16 flags;
-    /* 0x4C */ u8 unk4C[0x14];
-    /* 0x60 */ s16 groundY;
-} FieldGearModel;
-
-extern FieldGearModel* g_LibGearModels[];
 extern void SpriteSetColor(SpriteData* pSpriteData, u8 red, u8 green, u8 blue);
 extern CVECTOR g_NearColor;
 extern s32 g_GfxOTDepthShift;
@@ -1608,14 +1584,14 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
                 g_LibGearModels[gearIndex]->doUpdate = 0;
             }
             if (!(pData->flags & 0x20000)) {
-                g_LibGearModels[gearIndex]->pPlacement->rotationY = pData->rotation.vz + 0xC00;
+                g_LibGearModels[gearIndex]->pSkeleton->rotation.vy = pData->rotation.vz + 0xC00;
             } else {
-                pData->rotation.vy = pData->rotation.vz = g_LibGearModels[gearIndex]->pPlacement->rotationY - 0xC00;
+                pData->rotation.vy = pData->rotation.vz = g_LibGearModels[gearIndex]->pSkeleton->rotation.vy - 0xC00;
             }
             g_LibGearModels[gearIndex]->scale = ((s16)pData->scaleX * g_FieldState.modelSlotScales[gearIndex]) >> 12;
             g_LibGearModels[gearIndex]->groundY = pData->position.vy >> 16;
-            g_LibGearModels[gearIndex]->pPlacement->x = pData->position.vx >> 16;
-            g_LibGearModels[gearIndex]->pPlacement->z = pData->position.vz >> 16;
+            g_LibGearModels[gearIndex]->pSkeleton->translation.x = pData->position.vx >> 16;
+            g_LibGearModels[gearIndex]->pSkeleton->translation.z = pData->position.vz >> 16;
             pData->flags &= ~0x200;
             gearIndex++;
         }

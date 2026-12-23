@@ -18,6 +18,7 @@
 #include "field/particles.h"
 #include "field/text_box.h"
 #include "field/graphics.h"
+#include "field/gear.h"
 
 extern void ArchiveCdDataSync(int mode);
 
@@ -95,7 +96,6 @@ extern void GfxFreeWorkBuffers(void);
 extern void ModelRestorePartVertices(ModelPoseState* pPose);
 extern void GfxLineScrollFree(void* pLineScroll);
 extern void FontFree(void);
-extern void LibGearShutdown(void);
 extern void HeapFreeIfNotNull(void* pData);
 
 typedef struct {

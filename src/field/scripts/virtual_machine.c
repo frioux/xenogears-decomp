@@ -15,6 +15,7 @@
 #include "field/camera.h"
 #include "field/text_box.h"
 #include "system/animation.h"
+#include "field/gear.h"
 
 extern void FontPrintfThunk(char*, ...);
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
@@ -402,7 +403,6 @@ void FieldScriptRunFirstActorRoutine3(void) {
 }
 
 extern s32 g_GamePartySkinsInitialized;
-extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 
 #define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
 

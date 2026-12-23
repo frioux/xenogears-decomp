@@ -15,6 +15,7 @@
 #include "field/stream.h"
 #include "field/script_vm.h"
 #include "field/panorama.h"
+#include "field/gear.h"
 
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value), FIELD_FADE_COLOR_STEP
@@ -145,7 +146,6 @@ extern s32 g_GameLoadedWdsBankIndex;
 extern s32 g_GameReusePendingAudioManager;
 extern s32 g_SoundPendingAudioManager;
 
-extern void LibGearSetDirectKeyframes(u32 shouldRender);
 extern void ControllerResetState(void);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void FontFree(void);

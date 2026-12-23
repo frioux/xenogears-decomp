@@ -3,6 +3,7 @@
 #include "system/archive.h"
 #include "system/math.h"
 #include "system/memory.h"
+#include "libgear/main.h"
 #include "field/script_vm.h"
 #include "field/actor.h"
 #include "field/world.h"
@@ -11,6 +12,7 @@
 #include "field/main.h"
 #include "field/camera.h"
 #include "field/stream.h"
+#include "field/gear.h"
 
 // ActorData::flags bit 20, and a script slot's flags_0x12 while it holds no priority: the
 // same two names src/field/scripts/virtual_machine.c uses for this slot bookkeeping.
@@ -1159,30 +1161,6 @@ void FieldScriptVMHandlerStepStream(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-// The model record g_LibGearModels holds and the placement record it
-// points at from +0x4. This unit only touches the scale, the y and the two x/z
-// words.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x5C];
-    /* 0x5C */ s32 x;
-    /* 0x60 */ u8 unk60[4];
-    /* 0x64 */ s32 z;
-} FieldActorModelPlacement;
-
-typedef struct {
-    /* 0x00 */ u32 pMesh;
-    /* 0x04 */ FieldActorModelPlacement* pPlacement;
-    /* 0x08 */ u8 unk8[0x14];
-    /* 0x1C */ s16 scale;
-    /* 0x1E */ u8 unk1E[0x16];
-    /* 0x34 */ u8 doUpdate;
-    /* 0x35 */ u8 unk35[0x2B];
-    /* 0x60 */ s16 groundY;
-} FieldActorModel;
-
-extern FieldActorModel* g_LibGearModels[];
-extern void LibGearFreeModel(int modelIndex);
-
 void FieldScriptVMHandlerReleaseActorModel(void) {
     ActorData* pActor;
     s32 nModelIndex;
@@ -1207,8 +1185,6 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
 extern s32 ArchiveCdDataSync(s32 arg0);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
-extern void LibGearCreateModel(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5,
-                          s32 arg6, s32 arg7, SVECTOR* pVector);
 extern StreamDataQueueEntry g_FieldModelStreamQueue[];
 
 void FieldScriptVMHandlerUpdateActorModelSlot(void) {
@@ -1220,7 +1196,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
     s16* pPosition;
     s16 nScale;
     s32 nPositionY;
-    FieldActorModel* pModel;
+    Model* pModel;
     ActorData* pSpriteActor;
 
     if (g_FieldArchiveStreamActive || FieldArchiveTryDataSync() != 0) {
@@ -1246,11 +1222,11 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
             g_FieldActorModelSlotArchiveBase[nSlot] = modelId * FIELD_ARCHIVE_MODEL_ENTRY_COUNT;
             g_FieldModelStreamQueue[0].archiveIndex = modelId * FIELD_ARCHIVE_MODEL_ENTRY_COUNT + FIELD_ARCHIVE_MODEL_ENTRY;
             pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[nSlot] + FIELD_ARCHIVE_MODEL_ENTRY), 0);
-            g_FieldActorModelSlotDataBuffers[nSlot] = (s32)pBuffer;
+            g_FieldActorModelSlotDataBuffers[nSlot] = pBuffer;
             g_FieldModelStreamQueue[0].pData = pBuffer;
             g_FieldModelStreamQueue[1].archiveIndex = g_FieldActorModelSlotArchiveBase[nSlot] + FIELD_ARCHIVE_MODEL_ENTRY + 1;
             pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[nSlot] + FIELD_ARCHIVE_MODEL_ENTRY + 1), 1);
-            g_FieldActorModelSlotSpriteBuffers[nSlot] = (s32)pBuffer;
+            g_FieldActorModelSlotSpriteBuffers[nSlot] = pBuffer;
             g_FieldModelStreamQueue[1].pData = pBuffer;
             g_FieldModelStreamQueue[2].archiveIndex = 0;
             g_FieldModelStreamQueue[2].pData = NULL;
@@ -1263,10 +1239,10 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
                 FieldScriptVMGetArgument(2); // the original calls it and drops the result
                 nOffset = nSlot + g_FieldActorModelSpriteRow[nSlot];
                 LibGearCreateModel(nSlot, 0, g_FieldActorModelSlotDataBuffers[nSlot], g_FieldActorModelSlotSpriteBuffers[nSlot],
-                    (s16)(0x240 - (nOffset << 6)), 0x100, 0,
-                    (s16)(nSlot + 0xFC), &g_FieldState.modelSlotVectors[nSlot]);
+                    0x240 - (nOffset << 6), 0x100, 0,
+                    nSlot + 0xFC, &g_FieldState.modelSlotVectors[nSlot]);
                 g_FieldState.modelSlotScales[nSlot] = g_LibGearModels[nSlot]->scale;
-                HeapFree((void*)g_FieldActorModelSlotSpriteBuffers[nSlot]);
+                HeapFree(g_FieldActorModelSlotSpriteBuffers[nSlot]);
 
                 pSpriteActor = g_FieldScriptVMCurActor;
                 pSpriteActor->scriptInstructionPointer += 4;
@@ -1278,8 +1254,8 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
                 pModel = g_LibGearModels[nSlot];
                 nPositionY = pPosition[3];
                 pModel->groundY = nPositionY;
-                g_LibGearModels[nSlot]->pPlacement->x = pPosition[1];
-                g_LibGearModels[nSlot]->pPlacement->z = pPosition[5];
+                g_LibGearModels[nSlot]->pSkeleton->translation.x = pPosition[1];
+                g_LibGearModels[nSlot]->pSkeleton->translation.z = pPosition[5];
             } else {
                 g_FieldScriptVMCurActor->scriptInstructionPointer--;
             }

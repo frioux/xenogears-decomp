@@ -1,4 +1,5 @@
 #include "common.h"
+#include "libgear/main.h"
 #include "field/actor.h"
 #include "field/world.h"
 #include "field/state.h"
@@ -16,6 +17,7 @@
 #include "field/stream.h"
 #include "psyq/inline_c.h"
 #include "system/animation.h"
+#include "field/gear.h"
 
 // Field-archive file ids this unit streams from: the WDS file it hands to SoundLoadWdsFile
 // and the menu SEDS file it stages in g_MenuSedsFile.
@@ -568,7 +570,6 @@ int FieldActorTestMaterialScriptMask(ActorData* pActor) {
 
 // The pointer array of model records this unit's step blocks index; only
 // field/main/main.c had it declared in a header-less place, so declare it here.
-extern void* g_LibGearModels[];
 
 // Retail merges this function's two "step = 0" copies into one out-of-line block
 // placed after the model arm, so the zero case has to be written as the outer
@@ -611,8 +612,8 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
             } else {
                 u_int modelSlot = pActor->pActorData->gearModelSlot;
 
-                pSprite->step.x = -((s32*)g_LibGearModels[modelSlot])[0x128 / 4] << 16;
-                pSprite->step.z = -((s32*)g_LibGearModels[modelSlot])[0x130 / 4] << 16;
+                pSprite->step.x = -g_LibGearModels[modelSlot]->posDeltaX << 16;
+                pSprite->step.z = -g_LibGearModels[modelSlot]->posDeltaZ << 16;
             }
         } else {
             pSprite->step.x = 0;
@@ -624,7 +625,6 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
 }
 
 extern u8 g_FieldModelAnimationIdsByActor[];
-void LibGearSetModelAnimation(u16, u16, s32);
 
 // This unit reads the 0x12C word whole; the ActorData bitfields there make gcc
 // narrow the load to a byte.
@@ -902,9 +902,9 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
     }
 
     if ((pActor->flags & 0x22000) == 0x22000) {
-        pActor->move.vx -= (((s32*)g_LibGearModels[g_FieldActorModelPointerIndex])[0x128 / 4] << 16) /
+        pActor->move.vx -= (g_LibGearModels[g_FieldActorModelPointerIndex]->posDeltaX << 16) /
             pActor->moveSpeed << 8;
-        pActor->move.vz -= (((s32*)g_LibGearModels[g_FieldActorModelPointerIndex])[0x130 / 4] << 16) /
+        pActor->move.vz -= (g_LibGearModels[g_FieldActorModelPointerIndex]->posDeltaZ << 16) /
             pActor->moveSpeed << 8;
         g_FieldActorModelPointerIndex++;
     }

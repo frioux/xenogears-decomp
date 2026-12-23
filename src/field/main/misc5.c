@@ -16,6 +16,7 @@
 #include "field/text_box.h"
 #include "field/panorama.h"
 #include "field/script_vm.h"
+#include "field/gear.h"
 
 // Zoom fade effect: five texture tiles, FIELD_ZOOM_FADE_TILE_WIDTH pixels
 // wide, two polygons each
@@ -1190,7 +1191,6 @@ s32 FieldRunStreamTextSegment(void) {
 extern void ArchiveCdSeekOrPause(s32 sector);
 
 extern u_short g_FieldP1ButtonsPressRepeat;
-extern void LibGearShutdown(void);
 extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
 

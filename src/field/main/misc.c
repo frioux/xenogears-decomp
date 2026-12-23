@@ -17,6 +17,7 @@
 #include "field/panorama.h"
 #include "system/controller.h"
 #include "system/animation.h"
+#include "field/gear.h"
 
 // The field's display window: 10 lines in from the top of the 320x224
 // framebuffer, and narrower than it.
@@ -453,7 +454,6 @@ void FieldScriptInitSpriteSheet(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
-extern void LibGearGetJointMatrix(MATRIX*, MATRIX*, int, int);
 extern void SetRotMatrix(MATRIX*);
 extern void SetTransMatrix(MATRIX*);
 

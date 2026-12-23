@@ -1,4 +1,5 @@
 #include "common.h"
+#include "libgear/main.h"
 #include "field/actor.h"
 #include "field/main.h"
 #include "psyq/libgpu.h"
@@ -18,6 +19,7 @@
 #include "system/sound.h"
 #include "system/kernel.h"
 #include "field/graphics.h"
+#include "field/gear.h"
 
 extern int g_FrameDeltaTime;
 
@@ -154,13 +156,6 @@ void FieldStartObjectModelStream(void) {
     ArchiveStartStreamQueue(g_FieldModelStreamQueue, 0, 0);
 }
 
-extern s32* g_LibGearColorMatrix;
-extern void* g_LibGearModels[];
-
-extern void LibGearInitialize(s16 arg0);
-extern void LibGearCreateModel(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5, s32 arg6,
-                          s32 arg7, SVECTOR* pVector);
-
 // Loads each model slot's gear model from the buffers the stream filled
 void FieldCreateStreamedObjectModels(void) {
     s32 i;
@@ -170,7 +165,7 @@ void FieldCreateStreamedObjectModels(void) {
         FieldWaitForArchiveSync();
         FieldRenderSyncAndFlush();
         LibGearInitialize(g_FieldGearObjectCapacity);
-        g_LibGearColorMatrix = (s32*)&g_FieldLightColorMatrix;
+        g_LibGearColorMatrix = (s16*)&g_FieldLightColorMatrix;
         SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
         for (i = 0; i < g_FieldActorModelSlotCount; i++) {
             pVector = &g_FieldState.modelSlotVectors[i];
@@ -178,10 +173,10 @@ void FieldCreateStreamedObjectModels(void) {
             pVector->vy = 0;
             pVector->vz = 0;
             LibGearCreateModel(i, 0, g_FieldActorModelSlotDataBuffers[i], g_FieldActorModelSlotSpriteBuffers[i],
-                          (s16)(0x240 - (i + g_FieldActorModelSpriteRow[i]) * 0x40), 0x100, 0,
-                          (s16)(i + 0xFC), pVector);
-            HeapFree((void*)g_FieldActorModelSlotSpriteBuffers[i]);
-            g_FieldState.modelSlotScales[i] = *(s16*)((u8*)g_LibGearModels[i] + 0x1C);
+                          0x240 - (i + g_FieldActorModelSpriteRow[i]) * 0x40, 0x100, 0,
+                          i + 0xFC, pVector);
+            HeapFree(g_FieldActorModelSlotSpriteBuffers[i]);
+            g_FieldState.modelSlotScales[i] = g_LibGearModels[i]->scale;
         }
         HeapChangeCurrentUser(8, NULL);
     }
