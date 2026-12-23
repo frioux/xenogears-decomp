@@ -3,7 +3,6 @@
 #include "system/menu.h"
 #include "main/game.h"
 #include "menu/main.h"
-#include "menu/panels.h"
 #include "system/string.h"
 #include "system/memory.h"
 
@@ -269,7 +268,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
                 SystemRenderStringEntry(GetStringEntryFromBank(g_Menu->pManager->currentCharacterIDs[slot], i),
                     pWorkspace, 0x24, 0);
             if (i < 7 && found != 0) {
-                code[0] = ((MenuActionRow*)g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[slot]])[i + 7].comboCost + MENU_GLYPH_DIGIT_BASE;
+                code[0] = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[slot]][i + 7].comboCost + MENU_GLYPH_DIGIT_BASE;
             } else {
                 code[0] = 0xF;
             }
@@ -782,7 +781,7 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
 void MenuApplyAbilityHeal(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear) {
     GameCharacter* pChar;
     GameCharacter* pTarget;
-    MenuActionRow* pSlots;
+    ActionRow* pSlots;
     GameGear* pGear;
     u32 value;
 

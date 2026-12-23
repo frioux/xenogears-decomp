@@ -4,7 +4,6 @@
 #include "system/archive.h"
 #include "system/memory.h"
 #include "menu/main.h"
-#include "menu/panels.h"
 #include "system/string.h"
 #include "system/model.h"
 #include "system/kernel.h"
@@ -554,7 +553,7 @@ void MenuBuildAvailableCharacters(void) {
     }
     g_Menu->mainMenuPrevChoice = 0xFF;
     g_Menu->cardCheckTimer = 60;
-    g_Menu->unk334 = 0;
+    g_Menu->cardOperation = MENU_CARD_OPERATION_NO_CARD;
     g_Menu->unk335 = 0;
     g_Menu->availableCharacterCount = 0;
     mask = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;

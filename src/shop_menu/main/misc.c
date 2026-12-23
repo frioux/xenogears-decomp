@@ -396,7 +396,7 @@ void ShopMenuInitialize(void) {
     g_Menu->mainMenuChoice = 4;
     g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
     g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
-    g_Menu->unk334 = 0;
+    g_Menu->cardOperation = MENU_CARD_OPERATION_NO_CARD;
     g_Menu->unk335 = 0;
 
     flags = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;

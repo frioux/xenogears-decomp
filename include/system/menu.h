@@ -53,6 +53,7 @@
 #include "menu/gear_window.h"
 #include "menu/prim_buffer.h"
 #include "menu/stat_prims.h"
+#include "main/action_row.h"
 
 
 // Shop resources archive indices
@@ -232,7 +233,7 @@ typedef struct {
 } MenuSelectionCursorPrims; // Size: 0x15C
 
 typedef struct {
-    /* 0x00 */ u8 iconFrameV[0x18];
+    /* 0x00 */ s32 iconFrameV[6]; // V offset of the icon at each step of its animation, see SystemMenu.characterCellFrame
     /* 0x18 */ u8 ids[0xC];
     /* 0x24 */ u8 unk24[0x34];
     /* 0x58 */ u8 hasIcon;
@@ -262,6 +263,13 @@ typedef struct {
     } body;
 } MenuCardSaveChunk; // Size: 0x200
 
+// Cursor and glyph prim block of one memory card: a cursor prim per render context, then the
+// card's slot number's glyph prims, each glyph also a context pair.
+typedef struct {
+    /* 0x00 */ POLY_FT4 cursors[2]; // Cursor prim, one per render context
+    /* 0x50 */ POLY_FT4 glyphs[4]; // Glyph j's prim for context c at 2 * j + c
+} MenuCardPrimBlock; // Size: 0xF0
+
 typedef struct {
     /* 0x0   */ MenuCardRecord records[0x20];
     /* 0xB80 */ TIM_IMAGE tim;
@@ -272,7 +280,8 @@ typedef struct {
     /* 0x4B98 */ u8 saveTitle[0x5C]; // Shift-JIS title; the slot number is spliced in at 0x1A
     /* 0x4BF4 */ u8 saveIconPalette[0x20];
     /* 0x4C14 */ u8 saveIconImage[0x80];
-    /* 0x4C94 */ u8 unk4C94[0x2E0];
+    /* 0x4C94 */ u8 unk4C94[0x100];
+    /* 0x4D94 */ MenuCardPrimBlock cardPrims[MENU_CARD_COUNT];
     /* 0x4F74 */ s32 cardErrorCodes[2];
     /* 0x4F7C */ s32 selectedSlot;
     /* 0x4F80 */ s32 previousSelectedSlot; // Slot the character window was last rebuilt for, 0xFF = none
@@ -431,8 +440,8 @@ typedef struct {
     /* 0x14 */ GearAccessory *pGearAccessories;
     /* 0x18 */ GearWeapon *pGearWeapons;
     /* 0x1C */ MenuShopItem* pItemsData;
-    /* 0x20 */ void* pCharacterSlots[MAX_GAME_CHARACTERS]; // Pointer per character id to its 0x28-stride equipment slot records
-    /* 0x4C */ void* pGearBlocks[MAX_GAME_GEARS]; // Pointer per gear id, see MenuSetGearRepairFuelCost
+    /* 0x20 */ ActionRow* pCharacterSlots[MAX_GAME_CHARACTERS]; // Per character id: its action rows
+    /* 0x4C */ ActionRow* pGearBlocks[MAX_GAME_GEARS]; // Per gear id: its action rows, see MenuSetGearRepairFuelCost
     /* 0x9C */ int hp; // hp
     /* 0xA0 */ int maxHp; // maxHp
     /* 0xA4 */ u16 totalDefense; // totalDefense
@@ -835,6 +844,54 @@ typedef struct {
     /* 0x23 */ u8 isComplete; // set once the offset reaches its end
 } MenuWindowTween; // Size: 0x24
 
+// The gold window's prims, g_Menu->pGoldWindow: the nine digit quads, the 'G' glyph quad and
+// how many digits were built.
+typedef struct {
+    /* 0x000 */ POLY_FT4 digitPrims[9 * 2]; // Two per digit, one per render context
+    /* 0x2D0 */ POLY_FT4 glyphPrims[2]; // One per render context
+    /* 0x320 */ s32 digitPrimCount;
+    /* 0x324 */ u_char renderContext;
+} MenuGoldWindow; // Size: 0x328
+
+// The memory card progress bar, g_Menu->pCardProgressBar: the bar quad and its two captions,
+// then the fill that drives the quad's width.
+typedef struct {
+    /* 0x000 */ POLY_F4 quads[2]; // The bar quad, one per render context
+    /* 0x030 */ POLY_FT4 captionGlyphs[12][2]; // A twelve glyph string, one prim per render context
+    /* 0x3F0 */ POLY_FT4 blinkingGlyphs[2][2]; // A two glyph string
+    /* 0x490 */ u8 unk490[0x320];
+    /* 0x7B0 */ s32 fillWidth; // Grows by fillStep per frame while filling, wraps past 0x100
+    /* 0x7B4 */ s32 fillStep;
+    /* 0x7B8 */ u_char renderContext; // Picks this frame's prim out of every pair above
+    /* 0x7B9 */ u8 pad7B9[3];
+} MenuCardProgressBar; // Size: 0x7BC
+
+#define MENU_EQUIPMENT_ROW_COUNT 5 // rows of the character panel; the two gear panels draw 4
+#define MENU_STAT_VALUE_COUNT 9 // entries of MenuDressingRoom.statValues
+
+// The equipment panel, g_Menu->pEquipmentPanel: one string per equipment row, the stat values
+// before the change being tried, and the ids the rows draw the name of.
+typedef struct {
+    /* 0x000 */ MenuString strings[MENU_EQUIPMENT_ROW_COUNT];
+    /* 0x280 */ u16 statValues[MENU_STAT_VALUE_COUNT];
+    /* 0x292 */ u8 pad292[0x2];
+    /* 0x294 */ u8 shouldRenderRows[MENU_EQUIPMENT_ROW_COUNT]; // Set for each row MenuBuildEquipmentRows drew
+    /* 0x299 */ u_char renderContext; // The context the row prims were built for
+    /* 0x29A */ u8 pad29A[0x2];
+    /* 0x29C */ u8 weaponIds[MENU_EQUIPMENT_ROW_COUNT];
+    /* 0x2A1 */ u8 extraWeaponIds[MENU_EQUIPMENT_ROW_COUNT];
+    /* 0x2A6 */ u8 accessoryIds[MENU_EQUIPMENT_ROW_COUNT];
+    /* 0x2AB */ u8 pad2AB;
+} MenuEquipmentPanel; // Size: 0x2AC
+
+// SystemMenu.cardOperation: what the memory card screen is doing
+#define MENU_CARD_OPERATION_NO_CARD 0 // neither slot has a card
+#define MENU_CARD_OPERATION_IDLE 1
+#define MENU_CARD_OPERATION_LOAD 2
+#define MENU_CARD_OPERATION_SAVE 3
+#define MENU_CARD_OPERATION_COPY 6
+#define MENU_CARD_OPERATION_ERASE 7
+
 typedef struct {
     /* 0x0    */ MenuWindowTween windowTweens[MENU_CHARACTER_WINDOW_COUNT];
     /* 0x6C   */ GfxEnvironment gfxEnvs[2];
@@ -867,7 +924,7 @@ typedef struct {
     /* 0x32B  */ u8 availableCharacterCount; // Party slots holding an available character, built in MenuBuildAvailableCharacters
     /* 0x32C  */ MenuCardData* pCardData;
     /* 0x330  */ MenuDressingRoom* pDressingRoom;
-    /* 0x334  */ u8 unk334;
+    /* 0x334  */ u8 cardOperation; // MENU_CARD_OPERATION_*; written but never read
     /* 0x335  */ u8 unk335;
     /* 0x336  */ u_char mainMenuChoice;
     /* 0x337  */ u_char mainMenuPrevChoice;
@@ -876,7 +933,7 @@ typedef struct {
     /* 0x33A  */ u_char subMenuNumChoices;
     /* 0x33B  */ u8 gearCharacterCount; // Party slots whose character has a gear, built in MenuBuildAvailableCharacters
     /* 0x33C */ MenuManager* pManager;
-    /* 0x340  */ void* pGoldWindow; // Gold-window prim block, see MenuGoldWindow in misc7
+    /* 0x340  */ MenuGoldWindow* pGoldWindow;
     /* 0x344  */ MenuPlayTimeDigits* pPlayTimeDigits;
     /* 0x348  */ MenuSelectionCursorPrims* pCursorPrims; // Selection cursor prims and the shading behind them
     /* 0x34C  */ MenuPrimBuffer* pPrimBuffer; // Scratch prim buffer, see MenuAllocatePrimBuffer
@@ -884,7 +941,7 @@ typedef struct {
     /* 0x354  */ MenuSubMenuPrims* pSubmenuPrims; // Submenu option cursor and text prims
     /* 0x358  */ MenuGearWindowPrims* pGearWindowPrims;
     /* 0x35C  */ MenuStatPrims* pStatPrims; // Stat table prims
-    /* 0x360  */ void* pEquipmentPanel; // Stat values and the equipped weapon/accessory ids being edited
+    /* 0x360  */ MenuEquipmentPanel* pEquipmentPanel; // Stat values and the equipped weapon/accessory ids being edited
     /* 0x364  */ MenuWindow* windows[MENU_MAX_NUM_WINDOWS];
     /* 0x380  */ MenuWindowParameters* windowParameters[MENU_MAX_NUM_WINDOWS];
     /* 0x39C  */ MenuCharacterWindow* characterWindows[MENU_CHARACTER_WINDOW_COUNT];
@@ -897,7 +954,7 @@ typedef struct {
     /* 0x43C  */ MenuScrollBarHandle* pScrollHandle;
     /* 0x440  */ MenuShoulderButtonUi* pShoulderButtonUi;
     /* 0x444  */ MenuArrowCursor* arrowCursors[MENU_MAX_NUM_ARROW_CURSORS];
-    /* 0x44C  */ void* pCardProgressBar; // MenuCardProgressBar, allocated in MenuSetCardProgressBarState
+    /* 0x44C  */ MenuCardProgressBar* pCardProgressBar; // Allocated in MenuSetCardProgressBarState
     /* 0x450  */ MenuShop* pShop;
     /* 0x454  */ MenuGearStatusPanel* pGearStatusPanel;
     /* 0x458  */ SystemMenuArchiveData *pGearModelArchiveData[2]; // Per gear-model slot: its two archive files, load position and isModelCreated

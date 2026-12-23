@@ -218,20 +218,6 @@ void MenuUpdateSavePreview(s32 chunkIndex, u_char drawSlots) {
 // row of the texture page.
 #define SLOT_ICON_V(frame) ((index / 0x10) * 0x10 + 0x80 + (frame) * 0x20)
 
-// The head of one MenuCardData record as the icon animation reads it: the V offset
-// of each of its six frames.
-typedef struct {
-    s32 v[0x16];
-    u8 hasIcon;
-    u8 unk59[3];
-} MenuSlotIconV;
-
-typedef struct {
-    MenuSlotIconV records[0x20];
-} MenuSlotIconVTable;
-
-#define SLOT_ICON_RECORD (((MenuSlotIconVTable*)g_Menu->pCardData)->records[index])
-
 // Uploads save slot `index`'s icon CLUT and frames, and lays out its animation
 // from the frame count in the chunk (0x11, 0x12 or 0x13 for 1, 2 or 3 frames).
 void MenuLoadSlotIcon(s32 index) {
@@ -257,31 +243,31 @@ void MenuLoadSlotIcon(s32 index) {
     }
     switch (g_Menu->pCardData->chunks[index].iconDisplayFlag) {
         case 0x11:
-            SLOT_ICON_RECORD.v[0] = SLOT_ICON_V(0);
-            SLOT_ICON_RECORD.v[1] = SLOT_ICON_V(0);
-            SLOT_ICON_RECORD.v[2] = SLOT_ICON_V(0);
-            SLOT_ICON_RECORD.v[3] = SLOT_ICON_V(0);
-            SLOT_ICON_RECORD.v[4] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[0] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[1] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[2] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[3] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[4] = SLOT_ICON_V(0);
             shouldClear = 0;
-            SLOT_ICON_RECORD.v[5] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[5] = SLOT_ICON_V(0);
             break;
         case 0x12:
-            SLOT_ICON_RECORD.v[0] = SLOT_ICON_V(0);
-            SLOT_ICON_RECORD.v[1] = SLOT_ICON_V(1);
-            SLOT_ICON_RECORD.v[2] = SLOT_ICON_V(0);
-            SLOT_ICON_RECORD.v[3] = SLOT_ICON_V(1);
-            SLOT_ICON_RECORD.v[4] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[0] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[1] = SLOT_ICON_V(1);
+            g_Menu->pCardData->records[index].iconFrameV[2] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[3] = SLOT_ICON_V(1);
+            g_Menu->pCardData->records[index].iconFrameV[4] = SLOT_ICON_V(0);
             shouldClear = 0;
-            SLOT_ICON_RECORD.v[5] = SLOT_ICON_V(1);
+            g_Menu->pCardData->records[index].iconFrameV[5] = SLOT_ICON_V(1);
             break;
         case 0x13:
-            SLOT_ICON_RECORD.v[0] = SLOT_ICON_V(0);
-            SLOT_ICON_RECORD.v[1] = SLOT_ICON_V(1);
-            SLOT_ICON_RECORD.v[2] = SLOT_ICON_V(2);
-            SLOT_ICON_RECORD.v[3] = SLOT_ICON_V(0);
-            SLOT_ICON_RECORD.v[4] = SLOT_ICON_V(1);
+            g_Menu->pCardData->records[index].iconFrameV[0] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[1] = SLOT_ICON_V(1);
+            g_Menu->pCardData->records[index].iconFrameV[2] = SLOT_ICON_V(2);
+            g_Menu->pCardData->records[index].iconFrameV[3] = SLOT_ICON_V(0);
+            g_Menu->pCardData->records[index].iconFrameV[4] = SLOT_ICON_V(1);
             shouldClear = 0;
-            SLOT_ICON_RECORD.v[5] = SLOT_ICON_V(2);
+            g_Menu->pCardData->records[index].iconFrameV[5] = SLOT_ICON_V(2);
             break;
     }
     g_MenuCardSlotTotals[index / 0x10] += g_Menu->pCardData->chunks[index].blockCount;

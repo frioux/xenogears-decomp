@@ -465,7 +465,7 @@ void MenuUpdateCardStatus(void) {
             MenuCheckCardSlot(0);
             MenuCheckCardSlot(1);
             if (g_Menu->pCardData->cardErrorCodes[0] == -1 && g_Menu->pCardData->cardErrorCodes[1] == -1) {
-                g_Menu->unk334 = 0;
+                g_Menu->cardOperation = MENU_CARD_OPERATION_NO_CARD;
             }
             g_Menu->cardCheckTimer = 0;
         }

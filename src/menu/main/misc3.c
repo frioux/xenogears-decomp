@@ -6,7 +6,6 @@
 #include "system/menu.h"
 #include "psyq/libapi.h"
 #include "menu/main.h"
-#include "menu/panels.h"
 #include "system/controller.h"
 #include "system/memory.h"
 
@@ -68,13 +67,13 @@ void MenuRunCardSlotOperations(void) {
     case 1:
         if (g_Menu->pCardData->cardEnumerated[0] == 0) {
             if ((u_char)MenuEnumerateCardSaveFiles(0) != 0) {
-                g_Menu->unk334 = 1;
+                g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
             }
             g_Menu->pCardData->cardEnumerated[0] = 1;
         }
         if (g_Menu->pCardData->cardEnumerated[1] == 0) {
             if ((u_char)MenuEnumerateCardSaveFiles(1) != 0) {
-                g_Menu->unk334 = 1;
+                g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
             }
             g_Menu->pCardData->cardEnumerated[1] = 1;
         }
@@ -785,15 +784,15 @@ void MenuSetCardProgressBarState(u_char mode) {
     case MENU_DATA_INITIALIZE:
         g_Menu->pCardProgressBar = HeapAlloc(sizeof(MenuCardProgressBar), 0);
         bzero(g_Menu->pCardProgressBar, sizeof(MenuCardProgressBar));
-        SetPolyF4(&CARD_PROGRESS_BAR->quads[g_Menu->renderContext]);
-        setRGB0(&CARD_PROGRESS_BAR->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
-        MenuResourceBuildScaledPolys(g_Menu->resources, 0x160, CARD_PROGRESS_BAR->captionGlyphs[0],
+        SetPolyF4(&g_Menu->pCardProgressBar->quads[g_Menu->renderContext]);
+        setRGB0(&g_Menu->pCardProgressBar->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x160, g_Menu->pCardProgressBar->captionGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        MenuResourceBuildScaledPolys(g_Menu->resources, 0x161, CARD_PROGRESS_BAR->blinkingGlyphs[0],
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x161, g_Menu->pCardProgressBar->blinkingGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        CARD_PROGRESS_BAR->renderContext = *(u_char*)&g_Menu->renderContext;
+        g_Menu->pCardProgressBar->renderContext = *(u_char*)&g_Menu->renderContext;
         g_Menu->pManager->cardProgressBarState = 1;
-        CARD_PROGRESS_BAR->fillStep = 8;
+        g_Menu->pCardProgressBar->fillStep = 8;
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE0);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE1);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0x8F);
@@ -802,10 +801,10 @@ void MenuSetCardProgressBarState(u_char mode) {
         if (g_Menu->pManager->cardProgressBarState == 0) {
             break;
         }
-        CARD_PROGRESS_BAR->fillWidth = 0x100;
-        (CARD_PROGRESS_BAR->renderContext + CARD_PROGRESS_BAR->quads)->r0 = 0;
-        (CARD_PROGRESS_BAR->renderContext + CARD_PROGRESS_BAR->quads)->g0 = 0xA0;
-        (CARD_PROGRESS_BAR->renderContext + CARD_PROGRESS_BAR->quads)->b0 = 0;
+        g_Menu->pCardProgressBar->fillWidth = 0x100;
+        (g_Menu->pCardProgressBar->renderContext + g_Menu->pCardProgressBar->quads)->r0 = 0;
+        (g_Menu->pCardProgressBar->renderContext + g_Menu->pCardProgressBar->quads)->g0 = 0xA0;
+        (g_Menu->pCardProgressBar->renderContext + g_Menu->pCardProgressBar->quads)->b0 = 0;
         g_Menu->pManager->cardProgressBarState = 2;
         break;
     }
@@ -993,7 +992,7 @@ u_char MenuLoadGameFromCard(void) {
         }
     }
     g_Menu->pCardData->cardPollMode = 1;
-    g_Menu->unk334 = 1;
+    g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
     return result;
 }
 
@@ -1374,7 +1373,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
         }
     }
     g_Menu->pCardData->cardPollMode = 1;
-    g_Menu->unk334 = 1;
+    g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
     return result;
 }
 
@@ -1732,7 +1731,7 @@ u_char MenuCopyCardSaveFile(void) {
         }
     }
     g_Menu->pCardData->cardPollMode = 1;
-    g_Menu->unk334 = 1;
+    g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
     return result;
 }
 

@@ -5,7 +5,6 @@
 #include "system/memory.h"
 #include "system/menu.h"
 #include "menu/main.h"
-#include "menu/panels.h"
 #include "system/string.h"
 
 // One page of the inventory window: 8 row panels of MENU_INVENTORY_ROW_ITEM_COUNT items each.
@@ -396,7 +395,7 @@ void MenuFreeAbilityPanel(u_char panelKind) {
 #define MENU_PANEL_VALUE_STRING 0xE
 // g_MenuEquipmentSlotRowY rows the two value quad groups are drawn at.
 #define MENU_PANEL_VALUE_ROW_Y 8
-// Rows of MenuActionRow a column's mp/fuel cost is read from.
+// Rows of ActionRow a column's mp/fuel cost is read from.
 #define MENU_PANEL_MP_DIGIT_COUNT 2
 #define MENU_PANEL_FUEL_DIGIT_COUNT 5
 // The panel's second sprite-record set: one value image per column, the tail of the
@@ -478,19 +477,14 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
                 case 0:
                     g_Menu->pAbilityPanel->strings[i].width = SystemRenderStringEntry(
                         GetStringEntryFromBank14(g_Menu->pManager->currentCharacterIDs[partySlot] * 16 + i), pImage, 0x24, 0);
-                    value = ((MenuActionRow*)
-                                 g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]])[i + 22]
-                                .mpCost;
+                    value = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]][i + 22].mpCost;
                     break;
                 case 1:
                     g_Menu->pAbilityPanel->strings[i].width = SystemRenderStringEntry(
                         GetStringEntryFromBank30(
                             g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId * 16 + i),
                         pImage, 0x24, 0);
-                    value = ((MenuActionRow*)
-                                 g_Menu->pDressingRoom->pGearBlocks
-                                     [g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId])[i + 21]
-                                .mpCost;
+                    value = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId][i + 21].mpCost;
                     break;
                 case 2:
                     g_Menu->pAbilityPanel->strings[i].width = SystemRenderStringEntry(
@@ -498,10 +492,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
                             g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId * 4 + i / 2),
                         pImage, 0x24, 0);
                     available = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].fuel;
-                    value = ((MenuActionRow*)
-                                 g_Menu->pDressingRoom->pGearBlocks
-                                     [g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId])[i / 2 + 37]
-                                .fuelCost;
+                    value = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId][i / 2 + 37].fuelCost;
                     count = 4;
                     break;
                 }
@@ -594,7 +585,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
 // zero-extend it once more before the first use (483 insns against retail's 482).
 void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind) {
     u8* pImage;
-    MenuActionRow* pRecord;
+    ActionRow* pRecord;
     RECT rect;
     u_int flags;
     u16 stringId;
@@ -649,19 +640,15 @@ void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind)
         MenuClearBytes(MENU_ITEM_ROW_STRING_COUNT, g_Menu->pManager->shouldRenderItemRowStrings);
         switch (panelKind) {
         case 0:
-            pRecord = (MenuActionRow*)g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]]
+            pRecord = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]]
                       + (column & 0xFF) + 22;
             break;
         case 1:
-            pRecord = (MenuActionRow*)
-                          g_Menu->pDressingRoom->pGearBlocks
-                              [g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId]
+            pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId]
                       + (column & 0xFF) + 21;
             break;
         case 2:
-            pRecord = (MenuActionRow*)
-                          g_Menu->pDressingRoom->pGearBlocks
-                              [g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId]
+            pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId]
                       + ((u32)(column & 0xFF) >> 1) + 37;
             break;
         }
@@ -721,7 +708,7 @@ void MenuSetAbilityPanelShading(u_char shadingMode) {
 
 void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
     MenuPointerCursors* pCursors;
-    MenuActionRow* pRecord;
+    ActionRow* pRecord;
     u8 refresh;
     u8 mask;
     u8 found;
@@ -736,14 +723,14 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
     charSlot = g_Menu->characterSlot;
     switch (panelKind) {
     case 0:
-        pRecord = (MenuActionRow*)g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]] + column + 22;
+        pRecord = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]] + column + 22;
         break;
     case 1:
-        pRecord = (MenuActionRow*)g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId] + column + 21;
+        pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId] + column + 21;
         break;
     case 2:
         heightAdd = 0x18;
-        pRecord = (MenuActionRow*)g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId] + column + 37;
+        pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId] + column + 37;
         charSlot = partySlot;
         break;
     }
@@ -1051,11 +1038,11 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
         if (isGear == 0) {
             page = equipSlot + 1;
             limit = MAX_INVENTORY_WEAPONS;
-            pSlotWeapon = &g_Menu->pDressingRoom->pWeaponsData[EQUIPMENT_PANEL->weaponIds[equipSlot]];
+            pSlotWeapon = &g_Menu->pDressingRoom->pWeaponsData[g_Menu->pEquipmentPanel->weaponIds[equipSlot]];
         } else {
             page = equipSlot + 1;
             limit = MAX_INVENTORY_WEAPONS;
-            pSlotGearWeapon = &g_Menu->pDressingRoom->pGearWeapons[EQUIPMENT_PANEL->weaponIds[equipSlot]];
+            pSlotGearWeapon = &g_Menu->pDressingRoom->pGearWeapons[g_Menu->pEquipmentPanel->weaponIds[equipSlot]];
         }
     } else if (isGear == 0) {
         if (equipSlot != 0) {
@@ -1063,10 +1050,10 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
             limit = MAX_INVENTORY_ACCESSORIES;
             i = 0;
             groupMask = 0;
-            pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[EQUIPMENT_PANEL->accessoryIds[equipSlot - 1]];
+            pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_Menu->pEquipmentPanel->accessoryIds[equipSlot - 1]];
             slotGroup = pAccessory->equipGroup;
             for (; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
-                pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[EQUIPMENT_PANEL->accessoryIds[i]];
+                pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_Menu->pEquipmentPanel->accessoryIds[i]];
                 groupMask |= pAccessory->equipGroup;
             }
         } else {
@@ -1079,10 +1066,10 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
             limit = MAX_INVENTORY_ITEMS;
             i = 0;
             groupMask = 0;
-            pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[EQUIPMENT_PANEL->accessoryIds[equipSlot - 1]];
+            pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[g_Menu->pEquipmentPanel->accessoryIds[equipSlot - 1]];
             slotGroup = pGearAccessory->equipGroup;
             for (; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
-                pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[EQUIPMENT_PANEL->accessoryIds[i]];
+                pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[g_Menu->pEquipmentPanel->accessoryIds[i]];
                 groupMask |= pGearAccessory->equipGroup;
             }
         } else {
@@ -1283,7 +1270,7 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
     if (isExtraGroup != 0) {
         if (isGear == 0) {
             characterId = g_Menu->pManager->currentCharacterIDs[partySlot];
-            pPanelItem = EQUIPMENT_PANEL->extraWeaponIds;
+            pPanelItem = g_Menu->pEquipmentPanel->extraWeaponIds;
             panelItem = pPanelItem[equipSlot];
             pSlot = &g_GameState.characters[characterId].extraWeaponIds[equipSlot];
             slotItem = *pSlot;
@@ -1301,7 +1288,7 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
             }
         } else {
             characterId = g_Menu->pManager->currentCharacterIDs[partySlot];
-            pPanelItem = EQUIPMENT_PANEL->extraWeaponIds;
+            pPanelItem = g_Menu->pEquipmentPanel->extraWeaponIds;
             panelItem = pPanelItem[equipSlot];
             gearId = g_GameState.characters[characterId].gearId;
             pSlot = &g_GameState.gears[gearId].extraWeaponIds[equipSlot];
@@ -1324,7 +1311,7 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
         if (equipSlot == 0) {
             characterId = g_Menu->pManager->currentCharacterIDs[partySlot];
             slotItem = g_GameState.characters[characterId].weaponId[0];
-            newItem = EQUIPMENT_PANEL->weaponIds[0];
+            newItem = g_Menu->pEquipmentPanel->weaponIds[0];
             if (slotItem == 0) {
                 g_GameState.characters[characterId].weaponId[0] = newItem;
                 updated = 0;
@@ -1334,7 +1321,7 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
         } else {
             characterId = g_Menu->pManager->currentCharacterIDs[partySlot];
             slotItem = g_GameState.characters[characterId].accessorySlots[equipSlot - 1];
-            newItem = EQUIPMENT_PANEL->accessoryIds[equipSlot - 1];
+            newItem = g_Menu->pEquipmentPanel->accessoryIds[equipSlot - 1];
             pIds = g_GameState.accessoryIDs;
             pQuantities = g_GameState.accessoryQuantities;
             count = MAX_INVENTORY_ACCESSORIES;
@@ -1344,7 +1331,7 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
             characterId = g_Menu->pManager->currentCharacterIDs[partySlot];
             gearId = g_GameState.characters[characterId].gearId;
             slotItem = g_GameState.gears[gearId].weaponId[0];
-            newItem = EQUIPMENT_PANEL->weaponIds[0];
+            newItem = g_Menu->pEquipmentPanel->weaponIds[0];
             if (slotItem == 0) {
                 g_GameState.gears[gearId].weaponId[0] = newItem;
                 updated = 0;
@@ -1355,7 +1342,7 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
             characterId = g_Menu->pManager->currentCharacterIDs[partySlot];
             gearId = g_GameState.characters[characterId].gearId;
             slotItem = g_GameState.gears[gearId].accessorySlots[equipSlot - 1];
-            pPanelItem = EQUIPMENT_PANEL->accessoryIds - 1;
+            pPanelItem = g_Menu->pEquipmentPanel->accessoryIds - 1;
             newItem = pPanelItem[equipSlot];
             pIds = g_GameState.gearPartsIds;
             pQuantities = g_GameState.gearPartsQty;
@@ -1406,25 +1393,25 @@ void MenuCopyEquipmentToPanel(u_char partySlot, u_char isGear) {
     s32 i;
 
     for (i = 0; i < MENU_STAT_VALUE_COUNT; i++) {
-        EQUIPMENT_PANEL->statValues[i] = g_Menu->pDressingRoom->statValues[i];
+        g_Menu->pEquipmentPanel->statValues[i] = g_Menu->pDressingRoom->statValues[i];
     }
 
     if (isGear == 0) {
         for (i = 0; i < MENU_CHARACTER_WEAPON_SLOT_COUNT; i++) {
-            EQUIPMENT_PANEL->weaponIds[i] =
+            g_Menu->pEquipmentPanel->weaponIds[i] =
                 g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].weaponId[i];
-            EQUIPMENT_PANEL->extraWeaponIds[i] =
+            g_Menu->pEquipmentPanel->extraWeaponIds[i] =
                 g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].extraWeaponIds[i];
-            EQUIPMENT_PANEL->accessoryIds[i] =
+            g_Menu->pEquipmentPanel->accessoryIds[i] =
                 g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].accessorySlots[i];
         }
     } else {
         for (i = 0; i < MENU_GEAR_WEAPON_SLOT_COUNT; i++) {
-            EQUIPMENT_PANEL->weaponIds[i] =
+            g_Menu->pEquipmentPanel->weaponIds[i] =
                 g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].weaponId[i];
-            EQUIPMENT_PANEL->extraWeaponIds[i] =
+            g_Menu->pEquipmentPanel->extraWeaponIds[i] =
                 g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].extraWeaponIds[i];
-            EQUIPMENT_PANEL->accessoryIds[i] =
+            g_Menu->pEquipmentPanel->accessoryIds[i] =
                 g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].accessorySlots[i];
         }
     }
@@ -1436,24 +1423,24 @@ void MenuCopyEquipmentFromPanel(u_char partySlot, u_char isGear) {
     if (isGear == 0) {
         for (i = 0; i < MENU_CHARACTER_WEAPON_SLOT_COUNT; i++) {
             g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].weaponId[i] =
-                EQUIPMENT_PANEL->weaponIds[i];
+                g_Menu->pEquipmentPanel->weaponIds[i];
             g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].extraWeaponIds[i] =
-                EQUIPMENT_PANEL->extraWeaponIds[i];
+                g_Menu->pEquipmentPanel->extraWeaponIds[i];
         }
         for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
             g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].accessorySlots[i] =
-                EQUIPMENT_PANEL->accessoryIds[i];
+                g_Menu->pEquipmentPanel->accessoryIds[i];
         }
     } else {
         for (i = 0; i < MENU_GEAR_WEAPON_SLOT_COUNT; i++) {
             g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].weaponId[i] =
-                EQUIPMENT_PANEL->weaponIds[i];
+                g_Menu->pEquipmentPanel->weaponIds[i];
             g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].extraWeaponIds[i] =
-                EQUIPMENT_PANEL->extraWeaponIds[i];
+                g_Menu->pEquipmentPanel->extraWeaponIds[i];
         }
         for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
             g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].accessorySlots[i] =
-                EQUIPMENT_PANEL->accessoryIds[i];
+                g_Menu->pEquipmentPanel->accessoryIds[i];
         }
     }
 }
