@@ -7,9 +7,11 @@
 
 typedef void (*MovieFrameCallback)(u16 frame, s32 unused, u16 page);
 
-extern void func_801D3538(int, int, int, int, int, int, u16);
-extern void func_801D37CC(int, int, int, int, int, int, u16, int, int, int, int, int, MovieFrameCallback);
-extern void func_801D3F7C(void);
-extern void func_801D43B0(void);
+extern int MoviePlayerInit(u16 width, u16 height, u16 vlcScale, u16 sliceWidth, u16 ringSectors, u16 vlcSize, u16 flags);
+extern void MoviePlayerStart(int fileIndex, int startSector, u16 startFrame, u16 endFrame, u16 channel, int mode, u16 loop, u16 x0, u16 y0,
+                             u16 x1, u16 y1, s16 drawHeight, MovieFrameCallback callback);
+extern void MoviePlayerUpdate(void);
+extern void MoviePlayerStop(void);
+extern void MoviePlayerShutdown(void);
 
 #endif

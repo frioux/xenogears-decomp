@@ -1,10 +1,10 @@
 // Functions field calls in the overlays it loads.
 
 // movie_player
-func_801D3538 = 0x801D3538; // type:func
-func_801D37CC = 0x801D37CC; // type:func
-func_801D3F7C = 0x801D3F7C; // type:func
-func_801D43B0 = 0x801D43B0; // type:func
+MoviePlayerInit = 0x801D3538; // type:func
+MoviePlayerStart = 0x801D37CC; // type:func
+MoviePlayerUpdate = 0x801D3F7C; // type:func
+MoviePlayerShutdown = 0x801D43B0; // type:func
 
 // field_debug
 func_802811EC = 0x802811EC; // type:func

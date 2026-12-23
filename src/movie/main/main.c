@@ -87,7 +87,7 @@ void MovieMain(void) {
     HeapFree(pTop);
     ArchiveReadFileToBuffer(1, pReserved, 0, 0);
     ArchiveCdDataSync(0);
-    func_801D3538(0x140, 0x100, 0x80, 0x10, 0x20, 0x800, 3);
+    MoviePlayerInit(0x140, 0x100, 0x80, 0x10, 0x20, 0x800, 3);
     g_MovieArchiveDebugTable = ArchiveGetDebugTable();
     g_MovieHeapDebugEnabled = 0;
     g_MoviePadToggleFlag = 0;
@@ -145,7 +145,7 @@ void MovieMain(void) {
             g_MovieTotalFrames = 0xE9;
         }
         MovieStartStreamWithMode(g_MovieRequestStreamMode);
-        func_801D43B0();
+        MoviePlayerShutdown();
         HeapFree(pReserved);
         ChangeGameState(g_MovieReturnGameState);
         MainLoop(0);
