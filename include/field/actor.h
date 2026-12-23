@@ -42,6 +42,9 @@
 
 #define ACTOR_ID_INVALID 0xFF
 
+// Set in a heading (ActorData::rotation) while the actor is not walking along it
+#define ACTOR_HEADING_STOPPED 0x8000
+
 // FieldActor::status bits
 #define ACTOR_STATUS_INVISIBLE 0x20
 #define ACTOR_STATUS_SPRITE 0x40            // a sprite, with no 3D model to load or free

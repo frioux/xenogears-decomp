@@ -62,11 +62,6 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 // FieldActorsBeyondDistance reports false once its two actors' 2D distance reaches this.
 #define FIELD_ACTOR_DISTANCE_THRESHOLD 0x10
 
-// The particle bank's range mode, in ParticleBank::flags bits 6-7 (see
-// PARTICLE_FLAG_RANGE_MODE): a script argument of 1 sprays in a circle, 2 along a line.
-#define FIELD_PARTICLE_BANK_RANGE_MODE_CIRCLE 0x80
-#define FIELD_PARTICLE_BANK_RANGE_MODE_LINE 0x40
-
 // The bits of the script byte that pick which of an actor's two color triples a
 // color handler writes: bit 1 red/green/blue, bit 2 red2/green2/blue2.
 #define FIELD_ACTOR_COLOR_SET_PRIMARY 0x1
@@ -587,13 +582,13 @@ void FieldScriptInitializeParticleSystem(void) {
             g_FieldParticleScript.modeBits = 0;
             break;
         case 1:
-            g_FieldParticleScript.modeBits = 0x10;
+            g_FieldParticleScript.modeBits = PARTICLE_TYPE_GEAR_JOINT << 4;
             break;
         case 2:
-            g_FieldParticleScript.modeBits = 0x20;
+            g_FieldParticleScript.modeBits = PARTICLE_TYPE_CHILD_MATRIX << 4;
             break;
         case 3:
-            g_FieldParticleScript.modeBits = 0x30;
+            g_FieldParticleScript.modeBits = PARTICLE_TYPE_SCALED_ACTOR << 4;
             break;
     }
     g_FieldScriptMaxInstructionCount += 4;
@@ -616,13 +611,13 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
             g_FieldParticleScript.modeBits = 0;
             break;
         case 1:
-            g_FieldParticleScript.modeBits = 0x10;
+            g_FieldParticleScript.modeBits = PARTICLE_TYPE_GEAR_JOINT << 4;
             break;
         case 2:
-            g_FieldParticleScript.modeBits = 0x20;
+            g_FieldParticleScript.modeBits = PARTICLE_TYPE_CHILD_MATRIX << 4;
             break;
         case 3:
-            g_FieldParticleScript.modeBits = 0x30;
+            g_FieldParticleScript.modeBits = PARTICLE_TYPE_SCALED_ACTOR << 4;
             break;
     }
     g_FieldScriptMaxInstructionCount += 4;
@@ -682,10 +677,10 @@ void FieldScriptSetParticleBankRangeMode(void) {
 
     switch (FieldScriptVMGetArgument(1)) {
         case 1:
-            flags = FIELD_PARTICLE_BANK_RANGE_MODE_CIRCLE;
+            flags = PARTICLE_FLAG_RANGE_CIRCLE;
             break;
         case 2:
-            flags = FIELD_PARTICLE_BANK_RANGE_MODE_LINE;
+            flags = PARTICLE_FLAG_RANGE_LINE;
             break;
     }
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].flags |= flags;
@@ -952,7 +947,7 @@ void FieldScriptScreenImageHandler(void) {
     if (command == 0) {
         imageId = FieldScriptArgument1(5, SCRIPT_READ_U8_REL(0xD));
         ArchiveSetIndex(4, 0);
-        archiveIndex = imageId + 0x7FB;
+        archiveIndex = imageId + FIELD_MAP_IMAGE_FIRST_FILE;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex), 0);
         g_FieldScreenImageBuffer = pBuffer;
         ArchiveReadFileToBuffer(archiveIndex, pBuffer, 0, 0x80);

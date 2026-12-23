@@ -233,12 +233,12 @@ int FieldScriptVMStepActorMove(int frameLimit) {
         if (state == -1) {
             if (frameLimit != 0) {
                 if (!(pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_ROTATION_LOCKED)) {
-                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->rotation.vy | 0x8000;
+                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->rotation.vy | ACTOR_HEADING_STOPPED;
                 } else {
-                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->lockedRotationY | 0x8000;
+                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->lockedRotationY | ACTOR_HEADING_STOPPED;
                 }
             } else {
-                rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | 0x8000;
+                rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | ACTOR_HEADING_STOPPED;
                 g_FieldScriptVMCurActor->rotation.vx = rotationAngle;
                 g_FieldScriptVMCurActor->rotation.vy = rotationAngle;
             }
@@ -249,7 +249,7 @@ int FieldScriptVMStepActorMove(int frameLimit) {
         return 0;
     }
     if (state == -1) {
-        rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | 0x8000;
+        rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | ACTOR_HEADING_STOPPED;
         g_FieldScriptVMCurActor->rotation.vx = rotationAngle;
         g_FieldScriptVMCurActor->rotation.vy = rotationAngle;
     }
@@ -646,7 +646,7 @@ launch:
             pSprite->step.y += pSprite->gravity;
             if (g_FieldScriptVMCurActor->moveStep.vx != 0 || g_FieldScriptVMCurActor->moveStep.vz != 0) {
                 if ((g_FieldScriptVMCurActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_ROTATION_LOCKED) == 0) {
-                    angle = FieldGetVec2Angle((IVEC3*)&g_FieldScriptVMCurActor->moveStep) | 0x8000;
+                    angle = FieldGetVec2Angle((IVEC3*)&g_FieldScriptVMCurActor->moveStep) | ACTOR_HEADING_STOPPED;
                     g_FieldScriptVMCurActor->rotation.vx = angle;
                     g_FieldScriptVMCurActor->rotation.vy = angle;
                 }

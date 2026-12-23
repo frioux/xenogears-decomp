@@ -41,6 +41,7 @@
 #define SCRIPT_VAR_BATTLE_CLOCK 0x44
 #define SCRIPT_VAR_DISC_CHANGE_REQUEST 0x46
 #define SCRIPT_VAR_CD_ROM_MODE 0x50 // set to 1 when the field runs from the disc
+#define SCRIPT_VAR_AREA_MAP_PIECE_FLAGS 0xE6 // bits 3-7: see FieldCheckAreaMapPieceFlag
 
 // Script variables that are kept in the save (GameState::fieldScriptMemory)
 #define FIELD_SCRIPT_MEMORY_SAVED_COUNT 0x200
@@ -59,6 +60,9 @@
 #define FIELD_SCRIPT_FADE_ZOOM 2
 #define FIELD_SCRIPT_FADE_ZOOM_HOLD 3 // repeats until the mode changes
 #define FIELD_SCRIPT_FADE_SCREEN_TILES 4
+
+// Set in an instruction argument that is a value; clear, it is a variable's address
+#define FIELD_SCRIPT_ARG_IMMEDIATE 0x8000
 
 typedef void (*ScriptVMHandler)(void);
 

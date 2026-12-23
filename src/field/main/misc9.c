@@ -33,6 +33,14 @@
 // Characters one text row holds
 #define FIELD_TEXT_ROW_CHAR_COUNT 28
 
+// The bytes FieldExpandGlyphBitmap writes for one glyph
+#define FIELD_GLYPH_BITMAP_SIZE 0x120
+// Field archive entries of the scrolling text and its font
+#define FIELD_TEXT_CRAWL_TEXT_FILE 0xAB
+#define FIELD_TEXT_CRAWL_FONT_FILE 0xAC
+// Rows of text on screen at once
+#define FIELD_TEXT_CRAWL_ROW_COUNT 16
+
 s32 FieldActorModelComputeCenterAndSize(FieldActorModelData* pModel) {
     s32 minX;
     s32 minY;
@@ -116,7 +124,7 @@ void FieldInitSpriteList(void) {
     SPRT* pSprite2;
     int i;
 
-    g_FieldSpriteSlots = HeapAlloc(0x840, 0x0);
+    g_FieldSpriteSlots = HeapAlloc(sizeof(SpriteList), 0x0);
     
     rect.x = 0;
     rect.y = 0;
@@ -180,7 +188,7 @@ void FieldInitAreaMapPrims(void) {
     int i;
 
     g_FieldAreaMapPolys = HeapAlloc(0x2F8, 0x0);
-    g_FieldAreaMapSprites = HeapAlloc(0x400, 0x0);
+    g_FieldAreaMapSprites = HeapAlloc(sizeof(SpriteList2), 0x0);
     
     rect.x = 0;
     rect.y = 0;
@@ -280,27 +288,27 @@ void FieldDrawAreaMapPrims(int color) {
 s32 FieldCheckAreaMapPieceFlag(s32 index) {
     switch (index) {
         case 0:
-            if (g_pGameState->fieldScriptMemory[0x73] & 0x8) {
+            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x8) {
                 return 0;
             }
             break;
         case 1:
-            if (g_pGameState->fieldScriptMemory[0x73] & 0x10) {
+            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x10) {
                 return 0;
             }
             break;
         case 2:
-            if (g_pGameState->fieldScriptMemory[0x73] & 0x20) {
+            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x20) {
                 return 0;
             }
             break;
         case 3:
-            if (g_pGameState->fieldScriptMemory[0x73] & 0x40) {
+            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x40) {
                 return 0;
             }
             break;
         case 4:
-            if (!(g_pGameState->fieldScriptMemory[0x73] & 0x80)) {
+            if (!(g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x80)) {
                 return 0;
             }
             break;
@@ -371,9 +379,6 @@ enum {
 };
 #define MAP_SPRITE(index, word) (g_FieldMapSpriteTable[(index) * MAP_SPRITE_WORDS + (word)])
 
-// Archive index of the first map sprite in directory 4
-#define MAP_SPRITE_FIRST_FILE 0x7FB
-
 extern s32 g_FieldMapSpriteTable[];
 
 // Show the current map's full-screen picture until the button is pressed.
@@ -412,8 +417,8 @@ void FieldShowAreaMap(void) {
 
         ArchiveCdDataSync(0);
         ArchiveSetIndex(4, 0);
-        pFile = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex + MAP_SPRITE_FIRST_FILE), 0);
-        ArchiveReadFileToBuffer(archiveIndex + MAP_SPRITE_FIRST_FILE, pFile, 0, 0x80);
+        pFile = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex + FIELD_MAP_IMAGE_FIRST_FILE), 0);
+        ArchiveReadFileToBuffer(archiveIndex + FIELD_MAP_IMAGE_FIRST_FILE, pFile, 0, 0x80);
         ArchiveCdDataSync(0);
         FieldLoadTIMWithClut((u_long*)pFile, 0x300, 0x100, 0, 0xF6, 0, 0);
         HeapFree(pFile);
@@ -508,7 +513,7 @@ void FieldExpandGlyphBitmap(u_char* pDst, u_short* pSrc) {
     if (pSrc == (u_short*)-1) {
         u_char c = 0xFF;
 
-        for (i = 0x11F; i >= 0; i--) {
+        for (i = FIELD_GLYPH_BITMAP_SIZE - 1; i >= 0; i--) {
             *pDst++ = c;
         }
         return;
@@ -530,7 +535,7 @@ void FieldExpandGlyphBitmap(u_char* pDst, u_short* pSrc) {
 extern s32 g_FieldTextRenderBytesRemaining;
 
 void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
-    u_char glyph[0x120];
+    u_char glyph[FIELD_GLYPH_BITMAP_SIZE];
     RECT rect;
     RECT srcRect;
     u_char text[0x40];
@@ -547,7 +552,7 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
     for (i = 0; i < 0x40; i++) {
         text[i] = ((u_char*)pData)[i];
     }
-    for (i = 0x11F; i >= 0; i--) {
+    for (i = FIELD_GLYPH_BITMAP_SIZE - 1; i >= 0; i--) {
         glyph[i] = 0;
     }
 
@@ -579,7 +584,7 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
         }
     }
 
-    for (i = 0x11F; i >= 0; i--) {
+    for (i = FIELD_GLYPH_BITMAP_SIZE - 1; i >= 0; i--) {
         glyph[i] = 0;
     }
     for (; line < FIELD_TEXT_ROW_CHAR_COUNT; line++) {
@@ -601,12 +606,12 @@ extern u_long* g_FieldFontTimBuffer;
 // Load the two archive files this effect needs
 void FieldLoadTextRenderFiles(void) {
     ArchiveSetIndex(4, 0);
-    g_FieldTextRenderBytesRemaining = ArchiveDecodeSize(0xAB);
-    g_FieldTextRenderData = HeapAlloc(ArchiveDecodeAlignedSize(0xAB), 1);
-    ArchiveReadFileToBuffer(0xAB, g_FieldTextRenderData, 0, 0x80);
+    g_FieldTextRenderBytesRemaining = ArchiveDecodeSize(FIELD_TEXT_CRAWL_TEXT_FILE);
+    g_FieldTextRenderData = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_TEXT_CRAWL_TEXT_FILE), 1);
+    ArchiveReadFileToBuffer(FIELD_TEXT_CRAWL_TEXT_FILE, g_FieldTextRenderData, 0, 0x80);
     ArchiveCdDataSync(0);
-    g_FieldFontTimBuffer = HeapAlloc(ArchiveDecodeAlignedSize(0xAC), 1);
-    ArchiveReadFileToBuffer(0xAC, g_FieldFontTimBuffer, 0, 0x80);
+    g_FieldFontTimBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_TEXT_CRAWL_FONT_FILE), 1);
+    ArchiveReadFileToBuffer(FIELD_TEXT_CRAWL_FONT_FILE, g_FieldFontTimBuffer, 0, 0x80);
     ArchiveCdDataSync(0);
 }
 
@@ -671,8 +676,8 @@ void FieldInitTextCrawlPrims(void) {
     g_FieldTextGradientTopQuads[1] = g_FieldTextGradientTopQuads[0];
     g_FieldTextGradientBottomQuads[1] = g_FieldTextGradientBottomQuads[0];
 
-    g_FieldTextRenderPrimBlocks = HeapAlloc(0x1000, 1);
-    for (i = 0; i < 0x10; i++) {
+    g_FieldTextRenderPrimBlocks = HeapAlloc(FIELD_TEXT_CRAWL_ROW_COUNT * sizeof(FieldTextRowPrims), 1);
+    for (i = 0; i < FIELD_TEXT_CRAWL_ROW_COUNT; i++) {
         pRow = &g_FieldTextRenderPrimBlocks[i];
         pSprite = &pRow->sprites[0][0];
         SetSprt(pSprite);
@@ -715,7 +720,7 @@ void FieldDrawTextCrawl(void) {
             &((POLY_GT4(*)[2])g_FieldTextGradientTopQuads)[0][g_FieldCurRenderContextIndex]);
 
     buffer = g_FieldCurRenderContextIndex;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < FIELD_TEXT_CRAWL_ROW_COUNT; i++) {
         y = (g_FieldTextRenderPrimBlocks[i].sprites[(buffer + 1) & 1][0].y0 - 1) & 0xFF;
         g_FieldTextRenderPrimBlocks[i].sprites[buffer][0].y0 = y;
         g_FieldTextRenderPrimBlocks[i].sprites[buffer][1].y0 = y;
@@ -802,7 +807,7 @@ int FieldScriptVMGetArgument(int index) {
     int nArgument;
 
     nArgument = FieldScriptVMGetInstructionArgument(index);
-    if (!(nArgument & 0x8000)) 
+    if (!(nArgument & FIELD_SCRIPT_ARG_IMMEDIATE)) 
         return FieldScriptVMGetVariableValue(nArgument & 0xFFFF);
     return nArgument & 0x7FFF;
 }

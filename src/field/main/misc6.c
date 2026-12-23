@@ -95,7 +95,7 @@ void FieldScriptVMHandlerDisableActorAndResetMotion(void) {
         pActor->move.vy = 0;
         pActor->move.vz = 0;
         pActor->scriptFlags.fields.isDisabled = 1;
-        nNewRotation = pActor->rotation.vx | 0x8000;
+        nNewRotation = pActor->rotation.vx | ACTOR_HEADING_STOPPED;
         pActor->rotation.vy = nNewRotation;
         pActor->rotation.vx = nNewRotation;
         if (FieldTextBoxFindCurrentActorTextBox(&nTextBoxIndex) == 0) {
@@ -679,14 +679,14 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             } else {
                 nAngle = g_FieldAlternatePadFacingAngles[(g_FieldP1ButtonsHeld >> 12) ^ 0xF];
             }
-            if (!(nAngle & 0x8000)) {
+            if (!(nAngle & ACTOR_HEADING_STOPPED)) {
                 s32 nCameraAngle = g_CamInterpolation.targetAngleY;
 
                 nAngle = (nAngle - nCameraAngle) & FIELD_ANGLE_MASK;
             }
             g_FieldScriptVMCurActor->rotation.vx = nAngle;
         } else {
-            g_FieldScriptVMCurActor->rotation.vx = nAngle | 0x8000;
+            g_FieldScriptVMCurActor->rotation.vx = nAngle | ACTOR_HEADING_STOPPED;
         }
     } else if (g_FieldPartyMoveStepRan == 0) {
         g_FieldScriptVMCurActor->scriptFlags.flags |= 0x1000000;
@@ -739,9 +739,9 @@ s32 FieldScriptPlaceActorAtEntrance(s32 entranceIndex) {
         g_Scene.sceneAngleCurrent = nAngle << 16;
 
         nByte = SCRIPT_READ_U8(nOffset + 7);
-        nAngle = ((nByte - 2) & 7) << 9 | 0x8000;
+        nAngle = ((nByte - 2) & 7) << 9 | ACTOR_HEADING_STOPPED;
         if (nByte == 0xFF) {
-            nAngle = ((FieldScriptVMGetVariableValue(SCRIPT_VAR_PLAYER_DIRECTION) - 2) & 7) << 9 | 0x8000;
+            nAngle = ((FieldScriptVMGetVariableValue(SCRIPT_VAR_PLAYER_DIRECTION) - 2) & 7) << 9 | ACTOR_HEADING_STOPPED;
         }
         g_FieldScriptVMCurActor->rotation.vz = g_FieldScriptVMCurActor->rotation.vy = g_FieldScriptVMCurActor->rotation.vx = nAngle;
         return 0;

@@ -197,9 +197,9 @@ void FieldResetActor(int actorIndex) {
     pActor->scaleZ = 0x1000;
     pActor->soundState = 0xFF;
     pActor->faceId = 0xFF;
-    pActor->rotation.vy = -0x8000;
-    pActor->rotation.vx = -0x8000;
-    pActor->rotation.vz = -0x8000;
+    pActor->rotation.vy = -ACTOR_HEADING_STOPPED;
+    pActor->rotation.vx = -ACTOR_HEADING_STOPPED;
+    pActor->rotation.vz = -ACTOR_HEADING_STOPPED;
     pActor->specialAnimArchiveIndex = -1;
     pActor->flags12C.fields.portraitSlot = 0;
     pActor->hitTimer = 0;
@@ -585,7 +585,7 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
     if (!(pActor->status & ACTOR_STATUS_SPRITE)) {
         scale = (0x40000 / pActor->pActorData->moveSpeed >> 8) << 5;
         a = angle & FIELD_ANGLE_MASK;
-        if (!(angle & 0x8000)) {
+        if (!(angle & ACTOR_HEADING_STOPPED)) {
             pSprite->step.x = (rsin(a) * scale >> 12) * (s16)pActor->pActorData->scaleX;
             pSprite->step.z = (-(rcos(a) * scale) >> 12) * (s16)pActor->pActorData->scaleZ;
         } else {
@@ -594,7 +594,7 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
         }
     } else {
         a = angle;
-        if (!(a & 0x8000)) {
+        if (!(a & ACTOR_HEADING_STOPPED)) {
             if (!(pActor->pActorData->flags & ACTOR_FLAG_GEAR_MODEL)) {
                 if (!(pActor->pActorData->flags & 0x80000)) {
                     SpriteSetDirection(pSprite, a);
@@ -815,7 +815,7 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
         if (triMaterial & 0x400000) {
             pActor->move.vx += stepX;
             pActor->move.vz += stepZ;
-            pActor->rotation.vx |= 0x8000;
+            pActor->rotation.vx |= ACTOR_HEADING_STOPPED;
         }
         if (pActor->canInteract == 0xFF) {
             if (triMaterial & 0x20000) {
@@ -852,7 +852,7 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
             posX = pActor->position.vx;
             posZ = pActor->position.vz;
             targetPosZ = pTarget->position.vz;
-            if (!(pActor->rotation.vx & 0x8000)) {
+            if (!(pActor->rotation.vx & ACTOR_HEADING_STOPPED)) {
                 temp = FieldGetActorDistance2D(actorIndex, pActor->canInteract);
                 pActor->pTargetTrack->distance = temp;
             }
@@ -930,7 +930,7 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
         moving = 1;
     }
     index = actorIndex;
-    if ((u_short)angle & 0x8000) {
+    if ((u_short)angle & ACTOR_HEADING_STOPPED) {
         if (moving) {
             goto dispatch;
         }
@@ -939,7 +939,7 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
         }
     }
 dispatch:
-    if (!(angle & 0x8000)) {
+    if (!(angle & ACTOR_HEADING_STOPPED)) {
         FieldSetSpriteStepFromAngle(pSprite, angle, pFieldActor);
         pos.vx = pSprite->step.x;
         pos.vy = pSprite->step.y;
@@ -986,7 +986,7 @@ dispatch:
     }
     goto tail;
 locked:
-    pActor->rotation.vx |= 0x8000;
+    pActor->rotation.vx |= ACTOR_HEADING_STOPPED;
     animationId = pActor->defaultAnimationId;
 stopped:
     pActor->fallSpeed = 0x10000;
@@ -998,7 +998,7 @@ stopped:
     pos.vz = 0;
     pSprite->step.x = 0;
     pSprite->step.z = 0;
-    pActor->rotation.vy |= 0x8000;
+    pActor->rotation.vy |= ACTOR_HEADING_STOPPED;
 tail:
     pActor->flags &= ~0x1000;
     if (pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_JUMPING) {
@@ -1015,11 +1015,11 @@ tail:
         }
         animationId = g_FieldJumpButtonAnimationId;
     } else {
-        if (pActor->rotation.vx & 0x8000) {
+        if (pActor->rotation.vx & ACTOR_HEADING_STOPPED) {
             animationId = pActor->defaultAnimationId;
         }
         if (FieldActorGetWalkmeshTriMaterial(pActor) & 0x200000) {
-            if ((pActor->rotation.vx & 0x8000) && pActor->curAnimationId == 6) {
+            if ((pActor->rotation.vx & ACTOR_HEADING_STOPPED) && pActor->curAnimationId == 6) {
                 pActor->flags |= 0x1000;
             }
             animationId = 6;
@@ -1075,14 +1075,14 @@ void FieldConvertIVec3ToSVector(SVECTOR* pDst, IVEC3* pSrc) {
 void FieldSetActorSidestep(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
 
     if (pActorData->moveModified.vx != 0 || pActorData->moveModified.vz != 0) {
-        if (!(pActorData->rotation.vy & 0x8000)) {
+        if (!(pActorData->rotation.vy & ACTOR_HEADING_STOPPED)) {
             if (direction & 1) {
                 pActorData->rotation.vy = pActorData->rotation.vx = (pActorData->rotation.vy - 0x400) & 0xFFF;
             } else {
                 pActorData->rotation.vy = pActorData->rotation.vx = (pActorData->rotation.vy + 0x400) & 0xFFF;
             }
             FieldSetSpriteStepFromAngle(pSprite, pActorData->rotation.vx, pActor);
-            pActorData->rotation.vy = pActorData->rotation.vx = pActorData->rotation.vy | 0x8000;
+            pActorData->rotation.vy = pActorData->rotation.vx = pActorData->rotation.vy | ACTOR_HEADING_STOPPED;
         }
     }
 }
@@ -1413,7 +1413,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                         pOther->scripts[j].currentIP = FieldScriptGetBytecodeOffset(i, routine);
                         pOther->scripts[j].scriptId = routine;
                         pOther->scripts[j].priority = priority;
-                        pOther->rotation.vx = pOther->rotation.vy |= 0x8000;
+                        pOther->rotation.vx = pOther->rotation.vy |= ACTOR_HEADING_STOPPED;
                         break;
                     }
                 }
@@ -2577,7 +2577,7 @@ void FieldScriptConfigureDefaultParticleBank(void) {
             jointArgument = FieldScriptVMGetArgument(4);
             unused1 = FieldScriptVMGetArgument(6);
             FieldInitializeDefaultParticleBanks(g_FieldCurActorIndex);
-            g_FieldDefaultParticleBanks[0].flags = 0x14;
+            g_FieldDefaultParticleBanks[0].flags = (PARTICLE_SORT_NORMAL << 1) | (PARTICLE_TYPE_GEAR_JOINT << 4);
             g_FieldDefaultParticleBanks[0].unk0 = 0x1;
             g_FieldDefaultParticleBanks[0].max = 0x10;
             g_FieldDefaultParticleBanks[0].modelIndex = 0x0;

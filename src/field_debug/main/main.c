@@ -248,7 +248,7 @@ int FieldDebugDrawPage(u_long* ot) {
     }
     if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_START) {
         if (g_FieldDebugParticlePageToggle & 1) {
-            g_FieldDebugPage = 7;
+            g_FieldDebugPage = FIELD_DEBUG_PAGE_PARTICLE;
         } else {
             g_FieldDebugPage = 0;
         }
@@ -256,11 +256,11 @@ int FieldDebugDrawPage(u_long* ot) {
     }
     if ((g_FieldP1ButtonsPressRepeat & CTRL_BTN_START) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS)) {
         g_FieldDebugPage++;
-        if (g_FieldDebugPage == 8 || g_FieldDebugPage == 9) {
-            g_FieldDebugPage = 10;
+        if (g_FieldDebugPage == FIELD_DEBUG_PAGE_ITEM || g_FieldDebugPage == FIELD_DEBUG_PAGE_ACCESSORY) {
+            g_FieldDebugPage = FIELD_DEBUG_PAGE_ENCOUNTER;
         }
-        if (g_FieldDebugPage == 11 || g_FieldDebugPage == 12) {
-            if (g_FieldDebugPage == 11) {
+        if (g_FieldDebugPage == FIELD_DEBUG_PAGE_FOG || g_FieldDebugPage == FIELD_DEBUG_PAGE_PERFORMANCE) {
+            if (g_FieldDebugPage == FIELD_DEBUG_PAGE_FOG) {
                 g_FieldFogEnabled = 1;
             } else {
                 g_FieldFogEnabled = 0;
@@ -274,14 +274,14 @@ int FieldDebugDrawPage(u_long* ot) {
         }
     }
     switch (g_FieldDebugPage) {
-    case 12:
+    case FIELD_DEBUG_PAGE_PERFORMANCE:
         FontPrintfThunk("\nCPU=%04d GPU=%04d\n", g_FieldProfileRenderedTime, g_FrameDeltaTime);
         FontPrintfThunk("PolyCount %d / %d\n", g_ModelEmittedPacketCount, g_ModelPolyCount);
         FontPrintfThunk("Pos X%6d Z=%6d Y=%6d\n", g_FieldActors[g_PlayerActorIndex].pActorData->position.vx >> 16,
             g_FieldActors[g_PlayerActorIndex].pActorData->position.vz >> 16, g_FieldActors[g_PlayerActorIndex].pActorData->position.vy >> 16);
         // The free size line of the memory page
         goto printFreeSize;
-    case 13:
+    case FIELD_DEBUG_PAGE_RGB_CALC:
         FontPrintfThunk("RGB CALC\n\n");
         {
             int step;
@@ -324,7 +324,7 @@ int FieldDebugDrawPage(u_long* ot) {
                 (g_FieldDebugFadeMode >> 4) & 3);
         }
         break;
-    case 11: {
+    case FIELD_DEBUG_PAGE_FOG: {
         int step;
 
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
@@ -792,16 +792,16 @@ void FieldDebugDrawParticlePage(void) {
         line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("SORT    = ");
         switch (PARTICLE_FLAG_SORT(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
-        case 0:
+        case PARTICLE_SORT_TOP:
             FontPrintfThunk("TOP\n");
             break;
-        case 1:
+        case PARTICLE_SORT_MID:
             FontPrintfThunk("MID\n");
             break;
-        case 2:
+        case PARTICLE_SORT_NORMAL:
             FontPrintfThunk("NORMAL\n");
             break;
-        case 3:
+        case PARTICLE_SORT_BACK:
             FontPrintfThunk("BACK\n");
             break;
         }
@@ -826,13 +826,13 @@ void FieldDebugDrawParticlePage(void) {
         line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("RANGEMOD= ");
         switch (PARTICLE_FLAG_RANGE_MODE(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
-        case 0:
+        case PARTICLE_RANGE_MODE_RANDOM:
             FontPrintfThunk("RANDUM (0)");
             break;
-        case 2:
+        case PARTICLE_RANGE_MODE_CIRCLE:
             FontPrintfThunk("CIRCLE (1)");
             break;
-        case 1:
+        case PARTICLE_RANGE_MODE_LINE:
             FontPrintfThunk("LINE (2)");
             break;
         }

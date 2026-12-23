@@ -405,7 +405,7 @@ s32 FieldScriptWalkPlayerToExit(s32 angleOffset, s32 useTarget, s32 targetX, s32
     }
 
 arrived:
-    rotation = (u_short)pActorData->rotation.vy | 0x8000;
+    rotation = (u_short)pActorData->rotation.vy | ACTOR_HEADING_STOPPED;
     pActorData->rotation.vx = rotation;
     pActorData->rotation.vy = rotation;
     pSpriteData->moveSpeed = 0;
@@ -1296,7 +1296,7 @@ void FieldScriptVMHandlerResetActorMovement(void) {
 void FieldResetCurrentActorMovement(void) {
     SpriteData* pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
     ActorData* pActor = g_FieldScriptVMCurActor;
-    u_short rotation = pActor->rotation.vx | 0x8000;
+    u_short rotation = pActor->rotation.vx | ACTOR_HEADING_STOPPED;
 
     g_FieldScriptVMStopFlag = 1;
     pActor->moveModified.vx = 0;

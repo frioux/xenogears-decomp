@@ -465,7 +465,7 @@ void FieldCameraUpdate(void) {
         pos.vy = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vy;
         pos.vz = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vz;
         FieldCameraUpdateFromTarget(&pos, (s16)g_FieldActors[g_FieldPlayerActorIndex16].pActorData->curYPos);
-        if (!(g_Scene.flags & 0x4000)) {
+        if (!(g_Scene.flags & FIELD_SCENE_FLOOR_CLAMP_DISABLED)) {
             FieldWalkmeshFindTriangle((s16)(g_CameraEye2.vx >> 16), (s16)(g_CameraEye2.vz >> 16),
                 g_FieldWalkmeshTriCount - 1, &point, &normal);
             if ((s16)(g_CameraEye2.vy >> 16) > point.vy) {

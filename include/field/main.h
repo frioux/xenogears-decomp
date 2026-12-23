@@ -21,6 +21,7 @@
 // Bits of FieldScene.flags that stop the camera being rotated with L1/R1
 #define FIELD_SCENE_ROTATION_LOCKED_FLAG 0x8000
 #define FIELD_SCENE_CAMERA_LOCK_FLAGS 0xC000
+#define FIELD_SCENE_FLOOR_CLAMP_DISABLED 0x4000 // the camera may go below the floor clamp
 
 typedef struct {
     // There could potentially be more fields to the struct here
@@ -347,6 +348,10 @@ extern void FieldMatrixCopy(MATRIX* dest, MATRIX* source);
 extern int FieldInventoryAddItem(u_int nItemId);
 extern void FieldReleaseWdsEntry(void);
 extern u16* g_FieldFadedPaletteBuffer;
+
+// Field archive entry of the first full-screen map image; the area map and the script
+// image handler add an image number to it
+#define FIELD_MAP_IMAGE_FIRST_FILE 0x7FB
 
 // g_FieldRequestCode while no field request is pending
 #define FIELD_REQUEST_CODE_NONE 0xFF

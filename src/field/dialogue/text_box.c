@@ -481,7 +481,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
         mode, flags, faceFlags);
     FieldTextBoxMarkInUse(textBoxIndex);
 
-    g_FieldScriptVMCurActor->rotation.vx |= 0x8000;
+    g_FieldScriptVMCurActor->rotation.vx |= ACTOR_HEADING_STOPPED;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
     return 0;
 

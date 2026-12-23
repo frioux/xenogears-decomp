@@ -34,6 +34,20 @@ typedef struct {
 
 // Pages of the debug text overlay
 #define FIELD_DEBUG_PAGE_COUNT 14
+// The pages, named for their headings; page 0 draws none
+#define FIELD_DEBUG_PAGE_PLAYER 1
+#define FIELD_DEBUG_PAGE_MEMORY 2
+#define FIELD_DEBUG_PAGE_EVENT_INFO 3
+#define FIELD_DEBUG_PAGE_EVENT_DEBUG 4
+#define FIELD_DEBUG_PAGE_CPU_TIME 5
+#define FIELD_DEBUG_PAGE_RAM_MAP 6
+#define FIELD_DEBUG_PAGE_PARTICLE 7
+#define FIELD_DEBUG_PAGE_ITEM 8
+#define FIELD_DEBUG_PAGE_ACCESSORY 9
+#define FIELD_DEBUG_PAGE_ENCOUNTER 10
+#define FIELD_DEBUG_PAGE_FOG 11
+#define FIELD_DEBUG_PAGE_PERFORMANCE 12
+#define FIELD_DEBUG_PAGE_RGB_CALC 13
 
 extern s32 g_FieldDebugFadeR;
 extern s32 g_FieldDebugFadeG;

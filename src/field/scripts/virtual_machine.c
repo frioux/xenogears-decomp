@@ -761,17 +761,17 @@ void FieldRestoreStateFromSaveBlock(void) {
         g_WorldMapSaveCursor += 0x34;
         memcpy(pActorData, g_WorldMapSaveCursor, sizeof(ActorData));
         g_FieldActors[i].pActorData->pScriptWorkWords = pScriptWorkWords;
-        g_WorldMapSaveCursor += 0x138;
+        g_WorldMapSaveCursor += sizeof(ActorData);
 
         if (g_FieldActors[i].pActorData->flags134.flags & 0x80) {
             g_FieldActors[i].pActorData->pTargetTrack = HeapAlloc(sizeof(FieldActorTargetTrack), 0);
-            memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, 0xC);
-            g_WorldMapSaveCursor += 0xC;
+            memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, sizeof(FieldActorTargetTrack));
+            g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         }
         if (g_FieldActors[i].pActorData->flags12C.fields.hasScriptArgs) {
             g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(sizeof(FieldScriptArgs), 0);
-            memcpy(g_FieldActors[i].pActorData->pScriptArgs, g_WorldMapSaveCursor, 0x10);
-            g_WorldMapSaveCursor += 0x10;
+            memcpy(g_FieldActors[i].pActorData->pScriptArgs, g_WorldMapSaveCursor, sizeof(FieldScriptArgs));
+            g_WorldMapSaveCursor += sizeof(FieldScriptArgs);
         }
     }
 
@@ -802,7 +802,7 @@ void FieldRestoreActorAnimStates(void) {
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         pActorData = g_FieldActors[i].pActorData;
         pData = g_WorldMapSaveCursor;
-        g_WorldMapSaveCursor += 0xC;
+        g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         if (pActorData->specialAnimArchiveIndex != -1 && pActorData->animationOverride != 0xFF) {
             *(u_short*)(pData + 0x20) = pActorData->animationOverride;
         }
@@ -818,10 +818,10 @@ void FieldRestoreActorAnimStates(void) {
 
         g_WorldMapSaveCursor += 0x168;
         if (g_FieldActors[i].pActorData->flags134.flags & 0x80) {
-            g_WorldMapSaveCursor += 0xC;
+            g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         }
         if (g_FieldActors[i].pActorData->flags12C.fields.hasScriptArgs) {
-            g_WorldMapSaveCursor += 0x10;
+            g_WorldMapSaveCursor += sizeof(FieldScriptArgs);
         }
     }
 }
@@ -869,16 +869,16 @@ void FieldSaveStateToSaveBlock(void) {
         g_WorldMapSaveCursor += 0x30;
         memcpy(g_WorldMapSaveCursor, g_FieldActors[i].pActorData, sizeof(ActorData));
 
-        pDst = (g_WorldMapSaveCursor = g_WorldMapSaveCursor + 0x138);
+        pDst = (g_WorldMapSaveCursor = g_WorldMapSaveCursor + sizeof(ActorData));
         pActorData = g_FieldActors[i].pActorData;
         if (pActorData->flags134.flags & 0x80) {
-            memcpy(pDst, pActorData->pTargetTrack, 0xC);
-            g_WorldMapSaveCursor += 0xC;
+            memcpy(pDst, pActorData->pTargetTrack, sizeof(FieldActorTargetTrack));
+            g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         }
         pActorData = g_FieldActors[i].pActorData;
         if (pActorData->flags12C.fields.hasScriptArgs) {
-            memcpy(g_WorldMapSaveCursor, pActorData->pScriptArgs, 0x10);
-            g_WorldMapSaveCursor += 0x10;
+            memcpy(g_WorldMapSaveCursor, pActorData->pScriptArgs, sizeof(FieldScriptArgs));
+            g_WorldMapSaveCursor += sizeof(FieldScriptArgs);
         }
     }
 
