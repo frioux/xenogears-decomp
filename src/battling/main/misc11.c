@@ -719,7 +719,8 @@ typedef struct {
 
 extern u32 g_BattleOptionFlags;
 extern u8 g_BattleTransitionFlag;
-extern BattleFighterRecord g_BattleExtraEntries[];
+// The fighter BattleAppendExtraQueueEntry adds to the selection.
+#define BATTLE_EXTRA_FIGHTER 22
 extern u8 g_BattleExtraEntryQueued;
 extern s32 g_BattleEntryCount;
 
@@ -740,7 +741,7 @@ void BattleAppendExtraQueueEntry(void) {
         return;
     }
     g_BattleExtraEntryQueued = 1;
-    g_BattleEntries[g_BattleEntryCount++] = g_BattleExtraEntries;
+    g_BattleEntries[g_BattleEntryCount++] = &g_BattleFighterRecords[BATTLE_EXTRA_FIGHTER];
 }
 
 s32 BattleEnableExtraEntryIfAllSlotBitsSet(void) {

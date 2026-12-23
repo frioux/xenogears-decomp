@@ -247,15 +247,6 @@ typedef struct {
     /* 0xC */ s16 unkC;
 } UnkStruct1; // Size: 0xE
 
-// What the battle knows of each fighter type besides its action row, indexed by BattlingActor.typeId.
-typedef struct {
-    /* 0x0 */ char* pName;
-    /* 0x4 */ s32 unk4;
-    /* 0x8 */ s32 unk8;
-} BattleResultRecord; // Size: 0xC
-
-extern BattleResultRecord g_BattleResultRecords[];
-
 typedef struct BattlingActor {
     /* 0x0000 */ VECTOR position;
     // The three VECTOR triples below carry the Psy-Q VECTOR's unused fourth word at

@@ -3445,7 +3445,7 @@ void BattleUpdateResultScreen(BattlingActor* p1, BattlingActor* p2) {
         switch (g_BattleMode) {
         case 1:
             BattleDrawTextCentered("YOU WERE DEFEATED");
-            Sprintf(buf, "     BY %s", g_BattleResultRecords[p2->typeId].pName);
+            Sprintf(buf, "     BY %s", g_BattleFighterRecords[p2->typeId].pName);
             BattleDrawTextCentered(buf);
             break;
         case 2:

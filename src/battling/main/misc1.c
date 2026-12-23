@@ -1105,13 +1105,13 @@ void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene) {
         BattleDrawTextLeft("MATCHES");
         BattleDrawTextLeft("TIME");
         BattleSetTextCursor(0xA8, textY);
-        BattleDrawTextLeft(g_BattleResultRecords[pActor->typeId].pName);
+        BattleDrawTextLeft(g_BattleFighterRecords[pActor->typeId].pName);
         if (g_BattleMode != 2 && g_BattleMode != 3) {
             Sprintf(text, "%s", BattleGetDifficultyText());
             BattleDrawTextLeft(text);
         }
         Sprintf(text, "%d/%d VS %s", pActor->downCount, g_BattleRoundNumber,
-                g_BattleResultRecords[pActor->pTarget->typeId].pName);
+                g_BattleFighterRecords[pActor->pTarget->typeId].pName);
         BattleDrawTextLeft(text);
         BattleDrawElapsedTime();
     }
