@@ -461,6 +461,11 @@ typedef struct {
     /* 0xC */ u_long unkC;
 } StDmaChannel; // Size: 0x10
 
+// The only string of its original object: the bytes after its terminator are linker garbage, not
+// cc1's zero padding, so they are spelled out.
+const char g_StrStDmaError[0x18] = { 'D', 'M', 'A', ' ', 'S', 'T', 'A', 'T', 'U', 'S', ' ',
+                                     'E', 'R', 'R', 'O', 'R', ' ', '%', 'x', '\n', 0, 'T', 'O', '_' };
+
 void StDmaExecute(long channel, u_long* address, u_long blocks, u_long blockSize, u_long control,
                   u_char interrupt, long unused) {
     volatile u_long dummy;
@@ -473,7 +478,7 @@ void StDmaExecute(long channel, u_long* address, u_long blocks, u_long blockSize
     count = 0;
     while (DMA_CHANNELS[channel].chcr & DMA_CHCR_BUSY) {
         if (count == DMA_TIMEOUT) {
-            printf("DMA STATUS ERROR %x\n", DMA_CHANNELS[channel].chcr);
+            printf(g_StrStDmaError, DMA_CHANNELS[channel].chcr);
             break;
         }
         count++;

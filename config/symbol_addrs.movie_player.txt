@@ -91,6 +91,7 @@ g_pMdecData = 0x801D7820;
 g_pMdecStatus = 0x801D7824;
 g_pMdecDpcr = 0x801D7828;
 g_StrMdecTimeout = 0x801D309C;
+g_StrStDmaError = 0x801D30AC;
 StDataReadyCallback = 0x801D5900; // type:func
 StDataCallback = 0x801D5A04; // type:func
 StInitRingStatus = 0x801D5C34; // type:func
