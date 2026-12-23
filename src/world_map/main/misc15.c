@@ -262,7 +262,7 @@ void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
     }
 }
 
-extern SVECTOR D_1F8000A0;
+extern SVECTOR g_WorldMapScratchRotation;
 
 #define WORLD_MAP_ROT_VECTOR ((SVECTOR *)0x1F8000A0)
 
@@ -275,7 +275,7 @@ void WorldMapBuildPathFrame(WorldMapPathFrame *pOut, VECTOR *pTarget, s32 height
     pOut->at.vx = 0;
     pOut->at.vy = pTarget->vy >> 12;
     pOut->at.vz = 0;
-    D_1F8000A0.vx = pAngles->vx;
+    g_WorldMapScratchRotation.vx = pAngles->vx;
     WORLD_MAP_ROT_VECTOR->vy = pAngles->vy;
     WORLD_MAP_ROT_VECTOR->vz = 0;
     RotMatrixYXZ(WORLD_MAP_ROT_VECTOR, pMtx);
