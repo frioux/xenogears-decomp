@@ -93,7 +93,6 @@ extern int ControllerPopState(void);
 extern void GraphicsDrawPauseLetters(int x, int y);
 extern void SoundMuteAllSpuChannels(void);
 extern void SoundEnableAllSpuChannels(void);
-extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern u8 g_DebugPageIndex;
 extern u8 g_BattleDebugFontLoaded;
 extern void FontSetExternalBuffer(void* pFont);

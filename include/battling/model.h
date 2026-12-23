@@ -200,5 +200,6 @@ extern void BattleDrawShadowTree(BattleModelNode* pNode);
 extern void BattleAttachActorPrims(BattleOrderingTablePair *pWork);
 
 extern void BattleUpdateNodeTree(BattleModelNode* pNode);
+extern u_long* g_BattleCurrentOrderingTable;
 
 #endif

@@ -56,5 +56,7 @@ extern int g_GfxWorkBufferSize;
 extern void* g_GfxWorkBuffers;
 extern void* g_GfxCurWorkBufferEnd;
 extern void* g_GfxCurWorkBuffer;
+extern s16 g_BattleCatchUpFrames; // set to 0 when g_WorkListCurTimer reaches 0
+extern u32 g_GfxWorkListCapacity;
 
 #endif

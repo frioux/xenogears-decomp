@@ -63,7 +63,6 @@ void BattleStartSpriteColorPulse(void) {
     pTask->slot = pWork->pulseSlot;
     pSpriteData->prim &= 0xFE;
 }
-extern s16 g_BattleHighlightedSlotMask;
 
 void BattleClearHighlightedSlotMask(void) {
     g_BattleHighlightedSlotMask = 0;
@@ -249,7 +248,6 @@ typedef struct BattleNumberPopup {
 } BattleNumberPopup; // Size: 0x1B0
 
 extern BattleNumberPopup *g_BattleNumberPopupList;
-extern u8 *g_BattleSpriteArchive;
 extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_t pTimerCallback, WorkListCallback_t pWorkCallback, WorkListCallback_t pOnFreeCallback);
 extern void BattleInitNumberSpriteTask(void);
 extern void BattleDrawEffectSpriteTask(WorkListEntry *pEntry);

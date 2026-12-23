@@ -11,4 +11,7 @@
 // Counted up by ControllerUpdate, the VSyncCallback handler.
 extern volatile int g_PlayTimeVBlanks;
 
+extern s16 g_BattleDebugFlags;
+extern s16 g_BattleFrameWaitCount;
+
 #endif

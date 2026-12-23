@@ -486,7 +486,6 @@ void GameFreeLoadedWdsEntry(void) {
     }
 }
 
-extern s32 g_SoundAudioManager;
 
 
 void SoundStopAndReleaseAudioManager(void) {

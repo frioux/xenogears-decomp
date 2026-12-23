@@ -21,11 +21,8 @@ extern s32 g_BattleCursorIndex0;
 extern s32 g_BattleCursorIndex1;
 extern u8 g_BattleTextSpriteEntry0;
 extern u8 g_BattleTextSpriteEntry1;
-extern u16 g_BattleScreenHeight;
-extern void *g_BattleMessageStringTable;
 extern u8 g_BattleTextPadIndex;
 extern s32 g_BattleMode;
-extern s32 g_BattleSpriteArchiveBuffer;
 extern s32 g_BattleStateAdvanceRequested;
 extern s32 g_BattleSpriteArchiveFreed;
 extern s32 g_BattleSlotConfirmFlags;
@@ -192,7 +189,6 @@ void BattleResetTextPrimQueue(void) {
     g_BattleTextPrimCount = 0;
 }
 
-extern POLY_FT4 *g_BattleTextPrimBuffers[];
 extern s32 g_BattleScreenCopyRequest;
 extern DR_MOVE g_BattleScreenMovePrims[];
 extern DR_TPAGE g_BattleTextWindowTpagePrims[];

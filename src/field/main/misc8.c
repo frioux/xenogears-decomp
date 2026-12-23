@@ -2101,7 +2101,6 @@ void FieldLoadStreamSeds(void) {
     }
 }
 
-extern void* g_MenuSedsFile;
 extern s32 g_SoundSedsFileStaged;
 extern void* g_SoundSedsFileBuffer;
 void SoundGetPendingSpuCommandType(int arg0);
@@ -2224,7 +2223,6 @@ extern s32 g_GameAudioManagerRunning;
 extern s32 g_GameAudioAndWdsLoaded;
 extern s32 g_GameHasLoadedWDS;
 extern u8 g_SoundBankLoadBuffer[];
-extern AudioManager* g_SoundAudioManager;
 extern AudioManager* g_SoundPendingAudioManager;
 int FieldFinishWdsFileLoad(void);
 int ArchiveDataSync(void);

@@ -50,5 +50,7 @@ extern void BattleSetRowTextColor(BattleTextList* pList, s32 row);
 extern u32 BattleGetDifficultyText(void);
 
 extern void BattleDrawTextPrims(u8 *pOt);
+extern u8* g_BattleMessageStringTable;
+extern u8* g_BattleSpriteArchiveBuffer;
 
 #endif

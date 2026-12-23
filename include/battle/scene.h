@@ -200,5 +200,7 @@ extern u8 g_BattleScreenFadeBlocked; // set while a fade is already being driven
 extern s16 g_BattleActorListCount;
 
 extern void BattleUpdateStateStep(BattleState* pState);
+extern u8 *g_BattleSpriteArchive;
+extern SoundWDSEntry *g_BattleWdsEntry;
 
 #endif

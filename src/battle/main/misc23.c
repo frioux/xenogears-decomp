@@ -1322,7 +1322,6 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
     HeapFree(g_BattleArchiveEntry[0].pData);
 }
 
-extern u16 g_BattleHighlightedSlotMask;
 extern s32 g_ModelRenderTestFlags;
 extern void BattleStepCameraTweens(BattleBlockPool *, s32, s32, s32);
 extern u16 g_BattleShadeScale;

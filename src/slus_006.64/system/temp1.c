@@ -435,7 +435,6 @@ void SpriteClearDirTransforms(SpriteData* pSpriteData) {
 
 extern void SpriteComputeTransformMatrix(SpriteData* pSpriteData);
 extern void SpriteSetScale(SpriteData* pSpriteData, s32 scale);
-extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
 extern SpriteData* g_BattleActingSprite;
 

@@ -112,7 +112,6 @@ extern WorkListEntry* TimerWorkListAllocateTask(void* pData, int dataSize);
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListTaskSetOnFreeCallback();
 
-extern u8 *g_BattlePrimCursor;
 extern DR_TPAGE g_BattleDrawTPage;
 
 // One 4-byte entry of a saved model primitive's trailing data: the per-vertex

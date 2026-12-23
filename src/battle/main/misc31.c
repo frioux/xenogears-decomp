@@ -57,7 +57,6 @@ extern void AnimScriptTick(SpriteData *pSprite);
 extern void SpriteApplyMovementStep(SpriteData *pSprite);
 extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern u16 g_BattleCameraFramedDistance;
-extern u16 g_BattleCameraFocusDistance;
 extern IVEC3 g_BattleCameraScriptEye;
 extern IVEC3 g_BattleCameraScriptLookAt;
 extern s32 g_BattleCameraMode;
@@ -67,7 +66,6 @@ extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCa
 extern void SpriteDataInit(SpriteData *pSprite);
 extern void SpriteInitBaseWithInternalStorage(SpriteData *pSprite);
 extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
-extern u16 g_GfxWorkListCapacity;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern SVECTOR g_BattleCameraUp;
 

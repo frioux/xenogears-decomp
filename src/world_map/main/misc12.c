@@ -323,8 +323,6 @@ extern void WorldMapPlayBgmFromBuffer(s32, s32);
 extern s32 SoundSetAudioManagerVolumeWithFade(s32, s32, s32);
 extern s32 WorldMapGetWaveHeight(s32, s32);
 extern s32 WorldMapResolveFlightStep(s32 *, u32 *, s32 *, s32, s32);
-extern s32 g_SoundAudioManager;
-extern void *g_MenuSedsFile;
 extern s32 g_WorldMapSoundBankBuffer;
 extern s32 g_WorldMapMode7SoundBankBuffer;
 extern s16 g_NextMapId;

@@ -22,7 +22,6 @@ extern void BattleBuildSpritePrimLists(); // called without a prototype
 // pField is an s16 *, BattleHandleAttackInput takes a u8.
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u8 g_BattleExitState;
-extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern void BattleNoOpCallback(); // called without a prototype
 
 // Gauge marks: one line per point of the maximum below the top one, double

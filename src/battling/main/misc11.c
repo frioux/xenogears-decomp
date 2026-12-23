@@ -69,7 +69,6 @@ extern u16 g_BattleQuadClut;
 extern u8 g_BattleQuadTexU;
 extern u8 g_BattleQuadTexV;
 
-extern u8 *g_BattleRootOrderingTable;
 
 // The bar primitives the gauge draws into, and the two texture rows the gauge
 // quads sample from.

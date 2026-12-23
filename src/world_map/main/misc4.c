@@ -191,7 +191,6 @@ extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
 extern int WorldMapSetupPrimTemplates(WorldMapEntry *, POLY_FT4 *, s32);
-extern u8 *g_MenuSedsFile;
 extern void WorldMapWrapPosition(void *);
 extern s32 WorldMapGetWaveHeight(s32, s32);
 

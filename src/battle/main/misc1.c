@@ -51,7 +51,6 @@ extern u8 g_BattleSceneResources[];
 extern u16 g_BattleSlotDigitXOffsets[];
 extern u16 g_BattleStatDigitXOffsets[];
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern void *g_BattleSpriteArchive;
 extern s32 MenuResourceBuildRotatedPolys(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 extern void BattleTintDigitPrims(POLY_FT4 *, s32, s32, s32);
 extern u8 g_BattleCountdownsEnabled;
@@ -65,8 +64,6 @@ extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
 
 // The battle teardown reads the sub-system globals below; none of them has a
 // header of its own.
-extern s32 *g_SoundAudioManager;
-extern s32 *g_SoundSedsBank;
 extern s32 *g_SoundStreamReserveStart;
 extern s32 *g_SoundStreamReserveBlock;
 extern s32 *g_SystemStreamedFileData;
@@ -82,7 +79,6 @@ extern u8 g_DebugPageIndex;
 extern u8 D_800C3D44;
 extern u8 g_BattleDiscChangePending;
 extern s32 g_BattleStageDisplayId;
-extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern s32 g_BattleNextModeHeapBlock1;
 extern u8 D_800D2D50;
 extern s32 g_BattleNextModeHeapBlock2;

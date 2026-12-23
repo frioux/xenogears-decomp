@@ -119,7 +119,6 @@ extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapScreenCenterY;
 extern void HeapFree(void *pMem);
 extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
-extern void *g_MenuSedsFile;
 extern s32 g_WorldMapDecompressedMapData;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;

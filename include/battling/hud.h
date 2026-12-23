@@ -79,5 +79,8 @@ extern void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count);
 extern void BattleDrawTextLeft(u8* pText);
 
 extern s32 BattleEffectAddSlotFromVector(VECTOR *pVec, s32 action);
+extern s32 g_BattleLineQuadDrawCount;
+extern s32 g_BattleLineQuadQueueCount;
+extern POLY_FT4* g_BattleTextPrimBuffers[];
 
 #endif

@@ -18,8 +18,6 @@
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
-extern u16 g_BattleDelayCounter;
-extern u16 g_BattleActorDelayCounter;
 extern s32 g_BattleSpriteAnimDoneCount;
 extern s32 g_BattleNumberSpriteTaskPtr;
 extern u8 g_FlagTimerWorkListAdds;
@@ -47,8 +45,6 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
 }
 
 extern SpriteData *g_BattleActingSprite;
-extern void *g_BattleWdsEntry;
-extern u16 g_BattleActorSlotMask;
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 // The block BattleCreateActorDistanceTask adds after its timer entry: the actor to

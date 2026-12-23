@@ -1893,7 +1893,6 @@ void FieldScriptFreeScriptArgs(void) {
 extern void SoundSetAudioManagerVolumeWithFade(s32, int, int);
 extern s32 g_GameAudioAndWdsLoaded;
 extern s32 g_GameRequestedWdsBankIndex;
-extern s32 g_SoundAudioManager;
 
 void FieldScriptFadeAudioVolume(void) {
     if (g_GameAudioAndWdsLoaded != 0) {

@@ -31,7 +31,6 @@ extern s32 g_BattleMode;
 extern s32 g_BattleButtonState;
 extern s32 g_BattleMotionSpeedTable[];
 extern s32 g_BattleMotionSpeedScale;
-extern u8* g_BattleSpriteArchiveBuffer;
 extern s32 g_BattleSpriteArchiveFreed;
 extern s32 g_BattleCursor0Step;
 extern s32 g_BattleCursor0Offset;
@@ -52,7 +51,6 @@ extern u8 g_StrOff[];
 extern s32 g_BattleSlot0TextColor;
 extern s32 g_BattleSlot1TextColor;
 extern s32 g_BattleSlotConfirmLatched;
-extern s32 g_BattleRootOrderingTable;
 
 void BattleSetTextColor(s32 arg);
 void BattleStartTextScreen(s32 arg);

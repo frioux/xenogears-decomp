@@ -118,7 +118,6 @@ extern void WorldMapInitPolyFt4Prims(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32
 extern u8 g_WorldMapScriptModeScript[];
 extern void WorldMapStartSlot(s32 arg0, s32 arg1);
 extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 arg1, s32 arg2);
-extern s32 *g_SoundAudioManager;
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s16 D_1F8000A0[];
@@ -128,7 +127,6 @@ extern u16 g_WorldMapFadeModeStateFrames[];
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapScreenCenterY;
 extern int WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count);
-extern SoundFile *g_MenuSedsFile;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;

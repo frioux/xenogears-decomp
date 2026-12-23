@@ -257,5 +257,12 @@ extern s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, 
 extern void BattleUpdateAndDrawActors(MATRIX *pViewMatrix, MATRIX *pLightMatrix, u_long *pOt, s32 quadIndex);
 extern s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale);
 extern s32 BattleUpdateTextureAnimation(LibGearTextureAnimation *pImage, s32 frameStep);
+extern s16 g_BattleCameraTweenDistance;
+extern s16 g_BattleCameraTweenLookAtDistance;
+extern s16 g_BattleCameraTweenLookAtYaw;
+extern s16 g_BattleCameraTweenPitch;
+extern s16 g_BattleCameraTweenYaw;
+extern u16 g_BattleHighlightedSlotMask;
+extern u8 *g_BattlePrimCursor;
 
 #endif

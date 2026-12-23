@@ -117,7 +117,6 @@ extern s32 WorldMapFindTrianglesAtPosition(WorldMapPos *pPos, s32 setIndex);
 extern void WorldMapBuildSpritePrims(WorldMapGroup *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapScreenCenterY;
-extern void *g_MenuSedsFile;
 extern s32 g_WorldMapDecompressedMapData;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;

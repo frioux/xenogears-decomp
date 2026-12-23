@@ -410,5 +410,8 @@ extern void SoundRemoveSedsEntry(SoundFile* pSoundFile);
 extern void SoundAddSedsEntry(SoundFile* pSoundFile);
 
 extern SoundWDSEntry* SoundLoadWdsFile(SoundWDSEntry* pWdsFile, void* pUnk);
+extern AudioManager* g_SoundAudioManager;
+extern SoundFile* g_MenuSedsFile;
+extern SoundFile* g_SoundSedsBank;
 
 #endif

@@ -275,11 +275,6 @@ void BattleUpdateActorAttachment(BattleActor *pActor) {
 }
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern u8 g_BattleActorActionFileBases[];
-extern u16 g_BattleCameraTweenYaw;
-extern u16 g_BattleCameraTweenPitch;
-extern u16 g_BattleCameraTweenDistance;
-extern u16 g_BattleCameraTweenLookAtYaw;
-extern u16 g_BattleCameraTweenLookAtDistance;
 extern u8 g_BattleStageLoadQueued;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;

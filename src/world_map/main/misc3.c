@@ -82,13 +82,11 @@ typedef struct {
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern void WorldMapExpireGroupTrailEntries(s32 arg0);
 extern void WorldMapStartSlot(s32 arg0, s32 arg1);
-extern s32* g_SoundAudioManager;
 
 extern void SoundSetAudioManagerVolumeWithFade(s32* pManager);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, void* arg1, s32 arg2);
 extern void SoundFadeElementVolumeById(s32 arg0, s32 arg1, s32 arg2);
 
-extern SoundFile* g_MenuSedsFile;
 
 extern WorldMapScriptSlot* g_WorldMapSlots;
 extern s32 g_WorldMapRotationMatrixValid;

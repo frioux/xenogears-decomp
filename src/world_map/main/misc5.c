@@ -89,7 +89,6 @@ extern void WorldMapBuildViewMatrix(s32 *pPos);
 extern int rand(void);
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
-extern SoundFile *g_MenuSedsFile;
 extern s32 g_WorldMapDecompressedMapData;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;

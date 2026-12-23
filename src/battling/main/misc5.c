@@ -83,8 +83,6 @@ extern BattleSlot g_BattleEffectSlots[];
 extern BattleAction g_BattleEffectActions[];
 extern CVECTOR g_BattleEffectColor;
 extern u32 g_BattleEffectSpawnTick;
-extern u32 g_BattleLineQuadQueueCount;
-extern u32 g_BattleLineQuadDrawCount;
 extern u16 g_BattleEffectClutPalette[];
 extern u16 g_BattleEffectClutPaletteEntry1;
 extern u16 g_BattleEffectClutPaletteEntry2;

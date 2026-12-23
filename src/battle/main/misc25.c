@@ -17,15 +17,9 @@
 // g_BattleCameraTweens holds the blocks BattleAllocJointObject hands out, one per camera value.
 #define BATTLE_BLOCK_SLOT_COUNT 9
 
-extern s16 g_BattleCameraTweenYaw;
-extern s16 g_BattleCameraTweenPitch;
-extern s16 g_BattleCameraTweenDistance;
-extern s16 g_BattleCameraTweenLookAtYaw;
-extern s16 g_BattleCameraTweenLookAtDistance;
 
 extern u8 g_BattleCurrentActorSlot;
 extern BattleBlock *g_BattleCameraTweens[];
-extern s32 g_BattlePrimCursor;
 
 extern u_int HeapFree(void* pMem);
 // Some declarations here name an object by this unit's own view type, where the definition has another.

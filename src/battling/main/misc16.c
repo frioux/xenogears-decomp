@@ -16,7 +16,6 @@ extern BattleEffect* g_BattleEffectWork;
 extern s32 g_BattleEffectSpawnTimer;
 extern s32 g_BattleEffectGrid;
 extern s32 g_BattleEffectGridNext;
-extern u_long* g_BattleEffectImage;
 
 extern u8 g_BattleDrawBufferIndex;
 

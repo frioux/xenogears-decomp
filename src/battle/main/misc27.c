@@ -95,11 +95,6 @@ extern u8 D_800C3564;
 extern SpriteData* g_BattleActingSprite;
 extern u8 g_BattleSavedDrawEnvIsbg;
 extern u8 g_BattleSavedDrawEnvColor[3];
-extern u16 g_BattleSlotSoundPlayedMask;
-extern u16 g_BattleCameraFocusDistance;
-extern s16 g_BattleActorDelayCounter;
-extern s16 g_BattleDelayCounter;
-extern u16 g_BattleActorSlotMask;
 extern s32 g_AnimScriptExtraTicks;
 extern void* g_BattleDebugSprite;
 
@@ -788,7 +783,6 @@ extern u16 g_BattleTrailEdgeY0;
 extern u16 g_BattleTrailEdgeX1;
 extern u16 g_BattleTrailEdgeY1;
 
-extern BattleTrailSegmentCount g_BattleTrailSegmentCount;
 
 // The trail's per-segment renderer: one LINE_F2 for the segment and one textured POLY_FT4
 // for the ribbon quad, whose far corners it leaves in g_BattleTrailEdge* for the next call.

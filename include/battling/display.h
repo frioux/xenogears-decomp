@@ -57,5 +57,7 @@ typedef struct {
 // texture page.
 extern SPRT g_BattleDimSprites[3][2];
 extern DR_TPAGE g_BattleDimTpagePrims[2][2];
+extern u_long* g_BattleRootOrderingTable;
+extern s16 g_BattleScreenHeight;
 
 #endif

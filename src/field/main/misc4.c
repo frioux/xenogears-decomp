@@ -152,7 +152,6 @@ extern s32 g_WorldMapAudioManagerLoaded;
 extern s32 g_GameLoadedWdsBankIndex;
 extern s32 g_GameReusePendingAudioManager;
 extern s32 g_SoundPendingAudioManager;
-extern AudioManager* g_SoundAudioManager;
 
 extern void FieldWaitForSceneMapFileLoad(void);
 extern void FieldImageConvert24BitTo15Bit(int nIndex);

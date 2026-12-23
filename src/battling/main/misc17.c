@@ -6,6 +6,7 @@
 #include "battling/option.h"
 #include "battling/actor.h"
 #include "system/sound.h"
+#include "battling/effect.h"
 
 #define BATTLE_SPU_ADDR_BASE 0x60000
 #define BATTLE_SOUND_ID_NONE 0xFF
@@ -46,7 +47,6 @@
 // Counted up by the vblank callback.
 extern s32 g_BattleEffectGrid;
 extern s32 g_BattleEffectGridNext;
-extern u_long* g_BattleEffectImage;
 extern s32 g_BattleActorDistance2D;
 extern u8 g_BattleAiAppliedBehaviorLevel;
 extern u8 g_BattleDrawBufferIndex;

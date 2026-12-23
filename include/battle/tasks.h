@@ -67,5 +67,12 @@ extern void BattleScriptLoadFixed3(u32 *pOut, s8 *pArgs);
 extern void BattleScriptPlaySpriteAnimation(s32 unused, u8 *pArgs);
 extern void BattleScriptUploadTextures(s32 unused, u8 *pArgs);
 extern long BattleSpriteDistanceToTarget(SpriteData* pSpriteData);
+extern BattleTrailSegmentCount g_BattleTrailSegmentCount;
+extern s16 g_BattleActorAnimationIndex;
+extern s16 g_BattleActorDelayCounter;
+extern u16 g_BattleActorSlotMask;
+extern s16 g_BattleCameraFocusDistance;
+extern s16 g_BattleDelayCounter;
+extern u16 g_BattleSlotSoundPlayedMask;
 
 #endif

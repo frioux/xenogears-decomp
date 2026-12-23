@@ -4,6 +4,7 @@
 #include "battle/actor.h"
 #include "battle/state.h"
 #include "battle/menu.h"
+#include "battle/scene.h"
 
 // Packages the panel list built at gfx+0x46A0 holds; BattleAddSpriteColumnPrimLists
 // adds all of them every frame.
@@ -14,7 +15,6 @@
 
 extern u8 g_DebugPageIndex;
 extern s32 g_BattleRenderString;
-extern void *g_BattleSpriteArchive;
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
 // state.fuel is the slot's current value, state.maxFuel the value it is filled to
 // the same table family seen from its other fields: the entry's +0x50 word and the

@@ -302,7 +302,6 @@ dispatch:
 
 
 // Work list and image-list setup; g_GfxWorkListCapacity is the work list entry budget.
-extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
 extern u8 g_GfxSpritesUseBaseMatrix;
 extern void WorkListsReset(void);

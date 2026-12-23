@@ -19,6 +19,7 @@
 #include "field/stream.h"
 #include "field/stream.h"
 #include "field/stream.h"
+#include "system/sound.h"
 
 extern int g_FrameDeltaTime;
 
@@ -275,7 +276,6 @@ extern s8 g_ShopIndex;
 extern s32 g_GameStagedFileTag;
 extern HeapBlock* g_GameStagedFileBuffer;
 extern s32 g_GameStagedFileSyncCount;
-extern s32 g_SoundAudioManager;
 extern s32 g_GamePartyQueuedSkinKind;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 

@@ -18,7 +18,6 @@ extern MATRIX g_BattleBaseMatrixCopy;
 
 extern VECTOR g_BattleViewOrigin;
 extern s16 g_BattleScreenWidth;
-extern s16 g_BattleScreenHeight;
 extern s32 g_BattleHeapDumpScroll;
 extern s32 g_BattleGpuTime;
 extern s32 Vsync(s32 mode);
@@ -80,9 +79,7 @@ extern u8 g_BattleHeapContentTypes[];
 extern s32 g_DebugTable;
 extern BattleDrawBuffer* g_BattleDisplaySlot;
 extern s32 g_BattleDebugDrawMode;
-extern s16 g_BattleFrameWaitCount;
 extern s32 g_BattleMultiplyNodeMatrices;
-extern u16 g_BattleDebugFlags;
 extern s32 g_BattleFrameCounter;
 extern void (*g_BattleDebugDrawCallback)(void*);
 extern u8 g_BattleDrawBufferIndex;
@@ -125,7 +122,6 @@ void BattleInitGraphics(void) {
     BattleInitSoundSlots();
 }
 
-extern u_long* g_BattleRootOrderingTable;
 extern s32 g_BattlingMainTaskIndex;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;

@@ -120,7 +120,6 @@ extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern s32 GetStringEntryFromBank(s32, s32);
 extern void *GetStringEntryFromBank34(s32);
 extern u_long *GetStringEntryFromBank12(s32);
-extern u_long *g_BattleDigitImageBuffers[];
 void BattleBuildMenuColumnPackages(u8, u8 *);
 extern void* bzero(u_char* pDst, int size);
 extern u_int HeapFree(void* pMem);

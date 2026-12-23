@@ -94,5 +94,6 @@ extern SVECTOR* g_BattleTrailVertScratch;
 
 extern void BattleEffectClearEntrySlots(BattleEffect* pWork);
 extern void BattleEffectSetSpawnTimer(s32 ticks);
+extern u_long* g_BattleEffectImage;
 
 #endif

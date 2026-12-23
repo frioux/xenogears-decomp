@@ -88,7 +88,6 @@ extern void BattleAddSharedPrim(void);
 extern void BattleAccumulateSpanColumns(s32 x0, s32 y0, s32 x1, s32 y1);
 extern void AddPrim(void* pOt, void* pPrim);
 
-extern u8* g_BattleRootOrderingTable;
 // The node pointers the light group's matrices are copied into, and the two
 // effect node trees walked after them.
 

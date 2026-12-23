@@ -24,8 +24,6 @@
 
 
 extern BattleActorSprite *g_BattleActorList[];
-extern u8 *g_BattleSpriteArchive;
-extern s16 g_BattleActorSlotMask;
 extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
 extern s32 D_800C3E20;
 extern u8 g_BattleHexDigitTable[];
@@ -303,7 +301,6 @@ extern void WorkListUpdate(void);
 extern void TimerWorkListUpdate(void);
 extern void GfxFlushImageList(void);
 extern s32 ArchiveDataSync(void);
-extern u16 g_BattleCatchUpFrames;
 extern int Vsync(s32 mode);
 extern void BattlePollDebugSlowMotion(void);
 
@@ -424,7 +421,6 @@ void BattleReloadStageFile(void) {
 }
 extern int ControllerGetButtonState(int controllerIndex);
 
-extern u16 g_BattleCatchUpFrames;
 extern int Vsync(s32 mode);
 extern void BattleUpdatePadState(void);
 

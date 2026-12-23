@@ -18,7 +18,6 @@
 // The word g_DebugTable names, read through its fixed address: as a literal address the
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
 
-extern SoundWDSEntry *g_BattleWdsEntry;
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, SpriteAnimPackageFileHeader *pAnimPackageFile,
                                    SVEC2 tex, SVEC2 clut, u32 paletteIndex);
@@ -55,7 +54,6 @@ void BattleCalcLookAtRotation(SVECTOR *pFrom, SVECTOR *pTo, u16 *pRot) {
 typedef void (*BattleVectorCallback)(VECTOR *pFrom, VECTOR *pTo);
 
 extern void BattleEvaluateSplinePoint(s32 group, s32 angle, SVECTOR *pPos, VECTOR *pOut);
-extern BattleTrailSegmentCount g_BattleTrailSegmentCount;
 
 // Emits the trail segments for a direction-transform task: for each of the five
 // rotation groups it averages the four source positions under the group's eight
@@ -305,7 +303,6 @@ void BattleRemoveSedsEntries(s32 *pBuffer) {
 extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexed by the opcode byte
 extern SpriteData *g_BattleActingSprite;
 extern s32 g_WorkListCurTimer;
-extern s16 g_BattleCameraFocusDistance;
 extern IVEC3 g_BattleCameraScriptEye;
 extern IVEC3 g_BattleCameraScriptLookAt;
 

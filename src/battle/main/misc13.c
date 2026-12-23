@@ -63,7 +63,6 @@ extern u8 g_BattleSlotSpriteColumnIds[];
 extern s32 GetStringEntryFromBank(s32, s32);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern u_long *g_BattleDigitImageBuffers[];
 extern void *GetStringEntryFromBank1C(s32, s32);
 extern u8 g_BattleCommandStatusMasks[];
 extern u8 GameRandomByteRange(s32, u8);

@@ -20,7 +20,6 @@
 #define BATTLE_COMMAND_ID_SHOW_TEXT 0xFA // BattleShowTextSlot with the row's argument
 
 extern u16 g_BattleCommandRowWaitTimer;
-extern u16 g_BattleActorAnimationIndex;
 extern u8 g_BattleCommandQueuedAfterStageAnim;
 
 extern s32 g_GfxOTDepthShift;
@@ -34,7 +33,6 @@ extern void SpriteSetNextAnimId(SpriteData* pSprite, u16 value);
 extern void SpriteSetSpecialAnimFile(SpriteData* pSprite, void* pAnimFile);
 extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s16 g_BattleSlotSoundPlayedMask;
 extern s16 g_BattleActorStageFileFirst[]; // per actor slot mode: the first frame of its animation range
 extern s16 g_BattleActorStageFileEnd[]; // and one past its last frame
 

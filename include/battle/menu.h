@@ -220,5 +220,7 @@ extern void BattleInitSpritePrimPair(POLY_FT4 *p, u8 useAltPalette, u8 page);
 extern void BattleSetPrimGrey80BlendSub(POLY_FT4 *p);
 
 extern void BattleSetPrimGrey80BlendAdd(POLY_FT4 *p);
+extern BattleMenuEventHistory g_BattleMenuEventHistory;
+extern u_long *g_BattleDigitImageBuffers[];
 
 #endif

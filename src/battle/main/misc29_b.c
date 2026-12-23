@@ -114,7 +114,6 @@ void BattleLoadStageActorArchive(s32 stage) {
     HeapFree(g_BattleStageStreamFile);
 }
 
-extern s16 g_BattleActorAnimationIndex;
 extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 volume, s32 frames);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
@@ -443,7 +442,6 @@ void BattleFreeBattleResources(void) {
 
 extern u8 g_IsBattle;
 extern u8 g_FlagTimerWorkListAdds;
-extern s32 g_GfxWorkListCapacity;
 extern s32 g_ModelRenderTestFlags;
 extern void WorkListsReset(void);
 extern void GfxAllocateWorkBuffers(s32 workBufferSize, s32 allocFlag);
@@ -511,7 +509,6 @@ void BattleInitFrameRenderState(void) {
 void BattleEmptyHook(void) {
 }
 
-extern void *g_BattleWdsEntry;
 extern void BattlePostStateStep(void);
 extern BattleState *BattleCreateState(void);
 

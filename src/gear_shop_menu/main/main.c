@@ -49,7 +49,6 @@
 extern u8   g_ShopIndex; // probably something like: DEBUGGER_ATTACHED, guards a breakpoint left in the code
 extern s32* g_DebuggerState;
 extern u32* g_MenuResourcesFile; // file handle used to retrieve the overlay's resources
-extern SoundFile* g_MenuSedsFile;
 
 /*
  * this function doesn't seem to get called by anything, possibly dead code?

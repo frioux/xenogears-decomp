@@ -62,7 +62,6 @@ extern s32 g_BattlingAudioManager;
 extern u8 g_BattleRotatedPartModel[];
 extern u8 g_BattleControlFlags;
 extern s32 g_BattleMotionSpeedScale;
-extern u8* g_BattleRootOrderingTable;
 extern u8* g_BattleEffectImageActive;
 
 
@@ -97,10 +96,7 @@ typedef struct {
 
 extern StreamDataQueueEntry g_BattleLoadResources[];
 
-extern s16 g_BattleDebugFlags;
-extern u8* g_BattleMessageStringTable;
 extern s32 g_BattleMultiplyNodeMatrices;
-extern u16 g_BattleFrameWaitCount;
 extern u8 g_BattleIsEventBattle;
 extern u8 g_BattleStageLightIndex;
 extern u8 g_BattleRubberBandEnabled;
@@ -113,7 +109,6 @@ extern u16 g_C1ButtonState;
 extern u16 g_C2ButtonState;
 extern u16 g_C1ButtonStateNewlyPressed;
 extern u16 g_C1ButtonStatePressRepeat;
-extern s32 g_SoundAudioManager;
 extern u8 g_BattleRequestedMode;
 extern u8 g_BattlingRequestedStartEntry0;
 extern u8 g_BattlingRequestedStartEntry1;

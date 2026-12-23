@@ -6,7 +6,6 @@
 extern WorldMapSlot *g_WorldMapSlots;
 
 
-extern SoundFile *g_MenuSedsFile;
 extern void WorldMapStartSlot(s32, s32);
 extern u32 g_WorldMapRotationMatrixValid;
 extern u32 g_WorldMapScreenCenterY;

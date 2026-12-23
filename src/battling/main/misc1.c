@@ -7,6 +7,7 @@
 #include "battling/hud.h"
 #include "battling/text.h"
 #include "system/sound.h"
+#include "battling/vblank.h"
 
 extern void BattleSetScreenMode(int mode);
 
@@ -598,7 +599,6 @@ void BattleSelectTutorialPage(u32 page) {
 
 extern s32 g_BattleMode;
 extern u8 g_BattleRubberBandEnabled;
-extern u8* g_BattleMessageStringTable;
 extern s32 D_800925DC;
 extern u8 g_BattleTutorialLineOffset;
 extern s32 g_BattleScriptCameraMode;
@@ -625,7 +625,6 @@ void BattleInitTutorialMessage(void) {
 
 extern u8 g_BattleWindowPrimsEnabled;
 extern s32 g_BattleFrameCounter;
-extern u8* g_BattleRootOrderingTable;
 extern u16 g_C1ButtonStatePressRepeat;
 extern u16 g_C1ButtonStateNewlyPressed;
 extern void ControllerMergeStates(void);
@@ -844,10 +843,8 @@ void BattleStartEvent(void) {
 
 extern s32 g_BattleEventStep;
 extern s32 g_BattleScriptCameraMode;
-extern u8* g_BattleRootOrderingTable;
 extern s16 g_BattleScreenFadeLevel;
 extern u8 g_BattleResultCode;
-extern u8* g_BattleMessageStringTable;
 extern void BattlePlaySoundEffectById(s32 id);
 extern u8* GetStringEntry(u8* pData, s32 index);
 extern void BattleDrawEffectTile(u8* p0, s32 color, s32 flag);
@@ -952,7 +949,6 @@ void BattleEmptyFunction(void) {
 extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pOrderingTables);
 extern BattleModelNode* BattleInitShadowTree(BattleModelNode* pSource);
 extern void BattleActorResetForRound(BattlingActor* p);
-extern s16 g_BattleDebugFlags;
 extern BattlingActor* g_BattleRenderActor;
 extern VECTOR g_BattleViewOrigin;
 extern u8 g_BattleRenderToggleCount;

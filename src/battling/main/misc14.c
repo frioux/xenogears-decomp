@@ -12,12 +12,10 @@ extern u8 g_BattleDrawBufferIndex;
 extern u32 g_BattleShadowColor[];
 extern s32 g_BattleBackColorEnabled;
 extern s32 g_BattleTimerStartCount;
-extern u_long *g_BattleCurrentOrderingTable;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_ModelRenderTestFlags;
 extern BattleOrderingTablePair *g_BattlePendingDisplayWork;
 extern s32 g_BattleShadowColorChanged;
-extern u8 *g_BattleRootOrderingTable;
 
 extern void ModelSetDirectionalLight(s32 index, void *pLight);
 extern u32 GetGp(void);

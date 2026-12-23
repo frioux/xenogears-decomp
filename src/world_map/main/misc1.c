@@ -68,7 +68,6 @@ extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int 
 extern void WorldMapGetGameStatePosition(void* pVector);
 
 extern void* g_MenuResourcesFile;
-extern void* g_MenuSedsFile;
 extern void* g_WorldMapDecompressedMapData;
 extern s32 g_WorldMapTexturePackFileIndex;
 extern void* g_WorldMapTexturePackData;
@@ -150,7 +149,6 @@ extern u8 g_GfxSpritesUseBaseMatrix;
 extern u8 g_GameEncounterLoadPending;
 extern u8 g_SoundBankLoadBuffer[];
 extern void* g_SoundPendingAudioManager;
-extern void* g_SoundAudioManager;
 extern s32 g_WorldMapBattleMusicFileIndex;
 extern void* g_WorldMapBattleMusicFileBuffer;
 
@@ -667,7 +665,6 @@ extern s32 g_WorldMapInitModeIndex;
 extern int g_AnimScriptExtraTicks;
 extern s16 g_SoundControlFlags;
 extern u8 g_SoundBankLoadBuffer[];
-extern void* g_SoundAudioManager;
 extern void* g_SoundPendingAudioManager;
 extern void* g_GameCurLoadedWDS;
 

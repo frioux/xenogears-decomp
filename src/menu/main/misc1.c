@@ -499,7 +499,6 @@ void MenuInitializeCardState(void) {
 #define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
 
 extern u32* g_MenuResourcesFile; // Relative offsets into the menu resources archive
-extern SoundFile* g_MenuSedsFile;
 
 extern void ResolveArchiveEntryPointers(u32* pFile);
 extern void* LZSSHeapDecompress(void* pCompressedData, int flags);

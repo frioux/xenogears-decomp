@@ -140,7 +140,6 @@ extern s16 g_WorldMapEncounterTimers[];
 extern s32 g_WorldMapEncounterTimerCount;
 extern s32 g_WorldMapEncounterTimerPeriod;
 extern s32 g_WorldMapEncounterTimerCountdown;
-extern s32* g_SoundAudioManager;
 extern s32 g_WorldMapFrameAnimEntryCount;
 extern WorldMapEntry* g_WorldMapTileAnimEntries;
 extern WorldMapEntry* g_WorldMapFrameAnimEntries;

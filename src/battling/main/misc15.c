@@ -32,7 +32,6 @@ extern BattleModelNode* BattleCreateObject(void);
 extern void BattleInitShadowBuffers(BattleShadowBuffers* pBlock, ModelPart* pData);
 extern s32 rand(void);
 extern u8 g_BattleDrawBufferIndex;
-extern u_long* g_BattleCurrentOrderingTable;
 extern void* g_pCurModelPacket;
 extern void* g_pCurModelVertices;
 extern void* g_pCurModelOt;

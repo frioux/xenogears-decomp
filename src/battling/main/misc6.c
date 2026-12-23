@@ -55,7 +55,6 @@ extern s32 g_BattleTextPrimCount;
 void BattlePlaySoundEffectById(s32 soundId);
 void BattleAppendExtraQueueEntry(void);
 
-extern POLY_FT4* g_BattleTextPrimBuffers[];
 extern u16 g_BattleTextTpage;
 extern u16 g_BattleTextClut;
 
@@ -83,10 +82,7 @@ typedef struct {
 } Bytes8;
 
 extern BattleWorldLine g_BattleLineQuads[BATTLE_LINE_QUAD_MAX];
-extern s32 g_BattleLineQuadQueueCount;
-extern s32 g_BattleLineQuadDrawCount;
 
-extern void* g_BattleRootOrderingTable;
 
 // GTE scratch block at 0x1F800000: the three g_BattleViewOrigin words every
 // drawer subtracts, the pair BattleDrawLineQuads stages for its RTPT, and the SZ
