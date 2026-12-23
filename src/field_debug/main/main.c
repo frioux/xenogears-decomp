@@ -9,6 +9,8 @@
 #include "psyq/libetc.h"
 #include "system/controller.h"
 
+extern int g_FieldMouseState[];
+
 extern int func_80281B90(u_long* ot);
 extern void func_802814D4(u_long* ot, FieldDebugBoxEdge* pEdge, MATRIX* pMatrix, int renderContext);
 
@@ -287,8 +289,90 @@ INCLUDE_ASM("asm/field_debug/nonmatchings/main/main", func_80284670);
 
 INCLUDE_ASM("asm/field_debug/nonmatchings/main/main", func_802846CC);
 
-INCLUDE_ASM("asm/field_debug/nonmatchings/main/main", func_80284EA4);
+void func_80284EA4(void) {
+    if ((g_FieldP1ButtonsHeld & CTRL_BTN_L2) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS)) {
+        if (g_FieldMouseState[2] == 4) {
+            g_FieldWalkOverrideActive = 1;
+            g_FieldWalkOverrideY += g_FieldMouseState[4];
+        } else if (g_FieldMouseState[2] == 8) {
+            s32 dip;
 
-INCLUDE_ASM("asm/field_debug/nonmatchings/main/main", func_80284FB4);
+            g_CamInterpolation.atStepDistance = 1;
+            g_CamInterpolation.eyeStepDistance = 1;
+            dip = g_Scene.sceneDIP;
+            dip += (u32)(g_FieldMouseState[4] << 4) >> 5;
+            g_Scene.sceneDIP = dip;
+        } else {
+            g_CamInterpolation.atStepDistance = 1;
+            g_CamInterpolation.eyeStepDistance = 1;
+            g_Scene.sceneScale += g_FieldMouseState[4] << 4;
+            g_Scene.sceneAngleCurrent += g_FieldMouseState[3] << 18;
+            g_Scene.sceneAngle.vy = g_Scene.sceneAngleCurrent >> 16;
+        }
+    }
+}
+
+int func_80284FB4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY) {
+    RECT rect;
+    u8* p;
+    int count;
+    int i;
+    u32 tag;
+
+    count = pData[0];
+    p = (u8*)pData + (count * 4 + 4);
+    for (i = 0; i < count; i++) {
+        tag = *(u32*)p;
+        p += 4;
+        if (tag == 0x1100) {
+            switch (mode) {
+                case 1:
+                    rect.x = x + ((u16*)p)[2];
+                    rect.y = y + ((u16*)p)[3];
+                    break;
+                case 2:
+                    rect.x = x + ((u16*)p)[0] + ((u16*)p)[2];
+                    rect.y = y + ((u16*)p)[1] + ((u16*)p)[3];
+                    break;
+                default:
+                    rect.x = ((u16*)p)[0] + ((u16*)p)[2];
+                    rect.y = ((u16*)p)[1] + ((u16*)p)[3];
+                    break;
+            }
+            p += 8;
+            rect.w = *(u16*)p;
+            p += 2;
+            rect.h = *(u16*)p;
+            p += 2;
+            LoadImage(&rect, (u_long*)p);
+            p += rect.w * rect.h * 2;
+        } else if (tag == 0x1101) {
+            switch (clutMode) {
+                case 1:
+                    rect.x = clutX + ((u16*)p)[2];
+                    rect.y = clutY + ((u16*)p)[3];
+                    break;
+                case 2:
+                    rect.x = clutX + ((u16*)p)[0] + ((u16*)p)[2];
+                    rect.y = clutY + ((u16*)p)[1] + ((u16*)p)[3];
+                    break;
+                default:
+                    rect.x = ((u16*)p)[0] + ((u16*)p)[2];
+                    rect.y = ((u16*)p)[1] + ((u16*)p)[3];
+                    break;
+            }
+            p += 8;
+            rect.w = *(u16*)p;
+            p += 2;
+            rect.h = *(u16*)p;
+            p += 2;
+            LoadImage(&rect, (u_long*)p);
+            p += rect.w * rect.h * 2;
+        } else {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/field_debug/nonmatchings/main/main", func_802851B0);
