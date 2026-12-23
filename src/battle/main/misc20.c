@@ -26,7 +26,7 @@
 
 // The amount BattleComputeGearActionAmount clamps an action's value to before storing it in the work block.
 
-extern BattleRow *g_BattleCurrentRow;
+extern ActionRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleActingSlot;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
 extern BattleSlotState *g_BattleCurSlotState;
@@ -57,11 +57,11 @@ void BattleRunGearActionRow(void) {
     u8 one;
 
     if (g_BattleActingSlotIndex < MAX_PARTY_MEMBERS) {
-        g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock +
+        g_BattleCurrentRow = (ActionRow *)((u8 *)g_BattleCurWorkBlock +
                                    (g_BattleCurWorkBlock->actorIndex * 0x690 + 0x2228) +
                                    g_BattleCurWorkBlock->rowIndex * 0x28);
     } else {
-        g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock +
+        g_BattleCurrentRow = (ActionRow *)((u8 *)g_BattleCurWorkBlock +
                                    (g_BattleCurWorkBlock->rowIndex * 0x28 + 0x35D8));
     }
     BattleRestoreEtherRowTargets(g_BattleActingSlotIndex);

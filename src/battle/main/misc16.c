@@ -110,7 +110,7 @@ u8 BattleTryUseSlotCommand(u8 slot, u8 command) {
     statusMasks[3] = g_BattleCommandBitMasks[3];
     used = 0;
     denied = 1;
-    rowOffset = (command + BATTLE_ACTION_ROW_FIRST) * sizeof(BattleRow) + slot * BATTLE_GEAR_ROW_STRIDE;
+    rowOffset = (command + BATTLE_ACTION_ROW_FIRST) * sizeof(ActionRow) + slot * BATTLE_GEAR_ROW_STRIDE;
     cost = g_BattleWorkBlock.gearRows[slot][command + BATTLE_ACTION_ROW_FIRST].fuelCost;
     fuel = g_BattleWorkBlock.slots[slot].state.fuel;
     rowFlags = g_BattleWorkBlock.gearRows[slot][command + BATTLE_ACTION_ROW_FIRST].targetFlags;

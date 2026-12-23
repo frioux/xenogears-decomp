@@ -17,6 +17,7 @@
 #include "psyq/libgte.h"
 #include "field/actor.h"
 #include "main/game.h"
+#include "main/action_row.h"
 #include "libgear/main.h"
 
 // Shared by the battle units that read the structures below.
@@ -416,7 +417,7 @@ typedef struct {
     /* 0x82 */ u16 accessoryEffectFlags2;
     /* 0x84 */ u16 activeEffectFlags3;
     /* 0x86 */ u16 accessoryEffectFlags3;
-    /* 0x88 */ u8 accessoryResistances[0x10]; // twentieths taken off an action whose BattleRow.statusMask has the bit, one entry per bit from the highest
+    /* 0x88 */ u8 accessoryResistances[0x10]; // twentieths taken off an action whose ActionRow.statusMask has the bit, one entry per bit from the highest
 // An accessoryResistances entry at or above this takes an action's whole amount away.
 #define BATTLE_ACCESSORY_RESISTANCE_FULL 20
     /* 0x98 */ u8 agility; // copied from the slot entry's agility and clamped the same way: BattlePatchInitialPartyStats keeps it at most 0x10
@@ -543,42 +544,6 @@ typedef struct {
 
 extern BattleSlotRegs g_BattleSlotRegs[]; // per non-party slot, slot number less MAX_PARTY_MEMBERS
 
-// One 0x28-byte row of the per-actor action tables the battle work block holds
-// at +0x1058 (0x5F0 bytes per actor) and +0x2228 (0x690 bytes per actor). The
-// row currently in use is pointed to by g_BattleCurrentRow. The fields the battle
-// units read by name are the ones named here; +0x14 is read as a byte and +0x27 as an s8.
-typedef struct {
-    /* 0x00 */ u16 targetFlags; // which slots the row can aim at (BattleSelectTargetCandidates)
-    /* 0x02 */ u16 actionParam; // published as the work block's actionParam
-    /* 0x04 */ u8 pad04[0x4];
-    /* 0x08 */ u16 statusMask; // the attributes accessoryResistances can resist, one bit each
-    /* 0x0A */ u16 actionFlags;
-    /* 0x0C */ u8 unk0C[0x4];
-    /* 0x10 */ u8 weaponSlotFlags; // which weapon slots the row needs a gear part for (character 4, the one with four guns): bit 0x80 extraWeaponIds[0], 0x10 and 0x20 extraWeaponIds[3]
-    /* 0x11 */ u8 power; // twentieths for an attack; heals multiply or divide by it as each handler says
-    /* 0x12 */ u8 unk12;
-    /* 0x13 */ u8 mpCost;     // what selecting or running the row costs: BattleTrySpendSlotMp and misc11's queued-command handler compare it with the slot's mp and subtract it, misc17 draws it as the row's number, and BattleInitPartyStats doubles or halves it for every row of both tables
-    /* 0x14 */ u8 chanceBonus; // plus the slot's ether, the percent chance of character 1's ether running at full strength
-    /* 0x15 */ u8 hitModifier; // read as s8, added to the attacker's hit in the hit-chance roll
-    /* 0x16 */ u8 opcode; // selects the handler from the g_BattleRowOpcodeHandlers table
-    /* 0x17 */ u8 comboCost; // what the row costs in the 7-cell combo menu: BattleRunComboMenu reads it per command and subtracts it from g_BattleSlotMenuStatus[slot].storedGauge when the command is picked
-    /* 0x18 */ u8 chanceSource; // which field the condition chance is read from
-    /* 0x19 */ u8 pad19;
-    /* 0x1A */ u8 amountSource; // which stat the condition amount is scaled from
-    /* 0x1B */ u8 defenseSource; // which defence the action is resisted by
-    /* 0x1C */ u8 chance; // percent, rolled against rand() % 100
-    /* 0x1D */ u8 conditionKind; // passed as the kind to BattleSetSlotConditionTimer
-    /* 0x1E */ u16 conditionFlags; // passed as its flag word; its bits pick the condition word to clear
-    /* 0x20 */ u8 unk20;
-    /* 0x21 */ u8 unk21;
-    /* 0x22 */ u8 element; // attack element, low 6 bits; copied from the equipped weapon
-    /* 0x23 */ u8 unk23;
-    /* 0x24 */ u16 fuelCost; // gear rows: BattleTryUseSlotCommand takes it off state.fuel
-    /* 0x26 */ u8 pad26;
-    /* 0x27 */ s8 agilityOffset; // subtracted from the slot's agility in the action countdown,
-                                 // (agility - it) * 9 (BattleComputeTurnCountdown); at or above it the countdown is a flat 9
-} BattleRow; // Size: 0x28
-
 // One gear ammo type of the battle work block's gearAmmo table. An ammo's item id is its index
 // plus BATTLE_AMMO_ITEM_ID_FIRST.
 #define BATTLE_AMMO_ITEM_ID_FIRST 50
@@ -665,9 +630,9 @@ typedef struct {
     /* 0x100C */ u8 unk100C[0x1C];
     /* 0x1028 */ BattleStatSnapshot stats[MAX_PARTY_MEMBERS];
     /* 0x1040 */ u8 unk1040[0x18];
-    /* 0x1058 */ BattleRow actorRows[MAX_PARTY_MEMBERS][0x26];
-    /* 0x2228 */ BattleRow gearRows[MAX_PARTY_MEMBERS][0x2A];
-    /* 0x35D8 */ BattleRow otherRows[200]; // the rows of the slots after the party's, which share one table
+    /* 0x1058 */ ActionRow actorRows[MAX_PARTY_MEMBERS][0x26];
+    /* 0x2228 */ ActionRow gearRows[MAX_PARTY_MEMBERS][0x2A];
+    /* 0x35D8 */ ActionRow otherRows[200]; // the rows of the slots after the party's, which share one table
     /* 0x5518 */ BattleItemEntry items[48];
     /* 0x5818 */ BattleAmmoRecord ammo[50];
     /* 0x5B38 */ BattleGearAmmoRecord gearAmmo[50];

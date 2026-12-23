@@ -122,7 +122,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     s32 i;
     u16 mask;
     u16 targetMode;
-    BattleRow *pRow;
+    ActionRow *pRow;
 
     g_BattleSoundEnabled = 0;
     BattleSetHighlightedSlots(0);
@@ -131,15 +131,15 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     }
     if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandQueue->commandId + 0x17;
-        off = (g_BattleCommandQueue->commandId + 0x16) * sizeof(BattleRow) +
+        off = (g_BattleCommandQueue->commandId + 0x16) * sizeof(ActionRow) +
               actorSlot * BATTLE_ACTOR_ROW_STRIDE;
-        pRow = (BattleRow *)((u8 *)g_BattleWorkBlock.actorRows + off);
+        pRow = (ActionRow *)((u8 *)g_BattleWorkBlock.actorRows + off);
         targetMode = pRow->targetFlags & BATTLE_COMMAND_TARGET_MODE_MASK;
     } else {
         g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandQueue->commandId + 0x16;
-        off = (g_BattleCommandQueue->commandId + 0x15) * sizeof(BattleRow) +
+        off = (g_BattleCommandQueue->commandId + 0x15) * sizeof(ActionRow) +
               actorSlot * BATTLE_GEAR_ROW_STRIDE;
-        pRow = (BattleRow *)((u8 *)g_BattleWorkBlock.gearRows + off);
+        pRow = (ActionRow *)((u8 *)g_BattleWorkBlock.gearRows + off);
         targetMode = pRow->targetFlags & BATTLE_COMMAND_TARGET_MODE_MASK;
     }
     if (targetMode != 0) {
@@ -206,15 +206,15 @@ u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row) {
     known = 0;
     if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         bitIndex = column + row * 2;
-        off = (row * 2 + column + 0x16) * sizeof(BattleRow) + actorSlot * BATTLE_ACTOR_ROW_STRIDE;
-        targetFlags = ((BattleRow *)((u8 *)g_BattleWorkBlock.actorRows + off))->targetFlags;
-        mpCost = ((BattleRow *)((u8 *)g_BattleWorkBlock.actorRows + off))->mpCost;
+        off = (row * 2 + column + 0x16) * sizeof(ActionRow) + actorSlot * BATTLE_ACTOR_ROW_STRIDE;
+        targetFlags = ((ActionRow *)((u8 *)g_BattleWorkBlock.actorRows + off))->targetFlags;
+        mpCost = ((ActionRow *)((u8 *)g_BattleWorkBlock.actorRows + off))->mpCost;
         known = BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleWorkBlock.characterIds[actorSlot]].characterEtherMask, bitIndex) != 0;
     } else {
         bitIndex = column + row * 2;
-        off = (row * 2 + column + 0x15) * sizeof(BattleRow) + actorSlot * BATTLE_GEAR_ROW_STRIDE;
-        targetFlags = ((BattleRow *)((u8 *)g_BattleWorkBlock.gearRows + off))->targetFlags;
-        mpCost = ((BattleRow *)((u8 *)g_BattleWorkBlock.gearRows + off))->mpCost;
+        off = (row * 2 + column + 0x15) * sizeof(ActionRow) + actorSlot * BATTLE_GEAR_ROW_STRIDE;
+        targetFlags = ((ActionRow *)((u8 *)g_BattleWorkBlock.gearRows + off))->targetFlags;
+        mpCost = ((ActionRow *)((u8 *)g_BattleWorkBlock.gearRows + off))->mpCost;
         if (BattleMaskHasStatusBit((u16)g_GameState.skillRows[g_BattleWorkBlock.characterIds[actorSlot]].gearEtherMask, bitIndex) != 0) {
             known = 1;
         }
@@ -742,7 +742,7 @@ u8 BattleRunComboMenu(u8 actorSlot) {
         if (BattleMaskHasStatusBit(g_GameState.skillRows[g_ComboMenuSlotCharacterIds[actorSlot]].commandMask, i) != 0) {
             pCost = &cmdCost[cellCount];
             cmdIdx[cellCount] = i;
-            rowOff = (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleRow) + actorSlot * BATTLE_ACTOR_ROW_STRIDE;
+            rowOff = (i + BATTLE_COMBO_STEP_MAX) * sizeof(ActionRow) + actorSlot * BATTLE_ACTOR_ROW_STRIDE;
             *pCost = g_BattleWorkBlock.actorRows[actorSlot][i + BATTLE_COMBO_STEP_MAX].comboCost;
             cellCount++;
         }
