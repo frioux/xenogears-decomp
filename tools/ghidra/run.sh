@@ -1,7 +1,7 @@
 #!/bin/sh
 # Headless Ghidra analysis + facts export for the Xenogears binaries.
 #
-#   tools/ghidra/run.sh [bin ...]     (default: all eleven)
+#   tools/ghidra/run.sh [bin ...]     (default: every one)
 #
 # Needs build/out/<bin>.elf (a normal build).  Output goes to
 # ${GHIDRA_OUT:-$HOME/xw/ghidra-out}/<bin>/ (see tools/scripts/ghidra_info.py).
@@ -12,7 +12,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 OUT=${GHIDRA_OUT:-$HOME/xw/ghidra-out}
 GHIDRA_HOME=${GHIDRA_HOME:-/opt/homebrew/opt/ghidra/libexec}
-ALL="slus_006.64 field battle battling world_map movie menu member_change_menu shop_menu gear_shop_menu lib_gear"
+ALL=$(sed 's|.*/||; s|\.bin$||' "$repo/config/checksum.sha")
 
 if [ "${1:-}" = "--one" ]; then
     bin=$2

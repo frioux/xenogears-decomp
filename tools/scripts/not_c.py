@@ -12,7 +12,7 @@ both read it. Needs splat output in asm/, i.e. any build.
 Reasons:
   handwritten  an instruction, register choice or stack use no compiler here emits,
                or a `hasm` splat segment
-  sdk          the same, in a Psy-Q library unit (slus_006.64/psyq/)
+  sdk          the same, in a Psy-Q library unit (<bin>/psyq/)
   padding      nothing but nops
   data         a data table that splat disassembled as a function
 
@@ -50,7 +50,8 @@ LIBGTE = {
 def signals(name, ops):
     """The hand-written-assembly evidence in a function's list of (mnemonic, operands)."""
     out, bios, self_address = set(), False, False
-    scales = any(op == "sll" for op, _ in ops)  # a switch scales its index before `jr`
+    # a switch scales its index before `jr`, or in a loop walks its table with a pointer
+    scales = any(op == "sll" or op == "addiu" and "%lo(jtbl_" in args for op, args in ops)
     literal = set()  # registers holding a `li` constant, until written again or a branch
     for op, args in ops:
         args = re.sub(r"/\*.*?\*/", "", args).strip()
@@ -248,7 +249,7 @@ def classify():
         elif name.startswith(("g_", "D_")) and not os.path.exists(os.path.join(ROOT, "src", unit + ".c")):
             reason, evidence = "data", {"data-symbol"}
         elif evidence:
-            reason = "sdk" if unit.startswith("slus_006.64/psyq/") else "handwritten"
+            reason = "sdk" if "/psyq/" in unit else "handwritten"
         else:
             continue
         rows.append((unit, name, reason, ",".join(sorted(evidence))))

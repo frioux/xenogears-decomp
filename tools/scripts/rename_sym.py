@@ -12,7 +12,7 @@ binaries. A rename is whole-word and reaches:
   - a main-exe symbol (address below every overlay): every binary, whichever --bin was given.
   - an overlay symbol: that binary's symbol table and src/, the headers only it includes, and
     the other binaries that refer to it (they load its table, or list the name at an address
-    outside their own file). For a real name, every binary that has no symbol of its own by
+    outside their own file, or in config/overlay_entries.<bin>.txt). For a real name, every binary that has no symbol of its own by
     that name.
 A header that mentions the name and is also included by a binary outside that scope is
 ambiguous and refused (always for func_/D_ names, for real names only when that binary has its
@@ -74,7 +74,7 @@ class Tree:
     """The binaries: where each loads, which tables it loads, its sources and headers."""
 
     def __init__(self):
-        self.bins, self.vram, self.end, self.loads, self.tables = [], {}, {}, {}, {}
+        self.bins, self.vram, self.end, self.loads, self.tables, self.entries = [], {}, {}, {}, {}, {}
         for table in sorted((ROOT / "config").glob("symbol_addrs.*.txt")):
             b = table.name[len("symbol_addrs."):-len(".txt")]
             config = read(ROOT / "config" / ("%s.yaml" % b))
@@ -85,6 +85,10 @@ class Tree:
             paths = re.search(r"symbol_addrs_path:(.*?)\n  \w", config, re.S)[1]
             self.loads[b] = set(re.findall(r"symbol_addrs\.(\S+?)\.txt", paths))
             self.tables[b] = {n: int(a, 16) for n, a in ENTRY.findall(read(table))}
+            # functions of the overlays it runs, kept out of its own table because those
+            # overlays load that and share addresses with one another
+            entries = self.entry_table(b)
+            self.entries[b] = {n: int(a, 16) for n, a in ENTRY.findall(read(entries))} if entries.is_file() else {}
         #: lowest address any overlay loads at; everything below belongs to the main exe
         self.base = min(v for b, v in self.vram.items() if b != MAIN)
         self.src = {b: sorted((ROOT / "src" / b).rglob("*.[ch]")) for b in self.bins}
@@ -93,6 +97,16 @@ class Tree:
 
     def table(self, b):
         return ROOT / "config" / ("symbol_addrs.%s.txt" % b)
+
+    def entry_table(self, b):
+        return ROOT / "config" / ("overlay_entries.%s.txt" % b)
+
+    def library(self, b, address):
+        """The loaded table's overlay that `address` belongs to, or None if it is b's own: the
+        one that loads closest below it."""
+        below = [x for x in self.loads[b] - {MAIN} | {b} if self.vram[x] <= address]
+        nearest = max(below, key=lambda x: self.vram[x], default=b)
+        return None if nearest == b else nearest
 
     def included(self, b):
         """The files under include/ that binary `b` includes, directly or not."""
@@ -133,7 +147,8 @@ class Tree:
                 raise ValueError("pass --bin (%s)" % (
                     "address-style name" if style else "listed in %s" % (", ".join(holders) or "no table")))
             binary = holders[0]
-        listed = [self.tables[b][old] for b in [binary, *sorted(self.loads[binary])] if old in self.tables[b]]
+        tables = [self.tables[binary], self.entries[binary], *(self.tables[b] for b in sorted(self.loads[binary]))]
+        listed = [t[old] for t in tables if old in t]
         if not listed and not any(has_word(old, p) for p in [*self.src[binary], *self.includes[binary]]):
             raise ValueError("not a symbol of %s" % binary)
         address = int(style[2], 16) if style else listed[0] if listed else None
@@ -142,8 +157,12 @@ class Tree:
         if self.has(binary, old):
             return binary, address
         # `binary` only refers to it; find whose it is
+        if old in self.entries[binary]:
+            found = [b for b in self.bins if self.has(b, old)]
+            if len(found) == 1:
+                return found[0], address
         found = [b for b in self.loads[binary] - {binary, MAIN}
-                 if old in self.tables[b] or address is not None and address >= self.vram[b]]
+                 if old in self.tables[b] or address is not None and self.library(binary, address) == b]
         outside = address is None or not self.vram[binary] <= address < self.end[binary]
         if not found and outside:
             found = [b for b in self.bins if self.has(b, old) and (style is None or old in self.tables[b])]
@@ -166,7 +185,8 @@ def plan(tree, old, new, binary):
     elif style:
         scope = {owner} | {b for b in tree.bins
                            if (owner in tree.loads[b] and not tree.has(b, old))
-                           or (tree.tables[b].get(old) == address and not tree.own(b, old, address))}
+                           or (tree.tables[b].get(old) == address and not tree.own(b, old, address))
+                           or tree.entries[b].get(old) == address}
     else:
         scope = {b for b in tree.bins if b == owner or not tree.own(b, old, address)}
 
@@ -210,6 +230,8 @@ def plan(tree, old, new, binary):
               if old in tree.tables[b] and (owner == MAIN or b in scope)
               and (address is None or tree.tables[b][old] == address)]
     files += [tree.table(b) for b in tables]
+    files += [tree.entry_table(b) for b in tree.bins
+              if b in scope and old in tree.entries[b] and tree.entries[b][old] == address]
     entry = None
     if style and not tables:
         together = tree.bins if owner == MAIN else {t for b in tree.bins if owner in tree.loads[b]
@@ -252,7 +274,7 @@ def parse(argv):
 def group(tree, path):
     """The binary a file is listed under."""
     if path.parent == ROOT / "config":
-        return path.name[len("symbol_addrs."):-len(".txt")]
+        return path.name.split(".", 1)[1][:-len(".txt")]
     if path.is_relative_to(ROOT / "src"):
         return path.relative_to(ROOT / "src").parts[0]
     users = [b for b in tree.bins if path in tree.includes[b]]
