@@ -35,7 +35,13 @@ extern s16 g_FieldCameraDirectionDelta[];
 // PARKED 99.39%, 1076 bytes against retail's 1080. Only case 2 differs: retail keeps g_FieldActors in a0
 // (v0 here) and the current actor in a1 (a2 here), and has a nop after 'lw s0,0x4C(v1)'.
 // A second derivation, made from the assembly without this body, came out the same everywhere else.
-// Lead: retail loads the current actor before the end of a basic block that has no branch left. It matches
+// Mechanism (from the scheduler dumps, cc1 -dS -dR; this cc1 runs both scheduling passes at -O2): retail has a
+// scheduling boundary right after 'lw s0,0x4C(v1)', so sched2 cannot lift the current actor's lhu into the load
+// delay slot. The current actor's pointer was loaded before that boundary and is live across it, which makes it a
+// multi-block pseudo and gives it a1; a short-lived temporary held v0 while the table pointer was live, which
+// pushes the table to a0. The boundary is either a conditional jump that exists at flow and is deleted by the last
+// jump pass (sched2 keeps flow's block ends), or a loop note in the middle of the block.
+// Lead: it matches
 // exactly without the pTailActor copy in case 2 and with a test of one low-16 bit of a word of the current actor
 // (flags, scriptFlags or the 0x12C bitfields) before the radius line, when the test has no effect: a dead
 // assignment under it, or the radius line in both arms. The last jump pass deletes it. That is a probe: the bytes
