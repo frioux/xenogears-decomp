@@ -226,7 +226,7 @@ void FieldMatrixSetIdentity(MATRIX* dest) {
 
 // Only ever zeroed
 extern s32 D_800B14A4;
-extern void func_8028125C(void);
+extern void FieldDebugResetEncounterLog(void);
 
 // Puts the whole field system back into its power-on state: every field global
 // gets its default, the clip rectangle and the pad are reset, and the camera
@@ -243,7 +243,7 @@ void FieldResetState(void) {
     int i;
 
     if (g_FieldSystemMode == 0) {
-        func_8028125C();
+        FieldDebugResetEncounterLog();
     }
 
     FieldSetClipDimensions(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -454,7 +454,7 @@ void FieldResetPortraitSlots(void) {
 
 // --- FieldLoad: reads the staged field scene file into the field globals -----
 
-extern void func_802812A4(void);
+extern void FieldDebugInitActorBoxes(void);
 
 // The 0x100-byte block the loader copies into the sprite placement table
 typedef struct {
@@ -655,7 +655,7 @@ void FieldLoad(void) {
     }
 
     if (g_FieldSystemMode == 0) {
-        func_802812A4();
+        FieldDebugInitActorBoxes();
     }
     FieldTextBoxInitialize();
     FieldFadeInitialize();

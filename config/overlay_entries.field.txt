@@ -7,13 +7,14 @@ func_801D3F7C = 0x801D3F7C; // type:func
 func_801D43B0 = 0x801D43B0; // type:func
 
 // field_debug
-func_802811EC = 0x802811EC; // type:func
-func_80281204 = 0x80281204; // type:func
-func_8028125C = 0x8028125C; // type:func
-func_802812A4 = 0x802812A4; // type:func
-func_80281400 = 0x80281400; // type:func
-func_80281450 = 0x80281450; // type:func
-func_802815B0 = 0x802815B0; // type:func
-func_80281678 = 0x80281678; // type:func
-func_80281B00 = 0x80281B00; // type:func
-func_80284EA4 = 0x80284EA4; // type:func
+FieldDebugResetCursor = 0x802811EC; // type:func
+FieldDebugRecordEncounter = 0x80281204; // type:func
+FieldDebugResetEncounterLog = 0x8028125C; // type:func
+FieldDebugInitActorBoxes = 0x802812A4; // type:func
+FieldDebugDrawOverlay = 0x80281400; // type:func
+FieldDebugDrawActorBox = 0x80281450; // type:func
+FieldDebugTransformActorBox = 0x802815B0; // type:func
+FieldDebugSetActorBox = 0x80281678; // type:func
+FieldDebugRecordTime = 0x80281B00; // type:func
+FieldDebugMoveCameraWithMouse = 0x80284EA4; // type:func
+g_FieldDebugShowActorBoxes = 0x80285988;

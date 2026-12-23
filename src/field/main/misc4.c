@@ -303,7 +303,7 @@ void FieldEnterScene(void) {
 #define FIELD_ENCOUNTER_COUNT 16
 
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
-extern void func_80281204(int);
+extern void FieldDebugRecordEncounter(int);
 
 // Counts the encounter slots down and, when one expires, picks a battle formation
 // by g_FieldEncounterWeights and starts the battle.
@@ -384,7 +384,7 @@ foundSlot:
     g_FieldBattleGate = 0;
     g_FieldWdsBankReloadPending = 1;
     if (g_FieldSystemMode == 0) {
-        func_80281204(i);
+        FieldDebugRecordEncounter(i);
     }
 }
 

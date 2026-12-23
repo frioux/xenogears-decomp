@@ -202,7 +202,7 @@ void FieldUpdateFrame(void) {
     FieldClearAndSwapOTag();
     FieldPollControllers();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(g_StrFieldClearOtagTag);
+        FieldDebugRecordTime(g_StrFieldClearOtagTag);
     }
     FieldScriptUpdateMemoryEachFrame();
 }
@@ -219,7 +219,7 @@ s32 FieldIsWdsReloadBlocked(void) {
 }
 
 
-extern void func_802811EC(void);
+extern void FieldDebugResetCursor(void);
 extern void GraphicsDrawPauseLetters(s16 x, s16 y);
 
 void FieldMain(void) {
@@ -269,7 +269,7 @@ void FieldMain(void) {
     g_FieldStreamReadyFlag = 0;
     g_FieldFadeUpdateMode = 2;
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_802811EC();
+        FieldDebugResetCursor();
     }
     FieldInitializeControllers();
     g_pGameState = &g_GameState;

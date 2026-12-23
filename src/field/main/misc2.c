@@ -92,7 +92,7 @@ void FieldMatrixCreateWorldToScreen(void) {
     SetTransMatrix(&g_Scene.worldToScreenMatrix);
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_802815B0();
+        FieldDebugTransformActorBox();
     }
 }
 
@@ -262,7 +262,7 @@ void FieldUpdateSceneAngle(void) {
     }
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80284EA4();
+        FieldDebugMoveCameraWithMouse();
     }
 }
 extern void FieldRotateEyeAboutAt(VECTOR* pEye, VECTOR* pAt);
@@ -740,7 +740,7 @@ void FieldUpdateCameraAndActorFacing(void) {
     }
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00("MATRIX    ");
+        FieldDebugRecordTime("MATRIX    ");
     }
 }
 
@@ -1152,7 +1152,7 @@ void FieldRenderModels(void) {
         }
     }
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00("MODEL     ");
+        FieldDebugRecordTime("MODEL     ");
     }
 }
 
@@ -1165,7 +1165,7 @@ void FieldRenderGearFrame(void) {
                 g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex, 1);
         }
         if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-            func_80281B00("GEAR      ");
+            FieldDebugRecordTime("GEAR      ");
         }
     }
 }
@@ -1198,7 +1198,7 @@ void FieldRenderActors(void) {
     FieldRenderActorShadows(g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex);
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00("CHAR      ");
+        FieldDebugRecordTime("CHAR      ");
     }
 }
 
@@ -1231,8 +1231,8 @@ void FieldRenderPanorama(void) {
 
 // Write-only Vsync(1) sample
 extern s32 g_FieldProfileRenderedTime;
-extern void func_80281450(void);
-extern void func_80281400(void);
+extern void FieldDebugDrawActorBox(void);
+extern void FieldDebugDrawOverlay(void);
 
 // Draws one field frame. The model, actor, particle and distortion passes run on
 // the scratchpad stack.
@@ -1247,11 +1247,11 @@ void FieldRenderWorldFrame(void) {
     FieldUpdateCameraAndActorFacing();
     FieldUpdateProximitySoundSlots();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00("SEFFECT   ");
+        FieldDebugRecordTime("SEFFECT   ");
     }
     FieldFadeUpdateAndDraw(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00("MESSAGE   ");
+        FieldDebugRecordTime("MESSAGE   ");
     }
     FieldRenderCompass();
     SetTempStack(SCRATCH_STACK_TOP);
@@ -1259,7 +1259,7 @@ void FieldRenderWorldFrame(void) {
     FieldRenderActors();
     FieldParticlesTickAndRender();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281450();
+        FieldDebugDrawActorBox();
     }
     FieldDistortionDraw();
     ResetTempStack();
@@ -1268,8 +1268,8 @@ void FieldRenderWorldFrame(void) {
     FieldRenderGearFrame();
     FieldDrawScreenStripSprites();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281400();
-        func_80281B00("FntPrint  ");
+        FieldDebugDrawOverlay();
+        FieldDebugRecordTime("FntPrint  ");
     }
     g_FieldProfileRenderedTime = Vsync(1);
     DrawSync(0);
@@ -1296,7 +1296,7 @@ void FieldRenderWorldFrame(void) {
     }
     GfxFlushImageList();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00("ShapeTrans");
+        FieldDebugRecordTime("ShapeTrans");
     }
     FieldUpdateLineScrolls();
     if (g_FieldScreenRestorePending != 0) {
@@ -1304,7 +1304,7 @@ void FieldRenderWorldFrame(void) {
         g_FieldScreenRestorePending = 0;
     }
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00("LineScroll");
+        FieldDebugRecordTime("LineScroll");
     }
     if (g_FieldSkipCounter == 0) {
         if (g_FieldRenderContextUseOT2 != 0) {

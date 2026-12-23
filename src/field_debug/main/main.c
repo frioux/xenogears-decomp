@@ -17,84 +17,80 @@
 #include "field/effects.h"
 #include "field/camera.h"
 
+// Particle bank page fields whose value has two components, not three
+#define FIELD_DEBUG_PARTICLE_FIELD_SCALE 13
+#define FIELD_DEBUG_PARTICLE_FIELD_SCALE_DELTA 14
+
+// Frames the encounter notice stays on the encounter page
+#define FIELD_DEBUG_ENCOUNTER_NOTICE_FRAMES 60
+
 extern int g_FrameDeltaTime;
 extern s32 g_FieldProfileRenderedTime;
 extern s32 g_FieldParticleTargetActor;
 extern u_char g_FieldEncounterWeights[];
 
-extern int g_FieldMouseButtons;
-extern int g_FieldMouseDeltaX;
-extern int g_FieldMouseDeltaY;
-
-extern void func_802835E0(void);
-extern void func_80284354(int item, int selected, int editing);
-extern int func_8028439C(int item, int selected, int* pIsSelected);
-extern void func_802846CC(int axis, int field);
-extern int func_80281B90(u_long* ot);
-extern void func_802814D4(u_long* ot, FieldDebugBoxEdge* pEdge, MATRIX* pMatrix, int renderContext);
-
-void func_802811EC(void) {
+void FieldDebugResetCursor(void) {
     D_80285980 = 0;
-    D_8028597C = 0;
+    g_FieldDebugCursor = 0;
 }
 
-void func_80281204(int formation) {
-    D_8028598C = 1;
-    D_80285990 = 60;
-    D_80285998 = formation;
-    D_80285B28[formation]++;
-    D_80285994++;
+void FieldDebugRecordEncounter(int formation) {
+    g_FieldDebugShowEncounter = 1;
+    g_FieldDebugEncounterTimer = FIELD_DEBUG_ENCOUNTER_NOTICE_FRAMES;
+    g_FieldDebugLastFormation = formation;
+    g_FieldDebugFormationCounts[formation]++;
+    g_FieldDebugEncounterCount++;
 }
 
-void func_8028125C(void) {
+void FieldDebugResetEncounterLog(void) {
     int i;
 
-    D_802859A4 = 0;
-    D_8028598C = 0;
-    D_80285990 = 30;
-    D_80285994 = 0;
+    g_FieldDebugProfileSampleCount = 0;
+    g_FieldDebugShowEncounter = 0;
+    g_FieldDebugEncounterTimer = 30;
+    g_FieldDebugEncounterCount = 0;
     for (i = 0; i < FIELD_DEBUG_FORMATION_COUNT; i++) {
-        D_80285B28[i] = 0;
+        g_FieldDebugFormationCounts[i] = 0;
     }
 }
 
-void func_802812A4(void) {
+void FieldDebugInitActorBoxes(void) {
     int i;
 
-    for (i = 0; i < 16; i++) {
-        setVector(&D_80285B48[i].rotation, 0, 0, 0);
-        setVector(&D_80285B48[i].position, 0, 0, 0);
-        SetLineG2(&D_80285B48[i].lines[0]);
-        setRGB0(&D_80285B48[i].lines[0], 0x80, 0x80, 0x80);
-        setRGB1(&D_80285B48[i].lines[0], 0xFF, 0xFF, 0xFF);
-        D_80285B48[i].lines[1] = D_80285B48[i].lines[0];
+    for (i = 0; i < FIELD_DEBUG_BOX_EDGE_POOL_SIZE; i++) {
+        setVector(&g_FieldDebugBoxEdges[i].rotation, 0, 0, 0);
+        setVector(&g_FieldDebugBoxEdges[i].position, 0, 0, 0);
+        SetLineG2(&g_FieldDebugBoxEdges[i].lines[0]);
+        setRGB0(&g_FieldDebugBoxEdges[i].lines[0], 0x80, 0x80, 0x80);
+        setRGB1(&g_FieldDebugBoxEdges[i].lines[0], 0xFF, 0xFF, 0xFF);
+        g_FieldDebugBoxEdges[i].lines[1] = g_FieldDebugBoxEdges[i].lines[0];
     }
-    setRGB0(&D_80285B48[1].lines[0], 0x80, 0, 0);
-    setRGB1(&D_80285B48[1].lines[0], 0xFF, 0, 0);
-    setRGB0(&D_80285B48[1].lines[1], 0x80, 0, 0);
-    setRGB1(&D_80285B48[1].lines[1], 0xFF, 0, 0);
+    setRGB0(&g_FieldDebugBoxEdges[1].lines[0], 0x80, 0, 0);
+    setRGB1(&g_FieldDebugBoxEdges[1].lines[0], 0xFF, 0, 0);
+    setRGB0(&g_FieldDebugBoxEdges[1].lines[1], 0x80, 0, 0);
+    setRGB1(&g_FieldDebugBoxEdges[1].lines[1], 0xFF, 0, 0);
 }
 
-void func_80281400(void) {
-    D_80285988 = 0;
-    if (func_80281B90(&g_FieldCurRenderContext->ot1[1])) {
+void FieldDebugDrawOverlay(void) {
+    g_FieldDebugShowActorBoxes = 0;
+    if (FieldDebugDrawPage(&g_FieldCurRenderContext->ot1[1])) {
         FontDrawLetters(&g_FieldCurRenderContext->ot1[1]);
     }
-    D_802859A4 = 0;
+    g_FieldDebugProfileSampleCount = 0;
 }
 
-void func_80281450(void) {
+void FieldDebugDrawActorBox(void) {
     int i;
 
-    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD && D_80285988 != 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD && g_FieldDebugShowActorBoxes != 0) {
         for (i = 0; i < FIELD_DEBUG_BOX_EDGE_COUNT; i++) {
-            func_802814D4(g_FieldCurRenderContext->ot1, &D_80285B48[i], &D_80285B48[i].matrix,
+            FieldDebugDrawBoxEdge(g_FieldCurRenderContext->ot1, &g_FieldDebugBoxEdges[i], &g_FieldDebugBoxEdges[i].matrix,
                 g_FieldCurRenderContextIndex);
         }
     }
 }
 
-void func_802814D4(u_long* ot, FieldDebugBoxEdge* pEdge, MATRIX* pMatrix, int renderContext) {
+void FieldDebugDrawBoxEdge(u_long* ot, FieldDebugBoxEdge* pEdge, MATRIX* pMatrix, int renderContext) {
     SVECTOR thirdPoint;
     long p;
     long flag;
@@ -111,82 +107,82 @@ void func_802814D4(u_long* ot, FieldDebugBoxEdge* pEdge, MATRIX* pMatrix, int re
     PopMatrix();
 }
 
-void func_802815B0(void) {
+void FieldDebugTransformActorBox(void) {
     long flag;
     int i;
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        for (i = 0; i < 16; i++) {
-            RotMatrix(&D_80285B48[i].rotation, &D_80285B48[i].matrix);
+        for (i = 0; i < FIELD_DEBUG_BOX_EDGE_POOL_SIZE; i++) {
+            RotMatrix(&g_FieldDebugBoxEdges[i].rotation, &g_FieldDebugBoxEdges[i].matrix);
             PushMatrix();
-            MulMatrix2(&g_Scene.worldToScreenMatrix, &D_80285B48[i].matrix);
+            MulMatrix2(&g_Scene.worldToScreenMatrix, &g_FieldDebugBoxEdges[i].matrix);
             PopMatrix();
-            RotTrans(&D_80285B48[i].position, (VECTOR*)D_80285B48[i].matrix.t, &flag);
+            RotTrans(&g_FieldDebugBoxEdges[i].position, (VECTOR*)g_FieldDebugBoxEdges[i].matrix.t, &flag);
         }
     }
 }
 
-void func_80281678(ActorData* pActor) {
+void FieldDebugSetActorBox(ActorData* pActor) {
     int i;
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         for (i = 0; i < FIELD_DEBUG_BOX_EDGE_COUNT; i++) {
-            D_80285B48[i].position.vx = pActor->position.vx >> 16;
-            D_80285B48[i].position.vy = pActor->position.vy >> 16;
-            D_80285B48[i].position.vz = pActor->position.vz >> 16;
-            D_80285B48[i].points[0].vy = 0;
-            D_80285B48[i].points[1].vy = 0;
+            g_FieldDebugBoxEdges[i].position.vx = pActor->position.vx >> 16;
+            g_FieldDebugBoxEdges[i].position.vy = pActor->position.vy >> 16;
+            g_FieldDebugBoxEdges[i].position.vz = pActor->position.vz >> 16;
+            g_FieldDebugBoxEdges[i].points[0].vy = 0;
+            g_FieldDebugBoxEdges[i].points[1].vy = 0;
         }
-        D_80285B48[0].points[0].vx = -pActor->width;
-        D_80285B48[0].points[0].vz = -pActor->zWidth;
-        D_80285B48[0].points[1].vx = pActor->width;
-        D_80285B48[0].points[1].vz = -pActor->zWidth;
-        D_80285B48[1].points[0].vx = pActor->width;
-        D_80285B48[1].points[0].vz = -pActor->zWidth;
-        D_80285B48[1].points[1].vx = pActor->width;
-        D_80285B48[1].points[1].vz = pActor->zWidth;
-        D_80285B48[2].points[0].vx = pActor->width;
-        D_80285B48[2].points[0].vz = pActor->zWidth;
-        D_80285B48[2].points[1].vx = -pActor->width;
-        D_80285B48[2].points[1].vz = pActor->zWidth;
-        D_80285B48[3].points[0].vx = -pActor->width;
-        D_80285B48[3].points[0].vz = pActor->zWidth;
-        D_80285B48[3].points[1].vx = -pActor->width;
-        D_80285B48[3].points[1].vz = -pActor->zWidth;
-        D_80285B48[4].points[0].vx = -pActor->width;
-        D_80285B48[4].points[0].vz = -pActor->zWidth;
-        D_80285B48[4].points[1].vx = pActor->width;
-        D_80285B48[4].points[1].vz = -pActor->zWidth;
-        D_80285B48[4].points[0].vy = -pActor->height;
-        D_80285B48[4].points[1].vy = -pActor->height;
-        D_80285B48[5].points[0].vx = pActor->width;
-        D_80285B48[5].points[0].vz = -pActor->zWidth;
-        D_80285B48[5].points[1].vx = pActor->width;
-        D_80285B48[5].points[1].vz = pActor->zWidth;
-        D_80285B48[5].points[0].vy = -pActor->height;
-        D_80285B48[5].points[1].vy = -pActor->height;
-        D_80285B48[6].points[0].vx = pActor->width;
-        D_80285B48[6].points[0].vz = pActor->zWidth;
-        D_80285B48[6].points[1].vx = -pActor->width;
-        D_80285B48[6].points[1].vz = pActor->zWidth;
-        D_80285B48[6].points[0].vy = -pActor->height;
-        D_80285B48[6].points[1].vy = -pActor->height;
-        D_80285B48[7].points[0].vx = -pActor->width;
-        D_80285B48[7].points[0].vz = pActor->zWidth;
-        D_80285B48[7].points[1].vx = -pActor->width;
-        D_80285B48[7].points[1].vz = -pActor->zWidth;
-        D_80285B48[7].points[0].vy = -pActor->height;
-        D_80285B48[7].points[1].vy = -pActor->height;
+        g_FieldDebugBoxEdges[0].points[0].vx = -pActor->width;
+        g_FieldDebugBoxEdges[0].points[0].vz = -pActor->zWidth;
+        g_FieldDebugBoxEdges[0].points[1].vx = pActor->width;
+        g_FieldDebugBoxEdges[0].points[1].vz = -pActor->zWidth;
+        g_FieldDebugBoxEdges[1].points[0].vx = pActor->width;
+        g_FieldDebugBoxEdges[1].points[0].vz = -pActor->zWidth;
+        g_FieldDebugBoxEdges[1].points[1].vx = pActor->width;
+        g_FieldDebugBoxEdges[1].points[1].vz = pActor->zWidth;
+        g_FieldDebugBoxEdges[2].points[0].vx = pActor->width;
+        g_FieldDebugBoxEdges[2].points[0].vz = pActor->zWidth;
+        g_FieldDebugBoxEdges[2].points[1].vx = -pActor->width;
+        g_FieldDebugBoxEdges[2].points[1].vz = pActor->zWidth;
+        g_FieldDebugBoxEdges[3].points[0].vx = -pActor->width;
+        g_FieldDebugBoxEdges[3].points[0].vz = pActor->zWidth;
+        g_FieldDebugBoxEdges[3].points[1].vx = -pActor->width;
+        g_FieldDebugBoxEdges[3].points[1].vz = -pActor->zWidth;
+        g_FieldDebugBoxEdges[4].points[0].vx = -pActor->width;
+        g_FieldDebugBoxEdges[4].points[0].vz = -pActor->zWidth;
+        g_FieldDebugBoxEdges[4].points[1].vx = pActor->width;
+        g_FieldDebugBoxEdges[4].points[1].vz = -pActor->zWidth;
+        g_FieldDebugBoxEdges[4].points[0].vy = -pActor->height;
+        g_FieldDebugBoxEdges[4].points[1].vy = -pActor->height;
+        g_FieldDebugBoxEdges[5].points[0].vx = pActor->width;
+        g_FieldDebugBoxEdges[5].points[0].vz = -pActor->zWidth;
+        g_FieldDebugBoxEdges[5].points[1].vx = pActor->width;
+        g_FieldDebugBoxEdges[5].points[1].vz = pActor->zWidth;
+        g_FieldDebugBoxEdges[5].points[0].vy = -pActor->height;
+        g_FieldDebugBoxEdges[5].points[1].vy = -pActor->height;
+        g_FieldDebugBoxEdges[6].points[0].vx = pActor->width;
+        g_FieldDebugBoxEdges[6].points[0].vz = pActor->zWidth;
+        g_FieldDebugBoxEdges[6].points[1].vx = -pActor->width;
+        g_FieldDebugBoxEdges[6].points[1].vz = pActor->zWidth;
+        g_FieldDebugBoxEdges[6].points[0].vy = -pActor->height;
+        g_FieldDebugBoxEdges[6].points[1].vy = -pActor->height;
+        g_FieldDebugBoxEdges[7].points[0].vx = -pActor->width;
+        g_FieldDebugBoxEdges[7].points[0].vz = pActor->zWidth;
+        g_FieldDebugBoxEdges[7].points[1].vx = -pActor->width;
+        g_FieldDebugBoxEdges[7].points[1].vz = -pActor->zWidth;
+        g_FieldDebugBoxEdges[7].points[0].vy = -pActor->height;
+        g_FieldDebugBoxEdges[7].points[1].vy = -pActor->height;
     }
 }
 
-void func_80281994(RECT* pRect) {
+void FieldDebugPrintRect(RECT* pRect) {
     if (g_FieldSystemMode != SYSTEM_MODE_CD_ROM) {
         FontPrintfThunk("REC %07d %07d %07d %07d\n", pRect->x, pRect->y, pRect->w, pRect->h);
     }
 }
 
-void func_802819DC(MATRIX* pMatrix) {
+void FieldDebugPrintMatrix(MATRIX* pMatrix) {
     if (g_FieldSystemMode != SYSTEM_MODE_CD_ROM) {
         FontPrintfThunk("MTX %06d %06d %06d %06d\n", pMatrix->m[0][0], pMatrix->m[0][1],
             pMatrix->m[0][2], pMatrix->t[0]);
@@ -197,33 +193,33 @@ void func_802819DC(MATRIX* pMatrix) {
     }
 }
 
-void func_80281A78(VECTOR* pVector) {
+void FieldDebugPrintVector(VECTOR* pVector) {
     if (g_FieldSystemMode != SYSTEM_MODE_CD_ROM) {
         FontPrintfThunk("VEC  %d %d %d\n", pVector->vx, pVector->vy, pVector->vz);
     }
 }
 
-void func_80281ABC(SVECTOR* pVector) {
+void FieldDebugPrintSVector(SVECTOR* pVector) {
     if (g_FieldSystemMode != SYSTEM_MODE_CD_ROM) {
         FontPrintfThunk("SVEC %d %d %d\n", pVector->vx, pVector->vy, pVector->vz);
     }
 }
 
-void func_80281B00(char* pName) {
+void FieldDebugRecordTime(const char* pName) {
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        D_802859AC[D_802859A4].time = Vsync(1) - g_FieldProfileStartTime;
-        D_802859AC[D_802859A4].pName = pName;
-        D_802859A4++;
+        g_FieldDebugProfileSamples[g_FieldDebugProfileSampleCount].time = Vsync(1) - g_FieldProfileStartTime;
+        g_FieldDebugProfileSamples[g_FieldDebugProfileSampleCount].pName = pName;
+        g_FieldDebugProfileSampleCount++;
         g_FieldProfileStartTime = Vsync(1);
     }
 }
 
-int func_80281B90(u_long* ot) {
+int FieldDebugDrawPage(u_long* ot) {
     SoundWDSEntry* pWds;
     SoundFile* pSeds;
     u_char* pWeight;
     int i;
-    int count;
+    int count; // rows listed so far; the event info page keeps its member bit lists here
 
     if (g_FieldSystemMode == SYSTEM_MODE_CD_ROM) {
         return 0;
@@ -247,42 +243,43 @@ int func_80281B90(u_long* ot) {
         }
         pSeds = pSeds->pNext;
     }
-    if (D_80285984 >= FIELD_DEBUG_PAGE_COUNT) {
-        D_80285984 = 0;
+    if (g_FieldDebugPage >= FIELD_DEBUG_PAGE_COUNT) {
+        g_FieldDebugPage = 0;
     }
     if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_START) {
-        if (D_800ADAFC & 1) {
-            D_80285984 = 7;
+        if (g_FieldDebugParticlePageToggle & 1) {
+            g_FieldDebugPage = 7;
         } else {
-            D_80285984 = 0;
+            g_FieldDebugPage = 0;
         }
-        D_800ADAFC = (D_800ADAFC + 1) | 0x8000;
+        g_FieldDebugParticlePageToggle = (g_FieldDebugParticlePageToggle + 1) | 0x8000;
     }
     if ((g_FieldP1ButtonsPressRepeat & CTRL_BTN_START) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS)) {
-        D_80285984++;
-        if (D_80285984 == 8 || D_80285984 == 9) {
-            D_80285984 = 10;
+        g_FieldDebugPage++;
+        if (g_FieldDebugPage == 8 || g_FieldDebugPage == 9) {
+            g_FieldDebugPage = 10;
         }
-        if (D_80285984 == 11 || D_80285984 == 12) {
-            if (D_80285984 == 11) {
+        if (g_FieldDebugPage == 11 || g_FieldDebugPage == 12) {
+            if (g_FieldDebugPage == 11) {
                 g_FieldFogEnabled = 1;
             } else {
                 g_FieldFogEnabled = 0;
             }
             FieldUpdateActorRenderModes();
         }
-        D_8028597C = 0;
+        g_FieldDebugCursor = 0;
         D_80285980 = 0;
-        if (D_80285984 >= FIELD_DEBUG_PAGE_COUNT) {
-            D_80285984 = 0;
+        if (g_FieldDebugPage >= FIELD_DEBUG_PAGE_COUNT) {
+            g_FieldDebugPage = 0;
         }
     }
-    switch (D_80285984) {
+    switch (g_FieldDebugPage) {
     case 12:
         FontPrintfThunk("\nCPU=%04d GPU=%04d\n", g_FieldProfileRenderedTime, g_FrameDeltaTime);
         FontPrintfThunk("PolyCount %d / %d\n", g_ModelEmittedPacketCount, g_ModelPolyCount);
         FontPrintfThunk("Pos X%6d Z=%6d Y=%6d\n", g_FieldActors[g_PlayerActorIndex].pActorData->position.vx >> 16,
             g_FieldActors[g_PlayerActorIndex].pActorData->position.vz >> 16, g_FieldActors[g_PlayerActorIndex].pActorData->position.vy >> 16);
+        // The free size line of the memory page
         goto printFreeSize;
     case 13:
         FontPrintfThunk("RGB CALC\n\n");
@@ -290,96 +287,96 @@ int func_80281B90(u_long* ot) {
             int step;
 
             if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
-                if (--D_8028597C < 0) {
-                    D_8028597C = 3;
+                if (--g_FieldDebugCursor < 0) {
+                    g_FieldDebugCursor = 3;
                 }
             }
             if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-                if (++D_8028597C >= 4) {
-                    D_8028597C = 0;
+                if (++g_FieldDebugCursor >= 4) {
+                    g_FieldDebugCursor = 0;
                 }
             }
             step = 0;
             if (g_FieldMouseButtons == 8) {
                 step = g_FieldMouseDeltaY;
             }
-            if (D_8028597C == 0) {
-                FontPrintfThunk(">MODE %d\n", ((D_80285978 += step) >> 4) & 3);
+            if (g_FieldDebugCursor == 0) {
+                FontPrintfThunk(">MODE %d\n", ((g_FieldDebugFadeMode += step) >> 4) & 3);
             } else {
-                FontPrintfThunk(" MODE %d\n", (D_80285978 >> 4) & 3);
+                FontPrintfThunk(" MODE %d\n", (g_FieldDebugFadeMode >> 4) & 3);
             }
-            if (D_8028597C == 1) {
-                FontPrintfThunk(">R %d\n", D_8028596C = (D_8028596C + step) & 0xFF);
+            if (g_FieldDebugCursor == 1) {
+                FontPrintfThunk(">R %d\n", g_FieldDebugFadeR = (g_FieldDebugFadeR + step) & 0xFF);
             } else {
-                FontPrintfThunk(" R %d\n", D_8028596C);
+                FontPrintfThunk(" R %d\n", g_FieldDebugFadeR);
             }
-            if (D_8028597C == 2) {
-                FontPrintfThunk(">G %d\n", D_80285970 = (D_80285970 + step) & 0xFF);
+            if (g_FieldDebugCursor == 2) {
+                FontPrintfThunk(">G %d\n", g_FieldDebugFadeG = (g_FieldDebugFadeG + step) & 0xFF);
             } else {
-                FontPrintfThunk(" G %d\n", D_80285970);
+                FontPrintfThunk(" G %d\n", g_FieldDebugFadeG);
             }
-            if (D_8028597C == 3) {
-                FontPrintfThunk(">B %d\n", D_80285974 = (D_80285974 + step) & 0xFF);
+            if (g_FieldDebugCursor == 3) {
+                FontPrintfThunk(">B %d\n", g_FieldDebugFadeB = (g_FieldDebugFadeB + step) & 0xFF);
             } else {
-                FontPrintfThunk(" B %d\n", D_80285974);
+                FontPrintfThunk(" B %d\n", g_FieldDebugFadeB);
             }
-            FieldFadeSetParameters(1, 1, D_8028596C, D_80285970, D_80285974,
-                (D_80285978 >> 4) & 3);
+            FieldFadeSetParameters(1, 1, g_FieldDebugFadeR, g_FieldDebugFadeG, g_FieldDebugFadeB,
+                (g_FieldDebugFadeMode >> 4) & 3);
         }
         break;
     case 11: {
         int step;
 
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
-            if (--D_8028597C < 0) {
-                D_8028597C = 7;
+            if (--g_FieldDebugCursor < 0) {
+                g_FieldDebugCursor = 7;
             }
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-            if (++D_8028597C >= 8) {
-                D_8028597C = 0;
+            if (++g_FieldDebugCursor >= 8) {
+                g_FieldDebugCursor = 0;
             }
         }
         step = 0;
         if (g_FieldMouseButtons == 8) {
             step = g_FieldMouseDeltaY;
         }
-        if (D_8028597C == 0) {
+        if (g_FieldDebugCursor == 0) {
             FontPrintfThunk(">NearColor R=%d\n", g_FieldFogNearR += step);
         } else {
             FontPrintfThunk(" NearColor R=%d\n", g_FieldFogNearR);
         }
-        if (D_8028597C == 1) {
+        if (g_FieldDebugCursor == 1) {
             FontPrintfThunk(">          G=%d\n", g_FieldFogNearG += step);
         } else {
             FontPrintfThunk("           G=%d\n", g_FieldFogNearG);
         }
-        if (D_8028597C == 2) {
+        if (g_FieldDebugCursor == 2) {
             FontPrintfThunk(">          B=%d\n", g_FieldFogNearB += step);
         } else {
             FontPrintfThunk("           B=%d\n", g_FieldFogNearB);
         }
-        if (D_8028597C == 3) {
+        if (g_FieldDebugCursor == 3) {
             FontPrintfThunk(">FarColor  R=%d\n", g_FieldFogFarR += step);
         } else {
             FontPrintfThunk(" FarColor  R=%d\n", g_FieldFogFarR);
         }
-        if (D_8028597C == 4) {
+        if (g_FieldDebugCursor == 4) {
             FontPrintfThunk(">          G=%d\n", g_FieldFogFarG += step);
         } else {
             FontPrintfThunk("           G=%d\n", g_FieldFogFarG);
         }
-        if (D_8028597C == 5) {
+        if (g_FieldDebugCursor == 5) {
             FontPrintfThunk(">          B=%d\n", g_FieldFogFarB += step);
         } else {
             FontPrintfThunk("           B=%d\n", g_FieldFogFarB);
         }
-        if (D_8028597C == 6) {
+        if (g_FieldDebugCursor == 6) {
             FontPrintfThunk(">Near        %d\n", g_FieldFogNearDistance += step * 10);
         } else {
             FontPrintfThunk(" Near        %d\n", g_FieldFogNearDistance);
         }
-        if (D_8028597C == 7) {
+        if (g_FieldDebugCursor == 7) {
             FontPrintfThunk(">Far         %d\n", g_FieldFogFarDistance += step * 10);
         } else {
             FontPrintfThunk(" Far         %d\n", g_FieldFogFarDistance);
@@ -427,12 +424,12 @@ int func_80281B90(u_long* ot) {
     }
     case 2:
         FontPrintfThunk("---------- Memory Info -----\n");
-        HeapDebugDump(0, D_8028597C, 15, 220);
+        HeapDebugDump(0, g_FieldDebugCursor, 15, 220);
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-            D_8028597C += 4;
+            g_FieldDebugCursor += 4;
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
-            D_8028597C -= 4;
+            g_FieldDebugCursor -= 4;
         }
     printFreeSize:
         FontPrintfThunk("Free Size=%x\n", HeapGetTotalFreeSize());
@@ -534,7 +531,7 @@ int func_80281B90(u_long* ot) {
     }
     case 4:
         FontPrintfThunk("---------- Event DEBUG -----\n");
-        for (i = D_8028597C, count = 0; i < g_FieldActiveActorCount; i++, count++) {
+        for (i = g_FieldDebugCursor, count = 0; i < g_FieldActiveActorCount; i++, count++) {
             FontPrintfThunk("ActNum=%3d RUN=%04x\n", i,
                 g_FieldActors[i].pActorData->scripts[g_FieldActors[i].pActorData->curScriptIndex].currentIP);
             FontPrintfThunk("P0=%d P1=%d P2=%d P=%d I=%x:%x\n", g_FieldActors[i].pActorData->walkmeshTriIds[0],
@@ -556,23 +553,23 @@ int func_80281B90(u_long* ot) {
             }
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-            D_8028597C++;
+            g_FieldDebugCursor++;
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
-            D_8028597C--;
+            g_FieldDebugCursor--;
         }
         break;
     case 5:
         FontPrintfThunk("---------- CPU Time --------\n");
-        for (i = 0; i < D_802859A4; i++) {
-            FontPrintfThunk("%s = %6d\n", D_802859AC[i].pName, D_802859AC[i].time);
+        for (i = 0; i < g_FieldDebugProfileSampleCount; i++) {
+            FontPrintfThunk("%s = %6d\n", g_FieldDebugProfileSamples[i].pName, g_FieldDebugProfileSamples[i].time);
         }
         FontPrintfThunk("\nCPU=%6d GPU=%6d\n", g_FieldProfileRenderedTime, g_FrameDeltaTime);
         FontPrintfThunk("PolyCount %d / %d\n", g_ModelEmittedPacketCount, g_ModelPolyCount);
         break;
     case 6:
         FontPrintfThunk("---------- RAM MAP ---------\n");
-        for (i = D_8028597C, count = 0; i < 0x400; i++, count++) {
+        for (i = g_FieldDebugCursor, count = 0; i < 0x400; i++, count++) {
             FontPrintfThunk("ADD %04x:%08x %06d\n", i * 2, FieldScriptVMGetVariableValue(i * 2),
                 FieldScriptVMGetVariableValue(i * 2));
             if (count >= 16) {
@@ -580,10 +577,10 @@ int func_80281B90(u_long* ot) {
             }
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-            D_8028597C += 4;
+            g_FieldDebugCursor += 4;
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
-            D_8028597C -= 4;
+            g_FieldDebugCursor -= 4;
         }
         break;
     case 7:
@@ -599,11 +596,11 @@ int func_80281B90(u_long* ot) {
             }
             FieldInitializeParticleBanks(g_PlayerActorIndex);
         }
-        func_802835E0();
+        FieldDebugDrawParticlePage();
         break;
     case 8:
         FontPrintfThunk("---------- ITEM -------------\n");
-        for (i = D_8028597C, count = 0; i < MAX_INVENTORY_ITEMS; i += 4, count++) {
+        for (i = g_FieldDebugCursor, count = 0; i < MAX_INVENTORY_ITEMS; i += 4, count++) {
             FontPrintfThunk("%03d=%03d %03d=%03d %03d=%03d %03d=%03d\n",
                 g_pGameState->itemIDs[i], g_pGameState->itemQuantities[i],
                 g_pGameState->itemIDs[i + 1], g_pGameState->itemQuantities[i + 1],
@@ -614,15 +611,15 @@ int func_80281B90(u_long* ot) {
             }
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-            D_8028597C += 4;
+            g_FieldDebugCursor += 4;
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
-            D_8028597C -= 4;
+            g_FieldDebugCursor -= 4;
         }
         break;
     case 9:
         FontPrintfThunk("---------- ACC --------------\n");
-        for (i = D_8028597C, count = 0; i < MAX_INVENTORY_ACCESSORIES; i += 4, count++) {
+        for (i = g_FieldDebugCursor, count = 0; i < MAX_INVENTORY_ACCESSORIES; i += 4, count++) {
             FontPrintfThunk("%03d=%03d %03d=%03d %03d=%03d %03d=%03d\n",
                 g_pGameState->accessoryIDs[i], g_pGameState->accessoryQuantities[i],
                 g_pGameState->accessoryIDs[i + 1], g_pGameState->accessoryQuantities[i + 1],
@@ -633,25 +630,25 @@ int func_80281B90(u_long* ot) {
             }
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-            D_8028597C += 4;
+            g_FieldDebugCursor += 4;
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
-            D_8028597C -= 4;
+            g_FieldDebugCursor -= 4;
         }
         break;
     case 10:
         FontPrintfThunk("---------- ENCOUNT -------------\n");
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-            D_8028597C++;
+            g_FieldDebugCursor++;
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
-            D_8028597C--;
+            g_FieldDebugCursor--;
         }
         pWeight = g_FieldEncounterWeights;
         for (i = 0; i < FIELD_DEBUG_FORMATION_COUNT; i++) {
-            FontPrintfThunk("%2d %3d %d\n", i, pWeight[i], D_80285B28[i]);
+            FontPrintfThunk("%2d %3d %d\n", i, pWeight[i], g_FieldDebugFormationCounts[i]);
         }
-        switch (D_8028597C & 3) {
+        switch (g_FieldDebugCursor & 3) {
         case 0:
             FontPrintfThunk(">TIME   =%d\n", g_FieldState.encounterSlotPeriod);
             FontPrintfThunk(" ENCOUNT=%d\n", g_FieldState.encounterSlotCount);
@@ -682,117 +679,117 @@ int func_80281B90(u_long* ot) {
             FieldScheduleRandomEncounters();
             break;
         }
-        if (D_8028598C != 0) {
-            if (--D_80285990 == 0) {
-                D_8028598C = 0;
+        if (g_FieldDebugShowEncounter != 0) {
+            if (--g_FieldDebugEncounterTimer == 0) {
+                g_FieldDebugShowEncounter = 0;
             }
-            FontPrintfThunk("COUNT=%d NUM=%d\n", D_80285994, D_80285998);
+            FontPrintfThunk("COUNT=%d NUM=%d\n", g_FieldDebugEncounterCount, g_FieldDebugLastFormation);
         } else {
-            D_80285990 = 60;
+            g_FieldDebugEncounterTimer = FIELD_DEBUG_ENCOUNTER_NOTICE_FRAMES;
         }
         FieldSaveStateToSaveBlock();
         break;
     }
-    if (D_8028597C < 0) {
-        D_8028597C = 0;
+    if (g_FieldDebugCursor < 0) {
+        g_FieldDebugCursor = 0;
     }
-    return D_80285984;
+    return g_FieldDebugPage;
 }
 
-void func_802835E0(void) {
+void FieldDebugDrawParticlePage(void) {
     s32 isSelected;
     int field;
     int axis;
     int line;
     int i;
 
-    field = D_8028599C;
-    axis = D_802859A0;
+    field = g_FieldDebugParticleField;
+    axis = g_FieldDebugParticleAxis;
     line = 0;
     if (field < FIELD_DEBUG_PARTICLE_OFFSET_FIELD) {
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("BANK    = %d\n", g_FieldParticleBankIndex);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("MAX     = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].max);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("SWAIT   = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].swait);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("EWAIT   = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].ewait);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("SPOS    =");
-        func_80284354(0, axis, isSelected);
+        FieldDebugPrintAxisCursor(0, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos.vx);
-        func_80284354(1, axis, isSelected);
+        FieldDebugPrintAxisCursor(1, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos.vy);
-        func_80284354(2, axis, isSelected);
+        FieldDebugPrintAxisCursor(2, axis, isSelected);
         FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos.vz);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("EPOS    =");
-        func_80284354(0, axis, isSelected);
+        FieldDebugPrintAxisCursor(0, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos.vx);
-        func_80284354(1, axis, isSelected);
+        FieldDebugPrintAxisCursor(1, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos.vy);
-        func_80284354(2, axis, isSelected);
+        FieldDebugPrintAxisCursor(2, axis, isSelected);
         FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos.vz);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("SPEED   = ");
-        func_80284354(0, axis, isSelected);
+        FieldDebugPrintAxisCursor(0, axis, isSelected);
         FontPrintfThunk("%d * ", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speed);
-        func_80284354(1, axis, isSelected);
+        FieldDebugPrintAxisCursor(1, axis, isSelected);
         FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speedMultiplier);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("GRAVITE =");
-        func_80284354(0, axis, isSelected);
+        FieldDebugPrintAxisCursor(0, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity.vx);
-        func_80284354(1, axis, isSelected);
+        FieldDebugPrintAxisCursor(1, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity.vy);
-        func_80284354(2, axis, isSelected);
+        FieldDebugPrintAxisCursor(2, axis, isSelected);
         FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity.vz);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("SRANGE  = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].srange);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("ERANGE  = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].erange);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("PSWAIT  = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pswait);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("PEWAIT  = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pewait);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("SHAPE   = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].shape);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("SCALE   =");
-        func_80284354(0, axis, isSelected);
+        FieldDebugPrintAxisCursor(0, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale.vx);
-        func_80284354(1, axis, isSelected);
+        FieldDebugPrintAxisCursor(1, axis, isSelected);
         FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale.vy);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("SCALEOFS=");
-        func_80284354(0, axis, isSelected);
+        FieldDebugPrintAxisCursor(0, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta.vx);
-        func_80284354(1, axis, isSelected);
+        FieldDebugPrintAxisCursor(1, axis, isSelected);
         FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta.vy);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("COLOR   =");
-        func_80284354(0, axis, isSelected);
+        FieldDebugPrintAxisCursor(0, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color.r);
-        func_80284354(1, axis, isSelected);
+        FieldDebugPrintAxisCursor(1, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color.g);
-        func_80284354(2, axis, isSelected);
+        FieldDebugPrintAxisCursor(2, axis, isSelected);
         FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color.b);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("COLOROFS=");
-        func_80284354(0, axis, isSelected);
+        FieldDebugPrintAxisCursor(0, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta.r);
-        func_80284354(1, axis, isSelected);
+        FieldDebugPrintAxisCursor(1, axis, isSelected);
         FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta.g);
-        func_80284354(2, axis, isSelected);
+        FieldDebugPrintAxisCursor(2, axis, isSelected);
         FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta.b);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         if (!PARTICLE_FLAG_RANDROT(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
             FontPrintfThunk("RANDROT = OFF\n");
         } else {
             FontPrintfThunk("RANDROT = ON\n");
         }
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("SORT    = ");
         switch (PARTICLE_FLAG_SORT(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
         case 0:
@@ -808,7 +805,7 @@ void func_802835E0(void) {
             FontPrintfThunk("BACK\n");
             break;
         }
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("COLMODE = ");
         switch (PARTICLE_FLAG_COLOR_MODE(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
         case 0:
@@ -824,9 +821,9 @@ void func_802835E0(void) {
             FontPrintfThunk("0.5*Bk + 0.5*Fw\n");
             break;
         }
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("ROTANGLE= %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].rotAngle);
-        line = func_8028439C(line, field, &isSelected);
+        line = FieldDebugPrintLineCursor(line, field, &isSelected);
         FontPrintfThunk("RANGEMOD= ");
         switch (PARTICLE_FLAG_RANGE_MODE(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
         case 0:
@@ -843,11 +840,11 @@ void func_802835E0(void) {
     } else {
         line = FIELD_DEBUG_PARTICLE_OFFSET_FIELD;
         for (i = 0; i < 8; i++) {
-            line = func_8028439C(line, field, &isSelected);
+            line = FieldDebugPrintLineCursor(line, field, &isSelected);
             FontPrintfThunk("ANGOFFS%d=", i);
-            func_80284354(0, axis, isSelected);
+            FieldDebugPrintAxisCursor(0, axis, isSelected);
             FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[i].x);
-            func_80284354(1, axis, isSelected);
+            FieldDebugPrintAxisCursor(1, axis, isSelected);
             FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[i].z);
         }
     }
@@ -865,7 +862,7 @@ void func_802835E0(void) {
         }
     }
     if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_RIGHT) {
-        if (field == 13 || field == 14) {
+        if (field == FIELD_DEBUG_PARTICLE_FIELD_SCALE || field == FIELD_DEBUG_PARTICLE_FIELD_SCALE_DELTA) {
             if (axis < 1) {
                 axis++;
             }
@@ -878,12 +875,12 @@ void func_802835E0(void) {
             axis--;
         }
     }
-    func_802846CC(axis, field);
-    D_8028599C = field;
-    D_802859A0 = axis;
+    FieldDebugEditParticleBank(axis, field);
+    g_FieldDebugParticleField = field;
+    g_FieldDebugParticleAxis = axis;
 }
 
-void func_80284354(int item, int selected, int editing) {
+void FieldDebugPrintAxisCursor(int item, int selected, int editing) {
     if (selected == item && editing == 1) {
         FontPrintfThunk(">");
     } else {
@@ -891,7 +888,7 @@ void func_80284354(int item, int selected, int editing) {
     }
 }
 
-int func_8028439C(int item, int selected, int* pIsSelected) {
+int FieldDebugPrintLineCursor(int item, int selected, int* pIsSelected) {
     if (selected == item) {
         FontSetColor(0, 0xFF, 0xFF);
         FontPrintfThunk(">");
@@ -905,7 +902,7 @@ int func_8028439C(int item, int selected, int* pIsSelected) {
     return item;
 }
 
-int func_80284424(int value, int min, int max) {
+int FieldDebugAdjustValue(int value, int min, int max) {
     int step;
 
     step = 1;
@@ -933,7 +930,7 @@ int func_80284424(int value, int min, int max) {
     return value;
 }
 
-void func_802844BC(SVECTOR* pVector, int axis, int value) {
+void FieldDebugSetVectorAxis(SVECTOR* pVector, int axis, int value) {
     switch (axis) {
     case 0:
         pVector->vx = value;
@@ -947,7 +944,7 @@ void func_802844BC(SVECTOR* pVector, int axis, int value) {
     }
 }
 
-int func_80284510(SVECTOR* pVector, int axis) {
+int FieldDebugGetVectorAxis(SVECTOR* pVector, int axis) {
     switch (axis) {
     case 0:
         return pVector->vx;
@@ -959,7 +956,7 @@ int func_80284510(SVECTOR* pVector, int axis) {
     return 0;
 }
 
-void func_8028456C(CVECTOR* pColor, int channel, int value) {
+void FieldDebugSetColorChannel(CVECTOR* pColor, int channel, int value) {
     switch (channel) {
     case 0:
         pColor->r = value;
@@ -973,7 +970,7 @@ void func_8028456C(CVECTOR* pColor, int channel, int value) {
     }
 }
 
-int func_802845C0(CVECTOR* pColor, int channel) {
+int FieldDebugGetColorChannel(CVECTOR* pColor, int channel) {
     switch (channel) {
     case 0:
         return pColor->r;
@@ -985,7 +982,7 @@ int func_802845C0(CVECTOR* pColor, int channel) {
     return 0;
 }
 
-void func_8028461C(ParticleColorDelta* pColor, int channel, int value) {
+void FieldDebugSetColorDeltaChannel(ParticleColorDelta* pColor, int channel, int value) {
     switch (channel) {
     case 0:
         pColor->r = value;
@@ -999,7 +996,7 @@ void func_8028461C(ParticleColorDelta* pColor, int channel, int value) {
     }
 }
 
-int func_80284670(ParticleColorDelta* pColor, int channel) {
+int FieldDebugGetColorDeltaChannel(ParticleColorDelta* pColor, int channel) {
     switch (channel) {
     case 0:
         return pColor->r;
@@ -1011,102 +1008,102 @@ int func_80284670(ParticleColorDelta* pColor, int channel) {
     return 0;
 }
 
-void func_802846CC(int axis, int field) {
+void FieldDebugEditParticleBank(int axis, int field) {
     s32 flags;
     int value;
 
     switch (field) {
     case 0:
-        g_FieldParticleBankIndex = func_80284424(g_FieldParticleBankIndex, 0, NUM_PARTICLE_BANKS - 1);
+        g_FieldParticleBankIndex = FieldDebugAdjustValue(g_FieldParticleBankIndex, 0, NUM_PARTICLE_BANKS - 1);
         break;
     case 1:
-        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].max = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].max, 0, 0xFF);
+        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].max = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].max, 0, 0xFF);
         break;
     case 2:
-        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].swait = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].swait, 0, 0x7FFF);
+        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].swait = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].swait, 0, 0x7FFF);
         break;
     case 3:
-        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].ewait = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].ewait, 1, 0x7FFF);
+        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].ewait = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].ewait, 1, 0x7FFF);
         break;
     case 4:
-        func_802844BC(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos, axis,
-            func_80284424(func_80284510(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos, axis), -0x8000, 0x7FFF));
+        FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos, axis,
+            FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos, axis), -0x8000, 0x7FFF));
         break;
     case 5:
-        func_802844BC(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos, axis,
-            func_80284424(func_80284510(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos, axis), -0x8000, 0x7FFF));
+        FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos, axis,
+            FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos, axis), -0x8000, 0x7FFF));
         break;
     case 6:
         if (axis == 0) {
-            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speed = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speed, -0x8000, 0x7FFF);
+            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speed = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speed, -0x8000, 0x7FFF);
         } else {
-            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speedMultiplier = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speedMultiplier, 1, 0x7FFF);
+            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speedMultiplier = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speedMultiplier, 1, 0x7FFF);
         }
         break;
     case 7:
-        func_802844BC(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity, axis,
-            func_80284424(func_80284510(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity, axis), -0x8000, 0x7FFF));
+        FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity, axis,
+            FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity, axis), -0x8000, 0x7FFF));
         break;
     case 8:
-        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].srange = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].srange, 0, 0xFFFF);
+        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].srange = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].srange, 0, 0xFFFF);
         break;
     case 9:
-        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].erange = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].erange, 0, 0xFFFF);
+        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].erange = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].erange, 0, 0xFFFF);
         break;
     case 10:
-        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pswait = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pswait, 1, 0x7FFF);
+        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pswait = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pswait, 1, 0x7FFF);
         break;
     case 11:
-        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pewait = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pewait, 1, 0x7FFF);
+        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pewait = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pewait, 1, 0x7FFF);
         break;
     case 12:
-        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].shape = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].shape, 0, 0x7FFF);
+        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].shape = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].shape, 0, 0x7FFF);
         break;
     case 13:
-        func_802844BC(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale, axis,
-            func_80284424(func_80284510(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale, axis), -0x8000, 0x7FFF));
+        FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale, axis,
+            FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale, axis), -0x8000, 0x7FFF));
         break;
     case 14:
-        func_802844BC(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta, axis,
-            func_80284424(func_80284510(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta, axis), -0x8000, 0x7FFF));
+        FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta, axis,
+            FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta, axis), -0x8000, 0x7FFF));
         break;
     case 15:
-        func_8028456C(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color, axis,
-            func_80284424(func_802845C0(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color, axis), 0, 0xFF));
+        FieldDebugSetColorChannel(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color, axis,
+            FieldDebugAdjustValue(FieldDebugGetColorChannel(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color, axis), 0, 0xFF));
         break;
     case 16:
-        func_8028461C(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta, axis,
-            func_80284424(func_80284670(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta, axis), -0x80, 0x7F));
+        FieldDebugSetColorDeltaChannel(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta, axis,
+            FieldDebugAdjustValue(FieldDebugGetColorDeltaChannel(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta, axis), -0x80, 0x7F));
         break;
     case 17:
         flags = (s16)g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags;
         value = flags & 1;
         flags &= 0xFFFE;
-        flags |= func_80284424(value, 0, 1);
+        flags |= FieldDebugAdjustValue(value, 0, 1);
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags = flags;
         break;
     case 18:
         flags = (s16)g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags;
         value = (flags >> 1) & 3;
         flags &= 0xFFF9;
-        flags |= func_80284424(value, 0, 3) << 1;
+        flags |= FieldDebugAdjustValue(value, 0, 3) << 1;
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags = flags;
         break;
     case 19:
         flags = (s16)g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags;
         value = (flags >> 8) & 3;
         flags &= 0xFCFF;
-        flags |= func_80284424(value, 0, 3) << 8;
+        flags |= FieldDebugAdjustValue(value, 0, 3) << 8;
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags = flags;
         break;
     case 20:
-        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].rotAngle = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].rotAngle, 0, 0xFFF);
+        g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].rotAngle = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].rotAngle, 0, 0xFFF);
         break;
     case 21:
         flags = (s16)g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags;
         value = (flags >> 6) & 3;
         flags &= 0xFF3F;
-        flags |= func_80284424(value, 0, 2) << 6;
+        flags |= FieldDebugAdjustValue(value, 0, 2) << 6;
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags = flags;
         break;
     case 22:
@@ -1118,15 +1115,15 @@ void func_802846CC(int axis, int field) {
     case 28:
     case 29:
         if (axis == 0) {
-            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].x = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].x, -0x8000, 0x7FFF);
+            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].x = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].x, -0x8000, 0x7FFF);
         } else {
-            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].z = func_80284424(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].z, -0x8000, 0x7FFF);
+            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].z = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].z, -0x8000, 0x7FFF);
         }
         break;
     }
 }
 
-void func_80284EA4(void) {
+void FieldDebugMoveCameraWithMouse(void) {
     if ((g_FieldP1ButtonsHeld & CTRL_BTN_L2) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS)) {
         if (g_FieldMouseButtons == 4) {
             g_FieldWalkOverrideActive = 1;
@@ -1149,7 +1146,7 @@ void func_80284EA4(void) {
     }
 }
 
-int func_80284FB4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY) {
+int FieldDebugLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY) {
     RECT rect;
     u8* p;
     int count;
@@ -1212,7 +1209,7 @@ int func_80284FB4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s
     return 0;
 }
 
-void func_802851B0(u32 bank) {
+void FieldDebugPrintSoundBankName(u32 bank) {
     switch (bank) {
     case 0:
         FontPrintfThunk("main_se");
