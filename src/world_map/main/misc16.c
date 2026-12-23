@@ -39,8 +39,6 @@ extern VECTOR g_WorldMapClipPlaneXZ0;
 extern VECTOR g_WorldMapClipPlaneXZ1;
 extern VECTOR g_WorldMapClipPlaneYZ0;
 
-extern u16 g_WorldMapGridWrapFlags;
-
 typedef struct {
     /* 0x0 */ s16 sin;
     /* 0x2 */ s16 pad2;
@@ -52,18 +50,7 @@ typedef struct {
     /* 0x6 */ u16 pad6;
 } WorldMapMisc16Pkt; // Size: 0x8
 
-typedef struct {
-    /* 0x0 */ s16 x;
-    /* 0x2 */ s16 pad2;
-    /* 0x4 */ s16 y;
-} WorldMapMisc16Rect; // Size: 0x6
-
-typedef struct {
-    /* 0x0 */ s16 grid[81];
-} WorldMapMisc16Grid; // Size: 0xA2
-
-extern WorldMapMisc16Grid g_WorldMapPrevGridTileIds;
-extern WorldMapMisc16Grid g_WorldMapGridTileIds;
+extern WorldMapTileIdGrid g_WorldMapPrevGridTileIds;
 
 extern WorldMapMisc16TblEntry g_SinCosTable[];
 
@@ -127,7 +114,7 @@ void WorldMapBuildTileIdGrid(VECTOR* p) {
     row >>= 8;
     g_WorldMapPrevGridTileIds = g_WorldMapGridTileIds;
     colBase = col;
-    pGrid = g_WorldMapGridTileIds.grid;
+    pGrid = g_WorldMapGridTileIds.ids;
     for (i = WORLD_MAP_GRID_WIDTH - 1; i != -1; i--) {
         if (!(row < h)) {
             row = 0;
@@ -145,14 +132,6 @@ void WorldMapBuildTileIdGrid(VECTOR* p) {
     }
 }
 
-
-typedef struct {
-    /* 0x0 */ u16 vx;
-    /* 0x2 */ u16 vy;
-    /* 0x4 */ u16 vz;
-    /* 0x6 */ u16 pad6;
-} WorldMapMisc16Point; // Size: 0x8
-
 typedef struct {
     /* 0x0 */ u32 quarters01;
     /* 0x4 */ u32 quarters23;
@@ -168,7 +147,7 @@ typedef struct {
 
 extern WorldMapMisc16Clip g_WorldMapGridCellClipMasks[];
 extern WorldMapMisc16TileMask g_WorldMapQuadrantClipMasks[];
-extern s32 WorldMapClipQuad(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, WorldMapMisc16Point* p2, WorldMapMisc16Point* p3);
+extern s32 WorldMapClipQuad(SVECTOR* p0, SVECTOR* p1, SVECTOR* p2, SVECTOR* p3);
 
 // the scratchpad while the grid cells are clipped
 typedef struct {
@@ -181,7 +160,7 @@ typedef struct {
     /* 0x110 */ MATRIX composed;
 } WorldMapClipScratch;
 
-#define WORLD_MAP_CLIP_POINT(n) ((WorldMapMisc16Point*)&pScratch->point[n])
+#define WORLD_MAP_CLIP_POINT(n) (&pScratch->point[n])
 
 void WorldMapClipGridCells(VECTOR* p) {
     WorldMapClipScratch* pScratch;
@@ -273,8 +252,8 @@ void WorldMapClipGridCells(VECTOR* p) {
 
 // Frustum test of the quad p0..p3 against the four side planes of the view: -1 when
 // one plane has all four edges outside, 1 when no edge is outside any plane, else 0.
-s32 WorldMapClipQuad(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, WorldMapMisc16Point* p2,
-                  WorldMapMisc16Point* p3) {
+s32 WorldMapClipQuad(SVECTOR* p0, SVECTOR* p1, SVECTOR* p2,
+                  SVECTOR* p3) {
     s32 d0;
     s32 d1;
     s32 d2;
@@ -323,9 +302,6 @@ s32 WorldMapClipQuad(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, WorldMapM
     return (s16)(nXZ1 | nXZ0 | nYZ0 | nYZ1) == 0;
 }
 extern s16 g_WorldMapGridCornerTileIndices[];
-extern u8* g_WorldMapTileCellPointers[];
-extern u32 ArchiveGetDebugTable(void);
-extern s32 ArchiveDecodeSector(s32 entryIndex);
 
 // Frees the tile images that left the grid, then queues loads for the cells that entered it,
 // from the CD or from files: the two edge rows, the two edge columns, then the corners.
@@ -341,10 +317,10 @@ void WorldMapUpdateGridCells(void) {
     u32 debugTable2;
 
     for (i = 0; i < WORLD_MAP_GRID_CELL_COUNT; i++) {
-        id = g_WorldMapPrevGridTileIds.grid[i];
+        id = g_WorldMapPrevGridTileIds.ids[i];
         if (g_WorldMapTileCellPointers[id] != NULL) {
             for (j = 0; j < WORLD_MAP_GRID_CELL_COUNT; j++) {
-                if (g_WorldMapGridTileIds.grid[j] == id) {
+                if (g_WorldMapGridTileIds.ids[j] == id) {
                     break;
                 }
             }
@@ -368,10 +344,10 @@ void WorldMapUpdateGridCells(void) {
         idx = 1;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
-                id = g_WorldMapGridTileIds.grid[idx];
+                id = g_WorldMapGridTileIds.ids[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
-                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[id]);
                     loaded |= 2;
                 }
                 idx++;
@@ -382,10 +358,10 @@ void WorldMapUpdateGridCells(void) {
         idx = 9;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
-                id = g_WorldMapGridTileIds.grid[idx];
+                id = g_WorldMapGridTileIds.ids[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
-                    WorldMapAddCdRequest((s32)(pSector + ((id % g_WorldMapTileColumns) * g_WorldMapTileRows + id / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddCdRequest((s32)(pSector + ((id % g_WorldMapTileColumns) * g_WorldMapTileRows + id / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[id]);
                     loaded |= 1;
                 }
                 idx += WORLD_MAP_GRID_WIDTH;
@@ -394,15 +370,15 @@ void WorldMapUpdateGridCells(void) {
         }
         for (i = 0, hasImage = loaded & 2; i < 4; i++) {
             hasColumn = loaded & 1;
-            j = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[i]];
+            j = g_WorldMapGridTileIds.ids[g_WorldMapGridCornerTileIndices[i]];
             if (g_WorldMapTileCellPointers[j] == NULL) {
                 g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
                     pSector = (u8*)ArchiveDecodeSector(g_WorldMapTileCellFileIndex);
-                    WorldMapAddCdRequest((s32)(pSector + j), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
+                    WorldMapAddCdRequest((s32)(pSector + j), WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[j]);
                 } else if (hasColumn) {
                     pSector = (u8*)ArchiveDecodeSector(g_WorldMapTileCellColumnFileIndex);
-                    WorldMapAddCdRequest((s32)(pSector + ((j % g_WorldMapTileColumns) * g_WorldMapTileRows + j / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
+                    WorldMapAddCdRequest((s32)(pSector + ((j % g_WorldMapTileColumns) * g_WorldMapTileRows + j / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[j]);
                 }
             }
         }
@@ -416,10 +392,10 @@ void WorldMapUpdateGridCells(void) {
         idx = 1;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
-                id = g_WorldMapGridTileIds.grid[idx];
+                id = g_WorldMapGridTileIds.ids[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
-                    WorldMapAddFileLoadRequest((s32)pPath, id << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddFileLoadRequest(pPath, id << 11, WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[id]);
                     loaded |= 2;
                 }
                 idx++;
@@ -430,10 +406,10 @@ void WorldMapUpdateGridCells(void) {
         idx = 9;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
-                id = g_WorldMapGridTileIds.grid[idx];
+                id = g_WorldMapGridTileIds.ids[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
-                    WorldMapAddFileLoadRequest((s32)pPath, ((id % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((id / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddFileLoadRequest(pPath, ((id % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((id / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[id]);
                     loaded |= 1;
                 }
                 idx += WORLD_MAP_GRID_WIDTH;
@@ -442,15 +418,15 @@ void WorldMapUpdateGridCells(void) {
         }
         for (i = 0, hasImage = loaded & 2; i < 4; i++) {
             hasColumn = loaded & 1;
-            j = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[i]];
+            j = g_WorldMapGridTileIds.ids[g_WorldMapGridCornerTileIndices[i]];
             if (g_WorldMapTileCellPointers[j] == NULL) {
                 g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
                     pPath = ArchiveGetFilePath(g_WorldMapTileCellFileIndex);
-                    WorldMapAddFileLoadRequest((s32)pPath, j << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
+                    WorldMapAddFileLoadRequest(pPath, j << 11, WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[j]);
                 } else if (hasColumn) {
                     pPath = ArchiveGetFilePath(g_WorldMapTileCellColumnFileIndex);
-                    WorldMapAddFileLoadRequest((s32)pPath, ((j % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((j / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[j]);
+                    WorldMapAddFileLoadRequest(pPath, ((j % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((j / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[j]);
                 }
             }
         }
@@ -460,7 +436,7 @@ void WorldMapUpdateGridCells(void) {
 }
 
 extern s32 g_WorldMapTerrainPrimCount;
-extern void WorldMapDrawTerrainBlock(u32* pSrc, u_long* pOt, POLY_FT3* pPrims, WorldMapMisc16Rect* pRect);
+extern void WorldMapDrawTerrainBlock(u32* pSrc, u_long* pOt, POLY_FT3* pPrims, SVECTOR* pCorner);
 extern void WorldMapEmitTerrainBlockPrims(u32* pSrc, u_long* pOt, POLY_FT3* pPrims);
 
 // the scratchpad while the ground grid is drawn
@@ -505,29 +481,29 @@ void WorldMapDrawTerrain(u_long* pOt, POLY_FT3* pPrims, VECTOR* p) {
         pScratch->corner[0].vx = pScratch->origin.vx;
         for (i = 0; i < 5; i++, k++) {
             if (g_WorldMapGridCellClipResult[k] != -1) {
-                pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.grid[(row + g_WorldMapGridOrigin.vz) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin.vx]];
+                pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.ids[(row + g_WorldMapGridOrigin.vz) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin.vx]];
                 pScratch->corner[3].vx = pScratch->corner[1].vx = pScratch->corner[0].vx + 0x400;
                 pScratch->corner[1].vz = pScratch->corner[0].vz;
                 pScratch->corner[2].vx = pScratch->corner[0].vx;
                 pScratch->corner[3].vz = pScratch->corner[2].vz = pScratch->corner[0].vz - 0x400;
                 clip = g_WorldMapGridCellClipMasks[k].corner[0] | g_WorldMapGridCellClipMasks[k].corner[1] | g_WorldMapGridCellClipMasks[k].corner[2] | g_WorldMapGridCellClipMasks[k].corner[3];
                 if (clip != -1) {
-                    WorldMapDrawTerrainBlock((u32*)pImg, pOt, &pPrims[g_WorldMapTerrainPrimCount], (WorldMapMisc16Rect*)&pScratch->corner[0]);
-                    WorldMapDrawTerrainBlock((u32*)(pImg + 0x144), pOt, &pPrims[g_WorldMapTerrainPrimCount], (WorldMapMisc16Rect*)&pScratch->corner[1]);
-                    WorldMapDrawTerrainBlock((u32*)(pImg + 0x288), pOt, &pPrims[g_WorldMapTerrainPrimCount], (WorldMapMisc16Rect*)&pScratch->corner[2]);
-                    WorldMapDrawTerrainBlock((u32*)(pImg + 0x3CC), pOt, &pPrims[g_WorldMapTerrainPrimCount], (WorldMapMisc16Rect*)&pScratch->corner[3]);
+                    WorldMapDrawTerrainBlock((u32*)pImg, pOt, &pPrims[g_WorldMapTerrainPrimCount], &pScratch->corner[0]);
+                    WorldMapDrawTerrainBlock((u32*)(pImg + 0x144), pOt, &pPrims[g_WorldMapTerrainPrimCount], &pScratch->corner[1]);
+                    WorldMapDrawTerrainBlock((u32*)(pImg + 0x288), pOt, &pPrims[g_WorldMapTerrainPrimCount], &pScratch->corner[2]);
+                    WorldMapDrawTerrainBlock((u32*)(pImg + 0x3CC), pOt, &pPrims[g_WorldMapTerrainPrimCount], &pScratch->corner[3]);
                 } else {
                     if (g_WorldMapGridCellClipMasks[k].corner[0] != clip) {
-                        WorldMapDrawTerrainBlock((u32*)pImg, pOt, &pPrims[g_WorldMapTerrainPrimCount], (WorldMapMisc16Rect*)&pScratch->corner[0]);
+                        WorldMapDrawTerrainBlock((u32*)pImg, pOt, &pPrims[g_WorldMapTerrainPrimCount], &pScratch->corner[0]);
                     }
                     if (g_WorldMapGridCellClipMasks[k].corner[1] != clip) {
-                        WorldMapDrawTerrainBlock((u32*)(pImg + 0x144), pOt, &pPrims[g_WorldMapTerrainPrimCount], (WorldMapMisc16Rect*)&pScratch->corner[1]);
+                        WorldMapDrawTerrainBlock((u32*)(pImg + 0x144), pOt, &pPrims[g_WorldMapTerrainPrimCount], &pScratch->corner[1]);
                     }
                     if (g_WorldMapGridCellClipMasks[k].corner[2] != clip) {
-                        WorldMapDrawTerrainBlock((u32*)(pImg + 0x288), pOt, &pPrims[g_WorldMapTerrainPrimCount], (WorldMapMisc16Rect*)&pScratch->corner[2]);
+                        WorldMapDrawTerrainBlock((u32*)(pImg + 0x288), pOt, &pPrims[g_WorldMapTerrainPrimCount], &pScratch->corner[2]);
                     }
                     if (g_WorldMapGridCellClipMasks[k].corner[3] != clip) {
-                        WorldMapDrawTerrainBlock((u32*)(pImg + 0x3CC), pOt, &pPrims[g_WorldMapTerrainPrimCount], (WorldMapMisc16Rect*)&pScratch->corner[3]);
+                        WorldMapDrawTerrainBlock((u32*)(pImg + 0x3CC), pOt, &pPrims[g_WorldMapTerrainPrimCount], &pScratch->corner[3]);
                     }
                 }
             }
@@ -539,7 +515,7 @@ void WorldMapDrawTerrain(u_long* pOt, POLY_FT3* pPrims, VECTOR* p) {
 
 // Lays out the 9x9 vertices of a tile in the scratchpad (a swell is added to the ones marked
 // 0x1000) and draws it.
-void WorldMapDrawTerrainBlock(u32* pSrc, u_long* pOt, POLY_FT3* pPrims, WorldMapMisc16Rect* pRect) {
+void WorldMapDrawTerrainBlock(u32* pSrc, u_long* pOt, POLY_FT3* pPrims, SVECTOR* pCorner) {
     WorldMapMisc16Pkt* pPkt;
     WorldMapMisc16TblEntry* pTbl;
     u32* p;
@@ -560,8 +536,8 @@ void WorldMapDrawTerrainBlock(u32* pSrc, u_long* pOt, POLY_FT3* pPrims, WorldMap
     oi = 8;
     pTbl = g_SinCosTable;
     col = g_WorldMapWavePhase;
-    x = pRect->x;
-    y = pRect->y;
+    x = pCorner->vx;
+    y = pCorner->vz;
     for (; oi != -1; oi--) {
         xCur = x;
         iCol = pTbl[col & 0xFFF].sin * 2;

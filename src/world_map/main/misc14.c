@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/pc.h"
 
 // Same sentinel as include/main/game.h's WORLD_MAP_AREA_NONE (this unit does not include
 // game.h); duplicated here so the name is used, not the literal.
@@ -8,77 +9,40 @@
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
 
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-} SVec; // Size: 0xC
-
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-    /* 0xC */ s32 w;
-} SVec4; // Size: 0x10
-
-typedef struct {
-    /* 0x0 */ s16 left;
-    /* 0x2 */ s16 top;
-    /* 0x4 */ s16 width;
-    /* 0x6 */ s16 height;
-    /* 0x8 */ s16 kind;
-    /* 0xA */ s16 padA;
-    /* 0xC */ u16 value;
-    /* 0xE */ s16 mode;
-} WorldMapRect; // Size: 0x10
-
-extern int Vsync(int mode);
-extern u32 ArchiveGetDebugTable(void);
 extern s32 g_WorldMapLoadQueueTail;
 extern s32 g_WorldMapLoadRecordCount;
-extern SVec* g_WorldMapCdRequestRecords;
-extern SVec4* g_WorldMapFileLoadRecords;
-extern void* g_WorldMapCdSectorRemainder;
-extern void* g_WorldMapCdRequestQueue[16];
-extern WorldMapRect** g_WorldMapRects;
-extern void* g_WorldMapAreaRect;
-extern void WorldMapSortCdRequestsBySector(SVec* pRecord);
-extern void WorldMapSortFileLoadsByOffset(SVec4* pRecord);
-extern void WorldMapUpdateLoadQueue(void);
-extern void WorldMapWrapPosition(void* p);
-extern s32 WorldMapGetTileHalfIndex(void* p);
-extern s16 WorldMapGetTileKindValue(s16 row, s16 col);
+extern void WorldMapSortCdRequestsBySector(WorldMapCdRequest* pRecord);
 
 // Scratchpad probe at 0x1F800000: the near/far pair at 0x20/0x30 is projected
-// in place and the winning one is copied down to 0x00. v.x/v.z is a scratch
+// in place and the winning one is copied down to 0x00. v.vx/v.vz is a scratch
 // temp; 0x10 and 0x18 are the x- and z-references WorldMapProbeCellEdgeXFromReference and
 // WorldMapProbeCellEdgeZFromReference measure from. The three stores of a projection must keep the
 // temp first: writing the scaled field first lets gcc forward the temp and drop
 // the reload of it that the original does.
 typedef struct {
-    /* 0x00 */ SVec4 v;      // the edge point the probe settled on
-    /* 0x10 */ SVec4 target; // where the step aims (x and z only)
-    /* 0x20 */ SVec4 near;   // cell-local offset of the position
-    /* 0x30 */ SVec4 far;    // cell-local offset of the target
+    /* 0x00 */ VECTOR v;      // the edge point the probe settled on
+    /* 0x10 */ VECTOR target; // where the step aims (x and z only)
+    /* 0x20 */ VECTOR near;   // cell-local offset of the position
+    /* 0x30 */ VECTOR far;    // cell-local offset of the target
     /* 0x40 */ s32 clip[3];  // (z << 16) | x per corner, as NormalClip takes them
     /* 0x4C */ s32 pad4C;
     /* 0x50 */ s32 pad50[0x14];
     /* 0xA0 */ SVECTOR cell[2]; // cell index of the position, then of the target
 } WorldMapProbe; // Size: 0xAC
 
-s32 WorldMapSelectAreaAtPosition(SVec* p, s32 index) {
+s32 WorldMapSelectAreaAtPosition(VECTOR* p, s32 index) {
     WorldMapRect* pRect;
     u16 x;
     u16 z;
 
-    x = (u32)p->x >> 12;
+    x = (u32)p->vx >> 12;
     pRect = g_WorldMapRects[index];
-    z = (u32)p->z >> 12;
-    while (pRect->kind != -1) {
+    z = (u32)p->vz >> 12;
+    while (pRect->mapNum != -1) {
         if ((x >= pRect->left) & (x <= pRect->left + pRect->width) & (z >= pRect->top) &
             (z <= pRect->top + pRect->height)) {
             if (pRect->mode == 4) {
-                g_WorldMapAreaRect = (void*)-1;
+                g_WorldMapAreaRect = (WorldMapRect *)-1;
                 g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
                 g_WorldMapMode4AreaId = pRect->value;
             } else {
@@ -90,21 +54,21 @@ s32 WorldMapSelectAreaAtPosition(SVec* p, s32 index) {
         }
         pRect++;
     }
-    g_WorldMapAreaRect = (void*)-1;
+    g_WorldMapAreaRect = (WorldMapRect *)-1;
     g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
     g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
     return 0;
 }
 
-s32 WorldMapFindAreaOfModeAtPosition(SVec* p, s32 index, s32 mode) {
+s32 WorldMapFindAreaOfModeAtPosition(VECTOR* p, s32 index, s32 mode) {
     WorldMapRect* pRect;
     u16 x;
     u16 z;
 
-    x = (u32)p->x >> 12;
+    x = (u32)p->vx >> 12;
     pRect = g_WorldMapRects[index];
-    z = (u32)p->z >> 12;
-    while (pRect->kind != -1) {
+    z = (u32)p->vz >> 12;
+    while (pRect->mapNum != -1) {
         if ((x >= pRect->left) & (x <= pRect->left + pRect->width) & (z >= pRect->top) &
             (z <= pRect->top + pRect->height)) {
             if (pRect->mode == mode) {
@@ -120,23 +84,23 @@ s32 WorldMapFindAreaOfModeAtPosition(SVec* p, s32 index, s32 mode) {
 void WorldMapNop(void) {
 }
 
-s32 WorldMapProbeCellEdgeXFromReference(SVec* pPos, SVec* pAim, WorldMapProbe* pProbe, s16 kind) {
-    SVec4* pNear;
-    SVec4* pFar;
+s32 WorldMapProbeCellEdgeXFromReference(VECTOR* pPos, VECTOR* pAim, WorldMapProbe* pProbe, s16 kind) {
+    VECTOR* pNear;
+    VECTOR* pFar;
     s32 scale;
     s32 edge;
 
-    scale = (pAim->z << 12) / pAim->x;
+    scale = (pAim->vz << 12) / pAim->vx;
     pNear = &pProbe->near;
     pFar = &pProbe->far;
-    edge = (pProbe->target.x & 0xFFF80000) - pPos->x;
-    pProbe->v.x = edge;
-    pNear->x = edge - 1;
-    pFar->x = pProbe->v.x;
-    pNear->z = ((scale * pNear->x) >> 12) + pPos->z;
-    pFar->z = ((scale * pFar->x) >> 12) + pPos->z;
-    pNear->x += pPos->x;
-    pFar->x += pPos->x;
+    edge = (pProbe->target.vx & 0xFFF80000) - pPos->vx;
+    pProbe->v.vx = edge;
+    pNear->vx = edge - 1;
+    pFar->vx = pProbe->v.vx;
+    pNear->vz = ((scale * pNear->vx) >> 12) + pPos->vz;
+    pFar->vz = ((scale * pFar->vx) >> 12) + pPos->vz;
+    pNear->vx += pPos->vx;
+    pFar->vx += pPos->vx;
     WorldMapWrapPosition(pNear);
     if (WorldMapGetTileKindValue(kind, WorldMapGetTileHalfIndex(pNear)) == 0) {
         pProbe->v = pProbe->near;
@@ -146,23 +110,23 @@ s32 WorldMapProbeCellEdgeXFromReference(SVec* pPos, SVec* pAim, WorldMapProbe* p
     return WorldMapGetTileKindValue(kind, WorldMapGetTileHalfIndex(pFar)) == 0 ? 3 : 0;
 }
 
-s32 WorldMapProbeCellEdgeXFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pProbe, s16 kind) {
-    SVec4* pNear;
-    SVec4* pFar;
+s32 WorldMapProbeCellEdgeXFromPosition(VECTOR* pPos, VECTOR* pAim, WorldMapProbe* pProbe, s16 kind) {
+    VECTOR* pNear;
+    VECTOR* pFar;
     s32 scale;
     s32 edge;
 
-    scale = (pAim->z << 12) / pAim->x;
+    scale = (pAim->vz << 12) / pAim->vx;
     pNear = &pProbe->near;
     pFar = &pProbe->far;
-    edge = (pPos->x & 0xFFF80000) - pPos->x;
-    pProbe->v.x = edge;
-    pNear->x = edge;
-    pFar->x = pProbe->v.x - 1;
-    pNear->z = ((scale * pNear->x) >> 12) + pPos->z;
-    pFar->z = ((scale * pFar->x) >> 12) + pPos->z;
-    pNear->x += pPos->x;
-    pFar->x += pPos->x;
+    edge = (pPos->vx & 0xFFF80000) - pPos->vx;
+    pProbe->v.vx = edge;
+    pNear->vx = edge;
+    pFar->vx = pProbe->v.vx - 1;
+    pNear->vz = ((scale * pNear->vx) >> 12) + pPos->vz;
+    pFar->vz = ((scale * pFar->vx) >> 12) + pPos->vz;
+    pNear->vx += pPos->vx;
+    pFar->vx += pPos->vx;
     WorldMapWrapPosition(pNear);
     if (WorldMapGetTileKindValue(kind, WorldMapGetTileHalfIndex(pNear)) == 0) {
         pProbe->v = pProbe->near;
@@ -172,23 +136,23 @@ s32 WorldMapProbeCellEdgeXFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
     return WorldMapGetTileKindValue(kind, WorldMapGetTileHalfIndex(pFar)) == 0 ? 3 : 0;
 }
 
-s32 WorldMapProbeCellEdgeZFromReference(SVec* pPos, SVec* pAim, WorldMapProbe* pProbe, s16 kind) {
-    SVec4* pNear;
-    SVec4* pFar;
+s32 WorldMapProbeCellEdgeZFromReference(VECTOR* pPos, VECTOR* pAim, WorldMapProbe* pProbe, s16 kind) {
+    VECTOR* pNear;
+    VECTOR* pFar;
     s32 scale;
     s32 edge;
 
-    scale = (pAim->x << 12) / pAim->z;
+    scale = (pAim->vx << 12) / pAim->vz;
     pNear = &pProbe->near;
     pFar = &pProbe->far;
-    edge = (pProbe->target.z & 0xFFF80000) - pPos->z;
-    pProbe->v.z = edge;
-    pNear->z = edge - 1;
-    pFar->z = pProbe->v.z;
-    pNear->x = ((scale * pNear->z) >> 12) + pPos->x;
-    pFar->x = ((scale * pFar->z) >> 12) + pPos->x;
-    pNear->z += pPos->z;
-    pFar->z += pPos->z;
+    edge = (pProbe->target.vz & 0xFFF80000) - pPos->vz;
+    pProbe->v.vz = edge;
+    pNear->vz = edge - 1;
+    pFar->vz = pProbe->v.vz;
+    pNear->vx = ((scale * pNear->vz) >> 12) + pPos->vx;
+    pFar->vx = ((scale * pFar->vz) >> 12) + pPos->vx;
+    pNear->vz += pPos->vz;
+    pFar->vz += pPos->vz;
     WorldMapWrapPosition(pNear);
     if (WorldMapGetTileKindValue(kind, WorldMapGetTileHalfIndex(pNear)) == 0) {
         pProbe->v = pProbe->near;
@@ -198,23 +162,23 @@ s32 WorldMapProbeCellEdgeZFromReference(SVec* pPos, SVec* pAim, WorldMapProbe* p
     return WorldMapGetTileKindValue(kind, WorldMapGetTileHalfIndex(pFar)) == 0 ? 2 : 0;
 }
 
-s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pProbe, s16 kind) {
-    SVec4* pNear;
-    SVec4* pFar;
+s32 WorldMapProbeCellEdgeZFromPosition(VECTOR* pPos, VECTOR* pAim, WorldMapProbe* pProbe, s16 kind) {
+    VECTOR* pNear;
+    VECTOR* pFar;
     s32 scale;
     s32 edge;
 
-    scale = (pAim->x << 12) / pAim->z;
+    scale = (pAim->vx << 12) / pAim->vz;
     pNear = &pProbe->near;
     pFar = &pProbe->far;
-    edge = (pPos->z & 0xFFF80000) - pPos->z;
-    pProbe->v.z = edge;
-    pNear->z = edge;
-    pFar->z = pProbe->v.z - 1;
-    pNear->x = ((scale * pNear->z) >> 12) + pPos->x;
-    pFar->x = ((scale * pFar->z) >> 12) + pPos->x;
-    pNear->z += pPos->z;
-    pFar->z += pPos->z;
+    edge = (pPos->vz & 0xFFF80000) - pPos->vz;
+    pProbe->v.vz = edge;
+    pNear->vz = edge;
+    pFar->vz = pProbe->v.vz - 1;
+    pNear->vx = ((scale * pNear->vz) >> 12) + pPos->vx;
+    pFar->vx = ((scale * pFar->vz) >> 12) + pPos->vx;
+    pNear->vz += pPos->vz;
+    pFar->vz += pPos->vz;
     WorldMapWrapPosition(pNear);
     if (WorldMapGetTileKindValue(kind, WorldMapGetTileHalfIndex(pNear)) == 0) {
         pProbe->v = pProbe->near;
@@ -239,18 +203,18 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 #define WORLD_MAP_CELL_SHIFT 19
 
 // The cells are compared through the scratchpad members they were just stored to.
-s32 WorldMapFindBlockedCellEdge(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
+s32 WorldMapFindBlockedCellEdge(VECTOR* pPos, VECTOR* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
     s32 state = 0;
     s32 edges = 0;
     s32 nClip;
 
-    pProbe->target.x = pPos->x + ((pDir->x * scale) >> 12);
-    pProbe->target.z = pPos->z + ((pDir->z * scale) >> 12);
-pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT;
-pProbe->cell[0].vz = pPos->z >> WORLD_MAP_CELL_SHIFT;
-pProbe->cell[1].vx = pProbe->target.x >> WORLD_MAP_CELL_SHIFT;
-pProbe->cell[1].vz = pProbe->target.z >> WORLD_MAP_CELL_SHIFT;
+    pProbe->target.vx = pPos->vx + ((pDir->vx * scale) >> 12);
+    pProbe->target.vz = pPos->vz + ((pDir->vz * scale) >> 12);
+pProbe->cell[0].vx = pPos->vx >> WORLD_MAP_CELL_SHIFT;
+pProbe->cell[0].vz = pPos->vz >> WORLD_MAP_CELL_SHIFT;
+pProbe->cell[1].vx = pProbe->target.vx >> WORLD_MAP_CELL_SHIFT;
+pProbe->cell[1].vz = pProbe->target.vz >> WORLD_MAP_CELL_SHIFT;
 if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } else if (pProbe->cell[0].vx < pProbe->cell[1].vx) { edges = WORLD_MAP_EDGE_X_POS; }
     if (pProbe->cell[0].vz > pProbe->cell[1].vz) {
         edges |= WORLD_MAP_EDGE_Z_NEG;
@@ -273,15 +237,15 @@ if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } e
         state = WorldMapProbeCellEdgeZFromPosition(pPos, pDir, pProbe, kind);
         break;
     case WORLD_MAP_EDGE_X_POS | WORLD_MAP_EDGE_Z_POS:
-        pProbe->v.x = (pPos->x & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
-        pProbe->v.z = (pPos->z & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
-        pProbe->near.x = (pPos->x - pProbe->v.x) >> 12;
-        pProbe->near.z = (pPos->z - pProbe->v.z) >> 12;
-        pProbe->far.x = (pProbe->target.x - pProbe->v.x) >> 12;
-        pProbe->far.z = (pProbe->target.z - pProbe->v.z) >> 12;
+        pProbe->v.vx = (pPos->vx & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
+        pProbe->v.vz = (pPos->vz & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
+        pProbe->near.vx = (pPos->vx - pProbe->v.vx) >> 12;
+        pProbe->near.vz = (pPos->vz - pProbe->v.vz) >> 12;
+        pProbe->far.vx = (pProbe->target.vx - pProbe->v.vx) >> 12;
+        pProbe->far.vz = (pProbe->target.vz - pProbe->v.vz) >> 12;
         pProbe->clip[1] = 0;
-        pProbe->clip[0] = (pProbe->near.z << 16) | (pProbe->near.x & 0xFFFF);
-        pProbe->clip[2] = (pProbe->far.z << 16) | (pProbe->far.x & 0xFFFF);
+        pProbe->clip[0] = (pProbe->near.vz << 16) | (pProbe->near.vx & 0xFFFF);
+        pProbe->clip[2] = (pProbe->far.vz << 16) | (pProbe->far.vx & 0xFFFF);
         nClip = NormalClip(pProbe->clip[0], pProbe->clip[1], pProbe->clip[2]);
         if (nClip < 0) {
             state = WorldMapProbeCellEdgeXFromReference(pPos, pDir, pProbe, kind);
@@ -300,15 +264,15 @@ if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } e
         }
         break;
     case WORLD_MAP_EDGE_X_NEG | WORLD_MAP_EDGE_Z_POS:
-        pProbe->v.x = pPos->x & WORLD_MAP_CELL_MASK;
-        pProbe->v.z = (pPos->z & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
-        pProbe->near.x = (pPos->x - pProbe->v.x) >> 12;
-        pProbe->near.z = (pPos->z - pProbe->v.z) >> 12;
-        pProbe->far.x = (pProbe->target.x - pProbe->v.x) >> 12;
-        pProbe->far.z = (pProbe->target.z - pProbe->v.z) >> 12;
+        pProbe->v.vx = pPos->vx & WORLD_MAP_CELL_MASK;
+        pProbe->v.vz = (pPos->vz & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
+        pProbe->near.vx = (pPos->vx - pProbe->v.vx) >> 12;
+        pProbe->near.vz = (pPos->vz - pProbe->v.vz) >> 12;
+        pProbe->far.vx = (pProbe->target.vx - pProbe->v.vx) >> 12;
+        pProbe->far.vz = (pProbe->target.vz - pProbe->v.vz) >> 12;
         pProbe->clip[1] = 0;
-        pProbe->clip[0] = (pProbe->near.z << 16) | (pProbe->near.x & 0xFFFF);
-        pProbe->clip[2] = (pProbe->far.z << 16) | (pProbe->far.x & 0xFFFF);
+        pProbe->clip[0] = (pProbe->near.vz << 16) | (pProbe->near.vx & 0xFFFF);
+        pProbe->clip[2] = (pProbe->far.vz << 16) | (pProbe->far.vx & 0xFFFF);
         nClip = NormalClip(pProbe->clip[0], pProbe->clip[1], pProbe->clip[2]);
         if (nClip > 0) {
             state = WorldMapProbeCellEdgeXFromPosition(pPos, pDir, pProbe, kind);
@@ -327,15 +291,15 @@ if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } e
         }
         break;
     case WORLD_MAP_EDGE_X_POS | WORLD_MAP_EDGE_Z_NEG:
-        pProbe->v.x = (pPos->x & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
-        pProbe->v.z = pPos->z & WORLD_MAP_CELL_MASK;
-        pProbe->near.x = (pPos->x - pProbe->v.x) >> 12;
-        pProbe->near.z = (pPos->z - pProbe->v.z) >> 12;
-        pProbe->far.x = (pProbe->target.x - pProbe->v.x) >> 12;
-        pProbe->far.z = (pProbe->target.z - pProbe->v.z) >> 12;
+        pProbe->v.vx = (pPos->vx & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
+        pProbe->v.vz = pPos->vz & WORLD_MAP_CELL_MASK;
+        pProbe->near.vx = (pPos->vx - pProbe->v.vx) >> 12;
+        pProbe->near.vz = (pPos->vz - pProbe->v.vz) >> 12;
+        pProbe->far.vx = (pProbe->target.vx - pProbe->v.vx) >> 12;
+        pProbe->far.vz = (pProbe->target.vz - pProbe->v.vz) >> 12;
         pProbe->clip[1] = 0;
-        pProbe->clip[0] = (pProbe->near.z << 16) | (pProbe->near.x & 0xFFFF);
-        pProbe->clip[2] = (pProbe->far.z << 16) | (pProbe->far.x & 0xFFFF);
+        pProbe->clip[0] = (pProbe->near.vz << 16) | (pProbe->near.vx & 0xFFFF);
+        pProbe->clip[2] = (pProbe->far.vz << 16) | (pProbe->far.vx & 0xFFFF);
         nClip = NormalClip(pProbe->clip[0], pProbe->clip[1], pProbe->clip[2]);
         if (nClip > 0) {
             state = WorldMapProbeCellEdgeXFromReference(pPos, pDir, pProbe, kind);
@@ -354,15 +318,15 @@ if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } e
         }
         break;
     case WORLD_MAP_EDGE_X_NEG | WORLD_MAP_EDGE_Z_NEG:
-        pProbe->v.x = pPos->x & WORLD_MAP_CELL_MASK;
-        pProbe->v.z = pPos->z & WORLD_MAP_CELL_MASK;
-        pProbe->near.x = (pPos->x - pProbe->v.x) >> 12;
-        pProbe->near.z = (pPos->z - pProbe->v.z) >> 12;
-        pProbe->far.x = (pProbe->target.x - pProbe->v.x) >> 12;
-        pProbe->far.z = (pProbe->target.z - pProbe->v.z) >> 12;
+        pProbe->v.vx = pPos->vx & WORLD_MAP_CELL_MASK;
+        pProbe->v.vz = pPos->vz & WORLD_MAP_CELL_MASK;
+        pProbe->near.vx = (pPos->vx - pProbe->v.vx) >> 12;
+        pProbe->near.vz = (pPos->vz - pProbe->v.vz) >> 12;
+        pProbe->far.vx = (pProbe->target.vx - pProbe->v.vx) >> 12;
+        pProbe->far.vz = (pProbe->target.vz - pProbe->v.vz) >> 12;
         pProbe->clip[1] = 0;
-        pProbe->clip[0] = (pProbe->near.z << 16) | (pProbe->near.x & 0xFFFF);
-        pProbe->clip[2] = (pProbe->far.z << 16) | (pProbe->far.x & 0xFFFF);
+        pProbe->clip[0] = (pProbe->near.vz << 16) | (pProbe->near.vx & 0xFFFF);
+        pProbe->clip[2] = (pProbe->far.vz << 16) | (pProbe->far.vx & 0xFFFF);
         nClip = NormalClip(pProbe->clip[0], pProbe->clip[1], pProbe->clip[2]);
         if (nClip < 0) {
             state = WorldMapProbeCellEdgeXFromPosition(pPos, pDir, pProbe, kind);
@@ -392,18 +356,7 @@ if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } e
     return 1;
 }
 
-
-
-
-
-
-
-
-
-extern s32 WorldMapGetTileShapeAxisDirection(SVec* p0, SVec* p1, SVec* p2);
-extern s32 WorldMapFindBlockedCellEdge(SVec* pPos, SVec* pDir, s32 scale, s16 kind);
-
-s32 WorldMapResolveStepAgainstTerrain(void* p0, SVec* p1, SVec* p2, s32 mode, s16 kind) {
+s32 WorldMapResolveStepAgainstTerrain(void* p0, VECTOR* p1, VECTOR* p2, s32 mode, s32 kind) {
     s32 ret;
     s32 state = 0;
     s32 result;
@@ -414,47 +367,47 @@ s32 WorldMapResolveStepAgainstTerrain(void* p0, SVec* p1, SVec* p2, s32 mode, s1
         ret = 1;
         break;
     case 1:
-        result = WorldMapGetTileShapeAxisDirection((SVec*)0x1F800000, p1, p2);
+        result = WorldMapGetTileShapeAxisDirection((VECTOR*)0x1F800000, p1, p2);
         ret = 0;
         if (result == 0) {
-            p2->z = 0;
-            p2->y = 0;
-            p2->x = 0;
+            p2->vz = 0;
+            p2->vy = 0;
+            p2->vx = 0;
         }
         break;
     case 2:
-        p2->x = p1->x < 0 ? -0x1000 : 0x1000;
-        p2->z = 0;
-        p2->y = 0;
+        p2->vx = p1->vx < 0 ? -0x1000 : 0x1000;
+        p2->vz = 0;
+        p2->vy = 0;
         ret = 0;
         break;
     case 3:
-        p2->y = 0;
-        p2->x = 0;
-        p2->z = p1->z < 0 ? -0x1000 : 0x1000;
+        p2->vy = 0;
+        p2->vx = 0;
+        p2->vz = p1->vz < 0 ? -0x1000 : 0x1000;
         ret = 0;
         break;
     }
     return ret;
 }
 
-void WorldMapAlignDirectionToReference(SVec* p0, SVec* p1, SVec* p2) {
-    s32 dot = p2->x * p0->x + p2->z * p0->z;
+void WorldMapAlignDirectionToReference(VECTOR* p0, VECTOR* p1, VECTOR* p2) {
+    s32 dot = p2->vx * p0->vx + p2->vz * p0->vz;
 
     if (dot < 0) {
-        p1->x = -p2->x;
-        p1->z = -p2->z;
+        p1->vx = -p2->vx;
+        p1->vz = -p2->vz;
     } else if (dot > 0) {
-        p1->x = p2->x;
-        p1->z = p2->z;
+        p1->vx = p2->vx;
+        p1->vz = p2->vz;
     } else {
-        p1->z = 0;
-        p1->x = 0;
+        p1->vz = 0;
+        p1->vx = 0;
     }
-    p1->y = 0;
+    p1->vy = 0;
 }
 
-void WorldMapAlignPerpendicularToReference(void* pOut, SVec* pDir, SVec* pResult) {
+void WorldMapAlignPerpendicularToReference(void* pOut, VECTOR* pDir, VECTOR* pResult) {
     s32 dot;
     s32 nx;
 
@@ -463,54 +416,31 @@ void WorldMapAlignPerpendicularToReference(void* pOut, SVec* pDir, SVec* pResult
     *(s32*)0x1F800014 = -0x1000;
     OuterProduct12((VECTOR*)pOut, (VECTOR*)0x1F800010, (VECTOR*)0x1F800020);
     VectorNormal((VECTOR*)0x1F800020, (VECTOR*)0x1F800000);
-    nx = ((SVec*)0x1F800000)->x;
-    dot = nx * pDir->x + ((SVec*)0x1F800000)->z * pDir->z;
+    nx = ((VECTOR*)0x1F800000)->vx;
+    dot = nx * pDir->vx + ((VECTOR*)0x1F800000)->vz * pDir->vz;
     if (dot < 0) {
-        pResult->x = -nx;
-        pResult->z = -((SVec*)0x1F800000)->z;
+        pResult->vx = -nx;
+        pResult->vz = -((VECTOR*)0x1F800000)->vz;
     } else if (dot > 0) {
-        pResult->x = nx;
-        pResult->z = ((SVec*)0x1F800000)->z;
+        pResult->vx = nx;
+        pResult->vz = ((VECTOR*)0x1F800000)->vz;
     } else {
-        pResult->z = 0;
-        pResult->x = 0;
+        pResult->vz = 0;
+        pResult->vx = 0;
     }
-    pResult->y = 0;
+    pResult->vy = 0;
 }
-// A step leaves the triangle it started in through one of the triangle's three
-// edges, so the mesh carries a neighbour index per edge: -1 where the triangle
-// has no neighbour on that side.
-typedef struct {
-    /* 0x0 */ s16 vert[3];
-    /* 0x6 */ s16 next[3];
-    /* 0xC */ u16 kind;
-} WorldMapStepTriangle; // Size: 0xE
-
-typedef struct {
-    /* 0x0 */ u8 pad0[8];
-    /* 0x8 */ WorldMapStepTriangle tris[1];
-} WorldMapStepMesh; // Size: 0x16
-
-// One entry of the g_WorldMapGroups sprite-set table (stride 0x54); only the
-// mesh of the set is read here.
-typedef struct {
-    /* 0x00 */ u8 pad0[0x44];
-    /* 0x44 */ WorldMapStepMesh* pMesh;
-    /* 0x48 */ u8 pad48[0xC];
-} WorldMapStepSpriteSet; // Size: 0x54
 
 // The walk keeps its working vectors in the scratchpad: one candidate direction
 // per mesh edge, the position the step is resolved at, and the normal and the
 // interpolated plane height of the triangle it is standing in.
 typedef struct {
     /* 0x00 */ u8 pad0[0x30];
-    /* 0x30 */ SVec4 dir[3]; // 0x30, 0x40, 0x50
-    /* 0x60 */ SVec probe;
-    /* 0x6C */ u32 pad6C;
-    /* 0x70 */ SVec normalA;
-    /* 0x7C */ u32 pad7C;
-    /* 0x80 */ SVec normalB;
-} WorldMapStepScratch; // Size: 0x8C
+    /* 0x30 */ VECTOR dir[3]; // 0x30, 0x40, 0x50
+    /* 0x60 */ VECTOR probe;
+    /* 0x70 */ VECTOR normalA;
+    /* 0x80 */ VECTOR normalB;
+} WorldMapStepScratch; // Size: 0x90
 
 #define WORLD_MAP_STEP_SCRATCH ((WorldMapStepScratch*)0x1F800000)
 
@@ -535,21 +465,11 @@ typedef struct {
 #define WORLD_MAP_CLIP_EDGE02 5
 #define WORLD_MAP_CLIP_EDGE12 6
 
-extern WorldMapStepSpriteSet* g_WorldMapGroups;
-extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
-extern s32 WorldMapFindSpriteSet(void* pPos, s16* pSet);
-extern s32 WorldMapGetTriangleClipCode(SVec* pPos, SVec* pRef, s32 setIndex, s32 triIndex);
-extern s32 WorldMapCheckTriangleEdgeSide(SVec* pPos, s32 yOffset, u16 setIndex, u16 triIndex);
-
-// The callee was defined in a TU that took its kind as a raw word: an unprototyped
-// declaration makes each call copy the s32 rather than narrow it to the s16.
-extern s32 WorldMapResolveStepAgainstTerrain();
-
 // Moves pBase along pDelta by scale and settles pOut on the walkable triangle mesh under it, or
 // on the terrain where there is none. Returns 0 when the step is blocked; pOut is then the
 // direction to slide along.
-s32 WorldMapResolveStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
-    WorldMapStepTriangle* pTri;
+s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, s32 kind) {
+    WorldMapTriangle* pTri;
     WorldMapStepScratch* pStep;
     s32 mode;
     s32 ret;
@@ -563,15 +483,15 @@ s32 WorldMapResolveStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 ki
     u16 triIndex;
 
     pStep = WORLD_MAP_STEP_SCRATCH;
-    pStep->probe.x = pBase->x + ((pDelta->x * scale) >> 12);
-    pStep->probe.z = pBase->z + ((pDelta->z * scale) >> 12);
+    pStep->probe.vx = pBase->vx + ((pDelta->vx * scale) >> 12);
+    pStep->probe.vz = pBase->vz + ((pDelta->vz * scale) >> 12);
     WorldMapWrapPosition(&pStep->probe);
-    pStep->probe.y = WorldMapGetTilePlaneHeight(pStep->probe.x, pStep->probe.z) - 0x4000;
+    pStep->probe.vy = WorldMapGetTilePlaneHeight(pStep->probe.vx, pStep->probe.vz) - 0x4000;
 
-    pOut->x = pBase->x + ((pDelta->x * scale) >> 12);
-    pOut->z = pBase->z + ((pDelta->z * scale) >> 12);
+    pOut->vx = pBase->vx + ((pDelta->vx * scale) >> 12);
+    pOut->vz = pBase->vz + ((pDelta->vz * scale) >> 12);
     WorldMapWrapPosition(pOut);
-    pOut->y = WorldMapGetTilePlaneHeight(pOut->x, pOut->z) - 0x4000;
+    pOut->vy = WorldMapGetTilePlaneHeight(pOut->vx, pOut->vz) - 0x4000;
 
     mode = WORLD_MAP_STEP_SEARCH;
     if (g_WorldMapStepSpriteSet != WORLD_MAP_STEP_NONE) {
@@ -598,8 +518,8 @@ s32 WorldMapResolveStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 ki
                 for (i = 0; i < count; i += 2) {
                     if ((g_WorldMapCandidateTriangles[i] != WORLD_MAP_STEP_NONE) && (g_WorldMapCandidateTriangles[i + 1] != 1)) {
                         WorldMapProjectTriangleNormal(&pStep->probe, &pStep->normalA, &pStep->normalB, (u16)setIndex, (u16)g_WorldMapCandidateTriangles[i]);
-                        if (__builtin_abs(pStep->normalA.y - (pBase->y >> 12)) < WORLD_MAP_STEP_HEIGHT_TOLERANCE) {
-                            pOut->y = pStep->normalA.y << 12;
+                        if (__builtin_abs(pStep->normalA.vy - (pBase->vy >> 12)) < WORLD_MAP_STEP_HEIGHT_TOLERANCE) {
+                            pOut->vy = pStep->normalA.vy << 12;
                             g_WorldMapStepSpriteSet = setIndex;
                             g_WorldMapStepTriangleIndex = g_WorldMapCandidateTriangles[i];
                             ret = 1;
@@ -629,7 +549,7 @@ s32 WorldMapResolveStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 ki
             case WORLD_MAP_CLIP_INSIDE:
                 WorldMapProjectTriangleNormal(&pStep->probe, &pStep->normalA, &pStep->normalB, (u16)setIndex, triIndex);
                 g_WorldMapStepTriangleIndex = (s16)triIndex;
-                pOut->y = pStep->normalA.y << 12;
+                pOut->vy = pStep->normalA.vy << 12;
                 g_WorldMapStepSpriteSet = setIndex;
                 ret = 1;
                 again = 0;
@@ -720,9 +640,9 @@ s32 WorldMapResolveStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 ki
                     }
                     switch (kindMask) {
                     case 0:
-                        pOut->z = 0;
-                        pOut->y = 0;
-                        pOut->x = 0;
+                        pOut->vz = 0;
+                        pOut->vy = 0;
+                        pOut->vx = 0;
                         ret = 0;
                         again = 0;
                         break;
@@ -778,9 +698,9 @@ s32 WorldMapResolveStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 ki
                     }
                     switch (kindMask) {
                     case 0:
-                        pOut->z = 0;
-                        pOut->y = 0;
-                        pOut->x = 0;
+                        pOut->vz = 0;
+                        pOut->vy = 0;
+                        pOut->vx = 0;
                         ret = 0;
                         again = 0;
                         break;
@@ -836,9 +756,9 @@ s32 WorldMapResolveStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 ki
                     }
                     switch (kindMask) {
                     case 0:
-                        pOut->z = 0;
-                        pOut->y = 0;
-                        pOut->x = 0;
+                        pOut->vz = 0;
+                        pOut->vy = 0;
+                        pOut->vx = 0;
                         ret = 0;
                         again = 0;
                         break;
@@ -862,23 +782,10 @@ s32 WorldMapResolveStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 ki
     return ret;
 }
 
-
-
-
-
-
-
-
-
-
-extern void WorldMapProjectTriangleNormal(SVec* pPos, SVec* pOut, SVec* pNormal, u16 setIndex,
-                                          u16 triIndex);
-
 // Unprototyped, so kind is passed on as the raw word.
-extern s32 WorldMapResolveStepAgainstTerrain();
 // The third probe call reaches `probe` through the scratch pointer: no saved
 // register is left for it, so the base is rebuilt at the use.
-s32 WorldMapResolveFlightStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
+s32 WorldMapResolveFlightStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, s32 kind) {
     s32 height;
     WorldMapStepScratch* pStep = WORLD_MAP_STEP_SCRATCH;
     s32 count;
@@ -887,27 +794,27 @@ s32 WorldMapResolveFlightStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, 
     s32 ret;
     u16 spriteIndex;
 
-    pStep->probe.x = pBase->x + ((pDelta->x * scale) >> 12);
-    pStep->probe.y = pBase->y + ((pDelta->y * scale) >> 12);
-    pStep->probe.z = pBase->z + ((pDelta->z * scale) >> 12);
+    pStep->probe.vx = pBase->vx + ((pDelta->vx * scale) >> 12);
+    pStep->probe.vy = pBase->vy + ((pDelta->vy * scale) >> 12);
+    pStep->probe.vz = pBase->vz + ((pDelta->vz * scale) >> 12);
     WorldMapWrapPosition(&pStep->probe);
 
-    pOut->x = pBase->x + ((pDelta->x * scale) >> 12);
-    pOut->y = pBase->y + ((pDelta->y * scale) >> 12);
-    pOut->z = pBase->z + ((pDelta->z * scale) >> 12);
+    pOut->vx = pBase->vx + ((pDelta->vx * scale) >> 12);
+    pOut->vy = pBase->vy + ((pDelta->vy * scale) >> 12);
+    pOut->vz = pBase->vz + ((pDelta->vz * scale) >> 12);
     WorldMapWrapPosition(pOut);
 
-    height = WorldMapGetTilePlaneHeight(pStep->probe.x, pStep->probe.z) - 0x20000;
+    height = WorldMapGetTilePlaneHeight(pStep->probe.vx, pStep->probe.vz) - 0x20000;
     if (height > 0x20000) {
         height = 0x20000;
     }
-    if ((height < pStep->probe.y) | (height < -0x280000)) {
-        pStep->probe.y = height;
-        pOut->y = height;
+    if ((height < pStep->probe.vy) | (height < -0x280000)) {
+        pStep->probe.vy = height;
+        pOut->vy = height;
     }
-    if ((height > -0x280000) & (pStep->probe.y < -0x280000)) {
-        pStep->probe.y = -0x280000;
-        pOut->y = -0x280000;
+    if ((height > -0x280000) & (pStep->probe.vy < -0x280000)) {
+        pStep->probe.vy = -0x280000;
+        pOut->vy = -0x280000;
     }
 
     count = WorldMapFindSpriteSet(&pStep->probe, (s16*)&spriteIndex);
@@ -921,9 +828,9 @@ s32 WorldMapResolveFlightStep(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, 
         }
         if (found != count) {
             ret = 0;
-            pOut->x = -pDelta->x >> 1;
-            pOut->y = -pDelta->y >> 1;
-            pOut->z = -pDelta->z >> 1;
+            pOut->vx = -pDelta->vx >> 1;
+            pOut->vy = -pDelta->vy >> 1;
+            pOut->vz = -pDelta->vz >> 1;
             goto done;
         }
     }
@@ -1009,36 +916,36 @@ void WorldMapWaitForLoadSlotFree(void) {
     }
 }
 
-s32 WorldMapAddCdRequest(s32 x, s32 y, s32 z) {
-    SVec* p;
+s32 WorldMapAddCdRequest(s32 sector, u32 size, void* dest) {
+    WorldMapCdRequest* p;
     s32 index;
 
-    if (g_WorldMapLoadRecordCount < 0x58) {
+    if (g_WorldMapLoadRecordCount < WORLD_MAP_LOAD_RECORD_COUNT) {
         index = g_WorldMapLoadRecordCount;
         g_WorldMapLoadRecordCount = index + 1;
-        p = &g_WorldMapCdRequestRecords[g_WorldMapLoadQueueTail * 0x58];
+        p = &g_WorldMapCdRequestRecords[g_WorldMapLoadQueueTail * WORLD_MAP_LOAD_RECORD_COUNT];
         p += index;
-        p->x = x;
-        p->y = y;
-        p->z = z;
+        p->sector = sector;
+        p->size = size;
+        p->dest = dest;
         return 0;
     }
     return -1;
 }
 
-s32 WorldMapAddFileLoadRequest(s32 x, s32 y, s32 z, s32 w) {
-    SVec4* p;
+s32 WorldMapAddFileLoadRequest(char* pName, s32 offset, s32 size, void* pBuffer) {
+    WorldMapLoadEntry* p;
     s32 index;
 
-    if (g_WorldMapLoadRecordCount < 0x58) {
+    if (g_WorldMapLoadRecordCount < WORLD_MAP_LOAD_RECORD_COUNT) {
         index = g_WorldMapLoadRecordCount;
         g_WorldMapLoadRecordCount = index + 1;
-        p = &g_WorldMapFileLoadRecords[g_WorldMapLoadQueueTail * 0x58];
+        p = &g_WorldMapFileLoadRecords[g_WorldMapLoadQueueTail * WORLD_MAP_LOAD_RECORD_COUNT];
         p += index;
-        p->x = x;
-        p->y = y;
-        p->z = z;
-        p->w = w;
+        p->pName = pName;
+        p->offset = offset;
+        p->size = size;
+        p->pBuffer = pBuffer;
         return 0;
     }
     return -1;
@@ -1046,9 +953,9 @@ s32 WorldMapAddFileLoadRequest(s32 x, s32 y, s32 z, s32 w) {
 
 s32 WorldMapSubmitCdRequests(void) {
     s32 index = g_WorldMapLoadQueueTail;
-    SVec* p = &g_WorldMapCdRequestRecords[index * 0x58];
+    WorldMapCdRequest* p = &g_WorldMapCdRequestRecords[index * WORLD_MAP_LOAD_RECORD_COUNT];
 
-    if (p->x != 0 && g_WorldMapCdRequestQueue[index] == NULL) {
+    if (p->sector != 0 && g_WorldMapCdRequestQueue[index] == NULL) {
         WorldMapSortCdRequestsBySector(p);
         g_WorldMapLoadRecordCount = 0;
         g_WorldMapCdRequestQueue[g_WorldMapLoadQueueTail] = p;
@@ -1059,21 +966,21 @@ s32 WorldMapSubmitCdRequests(void) {
     return -1;
 }
 
-void WorldMapSortCdRequestsBySector(SVec* pList) {
-    SVec* pCur = pList;
+void WorldMapSortCdRequestsBySector(WorldMapCdRequest* pList) {
+    WorldMapCdRequest* pCur = pList;
     s32 tmp[3];
 
-    while (pCur[1].x != 0) {
-        if (pCur[0].x > (u32)pCur[1].x) {
-            tmp[0] = pCur[0].x;
-            tmp[1] = pCur[0].y;
-            tmp[2] = pCur[0].z;
-            pCur[0].x = pCur[1].x;
-            pCur[0].y = pCur[1].y;
-            pCur[0].z = pCur[1].z;
-            pCur[1].x = tmp[0];
-            pCur[1].y = tmp[1];
-            pCur[1].z = tmp[2];
+    while (pCur[1].sector != 0) {
+        if (pCur[0].sector > (u32)pCur[1].sector) {
+            tmp[0] = pCur[0].sector;
+            tmp[1] = pCur[0].size;
+            tmp[2] = pCur[0].dest;
+            pCur[0].sector = pCur[1].sector;
+            pCur[0].size = pCur[1].size;
+            pCur[0].dest = pCur[1].dest;
+            pCur[1].sector = tmp[0];
+            pCur[1].size = tmp[1];
+            pCur[1].dest = tmp[2];
             if (pList < pCur) {
                 pCur--;
             }
@@ -1082,24 +989,24 @@ void WorldMapSortCdRequestsBySector(SVec* pList) {
         }
     }
 }
-void WorldMapSortFileLoadsByOffset(SVec4* pList) {
-    SVec4* pCur = pList;
+void WorldMapSortFileLoadsByOffset(WorldMapLoadEntry* pList) {
+    WorldMapLoadEntry* pCur = pList;
     u32 tmp[4];
 
-    while (pCur[1].x != 0) {
-        if ((u32)pCur[0].y > (u32)pCur[1].y) {
-            tmp[0] = pCur[0].x;
-            tmp[1] = pCur[0].y;
-            tmp[2] = pCur[0].z;
-            tmp[3] = pCur[0].w;
-            pCur[0].x = pCur[1].x;
-            pCur[0].y = pCur[1].y;
-            pCur[0].z = pCur[1].z;
-            pCur[0].w = pCur[1].w;
-            pCur[1].x = tmp[0];
-            pCur[1].y = tmp[1];
-            pCur[1].z = tmp[2];
-            pCur[1].w = tmp[3];
+    while (pCur[1].pName != 0) {
+        if ((u32)pCur[0].offset > (u32)pCur[1].offset) {
+            tmp[0] = pCur[0].pName;
+            tmp[1] = pCur[0].offset;
+            tmp[2] = pCur[0].size;
+            tmp[3] = pCur[0].pBuffer;
+            pCur[0].pName = pCur[1].pName;
+            pCur[0].offset = pCur[1].offset;
+            pCur[0].size = pCur[1].size;
+            pCur[0].pBuffer = pCur[1].pBuffer;
+            pCur[1].pName = tmp[0];
+            pCur[1].offset = tmp[1];
+            pCur[1].size = tmp[2];
+            pCur[1].pBuffer = tmp[3];
             if (pList < pCur) {
                 pCur--;
             }
@@ -1110,9 +1017,9 @@ void WorldMapSortFileLoadsByOffset(SVec4* pList) {
 }
 s32 WorldMapSubmitFileLoads(void) {
     s32 index = g_WorldMapLoadQueueTail;
-    SVec4* p = &g_WorldMapFileLoadRecords[index * 0x58];
+    WorldMapLoadEntry* p = &g_WorldMapFileLoadRecords[index * WORLD_MAP_LOAD_RECORD_COUNT];
 
-    if (p->x != 0 && g_WorldMapFileLoadRequestQueue[index] == NULL) {
+    if (p->pName != 0 && g_WorldMapFileLoadRequestQueue[index] == NULL) {
         WorldMapSortFileLoadsByOffset(p);
         g_WorldMapLoadRecordCount = 0;
         g_WorldMapFileLoadRequestQueue[g_WorldMapLoadQueueTail] = p;
@@ -1138,21 +1045,6 @@ void WorldMapWaitForQueuedLoads(void) {
         WorldMapUpdateLoadQueue();
     } while (WorldMapGetQueuedLoadCount() != 0);
 }
-
-
-typedef struct {
-    /* 0x0 */ char* pName;
-    /* 0x4 */ s32 offset;
-    /* 0x8 */ s32 size;
-    /* 0xC */ char* pBuffer;
-} WorldMapLoadEntry; // Size: 0x10
-
-extern int PCopen(char* name, int flags, int perms);
-extern int PClseek(int fd, int offset, int mode);
-extern int PCread(int fd, char* buff, int len);
-extern int PCclose(int fd);
-extern s32 D_8009BE48;
-extern s32 D_8009CCB0;
 
 void WorldMapReadFileEntries(WorldMapLoadEntry* pEntry) {
     s32 retry;

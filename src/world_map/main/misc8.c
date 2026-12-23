@@ -10,8 +10,8 @@
 #include "system/sound.h"
 #include "system/kernel.h"
 
-extern WorldMapGroup *g_WorldMapGroups;
-extern WorldMapSlot *g_WorldMapSlots;
+// system/memory.h has it return a u_int, which changes the register use of the shutdown code here
+extern void HeapFree(void* pMem);
 
 // the map display buffer copied into VRAM when the scene initialises, and the
 // VRAM position it is copied to
@@ -33,28 +33,6 @@ extern WorldMapSlot *g_WorldMapSlots;
 #define WORLD_MAP_TINT_GREEN_MIN 0x80
 #define WORLD_MAP_TINT_CHANNEL_MAX 0xFF
 
-
-
-// An actor's sprite keeps its world position as 16.16 fixed point: the wrap
-// loop writes whole words, the GTE pass reads the integer half of each.
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-} WorldMapSpritePos; // Size: 0xC, 16.16 fixed point
-
-typedef struct {
-    /* 0x0 */ s16 xFrac;
-    /* 0x2 */ s16 x;
-    /* 0x4 */ s16 yFrac;
-    /* 0x6 */ s16 y;
-    /* 0x8 */ s16 zFrac;
-    /* 0xA */ s16 z;
-} WorldMapSpritePosWhole; // Size: 0xC
-
-
-
-
 typedef struct {
     /* 0x00 */ VECTOR scale;
     /* 0x10 */ u8 pad10[0x90];
@@ -63,93 +41,7 @@ typedef struct {
     /* 0xF0 */ MATRIX mat;
 } WorldMapModel; // Size: 0x110
 
-typedef struct {
-    /* 0x00 */ u8 pad0[0x20];
-    /* 0x20 */ MATRIX mat;
-} WorldMapModelOut; // Size: 0x40
-
-// Partial view of the GTE work area in the scratchpad at 0x1F800000.
-
-typedef struct {
-    /* 0x00 */ VECTOR vert0; // first RotTrans output
-    /* 0x10 */ VECTOR scale; // ScaleMatrix output, later the second RotTrans output
-    /* 0x20 */ VECTOR vert2; // third RotTrans output
-    /* 0x30 */ u8 pad30[0xC0];
-    /* 0xF0 */ MATRIX mat;
-} WorldMapScratch; // Size: 0x110
-
-// The part of the scratchpad GTE work area a visibility pass uses: the three
-// MVMVA outputs, the three packed clip words NormalClip consumes, and the
-// sprite set's x/z distance.
-typedef struct {
-    /* 0x00 */ VECTOR vert0; // first MVMVA output
-    /* 0x10 */ VECTOR vert1; // second
-    /* 0x20 */ VECTOR vert2; // third
-    /* 0x30 */ s32 clip[3]; // (z << 16) | x per vertex; [2] is the view position
-    /* 0x3C */ s32 pad3C;
-    /* 0x40 */ VECTOR delta; // vx and vz only
-} WorldMapClipWork; // Size: 0x4C
-
-// One sprite set definition inside the block g_WorldMapSpriteSetTable points at.
-typedef struct {
-    /* 0x0 */ u16 partIndex; // index into ModelFileHeader::modelParts
-    /* 0x2 */ u16 flags;
-    /* 0x4 */ s16 x;
-    /* 0x6 */ s16 y;
-    /* 0x8 */ s16 z;
-    /* 0xA */ u16 rot[3];
-} WorldMapSpriteSetDef; // Size: 0x10
-
-typedef struct {
-    /* 0x0 */ u16 count;
-    /* 0x2 */ WorldMapSpriteSetDef defs[0];
-} WorldMapSpriteSetTable; // Size: 0x2
-
-extern ModelFileHeader *g_WorldMapModelData;
-extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
-extern s32 *g_WorldMapModelRelocs;
-extern s32 g_GfxOTDepthShift;
-
-extern int Vsync(int mode);
-extern void WorldMapUpdateLoadQueue(void);
-extern s32 WorldMapGetQueuedLoadCount(void);
-extern s32 WorldMapFindTrianglesAtPosition(WorldMapPos *pPos, s32 setIndex);
-extern void WorldMapBuildSpritePrims(WorldMapGroup *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
-extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapScreenCenterY;
-extern void HeapFree(void *pMem);
-extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
-extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapRotationY;
-extern s16 g_NextMapFlags;
-extern s32 g_WorldMapExitFlag;
-extern void SoundStopAllElements(void);
-
-extern void WorldMapDrawFadeFrames(int, int, int, int);
-extern int ArchiveDataSync(void);
-extern int ArchiveCdDataSync(int);
-extern void WorldMapAddSlot(void *, void *);
-extern void WorldMapModeInitFadeRect(void);
-extern void WorldMapUpdateScreenFade(void);
-extern void WorldMapRunSlotScript(void);
-extern void WorldMapEnterNop(void);
-extern void WorldMapUpdateFrameWithoutGridSprites(void);
-extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos *p0, WorldMapPos *p1, WorldMapPos *p2);
-extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
-extern void WorldMapApproachViewRotation(WorldMapSlot *pActor, void *pScratch);
-extern void WorldMapApproachHeight(WorldMapSlot *pActor, void *pScratch);
-extern void WorldMapApproachScrollTarget(WorldMapSlot *pActor, void *pScratch);
-extern void WorldMapDeactivateSpriteGroup(s32 arg0);
-extern s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2);
-extern void WorldMapInitSpriteGroupSprites(s32 arg0, SVECTOR *pPos, s16 *pRot);
-extern void WorldMapWrapDelta(void *pDelta);
-extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
-extern s32 g_ModelRenderTestFlags;
-extern s32 g_ModelPolyCount;
-extern s32 g_ModelEmittedPacketCount;
-extern void GfxSetBaseMatrix(MATRIX *p);
-
-void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapModelOut *pOut, WorldMapModel *pModel) {
+void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapGroup *pOut, WorldMapModel *pModel) {
     if (pActor->state == 0) {
         return;
     }
@@ -228,9 +120,9 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
         pParams = &pActor->work.model.red;
         pActor->state = 1;
         pActor->command = 0;
-        pEntry->pos.x = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
-        pEntry->pos.y = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 1];
-        pEntry->pos.z = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 2];
+        pEntry->pos.vx = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
+        pEntry->pos.vy = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 1];
+        pEntry->pos.vz = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 2];
         for (i = 3; i < WORLD_MAP_SPRITE_SET_PARAM_COUNT; i++) {
             *pParams++ = g_WorldMapSpriteSetParams1[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + i];
         }
@@ -239,9 +131,9 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
         pParams = &pActor->work.model.red;
         pActor->state = 1;
         pActor->command = 0;
-        pEntry->pos.x = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
-        pEntry->pos.y = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 1];
-        pEntry->pos.z = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 2];
+        pEntry->pos.vx = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
+        pEntry->pos.vy = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 1];
+        pEntry->pos.vz = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 2];
         for (i = 3; i < WORLD_MAP_SPRITE_SET_PARAM_COUNT; i++) {
             *pParams++ = g_WorldMapSpriteSetParams2[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + i];
         }
@@ -254,9 +146,9 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
         pParams = &pActor->work.model.red;
         pActor->state = 1;
         pActor->command = 0;
-        pEntry->pos.x = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
-        pEntry->pos.y = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 1];
-        pEntry->pos.z = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 2];
+        pEntry->pos.vx = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT];
+        pEntry->pos.vy = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 1];
+        pEntry->pos.vz = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + 2];
         for (i = 3; i < WORLD_MAP_SPRITE_SET_PARAM_COUNT; i++) {
             *pParams++ = g_WorldMapSpriteSetParams4[row * WORLD_MAP_SPRITE_SET_PARAM_COUNT + i];
         }
@@ -269,7 +161,7 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
     return 1;
 }
 
-s32 WorldMapInitGridReload(void) {
+s32 WorldMapInitGridReload(s32 index) {
     return 1;
 }
 
@@ -333,11 +225,11 @@ void WorldMapInitializeScene(void) {
         WorldMapUpdateLoadQueue();
         Vsync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
-    WorldMapAddSlot((void *)WorldMapModeInitFadeRect, (void *)WorldMapUpdateScreenFade);
-    WorldMapAddSlot((void *)WorldMapSetSlotSceneScript, (void *)WorldMapRunSlotScript);
-    WorldMapAddSlot((void *)WorldMapInitSceneScriptCamera, (void *)WorldMapUpdateSceneScriptCamera);
-    WorldMapAddSlot((void *)WorldMapInitSlotSpriteGroups, (void *)WorldMapUpdateSlotSpriteGroups);
-    WorldMapAddSlot((void *)WorldMapEnterNop, (void *)WorldMapUpdateFrameWithoutGridSprites);
+    WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
+    WorldMapAddSlot(WorldMapSetSlotSceneScript, WorldMapRunSlotScript);
+    WorldMapAddSlot(WorldMapInitSceneScriptCamera, WorldMapUpdateSceneScriptCamera);
+    WorldMapAddSlot(WorldMapInitSlotSpriteGroups, WorldMapUpdateSlotSpriteGroups);
+    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithoutGridSprites);
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();
@@ -365,13 +257,13 @@ s32 WorldMapShutdownScene(void) {
     WorldMapFreeSlotPool();
     v = g_WorldMapCameraRot.vy;
     g_NextMapId = 0x269;
-    g_NextMapFlags = 4;
+    g_NextMapFlags[0] = 4;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
     return 1;
 }
 
 s32 WorldMapSetSlotSceneScript(s32 slotIndex) {
-    g_WorldMapSlots[slotIndex].work.script.pc = (u32)g_WorldMapSceneScript;
+    g_WorldMapSlots[slotIndex].work.script.pc = g_WorldMapSceneScript;
     return 1;
 }
