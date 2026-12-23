@@ -10,7 +10,6 @@
 #include "main/game.h"
 #include "system/math.h"
 
-extern u8 g_BattleSlotBits[];
 extern u8 *g_BattleSpanTableMax;
 extern u8 *g_BattleSpanTableMin;
 extern u8 g_BattleDrawBufferIndex;
@@ -681,29 +680,29 @@ void BattleSetSlotBit(s32 slot) {
     s32 bit = 1;
 
     bit <<= slot & 7;
-    g_BattleSlotBits[slot >> 3] |= bit;
+    g_GameState.battleSlotBits[slot >> 3] |= bit;
 }
 
 s32 BattleTestSlotBit(s32 slot) {
     s32 bit = 1;
 
     bit <<= slot & 7;
-    return g_BattleSlotBits[slot >> 3] & bit;
+    return g_GameState.battleSlotBits[slot >> 3] & bit;
 }
 
 void BattleClearSlotBit(s32 slot) {
     s32 mask = 1;
 
     mask <<= slot & 7;
-    g_BattleSlotBits[slot >> 3] &= ~mask;
+    g_GameState.battleSlotBits[slot >> 3] &= ~mask;
 }
 
 // The options that are saved with the game.
 
-// Bit of g_BattleOptionFlags that enables the extra entry BattleAppendExtraQueueEntry queues.
+// Bit of g_GameState.battleOptionFlags that enables the extra entry BattleAppendExtraQueueEntry queues.
 #define BATTLE_OPTION_EXTRA_ENTRY 0x10000
 
-// g_BattleOptionFlags split the way BattleApplyOptionWord decodes it: a 4-bit mode
+// g_GameState.battleOptionFlags split the way BattleApplyOptionWord decodes it: a 4-bit mode
 // word (which it compares against 1), the two vibration bits, the match count and
 // the difficulty level.
 typedef struct {
@@ -716,7 +715,6 @@ typedef struct {
     /* 0x0:17 */ u32 unk17 : 15;
 } BattleOptionBits; // Size: 0x4
 
-extern u32 g_BattleOptionFlags;
 // The fighter BattleAppendExtraQueueEntry adds to the selection.
 #define BATTLE_EXTRA_FIGHTER 22
 extern u8 g_BattleExtraEntryQueued;
@@ -726,13 +724,13 @@ void BattleEnableExtraEntry(void) {
     u32 value;
     u32* pFlags;
 
-    pFlags = &g_BattleOptionFlags;
+    pFlags = &g_GameState.battleOptionFlags;
     value = *pFlags;
     *pFlags = value | BATTLE_OPTION_EXTRA_ENTRY;
 }
 
 void BattleAppendExtraQueueEntry(void) {
-    if ((g_BattleOptionFlags & BATTLE_OPTION_EXTRA_ENTRY) == 0) {
+    if ((g_GameState.battleOptionFlags & BATTLE_OPTION_EXTRA_ENTRY) == 0) {
         return;
     }
     if (g_BattleExtraEntryQueued != 0) {
@@ -754,21 +752,21 @@ s32 BattleEnableExtraEntryIfAllSlotBitsSet(void) {
             }
         }
     }
-    pFlags = &g_BattleOptionFlags;
+    pFlags = &g_GameState.battleOptionFlags;
     value = *pFlags;
     *pFlags = value | BATTLE_OPTION_EXTRA_ENTRY;
     BattleAppendExtraQueueEntry();
     return 0;
 }
 
-// Packs the current settings back into g_BattleOptionFlags (the reverse of BattleApplyOptionWord).
+// Packs the current settings back into g_GameState.battleOptionFlags (the reverse of BattleApplyOptionWord).
 void BattlePackOptionWord(void) {
     BattleOptionBits* pFlags;
 
     if (g_BattleTransitionFlag == 0) {
         return;
     }
-    pFlags = (BattleOptionBits*)&g_BattleOptionFlags;
+    pFlags = (BattleOptionBits*)&g_GameState.battleOptionFlags;
     pFlags->mode = 1;
     pFlags->player1Vibration = g_BattleOptionBytes.player1Vibration;
     pFlags->player2Vibration = g_BattleOptionBytes.player2Vibration;
@@ -785,7 +783,7 @@ void BattleApplyOptionWord(void) {
     if (g_BattleTransitionFlag == 0) {
         return;
     }
-    pFlags = &g_BattleOptionFlags;
+    pFlags = &g_GameState.battleOptionFlags;
     flags = *pFlags;
     g_BattleExtraEntryQueued = 0;
     if ((flags & 0xF) == 1) {
@@ -795,8 +793,8 @@ void BattleApplyOptionWord(void) {
         g_BattleOptionBytes.difficultyLevel = (flags >> 13) & 7;
         if (flags & BATTLE_OPTION_EXTRA_ENTRY) {
             i = 7;
-            // g_BattleSlotBits is the eight-byte slot-bit array that starts just
-            // below the option word, so its last byte is pFlags - 1.
+            // g_GameState.battleSlotBits ends where the option word starts, so its last
+            // byte is pFlags - 1.
             pSlotBits = (u8*)pFlags - 1;
             for (; i >= 0; i--) {
                 *pSlotBits-- = 0;

@@ -282,7 +282,6 @@ g_Field24BitImageData = 0x800C3904;
 g_Field15BitImageData = 0x800C390C;
 g_FieldParticleBanks = 0x800C3918;
 g_FieldScriptMemory = 0x800C3A68;
-g_FieldScriptEntryValue = 0x800C3A6A; // type:s16 size:2
 g_FieldCurRenderContext = 0x800C426C;
 
 FieldActorsBeyondDistance = 0x8008D30C;
@@ -377,7 +376,7 @@ FieldScriptSetSoundEffectBank = 0x80087DE0;
 FieldScriptSetFogDisabled = 0x80087A40;
 FieldScriptSetSuppressPanorama = 0x80089F94;
 FieldScriptSetCameraRotation = 0x8008B518;
-FieldScriptSetPartyMemberFlag = 0x800883D4;
+FieldScriptSetCharacterLocked = 0x800883D4;
 FieldScriptSetActorModelSpriteRow = 0x800873C4;
 FieldScriptSetCharacterWeight = 0x8008A640;
 FieldScriptSetClipDimensions = 0x8008EFE4;

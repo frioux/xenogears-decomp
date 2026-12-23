@@ -269,10 +269,10 @@ void WorldMapExitToMap1FA(void) {
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     v = (u16)g_WorldMapCameraRot.vy;
-    g_NextMapId = 0x1FA;
-    g_NextMapFlags[0] = 0;
+    g_GameState.mapNum = 0x1FA;
+    g_GameState.nextMapFlags = 0;
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = v;
+    g_GameState.entryAngle = v;
 }
 s32 WorldMapStartFadeModeSequence(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -849,10 +849,10 @@ s32 WorldMapExitToMap269(void) {
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     v = (u16)g_WorldMapCameraRot.vy;
-    g_NextMapId = 0x269;
-    g_NextMapFlags[0] = 2;
+    g_GameState.mapNum = 0x269;
+    g_GameState.nextMapFlags = 2;
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = v;
+    g_GameState.entryAngle = v;
     return 1;
 }
 

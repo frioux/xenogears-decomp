@@ -19,7 +19,6 @@
 
 extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
-extern u16 g_MenuBattleWordTableShadow[0x10];
 extern u_char MenuWaitWindowInputOrCardChange(u_char);
 extern int MenuEnumerateCardSaveFiles(u_char);
 
@@ -843,7 +842,7 @@ void MenuApplySaveSlot(MenuSaveSlot* pSlot) {
     MenuSaveSlotReadGameState(pSlot, g_Menu->pDressingRoom);
     g_PlayTimeVBlanks = pSlot->playTimeVBlanks;
     for (i = 0; i < 0x10; i++) {
-        g_BattleWordTable[i] = g_MenuBattleWordTableShadow[i];
+        g_BattleWordTable[i] = g_GameState.battleWordTable[i];
     }
     MenuDecodeGameStateStrings();
 }
@@ -1055,7 +1054,7 @@ void MenuBuildSaveData(MenuSaveSlot* pSlot, s32 unused, u8 index) {
     s32 discNumber;
 
     for (n = 0; n < 0x10; n++) {
-        g_MenuBattleWordTableShadow[n] = g_BattleWordTable[n];
+        g_GameState.battleWordTable[n] = g_BattleWordTable[n];
     }
     for (i = 0; i < 3; i++) {
         if (g_Menu->pManager->currentCharacterIDs[i] != 0xFF) {

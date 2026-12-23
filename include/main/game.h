@@ -355,8 +355,7 @@ typedef struct {
     /* 0x1858 */ undefined8 unk1858[0xC8];
     /* 0x1920 */ undefined8 unk1920[0x4];
     /* 0x1924 */ u_int gold;
-    // Nothing reads these eight bytes. The one access to them in the C, `*(s16*)&g_pGameState->unk1928[0xA]`
-    // (field/main/misc11.c), indexes past the end of it and is really fieldScriptMemory[1].
+    // No code in the program reads or writes these eight bytes.
     /* 0x1928 */ undefined8 unk1928[0x8];
     /* 0x1930 */ u16 fieldScriptMemory[0x200]; // saved copy of g_FieldScriptMemory, see FieldScriptSyncMemoryWithGameState
     /* 0x1D30 */ undefined16 characterFlags;
@@ -386,9 +385,9 @@ typedef struct {
     // Rounds left of each ammo, indexed by item id less AMMO_ITEM_ID_FIRST
     /* 0x22B8 */ u8 weaponAmmo[NUM_AMMO_ITEMS];
     /* 0x22E8 */ u8 gearWeaponAmmo[NUM_AMMO_ITEMS];
-    // One bit per character id that is in the party: FieldScriptSetPartyMemberFlag sets or
-    // clears the bit of the character a script names.
-    /* 0x2318 */ u16 partyMemberFlags;
+    // One bit per character id the member change menu refuses to swap: FieldScriptSetCharacterLocked
+    // sets or clears the bit of the character a script names.
+    /* 0x2318 */ u16 lockedCharacterFlags;
     /* 0x231A */ u16 mapNum;
     // The 12-bit angle a pending map entry uses, set with mapNum by
     // FieldScriptVMHandlerChangeToWorldMap: an 8-step direction << 9, or the
@@ -399,13 +398,17 @@ typedef struct {
     // FieldScriptSyncMemoryWithGameState and FieldAdvanceGameState also copy
     // fieldScriptMemory[1] into nextMapFlags.
     /* 0x231E */ undefined16 worldMapAreaIndex;
-    // The flags word of the pending map entry, set with mapNum and entryAngle: this address is the
-    // extern g_NextMapFlags the world map's map-change requests store their flags in
-    // (src/world_map/main/misc3.c, misc4.c, misc7.c).
+    // The flags word of the pending map entry, set with mapNum and entryAngle.
     /* 0x2320 */ u16 nextMapFlags;
     /* 0x2322 */ u16 wdsBankIndex;
-    /* 0x2324 */
-} GameState; // size: unknown
+    /* 0x2324 */ u16 battleWordTable[0x10]; // g_BattleWordTable while it sits in a save file, see MenuApplySaveSlot
+    // The battling minigame's saved settings: one bit per entry of its select screen, then
+    // the packed option word (BattleApplyOptionWord, src/battling/main/misc11.c).
+    /* 0x2344 */ u8 battleSlotBits[8];
+    /* 0x234C */ u32 battleOptionFlags;
+    // Saved with the rest, touched by no other code.
+    /* 0x2350 */ undefined8 unk2350[0x8];
+} GameState; // size: 0x2358
 
 extern GameState g_GameState;
 extern GameState* g_pGameState;
@@ -496,8 +499,6 @@ extern u_char g_MovieRequestFile;
 extern u_char g_MovieRequestSection[];
 extern u_char g_MovieRequestStreamMode;
 extern u_char g_MovieReturnGameState;
-extern u16 g_NextMapFlags[]; // an array: WorldMapFreeAreaResources keeps its address in a register
-extern u16 g_NextMapRotationY;
 extern void* g_PartyDataBuffers[];
 extern void* g_PartyStreamDataPointers[];
 extern u8 g_ShopIndex;

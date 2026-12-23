@@ -39,7 +39,6 @@ extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index
 
 // Bit masks
 extern u_short g_MemberChangeMenuCharacterBitMasks[];
-extern u_short g_MemberChangeMenuLockedCharacterFlags;
 extern u_char g_MemberChangeMenuStringIds[];
 
 extern int g_MemberChangeMenuPointerCursorInitX[]; // X positions for cursor?
@@ -2010,13 +2009,13 @@ u_char MemberChangeMenuSwapCharacters(u_char isBenchedWindowActive, s32 curCharI
 
     if (g_Menu->pManager->currentCharacterIDs[srcIndex] == CHARACTER_ID_NONE) {
         canSwapSrc = FALSE;
-    } else if (MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->pManager->currentCharacterIDs[srcIndex])) {
+    } else if (MemberChangeMenuIsCharacterFlagSet(g_GameState.lockedCharacterFlags, g_Menu->pManager->currentCharacterIDs[srcIndex])) {
         canSwapSrc = FALSE;
     }
 
     if (g_Menu->characterIds[dstIndex] == CHARACTER_ID_NONE) {
         canSwapDst = FALSE;
-    } else if (MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->characterIds[dstIndex])) {
+    } else if (MemberChangeMenuIsCharacterFlagSet(g_GameState.lockedCharacterFlags, g_Menu->characterIds[dstIndex])) {
         canSwapDst = FALSE;
     }
 

@@ -83,7 +83,7 @@ typedef struct {
     /* 0x0E4C */ MenuSaveBlob0x78 unk1648; // GameState.unk1648
     /* 0x0EC4 */ GameSkillRow skillRows[MAX_GAME_CHARACTERS];
     /* 0x1024 */ MenuSaveBlob0x100 worldMapBlock; // GameState.worldMapPosX up to unk1920
-    /* 0x1124 */ u8 partyInventoryBlock[0xA38]; // GameState.unk1920 and the 0xA34 bytes after it
+    /* 0x1124 */ u8 partyInventoryBlock[0xA38]; // GameState from unk1920 to its end
 } MenuSaveSlot; // Size: 0x1B5C
 
 #endif

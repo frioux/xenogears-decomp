@@ -9,7 +9,6 @@
 #include "system/font.h"
 
 extern u8 g_BattleExitPlaysMovie;
-extern s16 D_8006F952;
 extern void BattleRunScene(void) __asm__("func_80070F40"); // overlay entry: the main exe's bss label is the only definition in this link
 extern void SystemInitializeDisplayEnvironments(void);
 
@@ -32,7 +31,7 @@ void GameSetUpDisplayAndChangeState(void) {
         if (g_BattleExitPlaysMovie != 0) {
             gameState = 6;
         } else if (g_GameResumeScene == 0) {
-            if ((g_NextMapId & 0x7FF) < 0x400) {
+            if ((g_GameState.mapNum & 0x7FF) < 0x400) {
                 gameState = 1;
             } else {
                 gameState = 3;
@@ -43,10 +42,10 @@ void GameSetUpDisplayAndChangeState(void) {
         ChangeGameState(gameState);
     } else if (g_BattleExitState == 0x81) {
         GamePartySignalReinitialize();
-        g_NextMapId = 0x1EA;
-        g_NextMapRotationY = 0;
-        D_8006F952 = 0;
-        g_NextMapFlags[0] = 0;
+        g_GameState.mapNum = 0x1EA;
+        g_GameState.entryAngle = 0;
+        g_GameState.worldMapAreaIndex = 0;
+        g_GameState.nextMapFlags = 0;
         ChangeGameState(1);
     }
 

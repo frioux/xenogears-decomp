@@ -851,9 +851,9 @@ turn:
         break;
     case 0x2A:
         if (--pPlayer->stateTimer < 0) {
-            g_NextMapId = 0x50;
-            g_NextMapFlags[0] = 1;
-            g_NextMapRotationY = g_WorldMapCameraRot.vy;
+            g_GameState.mapNum = 0x50;
+            g_GameState.nextMapFlags = 1;
+            g_GameState.entryAngle = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_WorldMapExitFlag = 1;
@@ -919,9 +919,9 @@ walk:
         break;
     case 0x32:
         if (--pPlayer->stateTimer < 0) {
-            g_NextMapId = 0x120;
-            g_NextMapFlags[0] = 6;
-            g_NextMapRotationY = g_WorldMapCameraRot.vy;
+            g_GameState.mapNum = 0x120;
+            g_GameState.nextMapFlags = 6;
+            g_GameState.entryAngle = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
             g_WorldMapExitFlag = 1;
@@ -1013,11 +1013,11 @@ rise:
         break;
     case 0x39:
         if (--pPlayer->stateTimer < 0) {
-            g_NextMapId = 0x1F0;
-            g_NextMapRotationY = g_WorldMapCameraRot.vy;
+            g_GameState.mapNum = 0x1F0;
+            g_GameState.entryAngle = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
-            g_NextMapFlags[0] = 0;
+            g_GameState.nextMapFlags = 0;
             g_WorldMapExitFlag = 1;
         }
         pPlayer->pos.vx += pPlayer->dir.vx * 8;

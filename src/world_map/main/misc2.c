@@ -476,7 +476,7 @@ void WorldMapEnterMenuMode(void) {
     pFlags = &g_GameState.worldMapMenuActive;
     pOut = (s16*)(pFlags + 3);
     *pFlags = 1;
-    g_NextMapRotationY = (g_WorldMapCameraRot.vy + 0x2000) & 0x3FFF;
+    g_GameState.entryAngle = (g_WorldMapCameraRot.vy + 0x2000) & 0x3FFF;
     for (; i < MAX_PARTY_MEMBERS; i++, pOut++) {
         *pOut = g_GameState.gearRide[i];
     }
