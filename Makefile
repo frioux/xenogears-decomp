@@ -88,8 +88,11 @@ docker:
 	@docker image inspect ethos:latest >/dev/null 2>&1 || docker build --platform linux/amd64 . -t ethos:latest --quiet
 # These targets run inside the container; files get written to the host
 # filesystem (the repo is bind-mounted), not the container filesystem.
+# BUILD_TIMEOUT bounds the run: a step has been seen to hang at 0% CPU under
+# Rosetta (splat split, for hours), and a deadline turns that into a failure.
+BUILD_TIMEOUT ?= 1800
 build objdiff-config report parks: docker
-	docker run --rm $(DOCKER_TTY) --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && make $@'
+	docker run --rm $(DOCKER_TTY) --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && timeout $(BUILD_TIMEOUT) make $@'
 # Open a shell in the build container with the repo mounted, for running ninja /
 # objdiff / objdump by hand.
 shell: docker
