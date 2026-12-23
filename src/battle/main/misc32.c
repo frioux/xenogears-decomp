@@ -201,40 +201,6 @@ void BattleStartSlotMarker(WorkListEntry *pSlotTask) {
 }
 extern s32 g_BattleHudNumberValue;
 
-// The effect task WorkListsAddTasks allocates for BattleSpawnNumberPopup (0x1B0 bytes): the
-// two work-list entries, the render transform BattleDrawEffectSpriteTask walks (the rotation at
-// 0x40, the fixed-point position the step callbacks advance at 0x48, the scale at
-// 0x58) and the sprite list at 0x90 whose count is at 0x8C. Every function in this
-// unit drives one.
-typedef struct BattleNumberPopup {
-    /* 0x00 */ WorkListEntry timerEntry;
-    /* 0x1C */ WorkListEntry workEntry;
-    /* 0x38 */ struct BattleNumberPopup *pNext; // link in g_BattleNumberPopupList
-    /* 0x3C */ s32 unk3C;
-    /* 0x40 */ SVECTOR rot;
-    /* 0x48 */ VECTOR pos; // 16.16; the step callbacks advance vx
-    /* 0x58 */ VECTOR scale;
-    /* 0x68 */ u8 unk68[0x10];
-    /* 0x78 */ BattleActorSprite *pSprite; // the actor the effect is drawn for
-    /* 0x7C */ u8 mirrored; // the actor sprite's flip bit; nonzero: posX steps the other way
-    /* 0x7D */ u8 unk7D[0x3];
-    // Redrawn as one word every part quad is drawn with, and as the bytes
-    // BattleStepEffectColorFade fades and the effect's flag bits.
-    /* 0x80 */ union {
-        /* 0x80 */ u32 word;
-        /* 0x80 */ struct {
-            /* 0x80 */ u8 red;
-            /* 0x81 */ u8 green;
-            /* 0x82 */ u8 blue;
-            /* 0x83 */ u8 flags; // bit 0 cleared and bit 1 set as the effect starts
-        } channels;
-    } color;
-    /* 0x84 */ u32 unk84;
-    /* 0x88 */ s32 timer;
-    /* 0x8C */ s32 partCount;
-    /* 0x90 */ MenuResourceSprite parts[12];
-} BattleNumberPopup; // Size: 0x1B0
-
 extern BattleNumberPopup *g_BattleNumberPopupList;
 extern void BattleInitNumberSpriteTask(void);
 extern void BattleDrawEffectSpriteTask(WorkListEntry *pEntry);
@@ -591,7 +557,6 @@ void BattleStepEffectPosition(BattleNumberPopup *pTask) {
         TimerWorkListSetTaskCallback(pTask, BattleStepEffectColorHold);
     }
 }
-extern BattleNumberPopup *g_BattleNumberSpriteTaskPtr;
 
 void BattleFreeNumberSpriteTask(BattleNumberPopup *pTask) {
     g_BattleNumberSpriteTaskPtr = NULL;

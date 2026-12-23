@@ -18,7 +18,6 @@
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
 extern s32 g_BattleSpriteAnimDoneCount;
-extern s32 g_BattleNumberSpriteTaskPtr;
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleStartMoveToTargetPosition(BattleActorSprite *pActor, s32 animId);
