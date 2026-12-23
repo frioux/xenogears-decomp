@@ -10,7 +10,7 @@
 #define WORLD_MAP_TILE_PRIM_COUNT 0x800
 #define WORLD_MAP_TILE_PRIM_BUFFER_SIZE (WORLD_MAP_TILE_PRIM_COUNT * sizeof(POLY_FT3))
 
-// g_WorldMapSlots: WorldMapAllocSlotPool allocates this many Misc15Slot entries and
+// g_WorldMapSlots: WorldMapAllocSlotPool allocates this many WorldMapSlot entries and
 // every walk of the pool in this file stops here.
 #define WORLD_MAP_SLOT_POOL_COUNT 64
 
@@ -53,25 +53,11 @@
 #define WORLD_MAP_CLUT_TRANSFER_ROW_COUNT (WORLD_MAP_CLUT_COUNT / 2)
 
 typedef struct {
-    /* 0x00 */ s16 state;
-    /* 0x02 */ s16 stateTimer;
-    /* 0x04 */ s16 command;
-    /* 0x06 */ u8 pad6[0x12];
-    /* 0x18 */ s32 (*pEnterHandler)(s32); // called once in state 0; its return is the next state
-    /* 0x1C */ s32 (*pUpdateHandler)(s32); // called every frame in state 1; NULL while the slot is free
-    /* 0x20 */ u16 handlerState; // the state machine of the pEnter/pUpdate handler pair; the map modes declare these two words as their own state/stateTimer
-    /* 0x22 */ u16 handlerStateTimer;
-    /* 0x24 */ u8 pad24[0x28];
-    /* 0x4C */ s32 pSprite;
-    /* 0x50 */ u8 pad50[0x30];
-} Misc15Slot; // Size: 0x80
-
-typedef struct {
     /* 0x0 */ s32 sector;
     /* 0x4 */ u32 size;
     /* 0x8 */ u8 *dest;
     /* 0xC */ u8 payload[0x18]; // CD read destination, streamed by WorldMapCdReadyCallback
-} Misc15CdRequest; // Size: 0x24
+} WorldMapCdRequest; // Size: 0x24
 
 // One entry of a request's payload: the cursor walks these 0xC bytes at a time
 // until it reaches the entry whose sector is 0.
@@ -79,28 +65,13 @@ typedef struct {
     /* 0x0 */ s32 sector;
     /* 0x4 */ u32 size;
     /* 0x8 */ u8 *dest;
-} Misc15CdChunk; // Size: 0xC
+} WorldMapCdChunk; // Size: 0xC
 
-// g_WorldMapPathFrame: the path position, the point the camera looks at (only
-// targetY is ever written, targetX/targetZ stay 0) and the frame's up axis.
-typedef struct {
-    /* 0x0 */ s16 x;
-    /* 0x2 */ s16 y;
-    /* 0x4 */ s16 z;
-    /* 0x6 */ s16 pad6;
-    /* 0x8 */ s16 targetX;
-    /* 0xA */ s16 targetY;
-    /* 0xC */ s16 targetZ;
-    /* 0xE */ s16 padE;
-    /* 0x10 */ VECTOR upAxis; // (0,-0x1000,0) rotated by the frame's pitch/roll
-} Misc15Frame; // Size: 0x20
-
-
-extern Misc15Slot *g_WorldMapSlots;
+extern WorldMapSlot *g_WorldMapSlots;
 extern void *g_WorldMapTileCellPointers[];
 extern u32 g_WorldMapTileCellPointersLast[];
 extern s32 g_WorldMapCdReadRetryTimer;
-extern Misc15CdRequest *g_WorldMapCdRequestQueue[16];
+extern WorldMapCdRequest *g_WorldMapCdRequestQueue[16];
 extern void WorldMapSubmitTileCellLoads(void);
 
 extern void WorldMapClearSlotPool(void);
@@ -166,7 +137,7 @@ s32 WorldMapStepCdReadState(void) {
     }
     return 3;
 }
-void WorldMapStartCdRead(Misc15CdRequest *p) {
+void WorldMapStartCdRead(WorldMapCdRequest *p) {
     CdlLOC *pLoc;
     s32 lba;
     u32 size;
@@ -243,7 +214,7 @@ void WorldMapCdReadCallback(s32 mode, u8 *pResult) {
 }
 void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
     CdlLOC *pLoc;
-    Misc15CdChunk *pChunk;
+    WorldMapCdChunk *pChunk;
     CdlLOC *pSectorLoc;
     s32 sector;
     s32 nextSector;
@@ -265,7 +236,7 @@ void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
                     g_WorldMapCdCurrentSector++;
                     g_WorldMapCdReadDest += CD_SECTOR_SIZE;
                 } else {
-                    pChunk = (Misc15CdChunk *)g_WorldMapCdRequestCursor;
+                    pChunk = (WorldMapCdChunk *)g_WorldMapCdRequestCursor;
                     nextSector = pChunk->sector;
                     g_WorldMapCdCurrentSector = nextSector;
                     g_WorldMapCdReadSectorsLeft = (pChunk->size + (CD_SECTOR_SIZE - 1)) >> 11;
@@ -318,15 +289,15 @@ extern SVECTOR D_1F8000A0;
 
 #define WORLD_MAP_ROT_VECTOR ((SVECTOR *)0x1F8000A0)
 
-void WorldMapBuildPathFrame(Misc15Frame *pOut, WorldMapPos *pTarget, s32 height, u16 *pAngles) {
+void WorldMapBuildPathFrame(WorldMapPathFrame *pOut, WorldMapPos *pTarget, s32 height, u16 *pAngles) {
     MATRIX *pMtx;
     s16 *pScratch;
 
     pScratch = (s16 *)0x1F8000A0;
     pMtx = (MATRIX *)0x1F8000F0;
-    pOut->targetX = 0;
-    pOut->targetY = pTarget->y >> 12;
-    pOut->targetZ = 0;
+    pOut->at.vx = 0;
+    pOut->at.vy = pTarget->y >> 12;
+    pOut->at.vz = 0;
     D_1F8000A0.vx = pAngles[0];
     WORLD_MAP_ROT_VECTOR->vy = pAngles[1];
     WORLD_MAP_ROT_VECTOR->vz = 0;
@@ -335,9 +306,9 @@ void WorldMapBuildPathFrame(Misc15Frame *pOut, WorldMapPos *pTarget, s32 height,
     *(s32 *)0x1F800004 = 0;
     *(s32 *)0x1F800008 = -(height >> 12);
     ApplyMatrixLV(pMtx, (VECTOR *)0x1F800000, (VECTOR *)0x1F800010);
-    pOut->x = ((VECTOR *)0x1F800010)->vx;
-    pOut->y = pOut->targetY + ((VECTOR *)0x1F800010)->vy;
-    pOut->z = ((VECTOR *)0x1F800010)->vz;
+    pOut->eye.vx = ((VECTOR *)0x1F800010)->vx;
+    pOut->eye.vy = pOut->at.vy + ((VECTOR *)0x1F800010)->vy;
+    pOut->eye.vz = ((VECTOR *)0x1F800010)->vz;
     pScratch[0] = 0;
     WORLD_MAP_ROT_VECTOR->vy = pAngles[1];
     WORLD_MAP_ROT_VECTOR->vz = pAngles[2];
@@ -345,7 +316,7 @@ void WorldMapBuildPathFrame(Misc15Frame *pOut, WorldMapPos *pTarget, s32 height,
     pScratch[0] = 0;
     WORLD_MAP_ROT_VECTOR->vy = -0x1000;
     WORLD_MAP_ROT_VECTOR->vz = 0;
-    ApplyMatrix(pMtx, WORLD_MAP_ROT_VECTOR, &pOut->upAxis);
+    ApplyMatrix(pMtx, WORLD_MAP_ROT_VECTOR, &pOut->up);
 }
 
 
@@ -434,7 +405,7 @@ void WorldMapBuildViewMatrixFromRotation(WorldMapPathFrame *p) {
 }
 
 void WorldMapAllocSlotPool(void) {
-    g_WorldMapSlots = HeapAlloc(WORLD_MAP_SLOT_POOL_COUNT * sizeof(Misc15Slot), 0);
+    g_WorldMapSlots = HeapAlloc(WORLD_MAP_SLOT_POOL_COUNT * sizeof(WorldMapSlot), 0);
     WorldMapClearSlotPool();
 }
 
@@ -446,14 +417,14 @@ void WorldMapClearSlotPool(void) {
     s32 i;
 
     for (i = 0; i < WORLD_MAP_SLOT_POOL_COUNT; i++) {
-        g_WorldMapSlots[i].pSprite = 0;
+        g_WorldMapSlots[i].pSprite = NULL;
         g_WorldMapSlots[i].pEnterHandler = 0;
         g_WorldMapSlots[i].pUpdateHandler = 0;
     }
 }
 
 void WorldMapSetSlotEnterHandler(s32 (*pHandler)(s32), s32 index) {
-    g_WorldMapSlots[index].state = WORLD_MAP_SLOT_STATE_ENTER;
+    g_WorldMapSlots[index].slotState = WORLD_MAP_SLOT_STATE_ENTER;
     g_WorldMapSlots[index].pEnterHandler = pHandler;
 }
 
@@ -462,75 +433,75 @@ void WorldMapAddSlot(s32 (*pEnterHandler)(s32), s32 (*pUpdateHandler)(s32)) {
 
     for (i = 0; i < WORLD_MAP_SLOT_POOL_COUNT; i++) {
         if (g_WorldMapSlots[i].pUpdateHandler == 0) {
-            g_WorldMapSlots[i].state = WORLD_MAP_SLOT_STATE_ENTER;
-            g_WorldMapSlots[i].stateTimer = 0;
+            g_WorldMapSlots[i].slotState = WORLD_MAP_SLOT_STATE_ENTER;
+            g_WorldMapSlots[i].slotStateTimer = 0;
             g_WorldMapSlots[i].command = 0;
             g_WorldMapSlots[i].pEnterHandler = pEnterHandler;
             g_WorldMapSlots[i].pUpdateHandler = pUpdateHandler;
-            g_WorldMapSlots[i].handlerState = 0;
-            g_WorldMapSlots[i].handlerStateTimer = 0;
+            g_WorldMapSlots[i].state = 0;
+            g_WorldMapSlots[i].stateTimer = 0;
             break;
         }
     }
 }
 
 s32 WorldMapStartSlot(s32 index, s16 value) {
-    Misc15Slot *pSlot = &g_WorldMapSlots[index];
+    WorldMapSlot *pSlot = &g_WorldMapSlots[index];
 
     if (pSlot->command != 0) {
         return 0;
     }
-    pSlot->state = WORLD_MAP_SLOT_STATE_UPDATE;
+    pSlot->slotState = WORLD_MAP_SLOT_STATE_UPDATE;
     pSlot->command = value;
     return 1;
 }
 
 void WorldMapSetSlotIdle(s32 index) {
-    Misc15Slot *pSlot = &g_WorldMapSlots[index];
+    WorldMapSlot *pSlot = &g_WorldMapSlots[index];
 
-    pSlot->state = WORLD_MAP_SLOT_STATE_IDLE;
+    pSlot->slotState = WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 void WorldMapSetSlotDestroySprite(s32 index) {
-    Misc15Slot *pSlot = &g_WorldMapSlots[index];
+    WorldMapSlot *pSlot = &g_WorldMapSlots[index];
 
-    pSlot->state = 4;
+    pSlot->slotState = 4;
 }
 
 void WorldMapSetSlotWaitFrames(s32 index, u16 value) {
-    Misc15Slot *pSlot = &g_WorldMapSlots[index];
+    WorldMapSlot *pSlot = &g_WorldMapSlots[index];
 
-    pSlot->state = WORLD_MAP_SLOT_STATE_WAIT;
-    pSlot->stateTimer = value;
+    pSlot->slotState = WORLD_MAP_SLOT_STATE_WAIT;
+    pSlot->slotStateTimer = value;
 }
 
 extern void SpriteDestroy(void *p);
 
 void WorldMapUpdateSlots(void) {
-    Misc15Slot *pSlot;
+    WorldMapSlot *pSlot;
     s32 i;
 
     for (i = 0, pSlot = g_WorldMapSlots; i < WORLD_MAP_SLOT_POOL_COUNT; i++, pSlot++) {
         if (pSlot->pUpdateHandler == 0) {
             continue;
         }
-        switch (pSlot->state) {
+        switch (pSlot->slotState) {
         case WORLD_MAP_SLOT_STATE_ENTER:
-            pSlot->state = pSlot->pEnterHandler(i);
+            pSlot->slotState = pSlot->pEnterHandler(i);
             break;
         case WORLD_MAP_SLOT_STATE_UPDATE:
-            pSlot->state = pSlot->pUpdateHandler(i);
+            pSlot->slotState = pSlot->pUpdateHandler(i);
             break;
         case WORLD_MAP_SLOT_STATE_WAIT:
-            if (--pSlot->stateTimer <= 0) {
-                pSlot->state = WORLD_MAP_SLOT_STATE_UPDATE;
+            if (--pSlot->slotStateTimer <= 0) {
+                pSlot->slotState = WORLD_MAP_SLOT_STATE_UPDATE;
             }
             break;
         case WORLD_MAP_SLOT_STATE_IDLE:
             break;
         case 4:
-            if (pSlot->pSprite != 0) {
-                SpriteDestroy((void *)pSlot->pSprite);
+            if (pSlot->pSprite != NULL) {
+                SpriteDestroy(pSlot->pSprite);
             }
             break;
         }
