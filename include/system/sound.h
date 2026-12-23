@@ -262,10 +262,29 @@ typedef struct {
     /* 0xD8  */ AudioEnvelope envelopes[NUM_VOICE_ENVELOPES];
 } AudioElement;
 
+// A sequence file: one song, its tracks' scripts behind this header.
+typedef struct {
+    /* 0x00 */ u32 magic; // "smds"
+    /* 0x04 */ u8 unk4[0xC];
+    /* 0x10 */ u16 elementSoundId;
+    /* 0x12 */ u16 unk12;
+    /* 0x14 */ u8 elementCount;
+    /* 0x15 */ u8 percussionCount;
+    /* 0x16 */ u16 sndId;
+    /* 0x18 */ u16 unk18; // 0xF to 0x7F in the game's files; only copied to AudioManager.unk_0x18
+    /* 0x1A */ u8 reverbType;
+    /* 0x1B */ u8 reverbDepth;
+    /* 0x1C */ u8 reverbDelay;
+    /* 0x1D */ u8 reverbFeedback;
+    /* 0x1E */ u16 nameOffset; // from the start of the file, like the two below: "battle2", "lahan"
+    /* 0x20 */ u16 percussionOffset; // percussionCount five-byte entries, see SoundCopyPercussionTable
+    /* 0x22 */ u16 scriptOffsets[1]; // one per element, 0 for none
+} SoundSeqHeader;
+
 typedef struct AudioManager {
     /* 0x0  */ struct AudioManager* next;
     /* 0x4  */ struct AudioManager* pBackup;
-    /* 0x8  */ s32 pSeqHeader; // sequence file image
+    /* 0x8  */ SoundSeqHeader* pSeqHeader;
     /* 0xC  */ s32 pPercussionData;
     /* 0x10 */ s16 flags;
     /* 0x12 */ s16 elementSoundId; // the sequence header's; 0x7FFF after a reset; read by nobody
@@ -277,7 +296,7 @@ typedef struct AudioManager {
     /* 0x1B */ u8 scriptCondition; // compared with a script byte in SoundScriptConditionalSaveIP; its only setter has no callers
     /* 0x1C */ u16 noiseClock;
     /* 0x1E */ u16 seekBar; // barCount being fast-forwarded to; 0 when not seeking
-    /* 0x20 */ s32 unk_0x20; // SoundTimerInterruptHandler increments it as a tick counter; SoundCopyPercussionTable reads its low half as the percussion map's byte offset
+    /* 0x20 */ s32 timerTicks; // SoundTimerInterruptHandler runs since the sequence was loaded, read by nobody
     /* 0x24 */ s32 playTicks; // ticks driven while elements are active, the tick part of the play time
     /* 0x28 */ s32 playTime; // 1/256 s, seconds/minutes come out of it
     /* 0x2C */ s32 restoreTicks; // playTicks at which the saved backup is restored, 0 = not armed
@@ -382,8 +401,8 @@ extern s32 SoundCalculateAudioManagerSize(s32 elementCount);
 extern void SoundResetEnvelope(AudioEnvelope* pEnvelope);
 extern void SoundSetVolumeWithPhase(s32, SpuVolume*, s32);
 
-extern AudioManager* SoundCreateAndPlayAudioManager(SoundFile* pFile, s32 volume, s32 frames);
-extern AudioManager* SoundCreateAudioManagerOnHeap(AudioManager* pManager);
+extern AudioManager* SoundCreateAndPlayAudioManager(void* pFile, s32 volume, s32 frames);
+extern AudioManager* SoundCreateAudioManagerOnHeap(void* pFile);
 extern void SoundDestroyAudioManager(AudioManager* pManager);
 extern SoundFile* SoundFindSedsEntry(SoundFile* pSoundFile, s16 sedId);
 extern SoundWDSEntry* SoundLoadPartialWdsFile(SoundWDSEntry* pWdsFile, int size, int mode);
