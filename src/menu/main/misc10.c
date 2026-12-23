@@ -109,7 +109,7 @@ u32 MenuGetCommandLearnPercent(u8 slot, u8 index) {
     MenuCommandLearnTable* pTable;
 
     total = 0;
-    if (index >= 7 && (g_GameState.progressFlags & 0x4000) == 0) {
+    if (index >= 7 && (g_GameState.progressFlags & GAME_PROGRESS_HYPER_MODE) == 0) {
         return 0;
     }
     i = 0;
@@ -959,7 +959,7 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     s32 value;
     u32 pilotId;
 
-    if (g_GameState.progressFlags & 0x1000) {
+    if (g_GameState.progressFlags & GAME_PROGRESS_EMERADA2_COPIED) {
         g_GearPilotIds[9] = CHARACTER_ID_EMERADA2;
     }
     if (gearIndex == 7) {

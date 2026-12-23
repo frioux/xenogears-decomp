@@ -1089,7 +1089,7 @@ void MenuBuildSaveData(MenuSaveSlot* pSlot, s32 unused, u8 index) {
     } else {
         discNumber = 1;
     }
-    g_GameState.fieldScriptMemory[0x52] = discNumber;
+    g_GameState.fieldScriptMemory[GAME_SCRIPT_VAR_DISC_NUMBER] = discNumber;
     MenuSaveSlotWriteGameState(pSlot);
     MenuDecodeGameStateStrings();
 }

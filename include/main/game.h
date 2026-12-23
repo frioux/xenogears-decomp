@@ -278,6 +278,38 @@ typedef struct {
     /* 0xA0 */ int unkA0;
 } GameGear; // size: 0xA4
 
+// g_GameState.mapNum: the low bits are the map number, and the world's maps start here.
+#define WORLD_MAP_MAP_NUM_MASK 0x3FFF
+#define WORLD_MAP_FIRST_MAP_NUM 0x400
+
+// g_GameState.nextMapFlags: the scene id, and the bit set when a battle interrupted the
+// map so that it resumes from its saved state.
+#define WORLD_MAP_ENTRY_SCENE_MASK 0x7FFF
+#define WORLD_MAP_ENTRY_RESUME 0x8000
+
+// g_GameState.worldMapState: with the vehicle bit the low bits name the vehicle; the
+// script position bit places the player at the position a script latched.
+#define WORLD_MAP_STATE_VEHICLE 0x4000
+#define WORLD_MAP_STATE_AT_SCRIPT_POS 0x2000
+#define WORLD_MAP_STATE_VEHICLE_MASK 0x1FFF
+
+// g_GameState.progressFlags: hyper mode is unlocked (FieldScriptUnlockHyperMode);
+// FieldScriptCopyCharacter has filled character 9 (Shitan2) or 10 (Emerada2).
+#define GAME_PROGRESS_HYPER_MODE 0x4000
+#define GAME_PROGRESS_SHITAN2_COPIED 0x2000
+#define GAME_PROGRESS_EMERADA2_COPIED 0x1000
+
+// Field script variables, as indices of g_GameState.fieldScriptMemory (scripts and the
+// field code address the same variable by byte, at twice the index): the map number
+// the world map was left from, a (map number, x, z) triple per party slot, the disc
+// number (MenuWaitForDiscChange), and one bit per minimap marker (two halfwords).
+#define WORLD_MAP_VAR_MAP_NUM 2
+#define WORLD_MAP_VAR_PARTY_MAP(slot) (0x15 + (slot) * 3)
+#define WORLD_MAP_VAR_PARTY_X(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 1)
+#define WORLD_MAP_VAR_PARTY_Z(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 2)
+#define GAME_SCRIPT_VAR_DISC_NUMBER 0x52
+#define WORLD_MAP_VAR_MINIMAP_MARKERS 0xFE
+
 // g_GameState.strings: the 0x14 bytes SystemRenderStringEntry renders for one
 // name. No code here reads a field of its own: the whole entry is passed as
 // text, and SystemEncodeGlyphCodes rewrites it in place into u16 glyph codes

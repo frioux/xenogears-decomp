@@ -396,7 +396,7 @@ void MenuOverlayMain(void) {
                     MenuWaitForDiscChange(0);
                     break;
                 case 2:
-                    MenuWaitForDiscChange(g_GameState.fieldScriptMemory[0x52]);
+                    MenuWaitForDiscChange(g_GameState.fieldScriptMemory[GAME_SCRIPT_VAR_DISC_NUMBER]);
                     break;
             }
             break;

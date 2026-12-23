@@ -2552,7 +2552,7 @@ void GearShopMenuFillDressingRoomStats(MenuDressingRoom* pView, u_char gearId) {
     u_short ether;
     int etherModifier;
 
-    if(g_GameState.progressFlags & 0x1000) {
+    if(g_GameState.progressFlags & GAME_PROGRESS_EMERADA2_COPIED) {
         g_GearShopGearPilotIds[9] = 0xA;
     }
 

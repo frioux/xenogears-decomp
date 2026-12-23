@@ -31,7 +31,7 @@ void GameSetUpDisplayAndChangeState(void) {
         if (g_BattleExitPlaysMovie != 0) {
             gameState = GAME_STATE_MOVIE;
         } else if (g_GameResumeScene == 0) {
-            if ((g_GameState.mapNum & 0x7FF) < 0x400) {
+            if ((g_GameState.mapNum & 0x7FF) < WORLD_MAP_FIRST_MAP_NUM) {
                 gameState = GAME_STATE_FIELD;
             } else {
                 gameState = GAME_STATE_WORLD_MAP;
