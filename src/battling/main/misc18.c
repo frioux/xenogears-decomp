@@ -22,7 +22,7 @@ typedef struct {
 } BattleActionMessages; // Size: 0x3
 
 extern s32 BattleActorCanAddGaugePoints(BattlingActor* p, s32 arg1);
-extern void BattleActorTryBackstep(BattlingActor* p);
+extern short BattleActorTryBackstep(BattlingActor* p);
 extern u8 g_BattleRubberBandEnabled;
 extern void BattleRollWorkActionFlags(BattleWork* pWork);
 extern s32 BattleRollActorFlag8000(BattlingActor* pActor, s32 arg1);
@@ -158,7 +158,8 @@ s32 BattleCheckPositionPastMapCenter(VECTOR* pPos) {
         return 1;
     }
     return ((BattleGetGridCellAtPosition(pPos) & 0x3000000) ^ 0x1000000) < 1;
-}extern long ratan2(long y, long x);
+}
+
 extern s32 g_BattleFacingAngle;
 
 s32 BattleSetFacingFromPosition(VECTOR* pPos, BattleWork* pWork) {

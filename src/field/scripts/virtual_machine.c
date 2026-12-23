@@ -15,8 +15,8 @@
 #include "field/camera.h"
 #include "field/text_box.h"
 #include "system/animation.h"
-#include "field/gear.h"
-#include "field/game.h"
+#include "libgear/main.h"
+#include "system/font.h"
 #include "system/kernel.h"
 #include "psyq/memory.h"
 
@@ -646,7 +646,6 @@ void FieldScriptWritePartyMemberIDs(void) {
     FieldScriptMemoryWriteU16(SCRIPT_VAR_PARTY_MEMBER_3, g_GamePartyMembers[2]);
 }
 
-extern u16 g_BattleClock;
 void FieldScriptSyncMemoryWithGameState(void) {
     int i;
 
@@ -739,8 +738,6 @@ void FieldScriptUpdateMemoryEachFrame(void) {
 extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
 extern s32 g_SavedGearRide[3];
-extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
-extern void SpriteRestoreAnimState(SpriteData* pSpriteData, void* pState);
 
 // Pulls the field state that FieldSaveStateToSaveBlock pushed into the save block back out, one memcpy per block,
 // then each actor's rotation/status/ActorData and the script memory.

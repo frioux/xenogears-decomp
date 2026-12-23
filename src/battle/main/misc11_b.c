@@ -14,8 +14,6 @@
 
 // A slot's targetSlot when the command being built has no target yet.
 #define BATTLE_SLOT_NONE 0xFF
-extern u8 g_FieldGearToggleBlocked;
-extern u8 g_BattleExitState;
 
 void BattleAdvanceSlotMenuStateAttack(u8 slot) {
     switch (g_BattleMenuEvent) {

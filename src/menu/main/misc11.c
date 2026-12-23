@@ -3,7 +3,6 @@
 #include "menu/save_slot.h"
 #include "menu/prim_buffer.h"
 #include "menu/main.h"
-#include "menu/panels.h"
 #include "system/graphics.h"
 #include "system/memory.h"
 #include "psyq/libapi.h"
@@ -186,9 +185,9 @@ u8 MenuGetGearWeightClassExcess(u8 gearId) {
 
 // Sets record 37's fuel cost to 1/45 of the gear's maxHp, rounded down to a multiple of ten.
 void MenuSetGearRepairFuelCost(MenuDressingRoom* pDressingRoom, u8 gearId) {
-    MenuActionRow* pRecord;
+    ActionRow* pRecord;
 
-    pRecord = (MenuActionRow*)pDressingRoom->pGearBlocks[gearId];
+    pRecord = pDressingRoom->pGearBlocks[gearId];
     pRecord += 37;
     pRecord->fuelCost = g_GameState.gears[gearId].maxHp / 10 * 2 / 9;
     pRecord->fuelCost = pRecord->fuelCost / 10 * 10;

@@ -17,11 +17,16 @@
 #include "field/stream.h"
 #include "psyq/inline_c.h"
 #include "system/animation.h"
-#include "field/gear.h"
-#include "field/game.h"
+#include "system/controller.h"
+#include "system/font.h"
+#include "system/debug.h"
 #include "psyq/libgte.h"
 #include "psyq/rand.h"
 #include "psyq/memory.h"
+
+extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
+
+extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // Field-archive file ids this unit streams from: the WDS file it hands to SoundLoadWdsFile
 // and the menu SEDS file it stages in g_MenuSedsFile.
@@ -2043,9 +2048,6 @@ void FieldLoadStreamSeds(void) {
     }
 }
 
-extern s32 g_SoundSedsFileStaged;
-extern void* g_SoundSedsFileBuffer;
-
 void FieldLoadSedsFile(int unused) {
     int size;
 
@@ -2081,7 +2083,6 @@ typedef struct {
 
 extern FieldWdsBlock* g_FieldWdsBlocks;
 extern s32 g_FieldWdsBlockIndex;
-extern s32 g_GameLoadedWdsStreamId;
 extern s32 g_FieldWdsBankLoadQueued;
 extern u8 g_FieldWdsBankEntries[];
 void FieldStartArchiveStream(int archiveIndex, int unused, void* pCallback);
@@ -2149,11 +2150,6 @@ int FieldRunArchiveStreamSteps(void) {
     }
     return -1;
 }
-
-extern s32 g_GameWdsFileLoadState;
-extern s32 g_GameAudioManagerRunning;
-extern s32 g_GameHasLoadedWDS;
-extern u8 g_SoundBankLoadBuffer[];
 
 int FieldUpdateWdsAndAudioLoad(s32 bankIndex) {
     s32 state = g_GameWdsStreamInProgress;
@@ -2224,7 +2220,6 @@ void FieldFreePendingAudioManager(void) {
     }
 }
 
-extern s32 g_GameWdsEntryFreed;
 extern void* g_FieldWdsFileBuffer; // WDS File Buffer
 
 int FieldFinishWdsFileLoad(void) {
@@ -2597,8 +2592,6 @@ void FieldScriptConfigureDefaultParticleBank(void) {
             break;
     }
 }
-
-void GameSoftReset(void);
 
 void FieldScriptSoftReset(void) {
     GameSoftReset();

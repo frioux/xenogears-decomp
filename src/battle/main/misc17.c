@@ -8,6 +8,8 @@
 #include "battle/combat.h"
 #include "battle/menu.h"
 #include "system/string.h"
+#include "system/graphics.h"
+#include "system/memory.h"
 
 // Owned by include/system/menu.h, which this unit does not include.
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
@@ -44,7 +46,7 @@
 #define BATTLE_CONDITION_FLAG_ACTIVE_EFFECT7 0x800
 #define BATTLE_CONDITION_FLAG_ACCESSORY_EFFECT7 0x400
 
-// The BattleRow.actionFlags bits BattleRunCurrentActionRow switches on once an action resolves:
+// The ActionRow.actionFlags bits BattleRunCurrentActionRow switches on once an action resolves:
 // the first three pick the slot effect the row leaves behind, and a row with the last set skips
 // the power scaling, BattleComputeActionAmount taking BATTLE_ACTION_POWER_FULL as its rate.
 #define BATTLE_ROW_FLAG_ACTOR_CONDITION_TIMER 0x800
@@ -97,11 +99,9 @@
 typedef struct {
     u_long *pImage;
 } BattleTextImage;
-extern BattleRow *g_BattleCurrentRow;
+extern ActionRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
 extern BattleTableEntry *g_BattleActingSlot;
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
 extern u8 g_BattleComboMenuSpriteIds[];  // 16 sprite ids, one per battle party column
 extern s16 g_BattleComboSpriteXs[][2];
 extern s16 g_BattleComboSpriteYs[][2];
@@ -115,10 +115,9 @@ void BattleDrawAbilityDescription(u8, u8, u8);
 void BattleDrawActionRowIcons(u8, u8);
 void BattleDrawSlotCommandDescription(u8, u8);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
+extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
 void BattleBuildMenuColumnPackages(u8, u8 *);
 extern void* bzero(u_char* pDst, int size);
-extern u_int HeapFree(void* pMem);
 extern BattleSlotState *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
 extern void *g_BattleActionHandlers[];
@@ -147,7 +146,7 @@ void BattleResolveSlotActionState(void);
 #define BATTLE_STATUS_CHARACTER_ROW_FIRST 0x16
 #define BATTLE_STATUS_GEAR_ROW_FIRST 0x15
 
-// The byte strides of those tables' per-actor blocks (BattleRow records, include/battle/actor.h):
+// The byte strides of those tables' per-actor blocks (ActionRow records, include/battle/actor.h):
 // BattleDrawAbilityIcons reads one actor's block of the character table and of the gear
 // one, BattleDrawActionRowIcons the gear one, and BattleRunCurrentActionRow reaches the character
 // table inside the work block at +0x1058 with the same stride. battle/main/misc19 names the pair.
@@ -230,7 +229,7 @@ void BattleBuildAbilityMenu(u8 actorSlot) {
                     i) != 0) {
                 learned[i] = 1;
                 gearOff = (i + BATTLE_STATUS_GEAR_ROW_FIRST) * 0x28 + slotOff;
-                costs[i] = ((BattleRow *)((u8 *)g_BattleWorkBlock.gearRows + gearOff))->mpCost;
+                costs[i] = ((ActionRow *)((u8 *)g_BattleWorkBlock.gearRows + gearOff))->mpCost;
             } else {
                 learned[i] = 0;
                 costs[i] = 0;
@@ -732,7 +731,7 @@ void BattleDrawActionRowIcons(u8 slot, u8 command) {
 
     BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattleStateWork.bufferIndex],
                          0x7C, 0xA4, 0, (u8)(command * 0x10), 0x60, 0x10);
-    rowOffset = (command + BATTLE_ACTION_ROW_FIRST) * sizeof(BattleRow) + slot * BATTLE_GEAR_ROW_STRIDE;
+    rowOffset = (command + BATTLE_ACTION_ROW_FIRST) * sizeof(ActionRow) + slot * BATTLE_GEAR_ROW_STRIDE;
     flags = g_BattleWorkBlock.gearRows[slot][command + BATTLE_ACTION_ROW_FIRST].targetFlags;
     if (flags & 0x4000) {
         row = 9;
@@ -838,15 +837,15 @@ void BattleOpenAmmoWindow(u8 slot) {
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
             weaponIds[0] = g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].extraWeaponIds[0];
             weaponIds[1] = g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].extraWeaponIds[3];
-            counts[0] = ((u8 *)&g_GameState)[0x2286 + weaponIds[0]];
-            counts[1] = ((u8 *)&g_GameState)[0x2286 + weaponIds[1]];
+            counts[0] = g_GameState.weaponAmmo[weaponIds[0] - AMMO_ITEM_ID_FIRST];
+            counts[1] = g_GameState.weaponAmmo[weaponIds[1] - AMMO_ITEM_ID_FIRST];
         } else {
             weaponIds[0] = g_GameState.gears[g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].gearId]
                                .extraWeaponIds[0];
             weaponIds[1] = g_GameState.gears[g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].gearId]
                                .extraWeaponIds[3];
-            counts[0] = ((u8 *)&g_GameState.progressFlags)[weaponIds[0]];
-            counts[1] = ((u8 *)&g_GameState.progressFlags)[weaponIds[1]];
+            counts[0] = g_GameState.gearWeaponAmmo[weaponIds[0] - AMMO_ITEM_ID_FIRST];
+            counts[1] = g_GameState.gearWeaponAmmo[weaponIds[1] - AMMO_ITEM_ID_FIRST];
         }
         BattleAllocPacketPrimitives();
         BattleLoadActionRowGraphics();
@@ -933,7 +932,7 @@ u8 BattleRunCurrentActionRow(void) {
     u16 flags;
     u32 mask;
     s32 weaponSlot;
-    BattleRow *pRow;
+    ActionRow *pRow;
     u8 i;
 
     BattleClearAllSlotStates();
@@ -948,12 +947,12 @@ u8 BattleRunCurrentActionRow(void) {
         return;
     }
     if (g_BattleActingSlotIndex < MAX_PARTY_MEMBERS) {
-        g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock +
+        g_BattleCurrentRow = (ActionRow *)((u8 *)g_BattleCurWorkBlock +
                                           (g_BattleActingSlotIndex * BATTLE_ACTOR_ROW_STRIDE + 0x1058) +
-                                          g_BattleCurWorkBlock->rowIndex * sizeof(BattleRow));
+                                          g_BattleCurWorkBlock->rowIndex * sizeof(ActionRow));
     } else {
-        g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock +
-                                          (g_BattleCurWorkBlock->rowIndex * sizeof(BattleRow) + 0x35D8));
+        g_BattleCurrentRow = (ActionRow *)((u8 *)g_BattleCurWorkBlock +
+                                          (g_BattleCurWorkBlock->rowIndex * sizeof(ActionRow) + 0x35D8));
     }
     BattleRestoreEtherRowTargets(g_BattleActingSlotIndex, 1);
     pRow = g_BattleCurrentRow;
@@ -1331,7 +1330,7 @@ void BattleComputeActionAmount(void) {
 }
 void BattleComputeEtherHealAmount(void) {
     BattleTableEntry *pAtk = g_BattleActingSlot;
-    BattleRow *pRow = g_BattleCurrentRow;
+    ActionRow *pRow = g_BattleCurrentRow;
     BattleTableEntry *pDef;
     s16 amount;
     u16 effectFlags;

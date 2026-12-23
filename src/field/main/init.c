@@ -6,7 +6,6 @@
 #include "psyq/libetc.h"
 #include "system/controller.h"
 #include "system/model.h"
-#include "field/game.h"
 
 void FieldInitializeControllersAndMouse(void) {
     FieldSetControllerBuffers(g_C1Buffer, g_C1Buffer + 0x22);

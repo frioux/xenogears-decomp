@@ -7,7 +7,13 @@
 #include "main/game.h"
 #include "system/string.h"
 #include "system/model.h"
-#include "menu/main_exe.h"
+#include "system/graphics.h"
+#include "system/memory.h"
+#include "psyq/libetc.h"
+#include "system/kernel.h"
+
+// Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
+extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
 // Size of the selection menu's framebuffer rect; UpdateAndRender copies it to the other
 // display buffer one MENU_SCREEN_HEIGHT further down in VRAM.
@@ -76,8 +82,6 @@ extern int g_MemberChangeMenuCharTexcoordsV[];
 extern s32 g_MemberChangeMenuStatLabelGlyphIndexes[];
 // = { 0x15, 0x1F, 0xFFFF, 0x11, 0x19, 0x3E, 0x16, 0x19, 0x3E }
 // = { 'L', 'V',   0xFFFF, 'H',  'P',  '/',  'M'   'P'   '/'  }
-
-extern u8 g_MenuDebugEnabled;
 
 
 static inline void MemberChangeMenuSetSystemPalette(void* pPrim, u8 flag) {
@@ -222,7 +226,7 @@ void MemberChangeMenuInitialize(void) {
     g_Menu->mainMenuChoice = 4;
     g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
     g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
-    g_Menu->unk334 = 0;
+    g_Menu->cardOperation = MENU_CARD_OPERATION_NO_CARD;
     g_Menu->unk335 = 0;
 
     // Check flags to see which characters are available and not

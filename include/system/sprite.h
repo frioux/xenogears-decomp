@@ -252,4 +252,23 @@ typedef struct {
 
 extern s32 SpriteColorAddClamp(s32 color, s32 value);
 
+// Animation state copied in and out of a script suspension record (see SpriteRestoreAnimState).
+// The offsets are the record's own, not SpriteData's.
+typedef struct {
+    /* 0x00 */ IVEC3 position; // SpriteData.position
+    /* 0x0C */ s32 pad0C;
+    /* 0x10 */ u16 facingAngle; // SpriteData.facingAngle
+    /* 0x12 */ u16 animIndex; // flags_0xA8 bits 11..16
+    /* 0x14 */ s16 animId; // top byte of flags_0xAC
+    /* 0x16 */ s16 nextAnimId; // low byte of flags_0xB0
+    /* 0x18 */ s16 scriptIndex; // flags_0xA8 bits 22..27
+    /* 0x1C */ s32 stepYOverride; // pAnimState->stepYOverride
+    /* 0x20 */ s32 gravityOverride; // pAnimState->gravityOverride
+    /* 0x24 */ u16 scaleX; // SpriteData.pBase->scale
+    /* 0x26 */ u16 scaleY;
+    /* 0x28 */ u16 scaleZ;
+    /* 0x2A */ u16 scale; // SpriteData.scale
+    /* 0x2C */ u16 moveScale; // SpriteData.motionScale
+} SpriteAnimState; // Size: 0x30
+
 #endif

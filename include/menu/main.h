@@ -8,8 +8,6 @@
 #include "menu/prim_buffer.h"
 #include "menu/save_slot.h"
 
-// Which overlay the menu was entered as, and which shop it opens
-extern u8 g_MenuOverlayIndex;
 extern u8 g_MenuSoftResetEnabled;
 extern u8 g_GearPilotIds[];
 extern s32 g_MenuCardSlotTotals[];

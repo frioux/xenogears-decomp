@@ -8,6 +8,9 @@
 #include "battling/model.h"
 #include "battling/actor.h"
 #include "system/font.h"
+#include "main/game.h"
+#include "psyq/libetc.h"
+#include "system/kernel.h"
 
 // The screen size BattleSetScaleMatrix scales a requested size from.
 #define BATTLE_SCREEN_BASE_WIDTH 320
@@ -21,7 +24,6 @@ extern VECTOR g_BattleViewOrigin;
 extern s16 g_BattleScreenWidth;
 extern s32 g_BattleHeapDumpScroll;
 extern s32 g_BattleGpuTime;
-extern s32 Vsync(s32 mode);
 
 
 extern void BattleConfigureScreenDisplays(s32, s32);
@@ -76,7 +78,6 @@ void BattleInitSlotDrawEntry(s32 slot) {
 // BattleMain, is a word in .text right before this file (config/battling.yaml).
 extern void* g_BattleTaskEntries[];
 extern u8 g_BattleHeapContentTypes[];
-extern s32 g_DebugTable;
 extern BattleDrawBuffer* g_BattleDisplaySlot;
 extern s32 g_BattleDebugDrawMode;
 extern s32 g_BattleMultiplyNodeMatrices;
@@ -84,7 +85,6 @@ extern s32 g_BattleFrameCounter;
 extern void (*g_BattleDebugDrawCallback)(void*);
 extern u8 g_BattleDrawBufferIndex;
 extern u8 g_BattleControlFlags;
-extern void* FontLoadFont(s32, s32, s32, s32, s32, u32, s32, s32, s32, s32, void*);
 
 void BattleInitGraphics(void) {
     RECT rect;
@@ -123,12 +123,8 @@ void BattleInitGraphics(void) {
 }
 
 extern s32 g_BattlingMainTaskIndex;
-extern s32 g_ModelPolyCount;
-extern s32 g_ModelEmittedPacketCount;
 extern char g_BattleFrameRateFormat[];
 extern void BattleResumeTask(void* pWork);
-extern void GameCheckAndHandleSoftReset(void);
-extern void FontSetColor(s32 red, s32 green, s32 blue);
 extern void BattleReleaseFinishedSoundSlots(void);
 extern void BattleCompactOrderingTable(s32 limit);
 extern void BattleCaptureTimerCount(void);
@@ -398,12 +394,12 @@ BattleModelNode* BattleResetObject(BattleModelNode* pObj) {
     return pObj;
 }
 
-void BattleCreateObject(void) {
+BattleModelNode* BattleCreateObject(void) {
     void* pObj;
 
     HeapSetCurrentContentType(8);
     pObj = HeapAlloc(sizeof(BattleModelNode), 0);
-    BattleResetObject(pObj);
+    return BattleResetObject(pObj);
 }
 
 void BattleAppendListEntry(BattleModelNode* pList, BattleModelNode* pNode) {

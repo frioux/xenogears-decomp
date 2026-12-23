@@ -7,6 +7,8 @@
 #include "battling/option.h"
 #include "battling/vblank.h"
 #include "battling/hud.h"
+#include "main/game.h"
+#include "system/math.h"
 
 extern u8 g_BattleSlotBits[];
 extern u8 *g_BattleSpanTableMax;
@@ -15,7 +17,6 @@ extern u8 g_BattleDrawBufferIndex;
 extern VECTOR g_BattleViewOrigin;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR *pPos, s32 fixHeights);
 extern void BattleCopyPlaneNormal(SVECTOR *pNormal);
-extern void AddPrimLineF2(void *pOt, void *pPrim);
 
 // Entries in the per-scanline span tables: BattleClearSpanTables clears this many
 // and BattleAccumulateSpanColumns stops at this column.
@@ -58,7 +59,6 @@ typedef struct {
 extern BattlingSpanParams g_BattleSpanRenderParams;
 extern u8 *g_BattleSpanPrimPools[];
 extern u8 *g_BattleSpanBuffer;
-extern long MathGetLargestVectorComponent(long, long, long);
 extern void BattleCopyWords(void *, void *, s32);
 extern void BattleDrawGridSpans(s32, s32, s32);
 
@@ -717,7 +717,6 @@ typedef struct {
 } BattleOptionBits; // Size: 0x4
 
 extern u32 g_BattleOptionFlags;
-extern u8 g_BattleTransitionFlag;
 // The fighter BattleAppendExtraQueueEntry adds to the selection.
 #define BATTLE_EXTRA_FIGHTER 22
 extern u8 g_BattleExtraEntryQueued;

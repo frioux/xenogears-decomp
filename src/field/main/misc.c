@@ -17,11 +17,13 @@
 #include "field/panorama.h"
 #include "system/controller.h"
 #include "system/animation.h"
-#include "field/gear.h"
-#include "field/game.h"
+#include "libgear/main.h"
+#include "psyq/libetc.h"
 #include "psyq/libgte.h"
 #include "system/memory.h"
 #include "psyq/rand.h"
+
+extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // The field's display window: 10 lines in from the top of the 320x224
 // framebuffer, and narrower than it.
@@ -290,8 +292,6 @@ void FieldScriptCopyCharacter(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-extern u8 g_BattleResultCode;
-
 void FieldScriptWriteBattleResultCode(void) {
     FieldScriptMemoryWriteU16(
         SCRIPT_IMM_ARG(1), 
@@ -299,15 +299,6 @@ void FieldScriptWriteBattleResultCode(void) {
     );
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
-extern u8 g_BattleTransitionFlag;
-extern u8 g_BattleRequestedMode;
-// The two entries battling copies to g_BattleStartEntry0/1
-extern u8 g_BattlingRequestedStartEntry0;
-extern u8 g_BattlingRequestedStartEntry1;
-extern u8 g_BattleRequestedMatchCount;
-extern u8 g_BattleRequestedDifficultyLevel;
-extern void BattlingSetMainTaskIndex(int);
 
 void FieldScriptStartBattling(void) {
     if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1) {
@@ -1150,8 +1141,6 @@ extern s32 g_FieldWdsLoadEntryIndex;
 
 extern s32 g_FieldWdsLoadSlotIndex;
 
-extern void* g_GameWdsEntries[];
-
 void FieldScriptLoadWdsSoundFile(void) {
     int flags;
     int wdsIndex;
@@ -1846,8 +1835,6 @@ void FieldScriptFadeAudioVolume(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundSetAudioManagerNoteOffsetWithFade(AudioManager*, int, int);
-
 void FieldScriptFadeAudioNote(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
         SoundSetAudioManagerNoteOffsetWithFade(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
@@ -1876,8 +1863,6 @@ void FieldScriptFadeAudioTempoScale(void) {
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
-extern void SoundSetAudioManagerPanWithFade(AudioManager*, int, int);
 
 void FieldScriptFadeAudioPan(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
@@ -2705,8 +2690,6 @@ void FieldScriptSetSoundElementMask(void) {
     g_FieldSoundElementMask = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
-extern void SoundFadeElementVolumeByIndex(int, int, int);
 
 void FieldScriptSetSoundElementVolumeFade(void) {
     SoundFadeElementVolumeByIndex(FieldScriptVMGetArgument(3) * 2, FieldScriptVMGetArgument(1), FieldScriptVMGetArgument(5));

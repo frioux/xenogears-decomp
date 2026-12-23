@@ -5,9 +5,6 @@
 #include "battle/menu.h"
 #include "battle/script.h"
 
-extern u8 *g_BattleSlotParamTable;
-extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
-
 void BattlePickPartySlotOnFootInOtherArea(BattleCommand **ppArgs, u8 row) {
     u8 tried[3];
 
@@ -216,16 +213,12 @@ void BattleByteRegSetFromAreaPair(u8 **ppCommand, u8 slot) {
     u8 targetSlot;
     u8 targetArea;
     u8 slotArea;
-    s32 targetOffset;
 
     targetSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppCommand)[2]]);
     pByteRegs = g_BattleSlotRegs[slot].byteRegs;
     targetArea = g_BattleStateWork.slots[targetSlot].area;
     slotArea = g_BattleStateWork.slots[slot + 3].area;
-    targetOffset = targetArea * 8;
-    // the targetArea reassignment is load-bearing: it is what makes gcc emit retail's
-    // operand order for the 0x40 slot stride and the table base addition
-    pByteRegs[(*ppCommand)[1]] = g_BattleSlotParamTable[(targetOffset + (slotArea * (targetArea = 0x40))) + 0x140];
+    pByteRegs[(*ppCommand)[1]] = g_BattleSlotLayout->paths[slotArea].steps[targetArea][0];
 }
 
 void BattleStorePartySlotSameAreaCount(BattleCommand **ppArgs, u8 row) {

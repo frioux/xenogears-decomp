@@ -5,7 +5,6 @@
 #include "menu/prim_buffer.h"
 #include "menu/stat_prims.h"
 #include "menu/main.h"
-#include "menu/panels.h"
 #include "system/graphics.h"
 #include "psyq/libapi.h"
 
@@ -96,7 +95,7 @@ u_char MenuEraseCardSaveFile(void) {
         }
     } while (repeat);
     g_Menu->pCardData->cardPollMode = 1;
-    g_Menu->unk334 = 1;
+    g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
     g_Menu->soundEffectsEnabled = 1;
     return result;
 }
@@ -109,25 +108,25 @@ s32 MenuUpdateSubMenuChoice(u_char saveOnce) {
     choice = g_Menu->subMenuChoice;
     switch (choice) {
         case 0:
-            g_Menu->unk334 = 7;
+            g_Menu->cardOperation = MENU_CARD_OPERATION_ERASE;
             if (MenuEraseCardSaveFile()) {
                 result = 0;
             }
             break;
         case 1:
-            g_Menu->unk334 = 6;
+            g_Menu->cardOperation = MENU_CARD_OPERATION_COPY;
             if (MenuCopyCardSaveFile()) {
                 result = 0;
             }
             break;
         case 2:
             if (g_MenuOverlayIndex != choice) {
-                g_Menu->unk334 = 3;
+                g_Menu->cardOperation = MENU_CARD_OPERATION_SAVE;
                 if (MenuSaveGameToCard(saveOnce)) {
                     result = 0;
                 }
             } else {
-                g_Menu->unk334 = 2;
+                g_Menu->cardOperation = MENU_CARD_OPERATION_LOAD;
                 if (MenuLoadGameFromCard()) {
                     result = 0;
                 }
@@ -329,11 +328,11 @@ void MenuRenderPointerCursors(void) {
 }
 void MenuAddGoldAndPlayTimePrims(void) {
     if (g_Menu->pManager->goldDigitsActive) {
-        MenuRenderString(GOLD_WINDOW->digitPrimCount,
-                         GOLD_WINDOW->digitPrims,
-                         GOLD_WINDOW->renderContext);
+        MenuRenderString(g_Menu->pGoldWindow->digitPrimCount,
+                         g_Menu->pGoldWindow->digitPrims,
+                         g_Menu->pGoldWindow->renderContext);
         AddPrim(&g_Menu->pGfxEnv->ot[4],
-                &GOLD_WINDOW->glyphPrims[GOLD_WINDOW->renderContext]);
+                &g_Menu->pGoldWindow->glyphPrims[g_Menu->pGoldWindow->renderContext]);
     }
     if (g_Menu->pManager->playTimeDigitsActive) {
         MenuRenderString(7, g_Menu->pPlayTimeDigits->polys[0], g_Menu->pPlayTimeDigits->renderContext);
@@ -415,9 +414,9 @@ void MenuAddEquipmentPanelPrims(void) {
 
     if (g_Menu->pManager->shouldRenderPanel[1]) {
         for (i = 0; i < MENU_EQUIPMENT_ROW_COUNT; i++) {
-            if (EQUIPMENT_PANEL->shouldRenderRows[i]) {
-                MenuRenderTransformedQuads(1, EQUIPMENT_PANEL->strings[i].vertices, EQUIPMENT_PANEL->strings[i].polys,
-                                           EQUIPMENT_PANEL->renderContext);
+            if (g_Menu->pEquipmentPanel->shouldRenderRows[i]) {
+                MenuRenderTransformedQuads(1, g_Menu->pEquipmentPanel->strings[i].vertices, g_Menu->pEquipmentPanel->strings[i].polys,
+                                           g_Menu->pEquipmentPanel->renderContext);
             }
         }
     }
@@ -527,8 +526,8 @@ void MenuBuildCellGlyphQuads(s32 start, s32 primIndex, s32 end) {
             for (j = 0; j < g_Menu->pCardData->chunks[i].blockCount; ) {
                 pBlock = g_Menu->pCellPrimBlocks[prim];
                 setUV4(&pBlock->quads[g_Menu->renderContext],
-                       i * 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame * 4], i * 16 + 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame * 4],
-                       i * 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame * 4] + 16, i * 16 + 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame * 4] + 16);
+                       i * 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame], i * 16 + 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame],
+                       i * 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame] + 16, i * 16 + 16, g_Menu->pCardData->records[i].iconFrameV[g_Menu->characterCellFrame] + 16);
                 clut = GetClut(i * 16, i / 16 + 0x1C1);
                 pBlock->quads[g_Menu->renderContext].clut = clut;
                 MenuRenderTransformedQuads(1, pBlock->quadVerts, pBlock->quads, g_Menu->renderContext);
@@ -539,14 +538,6 @@ void MenuBuildCellGlyphQuads(s32 start, s32 primIndex, s32 end) {
     }
 }
 
-// Cursor and glyph prim block of one memory card, in MenuCardData's anonymous blob at 0x4D94
-// (one block per card): a cursor prim per render context, then the card's slot number's
-// glyph prims, each glyph also a context pair.
-typedef struct {
-    /* 0x00 */ POLY_FT4 cursors[2]; // Cursor prim, one per render context
-    /* 0x50 */ POLY_FT4 glyphs[4]; // Glyph j's prim for context c at 2 * j + c
-} MenuCardPrimBlock; // Size: 0xF0
-
 void MenuRenderCardSlotPrims(void) {
     MenuCardData* pData;
     u_char useAlt;
@@ -554,13 +545,7 @@ void MenuRenderCardSlotPrims(void) {
     // retail's frame is 0x58 with its save block at 0x30: 8 bytes of its local area at
     // 0x22..0x2F are never touched, which only an unused local reproduces.
     u8 unusedFrame[8];
-    s32 x0;
-    s32 x1;
-    s32 y;
-    s32 scale;
-    s32 base;
     s32 count;
-    s32 slotOffset;
     s32 i;
     s32 j;
 
@@ -568,11 +553,6 @@ void MenuRenderCardSlotPrims(void) {
     rendered[0] = 0;
     if (g_Menu->cardSlotState) {
         i = 0;
-        y = 0x36;
-        scale = 0x1000;
-        base = 0x4D94;
-        x1 = 0x1B;
-        x0 = 0x1E;
         for (; i < MENU_CARD_COUNT; i++) {
             pData = g_Menu->pCardData;
             if (pData->cardStatus[i] && g_Menu->pManager->isPanelActive[5]) {
@@ -581,33 +561,29 @@ void MenuRenderCardSlotPrims(void) {
                     useAlt = 0;
                 }
                 if (useAlt) {
-                    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_BALL_CURSOR_13, ((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + base))->cursors,
-                                  g_Menu->renderContext, x0, y, scale);
+                    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_BALL_CURSOR_13, g_Menu->pCardData->cardPrims[i].cursors,
+                                  g_Menu->renderContext, i * 0x90 + 0x1E, 0x36, 0x1000);
                 } else {
-                    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_BALL_CURSOR_13_ACTIVE, ((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + base))->cursors,
-                                  g_Menu->renderContext, x0, y, scale);
+                    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_BALL_CURSOR_13_ACTIVE, g_Menu->pCardData->cardPrims[i].cursors,
+                                  g_Menu->renderContext, i * 0x90 + 0x1E, 0x36, 0x1000);
                 }
                 count = MenuResourceBuildScaledPolys(g_Menu->resources, i + 0x162,
-                                      ((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + base))->glyphs,
-                                      g_Menu->renderContext, x1, y, scale);
+                                      g_Menu->pCardData->cardPrims[i].glyphs,
+                                      g_Menu->renderContext, i * 0x90 + 0x1B, 0x36, 0x1000);
                 rendered[i] = 1;
             }
             // rendered[i] is set only by the branch above, which is what defines count.
             if (rendered[i]) {
                 j = 0;
                 if (count > 0) {
-                    slotOffset = base;
                     do {
                         AddPrim(&g_Menu->pGfxEnv->ot[4],
-                                &((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + slotOffset))->glyphs[2 * j + g_Menu->renderContext]);
+                                &g_Menu->pCardData->cardPrims[i].glyphs[2 * j + g_Menu->renderContext]);
                     } while (++j < count);
                 }
                 AddPrim(&g_Menu->pGfxEnv->ot[4],
-                        &((MenuCardPrimBlock*)((u8*)g_Menu->pCardData + base))->cursors[g_Menu->renderContext]);
+                        &g_Menu->pCardData->cardPrims[i].cursors[g_Menu->renderContext]);
             }
-            base += sizeof(MenuCardPrimBlock);
-            x1 += 0x90;
-            x0 += 0x90;
         }
     }
 }
@@ -664,22 +640,22 @@ void MenuRenderCardProgressBar(void) {
     if (g_Menu->pManager->cardProgressBarState == 0) {
         return;
     }
-    setXY4(&CARD_PROGRESS_BAR->quads[CARD_PROGRESS_BAR->renderContext],
-           0x20, 0x61, CARD_PROGRESS_BAR->fillWidth + 0x20, 0x61,
-           0x20, 0x68, CARD_PROGRESS_BAR->fillWidth + 0x20, 0x68);
+    setXY4(&g_Menu->pCardProgressBar->quads[g_Menu->pCardProgressBar->renderContext],
+           0x20, 0x61, g_Menu->pCardProgressBar->fillWidth + 0x20, 0x61,
+           0x20, 0x68, g_Menu->pCardProgressBar->fillWidth + 0x20, 0x68);
     if (g_Menu->idleFrameCount % 6 >= 4 || g_Menu->pManager->cardProgressBarState == 2) {
-        MenuRenderString(2, CARD_PROGRESS_BAR->blinkingGlyphs[0],
-                         CARD_PROGRESS_BAR->renderContext);
+        MenuRenderString(2, g_Menu->pCardProgressBar->blinkingGlyphs[0],
+                         g_Menu->pCardProgressBar->renderContext);
     }
-    MenuRenderString(12, CARD_PROGRESS_BAR->captionGlyphs[0],
-                     CARD_PROGRESS_BAR->renderContext);
+    MenuRenderString(12, g_Menu->pCardProgressBar->captionGlyphs[0],
+                     g_Menu->pCardProgressBar->renderContext);
     AddPrim(&g_Menu->pGfxEnv->ot[4],
-            &CARD_PROGRESS_BAR->quads[CARD_PROGRESS_BAR->renderContext]);
+            &g_Menu->pCardProgressBar->quads[g_Menu->pCardProgressBar->renderContext]);
     if (g_Menu->pManager->cardProgressBarState == 1) {
-        value = CARD_PROGRESS_BAR->fillWidth + CARD_PROGRESS_BAR->fillStep;
-        CARD_PROGRESS_BAR->fillWidth = value;
+        value = g_Menu->pCardProgressBar->fillWidth + g_Menu->pCardProgressBar->fillStep;
+        g_Menu->pCardProgressBar->fillWidth = value;
         if (value >= 0x101) {
-            CARD_PROGRESS_BAR->fillWidth = 0;
+            g_Menu->pCardProgressBar->fillWidth = 0;
         }
     }
 }
@@ -724,8 +700,8 @@ void MenuAddSavePreviewPrims(void) {
         MenuRenderString(MENU_GLYPH_CELL_COUNT, g_Menu->pPrimBuffer->glyphQuads,
                          g_Menu->renderContext);
         setUV4(&g_Menu->pPrimBuffer->slotHighlightQuads[g_Menu->renderContext],
-               g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].iconFrameV[g_Menu->characterCellFrame * 4], g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16 + 0xF, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].iconFrameV[g_Menu->characterCellFrame * 4],
-               g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].iconFrameV[g_Menu->characterCellFrame * 4] + 0xF, g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16 + 0xF, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].iconFrameV[g_Menu->characterCellFrame * 4] + 0xF);
+               g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].iconFrameV[g_Menu->characterCellFrame], g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16 + 0xF, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].iconFrameV[g_Menu->characterCellFrame],
+               g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].iconFrameV[g_Menu->characterCellFrame] + 0xF, g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16 + 0xF, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].iconFrameV[g_Menu->characterCellFrame] + 0xF);
         g_Menu->pPrimBuffer->slotHighlightQuads[g_Menu->renderContext].clut =
             GetClut(g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16,
                     g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] / 16 + 0x1C1);

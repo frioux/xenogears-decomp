@@ -1,6 +1,8 @@
 #ifndef _XENO_MATH_H
 #define _XENO_MATH_H
 
+#include "psyq/libgte.h"
+
 // PSX Angle format denotes 360 degrees as 4096.
 
 // 1 degree represented as a PSX degree
@@ -29,5 +31,8 @@ typedef struct {
     /* 0x4 */ long y;
     /* 0x8 */ long z;
 } LVEC3; // Size: 0xC
+
+extern long MathGetLargestVectorComponent(long x, long y, long z);
+extern void MathTriangleNormal(SVECTOR* pVertex1, SVECTOR* pVertex2, SVECTOR* pVertex3, SVECTOR* pNormal);
 
 #endif

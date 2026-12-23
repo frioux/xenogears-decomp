@@ -8,6 +8,7 @@
 #include "battle/model.h"
 #include "battle/scene.h"
 #include "system/animation.h"
+#include "system/memory.h"
 
 // Bits of a model-part transform command's flags byte: bits 0-2 pick the component,
 // 0x20/0x40 add the node's current component to the start/target, 0x80 recurses.
@@ -22,7 +23,6 @@
 extern u8 g_BattleCurrentActorSlot;
 extern BattleBlock *g_BattleCameraTweens[];
 
-extern u_int HeapFree(void* pMem);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern BattleBlock *BattleAllocJointObject(BattleBlockPool *pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool *, BattleBlock *);
@@ -270,7 +270,6 @@ typedef struct {
 } BattlePartTask;
 
 extern void SpriteSetDirection(SpriteData *pSprite, s16 direction);
-extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
 extern void BattleSpriteFollowJointTask(void *pTask);
 
 void BattleCreateJointTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
@@ -825,8 +824,6 @@ s32 BattleIsActorResultAllowed(s32 slot, s32 mask) {
     }
     return result;
 }
-extern s32 ArchiveDataSync(void);
-extern void ArchiveStopTransfer(s32);
 
 void BattleWaitAndFreeActorBuffers(void) {
     s32 hasBuffer = 0;

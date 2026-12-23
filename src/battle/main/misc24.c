@@ -9,6 +9,7 @@
 #include "battle/model.h"
 #include "battle/scene.h"
 #include "system/animation.h"
+#include "psyq/rand.h"
 
 extern BattleActor *g_BattleActors[];
 extern u16 g_BattleCurrentActorSlot;
@@ -274,11 +275,7 @@ void BattleUpdateActorAttachment(BattleActor *pActor) {
         pActor->parentActorSlot = 0xFF;
     }
 }
-extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern u8 g_BattleActorActionFileBases[];
-extern u8 g_BattleStageLoadQueued;
-extern u8 g_FlagTimerWorkListAdds;
-extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleSetJointTransform(BattleActor *pActor, BattleSprite *pSprite, char flags, s16 x, s16 y, s16 z);
 extern void BattleReleaseSkeletonObjects(BattleBlockPool *pPool, BattleSprite *pSprites);
 extern void BattleReleaseJointObjects(BattleBlockPool *pPool, BattleSprite *pSprites, s32 index, u32 flags);
@@ -290,10 +287,7 @@ extern void BattleSetCameraTween(BattleBlockPool *pPool, s32 index, s32 opcode, 
                                       s16 dz, s16 duration);
 extern void BattleSetJointVisibility(BattleActor *pActor, BattleSprite *pSprite, s32 flags);
 extern int abs(int value);
-extern int rand(void);
-extern void BattleInitializeTextureAnimation(LibGearTextureAnimation *pTexture, LibGearTextureAnimation *pTarget, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
-                          s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, u32 width, u32 height,
-                          s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));
+extern LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimation *pImage, void *pTarget, u16 mode, u32 flags, s16 (*pRows)[3], s16 x0, s16 y0, s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 requestedWidth, u32 requestedHeight, s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u16 angle, s16 divisor, s16 offset));
 void BattleUpdateActorFollowTarget(BattleActor *pActor);
 void BattleSetJointRotation(BattleBlockPool *pPool, BattleSprite *pSprite, s32 duration, s32 x, s32 y, s32 z);
 void BattleTurnJointToPoint(BattleBlockPool *pPool, BattleSprite *pSprite, s32 mode, s32 turnRate, s32 turnGain, s32 duration,
@@ -493,7 +487,7 @@ resume:
                             tex.y = 0x100;
                             clut.x = 0;
                             clut.y = 0x1D0;
-                            SpriteSetupAnimPackage(&g_SpriteAnimPackageDirs6,
+                            SpriteSetupAnimPackage(g_SpriteAnimPackageDirs6,
                                                    pActor->pSoundBank2->entries[0], tex, clut, 0);
                         }
                         pActor->isModelLoading = 1;
@@ -1892,14 +1886,12 @@ typedef union {
     BattleStepTextureCommand texture;
 } BattleStepCommand;
 
-extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern void BattleCreateJointTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                       BattleStepAnimCommand *pInfo, BattleActor *pModel);
-extern void BattleStopSpriteTrail(); // called without a prototype
+extern void BattleStopSpriteTrail(s16 *pSpriteIndex, s32 quadIndex);
 extern s32 BattleInitializeTrail(LibGearTrail *pEntry, LibGearTrailPool *pQuadPool, s16 spriteIndex, s32 project3D, s16 count,
                                     u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f, s16 x0, s16 y0, s16 z0,
                                     s16 x1, s16 y1, s16 z1, u16 semiTrans);
-extern void SoundSetElementVolumeById(s32 sound, s32 volume);
 
 void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *quadIndex) {
     BattleStepCommand *pCommand;
@@ -1986,9 +1978,9 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
                     direction = pActor->pSprites->rot[1] + offset;
                 }
                 scale = (pAnim->scale * pActor->scale) >> 8;
-                pPackage = &g_SpriteAnimPackageDirs5;
+                pPackage = g_SpriteAnimPackageDirs5;
                 if (pAnim->useSecondPackage != 0) {
-                    pPackage = &g_SpriteAnimPackageDirs6;
+                    pPackage = g_SpriteAnimPackageDirs6;
                 }
                 if (BattleIsActorResultAllowed(BattleFindFirstActorInMask(), pAnim->targetFlags) != 0) {
                     BattleCreateJointTask(pPackage, animIndex, &vec, direction, scale, pAnim, pActor);

@@ -6,6 +6,7 @@
 #include "system/graphics.h"
 #include "system/temp_stack.h"
 #include "battle/model.h"
+#include "system/memory.h"
 
 #define BATTLE_TWEEN_STEP_MAX 7
 #define BATTLE_PART_NO_JOINT 0xFFFF
@@ -17,15 +18,11 @@
 #define BATTLE_INTERPOLATE_FRAME_MAX 32
 
 
-extern s32 g_GfxOTDepthShift;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
 extern s32 g_BattleStageSkeleton;
 extern LineScroll g_BattleLineScrolls[];
-extern void HeapFreeIfNotNull(void *p);
-extern void GfxLineScrollFree(LineScroll *pLineScroll);
-extern u_int HeapFree(void* pMem);
 
 extern BattleActor *g_BattleStageActor;
 extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
@@ -149,7 +146,7 @@ s32 BattleInitializeTrail(LibGearTrail *pTrail, LibGearTrailPool *pPool, s16 spr
         return 0;
     }
 }
-void BattleStopSpriteTrail(s16 *pSpriteIndex) {
+void BattleStopSpriteTrail(s16 *pSpriteIndex, s32 quadIndex) {
     *pSpriteIndex = -1;
 }
 s16 BattleInterpolateSine(s16 angle, s16 divisor, s16 base) {
@@ -185,8 +182,6 @@ s16 BattleInterpolateFallClamped(s16 angle, s16 divisor, s16 base) {
     }
     return value;
 }
-extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
-extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
 // Sets up an animated image: picks which of the three pixel buffers it needs from flags, fills them
 // from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.

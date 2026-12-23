@@ -12,7 +12,6 @@
 #include "field/state.h"
 #include "system/archive.h"
 #include "field/script_vm.h"
-#include "field/game.h"
 #include "field/stream.h"
 #include "psyq/libgte.h"
 #include "psyq/memory.h"

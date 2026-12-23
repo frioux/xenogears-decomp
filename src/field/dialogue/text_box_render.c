@@ -13,6 +13,7 @@
 #include "field/state.h"
 #include "psyq/libgte.h"
 #include "field/script_vm.h"
+#include "system/graphics.h"
 
 // Frame counter shared by every text box: it cycles 0..4 and picks the frame
 // rect the cursor and the continue arrow are drawn with.
@@ -23,8 +24,6 @@ extern s32 g_FieldTextBoxFrameIndex;
 extern s16 g_FieldTextBoxFrameRects[];
 #define TEXT_BOX_CURSOR_RECT 8
 #define TEXT_BOX_ARROW_RECT 13
-
-extern void SystemStringSetHighlightRow(SystemString* pString, int row);
 
 // The clip rects of the sixteen draw modes below.
 extern RECT g_FieldDrawModeRects[];
@@ -287,10 +286,6 @@ void FieldTextBoxDrawWindow(u_long* pOt, int ctx, int index) {
     }
 }
 
-extern u8 g_SystemBackdropColor;
-// The G and B bytes after g_SystemBackdropColor
-extern u8 g_SystemBackdropColorGreenAlias;
-extern u8 g_SystemBackdropColorBlueAlias;
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
     int i;
@@ -299,7 +294,7 @@ void FieldTextBoxInitializePrimitives(int index) {
     SetDrawMode(&g_FieldTextBoxes[index].window.drawModes[0], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
     SetDrawMode(&g_FieldTextBoxes[index].window.drawModes[1], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
     SetTile(&g_FieldTextBoxes[index].window.tiles[0]);
-    setRGB0(&g_FieldTextBoxes[index].window.tiles[0], g_SystemBackdropColor, g_SystemBackdropColorGreenAlias, g_SystemBackdropColorBlueAlias);
+    setRGB0(&g_FieldTextBoxes[index].window.tiles[0], g_SystemBackdropColor[0], g_SystemBackdropColor[1], g_SystemBackdropColor[2]);
     SetSemiTrans(&g_FieldTextBoxes[index].window.tiles[0], 1);
     g_FieldTextBoxes[index].window.tiles[1] = g_FieldTextBoxes[index].window.tiles[0];
 

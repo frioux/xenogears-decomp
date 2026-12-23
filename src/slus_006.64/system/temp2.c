@@ -4,6 +4,7 @@
 #include "psyq/inline_c.h"
 #include "psyq/abs.h"
 #include "system/model.h"
+#include "system/graphics.h"
 
 typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 
@@ -37,19 +38,8 @@ typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 #define SCRIPT_JUMP_AT(p) ((s32)((s16)((p)[1] << 8) | (p)[0]))
 #define SCRIPT_JUMP_SHORT_AT(p) (((s16)((p)[2] << 8)) | (p)[1])
 
-extern u8 g_IsBattle;
-extern u8 g_AnimScriptCommandLengths[];  // per-opcode instruction length, indexed by the opcode byte
-extern s32 g_WorkListCurTimer;
 // battle's BattleRunAnimScript
 extern void func_800C11CC(SpriteData* pSpriteData);
-extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
-extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
-extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
-extern void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pIndex);
-extern void AnimScriptStackPushU24(SpriteData* pSpriteData, s32 value);
-extern s32 AnimScriptStackPopU24(SpriteData* pSpriteData);
-extern s32 AnimScriptStackPopU8(SpriteData* pSpriteData);
-extern void AnimScriptStackPushU8(SpriteData* pSpriteData, u8 value);
 
 // Sprite-script interpreter: a goto dispatch loop over the opcode byte, one arm per
 // opcode. Ported from the BattleRunAnimScript park in src/battle/main/misc35.c (the battle
@@ -301,11 +291,6 @@ dispatch:
 
 
 
-// Work list and image-list setup; g_GfxWorkListCapacity is the work list entry budget.
-extern u8 g_IsBattle;
-extern u8 g_GfxSpritesUseBaseMatrix;
-extern void WorkListsReset(void);
-
 void GfxResetWorkLists(void) {
     g_IsBattle = 0;
     g_GfxSpritesUseBaseMatrix = 0;
@@ -315,9 +300,6 @@ void GfxResetWorkLists(void) {
 }
 
 
-
-extern void SpriteAnimFrameListReset(void);
-extern void SpriteAnimFrameListClear(void);
 
 // Defined here so that the compiler places them in .sbss (%gp_rel)
 int g_GfxCurContext;
@@ -482,10 +464,6 @@ extern WorkListCallback_t g_SpriteTaskHandlers[];
 void SpriteSetTaskHandler(WorkListEntry* pTask, int handlerIndex) {
     WorkListSetTaskCallback(pTask, g_SpriteTaskHandlers[handlerIndex]);
 }
-
-extern s32 g_GfxOTDepthShift;
-extern u8 g_BattleActorSpritesSuspended;
-extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
 
 // SpriteData as this unit reads it: the per-context frames-data pair at 0x2C
 // (two scalars in the shared header, because other units assign them singly),
@@ -697,8 +675,6 @@ void SpriteDrawScaledTile(WorkListEntry* pTask) {
 
 
 void SpriteTaskNoOp(void) {}
-
-extern void SpriteUpdateTransformMatrix(SpriteData* pSpriteData);
 
 // Draws the sprite through its transform matrix, then its model parts.
 void SpriteDrawModelParts(WorkListEntry* pTask) {

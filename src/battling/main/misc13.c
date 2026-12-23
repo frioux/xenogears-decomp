@@ -9,9 +9,6 @@ extern s16 g_BattleTpageY;
 extern s16 g_BattleClutX;
 extern s16 g_BattleClutY;
 
-extern void HeapSetCurrentContentType(u_short contentTag);
-extern void HeapDelayedFree(void* pMem, u_int delay);
-
 void BattleFreeNodeTree(BattleModelNode* pNode) {
     if (pNode == NULL) {
         return;

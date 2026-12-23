@@ -2,10 +2,12 @@
 #include "psyq/libcd.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "psyq/pc.h"
 #include "system/archive.h"
 #include "system/controller.h"
 #include "movie/movie.h"
 #include "system/sound.h"
+#include "system/memory.h"
 
 // The marker every movie stream file's header starts with (MovieFileHeader.magic).
 #define MOVIE_FILE_HEADER_MAGIC 0x160
@@ -14,17 +16,6 @@
 #define SPU_VOL_MAX 0x7F
 
 extern s32 SoundGetPendingSpuCommandType(u32 flags);
-extern char* ArchiveReadHddFile(char* pFilePath, int* pFileSize);
-extern void HeapFree(void* pMem);
-extern s32 ArchiveDecodeSizeAbsolute(int entryIndex);
-extern u32 ArchiveGetDebugTable(void);
-extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
-extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
-extern void ArchiveCdDataSync(int mode);
-extern int PCopen(char* name, int flags, int perms);
-extern int PClseek(int fd, int offset, int mode);
-extern int PCread(int fd, char* buff, int len);
-extern int PCclose(int fd);
 
 // .rodata
 extern char g_StrMovieBattle2Smd[];

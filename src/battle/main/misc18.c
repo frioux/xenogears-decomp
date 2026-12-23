@@ -3,6 +3,7 @@
 #include "battle/actor.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
+#include "psyq/rand.h"
 
 // The timer index the flag-to-timer mapping leaves when a condition flag owns no timer.
 #define BATTLE_CONDITION_TIMER_INDEX_NONE 0xF
@@ -42,13 +43,13 @@
 // skips the row, and BattleRunItemAction then reads to queue its own action instead.
 #define BATTLE_ITEM_NO_EFFECT_FLAG 0x8000
 
-// The two per-actor action row tables BattleWorkBlock carries (see BattleRow): the character one
+// The two per-actor action row tables BattleWorkBlock carries (see ActionRow): the character one
 // at +0x1058 with 0x5F0 bytes per actor, the gear one at +0x2228 with 0x690. rowIndex picks the
 // row in either.
 #define BATTLE_CHAR_ROW_OFFSET 0x1058
 #define BATTLE_GEAR_ROW_OFFSET 0x2228
 
-extern BattleRow *g_BattleCurrentRow;
+extern ActionRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleActingSlot;
 extern u8 g_BattlePartyMemberCount;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
@@ -59,7 +60,6 @@ extern s32 g_BattleSlotAmounts[];
 
 extern void BattleRestoreEtherRowTargets(u8, u8);
 
-extern s32 rand(void);
 extern s8 BattleTryApplySlotCondition(u8, u8, u16);
 extern void BattleSetSlotConditionTimer(u8, u8, u16, s32);
 extern void BattleApplyItemToSlot(u8, u8);
@@ -85,7 +85,7 @@ void BattleApplyActorConditionTimer(void) {
     BattleTableEntry *pActor = g_BattleActingSlot;
 
     if (BattleTryApplySlotCondition(pActor->weaponData[0].chance, pActor->weaponData[0].conditionKind, pActor->weaponData[0].flags) == 1) {
-        BattleRow *pRow = g_BattleCurrentRow;
+        ActionRow *pRow = g_BattleCurrentRow;
 
         BattleSetSlotConditionTimer(g_BattleCurSlotIndex, pRow->conditionKind, pRow->conditionFlags, BATTLE_CONDITION_TIMER_FIXED_COUNT);
     }
@@ -447,7 +447,7 @@ void BattleRollCounterAttack(void) {
     g_BattleCurSlotIndex = oldActingIndex;
     // row table at +0x1378, 0x5F0 bytes per slot (inside BattleWorkBlock's
     // unk450, so it is reached by offset)
-    g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock + g_BattleActingSlotIndex * BATTLE_ACTOR_ROW_STRIDE + 0x1378);
+    g_BattleCurrentRow = (ActionRow *)((u8 *)g_BattleCurWorkBlock + g_BattleActingSlotIndex * BATTLE_ACTOR_ROW_STRIDE + 0x1378);
     g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = 7;
     g_BattleCurWorkBlock->slotAmounts[g_BattleActingSlotIndex] = 0;
     g_BattleCurWorkBlock->messageStringId = 0x34;
@@ -1101,8 +1101,8 @@ void BattlePatchInitialPartyStats(void) {
 u8 BattleComputeTurnCountdown(u8 sel) {
     BattleWorkBlock *pWork = g_BattleCurWorkBlock;
     BattleTableEntry *pActor = (BattleTableEntry *)(sel * sizeof(BattleTableEntry) + (s32)pWork);
-    BattleRow *pRow;
-    BattleRow *pGearRow;
+    ActionRow *pRow;
+    ActionRow *pGearRow;
     s32 rowOffset;
     s32 agility;
     s32 rowOffsetAgility;
@@ -1115,8 +1115,8 @@ u8 BattleComputeTurnCountdown(u8 sel) {
 
     if (sel < MAX_PARTY_MEMBERS) {
         if ((pActor->state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) == 0) {
-            pRow = (BattleRow *)((u8 *)(sel * BATTLE_ACTOR_ROW_STRIDE + rowOffset) + (s32)pWork +
-                                 pWork->rowIndex * sizeof(BattleRow));
+            pRow = (ActionRow *)((u8 *)(sel * BATTLE_ACTOR_ROW_STRIDE + rowOffset) + (s32)pWork +
+                                 pWork->rowIndex * sizeof(ActionRow));
             g_BattleCurrentRow = pRow;
             agility = pActor->agility;
             rowOffsetAgility = pRow->agilityOffset;
@@ -1127,8 +1127,8 @@ u8 BattleComputeTurnCountdown(u8 sel) {
             }
         } else {
             rowOffset = BATTLE_GEAR_ROW_OFFSET;
-            pGearRow = (BattleRow *)((u8 *)(sel * BATTLE_GEAR_ROW_STRIDE + rowOffset) + (s32)pWork +
-                                     pWork->rowIndex * sizeof(BattleRow));
+            pGearRow = (ActionRow *)((u8 *)(sel * BATTLE_GEAR_ROW_STRIDE + rowOffset) + (s32)pWork +
+                                     pWork->rowIndex * sizeof(ActionRow));
             g_BattleCurrentRow = pGearRow;
             agility = pActor->state.agility;
             rowOffsetAgility = pGearRow->agilityOffset;

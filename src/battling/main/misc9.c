@@ -1,4 +1,6 @@
 #include "common.h"
+#include "psyq/rand.h"
+#include "system/math.h"
 #define BATTLE_SPOKE_COUNT 32 // spokes of the ring BattleDrawViewOriginRing draws
 #define BATTLE_SPOKE_ANGLE_STEP 0x10 // angle increment per spoke, 4096-step turn
 #define BATTLE_SPOKE_RADIUS 0x3F80 // ring radius, also the offset subtracted from the view origin
@@ -63,8 +65,6 @@ extern s32 g_BattleScreenMode;
 extern s32 g_BattleCameraSpinStep;
 extern s32 g_BattleTransitionFrames;
 
-extern int rand(void);
-
 extern s32 g_BattleElapsedFrames;
 
 
@@ -77,7 +77,7 @@ extern u8* g_BattleStageLightRow;
 // their corner colours (corner 0/1 near, corner 2/3 far).
 extern POLY_G4 g_BattleBackdropQuads[2];
 
-extern s32 BattleClearOrderingTable();
+extern void BattleClearOrderingTable(BattleOrderingTablePair *pWork);
 extern void ModelSetDirectionalLight(s32 index, ModelLight* pPoly);
 extern void BattleUpdateSpinCamera(s32 isSmooth);
 extern void BattleStartReplay(s32);
@@ -86,7 +86,6 @@ extern void BattleInitRenderScene(BattlingActor* pActor);
 extern void BattleSetScreenTileBlack(void);
 extern void BattleAddSharedPrim(void);
 extern void BattleAccumulateSpanColumns(s32 x0, s32 y0, s32 x1, s32 y1);
-extern void AddPrim(void* pOt, void* pPrim);
 
 // The node pointers the light group's matrices are copied into, and the two
 // effect node trees walked after them.
@@ -101,7 +100,6 @@ extern void BattleSetStageFogColors(void);
 extern void BattleClearSpanTables(void);
 extern void BattleRenderShadedSpans(s32 pOt, s32 x, s32 z);
 extern void BattleDrawFrameHud(BattlingActor* pActor);
-extern void AddPrimPolyG4(void* pOt, void* pPrim);
 extern MATRIX g_BattleBaseMatrix;
 
 void BattleDrawHexagonOutline(s32 posX, s32 posZ, s32 heading) {
@@ -175,8 +173,6 @@ void BattleDrawArcOutline(s32 posX, s32 posZ, s32 heading) {
 void BattleCopyPlaneNormal(SVECTOR* pNormal) {
     *pNormal = g_BattlePlaneNormal;
 }
-
-extern void MathTriangleNormal(SVECTOR* pVertex1, SVECTOR* pVertex2, SVECTOR* pVertex3, SVECTOR* pNormal);
 
 // The floor height under pPos: the height of the battle grid cell's plane at
 // that point, taking whichever of the cell's two triangles contains it. The
@@ -977,6 +973,6 @@ s32 BattleClearAndQueueActorPrims(BattleLightGroup* pGroup) {
     return 0;
 }
 
-s32 BattleClearLightGroupOrderingTable(BattleLightGroup* pGroup) {
-    return BattleClearOrderingTable(pGroup->pOrderingTables);
+void BattleClearLightGroupOrderingTable(BattleLightGroup* pGroup) {
+    BattleClearOrderingTable(pGroup->pOrderingTables);
 }

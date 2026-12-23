@@ -14,12 +14,6 @@ WorkListEntry* g_TimerWorkList;
 WorkListEntry* g_WorkListUpdateCursor; // Entry the update loops will process next
 WorkListEntry* g_WorkList;
 
-// Declared in another TU, so these are not small data
-extern u8 g_FlagTimerWorkListAdds; // Read by TimerWorkListAddTask
-extern int g_WorkListCurTimer;
-extern s32 g_NumFlaggedTimerWorkListEntries; // Number of entries with isCounted set
-
-void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry);
 void WorkListDeleteTask(WorkListEntry* pTask);
 void TimerWorkListDeleteTask(WorkListEntry* pTask);
 
@@ -405,11 +399,7 @@ void SpriteAnimFrameListClear(void) {
     g_SpriteAnimFrameListHead = NULL;
 }
 
-void SpriteClearDirTransforms(SpriteData* pSpriteData);
-extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
-extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
-
-void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, u16 animFrame) {
+void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 animFrame) {
     SpriteData* pOldHead;
     SpriteData* pCurSpriteData;
 
@@ -428,8 +418,8 @@ void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, u16 animFrame) {
         while (pCurSpriteData != NULL) {
             if (pCurSpriteData == pSpriteData) {
                 if (
-                    pSpriteData->pVramData != &g_SpriteAnimPackageDirs6 &&
-                    pSpriteData->pVramData != &g_SpriteAnimPackageDirs5 &&
+                    pSpriteData->pVramData != g_SpriteAnimPackageDirs6 &&
+                    pSpriteData->pVramData != g_SpriteAnimPackageDirs5 &&
                     pSpriteData->skipsDroppedFrameTransforms == 0
                 ) {
                     SpriteApplyFrameDirTransforms(pSpriteData, *(u16*)&pSpriteData->curSpriteFrame, pSpriteData->pVramData);

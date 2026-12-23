@@ -8,7 +8,8 @@
 #include "gear_shop/gear_shop.h"
 #include "libgear/main.h"
 #include "system/string.h"
-#include "menu/main_exe.h"
+#include "system/memory.h"
+#include "system/kernel.h"
 
 // Menu resource ids: the first texture of a glyph sequence that is stepped one glyph per frame
 #define MENU_TEX_SPARKLE_GLYPH_0 0x167
@@ -73,9 +74,6 @@
 
 // Current row and scroll offset while nothing has been drawn yet, so the first frame redraws
 #define MENU_ROW_INDEX_NONE 0xFF
-
-extern s32 g_GfxOTDepthShift;
-extern s32 g_MenuGfxEnvOtBuffer0[2];
 
 // main.c defines these three; retail's callers here saw no prototype. The narrow arguments go
 // unmasked, and one GearShopMenuFreePointerCursors call passes a 0 the definition does not take.
@@ -543,8 +541,6 @@ void GearShopMenuLoadGearModelFiles(u_char gearId, u8 modelIndex) {
 
 void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
     u8 characterId = 0;
-    s32 model = modelIndex;
-    model &= 0xFF;
 
     LibGearCreateModel(
         modelIndex,
@@ -554,7 +550,7 @@ void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
         (modelIndex * 64) + 0x200,
         0,
         0,
-        (model & 0xFF) + 0x1C0,
+        modelIndex + 0x1C0,
         &g_Menu->pGearModelArchiveData[modelIndex]->position
     );
 
@@ -567,7 +563,7 @@ void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
     if(gearId != GEAR_ID_NONE) {
         characterId = g_GearShopGearAnimationIds[gearId];
     }
-    LibGearSetModelAnimation((model & 0xFF), 0, characterId );
+    LibGearSetModelAnimation(modelIndex, 0, characterId);
     HeapFree(g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive);
     g_Menu->pGearModelArchiveData[modelIndex]->isModelCreated = 1;
     GearShopMenuBuildGearStatsGraphics();

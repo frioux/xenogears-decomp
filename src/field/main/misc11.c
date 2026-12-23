@@ -12,7 +12,6 @@
 #include "system/graphics.h"
 #include "system/memory.h"
 #include "field/stream.h"
-#include "field/game.h"
 #include "field/graphics.h"
 #include "psyq/libgte.h"
 
@@ -180,8 +179,6 @@ void FieldScriptVMHandlerSwapVariables(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-void GfxLineScrollUpdate(LineScroll*);
-
 void FieldUpdateLineScrolls(void) {
     int i;
 
@@ -204,8 +201,6 @@ void FieldScriptVMHandlerWriteLineScrollByte(void) {
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
-
-void GfxLineScrollInitialize(LineScroll*, s16, s16, s16, s16, s16, s16, s16, u8*);
 
 void FieldScriptVMHandlerCreateLineScroll(void) {
     int count;

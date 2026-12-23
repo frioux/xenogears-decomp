@@ -1,6 +1,7 @@
 #include "common.h"
 #include "system/menu.h"
 #include "system/animation.h"
+#include "system/graphics.h"
 
 // Sprite / Animation functions
 
@@ -123,9 +124,6 @@ void SpriteApplyMovementStep(SpriteData* pSpriteData) {
     SpriteApplyVerticalStep(pSpriteData);
 }
 
-// non-prototype on purpose: the second argument is a frame index, not in the header's prototype
-extern void SpriteAnimFrameListSetFrame();
-
 void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData) {
     u16* pAnimFlags;
     s32 animIndex;
@@ -176,9 +174,6 @@ void AnimTaskCountedTimerTick(void) {
     g_AnimTimerTickCount++;
     AnimTaskTimerTick();
 }
-
-extern void GfxQueueSpriteTileData(void* pData);
-extern void TimerWorkListClearParentSprites(WorkListEntry* pTask);
 
 void AnimTaskFree(AnimTask* pAnimTask) {
     WorkListEntry* pTask = &pAnimTask->task1;
@@ -243,22 +238,15 @@ void SpriteDestroy(SpriteData* pSpriteData) {
 }
 
 typedef struct {
-    /* 0x0 */ s16 xStart;
-    /* 0x2 */ s16 yStart;
-    /* 0x4 */ s16 xEnd;
-    /* 0x6 */ s16 yEnd;
-} SLineEnds;
-
-typedef struct {
     /* 0x0 */ s32 x;
     /* 0x4 */ s32 y;
 } SDelta;
 
-s32 SpriteComputeAngleFromPoints(SLineEnds line) {
+s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to) {
     SDelta deltas[2];
 
-    deltas[0].x = line.xStart - line.xEnd;
-    deltas[1].x = line.yStart - line.yEnd;
+    deltas[0].x = from.vx - to.vx;
+    deltas[1].x = from.vy - to.vy;
     return -ratan2(deltas[1].x, deltas[0].x) & 0xFFF;
 }
 
@@ -303,9 +291,6 @@ u32 AnimScriptGetBlockCount(AnimScriptLoopBlock* pBlock) {
 
     return pData->count + 1;
 }
-
-extern int g_AnimScriptExtraTicks;
-extern void SpriteAnimScriptRun(SpriteData* pSpriteData);
 
 void AnimScriptTick(SpriteData* pSpriteData) {
     int i;
@@ -428,11 +413,6 @@ void SpriteClearDirTransforms(SpriteData* pSpriteData) {
         (i + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = 0;
     }
 }
-
-extern void SpriteComputeTransformMatrix(SpriteData* pSpriteData);
-extern void SpriteSetScale(SpriteData* pSpriteData, s32 scale);
-extern u8 g_IsBattle;
-extern SpriteData* g_BattleActingSprite;
 
 void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
@@ -604,10 +584,6 @@ void SpriteInitBaseWithRenderFrames(SpriteData* pSpriteData) {
     pSpriteData->pBase->pNextSpriteData = NULL;
 }
 
-extern u8 g_SpriteAnimPackageDirs5[];
-extern u8 g_SpriteAnimPackageDirs6[];
-extern s32 SpriteAnimPackageGetFrameCount(u16* pFlags);
-
 AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, void* pOwner) {
     AnimTask* pEntry;
     SpriteData* pSpriteData;
@@ -647,7 +623,6 @@ AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, v
 }
 
 
-extern u8 g_FlagTimerWorkListAdds;
 extern void AnimTaskSetupForAnimType(AnimTask* pAnimTask);
 
 SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
@@ -796,15 +771,13 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
 }
 
 
+SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused, s32 pendingClut) {
+    SpriteData* pSpriteData;
 
-
-
-extern void SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
-
-void SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused, s32 pendingClut) {
     g_SpritePendingClut = pendingClut;
-    SpriteAllocFromAnimFile(pAnimFile, clutX, clutY, texX, texY, unused);
+    pSpriteData = SpriteAllocFromAnimFile(pAnimFile, clutX, clutY, texX, texY, unused);
     g_SpritePendingClut = 0;
+    return pSpriteData;
 }
 
 extern SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16 clutX, s16 clutY, s16 texX,
@@ -862,16 +835,13 @@ SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16
     return pSprite;
 }
 
-
-void SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused) {
+SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused) {
     SpriteData* pSpriteData;
 
     pSpriteData = HeapAlloc(sizeof(SpriteData), 0);
     pSpriteData->allocatedDataSize = sizeof(SpriteData);
-    SpriteInitFromAnimFile(pSpriteData, pAnimFile, clutX, clutY, texX, texY, unused);
+    return SpriteInitFromAnimFile(pSpriteData, pAnimFile, clutX, clutY, texX, texY, unused);
 }
-
-extern u8 g_IsBattle;
 
 void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
     u8* pAnimations;
@@ -912,9 +882,6 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
 }
 
 extern void func_800BC158(AnimTask* pAnimTask);
-extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
-extern IVEC3 g_BattleCameraScriptEye;
-extern IVEC3 g_BattleCameraScriptLookAt;
 
 void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
     WorkListEntry* pTimerTask = &pAnimTask->task1;

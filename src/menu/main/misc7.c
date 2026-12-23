@@ -4,9 +4,10 @@
 #include "system/menu.h"
 #include "menu/gear_window.h"
 #include "menu/main.h"
-#include "menu/main_exe.h"
-#include "menu/panels.h"
 #include "system/graphics.h"
+
+// Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
+extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
 // gear hp/maxHp are 32-bit, so their window numbers have five digits
 #define MENU_GEAR_HP_DIGIT_COUNT 5
@@ -427,18 +428,18 @@ void MenuSetGoldDigits(s32 x, s32 y) {
     s32 i;
 
     MenuParseNumberToDigits(g_GameState.gold);
-    GOLD_WINDOW->digitPrimCount = 0;
+    g_Menu->pGoldWindow->digitPrimCount = 0;
     for (i = 0; i < MENU_MAX_DIGITS; i++) {
         if (g_Menu->digits[i] != MENU_DIGIT_NONE) {
-            GOLD_WINDOW->digitPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[i], &GOLD_WINDOW->digitPrims[GOLD_WINDOW->digitPrimCount * 2],
+            g_Menu->pGoldWindow->digitPrimCount += MenuResourceBuildScaledPolys(
+                g_Menu->resources, g_Menu->digits[i], &g_Menu->pGoldWindow->digitPrims[g_Menu->pGoldWindow->digitPrimCount * 2],
                 g_Menu->renderContext, x + i * MENU_DIGIT_SPACING, y, 0x1000);
         }
     }
-    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_GOLD_GLYPH, GOLD_WINDOW->glyphPrims, g_Menu->renderContext, x + 0x50, y,
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_GOLD_GLYPH, g_Menu->pGoldWindow->glyphPrims, g_Menu->renderContext, x + 0x50, y,
                   0x1000);
     g_Menu->pManager->goldDigitsActive = 1;
-    GOLD_WINDOW->renderContext = g_Menu->renderContext;
+    g_Menu->pGoldWindow->renderContext = g_Menu->renderContext;
 }
 void MenuSetPlayTimeDigitPrims(s32 x, s32 y) {
     s32 i;

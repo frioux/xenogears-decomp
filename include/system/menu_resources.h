@@ -168,4 +168,6 @@ typedef struct {
 extern void GfxDrawResourceSprites(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot);
 extern void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index, s32* outDirentCount, s32* outtexPageId, s32* outClutX, s32* outClutY, s32* outTexPageX, s32* outTexPageY);
 
+extern s32 ResourceHelperGetSpriteList(MenuResourceDirectory* dir, u32 index, MenuResourceSprite* out, s16 x, s16 y);
+
 #endif

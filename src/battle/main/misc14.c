@@ -8,6 +8,10 @@
 #include "system/controller.h"
 #include "battle/state.h"
 #include "battle/menu.h"
+#include "psyq/rand.h"
+#include "system/font.h"
+#include "system/kernel.h"
+#include "system/memory.h"
 
 // The status and slot mask tables hold one entry per bit of a u16 mask word.
 #define BATTLE_MASK_BIT_COUNT 16
@@ -64,11 +68,8 @@ extern BattleEffectTimerSlot* g_BattleEffectTimerSlots[];
 extern void func_801DF270(void);
 extern void func_801DF4C0(void);
 extern s32 g_BattleCursorWanderDestinations[];
-extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u8 g_BattleBufferIndex; // g_BattleStateWork.bufferIndex as a byte: one function reads it without forming its address first
 extern s32 BattleDrawSpritePackage(); // called without a prototype
-// Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
 extern void BattleBuildStatusIconSprites(void);
 extern void BattleBuildBoosterSprite(void);
 extern void BattleBuildGearAttackLevelSprites(void);
@@ -79,24 +80,9 @@ extern void BattleBuildGearAgilityDigits(void);
 extern void BattleUpdateFrameScreenMode2(u8 unused);
 extern void BattleUpdateFrameScreenMode1(u8 skipMenuPoll);
 extern void BattleUpdateFrameScreenMode0(u8 unused);
-extern int rand(void);
 extern u8 g_BattlePauseActive;
-extern u8 g_BattleExitState;
-extern s32 *g_DebuggerState;
-extern u16 g_C1ButtonStatePressRepeat;
-extern u16 g_C1ButtonStateNewlyPressed;
-extern int g_PlayTimeVBlanks;
-extern int ControllerGetType(int controllerIndex);
-extern int ControllerIsStateStackFull(void);
-extern void ControllerResetState(void);
-extern int ControllerPopState(void);
 extern void GraphicsDrawPauseLetters(int x, int y);
-extern void SoundMuteAllSpuChannels(void);
-extern void SoundEnableAllSpuChannels(void);
-extern u8 g_DebugPageIndex;
 extern u8 g_BattleDebugFontLoaded;
-extern void FontSetExternalBuffer(void* pFont);
-extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 maxLetters, u32 flags, s32 texpageX, s32 texpageY, s32 clutX, s32 clutY, void* pCompressedFontFile);
 extern u8 g_BattleGearAttackDigits[];
 extern u8 g_BattleGearChanceDigits[];
 extern void BattlePollMenuEvent(s32 unused);
@@ -354,7 +340,7 @@ void BattleBuildGearFuelDigits(u8 slot) {
     g_BattleSpriteColumnWork->primStart[9] = g_BattleStateWork.bufferIndex;
 }
 
-void BattleBuildSpritePrimLists(void) {
+void BattleBuildSpritePrimLists(u8 slot) {
     BattleDrawSlotSpriteColumns();
     BattleBuildStatusIconSprites();
     BattleBuildBoosterSprite();

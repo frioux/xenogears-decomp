@@ -76,6 +76,9 @@ void PadStop(void);
 #if defined(_LANGUAGE_C_PLUS_PLUS)||defined(__cplusplus)||defined(c_plusplus)
 }
 #endif
+
+extern int Vsync(int mode);
+
 #endif /* _LIBETC_H_ */
 
 

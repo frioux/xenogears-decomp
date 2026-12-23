@@ -147,4 +147,6 @@ void HeapDumpToFile(char *pOutputFilePath);
 void* HeapDerefPtr(u_int* pData);
 extern void* SystemGetHeapStart(void);
 
+extern void HeapFreeIfNotNull(void* pData);
+
 #endif

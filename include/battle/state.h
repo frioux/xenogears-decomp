@@ -129,4 +129,37 @@ typedef struct {
 
 extern BattleTurnState g_BattleTurnState;
 
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 z;
+} BattlePoint; // Size: 0x4
+
+// One tag's area: its path point, then the places its party and its enemy slots stand on.
+typedef struct {
+    /* 0x00 */ BattlePoint center;
+    /* 0x04 */ BattlePoint party[3];
+    /* 0x10 */ BattlePoint enemy[4];
+} BattleSpot; // Size: 0x20
+
+// Where a tag's slot stands, on the party side and on the enemy side.
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 z;
+    /* 0x4 */ u16 enemyX;
+    /* 0x6 */ u16 enemyZ;
+} BattleSlotHome; // Size: 0x8
+
+// The paths that start from one tag: the tags they pass through, 0xFF ends a path.
+typedef struct {
+    u8 steps[8][8]; // [to tag][step]
+} BattlePathSteps; // Size: 0x40
+
+typedef struct {
+    /* 0x000 */ BattleSpot spots[8];
+    /* 0x100 */ BattleSlotHome home[8]; // indexed by tag
+    /* 0x140 */ BattlePathSteps paths[8]; // indexed by the tag a path starts from
+} BattleSlotLayout; // Size: 0x340
+
+extern BattleSlotLayout *g_BattleSlotLayout; // the stage's streamed file, set by BattleRunScene
+
 #endif

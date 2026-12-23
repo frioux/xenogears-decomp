@@ -3,16 +3,16 @@
 #include "main/game.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
+#include "psyq/rand.h"
 
 // The battle work block's per-actor gear action-row table: 0x2A rows of 0x28 bytes
 // per actor at +0x2228.
 #define BATTLE_GEAR_ROW_TABLE 0x2228
 
 
-extern int rand(void);
 extern void BattleStoreSlotResults(void);
 
-extern BattleRow* g_BattleCurrentRow;
+extern ActionRow* g_BattleCurrentRow;
 
 // The stats BattleResetActorStats gives a slot.
 #define BATTLE_STAT_HP_RESET 100
@@ -88,7 +88,7 @@ u16 BattleGetActorStatusEffectBits(u8 slot) {
     }
     return bits;
 }
-// BattleRow.chanceBonus (+0x14 of the row) plus BattleTableEntry.ether (+0x5B), clamped
+// ActionRow.chanceBonus (+0x14 of the row) plus BattleTableEntry.ether (+0x5B), clamped
 // at 100.
 s32 BattleGetEtherSuccessPercent(u8 slot, u8 row) {
     s32 rowsOffset = slot * 0x5F0 + 0x1058;
@@ -113,8 +113,8 @@ void BattleBuildGearActionWork(u8 slot) {
     BattleTableEntry* pEntry = &g_BattleWorkBlock.slots[slot];
     BattleSlotState* pState = &g_BattleWorkBlock.slots[slot].state;
     u8* pAttackLevel = (u8*)&g_BattleWorkBlock.slots[slot] + 0x148;
-    BattleRow* pGearRow =
-        (BattleRow*)(slot * BATTLE_GEAR_ROW_STRIDE + BATTLE_GEAR_ROW_TABLE + (u32)&g_BattleWorkBlock);
+    ActionRow* pGearRow =
+        (ActionRow*)(slot * BATTLE_GEAR_ROW_STRIDE + BATTLE_GEAR_ROW_TABLE + (u32)&g_BattleWorkBlock);
     BattleActionWork* pWork = &g_BattleWorkBlock.actionWork;
     u_char i;
     u8 hyperModeChance;
@@ -245,7 +245,7 @@ s32 BattleIsAmmoForEquippedWeapon(u8 recordIndex) {
 // (`defaultRow` when none does), copies the ammo's attack and condition over that gun's record,
 // refills its rounds, and does the same in the slot entry of character 4 if in the party.
 void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
-    BattleAmmoRecord* pRecord = &g_BattleCurWorkBlock->ammo[itemId - BATTLE_AMMO_ITEM_ID_FIRST];
+    BattleAmmoRecord* pRecord = &g_BattleCurWorkBlock->ammo[itemId - AMMO_ITEM_ID_FIRST];
     u8 id = pRecord->weaponId;
     u8 row;
     u8 i;
@@ -284,7 +284,7 @@ void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
     }
 }
 
-s32 BattleTryEscape(void) {
+s32 BattleTryEscape(u8 slot) {
     g_BattleCurWorkBlock->rowIndex = 0;
     if (rand() % 100 < 50) {
         BattleStoreSlotResults();
@@ -322,7 +322,7 @@ void BattleSetEtherRowsTargetParty(u8 slot) {
         return;
     }
     if (g_BattleCurWorkBlock->slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
-        BattleRow* pRow = g_BattleCurWorkBlock->gearRows[slot];
+        ActionRow* pRow = g_BattleCurWorkBlock->gearRows[slot];
 
         pRow[21].targetFlags = BATTLE_ROW_TARGETS_PARTY;
         pRow[23].targetFlags = BATTLE_ROW_TARGETS_PARTY;
@@ -332,7 +332,7 @@ void BattleSetEtherRowsTargetParty(u8 slot) {
         pRow[27].targetFlags = BATTLE_ROW_TARGETS_PARTY;
         pRow[28].targetFlags = BATTLE_ROW_TARGETS_PARTY;
     } else {
-        BattleRow* pRow = g_BattleCurWorkBlock->actorRows[slot];
+        ActionRow* pRow = g_BattleCurWorkBlock->actorRows[slot];
 
         pRow[22].targetFlags = BATTLE_ROW_TARGETS_PARTY;
         pRow[24].targetFlags = BATTLE_ROW_TARGETS_PARTY;
@@ -361,7 +361,7 @@ void BattleRestoreEtherRowTargets(u8 slot, u8 etherOnly) {
         return;
     }
     if (g_BattleCurWorkBlock->slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
-        BattleRow* pRow = g_BattleCurWorkBlock->gearRows[slot];
+        ActionRow* pRow = g_BattleCurWorkBlock->gearRows[slot];
 
         pRow[21].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
         pRow[23].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
@@ -372,7 +372,7 @@ void BattleRestoreEtherRowTargets(u8 slot, u8 etherOnly) {
         pRow[28].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
         g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags2 &= ~BATTLE_GEAR_EFFECT2_PARTY_ETHER;
     } else {
-        BattleRow* pRow = g_BattleCurWorkBlock->actorRows[slot];
+        ActionRow* pRow = g_BattleCurWorkBlock->actorRows[slot];
 
         pRow[22].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;
         pRow[24].targetFlags = BATTLE_ROW_TARGETS_ANY_ONE;

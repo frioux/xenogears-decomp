@@ -461,12 +461,35 @@ typedef struct {
 #define MAX_MODEL_MESHES 8
 #define MAX_MODELS 10
 
+// The animation tables and the sound bank record a gear model is built against
+typedef struct {
+    /* 0x0  */ u32 unk0;
+    /* 0x4  */ u32* pAnimTables; // pAnimTables[1] is the entry table, pAnimTables[2] the first wad
+    /* 0x8  */ ResolvedArchive* pSoundBank;
+} ModelSource; // Size: 0xC
+
+// The archive entry a gear model is built from
+typedef struct {
+    /* 0x0  */ u32 unk0;
+    /* 0x4  */ void* pImageData;
+    /* 0x8  */ ModelFileHeader* pModelFile;
+    /* 0xC  */ ModelJointEntry* pJointEntries;
+    /* 0x10 */ u32* pWadTable; // [1] is the ModelResource, [i + 2] the data of cloth i
+} ModelArchive; // Size: 0x14
+
 extern ModelMesh g_LibGearMeshes[MAX_MODEL_MESHES];
 extern LibGearLight g_LibGearLights[2];
 extern Model* g_LibGearModels[MAX_MODELS];
 extern s16* g_LibGearColorMatrix;
 extern LibGearJointObjectPool g_LibGearJointObjectPool;
 
-void LibGearInitialize(int);
+extern void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArchive* pArchive, s16 texX, s16 texY, s16 clutX, s16 clutY, SVECTOR* pPosition);
+extern void LibGearFreeModel(s32 modelIndex);
+extern void LibGearGetJointMatrix(MATRIX* pMatrix, void* pUnused, int modelSlot, int jointIndex);
+extern void LibGearInitialize(int capacity);
+extern void LibGearRenderFrame(); // (MATRIX* pViewMatrix, MATRIX* pLightMatrix, u_long* pOT, s32 packetIndex, s32 frameSkip); the gear shop leaves frameSkip out
+extern void LibGearSetDirectKeyframes(u32 isEnabled);
+extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 animId);
+extern void LibGearShutdown(void);
 
 #endif

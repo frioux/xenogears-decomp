@@ -6,6 +6,8 @@
 #include "system/controller.h"
 #include "movie/movie.h"
 #include "system/font.h"
+#include "psyq/libetc.h"
+#include "system/memory.h"
 
 // The ABSPOS/POS monitor dumps one CD sector as rows of MOVIE_MONITOR_ROW_BYTES bytes, a
 // screenful of MOVIE_MONITOR_ROW_COUNT at a time, and scrolls to the last first-row that
@@ -25,22 +27,13 @@
 // MovieUpdatePadCursor's result code for Circle, the button that leaves the monitor.
 #define MOVIE_PAD_ACTION_CIRCLE 2
 
-extern void HeapFree(void* pMem);
-extern u32 g_ArchiveTable;
-extern int Vsync(s32 mode);
-extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
-extern void ArchiveCdDataSync(int mode);
 extern s32 g_MoviePadButtons;
 extern s32 g_MoviePrevPadButtons;
-
-extern void FontPrintf(char*, ...);
-extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 
 // .bss: the CD sector the viewer below reads, and the row it is scrolled to
 extern s32 g_MovieDebugSector;
 extern s32 g_MovieDebugSectorRow;
 extern s32 g_MovieCursorIndex;
-extern void HeapDebugDump(u_int mode, u_int startBlockIdx, int endBlockIdx, u_int flags);
 
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 extern MovieDrawBuffer* g_MovieDebugDrawBuffer;

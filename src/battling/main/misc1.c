@@ -9,6 +9,8 @@
 #include "battling/text.h"
 #include "system/sound.h"
 #include "battling/vblank.h"
+#include "main/game.h"
+#include "system/memory.h"
 
 extern void BattleSetScreenMode(int mode);
 
@@ -227,7 +229,6 @@ extern s16 g_BattleScriptGaugePoints;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleScriptCameraMode;
 extern s32 g_BattleEventStep;
-extern u16 g_C1ButtonStateNewlyPressed;
 extern s32 g_BattleMessageIndex;
 extern s32 g_BattleWindowTargetX;
 extern s32 g_BattleWindowPosX;
@@ -625,10 +626,6 @@ void BattleInitTutorialMessage(void) {
 
 extern u8 g_BattleWindowPrimsEnabled;
 extern s32 g_BattleFrameCounter;
-extern u16 g_C1ButtonStatePressRepeat;
-extern u16 g_C1ButtonStateNewlyPressed;
-extern void ControllerMergeStates(void);
-extern void SystemStringSetHighlightRow(SystemString* pString, s32 row);
 extern void BattleUpdateFight(BattlingActor* pActor1, BattlingActor* pActor0);
 
 // The tutorial text has this many lines; the pad scrolls the window's first line.
@@ -765,7 +762,6 @@ void BattleActorWalkDownGrid(BattlingActor* pWalker) {
 }
 
 extern s32 g_BattleActorDistance2D;
-extern void SoundStopAllElements(void);
 extern void BattleActorWalkDownGrid(BattlingActor* p);
 
 #define BATTLE_CAMERA_POS_Y_MIN (-1536)
@@ -843,7 +839,6 @@ void BattleStartEvent(void) {
 extern s32 g_BattleEventStep;
 extern s32 g_BattleScriptCameraMode;
 extern s16 g_BattleScreenFadeLevel;
-extern u8 g_BattleResultCode;
 extern void BattlePlaySoundEffectById(s32 id);
 extern void BattleDrawEffectTile(u8* p0, s32 color, s32 flag);
 extern void BattleClearScreen(s32 arg);
@@ -1031,10 +1026,9 @@ extern s32 g_BattleRoundNumber;
 extern u8 g_BattleTextPadIndex;
 extern MATRIX g_BattleScaleMatrix;
 
-extern s32 Sprintf(char*, char*, ...);
 extern void BattleSetTextCursor(s32 x, s32 y);
 extern void BattleDrawElapsedTime(void);
-extern void BattleClearOrderingTable(void* pWork);
+extern void BattleClearOrderingTable(BattleOrderingTablePair *pWork);
 extern void BattleActorInitModelState(BattlingActor* p, u8 unk4C);
 
 // The frame of screen mode 6: the winner's model turning under the pad, with the

@@ -1,6 +1,10 @@
 #ifndef _XENO_GAME_H
 #define _XENO_GAME_H
 
+#include "common.h"
+#include "system/sound.h"
+#include "system/sprite.h"
+
 // Number of ids in each inventory table (the tables themselves are declared below;
 // the MAX_INVENTORY_* macros are the array dimensions, which are larger).
 #define BATTLE_ROW_USE_COUNT_ROWS 7 // the rowUseCounts entries battle counts and the command panel reads
@@ -41,6 +45,8 @@
 #define MAX_INVENTORY_WEAPONS 100
 #define MAX_INVENTORY_ACCESSORIES 200
 #define MAX_INVENTORY_ITEMS 150
+#define AMMO_ITEM_ID_FIRST 50
+#define NUM_AMMO_ITEMS 0x30
 
 #define MAX_GOLD_AMOUNT 9999999
 
@@ -370,19 +376,16 @@ typedef struct {
     /* 0x2120 */ undefined8 gearWeaponsIds[0x64];
     /* 0x2184 */ undefined8 gearPartsQty[0x96];
     /* 0x221A */ undefined8 gearPartsIds[0x96];
-    // WorldMapUpdateActorSlot indexes `((u8*)&g_GameState.unk22B0)[index]` for index 0..2, a 3-byte
-    // per-actor array over 0x22B0..0x22B2, so it overlaps gearRide[0..2] one byte off; nothing else
-    // in the program touches this byte.
     /* 0x22B0 */ undefined8 unk22B0;
     /* 0x22B1 */ undefined8 gearRide[MAX_PARTY_MEMBERS];
     /* 0x22B4 */ undefined8 unk22B4[0x2];
-    // 0x22B6 is also the base of the gear ammo counts, one byte per gear weapon id
-    // (`((u8*)&g_GameState.progressFlags)[weaponId]`; the character ammo counts start at
-    // 0x2286). As a u16 it holds flags: 0x4000 unlocks hyper mode (FieldScriptUnlockHyperMode),
-    // and FieldScriptCopyCharacter ORs 0x2000 into it for character 9 and 0x1000 for
-    // character 10, which MenuFillDressingRoomGearStats tests.
+    // 0x4000 unlocks hyper mode (FieldScriptUnlockHyperMode); FieldScriptCopyCharacter ORs
+    // 0x2000 into it for character 9 and 0x1000 for character 10, which
+    // MenuFillDressingRoomGearStats tests.
     /* 0x22B6 */ undefined16 progressFlags;
-    /* 0x22B8 */ undefined8 unk22B8[0x60];
+    // Rounds left of each ammo, indexed by item id less AMMO_ITEM_ID_FIRST
+    /* 0x22B8 */ u8 weaponAmmo[NUM_AMMO_ITEMS];
+    /* 0x22E8 */ u8 gearWeaponAmmo[NUM_AMMO_ITEMS];
     // One bit per character id that is in the party: FieldScriptSetPartyMemberFlag sets or
     // clears the bit of the character a script names.
     /* 0x2318 */ u16 partyMemberFlags;
@@ -407,5 +410,100 @@ typedef struct {
 extern GameState g_GameState;
 extern GameState* g_pGameState;
 extern int g_GamePartyMembers[MAX_PARTY_MEMBERS];
+
+extern void BattlingSetMainTaskIndex(int);
+extern void ChangeGameState(unsigned int state);
+extern int GameCharacterGetGearID(int characterIndex);
+extern void GameCheckAndHandleSoftReset(void);
+extern void GameLoadDefaultState(void);
+extern void GamePartySyncSkinData(void);
+extern void GamePartySyncStreamedData(void);
+extern u8 GameRandomByteRange(s32 min, u8 max);
+extern void GameShowSplashScreen(void);
+extern void GameSoftReset(void);
+extern void GameStartEncounterLoad(void);
+extern void GameWaitForCdData(void);
+extern void* LoadGameStateOverlay(unsigned int overlayIndex);
+
+extern u8 g_BattleActorSpritesSuspended;
+extern IVEC3 g_BattleCameraScriptEye;
+extern IVEC3 g_BattleCameraScriptLookAt;
+extern u16 g_BattleClock;
+extern u8 g_BattleExitState;
+extern u8 g_BattleRequestedDifficultyLevel;
+extern u8 g_BattleRequestedMatchCount;
+extern u8 g_BattleRequestedMode;
+extern u8 g_BattleRequestedStageFileId;
+extern u8 g_BattleResultCode;
+extern SoundFile* g_BattleSoundBankMain; // SEDS file of the battle's own sound effects: bank 0 of the step scripts
+extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
+extern u8 g_BattleStageFileLoadDone;
+extern u8 g_BattleStageLoadQueued; // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
+extern u8 g_BattleTransitionFlag;
+extern u16 g_BattleWordTable[0x10];
+extern u8 g_BattlingRequestedStartEntry0; // the two entries battling copies to g_BattleStartEntry0/1
+extern u8 g_BattlingRequestedStartEntry1;
+extern void* g_CurGameStateOverlayBuffer;
+extern unsigned int g_CurGameStateOverlayID;
+extern s32 g_FieldDisableCompassRender;
+extern s32 g_FieldDisableGearRender;
+extern u_char g_FieldDiscChangeFade;
+extern u8 g_FieldGearToggleBlocked;
+extern s32 g_FieldP2RenderToggle;
+extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
+extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
+extern s32 g_FieldPendingRequestCount;
+extern s32 g_FieldScreenSetupDone;
+extern s32 g_FieldScriptTimerFlags;
+extern s32 g_FieldScriptTimerFrameCounter;
+extern s32 g_FieldSuppressStateChange;
+extern s32 g_FieldTextRenderEnabled;
+extern s32 g_GameAudioAndWdsLoaded;
+extern s32 g_GameAudioFadeInPending;
+extern s32 g_GameAudioManagerRunning;
+extern SoundWDSEntry* g_GameCurLoadedWDS;
+extern u8 g_GameDiscChangeRequest;
+extern u8 g_GameEncounterIndex;
+extern u8 g_GameEncounterLoadPending;
+extern u8 g_GameEncounterRecords[];
+extern s32 g_GameHasLoadedWDS;
+extern s32 g_GameLoadedWdsBankIndex;
+extern s32 g_GameLoadedWdsStreamId;
+extern s32 g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
+extern s32 g_GamePartyQueuedSkinKind;
+extern s32 g_GamePartySkinsInitialized;
+extern s32 g_GamePartyUsesGearSkins;
+extern s32 g_GameRequestedWdsBankIndex;
+extern u8 g_GameResumeScene;
+extern s32 g_GameReusePendingAudioManager;
+extern s32 g_GameSceneMapNum;
+extern void* g_GameStagedFileBuffer; // File buffer
+extern s32 g_GameStagedFileIndex;
+extern int g_GameStagedFileSize; // File size
+extern s32 g_GameStagedFileSyncCount;
+extern s32 g_GameStagedFileTag;
+extern void* g_GameUITextureFileBuffer;
+extern s32 g_GameUITextureFileStaged;
+extern s32 g_GameWdsBankHeaderReadPending;
+extern s32 g_GameWdsBankLoadState;
+extern void* g_GameWdsEntries[];
+extern s32 g_GameWdsEntryFreed;
+extern s16 g_GameWdsEntryReleased;
+extern SoundWDSEntry* g_GameWdsEntrySlot3;
+extern s32 g_GameWdsFileLoadState;
+extern s32 g_GameWdsStreamInProgress;
+extern u_char g_MovieRequestFile;
+extern u_char g_MovieRequestSection[];
+extern u_char g_MovieRequestStreamMode;
+extern u_char g_MovieReturnGameState;
+extern u16 g_NextMapFlags[]; // an array: WorldMapFreeAreaResources keeps its address in a register
+extern u16 g_NextMapRotationY;
+extern void* g_PartyDataBuffers[];
+extern void* g_PartyStreamDataPointers[];
+extern u8 g_ShopIndex;
+extern s32 g_WorldMapAudioManagerLoaded;
+extern s16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
+extern SoundWDSEntry* g_FieldWdsFileEntry;
+extern s32 g_GameAudioManagerVolumeRestorePending;
 
 #endif

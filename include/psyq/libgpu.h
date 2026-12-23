@@ -796,5 +796,11 @@ extern void GetTexWindow(DR_TWIN *p);
 extern void GetDrawArea(DR_AREA *p);
 extern void GetDrawOffset(DR_OFFSET *p);
 
+extern void AddPrimLineF2(void *pOt, void *pPrim);
+extern void AddPrimLineF3(void *pOt, void *pPrim);
+extern void AddPrimLineF4(void *pOt, void *pPrim);
+extern void AddPrimPolyG4(void *pOt, void *pPrim);
+extern void AddPrimTile(void *pOt, void *pPrim);
+extern void AddPrimTile16(void *pOt, void *pPrim);
 
 #endif /* _LIBGPU_H_ */

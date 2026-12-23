@@ -23,14 +23,7 @@
 // The fade this function starts is 40 frames long, and it then waits that many.
 #define BATTLE_FADE_FRAME_COUNT 40
 
-extern int ArchiveDataSync(void);
 extern u8 g_BattleStageActorArchiveLoadStarted; // raised before BattleLoadStageActorArchive reads the archive, not lowered when it is unloaded; nothing reads it
-extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
-extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
-extern SpriteData *g_BattleActingSprite;
-extern s32 g_NumFlaggedTimerWorkListEntries;
-extern void SpritePlayAnimation(void *, s32);
-extern void ArchiveStopTransfer(s32);
 
 void BattleClearStageActorArchiveLoadStarted(void) {
     g_BattleStageActorArchiveLoadStarted = 0;
@@ -47,8 +40,6 @@ typedef struct {
 extern u8 g_BattleActorArchiveLoading;
 extern BattleActorArchiveFile *g_BattleStageActorArchive;
 extern int *g_BattleStageStreamFile;
-extern int ArchiveDecodeAlignedSize(s32 fileIndex);
-extern int *ArchiveAllocStreamFile(int numEntries, int allocMode);
 
 void BattleLoadStageActorArchive(s32 stage) {
     RECT rect;
@@ -113,8 +104,6 @@ void BattleLoadStageActorArchive(s32 stage) {
     HeapFree(g_BattleStageStreamFile);
 }
 
-extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 volume, s32 frames);
-extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 
 // Swaps the stage's actor animation in: rebuilds the shared animation package from the
@@ -134,7 +123,7 @@ s32 BattleStartStageActorAnimation(void) {
     s32 offset;
     s32 result;
 
-    pPackage = &g_SpriteAnimPackageDirs6;
+    pPackage = g_SpriteAnimPackageDirs6;
     pOldSprite = g_BattleActingSprite;
     TimerWorkListAddTask(NULL, &timerEntry);
     timerEntry.onTriggerCallback = NULL;
@@ -180,7 +169,6 @@ void BattleLoadStageActor(s32 stage) {
     BattleStartStageActorAnimation();
     g_BattleStageLoadQueued = 1;
 }
-extern void SoundLoadAndPlaySedsBank(void);
 extern void func_801E8588(void);
 extern void func_801E91E8(void);
 extern void func_801E9594(void);
@@ -232,7 +220,6 @@ void BattleLoadStage(s32 stage) {
     BattleSetClearColorPointers(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
 }
 
-extern s32 g_GameWdsEntrySlot3;
 extern void func_801E62E0(s32 arg0);
 extern void BattleInitFrameRenderState(void);
 extern void BattleInitStateWorkBuffers(void);
@@ -295,7 +282,6 @@ typedef struct {
 } BattleArchiveEntry; // Size: 0x4
 
 extern BattleArchiveEntry g_BattleSoundEffectArchiveEntries[];
-extern void ArchiveStartStreamQueue(void *pRequest, s32 arg1, s32 arg2);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
@@ -347,10 +333,7 @@ void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
     HeapFree(pBuffer1);
 }
 
-extern void GfxFreeWorkBuffers(void);
-extern void WorkListsFreeAllEntries(void);
 extern void *g_BattleSceneResources;
-extern u8 g_IsBattle;
 extern void *D_800D39C8;
 
 void BattleRunExitSequence(s32 mode) {
@@ -428,10 +411,6 @@ void BattleFreeBattleResources(void) {
 }
 
 
-extern u8 g_IsBattle;
-extern u8 g_FlagTimerWorkListAdds;
-extern s32 g_ModelRenderTestFlags;
-extern void WorkListsReset(void);
 extern void BattleEmptyHook(void);
 
 void BattleInitStateWorkBuffers(void) {
@@ -451,8 +430,6 @@ void BattleInitStateWorkBuffers(void) {
 }
 
 extern s32 g_BattleNonPartyGearCount;
-extern s32 g_AnimScriptExtraTicks;
-extern s32 g_GfxOTDepthShift;
 
 void BattleInitFrameRenderState(void) {
     BattleStateWork *pWork;
@@ -496,7 +473,7 @@ void BattleInitFrameRenderState(void) {
 void BattleEmptyHook(void) {
 }
 
-extern void BattlePostStateStep(void);
+extern void BattlePostStateStep(SpriteData *pSprite);
 extern BattleState *BattleCreateState(void);
 
 void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 returnSlot) {

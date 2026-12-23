@@ -22,28 +22,20 @@
 extern u16 g_BattleCommandRowWaitTimer;
 extern u8 g_BattleCommandQueuedAfterStageAnim;
 
-extern s32 g_GfxOTDepthShift;
-extern u_long* g_GfxCurOT;
-
 extern BattleActor* g_BattleActors[];
 
 // Retail's call sites hand this the sprite; the callback body ignores it.
-void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
-extern void SpriteSetNextAnimId(SpriteData* pSprite, u16 value);
+extern void BattlePostStateStep(SpriteData *pSprite);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s16 g_BattleActorStageFileFirst[]; // per actor slot mode: the first frame of its animation range
 extern s16 g_BattleActorStageFileEnd[]; // and one past its last frame
 
-extern void SpriteSetScale(BattleActorSprite* pSprite, s16 scale);
-extern void SpritePlayAnimation(BattleActorSprite* pSprite, s32 animId);
 void BattleActorTickAnimScript(AnimTask* pTask);
 void BattleActorDrawProjected(AnimTask* pTask);
 void BattleFreeActorAnimTask(void* pArg);
 extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 direction);
 extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
 extern void BattleFaceActorsTowardEachOther(BattleActorSprite* p0, BattleActorSprite* p1);
-extern s32 g_NumFlaggedTimerWorkListEntries;
-extern u8 g_FlagTimerWorkListAdds;
 extern void BattleRunCommandRow(BattleActorSprite* pSprite);
 extern void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code);
 
@@ -317,7 +309,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
     }
 }
 
-void BattlePostStateStep(void) {
+void BattlePostStateStep(SpriteData *pSprite) {
     g_BattleState->actionDone = 1;
     g_BattleState->pendingStep = g_BattleState->stateStep;
 }
@@ -845,9 +837,8 @@ void BattleActorSetFacingFromSideFlag(s32 index) {
     SpriteSetFacing(pSprite, direction);
     SpriteSetDirection(pSprite, direction);
 }
-void BattleNoOpCallback(void) {
+void BattleNoOpCallback(u8 slot, s32 mask) {
 }
-extern s32 g_NumTimerWorkListEntries;
 
 void BattleReloadActorSlot(s32 index) {
     s32 count;

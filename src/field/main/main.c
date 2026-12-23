@@ -19,8 +19,7 @@
 #include "system/sound.h"
 #include "system/kernel.h"
 #include "field/graphics.h"
-#include "field/gear.h"
-#include "field/game.h"
+#include "system/debug.h"
 
 extern int g_FrameDeltaTime;
 
@@ -35,8 +34,6 @@ void FieldRenderSync(void) {
     Vsync(0);
 }
 
-extern s32 g_GameUITextureFileStaged;
-extern void* g_GameUITextureFileBuffer;
 // Only ever zeroed (with the three below)
 extern s16 D_800C2690;
 extern s16 D_800C2692;
@@ -221,16 +218,10 @@ s32 FieldIsWdsReloadBlocked(void) {
     return 0;
 }
 
-// FieldMain's field-state globals; none of them have a home header yet.
-extern u16 g_NextMapFlags;
-extern u16 g_NextMapRotationY;
 extern u16 g_GamePendingWdsBankIndex;
 
 extern void func_802811EC(void);
-extern void SoundMuteAllSpuChannels(void);
-extern void SoundEnableAllSpuChannels(void);
 extern void GraphicsDrawPauseLetters(s16 x, s16 y);
-extern s32 ControllerGetType(s32 port);
 
 void FieldMain(void) {
     // Never touched: retail's frame spends 8 bytes below the saves (0x10-0x17) on
@@ -284,7 +275,7 @@ void FieldMain(void) {
     FieldInitializeControllers();
     g_pGameState = &g_GameState;
     g_GameSceneMapNum = g_NextMapId;
-    g_GameState.fieldScriptMemory[1] = g_NextMapFlags;
+    g_GameState.fieldScriptMemory[1] = g_NextMapFlags[0];
     g_GameState.fieldScriptMemory[4] = g_NextMapRotationY >> 9;
     if (g_FieldScreenSetupDone == 0) {
         g_GameDiscChangeRequest = 0;

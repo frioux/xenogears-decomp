@@ -6,8 +6,9 @@
 #include "field/camera.h"
 #include "field/particles.h"
 #include "field/world.h"
-#include "field/gear.h"
-#include "field/game.h"
+#include "libgear/main.h"
+#include "system/graphics.h"
+#include "system/debug.h"
 #include "psyq/libgte.h"
 #include "psyq/rand.h"
 

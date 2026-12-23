@@ -52,11 +52,7 @@
 #define BATTLE_MENU_EVENT_NONE 0xFE
 
 extern u8 g_BattleTargetCandidates[];
-extern long ratan2(long y, long x);
 extern u8 g_BattleTargetCandidateCount;
-
-
-extern u8 *g_BattleSlotParamTable;
 
 void BattleAdvanceSlotMenuStateCallGear(u8 actorSlot) {
     u8 slot;
@@ -453,8 +449,7 @@ void BattleAdvanceSlotMenuStateGearSecondItem(u8 actorSlot) {
         break;
     }
 }
-extern u8 g_BattleExitState;
-extern s32 BattleTryEscape(); // called without a prototype
+extern s32 BattleTryEscape(u8 slot);
 void BattleAdvanceSlotMenuStateGearEscape(u8 actorSlot) {
     u8 slot;
 
@@ -514,7 +509,7 @@ void BattleAdvanceSlotMenuStateGearEscape(u8 actorSlot) {
         break;
     }
 }
-extern void BattleLoadEntry3StringTable(); // called without a prototype
+extern void BattleLoadEntry3StringTable(u8 slot);
 void BattleAdvanceSlotMenuStateGearCommand(u8 actorSlot) {
     u8 slot;
 
@@ -748,8 +743,7 @@ u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot) {
     if (g_BattleTurnState.slotEnabled[targetSlot] != 0) {
         if (g_BattleStateWork.slots[targetSlot].flags == 0) {
             if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
-                if (*(g_BattleSlotParamTable + (g_BattleStateWork.slots[actorSlot].area * 0x40 +
-                                               g_BattleStateWork.slots[targetSlot].area * 8) + 0x140) == 0) {
+                if (g_BattleSlotLayout->paths[g_BattleStateWork.slots[actorSlot].area].steps[g_BattleStateWork.slots[targetSlot].area][0] == 0) {
                     targetable = (g_BattleWorkBlock.slots[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
                 }
             } else if ((g_BattleWorkBlock.slots[targetSlot].state.activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0) {

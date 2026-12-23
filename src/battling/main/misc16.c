@@ -6,6 +6,7 @@
 #include "system/memory.h"
 #include "battling/effect.h"
 #include "battling/model.h"
+#include "psyq/rand.h"
 
 
 // Palette entries g_BattleEffectClut holds.
@@ -24,8 +25,6 @@ extern u16 g_BattleEffectClut[];
 
 extern VECTOR g_BattleViewOrigin;
 
-extern s32 rand(void);
-extern void AddPrimTile16(u8* pLink, u32 addr);
 
 BattleEffect* BattleEffectCreateWorkKind(s32 arg0, s32 arg1);
 void BattleEffectUpdateEntries(BattleEffect* pWork, u8* pArg1, MATRIX* pMat);
@@ -60,7 +59,7 @@ void BattleEffectAddDotPrim(BattleEffectDot* pDot, u8* pOt) {
     pPrim = &pDot->prim[g_BattleDrawBufferIndex];
     otz = RotTransPers((SVECTOR*)&pDot->entry.x, (long*)&pPrim->x0, (long*)unused, (long*)unused);
     otz = otz >> 2;
-    AddPrimTile16(pOt + otz * 4, (u32)pPrim);
+    AddPrimTile16(pOt + otz * 4, pPrim);
 }
 void BattleEffectComputeCenterPosition(BattleEffect* pWork, BattleEffectEntry* pEntry) {
     *(SVECTOR*)&pEntry->x = pWork->center;

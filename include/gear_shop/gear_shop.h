@@ -163,11 +163,6 @@ typedef struct {
 
 extern MenuTransitionEffectState g_gearShopTransitionState;
 
-// The gear model library overlay (src/lib_gear), whose header has no prototypes
-void LibGearFreeModel(s32 modelIndex);
-void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 animId);
-void LibGearShutdown(void);
-
 // main.c
 void GearShopMenuSetPolyFT4Rect(POLY_FT4* pPoly, short x, short y, u_char u, u_char v, short width, short height);
 s32 GearShopMenuGetGearEquipFlags(u8 count);

@@ -63,8 +63,6 @@
 // the fade quad covers the whole frame buffer, not the 216-line draw area the envs set up
 #define WORLD_MAP_BUFFER_HEIGHT 0xF0
 
-extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
-
 extern s32 g_WorldMapTexturePackFileIndex;
 extern s32 g_WorldMapCompressedMapFileIndex;
 extern s32 g_WorldMapSedsBankFileIndex;
@@ -80,18 +78,7 @@ typedef struct {
 
 extern WorldMapPoint* g_WorldMapPoints;
 
-extern u8 g_MenuDebugEnabled;
 extern u_char g_WorldMapCdSyncResult;
-
-extern u8 g_SoundEffectBankIndex;
-extern u8 g_MenuOverlayIndex;
-extern u8 g_ShopIndex;
-
-extern void MenuMain(void);
-extern void GfxSetRenderContext(int context);
-extern void GfxFlushImageList(void);
-extern void SpriteAnimFrameListFlush(void);
-extern void GameCheckAndHandleSoftReset(void);
 
 typedef struct {
     /* 0x0 */ void (*pQueueLoads)(void);
@@ -102,18 +89,12 @@ typedef struct {
 extern WorldMapSceneHandlers g_WorldMapSceneHandlers[];
 extern s32 g_WorldMapInitModeIndex;
 extern s32 g_WorldMapMapIndex;
-extern u8 g_GfxSpritesUseBaseMatrix;
-extern u8 g_GameEncounterLoadPending;
-extern void* g_SoundPendingAudioManager;
 extern s32 g_WorldMapBattleMusicFileIndex;
 extern void* g_WorldMapBattleMusicFileBuffer;
 
-extern void ControllerUpdate(void);
 extern void WorldMapAllocWorkBuffers(void);
 extern void WorldMapSelectMode(void);
 extern void WorldMapSetLevelFileIndices(s32 flags, s32 scriptValue);
-extern void LoadGameStateOverlay(s32 state);
-extern void ChangeGameState(s32 state);
 extern void WorldMapMainLoop(void);
 extern void WorldMapSetPositionFromState(void);
 
@@ -563,7 +544,6 @@ void WorldMapQueueTwoFileLoads(void) {
     ArchiveStartStreamQueue(g_WorldMapStreamQueue, 0, 0);
 }
 
-extern s32 g_WorldMapAudioManagerLoaded;
 extern s32 g_WorldMapWdsFileIndex;
 extern s32 g_WorldMapBattleMusicFileIndex;
 extern void* g_WorldMapBattleMusicFileBuffer;
@@ -607,8 +587,6 @@ void WorldMapLoadSedsBank(void) {
 }
 
 extern s32 g_WorldMapInitModeIndex;
-extern int g_AnimScriptExtraTicks;
-extern void* g_SoundPendingAudioManager;
 
 // The slot handlers every map installs, and the extra list a level adds (indexed by
 // g_WorldMapLevelIndex). Each table is terminated by a NULL enter handler.
@@ -801,8 +779,6 @@ void WorldMapInitializeRoamingMode(void) {
     }
     SystemTransferPaletteToVRAM(0x130, 0x1E0);
 }
-
-extern void GfxFreeWorkBuffers(void);
 
 void WorldMapFreeAreaResources(void) {
     s32 i;

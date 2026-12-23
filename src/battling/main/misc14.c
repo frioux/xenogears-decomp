@@ -6,19 +6,18 @@
 #include "system/model.h"
 #include "battling/actor.h"
 #include "battling/model.h"
+#include "psyq/libapi.h"
+#include "system/graphics.h"
 
 // .bss/.sdata of the overlay (supplied by splat's asm segments)
 extern u8 g_BattleDrawBufferIndex;
 extern u32 g_BattleShadowColor[];
 extern s32 g_BattleBackColorEnabled;
 extern s32 g_BattleTimerStartCount;
-extern s32 g_GfxOTDepthShift;
-extern s32 g_ModelRenderTestFlags;
 extern BattleOrderingTablePair *g_BattlePendingDisplayWork;
 extern s32 g_BattleShadowColorChanged;
 
 extern void ModelSetDirectionalLight(s32 index, void *pLight);
-extern u32 GetGp(void);
 extern void BattleResumeTask(void *pCtx);
 
 void BattleEnableBackColor(void) {
@@ -77,7 +76,6 @@ extern s32 g_BattleMultiplyNodeMatrices;
 // The three words the node's translation is offset by; src/battling/main/misc16.c
 // declares them the same way (one global per word, read through .vx).
 extern VECTOR g_BattleViewOrigin;
-extern void ModelSetLightMatrix(MATRIX* pMatrix);
 extern void BattleScaleMatrixColumns(MATRIX* pMatrix, SVECTOR* pVector);
 extern void BattleProjectShadowVerts(ModelPart* pModelPart, SVECTOR* pVerts);
 
@@ -484,7 +482,7 @@ s16 BattleInterpolateAngle(s32 angle, s32 target, s32 frames) {
 // target clamps to it. The two step bodies are shared by both dispatches (retail
 // inlines the step compute at all four sites), so the arms are jumped to rather
 // than repeated: gcc 2.7.2 cross-jumps only one of two duplicated arm pairs.
-s16 BattleStepAngleToward(s32 angle, s32 target, s32 step) {
+s32 BattleStepAngleToward(s32 angle, s32 target, s32 step) {
     s32 diff;
     s16 goal = target;
     s16 result;

@@ -9,7 +9,13 @@
 #include "system/archive.h"
 #include "system/string.h"
 #include "system/model.h"
-#include "menu/main_exe.h"
+#include "system/graphics.h"
+#include "system/memory.h"
+#include "psyq/libetc.h"
+#include "system/kernel.h"
+
+// Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
+extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
 void ShopMenuAddShopPrims(void);
 u_char ShopMenuBuyMenu(void);
@@ -390,7 +396,7 @@ void ShopMenuInitialize(void) {
     g_Menu->mainMenuChoice = 4;
     g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
     g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
-    g_Menu->unk334 = 0;
+    g_Menu->cardOperation = MENU_CARD_OPERATION_NO_CARD;
     g_Menu->unk335 = 0;
 
     flags = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;

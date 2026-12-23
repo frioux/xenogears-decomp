@@ -10,6 +10,9 @@
 #include "battling/text.h"
 #include "system/sound.h"
 #include "system/controller.h"
+#include "main/game.h"
+#include "psyq/libetc.h"
+#include "system/font.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -56,7 +59,6 @@ extern u8 g_BattleDrawBufferIndex;
 extern s16 g_BattleEffectFrameTimer;
 extern s32 g_BattleScreenMode;
 extern s32 g_BattleMode;
-extern u8 g_BattleTransitionFlag;
 extern u8* g_BattleSlotEntryBuffers[];
 extern SoundFile* g_BattleSedsFile;
 extern s32 g_BattleAudioManagerEnabled;
@@ -66,8 +68,6 @@ extern s32 g_BattleMotionSpeedScale;
 extern u8* g_BattleEffectImageActive;
 
 
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern s32 ArchiveCdDataSync(s32 mode);
 extern void BattleEffectStepFire(void);
 extern void BattleDrawFighterSelection(void* pOt, s32 arg);
 extern void BattleYieldTask(void);
@@ -75,10 +75,7 @@ extern void BattleEffectFreeResources(void);
 extern void BattleClearScreen(s32 arg);
 extern void BattleSetScreenMode(s32 arg);
 extern void BattlePackOptionWord(void);
-extern void ChangeGameState(s32 state);
-extern void Vsync(s32 mode);
-extern void MainLoop(s32 arg);
-extern void* BattleCreateObject(void);
+extern BattleModelNode* BattleCreateObject(void);
 extern s32 BattleCheckActorBelowBreakThreshold(BattlingActor* pActor, s32 checkGaugeLimit);
 void BattleAddSharedPrim(void);
 
@@ -106,31 +103,18 @@ extern s32 g_BattleStateAdvanceRequested;
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleFrameCounter;
 extern s32 g_BattleResultSide;
-extern u16 g_C1ButtonState;
-extern u16 g_C2ButtonState;
-extern u16 g_C1ButtonStateNewlyPressed;
-extern u16 g_C1ButtonStatePressRepeat;
-extern u8 g_BattleRequestedMode;
-extern u8 g_BattlingRequestedStartEntry0;
-extern u8 g_BattlingRequestedStartEntry1;
-extern u8 g_BattleRequestedMatchCount;
-extern u8 g_BattleRequestedDifficultyLevel;
 extern s32 g_BattleStartEntry0;
 extern s32 g_BattleStartEntry1;
 extern void* g_BattleSlotEntryBuffer1;
 extern s32 g_BattleFloorOutlineArc;
 
 extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pParent);
-extern void ArchiveStartStreamQueue(void* pQueue, s32 arg1, s32 arg2);
 extern void BattleSetScreenResolution(s32 width, s32 height);
 extern void BattleClearLineSlots(void);
-extern void FontLoadClut(short xDest, u_short yDest);
 extern void BattleInitTextLists(void);
 extern void BattleInitOptionDefaults(void);
 extern void BattleEffectClearResourcePointers(void);
 extern void BattleFreeScreenBuffer(s32 arg);
-extern void LZSSDecompress(void* pSrc, void* pDst);
-extern void* LZSSHeapDecompress(void* pCompressed, s32 flags);
 extern void BattleInitDrawResources(void);
 extern void BattleBuildFighterList(s32 arg);
 extern void BattleInitViewOriginRing(BattleTextureArchive* pArchive);
@@ -151,7 +135,6 @@ extern void BattleInitTutorialMessage(void);
 extern s32 BattleIsDefaultTextList(void);
 extern void BattleReloadSlotEntries(void);
 extern void BattleUpdateTextWindow(void);
-extern void ControllerMergeStates(void);
 extern void BattleYieldTask(void);
 extern void BattleUpdateFight(BattlingActor* pActor1, BattlingActor* pActor0);
 extern void BattleOrbitCameraAroundCombatants(BattlingActor* pActor1, BattlingActor* pActor0);
@@ -160,9 +143,6 @@ extern void BattleUpdateResultScreen(BattlingActor* pActor1, BattlingActor* pAct
 extern void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene);
 extern void BattleUpdateTutorialScreen(void);
 extern void BattleUpdateSpinCamera(s32 arg);
-extern void SetGeomScreen(long distance);
-extern void FontSetColor(s32 red, s32 green, s32 blue);
-extern void FontSetPositionsByOffsetClamped(s32 offsetX, s32 offsetY);
 extern void BattleSetScreenTileBlack(void);
 extern void BattleSetScreenTileGrey(void);
 extern char BattleResetForNextRound(void);

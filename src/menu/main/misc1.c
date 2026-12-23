@@ -4,10 +4,9 @@
 #include "system/archive.h"
 #include "system/memory.h"
 #include "menu/main.h"
-#include "menu/panels.h"
 #include "system/string.h"
 #include "system/model.h"
-#include "menu/main_exe.h"
+#include "system/kernel.h"
 
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601
@@ -22,8 +21,6 @@ extern u32 g_MenuMainRowXOffsets[];
 extern s32 g_MenuLoadGameSelectionResourceIds[];
 extern u8 g_MenuLoadGameRowStringIds[];
 extern u32 g_MenuLoadGameRowXOffsets[];
-
-extern u8 g_MenuSavedMainMenuChoice;
 
 
 u_char MenuRunSelectedChoice(u_char choiceBase) {
@@ -556,7 +553,7 @@ void MenuBuildAvailableCharacters(void) {
     }
     g_Menu->mainMenuPrevChoice = 0xFF;
     g_Menu->cardCheckTimer = 60;
-    g_Menu->unk334 = 0;
+    g_Menu->cardOperation = MENU_CARD_OPERATION_NO_CARD;
     g_Menu->unk335 = 0;
     g_Menu->availableCharacterCount = 0;
     mask = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;

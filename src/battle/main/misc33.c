@@ -13,6 +13,8 @@
 #include "battle/script.h"
 #include "battle/tasks.h"
 #include "system/font.h"
+#include "system/controller.h"
+#include "system/kernel.h"
 
 // The number sprite BattleSpawnNumberEcho builds: how many frames it lives.
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
@@ -24,14 +26,10 @@ extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
 extern s32 D_800C3E20;
 extern u8 g_BattleHexDigitTable[];
 extern u32 g_BattleDecimalDivisors[];
-extern u8 g_FlagTimerWorkListAdds;
-extern s32 g_NumFlaggedTimerWorkListEntries;
 
-extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void SpriteSetDirection(BattleActorSprite *p, s16 direction);
-extern void SpritePlayAnimation(BattleActorSprite *p, s32 animId);
 
 // What WorkListsAddTasks allocates for the fade-out task (0x130 bytes) and what
 // BattleDrawNumberEcho draws: a rotation at 0x38, the scale steps at 0x40 that
@@ -58,8 +56,6 @@ typedef struct {
     /* 0x6C */ s32 partCount;
     /* 0x70 */ MenuResourceSprite parts[8];
 } BattleNumberEcho; // Size: 0x130
-
-extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 
 void BattleStepNumberEcho(BattleNumberEcho *pTask) {
     pTask->rot.vz = pTask->rot.vz + pTask->rotZStep;
@@ -277,22 +273,8 @@ s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base) {
     return count + 1;
 }
 extern s32 g_BattleFrameDepth;
-extern s32 g_DebugTable;
 extern u8 g_BattleLightMatrix[];
-extern u_long *g_GfxCurOT;
-extern s32 g_AnimScriptExtraTicks;
-extern u16 g_BattleStageFileIndex;
-extern void GameCheckAndHandleSoftReset(void);
-extern void GfxSetRenderContext(s32 index);
-extern void GfxSetBaseMatrix(MATRIX *pMatrix);
-extern void GfxSetCurrentOT(u_long *pOt);
 extern void func_80280A9C(void);
-extern void SpriteAnimFrameListFlush(void);
-extern void WorkListUpdate(void);
-extern void TimerWorkListUpdate(void);
-extern void GfxFlushImageList(void);
-extern s32 ArchiveDataSync(void);
-extern int Vsync(s32 mode);
 extern void BattlePollDebugSlowMotion(void);
 
 void BattleRunFrame(void) {
@@ -379,10 +361,7 @@ void BattleRunFrame(void) {
     }
     g_BattleFrameDepth--;
 }
-extern u8 g_BattleStageFileLoadDone;
 extern u8 g_BattleLoadedStageFileId;
-extern u8 g_BattleRequestedStageFileId;
-extern int ArchiveGetArchiveOffsetIndices(s32 *pAligned, s32 *pRemainder);
 
 // Reloads the battle backdrop sprite sheet when g_BattleRequestedStageFileId names a different
 // sheet than the one g_BattleLoadedStageFileId records; the file goes to the fixed upload buffer.
@@ -410,9 +389,7 @@ void BattleReloadStageFile(void) {
     }
     g_BattleStageFileLoadDone = 1;
 }
-extern int ControllerGetButtonState(int controllerIndex);
 
-extern int Vsync(s32 mode);
 extern void BattleUpdatePadState(void);
 
 void BattlePollDebugSlowMotion(void) {

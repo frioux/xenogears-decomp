@@ -4,6 +4,8 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "system/sound.h"
+#include "main/game.h"
+#include "system/animation.h"
 
 #define setRGB(obj, _color) obj.r0 = obj.g0 = obj.b0 = _color
 
@@ -137,8 +139,6 @@ typedef struct {
 
 extern ZoomFadeEffect g_FieldZoomFadeEffect;
 
-extern int g_AnimScriptExtraTicks; // Animation scripts run this many ticks more than one
-
 #define SYSTEM_MODE_PC_HDD 0x0
 #define SYSTEM_MODE_CD_ROM 0x1
 
@@ -199,8 +199,6 @@ extern u16 g_FieldButtonPollMask; // Mask of buttons polled by the field
 extern RECT g_FieldCompassClutRect[]; // LoadImage rect of those CLUTs
 extern s32 g_FieldCurActorIndex; // Current actor index
 extern u_char g_FieldDisableActorRender;
-extern s32 g_FieldDisableCompassRender;
-extern s32 g_FieldDisableGearRender;
 extern int g_FieldDistortionBuffersAllocated;
 extern DR_MODE g_FieldDrawModes[2][0x10];
 extern s32 g_FieldFadeDuration;
@@ -221,11 +219,8 @@ extern s32 g_FieldModelScriptActorIndex;
 extern s32 g_FieldModelScriptWordIndex;
 extern s32 g_FieldNextGameState;
 extern s16 g_FieldNumPartyMembersMasks[4];
-extern s32 g_FieldP2RenderToggle;
 extern s32 g_FieldPartyModelLoadState;
-extern s32 g_FieldPendingRequestCount;
 extern s32 g_FieldPlayerInputEnabled;
-extern u8 g_FieldGearToggleBlocked;
 extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation starts from
 extern MATRIX g_FieldPreviousViewMatrix;
 extern s32 g_FieldRequestCode;
@@ -238,12 +233,9 @@ extern s32 g_FieldScreenImageStored;
 extern s32 g_FieldScreenRestorePending;
 extern s32 g_FieldScreenScrollX;
 extern s32 g_FieldScreenScrollY;
-extern s32 g_FieldScreenSetupDone;
 extern s16 g_FieldScreenStripSpritesEnabled;
 extern s32 g_FieldSkipCounter;
 extern s32 g_FieldSpecialAnimLoadPending;
-extern s32 g_FieldSuppressStateChange;
-extern s32 g_FieldTextRenderEnabled;
 extern s32 g_FieldTransitionActive;
 extern s32 g_FieldTransitionBusyFlag;
 extern s32 g_FieldWalkOverrideActive;

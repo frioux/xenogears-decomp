@@ -49,4 +49,24 @@ extern s32 GfxProjectQuadBanks(GfxQuadBanks* pBlock, SVECTOR* pEye, SVECTOR* pAt
 extern void GfxFadePalette(s32 count, s32 level, u16 *pDst, u16 *pSrc);
 extern void GfxBlendPalette(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2);
 
+extern void GfxFlushImageList(void);
+extern void GfxFreeWorkBuffers(void);
+extern void GfxLineScrollFree(LineScroll* pLineScroll);
+extern LineScroll* GfxLineScrollInitialize(LineScroll* pLineScroll, s16 x, s16 y, s16 modulus, s16 width, s16 numLines, s16 destX, s16 destY, s8* pSpeeds );
+extern void GfxLineScrollUpdate(LineScroll* pLineScroll);
+extern void GfxLoadClutsAccelerated(u8* pData, int x, u16 y);
+extern GfxQuadBanks* GfxPanoramaCreate(s32 vramX, s32 vramY, s32 imageWidth, s32 imageHeight, s32 clutX, s32 clutY, s32 colorMode, s32 repeatsPerTurn, VECTOR* pPlacement, u8* pColors, s16 floorScale, s16 shrinkDistance, s16 shrinkStart);
+extern void GfxQueueImageTransfer(u_long* addr, int x, int y, int width, s16 height);
+extern void GfxQueueSpriteTileData(void* pData);
+extern void GfxResetWorkLists(void);
+extern void GfxSetBaseMatrix(MATRIX* matrix);
+extern void GfxSetCurrentOT(u_long* ot);
+extern void GfxSetRenderContext(int context);
+extern void GfxShadeColorsTowards(s32 count, u16* pSrc, u16* pSrc2, u16* pDst, s32 redBias, s32 greenBias, s32 blueBias, s32 mode, s32 depth);
+
+extern s32 g_GfxOTDepthShift;
+extern u8 g_GfxSpritesUseBaseMatrix;
+extern u8 g_SystemBackdropColor[3];
+extern s32 g_SystemSemiTransMode;
+
 #endif

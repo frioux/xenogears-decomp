@@ -10,6 +10,7 @@
 #include "battle/script.h"
 #include "battle/combat.h"
 #include "system/string.h"
+#include "system/memory.h"
 
 // The hp, mp and fuel amounts BattleComputePeriodicLosses fills, in that order
 // (battle/main/misc19.c): BattleApplyPeriodicLosses queues one action per
@@ -61,49 +62,13 @@ extern void BattleRunItemAction(); // called without a prototype
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleDrawAttackNameRow(u8, s32, s32, u8, u32 **, u8);
 extern u8 g_BattleSlotSpriteColumnIds[];
-extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern void *GetStringEntryFromBank1C(s32, s32);
+extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
 extern u8 g_BattleCommandStatusMasks[];
-extern u8 GameRandomByteRange(s32, u8);
 extern u8 g_BattleCommandStepTable[][3];
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 z;
-} BattlePoint; // Size: 0x4
-
-// One tag's area: its path point, then the places its party and its enemy slots stand on.
-typedef struct {
-    /* 0x00 */ BattlePoint center;
-    /* 0x04 */ BattlePoint party[3];
-    /* 0x10 */ BattlePoint enemy[4];
-} BattleSpot; // Size: 0x20
-
-// Where a tag's slot stands, on the party side and on the enemy side.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 z;
-    /* 0x4 */ u16 enemyX;
-    /* 0x6 */ u16 enemyZ;
-} BattleSlotHome; // Size: 0x8
-
-// The paths that start from one tag: the tags they pass through, 0xFF ends a path.
-typedef struct {
-    u8 steps[8][8]; // [to tag][step]
-} BattlePathSteps; // Size: 0x40
-
-typedef struct {
-    /* 0x000 */ BattleSpot spots[8];
-    /* 0x100 */ BattleSlotHome home[8]; // indexed by tag
-    /* 0x140 */ BattlePathSteps paths[8]; // indexed by the tag a path starts from
-} BattleSlotLayout;
-
-extern BattleSlotLayout *g_BattleSlotLayout __asm__("g_BattleSlotParamTable");
-
 // The three text buffers one command column renders its rows through: allocated per
 // draw, handed to BattleDrawAttackNameRow in pairs, freed at the end.
 extern u_long *g_BattleSlotTextBuffers[BATTLE_COMMAND_TEXT_BUFFER_COUNT];
 extern s32 BattleDrawGearAttackChoiceRow(u8, s32, s32, u8, u_long **);
-extern u_int HeapFree(void* pMem);
 
 // Applies the amounts of queued command `row` to every slot: damage and healing of hp (the gear's when
 // the slot is in one), of the entry's +4/+6 pair and of its +0x90/+0x92 pair. A slot whose hp runs out

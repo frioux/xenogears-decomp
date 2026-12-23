@@ -70,13 +70,8 @@ static inline void BattleCopyVector(SVECTOR *pDst, SVECTOR *pSrc) {
     pDst->vz = pSrc->vz;
 }
 
-// The SEDS files of the battle's own sound effects: banks 0 and 3 of the step scripts.
-extern SoundFile *g_BattleSoundBankMain;
 extern SoundFile *g_BattleSoundBankSecondary;
 
-// The number effects draw a sprite of MenuResourceSprite parts. Its definition (system/temp2_b.c) takes x
-// and y unsigned; the battle passes them as signed halfwords.
-extern s32 ResourceHelperGetSpriteList(MenuResourceDirectory *pDir, u32 index, MenuResourceSprite *pOut, s16 x, s16 y);
 extern void BattleDrawSpritePartQuad(MenuResourceSprite *pPart, u32 color);
 
 // The matrix the number effects draw with: its t[2] is set to the geom screen distance.
@@ -172,7 +167,6 @@ extern u8 g_BattleActorArchiveReady; // the stage actor archive's stream file is
 extern u8 g_BattleAnimScriptHalted;
 extern s32 g_BattleStageActorAnimPending;
 extern u8 g_BattleActorSlotMode;
-extern u8 g_BattleActorSpritesSuspended;
 extern u16 g_BattleActorSlotUsedMask;
 extern u8 g_BattleCameraIgnoresGearHeight;
 extern u8 g_BattleStageDrawSuppressed;
@@ -190,5 +184,7 @@ extern s16 g_BattleActorListCount;
 extern void BattleUpdateStateStep(BattleState* pState);
 extern MenuResourceDirectory *g_BattleSpriteArchive;
 extern SoundWDSEntry *g_BattleWdsEntry;
+
+extern s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scaleX, u16 scaleY, u16 angle);
 
 #endif

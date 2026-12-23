@@ -9,6 +9,7 @@
 #include "battle/state.h"
 #include "battle/model.h"
 #include "battle/scene.h"
+#include "system/memory.h"
 
 // The screen radius the slot projection keeps the group inside: under it the frame uses
 // the projection's own distance, over it the distance is scaled by radius / this.
@@ -26,16 +27,8 @@ extern s32 g_BattlePendingCameraMode;
 extern s16 g_BattleCameraAngles;
 
 extern void BattleSetCameraMode(s32);
-extern u_int HeapFree(void* pMem);
-extern s32 rcos(s32 a);
-extern s32 rsin(s32 a);
-extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
-extern s32 g_GfxOTDepthShift;
 extern void BattleSpawnActorSlotWhenLoaded(BattleSlotLoadTask *pTask);
 extern void BattleLoadActorSlotWhenIdle(BattleSlotLoadTask *pTask);
-extern s32 ArchiveDataSync(void);
-extern u8 g_FlagTimerWorkListAdds;
-extern u8 g_TaskHeapAllocFlags;
 extern u8 g_BattleSlotLoadsInFlight;
 extern u32 g_BattleCameraEaseFactor;
 extern s32 g_BattleCameraSlotMask;
@@ -48,15 +41,9 @@ extern AnimTask *g_BattleCameraLookAtTask;
 extern SVECTOR g_BattleCameraSavedEye;
 extern SVECTOR g_BattleCameraSavedLookAt;
 extern u16 g_BattleCameraFramedDistance;
-extern IVEC3 g_BattleCameraScriptEye;
-extern IVEC3 g_BattleCameraScriptLookAt;
 extern s32 g_BattleCameraMode;
 extern void BattleCreateModelActorSprite(u32 slot);
 extern void BattleActorSyncPositionFromModel(AnimTask *pTask);
-extern void SpriteDataInit(SpriteData *pSprite);
-extern void SpriteInitBaseWithInternalStorage(SpriteData *pSprite);
-extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
-extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern SVECTOR g_BattleCameraUp;
 
 extern IVEC3 *g_BattleCameraSweepCenter;
@@ -143,7 +130,7 @@ void BattleCreateModelActorSprite(u32 slot) {
     pSprite->halfHeight = (u16)pSprite->height / 2;
     pSprite->motionScale = scale;
     SpriteSetScale(pSprite, scale);
-    pSprite->pVramData = &g_SpriteAnimPackageDirs5;
+    pSprite->pVramData = g_SpriteAnimPackageDirs5;
     pWork->slotSprites[slot] = pSprite;
     pWork->slotTasks[slot] = pTask;
     pSprite->pSpecialAnimFile = NULL;
@@ -752,7 +739,7 @@ void BattleFollowSlotsWithCamera(void) {
     }
 }
 
-void BattleSetSpriteColorFromAngle(u8 *pEntry, s32 angle) {
+void BattleSetSpriteColorFromAngle(u8 *pEntry, s32 angle, s32 z) {
     s32 color;
 
     color = rcos(angle << 6);
@@ -767,7 +754,7 @@ void BattleSetSpriteColorFromAngle(u8 *pEntry, s32 angle) {
     pEntry[0x2A] = color;
     SpriteRefreshFrameColors(pEntry);
 }
-void BattleFreeSpriteColorTask(void) {
+void BattleFreeSpriteColorTask(WorkListEntry *pEntry) {
     BattleSpriteColorTask *pTask;
 
     pTask = g_BattleSpriteColorTask;

@@ -1,8 +1,7 @@
 #include "common.h"
 #include "system/memory.h"
 #include "psyq/pc.h"
-
-extern void FontPrintfThunk(u8*);
+#include "system/font.h"
 
 // .sbss
 int g_HeapDebugDumpFileHandle;

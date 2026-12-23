@@ -1,10 +1,7 @@
 #include "common.h"
 #include "system/menu.h"
 #include "psyq/inline_c.h"
-
-// Not part of temp2: that file defines these two (%gp_rel), this one reaches them with %hi/%lo.
-extern void* g_GfxCurWorkBuffer;
-extern void* g_GfxCurWorkBufferEnd;
+#include "system/animation.h"
 
 // Queues one semi-transparent textured quad per record of the dirent.
 void GfxDrawResourceSprites(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
@@ -72,7 +69,7 @@ void GfxDrawResourceSprites(MenuResourceDirectory* dir, u32 index, s32 x, s32 y,
 
 // Converts the sprites of one dirent into out[]; returns the sprite count.
 s32 ResourceHelperGetSpriteList(MenuResourceDirectory* dir, u32 index, MenuResourceSprite* out,
-                  u16 x, u16 y) {
+                  s16 x, s16 y) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
     u32 count;

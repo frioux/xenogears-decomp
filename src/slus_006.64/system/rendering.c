@@ -3,15 +3,12 @@
 #include "system/memory.h"
 #include "psyq/libgpu.h"
 #include "system/animation.h"
+#include "system/graphics.h"
 
-extern void SpriteLoadGteTransform(SpriteData* pSpriteData);
-extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
 extern void SpriteDrawShadow(SpriteData* pSpriteData, u_long* pOt);
 extern void SpriteDrawFrameQuadsTop(SpriteData* pSpriteData, u_long* pOt, s32 depth);
 extern void SpriteDrawFrameQuadsBottom(SpriteData* pSpriteData, u_long* pOt, s32 depth);
 extern void SpriteApplyDirTransforms(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage);
-extern void SpriteClearDirTransforms(SpriteData* pSpriteData);
-extern void GfxQueueImageTransfer(u_long* pAddr, s32 x, s32 y, s32 width, s16 height);
 extern SVEC2 g_SpriteVramSlotPair[];
 
 // Rendering-related stuff
@@ -335,10 +332,6 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
     }
 }
 
-extern MATRIX g_GfxBaseMatrix;
-extern u8 g_IsBattle;
-extern u8 g_GfxSpritesUseBaseMatrix;
-
 void SpriteLoadGteTransform(SpriteData* pSpriteData) {
     SVECTOR position;
     VECTOR vec;
@@ -383,18 +376,18 @@ void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt) {
     }
 }
 
-void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, void* depth) {
+void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, s32 clipY) {
     SpriteLoadGteTransform(pSpriteData);
-    SpriteDrawFrameQuadsTop(pSpriteData, pOt, depth);
+    SpriteDrawFrameQuadsTop(pSpriteData, pOt, clipY);
 
     if (pSpriteData->hasShadow) {
         SpriteDrawShadow(pSpriteData, pOt);
     }
 }
 
-void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, void* depth) {
+void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, s32 clipY) {
     SpriteLoadGteTransform(pSpriteData);
-    SpriteDrawFrameQuadsBottom(pSpriteData, pOt, depth);
+    SpriteDrawFrameQuadsBottom(pSpriteData, pOt, clipY);
 
     if (pSpriteData->hasShadow) {
         SpriteDrawShadow(pSpriteData, pOt);
@@ -402,10 +395,7 @@ void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, void* depth) 
 }
 
 extern SVECTOR g_SpriteShadowCorners[4];
-extern SVECTOR g_SpriteQuadCorners[4];
 extern u16 g_SpritePlaneMasks[16];
-extern void* g_GfxCurWorkBuffer;
-extern void* g_GfxCurWorkBufferEnd;
 
 // Retail's frame has 12 unused bytes before the out-depth; `unused` and depth[0] stand in
 // for whatever the original declared there.

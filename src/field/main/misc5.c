@@ -16,10 +16,12 @@
 #include "field/text_box.h"
 #include "field/panorama.h"
 #include "field/script_vm.h"
-#include "field/gear.h"
-#include "field/game.h"
+#include "libgear/main.h"
+#include "psyq/libetc.h"
+#include "system/font.h"
 #include "psyq/libgte.h"
 #include "psyq/memory.h"
+#include "movie/player.h"
 
 // Zoom fade effect: five texture tiles, FIELD_ZOOM_FADE_TILE_WIDTH pixels
 // wide, two polygons each
@@ -343,8 +345,6 @@ end:
     FieldRestoreScreenImage();
     FieldLoadFont();
 }
-
-extern int g_GameStagedFileSize;
 
 // Tears the field down, runs the exit fade the pending g_FieldFadeMode selects
 // and restores the screen. FieldLoad and the stream calls reset the fade state,
@@ -861,7 +861,6 @@ void FieldFreeScreenTiles(void) {
 }
 
 extern int g_MovieFieldStepMode;
-extern void func_801D3538(int, int, int, int, int, int, u16);
 
 void FieldInitializeStreamPlayer(void) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
@@ -877,8 +876,6 @@ void FieldInitializeStreamPlayer(void) {
 
 extern s32 g_FieldStreamTextSegmentActive;
 extern s32 g_FieldStreamFramePending;
-
-typedef void (*FieldRenderContextCallback)(u_short, int, u_short);
 
 void FieldSelectStreamRenderContext(u_short frame, int unused, u_short page) {
     g_FieldStreamFramePosition = frame;
@@ -898,8 +895,6 @@ void FieldSelectStreamRenderContext(u_short frame, int unused, u_short page) {
     }
 }
 
-extern void func_801D37CC(int, int, int, int, int, int, u16, int, int, int, int, int, FieldRenderContextCallback);
-
 void FieldPlayStreamedSequence(void) {
     int nMode;
 
@@ -917,8 +912,6 @@ void FieldPlayStreamedSequence(void) {
     }
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 }
-
-extern void func_801D3F7C(void);
 
 void FieldStepStreamPlayback(int nFrames) {
     int i;
@@ -969,7 +962,6 @@ void FieldRestoreFramebuffers(void) {
 }
 
 extern void* g_FieldCompressedPartyStreamData[];
-extern void* g_PartyStreamDataPointers[];
 
 void FieldSaveFramebuffers(void) {
     int i;
@@ -1177,11 +1169,6 @@ s32 FieldRunStreamTextSegment(void) {
     g_FieldRenderContexts[0].dispEnv.isinter = 0;
     FieldFreeTextRender();
 }
-
-extern void ArchiveCdSeekOrPause(s32 sector);
-
-extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
-extern void func_801D43B0(void);
 
 void FieldRunStreamedSequence(void) {
     RECT rect;

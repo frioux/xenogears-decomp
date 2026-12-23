@@ -6,7 +6,6 @@
 #include "field/main.h"
 #include "field/particles.h"
 #include "field/script_vm.h"
-#include "field/game.h"
 
 extern void FieldSetActorAnimation(SpriteData* pSprite, int animationId, FieldActor* pActor);
 extern void FieldPartyMemberLeaveGear(s32);

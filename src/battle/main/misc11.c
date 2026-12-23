@@ -7,22 +7,15 @@
 #include "battle/combat.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
-
+#include "system/memory.h"
 
 extern u8 g_BattleAutoCommandRunning;
 extern u8 g_BattleGaugeMarkYOffsets[][6];
 
 extern void BattleReleaseEffectSlotIfChar4(u8);
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern u_int HeapFree(void* pMem);
 extern void* bzero(u_char* pDst, int size);
-extern u8 g_FieldGearToggleBlocked;
-extern void BattleBuildSpritePrimLists(); // called without a prototype
-// These three differ from their definitions: BattleClearSlotGuard returns nothing, BattleRollAutoCommand's
-// pField is an s16 *, BattleHandleAttackInput takes a u8.
-extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
-extern u8 g_BattleExitState;
-extern void BattleNoOpCallback(); // called without a prototype
+extern void BattleBuildSpritePrimLists(u8 slot);
+extern void BattleNoOpCallback(u8 slot, s32 mask);
 
 // Gauge marks: one line per point of the maximum below the top one, double
 // buffered, and the count lit (one fewer when the gauge is full).
@@ -74,7 +67,7 @@ void BattleFreeEntry3StringTable(void) {
     }
 }
 
-void BattleLoadEntry3StringTable(void) {
+void BattleLoadEntry3StringTable(u8 slot) {
     s32 pBuffer;
 
     if (g_BattleDisplayState->stringTableLoaded == 0) {
@@ -182,17 +175,17 @@ void BattleRunSlotTurnMenu(u8 slot) {
     }
     if (g_BattleWorkBlock.characterIds[slot] == 4) {
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
-            if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[0]] == 0) {
+            if (g_GameState.weaponAmmo[g_GameState.characters[4].extraWeaponIds[0] - AMMO_ITEM_ID_FIRST] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[0] = g_BattleCommandBitMasks[0];
             }
-            if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[3]] == 0) {
+            if (g_GameState.weaponAmmo[g_GameState.characters[4].extraWeaponIds[3] - AMMO_ITEM_ID_FIRST] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[2] = g_BattleCommandBitMasks[2];
             }
         } else {
-            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[4].gearId].extraWeaponIds[0]] == 0) {
+            if (g_GameState.gearWeaponAmmo[g_GameState.gears[g_GameState.characters[4].gearId].extraWeaponIds[0] - AMMO_ITEM_ID_FIRST] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[0] = g_BattleCommandBitMasks[0];
             }
-            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].gearId].extraWeaponIds[3]] == 0) {
+            if (g_GameState.gearWeaponAmmo[g_GameState.gears[g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].gearId].extraWeaponIds[3] - AMMO_ITEM_ID_FIRST] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[2] = g_BattleCommandBitMasks[2];
             }
         }

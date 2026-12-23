@@ -11,6 +11,8 @@
 #include "battling/effect.h"
 #include "battling/text.h"
 #include "battling/hud.h"
+#include "main/game.h"
+#include "system/font.h"
 
 /* Entries of the effect context BattleEffectInitContext allocates. */
 #define BATTLE_EFFECT_ENTRY_COUNT 96
@@ -160,7 +162,6 @@ extern void BattlePlaySoundEffectByIdx(BattlingActor *, s32, VECTOR *, s32);
 extern void BattleResetPartAnim(BattleAnim *);
 extern s32 BattleStepPartAnim(BattleAnim *, s32, s32);
 extern BattlePartMode g_BattlePartModeTable[];
-extern u8 g_BattleResultCode;
 extern s32 BattleIsGaugeAboveFraction(BattlingActor *, s32);
 extern s32 g_BattleTransitionFrames;
 extern u8 g_BattleIsEventBattle;
@@ -183,8 +184,6 @@ extern void BattleStartEvent(void);
 extern void BattleSetScreenMode(s32);
 extern void BattleMarkSlotAndQueueIfAllMarked(s32);
 extern s32 BattleGetScreenMode(void);
-extern s32 Sprintf(char *, char *, ...);
-extern void FontPrintfThunk(char*, ...);
 extern u8 g_BattleActionEntryIndices[];
 extern u8 g_BattleActionEntryCircleIndices[];
 extern s32 g_BattleHitPointX;
@@ -193,9 +192,6 @@ extern s32 g_BattleMotionSpeedScale;
 extern BattleSlotGauge g_BattleSlotGauges[];
 extern void BattleSetTextScale(s32 scale);
 extern u8 g_BattleCameraSpinDirection;
-extern s32 ControllerGetType(s32 controllerIndex);
-extern u8 ControllerStickToAnalogX(s32 buttonState);
-extern u8 ControllerStickToAnalogY(s32 buttonState);
 extern s32 BattleActorStopSound(BattlingActor* p, s32 idx);
 extern s32 BattleStepAngleToward(s32 value, s32 max, s32 step);
 extern u8 g_BattleCameraLerpFrames;
@@ -211,9 +207,7 @@ extern u8 g_BattleStateSlotIndex;
 extern u8 g_BattleStageLightIndex;
 extern u8 D_800928F0;
 extern u8 g_BattleFrameSkipCountdown;
-extern u8 g_BattleTransitionFlag;
 extern s32 g_BattleCameraAngleStep;
-extern s32 rand(void);
 extern void BattleRandomizeCameraPosition(void);
 extern void BattleResetEvent(void);
 extern void BattleApplyOptionWord(void);
@@ -231,16 +225,11 @@ extern u8 g_BattleDefaultActionDrawTrail;
 extern void BattleInitSemiTransQuadPacket(BattlingActor* p);
 extern void BattleInitActorWork(BattlingActor* p);
 extern u8 g_BattleEventStarted;
-extern s32 ControllerIsStateStackFull(void);
-extern void ControllerResetState(void);
-extern s32 ControllerPopState(void);
 extern void BattleStartTextScreen(s32);
-extern void FontSetPositionsByOffsetClamped(s32, s32);
 extern void BattleSetSpriteTimer(s32);
 extern void BattleRunActorStateHandler(BattlingActor*);
 extern void BattleDispatchWorkState(BattlingActor*);
 extern void BattleUpdateEvent(void);
-extern void ControllerMergeStates(void);
 extern void BattleRotateCamera(s32);
 extern void BattleEffectUpdateSlots(void);
 extern void BattleRandomizeCameraSpin(void);

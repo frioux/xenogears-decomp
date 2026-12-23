@@ -14,9 +14,6 @@
 // per non-party actor slot, which is what the loops that start at MAX_PARTY_MEMBERS walk.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 
-extern u8 *g_BattleSlotParamTable;
-extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
-
 void BattlePickPartySlotByWordVarBits(BattleCommand **ppCmd, u8 slot) {
     u8 candidates[BATTLE_OTHER_SLOT_COUNT];
     s32 i = 0;
@@ -256,7 +253,7 @@ void BattleWriteWorkBufferWord(BattleCommand **ppCmd) {
 
     g_BattlePrimPool->workWords[pCmd->operand1] = pCmd->operand2;
 }
-void BattleSetPartyCommandDisabled(BattleCommand **ppCmd) {
+void BattleSetPartyCommandDisabled(BattleCommand **ppCmd, u8 slot) {
     u8 set = (*ppCmd)->operand2 != 0;
     s32 i;
 
@@ -270,9 +267,8 @@ void BattleSetPartyCommandDisabled(BattleCommand **ppCmd) {
 }
 void BattleAreaPairValueStoreImm(BattleCommand **ppCmd) {
     BattleCommand *pCmd = *ppCmd;
-    s32 offset = pCmd->operand2 * 8 + pCmd->operand1 * 0x40;
 
-    g_BattleSlotParamTable[(u32)(offset + 0x140)] = pCmd->operand3;
+    g_BattleSlotLayout->paths[pCmd->operand1].steps[pCmd->operand2][0] = pCmd->operand3;
 }
 void BattleSetForcedTurnSlot(BattleCommand **ppCmd, u8 slot) {
     g_BattleForcedTurnSlot = BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand1]) + 1;

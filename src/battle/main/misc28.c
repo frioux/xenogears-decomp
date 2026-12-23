@@ -6,6 +6,8 @@
 #include "battle/tasks.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "system/graphics.h"
+#include "system/memory.h"
 
 // An effect record is only drawn once its projected depth reaches this.
 #define BATTLE_EFFECT_MIN_DRAW_DEPTH 64
@@ -16,27 +18,13 @@
 // One row of the pieces.
 typedef BattleShatterPiece BattleShatterRow[BATTLE_SHATTER_COLS];
 
-extern u_int HeapFree(void* pMem);
-extern void GfxQueueSpriteTileData(void *pArg);
-extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 extern SVECTOR g_BattleShatterUpperVertices[3];
 extern SVECTOR g_BattleShatterLowerVertices[3];
-extern void ReadGeomOffset(long *ofx, long *ofy);
-extern long ReadGeomScreen(void);
-extern void SetGeomOffset(long ofx, long ofy);
-extern void SetGeomScreen(long h);
-extern void SetRotMatrix(MATRIX *m);
-extern void SetTransMatrix(MATRIX *m);
-extern long RotTransPers3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0, long *sxy1, long *sxy2, long *p, long *flag);
-extern void AddPrim(void *ot, void *p);
-extern u_long *g_GfxCurOT;
-extern long ratan2(long y, long x);
 extern void ModelLoadImageList(void *pImg, s32 arg1, s32 arg2, s32 arg3);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleCreateShatterTask(void);
 extern void BattleDrawShatterTask(WorkListEntry *pTask);
 extern void BattleDestroyShatterTask(BattleScreenShatter *pTask);
-extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleActorSprite *pActor, s16 direction);
 extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
@@ -50,7 +38,7 @@ void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     pad[2] = 0;
     ModelLoadImageList(pData, 0, 0, 0);
 }
-void BattleSetSpriteModelPartsDraw(SpriteData *pSprite) {
+void BattleSetSpriteModelPartsDraw(SpriteData *pSprite, u8 *pArgs) {
     AnimTask *pTask;
 
     pTask = pSprite->pAnimTask;
@@ -85,7 +73,7 @@ void BattleScriptPlaySpriteAnimation(s32 unused, u8 *pArgs) {
 }
 // The actor's own position goes through s32 locals so the loads stay signed
 // (retail reads targetPosition with lhu and its own position with lh).
-void BattleActorFaceTarget(BattleActorSprite *pActor) {
+void BattleActorFaceTarget(BattleActorSprite *pActor, u8 *pArgs) {
     DVECTOR from;
     DVECTOR target;
     s32 x;
@@ -169,7 +157,7 @@ void BattleSteerActorStepTowardTarget(BattleActorSprite *pSprite, u8 *pArgs) {
     pSprite->step.z = out.vz << 7;
 }
 
-void BattleActorSetStepTowardTarget(BattleActorSprite *pSprite) {
+void BattleActorSetStepTowardTarget(BattleActorSprite *pSprite, u8 *pArgs) {
     SVECTOR rot;
     VECTOR diff;
     VECTOR sq;
@@ -226,7 +214,7 @@ void BattleScriptAddHalfwords3(u16 *pOut, s8 *pArgs) {
     value = (pArgs[5] << 8) | (u8)pArgs[4];
     pOut[2] += value;
 }
-void BattleActorCopyLinkedStep(SpriteData *pSprite) {
+void BattleActorCopyLinkedStep(SpriteData *pSprite, u8 *pArgs) {
     SpriteData *pSrc;
 
     pSrc = pSprite->pLinkedSprite;
@@ -260,7 +248,7 @@ void BattleScriptCall801FC53CWithScaledBytes(u8 *pArg, s8 *pArgs) {
     pArgs += (pArgs[1] << 8) | (u8)pArgs[0];
     func_801FC53C(pArg, (u8)pArgs[0] << 4, (u8)pArgs[1], pArgs[2] << 3, (u8)pArgs[3] << 3, pArgs[4] << 3, (u8)pArgs[5]);
 }
-void BattleStartScreenShatter(void) {
+void BattleStartScreenShatter(SpriteData *pSprite, u8 *pArgs) {
     RECT rect;
 
     rect.x = 0;
@@ -270,15 +258,15 @@ void BattleStartScreenShatter(void) {
     MoveImage(&rect, 0x2C0, 0x100);
     BattleCreateShatterTask();
 }
-void BattleSetRotationZFromVelocity(BattleActorSprite *pSprite) {
+void BattleSetRotationZFromVelocity(SpriteData *pSprite, u8 *pArgs) {
     pSprite->pBase->rotation.z = ratan2(pSprite->step.y >> 8, pSprite->step.x >> 8);
-    pSprite->flags |= 0x10000000;
+    pSprite->transformDirty = 1;
 }
-void BattleSetRotationXFromVelocity(BattleActorSprite *pSprite) {
+void BattleSetRotationXFromVelocity(SpriteData *pSprite, u8 *pArgs) {
     pSprite->pBase->rotation.x = ratan2(pSprite->step.z >> 8, pSprite->step.x >> 8);
-    pSprite->flags |= 0x10000000;
+    pSprite->transformDirty = 1;
 }
-void BattleSetRotationFromVelocity(BattleActorSprite *pSprite) {
+void BattleSetRotationFromVelocity(SpriteData *pSprite, u8 *pArgs) {
     VECTOR vec;
     VECTOR sq;
     s32 len;
@@ -294,9 +282,9 @@ void BattleSetRotationFromVelocity(BattleActorSprite *pSprite) {
     pSprite->pBase->rotation.y = -ratan2(vec.vz, vec.vx);
     pSprite->pBase->rotation.z = ratan2(vec.vy, len);
     pSprite->pBase->rotation.x = 0;
-    pSprite->flags |= 0x10000000;
+    pSprite->transformDirty = 1;
 }
-void BattleClearSpriteDirectionTransforms(SpriteData *pSprite) {
+void BattleClearSpriteDirectionTransforms(SpriteData *pSprite, u8 *pArgs) {
     s32 i;
 
     if (pSprite->pBase == NULL) {

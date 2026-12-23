@@ -5,6 +5,7 @@
 #include "system/memory.h"
 #include "battling/model.h"
 #include "battling/effect.h"
+#include "psyq/rand.h"
 
 // One 8-byte vertex run of a packet node: four vertex indices into the model's
 // vertex array (BattleAddShadowTriangles/620 scale each by 8). The triangle path reads
@@ -30,20 +31,13 @@ extern BattleModelNode* g_BattleShadowSourceRoot;
 extern BattleModelNode* BattleCreateShadowTree(BattleModelNode* pSourceNode, BattleModelNode* pParent);
 extern BattleModelNode* BattleCreateObject(void);
 extern void BattleInitShadowBuffers(BattleShadowBuffers* pBlock, ModelPart* pData);
-extern s32 rand(void);
 extern u8 g_BattleDrawBufferIndex;
-extern void* g_pCurModelPacket;
-extern s32 g_ModelPolyCount;
 extern void BattleSubmitShadowPackets(ModelPart* pData, void* pPacket, void* pUnk, void* pVertices);
 extern void BattleAddShadowQuads(VertexIndexSet* pVerts, s16 n);
 extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
 extern void BattleAddShadowTriangles(VertexIndexSet* pVerts, s16 n);
-extern void AddPrimLineF2(void* pOT, void* pPrim);
-extern void AddPrimLineF4(void* pOT, void* pPrim);
 extern VECTOR g_BattleShadowPlaneNormal;
 extern void BattleProjectVertsToGround(SVECTOR* pSrc, SVECTOR* pDst, s32 n);
-extern void AddPrimTile(void* pOT, void* pPrim);
-extern void AddPrimLineF3(void* pOT, void* pPrim);
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleYieldTask);
 void BattleProjectShadowVerts(ModelPart* pModelPart, SVECTOR* pShadowVerts) {
@@ -208,13 +202,13 @@ BattleModelNode* BattleCreateShadowTree(BattleModelNode* pSourceNode, BattleMode
         BattleAppendListEntry(pParent, BattleCreateShadowTree(pSourceNode->pNextSibling, pParent));
     return pShadowNode;
 }
-void BattleResetShadowCountAndCreateTree(BattleModelNode* pRoot) {
+BattleModelNode* BattleResetShadowCountAndCreateTree(BattleModelNode* pRoot) {
     g_BattleShadowNodeCount = 0;
-    BattleCreateShadowTree(pRoot, NULL);
+    return BattleCreateShadowTree(pRoot, NULL);
 }
-void BattleInitShadowTree(BattleModelNode* pRoot) {
+BattleModelNode* BattleInitShadowTree(BattleModelNode* pRoot) {
     g_BattleShadowSourceRoot = pRoot;
-    BattleResetShadowCountAndCreateTree(pRoot);
+    return BattleResetShadowCountAndCreateTree(pRoot);
 }
 void BattleDrawShadowTree(BattleModelNode* pNode) {
     BattleShadowData* pShadow;
