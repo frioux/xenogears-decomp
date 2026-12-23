@@ -123,8 +123,8 @@ void BattleBuildGearActionWork(u8 slot) {
         pWork->rowCosts[i] = pGearRow->fuelCost;
         pGearRow++;
     }
-    if (pState->chargeRowCosts != 0) {
-        pWork->chargeAmount = pState->chargeRowCosts * pWork->rowCosts[0];
+    if (pState->accessoryBonuses[GEAR_ACCESSORY_BONUS_CHARGE] != 0) {
+        pWork->chargeAmount = pState->accessoryBonuses[GEAR_ACCESSORY_BONUS_CHARGE] * pWork->rowCosts[0];
     } else {
         pWork->chargeAmount = 0x1E;
     }

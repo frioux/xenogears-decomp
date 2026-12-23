@@ -86,7 +86,7 @@ void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
                     return;
                 }
                 pSpriteData->position.y = pSpriteData->groundY << 16;
-                pSpriteData->step.y = -pSpriteData->step.y * ((SpriteBitsView*)pSpriteData)->bounceFactor / 256;
+                pSpriteData->step.y = -pSpriteData->step.y * SPRITE_BITS(pSpriteData)->bounceFactor / 256;
                 if (abs(pSpriteData->step.y) < abs(pSpriteData->gravity)) {
                     pSpriteData->step.y = 0;
                 }
@@ -457,7 +457,7 @@ void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
     pSpriteData->pCurAnimation = pAnimEntry;
     offset = pAnimEntry[1] + 2;
     pSpriteData->pSpriteBytecode = (void*)(offset + (mem_addr)pAnimEntry);
-    ((SpriteBitsView*)pSpriteData)->directionMode = pAnimEntry[0];
+    SPRITE_BITS(pSpriteData)->directionMode = pAnimEntry[0];
     offset = pAnimEntry[2] + 4;
     pSpriteData->pFrameList = (u16*)(offset + (mem_addr)pAnimEntry);
     speed = (pAnimEntry[0] >> 2) & 0x3F;
@@ -512,14 +512,14 @@ void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
         }
     }
     pSpriteData->stackIndex = 0x10;
-    ((SpriteBitsView*)pSpriteData)->bounceFactor = 0;
+    SPRITE_BITS(pSpriteData)->bounceFactor = 0;
     pSpriteData->animScriptWaitTimer = 1;
-    ((SpriteBitsView*)pSpriteData)->scriptIndex = 0;
-    ((SpriteBitsView*)pSpriteData)->animScriptState = 2;
-    ((SpriteBitsView*)pSpriteData)->frameListIndex = 0x3F;
+    SPRITE_BITS(pSpriteData)->scriptIndex = 0;
+    SPRITE_BITS(pSpriteData)->animScriptState = 2;
+    SPRITE_BITS(pSpriteData)->frameListIndex = 0x3F;
     pSpriteData->otDepthOffset = 0;
     if (pSpriteData->pAnimState != NULL) {
-        if (((SpriteBitsView*)pSpriteData)->hasFieldAnimState == 1) {
+        if (SPRITE_BITS(pSpriteData)->hasFieldAnimState == 1) {
             pOpaque = pSpriteData->pAnimState;
             pOpaque->gravityOverride = 0;
             pOpaque->stepYOverride = 0;
@@ -777,11 +777,11 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
             pSpriteData->scale = pTemplate->scale;
             pSpriteData->ignoresGround = 1;
             pSpriteData->hasShadow = 0;
-            ((SpriteBitsView*)pSpriteData)->mirrored = pSrc->mirrored;
-            ((SpriteBitsView*)pSpriteData)->speed = pSrc->speed;
+            SPRITE_BITS(pSpriteData)->mirrored = pSrc->mirrored;
+            SPRITE_BITS(pSpriteData)->speed = pSrc->speed;
             pSpriteData->pAnimState = pTemplate->pAnimState;
             pSpriteData->pAnimState = pTemplate->pAnimState;
-            ((SpriteBitsView*)pSpriteData)->slot = pSrc->slot;
+            SPRITE_BITS(pSpriteData)->slot = pSrc->slot;
             pSpriteData->pSedsFile = pTemplate->pSedsFile;
             pSpriteData->linkedAnimId = pTemplate->flags_0xAC.bytes[3];
         }
@@ -841,11 +841,11 @@ SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16
     pSprite->animType = 0;
     pSprite->type = 1;
     if (isBattle) {
-        ((SpriteBitsView*)pSprite)->hasFieldAnimState = 0;
+        SPRITE_BITS(pSprite)->hasFieldAnimState = 0;
         pSprite->pAnimState->commandKind = 0;
         pSprite->pAnimState->signal = 0;
     } else {
-        ((SpriteBitsView*)pSprite)->hasFieldAnimState = 1;
+        SPRITE_BITS(pSprite)->hasFieldAnimState = 1;
         pSprite->pAnimState->pTexPositions = NULL;
     }
     pSprite->pAnimTask = pSprite;

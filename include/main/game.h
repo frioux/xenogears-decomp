@@ -214,8 +214,7 @@ typedef struct {
     /* 0x4F */ u8 accessoryHealTenths; // summed effectFlags of the type-5 accessories: tenths of maxHp the repair row restores; nonzero sets the pilot\'s statusFlags bit 0x8000
     /* 0x50 */ u8 agilityPenaltyOffsets[4];
     /* 0x54 */ u8 etherAmplificationFromEquipment; // added to etherAmplification for the total shown
-    // Sums of the accessories' effectFlags by GEAR_ACCESSORY_BONUS_*; [0] is only cleared. The battle
-    // copy of this record (BattleSlotState.statBonuses, include/battle/actor.h) uses [1] and [2] alike.
+    // Sums of the accessories' effectFlags by GEAR_ACCESSORY_BONUS_*; [0] is only cleared.
     /* 0x55 */ u8 accessoryBonuses[GEAR_ACCESSORY_BONUS_COUNT];
     /* 0x58 */ u16 unk58;
     /* 0x5A */ u16 unk5A;

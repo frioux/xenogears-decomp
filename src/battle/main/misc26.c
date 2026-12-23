@@ -3,7 +3,6 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "system/temp_stack.h"
-#include "battle/sprite.h"
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"

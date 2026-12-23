@@ -8,7 +8,6 @@
 #include "psyq/libetc.h"
 #include "psyq/libsn.h"
 #include "system/temp_stack.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/model.h"

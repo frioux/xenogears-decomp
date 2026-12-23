@@ -3,7 +3,6 @@
 #include "battle/actor.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "system/temp_stack.h"
 #include "battle/menu.h"
@@ -785,7 +784,7 @@ void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut) {
                                                  (mem_addr)pSpriteData->pBase->pDirTransforms);
         x = pTransform->translationX;
         y = pTransform->translationY;
-        if (((SpriteBitsView*)pSpriteData)->mirrored) {
+        if (SPRITE_BITS(pSpriteData)->mirrored) {
             x = -x;
         }
         x = (x * pSpriteData->scale) / 0x2000;

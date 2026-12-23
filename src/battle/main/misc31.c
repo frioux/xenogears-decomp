@@ -6,7 +6,6 @@
 #include "psyq/inline_c.h"
 #include "battle/tasks.h"
 #include "system/temp_stack.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/model.h"
 #include "battle/scene.h"
@@ -142,7 +141,7 @@ void BattleCreateModelActorSprite(u32 slot) {
     pSprite->animType = 4;
     pSprite->type = 0;
     pSprite->pAnimTask = pTask;
-    ((SpriteBitsView *)pSprite)->hasFieldAnimState = 0;
+    SPRITE_BITS(pSprite)->hasFieldAnimState = 0;
     ((SpriteDataI3 *)pSprite->pAnimState)->commandKind = 0;
     ((SpriteDataI3 *)pSprite->pAnimState)->signal = 0;
     // the original stores the work-list capacity here and overwrites it with the

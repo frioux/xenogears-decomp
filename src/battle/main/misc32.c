@@ -1,8 +1,6 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "battle/tasks.h"
-#include "battle/sprite.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/scene.h"

@@ -249,7 +249,7 @@ typedef struct BattleActorSprite {
     /* 0x9E */ s16 animScriptWaitTimer;
     /* 0xA0 */ SVEC targetPosition;
     /* 0xA6 */ u8 unkA6[0x2];
-    /* 0xA8 */ u32 flags_0xA8; // its top two bits are the low half of the actor slot; see SPRITE_SLOT in battle/sprite.h
+    /* 0xA8 */ u32 flags_0xA8; // its top two bits are the low half of the actor slot; see SPRITE_SLOT in system/sprite.h
     /* 0xAC */ BattleActorFlagWord flags_0xAC;
     /* 0xB0 */ s8 animId; // animation id SpritePlayAnimation is handed
     /* 0xB1 */ u8 unkB1[0x3];
@@ -417,9 +417,9 @@ typedef struct {
     /* 0x4F */ u8 accessoryHealTenths; // tenths of maxHp the gear's repair row restores (BattleComputeGearAccessoryHealAmount); BattleInitPartyStats prices that row in fuel by it
     /* 0x50 */ u8 agilityPenaltyOffsets[4]; // each offsets the g_BattleAgilityPenalties entry of the same index
     /* 0x54 */ u8 etherAmplificationFromEquipment; // added to etherAmplification
-    /* 0x55 */ u8 unk55;
-    /* 0x56 */ u8 attackFromEquipment; // added to attack and unk3E
-    /* 0x57 */ u8 chargeRowCosts; // the fuel the charge command restores, in units of the first row's cost
+    // By GEAR_ACCESSORY_BONUS_*, as in GameGear: [ATTACK] is added to attack and unk3E, [CHARGE] is the
+    // fuel the charge command restores, in units of the first row's cost.
+    /* 0x55 */ u8 accessoryBonuses[GEAR_ACCESSORY_BONUS_COUNT];
     /* 0x58 */ u8 unk58[0x4];
     // From the weapon the gear carries: which of the gear's extra archive files it needs (one-based, 0 for
     // none; BattleLoadActorFiles), then per weapon slot the one-based animation index a step

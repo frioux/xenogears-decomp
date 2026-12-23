@@ -888,7 +888,7 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
         } else {
             step = g_BattleCommandQueue->actionRowPlus1 - BATTLE_COMMAND_STEP_MAX;
             if (BattleMaskHasStatusBit(
-                           *(u16 *)((u8 *)&g_GameState + 0x16C0 + g_BattleWorkBlock.characterIds[actorSlot] * 0x20),
+                           g_GameState.skillRows[g_BattleWorkBlock.characterIds[actorSlot]].commandMask,
                            step) != 0) {
                 done = 1;
             } else {

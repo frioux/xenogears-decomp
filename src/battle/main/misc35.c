@@ -7,10 +7,10 @@
 #include "field/actor.h"
 #include "battle/actor.h"
 #include "psyq/inline_c.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "psyq/libetc.h"
 #include "battle/menu.h"
+#include "battle/model.h"
 #include "battle/scene.h"
 
 // The word g_DebugTable names, read through its fixed address: as a literal address the
@@ -332,7 +332,6 @@ extern void GfxQueueSpriteTileData(void *pData);
 extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
 extern void BattleModelScaleVertices(void *pFrame, s32 shift);
 extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
-extern void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, void *command);
 extern void *AnimScriptResolveVariablePointer(SpriteData *pSpriteData, u8 *pIndex);
 extern void AnimScriptStackPushU24(SpriteData *pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData *pSpriteData);
@@ -357,21 +356,6 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 #define SCRIPT_WORD_AT(p) (((s8 *)(p))[1] << 8 | (p)[0])
 // The 24-bit block offset, signed from its top byte.
 #define SCRIPT_U24_AT(p) (((s8)(p)[2] << 16) + ((p)[1] << 8) + (p)[0])
-
-// SpriteData's 0xAC flag word as the script opcodes read it: SpriteBitsView
-// (include/field/actor.h) with the frame flip split out of its unkAC_3 field.
-typedef struct {
-    /* 0x00 */ u8 unk0[0xAC];
-    /* 0xAC */ u32 slotHigh : 2;
-    /* 0xAC */ u32 mirrored : 1;
-    /* 0xAC */ u32 frameFlipped : 1; // opcode 0xBE's flip bit; xored with mirrored into flipX
-    /* 0xAC */ u32 unkAC_4 : 3;
-    /* 0xAC */ u32 speed : 12; // 8.8 multiplier of every wait the script asks for
-    /* 0xAC */ u32 unkAC_19 : 13;
-} AnimScriptBits; // Size: 0xB0
-
-#define SPRITE_BITS(pSprite) ((SpriteBitsView *)(pSprite))
-#define SCRIPT_BITS(pSprite) ((AnimScriptBits *)(pSprite))
 
 void BattleRunAnimScript(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -401,7 +385,7 @@ dispatch:
             if (code < 0x40) {
                 frames = (code & 0xF) + 1;
             }
-            frames = frames * SCRIPT_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
+            frames = frames * SPRITE_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
             if (frames == 0) {
                 frames = 1;
             }
@@ -519,7 +503,7 @@ dispatch:
             pTarget = pSpriteData->pTargetEntitySprite;
             pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
             offset = (s8)pArgs[0] * pSpriteData->scale / 4096;
-            if (SCRIPT_BITS(pSpriteData)->mirrored == 0) {
+            if (SPRITE_BITS(pSpriteData)->mirrored == 0) {
                 offset = -offset;
             }
             targetX = ((BattleActorSprite *)pTarget)->position.parts.xWhole;
@@ -691,7 +675,7 @@ dispatch:
             value = pArgs[0] | ((s8)pArgs[1] << 8);
             waitFrames = ((value >> 11) & 0xF) + 1;
             frame = value & 0x1FF;
-            waitFrames = waitFrames * SCRIPT_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
+            waitFrames = waitFrames * SPRITE_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
             if (waitFrames == 0) {
                 waitFrames = 1;
             }
@@ -706,8 +690,8 @@ dispatch:
                     frame = *(u8 *)(frame + (u32)pSpriteData->pFrameRemap - 1);
                 }
             }
-            SCRIPT_BITS(pSpriteData)->frameFlipped = value >> 9;
-            pSpriteData->flipX = SCRIPT_BITS(pSpriteData)->frameFlipped ^ SCRIPT_BITS(pSpriteData)->mirrored;
+            SPRITE_BITS(pSpriteData)->frameFlipped = value >> 9;
+            pSpriteData->flipX = SPRITE_BITS(pSpriteData)->frameFlipped ^ SPRITE_BITS(pSpriteData)->mirrored;
             if ((value >> 10) & 1) {
                 pSpriteData->flipY = 1;
             } else {
@@ -836,7 +820,7 @@ dispatch:
                 pSpriteData->animScriptWaitTimer++;
                 return;
             }
-            waitFrames = (pArgs[0] + 2) * SCRIPT_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
+            waitFrames = (pArgs[0] + 2) * SPRITE_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
             if (waitFrames == 0) {
                 waitFrames = 1;
             }

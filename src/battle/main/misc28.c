@@ -2,8 +2,6 @@
 #include "field/actor.h"
 #include "battle/actor.h"
 #include "psyq/libgpu.h"
-#include "battle/sprite.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/tasks.h"
 #include "battle/scene.h"

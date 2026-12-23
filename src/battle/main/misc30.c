@@ -2,7 +2,6 @@
 #include "field/actor.h"
 #include "battle/actor.h"
 #include "psyq/libgte.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/model.h"
 #include "system/animation.h"
@@ -236,7 +235,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             SpriteSetCallback(pSprite, NULL);
             g_BattleState->actionDone = 1;
             if (BattlePlayNewDeathAnimations() == 0) {
-                if (((SpriteSlotView*)pSprite)->animScriptState != 0) {
+                if (SPRITE_BITS(pSprite)->animScriptState != 0) {
                     return;
                 }
                 if (g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].flags != 0) {

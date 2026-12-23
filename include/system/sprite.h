@@ -247,4 +247,9 @@ typedef struct {
     /* 0xB1 */ u32 unkB0_12 : 20;
 } SpriteBitsView; // Size: 0xB4
 
+#define SPRITE_BITS(pSprite) ((SpriteBitsView*)(pSprite))
+#define SPRITE_SLOT(pSprite) (SPRITE_BITS(pSprite)->slot)
+
+extern s32 SpriteColorAddClamp(s32 color, s32 value);
+
 #endif

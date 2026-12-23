@@ -4,7 +4,6 @@
 #include "psyq/libgte.h"
 #include "system/sound.h"
 #include "system/archive.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/model.h"
 #include "system/animation.h"
@@ -425,7 +424,7 @@ void BattleResetActorSpritesAfterAction(void) {
                 (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                 if (BattleAbsDiff(((BattleActorSprite *)pSprite)->position.parts.xWhole, g_BattleStateWork.slots[i].x) >= BATTLE_SLOT_SNAP_RANGE ||
                     BattleAbsDiff(((BattleActorSprite *)pSprite)->position.parts.zWhole, g_BattleStateWork.slots[i].z) >= BATTLE_SLOT_SNAP_RANGE) {
-                    ((SpriteBitsView *)pSprite)->ticksTwice = 1;
+                    SPRITE_BITS(pSprite)->ticksTwice = 1;
                     ((BattleActorSprite *)pSprite)->targetPosition.x = g_BattleStateWork.slots[i].x;
                     ((BattleActorSprite *)pSprite)->targetPosition.z = g_BattleStateWork.slots[i].z;
                     ((BattleActorSprite *)pSprite)->targetPosition.y = 0;
@@ -437,7 +436,7 @@ void BattleResetActorSpritesAfterAction(void) {
     BattleWaitForActorAnimations();
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleStateWork.slotSprites[i] != NULL) {
-            ((SpriteBitsView *)g_BattleStateWork.slotSprites[i])->ticksTwice = 0;
+            SPRITE_BITS(g_BattleStateWork.slotSprites[i])->ticksTwice = 0;
         }
     }
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {

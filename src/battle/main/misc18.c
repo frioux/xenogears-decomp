@@ -980,8 +980,8 @@ void BattleInitPartyStats(void) {
         }
         g_BattleActingSlotState->attack = g_BattleActingSlotState->attackPower;
         g_BattleActingSlotState->unk3E = g_BattleActingSlotState->attackPower;
-        g_BattleActingSlotState->attack += g_BattleActingSlotState->attackFromEquipment;
-        g_BattleActingSlotState->unk3E += g_BattleActingSlotState->attackFromEquipment;
+        g_BattleActingSlotState->attack += g_BattleActingSlotState->accessoryBonuses[GEAR_ACCESSORY_BONUS_ATTACK];
+        g_BattleActingSlotState->unk3E += g_BattleActingSlotState->accessoryBonuses[GEAR_ACCESSORY_BONUS_ATTACK];
         if (g_BattleActingSlot->accessoryEffectFlags4 & BATTLE_ACCESSORY4_DOUBLE_ETHER) {
             for (j = 0; j < 0x26; j++) {
                 g_BattleCurWorkBlock->actorRows[i][j].mpCost <<= 1;
