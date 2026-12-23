@@ -28,6 +28,7 @@ options:
 
   symbol_addrs_path:
     - config/symbol_addrs.battle.txt
+    - config/overlay_entries.battle.txt
     - config/symbol_addrs.slus_006.64.txt
   reloc_addrs_path:
     - config/reloc_addrs.txt

@@ -1,0 +1,8 @@
+// Functions movie calls in the overlays it loads.
+
+// movie_player
+func_801D3538 = 0x801D3538; // type:func
+func_801D37CC = 0x801D37CC; // type:func
+func_801D3F7C = 0x801D3F7C; // type:func
+func_801D4318 = 0x801D4318; // type:func
+func_801D43B0 = 0x801D43B0; // type:func

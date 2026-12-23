@@ -134,7 +134,7 @@ s32 BattleStartStageActorAnimation(void) {
     clut.y = 0x1F4;
     g_BattleAnimScriptHalted = 0;
     SpriteSetupAnimPackage(pPackage, g_BattleStageActorArchive, tex, clut, 0);
-    BattleReloadStageFile();
+    BattleLoadEffectOverlay();
     result = 0;
     if (SpriteAnimPackageTestFlag8000(pPackage->pFrames) != 0) {
         packageCopy = *(SpriteAnimPackage *)g_BattleActingSprite->pVramData;

@@ -7,7 +7,7 @@ build = 'build'
 
 [compilation]
 binary = "slus_006.64"
-overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear"]
+overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end", "save_menu", "battle_start", "battle_event", "battle_effect_0", "battle_effect_2", "battle_effect_3", "battle_effect_4", "battle_effect_5", "battle_effect_6", "movie_player", "battle_select", "field_debug", "battle_debug"]
 target = 'mips-linux-gnu'
 
 [[build_preset]]
@@ -31,7 +31,7 @@ build_variables = {
     optimization_flag = "-O3",
     gp_flag = "-G0"
 }
-paths = [ "{binary}/psyq" ]
+paths = [ "{binary}/psyq", "movie_player/psyq" ]
 
 # The old compiler of this game is gcc 2.6.3 (Psy-Q 3.5), not 2.6.0. Every preset that
 # used to name 2.6.0 names 2.6.3, which narrows a reload of a spilled stack argument to
@@ -189,6 +189,14 @@ paths = [
     "battle/main/misc18.",
     "battle/main/misc19.",
     "battle/main/misc20.",
+    "battle_end/",
+    "battle_start/main/misc1.",
+    "battle_start/main/misc3.",
+    "battle_event/main/misc1.",
+    "battle_event/main/misc2.",
+    "battle_event/main/misc3.",
+    "battle_select/",
+    "battle_debug/main/misc1.",
 ]
 
 [[build_preset]]
@@ -225,6 +233,17 @@ paths = [
     "battle/main/misc33.",
     "battle/main/misc34.",
     "battle/main/misc35.",
+    "battle_start/main/misc2.",
+    "battle_start/main/misc4.",
+    "battle_start/main/misc5.",
+    "battle_event/main/misc4.",
+    "battle_effect_0/",
+    "battle_effect_2/",
+    "battle_effect_3/",
+    "battle_effect_4/",
+    "battle_effect_5/",
+    "battle_effect_6/",
+    "battle_debug/main/misc2.",
 ]
 
 # The whole menu overlay is gcc 2.6.3 with no small data: at -G8 the compiler emits a
@@ -239,6 +258,7 @@ build_variables = {
 paths = [ "menu/main/misc1.", "menu/main/misc2.", "menu/main/misc3.", "menu/main/misc4.",
     "menu/main/misc5.", "menu/main/misc6.", "menu/main/misc7.", "menu/main/misc8.", "menu/main/misc9.",
     "menu/main/misc10.", "menu/main/misc11.", "menu/main/misc12.",
+    "save_menu/",
 ]
 
 # The whole field overlay is Default's gcc 2.7.2 with no small data: every function of every
@@ -250,7 +270,7 @@ name = "XenoField"
 build_variables = {
     gp_flag = "-G0"
 }
-paths = [ "field/" ]
+paths = [ "field/", "field_debug/" ]
 
 # The whole movie overlay: gcc 2.6.3, no small data, with the division trap. Without the trap
 # four functions miss, at -G8 MoviePlayStream and MovieBuildViewMatrix do, and under gcc 2.7.2
@@ -262,4 +282,4 @@ build_variables = {
     gp_flag = "-G0",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
-paths = [ "movie/" ]
+paths = [ "movie/", "movie_player/main/" ]

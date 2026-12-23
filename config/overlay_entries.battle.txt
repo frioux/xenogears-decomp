@@ -1,0 +1,44 @@
+// Functions battle calls in the overlays it loads. Kept out of symbol_addrs.battle.txt, which those
+// overlays load: they share addresses, and one's entry point is the middle of another's function.
+
+// battle_end
+func_801DE594 = 0x801DE594; // type:func
+func_801DF270 = 0x801DF270; // type:func
+func_801DF4C0 = 0x801DF4C0; // type:func
+func_801E252C = 0x801E252C; // type:func
+
+// battle_start
+func_801E5840 = 0x801E5840; // type:func
+func_801E62E0 = 0x801E62E0; // type:func
+func_801E7210 = 0x801E7210; // type:func
+func_801E8588 = 0x801E8588; // type:func
+func_801E893C = 0x801E893C; // type:func
+func_801E91E8 = 0x801E91E8; // type:func
+func_801E9594 = 0x801E9594; // type:func
+
+// battle_event
+func_801E5160 = 0x801E5160; // type:func
+func_801E563C = 0x801E563C; // type:func
+func_801E879C = 0x801E879C; // type:func
+
+// battle_effect_2
+func_801FC53C = 0x801FC53C; // type:func
+
+// battle_effect_3
+func_801FC4C4 = 0x801FC4C4; // type:func
+
+// battle_effect_4
+func_801FC7B0 = 0x801FC7B0; // type:func
+
+// battle_effect_5
+func_801FC6FC = 0x801FC6FC; // type:func
+
+// battle_effect_6
+func_801FC898 = 0x801FC898; // type:func
+
+// battle_debug
+func_8028022C = 0x8028022C; // type:func
+func_80280A9C = 0x80280A9C; // type:func
+
+// battle_select
+func_801E0A34 = 0x801E0A34; // type:func

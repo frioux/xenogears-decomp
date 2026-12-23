@@ -180,8 +180,7 @@ def scan():
                 if value < tree.base:
                     main_data[b].add(address)
                     continue
-                libraries = [x for x in tree.loads[b] - {b, MAIN} if value >= tree.vram[x]]
-                data[libraries[0] if libraries else b].add(address)
+                data[tree.library(b, value) or b].add(address)
             if path.suffix == ".c":
                 counts[b, "locals"] += sum(has_default_local(params, body)
                                            for _, params, body in probes.functions(KNR.sub(") {", raw))[0])

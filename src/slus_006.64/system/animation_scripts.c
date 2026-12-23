@@ -1294,13 +1294,13 @@ void SpriteSetupAnimPackage(SpriteAnimPackage* pAnimPackage, SpriteAnimPackageFi
     pAnimPackage->pPalette = (void*)(pAnimPackageFile->paletteOffset + (mem_addr)pAnimPackageFile);
     pAnimPackage->pFrames = (void*)(pAnimPackageFile->framesOffset + (mem_addr)pAnimPackageFile);
     pAnimPackage->pAnimations = (void*)(pAnimPackageFile->animationsOffset + (mem_addr)pAnimPackageFile);
-    g_BattleStageFileLoadDone = 0;
+    g_BattleEffectOverlayLoadDone = 0;
 
     if (g_IsBattle) {
         numAnimations = (*(u16*)pAnimPackage->pAnimations >> 6) & 0x3F;
 
         if (numAnimations != 0) {
-            g_BattleRequestedStageFileId = numAnimations;
+            g_BattleRequestedEffectOverlayId = numAnimations;
         }
     }
 }

@@ -53,9 +53,9 @@ overlays:
 #  - name: dir_0x10_file_0x3.bin
 #    file_id: 0x03
 #    directory_id: 0x10
-#  - name: dir_0x10_file_0x4.bin
-#    file_id: 0x04
-#    directory_id: 0x10
+  - name: battle_end.bin
+    file_id: 0x04
+    directory_id: 0x10
 #  - name: dir_0x10_file_0x5.bin
 #    file_id: 0x05
 #    directory_id: 0x10
@@ -65,9 +65,9 @@ overlays:
 #  - name: dir_0x10_file_0x7.bin
 #    file_id: 0x07
 #    directory_id: 0x10
-#  - name: dir_0x10_file_0x8.bin
-#    file_id: 0x08
-#    directory_id: 0x10
+  - name: save_menu.bin
+    file_id: 0x08
+    directory_id: 0x10
   - name: shop_menu.bin
     directory_id: 0x10
     file_id: 0x09
@@ -98,3 +98,41 @@ overlays:
 #  - name: dir_0x10_file_0x12.bin
 #    file_id: 0x12
 #    directory_id: 0x10
+  - name: battle_start.bin
+    file_id: 0x04
+    directory_id: 0x0c
+  - name: battle_event.bin
+    file_id: 0x01
+    directory_id: 0x20
+  - name: movie_player.bin
+    file_id: 0x01
+    directory_id: 0x18
+  # Files 2 to 33 of directory 0x0e are one effect overlay per id (file id + 2); 0x02, 0x03 and
+  # 0x09 to 0x21 are the same bytes.
+  - name: battle_effect_0.bin
+    file_id: 0x02
+    directory_id: 0x0e
+  - name: battle_effect_2.bin
+    file_id: 0x04
+    directory_id: 0x0e
+  - name: battle_effect_3.bin
+    file_id: 0x05
+    directory_id: 0x0e
+  - name: battle_effect_4.bin
+    file_id: 0x06
+    directory_id: 0x0e
+  - name: battle_effect_5.bin
+    file_id: 0x07
+    directory_id: 0x0e
+  - name: battle_effect_6.bin
+    file_id: 0x08
+    directory_id: 0x0e
+  - name: field_debug.bin
+    file_id: 0xad
+    directory_id: 0x04
+  - name: battle_debug.bin
+    file_id: 0x06
+    directory_id: 0x12
+  - name: battle_select.bin
+    file_id: 0x01
+    directory_id: 0x12

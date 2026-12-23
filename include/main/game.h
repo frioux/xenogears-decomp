@@ -433,11 +433,11 @@ extern u8 g_BattleExitState;
 extern u8 g_BattleRequestedDifficultyLevel;
 extern u8 g_BattleRequestedMatchCount;
 extern u8 g_BattleRequestedMode;
-extern u8 g_BattleRequestedStageFileId;
+extern u8 g_BattleRequestedEffectOverlayId;
 extern u8 g_BattleResultCode;
 extern SoundFile* g_BattleSoundBankMain; // SEDS file of the battle's own sound effects: bank 0 of the step scripts
 extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
-extern u8 g_BattleStageFileLoadDone;
+extern u8 g_BattleEffectOverlayLoadDone;
 extern u8 g_BattleStageLoadQueued; // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
 extern u8 g_BattleTransitionFlag;
 extern u16 g_BattleWordTable[0x10];

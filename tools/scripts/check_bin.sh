@@ -10,7 +10,7 @@
 # forever. The linked bytes are the real gate (that is what `make check` uses),
 # so this rebuilds in matching mode and compares the one output you care about.
 #
-# Cost: a full clean build of all six outputs (~60-90 s). That is the price of
+# Cost: a full clean build of every output (~60-90 s). That is the price of
 # certainty; use it at the end of a batch, not in the inner loop.
 #
 # A failed build prints the last lines of its output.
@@ -22,15 +22,12 @@ set -euo pipefail
 name=$1
 cd "$(dirname "$0")/../.."
 
-case $name in
-    slus_006.64) out=build/out/slus_006.64 ;;
-    field | battling | battle | world_map | movie | menu | member_change_menu | shop_menu | gear_shop_menu | lib_gear)
-        out=build/out/$name.bin ;;
-    *)
-        echo "unknown output '$name' (want slus_006.64, field, battling, battle, world_map, movie, menu, member_change_menu, shop_menu, gear_shop_menu, lib_gear)" >&2
-        exit 2
-        ;;
-esac
+out=build/out/$name
+[ "$name" = slus_006.64 ] || out=$out.bin
+if ! grep -q "  $out\$" config/checksum.sha; then
+    echo "unknown output '$name' (want one of: $(sed 's|.*/||; s|\.bin$||' config/checksum.sha | xargs))" >&2
+    exit 2
+fi
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT

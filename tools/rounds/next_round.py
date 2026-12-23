@@ -64,7 +64,10 @@ STALE_IDLE = 20
 BIG = 350
 ABBREV = {"battle": "b", "battling": "bt", "field": "f", "menu": "m", "world_map": "wm", "lib_gear": "lg",
           "slus_006.64": "s", "gear_shop_menu": "gs", "shop_menu": "sh", "member_change_menu": "mc",
-          "movie": "mv"}
+          "movie": "mv", "battle_end": "be", "save_menu": "sv", "battle_start": "bs", "battle_event": "bv",
+          "movie_player": "mp", "battle_effect_0": "e0", "battle_effect_2": "e2", "battle_effect_3": "e3",
+          "battle_effect_4": "e4", "battle_effect_5": "e5", "battle_effect_6": "e6", "field_debug": "fd",
+          "battle_debug": "bd", "battle_select": "sl"}
 CLASS_ORDER = ["park100", "twin", "cluster", "park", "probe", "fresh", "big", "redo"]
 # `park` has had 297 eligible entries for many rounds and, standing fourth in
 # CLASS_ORDER, it took every lane of rounds 417-420: 44 lanes, 7 matches (0.16 a
@@ -509,9 +512,8 @@ def make_tag(unit, round_no, used):
 def worker(unit, tag, funcs, cls, table):
     binary = unit.split("/")[0]
     minutes, extra = lane_for(unit, funcs, cls, None)
-    sym = "config/symbol_addrs.%s.txt" % binary
-    if binary != "slus_006.64":
-        sym += " plus config/symbol_addrs.slus_006.64.txt"
+    with open(os.path.join(ROOT, "config", binary + ".yaml")) as fh:
+        sym = " plus ".join(re.findall(r"config/symbol_addrs\.\S+?\.txt", fh.read()))
     return {
         "tree": os.path.expanduser("~/xw/r-%s/xenogears-decomp" % tag),
         "file": funcs[0]["file"],

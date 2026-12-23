@@ -131,7 +131,7 @@ extern void BattleSpawnNumberEcho(s32 value);
 extern void BattleShowActorAmounts(s32 index, s32 amount0, s32 amount1, s32 amount2);
 extern s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base);
 extern void BattleRunFrame(void);
-extern void BattleReloadStageFile(void);
+extern void BattleLoadEffectOverlay(void);
 extern void BattleResetStateGlobals(void);
 extern void BattleDestroyState(void);
 extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);

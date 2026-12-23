@@ -1,15 +1,10 @@
-# Code on disc 1 outside the eleven binaries
+# Code on disc 1 beyond the first eleven binaries
 
-Disc 1 holds **14 distinct code files that the project does not build**: 8 overlays and 6
-small effect overlays that share one address. Together they are **152,580 bytes of code in
-415 functions**. Counting them moves the completion figure from 98.15% to **88.98%**.
-
-| | code bytes | functions | matched code | matched functions |
-|---|---|---|---|---|
-| eleven binaries (`reports/progress.json`) | 1,480,468 | 4,599 | 1,453,116 = 98.15% | 4,395 = 95.56% |
-| unaccounted | 152,580 | 415 | 0 | 0 |
-| all | 1,633,048 | 5,014 | **88.98%** | **87.65%** |
-| all but the three debug overlays | 1,603,956 | 4,966 | 90.60% | 88.50% |
+Disc 1 holds **14 distinct code files** besides the eleven binaries the project started from: 8
+overlays and 6 small effect overlays that share one address, together **152,580 bytes of code in
+415 functions**. All are now built, with no C yet, which puts the completion figure at **88.98%**
+(1,453,116 of 1,633,048 bytes, 4,395 of 5,014 functions) where the eleven alone are at 98.15%.
+Of `movie_player`'s 53 functions 44 (9,320 bytes) are Psy-Q library code or its data words.
 
 Disc 2 was not examined.
 
@@ -19,7 +14,7 @@ Disc 2 was not examined.
 table (`ArchiveSetIndex(a, b)` is directory `a + b`) and the 1-based file in it. *abs* is the
 0-based index in the archive table. All are stored uncompressed.
 
-| proposed name | dir/file | abs | load address | file bytes | code bytes | functions | what it is |
+| name | dir/file | abs | load address | file bytes | code bytes | functions | what it is |
 |---|---|---|---|---|---|---|---|
 | `battle_end` | 0x10/0x4 | 2596 | 0x801DE000 | 25,856 | 25,720 | 61 | end of a battle: results, experience, level-up |
 | `save_menu` | 0x10/0x8 | 2600 | 0x801C5000 | 28,980 | 28,256 | 68 | menu overlay 3, memory card save/load |
@@ -113,65 +108,47 @@ and in parts of the main exe. Division has `break` checks only under `--expand-d
 | `battle_start` | runs: `ori` to 0x801E62E0, `addiu` to 0x801E70E8, `ori` to 0x801E7F4C, `addiu` to the end | `BattleDrawShatterTask`, `BattleDrawSyncAndFree`, `WorkListsDeleteTasks`, all cdk | `XenoBattle` and `XenoBattleTail`, four units at least |
 | `battle_event` | `ori`, then `addiu` from 0x801E9430 | none | `XenoBattle`, tail `XenoBattleTail` |
 | `battle_effect_*` | `addiu`, bare `div` | id 6 shares three with cdk units and a 740-byte one with `battle_start` | `XenoBattleTail` |
-| `movie_player` | `ori` to 0x801D444C, then `addiu` | none | `XenoMovie` for the first 5,000 bytes; the other 9,320 look like Psy-Q code |
+| `movie_player` | `ori` to 0x801D444C, then `addiu` | none | `XenoMovie` for the first 5,000 bytes; the other 9,320 are Psy-Q code |
 | `field_debug` | `ori` | `ModelLoadImageList` | `XenoField` |
 | `battle_debug` | `ori`, then `addiu` from 0x80280844 | none | `XenoBattle`, then `XenoBattleTail` |
 | `battle_select` | `ori` | none | `XenoBattle` |
 
-In `movie_player`, 0x801D4C98 and 0x801D5050 are hand-written: each keeps a word in the text
+In `movie_player`, `DecDCTvlcSize` (0x801D4C98) and `DecDCTvlcSize2` (0x801D5030) are hand-written: each keeps a word in the text
 section just before itself and reaches it through `t0`. No other file showed such code, but
 only the prologues were looked at, not every function.
 
-## Adding one
+## How they are wired
 
-`extract_overlays.py` writes whole sectors for an uncompressed file, so the `disc/` file is
-larger than the archive entry; the padding is all zero. Use these for the yaml:
+All fourteen are built, checked by `make check` and counted in the progress report, with every
+function an `INCLUDE_ASM` stub. `AGENTS.md` section 9 describes how host symbols are shared.
 
-| name | size in `disc/` | sha1 of that file | first code offset | end of code |
-|---|---|---|---|---|
-| `battle_end` | 0x6800 | `8dbd617ee8bc09cfac1659535ca5ec912f13a76d` | 0x48 | 0x64C0 |
-| `save_menu` | 0x7800 | `04ddcfcf185ef46d116290c90c4ecdf58b0ed184` | 0x40 | 0x6EA0 |
-| `battle_start` | 0x5800 | `513ba47ad3d255d72ebe9fdad6b010c9767257ea` | 0x48 | 0x55BC |
-| `battle_event` | 0x5000 | `05aac37f115291ec0574ef2bf21420d4752ac6a9` | 0x160 | 0x4B5C |
-| `movie_player` | 0x16000 | `ca808fed8ab02a7bd41d297da4bc51b0c0108028` | 0xC4 | 0x38B4 |
-| `battle_effect_0` | 0x800 | `76999b15a653f63bbc92aa573b679954534ef5cc` | 0x0 | 0x6F8 |
-| `battle_effect_2` | 0x800 | `8f204ef7dc07e536488faf8f19b4b6f39e1a6636` | 0x0 | 0x5E4 |
-| `battle_effect_3` | 0x1000 | `5aff3f173800cc5115d13b5b2009f54b60bbea2d` | 0x74 | 0xE14 |
-| `battle_effect_4` | 0x1000 | `395e8801bd54e391b001ef52257703302ce920cc` | 0x0 | 0x814 |
-| `battle_effect_5` | 0x800 | `9cc3ef7cb32d3c20b91a0bc2e0ed8032813c1bbe` | 0x0 | 0x784 |
-| `battle_effect_6` | 0x1000 | `01aa8b0d2a779ec9332e4f8101eab7b9782496f2` | 0x0 | 0xE14 |
-| `field_debug` | 0x6800 | `e7d079f79fa567062954ac4051758e497c833304` | 0x11EC | 0x596C |
-| `battle_debug` | 0x2800 | `e9bba29c499d3ab2fbf5801ca89065c04ad290c5` | 0x22C | 0x2034 |
-| `battle_select` | 0x2000 | `cb7dc4e7486e88b25f8e6ba31a1df1362a85f92a` | 0x124 | 0xD40 |
+| binary | units (file offset) | symbol tables it loads besides its own and the main exe's |
+|---|---|---|
+| `battle_end` | `main/misc1` (0x48), `misc2` (0x1710), `misc3` (0x2A4C), `misc4` (0x4794) | `battle` |
+| `save_menu` | `main/window` (0x40), `main/save` (0x4FC0) | |
+| `battle_start` | `main/misc1` (0x48), `misc2` (0x22E0), `misc3` (0x30E8), `misc4` (0x3F4C), `misc5` (0x4964) | `battle` |
+| `battle_event` | `main/misc1` (0x160), `misc2` (0x1750), `misc3` (0x2E14), `misc4` (0x4430) | `battle` |
+| `battle_effect_N` | `main/main` | `battle` |
+| `movie_player` | `main/main` (0xC4), then `psyq/`: `libpress/libpress` (0x144C), `libpress/vlc` (0x1C98), `libpress/vlc2` (0x2030), `libspu/EncSPU` (0x23C0), `libcd/stream` (0x283C) | |
+| `battle_select` | `main/main` (0x124) | `battle` |
+| `field_debug` | `main/main` (0x11EC) | `field` |
+| `battle_debug` | `main/misc1` (0x22C), `misc2` (0x844) | `battle` |
 
-1. `tools/scripts/overlays.yaml`: `directory_id` and `file_id` from the first table, no
-   `compressed`. Several are there already as commented `dir_0x10_file_...` lines.
-2. `config/<name>.yaml` by the recipe in `AGENTS.md` section 9. A battle overlay also needs
-   `config/symbol_addrs.battle.txt` in `symbol_addrs_path`, and `field_debug` needs field's:
-   they call into the host overlay. No current config lists another overlay's symbols
-   (`battle`, `movie` and `member_change_menu` were looked at), so this is untried.
-3. `gears.toml`, `tools/objdiff/config.yaml`, `config/checksum.sha`, `check_bin.sh`,
-   `select_target.py`, as for any overlay.
-4. Headers: `include/battle/` for the battle ones, the menu headers and `system/menu.h` for
-   `save_menu`, `include/movie/player.h` for `movie_player`, `include/system/debug.h` for
-   `field_debug`.
+Which cuts are original object boundaries:
 
-Suggested order:
+- `battle_start`, all four: the `li` spelling changes at the first three, and the jump tables at
+  0x20 and 0x34 cannot be in one object (cc1 aligns each to 8 within its object).
+- `battle_event` 0x4430 and `battle_debug` 0x844: the `li` spelling changes there.
+- `battle_end`: one boundary lies between 0x29F4 and 0x4794, because `.data` and `.bss` each hold
+  the early globals before the late ones. The other cuts are for convenience.
+- `save_menu` 0x4FC0 and the other two in `battle_event` are for convenience: move them if a
+  unit's strings or tables will not fall into place.
 
-1. `battle_end`: always loaded, one assembler style, holds the experience code other lanes cite.
-2. `save_menu`: 62% of its bytes have a decompiled twin in another menu.
-3. `battle_start`: runs in every battle; needs its unit split settled first.
-4. `battle_event`: 105 small functions.
-5. `battle_effect_*`: 14,376 bytes, but six binaries' worth of configuration.
-6. `movie_player`: 5,000 bytes of game code; the library half is a version hunt.
-7. `field_debug`, `battle_debug`, `battle_select`: not reached in normal play as far as the C shows.
+Every unit owns its jump tables, so a C `switch` links. Psy-Q functions whose behaviour is that of
+a function the SDK headers declare have their SDK names; the rest are still `func_`.
 
-## Comments in the tree this contradicts
-
-- `include/system/debug.h` says the debug library "is not part of the retail image". It is on
-  the disc, as `field_debug`.
-- `BattleReloadStageFile` (`battle/main/misc33.c`) says it reloads a "backdrop sprite sheet".
-  The files are code, which is why it calls `FlushCache`.
+`extract_overlays.py` writes whole sectors for an uncompressed file, so a `disc/` file is larger
+than the archive entry; the padding is all zero.
 
 ## How the scan worked, and what it can miss
 
@@ -180,7 +157,7 @@ after trying LZSS decompression at every byte offset, and once more inside each 
 sectors that no archive entry owns were searched too: 191 sectors, 32 of them not empty, no
 hits. The ISO file system lists only `SLUS_006.64` and `SYSTEM.CNF`.
 
-- The scan finds all eleven known binaries.
+- The scan finds the eleven binaries known before it.
 - Measured the same way, code size and function count equal `progress.json` exactly for nine
   of the eleven. The main exe differs by +308 bytes and `battling` by -520.
 - Five other files had one stray hit each (abs 93, 732, 1515, 1527, 3039). None has a stack

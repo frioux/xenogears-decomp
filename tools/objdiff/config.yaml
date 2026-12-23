@@ -3,6 +3,7 @@ categories:
     name: Psy-Q SDK
     paths:
       - slus_006.64/psyq
+      - movie_player/psyq
   - id: main
     name: Main Executable
     paths:
@@ -10,43 +11,99 @@ categories:
   - id: field
     name: Field Overlay
     paths:
-      - field
+      - field/
   - id: battling
     name: Battling Overlay
     paths:
-      - battling
+      - battling/
   - id: world_map
     name: World Map Overlay
     paths:
-      - world_map
+      - world_map/
   - id: movie
     name: Movie Overlay
     paths:
-      - movie
+      - movie/
   - id: menu
     name: Menu Overlay
     paths:
-      - menu
+      - menu/
   - id: battle
     name: Battle Overlay
     paths:
-      - battle
+      - battle/
   - id: member_change_menu
     name: Member Change Menu Overlay
     paths:
-      - member_change_menu
+      - member_change_menu/
   - id: shop_menu
     name: Shop Menu Overlay
     paths:
-      - shop_menu
+      - shop_menu/
   - id: gear_shop_menu
     name: Gear Shop Menu Overlay
     paths:
-      - gear_shop_menu
+      - gear_shop_menu/
   - id: lib_gear
     name: Gear Library Overlay
     paths:
-      - lib_gear
+      - lib_gear/
+  - id: battle_end
+    name: Battle End Overlay
+    paths:
+      - battle_end/
+  - id: save_menu
+    name: Save Menu Overlay
+    paths:
+      - save_menu/
+  - id: battle_start
+    name: Battle Start Overlay
+    paths:
+      - battle_start/
+  - id: battle_event
+    name: Battle Event Overlay
+    paths:
+      - battle_event/
+  - id: battle_effect_0
+    name: Battle Effect 0 Overlay
+    paths:
+      - battle_effect_0/
+  - id: battle_effect_2
+    name: Battle Effect 2 Overlay
+    paths:
+      - battle_effect_2/
+  - id: battle_effect_3
+    name: Battle Effect 3 Overlay
+    paths:
+      - battle_effect_3/
+  - id: battle_effect_4
+    name: Battle Effect 4 Overlay
+    paths:
+      - battle_effect_4/
+  - id: battle_effect_5
+    name: Battle Effect 5 Overlay
+    paths:
+      - battle_effect_5/
+  - id: battle_effect_6
+    name: Battle Effect 6 Overlay
+    paths:
+      - battle_effect_6/
+  - id: movie_player
+    name: Movie Player Overlay
+    paths:
+      - movie_player/
+  - id: battle_select
+    name: Battle Select Overlay
+    paths:
+      - battle_select/
+  - id: field_debug
+    name: Field Debug Overlay
+    paths:
+      - field_debug/
+  - id: battle_debug
+    name: Battle Debug Overlay
+    paths:
+      - battle_debug/
 
 expected_paths:
   asm: expected/asm

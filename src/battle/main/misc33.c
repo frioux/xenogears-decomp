@@ -344,7 +344,7 @@ void BattleRunFrame(void) {
     PutDrawEnv(&g_BattleStateWork.pBuffer->drawEnv);
     GfxFlushImageList();
     DrawOTag(&g_BattleStateWork.pBuffer->ot[0xFFF]);
-    BattleReloadStageFile();
+    BattleLoadEffectOverlay();
     if (g_BattleFrameDepth == 1) {
         if (g_BattleState != NULL) {
             g_BattleState->pUpdate(g_BattleState);
@@ -361,24 +361,24 @@ void BattleRunFrame(void) {
     }
     g_BattleFrameDepth--;
 }
-extern u8 g_BattleLoadedStageFileId;
+extern u8 g_BattleLoadedEffectOverlayId;
 
-// Reloads the battle backdrop sprite sheet when g_BattleRequestedStageFileId names a different
-// sheet than the one g_BattleLoadedStageFileId records; the file goes to the fixed upload buffer.
-void BattleReloadStageFile(void) {
+// Loads the effect overlay (config/battle_effect_<id>.yaml) that g_BattleRequestedEffectOverlayId
+// names, unless it is the one already there. It is code, hence the FlushCache.
+void BattleLoadEffectOverlay(void) {
     s32 alignedIndex;
     s32 remainder;
     u8 loaded;
-    u8 sheet;
+    u8 overlay;
 
-    loaded = g_BattleLoadedStageFileId;
-    sheet = g_BattleRequestedStageFileId;
-    if (loaded != sheet) {
-        g_BattleLoadedStageFileId = sheet;
+    loaded = g_BattleLoadedEffectOverlayId;
+    overlay = g_BattleRequestedEffectOverlayId;
+    if (loaded != overlay) {
+        g_BattleLoadedEffectOverlayId = overlay;
         BattleWaitArchiveSync();
         ArchiveGetArchiveOffsetIndices(&alignedIndex, &remainder);
         ArchiveSetIndex(0xC, 2);
-        ArchiveReadFileToBuffer(sheet + 2, (void *)0x801FC000, 0, 0x80);
+        ArchiveReadFileToBuffer(overlay + 2, (void *)0x801FC000, 0, 0x80);
         BattleWaitArchiveSync();
         ArchiveSetIndex(alignedIndex, remainder);
         DrawSync(0);
@@ -387,7 +387,7 @@ void BattleReloadStageFile(void) {
         FlushCache();
         ExitCriticalSection();
     }
-    g_BattleStageFileLoadDone = 1;
+    g_BattleEffectOverlayLoadDone = 1;
 }
 
 extern void BattleUpdatePadState(void);
