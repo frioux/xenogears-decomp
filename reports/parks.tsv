@@ -1,4 +1,3 @@
 unit	func	compiles	error	fuzzy	bytes	insns	retail_bytes	retail_insns	exact_size
 field/main/misc12	FieldScriptVMStepActorWalk	yes		99.43	1076	269	1080	270	no
-movie_player/psyq/libcd/stream	StCdInterrupt	yes		99.34	2408	602	2416	604	no
 movie_player/psyq/libspu/EncSPU	EncSPUQuantizeBlock	yes		96.86	388	97	388	97	yes
