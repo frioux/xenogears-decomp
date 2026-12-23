@@ -59,12 +59,12 @@ void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
         pGear->defenseFromEquipment += pAccessory->defense;
         pGear->etherDefenseFromEquipment += pAccessory->etherDefense;
         pGear->weightFromEquipment += pAccessory->weight;
-        pGear->guardReductionFromEquipment += pAccessory->unk18;
+        pGear->guardReductionFromEquipment += pAccessory->guardReduction;
         pGear->responsivenessFromEquipment += pAccessory->responsiveness;
         pGear->etherAmplificationFromEquipment += pAccessory->etherAmplification;
 
         for (i = 0; i < 4; i++) {
-            pGear->agilityPenaltyOffsets[i] += pAccessory->unk10[i];
+            pGear->agilityPenaltyOffsets[i] += pAccessory->agilityPenaltyOffsets[i];
         }
 
         switch (pAccessory->effectType) {

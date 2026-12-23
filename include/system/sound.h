@@ -268,7 +268,7 @@ typedef struct AudioManager {
     /* 0x8  */ s32 pSeqHeader; // sequence file image
     /* 0xC  */ s32 pPercussionData;
     /* 0x10 */ s16 flags;
-    /* 0x12 */ s16 unk_0x12; // copied from the sequence header's 0x10 and reset to 0x7FFF, read by nobody
+    /* 0x12 */ s16 elementSoundId; // the sequence header's; 0x7FFF after a reset; read by nobody
     /* 0x14 */ u8 elementCount;
     /* 0x15 */ u8 percussionCount;
     /* 0x16 */ s16 sndId;

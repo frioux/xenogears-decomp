@@ -391,7 +391,7 @@ typedef struct {
     /* 0x0A */ u16 price;
     /* 0x0C */ u8 powerOutput;
     /* 0x0D */ u8 unkD; // always 0xA
-    /* 0x0E */ u8 unkE; // always 0xA
+    /* 0x0E */ u8 attack; // always 0xA; copied into GameGear.attack and its unk3E
     /* 0x0F */ u8 unkF; // always 0
 } GearEngine; /* size: 0x10 */
 
@@ -405,11 +405,11 @@ typedef struct {
     /* 0x0D */ u8 defense;
     /* 0x0E */ u8 etherDefense;
     /* 0x0F */ u8 unkF;
-    /* 0x10 */ u8 unk10[4];
+    /* 0x10 */ u8 agilityPenaltyOffsets[4]; // added to GameGear.agilityPenaltyOffsets
     /* 0x14 */ u8 responsiveness;
     /* 0x15 */ u8 effectType; // switch: which effect the flags/amount below drive
     /* 0x16 */ u16 effectFlags;
-    /* 0x18 */ u8 unk18;
+    /* 0x18 */ u8 guardReduction; // added to GameGear.guardReductionFromEquipment
     /* 0x19 */ u8 unk19;
     /* 0x1A */ u8 effectAmount; // Accumulated per effectFlags bit, see GearShopMenuApplyGearAccessories
     /* 0x1B */ u8 etherAmplification; // Added to the gear's etherAmplificationFromEquipment, see MenuApplyGearAccessories
@@ -455,7 +455,7 @@ typedef struct {
     /* 0xB3 */ u8 totalAgility;
     /* 0xB4 */ u8 totalEtherAmplification;
     /* 0xB5 */ u8 unkB5;
-    /* 0xB6 */ u8 unkB6;
+    /* 0xB6 */ u8 guardReduction;
     /* 0xB7 */ u8 unkB7;
     /* 0xB8 */ u16 statValues[9];
     /* 0xCA */ u16 unkCA;

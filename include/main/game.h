@@ -193,7 +193,7 @@ typedef struct {
     /* 0x3A */ u16 maxFuel;
     /* 0x3C */ u8 engineOutput;
     // Both ApplyGearEngine functions copy these three bytes out of the engine record
-    // (GearEngine.unkD into unk3D, GearEngine.unkE into both unk3E and attack). The battle
+    // (GearEngine.unkD into unk3D, GearEngine.attack into both unk3E and attack). The battle
     // copy of this record keeps attackPower plus its accessory bonus at 0x3E/0x3F.
     /* 0x3D */ u8 unk3D;
     /* 0x3E */ u8 unk3E;
@@ -206,8 +206,8 @@ typedef struct {
     /* 0x4A */ u8 weightPenalty; // subtracted from agility, see GearShopMenuGetGearWeightClassExcess
     /* 0x4B */ u8 unk4B;
     // Both ApplyGearAccessories functions clear the four bytes below and agilityPenaltyOffsets[]
-    // and sum the three equipped accessories into them (GearAccessory.unk18, .responsiveness
-    // and .unk10[]); agilityFromEquipment is only cleared here. BattleSlotState
+    // and sum the three equipped accessories into them (GearAccessory.guardReduction,
+    // .responsiveness and .agilityPenaltyOffsets[]); agilityFromEquipment is only cleared here. BattleSlotState
     // (include/battle/actor.h) shows what the battle does with them.
     /* 0x4C */ u8 guardReductionFromEquipment;
     /* 0x4D */ u8 responsivenessFromEquipment;
@@ -257,7 +257,7 @@ typedef struct {
     /* 0x99 */ u8 defensePenaltyPercent;
     /* 0x9a */ u8 unk9A;
     /* 0x9b */ u8 unk9B;
-    // Both are copied into the dressing room's unkB5/unkB6 stat bytes. unk9D is loaded
+    // Both are copied into the dressing room's unkB5/guardReduction stat bytes. unk9D is loaded
     // from the gear frame (GearFrame.unk16) by both ApplyGearFrame functions; nothing in
     // the menus writes guardReduction.
     /* 0x9c */ u8 guardReduction;

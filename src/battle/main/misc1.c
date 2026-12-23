@@ -65,7 +65,6 @@ extern s32 g_BattleNextModeHeapBlock1;
 extern s32 g_BattleNextModeHeapBlock2;
 extern u8 g_BattleTurnLoopDisabled;
 extern u8 g_BattleEncounterRecord[];
-extern u8 D_8006F9DD;
 
 // What the battle reset copies a character's two condition masks into: one 4-byte
 // pair per party slot.
@@ -305,7 +304,7 @@ void BattleRunScene(void) {
         BattleUpdateFrame();
     }
     if (g_BattleOverlayEnabled == 0) {
-        if ((g_BattleExitState & 0x40) == 0 && (D_8006F9DD & 8) == 0) {
+        if ((g_BattleExitState & 0x40) == 0 && (g_BattleEncounterRecord[1] & 8) == 0) {
             BattleStartScreenFade(0x40, 2, 0x40, 0x40, 0x40);
         }
     }
