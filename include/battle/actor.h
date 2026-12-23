@@ -74,7 +74,9 @@ typedef struct {
     /* 0x1 */ u8 inGear;      // non-zero while the slot is in its gear (calling it sets 2)
     /* 0x2 */ u8 unk2[2];
     /* 0x4 */ u8 gaugeMax;    // the command menu's gauge at the start of a turn
-    /* 0x5 */ u8 unk5[3];
+    /* 0x5 */ u8 level;       // the character's level and ether level, copied in as the battle starts
+    /* 0x6 */ u8 etherLevel;
+    /* 0x7 */ u8 unk7;
 } BattleSlotMenuStatus; // Size: 0x8
 
 extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
