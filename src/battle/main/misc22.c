@@ -365,8 +365,6 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
     return pImage;
 }
 
-extern void GfxFadePalette(s32 count, s32 level, u16 *pDst, u16 *pSrc);
-extern void GfxBlendPalette(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2);
 
 // Advances an animated image and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pTarget into that image's pixels. Returns the frame, -1 when unused.

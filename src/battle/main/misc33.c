@@ -1,7 +1,4 @@
 #include "common.h"
-
-// Same value as include/battle/actor.h's BATTLE_ACTOR_SLOT_COUNT; duplicated here
-// because this unit does not include that header.
 #include "system/memory.h"
 #include "psyq/libgte.h"
 #include "field/actor.h"
@@ -21,8 +18,6 @@
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
 // Per-frame step SpriteColorAddClamp is handed while a sprite fades out.
 #define BATTLE_SPRITE_FADE_COLOR_STEP (-4)
-// One bit per actor slot in the slot mask, matching the 11-entry per-slot tables.
-
 
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
@@ -34,7 +29,6 @@ extern s32 g_NumFlaggedTimerWorkListEntries;
 
 extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 BattleLoadArchiveChunks(s32);
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void SpriteSetDirection(BattleActorSprite *p, s16 direction);
 extern void SpritePlayAnimation(BattleActorSprite *p, s32 animId);

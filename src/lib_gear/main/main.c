@@ -5,6 +5,8 @@
 #include "psyq/inline_c.h"
 #include "psyq/rand.h"
 #include "system/memory.h"
+#include "system/model.h"
+#include "system/graphics.h"
 #include "system/sound.h"
 #include "libgear/main.h"
 #include "system/animation.h"
@@ -76,8 +78,6 @@ extern s16 g_LibGearSwingAngle;
 extern s16 g_LibGearSwingScale;
 
 void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* pLightMatrix, s32 renderMode, s32 frameStep, u_long* pOt, s32 packetIndex);
-void GfxFadePalette(s32 count, s32 level, void* pDst, void* pSrc);
-void GfxBlendPalette(s32 count, s32 level, void* pDst, void* pSrc, void* pSrc2);
 void LibGearUpdateModelAttachment(Model* pModel);
 extern LibGearTrailPool g_LibGearTrailPool;
 
@@ -5008,7 +5008,6 @@ typedef struct {
 
 void LibGearAllocateTrails(Model* pModel);
 void ModelLoadImageList(void* pImageData, s16 a1, s16 a2, s16 a3, s16 a4, s16 a5, s16 a6);
-void ModelSetEnvMapUvTransform(s16 a0, s16 a1, s32 a2, s32 a3);
 void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s32 scale, s16 offsetX, s16 offsetY, s16 offsetZ, s32 numSpheres, s16 texX, s16 texY, s16 uWidth, s16 vHeight, s16 clutX, s16 clutY, u8 red0, u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1);
 
 // The heap copy of the model file being created, and the mesh slot it takes

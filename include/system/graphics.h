@@ -46,4 +46,7 @@ extern u16 g_SystemPalette2;
 
 extern s32 GfxProjectQuadBanks(GfxQuadBanks* pBlock, SVECTOR* pEye, SVECTOR* pAt, MATRIX* pMatrix, u_long* pOT, s32 bank);
 
+extern void GfxFadePalette(s32 count, s32 level, u16 *pDst, u16 *pSrc);
+extern void GfxBlendPalette(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2);
+
 #endif

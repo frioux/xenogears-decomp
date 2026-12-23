@@ -1,6 +1,7 @@
 #include "common.h"
 #include "main/game.h"
 #include "system/math.h"
+#include "system/graphics.h"
 #include "system/archive.h"
 #include "system/sound.h"
 #include "field/main.h"
@@ -177,7 +178,6 @@ void FieldScriptSetCharacterStatusFlags(void) {
 
 extern s32 g_FieldSourcePaletteBuffer;
 extern s32 g_FieldFadedPaletteBuffer;
-extern void GfxFadePalette(s32 count, s32 level, u16* pDst, u16* pSrc);
 
 void FieldScriptRunPaletteFade(void) {
     u8 command = SCRIPT_READ_U8_REL(1);

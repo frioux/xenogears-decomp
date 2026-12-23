@@ -5,6 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "system/animation.h"
+#include "system/sound.h"
 
 // Blocks the battle hangs on the work lists: each starts with its timer entry.
 
@@ -100,5 +101,7 @@ extern s16 g_BattleDelayCounter;
 extern u16 g_BattleSlotSoundPlayedMask;
 
 extern BattleDistanceWaitTask* BattleCreateActorDistanceWaitTask(SpriteData* pSpriteData, s32 minDistance, void* pSpriteBytecode);
+extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
+extern SoundFile *BattleLoadArchiveChunks(BattleSoundArchive *pBuffer);
 
 #endif

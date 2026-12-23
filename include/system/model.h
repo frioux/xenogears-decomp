@@ -173,6 +173,7 @@ extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32
 extern void SetNearColor(u_char r, u_char g, u_char b);
 
 extern void ModelLoadTextureBlock(ModelTextureBlock* pBlock);
+extern void ModelSetEnvMapUvTransform(s16 a0, s16 a1, s32 a2, s32 a3);
 extern u32* g_pCurModelOt;
 extern ModelPacketNode* g_pCurModelPacketNode;
 extern SVECTOR* g_pCurModelVertices;

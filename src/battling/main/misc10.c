@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "system/memory.h"
+#include "system/model.h"
 #include "system/archive.h"
 #include "battling/actor.h"
 #include "battling/option.h"
@@ -123,7 +124,6 @@ extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pParent
 extern void ArchiveStartStreamQueue(void* pQueue, s32 arg1, s32 arg2);
 extern void BattleSetScreenResolution(s32 width, s32 height);
 extern void BattleClearLineSlots(void);
-extern void ModelSetEnvMapUvTransform(s16 a0, s16 a1, s32 a2, s32 a3);
 extern void FontLoadClut(short xDest, u_short yDest);
 extern void BattleInitTextLists(void);
 extern void BattleInitOptionDefaults(void);

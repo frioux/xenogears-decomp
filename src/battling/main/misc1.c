@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "system/controller.h"
+#include "system/model.h"
 #include "psyq/inline_c.h"
 #include "battling/actor.h"
 #include "battling/option.h"
@@ -987,7 +988,6 @@ void BattleInitRenderScene(BattlingActor* pActor) {
 }
 
 extern void BattleYieldTask(void);
-extern void ModelSetEnvMapUvTransform(s32 a0, s32 a1, s32 a2, s32 a3);
 extern void BattleFreeNodeTree(BattleModelNode* pNode);
 extern void BattleSetScreenResolution(s32 a0, s32 a1);
 extern void BattleSetScreenMode(s32 mode);

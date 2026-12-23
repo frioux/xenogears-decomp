@@ -116,7 +116,6 @@ void BattleLoadStageActorArchive(s32 stage) {
 extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 volume, s32 frames);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern u32 BattleLoadArchiveChunks(void *pBuffer);
 
 // Swaps the stage's actor animation in: rebuilds the shared animation package from the
 // archive BattleLoadStageActorArchive just loaded, then either starts the animation the current
