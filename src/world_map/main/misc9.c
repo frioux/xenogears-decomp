@@ -55,19 +55,6 @@ typedef struct {
     /* 0xA */ s16 z;
 } WorldMapSpritePosWhole; // Size: 0xC
 
-typedef struct {
-    /* 0x00 */ VECTOR scale;
-    /* 0x10 */ u8 pad10[0x90];
-    /* 0xA0 */ SVECTOR rot;
-    /* 0xA8 */ u8 padA8[0x48];
-    /* 0xF0 */ MATRIX mat;
-} WorldMapModel; // Size: 0x110
-
-typedef struct {
-    /* 0x00 */ u8 pad0[0x20];
-    /* 0x20 */ MATRIX mat;
-} WorldMapModelOut; // Size: 0x40
-
 // Partial view of the GTE work area in the scratchpad at 0x1F800000.
 typedef struct {
     /* 0x00 */ VECTOR vert0; // first RotTrans output
@@ -89,38 +76,7 @@ typedef struct {
     /* 0x40 */ VECTOR delta; // vx and vz only
 } WorldMapClipWork; // Size: 0x4C
 
-// One sprite set definition inside the block g_WorldMapSpriteSetTable points at.
-typedef struct {
-    /* 0x0 */ u16 partIndex; // index into ModelFileHeader::modelParts
-    /* 0x2 */ u16 flags;
-    /* 0x4 */ s16 x;
-    /* 0x6 */ s16 y;
-    /* 0x8 */ s16 z;
-    /* 0xA */ u16 rot[3];
-} WorldMapSpriteSetDef; // Size: 0x10
-
-typedef struct {
-    /* 0x0 */ u16 count;
-    /* 0x2 */ WorldMapSpriteSetDef defs[0];
-} WorldMapSpriteSetTable; // Size: 0x2
-
-extern ModelFileHeader *g_WorldMapModelData;
-extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
-extern s32 *g_WorldMapModelRelocs;
-extern s32 g_GfxOTDepthShift;
-extern int Vsync(int mode);
 extern s32 WorldMapFindTrianglesAtPosition(VECTOR *pPos, s32 setIndex);
-extern void WorldMapBuildSpritePrims(WorldMapGroup *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
-extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapRotationY;
-extern s16 g_NextMapFlags;
-extern s32 g_WorldMapExitFlag;
-extern void SoundStopAllElements(void);
-extern int ArchiveDataSync(void);
-extern int ArchiveCdDataSync(int);
-extern void WorldMapAddSlot(void *, void *);
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;
@@ -596,7 +552,7 @@ void WorldMapInitSpriteSets(void) {
         g_WorldMapGroups[i].rot.vy = pDef->rot[1];
         g_WorldMapGroups[i].rot.vz = pDef->rot[2];
         RotMatrixYXZ(&g_WorldMapGroups[i].rot, &g_WorldMapGroups[i].mat);
-        pPart = &((ModelFileHeader *)g_WorldMapModelData)->modelParts[g_WorldMapGroups[i].partIndex];
+        pPart = &g_WorldMapModelData->modelParts[g_WorldMapGroups[i].partIndex];
         g_WorldMapGroups[i].pModel = pPart;
         ModelAllocatePackets(pPart, &g_WorldMapGroups[i].pPackets[0], &g_WorldMapGroups[i].pPackets[1]);
         ModelInitializePacket(g_WorldMapGroups[i].pModel, g_WorldMapGroups[i].pPackets[0], 1);
@@ -1099,7 +1055,6 @@ void WorldMapDrawSlotSprites(void) {
 #define WORLD_MAP_SPAD_CLUT_ID_OFFSET 0x34
 
 extern u16 g_WorldMapWaypointModelIds[];
-extern u_char* g_WorldMapPrimBlocks;
 extern u_char* g_WorldMapCloudPositions;
 extern u16 g_WorldMapClutIds[];
 
@@ -1113,13 +1068,7 @@ extern u16 g_WorldMapRollLayerIds[];
 extern u16 g_WorldMapRollSecondLayerIds[];
 extern s16 g_WorldMapSpritePrimWriteIndex;
 extern u_char* g_WorldMapCloudSteps;
-extern s16 g_WorldMapGridTileIds[];
 void WorldMapEmitGridSprites(u8* pSrc, s32 count, u32 arg2, u8* pPrim);
-
-typedef struct {
-    /* 0x0 */ s32 offset;
-    /* 0x4 */ s32 count;
-} WorldMapTableEntry; // Size: 0x8
 
 // 0x8-byte entry of g_WorldMapCloudSteps and g_WorldMapWaypointHeadings
 typedef struct {
@@ -1138,12 +1087,12 @@ extern WorldMapPathEntry g_WorldMapWaypointHeadings[];
 void WorldMapSetLayerTPages(WorldMapGroup* pLayer, u8* pSrc, s32 count, s32 abr);
 
 void WorldMapRelocateMapEntryOffsets(void) {
-    WorldMapTableEntry* pEntry;
+    WorldMapPrimBlock* pEntry;
     s32 base;
     s32 i;
 
     base = (s32)g_WorldMapPrimBlocks;
-    pEntry = (WorldMapTableEntry*)g_WorldMapPrimBlocks;
+    pEntry = g_WorldMapPrimBlocks;
     for (i = 0; i < WORLD_MAP_PRIM_BLOCK_COUNT; i++, pEntry++) {
         if (pEntry->offset != 0) {
             pEntry->offset += base;
@@ -1184,8 +1133,8 @@ void WorldMapFreeSpritePrimBuffers(void) {
 }
 
 void WorldMapDrawGridSprites(void) {
-    WorldMapTableEntry* pEntry;
-    WorldMapTableEntry* pTable;
+    WorldMapPrimBlock* pEntry;
+    WorldMapPrimBlock* pTable;
     s16* pRowOrigin;
     u32 otHead;
     u16* pSrc;
@@ -1217,15 +1166,15 @@ void WorldMapDrawGridSprites(void) {
     g_WorldMapSpritePrimWriteIndex = 0;
     row = 0;
     pRowOrigin = &g_WorldMapGridOrigin.vz;
-    pTable = (WorldMapTableEntry*)g_WorldMapPrimBlocks;
+    pTable = g_WorldMapPrimBlocks;
     for (; row < WORLD_MAP_GRID_WINDOW; row++) {
         for (i = 0; i < WORLD_MAP_GRID_WINDOW; i++) {
             if (g_WorldMapGridCellClipResult[row * WORLD_MAP_GRID_WINDOW + i] == -1) {
                 continue;
             }
             // the origin pair is addressed from the row; the column is the s16 below it
-            id = g_WorldMapGridTileIds[(row + pRowOrigin[0]) * WORLD_MAP_GRID_WIDTH + i + pRowOrigin[-2]];
-            pEntry = (WorldMapTableEntry*)(id * sizeof(WorldMapTableEntry) + (s32)pTable);
+            id = g_WorldMapGridTileIds.ids[(row + pRowOrigin[0]) * WORLD_MAP_GRID_WIDTH + i + pRowOrigin[-2]];
+            pEntry = (WorldMapPrimBlock*)(id * sizeof(WorldMapPrimBlock) + (s32)pTable);
             if (pEntry->count != 0) {
                 otHead = (u32)g_WorldMapRenderContext->pOt;
                 WorldMapEmitGridSprites((u8*)pEntry->offset, pEntry->count, otHead,
@@ -2096,7 +2045,6 @@ extern void SpriteSetScale(void* pSprite, s16 scale);
 #define WORLD_MAP_PRIM_CLUT_X 0x100
 #define WORLD_MAP_PRIM_CLUT_Y 0x1FF
 #define WORLD_MAP_SPRITE_COUNT 512
-#define WORLD_MAP_SPRITES_PER_GROUP 8
 #define WORLD_MAP_TRAIL_ENTRY_COUNT 256
 
 // g_WorldMapSpriteSetIds is a list of sprite set ids closed by this value, so the first
@@ -2189,49 +2137,7 @@ typedef struct {
     /* 0x4A */ undefined16 pad4A;
 } WorldMapTrailEntry; // Size: 0x4C
 
-typedef struct {
-    /* 0x00 */ u32 lifeTimerInit; // what lifeTimer is armed with when the slot is claimed
-    /* 0x04 */ u32 lifeTimer;
-    /* 0x08 */ s16 maxCount;
-    /* 0x0A */ s16 count;
-    /* 0x0C */ s16 trailCount;
-    /* 0x0E */ s16 trailActive;
-    /* 0x10 */ u16 interval;
-    /* 0x12 */ s16 timer;
-    /* 0x14 */ s16 x;
-    /* 0x16 */ s16 y;
-    /* 0x18 */ s16 z;
-    /* 0x1A */ undefined16 pad1A;
-    /* 0x1C */ u16 rotX;
-    /* 0x1E */ u16 rotY;
-    /* 0x20 */ u16 rotZ;
-    /* 0x22 */ undefined16 pad22;
-    /* 0x24 */ SVECTOR trailStart; // local point a trail is emitted from; rotated by rot, added to x/y/z
-    /* 0x2C */ SVECTOR trailEnd; // local point a trail heads for; (trailEnd - trailStart) is its direction
-    /* 0x34 */ s32 speed;
-    /* 0x38 */ s16 accelX;
-    /* 0x3A */ s16 accelY;
-    /* 0x3C */ s16 accelZ;
-    /* 0x3E */ undefined16 pad3E;
-    /* 0x40 */ u16 trailStartSpread; // random spread of trailStart; WORLD_MAP_SPRITE_FLAG_TRAIL_START_SPREAD_UNRANDOMIZED uses it unrandomized
-    /* 0x42 */ u16 trailEndSpread; // random spread of trailEnd; WORLD_MAP_SPRITE_FLAG_TRAIL_END_SPREAD_UNRANDOMIZED uses it unrandomized
-    /* 0x44 */ u32 scale;
-    /* 0x48 */ u32 scaleStep;
-    /* 0x4C */ u8 color[0x3];
-    /* 0x4F */ u8 flags;
-    /* 0x50 */ u32 colorStep;
-} WorldMapSprite; // Size: 0x54
-
-// g_WorldMapSpriteGroups holds WORLD_MAP_SPRITES_PER_GROUP sprites per group
-// (0x2A0 = 8 * 0x54).
-typedef struct {
-    /* 0x000 */ WorldMapSprite sprites[WORLD_MAP_SPRITES_PER_GROUP];
-} WorldMapSpriteGroup; // Size: 0x2A0
-
-extern WorldMapSpriteGroup* g_WorldMapSpriteGroups;
 extern WorldMapTrailEntry* g_WorldMapTrailEntries;
-extern u16 g_WorldMapPlayerAngle;
-extern s16 g_WorldMapTrailCursor;
 
 s32 WorldMapPlaceSlotInSpriteSetLayer(s32 slotIndex) {
     WorldMapGroup* pGroup;
@@ -3056,7 +2962,6 @@ typedef struct {
 } WorldMapZoneEntry; // Size: 0x18
 
 extern WorldMapZoneEntry g_WorldMapZoneEntries[];
-extern s32 WorldMapInitPartyActorSlot(WorldMapSlot *, s32);
 extern s32 rcos(s32);
 extern s32 rsin(s32);
 

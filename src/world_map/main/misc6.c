@@ -153,15 +153,9 @@ extern u16 g_WorldMapSlotScales[];
 extern u16 g_WorldMapGroupInitialScale[];
 extern WorldMapPath g_WorldMapActorScripts[];
 extern u8 g_WorldMapActorScriptFrames[];
-extern u32 g_WorldMapScreenCenterY;
-extern u32 g_WorldMapRotationMatrixValid;
 
 extern void SoundSetAudioManagerVolumeWithFade(void *, int, int);
 extern void SoundStopAllElements(void);
-extern u8 *g_WorldMapDecompressedMapData;
-extern u16 g_NextMapRotationY;
-extern u16 g_NextMapFlags;
-extern u32 g_WorldMapExitFlag;
 extern u16 g_WorldMapAreaExitModes[];
 // the three effects an area plays together as one sound, i.e. the low half of
 // the id SoundPlaySoundEffectOnFreePair takes, one triple per map area
@@ -180,11 +174,8 @@ extern s16 g_WorldMapSpawnPositionsY[];
 extern s16 g_WorldMapSpawnPositionsZ[];
 extern s16 g_WorldMapAreaSpawnPositions[];
 extern s16 g_WorldMapAreaSpawnPositionsZ[];
-extern void *g_GameCurLoadedWDS;
 extern int Vsync(int);
 extern int ArchiveDecodeAlignedSize(u32);
-extern u8 g_SoundBankLoadBuffer[];
-extern void *g_WorldMapSoundBankBuffer;
 extern void WorldMapAddSlot(void *, void *);
 extern int WorldMapSetActorScriptTables(int);
 extern int WorldMapUpdateSlotStateMachine(int);
@@ -457,7 +448,7 @@ void WorldMapExitToMap1A1(void) {
     exitMode = g_WorldMapAreaExitModes[nIndex];
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = (u16)g_WorldMapCameraRot.vy;
-    g_NextMapFlags = exitMode;
+    g_NextMapFlags[0] = exitMode;
 }
 
 int WorldMapSetActorScriptTables(int index) {
@@ -1446,7 +1437,7 @@ void WorldMapExitToMap84(void) {
     WorldMapFreeSlotPool();
     exitMode = (u16)g_WorldMapCameraRot.vy;
     g_NextMapId = 0x84;
-    g_NextMapFlags = 2;
+    g_NextMapFlags[0] = 2;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = exitMode;
 }

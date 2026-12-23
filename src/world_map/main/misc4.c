@@ -117,29 +117,12 @@
 #define WORLD_MAP_SCALE_STEP 0x100
 #define WORLD_MAP_ACTOR_SCALE_MAX 0x6000
 
-// One control point of the camera path table at g_WorldMapCameraPathPoints (stride 8): halfword
-// coordinates plus the -1 terminator that ends the table at +0x6.
-typedef struct {
-    /* 0x0 */ u16 vx;
-    /* 0x2 */ u16 vy;
-    /* 0x4 */ u16 vz;
-    /* 0x6 */ s16 endMarker;
-} WorldMapPathPoint; // Size: 0x8
 
-
-extern u16 g_WorldMapSlotStateIds;
-extern s32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapRotationMatrixValid;
 
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
-extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapRotationY;
-extern s16 g_NextMapFlags;
-extern s32 g_WorldMapExitFlag;
 // the same halfword seen as a 2-element array: taking &<scalar global> is folded back
 // into a bare memory operand, while the array's decay stays in a register
-extern s16 g_WorldMapGridWrapFlags;
 extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32);
 extern s32 Vsync(s32);
@@ -149,7 +132,6 @@ extern s32 WorldMapInitCutsceneTimeline(s32 index);
 extern s32 WorldMapUpdateCutsceneTimeline(s32 index);
 extern int rand(void);
 extern s32 WorldMapUpdateFallingModel(s32 index);
-extern WorldMapPathPoint g_WorldMapCameraPathPoints[];
 extern void SoundFadeElementVolumeById(s32, s32, s32);
 extern void SoundSetElementVolumeById(s32, s32);
 extern s32 WorldMapUpdateGroup14And15Scale(s32);
@@ -184,7 +166,7 @@ void WorldMapExitToMap10E(void) {
     WorldMapFreeSlotPool();
     v = *(u16 *)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x10E;
-    g_NextMapFlags = 0;
+    g_NextMapFlags[0] = 0;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
 }
@@ -208,7 +190,7 @@ s32 WorldMapInitCameraPathFlight(s32 index) {
 }
 s32 WorldMapUpdateCameraPathFlight(s32 index) {
     WorldMapSlot *p;
-    WorldMapPathPoint *pPoint;
+    SVECTOR *pPoint;
     SVECTOR *pVec;
     VECTOR *pDst;
     s32 *pScratch;
@@ -221,7 +203,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
     grid = p->work.pathFlight.position >> 12;
     pPoint += grid;
     p->work.pathFlight.point = grid;
-    if (pPoint[2].endMarker != -1) {
+    if (pPoint[2].pad != -1) {
         pVec = (SVECTOR *)((u8 *)pScratch + 0xA0);
         pVec[0].vx = pPoint[0].vx;
         pVec[0].vz = pPoint[0].vz;
@@ -536,7 +518,7 @@ void WorldMapExitToMap110(void) {
     WorldMapFreeSlotPool();
     v = *(u16 *)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x110;
-    g_NextMapFlags = 0;
+    g_NextMapFlags[0] = 0;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
 }
@@ -1176,7 +1158,7 @@ void WorldMapExitToMap11A(void) {
     WorldMapFreeSlotPool();
     v = *(u16 *)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x11A;
-    g_NextMapFlags = 0;
+    g_NextMapFlags[0] = 0;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
 }
@@ -1185,7 +1167,7 @@ s32 WorldMapStartActorScript(s32 index) {
 
     p = g_WorldMapSlots + index;
     p->work.sequence.index = 0;
-    p->state = g_WorldMapSlotStateIds;
+    p->state = g_WorldMapSlotStateIds[0];
     p->stateTimer = g_WorldMapSlotStateFrames[p->work.sequence.index];
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }

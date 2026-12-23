@@ -505,8 +505,6 @@ void WorldMapInitTilePrimBuffers(void) {
 
 extern void *LZSSHeapDecompress(void *pCompressedData, int flags);
 
-extern u8 *g_WorldMapTexturePackData;
-extern u8 g_WorldMapColorFactors[];
 extern u16 g_WorldMapTpageIds2[];
 
 void WorldMapLoadClutAndTpageIds(void) {
@@ -617,7 +615,6 @@ void WorldMapFreeTileCells(void) {
     }
 }
 
-extern s16 g_WorldMapGridTileIds[];
 extern s32 ArchiveDecodeSector(s32 entryIndex);
 
 void WorldMapSubmitTileCellLoads(void) {
@@ -635,7 +632,7 @@ void WorldMapSubmitTileCellLoads(void) {
         pSector = (u8 *)ArchiveDecodeSector(g_WorldMapTileCellFileIndex);
         for (i = 3; i < 6; i++) {
             for (j = 3; j < 6; j++) {
-                id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];
+                id = g_WorldMapGridTileIds.ids[i * WORLD_MAP_GRID_WIDTH + j];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                     WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
@@ -646,7 +643,7 @@ void WorldMapSubmitTileCellLoads(void) {
         WorldMapSubmitCdRequests();
         for (i = 0; i < WORLD_MAP_GRID_WIDTH; i++) {
             for (j = 0; j < WORLD_MAP_GRID_WIDTH; j++) {
-                id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];
+                id = g_WorldMapGridTileIds.ids[i * WORLD_MAP_GRID_WIDTH + j];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                     WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
@@ -659,7 +656,7 @@ void WorldMapSubmitTileCellLoads(void) {
         pPath = ArchiveGetFilePath(g_WorldMapTileCellFileIndex);
         for (i = 0; i < WORLD_MAP_GRID_WIDTH; i++) {
             for (j = 0; j < WORLD_MAP_GRID_WIDTH; j++) {
-                id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];
+                id = g_WorldMapGridTileIds.ids[i * WORLD_MAP_GRID_WIDTH + j];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                     WorldMapAddFileLoadRequest((s32)pPath, id << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);

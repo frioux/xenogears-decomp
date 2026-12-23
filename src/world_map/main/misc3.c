@@ -74,12 +74,6 @@ extern void SoundSetAudioManagerVolumeWithFade(s32* pManager);
 extern void SoundFadeElementVolumeById(s32 arg0, s32 arg1, s32 arg2);
 
 
-extern s32 g_WorldMapRotationMatrixValid;
-extern s16 g_WorldMapGridWrapFlags;
-extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapRotationY;
-extern s16 g_NextMapFlags;
-extern s32 g_WorldMapExitFlag;
 
 
 extern void HeapFree(void* pMem);
@@ -94,7 +88,6 @@ typedef struct {
 } WorldMapBytes8; // Size: 0x8
 
 
-extern s32 g_WorldMapScreenCenterY;
 
 s32 WorldMapUpdateFrame(void) {
     VECTOR *pState;
@@ -386,7 +379,7 @@ s32 WorldMapExitToMap11(void) {
     WorldMapFreeSlotPool();
     v = *(u16*)&g_WorldMapCameraRot.vy;
     g_NextMapId = 0x11;
-    g_NextMapFlags = 7;
+    g_NextMapFlags[0] = 7;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
     return 1;

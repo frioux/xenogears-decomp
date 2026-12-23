@@ -11,24 +11,7 @@
 #define WORLD_MAP_CAMERA_RAMP_MAX 0x40000
 #define WORLD_MAP_CAMERA_RAMP_ARRIVE 0x40
 
-// The area record g_WorldMapAreaRect points at: the layout src/world_map/main/misc14 walks.
-typedef struct {
-    /* 0x0 */ s16 left;
-    /* 0x2 */ s16 top;
-    /* 0x4 */ s16 width;
-    /* 0x6 */ s16 height;
-    /* 0x8 */ s16 kind;
-    /* 0xA */ s16 padA;
-    /* 0xC */ u16 value;
-    /* 0xE */ s16 mode;
-} WorldMapRect; // Size: 0x10
 
-
-extern u16 D_1F8000A8;
-extern WorldMapRect *g_WorldMapAreaRect;
-extern s32 g_WorldMapScreenCenterY;
-extern s16 g_WorldMapPlayerAngle;
-extern s32 g_WorldMapRotationMatrixValid;
 
 
 

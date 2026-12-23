@@ -26,11 +26,6 @@
 #define WORLD_MAP_ROT_RAMP_STATE_FALL 2
 #define WORLD_MAP_ROT_RAMP_STATE_RAISED 3
 
-extern u16 D_1F8000A8;
-extern void *g_WorldMapAreaRect;
-extern s32 g_WorldMapScreenCenterY;
-extern s16 g_WorldMapPlayerAngle;
-extern s32 g_WorldMapRotationMatrixValid;
 
 
 
@@ -258,11 +253,6 @@ s32 WorldMapInitActorAtGameStatePosition(s32 idx) {
     return 1;
 }
 extern s32 SoundSetAudioManagerVolumeWithFade(s32, s32, s32);
-extern s32 g_WorldMapSoundBankBuffer;
-extern s32 g_WorldMapMode7SoundBankBuffer;
-extern s16 g_NextMapFlags;
-extern u16 g_NextMapRotationY;
-extern s32 g_WorldMapExitFlag;
 extern s16 g_WorldMapVehicleRoute1X[];
 extern s16 g_WorldMapVehicleRoute1Z[];
 extern s16 g_WorldMapVehicleRoute2X[];
@@ -353,7 +343,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 g_GameState.gearRide[2] = 1;
             }
             WorldMapInitEncounterTimers();
-            g_WorldMapAreaRect = (void *)-1;
+            g_WorldMapAreaRect = (WorldMapRect *)-1;
             g_WorldMapAreaId = -1;
             g_WorldMapMode4AreaId = -1;
         }
@@ -383,7 +373,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                     pPlayer->last.routePoint = 1;
                     WorldMapDeactivateSpriteGroup(0x3C);
                     WorldMapDeactivateSpriteGroup(0x3F);
-                    g_WorldMapAreaRect = (void *)-1;
+                    g_WorldMapAreaRect = (WorldMapRect *)-1;
                     g_WorldMapAreaId = -1;
                     g_WorldMapMode4AreaId = -1;
                     g_WorldMapZoneId = 0;
@@ -445,7 +435,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
     case 3:
         switch (WorldMapUpdateSlotTurnAndPressEntry(pPlayer)) {
         case 1:
-            if (((s16 *)g_WorldMapAreaRect)[7] == 2) {
+            if (g_WorldMapAreaRect->mode == 2) {
                 pPlayer->state = 0x20;
                 pPlayer->work.vehicle.targetY = 0x30000;
                 pScratch->sprite.vx = pPlayer->pos.vx >> 12;
@@ -471,7 +461,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 pScratch->sprite.vz = pPlayer->pos.vz >> 12;
                 WorldMapInitSpriteGroupSprites(2, &pScratch->sprite, &pScratch->rot);
                 WorldMapDeactivateSpriteGroup(1);
-                g_WorldMapAreaRect = (void *)-1;
+                g_WorldMapAreaRect = (WorldMapRect *)-1;
                 g_WorldMapAreaId = -1;
                 g_WorldMapMode4AreaId = -1;
             }
@@ -543,7 +533,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         break;
     case 4:
         if (WorldMapUpdateSlotTurnAndPressEntry(pPlayer) == 1) {
-            if (((s16 *)g_WorldMapAreaRect)[7] == 2) {
+            if (g_WorldMapAreaRect->mode == 2) {
                 pPlayer->state = 0x20;
                 pPlayer->work.vehicle.targetY = 0x30000;
                 pScratch->sprite.vx = pPlayer->pos.vx >> 12;
@@ -870,7 +860,7 @@ turn:
     case 0x2A:
         if (--pPlayer->stateTimer < 0) {
             g_NextMapId = 0x50;
-            g_NextMapFlags = 1;
+            g_NextMapFlags[0] = 1;
             g_NextMapRotationY = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
@@ -938,7 +928,7 @@ walk:
     case 0x32:
         if (--pPlayer->stateTimer < 0) {
             g_NextMapId = 0x120;
-            g_NextMapFlags = 6;
+            g_NextMapFlags[0] = 6;
             g_NextMapRotationY = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
@@ -1035,7 +1025,7 @@ rise:
             g_NextMapRotationY = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
-            g_NextMapFlags = 0;
+            g_NextMapFlags[0] = 0;
             g_WorldMapExitFlag = 1;
         }
         pPlayer->pos.vx += pPlayer->dir.vx * 8;

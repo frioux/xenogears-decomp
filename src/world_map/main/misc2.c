@@ -50,80 +50,38 @@ extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 typedef struct {
     /* 0x0 */ s16 tile;
     /* 0x2 */ s16 duration;
-} WorldMapFrame; // Size: 0x4
+} WorldMapAnimFrame; // Size: 0x4
 
 typedef struct {
     /* 0x0 */ RECT rect;
     /* 0x8 */ u32 pad8;
-    /* 0xC */ WorldMapFrame* pFrames;
-} WorldMapSprite; // Size: 0x10
+    /* 0xC */ WorldMapAnimFrame* pFrames;
+} WorldMapAnimImage; // Size: 0x10
 
 typedef struct {
     /* 0x0 */ u32 pImageData;
-    /* 0x4 */ WorldMapSprite* pSprite;
+    /* 0x4 */ WorldMapAnimImage* pImage;
     /* 0x8 */ s16 frameIndex;
     /* 0xA */ s16 frameTimer;
-} WorldMapEntry; // Size: 0xC
+} WorldMapAnimEntry; // Size: 0xC
 
-// Header of an animation set: a count followed by one offset per entry,
-// relative to the header itself.
-typedef struct {
-    /* 0x0 */ s32 count;
-    /* 0x4 */ s32 offsets[1];
-} WorldMapAnimSet; // Size: 0x8
-
-typedef struct {
-    /* 0x0 */ u32 data[0x800];
-} ActorBlock; // Size: 0x2000
-
-typedef struct {
-    /* 0x0 */ s16 data[0x10];
-} SlotBlock; // Size: 0x20
-
-typedef struct {
-    /* 0x0 */ u32 data[0xA0];
-} WorldMapTrailBlock; // Size: 0x280
-
-
-typedef struct {
-    /* 0x0 */ s16 vx;
-    /* 0x2 */ s16 vy;
-    /* 0x4 */ s16 vz;
-    /* 0x6 */ u16 pad6;
-} Vector16; // Size: 0x8
 
 extern void ControllerResetState(void);
 extern void ArchiveCdDataSync(s32 arg0);
-extern void* g_MenuResourcesFile;
 extern void* g_WorldMapDecompressBuffer;
 extern u_long* g_WorldMapSavedVramTexture;
 extern u_long* g_WorldMapSavedVramStrip;
 extern s32 g_WorldMapSavedGearToggleBlocked;
-extern u_char g_FieldGearToggleBlocked;
 
 
 extern void LibGearRenderFrame(MATRIX* pMatrix, s32 arg1, s32* pOT, s32 arg3, s32 arg4);
 
-extern u32 g_WorldMapSaveBlock[];
-extern s32 g_WorldMapScreenCenterY;
-extern s16 g_WorldMapTrailCursor;
-extern s16 g_WorldMapPlayerAngle;
 
 extern s16 g_WorldMapTileGroupHalf4Remap[];
 extern u16 g_WorldMapEncounterProgressCutoffs[];
-extern u8* g_WorldMapTileGroupData[];
 extern u8 g_GameEncounterRecords[];
 extern u8 g_GameEncounterIndex;
 
-extern Vector16* g_WorldMapShadows;
-extern s32 g_WorldMapDecompressedMapData;
-extern s32 g_WorldMapModelData;
-extern s32 g_WorldMapSpriteSetTable;
-extern s32 g_WorldMapModelRelocs;
-extern s32 g_WorldMapSpriteGroups;
-extern s32 g_WorldMapPrimBlocks;
-extern WorldMapAnimSet* g_WorldMapTileAnimSet;
-extern WorldMapAnimSet* g_WorldMapFrameAnimSet;
 extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 extern s32 g_WorldMapTileAnimEntryCount;
 extern u8 g_WorldMapTileAnimSprites[];
@@ -133,10 +91,9 @@ extern s32 g_WorldMapEncounterTimerCount;
 extern s32 g_WorldMapEncounterTimerPeriod;
 extern s32 g_WorldMapEncounterTimerCountdown;
 extern s32 g_WorldMapFrameAnimEntryCount;
-extern WorldMapEntry* g_WorldMapTileAnimEntries;
-extern WorldMapEntry* g_WorldMapFrameAnimEntries;
+extern WorldMapAnimEntry* g_WorldMapTileAnimEntries;
+extern WorldMapAnimEntry* g_WorldMapFrameAnimEntries;
 extern u8 g_WorldMapFrameAnimSprites[];
-extern u8 g_SoundBankLoadBuffer[];
 
 void WorldMapFreeShadowBuffers(void) {
     HeapFree(g_WorldMapShadowPrims[1]);
@@ -179,7 +136,7 @@ typedef struct {
 void WorldMapDrawShadows(void) {
     long flag;
     WorldMapShadowScratch* pScratch;
-    Vector16* pPos;
+    SVECTOR* pPos;
     POLY_FT4* pPrim;
     s32 camX;
     s32 camZ;
@@ -292,17 +249,17 @@ void WorldMapDrawShadows(void) {
     }
 }
 void WorldMapInitTileAnimEntries(void) {
-    WorldMapEntry* pEntry;
+    WorldMapAnimEntry* pEntry;
     s32 count;
     s32 i;
 
     count = g_WorldMapTileAnimSet->count;
     g_WorldMapTileAnimEntryCount = count;
-    pEntry = (WorldMapEntry*)HeapAlloc(count * sizeof(WorldMapEntry), 0);
+    pEntry = (WorldMapAnimEntry*)HeapAlloc(count * sizeof(WorldMapAnimEntry), 0);
     g_WorldMapTileAnimEntries = pEntry;
     for (i = 0; i < g_WorldMapTileAnimEntryCount; i++, pEntry++) {
         pEntry->pImageData = (u32)g_WorldMapTileAnimSet + g_WorldMapTileAnimSet->offsets[i];
-        pEntry->pSprite = &((WorldMapSprite*)g_WorldMapTileAnimSprites)[i];
+        pEntry->pImage = &((WorldMapAnimImage*)g_WorldMapTileAnimSprites)[i];
         pEntry->frameIndex = 0;
         pEntry->frameTimer = 1;
     }
@@ -313,7 +270,7 @@ void WorldMapFreeTileAnimEntries(void) {
 }
 
 void WorldMapUpdateTileAnimEntries(void) {
-    WorldMapEntry* pEntry;
+    WorldMapAnimEntry* pEntry;
     s32 i;
 
     pEntry = g_WorldMapTileAnimEntries;
@@ -321,29 +278,29 @@ void WorldMapUpdateTileAnimEntries(void) {
         pEntry->frameTimer--;
         if (pEntry->frameTimer == 0) {
             pEntry->frameIndex++;
-            pEntry->frameTimer = pEntry->pSprite->pFrames[pEntry->frameIndex].duration;
+            pEntry->frameTimer = pEntry->pImage->pFrames[pEntry->frameIndex].duration;
             if (pEntry->frameTimer < 0) {
                 pEntry->frameIndex = 0;
-                pEntry->frameTimer = pEntry->pSprite->pFrames[0].duration;
+                pEntry->frameTimer = pEntry->pImage->pFrames[0].duration;
             }
-            LoadImage(&pEntry->pSprite->rect,
-                      (u_long*)(pEntry->pImageData + (pEntry->pSprite->pFrames[pEntry->frameIndex].tile << 4)));
+            LoadImage(&pEntry->pImage->rect,
+                      (u_long*)(pEntry->pImageData + (pEntry->pImage->pFrames[pEntry->frameIndex].tile << 4)));
         }
     }
 }
 
 void WorldMapInitFrameAnimEntries(void) {
-    WorldMapEntry* pEntry;
+    WorldMapAnimEntry* pEntry;
     s32 count;
     s32 i;
 
     count = g_WorldMapFrameAnimSet->count;
     g_WorldMapFrameAnimEntryCount = count;
-    pEntry = (WorldMapEntry*)HeapAlloc(count * sizeof(WorldMapEntry), 0);
+    pEntry = (WorldMapAnimEntry*)HeapAlloc(count * sizeof(WorldMapAnimEntry), 0);
     g_WorldMapFrameAnimEntries = pEntry;
     for (i = 0; i < g_WorldMapFrameAnimEntryCount; i++, pEntry++) {
         pEntry->pImageData = (u32)g_WorldMapFrameAnimSet + g_WorldMapFrameAnimSet->offsets[i];
-        pEntry->pSprite = &((WorldMapSprite*)g_WorldMapFrameAnimSprites)[i];
+        pEntry->pImage = &((WorldMapAnimImage*)g_WorldMapFrameAnimSprites)[i];
         pEntry->frameIndex = 0;
         pEntry->frameTimer = 1;
     }
@@ -354,7 +311,7 @@ void WorldMapFreeFrameAnimEntries(void) {
 }
 
 void WorldMapUpdateFrameAnimEntries(void) {
-    WorldMapEntry* pEntry;
+    WorldMapAnimEntry* pEntry;
     s32 offset;
     s32 i;
 
@@ -363,15 +320,15 @@ void WorldMapUpdateFrameAnimEntries(void) {
         pEntry->frameTimer--;
         if (pEntry->frameTimer == 0) {
             pEntry->frameIndex++;
-            pEntry->frameTimer = pEntry->pSprite->pFrames[pEntry->frameIndex].duration;
+            pEntry->frameTimer = pEntry->pImage->pFrames[pEntry->frameIndex].duration;
             if (pEntry->frameTimer < 0) {
                 pEntry->frameIndex = 0;
-                pEntry->frameTimer = pEntry->pSprite->pFrames[0].duration;
+                pEntry->frameTimer = pEntry->pImage->pFrames[0].duration;
             }
-            offset = pEntry->pSprite->rect.h * pEntry->pSprite->rect.w * 2;
-            LoadImage(&pEntry->pSprite->rect,
+            offset = pEntry->pImage->rect.h * pEntry->pImage->rect.w * 2;
+            LoadImage(&pEntry->pImage->rect,
                       (u_long*)(pEntry->pImageData +
-                                pEntry->pSprite->pFrames[pEntry->frameIndex].tile * offset));
+                                pEntry->pImage->pFrames[pEntry->frameIndex].tile * offset));
         }
     }
 }
@@ -432,18 +389,31 @@ void WorldMapUpdateEncounterTimers(void) {
         }
     }
 }
+// The arrays the save copies whole.
+typedef struct {
+    /* 0x0 */ WorldMapSlot slots[64];
+} WorldMapSlotBlock; // Size: 0x2000
+
+typedef struct {
+    /* 0x0 */ s16 timers[WORLD_MAP_ENCOUNTER_TIMER_COUNT];
+} WorldMapEncounterTimerBlock; // Size: 0x20
+
+typedef struct {
+    /* 0x0 */ WorldMapTrail entries[WORLD_MAP_TRAIL_COUNT];
+} WorldMapTrailBlock; // Size: 0x280
+
 // The world-map save slot at g_WorldMapSaveBlock: the actor block followed by the small
 // world-map globals. Each field is the save slot's copy of the world-map global of the
 // same name (WorldMapSaveState writes it, WorldMapLoadState restores it); the save
 // writes cameraRot and gridOrigin as two words each.
 typedef struct {
-    /* 0x0000 */ ActorBlock actors;
+    /* 0x0000 */ WorldMapSlotBlock actors;
     /* 0x2000 */ VECTOR scrollTarget;
     /* 0x2010 */ s32 playerAngle;
     /* 0x2014 */ s32 randomTimerPeriod;
     /* 0x2018 */ s32 randomTimerCount;
     /* 0x201C */ s32 randomTimerCountdown;
-    /* 0x2020 */ SlotBlock randomTimers;
+    /* 0x2020 */ WorldMapEncounterTimerBlock randomTimers;
     /* 0x2040 */ WorldMapTrailBlock trail;
     /* 0x22C0 */ s32 trailCursor;
     /* 0x22C4 */ SVECTOR cameraRot;
@@ -454,11 +424,13 @@ typedef struct {
     /* 0x22EC */ VECTOR cameraTarget;
 } WorldMapSaveData; // Size: 0x22FC
 
+extern WorldMapSaveData g_WorldMapSaveBlock;
+
 void WorldMapSaveState(void) {
     WorldMapSaveData* pSave;
 
-    pSave = (WorldMapSaveData*)g_WorldMapSaveBlock;
-    pSave->actors = *(ActorBlock*)g_WorldMapSlots;
+    pSave = &g_WorldMapSaveBlock;
+    pSave->actors = *(WorldMapSlotBlock*)g_WorldMapSlots;
     pSave->scrollTarget.vx = g_WorldMapScrollTarget.vx;
     pSave->scrollTarget.vy = g_WorldMapScrollTarget.vy;
     pSave->scrollTarget.vz = g_WorldMapScrollTarget.vz;
@@ -466,7 +438,7 @@ void WorldMapSaveState(void) {
     pSave->randomTimerPeriod = g_WorldMapEncounterTimerPeriod;
     pSave->randomTimerCount = g_WorldMapEncounterTimerCount;
     pSave->randomTimerCountdown = g_WorldMapEncounterTimerCountdown;
-    pSave->randomTimers = *(SlotBlock*)g_WorldMapEncounterTimers;
+    pSave->randomTimers = *(WorldMapEncounterTimerBlock*)g_WorldMapEncounterTimers;
     pSave->trail = *(WorldMapTrailBlock*)g_WorldMapTrail;
     pSave->trailCursor = g_WorldMapTrailCursor;
     *(s32*)&pSave->cameraRot.vx = *(s32*)&g_WorldMapCameraRot.vx;
@@ -487,11 +459,11 @@ void WorldMapSaveState(void) {
 void WorldMapLoadState(void) {
     WorldMapSaveData* pSave;
 
-    pSave = (WorldMapSaveData*)g_WorldMapSaveBlock;
-    *(ActorBlock*)g_WorldMapSlots = pSave->actors;
+    pSave = &g_WorldMapSaveBlock;
+    *(WorldMapSlotBlock*)g_WorldMapSlots = pSave->actors;
     g_WorldMapPlayerPosition = pSave->scrollTarget;
     g_WorldMapScrollTarget = pSave->scrollTarget;
-    *(SlotBlock*)g_WorldMapEncounterTimers = pSave->randomTimers;
+    *(WorldMapEncounterTimerBlock*)g_WorldMapEncounterTimers = pSave->randomTimers;
     g_WorldMapPlayerAngle = pSave->playerAngle;
     g_WorldMapEncounterTimerPeriod = pSave->randomTimerPeriod;
     g_WorldMapEncounterTimerCount = pSave->randomTimerCount;
@@ -506,7 +478,6 @@ void WorldMapLoadState(void) {
     g_WorldMapScreenCenterY = pSave->fadeLevel;
 }
 
-extern s16 g_NextMapRotationY;
 extern int ArchiveDataSync(void);
 extern void LZSSDecompress(void* pSrc, void* pDst);
 
@@ -940,21 +911,21 @@ void WorldMapInterpolateQuadraticVector(s32 t, s16* pRow0, s16* pRow1, s16* pRow
     pOut[2] = pRow0[2] * iz + pRow1[2] * zv + pRow2[2] * xs;
 }
 void WorldMapDecompressMapData(void) {
-    s32* pHeader; // block offsets, relative to the header's own address
+    WorldMapMapDataHeader* pHeader;
     u8* pBase;
 
-    pHeader = (s32*)g_WorldMapDecompressedMapData;
-    g_WorldMapDecompressedMapData = (s32)LZSSHeapDecompress(pHeader, 0);
+    pHeader = (WorldMapMapDataHeader*)g_WorldMapDecompressedMapData;
+    g_WorldMapDecompressedMapData = LZSSHeapDecompress(pHeader, 0);
     HeapFree(pHeader);
     pBase = (u8*)g_WorldMapDecompressedMapData;
-    pHeader = (s32*)pBase;
-    g_WorldMapModelData = (s32)(pBase + pHeader[2]);
-    g_WorldMapModelRelocs = (s32)(pBase + pHeader[3]);
-    g_WorldMapSpriteSetTable = (s32)(pBase + pHeader[4]);
-    g_WorldMapPrimBlocks = (s32)(pBase + pHeader[5]);
-    g_WorldMapSpriteGroups = (s32)(pBase + pHeader[6]);
-    g_WorldMapTileAnimSet = (WorldMapAnimSet*)(pBase + pHeader[8]);
-    g_WorldMapFrameAnimSet = (WorldMapAnimSet*)(pBase + pHeader[9]);
+    pHeader = (WorldMapMapDataHeader*)pBase;
+    g_WorldMapModelData = (ModelFileHeader*)(pBase + pHeader->modelOffset);
+    g_WorldMapModelRelocs = (s32*)(pBase + pHeader->modelRelocOffset);
+    g_WorldMapSpriteSetTable = (s32)(pBase + pHeader->spriteSetOffset);
+    g_WorldMapPrimBlocks = (WorldMapPrimBlock*)(pBase + pHeader->primBlocksOffset);
+    g_WorldMapSpriteGroups = (s32)(pBase + pHeader->spriteGroupOffset);
+    g_WorldMapTileAnimSet = (WorldMapAnimSet*)(pBase + pHeader->tileAnimOffset);
+    g_WorldMapFrameAnimSet = (WorldMapAnimSet*)(pBase + pHeader->frameAnimOffset);
 }
 
 int WorldMapInitNop(void) {

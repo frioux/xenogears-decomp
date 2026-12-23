@@ -39,7 +39,6 @@ extern VECTOR g_WorldMapClipPlaneXZ0;
 extern VECTOR g_WorldMapClipPlaneXZ1;
 extern VECTOR g_WorldMapClipPlaneYZ0;
 
-extern u16 g_WorldMapGridWrapFlags;
 
 typedef struct {
     /* 0x0 */ s16 sin;
@@ -58,12 +57,7 @@ typedef struct {
     /* 0x4 */ s16 y;
 } WorldMapMisc16Rect; // Size: 0x6
 
-typedef struct {
-    /* 0x0 */ s16 grid[81];
-} WorldMapMisc16Grid; // Size: 0xA2
-
-extern WorldMapMisc16Grid g_WorldMapPrevGridTileIds;
-extern WorldMapMisc16Grid g_WorldMapGridTileIds;
+extern WorldMapTileIdGrid g_WorldMapPrevGridTileIds;
 
 extern WorldMapMisc16TblEntry g_SinCosTable[];
 
@@ -127,7 +121,7 @@ void WorldMapBuildTileIdGrid(VECTOR* p) {
     row >>= 8;
     g_WorldMapPrevGridTileIds = g_WorldMapGridTileIds;
     colBase = col;
-    pGrid = g_WorldMapGridTileIds.grid;
+    pGrid = g_WorldMapGridTileIds.ids;
     for (i = WORLD_MAP_GRID_WIDTH - 1; i != -1; i--) {
         if (!(row < h)) {
             row = 0;
@@ -340,10 +334,10 @@ void WorldMapUpdateGridCells(void) {
     u32 debugTable2;
 
     for (i = 0; i < WORLD_MAP_GRID_CELL_COUNT; i++) {
-        id = g_WorldMapPrevGridTileIds.grid[i];
+        id = g_WorldMapPrevGridTileIds.ids[i];
         if (g_WorldMapTileCellPointers[id] != NULL) {
             for (j = 0; j < WORLD_MAP_GRID_CELL_COUNT; j++) {
-                if (g_WorldMapGridTileIds.grid[j] == id) {
+                if (g_WorldMapGridTileIds.ids[j] == id) {
                     break;
                 }
             }
@@ -367,7 +361,7 @@ void WorldMapUpdateGridCells(void) {
         idx = 1;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
-                id = g_WorldMapGridTileIds.grid[idx];
+                id = g_WorldMapGridTileIds.ids[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                     WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
@@ -381,7 +375,7 @@ void WorldMapUpdateGridCells(void) {
         idx = 9;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
-                id = g_WorldMapGridTileIds.grid[idx];
+                id = g_WorldMapGridTileIds.ids[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                     WorldMapAddCdRequest((s32)(pSector + ((id % g_WorldMapTileColumns) * g_WorldMapTileRows + id / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
@@ -393,7 +387,7 @@ void WorldMapUpdateGridCells(void) {
         }
         for (i = 0, hasImage = loaded & 2; i < 4; i++) {
             hasColumn = loaded & 1;
-            j = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[i]];
+            j = g_WorldMapGridTileIds.ids[g_WorldMapGridCornerTileIndices[i]];
             if (g_WorldMapTileCellPointers[j] == NULL) {
                 g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
@@ -415,7 +409,7 @@ void WorldMapUpdateGridCells(void) {
         idx = 1;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
-                id = g_WorldMapGridTileIds.grid[idx];
+                id = g_WorldMapGridTileIds.ids[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                     WorldMapAddFileLoadRequest((s32)pPath, id << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
@@ -429,7 +423,7 @@ void WorldMapUpdateGridCells(void) {
         idx = 9;
         for (j = 1; j != -1; j--) {
             for (i = 6; i != -1; i--) {
-                id = g_WorldMapGridTileIds.grid[idx];
+                id = g_WorldMapGridTileIds.ids[idx];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                     WorldMapAddFileLoadRequest((s32)pPath, ((id % g_WorldMapTileColumns) << 11) * g_WorldMapTileRows + ((id / g_WorldMapTileColumns) << 11), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
@@ -441,7 +435,7 @@ void WorldMapUpdateGridCells(void) {
         }
         for (i = 0, hasImage = loaded & 2; i < 4; i++) {
             hasColumn = loaded & 1;
-            j = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[i]];
+            j = g_WorldMapGridTileIds.ids[g_WorldMapGridCornerTileIndices[i]];
             if (g_WorldMapTileCellPointers[j] == NULL) {
                 g_WorldMapTileCellPointers[j] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
@@ -504,7 +498,7 @@ void WorldMapDrawTerrain(u_long* pOt, POLY_FT3* pPrims, VECTOR* p) {
         pScratch->corner[0].vx = pScratch->origin.vx;
         for (i = 0; i < 5; i++, k++) {
             if (g_WorldMapGridCellClipResult[k] != -1) {
-                pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.grid[(row + g_WorldMapGridOrigin.vz) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin.vx]];
+                pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.ids[(row + g_WorldMapGridOrigin.vz) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin.vx]];
                 pScratch->corner[3].vx = pScratch->corner[1].vx = pScratch->corner[0].vx + 0x400;
                 pScratch->corner[1].vz = pScratch->corner[0].vz;
                 pScratch->corner[2].vx = pScratch->corner[0].vx;

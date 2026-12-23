@@ -8,23 +8,10 @@
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
 
-typedef struct {
-    /* 0x0 */ s16 left;
-    /* 0x2 */ s16 top;
-    /* 0x4 */ s16 width;
-    /* 0x6 */ s16 height;
-    /* 0x8 */ s16 kind;
-    /* 0xA */ s16 padA;
-    /* 0xC */ u16 value;
-    /* 0xE */ s16 mode;
-} WorldMapRect; // Size: 0x10
-
 extern int Vsync(int mode);
 extern u32 ArchiveGetDebugTable(void);
 extern s32 g_WorldMapLoadQueueTail;
 extern s32 g_WorldMapLoadRecordCount;
-extern WorldMapRect** g_WorldMapRects;
-extern void* g_WorldMapAreaRect;
 extern void WorldMapSortCdRequestsBySector(WorldMapCdRequest* pRecord);
 
 // Scratchpad probe at 0x1F800000: the near/far pair at 0x20/0x30 is projected
@@ -52,11 +39,11 @@ s32 WorldMapSelectAreaAtPosition(VECTOR* p, s32 index) {
     x = (u32)p->vx >> 12;
     pRect = g_WorldMapRects[index];
     z = (u32)p->vz >> 12;
-    while (pRect->kind != -1) {
+    while (pRect->mapNum != -1) {
         if ((x >= pRect->left) & (x <= pRect->left + pRect->width) & (z >= pRect->top) &
             (z <= pRect->top + pRect->height)) {
             if (pRect->mode == 4) {
-                g_WorldMapAreaRect = (void*)-1;
+                g_WorldMapAreaRect = (WorldMapRect *)-1;
                 g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
                 g_WorldMapMode4AreaId = pRect->value;
             } else {
@@ -68,7 +55,7 @@ s32 WorldMapSelectAreaAtPosition(VECTOR* p, s32 index) {
         }
         pRect++;
     }
-    g_WorldMapAreaRect = (void*)-1;
+    g_WorldMapAreaRect = (WorldMapRect *)-1;
     g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
     g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
     return 0;
@@ -82,7 +69,7 @@ s32 WorldMapFindAreaOfModeAtPosition(VECTOR* p, s32 index, s32 mode) {
     x = (u32)p->vx >> 12;
     pRect = g_WorldMapRects[index];
     z = (u32)p->vz >> 12;
-    while (pRect->kind != -1) {
+    while (pRect->mapNum != -1) {
         if ((x >= pRect->left) & (x <= pRect->left + pRect->width) & (z >= pRect->top) &
             (z <= pRect->top + pRect->height)) {
             if (pRect->mode == mode) {

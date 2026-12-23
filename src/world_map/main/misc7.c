@@ -96,17 +96,8 @@ typedef struct {
 extern DR_MOVE g_WorldMapDrawMovePrims[];
 extern s16 g_WorldMapScriptModeScript[];
 extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 arg1, s32 arg2);
-extern s32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapRotationMatrixValid;
-extern s16 D_1F8000A0[];
 extern u16 g_WorldMapFadeModeStateIds[];
 extern u16 g_WorldMapFadeModeStateFrames[];
-extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapScreenCenterY;
-extern s16 g_NextMapRotationY;
-extern s16 g_NextMapFlags;
-extern s32 g_WorldMapExitFlag;
-extern s32 g_WorldMapDecompressedMapData;
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
 extern u8 *g_WorldMapScanlineQuads[];
@@ -118,11 +109,8 @@ typedef s32 (*WorldMapSlotFunc)(s32 index);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32 arg0);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern void *g_GameCurLoadedWDS;
 extern s32 Vsync(s32 mode);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
-extern void *g_WorldMapSoundBankBuffer;
-extern u8 g_SoundBankLoadBuffer[];
 extern void WorldMapAddSlot(WorldMapSlotFunc pInit, WorldMapSlotFunc pUpdate);
 extern s32 WorldMapStartFadeModeSequence(s32 index);
 extern s32 WorldMapUpdateFadeModeSequence(s32 index);
@@ -351,7 +339,7 @@ void WorldMapExitToMap1FA(void) {
     WorldMapFreeSlotPool();
     v = (u16)g_WorldMapCameraRot.vy;
     g_NextMapId = 0x1FA;
-    g_NextMapFlags = 0;
+    g_NextMapFlags[0] = 0;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
 }
@@ -934,7 +922,7 @@ s32 WorldMapExitToMap269(void) {
     WorldMapFreeSlotPool();
     v = (u16)g_WorldMapCameraRot.vy;
     g_NextMapId = 0x269;
-    g_NextMapFlags = 2;
+    g_NextMapFlags[0] = 2;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
     return 1;

@@ -64,31 +64,12 @@
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
 
-// One control point of the track table at g_WorldMapGroup0PathPoints (stride 8): three halfword
-// coordinates that WorldMapInterpolateQuadraticVector reads, plus the -1
-// terminator that ends a track.
-typedef struct {
-    /* 0x00 */ s16 vx;
-    /* 0x02 */ s16 vy;
-    /* 0x04 */ s16 vz;
-    /* 0x06 */ s16 endMarker;
-} WorldMapTrackPoint; // Size: 0x8
 
 
 
-
-extern u16 g_WorldMapSlotStateIds[];
-extern WorldMapTrackPoint g_WorldMapGroup0PathPoints[];
 // the two offsets accumulated by the random jitter below: [0] the path frame
 // WorldMapBuildViewMatrix builds the view matrix from, [1] the one WorldMapBuildPathFrame fills
-extern WorldMapTrackPoint g_WorldMapCameraPathPoints[];
 extern int rand(void);
-extern s32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapRotationY;
-extern s16 g_NextMapFlags;
-extern s32 g_WorldMapExitFlag;
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
 extern void SoundPlaySoundEffectOnReservedPair(s32);
@@ -521,7 +502,7 @@ int WorldMapInitGroup0Actor(int idx) {
 s32 WorldMapUpdateGroup0Actor(s32 idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
     WorldMapGroup *pLayer;
-    WorldMapTrackPoint *pPoint;
+    SVECTOR *pPoint;
     u32 *pScratch = (u32 *)0x1F800000;
     VECTOR *pVec0;
     VECTOR *pVec1;
@@ -563,7 +544,7 @@ s32 WorldMapUpdateGroup0Actor(s32 idx) {
         break;
     }
     pPoint = &g_WorldMapGroup0PathPoints[pPlayer->work.pathActor.position >> 12];
-    if (pPoint[2].endMarker != -1) {
+    if (pPoint[2].pad != -1) {
         WorldMapInterpolateQuadraticVector(pPlayer->work.pathActor.position & 0xFFF, (s16 *)pPoint,
                                            (s16 *)&pPoint[1], (s16 *)&pPoint[2],
                                            (s32 *)pScratch);
@@ -702,7 +683,7 @@ void WorldMapExitToMap111(void) {
     WorldMapFreeSlotPool();
     v = g_WorldMapCameraRot.vy;
     g_NextMapId = 0x111;
-    g_NextMapFlags = 2;
+    g_NextMapFlags[0] = 2;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
 }

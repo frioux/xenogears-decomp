@@ -30,36 +30,10 @@
 #define WORLD_MAP_SCALE_MAX 0x7F00
 
 
-// One control point of the track table at g_WorldMapGroup0PathPoints (stride 8): three halfword
-// coordinates that WorldMapInterpolateQuadraticVector reads, plus the -1
-// terminator that ends a track.
-typedef struct {
-    /* 0x00 */ s16 vx;
-    /* 0x02 */ s16 vy;
-    /* 0x04 */ s16 vz;
-    /* 0x06 */ s16 endMarker;
-} WorldMapTrackPoint; // Size: 0x8
 
 
 
-
-extern u16 g_WorldMapSlotStateIds[];
-extern WorldMapTrackPoint g_WorldMapGroup0PathPoints[];
-extern WorldMapTrackPoint g_WorldMapCameraPathPoints[];
 extern int rand(void);
-extern s32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapRotationY;
-extern s16 g_NextMapFlags;
-extern s32 g_WorldMapExitFlag;
-extern void HeapFree(void *pMem);
-extern void SoundStopAllElements(void);
-extern void SoundPlaySoundEffectOnReservedPair(s32);
-extern s32 ArchiveDataSync(void);
-extern s32 ArchiveCdDataSync(s32 arg0);
-extern s32 Vsync(s32 arg0);
-extern void WorldMapAddSlot(void *p0, void *p1);
 
 // partial view of the scratchpad: the position handed to the sprite-group calls
 typedef struct {
@@ -171,7 +145,7 @@ int WorldMapSnapCameraToPlayer(int idx) {
 
 s32 WorldMapUpdatePathCamera(s32 idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
-    WorldMapTrackPoint *pPoint;
+    SVECTOR *pPoint;
     s32 *pScratch = (s32 *)PSX_SCRATCH; // interpolated position (16.16), then the wrap delta
     s32 nOffset;
     s16 nCommand;
@@ -294,7 +268,7 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
     default:
         goto skipPath;
     }
-    if (pPoint[2].endMarker != -1) {
+    if (pPoint[2].pad != -1) {
         WorldMapInterpolateQuadraticVector(nOffset & 0xFFF, (s16 *)pPoint,
                                            (s16 *)&pPoint[1], (s16 *)&pPoint[2], pScratch);
         g_WorldMapPathFrame.at.vz = 0;

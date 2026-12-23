@@ -15,14 +15,11 @@ typedef struct {
     /* 0x16 */ undefined16 pad16;
 } WorldMapZoneEntry; // Size: 0x18
 
-extern WorldMapZoneEntry g_WorldMapZoneEntries[];
 extern WorldMapActorSprite *SpriteAllocFromAnimFile(void *, s16, s16, s16, s16, s16);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetScale(void *, s16);
 extern s32 rcos(s32);
 extern s32 rsin(s32);
-extern u16 g_WorldMapPlayerAngle;
-extern s16 g_WorldMapTrailCursor;
 
 s32 WorldMapInitPartyActorSlot(WorldMapSlot *pActor, s32 index) {
     s32 kind = g_GameState.partyMembers[index] != CHARACTER_ID_NONE;

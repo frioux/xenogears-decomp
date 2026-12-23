@@ -24,12 +24,6 @@ typedef struct {
     /* 0x0 */ u8 kind[16];
 } WorldMapTileKindRow; // Size: 0x10
 
-// A display-list tag word followed by the rest of a 0x28-byte packet.
-typedef struct {
-    /* 0x00 */ u32 tag;
-    /* 0x04 */ u8 pad4[0x24];
-} WorldMapPrim; // Size: 0x28
-
 // One tile spans WORLD_MAP_TILE_SIZE world-position units; the same define lives in
 // include/main/game.h, which this unit does not include.
 // Positions are 12.4 fixed point, so a tile is WORLD_MAP_TILE_SIZE << 12 of those
@@ -98,7 +92,6 @@ extern s32 g_WorldMapTileShapeHalfAxis[];
 extern s32 g_WorldMapTileShapeHalfAxisZ[];
 extern s32 g_WorldMapTileShapeHalfOrigin[];
 extern s32 g_WorldMapTileShapeHalfOriginZ[];
-extern u8* g_WorldMapStringTable;
 extern POLY_FT4 g_WorldMapAreaNamePanelPrim[];
 extern u16 GetTPage(int tp, int abr, int x, int y);
 extern u16 GetClut(int x, int y);

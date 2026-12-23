@@ -33,23 +33,6 @@
 
 
 
-// An actor's sprite keeps its world position as 16.16 fixed point: the wrap
-// loop writes whole words, the GTE pass reads the integer half of each.
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-} WorldMapSpritePos; // Size: 0xC, 16.16 fixed point
-
-typedef struct {
-    /* 0x0 */ s16 xFrac;
-    /* 0x2 */ s16 x;
-    /* 0x4 */ s16 yFrac;
-    /* 0x6 */ s16 y;
-    /* 0x8 */ s16 zFrac;
-    /* 0xA */ s16 z;
-} WorldMapSpritePosWhole; // Size: 0xC
-
 
 
 
@@ -68,65 +51,14 @@ typedef struct {
 
 // Partial view of the GTE work area in the scratchpad at 0x1F800000.
 
-typedef struct {
-    /* 0x00 */ VECTOR vert0; // first RotTrans output
-    /* 0x10 */ VECTOR scale; // ScaleMatrix output, later the second RotTrans output
-    /* 0x20 */ VECTOR vert2; // third RotTrans output
-    /* 0x30 */ u8 pad30[0xC0];
-    /* 0xF0 */ MATRIX mat;
-} WorldMapScratch; // Size: 0x110
-
-// The part of the scratchpad GTE work area a visibility pass uses: the three
-// MVMVA outputs, the three packed clip words NormalClip consumes, and the
-// sprite set's x/z distance.
-typedef struct {
-    /* 0x00 */ VECTOR vert0; // first MVMVA output
-    /* 0x10 */ VECTOR vert1; // second
-    /* 0x20 */ VECTOR vert2; // third
-    /* 0x30 */ s32 clip[3]; // (z << 16) | x per vertex; [2] is the view position
-    /* 0x3C */ s32 pad3C;
-    /* 0x40 */ VECTOR delta; // vx and vz only
-} WorldMapClipWork; // Size: 0x4C
-
-// One sprite set definition inside the block g_WorldMapSpriteSetTable points at.
-typedef struct {
-    /* 0x0 */ u16 partIndex; // index into ModelFileHeader::modelParts
-    /* 0x2 */ u16 flags;
-    /* 0x4 */ s16 x;
-    /* 0x6 */ s16 y;
-    /* 0x8 */ s16 z;
-    /* 0xA */ u16 rot[3];
-} WorldMapSpriteSetDef; // Size: 0x10
-
-typedef struct {
-    /* 0x0 */ u16 count;
-    /* 0x2 */ WorldMapSpriteSetDef defs[0];
-} WorldMapSpriteSetTable; // Size: 0x2
-
-extern ModelFileHeader *g_WorldMapModelData;
-extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
-extern s32 *g_WorldMapModelRelocs;
-extern s32 g_GfxOTDepthShift;
 
 extern int Vsync(int mode);
-extern s32 WorldMapFindTrianglesAtPosition(VECTOR *pPos, s32 setIndex);
-extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapScreenCenterY;
 extern void HeapFree(void *pMem);
-extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
-extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapRotationY;
-extern s16 g_NextMapFlags;
-extern s32 g_WorldMapExitFlag;
 extern void SoundStopAllElements(void);
 
 extern int ArchiveDataSync(void);
 extern int ArchiveCdDataSync(int);
 extern void WorldMapAddSlot(void *, void *);
-extern s32 g_ModelRenderTestFlags;
-extern s32 g_ModelPolyCount;
-extern s32 g_ModelEmittedPacketCount;
-extern void GfxSetBaseMatrix(MATRIX *p);
 
 void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapModelOut *pOut, WorldMapModel *pModel) {
     if (pActor->state == 0) {
@@ -344,7 +276,7 @@ s32 WorldMapShutdownScene(void) {
     WorldMapFreeSlotPool();
     v = g_WorldMapCameraRot.vy;
     g_NextMapId = 0x269;
-    g_NextMapFlags = 4;
+    g_NextMapFlags[0] = 4;
     g_WorldMapExitFlag = 1;
     g_NextMapRotationY = v;
     return 1;

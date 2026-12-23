@@ -5,6 +5,10 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "system/model.h"
+#include "system/sound.h"
+
+#define WORLD_MAP_TILE_GROUP_COUNT 16
+#define WORLD_MAP_SPRITES_PER_GROUP 8
 
 // The view WorldMapBuildPathFrame fills and WorldMapBuildViewMatrix turns into the view
 // matrix: the eye, the point looked at, and the up vector.
@@ -338,6 +342,107 @@ typedef struct {
     /* 0x74 */ POLY_FT3 *pTilePrims;
 } WorldMapGfxEnv; // Size: 0x78
 
+// One area of a list at g_WorldMapRects, in the order the map file holds it. Positions are
+// compared in whole units; a mapNum of -1 ends the list.
+typedef struct {
+    /* 0x0 */ s16 left;
+    /* 0x2 */ s16 top;
+    /* 0x4 */ s16 width;
+    /* 0x6 */ s16 height;
+    /* 0x8 */ s16 mapNum;
+    /* 0xA */ s16 mapFlags;
+    /* 0xC */ u16 value;
+    /* 0xE */ s16 mode;
+} WorldMapRect; // Size: 0x10
+
+// Header of the decompressed map data block: one offset per sub-block, relative to the start
+// of the block.
+typedef struct {
+    /* 0x00 */ s32 pad0;
+    /* 0x04 */ s32 pointTableOffset;
+    /* 0x08 */ s32 modelOffset;
+    /* 0x0C */ s32 modelRelocOffset;
+    /* 0x10 */ s32 spriteSetOffset;
+    /* 0x14 */ s32 primBlocksOffset;
+    /* 0x18 */ s32 spriteGroupOffset;
+    /* 0x1C */ s32 stringTableOffset;
+    /* 0x20 */ s32 tileAnimOffset;
+    /* 0x24 */ s32 frameAnimOffset;
+    /* 0x28 */ s32 pad28;
+    /* 0x2C */ s32 tileGroupOffsets[WORLD_MAP_TILE_GROUP_COUNT];
+} WorldMapMapDataHeader; // Size: 0x6C
+
+// Header of an animation set: a count followed by one offset per entry,
+// relative to the header itself.
+typedef struct {
+    /* 0x0 */ s32 count;
+    /* 0x4 */ s32 offsets[1];
+} WorldMapAnimSet; // Size: 0x8
+
+// One sprite set definition inside the block g_WorldMapSpriteSetTable points at.
+typedef struct {
+    /* 0x0 */ u16 partIndex; // index into ModelFileHeader::modelParts
+    /* 0x2 */ u16 flags;
+    /* 0x4 */ s16 x;
+    /* 0x6 */ s16 y;
+    /* 0x8 */ s16 z;
+    /* 0xA */ u16 rot[3];
+} WorldMapSpriteSetDef; // Size: 0x10
+
+typedef struct {
+    /* 0x0 */ u16 count;
+    /* 0x2 */ WorldMapSpriteSetDef defs[0];
+} WorldMapSpriteSetTable; // Size: 0x2
+
+typedef struct {
+    /* 0x00 */ u32 lifeTimerInit; // what lifeTimer is armed with when the slot is claimed
+    /* 0x04 */ u32 lifeTimer;
+    /* 0x08 */ s16 maxCount;
+    /* 0x0A */ s16 count;
+    /* 0x0C */ s16 trailCount;
+    /* 0x0E */ s16 trailActive;
+    /* 0x10 */ u16 interval;
+    /* 0x12 */ s16 timer;
+    /* 0x14 */ s16 x;
+    /* 0x16 */ s16 y;
+    /* 0x18 */ s16 z;
+    /* 0x1A */ undefined16 pad1A;
+    /* 0x1C */ u16 rotX;
+    /* 0x1E */ u16 rotY;
+    /* 0x20 */ u16 rotZ;
+    /* 0x22 */ undefined16 pad22;
+    /* 0x24 */ SVECTOR trailStart; // local point a trail is emitted from; rotated by rot, added to x/y/z
+    /* 0x2C */ SVECTOR trailEnd; // local point a trail heads for; (trailEnd - trailStart) is its direction
+    /* 0x34 */ s32 speed;
+    /* 0x38 */ s16 accelX;
+    /* 0x3A */ s16 accelY;
+    /* 0x3C */ s16 accelZ;
+    /* 0x3E */ undefined16 pad3E;
+    /* 0x40 */ u16 trailStartSpread; // random spread of trailStart; WORLD_MAP_SPRITE_FLAG_TRAIL_START_SPREAD_UNRANDOMIZED uses it unrandomized
+    /* 0x42 */ u16 trailEndSpread; // random spread of trailEnd; WORLD_MAP_SPRITE_FLAG_TRAIL_END_SPREAD_UNRANDOMIZED uses it unrandomized
+    /* 0x44 */ u32 scale;
+    /* 0x48 */ u32 scaleStep;
+    /* 0x4C */ u8 color[0x3];
+    /* 0x4F */ u8 flags;
+    /* 0x50 */ u32 colorStep;
+} WorldMapSprite; // Size: 0x54
+
+// g_WorldMapSpriteGroups holds WORLD_MAP_SPRITES_PER_GROUP sprites per group
+// (0x2A0 = 8 * 0x54).
+typedef struct {
+    /* 0x000 */ WorldMapSprite sprites[WORLD_MAP_SPRITES_PER_GROUP];
+} WorldMapSpriteGroup; // Size: 0x2A0
+
+typedef struct {
+    /* 0x0 */ s32 offset;
+    /* 0x4 */ s32 count;
+} WorldMapPrimBlock; // Size: 0x8
+
+// The 9 x 9 tile ids of the loaded grid, copied whole.
+typedef struct {
+    /* 0x0 */ s16 ids[81];
+} WorldMapTileIdGrid; // Size: 0xA2
+
 extern WorldMapSlot *g_WorldMapSlots;
 extern WorldMapGroup *g_WorldMapGroups;
 extern WorldMapTrail g_WorldMapTrail[];
@@ -362,6 +467,48 @@ extern VECTOR g_WorldMapPlayerPosition;
 // The grid tile column (vx) and row (vz) the loaded grid starts at.
 extern SVECTOR g_WorldMapGridOrigin;
 extern VECTOR g_WorldMapScrollTarget;
+
+extern u8 g_FieldGearToggleBlocked;
+// An array, not a scalar: WorldMapFreeAreaResources keeps its address in a register.
+extern s16 g_NextMapFlags[];
+extern s16 g_NextMapRotationY;
+// The area the player stands in, or (WorldMapRect *)-1.
+extern WorldMapRect *g_WorldMapAreaRect;
+extern WorldMapRect **g_WorldMapRects;
+extern WorldMapRect g_WorldMapMode4AreaRect[];
+// Control points of paths; a pad of -1 marks the end of a path.
+extern SVECTOR g_WorldMapCameraPathPoints[];
+extern SVECTOR g_WorldMapGroup0PathPoints[];
+// The fog colour: SetFarColor takes it, and WorldMapBuildFadedCluts multiplies the texture
+// colours by the same three factors.
+extern u8 g_WorldMapColorFactors[3];
+extern void *g_WorldMapDecompressedMapData;
+extern WorldMapAnimSet *g_WorldMapFrameAnimSet;
+extern WorldMapAnimSet *g_WorldMapTileAnimSet;
+extern ModelFileHeader *g_WorldMapModelData;
+extern s32 *g_WorldMapModelRelocs;
+extern WorldMapPrimBlock *g_WorldMapPrimBlocks;
+extern WorldMapSpriteGroup *g_WorldMapSpriteGroups;
+extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
+extern u8 *g_WorldMapStringTable;
+extern u8 *g_WorldMapTileGroupData[WORLD_MAP_TILE_GROUP_COUNT];
+extern WorldMapTileIdGrid g_WorldMapGridTileIds;
+extern s16 g_WorldMapGridWrapFlags;
+extern s16 g_WorldMapPlayerAngle;
+extern void *g_WorldMapMode7SoundBankBuffer;
+extern void *g_WorldMapSoundBankBuffer;
+extern void *g_WorldMapTexturePackData;
+extern s32 g_WorldMapExitFlag;
+extern s32 g_WorldMapRotationMatrixValid;
+extern s32 g_WorldMapScreenCenterY;
+// The tile position (vx, vz) and tile shape (vy) of each shadow to draw.
+extern SVECTOR *g_WorldMapShadows;
+extern u16 g_WorldMapSlotStateIds[];
+extern s16 g_WorldMapTrailCursor;
+extern s32 g_GfxOTDepthShift;
+extern u8 g_SoundBankLoadBuffer[];
+extern SoundWDSEntry *g_GameCurLoadedWDS;
+extern void *g_MenuResourcesFile;
 
 // The next chunk of the CD request being read. WorldMapStartCdRead sets it and
 // WorldMapCdReadyCallback, which runs in the CD interrupt, advances it.
