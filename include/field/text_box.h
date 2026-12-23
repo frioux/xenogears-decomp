@@ -100,7 +100,7 @@ typedef struct {
     /* 0x4 */ s16 hasSecondTexture;
 } FieldPortraitSlot; // Size: 0x6
 
-extern void* g_FieldDialogs; // The scene's dialog bank, read by GetStringEntry, DialogGetWidth and DialogGetHeight
+extern DialogDataHeader* g_FieldDialogs; // The scene's dialog bank, read by GetStringEntry, DialogGetWidth and DialogGetHeight
 extern FieldPortraitSlot g_FieldPortraitSlots[FIELD_PORTRAIT_SLOT_COUNT];
 extern void FieldTextBoxInitializePrimitives(int index);
 extern s32 FieldTextBoxOpen(s32 actorIndex, s32 mode);
