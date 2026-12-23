@@ -154,7 +154,7 @@ extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 channel, u32 flag
 extern unsigned int ResolveArchiveEntryPointers(SystemOffsetTable* pTable);
 extern void* g_SystemStreamedFileBuffer;
 extern void* g_SystemStreamedSecondFileBuffer;
-extern s32* g_SystemStreamedFileData;
+extern void* g_SystemStreamedFileData;
 extern s32 g_ArchiveReadRetryCount;
 
 extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);

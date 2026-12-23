@@ -58,7 +58,6 @@ extern s32 g_BattleSlotGearHpDigitRemainder; // scaled hp display value, split i
 extern s32 g_BattleSlotGearHpCopy; // the same scaled hp
 extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
 
-extern s32 *g_BattleSlotParamTable;
 extern u8 g_BattleResumeAudioFadePending;
 extern u8 D_800C3D44;
 extern u8 g_BattleDiscChangePending;
@@ -198,8 +197,8 @@ void BattleRunScene(void) {
     if (g_GameEncounterLoadPending != 0) {
         g_BattleAudioManager = SoundCreateAndPlayAudioManager(g_SoundBankLoadBuffer, 0x7F, 0);
     }
-    g_BattleSlotParamTable = g_SystemStreamedFileData;
-    g_BattleStateWork.pStreamedData = (s32 *)g_SystemStreamedFileData;
+    g_BattleSlotLayout = g_SystemStreamedFileData;
+    g_BattleStateWork.pStreamedData = g_SystemStreamedFileData;
     BattleInitTileTextures();
     animFlags = g_BattleLivingSlotMask;
     g_BattleCountdownsEnabled = 1;
