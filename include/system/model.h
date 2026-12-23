@@ -150,5 +150,9 @@ extern void ModelPartFreeLightData(ModelPart* pModelPart);
 extern void ModelSetScreenSize(u32 width, u32 height);
 extern int ModelUnresolvePointers(ModelFileHeader* pModelFile);
 extern void* SystemGetHeapStart(void);
+extern int ModelResolvePointers(ModelFileHeader* pModelFile);
+extern void ModelPartResolvePointers(ModelPart* pModelPart);
+extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
+extern void SetNearColor(u_char r, u_char g, u_char b);
 
 #endif

@@ -13,7 +13,6 @@
 #include "battle/tasks.h"
 
 extern void SpriteLoadGteTransform(SpriteData* pSpriteData);
-extern s32 SpriteScaleValue(void* pSprite, s32 value);
 extern void BattleEmitTrailSegments(); // called without a prototype
 extern void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut);
 extern u8 g_BattleTrailTransformIndices[];
@@ -93,7 +92,6 @@ extern s32 g_AnimScriptExtraTicks;
 extern void* g_BattleDebugSprite;
 
 extern void SoundSetAudioManagerVolumeWithFade(s32* pAudioManager, s32 volume, s32 frames);
-extern void SpriteSetAnimFile(void* pSpriteData, void* pAnimFile);
 // The script opcode handlers below are called with one argument list, whatever each one's definition takes.
 extern void func_801FC898();
 extern void SoundPlaySoundEffectOnLastPair(u32 sound);
@@ -106,7 +104,6 @@ extern void BattleSetSpriteModelPartsDraw(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleActorFaceTarget(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleActorSetStepTowardTarget(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleActorCopyLinkedStep(SpriteData* pSpriteData, u8* pArgs);
-extern void WorkListsRemoveEntriesForData(void* pData);
 extern void BattleStartScreenShatter(SpriteData* pSpriteData, u8* pArgs);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s32 direction);
 extern void BattleSetRotationZFromVelocity(SpriteData* pSpriteData, u8* pArgs);
@@ -116,8 +113,6 @@ extern void SpriteEnsureDirTransforms(SpriteData* pSpriteData);
 extern void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pArgs);
 extern void func_801FC7B0(SpriteData* pSpriteData, u8* pArgs);
 extern void func_801FC6FC(SpriteData* pSpriteData, u8* pArgs);
-extern WorkListEntry* TimerWorkListFindEntryForDataAndCallback(void* pData, void* pCallback);
-extern WorkListEntry* TimerWorkListFindEntryByCallback(void* pCallback);
 // The 0x18-byte block BattleCreateSpriteFollowTask adds after its timer entry: the
 // actor whose joint leads, the sprite it drags along, the two direction-transform
 // slots the script byte at 0x24/0x28 packs (one nibble each), and the frame and

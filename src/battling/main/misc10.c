@@ -8,6 +8,7 @@
 #include "battling/hud.h"
 #include "battling/text.h"
 #include "system/sound.h"
+#include "system/controller.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -119,14 +120,11 @@ extern void* g_BattleSlotEntryBuffer1;
 extern s32 g_BattleFloorOutlineArc;
 
 extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pParent);
-extern void ModelPartResolvePointers(void* pModelPart);
 extern void ArchiveStartStreamQueue(void* pQueue, s32 arg1, s32 arg2);
 extern void BattleSetScreenResolution(s32 width, s32 height);
 extern void BattleClearLineSlots(void);
 extern void ModelSetEnvMapUvTransform(s16 a0, s16 a1, s32 a2, s32 a3);
-extern void ControllerSetFrameCallback(void (*pCallback)(void));
 extern void FontLoadClut(short xDest, u_short yDest);
-extern void SystemTransferPaletteToVRAM(short xDest, short yDest);
 extern void BattleInitTextLists(void);
 extern void BattleInitOptionDefaults(void);
 extern void BattleEffectClearResourcePointers(void);

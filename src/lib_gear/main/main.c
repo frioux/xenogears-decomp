@@ -4798,7 +4798,6 @@ typedef struct {
 
 // Allocates a work list task plus a LibGearJointTask; returns the task
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetScale(SpriteData* pSpriteData, s16 scale);
 extern void LibGearSpriteFollowJointTask(void* pTask);
 

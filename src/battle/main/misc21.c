@@ -36,8 +36,6 @@ extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
 extern void BattleResetJointObjectPool(BattleBlockPool* pPool);
 extern void BattleInitializeTrailQuads(LibGearTrailPool* pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock);
-extern u32 ModelResolvePointers(void* pModel);
-extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern void ModelAllocatePackets(ModelPart* pPart, void** ppPacket, void** ppPacketCopy);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);

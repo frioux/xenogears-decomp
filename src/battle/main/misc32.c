@@ -6,9 +6,7 @@
 #include "battle/scene.h"
 #include "battle/model.h"
 
-extern void SpriteRefreshFrameColors(void *pObj);
 extern void GfxQueueSpriteTileData(void *pData);
-extern void WorkListsRemoveEntriesForData(void *pTask);
 // left unprototyped: the ramp passes a third argument the callee (misc31) does not read
 extern void BattleSetSpriteColorFromAngle(); // called with a third argument it does not take
 
@@ -65,7 +63,6 @@ void BattleStartSpriteColorPulse(void) {
 void BattleClearHighlightedSlotMask(void) {
     g_BattleHighlightedSlotMask = 0;
 }
-extern WorkListEntry* TimerWorkListFindEntryForDataAndCallback(WorkListEntry* pTargetEntry, WorkListCallback_t pCallback);
 extern void BattleStartSlotMarker(WorkListEntry *pSlotTask);
 extern void BattleUpdateSlotMarker(WorkListEntry *pTask);
 
@@ -174,7 +171,6 @@ void BattleFreeSlotMarker(WorkListEntry *pTask) {
     HeapFree(pData);
 }
 
-extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern u8 g_BattleSlotMarkerModel[];
 

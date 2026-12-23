@@ -9,6 +9,7 @@
 #include "world_map/world_map.h"
 #include "system/sound.h"
 #include "system/animation.h"
+#include "system/string.h"
 
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 
@@ -685,7 +686,6 @@ extern void WorldMapQueueThreeFileLoads(void);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32);
 extern s32 Vsync(s32);
-extern void SystemTransferPaletteToVRAM(s32, s32);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void SoundStopAllAudioManagers(void);
 extern void WorldMapSetPlayerPositionFromPoint(s32 areaIndex);
@@ -963,7 +963,6 @@ void WorldMapFreeAreaResources(void) {
 
 extern WorldMapColorFactors g_WorldMapColorFactors;
 
-extern void SetNearColor(long rfc, long gfc, long bfc);
 
 void WorldMapInitGfxEnv(void) {
     WorldMapGfxEnv* pEnv;

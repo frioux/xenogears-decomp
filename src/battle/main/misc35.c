@@ -306,15 +306,12 @@ extern IVEC3 g_BattleCameraScriptLookAt;
 
 extern void SpriteAnimFrameListSetFrame(SpriteData *pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData *pSpriteData);
-extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void SpriteSetMoveSpeed(SpriteData *pSpriteData, s32 speed);
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
-extern void SpriteSetAnimEntry(SpriteData *pSpriteData, u8 *pScript);
 extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
 extern s32 ArchiveDataSync(void);
 extern void GfxQueueSpriteTileData(void *pData);
@@ -323,7 +320,6 @@ extern void AnimScriptStackPushU24(SpriteData *pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData *pSpriteData);
 extern s32 AnimScriptStackPopU8(SpriteData *pSpriteData);
 extern void AnimScriptStackPushU8(SpriteData *pSpriteData, u8 value);
-extern void SpriteAnimScriptExecCommand(SpriteData *pSpriteData, s32 code, u8 *pArgs);
 
 typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 

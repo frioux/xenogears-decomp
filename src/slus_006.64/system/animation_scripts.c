@@ -86,9 +86,7 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
-extern void SpriteSetSVec(SVEC* pVector, s16 x, s16 y, s16 z);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s16 angle);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void func_800B2AEC(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
 
@@ -1343,7 +1341,6 @@ void SpriteSetupAnimPackage(SpriteAnimPackage* pAnimPackage, SpriteAnimPackageFi
     }
 }
 
-extern s32 SpriteAnimPackageTestFlag8000(void*);
 
 void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPackageFile) {
     SpriteAnimPackage* pAnimPackage;

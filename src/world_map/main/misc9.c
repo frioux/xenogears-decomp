@@ -143,11 +143,9 @@ extern s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, SVECTOR *pPos, s16 *pRot);
 extern void WorldMapWrapDelta(void *pDelta);
 extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
-extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 mode);
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;
-extern void SpriteSetFacing(void *p, s32 angle);
 extern void GfxSetBaseMatrix(MATRIX *p);
 
 s32 WorldMapInitSceneScriptCamera(s32 slotIndex) {

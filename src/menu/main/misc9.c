@@ -102,7 +102,6 @@ void MenuBuildItemPrims(s32 column, s32 topRow);
 void MenuSetAllPrimsShadingMode(s32 shadingMode);
 void MenuBuildPartyCharacterPrims(s32 panelKind);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
-extern void* GetStringEntry(void* pStringData, u32 index);
 void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 u16 MenuAndBitMaskMsbFirst(u32 mask, u8 index);
 void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear, u_char row);

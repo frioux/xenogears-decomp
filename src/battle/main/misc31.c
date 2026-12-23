@@ -27,7 +27,6 @@ extern s16 g_BattleCameraAngles;
 
 extern void BattleSetCameraMode(s32);
 extern u_int HeapFree(void* pMem);
-extern void SpriteRefreshFrameColors(u8 *pEntry);
 extern s32 rcos(s32 a);
 extern s32 rsin(s32 a);
 extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
@@ -48,8 +47,6 @@ extern AnimTask *g_BattleCameraEyeTask;
 extern AnimTask *g_BattleCameraLookAtTask;
 extern SVECTOR g_BattleCameraSavedEye;
 extern SVECTOR g_BattleCameraSavedLookAt;
-extern void WorkListsRemoveEntriesForData(void *pTask);
-extern void SpriteApplyMovementStep(SpriteData *pSprite);
 extern u16 g_BattleCameraFramedDistance;
 extern IVEC3 g_BattleCameraScriptEye;
 extern IVEC3 g_BattleCameraScriptLookAt;

@@ -25,7 +25,6 @@ extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are qu
 extern SpriteData *g_BattleActingSprite;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void SpritePlayAnimation(void *, s32);
-extern void SpriteSetCallback(void *, void *);
 extern void ArchiveStopTransfer(s32);
 
 void BattleAllocScreenShatter(void) {

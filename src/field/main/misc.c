@@ -15,6 +15,7 @@
 #include "field/state.h"
 #include "field/panorama.h"
 #include "system/controller.h"
+#include "system/animation.h"
 
 // The field's display window: 10 lines in from the top of the 320x224
 // framebuffer, and narrower than it.
@@ -2766,7 +2767,6 @@ void FieldScriptSetCurrentActorColors(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
 
-extern void SpriteSetBlendMode(void*, int);
 
 void FieldScriptSetSpriteBlendMode(void) {
     SpriteSetBlendMode(g_FieldActors[g_FieldCurActorIndex].pSpriteData, FieldScriptVMGetArgument(1));

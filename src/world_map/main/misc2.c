@@ -8,6 +8,7 @@
 #include "psyq/inline_c.h"
 #include "world_map/world_map.h"
 #include "system/sound.h"
+#include "system/string.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 
@@ -93,7 +94,6 @@ typedef struct {
 } Vector16; // Size: 0x8
 
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
-extern void SystemTransferPaletteToVRAM(short xDest, short yDest);
 extern void ControllerResetState(void);
 extern void ArchiveCdDataSync(s32 arg0);
 extern void* g_MenuResourcesFile;

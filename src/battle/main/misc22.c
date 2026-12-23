@@ -22,7 +22,6 @@ extern s32 g_GfxOTDepthShift;
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
 extern s32 g_BattleStageSkeleton;
-extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern LineScroll g_BattleLineScrolls[];
 extern void HeapFreeIfNotNull(void *p);
 extern void GfxLineScrollFree(LineScroll *pLineScroll);

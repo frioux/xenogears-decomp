@@ -675,7 +675,6 @@ void MenuHidePointerCursor(void);
 s32 MenuUpdateSubMenuChoice(u_char saveOnce);
 extern u8 g_MenuCardSaveListStale;
 extern u8 g_MenuSoftResetEnabled;
-void* GetStringEntry(void* pStringData, u32 index);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 void* GetItemName(int entryId);
 void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);

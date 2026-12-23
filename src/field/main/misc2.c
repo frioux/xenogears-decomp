@@ -15,6 +15,7 @@
 #include "system/temp_stack.h"
 #include "field/script_vm.h"
 #include "system/animation.h"
+#include "system/string.h"
 
 // FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
 // FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
@@ -651,7 +652,6 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
 extern void FieldUpdateActors(void);
 extern void FieldCameraUpdate(void);
 extern void func_80281B00(const char* pName);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
 void FieldUpdateCameraAndActorFacing(void) {
@@ -1013,7 +1013,6 @@ extern s32 g_ModelRenderTestFlags;
 extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
 extern void ModelUpdatePartPose(ModelPoseState* pPose);
 extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
-extern void ModelRenderPacket(ModelPart* pPart, void* pPacket, u_long* pOT, int flags);
 extern void ModelSetLightMatrix(MATRIX* pMatrix);
 extern void ModelSetBackColor12(s32 x, s32 y, s32 z);
 
@@ -1779,7 +1778,6 @@ extern s32 g_GamePartySkinsInitialized;
 extern SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
 extern SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5,
                                                    s32 arg6);
-extern void SpriteSetCallback(SpriteData* pSpriteData, u_int (*pCallback)(SpriteData*));
 extern void SpriteReallocFramesData(SpriteData* pSpriteData, s32 size);
 extern void SpriteGetFirstFrameExtents(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
 

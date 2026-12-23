@@ -54,7 +54,6 @@ extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSi
 void MenuClearGlyphTexture(void);
 void MenuBuildGlyphTexture(s32 index);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
-extern void* GetStringEntry(void* pStringData, u32 index);
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);

@@ -37,7 +37,6 @@ extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
 extern s32 BattleLoadArchiveChunks(s32);
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void SpriteSetDirection(BattleActorSprite *p, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(BattleActorSprite *p, s32 animId);
 
 // What WorkListsAddTasks allocates for the fade-out task (0x130 bytes) and what

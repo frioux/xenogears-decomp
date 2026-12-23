@@ -34,7 +34,6 @@ extern void func_801E879C(s32);
 extern void func_8028022C(void);
 extern void SoundSetAudioManagerVolumeWithFade(s32 *, s32, s32);
 extern u8 *g_BattleActionMessageBank;
-extern u8 *GetStringEntry(u8 *, s32);
 extern void BattleRunSlotTurn(u8);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
 extern void BattleScriptRunActorTurn(); // called without a prototype

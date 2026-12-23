@@ -4,6 +4,7 @@
 #include "system/archive.h"
 #include "system/memory.h"
 #include "menu/main.h"
+#include "system/string.h"
 
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601

@@ -525,8 +525,6 @@ extern void FieldLoadAndCreateObjectModels(void);
 extern void FieldLoadActorAnimationFiles(void);
 extern int FieldAnyActorUsesOT2(void);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
-extern void ModelResolvePointers(ModelFileHeader* pModelFile);
 extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, s32 allocFlags);

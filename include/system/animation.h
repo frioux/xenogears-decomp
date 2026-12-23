@@ -83,5 +83,21 @@ extern void WorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t cal
 extern WorkListCallback_t WorkListTaskGetTaskCallback(WorkListEntry* pTask);
 extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_t pTimerCallback, WorkListCallback_t pWorkCallback, WorkListCallback_t pOnFreeCallback);
+extern void SpriteSetSpecialAnimFile(SpriteData* pSpriteData, void* pAnimFile);
+extern s32 SpriteAnimPackageTestFlag8000(u8* pFlags);
+extern void SpriteSetCallback(SpriteData* pSpriteData, void* pCallback);
+extern WorkListEntry* TimerWorkListFindEntryForDataAndCallback(WorkListEntry* pTargetEntry, WorkListCallback_t pCallback);
+extern void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPackageFile);
+extern void WorkListsRemoveEntriesForData(WorkListEntry* pTargetEntry);
+extern WorkListEntry* TimerWorkListFindEntryByCallback(WorkListCallback_t pCallback);
+extern void SpriteSetFacing(SpriteData* pSpriteData, s16 angle);
+extern void SpriteSetSVec(SVEC* pVector, s16 x, s16 y, s16 z);
+extern void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry);
+extern void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs);
+extern s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value);
+extern void SpriteApplyMovementStep(SpriteData* pSpriteData);
+extern void SpriteSetBlendMode(SpriteData* pSpriteData, s32 blendMode);
+extern SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage);
+extern void SpriteRefreshFrameColors(SpriteData* pSpriteData);
 
 #endif

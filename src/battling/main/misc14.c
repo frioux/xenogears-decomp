@@ -29,7 +29,6 @@ void BattleDisableBackColor(void) {
     g_BattleBackColorEnabled = 0;
 }
 
-extern void ModelRenderPacket(void *pPart, void *pPacket, u_long *pOT, s32 flags);
 
 void BattleRenderActorModel(BattleModelPart *pPart) {
     g_ModelRenderTestFlags = 0;
@@ -390,7 +389,6 @@ void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleMode
     BattleResetPartAnim(pAnim);
 }
 
-extern u32 ModelResolvePointers(void *pModel);
 extern BattleModelNode *BattleCreateObject(void);
 extern void BattleSetNodeEntryList(BattleModelNode *pNode, BattleModel *pData);
 extern BattleModel *BattleCreateEntryList(void);

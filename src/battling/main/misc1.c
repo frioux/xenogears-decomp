@@ -604,7 +604,6 @@ extern u8 g_BattleTutorialLineOffset;
 extern s32 g_BattleScriptCameraMode;
 extern s32 g_BattleEventStep;
 extern u8 g_BattleTutorialScript[];
-extern u8* GetStringEntry(u8* pData, s32 index);
 
 void BattleInitTutorialMessage(void) {
     g_BattleOptionBytes.player1ComControlled = 0;
@@ -845,7 +844,6 @@ extern s32 g_BattleScriptCameraMode;
 extern s16 g_BattleScreenFadeLevel;
 extern u8 g_BattleResultCode;
 extern void BattlePlaySoundEffectById(s32 id);
-extern u8* GetStringEntry(u8* pData, s32 index);
 extern void BattleDrawEffectTile(u8* p0, s32 color, s32 flag);
 extern void BattleClearScreen(s32 arg);
 extern void BattleReturnToMainLoop(void);

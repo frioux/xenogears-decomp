@@ -146,7 +146,6 @@ extern s32 g_WorldMapTileShapeHalfOrigin[];
 extern s32 g_WorldMapTileShapeHalfOriginZ[];
 extern void WorldMapBuildTilePlaneNormal(WorldMapPos* p, s32 x, s32 z);
 extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos* p0, WorldMapPos* p1, WorldMapPos* p2);
-extern u8* GetStringEntry(u8* pData, s32 index);
 extern u8* g_WorldMapSlots;
 extern u8* g_WorldMapStringTable;
 extern POLY_FT4 g_WorldMapAreaNamePanelPrim[];

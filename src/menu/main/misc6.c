@@ -40,7 +40,6 @@ void MenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short he
 void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening);
 void MenuLoadCharacterNameTexture(u_char nameId, u_char textureSlot);
 void MenuRevealSelectionMenu(s32 count, u32* pEntries);
-void* GetStringEntry(void* pStringData, u32 index);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 
 extern u32 g_MenuMainSelectionResourceIds[];

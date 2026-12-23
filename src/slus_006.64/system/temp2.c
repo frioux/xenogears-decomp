@@ -3,6 +3,7 @@
 #include "system/animation.h"
 #include "psyq/inline_c.h"
 #include "psyq/abs.h"
+#include "system/model.h"
 
 typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 
@@ -44,7 +45,6 @@ extern void func_800C11CC(SpriteData* pSpriteData);
 extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
-extern void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, s32 code, u8* pArgs);
 extern void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pIndex);
 extern void AnimScriptStackPushU24(SpriteData* pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData* pSpriteData);
@@ -699,7 +699,6 @@ void SpriteDrawScaledTile(WorkListEntry* pTask) {
 void SpriteTaskNoOp(void) {}
 
 extern void SpriteUpdateTransformMatrix(SpriteData* pSpriteData);
-extern void ModelRenderPacket(void* pDirTransforms, void* pFramesData, u_long* pOT, int flags);
 
 // Draws the sprite through its transform matrix, then its model parts.
 void SpriteDrawModelParts(WorkListEntry* pTask) {

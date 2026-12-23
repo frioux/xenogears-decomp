@@ -37,11 +37,8 @@ extern void BattleCreateShatterTask(void);
 extern void BattleDrawShatterTask(WorkListEntry *pTask);
 extern void BattleDestroyShatterTask(BattleScreenShatter *pTask);
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
-extern s32 SpriteScaleValue(void *pSprite, s32 value);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleActorSprite *pActor, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
-extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
 void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     s32 pad[3];

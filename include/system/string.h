@@ -119,5 +119,7 @@ extern void* GetStringEntryFromBank30(int entryId);
 extern void* GetStringEntryFromBank34(int entryId);
 extern void* GetWeaponName(int entryId);
 extern int SystemRenderStringEntry(void* pCur, void* pCharBuffer, int maxWidth, int plane);
+extern void* GetStringEntry(void* stringData, u32 entry);
+extern void SystemTransferPaletteToVRAM(short xDest, short yDest);
 
 #endif

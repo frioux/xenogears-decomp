@@ -55,7 +55,6 @@ extern u_int HeapFree(void* pMem);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 extern void* bzero(u_char* pDst, int size);
-extern u8 *GetStringEntry(u8 *, s32);
 extern void BattleLayoutSlotGraphics(s32, u16, u16, u16, u16);
 extern void BattleDrawSpriteQuad(u8, s32, s32, s32, u16);
 extern void BattleBuildTileRow0Prims(u8, s32, s32, u16);

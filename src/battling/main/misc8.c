@@ -57,7 +57,6 @@ extern void BattleUpdateOptionTextInput(void);
 extern void BattleDrawVibrationOptions(void);
 extern void BattleSetTextColor(s32 color);
 extern void BattleInitCenteredTextSprites(void);
-extern void *GetStringEntry(void *pStringData, u32 entry);
 extern void ArchiveCdDataSync(s32 mode);
 
 void BattleRequestStateAdvance(void) {

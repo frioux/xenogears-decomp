@@ -65,7 +65,6 @@ extern u16 g_SystemPalette2;
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
 extern void BattleInitPacketPrimitives(void);
 extern u_int HeapFree(void* pMem);
-extern u8 *GetStringEntry(u8 *, s32);
 extern void* bzero(u_char* pDst, int size);
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 extern u8 g_SystemBackdropColor[];

@@ -30,7 +30,6 @@ extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are qu
 extern SpriteData *g_BattleActingSprite;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void SpritePlayAnimation(void *, s32);
-extern void SpriteSetCallback(void *, void *);
 extern void ArchiveStopTransfer(s32);
 
 void BattleClearStageActorArchiveLoadStarted(void) {
@@ -118,9 +117,6 @@ extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 volume, s32 fr
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern u32 BattleLoadArchiveChunks(void *pBuffer);
-extern s32 SpriteAnimPackageTestFlag8000(void *pFrames);
-extern void SpriteSetSpecialAnimFile(void *pSprite, void *pAnimFile);
-extern SpriteData *SpriteSpawnChild(SpriteData *pSprite, u8 *pAnimation, SpriteAnimPackage *pPackage);
 
 // Swaps the stage's actor animation in: rebuilds the shared animation package from the
 // archive BattleLoadStageActorArchive just loaded, then either starts the animation the current

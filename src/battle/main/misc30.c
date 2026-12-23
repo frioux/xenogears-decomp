@@ -30,27 +30,21 @@ extern BattleActor* g_BattleActors[];
 // Retail's call sites hand this the sprite; the callback body ignores it.
 void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
 extern void SpriteSetNextAnimId(SpriteData* pSprite, u16 value);
-extern void SpriteSetSpecialAnimFile(SpriteData* pSprite, void* pAnimFile);
-extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s16 g_BattleActorStageFileFirst[]; // per actor slot mode: the first frame of its animation range
 extern s16 g_BattleActorStageFileEnd[]; // and one past its last frame
 
 extern void SpriteSetScale(BattleActorSprite* pSprite, s16 scale);
-extern void SpriteApplyMovementStep(BattleActorSprite* pSprite);
 extern void SpritePlayAnimation(BattleActorSprite* pSprite, s32 animId);
 void BattleActorTickAnimScript(AnimTask* pTask);
 void BattleActorDrawProjected(AnimTask* pTask);
 void BattleFreeActorAnimTask(void* pArg);
 extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 direction);
 extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
-extern void SpriteSetFacing(BattleActorSprite* pSprite, s16 angle);
 extern void BattleFaceActorsTowardEachOther(BattleActorSprite* p0, BattleActorSprite* p1);
-extern void WorkListsRemoveEntriesForData(void* pTask);
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern u8 g_FlagTimerWorkListAdds;
 extern void BattleRunCommandRow(BattleActorSprite* pSprite);
-extern void SpriteSetCallback(BattleActorSprite* pSprite, void* pCallback);
 extern void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code);
 
 void BattlePrepareCommandRow(void) {

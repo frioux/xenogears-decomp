@@ -26,7 +26,6 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern void *g_TimerWorkList;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleStartMoveToTargetPosition(BattleActorSprite *pActor, s32 animId);
-extern SpriteData *SpriteSpawnChild(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
 extern u16 g_BattleConditionAnimIds[];
 extern s32 BattleGetActorConditionCode(); // called without a prototype
 extern u16 BattleGetActorStatusEffectBits(); // called without a prototype
@@ -97,7 +96,6 @@ void BattleSignalSpriteAnimDone(void) {
     g_BattleSpriteAnimDoneCount++;
 }
 
-extern void SpriteSetCallback(SpriteData *pSpriteData, void *pCallback);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 
 // The animation the actor is playing is byte 3 of its 0xAC flag word.

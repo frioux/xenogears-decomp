@@ -8,7 +8,6 @@
 s32 g_SpritePendingClut;
 s32 g_AnimTimerTickCount;
 
-extern s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value);
 extern void func_800BA8F4(SpriteData* pSpriteData);
 
 // Best attempt 97.50% (384 bytes / 96 insns, retail's exact .size and count). TWO CORRECTIONS to the
@@ -179,7 +178,6 @@ void AnimTaskCountedTimerTick(void) {
 }
 
 extern void GfxQueueSpriteTileData(void* pData);
-extern void WorkListsRemoveEntriesForData(WorkListEntry* pTask);
 extern void TimerWorkListClearParentSprites(WorkListEntry* pTask);
 
 void AnimTaskFree(AnimTask* pAnimTask) {
@@ -650,7 +648,6 @@ AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, v
 
 
 extern u8 g_FlagTimerWorkListAdds;
-extern void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry);
 extern void AnimTaskSetupForAnimType(AnimTask* pAnimTask);
 
 SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
@@ -874,10 +871,6 @@ void SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s1
     SpriteInitFromAnimFile(pSpriteData, pAnimFile, clutX, clutY, texX, texY, unused);
 }
 
-extern void SpriteSetAnimFile(SpriteData* pSpriteData, void* pAnimFile);
-extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s16 arg1);
-extern void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry);
 extern u8 g_IsBattle;
 
 void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
