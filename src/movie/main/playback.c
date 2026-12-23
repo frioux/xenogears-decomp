@@ -178,7 +178,7 @@ s32 MoviePlayStream(void) {
     }
     if (ArchiveDecodeSize(index) == 0x18) {
         SetDispMask(1);
-        g_MovieReturnGameState = 0;
+        g_MovieRequest.returnGameState = 0;
         return;
     }
     Vsync(0);

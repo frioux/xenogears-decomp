@@ -492,10 +492,15 @@ extern s16 g_GameWdsEntryReleased;
 extern SoundWDSEntry* g_GameWdsEntrySlot3;
 extern s32 g_GameWdsFileLoadState;
 extern s32 g_GameWdsStreamInProgress;
-extern u_char g_MovieRequestFile;
-extern u_char g_MovieRequestSection[];
-extern u_char g_MovieRequestStreamMode;
-extern u_char g_MovieReturnGameState;
+// The movie the next movie state plays, and the game state it goes to afterwards.
+typedef struct {
+    /* 0x0 */ u8 section; // archive section; bit 0x80: play g_MovieRequestTotalFrames frames
+    /* 0x1 */ u8 file;
+    /* 0x2 */ u8 returnGameState;
+    /* 0x3 */ u8 streamMode;
+} MovieRequest; // Size: 0x4
+
+extern MovieRequest g_MovieRequest;
 extern void* g_PartyDataBuffers[];
 extern void* g_PartyStreamDataPointers[];
 extern u8 g_ShopIndex;

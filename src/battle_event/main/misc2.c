@@ -11,14 +11,6 @@
 #include "system/memory.h"
 #include "battle_event/event.h"
 
-// The main exe's movie request bytes, from g_MovieRequestSection on.
-typedef struct {
-    /* 0x0 */ u8 section;         // g_MovieRequestSection
-    /* 0x1 */ u8 file;            // g_MovieRequestFile
-    /* 0x2 */ u8 returnGameState; // g_MovieReturnGameState
-    /* 0x3 */ u8 streamMode;      // g_MovieRequestStreamMode
-} BattleEventMovieRequest; // Size: 0x4
-
 extern u8 g_BattleDiscChangePending;
 extern u8 g_BattleTurnLoopDisabled;
 extern u8 g_BattleExitPlaysMovie;
@@ -319,10 +311,10 @@ s32 BattleEventOpSetNextMap(s32 actor, u8* pCommand) {
 
 s32 BattleEventOpRequestMovie(s32 actor, u8* pCommand) {
     BattleEventReadArgs(pCommand, 4, 0, 1);
-    ((BattleEventMovieRequest*)g_MovieRequestSection)->section = g_BattlePrimPool->args[0] | 0x80;
-    ((BattleEventMovieRequest*)g_MovieRequestSection)->file = g_BattlePrimPool->args[1];
-    ((BattleEventMovieRequest*)g_MovieRequestSection)->returnGameState = 1;
-    ((BattleEventMovieRequest*)g_MovieRequestSection)->streamMode = g_BattlePrimPool->args[2];
+    g_MovieRequest.section = g_BattlePrimPool->args[0] | 0x80;
+    g_MovieRequest.file = g_BattlePrimPool->args[1];
+    g_MovieRequest.returnGameState = 1;
+    g_MovieRequest.streamMode = g_BattlePrimPool->args[2];
     g_BattleExitPlaysMovie = 1;
     g_MovieRequestTotalFrames = g_BattlePrimPool->args[3];
     return 9;
@@ -345,7 +337,7 @@ s32 BattleEventOpShake(s32 actor, u8* pCommand) {
 }
 
 s32 BattleEventOpLoadSprite(s32 actor, u8* pCommand) {
-    SVECTOR position;
+    SVEC position;
     u8 target;
 
     BattleEventReadArgs(pCommand, 2, 0, 1);

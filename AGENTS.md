@@ -741,4 +741,11 @@ one's twin. Beyond matching: recover names for `func_`/`D_` symbols in matched u
 addresses, and an entry of one is the middle of another's function. `rename_sym.py` knows
 both files.
 
+splat only gives the linker the outside symbols that the overlay's own disassembly spells, so C
+that names the object itself (`g_BattleSlotMenuStatus[i].level` where retail's operand is the
+address of `level`) had nothing to link against. `tools/scripts/host_syms.py`, which the build
+runs after gears, appends `PROVIDE(name = address)` for every symbol of the other tables in
+`symbol_addrs_path` to `linker/undefined_syms_auto.<bin>.txt`: every host symbol links, and an
+overlay's own definition still wins. Do not add an alias symbol for a member of a host struct.
+
 `tools/rounds/overlay-brief.js` is the worker brief for steps 2-5.

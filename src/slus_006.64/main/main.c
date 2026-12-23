@@ -96,11 +96,11 @@ void MainSystemInit(void) {
 
     g_CurGameStateOverlayID = -1;
     g_CurGameStateOverlayBuffer = NULL;
-    g_MovieRequestSection[0] = 1;
-    g_MovieReturnGameState = 1;
-    g_MovieRequestStreamMode = 0;
+    g_MovieRequest.section = 1;
+    g_MovieRequest.returnGameState = 1;
+    g_MovieRequest.streamMode = 0;
     discNumber = ArchiveGetDiscNumber();
-    g_MovieRequestFile = discNumber == 1 ? 0x10 : 0x7;
+    g_MovieRequest.file = discNumber == 1 ? 0x10 : 0x7;
 
     if (ControllerGetType(0) != 0) {
         while (g_C1ButtonState == 0x90C) {
