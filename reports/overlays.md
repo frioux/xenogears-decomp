@@ -6,7 +6,7 @@ overlays and 6 small effect overlays that share one address, together **152,580 
 (1,453,116 of 1,633,048 bytes, 4,395 of 5,014 functions) where the eleven alone are at 98.15%.
 Of `movie_player`'s 53 functions 44 (9,320 bytes) are Psy-Q library code or its data words.
 
-Disc 2 was not examined.
+Disc 2 has no code that disc 1 lacks; see [Disc 2](#disc-2).
 
 ## The files
 
@@ -166,3 +166,30 @@ hits. The ISO file system lists only `SLUS_006.64` and `SYSTEM.CNF`.
   byte 6 of a stream sector, where the header says "8 chunks, frame 0x3E0", which reads as
   `jr ra`; the rest are single hits inside compressed frames.
 - Code compressed by something other than LZSS, or with no `jr ra` in it, would be missed.
+
+## Disc 2
+
+**No executable code on disc 2 differs from disc 1, and it has no code file that disc 1 lacks.**
+
+- 24 of the 25 binaries, extracted with `tools/scripts/overlays.yaml` (same dir/file ids), have
+  the sha1 in `config/checksum.sha`.
+- The main executable is `SLUS_006.69`, 303,104 bytes like `SLUS_006.64`. 18,576 bytes differ, all
+  in data: 18,549 in `g_BuiltinArchiveTable` (0x80010004, the built-in copy of the file table) and
+  27 in `g_BuiltinArchiveHeader` (0x80018004, directory offsets and disc number). No function differs.
+- Matching disc 2's executable would need only that data. `make extract` does not take a disc 2
+  image as is: `extract_exe.py` looks for `SLUS_006.64`.
+
+File table: 4,146 as the last entry against 4,151; directory starts are 5 lower from the point
+where the movie directory (0x19) is 5 entries shorter. Hashing each entry at its declared size,
+14 disc 2 entries have content found nowhere in disc 1's table: the 12 movie entries, the
+executable and `SYSTEM.CNF`. Every other entry is a byte-for-byte copy of some disc 1 entry.
+
+Directory 4 has 1,175 files on both discs, but on disc 2 868 of them are the same 24-byte
+`CDMAKE Dummy` stub (31.6 MB in the directory against 169.2 MB). `field_debug` (file 0xAD) is
+present and identical.
+
+Every disc 2 sector whose user data occurs in no disc 1 sector (169,648) was searched for
+`jr ra`: 169,612 are movie sectors, 19 are outside every entry (no hits) and 17 belong to the
+executable and `SYSTEM.CNF` (no hits). The movies have 26 hits: 24 are the stream header at
+byte 6, and 2 are single words inside compressed frames. The movie entries were not tried as
+compressed data.
