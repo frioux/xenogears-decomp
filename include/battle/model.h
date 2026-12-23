@@ -127,7 +127,8 @@ typedef struct {
     /* 0x014 */ s16 unk14;
     /* 0x016 */ s16 topY;
     /* 0x018 */ s16 faceScale; // 12-bit scale of the normal offset that gives the corners
-    /* 0x01A */ u8 pad1A[0xA];
+    /* 0x01A */ u8 pad1A[0x2];
+    /* 0x01C */ CVECTOR colors[2]; // the two the frame quads are built from
     /* 0x024 */ BattleBackdropOtPrim otPrims[4];
     /* 0x054 */ SVECTOR verts[9][9]; // the grid; one row and one column more than the quad count
     /* 0x2DC */ POLY_FT4 quads[2 * 64];

@@ -66,8 +66,10 @@ typedef struct {
 } BattleFrameBuffer; // Size: 0x4070
 
 typedef struct {
-    /* 0x0 */ void *pBuffer; // freed when the party member's slot is released
-    /* 0x4 */ u8 unk4[8];
+    /* 0x0 */ void *pBuffer; // the slot's animation file; freed when a party member's slot is released
+    /* 0x4 */ s16 texX;      // where battle_start places the sprite's texture
+    /* 0x6 */ s16 texY;
+    /* 0x8 */ s32 clut;      // handed to BattleCreateAnimTask
 } BattlePartyBuffer; // Size: 0xC
 
 typedef struct {
@@ -102,8 +104,7 @@ typedef struct {
     /* 0x8C8C */ SpriteData *slotSprites[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x8CB8 */ void *slotTasks[BATTLE_ACTOR_SLOT_COUNT]; // the work-list entry of each slot's sprite task
     /* 0x8CE4 */ u8 unk8CE4[0x40];
-    /* 0x8D24 */ BattlePartyBuffer partyBuffers[3]; // one per party slot
-    /* 0x8D48 */ u8 unk8D48[0x60];
+    /* 0x8D24 */ BattlePartyBuffer partyBuffers[BATTLE_ACTOR_SLOT_COUNT]; // one per slot
     /* 0x8DA8 */ u8 unk8DA8;
     /* 0x8DA9 */ u8 unk8DA9[3];
     /* 0x8DAC */ s32 waitFrames; // the frame wait BattleRunFrame keeps

@@ -1,0 +1,4 @@
+g_BattleStartActorFiles = 0x801E95BC;
+g_BattleStartActorTextureWidths = 0x801E962C;
+g_BattleStartPartyTextureX = 0x801E9638;
+g_BattleStartImageList = 0x801E96B4;
