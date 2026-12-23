@@ -68,7 +68,6 @@ extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u8 g_BattleBufferIndex; // g_BattleStateWork.bufferIndex as a byte: one function reads it without forming its address first
 extern s32 BattleDrawSpritePackage(); // called without a prototype
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleSetPrimGrey80BlendAdd(u8* p);
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
 extern void BattleBuildStatusIconSprites(void);
 extern void BattleBuildBoosterSprite(void);
@@ -109,7 +108,6 @@ extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 max
 extern u8 g_BattleGearAttackDigits[];
 extern u8 g_BattleGearChanceDigits[];
 extern void BattlePollMenuEvent(s32 unused);
-extern void BattleSetPrimGrey80BlendSub(u8 *p);
 
 void BattleStepTwoAxisInterpolation(void) {
     s32 i = 0;

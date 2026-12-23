@@ -210,4 +210,8 @@ extern void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart);
 extern s32 BattleHandleAttackInput(u8 slot);
 extern void BattleInitSpritePrimPair(POLY_FT4 *p, u8 useAltPalette, u8 page);
 
+extern void BattleSetPrimGrey80BlendSub(POLY_FT4 *p);
+
+extern void BattleSetPrimGrey80BlendAdd(POLY_FT4 *p);
+
 #endif
