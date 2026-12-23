@@ -63,6 +63,10 @@ categories:
     name: Battle Event Overlay
     paths:
       - battle_event/
+  - id: battle_effect_0
+    name: Battle Effect 0 Overlay
+    paths:
+      - battle_effect_0/
 
 expected_paths:
   asm: expected/asm
