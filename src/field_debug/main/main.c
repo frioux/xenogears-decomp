@@ -10,8 +10,13 @@
 #include "psyq/libetc.h"
 #include "system/controller.h"
 
-extern int g_FieldMouseState[];
+extern int g_FieldMouseButtons;
+extern int g_FieldMouseDeltaX;
+extern int g_FieldMouseDeltaY;
 
+extern void func_80284354(int item, int selected, int editing);
+extern int func_8028439C(int item, int selected, int* pIsSelected);
+extern void func_802846CC(int axis, int field);
 extern int func_80281B90(u_long* ot);
 extern void func_802814D4(u_long* ot, FieldDebugBoxEdge* pEdge, MATRIX* pMatrix, int renderContext);
 
@@ -202,7 +207,189 @@ void func_80281B00(char* pName) {
 
 INCLUDE_ASM("asm/field_debug/nonmatchings/main/main", func_80281B90);
 
-INCLUDE_ASM("asm/field_debug/nonmatchings/main/main", func_802835E0);
+void func_802835E0(void) {
+    s32 isSelected;
+    int field;
+    int axis;
+    int line;
+    int i;
+
+    field = D_8028599C;
+    axis = D_802859A0;
+    line = 0;
+    if (field < FIELD_DEBUG_PARTICLE_OFFSET_FIELD) {
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("BANK    = %d\n", g_FieldParticleBankIndex);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("MAX     = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].max);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("SWAIT   = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].swait);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("EWAIT   = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].ewait);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("SPOS    =");
+        func_80284354(0, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos.vx);
+        func_80284354(1, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos.vy);
+        func_80284354(2, axis, isSelected);
+        FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos.vz);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("EPOS    =");
+        func_80284354(0, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos.vx);
+        func_80284354(1, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos.vy);
+        func_80284354(2, axis, isSelected);
+        FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos.vz);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("SPEED   = ");
+        func_80284354(0, axis, isSelected);
+        FontPrintfThunk("%d * ", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speed);
+        func_80284354(1, axis, isSelected);
+        FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speedMultiplier);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("GRAVITE =");
+        func_80284354(0, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity.vx);
+        func_80284354(1, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity.vy);
+        func_80284354(2, axis, isSelected);
+        FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity.vz);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("SRANGE  = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].srange);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("ERANGE  = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].erange);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("PSWAIT  = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pswait);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("PEWAIT  = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pewait);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("SHAPE   = %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].shape);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("SCALE   =");
+        func_80284354(0, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale.vx);
+        func_80284354(1, axis, isSelected);
+        FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale.vy);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("SCALEOFS=");
+        func_80284354(0, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta.vx);
+        func_80284354(1, axis, isSelected);
+        FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta.vy);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("COLOR   =");
+        func_80284354(0, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color.r);
+        func_80284354(1, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color.g);
+        func_80284354(2, axis, isSelected);
+        FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color.b);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("COLOROFS=");
+        func_80284354(0, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta.r);
+        func_80284354(1, axis, isSelected);
+        FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta.g);
+        func_80284354(2, axis, isSelected);
+        FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta.b);
+        line = func_8028439C(line, field, &isSelected);
+        if (!PARTICLE_FLAG_RANDROT(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
+            FontPrintfThunk("RANDROT = OFF\n");
+        } else {
+            FontPrintfThunk("RANDROT = ON\n");
+        }
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("SORT    = ");
+        switch (PARTICLE_FLAG_SORT(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
+        case 0:
+            FontPrintfThunk("TOP\n");
+            break;
+        case 1:
+            FontPrintfThunk("MID\n");
+            break;
+        case 2:
+            FontPrintfThunk("NORMAL\n");
+            break;
+        case 3:
+            FontPrintfThunk("BACK\n");
+            break;
+        }
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("COLMODE = ");
+        switch (PARTICLE_FLAG_COLOR_MODE(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
+        case 0:
+            FontPrintfThunk("1.0*Bk + 1.0*Fw\n");
+            break;
+        case 1:
+            FontPrintfThunk("1.0*Bk - 1.0*Fw\n");
+            break;
+        case 2:
+            FontPrintfThunk("1.0*Bk + 0.25*Fw\n");
+            break;
+        case 3:
+            FontPrintfThunk("0.5*Bk + 0.5*Fw\n");
+            break;
+        }
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("ROTANGLE= %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].rotAngle);
+        line = func_8028439C(line, field, &isSelected);
+        FontPrintfThunk("RANGEMOD= ");
+        switch (PARTICLE_FLAG_RANGE_MODE(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags)) {
+        case 0:
+            FontPrintfThunk("RANDUM (0)");
+            break;
+        case 2:
+            FontPrintfThunk("CIRCLE (1)");
+            break;
+        case 1:
+            FontPrintfThunk("LINE (2)");
+            break;
+        }
+        FontPrintfThunk("ROTANGLE= %d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].rotAngle);
+    } else {
+        line = FIELD_DEBUG_PARTICLE_OFFSET_FIELD;
+        for (i = 0; i < 8; i++) {
+            line = func_8028439C(line, field, &isSelected);
+            FontPrintfThunk("ANGOFFS%d=", i);
+            func_80284354(0, axis, isSelected);
+            FontPrintfThunk("%d", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[i].x);
+            func_80284354(1, axis, isSelected);
+            FontPrintfThunk("%d\n", g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[i].z);
+        }
+    }
+    FontSetColor(0xFF, 0xFF, 0xFF);
+    if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_DOWN) {
+        axis = 0;
+        if (field < FIELD_DEBUG_PARTICLE_FIELD_LAST) {
+            field++;
+        }
+    }
+    if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_UP) {
+        axis = 0;
+        if (field > 0) {
+            field--;
+        }
+    }
+    if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_RIGHT) {
+        if (field == 13 || field == 14) {
+            if (axis < 1) {
+                axis++;
+            }
+        } else if (axis < 2) {
+            axis++;
+        }
+    }
+    if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_LEFT) {
+        if (axis > 0) {
+            axis--;
+        }
+    }
+    func_802846CC(axis, field);
+    D_8028599C = field;
+    D_802859A0 = axis;
+}
 
 void func_80284354(int item, int selected, int editing) {
     if (selected == item && editing == 1) {
@@ -449,22 +636,22 @@ void func_802846CC(int axis, int field) {
 
 void func_80284EA4(void) {
     if ((g_FieldP1ButtonsHeld & CTRL_BTN_L2) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS)) {
-        if (g_FieldMouseState[2] == 4) {
+        if (g_FieldMouseButtons == 4) {
             g_FieldWalkOverrideActive = 1;
-            g_FieldWalkOverrideY += g_FieldMouseState[4];
-        } else if (g_FieldMouseState[2] == 8) {
+            g_FieldWalkOverrideY += g_FieldMouseDeltaY;
+        } else if (g_FieldMouseButtons == 8) {
             s32 dip;
 
             g_CamInterpolation.atStepDistance = 1;
             g_CamInterpolation.eyeStepDistance = 1;
             dip = g_Scene.sceneDIP;
-            dip += (u32)(g_FieldMouseState[4] << 4) >> 5;
+            dip += (u32)(g_FieldMouseDeltaY << 4) >> 5;
             g_Scene.sceneDIP = dip;
         } else {
             g_CamInterpolation.atStepDistance = 1;
             g_CamInterpolation.eyeStepDistance = 1;
-            g_Scene.sceneScale += g_FieldMouseState[4] << 4;
-            g_Scene.sceneAngleCurrent += g_FieldMouseState[3] << 18;
+            g_Scene.sceneScale += g_FieldMouseDeltaY << 4;
+            g_Scene.sceneAngleCurrent += g_FieldMouseDeltaX << 18;
             g_Scene.sceneAngle.vy = g_Scene.sceneAngleCurrent >> 16;
         }
     }

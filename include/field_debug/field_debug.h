@@ -25,6 +25,10 @@ typedef struct {
 
 #define FIELD_DEBUG_FORMATION_COUNT 16
 
+// Fields of the particle bank page; the last eight rows are the angle offsets
+#define FIELD_DEBUG_PARTICLE_OFFSET_FIELD 22
+#define FIELD_DEBUG_PARTICLE_FIELD_LAST 29
+
 extern s32 D_8028597C;
 extern s32 D_80285980;
 extern s32 D_80285988;
@@ -32,6 +36,8 @@ extern s32 D_8028598C;
 extern s32 D_80285990;
 extern s32 D_80285994;
 extern s32 D_80285998;
+extern s32 D_8028599C;
+extern s32 D_802859A0;
 extern s16 D_802859A4;
 extern FieldDebugProfileSample D_802859AC[];
 extern u16 D_80285B28[FIELD_DEBUG_FORMATION_COUNT];

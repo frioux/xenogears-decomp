@@ -1,0 +1,4 @@
+// The last three words of g_FieldMouseState, which the debug code reaches on their own
+g_FieldMouseButtons = 0x80065850;
+g_FieldMouseDeltaX = 0x80065854;
+g_FieldMouseDeltaY = 0x80065858;
