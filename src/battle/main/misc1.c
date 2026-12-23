@@ -28,8 +28,8 @@ extern u8 g_BattleExitState_bytes[] __asm__("g_BattleExitState");
 extern s32 g_BattleOverlayHeapBlock1;
 extern s32 g_BattleOverlayHeapBlock2;
 
-extern void func_801E5160(void);
-extern s32 func_801E563C(void);
+extern void BattleEventInit(void);
+extern s32 BattleEventShutdown(void);
 extern void func_801E879C(s32);
 extern void func_8028022C(void);
 extern u8 *g_BattleActionMessageBank;
@@ -94,7 +94,7 @@ void BattleLoadOverlay(void) {
         g_BattleOverlayHeapBlock2 = second;
         ArchiveReadFileToBuffer(1, (void *)0x801E5000, 0, 0x80);
         BattleWaitForArchiveSync();
-        func_801E5160();
+        BattleEventInit();
     }
 }
 
@@ -109,7 +109,7 @@ void BattleFadeOutAudioIfOverlayIdle(void) {
 
     result = 0;
     if (g_BattleOverlayEnabled != 0) {
-        result = func_801E563C();
+        result = BattleEventShutdown();
     }
     if (result == 0 && g_BattleExitState == 0x81) {
         SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0, 0xF0);

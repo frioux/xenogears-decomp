@@ -17,8 +17,8 @@ func_801E91E8 = 0x801E91E8; // type:func
 func_801E9594 = 0x801E9594; // type:func
 
 // battle_event
-func_801E5160 = 0x801E5160; // type:func
-func_801E563C = 0x801E563C; // type:func
+BattleEventInit = 0x801E5160; // type:func
+BattleEventShutdown = 0x801E563C; // type:func
 func_801E879C = 0x801E879C; // type:func
 
 // battle_effect_2
