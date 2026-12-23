@@ -11,6 +11,7 @@
 #include "system/controller.h"
 #include "system/memory.h"
 #include "system/sound.h"
+#include "movie/player.h"
 
 extern s32 g_MovieRandomSeedA;
 extern s32 g_MovieRandomSeedB;
@@ -30,8 +31,6 @@ extern s32 g_MovieLoopPlayback;
 extern s32 g_MovieStreamArchiveSection;
 extern s32 g_MovieStreamRgb24;
 extern s32 g_MoviePadToggleFlag;
-extern void func_801D3538(int, int, int, int, int, int, int);
-extern void func_801D43B0(void);
 extern s32 MovieStartStreamWithMode(u8 mode);
 extern void MovieResetPlaybackAndClearScreen(void);
 extern void MovieDebugSectorViewer(void);

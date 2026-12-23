@@ -8,6 +8,7 @@
 #include "main/game.h"
 #include "psyq/libetc.h"
 #include "system/sound.h"
+#include "movie/player.h"
 
 // Frames the pad is held before it starts repeating every frame; the pause buttons then stop
 // the movie after MOVIE_PAUSE_STOP_DELAY_FRAMES, fading the CD out over MOVIE_PAUSE_CD_FADE_FRAMES.
@@ -67,12 +68,6 @@ extern s32 g_MovieFieldStepMode;
 
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 
-typedef void (*MovieFrameCallback)(u16 frame, s32 arg1, u16 arg2);
-
-extern void func_801D37CC(int, int, int, int, int, int, int, int, int, int, int, int, MovieFrameCallback);
-extern void func_801D3538(int, int, int, int, int, int, int);
-extern void func_801D43B0(void);
-extern void func_801D3F7C(void);
 extern void func_801D4318(void);
 extern s32 g_MovieStreamStepPaused;
 
@@ -198,7 +193,7 @@ s32 MoviePlayStream(void) {
     } else {
         g_MovieVerticalOffset = 0;
     }
-    func_801D3538(0x140, 0xF0, 0x80, 0x10, 0x20, 0x800, *(u16*)&g_MovieStreamRgb24);
+    func_801D3538(0x140, 0xF0, 0x80, 0x10, 0x20, 0x800, g_MovieStreamRgb24);
     g_MovieFieldStepMode = 0;
     if (g_MovieLoopPlayback != 0) {
         func_801D37CC(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
