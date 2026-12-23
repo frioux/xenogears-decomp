@@ -51,4 +51,14 @@ typedef struct {
 
 extern FieldEffects g_FieldEffects;
 
+// Shared by several field units
+extern void FieldDistortionDraw(void);
+extern void FieldDistortionInitialize(int isResume);
+extern void FieldFadeDraw(u_long* ot, int renderContext);
+extern void FieldFadeInitialize(void);
+extern void FieldFadeInitializePrimitives(int index);
+extern void FieldFadeOut(int duration);
+extern void FieldFadeSetParameters(int index, int duration, int red, int green, int blue, int semitransparency);
+extern void FieldFadeUpdateAndDraw(u_long* ot, int contextIndex);
+
 #endif

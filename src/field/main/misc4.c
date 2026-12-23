@@ -14,14 +14,7 @@
 #include "field/state.h"
 #include "field/stream.h"
 #include "field/script_vm.h"
-#include "field/script_vm.h"
-#include "field/stream.h"
-#include "field/stream.h"
-#include "field/stream.h"
-#include "field/stream.h"
 #include "field/panorama.h"
-#include "field/script_vm.h"
-#include "field/script_vm.h"
 
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value), FIELD_FADE_COLOR_STEP
@@ -74,7 +67,6 @@
 // GetTPage parameters then the two GetClut ones
 #define FIELD_COMPASS_QUAD_TEX_PARAM_COUNT 6
 
-extern int FieldUpdateWdsAndAudioLoad(s32 arg0);
 extern s32 g_GameWdsBankLoadState;
 extern s32 g_GameRequestedWdsBankIndex;
 
@@ -153,17 +145,9 @@ extern s32 g_GameLoadedWdsBankIndex;
 extern s32 g_GameReusePendingAudioManager;
 extern s32 g_SoundPendingAudioManager;
 
-extern void FieldWaitForSceneMapFileLoad(void);
-extern void FieldImageConvert24BitTo15Bit(int nIndex);
-extern void FieldInitializeRenderContexts(void);
-extern void FieldCopyScreenToVram(int x, int y);
-extern void FieldZoomFadeEffectLoadTextures(int nSemiTrans, int nABR);
 extern void LibGearSetDirectKeyframes(u32 shouldRender);
-extern void FieldZoomFadeEffectSetPolygonColor(int color);
-extern void FieldStartWdsBankLoad(int arg0, int arg1);
 extern void ControllerResetState(void);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern void FieldRestoreActorsOnReturn(void);
 extern void FontFree(void);
 
 // Loads the scene map, fades the field in, runs it until the state machine
@@ -334,7 +318,6 @@ void FieldEnterScene(void) {
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
 extern u_char g_GameEncounterIndex;
 extern u_char g_GameEncounterLoadPending;
-extern void FieldScheduleRandomEncounters(void);
 extern void LoadGameStateOverlay(int);
 extern void func_80281204(int);
 extern int rand(void);
@@ -424,7 +407,6 @@ foundSlot:
 }
 
 extern s16 g_GameWdsEntryReleased;
-extern void FieldFinishWdsFileLoad(void);
 extern void GameStartEncounterLoad(void);
 extern void ArchiveCdDataSync(int);
 extern void ChangeGameState(int);
@@ -573,10 +555,6 @@ extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void LZSSDecompress(void* pSrc, void* pDst);
 extern void MenuMain(void);
-extern void FieldScriptMemoryWriteU16(int index, int value);
-extern void FieldPartyFreeSkinDataBuffers(void);
-extern void FieldPartyAllocateSkinDataBuffers(void);
-extern void FieldScriptRunFirstActorRoutine3(void);
 extern void GamePartySyncSkinData(void);
 extern void GamePartySyncStreamedData(void);
 
@@ -1395,7 +1373,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
     pActor->curYPos = (pActor->position.vy + pVec->vy) >> 16;
     return 0;
 }
-int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, int angle) {
+int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle) {
     VECTOR v;
     VECTOR savedV;
     SVECTOR out;

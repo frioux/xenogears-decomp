@@ -77,8 +77,6 @@
 #define FIELD_WDS_BANK_ARCHIVE_OFFSET 2
 #define FIELD_WDS_BATTLE_BANK_ARCHIVE_OFFSET 0x1F
 
-void FieldScriptMemoryWriteU16(int, int);
-
 extern int rcos(int);
 extern int rsin(int);
 
@@ -593,8 +591,6 @@ void FieldClearParticleBankDirections(void) {
     }
 }
 
-extern void FieldInitializeDefaultParticleBanks(int);
-
 void FieldScriptInitializeParticleSystem(void) {
     int actorIndex = FieldScriptVMGetArgument(1);
 
@@ -969,9 +965,9 @@ void FieldScriptWriteStreamFramePosition(void) {
 }
 
 extern void* g_FieldScreenImageBuffer;
+
 extern void FieldLoadTIMWithClut(u_long* pTimData, int x, int y, int clutX, int clutY, int clutWidth,
                                  int clutHeight);
-
 void FieldScriptScreenImageHandler(void) {
     s32 clutY;
     s32 x;
@@ -1044,7 +1040,6 @@ int FieldArchiveTryDataSync(void) {
     ArchiveCdDataSync(0);
     return 0;
 }
-
 
 void FieldScriptClearControllerFlag(void) {
     if (SCRIPT_READ_U8_REL(1) == 0) {
@@ -1329,8 +1324,6 @@ void FieldScriptSetActorUpdateAngle(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern void FieldFadeSetParameters(int, int, int, int, int, int);
-
 void FieldScriptSetFadeParameters(void) {
     FieldFadeSetParameters(
         1,
@@ -1500,8 +1493,6 @@ void FieldScriptFinishPartyModelLoad(void) {
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
-extern s32 FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
-extern int FieldScriptVMRun(int maxInstructionCount);
 
 // Bytecode opcode a party member's actor runs once its model file has loaded; its
 // argument is the character id that was just loaded.
@@ -1680,8 +1671,6 @@ void FieldPartyShiftSlotDown(int partyIndex) {
     g_GamePartyMemberSkins[partyIndex + 1] = ACTOR_ID_INVALID;
     g_FieldPartyActorSlots[partyIndex + 1] = ACTOR_ID_INVALID;
 }
-
-extern void FieldResetActor(int actorIndex);
 
 void FieldPartyRemoveMemberActor(int partyIndex) {
     FieldActor** pFieldActors;
@@ -1926,7 +1915,6 @@ void FieldScriptFadeAudioNote(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-
 void FieldScriptFadeAudioTempoScale(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
         SoundSetAudioManagerTempoScaleWithFade(g_SoundAudioManager, FieldScriptVMGetArgument(1), FieldScriptVMGetArgument(3));
@@ -1958,7 +1946,6 @@ void FieldScriptFadeAudioPan(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-
 void FieldScriptSetAudioMuteFlags(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
         SoundMuteElementsByFlags(g_SoundAudioManager, FieldScriptVMGetArgument(1));
@@ -1972,8 +1959,6 @@ void FieldScriptSetAudioMuteFlags(void) {
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
-extern void FieldReleaseActorSoundSlot(s32);
 
 void FieldScriptSetActorSoundParams0(void) {
     g_FieldScriptVMCurActor->soundId = FieldScriptVMGetArgument(1);
@@ -2767,7 +2752,6 @@ void FieldScriptSetCurrentActorColors(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
 
-
 void FieldScriptSetSpriteBlendMode(void) {
     SpriteSetBlendMode(g_FieldActors[g_FieldCurActorIndex].pSpriteData, FieldScriptVMGetArgument(1));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -2820,7 +2804,6 @@ void FieldScriptPlaySoundOnPairWithLevels(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 9;
 }
 
-
 void FieldScriptWaitSoundElementStopped(void) {
     int inputMask = SoundGetActiveElementMask(-1);
 
@@ -2836,8 +2819,6 @@ void FieldScriptPlaySoundOnPair3(void) {
     FieldPlaySoundOnPair(FieldScriptVMGetArgument(1), 3);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
-extern void FieldPlaySoundElementPair(int, int, int, int);
 
 void FieldScriptPlaySoundOnPair3WithLevels(void) {
     FieldPlaySoundElementPair(FieldScriptVMGetArgument(1), FieldScriptVMGetArgument(5), FieldScriptVMGetArgument(3), 3);
@@ -2866,7 +2847,6 @@ void FieldScriptLoadWdsBank(void) {
 
 extern s32 g_GameWdsStreamInProgress;
 extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern void FieldStartWdsBankLoad(int, int);
 
 void FieldScriptRequestWdsBank(void) {
     s32 stopValue;

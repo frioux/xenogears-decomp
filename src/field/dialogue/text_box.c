@@ -8,8 +8,8 @@
 #include "field/state.h"
 #include "field/camera.h"
 #include "field/stream.h"
-#include "field/stream.h"
 #include "system/archive.h"
+#include "field/graphics.h"
 
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF
@@ -51,7 +51,6 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
@@ -152,8 +151,6 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId);
 extern s32 ArchiveCdDataSync(s32 arg0);
 extern u32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void ArchiveStartStreamQueue(void* pRequest, s32 arg1, s32 arg2);
-extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY,
-                                 short clutWidth, short clutHeight);
 
 // The text box can keep three face textures loaded at a time.
 typedef struct {
@@ -290,14 +287,7 @@ extern FieldDialogData* g_FieldDialogs;
 extern int DialogGetWidth(FieldDialogData* pDialogData, int dialogIndex);
 extern int DialogGetHeight(FieldDialogData* pDialogData, int dialogIndex);
 extern s32 FieldTextBoxLoadPortrait(s32 faceId);
-extern int FieldTextBoxHasFreeSlot(void);
-extern int FieldTextBoxGetBottomIndex(void);
-extern int FieldTextBoxAllocateTop(void);
 extern void FieldTextBoxMarkInUse(int textBoxIndex);
-extern void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY, int height);
-extern void FieldTextBoxSetUp(short x, short y, u16 dialogIndex, s32 textBoxIndex, s32 width,
-                          s32 height, s32 curActorIndex, s32 actorIndex, s32 mode,
-                          s32 flags, u32 faceFlags);
 
 // Text box flag bits, see g_FieldTextBoxes[].flags in include/field/text_box.h.
 #define FIELD_TEXT_BOX_FLAG_TOP 0x1

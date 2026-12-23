@@ -11,7 +11,6 @@
 #include "field/main.h"
 #include "field/camera.h"
 #include "field/stream.h"
-#include "field/stream.h"
 
 // ActorData::flags bit 20, and a script slot's flags_0x12 while it holds no priority: the
 // same two names src/field/scripts/virtual_machine.c uses for this slot bookkeeping.
@@ -22,7 +21,6 @@
 
 extern void FieldActorApplyPositionTransform();
 extern int ArchiveGetDiscNumber(void);
-extern void FieldScriptMemoryWriteU16(int, int);
 extern int g_GameSceneMapNum;
 extern void GameWaitForCdData(void);
 extern void GamePartySyncSkinData(void);
@@ -40,8 +38,6 @@ extern u16 g_FieldAlternatePadFacingAngles[];
 // An array (or struct) member: a store through an actor may change it, so retail stores the
 // actor flag first. misc8 declares it as an array too.
 extern s32 g_FieldPartyTrailIndices[];
-extern int FieldActorTestMaterialScriptMask(ActorData* pActor);
-extern void FieldUpdateRandomEncounter(void);
 
 #define FIELD_JUMP_STAND_STILL_FRAMES_MAX 0x20 // Frames standing still on a no-jump material before a held jump button counts
 // Script variables holding a party member's stored map id and position: three per
@@ -310,8 +306,6 @@ void FieldScriptVMHandlerMoveActorToIndirectPosition(void) {
     g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0xX = 0x0;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
 }
-
-extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
 // Puts the current actor at (nX, nZ) on the walkmesh and clears its motion
 void FieldScriptPlaceActorOnWalkmesh(s32 nX, s32 nZ) {
@@ -976,8 +970,6 @@ void FieldScriptVMHandlerSetUpPartyGearActor(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern void FieldMatrixCopyRotation(MATRIX* pDest, MATRIX* pSrc);
-extern void FieldMatrixCopyTranslation(MATRIX* pDest, MATRIX* pSrc);
 void FieldActorCopyTransform(int dstActorIndex, int srcActorIndex) {
     ActorData* pDst;
     ActorData* pSrc;

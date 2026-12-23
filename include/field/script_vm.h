@@ -52,4 +52,25 @@ extern s32 g_FieldScriptVMScriptEndFlag;
 extern s32 g_FieldScriptTimerFlags;
 extern s32 g_FieldScriptTimerFrameCounter;
 
+extern int FieldScriptArgument1(int index, int mask);
+extern int FieldScriptArgument2(int index, int mask);
+extern int FieldScriptArgument3(int index, int mask);
+extern int FieldScriptArgument4(int index, int mask);
+extern int FieldScriptArgument5(int index, int mask);
+extern int FieldScriptArgument6(int index, int mask);
+extern int FieldScriptArgument7(int index, int mask);
+extern int FieldScriptArgument8(int index, int mask);
+extern int FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
+extern void FieldScriptMemoryWriteU16(int index, int value);
+extern void FieldScriptPlaceActorOnWalkmesh(s32 nX, s32 nZ);
+extern void FieldScriptRunActorRoutines(void);
+extern void FieldScriptRunFirstActorRoutine3(void);
+extern u32 FieldScriptVMGetActorIndex(int bytecodeOffset);
+extern u32 FieldScriptVMGetActorIndexOrDefault(int bytecodeOffset);
+extern int FieldScriptVMGetArgument(int index);
+extern void FieldScriptVMHandlerEndScript(void);
+extern int FieldScriptVMRun(int maxInstructionCount);
+extern int FieldScriptVMStepActorWalk(int);
+extern int FieldScriptWritePartyMemberPosition(int partyMemberIndex);
+
 #endif

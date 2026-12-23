@@ -16,7 +16,7 @@ void FieldInitializeControllersAndMouse(void) {
     FieldSetMouseLimits(0, 0x12C, 0xA, 0xDC);
 }
 
-void FieldSetClipDimensions(short x, short y, short w, short h) {
+void FieldSetClipDimensions(int x, int y, int w, int h) {
     g_FieldRenderContexts[0].drawEnvs[0].clip.y = y;
     g_FieldRenderContexts[0].drawEnvs[0].clip.x = x;
     g_FieldRenderContexts[0].drawEnvs[0].clip.w = w;

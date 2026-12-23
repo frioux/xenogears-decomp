@@ -14,13 +14,10 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/stream.h"
-#include "field/stream.h"
 #include "field/text_box.h"
-#include "field/stream.h"
-#include "field/stream.h"
-#include "field/stream.h"
 #include "system/sound.h"
 #include "system/kernel.h"
+#include "field/graphics.h"
 
 extern int g_FrameDeltaTime;
 
@@ -28,7 +25,6 @@ extern void ArchiveCdDataSync(int mode);
 
 extern s32 g_GameSceneMapNum;
 extern int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1);
-void FieldInitializeControllersAndMouse(void);
 
 void FieldInitializeControllers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
@@ -51,8 +47,6 @@ extern s16 D_800C38FE;
 extern u_long g_FieldCompassClut[];
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY,
-                                 short clutWidth, short clutHeight);
 
 // Six values per texture: x, y, clutX, clutY, clutWidth, clutHeight
 extern s16 g_FieldUITextureRects[];
@@ -113,7 +107,6 @@ void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5
 }
 
 extern StreamDataQueueEntry g_FieldModelStreamQueue[];
-extern void FieldWaitForArchiveSync(void);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 
 // Starts the stream that reloads every model slot and the gear overlay
@@ -279,24 +272,7 @@ extern s32 g_GamePartyQueuedSkinKind;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 
 extern void FieldUpdateDeltaTime(void);
-extern void FieldLoadSedsFile(s32 flags);
-extern void FieldInitializeDefaultParticleBanks(s32 actorIndex);
-extern void FieldEnterScene(void);
-extern void FieldRunScriptFadeEffect(void);
-extern void FieldRunMapTransition(void);
-extern void FieldFreeSedsFile(void);
-extern void FieldUpdateGearToggleBlocked(void);
-extern void FieldTickSkipCounter(void);
-extern void FieldRunStreamedSequence(void);
-extern void FieldAdvanceGameState(s32 state);
-extern s32 FieldScriptMemoryWriteU16(s32 index, u16 value);
-extern void FieldStartWdsBankLoad(s16 bankIndex, s32 arg1);
-extern s32 FieldCheckLoadsPending(void);
 extern void func_802811EC(void);
-extern void FieldSaveStateToSaveBlock(void);
-extern void FieldRunMenu(void);
-extern void FieldShowAreaMap(void);
-extern void FieldPartyToggleGears(void);
 extern void ControllerResetState(void);
 extern void GameCheckAndHandleSoftReset(void);
 extern void SoundMuteAllSpuChannels(void);

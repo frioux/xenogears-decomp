@@ -2,6 +2,7 @@
 #include "system/memory.h"
 #include "field/effects.h"
 #include "field/main.h"
+#include "field/script_vm.h"
 
 extern u_short g_FieldDistortionStripPositions[30];
 

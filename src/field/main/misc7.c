@@ -8,6 +8,7 @@
 #include "field/text_box.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/effects.h"
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
@@ -552,8 +553,6 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
     }
     FieldSetSpriteStepFromAngle(pSprite, g_FieldScriptVMCurActor->rotation.vx, g_FieldScriptVMCurFieldActor);
 }
-
-extern int FieldGetVec2Angle(IVEC3* pVec);
 
 // Jumps the script actor to a target over a number of frames: the first byte's
 // low two bits pick how the duration is given, and case 3 steps the jump

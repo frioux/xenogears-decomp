@@ -53,7 +53,7 @@ void FieldFadeUpdate(int index) {
     }
 }
 
-void FieldFadeUpdateAndDraw(u_long *ot) {
+void FieldFadeUpdateAndDraw(u_long* ot, int contextIndex) {
     if (g_FieldFadeUpdateMode == 2) {
         FieldFadeUpdate(0);
         FieldFadeUpdate(1);

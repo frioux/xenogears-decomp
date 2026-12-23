@@ -13,12 +13,11 @@
 #include "psyq/libgte.h"
 #include "system/model.h"
 #include "field/script_vm.h"
-#include "field/script_vm.h"
-#include "field/script_vm.h"
-#include "field/script_vm.h"
-#include "field/script_vm.h"
 #include "system/archive.h"
 #include "system/animation.h"
+#include "field/particles.h"
+#include "field/text_box.h"
+#include "field/graphics.h"
 
 extern void ArchiveCdDataSync(int mode);
 
@@ -93,12 +92,10 @@ extern void WorkListsFreeAllEntries(void);
 extern void GfxFlushImageList(void);
 extern void GfxSetRenderContext(int context);
 extern void GfxFreeWorkBuffers(void);
-extern void FieldFreeActorData(int actorIndex);
 extern void ModelRestorePartVertices(ModelPoseState* pPose);
 extern void GfxLineScrollFree(void* pLineScroll);
 extern void FontFree(void);
 extern void LibGearShutdown(void);
-extern void FieldFreeSpritePrimitives(void);
 extern void HeapFreeIfNotNull(void* pData);
 
 typedef struct {
@@ -175,7 +172,7 @@ void FieldFree(void) {
     FieldFreeSpritePrimitives();
 }
 
-void FieldLoadTIMWithClut(u_long *pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight) {
+void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight) {
     TIM_IMAGE* pTIM;
     TIM_IMAGE tim;   
 
@@ -269,15 +266,10 @@ extern s32 g_FieldPartyActorSlots[];
 extern s32 g_FieldPartyGearActorIndices[];
 extern s32 g_GfxOTDepthShift;
 extern void func_8028125C(void);
-extern void FieldResetCamera(void);
-extern void FieldClearActorSoundSlots(void);
-extern void FieldInitializeParticles(void);
-extern void FieldSetClipDimensions(short x, short y, short w, short h);
 extern void ControllerResetState(void);
 
 // The paired rotation op writes two 0x6-byte vectors, vx/vz/vy order (see
 // FieldScriptSetRotationVectorPair in misc.c).
-extern void FieldInitScreenStripSprites(void);
 // Order-sensitive: cc1 emits a constant's `li` where the assignment that produces it sits, so
 // each fill value below is named in a local before its loop and `i` is counted outside the
 // `for`. Written inline, gcc re-materialises the constant next to the store instead.
@@ -509,21 +501,10 @@ extern s32 g_FieldEntryRoutineFinished;
 extern u8 g_GameEncounterRecords[];
 
 extern void FieldResetState(void);
-extern void FieldInitCompassShadowQuads(void);
 extern void FieldInitCameraAndLights(s16* pData);
-extern void FieldAllocActorData(int actorIndex);
-extern void FieldCreateActorSprites(void);
 extern void func_802812A4(void);
-extern void FieldLoadTIM(u_long* pTimData);
-extern void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex);
-extern void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8);
 extern void GfxLoadClutsAccelerated(u8* pData, int x, u16 y);
 extern void WorkListsReset(void);
-extern void FieldTextBoxInitialize(void);
-extern void FieldFadeInitialize(void);
-extern void FieldLoadAndCreateObjectModels(void);
-extern void FieldLoadActorAnimationFiles(void);
-extern int FieldAnyActorUsesOT2(void);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);

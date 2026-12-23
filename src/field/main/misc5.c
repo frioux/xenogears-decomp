@@ -16,8 +16,6 @@
 #include "field/text_box.h"
 #include "field/panorama.h"
 #include "field/script_vm.h"
-#include "field/script_vm.h"
-#include "field/script_vm.h"
 
 // Zoom fade effect: five texture tiles, FIELD_ZOOM_FADE_TILE_WIDTH pixels
 // wide, two polygons each
@@ -219,11 +217,11 @@ void FieldSetVRAMTextureSemiTrans(int x, int y, int h) {
 }
 
 // Zoom fade effect stuff
-void FieldZoomFadeEffectLoadTextures(void) {
+void FieldZoomFadeEffectLoadTextures(int nSemiTrans, int nABR) {
     int i;
     int nCurX;
 
-    FieldZoomFadeEffectInitialize();
+    FieldZoomFadeEffectInitialize(nSemiTrans, nABR);
     for (i = 0; i < 2; i++) {
         FieldClearAndSwapOTag();
         FieldZoomFadeEffectUpdate();
@@ -245,11 +243,8 @@ void FieldZoomFadeEffectLoadTextures(void) {
 
 extern int g_FieldScreenTileFadeRadius;
 extern void FontFree(void);
-extern void FieldFadeOut(int duration);
-extern void FieldTickSkipCounter(void);
 extern void FieldInitScreenTiles(void);
 extern void FieldFreeScreenTiles(void);
-extern void FieldZoomFadeEffectInitialize(int nSemiTrans, int nABR);
 
 extern void FieldAddScreenTilePrims(void);
 
@@ -274,7 +269,7 @@ void FieldRunScriptFadeEffect(void) {
 dispatch:
     switch (g_FieldScriptFadeMode) {
     case 4:
-        ((void (*)(int, int))FieldZoomFadeEffectLoadTextures)(1, 1);
+        FieldZoomFadeEffectLoadTextures(1, 1);
         FieldInitScreenTiles();
         g_FieldFadedOut = 1;
         FieldFadeIn(g_FieldScriptFadeDuration);
@@ -291,7 +286,7 @@ dispatch:
         goto end;
     case 1:
     case 2:
-        ((void (*)(int, int))FieldZoomFadeEffectLoadTextures)(1, 1);
+        FieldZoomFadeEffectLoadTextures(1, 1);
         g_FieldFadedOut = 1;
         FieldFadeIn(g_FieldScriptFadeDuration);
         nColor = FIELD_FADE_COLOR_MAX;
@@ -350,8 +345,6 @@ extern int g_GameStagedFileSize;
 extern void* g_GameStagedFileBuffer;
 extern s32 g_GameWdsBankLoadState;
 extern s32 g_GameRequestedWdsBankIndex;
-extern void FieldStartWdsBankLoad(int arg0, int arg1);
-extern void FieldFadeUpdateAndDraw(u_long* pOt, int index);
 extern int ArchiveDataSync(void);
 extern void GamePartySyncSkinData(void);
 extern void GamePartySyncStreamedData(void);
@@ -472,7 +465,7 @@ void FieldRunMapTransition(void) {
         break;
     case 2:
     case 4:
-        ((void (*)(int, int))FieldZoomFadeEffectLoadTextures)(1, 1);
+        FieldZoomFadeEffectLoadTextures(1, 1);
         GamePartySyncSkinData();
         GamePartySyncStreamedData();
         nFadeMode = g_FieldFadeMode;
@@ -929,7 +922,6 @@ void FieldPlayStreamedSequence(void) {
 }
 
 extern void func_801D3F7C(void);
-extern void FieldAdvanceSedsSequence(void);
 
 void FieldStepStreamPlayback(int nFrames) {
     int i;
@@ -1124,11 +1116,6 @@ void FieldImageConvert24BitTo15Bit(int nIndex) {
 
 extern s32 D_801E89E0;
 extern void GameCheckAndHandleSoftReset(void);
-extern void FieldClearAndSwapOTagInternal(void);
-extern void FieldDrawTextCrawl(void);
-extern void FieldUploadTextCrawlTextures(void);
-extern void FieldFreeTextRender(void);
-extern void FieldUpdateTextRender(void);
 
 s32 FieldRunStreamTextSegment(void) {
     RECT rect;
@@ -1201,16 +1188,11 @@ s32 FieldRunStreamTextSegment(void) {
 }
 
 extern void ArchiveCdSeekOrPause(s32 sector);
-extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight);
 
 extern u_short g_FieldP1ButtonsPressRepeat;
 extern void LibGearShutdown(void);
-extern void FieldInitTextRender(void);
-extern void FieldRenderFrame(void);
-extern void FieldStopSedsPlayback(void);
 extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
-extern void FieldLoadStreamSeds(void);
 
 void FieldRunStreamedSequence(void) {
     RECT rect;

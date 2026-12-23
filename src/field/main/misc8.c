@@ -263,7 +263,6 @@ void FieldAllocActorData(int actorIndex) {
 // -1 when the leader left no trail entry this frame.
 extern s32 g_FieldLeaderTrailStalled;
 extern s32 g_FieldActorModelPointerIndex;
-void FieldScriptRunActorRoutines(void);
 void func_80281B00(const char* pName);
 void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
@@ -396,7 +395,6 @@ typedef struct {
 
 extern FieldPartyTrailEntry g_FieldPartyTrail[];
 extern s32 g_FieldPartyTrailIndices[];
-void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
 // This unit only tests the party slot against zero, and the original loads it signed.
 
@@ -916,8 +914,6 @@ extern s32 g_FieldUpdatingActorIndex;
 extern s32 g_FieldPartyActorSlots[];
 extern u16 g_FieldP1ButtonsHeld;
 int FieldCheckActorAtRest(ActorData* pActor);
-int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
-int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
 
 /* Matched (R508): 368 insns / 1472 bytes, retail's exactly. The only objdiff
    residual is the typed `g_FieldPartyActorSlots[1]`/`[2]` reloc against the
@@ -1132,8 +1128,6 @@ void FieldSetActorSidestep(SpriteData* pSprite, ActorData* pActorData, FieldActo
     }
 }
 
-void FieldGetTrianglePlaneHeight(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pOut, VECTOR* pNormal);
-
 // Height the polygon check starts from: no polygon was under the test point
 #define FIELD_POLY_HEIGHT_NONE 0x7FFFFFFF
 // Command bit that says the primitive has four vertices instead of three
@@ -1307,7 +1301,6 @@ void FieldNoOp(void) {
 extern u_short g_FieldP1ButtonsNewlyPressed;
 extern s32 g_FieldContactStepCleared;
 extern s32 D_80285988;
-u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex);
 
 // Looks for another actor the player is touching or facing and, if it has a free script
 // slot, starts its talk (2) or touch (3) routine.
@@ -1471,8 +1464,6 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
     }
 }
 
-int FieldAllocScratchpad(int size);
-void FieldFreeScratchpad(int size);
 extern void FontPrintfThunk(char* pFormat, ...);
 extern void ControllerResetState(void);
 s32 FieldGetModelFloorHeight(int actorIndex, ModelPart* pModelPart, int refX, int refZ, s32* pHeight,
@@ -1705,8 +1696,6 @@ int FieldCheckActorAtRest(ActorData* pActor) {
     return -1;
 }
 
-extern s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex,
-                         s32* pYMax);
 extern const char g_StrFieldErrorId0Format[]; // "ERROR ID0 ACT=%d\n"
 
 s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 hitCount) {
@@ -1988,7 +1977,6 @@ void FieldStartArchiveStream(int archiveIndex, int allocMode, void* pCallback) {
     g_FieldArchiveStreamCallback = pCallback;
 }
 
-
 void FieldPlaySoundElementPair(int soundId, int volume, int pan, int pairIndex) {
     int slot;
     int value;
@@ -2106,7 +2094,7 @@ extern s32 g_SoundSedsFileStaged;
 extern void* g_SoundSedsFileBuffer;
 void SoundGetPendingSpuCommandType(int arg0);
 
-void FieldLoadSedsFile(void) {
+void FieldLoadSedsFile(int unused) {
     int size;
 
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
@@ -2175,7 +2163,7 @@ void FieldWdsStreamCallback(FieldWdsBlock* pBlock) {
     }
 }
 
-void FieldStartWdsBankLoad(int bankIndex) {
+void FieldStartWdsBankLoad(int bankIndex, int unused) {
     u_short streamId;
     int index;
 
@@ -2225,7 +2213,6 @@ extern s32 g_GameAudioAndWdsLoaded;
 extern s32 g_GameHasLoadedWDS;
 extern u8 g_SoundBankLoadBuffer[];
 extern AudioManager* g_SoundPendingAudioManager;
-int FieldFinishWdsFileLoad(void);
 int ArchiveDataSync(void);
 void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 arg1, s32 arg2);
 
@@ -2623,8 +2610,6 @@ void FieldScriptVM2Run(void) {
     (*handler)();
 }
 
-long FieldGetVec3Magnitude(long x, long y, long z);
-
 void FieldUpdateDistanceLightColor(int index, VECTOR* pPosition) {
     s16* pPos = (s16*)pPosition;
     s32 stepX = ((g_FieldDistanceLightColorFrom[index].vx - g_FieldDistanceLightColorTo[index].vx) << 16) / g_FieldDistanceLightRadius[index];
@@ -2651,9 +2636,6 @@ void FieldUpdateDistanceLights(void) {
         }
     }
 }
-
-void FieldInitializeDefaultParticleBanks(int targetActorID);
-int FieldInitializeParticleBanks(int actorIndex);
 
 void FieldScriptConfigureDefaultParticleBank(void) {
     int unused0;

@@ -543,9 +543,6 @@ void FieldSceneStartScreenZInterpolation(s32 start, s32 duration) {
     g_Scene.flags &= 0xDFFF;
 }
 
-int FieldGetVec2Angle(IVEC3*);
-void FieldScriptPlaceActorOnWalkmesh(int, int);
-
 int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
     ActorData* pActor;
     SpriteData* pSpriteData;

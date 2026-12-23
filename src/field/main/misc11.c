@@ -12,7 +12,6 @@
 #include "system/graphics.h"
 #include "system/memory.h"
 #include "field/stream.h"
-#include "field/stream.h"
 
 // An actor script data word holds 12 bits; SetActorDataWord clamps to the maximum
 #define FIELD_ACTOR_DATA_WORD_MAX 0xFFF
@@ -362,7 +361,6 @@ void FieldScriptVMHandlerSetActorPositionOffsetFromRotation(void) {
 extern s32 g_GameWdsBankLoadState;
 extern int g_GameSceneMapNum;
 
-s32 FieldGetVec2Angle(IVEC3*);
 void FieldSetActorAnimation(int, int, FieldActor*);
 
 // A field angle is a 4096-step turn, so a quarter of one points sideways
@@ -467,8 +465,6 @@ walk:
     }
     goto arrived;
 }
-
-void FieldPlayerSetMapTransitionFlag(void);
 
 void FieldScriptVMHandlerWalkPlayerToPosition(void) {
     int targetX;

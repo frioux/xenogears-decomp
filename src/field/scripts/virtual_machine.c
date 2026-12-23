@@ -394,7 +394,6 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
     HeapFree(pNewActor);
 }
 
-extern void FieldPartyApplyGearRideChanges();
 void FieldScriptRunFirstActorRoutine3(void) {
     g_FieldScriptRoutineRunning = 1;
     FieldScriptRunFirstActorRoutine(3);
@@ -403,7 +402,6 @@ void FieldScriptRunFirstActorRoutine3(void) {
 }
 
 extern s32 g_GamePartySkinsInitialized;
-extern void FieldPartyRestoreGearFlags(void);
 extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 
 #define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
@@ -639,7 +637,7 @@ void FieldScriptMemoryWriteU16(int index, int value) {
 
 // scriptIndex here refers to the index of the script, which will (always?) correspond to an entity index
 // routineIndex is an index into the offset table, which points to a bytecode routine in that script.
-u_short FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex) {
+int FieldScriptGetBytecodeOffset(int scriptIndex, int routineIndex) {
     u_short* pOffsets;
     int nOffset;
 
@@ -684,7 +682,6 @@ extern char g_PlayTimeMinutes;
 extern char g_PlayTimeHours;
 // Only ever zeroed
 extern s32 D_8004F2F4;
-extern void FieldScriptWritePartyMemberPosition(int actorIndex);
 
 // Refreshes the script memory from the field state, and steps the script timer every 31 frames
 void FieldScriptUpdateMemoryEachFrame(void) {

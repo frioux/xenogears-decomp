@@ -333,4 +333,34 @@ extern int g_FieldScriptVMStopFlag; // Stop script VM exection?
 #define SCRIPT_IMM_ARG(index) (FieldScriptVMGetInstructionArgument(ARG(index)) & 0xFFFF)
 #define SCRIPT_IMM_ARG_ALIGNED(index) (FieldScriptVMGetInstructionArgument(index*2) & 0xFFFF)
 
+// Shared by several field units
+extern void FieldActorCopyTransform(int dstActorIndex, int srcActorIndex);
+extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
+extern s32 FieldActorModelComputeCenterAndSize(FieldActorModelData* pModel);
+extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
+extern int FieldActorTestMaterialScriptMask(ActorData* pActor);
+extern void FieldAllocActorData(int actorIndex);
+extern void FieldCreateActorSprites(void);
+extern void FieldFreeActorData(int actorIndex);
+extern void FieldGetTrianglePlaneHeight(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pOut, VECTOR* pNormal);
+extern void FieldLoadActorAnimationFiles(void);
+extern void FieldPlayerSetMapTransitionFlag(void);
+extern int FieldGetVec2Angle(IVEC3* pVec);
+extern void FieldGetVec2FromPolar(IVEC3* pVec, int scale, int angle);
+extern int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
+extern int FieldProbeWalkmeshSlideAlongWall(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle);
+extern void FieldResetActor(int actorIndex);
+extern void FieldRestoreActorsOnReturn(void);
+extern void FieldSaveStateToSaveBlock(void);
+extern void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pActor);
+extern void FieldUpdateDistanceLights(void);
+extern s32 FieldWalkmeshTraceHeight(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax);
+
+// Who rides a gear, and the skins and models of the party
+extern void FieldPartyAllocateSkinDataBuffers(void);
+extern void FieldPartyApplyGearRideChanges(void);
+extern void FieldPartyFreeSkinDataBuffers(void);
+extern void FieldPartyRestoreGearFlags(void);
+extern void FieldPartyToggleGears(void);
+
 #endif

@@ -87,7 +87,7 @@ void FieldParticlesFreeAll(void) {
     FieldRenderSync();
 }
 
-void FieldInitializeDefaultParticleBanks(short targetActorID) {
+void FieldInitializeDefaultParticleBanks(int targetActorID) {
     int i;
     int j;
     SVECTOR* pVec;

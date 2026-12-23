@@ -81,4 +81,14 @@ extern FieldTextBox g_FieldTextBoxes[4];
 extern void FieldTextBoxFreeAll(void);
 extern s32 g_FieldTextBoxOpenCount;
 
+extern void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY, int height);
+extern int FieldTextBoxAllocateTop(void);
+extern int FieldTextBoxFindCurrentActorTextBox(int* pTextBoxIndex);
+extern int FieldTextBoxGetBottomIndex(void);
+extern int FieldTextBoxHasFreeSlot(void);
+extern void FieldTextBoxInitialize(void);
+extern void FieldTextBoxRender(u_long* pOt, int ctx);
+extern s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height, s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags);
+extern void FieldTextBoxUpdate(void);
+
 #endif

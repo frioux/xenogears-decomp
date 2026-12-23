@@ -11,6 +11,7 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "system/archive.h"
+#include "field/script_vm.h"
 
 // Sprite slots in the g_FieldSpriteSlots list (the dimensions of SpriteList)
 #define FIELD_SPRITE_SLOT_COUNT 33

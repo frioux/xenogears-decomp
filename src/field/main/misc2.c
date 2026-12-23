@@ -16,6 +16,9 @@
 #include "field/script_vm.h"
 #include "system/animation.h"
 #include "system/string.h"
+#include "field/effects.h"
+#include "field/particles.h"
+#include "field/text_box.h"
 
 // FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
 // FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
@@ -255,7 +258,6 @@ void FieldUpdateSceneAngle(void) {
         func_80284EA4();
     }
 }
-extern int FieldCameraFindBoundaryEdge(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut);
 extern void FieldRotateEyeAboutAt(VECTOR* pEye, VECTOR* pAt);
 
 // The non-void return type is retail's: declared void, reorg fills the final `bnez` delay slot.
@@ -649,7 +651,6 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
     return result;
 }
 
-extern void FieldUpdateActors(void);
 extern void FieldCameraUpdate(void);
 extern void func_80281B00(const char* pName);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
@@ -813,8 +814,6 @@ void FieldMatrixCopyRotation(MATRIX* dest, MATRIX* source) {
     dest->m[2][2] = source->m[2][2];
 }
 
-extern void FieldRenderQuad(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
-extern void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, int renderContext);
 extern s16 g_FieldCompassAngle; // Compass angle, interpolated towards g_FieldCompassTargetAngle every frame
 extern s16 g_FieldCompassTargetAngle; // Compass angle the player actor's facing asks for
 extern u16 g_FieldCompassDirectionMasks[]; // Eight blockedDirections masks, then four x/y screen offsets for the compass
@@ -965,7 +964,6 @@ extern u16 g_FieldP2ButtonsPressRepeat; // Buttons newly pressed or auto-repeati
 extern int g_FieldMouseState[];
 extern int ControllerPopState(void);
 extern void ControllerResetState(void);
-extern void FieldGetMouseState(int controllerIndex, int* pOut);
 
 void FieldPollControllers(void) {
     g_FieldP1ButtonsHeld = 0;
@@ -1012,7 +1010,6 @@ extern s32 g_ModelPolyCount;
 extern s32 g_ModelRenderTestFlags;
 extern void LibGearGetJointMatrix(MATRIX* pMatrix, MATRIX* pOut, int index, int jointIndex);
 extern void ModelUpdatePartPose(ModelPoseState* pPose);
-extern s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel);
 extern void ModelSetLightMatrix(MATRIX* pMatrix);
 extern void ModelSetBackColor12(s32 x, s32 y, s32 z);
 
@@ -1249,18 +1246,11 @@ void FieldRenderPanorama(void) {
 extern s32 g_FieldProfileStartTime;
 extern s32 g_FieldProfileRenderedTime;
 extern u_long* g_FieldFadedPaletteBuffer;
-extern void FieldUpdateProximitySoundSlots(void);
-extern void FieldFadeUpdateAndDraw(u_long* ot, s32 contextIndex);
 extern void FieldRenderCompass(void);
 extern void FieldRenderModels(void);
-extern void FieldParticlesTickAndRender(void);
 extern void func_80281450(void);
-extern void FieldDistortionDraw(void);
-extern void FieldUpdateSpriteSheetPrims(void);
-extern void FieldDrawScreenStripSprites(void);
 extern void func_80281400(void);
 extern void GfxFlushImageList(void);
-extern void FieldUpdateLineScrolls(void);
 
 // Draws one field frame. The model, actor, particle and distortion passes run on
 // the scratchpad stack.

@@ -25,4 +25,7 @@ typedef struct {
     POLY_FT4 polys[5][2];
 } PolyList2;
 
+// FieldScriptScreenImageHandler passes ints and declares it for itself
+extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight);
+
 #endif

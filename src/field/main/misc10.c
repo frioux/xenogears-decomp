@@ -2,6 +2,7 @@
 #include "main/game.h"
 #include "field/actor.h"
 #include "field/script_vm.h"
+#include "field/main.h"
 
 // Written into an inventory id table when the slot is emptied, so the slot no
 // longer names an item
