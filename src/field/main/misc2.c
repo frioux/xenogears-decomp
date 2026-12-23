@@ -20,7 +20,6 @@
 #include "field/effects.h"
 #include "field/particles.h"
 #include "field/text_box.h"
-#include "field/gear.h"
 #include "psyq/libetc.h"
 #include "system/font.h"
 #include "system/debug.h"

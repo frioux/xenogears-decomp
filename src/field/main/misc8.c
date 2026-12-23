@@ -17,7 +17,6 @@
 #include "field/stream.h"
 #include "psyq/inline_c.h"
 #include "system/animation.h"
-#include "field/gear.h"
 #include "system/controller.h"
 #include "system/font.h"
 #include "system/debug.h"

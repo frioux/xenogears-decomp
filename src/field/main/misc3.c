@@ -18,7 +18,7 @@
 #include "field/particles.h"
 #include "field/text_box.h"
 #include "field/graphics.h"
-#include "field/gear.h"
+#include "libgear/main.h"
 #include "system/controller.h"
 #include "system/font.h"
 #include "psyq/memory.h"

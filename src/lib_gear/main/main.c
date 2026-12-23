@@ -2086,7 +2086,7 @@ int LibGearFreeTrailQuad(LibGearTrailPool* pQuadPool, LibGearTrailQuad* pQuad) {
     return index;
 }
 
-void LibGearRenderTrailQuads(LibGearTrailPool* pQuadPool, MATRIX* pViewMatrix, s32 numFrames, s32* pOT, s32 packetIndex) {
+void LibGearRenderTrailQuads(LibGearTrailPool* pQuadPool, MATRIX* pViewMatrix, s32 numFrames, u_long* pOT, s32 packetIndex) {
     long otz;
     int i;
     LibGearTrailQuad* pQuad;
@@ -3176,7 +3176,6 @@ void* LibGearGetAnimationEntry(Model* pModel, u8 index, s32* pFlags);
 void LibGearAllocateTrails(Model* pModel);
 void LibGearTransferJointSubtree(LibGearJointObjectPool* pList, s32 jointIndex, ModelJoint* pSkeleton, ModelJoint* pTargetSkeleton);
 void LibGearTransferJointRenderFlags(ModelJoint* pSkeleton, ModelJoint* pTargetSkeleton);
-void LibGearFreeModel(s32 modelIndex);
 void LibGearQueueJointTransformCommand(Model* pModel, LibGearJointObjectPool* pList, ModelJoint* pJoint, u8 flags,
                    u8 mode, u8 objectType, u8 loops, s16 startX, s16 startY, s16 startZ,
                    s16 endX, s16 endY, s16 endZ, s16 numFrames);
@@ -4921,7 +4920,7 @@ void LibGearApplyGroundHeight(Model* pModel) {
 }
 
 // Computes the global transform matrix for a certain joint?
-void LibGearGetJointMatrix(MATRIX* pMatrix, void* _unk, int modelSlot, int jointIndex) {
+void LibGearGetJointMatrix(MATRIX* pMatrix, void* pUnused, int modelSlot, int jointIndex) {
     MATRIX _mat;
     Model* pModel;
 
@@ -4987,22 +4986,6 @@ typedef struct {
     u8 pad13; // 0x13
 } ModelResource; // Size: 0x14
 
-// The animation tables and the sound bank record a gear model is built against
-typedef struct {
-    u32 unk0; // 0x0
-    u32* pAnimTables; // pAnimTables[1] is the entry table, pAnimTables[2] the first wad // 0x4
-    ResolvedArchive* pSoundBank; // 0x8
-} ModelSource; // Size: 0xC
-
-// The archive entry a gear model is built from
-typedef struct {
-    u32 unk0; // 0x0
-    void* pImageData; // 0x4
-    ModelFileHeader* pModelFile; // 0x8
-    ModelJointEntry* pJointEntries; // 0xC
-    u32* pWadTable; // [1] is the ModelResource, [i + 2] the data of cloth i // 0x10
-} ModelArchive; // Size: 0x14
-
 void LibGearAllocateTrails(Model* pModel);
 void ModelLoadImageList(void* pImageData, s16 a1, s16 a2, s16 a3, s16 a4, s16 a5, s16 a6);
 void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s32 scale, s16 offsetX, s16 offsetY, s16 offsetZ, s32 numSpheres, s16 texX, s16 texY, s16 uWidth, s16 vHeight, s16 clutX, s16 clutY, u8 red0, u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1);
@@ -5013,7 +4996,7 @@ extern s32 g_LibGearMeshSlot;
 
 // Builds a gear model from its archive entry into g_LibGearModels[modelIndex]. offsetX..offsetW
 // shift the material records' texture coordinates; pPosition, when given, places the root joint.
-void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 texX, u16 texY, u16 clutX, u16 clutY, SVECTOR* pPosition) {
+void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArchive* pArchive, s16 texX, s16 texY, s16 clutX, s16 clutY, SVECTOR* pPosition) {
     Model* pModel;
     ModelResource* pResource;
     ModelFileHeader* pModelFile;
@@ -5266,7 +5249,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
 
 
 
-void LibGearRenderFrame(MATRIX* pViewMatrix, s32 pLightMatrix, s32* pOT, s32 packetIndex, s32 frameSkip) {
+void LibGearRenderFrame(MATRIX* pViewMatrix, MATRIX* pLightMatrix, u_long* pOT, s32 packetIndex, s32 frameSkip) {
     int i;
     int numSteps;
     u16 angle;

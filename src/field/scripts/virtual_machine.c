@@ -15,7 +15,7 @@
 #include "field/camera.h"
 #include "field/text_box.h"
 #include "system/animation.h"
-#include "field/gear.h"
+#include "libgear/main.h"
 #include "system/font.h"
 #include "system/kernel.h"
 #include "psyq/memory.h"

@@ -67,8 +67,6 @@ extern u_long* g_WorldMapSavedVramTexture;
 extern u_long* g_WorldMapSavedVramStrip;
 extern s32 g_WorldMapSavedGearToggleBlocked;
 
-extern void LibGearRenderFrame(MATRIX* pMatrix, s32 arg1, s32* pOT, s32 arg3, s32 arg4);
-
 extern s16 g_WorldMapTileGroupHalf4Remap[];
 extern u16 g_WorldMapEncounterProgressCutoffs[];
 
@@ -732,7 +730,7 @@ void WorldMapDrawLandmarkGear(void) {
         if (*pSz < 0xD00) {
             g_LibGearColorMatrix = (s16*)&g_WorldMapColorMatrix;
             SetBackColor(0x40, 0x40, 0x40);
-            LibGearRenderFrame(&g_WorldMapViewMatrix, (s32)&g_WorldMapLightMatrix,
+            LibGearRenderFrame(&g_WorldMapViewMatrix, &g_WorldMapLightMatrix,
                                g_WorldMapRenderContext->pOt, g_WorldMapPrimPacketIndex, 1);
         }
     }

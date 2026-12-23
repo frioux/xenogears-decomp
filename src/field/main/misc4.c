@@ -15,7 +15,7 @@
 #include "field/stream.h"
 #include "field/script_vm.h"
 #include "field/panorama.h"
-#include "field/gear.h"
+#include "libgear/main.h"
 #include "system/controller.h"
 #include "system/font.h"
 #include "psyq/libgte.h"

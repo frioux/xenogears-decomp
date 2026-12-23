@@ -541,8 +541,6 @@ void GearShopMenuLoadGearModelFiles(u_char gearId, u8 modelIndex) {
 
 void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
     u8 characterId = 0;
-    s32 model = modelIndex;
-    model &= 0xFF;
 
     LibGearCreateModel(
         modelIndex,
@@ -552,7 +550,7 @@ void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
         (modelIndex * 64) + 0x200,
         0,
         0,
-        (model & 0xFF) + 0x1C0,
+        modelIndex + 0x1C0,
         &g_Menu->pGearModelArchiveData[modelIndex]->position
     );
 
@@ -565,7 +563,7 @@ void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId) {
     if(gearId != GEAR_ID_NONE) {
         characterId = g_GearShopGearAnimationIds[gearId];
     }
-    LibGearSetModelAnimation((model & 0xFF), 0, characterId );
+    LibGearSetModelAnimation(modelIndex, 0, characterId);
     HeapFree(g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive);
     g_Menu->pGearModelArchiveData[modelIndex]->isModelCreated = 1;
     GearShopMenuBuildGearStatsGraphics();

@@ -19,7 +19,6 @@
 #include "system/sound.h"
 #include "system/kernel.h"
 #include "field/graphics.h"
-#include "field/gear.h"
 #include "system/debug.h"
 
 extern int g_FrameDeltaTime;

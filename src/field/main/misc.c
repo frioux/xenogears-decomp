@@ -17,7 +17,7 @@
 #include "field/panorama.h"
 #include "system/controller.h"
 #include "system/animation.h"
-#include "field/gear.h"
+#include "libgear/main.h"
 #include "psyq/libetc.h"
 #include "psyq/libgte.h"
 #include "system/memory.h"

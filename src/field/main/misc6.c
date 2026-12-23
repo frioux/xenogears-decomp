@@ -12,7 +12,6 @@
 #include "field/main.h"
 #include "field/camera.h"
 #include "field/stream.h"
-#include "field/gear.h"
 #include "psyq/rand.h"
 
 // ActorData::flags bit 20, and a script slot's priority while it holds no priority: the

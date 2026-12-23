@@ -16,7 +16,7 @@
 #include "field/text_box.h"
 #include "field/panorama.h"
 #include "field/script_vm.h"
-#include "field/gear.h"
+#include "libgear/main.h"
 #include "psyq/libetc.h"
 #include "system/font.h"
 #include "psyq/libgte.h"

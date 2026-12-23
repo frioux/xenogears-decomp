@@ -804,8 +804,8 @@ typedef struct {
 } MenuArrowCursor; // Size: 0x78
 
 typedef struct {
-    /* 0x00 */ u8 *pModelSource; // Archive entry loaded next to pModelArchive, handed to LibGearCreateModel as its ModelSource
-    /* 0x04 */ u8 *pModelArchive; // Archive entry loaded next to pModelSource, handed to LibGearCreateModel as its ModelArchive
+    /* 0x00 */ void* pModelSource; // Archive entry loaded next to pModelArchive, handed to LibGearCreateModel as its ModelSource
+    /* 0x04 */ void* pModelArchive; // Archive entry loaded next to pModelSource, handed to LibGearCreateModel as its ModelArchive
     /* 0x08 */ SVECTOR position; // Becomes the gear model skeleton's translation when the model is created
     /* 0x10 */ u16 unk10;
     /* 0x12 */ s8 isModelCreated; // Set by GearShopMenuCreateGearModel, cleared before LibGearFreeModel
