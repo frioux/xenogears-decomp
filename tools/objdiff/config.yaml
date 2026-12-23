@@ -92,6 +92,10 @@ categories:
     name: Movie Player Overlay
     paths:
       - movie_player/
+  - id: battle_select
+    name: Battle Select Overlay
+    paths:
+      - battle_select/
 
 expected_paths:
   asm: expected/asm
