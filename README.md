@@ -42,6 +42,31 @@ plain qemu emulation is unreliable for the assembler. You also need `cargo` to
 build the `gears` metabuild tool natively, and Python 3.10+ with
 `requirements.txt` installed for the host-side scripts.
 
+## Writing a disc image
+
+`make build`, then `make disc` puts `build/out/*` back on a disc:
+
+```sh
+make disc                                        # disc 1, the .bin under disc/disc1/
+make disc DISC="/path/to/Xenogears (USA) (Disc 2).bin"
+```
+
+It writes `build/disc/<name of the original>.bin` and a `.cue`. From a matching build the image
+is byte-identical to the original, and the tool says so. Changed binaries are replaced in every
+copy on the disc, compressed where the game stores them so, with the file table (on the disc and
+inside the executable) and the sectors' EDC/ECC updated. A file that no longer fits where it was
+is appended after the last one; `tools/scripts/build_disc.py --no-relocate` fails instead.
+
+`tools/scripts/build_disc.py <original.bin> --verify <image>` checks an image against
+`build/out` and the original it was made from, and
+`tools/scripts/test_build_disc.py <disc1.bin> <disc2.bin>` tests the writer (matching build
+required). `build/disc/` is emptied by the next `make build`, so move an image you want to keep.
+
+No changed image has been booted yet, on hardware or an emulator. Room on the disc is not room
+in memory: nothing here checks that a grown overlay still fits where the game loads it. A game
+in progress keeps the executable it booted when you swap discs, so make both images from the
+same build.
+
 ## Progress page
 
 ```sh
