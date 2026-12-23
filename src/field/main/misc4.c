@@ -305,7 +305,7 @@ void FieldEnterScene(void) {
 #define FIELD_ENCOUNTER_COUNT 16
 
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
-extern void LoadGameStateOverlay(int);
+extern void* LoadGameStateOverlay(unsigned int overlayIndex);
 extern void func_80281204(int);
 
 // Counts the encounter slots down and, when one expires, picks a battle formation
@@ -392,7 +392,7 @@ foundSlot:
 }
 
 extern void GameStartEncounterLoad(void);
-extern void ChangeGameState(int);
+extern void ChangeGameState(unsigned int state);
 
 // Field game state machine: one case per transition
 void FieldAdvanceGameState(int state) {

@@ -22,7 +22,7 @@
 #include "field/game.h"
 #include "psyq/memory.h"
 
-extern void ModelSetDirectionalLight(int index, ModelLight* pLight);
+extern void ModelSetDirectionalLight(u16 index, ModelLight* pLight);
 
 // Aims the camera and loads the map's three lights and ambient colour from pData.
 // The camera vectors g_CameraEye, g_CameraAt and g_CameraUp sit just below the scene.
@@ -89,7 +89,7 @@ void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) 
 extern void WorkListsFreeAllEntries(void);
 extern void GfxFreeWorkBuffers(void);
 extern void ModelRestorePartVertices(ModelPoseState* pPose);
-extern void GfxLineScrollFree(void* pLineScroll);
+extern void GfxLineScrollFree(LineScroll* pLineScroll);
 extern void HeapFreeIfNotNull(void* pData);
 
 void FieldFree(void) {
