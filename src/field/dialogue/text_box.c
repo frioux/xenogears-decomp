@@ -25,12 +25,12 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     // Check if there's no visible textbox owned by current actor
     if (FieldTextBoxFindCurrentActorTextBox(&nTextBoxIndex) == -1) {
         g_FieldScriptMaxInstructionCount += 8;
-        FieldScriptMemoryWriteU16(0x14, g_FieldScriptVMCurActor->dialogCursorPosition);
+        FieldScriptMemoryWriteU16(SCRIPT_VAR_DIALOG_CURSOR, g_FieldScriptVMCurActor->dialogCursorPosition);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
         return;
     }
     
-    if (g_FieldActors[g_FieldTextBoxes[nTextBoxIndex].talkingActorID].pActorData->flags & 0x200) {
+    if (g_FieldActors[g_FieldTextBoxes[nTextBoxIndex].talkingActorID].pActorData->flags & ACTOR_FLAG_OFFSCREEN) {
         upperFlags = g_FieldScriptVMCurActor->dialogFlags >> 0x10;
         if (g_FieldScriptVMCurActor->dialogFlags >> 0x10 == 0) {
             lowerFlags = g_FieldScriptVMCurActor->dialogFlags & 0xFFFF;
@@ -39,7 +39,7 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
         }
         
         if (!(lowerFlags & 0x1)) {
-            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority != 7) {
+            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority != ACTOR_SCRIPT_PRIORITY_UPDATE) {
                 FieldScriptVMHandlerEndScript();
             }
             g_FieldTextBoxes[nTextBoxIndex].status = 0;
@@ -158,10 +158,10 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
     int found;
     int i;
 
-    for (i = 0; i < 3; i++) {
-        if (g_FieldPortraitSlots[i].state == 1) {
+    for (i = 0; i < FIELD_PORTRAIT_SLOT_COUNT; i++) {
+        if (g_FieldPortraitSlots[i].state == FIELD_PORTRAIT_SLOT_LOADING) {
             if (ArchiveCdDataSync(1) == 0) {
-                g_FieldPortraitSlots[i].state = 2;
+                g_FieldPortraitSlots[i].state = FIELD_PORTRAIT_SLOT_LOADED;
                 FieldLoadTIMWithClut(g_FieldPortraitTimData, g_FieldPortraitVramPositions[i * 8], g_FieldPortraitVramPositions[i * 8 + 1],
                                      g_FieldPortraitVramPositions[i * 8 + 2], g_FieldPortraitVramPositions[i * 8 + 3], 0x100, 1);
                 if (g_FieldPortraitSlots[i].hasSecondTexture == 0) {
@@ -173,8 +173,8 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
                 }
             }
             return -1;
-        } else if (g_FieldPortraitSlots[i].state == 2) {
-            g_FieldPortraitSlots[i].state = 0;
+        } else if (g_FieldPortraitSlots[i].state == FIELD_PORTRAIT_SLOT_LOADED) {
+            g_FieldPortraitSlots[i].state = FIELD_PORTRAIT_SLOT_FREE;
             HeapFree(g_FieldPortraitTimData);
             if (g_FieldPortraitSlots[i].hasSecondTexture == 1) {
                 HeapFree(g_FieldPortraitSecondTimData);
@@ -183,7 +183,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
         }
     }
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_PORTRAIT_SLOT_COUNT; i++) {
         if (g_FieldPortraitSlots[i].portraitId == faceId) {
             g_FieldScriptVMCurActor->flags12C.fields.portraitSlot = i;
             return 0;
@@ -191,9 +191,9 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
     }
 
     found = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_PORTRAIT_SLOT_COUNT; i++) {
         g_FieldPortraitSlotCursor++;
-        if (g_FieldPortraitSlotCursor >= 3) {
+        if (g_FieldPortraitSlotCursor >= FIELD_PORTRAIT_SLOT_COUNT) {
             g_FieldPortraitSlotCursor = 0;
         }
         if (FieldTextBoxCheckPortraitIdAvailable(g_FieldPortraitSlots[g_FieldPortraitSlotCursor].portraitId) == 0) {
@@ -209,7 +209,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
     g_FieldScriptVMCurActor->flags12C.fields.portraitSlot = g_FieldPortraitSlotCursor;
     ArchiveSetIndex(4, 0);
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].portraitId = faceId;
-    g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = 1;
+    g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = FIELD_PORTRAIT_SLOT_LOADING;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 0;
 
     // i counts the queued files.
@@ -257,11 +257,6 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
 }
 
 extern void FieldTextBoxMarkInUse(int textBoxIndex);
-
-// Text box flag bits, see g_FieldTextBoxes[].flags in include/field/text_box.h.
-#define FIELD_TEXT_BOX_FLAG_TOP 0x1
-#define FIELD_TEXT_BOX_FLAG_NO_BORDER 0x40
-#define FIELD_TEXT_BOX_FLAG_BOTTOM 0x80
 
 // Where the window ends up relative to the actor, from the two bits the script
 // byte at +4 keeps in its nibble.
@@ -481,7 +476,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
         mode, flags, faceFlags);
     FieldTextBoxMarkInUse(textBoxIndex);
 
-    g_FieldScriptVMCurActor->rotation.vx |= 0x8000;
+    g_FieldScriptVMCurActor->rotation.vx |= ACTOR_HEADING_STOPPED;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
     return 0;
 

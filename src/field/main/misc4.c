@@ -375,7 +375,7 @@ foundSlot:
     }
     g_FieldBattleGate = 0;
     g_FieldWdsBankReloadPending = 1;
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugRecordEncounter(i);
     }
 }
@@ -388,7 +388,7 @@ void FieldAdvanceGameState(int state) {
         u16 nNextMapFlags;
 
         FieldScriptSyncMemoryWithGameState();
-        nNextMapFlags = g_pGameState->fieldScriptMemory[1];
+        nNextMapFlags = g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1];
         g_GameRequestedWdsBankIndex = g_FieldInitialWdsBankIndex;
         g_pGameState->wdsBankIndex = g_FieldInitialWdsBankIndex;
         g_pGameState->nextMapFlags = nNextMapFlags;
@@ -414,7 +414,7 @@ void FieldAdvanceGameState(int state) {
     case 2: {
         u16 nNextMapFlags;
 
-        nNextMapFlags = g_pGameState->fieldScriptMemory[1];
+        nNextMapFlags = g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1];
         g_pGameState->wdsBankIndex = g_GameRequestedWdsBankIndex;
         g_pGameState->nextMapFlags = nNextMapFlags;
         if (g_FieldSuppressStateChange != 0) {
@@ -496,8 +496,8 @@ void FieldRenderSyncAndFlush(void) {
 
 // A request code of 0x80 opens the main menu; the low seven bits of the code
 // are the menu overlay index
-#define FIELD_REQUEST_MAIN_MENU 0x80
-#define FIELD_REQUEST_CODE_MASK 0x7F
+// Menu archive entry of a request's overlay, above the request code
+#define FIELD_MENU_OVERLAY_ARCHIVE_OFFSET 5
 
 // Archive entry holding the gear overlay, which is only loaded when the map has
 // actor model slots
@@ -551,7 +551,7 @@ void FieldRunMenu(void) {
     nHeapTopMarker = g_pFieldHeapTopMarker;
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     if (g_FieldSuppressStateChange == 1) {
-        pMenuOverlay = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode + 5) & FIELD_REQUEST_CODE_MASK), 1);
+        pMenuOverlay = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode + FIELD_MENU_OVERLAY_ARCHIVE_OFFSET) & FIELD_REQUEST_CODE_MASK), 1);
     } else {
         pMenuOverlay = HeapAlloc((nHeapTopMarker & 0xFFFFFF) + 0xFFE3AFF8, 1);
     }
@@ -564,9 +564,9 @@ void FieldRunMenu(void) {
     pMenuResources = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
     g_MenuResourcesFile = pMenuResources;
     queue[0].pData = pMenuResources;
-    queue[1].archiveIndex = (g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) + 5;
+    queue[1].archiveIndex = (g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) + FIELD_MENU_OVERLAY_ARCHIVE_OFFSET;
     queue[1].pData = pMenuOverlay;
-    if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == 5 && g_FieldSuppressStateChange == 0) {
+    if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == FIELD_REQUEST_GEAR_SHOP && g_FieldSuppressStateChange == 0) {
         queue[2].archiveIndex = 0xC;
         queue[2].pData = (void*)0x1DC000;
     }
@@ -619,20 +619,20 @@ void FieldRunMenu(void) {
 
     g_GfxOTDepthShift = 2;
     if (g_GameDiscChangeRequest == 0) {
-        if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == 2) {
+        if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == FIELD_REQUEST_LOAD_GAME_MENU) {
             g_FieldScriptMemoryUpdateLocked = 1;
-            FieldScriptMemoryWriteU16(0x46, 0);
-            FieldScriptMemoryWriteU16(4, 4);
+            FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, 0);
+            FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, 4);
             g_GameSceneMapNum = 4;
             g_pGameState->nextMapFlags = 0;
-            g_pGameState->fieldScriptMemory[1] = 0;
+            g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1] = 0;
             g_pGameState->mapNum = 4;
         }
     }
     if (g_GameDiscChangeRequest == 2) {
         g_FieldScriptMemoryUpdateLocked = 1;
-        FieldScriptMemoryWriteU16(0x46, 2);
-        FieldScriptMemoryWriteU16(4, g_pGameState->mapNum & 0x3FFF);
+        FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, 2);
+        FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, g_pGameState->mapNum & 0x3FFF);
         if ((g_pGameState->mapNum & 0x3FFF) < 0x400) {
             g_pGameState->nextMapFlags = g_pGameState->fieldScriptMemory[0x2A];
         }
@@ -753,7 +753,7 @@ void FieldRunMenu(void) {
         FieldScriptRunFirstActorRoutine3();
         FieldRenderSync();
     }
-    g_FieldRequestCode = 0xFF;
+    g_FieldRequestCode = FIELD_REQUEST_CODE_NONE;
     FieldLoadFont();
     g_FieldPendingRequestCount = 0;
 }
@@ -1312,7 +1312,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
     if (FieldWalkmeshTraceMove(&v, &pActor->position, pActor, pPoints, &out, 0) == -1) {
         return -1;
     }
-    if (pActor->scriptFlags.flags & 0x40000) {
+    if (pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_SCRIPT_Y_POS) {
         out.vy = *(u_short*)&pActor->scriptYPos;
     } else if ((out.vy << 16) < pActor->position.vy && g_FieldWalkOverrideActive == 0) {
         return -1;

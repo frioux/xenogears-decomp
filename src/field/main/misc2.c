@@ -465,7 +465,7 @@ void FieldCameraUpdate(void) {
         pos.vy = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vy;
         pos.vz = g_FieldActors[g_FieldPlayerActorIndex16].pActorData->position.vz;
         FieldCameraUpdateFromTarget(&pos, (s16)g_FieldActors[g_FieldPlayerActorIndex16].pActorData->curYPos);
-        if (!(g_Scene.flags & 0x4000)) {
+        if (!(g_Scene.flags & FIELD_SCENE_FLOOR_CLAMP_DISABLED)) {
             FieldWalkmeshFindTriangle((s16)(g_CameraEye2.vx >> 16), (s16)(g_CameraEye2.vz >> 16),
                 g_FieldWalkmeshTriCount - 1, &point, &normal);
             if ((s16)(g_CameraEye2.vy >> 16) > point.vy) {
@@ -702,17 +702,17 @@ void FieldUpdateCameraAndActorFacing(void) {
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         if (!(g_FieldActors[i].status & 0xF40))
             continue;
-        if (g_FieldActors[i].status & 0x20)
+        if (g_FieldActors[i].status & ACTOR_STATUS_INVISIBLE)
             continue;
         pActorData = g_FieldActors[i].pActorData;
-        if (pActorData->flags & 0x100000)
+        if (pActorData->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE)
             continue;
-        if ((pActorData->flags & 0x600) == 0x200)
+        if ((pActorData->flags & (ACTOR_FLAG_OFFSCREEN | ACTOR_FLAG_UPDATE_OFFSCREEN)) == ACTOR_FLAG_OFFSCREEN)
             continue;
 
-        if (!(pActorData->scriptFlags.flags & 0x8000)) {
+        if (!(pActorData->scriptFlags.flags & FIELD_SCRIPT_FLAG_ROTATION_LOCKED)) {
             if (!(pActorData->curWalkmeshTriMaterial & 0x200000) || (pActorData->scriptFlags.flags & 0x1800)) {
-                updateAngle = !(pActorData->flags & 0x2000) ? pActorData->updateAngle : g_FieldGearUpdateAngle;
+                updateAngle = !(pActorData->flags & ACTOR_FLAG_GEAR_MODEL) ? pActorData->updateAngle : g_FieldGearUpdateAngle;
                 targetAngle = pActorData->rotation.vy;
                 pActorData->rotation.vz = FieldMathUpdateAngle(pActorData->rotation.vz, targetAngle, updateAngle);
             } else {
@@ -744,7 +744,7 @@ void FieldUpdateActorRenderModes(void) {
 
     for (i = 0; i < g_FieldNumActors; i++) {
         pActor = &g_FieldActors[i];
-        if (pActor->status & 0x40) {
+        if (pActor->status & ACTOR_STATUS_SPRITE) {
             continue;
         }
 
@@ -942,7 +942,7 @@ int FieldAnyActorUsesOT2(void) {
     int i;
 
     for (i = 0; i < g_FieldNumActors; i++) {
-        if (!(g_FieldActors[i].status & 0x40) && (g_FieldActors[i].status & 0x8000)) {
+        if (!(g_FieldActors[i].status & ACTOR_STATUS_SPRITE) && (g_FieldActors[i].status & ACTOR_STATUS_USE_OT2)) {
             return 1;
         }
     }
@@ -1030,7 +1030,7 @@ void FieldRenderModels(void) {
     for (i = 0; i < g_FieldNumActors; i++) {
         g_FieldActors[i].childMatrix = g_FieldActors[i].transformMatrix;
         forceDraw = 0;
-        if (g_FieldActors[i].status & 0x40) {
+        if (g_FieldActors[i].status & ACTOR_STATUS_SPRITE) {
             continue;
         }
         pActor = &g_FieldActors[i];
@@ -1125,8 +1125,8 @@ void FieldRenderModels(void) {
             ModelSetBackColor12(g_FieldWorld.ambientR, g_FieldWorld.ambientG, g_FieldWorld.ambientB);
         }
         g_ModelRenderTestFlags = 0;
-        if (!(g_FieldActors[i].status & 0x20)) {
-            if ((pActor->status & 0x2000) && pModel->pPose != NULL) {
+        if (!(g_FieldActors[i].status & ACTOR_STATUS_INVISIBLE)) {
+            if ((pActor->status & ACTOR_STATUS_MORPHING_MODEL) && pModel->pPose != NULL) {
                 g_FieldModelScriptActorIndex = i;
                 g_FieldModelScriptWordIndex = 0;
                 ModelUpdatePartPose(pModel->pPose);
@@ -1134,7 +1134,7 @@ void FieldRenderModels(void) {
             gte_SetRotMatrix_gpr(&modelMatrix);
             if (!FieldActorModelIsOnScreen(pModel) || forceDraw == 1) {
                 gte_SetRotMatrix_gpr(&modelMatrix);
-                if (!((u16)pActor->status & 0x8000)) {
+                if (!((u16)pActor->status & ACTOR_STATUS_USE_OT2)) {
                     ModelRenderPacket(pModel->pModelPart, pModel->pPrimitiveBuffers[g_FieldCurRenderContextIndex],
                         g_FieldCurRenderContext->ot1, pModel->renderMode);
                 } else {
@@ -1179,8 +1179,8 @@ void FieldRenderActors(void) {
     FieldRenderActorSprites(g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex);
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        if ((*(u_int*)&g_FieldActors[i].status & 0x60) == 0x40) {
-            if ((g_FieldActors[i].pActorData->flags & 0x600) != 0x200 && !(g_FieldActors[i].pActorData->flags & 0x1000) && !g_FieldActors[i].pActorData->scriptFlags.fields.isDisabled) {
+        if ((*(u_int*)&g_FieldActors[i].status & (ACTOR_STATUS_INVISIBLE | ACTOR_STATUS_SPRITE)) == ACTOR_STATUS_SPRITE) {
+            if ((g_FieldActors[i].pActorData->flags & (ACTOR_FLAG_OFFSCREEN | ACTOR_FLAG_UPDATE_OFFSCREEN)) != ACTOR_FLAG_OFFSCREEN && !(g_FieldActors[i].pActorData->flags & 0x1000) && !g_FieldActors[i].pActorData->scriptFlags.fields.isDisabled) {
                 AnimScriptTick(g_FieldActors[i].pSpriteData);
             }
         } else if (g_FieldActors[i].pActorData->flags & 0x1000000) {
@@ -1444,9 +1444,9 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
             y = sxy >> 16;
             x = (s16)sxy;
             if ((u32)(y + 9) < 0x143 && (u32)(x + 0x27) < 0x18F) {
-                pData->flags &= ~0x200;
+                pData->flags &= ~ACTOR_FLAG_OFFSCREEN;
             } else {
-                pData->flags |= 0x200;
+                pData->flags |= ACTOR_FLAG_OFFSCREEN;
             }
             if (g_FieldP2RenderToggle != 0) {
                 continue;
@@ -1500,7 +1500,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
                 otz -= 2;
             }
             if ((u16)(pData->curAnimationId + 0x22) < 2) {
-                if (pData->flags & 0x2000000) {
+                if (pData->flags & ACTOR_FLAG_SPRITE_HIDDEN) {
                     continue;
                 }
                 SpriteSetColor(pSprite, pData->red, pData->green, pData->blue);
@@ -1516,7 +1516,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
                 continue;
             }
             ((u8*)pSprite)[0x3D] = 0;
-            if (pData->flags & 0x2000000) {
+            if (pData->flags & ACTOR_FLAG_SPRITE_HIDDEN) {
                 continue;
             }
             flags134 = pData->flags134.flags;
@@ -1544,8 +1544,8 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
             if (g_FieldDisableGearRender != 0) {
                 continue;
             }
-            if (!(pData->scriptFlags.flags & 0x10000) && !(pData->curWalkmeshTriMaterial & 0x200002) &&
-                !(pData->flags & 0x800)) {
+            if (!(pData->scriptFlags.flags & FIELD_SCRIPT_FLAG_OFF_WALKMESH) && !(pData->curWalkmeshTriMaterial & 0x200002) &&
+                !(pData->flags & ACTOR_FLAG_HIDDEN)) {
                 g_LibGearModels[gearIndex]->flags &= ~1;
             } else {
                 g_LibGearModels[gearIndex]->flags |= 1;
@@ -1555,7 +1555,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
             } else {
                 g_LibGearModels[gearIndex]->doUpdate = 0;
             }
-            if (!(pData->flags & 0x20000)) {
+            if (!(pData->flags & ACTOR_FLAG_MODEL_DRIVEN_MOTION)) {
                 g_LibGearModels[gearIndex]->pSkeleton->rotation.vy = pData->rotation.vz + 0xC00;
             } else {
                 pData->rotation.vy = pData->rotation.vz = g_LibGearModels[gearIndex]->pSkeleton->rotation.vy - 0xC00;
@@ -1564,7 +1564,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
             g_LibGearModels[gearIndex]->groundY = pData->position.vy >> 16;
             g_LibGearModels[gearIndex]->pSkeleton->translation.x = pData->position.vx >> 16;
             g_LibGearModels[gearIndex]->pSkeleton->translation.z = pData->position.vz >> 16;
-            pData->flags &= ~0x200;
+            pData->flags &= ~ACTOR_FLAG_OFFSCREEN;
             gearIndex++;
         }
     }
@@ -1598,16 +1598,16 @@ void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex) {
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         pActor = &g_FieldActors[i];
-        if ((*(u_int*)&pActor->status & 0x60) != 0x40) {
+        if ((*(u_int*)&pActor->status & (ACTOR_STATUS_INVISIBLE | ACTOR_STATUS_SPRITE)) != ACTOR_STATUS_SPRITE) {
             continue;
         }
-        if (pActor->pActorData->flags & 0x102200) {
+        if (pActor->pActorData->flags & (ACTOR_FLAG_OFFSCREEN | ACTOR_FLAG_GEAR_MODEL | ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE)) {
             continue;
         }
-        if (pActor->pActorData->flags & 0x800) {
+        if (pActor->pActorData->flags & ACTOR_FLAG_HIDDEN) {
             continue;
         }
-        if (pActor->pActorData->scriptFlags.flags & 0x10000) {
+        if (pActor->pActorData->scriptFlags.flags & FIELD_SCRIPT_FLAG_OFF_WALKMESH) {
             continue;
         }
         if (pActor->pActorData->curWalkmeshTriMaterial & 0x200002) {
@@ -1668,7 +1668,7 @@ void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex) {
         scaleZ = (s16)pActor->pActorData->scaleZ * 0xC00;
         scale.vz = scaleZ >> 12;
         if (g_FieldSceneReloadFlags != 0) {
-            if (pActor->pActorData->scriptFlags.flags & 0x400) {
+            if (pActor->pActorData->scriptFlags.flags & FIELD_SCRIPT_FLAG_TYPE_PLAYER) {
                 scale.vx = scaleX >> 14;
                 scale.vy = scaleY >> 14;
                 scale.vz = scaleZ >> 14;
@@ -1698,7 +1698,7 @@ u_int FieldOnActorSpriteAnimationEnd(SpriteData* pSpriteData) {
     ActorData* pActorData;
 
     pActorData = g_FieldActors[pSpriteData->pAnimState->entityId].pActorData;
-    pActorData->flags |= 0x10000;
+    pActorData->flags |= ACTOR_FLAG_ANIMATION_ENDED;
     return pActorData->flags;
 }
 

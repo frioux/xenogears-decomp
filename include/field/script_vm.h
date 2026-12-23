@@ -18,11 +18,55 @@
 #define FIELD_SCRIPT_VM_COND_AND2 0x9
 #define FIELD_SCRIPT_VM_COND_AND_NOT 0xA
 
-// Addresses / Slot IDs of global field script variables
+// Addresses / Slot IDs of global field script variables: byte offsets into the
+// u16 array, so an element index is the address >> 1
 #define SCRIPT_VAR_SCENARIO_FLAG 0x0
+#define SCRIPT_VAR_NEXT_MAP_FLAGS 0x2   // entry argument of the next map
+#define SCRIPT_VAR_PREVIOUS_MAP_NUM 0x4 // written when the scene is left
+#define SCRIPT_VAR_PLAYER_DIRECTION 0x6
+#define SCRIPT_VAR_CAMERA_DIRECTION 0x8
 #define SCRIPT_VAR_EVENT_TIME 0xA
 #define SCRIPT_VAR_SYSTEM_TIME_LOW 0xC // Seconds and minutes
 #define SCRIPT_VAR_SYSTEM_TIME_HIGH 0xE // Hours
+#define SCRIPT_VAR_MAP_CHANGE_COUNT 0x12 // incremented when the scene is left
+#define SCRIPT_VAR_DIALOG_CURSOR 0x14 // line chosen in the text box
+#define SCRIPT_VAR_PLAYER_POS_X 0x1E
+#define SCRIPT_VAR_PLAYER_POS_Z 0x20
+#define SCRIPT_VAR_PLAYER_POS_Y 0x22
+#define SCRIPT_VAR_SCENE_DIP 0x24
+#define SCRIPT_VAR_STRING_ARG_0 0x16 // the values a dialog string can print
+#define SCRIPT_VAR_STRING_ARG_1 0x18
+#define SCRIPT_VAR_STRING_ARG_2 0x1A
+#define SCRIPT_VAR_STRING_ARG_3 0x1C
+#define SCRIPT_VAR_MAP_NUM 0x3C
+#define SCRIPT_VAR_PARTY_MEMBER_1 0x3E
+#define SCRIPT_VAR_PARTY_MEMBER_2 0x40
+#define SCRIPT_VAR_PARTY_MEMBER_3 0x42
+#define SCRIPT_VAR_BATTLE_CLOCK 0x44
+#define SCRIPT_VAR_DISC_CHANGE_REQUEST 0x46
+#define SCRIPT_VAR_CD_ROM_MODE 0x50 // set to 1 when the field runs from the disc
+#define SCRIPT_VAR_AREA_MAP_PIECE_FLAGS 0xE6 // bits 3-7: see FieldCheckAreaMapPieceFlag
+
+// Script variables that are kept in the save (GameState::fieldScriptMemory)
+#define FIELD_SCRIPT_MEMORY_SAVED_COUNT 0x200
+
+// Opcodes (indices into g_FieldScriptVMHandlers) that C code reads or writes
+#define FIELD_SCRIPT_OPCODE_END_SCRIPT 0x0
+// SetActorModelFromPartySlot: a party member's actor runs it once its model file has
+// loaded; its argument is the character id that was just loaded
+#define FIELD_SCRIPT_OPCODE_PARTY_MODEL 0x16
+#define FIELD_SCRIPT_OPCODE_WALK_TO_POSITION 0x4B
+#define FIELD_SCRIPT_OPCODE_JUMP_ACTOR 0x57
+
+// g_FieldScriptFadeMode, the transition FieldRunScriptFadeEffect plays
+#define FIELD_SCRIPT_FADE_NONE 0
+#define FIELD_SCRIPT_FADE_ZOOM_CAPTURE 1 // captures the screen, then as FIELD_SCRIPT_FADE_ZOOM
+#define FIELD_SCRIPT_FADE_ZOOM 2
+#define FIELD_SCRIPT_FADE_ZOOM_HOLD 3 // repeats until the mode changes
+#define FIELD_SCRIPT_FADE_SCREEN_TILES 4
+
+// Set in an instruction argument that is a value; clear, it is a variable's address
+#define FIELD_SCRIPT_ARG_IMMEDIATE 0x8000
 
 typedef void (*ScriptVMHandler)(void);
 

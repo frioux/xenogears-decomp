@@ -111,9 +111,9 @@ void FieldFree(void) {
 
     for (i = 0; i < g_FieldNumActors; i++) {
         FieldFreeActorData(i);
-        if (!(g_FieldActors[i].status & 0x40)) {
+        if (!(g_FieldActors[i].status & ACTOR_STATUS_SPRITE)) {
             pModelData = g_FieldActors[i].pModelData;
-            if (g_FieldActors[i].status & 0x2000) {
+            if (g_FieldActors[i].status & ACTOR_STATUS_MORPHING_MODEL) {
                 ModelRestorePartVertices(pModelData->pPose);
             }
             ModelPartFreeLightData(pModelData->pModelPart);
@@ -242,7 +242,7 @@ void FieldResetState(void) {
     SVECTOR rotation;
     int i;
 
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugResetEncounterLog();
     }
 
@@ -292,7 +292,7 @@ void FieldResetState(void) {
     g_FieldPartyMoveInProgress = 0;
     g_FieldPlayerWalkForced = 0;
     g_FieldScreenShakeMode = 0;
-    g_FieldMode = 0;
+    g_FieldMode = FIELD_MODE_PLAIN;
     g_FieldRenderContextUseOT2 = 0;
     g_FieldSpecialAnimLoadPending = 0;
     g_FieldDistortionBuffersAllocated = 0;
@@ -315,7 +315,7 @@ void FieldResetState(void) {
     g_FieldSoundElementMask = 0;
     D_800B14A4 = 0;
     g_FieldScriptMainMenuMode = 0;
-    g_FieldScriptFadeMode = 0;
+    g_FieldScriptFadeMode = FIELD_SCRIPT_FADE_NONE;
     g_FieldScriptFadeDuration = 0;
     g_FieldFadeDuration = 0x20;
     g_FieldFadeMode = 2;
@@ -340,7 +340,7 @@ void FieldResetState(void) {
     g_FieldStreamStepRequests = 0;
     g_FieldStreamReadyFlag = 0;
     g_FieldScriptRoutineRunning = 0;
-    g_FieldRequestCode = 0xFF;
+    g_FieldRequestCode = FIELD_REQUEST_CODE_NONE;
 
     rotation.vx = 0;
     rotation.vy = 0;
@@ -414,7 +414,7 @@ void FieldResetState(void) {
 
     for (i = 0; i < 0x200; i++) {
         g_FieldScriptMemory[i] = g_pGameState->fieldScriptMemory[i];
-        g_FieldScriptMemory[i + 0x200] = 0;
+        g_FieldScriptMemory[i + FIELD_SCRIPT_MEMORY_SAVED_COUNT] = 0;
     }
 
     SetGeomScreen(0x200);
@@ -624,7 +624,7 @@ void FieldLoad(void) {
         g_FieldActors[i].childMatrix.t[1] = g_FieldActors[i].transformMatrix.t[1] = pSpawn[1];
         g_FieldActors[i].childMatrix.t[2] = g_FieldActors[i].transformMatrix.t[2] = pSpawn[2];
         pSpawn += 3;
-        if ((g_FieldActors[i].status & 0x40) == 0) {
+        if ((g_FieldActors[i].status & ACTOR_STATUS_SPRITE) == 0) {
             pModel = HeapAlloc(sizeof(FieldActorModelData), 0);
             g_FieldActors[i].pModelData = pModel;
             pOffsets = (s32*)(*pSpawn * 4 + (s32)g_FieldModelFile);
@@ -636,7 +636,7 @@ void FieldLoad(void) {
                                   (g_FieldActors[i].status & 0xC) >> 2);
             memcpy(pModel->pPrimitiveBuffers[1], pModel->pPrimitiveBuffers[0],
                    pModel->pModelPart->modelPacketSize);
-            if (g_FieldActors[i].status & 0x2000) {
+            if (g_FieldActors[i].status & ACTOR_STATUS_MORPHING_MODEL) {
                 HeapChangeCurrentUser(3, 0);
                 pModel->pPose = ModelPartCreatePose(pModel->pModelPart, 0);
                 HeapChangeCurrentUser(8, 0);
@@ -654,7 +654,7 @@ void FieldLoad(void) {
         pSpawn++;
     }
 
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugInitActorBoxes();
     }
     FieldTextBoxInitialize();
@@ -723,7 +723,7 @@ void FieldLoad(void) {
     }
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        if (g_FieldActors[i].status & 0x40) {
+        if (g_FieldActors[i].status & ACTOR_STATUS_SPRITE) {
             if ((g_FieldActors[i].pActorData->flags & 0x1000000) == 0) {
                 SpriteSetFacing(g_FieldActors[i].pSpriteData,
                               (s16)(g_CamInterpolation.curAngleY + g_FieldActors[i].pActorData->rotation.vz));

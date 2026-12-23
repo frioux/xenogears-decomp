@@ -21,6 +21,7 @@
 // Bits of FieldScene.flags that stop the camera being rotated with L1/R1
 #define FIELD_SCENE_ROTATION_LOCKED_FLAG 0x8000
 #define FIELD_SCENE_CAMERA_LOCK_FLAGS 0xC000
+#define FIELD_SCENE_FLOOR_CLAMP_DISABLED 0x4000 // the camera may go below the floor clamp
 
 typedef struct {
     // There could potentially be more fields to the struct here
@@ -348,8 +349,38 @@ extern int FieldInventoryAddItem(u_int nItemId);
 extern void FieldReleaseWdsEntry(void);
 extern u16* g_FieldFadedPaletteBuffer;
 
+// Field archive entry of the first full-screen map image; the area map and the script
+// image handler add an image number to it
+#define FIELD_MAP_IMAGE_FIRST_FILE 0x7FB
+
+// Field archive entries: the texture file of the UI, the overlay that runs the streamed
+// gear models and, two to a model, the files of those models
+#define FIELD_UI_TEXTURE_FILE 0xA7
+#define FIELD_GEAR_OVERLAY_FILE 0x6B9
+#define FIELD_ARCHIVE_MODEL_ENTRY 0x6BA
+
+// The size of each of g_PartyDataBuffers
+#define FIELD_PARTY_DATA_BUFFER_SIZE 0x14000
+
 // g_FieldRequestCode while no field request is pending
 #define FIELD_REQUEST_CODE_NONE 0xFF
+// The pending request: the low bits also pick the menu overlay that serves it. A script
+// asks for the main menu with 0, the player's button adds the FIELD_REQUEST_MAIN_MENU bit
+#define FIELD_REQUEST_SCRIPT_MAIN_MENU 0
+#define FIELD_REQUEST_MEMBER_CHANGE 1
+#define FIELD_REQUEST_LOAD_GAME_MENU 2
+#define FIELD_REQUEST_NAME_ENTRY 3
+#define FIELD_REQUEST_SHOP 4
+#define FIELD_REQUEST_GEAR_SHOP 5
+#define FIELD_REQUEST_DISC_CHANGE 6
+#define FIELD_REQUEST_MAIN_MENU 0x80
+#define FIELD_REQUEST_CODE_MASK 0x7F
+
+// g_FieldMode: how the streamed sequence runs. FIELD_MODE_PLAYBACK keeps the stream
+// frames coming, FIELD_MODE_STEP is the one that is stepped by hand
+#define FIELD_MODE_PLAIN 0
+#define FIELD_MODE_PLAYBACK 1
+#define FIELD_MODE_STEP 2
 // What every slot of g_FieldState.encounterSlots is reset to before the distinct step
 // counts are drawn, so a slot still holding it was never filled
 #define FIELD_ENCOUNTER_SLOT_EMPTY 0xFFFF

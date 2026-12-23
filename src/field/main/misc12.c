@@ -43,7 +43,7 @@ int FieldScriptVMStepActorWalk(int arg0) {
 
     pActorData = g_FieldActors[g_FieldCurActorIndex].pActorData;
     pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    if (pActorData->flags & 0x2000) {
+    if (pActorData->flags & ACTOR_FLAG_GEAR_MODEL) {
         pSpriteData->moveSpeed = 0x8000000 / g_FieldScriptVMCurActor->moveSpeed;
     } else if (pSpriteData->moveSpeed == 0) {
         pSpriteData->moveSpeed = 0x4000000 / g_FieldScriptVMCurActor->moveSpeed;
@@ -69,7 +69,7 @@ int FieldScriptVMStepActorWalk(int arg0) {
         // caused remain. The bytes show neither the bit nor how the arms once differed; 0x2000 is the bit this
         // function tests at the top. A dead assignment under the test before an unconditional radius line
         // matches as well. FieldScriptVMStepActorMove (misc7.c) has this case with no test.
-        if (g_FieldScriptVMCurActor->flags & 0x2000) {
+        if (g_FieldScriptVMCurActor->flags & ACTOR_FLAG_GEAR_MODEL) {
             radius = FieldGetVec1Magnitude(pTargetActor->solidRange + g_FieldScriptVMCurActor->solidRange);
         } else {
             radius = FieldGetVec1Magnitude(pTargetActor->solidRange + g_FieldScriptVMCurActor->solidRange);
@@ -99,15 +99,15 @@ int FieldScriptVMStepActorWalk(int arg0) {
     delta.z = z - curZ;
     distance = FieldGetVec2Magnitude(delta.x, delta.z);
     pTailActor = g_FieldScriptVMCurActor;
-    pTailActor->scriptFlags.flags |= 0x400000;
+    pTailActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_AWAITING_LANDING;
 
     if (pTailActor->scripts[pTailActor->curScriptIndex].moveFramesLeft == 0
         || magnitude + radius >= distance) {
         if (arg0 != 0) {
-            if (!(pTailActor->scriptFlags.flags & 0x8000)) {
-                pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->rotation.vy | 0x8000;
+            if (!(pTailActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_ROTATION_LOCKED)) {
+                pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->rotation.vy | ACTOR_HEADING_STOPPED;
             } else {
-                pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->lockedRotationY | 0x8000;
+                pTailActor->rotation.vy = pTailActor->rotation.vx = (u_short)pTailActor->lockedRotationY | ACTOR_HEADING_STOPPED;
             }
         } else {
             g_FieldScriptVMCurActor->rotation.vy = g_FieldScriptVMCurActor->rotation.vx = FieldGetVec2Angle(&delta);
@@ -182,7 +182,7 @@ void FieldScriptPlayAnimationAndClearFlag16(void) {
 }
 
 void FieldScriptClearAnimationOverrideIfFlag16(void) {
-    if (g_FieldScriptVMCurActor->flags & 0x10000) {
+    if (g_FieldScriptVMCurActor->flags & ACTOR_FLAG_ANIMATION_ENDED) {
         g_FieldScriptVMCurActor->animationOverride = FIELD_ANIMATION_OVERRIDE_NONE;
         g_FieldScriptVMCurActor->scriptInstructionPointer++;
     }
@@ -342,12 +342,12 @@ void FieldSetCurrentActorRotation(int rotation) {
     short rotationValue3D;
 
     if (g_FieldEntryRoutineFinished == 0) {
-        rotationValue3D = rotation | 0x8000;
+        rotationValue3D = rotation | ACTOR_HEADING_STOPPED;
         g_FieldScriptVMCurActor->rotation.vx = rotationValue3D;
         g_FieldScriptVMCurActor->rotation.vy = rotationValue3D;
         g_FieldScriptVMCurActor->rotation.vz = rotationValue3D;
     }
-    rotationValue2D = rotation | 0x8000;
+    rotationValue2D = rotation | ACTOR_HEADING_STOPPED;
     g_FieldScriptVMCurActor->rotation.vx = rotationValue2D;
     g_FieldScriptVMCurActor->rotation.vy = rotationValue2D;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -363,13 +363,13 @@ void FieldScriptSetActorRotation(int angle) {
     if (actorIndex != ACTOR_ID_INVALID) {
         pActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
         if (g_FieldEntryRoutineFinished == 0) {
-            rotAngle3D = angle | 0x8000;
+            rotAngle3D = angle | ACTOR_HEADING_STOPPED;
             pActor->rotation.vx = rotAngle3D;
             pActor->rotation.vy = rotAngle3D;
             pActor->rotation.vz = rotAngle3D;
 
         }
-        rotAngle2D = angle | 0x8000;
+        rotAngle2D = angle | ACTOR_HEADING_STOPPED;
         pActor->rotation.vx = rotAngle2D;
         pActor->rotation.vy = rotAngle2D;
     }
@@ -405,7 +405,7 @@ void FieldScriptSetActorRotationTowardActor(void) {
 void FieldSetCurrentActorRotationFromCameraRelativeAngle(int rotation) {
     short rotationValue;
 
-    rotationValue = PSX_ANGLE(rotation - g_CamInterpolation.targetAngleY) | 0x8000;
+    rotationValue = PSX_ANGLE(rotation - g_CamInterpolation.targetAngleY) | ACTOR_HEADING_STOPPED;
     g_FieldScriptVMCurActor->rotation.vx = rotationValue;
     g_FieldScriptVMCurActor->rotation.vy = rotationValue;
 
@@ -466,7 +466,7 @@ void FieldScriptSetCurActorDirectionRelativeToCamera(void) {
 }
 
 void FieldScriptSetCurActorRotationFromTableRelativeToCamera(void) {
-    short rotationValue = PSX_ANGLE(g_FieldCameraRelativeAngleLUT[SCRIPT_READ_U8_REL(1)] - g_CamInterpolation.targetAngleY) | 0x8000;
+    short rotationValue = PSX_ANGLE(g_FieldCameraRelativeAngleLUT[SCRIPT_READ_U8_REL(1)] - g_CamInterpolation.targetAngleY) | ACTOR_HEADING_STOPPED;
 
     g_FieldScriptVMCurActor->rotation.vx = rotationValue;
     g_FieldScriptVMCurActor->rotation.vy = rotationValue;
@@ -480,7 +480,7 @@ void FieldScriptSetCurActorRotationFromTableRelativeToCamera(void) {
 }
 
 void FieldScriptSetCurActorRotationFromTable(void) {
-    short rotationValue = g_FieldFacingAngleLUT[SCRIPT_READ_U8_REL(1)] | 0x8000;
+    short rotationValue = g_FieldFacingAngleLUT[SCRIPT_READ_U8_REL(1)] | ACTOR_HEADING_STOPPED;
 
     g_FieldScriptVMCurActor->rotation.vx = rotationValue;
     g_FieldScriptVMCurActor->rotation.vy = rotationValue;
@@ -494,7 +494,7 @@ void FieldScriptSetCurActorRotationFromTable(void) {
 }
 
 void FieldScriptVMDisableCameraFloorClamp(void) {
-    g_Scene.flags |= 0x4000;
+    g_Scene.flags |= FIELD_SCENE_FLOOR_CLAMP_DISABLED;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
@@ -549,17 +549,17 @@ int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
     delta.y = 0;
     delta.z = z - positionZ;
     distance = FieldGetVec2Magnitude(delta.x, delta.z);
-    pActor->scriptFlags.flags |= 0x400000;
+    pActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_AWAITING_LANDING;
     if (magnitude >= distance) {
 arrived:
-        if (!(pActor->scriptFlags.flags & 0x8000)) {
+        if (!(pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_ROTATION_LOCKED)) {
             if (direction == FIELD_WALK_DIRECTION_NONE) {
-                pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->rotation.vy | 0x8000;
+                pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->rotation.vy | ACTOR_HEADING_STOPPED;
             } else {
-                pActor->rotation.vy = pActor->rotation.vx = g_FieldAngleToDirectionLUT[direction] | 0x8000;
+                pActor->rotation.vy = pActor->rotation.vx = g_FieldAngleToDirectionLUT[direction] | ACTOR_HEADING_STOPPED;
             }
         } else {
-            pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->lockedRotationY | 0x8000;
+            pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->lockedRotationY | ACTOR_HEADING_STOPPED;
         }
         pActor->position.vx = x << 16;
         pActor->position.vz = z << 16;

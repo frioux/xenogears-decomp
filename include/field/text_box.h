@@ -6,6 +6,20 @@
 
 #define TEXT_BOX_UNINITIALIZED 0xFFFF
 
+// FieldTextBox::flags
+#define FIELD_TEXT_BOX_FLAG_TOP 0x1
+#define FIELD_TEXT_BOX_FLAG_FLIP_FACE 0x20
+#define FIELD_TEXT_BOX_FLAG_NO_BORDER 0x40 // nor background and continue arrow
+#define FIELD_TEXT_BOX_FLAG_BOTTOM 0x80
+
+// Flags of a dialog, passed to FieldTextBoxSetUp
+#define FIELD_DIALOG_FLAG_KEEP_OFFSCREEN 0x1 // stays open though the actor is off screen
+#define FIELD_DIALOG_FLAG_NO_PORTRAIT 0x2
+#define FIELD_DIALOG_FLAG_NO_GROW 0x100 // the window does not grow open
+#define FIELD_DIALOG_FLAG_PORTRAIT_RIGHT 0x400
+
+#define FIELD_PORTRAIT_SIZE 0x40
+
 typedef struct {
     short visibility;
     short startPosition;
@@ -94,9 +108,13 @@ extern void FieldTextBoxUpdate(void);
 // The text box can keep three face textures loaded at a time.
 #define FIELD_PORTRAIT_SLOT_COUNT 3
 
+#define FIELD_PORTRAIT_SLOT_FREE 0
+#define FIELD_PORTRAIT_SLOT_LOADING 1
+#define FIELD_PORTRAIT_SLOT_LOADED 2
+
 typedef struct {
     /* 0x0 */ s16 portraitId;
-    /* 0x2 */ s16 state; // 0 = free, 1 = loading, 2 = loaded
+    /* 0x2 */ s16 state; // FIELD_PORTRAIT_SLOT_*
     /* 0x4 */ s16 hasSecondTexture;
 } FieldPortraitSlot; // Size: 0x6
 

@@ -15,6 +15,20 @@
 #define PARTICLE_RANGE_MODE_RANDOM 0x0
 #define PARTICLE_RANGE_MODE_LINE 0x1
 #define PARTICLE_RANGE_MODE_CIRCLE 0x2
+// The same two modes as bits of ParticleBank::flags
+#define PARTICLE_FLAG_RANGE_LINE 0x40
+#define PARTICLE_FLAG_RANGE_CIRCLE 0x80
+
+// PARTICLE_FLAG_TYPE: what a bank emits from
+#define PARTICLE_TYPE_ACTOR 0        // the target actor's position
+#define PARTICLE_TYPE_GEAR_JOINT 1   // a LibGear model's joint
+#define PARTICLE_TYPE_CHILD_MATRIX 2 // the target actor's childMatrix
+#define PARTICLE_TYPE_SCALED_ACTOR 3 // the actor's position, scaled with the actor
+
+// A bank ewait that never runs out
+#define PARTICLE_EWAIT_FOREVER 0x7FFF
+// Directions a bank offsets its particles by, one per octant of the camera angle
+#define PARTICLE_BANK_DIRECTION_COUNT 8
 
 #define PARTICLE_FLAG_RANDROT(flags) (flags & 0x1)
 #define PARTICLE_FLAG_SORT(flags) ((flags >> 1) & 3)
@@ -86,7 +100,7 @@ typedef struct {
     /* 0x28  */ u_short erange;
     /* 0x2A  */ u_short flags;
     /* 0x2C  */ ParticlePrimitive* pPrimitives;
-    /* 0x30  */ ParticleBankAngleOffset directions[8];
+    /* 0x30  */ ParticleBankAngleOffset directions[PARTICLE_BANK_DIRECTION_COUNT];
     /* 0x50  */ s16 worldScale; // 4.12: the actor's scaleX for type 3 banks, else 0x1000
     /* 0x52  */ short targetActorID;
     /* 0x54  */ short shape;

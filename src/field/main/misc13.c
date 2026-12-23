@@ -55,8 +55,8 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pSpriteData = pSlotSpriteData;
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].status =
         (g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].status & 0xF07F) | 0x200;
-    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].status &= ~0x20;
-    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~1;
+    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].status &= ~ACTOR_STATUS_INVISIBLE;
+    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_DISABLED;
     FieldActorCopyTransform(g_FieldPartyGearActorIndices[partyIndex], g_FieldPartyActorSlots[partyIndex]);
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData->position.x =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vx;
@@ -64,8 +64,8 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vy;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData->position.z =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vz;
-    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= 0x400;
-    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x300;
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PLAYER;
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_ROBOT);
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->rotation.vz =
@@ -99,9 +99,9 @@ void FieldPartyMemberBoardGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vy;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData->position.z =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vz;
-    g_FieldActors[g_FieldCurActorIndex].status |= 0x20;
-    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= 0x200;
-    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x500;
+    g_FieldActors[g_FieldCurActorIndex].status |= ACTOR_STATUS_INVISIBLE;
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_ROBOT;
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_PLAYER);
     g_pGameState->gearRide[partyIndex] = 1;
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
@@ -127,8 +127,8 @@ void FieldPartyRestoreGearFlags(void) {
     if (g_FieldSceneReloadFlags != 0) {
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID && g_pGameState->gearRide[i] == 1) {
-                g_FieldActors[g_FieldPartyActorSlots[i]].pActorData->scriptFlags.flags |= 0x200;
-                g_FieldActors[g_FieldPartyActorSlots[i]].pActorData->scriptFlags.flags &= ~0x500;
+                g_FieldActors[g_FieldPartyActorSlots[i]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_ROBOT;
+                g_FieldActors[g_FieldPartyActorSlots[i]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_PLAYER);
             }
         }
     }

@@ -22,20 +22,6 @@
 
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 
-// Script variable addresses this file writes, named for what the stored value is
-#define SCRIPT_VAR_PLAYER_DIRECTION 0x6
-#define SCRIPT_VAR_CAMERA_DIRECTION 0x8
-#define SCRIPT_VAR_PLAYER_POS_X 0x1E
-#define SCRIPT_VAR_PLAYER_POS_Z 0x20
-#define SCRIPT_VAR_PLAYER_POS_Y 0x22
-#define SCRIPT_VAR_SCENE_DIP 0x24
-#define SCRIPT_VAR_MAP_NUM 0x3C
-#define SCRIPT_VAR_PARTY_MEMBER_1 0x3E
-#define SCRIPT_VAR_PARTY_MEMBER_2 0x40
-#define SCRIPT_VAR_PARTY_MEMBER_3 0x42
-#define SCRIPT_VAR_BATTLE_CLOCK 0x44
-#define SCRIPT_VAR_DISC_CHANGE_REQUEST 0x46
-
 // A script slot that holds no script: currentIP/scriptId once the slot is idle or its script ended.
 #define ACTOR_SCRIPT_CURRENT_IP_NONE 0xFFFF
 #define ACTOR_SCRIPT_SCRIPT_ID_NONE 0xFF
@@ -58,7 +44,7 @@ void FieldScriptVMHandlerCallScript(void) {
     }
 
     // Error
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
     }
     g_FieldScriptVMStopFlag = 1;
@@ -74,7 +60,7 @@ void FieldScriptVMHandlerCallScriptShort(void) {
     }
     
     // Error
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
     }
     g_FieldScriptVMStopFlag = 1;
@@ -84,7 +70,7 @@ void FieldScriptVMHandlerCallScriptShort(void) {
 void FieldScriptVMHandlerReturn(void) {
     // Error, invalid stack value
     if (!g_FieldScriptVMCurActor->flags12C.fields.scriptStackDepth) {
-        if (g_FieldSystemMode == 0) {
+        if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
             FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
         }
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority = 0xFF;
@@ -124,8 +110,8 @@ void FieldScriptVMHandlerStopAndRetargetQueuedScripts(void) {
     int i;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
-        if (g_FieldScriptVMCurActor->scripts[i].priority == 7) {
-            g_FieldScriptVMCurActor->scripts[i].currentIP = FieldScriptGetBytecodeOffset(g_FieldCurActorIndex, 1);
+        if (g_FieldScriptVMCurActor->scripts[i].priority == ACTOR_SCRIPT_PRIORITY_UPDATE) {
+            g_FieldScriptVMCurActor->scripts[i].currentIP = FieldScriptGetBytecodeOffset(g_FieldCurActorIndex, ACTOR_ROUTINE_UPDATE);
         }
     }
 
@@ -253,7 +239,7 @@ int FieldScriptVMRun(int maxInstructionCount) {
 
     for (nInstructionCount = 0; nInstructionCount < g_FieldScriptMaxInstructionCount; nInstructionCount++) {
         if (nInstructionCount > FIELD_SCRIPT_VM_INSTRUCTION_LIMIT) {
-            if (g_FieldSystemMode == SYSTEM_PC_HARDDRIVE) {
+            if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                 FontPrintfThunk("EVENTLOOP ERROR ACT=%d\n", g_FieldCurActorIndex); // Error printing
             }
             return;
@@ -288,7 +274,7 @@ void FieldScriptRunActorRoutines(void) {
     u_short nInstructionPointer;
     ActorData* pActor;
 
-    if (g_FieldMode == 1) {
+    if (g_FieldMode == FIELD_MODE_PLAYBACK) {
         nActorCount = 1;
     } else {
         nActorCount = g_FieldActiveActorCount;
@@ -332,17 +318,17 @@ void FieldScriptRunActorRoutines(void) {
         }
 
         if (nMinPriority == ACTOR_SCRIPT_PRIORITY_NONE) {
-            nInstructionPointer = FieldScriptGetBytecodeOffset(i, 1);
+            nInstructionPointer = FieldScriptGetBytecodeOffset(i, ACTOR_ROUTINE_UPDATE);
             pActor = g_FieldScriptVMCurActor;
             pActor->scripts[0].currentIP = nInstructionPointer;
             pActor->curScriptIndex = 0;
-            pActor->scripts[0].priority = 7;
+            pActor->scripts[0].priority = ACTOR_SCRIPT_PRIORITY_UPDATE;
         }
 
         nInstructionPointer = g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP;
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer = nInstructionPointer;
-        if (!(g_FieldScriptVMCurActor->scriptFlags.flags & 1)) {
+        if (!(g_FieldScriptVMCurActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_DISABLED)) {
             FieldScriptVMRun(FIELD_SCRIPT_VM_ACTOR_INSTRUCTION_LIMIT);
         }
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP = g_FieldScriptVMCurActor->scriptInstructionPointer;
@@ -392,7 +378,7 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
 
 void FieldScriptRunFirstActorRoutine3(void) {
     g_FieldScriptRoutineRunning = 1;
-    FieldScriptRunFirstActorRoutine(3);
+    FieldScriptRunFirstActorRoutine(ACTOR_ROUTINE_TOUCH);
     FieldPartyApplyGearRideChanges();
     g_FieldScriptRoutineRunning = 0;
 }
@@ -410,7 +396,7 @@ void FieldRestoreActorsOnReturn(void) {
         return;
     }
 
-    FieldScriptRunFirstActorRoutine(2);
+    FieldScriptRunFirstActorRoutine(ACTOR_ROUTINE_TALK);
     FieldPartyRestoreGearFlags();
 
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
@@ -549,12 +535,12 @@ void FieldCreateActorSprites(void) {
                         pActors[g_FieldPartyActorSlots[i]].pSpriteData = pSpriteData;
                         g_FieldActors[g_FieldPartyGearActorIndices[i]].pSpriteData = pSwap;
 
-                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
-                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_ROBOT;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_PLAYER);
                         g_FieldActors[g_FieldPartyGearActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
                     } else {
-                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
-                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PLAYER;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_ROBOT);
                     }
                 }
             }
@@ -567,16 +553,16 @@ void FieldCreateActorSprites(void) {
             g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
-            offset = FieldScriptGetBytecodeOffset(i, 2);
+            offset = FieldScriptGetBytecodeOffset(i, ACTOR_ROUTINE_TALK);
             g_FieldScriptVMCurActor->scriptInstructionPointer = offset;
-            if (SCRIPT_READ_U8(offset) == 0) {
-                g_FieldScriptVMCurActor->flags |= 0x4000000;
+            if (SCRIPT_READ_U8(offset) == FIELD_SCRIPT_OPCODE_END_SCRIPT) {
+                g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_TALK_DISABLED;
             }
 
             g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
-            g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, 0);
+            g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, ACTOR_ROUTINE_INIT);
         }
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
@@ -591,7 +577,7 @@ void FieldCreateActorSprites(void) {
             if (g_FieldScriptSpritesBuilt == 0) {
                 pSpriteDataBlob = g_FieldSpriteData;
                 FieldCreateActorSprite(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
-                g_FieldScriptVMCurActor->flags |= 0x800;
+                g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_HIDDEN;
             }
         }
     }
@@ -647,8 +633,8 @@ void FieldScriptSyncMemoryWithGameState(void) {
 
     g_pGameState->mapNum = g_GameSceneMapNum;
     g_pGameState->wdsBankIndex = g_GameRequestedWdsBankIndex;
-    g_pGameState->nextMapFlags = g_pGameState->fieldScriptMemory[1];
-    g_pGameState->entryAngle = g_pGameState->fieldScriptMemory[4] << 9;
+    g_pGameState->nextMapFlags = g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1];
+    g_pGameState->entryAngle = g_pGameState->fieldScriptMemory[SCRIPT_VAR_CAMERA_DIRECTION >> 1] << 9;
     FieldScriptMemoryWriteU16(SCRIPT_VAR_BATTLE_CLOCK, g_BattleClock);
     FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, g_GameDiscChangeRequest);
     FieldScriptMemoryWriteU16(SCRIPT_VAR_PLAYER_DIRECTION, FieldGetPlayerActorDirection() & 0xFFFF);
@@ -657,7 +643,7 @@ void FieldScriptSyncMemoryWithGameState(void) {
     FieldScriptMemoryWriteU16(SCRIPT_VAR_MAP_NUM, g_GameSceneMapNum);
     FieldScriptWritePartyMemberIDs();
 
-    for (i = 0; i < 0x200; i++) {
+    for (i = 0; i < FIELD_SCRIPT_MEMORY_SAVED_COUNT; i++) {
         g_pGameState->fieldScriptMemory[i] = g_FieldScriptMemory[i];
     }
 }
@@ -696,7 +682,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
 
         // Count the script timer up, or down when flag 4 is set; flag 0x80 stops it
         if (!(g_FieldScriptTimerFlags & 0x80)) {
-            nValue = FieldScriptVMGetVariableValue(0xA);
+            nValue = FieldScriptVMGetVariableValue(SCRIPT_VAR_EVENT_TIME);
             nLow = nValue & 0xFF;
             nHigh = (nValue >> 8) & 0xFF;
 
@@ -719,7 +705,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
                 }
             }
 
-            FieldScriptMemoryWriteU16(0xA, (nHigh << 8) | (nLow & 0xFF));
+            FieldScriptMemoryWriteU16(SCRIPT_VAR_EVENT_TIME, (nHigh << 8) | (nLow & 0xFF));
         }
     }
 
@@ -775,17 +761,17 @@ void FieldRestoreStateFromSaveBlock(void) {
         g_WorldMapSaveCursor += 0x34;
         memcpy(pActorData, g_WorldMapSaveCursor, sizeof(ActorData));
         g_FieldActors[i].pActorData->pScriptWorkWords = pScriptWorkWords;
-        g_WorldMapSaveCursor += 0x138;
+        g_WorldMapSaveCursor += sizeof(ActorData);
 
         if (g_FieldActors[i].pActorData->flags134.flags & 0x80) {
             g_FieldActors[i].pActorData->pTargetTrack = HeapAlloc(sizeof(FieldActorTargetTrack), 0);
-            memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, 0xC);
-            g_WorldMapSaveCursor += 0xC;
+            memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, sizeof(FieldActorTargetTrack));
+            g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         }
         if (g_FieldActors[i].pActorData->flags12C.fields.hasScriptArgs) {
             g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(sizeof(FieldScriptArgs), 0);
-            memcpy(g_FieldActors[i].pActorData->pScriptArgs, g_WorldMapSaveCursor, 0x10);
-            g_WorldMapSaveCursor += 0x10;
+            memcpy(g_FieldActors[i].pActorData->pScriptArgs, g_WorldMapSaveCursor, sizeof(FieldScriptArgs));
+            g_WorldMapSaveCursor += sizeof(FieldScriptArgs);
         }
     }
 
@@ -816,7 +802,7 @@ void FieldRestoreActorAnimStates(void) {
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         pActorData = g_FieldActors[i].pActorData;
         pData = g_WorldMapSaveCursor;
-        g_WorldMapSaveCursor += 0xC;
+        g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         if (pActorData->specialAnimArchiveIndex != -1 && pActorData->animationOverride != 0xFF) {
             *(u_short*)(pData + 0x20) = pActorData->animationOverride;
         }
@@ -824,7 +810,7 @@ void FieldRestoreActorAnimStates(void) {
         if (!(g_FieldActors[i].pActorData->flags & 0x1000000)) {
             if (g_FieldSceneReloadFlags == 0) {
                 SpriteRestoreAnimState(g_FieldActors[i].pSpriteData, g_WorldMapSaveCursor);
-            } else if (!(g_FieldActors[i].pActorData->scriptFlags.flags & 0x600) || nDiff == 0) {
+            } else if (!(g_FieldActors[i].pActorData->scriptFlags.flags & (FIELD_SCRIPT_FLAG_TYPE_ROBOT | FIELD_SCRIPT_FLAG_TYPE_PLAYER)) || nDiff == 0) {
                 // On a scene reload a party actor's sprite is only kept while nobody's ride changed
                 SpriteRestoreAnimState(g_FieldActors[i].pSpriteData, g_WorldMapSaveCursor);
             }
@@ -832,10 +818,10 @@ void FieldRestoreActorAnimStates(void) {
 
         g_WorldMapSaveCursor += 0x168;
         if (g_FieldActors[i].pActorData->flags134.flags & 0x80) {
-            g_WorldMapSaveCursor += 0xC;
+            g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         }
         if (g_FieldActors[i].pActorData->flags12C.fields.hasScriptArgs) {
-            g_WorldMapSaveCursor += 0x10;
+            g_WorldMapSaveCursor += sizeof(FieldScriptArgs);
         }
     }
 }
@@ -883,16 +869,16 @@ void FieldSaveStateToSaveBlock(void) {
         g_WorldMapSaveCursor += 0x30;
         memcpy(g_WorldMapSaveCursor, g_FieldActors[i].pActorData, sizeof(ActorData));
 
-        pDst = (g_WorldMapSaveCursor = g_WorldMapSaveCursor + 0x138);
+        pDst = (g_WorldMapSaveCursor = g_WorldMapSaveCursor + sizeof(ActorData));
         pActorData = g_FieldActors[i].pActorData;
         if (pActorData->flags134.flags & 0x80) {
-            memcpy(pDst, pActorData->pTargetTrack, 0xC);
-            g_WorldMapSaveCursor += 0xC;
+            memcpy(pDst, pActorData->pTargetTrack, sizeof(FieldActorTargetTrack));
+            g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         }
         pActorData = g_FieldActors[i].pActorData;
         if (pActorData->flags12C.fields.hasScriptArgs) {
-            memcpy(g_WorldMapSaveCursor, pActorData->pScriptArgs, 0x10);
-            g_WorldMapSaveCursor += 0x10;
+            memcpy(g_WorldMapSaveCursor, pActorData->pScriptArgs, sizeof(FieldScriptArgs));
+            g_WorldMapSaveCursor += sizeof(FieldScriptArgs);
         }
     }
 
@@ -905,7 +891,7 @@ void FieldSaveStateToSaveBlock(void) {
 
     nSaveSize = (s32)g_WorldMapSaveCursor;
     i = (s32)g_WorldMapSaveBlock;
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         nSaveSize -= i;
         FontPrintfThunk("SAVESIZE=%d %x\n", nSaveSize, nSaveSize);
     }

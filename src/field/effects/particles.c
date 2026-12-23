@@ -129,7 +129,7 @@ void FieldInitializeDefaultParticleBanks(int targetActorID) {
         g_FieldDefaultParticleBanks[i].colorDelta.g = -1;
         g_FieldDefaultParticleBanks[i].colorDelta.b = 0;
 
-        for (j = 0; j < 8; j++) {
+        for (j = 0; j < PARTICLE_BANK_DIRECTION_COUNT; j++) {
             g_FieldDefaultParticleBanks[i].directions[j].x = 0x0;
             g_FieldDefaultParticleBanks[i].directions[j].z = 0x0;
         } 
@@ -173,7 +173,7 @@ void FieldParticlesTickAndRender(void) {
                         
                         // Tick down the particle duration of the bank
                         if (pCurBank->ewait) {
-                            if (pCurBank->ewait != 0x7FFF) {
+                            if (pCurBank->ewait != PARTICLE_EWAIT_FOREVER) {
                                  pCurBank->ewait--;
                             }
                             bInUse = 1;
@@ -190,7 +190,7 @@ void FieldParticlesTickAndRender(void) {
             }
         }
         
-        if (g_FieldSystemMode == 0) {
+        if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
             FieldDebugRecordTime("PARTICLE  ");
         }
     }
@@ -305,7 +305,7 @@ void FieldParticleRender(ParticlePrimitive* pParticle, MATRIX* pMatWorldToScreen
     matLocalToWorld.t[1] = pParticle->position.vy >> 12;
     matLocalToWorld.t[2] = pParticle->position.vz >> 12;
     
-    if (typeFlag == 3) {
+    if (typeFlag == PARTICLE_TYPE_SCALED_ACTOR) {
         matWorldToScreen = *pMatWorldToScreen;
         ScaleMatrix(&matWorldToScreen, pScale);
         CompMatrix(&matWorldToScreen, &matLocalToWorld, &transformMatrix);
@@ -386,7 +386,7 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
         
         isActorScaled = 0;
         switch (PARTICLE_FLAG_TYPE(pParticleBank->flags)) {
-            case 3:
+            case PARTICLE_TYPE_SCALED_ACTOR:
                 rotationVec.vx = 0;
                 rotationVec.vy = g_FieldActors[pParticleBank->targetActorID].pActorData->rotation.vz;
                 rotationVec.vz = 0;
@@ -398,7 +398,7 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
                 pParticleBank->worldScale = pFieldActors[pParticleBank->targetActorID].pActorData->scaleX;
                 isActorScaled = 1;
                 break;
-            case 0:
+            case PARTICLE_TYPE_ACTOR:
                 rotationVec.vx = 0;
                 rotationVec.vy = g_FieldActors[pParticleBank->targetActorID].pActorData->rotation.vz;
                 rotationVec.vz = 0;
@@ -409,7 +409,7 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
                 sourcePosition.vz = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vz);
                 pParticleBank->worldScale = 0x1000;
                 break;
-            case 1:
+            case PARTICLE_TYPE_GEAR_JOINT:
                 LibGearGetJointMatrix(&matrix, &transformMatrix, pParticleBank->modelIndex, pParticleBank->jointIndex);
                 SetRotMatrix(&matrix);
                 SetTransMatrix(&matrix);
@@ -419,7 +419,7 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
                 RotTrans(&rotationVec, &sourcePosition, &flag);
                 pParticleBank->worldScale = 0x1000;
                 break;
-            case 2:
+            case PARTICLE_TYPE_CHILD_MATRIX:
                 matrix = g_FieldActors[pParticleBank->targetActorID].childMatrix;
                 SetRotMatrix(&matrix);
                 SetTransMatrix(&matrix);
@@ -538,7 +538,7 @@ void FieldParticleStart(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, i
     }
     pPrim->zRotation = rotAngle;
     
-    if (!(pParticleBank->flags & 0x80)) {
+    if (!(pParticleBank->flags & PARTICLE_FLAG_RANGE_CIRCLE)) {
         factor = FieldParticlesRandRange(pParticleBank->srange);
     } else {
         factor = pParticleBank->srange;
@@ -546,7 +546,7 @@ void FieldParticleStart(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, i
     
     angle = FieldParticlesRandRange(0xFFF);
     initialPosition.vx = (rsin(angle) * factor) >> 12;
-    if (!(pParticleBank->flags & 0x40)) {
+    if (!(pParticleBank->flags & PARTICLE_FLAG_RANGE_LINE)) {
         initialPosition.vz = (rcos(angle) * factor) >> 12;
     } else {
         initialPosition.vz = 0;

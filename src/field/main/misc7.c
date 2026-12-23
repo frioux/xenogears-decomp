@@ -165,7 +165,7 @@ int FieldScriptVMStepActorMove(int frameLimit) {
     pFieldActor = g_FieldActors;
     pActorData = pFieldActor[g_FieldCurActorIndex].pActorData;
     pSpriteData = pFieldActor[g_FieldCurActorIndex].pSpriteData;
-    if (pActorData->flags & 0x2000) {
+    if (pActorData->flags & ACTOR_FLAG_GEAR_MODEL) {
         pSpriteData->moveSpeed = 0x8000000 / g_FieldScriptVMCurActor->moveSpeed;
     } else {
         pSpriteData->moveSpeed = 0x4000000 / g_FieldScriptVMCurActor->moveSpeed;
@@ -226,19 +226,19 @@ int FieldScriptVMStepActorMove(int frameLimit) {
         state = 0;
     }
     pActor = g_FieldScriptVMCurActor;
-    pActor->scriptFlags.flags |= 0x400000;
+    pActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_AWAITING_LANDING;
 
     if (pActor->scripts[pActor->curScriptIndex].moveFramesLeft == 0
         || magnitude + radius >= distance) {
         if (state == -1) {
             if (frameLimit != 0) {
-                if (!(pActor->scriptFlags.flags & 0x8000)) {
-                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->rotation.vy | 0x8000;
+                if (!(pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_ROTATION_LOCKED)) {
+                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->rotation.vy | ACTOR_HEADING_STOPPED;
                 } else {
-                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->lockedRotationY | 0x8000;
+                    pActor->rotation.vy = pActor->rotation.vx = (u_short)pActor->lockedRotationY | ACTOR_HEADING_STOPPED;
                 }
             } else {
-                rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | 0x8000;
+                rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | ACTOR_HEADING_STOPPED;
                 g_FieldScriptVMCurActor->rotation.vx = rotationAngle;
                 g_FieldScriptVMCurActor->rotation.vy = rotationAngle;
             }
@@ -249,12 +249,12 @@ int FieldScriptVMStepActorMove(int frameLimit) {
         return 0;
     }
     if (state == -1) {
-        rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | 0x8000;
+        rotationAngle = FieldGetVec2Angle((IVEC3*)&move) | ACTOR_HEADING_STOPPED;
         g_FieldScriptVMCurActor->rotation.vx = rotationAngle;
         g_FieldScriptVMCurActor->rotation.vy = rotationAngle;
     }
     g_FieldScriptVMCurActor->scriptYPos = (g_FieldScriptVMCurActor->position.vy + move.vy) >> 16;
-    g_FieldScriptVMCurActor->scriptFlags.flags |= 0x40000;
+    g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_SCRIPT_Y_POS;
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft--;
     g_FieldScriptVMStopFlag = 1;
     return -1;
@@ -340,7 +340,7 @@ void FieldScriptVMHandlerSetScreenShakeSteps(void) {
 }
 
 void FieldScriptVMHandlerDebugPrintVariable(void) {
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         int nValue = FieldScriptVMGetVariableValue(FieldScriptVMGetInstructionArgument(1) & 0xFFFF);
 
         FontPrintfThunk("DEB=%xh %d \n", nValue, nValue);
@@ -422,7 +422,7 @@ void FieldScriptVMHandlerTeleportActor(void) {
     SpriteData* pSpriteData;
 
     pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    g_FieldScriptVMCurActor->scriptFlags.flags |= 0x10000;
+    g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_OFF_WALKMESH;
     g_FieldScriptVMCurActor->flags |= 0x200000;
     g_FieldScriptVMCurActor->position.vx = CONV_FROM_GTE(FieldScriptArgument1(1, SCRIPT_READ_U8_REL(7)));
     g_FieldScriptVMCurActor->position.vz = CONV_FROM_GTE(FieldScriptArgument2(3, SCRIPT_READ_U8_REL(7)));
@@ -463,7 +463,7 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
     pFieldActor = g_FieldActors;
     pActorData = pFieldActor[g_FieldCurActorIndex].pActorData;
     pSprite = pFieldActor[g_FieldCurActorIndex].pSpriteData;
-    if (pActorData->flags & 0x2000) {
+    if (pActorData->flags & ACTOR_FLAG_GEAR_MODEL) {
         speed = CONV_TO_GTE(0x8000000 / g_FieldScriptVMCurActor->moveSpeed);
     } else {
         speed = CONV_TO_GTE(0x4000000 / g_FieldScriptVMCurActor->moveSpeed);
@@ -575,7 +575,7 @@ void FieldScriptVMHandlerJumpActor(void) {
     s32 stepZ;
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    g_FieldScriptVMCurActor->scriptFlags.flags |= 0x10000;
+    g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_OFF_WALKMESH;
     switch (SCRIPT_READ_U8_REL(1) & 3) {
     case 0:
         frameCount = FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
@@ -634,7 +634,7 @@ launch:
                     ((s16*)&g_FieldScriptVMCurActor->position)[5],
                     walkmesh, &points[walkmesh], &normals[walkmesh]);
             }
-            g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x10000;
+            g_FieldScriptVMCurActor->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_OFF_WALKMESH;
             g_FieldScriptVMCurActor->flags &= ~0x200000;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             break;
@@ -645,8 +645,8 @@ launch:
             g_FieldScriptVMCurActor->position.vy += pSprite->step.y;
             pSprite->step.y += pSprite->gravity;
             if (g_FieldScriptVMCurActor->moveStep.vx != 0 || g_FieldScriptVMCurActor->moveStep.vz != 0) {
-                if ((g_FieldScriptVMCurActor->scriptFlags.flags & 0x8000) == 0) {
-                    angle = FieldGetVec2Angle((IVEC3*)&g_FieldScriptVMCurActor->moveStep) | 0x8000;
+                if ((g_FieldScriptVMCurActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_ROTATION_LOCKED) == 0) {
+                    angle = FieldGetVec2Angle((IVEC3*)&g_FieldScriptVMCurActor->moveStep) | ACTOR_HEADING_STOPPED;
                     g_FieldScriptVMCurActor->rotation.vx = angle;
                     g_FieldScriptVMCurActor->rotation.vy = angle;
                 }
@@ -667,7 +667,7 @@ launch:
             g_FieldScriptVMCurActor->position.vx = targetX << 16;
             g_FieldScriptVMCurActor->position.vy = targetY << 16;
             g_FieldScriptVMCurActor->position.vz = targetZ << 16;
-            g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x10000;
+            g_FieldScriptVMCurActor->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_OFF_WALKMESH;
             g_FieldScriptVMCurActor->flags &= ~0x200000;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 0xD;
         }

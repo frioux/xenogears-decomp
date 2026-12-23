@@ -81,7 +81,7 @@ void FieldScriptEnterScriptedCamera(void) {
     g_CamInterpolation.atStepDistance = FIELD_CAMERA_STEP_DISTANCE_DEFAULT;
     g_CamInterpolation.eyeStepDistance = FIELD_CAMERA_STEP_DISTANCE_DEFAULT;
     g_FieldScriptedCamera.distance = ((s32)g_Scene.sceneScrZ * g_Scene.sceneScale) >> 12;
-    g_Scene.flags |= 0x8000;
+    g_Scene.flags |= FIELD_SCENE_ROTATION_LOCKED_FLAG;
     g_FieldScriptedCamera.angleY = g_Scene.sceneAngle.vy;
     g_FieldScriptedCamera.dip = g_Scene.sceneDIP;
 }
