@@ -12,21 +12,21 @@ include/field	unk_fields	1
 include/field	unk_unused	17	
 include/libgear	unk_fields	2	
 include/libgear	unk_unused	8	
-include/main	unk_fields	16	
-include/main	unk_unused	38	
+include/main	unk_fields	15	
+include/main	unk_unused	39	
 include/menu	unk_fields	3	
-include/menu	unk_unused	6	
+include/menu	unk_unused	12	
 include/system	unk_fields	23	
 include/system	unk_unused	115	
-slus_006.64	main_data	17	battle 1, field 1, slus_006.64 14, world_map 2
+include/world_map	unk_unused	1	
+slus_006.64	main_data	16	battle 1, field 1, slus_006.64 14, world_map 1
 src/battle	unk_fields	1	
 src/battle	unk_unused	19	
 src/battling	unk_unused	2	
 src/field	unk_unused	1	
 src/lib_gear	unk_unused	5	
-src/menu	unk_unused	17	
+src/menu	unk_unused	5	
 src/movie	unk_unused	4	
 src/slus_006.64	unk_fields	7	
 src/slus_006.64	unk_unused	28	
-src/world_map	unk_fields	1	
-world_map	data	4	
+world_map	data	2	
