@@ -294,7 +294,7 @@ typedef struct {
     /* 0x12 */ s16 unk12;
     /* 0x14 */ s16 unk14;
     /* 0x16 */ u8 unk16;
-    /* 0x17 */ u8 unk17; // both condition-mask resets write 7 here and nothing reads it
+    /* 0x17 */ u8 gaugeMax; // the character's command gauge maximum, raised by level to 7 (BattleEndRaiseActionPoints); a battle start copies it into BattleSlotMenuStatus.gaugeMax
     /* 0x18 */ s16 unk18;
     /* 0x1A */ u16 statusFlags; // status bit mask, tested through BattleMaskHasStatusBit
     /* 0x1C */ u8 unk1C[4]; // read and written by nothing but whole-row copies

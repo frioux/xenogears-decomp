@@ -424,7 +424,7 @@ void BattleStartInitSlotMenus(void) {
         g_BattleOverlayEnabled = 1;
     }
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        g_BattleSlotMenuStatus[i].gaugeMax = g_GameState.skillRows[g_BattleStateWork.work.characterIds[i]].unk17;
+        g_BattleSlotMenuStatus[i].gaugeMax = g_GameState.skillRows[g_BattleStateWork.work.characterIds[i]].gaugeMax;
         for (k = 0; k < 8; k++) {
             g_BattleCommandQueue->slots[i].glyphs[k] =
                 g_BattleCharacterMenuGlyphs[g_BattleStateWork.work.slots[i].characterId][k];
