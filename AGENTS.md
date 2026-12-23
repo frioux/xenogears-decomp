@@ -618,6 +618,16 @@ arguments after the GTE command and gcc materialises them in the entry block.
   `tools/scripts/patch_maspsx.sh` applies before every build; it needs a retail function
   as evidence and must leave every other unit's output unchanged.
 - Do not commit anything from `disc/`.
+- No game assets in the repository, in any form. An asset is content the game's authors
+  made as data: scripts and their bytecode, models, textures and palettes, fonts, sound
+  banks and sequences, movies, dialogue and menu text, maps, encounter, item and stat
+  tables, and the archive table. Such data is extracted from the user's disc at build time
+  (splat writes it under `asm/` and `assets/`, both gitignored) or read from the disc at
+  run time. In C it gets a name, a type and an `extern`, never an initialiser, and it is
+  not transcribed into an assembly source, a script, a test or a comment either. What does
+  belong in source is what the program is written around: function-pointer and dispatch
+  tables, the strings code prints, and constants. When it is unclear which a table is,
+  leave it extracted and ask.
 - Keep `symbol_addrs` and headers in sync; a name that exists in only one place
   breaks the next person's build.
 - Prefer defining a global in the unit that owns it (per the splat yaml section
