@@ -812,12 +812,10 @@ void MenuSetGearWindowWeightDigits(u_char index, u_char isGear) {
     s32 i;
 
     if (isGear == 0) {
-        s32 characterOffset = g_Menu->pManager->currentCharacterIDs[index] * sizeof(GameCharacter);
-
         // tensDigit holds the stat fraction first; retail's register order needs the reuse.
-        tensDigit = *(u8*)((u8*)&g_GameState + 0x2E5 + characterOffset);
-        scaled = ((*(u8*)((u8*)&g_GameState + 0x2E4 + characterOffset) +
-                   *(u8*)((u8*)&g_GameState + 0x2E3 + characterOffset)) *
+        tensDigit = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].weightTenths;
+        scaled = ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].weightBonus +
+                   g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].weightBase) *
                       10 +
                   tensDigit) *
                  22;
@@ -829,9 +827,7 @@ void MenuSetGearWindowWeightDigits(u_char index, u_char isGear) {
         MenuParseNumberToDigits(hundreds);
         x = g_MenuGearWindowWeightX;
     } else {
-        MenuParseNumberToDigits(g_GameState.gears[*(u8*)((u8*)&g_GameState + 0x30C +
-                                                         g_Menu->pManager->currentCharacterIDs[index] *
-                                                             sizeof(GameCharacter))]
+        MenuParseNumberToDigits(g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId]
                                     .weight);
         count = 5;
         digitOffset = 4;

@@ -42,10 +42,7 @@ typedef struct {
 
 extern MenuSectorHeader g_MenuEmptySectorHeader;
 
-extern u_char g_MenuCdStatus;
-/* The CD status byte read through a pointer stays a real value this way; as a
-   scalar its address is a rematerialisable constant and never a saved register. */
-extern u_char g_MenuCdStatusTable[] __asm__("g_MenuCdStatus");
+extern u_char g_MenuCdStatus[]; // CdControlB's result bytes, the drive status first
 extern int Vsync(int mode);
 extern void ArchiveCdDataSync(int mode);
 extern u32 ArchiveGetDebugTable(void);
@@ -696,7 +693,7 @@ void MenuPauseCdDrive(void) {
         Vsync(3);
         for (;;) {
             Vsync(3);
-            if (CdControlB(CdlStop, 0, &g_MenuCdStatus) != 0) {
+            if (CdControlB(CdlStop, 0, g_MenuCdStatus) != 0) {
                 break;
             }
         }
@@ -734,7 +731,7 @@ s32 MenuLoadDiscArchive(s32 disc) {
         return result;
     }
     CdIntToPos(0, &pos);
-    pStat = g_MenuCdStatusTable;
+    pStat = g_MenuCdStatus;
     pPoll = pStat;
     do {
         Vsync(3);
@@ -750,15 +747,15 @@ s32 MenuLoadDiscArchive(s32 disc) {
     } while (((*pPoll & 2) == 0) || (ret == 0));
     for (;;) {
         Vsync(3);
-        if (CdControlB(0x13, 0, &g_MenuCdStatus) == 0) {
+        if (CdControlB(0x13, 0, g_MenuCdStatus) == 0) {
             continue;
         }
         do {
             Vsync(3);
-        } while (CdControlB(2, (u_char*)&pos, &g_MenuCdStatus) == 0);
-        pStat = g_MenuCdStatusTable;
+        } while (CdControlB(2, (u_char*)&pos, g_MenuCdStatus) == 0);
+        pStat = g_MenuCdStatus;
         ret = CdControlB(0x15, 0, pStat);
-        if ((*pStat & 1) && (g_MenuCdStatusTable[1] & 0x40) && (ret == 0)) {
+        if ((*pStat & 1) && (g_MenuCdStatus[1] & 0x40) && (ret == 0)) {
             return 2;
         }
         if (ret != 0) {

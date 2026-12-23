@@ -41,11 +41,11 @@ extern u16 g_MenuInventoryScrollStep;
 // One 16-bit column mask per character: column i of a character is drawn in the
 // ink colour unless its bit is clear.
 extern u16 g_MenuColumnShadeMasks[];
-extern u16 g_MenuEquipmentSlotRowY[][2];
+extern s32 g_MenuEquipmentSlotRowY[];
 // The value rows of the two quad groups of the ability panel, one 0x38-byte array per
 // group (14 columns each), right after g_MenuEquipmentSlotRowY's own 8 rows.
-extern u16 g_MenuPanelValueQuadX[][2];
-extern u16 g_MenuPanelValueQuadY[][2];
+extern s32 g_MenuPanelValueQuadX[];
+extern s32 g_MenuPanelValueQuadY[];
 
 void MenuSwapInventoryItems(s32 index0, s32 index1);
 void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
@@ -413,11 +413,6 @@ void MenuFreeAbilityPanel(u_char panelKind) {
 #define MENU_GLYPH_DIGIT_ZERO 0x10
 #define MENU_GLYPH_BLANK 0xC3
 
-typedef struct {
-    /* 0x0000 */ MenuString columnStrings[MENU_PANEL_VALUE_STRING];
-    /* 0x0700 */ MenuString valueStrings[MENU_PANEL_VALUE_STRING_COUNT];
-} MenuAbilityPanelValueStrings; // Size: 0x1080
-
 void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
     u8 digitCodes[0x10];
     u8 stringBuffer[0x10];
@@ -536,7 +531,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
             }
             digitCodes[k * 2] = (number % 10) + MENU_GLYPH_DIGIT_ZERO;
             SystemDecodeGlyphCodesN((u16*)digitCodes, stringBuffer, count);
-            ((MenuAbilityPanelValueStrings*)g_Menu->pAbilityPanel)->valueStrings[i].width =
+            ((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->shadedRowStrings[i].width =
                 SystemRenderStringEntry(stringBuffer, pImage, 0x24, 1);
             rect.x = (i & 1) * MENU_VALUE_IMAGE_COLUMN_PITCH + 0x180;
             rect.y = (i / 2) * MENU_VALUE_IMAGE_HEIGHT + 0x80;
@@ -574,11 +569,11 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
             }
             MenuSetStringPrimitives(&g_Menu->pAbilityPanel->strings[MENU_PANEL_VALUE_STRING + i], i, 0x80, shade | 2);
             MenuSetQuadVertices(
-                g_Menu->pAbilityPanel->strings[MENU_PANEL_VALUE_STRING + i].vertices, g_MenuPanelValueQuadX[i][0],
-                g_MenuPanelValueQuadY[i][0],
-                ((MenuAbilityPanelValueStrings*)g_Menu->pAbilityPanel)->valueStrings[i].width, MENU_VALUE_IMAGE_HEIGHT);
+                g_Menu->pAbilityPanel->strings[MENU_PANEL_VALUE_STRING + i].vertices, g_MenuPanelValueQuadX[i],
+                g_MenuPanelValueQuadY[i],
+                ((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->shadedRowStrings[i].width, MENU_VALUE_IMAGE_HEIGHT);
             g_Menu->pAbilityPanel->strings[i].renderContext = g_Menu->renderContext;
-            ((MenuAbilityPanelValueStrings*)g_Menu->pAbilityPanel)->valueStrings[i].renderContext = g_Menu->renderContext;
+            ((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->shadedRowStrings[i].renderContext = g_Menu->renderContext;
             g_Menu->pAbilityPanel->columnFlags[i] = shade | 1;
         } else {
             g_Menu->pAbilityPanel->columnFlags[i] = 0;
@@ -712,16 +707,16 @@ void MenuSetAbilityPanelShading(u_char shadingMode) {
         pPanel = g_Menu->pAbilityPanel;
         pString = &((MenuString*)pPanel)[i];
         rc = pString->renderContext;
-        if (*(u8*)((u8*)g_Menu->pAbilityPanel + (i * 0x80 + rc * 0x28) + 4) != 0x20) {
-            MenuSetPrimShadingMode(&((MenuString*)g_Menu->pAbilityPanel)[i].polys[rc], shadingMode);
-            pPoly = &((MenuString*)g_Menu->pAbilityPanel)[MENU_PANEL_SHADED_ROW_STRING + i].polys[((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->shadedRowStrings[i].renderContext];
+        if (g_Menu->pAbilityPanel->strings[i].polys[rc].r0 != 0x20) {
+            MenuSetPrimShadingMode(&g_Menu->pAbilityPanel->strings[i].polys[rc], shadingMode);
+            pPoly = &g_Menu->pAbilityPanel->strings[MENU_PANEL_SHADED_ROW_STRING + i].polys[((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->shadedRowStrings[i].renderContext];
             MenuSetPrimShadingMode(pPoly, shadingMode);
         }
     }
     MenuSetPrimShadingMode(&g_Menu->arrowCursors[0]->polys[g_Menu->arrowCursors[0]->renderContext], shadingMode);
-    MenuSetPrimShadingMode(&((MenuString*)g_Menu->pAbilityPanel)[MENU_PANEL_COLUMN_STRING].polys[((MenuString*)g_Menu->pAbilityPanel)[MENU_PANEL_COLUMN_STRING].renderContext], shadingMode);
+    MenuSetPrimShadingMode(&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].renderContext], shadingMode);
     for (i = 0; i < 2; i++) {
-        MenuSetPrimShadingMode(&((MenuString*)g_Menu->pAbilityPanel)[MENU_PANEL_DESCRIPTION_STRING + i].polys[((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->descriptionStrings[i].renderContext], shadingMode);
+        MenuSetPrimShadingMode(&g_Menu->pAbilityPanel->strings[MENU_PANEL_DESCRIPTION_STRING + i].polys[((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->descriptionStrings[i].renderContext], shadingMode);
     }
 }
 
@@ -899,9 +894,9 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
             prevCol = col;
         }
         if (needsOpen) {
-            MenuInitializeWindow(6, 0x10, 0xA, g_MenuAbilityListWindowWidth[kind][0], 0x70, 0, 1, 4, 0);
+            MenuInitializeWindow(6, 0x10, 0xA, g_MenuAbilityListWindowWidth[kind], 0x70, 0, 1, 4, 0);
             MenuInitializeWindow(5, 0xC, 0x86, 0xAC, 0x38, 0, 1, 4, 0);
-            MenuInitializeWindow(4, g_MenuAbilityTotalWindowX[kind][0], 0xA6, g_MenuAbilityTotalWindowWidth[kind][0], 0x18, 0, 1, 4, 0);
+            MenuInitializeWindow(4, g_MenuAbilityTotalWindowX[kind], 0xA6, g_MenuAbilityTotalWindowWidth[kind], 0x18, 0, 1, 4, 0);
             MenuInitializeWindow(3, 0xC8, 0x86, 0x50, 0x18, 0, 1, 4, 0);
             if (playOpenAnimation) {
                 MenuStartOpenAnimation();
@@ -1295,8 +1290,8 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
             slotItem = *pSlot;
             newItem = panelItem;
             if (slotItem != 0) {
-                // No GameState field covers 0x2286/0x22B6: one byte per weapon id,
-                // clamped to the inventory maximum.
+                // No GameState field covers 0x2286: one byte per weapon id, clamped to the inventory
+                // maximum. The gear weapons have the same table at progressFlags.
                 if (((u_char*)&g_GameState)[0x2286 + *pSlot] < MAX_INVENTORY_WEAPONS) {
                     newItem = 0;
                 }
@@ -1320,10 +1315,10 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
                 *pSlot = newItem;
                 updated = 0;
             } else {
-                if (((u_char*)&g_GameState)[0x22B6 + *pSlot] < MAX_INVENTORY_WEAPONS) {
+                if (((u8*)&g_GameState.progressFlags)[*pSlot] < MAX_INVENTORY_WEAPONS) {
                     newItem = 0;
                 }
-                ((u_char*)&g_GameState)[0x22B6 + *pSlot] = MAX_INVENTORY_WEAPONS;
+                ((u8*)&g_GameState.progressFlags)[*pSlot] = MAX_INVENTORY_WEAPONS;
             }
         }
     } else if (isGear == 0) {
@@ -1674,7 +1669,6 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
     s32 count;
     s32 scrollY;
     s32 scrollHeight;
-    u16* pSlotY;
     s32 slotRow;
 
     active = 1;
@@ -1742,13 +1736,13 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
             MenuRenderEquipmentSlotStrings(slot, col, row, group, kind, 1, partySlot);
             slotRow = group * 4 + slot;
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x0 = 0x8C,
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y0 = (pSlotY = &g_MenuEquipmentSlotRowY[group * 4 + slot][0])[0],
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y0 = g_MenuEquipmentSlotRowY[group * 4 + slot],
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x1 = 0x8C + 0x10,
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y1 = (pSlotY = &g_MenuEquipmentSlotRowY[slotRow][0])[0],
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y1 = g_MenuEquipmentSlotRowY[slotRow],
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x2 = 0x8C,
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y2 = (pSlotY = &g_MenuEquipmentSlotRowY[slotRow][0])[0] + 0x10,
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y2 = g_MenuEquipmentSlotRowY[slotRow] + 0x10,
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x3 = 0x8C + 0x10,
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y3 = (pSlotY = &g_MenuEquipmentSlotRowY[group * 4 + slot][0])[0] + 0x10;
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y3 = g_MenuEquipmentSlotRowY[group * 4 + slot] + 0x10;
             prevSlot = slot;
             prevChar = partySlot;
         }

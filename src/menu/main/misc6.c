@@ -22,14 +22,7 @@ s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT
 extern u32 g_MenuShoulderButtonArrowX[];
 extern u32 g_MenuShoulderButtonArrowY[];
 
-// Row origins and texture-space u/v of one drawn string; the u/v pair is the low
-// half of a 4-byte entry, so both arrays are indexed with the entry, not the halfword.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 y;
-} MenuStringTextureOrigin; // Size: 0x4
-
-extern MenuStringTextureOrigin g_MenuPanelNameY[];
+extern s32 g_MenuPanelNameY[];
 
 void MenuAddScreenPrims(void) {
     if (g_Menu->shouldDrawMenu) {
@@ -160,7 +153,7 @@ void MenuLoadSubMenuChoiceStrings(u_char show) {
     if (show != 0) {
         MenuRenderStringsToVram(g_Menu->subMenuChoiceStrings, g_MenuSubMenuChoiceLabelStringIds, 4, 6);
         for (i = 0; i < 3; i++) {
-            MenuSetQuadVertices(g_Menu->subMenuChoiceStrings[i + 3].vertices, g_MenuSubMenuChoiceLabelX[i * 2], g_MenuSubMenuChoiceLabelY[i * 2], g_Menu->subMenuChoiceStrings[i + 3].width, FONT_LETTER_HEIGHT);
+            MenuSetQuadVertices(g_Menu->subMenuChoiceStrings[i + 3].vertices, g_MenuSubMenuChoiceLabelX[i], g_MenuSubMenuChoiceLabelY[i], g_Menu->subMenuChoiceStrings[i + 3].width, FONT_LETTER_HEIGHT);
             g_Menu->subMenuChoiceStrings[i + 3].renderContext = (u_char)g_Menu->renderContext;
             g_Menu->subMenuChoiceStrings[i + 3].hasVertices = 1;
             g_Menu->pManager->shouldRenderSubMenuChoiceStrings[i + 3] = 1;
@@ -462,7 +455,7 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear,
         originY = g_MenuPanelNameX[row] - 0x24;
         u = g_MenuNameTextureX[index] << 2;
         v = g_MenuNameTextureY[index];
-        MenuSetPolyFT4Rect(&pString->polys[g_Menu->renderContext], originY, g_MenuPanelNameY[row].x, u & 0xFC, v, width, FONT_LETTER_HEIGHT);
+        MenuSetPolyFT4Rect(&pString->polys[g_Menu->renderContext], originY, g_MenuPanelNameY[row], u & 0xFC, v, width, FONT_LETTER_HEIGHT);
     } else {
         width = 0x60;
         pString->polys[g_Menu->renderContext].clut =
@@ -470,9 +463,9 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear,
         originY = g_MenuPanelNameX[row] - 0x30;
         u = g_MenuGearNameTextureX[index] << 2;
         v = g_MenuGearNameTextureY[index];
-        MenuSetPolyFT4Rect(&pString->polys[g_Menu->renderContext], originY, g_MenuPanelNameY[row].x, u & 0xFC, v, width, FONT_LETTER_HEIGHT);
+        MenuSetPolyFT4Rect(&pString->polys[g_Menu->renderContext], originY, g_MenuPanelNameY[row], u & 0xFC, v, width, FONT_LETTER_HEIGHT);
     }
-    MenuSetQuadVertices(pString->vertices, originY, g_MenuPanelNameY[row].x, width, FONT_LETTER_HEIGHT);
+    MenuSetQuadVertices(pString->vertices, originY, g_MenuPanelNameY[row], width, FONT_LETTER_HEIGHT);
     pString->renderContext = (u_char)g_Menu->renderContext;
 }
 

@@ -472,13 +472,6 @@ void MenuInitializeWindowGraphics(u_char windowIndex) {
 #define MENU_GLYPH_SJIS_SINGLE_BYTE_MIN 0x20
 #define MENU_GLYPH_SJIS_DOUBLE_BYTE_MIN 0x80
 
-// Cell position in the menu glyph atlas: 21 cells per row, the row's y in
-// g_MenuGlyphRowYs.
-typedef struct {
-    /* 0x0 */ u16 coord;
-    /* 0x2 */ u16 pad2;
-} MenuGlyphCellPos; // Size: 0x4
-
 void MenuInitializeCellQuadPrims(s32 index) {
     MenuCellPrimBlock* pBlock;
     u16* pX;
@@ -550,12 +543,12 @@ void MenuFreeCellPrimBlocks(void) {
         HeapFree(g_Menu->pCellPrimBlocks[i]);
     }
 }
-extern MenuGlyphCellPos g_MenuGlyphColumnXs[0x15];
-extern MenuGlyphCellPos g_MenuGlyphRowYs[2];
+extern s32 g_MenuGlyphColumnXs[0x15];
+extern s32 g_MenuGlyphRowYs[2];
 
 void MenuInitializeGlyphQuadPrims(void) {
-    MenuGlyphCellPos* pCellX;
-    MenuGlyphCellPos* pCellY;
+    s32* pCellX;
+    s32* pCellY;
     s32 row;
     s32 col;
     s32 i;
@@ -567,10 +560,10 @@ void MenuInitializeGlyphQuadPrims(void) {
             row = i / MENU_GLYPH_ATLAS_COLUMN_COUNT;
             col = i % MENU_GLYPH_ATLAS_COLUMN_COUNT;
             setXY4(&g_Menu->pPrimBuffer->glyphQuads[i * 2 + j],
-                   pCellX[col].coord + row * 8, pCellY[row].coord,
-                   pCellX[col].coord + row * 8 + 0xC, pCellY[row].coord,
-                   pCellX[col].coord + row * 8, pCellY[row].coord + 0x10,
-                   pCellX[col].coord + row * 8 + 0xC, pCellY[row].coord + 0x10);
+                   pCellX[col] + row * 8, pCellY[row],
+                   pCellX[col] + row * 8 + 0xC, pCellY[row],
+                   pCellX[col] + row * 8, pCellY[row] + 0x10,
+                   pCellX[col] + row * 8 + 0xC, pCellY[row] + 0x10);
             setUV4(&g_Menu->pPrimBuffer->glyphQuads[i * 2 + j],
                    (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20,
                    (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20,
@@ -583,7 +576,7 @@ void MenuInitializeGlyphQuadPrims(void) {
 }
 
 void MenuInitializeSlotHighlightPrims(void) {
-    u16* pX;
+    s32* pX;
     s32 i;
 
     for (i = 0, pX = g_MenuSlotHighlightX; i < MENU_RENDER_CONTEXT_COUNT; i++) {

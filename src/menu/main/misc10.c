@@ -399,8 +399,8 @@ u8 MenuRunGearScreen(void) {
             lastSlot = slot;
             stringSet = (g_GameState.gearRide[slot] != 0) ? 6 : 0;
             MenuLoadGearChoiceStrings(stringSet);
-            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, (u8*)g_Menu->pManager + 0x54, 4, 7, 6);
-            MenuSetRowQuadVertices(6, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, (u8*)g_Menu->pManager + 0x54, 5, 7, 6);
+            MenuSetRowQuadVertices(6, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, g_Menu->pManager->shouldRenderGearChoiceStrings, 4, 7, 6);
+            MenuSetRowQuadVertices(6, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, g_Menu->pManager->shouldRenderGearChoiceStrings, 5, 7, 6);
             g_Menu->gearChoiceStrings[4].hasVertices = 1;
             g_Menu->gearChoiceStrings[5].hasVertices = 1;
             if (firstDraw != 0) {
@@ -411,14 +411,14 @@ u8 MenuRunGearScreen(void) {
             }
         }
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
-            MenuSetRowQuadVertices(4, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets + stringSet, (u8*)g_Menu->pManager + 0x54, g_Menu->subMenuChoice, 7, 0);
+            MenuSetRowQuadVertices(4, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets + stringSet, g_Menu->pManager->shouldRenderGearChoiceStrings, g_Menu->subMenuChoice, 7, 0);
             MenuSetSubMenuChoicePrims(0);
             g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
         }
         switch (g_Menu->input) {
         case 4:
             MenuHidePointerCursor();
-            MenuClearBytes(4, (u8*)g_Menu->pManager + 0x54);
+            MenuClearBytes(4, g_Menu->pManager->shouldRenderGearChoiceStrings);
             g_Menu->pManager->shouldRenderGearWindow = 0;
             g_Menu->pManager->shouldRenderStatTable = 0;
             g_Menu->pManager->shouldRenderPanel[1] = 0;
@@ -474,7 +474,7 @@ u8 MenuRunGearScreen(void) {
             }
             g_Menu->pManager->shouldRenderGearChoiceStrings[4] = 1;
             g_Menu->pManager->shouldRenderGearChoiceStrings[5] = 1;
-            MenuLoadStringsFromIds(6, (u8*)g_Menu + 0x18E0, g_MenuGearChoiceStringIdSets + stringSet, (u8*)g_Menu->pManager + 0x54);
+            MenuLoadStringsFromIds(6, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + stringSet, g_Menu->pManager->shouldRenderGearChoiceStrings);
             g_Menu->pManager->shouldRenderGearWindow = 1;
             g_Menu->pManager->shouldRenderStatTable = 1;
             g_Menu->pManager->shouldRenderPanel[1] = 1;
@@ -508,7 +508,7 @@ u8 MenuRunGearScreen(void) {
             break;
         }
     }
-    MenuClearBytes(6, (u8*)g_Menu->pManager + 0x54);
+    MenuClearBytes(6, g_Menu->pManager->shouldRenderGearChoiceStrings);
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
     return 1;

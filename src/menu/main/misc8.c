@@ -440,7 +440,7 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
             EQUIPMENT_PANEL->strings[i].width = 0x60;
         }
         MenuSetQuadVertices(EQUIPMENT_PANEL->strings[i].vertices, rowX,
-                            g_MenuEquipmentRowY[i + rowTableOfs][0],
+                            g_MenuEquipmentRowY[i + rowTableOfs],
                             EQUIPMENT_PANEL->strings[i].width, FONT_LETTER_HEIGHT);
         EQUIPMENT_PANEL->shouldRenderRows[i] = 1;
     }
@@ -1002,14 +1002,14 @@ void MenuBuildArrowCursorPrim(s32 position, s32 topRow, u_char layout, u_char cu
         break;
     }
     if (shouldDraw != 0) {
-        MenuResourceBuildScaledPolys(g_Menu->resources, pCursor->curAnimFrame + MENU_TEX_ARROW_CURSOR, (POLY_FT4*)pCursor,
+        MenuResourceBuildScaledPolys(g_Menu->resources, pCursor->curAnimFrame + MENU_TEX_ARROW_CURSOR, pCursor->polys,
                       g_Menu->renderContext, 0, 0, 0x1000);
         pVertices = pCursor->vertices;
         pPoly = (u8*)pCursor + g_Menu->renderContext * sizeof(POLY_FT4);
-        lx0 = *(u16*)(pPoly + 8);
-        ly0 = *(u16*)(pPoly + 0xA);
-        lx1 = *(u16*)(pPoly + 0x10);
-        ly1 = *(u16*)(pPoly + 0x22);
+        lx0 = ((POLY_FT4*)pPoly)->x0;
+        ly0 = ((POLY_FT4*)pPoly)->y0;
+        lx1 = ((POLY_FT4*)pPoly)->x1;
+        ly1 = ((POLY_FT4*)pPoly)->y3;
         x = lx0 + ofsX;
         y = ly0 + ofsY;
         MenuSetQuadVertices(pVertices, x, y, lx1 - lx0, ly1 - ly0);

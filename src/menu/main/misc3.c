@@ -23,16 +23,6 @@ extern u_char MenuWaitWindowInputOrCardChange(u_char);
 extern int MenuEnumerateCardSaveFiles(u_char);
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 
-// The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
-// reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
-typedef struct {
-    /* 0x0 */ u32 deviceName;
-    /* 0x4 */ s16 separator;
-} MenuCardPrefix; // Size: 0x6
-
-extern MenuCardPrefix g_MenuCardPathPrefix0;
-extern MenuCardPrefix g_MenuCardPathPrefix1;
-
 /* Enumerate one memory card's save directory into records[]: the per-card index
    range is cleared to MENU_SLOT_NONE, the card's "buXX:" prefix is listed with
    firstfile/nextfile, and the record names are copied in.

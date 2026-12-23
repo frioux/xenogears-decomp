@@ -13,16 +13,6 @@ extern u_char MenuEraseCardSaveFile(void);
 
 u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
 
-// The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
-// reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
-typedef struct {
-    /* 0x0 */ u32 deviceName;
-    /* 0x4 */ s16 separator;
-} MenuCardPrefix; // Size: 0x6
-
-extern MenuCardPrefix g_MenuCardPathPrefix0;
-extern MenuCardPrefix g_MenuCardPathPrefix1;
-
 // Reads the save file of the slot MenuResetSlotSelection/MenuFindFirstValidSlot picked
 // off the card and erases it from the card. Returns the "stay in the menu" flag, and
 // repeats the whole selection loop while the erase was skipped.

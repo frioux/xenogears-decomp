@@ -32,9 +32,9 @@ extern u32 g_MenuPanelRowXOffsets[];
 extern u32 g_MenuCursorXPositions[];
 extern s32 g_MenuCursorYPositions[];
 
-extern u16 g_MenuAbilityListWindowWidth[][2];
-extern u16 g_MenuAbilityTotalWindowX[][2];
-extern u16 g_MenuAbilityTotalWindowWidth[][2];
+extern s32 g_MenuAbilityListWindowWidth[];
+extern s32 g_MenuAbilityTotalWindowX[];
+extern s32 g_MenuAbilityTotalWindowWidth[];
 extern u32 g_MenuGearChoiceRowXOffsets[];
 extern u8 g_MenuCommandHeadingStringIds[];
 extern u8 g_MenuGearChoiceStringIdSets[];
@@ -57,8 +57,8 @@ extern char g_MenuPcDisc2ArchiveTablePath[];
 extern char g_MenuPcDisc2ArchiveHeaderPath[];
 extern char g_MenuPcDisc2ArchiveDebugTablePath[];
 extern u8 g_MenuSaveOnce;
-extern u16 g_MenuSlotHighlightX[];
-extern u16 g_MenuSlotHighlightY[];
+extern s32 g_MenuSlotHighlightX[];
+extern s32 g_MenuSlotHighlightY[];
 extern u32 g_MenuPointerCursorX[];
 extern u32 g_MenuPointerCursorY[];
 extern s32 g_MenuGearWindowMpX;
@@ -73,9 +73,19 @@ extern s32 g_MenuStatBarX; // X offset of the stat bar value quads
 extern s32 g_MenuStatBarY; // Y offset of the stat bar value quad rows
 extern s32 g_MenuStatDigitsX; // X offset of the stat bar value digits
 extern s32 g_MenuStatDigitsY; // Y offset of the stat bar value digits
-extern u16 g_MenuEquipmentRowY[][2]; // Y offset of each equipment row of the equipment panel
-extern u16 g_MenuSubMenuChoiceLabelX[];
-extern u16 g_MenuSubMenuChoiceLabelY[];
+extern s32 g_MenuEquipmentRowY[]; // Y offset of each equipment row of the equipment panel
+// The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
+// reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
+typedef struct {
+    /* 0x0 */ u32 deviceName;
+    /* 0x4 */ s16 separator;
+} MenuCardPrefix; // Size: 0x6 of data, 0x8 with alignment
+
+extern MenuCardPrefix g_MenuCardPathPrefix0;
+extern MenuCardPrefix g_MenuCardPathPrefix1;
+
+extern s32 g_MenuSubMenuChoiceLabelX[];
+extern s32 g_MenuSubMenuChoiceLabelY[];
 extern s16 g_MenuSubMenuChoiceLabelXOffsets[][2];
 extern s32 g_MenuSlotHpDigitX;
 extern s32 g_MenuSlotHpDigitY;

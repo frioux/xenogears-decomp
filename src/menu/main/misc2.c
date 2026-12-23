@@ -447,12 +447,12 @@ s32 MenuCheckCardSlot(u8 index) {
         g_Menu->pCardData->cardErrorCodes[index] = cardResult;
     }
     if (cardResult == -1) {
-        ((u8*)g_Menu->pCardData + index)[0x4F8A] = 0;
+        g_Menu->pCardData->cardSlotCounts[index] = 0;
         g_Menu->pCardData->cardStatus[index] = 0;
         g_MenuCardSlotTotals[index] = 0;
         for (i = 0; i < MENU_CARD_RECORD_COUNT; i++) {
-            ((u8*)g_Menu->pCardData + (index * MENU_CARD_RECORD_COUNT + i))[0x4FAE] = MENU_SLOT_NONE;
-            ((u8*)g_Menu->pCardData + (index * MENU_CARD_RECORD_COUNT + i))[0x4F8E] = 0;
+            g_Menu->pCardData->slotRecordIndexes[index * MENU_CARD_RECORD_COUNT + i] = MENU_SLOT_NONE;
+            g_Menu->pCardData->slotHasGameSave[index * MENU_CARD_RECORD_COUNT + i] = 0;
             g_Menu->pCardData->records[index * MENU_CARD_RECORD_COUNT + i].hasIcon = 0;
         }
     }
@@ -460,7 +460,7 @@ s32 MenuCheckCardSlot(u8 index) {
         result = 0;
     }
     if (g_Menu->pCardData->previousCardStatus[index] != g_Menu->pCardData->cardStatus[index]) {
-        ((u8*)g_Menu->pCardData + index)[0x4F88] = 0;
+        g_Menu->pCardData->cardEnumerated[index] = 0;
         g_Menu->pCardData->previousCardStatus[index] = g_Menu->pCardData->cardStatus[index];
     }
     return result;
