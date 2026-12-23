@@ -7,7 +7,7 @@ build = 'build'
 
 [compilation]
 binary = "slus_006.64"
-overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end", "save_menu", "battle_start", "battle_event", "battle_effect_0", "battle_effect_2", "battle_effect_3", "battle_effect_4", "battle_effect_5", "battle_effect_6", "movie_player", "battle_select"]
+overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end", "save_menu", "battle_start", "battle_event", "battle_effect_0", "battle_effect_2", "battle_effect_3", "battle_effect_4", "battle_effect_5", "battle_effect_6", "movie_player", "battle_select", "field_debug"]
 target = 'mips-linux-gnu'
 
 [[build_preset]]
@@ -268,7 +268,7 @@ name = "XenoField"
 build_variables = {
     gp_flag = "-G0"
 }
-paths = [ "field/" ]
+paths = [ "field/", "field_debug/" ]
 
 # The whole movie overlay: gcc 2.6.3, no small data, with the division trap. Without the trap
 # four functions miss, at -G8 MoviePlayStream and MovieBuildViewMatrix do, and under gcc 2.7.2

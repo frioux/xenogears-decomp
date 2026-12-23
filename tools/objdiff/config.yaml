@@ -96,6 +96,10 @@ categories:
     name: Battle Select Overlay
     paths:
       - battle_select/
+  - id: field_debug
+    name: Field Debug Overlay
+    paths:
+      - field_debug/
 
 expected_paths:
   asm: expected/asm
