@@ -9,6 +9,10 @@
 
 // Two of the battle's opening transitions, each a copy of the 320x224 picture cut into triangles.
 
+// The centre of that picture, which the pieces are placed around.
+#define BATTLE_START_CENTRE_X 160
+#define BATTLE_START_CENTRE_Y 112
+
 // The tile fade cuts it with 32x32 squares, two triangles each, drawn with BattleShatterPiece.
 #define BATTLE_START_FADE_TILE_SIZE 32
 #define BATTLE_START_FADE_ROWS 7
@@ -22,6 +26,10 @@ typedef struct {
 } BattleStartTileFade; // Size: 0x440C
 
 // The ripple cuts it with the shatter's 16x16 squares and waves the vertices in depth.
+
+// Where the triangles' centres are in their square, which their vertices are relative to.
+#define BATTLE_START_RIPPLE_UPPER_CENTRE 5
+#define BATTLE_START_RIPPLE_LOWER_CENTRE 11
 
 // One triangle of the rippling screen.
 typedef struct {

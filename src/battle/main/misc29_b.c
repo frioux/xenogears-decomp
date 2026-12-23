@@ -173,7 +173,7 @@ extern void BattleStartRunTileFadeTransition(void);
 extern void BattleStartRunRippleTransition(void);
 extern void BattleStartRunCosineRippleTransition(void);
 extern void BattleStartRunHeldTileFadeTransition(void);
-extern u8 func_801E7210(void *pData, void *pFileBuffer, void *pStreamBuffer, void *pTileSource,
+extern u8 BattleStartLoadStage(void *pData, void *pFileBuffer, void *pStreamBuffer, void *pTileSource,
                         void *pTileSourceTail, void *pColorSources);
 extern u8 g_BattleLightMatrix[];
 extern u8 g_BattleDrawEnvColor[];
@@ -214,7 +214,7 @@ void BattleLoadStage(s32 stage) {
     }
     ArchiveCdDataSync(0);
     BattleInitActorSystem();
-    colorFlag = func_801E7210(&g_SystemStreamedFileData, g_SystemStreamedSecondFileBuffer, g_SystemStreamedFileBuffer, g_BattleLightMatrix,
+    colorFlag = BattleStartLoadStage(&g_SystemStreamedFileData, g_SystemStreamedSecondFileBuffer, g_SystemStreamedFileBuffer, g_BattleLightMatrix,
                               g_BattleLightMatrix + 0x20, g_BattleDrawEnvColor);
     g_BattleStateWork.buffers[0].drawEnv.isbg = colorFlag;
     BattleSetClearColorPointers(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
