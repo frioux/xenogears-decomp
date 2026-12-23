@@ -156,6 +156,11 @@ typedef struct {
     /* 0x6 */ u16 capacity;
 } BattleBlockPool; // Size: 0x8
 
+// The tween slots BattleReleaseJointObjects frees, as bits of its flags argument.
+#define BATTLE_JOINT_TWEEN_ROTATION 0x1
+#define BATTLE_JOINT_TWEEN_POSITION 0x2
+#define BATTLE_JOINT_TWEEN_SCALE 0x4
+
 // One part of an actor's model: its own transform plus the command queue, and
 // the element type of a battle actor's sprite array (stride 0x7C). Element 0 is
 // the root, which owns the skeleton and the per-part queue heads; the rest link

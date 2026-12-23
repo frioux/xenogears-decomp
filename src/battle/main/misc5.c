@@ -309,7 +309,7 @@ void BattleByteRegAddImmClamp(BattleCommand **pCommand, u8 slot) {
     u8 res = v;
 
     if (v >= 0x100) {
-        res = 0xFF;
+        res = BATTLE_BYTE_REG_MAX;
     }
     pRow[p->operand1] = res;
 }
@@ -331,8 +331,8 @@ void BattleByteRegMulImmClamp(BattleCommand **pCommand, u8 slot) {
     BattleCommand *p = *pCommand;
     s16 v = pRow[p->operand1] * p->operand2;
 
-    if (v > 0xFF) {
-        v = 0xFF;
+    if (v > BATTLE_BYTE_REG_MAX) {
+        v = BATTLE_BYTE_REG_MAX;
     }
     pRow[p->operand1] = v;
 }
@@ -371,8 +371,8 @@ void BattleWordRegAddImmClamp(BattleCommand **pCommand, u8 slot) {
     BattleCommand *pCmd = *pCommand;
     s32 value = g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] + ((pCmd->operand3 << 8) + pCmd->operand2);
 
-    if (value > 0xFFFF) {
-        value = 0xFFFF;
+    if (value > BATTLE_WORD_REG_MAX) {
+        value = BATTLE_WORD_REG_MAX;
     }
     g_BattleSlotRegs[slot].wordRegs[pCmd->operand1] = value;
 }

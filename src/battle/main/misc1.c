@@ -573,9 +573,9 @@ void BattleRunPendingSlotTurns(void) {
                 *pByte++ = 0;
             } while (pByte < pEnd);
             for (j = 0; j < BATTLE_COMMAND_RECORD_COUNT; j++) {
-                g_BattleStateWork.commands[j].command = 0xFF;
+                g_BattleStateWork.commands[j].command = BATTLE_COMMAND_NONE;
             }
-            g_BattleCommandArgs[0].opcode = 4;
+            g_BattleCommandArgs[0].opcode = BATTLE_ARG_OP_QUEUE_COMMAND_FROM_RECORD_BYTE;
             g_BattleCommandArgValues = 0x17;
             BattleRestoreSlotHpAndClearEffects(i);
             BattleRunSlotTurn(1);

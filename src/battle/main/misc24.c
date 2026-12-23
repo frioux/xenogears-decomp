@@ -649,7 +649,7 @@ resume:
             BattleReleaseSkeletonObjectsByType(pPool, pActor->pSprites, arg);
             break;
         case BATTLE_ANIM_OP_RELEASE_JOINT_OBJECTS:
-            BattleReleaseJointObjects(pPool, pActor->pSprites, arg, 7);
+            BattleReleaseJointObjects(pPool, pActor->pSprites, arg, BATTLE_JOINT_TWEEN_ROTATION | BATTLE_JOINT_TWEEN_POSITION | BATTLE_JOINT_TWEEN_SCALE);
             break;
         case BATTLE_ANIM_OP_RESET_POSE: {
             BattleSprite *pSprite = pActor->pSprites;
@@ -686,10 +686,10 @@ resume:
             pActor->posStep[2] = 0;
             break;
         case BATTLE_ANIM_OP_RELEASE_JOINT_OBJECTS_1:
-            BattleReleaseJointObjects(pPool, pActor->pSprites, arg, 1);
+            BattleReleaseJointObjects(pPool, pActor->pSprites, arg, BATTLE_JOINT_TWEEN_ROTATION);
             break;
         case BATTLE_ANIM_OP_RELEASE_JOINT_OBJECTS_2:
-            BattleReleaseJointObjects(pPool, pActor->pSprites, arg, 2);
+            BattleReleaseJointObjects(pPool, pActor->pSprites, arg, BATTLE_JOINT_TWEEN_POSITION);
             break;
         case BATTLE_ANIM_OP_RELEASE_CAMERA_TWEENS:
             BattleFollowSlotsWithCamera();

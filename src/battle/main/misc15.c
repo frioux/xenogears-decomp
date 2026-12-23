@@ -97,7 +97,7 @@ void BattleQueueCommandF3WithSlotMask(u16 slotMask, u8 actorSlot) {
         return;
     }
     g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
-    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF3;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_MARK_SLOTS_DONE;
     g_BattleStateWork.commands[g_BattleCommandQueue->count].param = mask;
     g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
 }
@@ -115,7 +115,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     g_BattleSoundEnabled = 0;
     BattleSetHighlightedSlots(0);
     for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
-        g_BattleStateWork.commands[i].command = 0xFF;
+        g_BattleStateWork.commands[i].command = BATTLE_COMMAND_NONE;
     }
     if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandQueue->commandId + 0x17;
@@ -395,7 +395,7 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
     g_BattleRestorePilotStats = 1;
     BattleResolveQueuedCommand(g_BattleCommandQueue->count);
     g_BattleRestorePilotStats = 0;
-    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF5;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_ROW_ANIM_QUEUE;
     g_BattleStateWork.commands[g_BattleCommandQueue->count].param = g_BattleWorkBlock.actionParam;
     g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
     g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;

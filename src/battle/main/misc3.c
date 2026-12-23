@@ -650,7 +650,7 @@ void BattleQueueCommandFA(u8 argIndex, u8 actorSlotId) {
         BattleLoadImageAndSync(&g_BattleTextSlots[g_BattleTextSlotCount].rect,
                                g_BattleTextSlots[g_BattleTextSlotCount].pBuf);
         g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlotId;
-        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFA;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_SHOW_TEXT;
         pQueue = g_BattleCommandQueue;
         g_BattleStateWork.commands[pQueue->count].param = g_BattleTextSlotCount++;
         pQueue->count++;
@@ -660,7 +660,7 @@ void BattleQueueCommandF7(u8 param, u8 actorSlotId) {
     BattleCommandQueue *pQueue;
 
     g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlotId;
-    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF7;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_ROW_WAIT_TIMER;
     pQueue = g_BattleCommandQueue;
     g_BattleStateWork.commands[pQueue->count].param = param;
     pQueue->count++;

@@ -186,11 +186,11 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             BattleApplyCommandRowSetup((SpriteData*)pSprite, code);
             g_BattleCommandRowIndex += 1;
             return;
-        case 0xF9:
+        case BATTLE_COMMAND_ID_REMOVE_SLOT:
             SpritePlayAnimation(pSprite, 5);
             BattleFocusCameraOnSlots(0);
             return;
-        case 0xFF:
+        case BATTLE_COMMAND_NONE:
             SpriteSetCallback(pSprite, NULL);
             g_BattleState->actionDone = 1;
             if (BattlePlayNewDeathAnimations() == 0) {
@@ -237,7 +237,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             SpriteSetNextAnimId((SpriteData*)pSprite, g_BattleStateWork.commands[g_BattleCommandRowIndex].param);
             g_BattleCommandRowIndex += 1;
             return;
-        case 0xFB:
+        case BATTLE_COMMAND_ID_COPY_SLOT:
             g_BattleState->actionDone = 1;
             SpriteSetCallback(pSprite, NULL);
             index = g_BattleStateWork.commands[g_BattleCommandRowIndex].param;
@@ -348,7 +348,7 @@ void BattleRunGearCommandRow(void) {
     }
     g_BattleState->actorActionQueued = 0;
     switch (code) {
-        case 0xFF:
+        case BATTLE_COMMAND_NONE:
             BattleSetStateStep(9);
             break;
         case 0xFE:
@@ -377,7 +377,7 @@ void BattleRunGearCommandRow(void) {
             BattleSetStateStep(9);
             g_BattleCommandRowIndex++;
             break;
-        case 0xFB:
+        case BATTLE_COMMAND_ID_COPY_SLOT:
             BattleSetStateStep(9);
             BattleSwapActorSlots(SPRITE_SLOT(pSprite),
                                  g_BattleStateWork.commands[g_BattleCommandRowIndex].param);

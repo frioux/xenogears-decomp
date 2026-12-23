@@ -3,10 +3,6 @@
 #include "battle/script.h"
 
 
-// The clamp of an unsigned 16-bit register: the operators that can overflow a word
-// register saturate at its largest value before storing.
-#define BATTLE_WORD_REG_MAX 0xFFFF
-
 // The immediate in a command's second and third operand bytes, low byte first.
 #define BATTLE_COMMAND_IMM16(pCmd) (((pCmd)->operand3 << 8) + (pCmd)->operand2)
 
@@ -59,8 +55,8 @@ void BattleByteRegAddClamp(BattleCommand **ppCommand, u8 slot) {
     s32 value = pRegs[pCmd->operand1] + pRegs[pCmd->operand2];
     u8 result = value;
 
-    if (value > 0xFF) {
-        result = 0xFF;
+    if (value > BATTLE_BYTE_REG_MAX) {
+        result = BATTLE_BYTE_REG_MAX;
     }
     pRegs[pCmd->operand3] = result;
 }
@@ -80,8 +76,8 @@ void BattleByteRegMulClamp(BattleCommand **ppCommand, u8 slot) {
     BattleCommand *pCmd = *ppCommand;
     s16 value = pRegs[pCmd->operand1] * pRegs[pCmd->operand2];
 
-    if (value > 0xFF) {
-        value = 0xFF;
+    if (value > BATTLE_BYTE_REG_MAX) {
+        value = BATTLE_BYTE_REG_MAX;
     }
     pRegs[pCmd->operand3] = value;
 }
@@ -120,8 +116,8 @@ void BattleWordRegAddClamp(BattleCommand **ppCommand, u8 slot) {
     BattleCommand *pCmd = *ppCommand;
     s32 value = pRegs[pCmd->operand1] + pRegs[pCmd->operand2];
 
-    if (value > 0xFFFF) {
-        value = 0xFFFF;
+    if (value > BATTLE_WORD_REG_MAX) {
+        value = BATTLE_WORD_REG_MAX;
     }
     pRegs[pCmd->operand3] = value;
 }
@@ -140,8 +136,8 @@ void BattleWordRegMulClamp(BattleCommand **ppCommand, u8 slot) {
     BattleCommand *pCmd = *ppCommand;
     s32 value = pRegs[pCmd->operand1] * pRegs[pCmd->operand2];
 
-    if (value > 0xFFFF) {
-        value = 0xFFFF;
+    if (value > BATTLE_WORD_REG_MAX) {
+        value = BATTLE_WORD_REG_MAX;
     }
     pRegs[pCmd->operand3] = value;
 }
@@ -181,10 +177,10 @@ void BattleWordRegXor(BattleCommand **ppCommand, u8 slot) {
 void BattleSlotSetByteField(u8 **ppCommand, u8 slot) {
     u8 *pArgs = *ppCommand;
 
-    BattleSlotByteVarGetSet((u8)(slot + 3), pArgs[1], pArgs[2], 0);
+    BattleSlotByteVarGetSet((u8)(slot + MAX_PARTY_MEMBERS), pArgs[1], pArgs[2], 0);
 }
 void BattleSlotSetWordField(u8 **ppCommand, u8 slot) {
     u8 *pArgs = *ppCommand;
 
-    BattleSlotWordVarGetSet((u8)(slot + 3), pArgs[1], pArgs[2] | (pArgs[3] << 8), 0);
+    BattleSlotWordVarGetSet((u8)(slot + MAX_PARTY_MEMBERS), pArgs[1], pArgs[2] | (pArgs[3] << 8), 0);
 }

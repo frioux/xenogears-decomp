@@ -26,7 +26,7 @@ s32 BattleByteRegCopyToMatchedSlot(BattleCommand **ppCommand, u8 slot, u8 row) {
     u8 matchedSlot = BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
 
     if (matchedSlot < MAX_PARTY_MEMBERS) {
-        g_BattleCommandArgs[0].opcode = 0x20;
+        g_BattleCommandArgs[0].opcode = BATTLE_ARG_OP_LANGUAGE_ERROR;
         nextRow = row + 1;
     } else {
         BattleSlotByteVarGetSet(matchedSlot, (*ppCommand)->operand2, g_BattleSlotRegs[slot].byteRegs[(*ppCommand)->operand1], 0);
@@ -45,7 +45,7 @@ s32 BattleWordRegCopyToMatchedSlot(BattleCommand **ppCommand, u8 slot, u8 row) {
     u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppCommand)->operand3]);
 
     if (matchedSlot < MAX_PARTY_MEMBERS) {
-        g_BattleCommandArgs[0].opcode = 0x20;
+        g_BattleCommandArgs[0].opcode = BATTLE_ARG_OP_LANGUAGE_ERROR;
         nextRow = row + 1;
     } else {
         BattleSlotWordVarGetSet(matchedSlot, (*ppCommand)->operand2, pWordRegs[(*ppCommand)->operand1], 0);
@@ -70,7 +70,7 @@ s32 BattleSlotStoreGearHpFromDwordReg(BattleCommand **ppCommand, u8 slot, u8 row
     u8 matchedSlot = BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCommand)->operand3]);
 
     if (matchedSlot < MAX_PARTY_MEMBERS) {
-        g_BattleCommandArgs[0].opcode = 0x20;
+        g_BattleCommandArgs[0].opcode = BATTLE_ARG_OP_LANGUAGE_ERROR;
         nextRow = row + 1;
     } else if ((*ppCommand)->operand2 == 0) {
         g_BattleWorkBlock.slots[matchedSlot].state.maxHp = g_BattleSlotRegs[slot].dwordRegs[(*ppCommand)->operand1];

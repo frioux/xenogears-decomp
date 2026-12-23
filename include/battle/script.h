@@ -17,6 +17,31 @@ typedef struct {
     /* 0x6 */ u16 slotMask;
 } BattleCommandArg; // Size: 0x8
 
+// BattleCommandArg.opcode values, named after the handlers that run them.
+#define BATTLE_ARG_OP_END 0x00
+#define BATTLE_ARG_OP_BEGIN_ACTION_AND_PATCH_QUEUE_MASK 0x01
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FD 0x02
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FC 0x03
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FROM_RECORD_BYTE 0x04
+#define BATTLE_ARG_OP_SET_PENDING_ACTOR_MASK 0x05
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F9 0x06
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FB 0x07
+#define BATTLE_ARG_OP_APPLY_COMMAND_BYTE_VAR 0x08
+#define BATTLE_ARG_OP_ADD_COMMAND_BYTE_VAR 0x09
+#define BATTLE_ARG_OP_APPLY_COMMAND_WORD_VAR 0x0A
+#define BATTLE_ARG_OP_ADD_COMMAND_WORD_VAR 0x0B
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FA 0x0C
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F4 0x0D
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F7 0x0E
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F6 0x0F
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F8 0x10
+// No handler: BattleDispatchCommandRecords stops in BattlePrintLanguageErrorLoop.
+#define BATTLE_ARG_OP_LANGUAGE_ERROR 0x20
+
+// Where the script's byte and word register operators clamp.
+#define BATTLE_BYTE_REG_MAX 0xFF
+#define BATTLE_WORD_REG_MAX 0xFFFF
+
 // The script flags of one non-party slot (slot number less MAX_PARTY_MEMBERS).
 typedef struct {
     /* 0x0 */ u8 hasScanScript; // the script at BattleSlotRegs.pScanCursor is to be run
@@ -201,6 +226,8 @@ extern void BattleStepActorAlongPath(BattleActorSprite *pActor, BattleActorSprit
 #define BATTLE_COMMAND_ID_ROW_WAIT_TIMER 0xF7 // arms g_BattleCommandRowWaitTimer from the row
 #define BATTLE_COMMAND_ID_HIDE_TEXT 0xF8 // BattleHideTextSlot with the row's argument
 #define BATTLE_COMMAND_ID_SHOW_TEXT 0xFA // BattleShowTextSlot with the row's argument
+#define BATTLE_COMMAND_ID_REMOVE_SLOT 0xF9 // queued by BattleQueueCommandF9 as it marks the slot removed
+#define BATTLE_COMMAND_ID_COPY_SLOT 0xFB // the row's actor takes over the slot the argument names
 #define BATTLE_COMMAND_ROW_FLAG_QUEUED 0x800
 
 #endif
