@@ -6,8 +6,6 @@
 #include "system/archive.h"
 
 #define WORLD_MAP_GRID_CELL_COUNT 81
-#define WORLD_MAP_GRID_WIDTH 9
-#define WORLD_MAP_TILE_SECTOR_SIZE 0x710
 #define WORLD_MAP_COORD_WRAP 0x800000
 #define WORLD_MAP_GRID_WRAP_Z_LOW 1
 #define WORLD_MAP_GRID_WRAP_Z_HIGH 2
@@ -182,8 +180,8 @@ void WorldMapClipGridCells(VECTOR* p) {
     pCell = g_WorldMapGridCellClipResult;
     pTex = (WorldMapMisc16Tex*)g_WorldMapGridCellClipMasks;
 
-    pScratch->origin.vx = -((p->vx >> 12) & 0x7FF) - 0x1000;
-    pScratch->origin.vz = -((p->vz >> 12) & 0x7FF) - 0x1000;
+    pScratch->origin.vx = -((p->vx >> 12) & (WORLD_MAP_TILE_SIZE - 1)) - 2 * WORLD_MAP_TILE_SIZE;
+    pScratch->origin.vz = -((p->vz >> 12) & (WORLD_MAP_TILE_SIZE - 1)) - 2 * WORLD_MAP_TILE_SIZE;
     pScratch->point[0].vy = pScratch->point[1].vy = pScratch->point[2].vy = pScratch->point[3].vy =
         pScratch->point[4].vy = pScratch->point[5].vy = pScratch->point[6].vy = pScratch->point[7].vy =
             pScratch->point[8].vy = 0;
@@ -192,19 +190,19 @@ void WorldMapClipGridCells(VECTOR* p) {
     for (row = 0; row < 5; row++) {
         pScratch->point[0].vx = pScratch->origin.vx;
         for (col = 0; col < 5; col++) {
-            pScratch->point[1].vx = pScratch->point[0].vx + 0x800;
+            pScratch->point[1].vx = pScratch->point[0].vx + WORLD_MAP_TILE_SIZE;
             pScratch->point[1].vz = pScratch->point[0].vz;
             pScratch->point[2].vx = pScratch->point[0].vx;
-            pScratch->point[2].vz = pScratch->point[0].vz - 0x800;
-            pScratch->point[3].vx = pScratch->point[0].vx + 0x800;
-            pScratch->point[3].vz = pScratch->point[0].vz - 0x800;
+            pScratch->point[2].vz = pScratch->point[0].vz - WORLD_MAP_TILE_SIZE;
+            pScratch->point[3].vx = pScratch->point[0].vx + WORLD_MAP_TILE_SIZE;
+            pScratch->point[3].vz = pScratch->point[0].vz - WORLD_MAP_TILE_SIZE;
             nClip = WorldMapClipQuad(WORLD_MAP_CLIP_POINT(0), WORLD_MAP_CLIP_POINT(1), WORLD_MAP_CLIP_POINT(2), WORLD_MAP_CLIP_POINT(3));
             *pCell = nClip;
             if (nClip == 0) {
-                pScratch->point[4].vx = pScratch->point[0].vx + 0x400;
+                pScratch->point[4].vx = pScratch->point[0].vx + WORLD_MAP_TILE_SIZE / 2;
                 pScratch->point[4].vz = pScratch->point[0].vz;
                 pScratch->point[5].vx = pScratch->point[0].vx;
-                pScratch->point[5].vz = pScratch->point[0].vz - 0x400;
+                pScratch->point[5].vz = pScratch->point[0].vz - WORLD_MAP_TILE_SIZE / 2;
                 pScratch->point[6].vx = pScratch->point[1].vx;
                 pScratch->point[6].vz = pScratch->point[5].vz;
                 pScratch->point[7].vx = pScratch->point[4].vx;
@@ -227,16 +225,16 @@ void WorldMapClipGridCells(VECTOR* p) {
             }
             pTex->quarters23 = nPack;
             pTex++;
-            pScratch->point[0].vx += 0x800;
+            pScratch->point[0].vx += WORLD_MAP_TILE_SIZE;
             pCell++;
         }
-        pScratch->point[0].vz -= 0x800;
+        pScratch->point[0].vz -= WORLD_MAP_TILE_SIZE;
     }
 
-    x = (p->vx >> 12) & 0x7FF;
-    z = (p->vz >> 12) & 0x7FF;
-    col = x >= 0x400;
-    if (z >= 0x400) {
+    x = (p->vx >> 12) & (WORLD_MAP_TILE_SIZE - 1);
+    z = (p->vz >> 12) & (WORLD_MAP_TILE_SIZE - 1);
+    col = x >= WORLD_MAP_TILE_SIZE / 2;
+    if (z >= WORLD_MAP_TILE_SIZE / 2) {
         col |= 2;
     }
     // the cells hidden by the quarter of the tile the viewer stands in
@@ -472,8 +470,8 @@ void WorldMapDrawTerrain(u_long* pOt, POLY_FT3* pPrims, VECTOR* p) {
     CompMatrix(&g_WorldMapViewMatrix, &pScratch->grid, &pScratch->composed);
     SetRotMatrix(&pScratch->composed);
     SetTransMatrix(&pScratch->composed);
-    pScratch->origin.vx = -((p->vx >> 12) & 0x7FF) - 0x1000;
-    pScratch->origin.vz = -((p->vz >> 12) & 0x7FF) - 0x1000;
+    pScratch->origin.vx = -((p->vx >> 12) & (WORLD_MAP_TILE_SIZE - 1)) - 2 * WORLD_MAP_TILE_SIZE;
+    pScratch->origin.vz = -((p->vz >> 12) & (WORLD_MAP_TILE_SIZE - 1)) - 2 * WORLD_MAP_TILE_SIZE;
     g_WorldMapTerrainPrimCount = 0;
     pScratch->corner[0].vz = -pScratch->origin.vz;
     k = 0;
@@ -482,10 +480,10 @@ void WorldMapDrawTerrain(u_long* pOt, POLY_FT3* pPrims, VECTOR* p) {
         for (i = 0; i < 5; i++, k++) {
             if (g_WorldMapGridCellClipResult[k] != -1) {
                 pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.ids[(row + g_WorldMapGridOrigin.vz) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin.vx]];
-                pScratch->corner[3].vx = pScratch->corner[1].vx = pScratch->corner[0].vx + 0x400;
+                pScratch->corner[3].vx = pScratch->corner[1].vx = pScratch->corner[0].vx + WORLD_MAP_TILE_SIZE / 2;
                 pScratch->corner[1].vz = pScratch->corner[0].vz;
                 pScratch->corner[2].vx = pScratch->corner[0].vx;
-                pScratch->corner[3].vz = pScratch->corner[2].vz = pScratch->corner[0].vz - 0x400;
+                pScratch->corner[3].vz = pScratch->corner[2].vz = pScratch->corner[0].vz - WORLD_MAP_TILE_SIZE / 2;
                 clip = g_WorldMapGridCellClipMasks[k].corner[0] | g_WorldMapGridCellClipMasks[k].corner[1] | g_WorldMapGridCellClipMasks[k].corner[2] | g_WorldMapGridCellClipMasks[k].corner[3];
                 if (clip != -1) {
                     WorldMapDrawTerrainBlock((u32*)pImg, pOt, &pPrims[g_WorldMapTerrainPrimCount], &pScratch->corner[0]);
@@ -507,9 +505,9 @@ void WorldMapDrawTerrain(u_long* pOt, POLY_FT3* pPrims, VECTOR* p) {
                     }
                 }
             }
-            pScratch->corner[0].vx += 0x800;
+            pScratch->corner[0].vx += WORLD_MAP_TILE_SIZE;
         }
-        pScratch->corner[0].vz -= 0x800;
+        pScratch->corner[0].vz -= WORLD_MAP_TILE_SIZE;
     }
 }
 

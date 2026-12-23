@@ -1,13 +1,12 @@
 #include "common.h"
 #include "psyq/pc.h"
 
-// Same sentinel as include/main/game.h's WORLD_MAP_AREA_NONE (this unit does not include
-// game.h); duplicated here so the name is used, not the literal.
-#define WORLD_MAP_AREA_NONE (-1)
-
 #include "system/memory.h"
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
+
+// how often a failed development file access is tried again
+#define WORLD_MAP_FILE_RETRY_COUNT 8
 
 extern s32 g_WorldMapLoadQueueTail;
 extern s32 g_WorldMapLoadRecordCount;
@@ -42,7 +41,7 @@ s32 WorldMapSelectAreaAtPosition(VECTOR* p, s32 index) {
         if ((x >= pRect->left) & (x <= pRect->left + pRect->width) & (z >= pRect->top) &
             (z <= pRect->top + pRect->height)) {
             if (pRect->mode == 4) {
-                g_WorldMapAreaRect = (WorldMapRect *)-1;
+                g_WorldMapAreaRect = WORLD_MAP_AREA_RECT_NONE;
                 g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
                 g_WorldMapMode4AreaId = pRect->value;
             } else {
@@ -54,7 +53,7 @@ s32 WorldMapSelectAreaAtPosition(VECTOR* p, s32 index) {
         }
         pRect++;
     }
-    g_WorldMapAreaRect = (WorldMapRect *)-1;
+    g_WorldMapAreaRect = WORLD_MAP_AREA_RECT_NONE;
     g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
     g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
     return 0;
@@ -451,8 +450,6 @@ typedef struct {
 #define WORLD_MAP_STEP_SEARCH 1
 #define WORLD_MAP_STEP_WALK_EDGE 2
 #define WORLD_MAP_STEP_WALK 3
-
-#define WORLD_MAP_STEP_NONE (-1)
 
 // A triangle the step crosses into is adopted when the plane of its normal is
 // within this many units of the height the step is being resolved at.
@@ -855,11 +852,11 @@ void WorldMapInitLoadQueues(void) {
         g_WorldMapLoadQueueHead = 0;
         g_WorldMapLoadQueueTail = 0;
         g_WorldMapCdReadState = 0;
-        for (i = 15; i >= 0; i--) {
+        for (i = WORLD_MAP_LOAD_QUEUE_SIZE - 1; i >= 0; i--) {
             *pSlot-- = NULL;
         }
-        g_WorldMapCdRequestRecords = HeapAlloc(0x4200, 0);
-        g_WorldMapCdSectorRemainder = HeapAlloc(0x800, 0);
+        g_WorldMapCdRequestRecords = HeapAlloc(WORLD_MAP_LOAD_QUEUE_SIZE * WORLD_MAP_LOAD_RECORD_COUNT * sizeof(WorldMapCdRequest), 0);
+        g_WorldMapCdSectorRemainder = HeapAlloc(CD_SECTOR_SIZE, 0);
         i = 7;
         pName = &g_WorldMapCdSyncResultLast;
         g_WorldMapLoadRecordCount = 0;
@@ -871,11 +868,11 @@ void WorldMapInitLoadQueues(void) {
         g_WorldMapLoadQueueHead = 0;
         g_WorldMapLoadQueueTail = 0;
         g_WorldMapCdReadState = 0;
-        for (i = 15; i >= 0; i--) {
+        for (i = WORLD_MAP_LOAD_QUEUE_SIZE - 1; i >= 0; i--) {
             *pSlot-- = NULL;
         }
-        g_WorldMapFileLoadRecords = HeapAlloc(0x5800, 0);
-        g_WorldMapCdSectorRemainder = HeapAlloc(0x800, 0);
+        g_WorldMapFileLoadRecords = HeapAlloc(WORLD_MAP_LOAD_QUEUE_SIZE * WORLD_MAP_LOAD_RECORD_COUNT * sizeof(WorldMapLoadEntry), 0);
+        g_WorldMapCdSectorRemainder = HeapAlloc(CD_SECTOR_SIZE, 0);
         i = 7;
         pName = &g_WorldMapCdSyncResultLast;
         g_WorldMapLoadRecordCount = 0;
@@ -959,7 +956,7 @@ s32 WorldMapSubmitCdRequests(void) {
         WorldMapSortCdRequestsBySector(p);
         g_WorldMapLoadRecordCount = 0;
         g_WorldMapCdRequestQueue[g_WorldMapLoadQueueTail] = p;
-        g_WorldMapLoadQueueTail = (g_WorldMapLoadQueueTail + 1) & 0xF;
+        g_WorldMapLoadQueueTail = (g_WorldMapLoadQueueTail + 1) & WORLD_MAP_LOAD_QUEUE_MASK;
         return 0;
     }
     g_WorldMapLoadRecordCount = 0;
@@ -1023,7 +1020,7 @@ s32 WorldMapSubmitFileLoads(void) {
         WorldMapSortFileLoadsByOffset(p);
         g_WorldMapLoadRecordCount = 0;
         g_WorldMapFileLoadRequestQueue[g_WorldMapLoadQueueTail] = p;
-        g_WorldMapLoadQueueTail = (g_WorldMapLoadQueueTail + 1) & 0xF;
+        g_WorldMapLoadQueueTail = (g_WorldMapLoadQueueTail + 1) & WORLD_MAP_LOAD_QUEUE_MASK;
         return 0;
     }
     g_WorldMapLoadRecordCount = 0;
@@ -1034,7 +1031,7 @@ s32 WorldMapGetQueuedLoadCount(void) {
     s32 diff = g_WorldMapLoadQueueTail - g_WorldMapLoadQueueHead;
 
     if (diff < 0) {
-        diff += 0x10;
+        diff += WORLD_MAP_LOAD_QUEUE_SIZE;
     }
     return diff;
 }
@@ -1061,7 +1058,7 @@ void WorldMapReadFileEntries(WorldMapLoadEntry* pEntry) {
             if (fd != -1) {
                 break;
             }
-        } while (++retry < 8);
+        } while (++retry < WORLD_MAP_FILE_RETRY_COUNT);
         if (fd == -1) {
             continue;
         }
@@ -1071,12 +1068,12 @@ void WorldMapReadFileEntries(WorldMapLoadEntry* pEntry) {
             if (PCread(fd, pEntry->pBuffer, pEntry->size) != 0) {
                 break;
             }
-        } while (++retry < 8);
+        } while (++retry < WORLD_MAP_FILE_RETRY_COUNT);
         retry = 0;
         do {
             if (PCclose(fd) == 0) {
                 break;
             }
-        } while (++retry < 8);
+        } while (++retry < WORLD_MAP_FILE_RETRY_COUNT);
     }
 }

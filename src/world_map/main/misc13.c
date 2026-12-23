@@ -5,29 +5,12 @@
 #include "system/string.h"
 #include "world_map/world_map.h"
 
-// Same sentinel as include/main/game.h's WORLD_MAP_AREA_NONE (this unit does not include
-// game.h); duplicated here so the name is used, not the literal.
-#define WORLD_MAP_AREA_NONE (-1)
-
-// An angle is a 4096-step turn counter, and every sum of angles is wrapped back
-// into it. Owned by include/main/game.h (identical value); this unit does not
-// include it.
-#define WORLD_MAP_ANGLE_MASK 0xFFF
-// The quarter turn WorldMapBuildDirectionFromPositions adds to ratan2's result
-// (which is measured from +x) before rcos/rsin take it.
-#define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
-
 // One 16-byte row of the world map tile-kind table. The kinds are read as s16
 // pairs over the byte row; a s16 member makes gcc re-form the base address.
 typedef struct {
     /* 0x0 */ u8 kind[16];
 } WorldMapTileKindRow; // Size: 0x10
 
-// One tile spans WORLD_MAP_TILE_SIZE world-position units; the same define lives in
-// include/main/game.h, which this unit does not include.
-// Positions are 12.4 fixed point, so a tile is WORLD_MAP_TILE_SIZE << 12 of those
-// (the 0x800000 the wrap functions add, and the 2047 WorldMapGetTileEntry masks to).
-#define WORLD_MAP_TILE_SIZE 2048
 // The shape field of a tile cell value: the low nibble WorldMapGetTileShape
 // returns, which WorldMapGetTileHalfIndex indexes the per-shape tables with.
 #define WORLD_MAP_TILE_SHAPE_MASK 0xF
@@ -131,8 +114,8 @@ s32 WorldMapInitMode4AreaNameString(s32 index) {
 setPolyFT4(g_WorldMapAreaNamePanelPrim);
 setXYWH(g_WorldMapAreaNamePanelPrim, 0x98, 0x70, 0x90, 0x44);
 setUVWH(g_WorldMapAreaNamePanelPrim, 0x80, 0, 0x7F, 0x3F);
-setRGB0(g_WorldMapAreaNamePanelPrim, 0x80, 0x80, 0x80);
-g_WorldMapAreaNamePanelPrim->tpage = GetTPage(0, 0, 0x380, 0x100);
+setRGB0(g_WorldMapAreaNamePanelPrim, WORLD_MAP_SHADE_NEUTRAL, WORLD_MAP_SHADE_NEUTRAL, WORLD_MAP_SHADE_NEUTRAL);
+g_WorldMapAreaNamePanelPrim->tpage = GetTPage(0, 0, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
 g_WorldMapAreaNamePanelPrim->clut = GetClut(0x130, 0x1E4);
     SetSemiTrans(g_WorldMapAreaNamePanelPrim, 1);
     g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];
@@ -423,46 +406,46 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
         sum = subX * g_WorldMapTileDiagonalAxes[1].vx + (-subZ) * g_WorldMapTileDiagonalAxes[1].vz;
         if (sum < 0) {
-            WORLD_MAP_TILE_EDGES[0].vx = 0x80;
-            WORLD_MAP_TILE_EDGES[0].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vx = WORLD_MAP_CELL_UNITS;
+            WORLD_MAP_TILE_EDGES[0].vz = -WORLD_MAP_CELL_UNITS;
             WORLD_MAP_TILE_EDGES[1].vx = 0;
-            WORLD_MAP_TILE_EDGES[1].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vz = -WORLD_MAP_CELL_UNITS;
             WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
             WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[0].vy;
         } else {
-            WORLD_MAP_TILE_EDGES[0].vx = 0x80;
-            WORLD_MAP_TILE_EDGES[1].vx = 0x80;
+            WORLD_MAP_TILE_EDGES[0].vx = WORLD_MAP_CELL_UNITS;
+            WORLD_MAP_TILE_EDGES[1].vx = WORLD_MAP_CELL_UNITS;
             WORLD_MAP_TILE_EDGES[0].vz = 0;
-            WORLD_MAP_TILE_EDGES[1].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[1].vz = -WORLD_MAP_CELL_UNITS;
             WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[1].vy - WORLD_MAP_TILE_POS[0].vy;
             WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
         }
     } else {
         sum = (subX - 0x10000) * g_WorldMapTileDiagonalAxes[0].vx + (-subZ) * g_WorldMapTileDiagonalAxes[0].vz;
         if (sum < 0) {
-            WORLD_MAP_TILE_EDGES[0].vx = -0x80;
-            WORLD_MAP_TILE_EDGES[0].vz = -0x80;
-            WORLD_MAP_TILE_EDGES[1].vx = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vx = -WORLD_MAP_CELL_UNITS;
+            WORLD_MAP_TILE_EDGES[0].vz = -WORLD_MAP_CELL_UNITS;
+            WORLD_MAP_TILE_EDGES[1].vx = -WORLD_MAP_CELL_UNITS;
             WORLD_MAP_TILE_EDGES[1].vz = 0;
             WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
             WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[0].vy - WORLD_MAP_TILE_POS[1].vy;
         } else {
             WORLD_MAP_TILE_EDGES[0].vx = 0;
-            WORLD_MAP_TILE_EDGES[0].vz = -0x80;
-            WORLD_MAP_TILE_EDGES[1].vx = -0x80;
-            WORLD_MAP_TILE_EDGES[1].vz = -0x80;
+            WORLD_MAP_TILE_EDGES[0].vz = -WORLD_MAP_CELL_UNITS;
+            WORLD_MAP_TILE_EDGES[1].vx = -WORLD_MAP_CELL_UNITS;
+            WORLD_MAP_TILE_EDGES[1].vz = -WORLD_MAP_CELL_UNITS;
             WORLD_MAP_TILE_EDGES[0].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[1].vy;
             WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
         }
     }
     OuterProduct0(pScratch->edges + 1, pScratch->edges, pScratch->edges + 2);
     VectorNormal(pScratch->edges + 2, pScratch->edges);
-    pScratch->edges[1].vx = (x >> 12) & 0x7F;
-    pScratch->edges[1].vz = -((z >> 12) & 0x7F);
+    pScratch->edges[1].vx = (x >> 12) & (WORLD_MAP_CELL_UNITS - 1);
+    pScratch->edges[1].vz = -((z >> 12) & (WORLD_MAP_CELL_UNITS - 1));
     if (pCell->flags & 0x80) {
         setVector(&pScratch->edges[2], 0, pScratch->cornerHeight[0].vy, 0);
     } else {
-        setVector(&pScratch->edges[2], 0x80, pScratch->cornerHeight[1].vy, 0);
+        setVector(&pScratch->edges[2], WORLD_MAP_CELL_UNITS, pScratch->cornerHeight[1].vy, 0);
     }
     WorldMapInterpolatePlaneHeight((VECTOR*)&pScratch->edges[1], (VECTOR*)&pScratch->edges[2], (VECTOR*)pScratch->edges);
     return pScratch->edges[1].vy << 12;

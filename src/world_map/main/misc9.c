@@ -10,27 +10,11 @@
 #include "main/game.h"
 #include "system/memory.h"
 #include "world_map/world_map.h"
+#include "field/script_vm.h"
 #include "system/animation.h"
 
-// the map display buffer copied into VRAM when the scene initialises, and the
-// VRAM position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// one row of the sprite set parameter tables: x, y, z then the 11 actor slots
-// WorldMapUpdateSpriteSetPrims copies into the slot
-#define WORLD_MAP_SPRITE_SET_PARAM_COUNT 14
-
-// the sprite set slot's tint channels lerp by a step and bounce inside these
-// limits
-#define WORLD_MAP_TINT_RED_MIN 0x40
-#define WORLD_MAP_TINT_GREEN_MIN 0x80
-#define WORLD_MAP_TINT_CHANNEL_MAX 0xFF
+// the cloud quads the two cloud primitive buffers hold
+#define WORLD_MAP_CLOUD_PRIM_COUNT 288
 
 typedef struct {
     /* 0x0 */ s16 xFrac;
@@ -79,7 +63,7 @@ s32 WorldMapInitSceneScriptCamera(s32 slotIndex) {
     g_WorldMapCameraRot.vz = 0;
     pActor->dir.vx = pActor->work.scriptCamera.targetRotX = g_WorldMapCameraRot.vx << 12;
     pActor->dir.vy = pActor->work.scriptCamera.targetRotY = g_WorldMapCameraRot.vy << 12;
-    g_WorldMapScreenCenterY = 0x78;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     pActor->dir.vz = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot.vz << 12;
     g_WorldMapRotationMatrixValid = 0;
     g_WorldMapCameraHeight = 0x960000;
@@ -238,10 +222,6 @@ s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
 // have it
 #define WORLD_MAP_SPRITE_SET_FLAG_FINDABLE 0x1
 
-// the actor slot pool g_WorldMapSlots points at: one WorldMapSlot, and one
-// projected depth, per slot
-#define WORLD_MAP_ACTOR_SLOT_COUNT 64
-
 // a sprite whose projected depth reaches this is not drawn
 #define WORLD_MAP_SPRITE_SZ_MAX 0xB00
 
@@ -266,21 +246,6 @@ s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
 // in the 1.12 form it reads)
 #define WORLD_MAP_SPRITE_SET_SCALE 0x800
 
-// an angle is a 4096-step turn counter
-#define WORLD_MAP_ANGLE_FULL_TURN 0x1000
-
-// the quarter turn WorldMapDrawSlotSprites takes off the sprite's facing angle. Owned by
-// misc13.c (identical value); this unit does not include it.
-#define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
-
-// sums of angles are wrapped back into the turn counter. Owned by
-// include/main/game.h (identical value); this unit does not include it.
-#define WORLD_MAP_ANGLE_MASK 0xFFF
-
-// just past half a turn: the bound an angle difference is tested below to tell the
-// half where the actor turns forward from the half where it turns back
-#define WORLD_MAP_ANGLE_HALF_TURN_BOUND 0x801
-
 // how far an actor slot's facing turns each frame toward its target
 #define WORLD_MAP_ACTOR_TURN_STEP 0x100
 
@@ -288,10 +253,6 @@ s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
 // `>= WORLD_MAP_ACTOR_TURN_STEP`, for a difference that wrapped past the half turn
 // and is therefore negative: below this the slot turns back a step
 #define WORLD_MAP_ANGLE_BACKWARD_TURN_BOUND (-0xFF)
-
-// -1 in either step global means no sprite set / triangle is being resolved. Owned by
-// misc14.c (identical value); this unit does not include it.
-#define WORLD_MAP_STEP_NONE (-1)
 
 // The sprite groups this unit's actor states start and deactivate: every
 // WorldMapDeactivateSpriteGroup / WorldMapInitSpriteGroupSprites argument and every
@@ -342,7 +303,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ SVECTOR vec;
     /* 0x08 */ VECTOR delta; // x and z only
-    /* 0x18 */ s32 depth[WORLD_MAP_ACTOR_SLOT_COUNT];
+    /* 0x18 */ s32 depth[WORLD_MAP_SLOT_COUNT];
 } WorldMapSpriteProjection; // Size: 0x118
 
 // The scratchpad region the triangle pass works in: the scale vector the matrix
@@ -955,7 +916,7 @@ void WorldMapDrawSlotSprites(void) {
     i = 0;
     pCam = (VECTOR *)&g_WorldMapCameraTarget;
     pActor = g_WorldMapSlots;
-    for (; i < WORLD_MAP_ACTOR_SLOT_COUNT; i++, pActor++) {
+    for (; i < WORLD_MAP_SLOT_COUNT; i++, pActor++) {
         if ((pActor->hidden == 0) & (pActor->pSprite != 0)) {
             pProj->delta.vx = pActor->pos.vx - pCam->vx;
             pProj->delta.vz = pActor->pos.vz - pCam->vz;
@@ -969,7 +930,7 @@ void WorldMapDrawSlotSprites(void) {
     SetRotMatrix(pMat);
     SetTransMatrix(pMat);
     pActor = g_WorldMapSlots;
-    for (i = 0; i < WORLD_MAP_ACTOR_SLOT_COUNT; i++, pActor++) {
+    for (i = 0; i < WORLD_MAP_SLOT_COUNT; i++, pActor++) {
         if ((pActor->hidden == 0) & (pActor->pSprite != 0)) {
             v = ((WorldMapSpritePosWhole *)pActor->pSprite)->x;
             pProj->vec.vx = v;
@@ -985,7 +946,7 @@ void WorldMapDrawSlotSprites(void) {
     GfxSetBaseMatrix(&g_WorldMapViewMatrix);
     i = 0;
     pActor = g_WorldMapSlots;
-    for (; i < WORLD_MAP_ACTOR_SLOT_COUNT; i++, pActor++) {
+    for (; i < WORLD_MAP_SLOT_COUNT; i++, pActor++) {
         if ((pActor->hidden == 0) & (pActor->pSprite != 0) & (pProj->depth[i] < WORLD_MAP_SPRITE_SZ_MAX)) {
             SpriteDrawFrame(pActor->pSprite, g_WorldMapRenderContext->pOt + (pProj->depth[i] >> 4));
             d = pActor->angle - pActor->work.script.facing;
@@ -1022,13 +983,9 @@ void WorldMapDrawSlotSprites(void) {
 // Tile vertices in g_WorldMapCloudPositions, one path entry each
 #define WORLD_MAP_CLOUD_COUNT 80
 
-// Bit 1 of a primitive code byte: the primitive is drawn semi-transparent
-#define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
-
 // The 5x5 window of grid tiles this frame's tile pass fills, and the row stride of the
 // level's tile-id table
 #define WORLD_MAP_GRID_WINDOW 5
-#define WORLD_MAP_GRID_WIDTH 9
 
 // Halfword offset from the scratchpad base at 0x1F800000 to its clut id table
 #define WORLD_MAP_SPAD_CLUT_ID_OFFSET 0x34
@@ -1077,7 +1034,7 @@ void WorldMapRelocateMapEntryOffsets(void) {
         }
     }
     for (i = 0; i < WORLD_MAP_CLUT_ID_COUNT; i++) {
-        g_WorldMapClutIds[i] = GetClut(0xF0, i + 0x1F0);
+        g_WorldMapClutIds[i] = GetClut(0xF0, i + WORLD_MAP_TEXTURE_CLUT_VRAM_Y);
     }
 }
 
@@ -1085,12 +1042,12 @@ void WorldMapAllocSpritePrimBuffers(void) {
     POLY_FT4* pPrim;
     s32 i;
 
-    g_WorldMapSpritePrims[0] = HeapAlloc(0x5000, 1);
-    g_WorldMapSpritePrims[1] = HeapAlloc(0x5000, 1);
+    g_WorldMapSpritePrims[0] = HeapAlloc(WORLD_MAP_SPRITE_COUNT * sizeof(POLY_FT4), 1);
+    g_WorldMapSpritePrims[1] = HeapAlloc(WORLD_MAP_SPRITE_COUNT * sizeof(POLY_FT4), 1);
     pPrim = g_WorldMapSpritePrims[0];
-    for (i = 0; i < 0x200; i++, pPrim++) {
+    for (i = 0; i < WORLD_MAP_SPRITE_COUNT; i++, pPrim++) {
         setPolyFT4(pPrim);
-        setRGB0(pPrim, 0x80, 0x80, 0x80);
+        setRGB0(pPrim, WORLD_MAP_SHADE_NEUTRAL, WORLD_MAP_SHADE_NEUTRAL, WORLD_MAP_SHADE_NEUTRAL);
         pPrim->u0 = 0;
         pPrim->v0 = 0x40;
         pPrim->u1 = 0x1F;
@@ -1099,10 +1056,10 @@ void WorldMapAllocSpritePrimBuffers(void) {
         pPrim->v2 = 0x6F;
         pPrim->u3 = 0x1F;
         pPrim->v3 = 0x6F;
-        setClut(pPrim, 0xF0, 0x1FF);
-        setTPage(pPrim, 0, 0, 0x380, 0x100);
+        setClut(pPrim, 0xF0, WORLD_MAP_PRIM_CLUT_Y);
+        setTPage(pPrim, 0, 0, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
     }
-    memcpy(g_WorldMapSpritePrims[1], g_WorldMapSpritePrims[0], 0x5000);
+    memcpy(g_WorldMapSpritePrims[1], g_WorldMapSpritePrims[0], WORLD_MAP_SPRITE_COUNT * sizeof(POLY_FT4));
 }
 
 void WorldMapFreeSpritePrimBuffers(void) {
@@ -1175,8 +1132,8 @@ void WorldMapAllocCloudBuffers(void) {
     s32 i;
     VECTOR* pVertex;
 
-    g_WorldMapCloudPositions = HeapAlloc(0x500, 0);
-    g_WorldMapCloudSteps = HeapAlloc(0x280, 0);
+    g_WorldMapCloudPositions = HeapAlloc(WORLD_MAP_CLOUD_COUNT * sizeof(VECTOR), 0);
+    g_WorldMapCloudSteps = HeapAlloc(WORLD_MAP_CLOUD_COUNT * sizeof(WorldMapPathEntry), 0);
     pVertex = g_WorldMapCloudPositions;
     for (y = 0; y < 4; y++) {
         for (x = 0; x < 4; x++) {
@@ -1209,18 +1166,18 @@ void WorldMapAllocCloudPrimBuffers(void) {
     s32 i;
     s32 shade;
 
-    g_WorldMapCloudPrims[0] = HeapAlloc(0x2D00, 1);
-    g_WorldMapCloudPrims[1] = HeapAlloc(0x2D00, 1);
+    g_WorldMapCloudPrims[0] = HeapAlloc(WORLD_MAP_CLOUD_PRIM_COUNT * sizeof(POLY_FT4), 1);
+    g_WorldMapCloudPrims[1] = HeapAlloc(WORLD_MAP_CLOUD_PRIM_COUNT * sizeof(POLY_FT4), 1);
     pPrim = g_WorldMapCloudPrims[0];
     shade = 0x26;
-    for (i = 0; i < 0x120; i++, pPrim++) {
+    for (i = 0; i < WORLD_MAP_CLOUD_PRIM_COUNT; i++, pPrim++) {
         setPolyFT4(pPrim);
         setRGB0(pPrim, shade, shade, shade);
-        pPrim->tpage = GetTPage(0, 1, 0x3C0, 0x100);
-        pPrim->clut = GetClut(0x130, 0x1FE);
+        pPrim->tpage = GetTPage(0, WORLD_MAP_TPAGE_ABR_FULL, 0x3C0, 0x100);
+        pPrim->clut = GetClut(0x130, WORLD_MAP_CLUT_VRAM_Y);
         SetSemiTrans(pPrim, 1);
     }
-    memcpy(g_WorldMapCloudPrims[1], g_WorldMapCloudPrims[0], 0x2D00);
+    memcpy(g_WorldMapCloudPrims[1], g_WorldMapCloudPrims[0], WORLD_MAP_CLOUD_PRIM_COUNT * sizeof(POLY_FT4));
 }
 
 void WorldMapFreeCloudPrimBuffers(void) {
@@ -1285,9 +1242,9 @@ extern u16 g_WorldMapCloudUvs[];
 
 // Any corner inside the screen rectangle
 #define WORLD_MAP_QUAD_ON_SCREEN()                                                             \
-    (((xy0 & 0xFFFF) < 320 || (xy1 & 0xFFFF) < 320 || (xy2 & 0xFFFF) < 320 ||                  \
-      (xy3 & 0xFFFF) < 320) &&                                                                 \
-     ((xy0 >> 16) < 216 || (xy1 >> 16) < 216 || (xy2 >> 16) < 216 || (xy3 >> 16) < 216))
+    (((xy0 & 0xFFFF) < WORLD_MAP_SCREEN_WIDTH || (xy1 & 0xFFFF) < WORLD_MAP_SCREEN_WIDTH || (xy2 & 0xFFFF) < WORLD_MAP_SCREEN_WIDTH ||                  \
+      (xy3 & 0xFFFF) < WORLD_MAP_SCREEN_WIDTH) &&                                                                 \
+     ((xy0 >> 16) < WORLD_MAP_SCREEN_HEIGHT || (xy1 >> 16) < WORLD_MAP_SCREEN_HEIGHT || (xy2 >> 16) < WORLD_MAP_SCREEN_HEIGHT || (xy3 >> 16) < WORLD_MAP_SCREEN_HEIGHT))
 
 // Ordering table depth of the quad: the farthest of its four corners
 #define WORLD_MAP_QUAD_DEPTH()                                                                 \
@@ -1674,8 +1631,8 @@ s32 WorldMapSetSceneLayerTPages(s32 index) {
     entryIndex = g_WorldMapLevelIndex * 2;
     pLayer1 = &pLayers[g_WorldMapYawLayerIds[entryIndex]];
     pLayer2 = &pLayers[g_WorldMapYawSecondLayerIds[entryIndex]];
-    WorldMapSetLayerTPages(pLayer1, pLayer1->pPackets[0], ((u16*)pLayer1->pModel)[2], 3);
-    WorldMapSetLayerTPages(pLayer2, pLayer2->pPackets[0], ((u16*)pLayer2->pModel)[2], 3);
+    WorldMapSetLayerTPages(pLayer1, pLayer1->pPackets[0], ((u16*)pLayer1->pModel)[2], WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
+    WorldMapSetLayerTPages(pLayer2, pLayer2->pPackets[0], ((u16*)pLayer2->pModel)[2], WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
     return 1;
 }
 
@@ -1741,7 +1698,7 @@ s32 WorldMapInitWaypointSlot(s32 index) {
     pSlot->moveSpeed = 0x4000;
     pLayer = &g_WorldMapGroups[tileIndex];
     pSlot->state = 0;
-    if (g_GameState.fieldScriptMemory[0] < 0xCD) {
+    if (g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG] < 0xCD) {
         pSlot->pos.vx = 0xD80000;
         pSlot->pos.vz = 0x7280000;
         pLayer->mat = g_WorldMapIdentityMatrix;
@@ -1763,14 +1720,14 @@ s32 WorldMapInitWaypointSlot(s32 index) {
         pPos->vz = g_WorldMapWaypointTileZ[pSlot->work.waypoint.index] << 12;
         dist = abs(WorldMapGetTileDistance(&pSlot->pos, pPos));
         if (dist < 8) {
-            pSlot->work.waypoint.index = (pSlot->work.waypoint.index + 1) & 7;
+            pSlot->work.waypoint.index = (pSlot->work.waypoint.index + 1) & (WORLD_MAP_WAYPOINT_COUNT - 1);
         }
         pPos->vx = g_WorldMapWaypointTileX[pSlot->work.waypoint.index] - (pSlot->pos.vx >> 12);
         pPos->vz = g_WorldMapWaypointTileZ[pSlot->work.waypoint.index] - (pSlot->pos.vz >> 12);
         pPos->vy = 0;
         WorldMapWrapDeltaScaled(pPos);
         VectorNormal((VECTOR*)pPos, (VECTOR*)pPos);
-        for (i = 0; i < 32; i++) {
+        for (i = 0; i < WORLD_MAP_WAYPOINT_HEADING_COUNT; i++) {
             g_WorldMapWaypointHeadings[i].x = pPos->vx;
             g_WorldMapWaypointHeadings[i].z = pPos->vz;
         }
@@ -1807,7 +1764,7 @@ s32 WorldMapUpdateWaypointSlot(s32 index) {
     tileIndex = g_WorldMapWaypointModelIds[g_WorldMapLevelIndex];
     pSlot = &g_WorldMapSlots[index];
     pLayer = &g_WorldMapGroups[tileIndex];
-    if (g_GameState.fieldScriptMemory[0] < 0xCD) {
+    if (g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG] < 0xCD) {
         pSlot->pos.vy = WorldMapGetTilePlaneHeight(pSlot->pos.vx, pSlot->pos.vz);
         pLayer->pos.vx = pSlot->pos.vx >> 12;
         pLayer->pos.vy = pSlot->pos.vy >> 12;
@@ -1821,7 +1778,7 @@ s32 WorldMapUpdateWaypointSlot(s32 index) {
             tileDist = -tileDist;
         }
         if (tileDist < 8) {
-            pSlot->work.waypoint.index = (pSlot->work.waypoint.index + 1) & 7;
+            pSlot->work.waypoint.index = (pSlot->work.waypoint.index + 1) & (WORLD_MAP_WAYPOINT_COUNT - 1);
         }
         pPos->vx = g_WorldMapWaypointTileX[pSlot->work.waypoint.index] - (pSlot->pos.vx >> 12);
         pPos->vz = g_WorldMapWaypointTileZ[pSlot->work.waypoint.index] - (pSlot->pos.vz >> 12);
@@ -1833,7 +1790,7 @@ s32 WorldMapUpdateWaypointSlot(s32 index) {
         VectorNormal(&pSlot->dir, &pSlot->dir);
         g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingWriteIndex].x = pSlot->dir.vx;
         g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingWriteIndex].z = pSlot->dir.vz;
-        pSlot->work.waypoint.headingWriteIndex = (pSlot->work.waypoint.headingWriteIndex + 1) & 0x1F;
+        pSlot->work.waypoint.headingWriteIndex = (pSlot->work.waypoint.headingWriteIndex + 1) & (WORLD_MAP_WAYPOINT_HEADING_COUNT - 1);
         pPos->vx = pSlot->dir.vx;
         pPos->vy = pSlot->dir.vy;
         pPos->vz = -pSlot->dir.vz;
@@ -1841,7 +1798,7 @@ s32 WorldMapUpdateWaypointSlot(s32 index) {
         pLayer->mat = *(MATRIX*)0x1F8000F0;
         pSlot->pos.vx += g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingReadIndex].x * ((s16)pSlot->moveSpeed >> 12);
         pSlot->pos.vz += g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingReadIndex].z * ((s16)pSlot->moveSpeed >> 12);
-        pSlot->work.waypoint.headingReadIndex = (pSlot->work.waypoint.headingReadIndex + 1) & 0x1F;
+        pSlot->work.waypoint.headingReadIndex = (pSlot->work.waypoint.headingReadIndex + 1) & (WORLD_MAP_WAYPOINT_HEADING_COUNT - 1);
         WorldMapWrapPosition(pSlotPos);
         pSlot->pos.vy = WorldMapGetTilePlaneHeight(pSlot->pos.vx, pSlot->pos.vz);
         pLayer->pos.vx = pSlot->pos.vx >> 12;
@@ -2002,10 +1959,6 @@ extern s16 g_WorldMapSpriteSetIds[];
 
 #define WORLD_MAP_PRIM_TEMPLATE_COUNT 0x100
 #define WORLD_MAP_PRIM_TEMPLATE_POOL_SIZE (WORLD_MAP_PRIM_TEMPLATE_COUNT * sizeof(POLY_FT4))
-#define WORLD_MAP_PRIM_TAG_LEN 9 // a POLY_FT4's packet length in words past its tag
-
-// A POLY_FT4's primitive code byte.
-#define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
 
 // The tpage word of the sheet the trail prims are textured from, as GetTPage(1, 0, 0x340,
 // 0x100) packs it; the sprite's two ABR bits are added as flags << 5.
@@ -2014,11 +1967,6 @@ extern s16 g_WorldMapSpriteSetIds[];
 // The VRAM page and clut the prim templates sample: an 8-bit page at (0x340, 0x100),
 // the same sheet WORLD_MAP_TRAIL_TPAGE packs and WorldMapSetupPrimTemplates in misc4.c
 // points its prims at.
-#define WORLD_MAP_PRIM_TPAGE_X 0x340
-#define WORLD_MAP_PRIM_TPAGE_Y 0x100
-#define WORLD_MAP_PRIM_CLUT_X 0x100
-#define WORLD_MAP_PRIM_CLUT_Y 0x1FF
-#define WORLD_MAP_SPRITE_COUNT 512
 #define WORLD_MAP_TRAIL_ENTRY_COUNT 256
 
 // g_WorldMapSpriteSetIds is a list of sprite set ids closed by this value, so the first
@@ -2032,18 +1980,6 @@ extern s16 g_WorldMapSpriteSetIds[];
 // How far above the scene layer's position the "with height offset" placement puts the
 // slot: 64 world units, in 12.12 fixed point.
 #define WORLD_MAP_ACTOR_POS_HEIGHT_OFFSET 0x40000
-
-// The slot machine states these enter and update handlers hand back, each as the slot's next
-// state: WorldMapUpdateSlots (misc15.c) switches on them, and the level slot tables pair an
-// enter handler with an update handler. State 0 runs the enter handler once, which is the state
-// these handlers leave on the slot while they run; state 1 runs the slot's update handler every
-// frame; state 2 counts stateTimer down and falls back to state 1 (misc15.c's
-// WorldMapSetSlotWaitFrames is what arms it); state 3 does nothing further, which is what the
-// no-op pair WorldMapIdleSlotEnter/Update returns.
-#define WORLD_MAP_SLOT_STATE_ENTER 0
-#define WORLD_MAP_SLOT_STATE_UPDATE 1
-#define WORLD_MAP_SLOT_STATE_WAIT 2
-#define WORLD_MAP_SLOT_STATE_IDLE 3
 
 // Bits of WorldMapSprite.flags, tested by WorldMapEmitSpriteTrailEntries.
 #define WORLD_MAP_SPRITE_FLAG_ACTIVE 0x80 // the slot is in use; cleared once the life timer runs out
@@ -2128,7 +2064,7 @@ s32 WorldMapPlaceSlotInSpriteSetLayer(s32 slotIndex) {
     pGroup = g_WorldMapGroups;
     pActor = &g_WorldMapSlots[slotIndex];
     pActor->state = WORLD_MAP_SLOT_STATE_ENTER;
-    if (g_GameState.fieldScriptMemory[0] == 0x99) {
+    if (g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG] == 0x99) {
         pActor->pos.vx = 0x2000000;
         pActor->pos.vz = 0x4120000;
         pActor->pos.vy = 0;
@@ -2174,7 +2110,7 @@ s32 WorldMapCopyActorPosToSpriteSetLayer(s32 slotIndex) {
 
     pGroup = g_WorldMapGroups;
     pActor = &g_WorldMapSlots[slotIndex];
-    if (g_GameState.fieldScriptMemory[0] == 0x99) {
+    if (g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG] == 0x99) {
         pGroup += WORLD_MAP_PLAYER_SCENE_LAYER;
         pGroup->pos.vx = pActor->pos.vx >> 12;
         pGroup->pos.vy = pActor->pos.vy >> 12;
@@ -2679,8 +2615,6 @@ typedef struct {
 extern u16 g_WorldMapTrailEntryUvs[];
 extern SVECTOR g_WorldMapTrailEntryQuads[][4];
 
-#define WORLD_MAP_TRAIL_SCREEN_W 320
-#define WORLD_MAP_TRAIL_SCREEN_H 216
 #define WORLD_MAP_TRAIL_SZ_MAX 0xC00
 
 // Draws the trail sprites: each entry's quad is scaled, rotated and moved into view, then textured.
@@ -2741,10 +2675,10 @@ void WorldMapDrawTrailEntries(void) {
             continue;
         }
         gte_stsxy2(&pPrim->x3);
-        if (pPrim->x0 < WORLD_MAP_TRAIL_SCREEN_W || pPrim->x1 < WORLD_MAP_TRAIL_SCREEN_W ||
-            pPrim->x2 < WORLD_MAP_TRAIL_SCREEN_W || pPrim->x3 < WORLD_MAP_TRAIL_SCREEN_W) {
-            if (pPrim->y0 < WORLD_MAP_TRAIL_SCREEN_H || pPrim->y1 < WORLD_MAP_TRAIL_SCREEN_H ||
-                pPrim->y2 < WORLD_MAP_TRAIL_SCREEN_H || pPrim->y3 < WORLD_MAP_TRAIL_SCREEN_H) {
+        if (pPrim->x0 < WORLD_MAP_SCREEN_WIDTH || pPrim->x1 < WORLD_MAP_SCREEN_WIDTH ||
+            pPrim->x2 < WORLD_MAP_SCREEN_WIDTH || pPrim->x3 < WORLD_MAP_SCREEN_WIDTH) {
+            if (pPrim->y0 < WORLD_MAP_SCREEN_HEIGHT || pPrim->y1 < WORLD_MAP_SCREEN_HEIGHT ||
+                pPrim->y2 < WORLD_MAP_SCREEN_HEIGHT || pPrim->y3 < WORLD_MAP_SCREEN_HEIGHT) {
                 gte_stsz(&pScratch->otz);
                 if (pScratch->otz < WORLD_MAP_TRAIL_SZ_MAX) {
                     pPrim->r0 = ((u8*)&pEntry->color)[0];
@@ -2772,7 +2706,7 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
                                               WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
                                               WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);
-    SpritePlayAnimation(pActor->pSprite, 0);
+    SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
     SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     pActor->pSprite->hasShadow = 0;
     pActor->hidden = 0;
@@ -2840,7 +2774,7 @@ s32 WorldMapInitPartyActorSlotSprite(s32 slotIndex) {
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
                                               WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
                                               WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);
-    SpritePlayAnimation(pActor->pSprite, 0);
+    SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
     SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     pActor->pSprite->hasShadow = 0;
     return WORLD_MAP_SLOT_STATE_UPDATE;
@@ -2855,7 +2789,7 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 slotIndex) {
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
                                               WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
                                               WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);
-    SpritePlayAnimation(pActor->pSprite, 0);
+    SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
     SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     pActor->pSprite->hasShadow = 0;
     pActor->pos.vx = g_GameState.worldMapPosX << 12;
@@ -2891,23 +2825,9 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 slotIndex) {
 // and the constant the mode handlers pass is the group a party actor's trail sprites live in.
 #define WORLD_MAP_SLOT_SPRITE_GROUP_BASE 0x2E
 #define WORLD_MAP_SPRITE_GROUP47 0x2F
-#define WORLD_MAP_ACTOR_SPRITE_SCALE 0x2000
-
-// Trail entries a party actor's position lags behind by: WorldMapUpdateActorSlot reads
-// g_WorldMapTrail[cursor - trailDelay], and character 2 trails twice as far behind as 1.
-#define WORLD_MAP_CHARACTER1_TRAIL_DELAY 15
-#define WORLD_MAP_CHARACTER2_TRAIL_DELAY 30
 
 // The scratchpad the slot handlers build their positions in.
 #define WORLD_MAP_SCRATCH_ADDRESS 0x1F800000
-
-// The levels WorldMapFindZoneAtPosition writes to g_WorldMapZoneProximity: INSIDE when the
-// position is within a zone's radius, NEAR when it is only within the extra 0x10 beyond it (0
-// is no zone). g_WorldMapZoneTrailFlags is walked one band of LEVEL_COUNT levels per zone, which
-// is the offset the zone 7 branch adds to reach its own band.
-#define WORLD_MAP_ZONE_PROXIMITY_NEAR 1
-#define WORLD_MAP_ZONE_PROXIMITY_INSIDE 2
-#define WORLD_MAP_ZONE_PROXIMITY_LEVEL_COUNT 3
 
 extern WorldMapZoneEntry g_WorldMapZoneEntries[];
 
@@ -2945,13 +2865,13 @@ int WorldMapUpdateLeaderActorSlot(int index) {
             case 1:
                 pActor->state = 0x40;
                 g_WorldMapLoopActive = 0;
-                g_WorldMapAreaMode = 0;
+                g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
                 break;
             case 3:
-                if (g_WorldMapZoneId == 7) {
+                if (g_WorldMapZoneId == WORLD_MAP_SLOT_VEHICLE) {
                     pActor->state = 8;
                 } else {
-                    g_WorldMapZoneId = 4;
+                    g_WorldMapZoneId = WORLD_MAP_SLOT_GEAR_FIRST;
                     pActor->state = 0x10;
                 }
                 break;
@@ -2961,13 +2881,13 @@ int WorldMapUpdateLeaderActorSlot(int index) {
                 break;
             default:
                 if ((pActor->dir.vx == 0) & (pActor->dir.vy == 0) & (pActor->dir.vz == 0)) {
-                    if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 0) {
-                        SpritePlayAnimation(pActor->pSprite, 0);
+                    if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != WORLD_MAP_ANIM_STAND) {
+                        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
                         WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP47);
                     }
                 } else {
-                    if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 1) {
-                        SpritePlayAnimation(pActor->pSprite, 1);
+                    if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != WORLD_MAP_ANIM_WALK) {
+                        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_WALK);
                     }
                     WorldMapUpdateSpriteGroupFromActor(WORLD_MAP_SPRITE_GROUP47, pActor, (WorldMapScreenPos *)pScratch);
                 }
@@ -2985,7 +2905,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
                 if (i == 1) {
                     WorldMapFindZoneAtPosition((VECTOR *)(pScratch + 0x24), 0x10, 0x20,
                                                &g_WorldMapZoneProximity, &g_WorldMapZoneId);
-                    if (g_WorldMapZoneId == 7) {
+                    if (g_WorldMapZoneId == WORLD_MAP_SLOT_VEHICLE) {
                         i = g_WorldMapZoneProximity + WORLD_MAP_ZONE_PROXIMITY_LEVEL_COUNT;
                     } else {
                         i = g_WorldMapZoneProximity;
@@ -3017,29 +2937,29 @@ int WorldMapUpdateLeaderActorSlot(int index) {
             pActor->hidden = 0;
         } else {
             pActor->hidden = 1;
-            pActor->pos.vx = g_WorldMapSlots[4].pos.vx;
-            pActor->pos.vy = g_WorldMapSlots[4].pos.vy;
-            pActor->pos.vz = g_WorldMapSlots[4].pos.vz;
-            pActor->angle = g_WorldMapSlots[4].angle;
+            pActor->pos.vx = g_WorldMapSlots[WORLD_MAP_SLOT_GEAR_FIRST].pos.vx;
+            pActor->pos.vy = g_WorldMapSlots[WORLD_MAP_SLOT_GEAR_FIRST].pos.vy;
+            pActor->pos.vz = g_WorldMapSlots[WORLD_MAP_SLOT_GEAR_FIRST].pos.vz;
+            pActor->angle = g_WorldMapSlots[WORLD_MAP_SLOT_GEAR_FIRST].angle;
             WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP47);
         }
         break;
     case 2:
     case 3:
-        pActor->pos.vx = g_WorldMapSlots[7].pos.vx;
-        pActor->pos.vy = g_WorldMapSlots[7].pos.vy;
-        pActor->pos.vz = g_WorldMapSlots[7].pos.vz;
-        pActor->angle = g_WorldMapSlots[7].angle;
+        pActor->pos.vx = g_WorldMapSlots[WORLD_MAP_SLOT_VEHICLE].pos.vx;
+        pActor->pos.vy = g_WorldMapSlots[WORLD_MAP_SLOT_VEHICLE].pos.vy;
+        pActor->pos.vz = g_WorldMapSlots[WORLD_MAP_SLOT_VEHICLE].pos.vz;
+        pActor->angle = g_WorldMapSlots[WORLD_MAP_SLOT_VEHICLE].angle;
         break;
     case 8:
         if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
             if (g_GameState.gearRide[1] == 0) {
-                WorldMapStartSlot(2, 1);
+                WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 1, 1);
                 pActor[1].targetSlot = g_WorldMapZoneId;
-                WorldMapStartSlot(5, 8);
+                WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST + 1, 8);
             } else {
-                WorldMapStartSlot(5, 1);
-                g_WorldMapSlots[5].targetSlot = g_WorldMapZoneId;
+                WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST + 1, 1);
+                g_WorldMapSlots[WORLD_MAP_SLOT_GEAR_FIRST + 1].targetSlot = g_WorldMapZoneId;
             }
         }
         pActor->state++;
@@ -3047,19 +2967,19 @@ int WorldMapUpdateLeaderActorSlot(int index) {
     case 9:
         if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
             if (g_GameState.gearRide[2] == 0) {
-                WorldMapStartSlot(3, 1);
+                WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 2, 1);
                 pActor[2].targetSlot = g_WorldMapZoneId;
-                WorldMapStartSlot(6, 8);
+                WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST + 2, 8);
             } else {
-                WorldMapStartSlot(6, 1);
-                g_WorldMapSlots[6].targetSlot = g_WorldMapZoneId;
+                WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST + 2, 1);
+                g_WorldMapSlots[WORLD_MAP_SLOT_GEAR_FIRST + 2].targetSlot = g_WorldMapZoneId;
             }
         }
         pActor->state++;
         break;
     case 10:
         if (g_GameState.partyMembers[0] != CHARACTER_ID_NONE) {
-            if (WorldMapStartSlot(4, 8) != 0) {
+            if (WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST, 8) != 0) {
                 pActor->state = 0xD;
             }
         } else {
@@ -3071,11 +2991,11 @@ int WorldMapUpdateLeaderActorSlot(int index) {
                                            &pActor->angle);
         pActor->work.party.targetX = g_WorldMapSlots[g_WorldMapZoneId].pos.vx >> 12;
         pActor->work.party.targetZ = g_WorldMapSlots[g_WorldMapZoneId].pos.vz >> 12;
-        SpritePlayAnimation(pActor->pSprite, 1);
+        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_WALK);
         pActor->state++;
         // falls through
     case 14:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
             pActor->state++;
         }
         g_WorldMapScrollTarget = pActor->pos;
@@ -3091,8 +3011,8 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         break;
     case 16:
         if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
-            if (WorldMapStartSlot(2, 1) != 0) {
-                pActor[1].targetSlot = 5;
+            if (WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 1, 1) != 0) {
+                pActor[1].targetSlot = WORLD_MAP_SLOT_GEAR_FIRST + 1;
                 pActor->state++;
             }
         } else {
@@ -3101,8 +3021,8 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         break;
     case 17:
         if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
-            if (WorldMapStartSlot(3, 1) != 0) {
-                pActor[2].targetSlot = 6;
+            if (WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 2, 1) != 0) {
+                pActor[2].targetSlot = WORLD_MAP_SLOT_GEAR_FIRST + 2;
                 pActor->state++;
             }
         } else {
@@ -3112,8 +3032,8 @@ int WorldMapUpdateLeaderActorSlot(int index) {
     case 18:
         pTrail = g_WorldMapTrail;
         g_WorldMapTrailCursor = 0;
-        pScratch[0xC] = g_GameState.fieldScriptMemory[0x16] << 12;
-        pScratch[0xE] = g_GameState.fieldScriptMemory[0x17] << 12;
+        pScratch[0xC] = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(0)] << 12;
+        pScratch[0xE] = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(0)] << 12;
         pScratch[0xD] = WorldMapGetTilePlaneHeight(pScratch[0xC], pScratch[0xE]);
         *(u16 *)&pScratch[0x28] = *(u16 *)&g_GameState.partyActorAngles[0];
         for (i = WORLD_MAP_TRAIL_COUNT - 1; i != -1; i--) {
@@ -3124,8 +3044,8 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         pActor->state = 0xD;
         break;
     case 40:
-        pActor->pos.vx = g_GameState.fieldScriptMemory[0x16] << 12;
-        pActor->pos.vz = g_GameState.fieldScriptMemory[0x17] << 12;
+        pActor->pos.vx = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(0)] << 12;
+        pActor->pos.vz = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(0)] << 12;
         pActor->pos.vy = WorldMapGetTilePlaneHeight(pActor->pos.vx, pActor->pos.vz);
         pActor->angle = pActor->work.party.drawAngle = ((WorldMapPartyAngles *)g_GameState.partyActorAngles)->angle[0];
         pScratch[0] = pActor->pos.vx + rcos((s16)pActor->angle) * 0x30;
@@ -3134,12 +3054,12 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         pActor->work.party.targetX = pScratch[0] >> 12;
         pActor->work.party.targetZ = pScratch[2] >> 12;
         pActor->hidden = 0;
-        SpritePlayAnimation(pActor->pSprite, 1);
+        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_WALK);
         pActor->state++;
         break;
     case 41:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
-            SpritePlayAnimation(pActor->pSprite, 0);
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
+            SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
             pActor->dir.vz = 0;
             pActor->dir.vy = 0;
             pActor->dir.vx = 0;
@@ -3181,7 +3101,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         break;
     case 44:
         if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
-            if (WorldMapStartSlot(2, 5) != 0) {
+            if (WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 1, 5) != 0) {
                 pActor->state++;
             }
         } else {
@@ -3190,7 +3110,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         break;
     case 45:
         if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
-            if (WorldMapStartSlot(3, 5) != 0) {
+            if (WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 2, 5) != 0) {
                 pActor->state = 0x40;
             }
         } else {
@@ -3216,7 +3136,7 @@ int WorldMapModeInitActorSlot(int index) {
 
     if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
         pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[1], 0x110, 0x1E0, 0x150, 0x100, 0x40);
-        SpritePlayAnimation(pActor->pSprite, 0);
+        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
         SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
         pActor->pSprite->hasShadow = 0;
         pActor->hidden = 0;
@@ -3282,7 +3202,7 @@ int WorldMapModeInitCharacterSprite1(int index) {
 
     if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
         pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[1], 0x110, 0x1E0, 0x150, 0x100, 0x40);
-        SpritePlayAnimation(pActor->pSprite, 0);
+        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
         SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
         pActor->pSprite->hasShadow = 0;
     } else {
@@ -3296,7 +3216,7 @@ int WorldMapInitCharacterSlotSprite(int index) {
     u16 angle;
 
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[1], 0x110, 0x1E0, 0x150, 0x100, 0x40);
-    SpritePlayAnimation(pActor->pSprite, 0);
+    SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
     SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     pActor->pSprite->hasShadow = 0;
     pActor->pos.vx = g_GameState.worldMapPosX << 12;
@@ -3348,13 +3268,13 @@ int WorldMapUpdateActorSlot(int index) {
             pTrail = &g_WorldMapTrail[(g_WorldMapTrailCursor - pActor->work.party.trailDelay) & (WORLD_MAP_TRAIL_COUNT - 1)];
             if ((pActor->pos.vx == pTrail->pos.vx) & (pActor->pos.vy == pTrail->pos.vy) &
                 (pActor->pos.vz == pTrail->pos.vz)) {
-                if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 0) {
-                    SpritePlayAnimation(pActor->pSprite, 0);
+                if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != WORLD_MAP_ANIM_STAND) {
+                    SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
                     WorldMapDeactivateSpriteGroup(index + WORLD_MAP_SLOT_SPRITE_GROUP_BASE);
                 }
             } else {
-                if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 1) {
-                    SpritePlayAnimation(pActor->pSprite, 1);
+                if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != WORLD_MAP_ANIM_WALK) {
+                    SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_WALK);
                 }
                 WorldMapUpdateSpriteGroupFromActor(index + WORLD_MAP_SLOT_SPRITE_GROUP_BASE, pActor, (WorldMapScreenPos *)pScratch);
             }
@@ -3364,7 +3284,7 @@ int WorldMapUpdateActorSlot(int index) {
             pActor->angle = pTrail->angle;
             pActor->hidden = 0;
         } else {
-            pTarget = &g_WorldMapSlots[index + 3];
+            pTarget = &g_WorldMapSlots[index + (WORLD_MAP_SLOT_GEAR_FIRST - WORLD_MAP_SLOT_PARTY_FIRST)];
             pActor->pos.vx = pTarget->pos.vx;
             pActor->pos.vy = pTarget->pos.vy;
             pActor->pos.vz = pTarget->pos.vz;
@@ -3374,20 +3294,20 @@ int WorldMapUpdateActorSlot(int index) {
         }
         break;
     case 2:
-        pActor->pos.vx = g_WorldMapSlots[7].pos.vx;
-        pActor->pos.vy = g_WorldMapSlots[7].pos.vy;
-        pActor->pos.vz = g_WorldMapSlots[7].pos.vz;
-        pActor->angle = g_WorldMapSlots[7].angle;
+        pActor->pos.vx = g_WorldMapSlots[WORLD_MAP_SLOT_VEHICLE].pos.vx;
+        pActor->pos.vy = g_WorldMapSlots[WORLD_MAP_SLOT_VEHICLE].pos.vy;
+        pActor->pos.vz = g_WorldMapSlots[WORLD_MAP_SLOT_VEHICLE].pos.vz;
+        pActor->angle = g_WorldMapSlots[WORLD_MAP_SLOT_VEHICLE].angle;
         break;
     case 8:
         WorldMapBuildDirectionFromPositions(&pActor->pos, &pTarget->pos, &pActor->dir, &pActor->angle);
         pActor->work.party.targetX = pTarget->pos.vx >> 12;
         pActor->work.party.targetZ = pTarget->pos.vz >> 12;
-        SpritePlayAnimation(pActor->pSprite, 1);
+        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_WALK);
         pActor->state++;
         /* falls through */
     case 9:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
             pActor->state++;
         }
         WorldMapUpdateSpriteGroupFromActor(index + WORLD_MAP_SLOT_SPRITE_GROUP_BASE, pActor, (WorldMapScreenPos *)pScratch);
@@ -3400,8 +3320,8 @@ int WorldMapUpdateActorSlot(int index) {
         }
         break;
     case 40:
-        pActor->pos.vx = g_GameState.fieldScriptMemory[0x13 + index * 3] << 12;
-        pActor->pos.vz = g_GameState.fieldScriptMemory[0x14 + index * 3] << 12;
+        pActor->pos.vx = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(index - WORLD_MAP_SLOT_PARTY_FIRST)] << 12;
+        pActor->pos.vz = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(index - WORLD_MAP_SLOT_PARTY_FIRST)] << 12;
         pActor->pos.vy = WorldMapGetTilePlaneHeight(pActor->pos.vx, pActor->pos.vz);
         angle = (&g_GameState.worldMapPlayerRotation)[index];
         pActor->work.party.drawAngle = angle;
@@ -3412,11 +3332,11 @@ int WorldMapUpdateActorSlot(int index) {
         pActor->work.party.targetX = pScratch->vx >> 12;
         pActor->work.party.targetZ = pScratch->vz >> 12;
         pActor->hidden = 0;
-        SpritePlayAnimation(pActor->pSprite, 1);
+        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_WALK);
         pActor->state++;
         /* falls through */
     case 41:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
             pActor->state++;
         }
         break;
@@ -3425,20 +3345,20 @@ int WorldMapUpdateActorSlot(int index) {
         pActor->state = 0x40;
         break;
     case 48:
-        WorldMapBuildDirectionFromPositions(&pActor->pos, &g_WorldMapSlots[1].pos, &pActor->dir,
+        WorldMapBuildDirectionFromPositions(&pActor->pos, &g_WorldMapSlots[WORLD_MAP_SLOT_PARTY_FIRST].pos, &pActor->dir,
                                            &pActor->angle);
-        pActor->work.party.targetX = g_WorldMapSlots[1].pos.vx >> 12;
-        pActor->work.party.targetZ = g_WorldMapSlots[1].pos.vz >> 12;
-        SpritePlayAnimation(pActor->pSprite, 1);
+        pActor->work.party.targetX = g_WorldMapSlots[WORLD_MAP_SLOT_PARTY_FIRST].pos.vx >> 12;
+        pActor->work.party.targetZ = g_WorldMapSlots[WORLD_MAP_SLOT_PARTY_FIRST].pos.vz >> 12;
+        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_WALK);
         pActor->state++;
         /* falls through */
     case 49:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
             pActor->state++;
         }
         break;
     case 50:
-        if (WorldMapStartSlot(1, 6)) {
+        if (WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST, 6)) {
             pActor->state = 0;
         }
         break;
@@ -3459,7 +3379,7 @@ int WorldMapModeInitActorSlot2(int index) {
 
     if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
         pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[2], 0x120, 0x1E0, 0x160, 0x100, 0x40);
-        SpritePlayAnimation(pActor->pSprite, 0);
+        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
         SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
         pActor->pSprite->hasShadow = 0;
         pActor->hidden = 0;
@@ -3525,7 +3445,7 @@ int WorldMapModeInitCharacterSprite2(int index) {
 
     if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
         pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[2], 0x120, 0x1E0, 0x160, 0x100, 0x40);
-        SpritePlayAnimation(pActor->pSprite, 0);
+        SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
         SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
         pActor->pSprite->hasShadow = 0;
     } else {
@@ -3539,7 +3459,7 @@ int WorldMapInitCharacter2SlotSprite(int index) {
     u16 angle;
 
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFiles[2], 0x120, 0x1E0, 0x160, 0x100, 0x40);
-    SpritePlayAnimation(pActor->pSprite, 0);
+    SpritePlayAnimation(pActor->pSprite, WORLD_MAP_ANIM_STAND);
     SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     pActor->pSprite->hasShadow = 0;
     pActor->pos.vx = g_GameState.worldMapPosX << 12;
@@ -3651,9 +3571,9 @@ void WorldMapInitActorSpriteBySlot(WorldMapSlot *pActor, int index) {
                             g_WorldMapGearSpriteTexY[index], 0x40);
     pActor->pSprite = pSprite;
     if (g_GameState.gearRide[index] == 1) {
-        SpritePlayAnimation(pSprite, 0);
+        SpritePlayAnimation(pSprite, WORLD_MAP_ANIM_STAND);
     } else {
-        SpritePlayAnimation(pSprite, 3);
+        SpritePlayAnimation(pSprite, WORLD_MAP_GEAR_ANIM_UNRIDDEN);
     }
     SpriteSetScale(pActor->pSprite, WORLD_MAP_ACTOR_SPRITE_SCALE);
     pActor->pSprite->hasShadow = 0;

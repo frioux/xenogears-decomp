@@ -12,16 +12,28 @@
 #include "system/sound.h"
 #include "system/animation.h"
 #include "system/string.h"
+#include "field/script_vm.h"
 
-// the grid's rotation advances by this much every frame
-#define WORLD_MAP_GRID_ANGLE_STEP 64
+// the minimap: its top left corner on screen, the map units one pixel covers, the arrows
+// and markers drawn on it per frame, and the markers that follow a saved position instead
+// of the position table
+#define WORLD_MAP_MINIMAP_X 208
+#define WORLD_MAP_MINIMAP_Y 120
+#define WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_X 315
+#define WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_Z 341
+#define WORLD_MAP_MINIMAP_ARROW_COUNT 4
+#define WORLD_MAP_MINIMAP_MARKER_COUNT 32
+#define WORLD_MAP_MINIMAP_MARKER_SCRIPT_POS 24
+#define WORLD_MAP_MINIMAP_MARKER_DRIFT_MODEL 25
+#define WORLD_MAP_MINIMAP_MARKER_WAYPOINT_MODEL 26
+
+// the archive indices of the party members' sprite files: by character id on foot, by
+// gear id in a gear
+#define WORLD_MAP_PARTY_ANIM_FILE_BASE 2
+#define WORLD_MAP_GEAR_ANIM_FILE_BASE 19
 
 // the GTE projection distance the map is drawn and fogged through
 #define WORLD_MAP_PROJECTION_DISTANCE 256
-
-// the two buffers every map draw/disp env covers: one screen each, one frame apart
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
 
 // the four quads the frame projects out of g_WorldMapQuadVertices, and one POLY_FT4 per quad
 #define WORLD_MAP_QUAD_COUNT 4
@@ -36,14 +48,8 @@
 #define WORLD_MAP_OT_SIZE 0x400
 
 // archive entries loaded before the map data itself exists
-#define WORLD_MAP_SOUND_ARCHIVE_INDEX 0x24
 #define WORLD_MAP_COMPRESSED_MAP_ARCHIVE_INDEX 0x25
 #define WORLD_MAP_MENU_RESOURCES_ARCHIVE_INDEX 0x26
-
-// where the tile and slot textures live in VRAM: one texture page, and the CLUT row its palettes sit in
-#define WORLD_MAP_TEXTURE_VRAM_X 0x380
-#define WORLD_MAP_TEXTURE_VRAM_Y 0x100
-#define WORLD_MAP_CLUT_VRAM_Y 0x1FE
 
 // the CLUT column of the tile prims' palettes and of the slot prims' palettes
 #define WORLD_MAP_SKY_CLUT_VRAM_X 0x110
@@ -114,11 +120,11 @@ void WorldMapMain(void) {
     g_GfxSpritesUseBaseMatrix = 1;
     if (g_GameState.nextMapFlags == 0) {
         // a debug start: nothing asked for a map
-        g_GameState.mapNum = 0x400;
+        g_GameState.mapNum = WORLD_MAP_FIRST_MAP_NUM;
         g_GameState.worldMapAreaIndex = 0xFFF;
         g_GameState.entryAngle = 0xC00;
         g_GameState.nextMapFlags = 1;
-        g_GameState.worldMapState = 0x4003;
+        g_GameState.worldMapState = WORLD_MAP_STATE_VEHICLE | 3;
         g_GameState.scriptPosX = 0x6680;
         *(u16*)&g_GameState.scriptPosY = 0xFF00;
         g_GameState.scriptPosZ = 0x2A00;
@@ -144,37 +150,37 @@ void WorldMapMain(void) {
         g_GameState.characters[8].gearId = 8;
         g_GameState.characters[9].gearId = 3;
         g_GameState.characters[10].gearId = 9;
-        g_GameState.fieldScriptMemory[0x15] = 0x400;
-        g_GameState.fieldScriptMemory[0x16] = 0x7500;
-        g_GameState.fieldScriptMemory[0x17] = 0x2E58;
-        g_GameState.fieldScriptMemory[0x18] = 0x400;
-        g_GameState.fieldScriptMemory[0x19] = 0x7580;
-        g_GameState.fieldScriptMemory[0x1A] = 0x2E58;
-        g_GameState.fieldScriptMemory[0x1B] = 0x400;
-        g_GameState.fieldScriptMemory[0x1C] = 0x7600;
-        g_GameState.fieldScriptMemory[0x1D] = 0x2E58;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_MAP(0)] = WORLD_MAP_FIRST_MAP_NUM;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(0)] = 0x7500;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(0)] = 0x2E58;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_MAP(1)] = WORLD_MAP_FIRST_MAP_NUM;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(1)] = 0x7580;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(1)] = 0x2E58;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_MAP(2)] = WORLD_MAP_FIRST_MAP_NUM;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(2)] = 0x7600;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(2)] = 0x2E58;
         g_GameState.waypointModelIndex = 1;
         g_GameState.waypointModelX = g_WorldMapWaypointTileX[g_GameState.waypointModelZ];
-        *(s32*)&g_GameState.fieldScriptMemory[0xFE] = 0x07FFFFFF;
+        *(s32*)&g_GameState.fieldScriptMemory[WORLD_MAP_VAR_MINIMAP_MARKERS] = 0x07FFFFFF;
         g_GameState.waypointModelZ = g_WorldMapWaypointTileZ[g_GameState.waypointModelZ];
     }
-    HeapChangeCurrentUser(3, NULL);
-    ArchiveSetIndex(0x24, 0);
+    HeapChangeCurrentUser(HEAP_USER_KAZM, NULL);
+    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
     WorldMapInitLoadQueues();
     WorldMapAllocWorkBuffers();
     WorldMapSelectMode();
-    if (g_GameState.nextMapFlags & 0x8000) {
+    if (g_GameState.nextMapFlags & WORLD_MAP_ENTRY_RESUME) {
         g_WorldMapInitModeIndex = 1;
     } else {
         g_WorldMapInitModeIndex = 0;
     }
     g_WorldMapExitFlag = 0;
-    g_WorldMapMapIndex = (g_GameState.mapNum & 0x3FFF) - 0x400;
+    g_WorldMapMapIndex = (g_GameState.mapNum & WORLD_MAP_MAP_NUM_MASK) - WORLD_MAP_FIRST_MAP_NUM;
     g_WorldMapAreaIndex = g_GameState.worldMapAreaIndex;
     g_WorldMapPlayerRotation = g_GameState.entryAngle;
-    g_WorldMapSceneId = g_GameState.nextMapFlags & 0x7FFF;
+    g_WorldMapSceneId = g_GameState.nextMapFlags & WORLD_MAP_ENTRY_SCENE_MASK;
     g_GameState.nextMapFlags = g_WorldMapSceneId;
-    WorldMapSetLevelFileIndices(g_WorldMapSceneId, g_GameState.fieldScriptMemory[0]);
+    WorldMapSetLevelFileIndices(g_WorldMapSceneId, g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG]);
 
     if (g_WorldMapSceneHandlers[g_WorldMapSceneId].pQueueLoads != NULL) {
         g_WorldMapSceneHandlers[g_WorldMapSceneId].pQueueLoads();
@@ -191,21 +197,21 @@ void WorldMapMain(void) {
     }
 
     switch (g_WorldMapAreaMode) {
-    case 0:
+    case WORLD_MAP_AREA_MODE_EXIT_TO_FIELD:
         LoadGameStateOverlay(1);
         ChangeGameState(1);
         if (g_WorldMapExitFlag == 0) {
             if (g_WorldMapAreaRect->mode == 3) {
-                WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTarget, 3, g_GameState.fieldScriptMemory[0]);
+                WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTarget, 3, g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG]);
             }
             pRect = g_WorldMapAreaRect;
             g_GameState.mapNum = pRect->mapNum;
             g_GameState.entryAngle = g_WorldMapCameraRot.vy;
             g_GameState.nextMapFlags = pRect->mapFlags;
         }
-        g_GameState.fieldScriptMemory[2] = g_WorldMapMapIndex + 0x400;
+        g_GameState.fieldScriptMemory[WORLD_MAP_VAR_MAP_NUM] = g_WorldMapMapIndex + WORLD_MAP_FIRST_MAP_NUM;
         break;
-    case 1:
+    case WORLD_MAP_AREA_MODE_BATTLE:
         LoadGameStateOverlay(2);
         ChangeGameState(2);
         g_GameEncounterLoadPending = 0;
@@ -217,7 +223,7 @@ void WorldMapMain(void) {
         memcpy(g_SoundBankLoadBuffer, pBank, ArchiveDecodeAlignedSize(g_WorldMapBattleMusicFileIndex));
         g_SoundPendingAudioManager = g_SoundAudioManager;
         g_SoundAudioManager = SoundCreateAudioManagerOnHeap(g_SoundBankLoadBuffer);
-        SoundPlayAudioManager(g_SoundAudioManager, 0x7F, 0);
+        SoundPlayAudioManager(g_SoundAudioManager, SPU_VOL_MAX, 0);
         break;
     default:
         ChangeGameState(0);
@@ -321,10 +327,10 @@ void WorldMapMainLoop(void) {
             && g_WorldMapAreaId == WORLD_MAP_AREA_NONE
             && g_WorldMapMode4AreaId == g_WorldMapAreaId && g_WorldMapLoopActive != 0
             && g_WorldMapExpiredEncounterTimerCount != 0
-            && WorldMapRollEncounter(&g_WorldMapScrollTarget, g_GameState.fieldScriptMemory[0]) == 1) {
+            && WorldMapRollEncounter(&g_WorldMapScrollTarget, g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG]) == 1) {
             // a random encounter: leave the map loop for the battle, saving who rides a gear
             g_WorldMapLoopActive = 0;
-            g_WorldMapAreaMode = 1;
+            g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_BATTLE;
             g_SoundEffectBankIndex = 0;
             g_GameState.savedGearRide[0] = g_GameState.gearRide[0];
             g_GameState.savedGearRide[1] = g_GameState.gearRide[1];
@@ -336,7 +342,7 @@ void WorldMapMainLoop(void) {
         }
         if (g_WorldMapFadeActive == 0 && g_WorldMapMode4EntryTriggered != 0 && g_WorldMapLoopActive != 0) {
             if (g_WorldMapMode > 0) {
-                if (g_WorldMapMode < 4) {
+                if (g_WorldMapMode < WORLD_MAP_MODE_FIRST_VEHICLE) {
                     WorldMapEnterMenuMode();
                     g_MenuOverlayIndex = 0;
                     g_MenuDebugEnabled = 0;
@@ -345,11 +351,11 @@ void WorldMapMainLoop(void) {
                     MenuMain();
                     WorldMapFlushDrawAndCache();
                     WorldMapExitMenuMode();
-                } else if (g_WorldMapMode < 8) {
+                } else if (g_WorldMapMode < WORLD_MAP_MODE_COUNT) {
                     g_WorldMapLoopActive = 0;
-                    g_WorldMapAreaMode = 0;
+                    g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
                     g_WorldMapAreaRect = g_WorldMapMode4AreaRect;
-                    g_GameState.worldMapState |= 0x2000;
+                    g_GameState.worldMapState |= WORLD_MAP_STATE_AT_SCRIPT_POS;
                 }
             }
         } else {
@@ -458,7 +464,7 @@ void WorldMapSetLevelFileIndices(s32 entryIndex, s32 scriptValue) {
     g_WorldMapMode7SoundBankFileIndex = pEntry->fileIndex + 7;
     g_WorldMapBattleMusicFileIndex = pEntry->fileIndex + 8;
     g_WorldMapTileCellFileIndex = pEntry->fileIndex + 9;
-    g_WorldMapTileCellColumnFileIndex = pEntry->fileIndex + 0xA;
+    g_WorldMapTileCellColumnFileIndex = pEntry->fileIndex + 10;
     g_WorldMapTileColumns = pEntry->tileColumns;
     g_WorldMapTileRows = pEntry->tileRows;
     g_WorldMapAreaMode = pEntry->areaMode;
@@ -475,13 +481,13 @@ void WorldMapQueuePartyActorAnimLoads(void) {
         partyId = g_GameState.partyMembers[i];
         characterId = partyId;
         if (characterId != CHARACTER_ID_NONE) {
-            g_WorldMapPartyActorAnimFiles[i] = HeapAlloc(ArchiveDecodeAlignedSize(characterId + 2), 0);
+            g_WorldMapPartyActorAnimFiles[i] = HeapAlloc(ArchiveDecodeAlignedSize(characterId + WORLD_MAP_PARTY_ANIM_FILE_BASE), 0);
             gearId = g_GameState.characters[characterId].gearId;
             // loop 2's slot index: it only lands in $a0 if its live range starts down here
             j = gearId;
             nGearId = gearId;
             if (gearId != GEAR_ID_NONE) {
-                g_WorldMapActorAnimFiles[i] = HeapAlloc(ArchiveDecodeAlignedSize(nGearId + 0x13), 0);
+                g_WorldMapActorAnimFiles[i] = HeapAlloc(ArchiveDecodeAlignedSize(nGearId + WORLD_MAP_GEAR_ANIM_FILE_BASE), 0);
             } else {
                 g_WorldMapActorAnimFiles[i] = 0;
             }
@@ -495,13 +501,13 @@ void WorldMapQueuePartyActorAnimLoads(void) {
     for (j = 0; j < MAX_PARTY_MEMBERS; j++) {
         characterId = g_GameState.partyMembers[j];
         if (characterId != CHARACTER_ID_NONE) {
-            g_WorldMapStreamQueue[i].archiveIndex = characterId + 2;
+            g_WorldMapStreamQueue[i].archiveIndex = characterId + WORLD_MAP_PARTY_ANIM_FILE_BASE;
             g_WorldMapStreamQueue[i].pData = g_WorldMapPartyActorAnimFiles[j];
             g_WorldMapQueuedCharacterCount++;
             i++;
             nGearId = g_GameState.characters[characterId].gearId;
             if (nGearId != GEAR_ID_NONE) {
-                g_WorldMapStreamQueue[i].archiveIndex = nGearId + 0x13;
+                g_WorldMapStreamQueue[i].archiveIndex = nGearId + WORLD_MAP_GEAR_ANIM_FILE_BASE;
                 g_WorldMapStreamQueue[i].pData = g_WorldMapActorAnimFiles[j];
                 i++;
             }
@@ -619,12 +625,12 @@ void WorldMapInitializeRoamingMode(void) {
     rect.y = 0;
     rect.w = WORLD_MAP_SCREEN_WIDTH;
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
-    MoveImage(&rect, 0x2C0, 0x100);
+    MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x40, 0, 4, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, WORLD_MAP_TPAGE_ABR_HALF_FRONT);
     ArchiveCdDataSync(0);
     WorldMapQueueThreeFileLoads();
-    while (ArchiveDataSync() >= 3) {
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapTables();
     WorldMapAllocSlotPool();
@@ -635,7 +641,7 @@ void WorldMapInitializeRoamingMode(void) {
     g_WorldMapL2R2PressEdge = 0;
     g_WorldMapRotationMatrixValid = 0;
     g_AnimScriptExtraTicks = 1;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapFadeStep = 4;
     g_WorldMapFadeActive = 1;
     g_WorldMapMoveCloudsCallback = WorldMapMoveClouds;
@@ -675,7 +681,7 @@ void WorldMapInitializeRoamingMode(void) {
     if (g_WorldMapInitModeIndex == 0) {
         g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
     }
-    ArchiveSetIndex(WORLD_MAP_SOUND_ARCHIVE_INDEX, 0);
+    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
     if (g_WorldMapInitModeIndex == 0) {
         WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
         do {
@@ -688,7 +694,7 @@ void WorldMapInitializeRoamingMode(void) {
     }
     if (g_WorldMapInitModeIndex == 0) {
         pLoadBuffer = g_SoundBankLoadBuffer;
-        while (g_SoundControlFlags & 0x10) {
+        while (g_SoundControlFlags & SOUND_CTL_FLAG_TRANSFER_BUSY) {
         }
         HeapFree(g_WorldMapWdsFileBuffer);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -701,7 +707,7 @@ void WorldMapInitializeRoamingMode(void) {
         }
         memcpy(pLoadBuffer, pBankBuffer, ArchiveDecodeAlignedSize(nFileIndex));
         g_SoundAudioManager = SoundCreateAudioManagerOnHeap(g_SoundBankLoadBuffer);
-        SoundPlayAudioManager(g_SoundAudioManager, 0x7F, 0);
+        SoundPlayAudioManager(g_SoundAudioManager, SPU_VOL_MAX, 0);
     } else {
         HeapFree(g_WorldMapWdsFileBuffer);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -713,7 +719,7 @@ void WorldMapInitializeRoamingMode(void) {
             pBankBuffer = g_WorldMapSoundBankBuffer;
         }
         memcpy(g_SoundBankLoadBuffer, pBankBuffer, ArchiveDecodeAlignedSize(nFileIndex));
-        SoundReloadAudioManagerSamples(g_SoundAudioManager, 0x7F, 0xF0);
+        SoundReloadAudioManagerSamples(g_SoundAudioManager, SPU_VOL_MAX, WORLD_MAP_SOUND_FADE_IN_FRAMES);
     }
     switch (g_WorldMapInitModeIndex) {
     case 0:
@@ -732,12 +738,12 @@ void WorldMapInitializeRoamingMode(void) {
     case 1:
         WorldMapSetSlotEnterHandler(WorldMapModeInitFadeRect, 0);
         WorldMapSetSlotEnterHandler(WorldMapInitPartyActorSlotSprite, 1);
-        WorldMapSetSlotEnterHandler(WorldMapModeInitCharacterSprite1, 2);
-        WorldMapSetSlotEnterHandler(WorldMapModeInitCharacterSprite2, 3);
-        WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor0, 4);
-        WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor1, 5);
-        WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor2, 6);
-        WorldMapSetSlotEnterHandler(WorldMapModeInitVehicle, 7);
+        WorldMapSetSlotEnterHandler(WorldMapModeInitCharacterSprite1, WORLD_MAP_SLOT_PARTY_FIRST + 1);
+        WorldMapSetSlotEnterHandler(WorldMapModeInitCharacterSprite2, WORLD_MAP_SLOT_PARTY_FIRST + 2);
+        WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor0, WORLD_MAP_SLOT_GEAR_FIRST);
+        WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor1, WORLD_MAP_SLOT_GEAR_FIRST + 1);
+        WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor2, WORLD_MAP_SLOT_GEAR_FIRST + 2);
+        WorldMapSetSlotEnterHandler(WorldMapModeInitVehicle, WORLD_MAP_SLOT_VEHICLE);
         WorldMapSetSlotEnterHandler(WorldMapModeInitSpriteSets2And3, 8);
         WorldMapSetSlotEnterHandler(WorldMapInitAreaNameString, 0xC);
         WorldMapSetSlotEnterHandler(WorldMapInitMode4AreaNameString, 0xD);
@@ -777,27 +783,27 @@ void WorldMapInitializeRoamingMode(void) {
     if (g_WorldMapInitModeIndex == 0) {
         WorldMapInitEncounterTimers();
     }
-    SystemTransferPaletteToVRAM(0x130, 0x1E0);
+    SystemTransferPaletteToVRAM(WORLD_MAP_SYSTEM_PALETTE_X, WORLD_MAP_SYSTEM_PALETTE_Y);
 }
 
 void WorldMapFreeAreaResources(void) {
     s32 i;
 
-    if (g_WorldMapAreaMode == 0) {
-        SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0, 0xF0);
+    if (g_WorldMapAreaMode == WORLD_MAP_AREA_MODE_EXIT_TO_FIELD) {
+        SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0, WORLD_MAP_SOUND_FADE_OUT_FRAMES);
     }
     SoundStopAllElements();
     SoundRemoveSedsEntry(g_MenuSedsFile);
     HeapFree(g_MenuSedsFile);
-    for (i = 0; i < 0x40; i++) {
+    for (i = 0; i < WORLD_MAP_SLOT_COUNT; i++) {
         if (g_WorldMapSlots[i].pSprite != NULL) {
             SpriteDestroy(g_WorldMapSlots[i].pSprite);
             g_WorldMapSlots[i].pSprite = NULL;
         }
     }
-    if (g_WorldMapAreaMode == 1) {
+    if (g_WorldMapAreaMode == WORLD_MAP_AREA_MODE_BATTLE) {
         WorldMapSaveState();
-        g_GameState.nextMapFlags |= 0x8000;
+        g_GameState.nextMapFlags |= WORLD_MAP_ENTRY_RESUME;
     }
     WorldMapFreeAreaNameString();
     WorldMapFreeMode4AreaNameString();
@@ -817,7 +823,7 @@ void WorldMapFreeAreaResources(void) {
     HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
     HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
     HeapFree(g_WorldMapDecompressedMapData);
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_WorldMapPartyActorAnimFiles[i] != NULL) {
             HeapFree(g_WorldMapPartyActorAnimFiles[i]);
         }
@@ -967,8 +973,8 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
 
 // Picks the world map mode: the vehicle the state word names, or on foot / in gears.
 void WorldMapSelectMode(void) {
-    if (g_GameState.worldMapState & 0x4000) {
-        switch (g_GameState.worldMapState & 0x1FFF) {
+    if (g_GameState.worldMapState & WORLD_MAP_STATE_VEHICLE) {
+        switch (g_GameState.worldMapState & WORLD_MAP_STATE_VEHICLE_MASK) {
         case 0:
             break;
         case 1:
@@ -985,9 +991,9 @@ void WorldMapSelectMode(void) {
             break;
         }
     } else if (g_GameState.gearRide[0] | g_GameState.gearRide[1] | g_GameState.gearRide[2]) {
-        g_WorldMapMode = 2;
+        g_WorldMapMode = WORLD_MAP_MODE_GEARS;
     } else {
-        g_WorldMapMode = 1;
+        g_WorldMapMode = WORLD_MAP_MODE_ON_FOOT;
     }
 }
 
@@ -998,8 +1004,8 @@ void WorldMapSetPositionFromState(void) {
     nMode = g_WorldMapMode;
     g_GameState.worldMapMenuActive = 0;
     switch (nMode) {
-    case 1:
-    case 2:
+    case WORLD_MAP_MODE_ON_FOOT:
+    case WORLD_MAP_MODE_GEARS:
         nPos = g_GameState.worldMapPosX << 12;
         g_WorldMapPlayerPosition.vx = nPos;
         g_WorldMapPlayerRotation = g_GameState.worldMapPlayerRotation;
@@ -1019,8 +1025,8 @@ void WorldMapSetPlayerPositionFromPoint(s32 pointId) {
     WorldMapPoint* p;
     s32 nPos;
 
-    if (g_GameState.worldMapState & 0x2000) {
-        g_GameState.worldMapState &= ~0x2000;
+    if (g_GameState.worldMapState & WORLD_MAP_STATE_AT_SCRIPT_POS) {
+        g_GameState.worldMapState &= ~WORLD_MAP_STATE_AT_SCRIPT_POS;
         WorldMapGetGameStatePosition(&g_WorldMapPlayerPosition);
         g_WorldMapPlayerRotation = g_GameState.scriptAngle;
     } else {
@@ -1302,11 +1308,11 @@ void WorldMapInitMinimapPrims(void) {
 
     pPrim = g_WorldMapMinimapQuads;
     setPolyFT4(pPrim);
-    pPrim->x0 = 208;
-    pPrim->y0 = 120;
+    pPrim->x0 = WORLD_MAP_MINIMAP_X;
+    pPrim->y0 = WORLD_MAP_MINIMAP_Y;
     pPrim->x1 = 311;
-    pPrim->y1 = 120;
-    pPrim->x2 = 208;
+    pPrim->y1 = WORLD_MAP_MINIMAP_Y;
+    pPrim->x2 = WORLD_MAP_MINIMAP_X;
     pPrim->y2 = 215;
     pPrim->x3 = 311;
     pPrim->y3 = 215;
@@ -1321,11 +1327,11 @@ void WorldMapInitMinimapPrims(void) {
     pPrim->r0 = 0x80;
     pPrim->g0 = 0x80;
     pPrim->b0 = 0x80;
-    pPrim->tpage = GetTPage(0, 0, 0x380, 0x100);
-    pPrim->clut = GetClut(0x100, 0x1FE);
+    pPrim->tpage = GetTPage(0, 0, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
+    pPrim->clut = GetClut(0x100, WORLD_MAP_CLUT_VRAM_Y);
     SetSemiTrans(pPrim, 1);
     pPrim[1] = pPrim[0];
-    SetDrawTPage(&g_WorldMapMinimapDrawTpage, 1, 0, GetTPage(0, 1, 0x380, 0x100));
+    SetDrawTPage(&g_WorldMapMinimapDrawTpage, 1, 0, GetTPage(0, 1, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y));
     pPoly = g_WorldMapMinimapArrowPrims;
     for (i = 0; i < 8; i++, pPoly++) {
         setPolyG3(pPoly);
@@ -1382,16 +1388,16 @@ void WorldMapDrawMinimap(void) {
 
     pScratch = (WorldMapScratch*)0x1F800000;
     pVertex = g_WorldMapMinimapArrowVertices;
-    pTri = &g_WorldMapMinimapArrowPrims[g_WorldMapPrimPacketIndex * 4];
+    pTri = &g_WorldMapMinimapArrowPrims[g_WorldMapPrimPacketIndex * WORLD_MAP_MINIMAP_ARROW_COUNT];
     // the scroll the camera follows is one x/y/z triple, so both ends come off one base
-    for (i = 0, pGteMatrix = (MATRIX*)0x1F8000F0, pTarget = &g_WorldMapScrollTarget; i < 4; i++, pVertex += 3, pTri++) {
+    for (i = 0, pGteMatrix = (MATRIX*)0x1F8000F0, pTarget = &g_WorldMapScrollTarget; i < WORLD_MAP_MINIMAP_ARROW_COUNT; i++, pVertex += 3, pTri++) {
         pScratch->rotation.vy = 0;
         pScratch->rotation.vx = 0;
         pScratch->rotation.vz = g_WorldMapCameraRot.vy;
         RotMatrix(&pScratch->rotation, pGteMatrix);
-        pScratch->matrixTransX = (pTarget[0] >> 12) / 315 + 0x30;
+        pScratch->matrixTransX = (pTarget[0] >> 12) / WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_X + (WORLD_MAP_MINIMAP_X - WORLD_MAP_SCREEN_WIDTH / 2);
         pScratch->matrixTransZ = g_WorldMapProjectionDistance;
-        nTransY = (pTarget[2] >> 12) / 341 + 0x78;
+        nTransY = (pTarget[2] >> 12) / WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_Z + WORLD_MAP_MINIMAP_Y;
         pScratch->matrixTransY = nTransY - g_WorldMapScreenCenterY;
         gte_SetRotMatrixRows_gpr(pGteMatrix);
         gte_SetTransMatrix_gpr(pGteMatrix);
@@ -1402,30 +1408,30 @@ void WorldMapDrawMinimap(void) {
     }
 
     // one bit per marker
-    pTileFlags = (u32*)&g_GameState.fieldScriptMemory[0xFE];
+    pTileFlags = (u32*)&g_GameState.fieldScriptMemory[WORLD_MAP_VAR_MINIMAP_MARKERS];
     addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapMinimapDrawTpage);
     nTileFlags = *pTileFlags;
-    pTile = &g_WorldMapMinimapMarkerTiles[g_WorldMapPrimPacketIndex * 0x20];
-    for (i = 0; i < 0x20; i++, pTile++) {
+    pTile = &g_WorldMapMinimapMarkerTiles[g_WorldMapPrimPacketIndex * WORLD_MAP_MINIMAP_MARKER_COUNT];
+    for (i = 0; i < WORLD_MAP_MINIMAP_MARKER_COUNT; i++, pTile++) {
         if (nTileFlags & 1) {
             switch (i) {
             // three markers are pinned to a world position instead of the position table:
             // the script position, the position a script set, and the player's saved position.
-            case 0x18:
-                pTile->x0 = *(u16*)&g_GameState.scriptPosX / 315 + 0xCF;
-                pTile->y0 = *(u16*)&g_GameState.scriptPosZ / 341 + 0x77;
+            case WORLD_MAP_MINIMAP_MARKER_SCRIPT_POS:
+                pTile->x0 = *(u16*)&g_GameState.scriptPosX / WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_X + (WORLD_MAP_MINIMAP_X - 1);
+                pTile->y0 = *(u16*)&g_GameState.scriptPosZ / WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_Z + (WORLD_MAP_MINIMAP_Y - 1);
                 break;
-            case 0x19:
-                pTile->x0 = g_GameState.driftModelX / 315 + 0xCF;
-                pTile->y0 = g_GameState.driftModelZ / 341 + 0x77;
+            case WORLD_MAP_MINIMAP_MARKER_DRIFT_MODEL:
+                pTile->x0 = g_GameState.driftModelX / WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_X + (WORLD_MAP_MINIMAP_X - 1);
+                pTile->y0 = g_GameState.driftModelZ / WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_Z + (WORLD_MAP_MINIMAP_Y - 1);
                 break;
-            case 0x1A:
-                pTile->x0 = g_GameState.waypointModelX / 315 + 0xCF;
-                pTile->y0 = g_GameState.waypointModelZ / 341 + 0x77;
+            case WORLD_MAP_MINIMAP_MARKER_WAYPOINT_MODEL:
+                pTile->x0 = g_GameState.waypointModelX / WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_X + (WORLD_MAP_MINIMAP_X - 1);
+                pTile->y0 = g_GameState.waypointModelZ / WORLD_MAP_MINIMAP_UNITS_PER_PIXEL_Z + (WORLD_MAP_MINIMAP_Y - 1);
                 break;
             default:
-                pTile->x0 = g_WorldMapMinimapMarkerPositions[i * 2] + 0xD0;
-                pTile->y0 = g_WorldMapMinimapMarkerPositions[i * 2 + 1] + 0x78;
+                pTile->x0 = g_WorldMapMinimapMarkerPositions[i * 2] + WORLD_MAP_MINIMAP_X;
+                pTile->y0 = g_WorldMapMinimapMarkerPositions[i * 2 + 1] + WORLD_MAP_MINIMAP_Y;
                 break;
             }
             addPrim(g_WorldMapRenderContext->pOt, pTile);

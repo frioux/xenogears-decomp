@@ -9,12 +9,6 @@
 #include "system/archive.h"
 #include "system/kernel.h"
 
-// the SPU's maximum volume, which SoundPlayAudioManager takes as its volume
-#define SPU_VOL_MAX 0x7F
-
-// frames SoundSetAudioManagerVolumeWithFade takes to reach silence
-#define WORLD_MAP_SOUND_FADE_OUT_FRAMES 240
-
 // the slot actor's fixed facing angle, as the cosine/sine pair its rotation
 // matrix (WorldMapUpdateSlotActor) is built from, in 1.12 fixed point
 #define WORLD_MAP_SLOT_FACING_COS 0xDA6
@@ -29,10 +23,6 @@
 // (a sixteenth of a turn, re-wrapped with WORLD_MAP_ANGLE_MASK in
 // WorldMapUpdateSlotActor)
 #define WORLD_MAP_SLOT_ANGLE_STEP 256
-
-// an angle is a 4096-step turn counter; sums of angles are wrapped back into it.
-// Owned by include/main/game.h (identical value); this unit does not include it.
-#define WORLD_MAP_ANGLE_MASK 0xFFF
 
 // the pitch (the first word of the camera rotation) a scrolling camera actor stops
 // raising its view rotation at (WorldMapScrollCameraActor, in every arm that ramps it)
@@ -59,18 +49,6 @@
 // until it reaches 0 and the slot deactivates (WorldMapUpdateGroup9And10Actor)
 #define WORLD_MAP_SLOT_FADE_COLOR_STEP 3
 
-// the fade the mode initialisers play before the map is drawn: this many frames of
-// WorldMapDrawFadeFrames, lifting the shade by WORLD_MAP_INIT_FADE_COLOR_STEP each frame
-#define WORLD_MAP_INIT_FADE_FRAMES 64
-#define WORLD_MAP_INIT_FADE_COLOR_STEP 4
-
-// the map display buffer copied into VRAM when a mode initialises, and the
-// VRAM position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
 // the VRAM page and palette row WorldMapBuildPolyFT4Templates points the prims
 // it builds at
 #define WORLD_MAP_TILE_TPAGE_X 0x300
@@ -90,35 +68,6 @@
 #define WORLD_MAP_SPRITE_GROUP29 29
 #define WORLD_MAP_SPRITE_GROUP35 35
 #define WORLD_MAP_SPRITE_GROUP36 36
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// ArchiveDataSync reports the reads still queued (libarchive.c); both mode initialisers spin
-// while at least this many are pending (same define as misc3.c)
-#define WORLD_MAP_ARCHIVE_PENDING_BUSY 3
-
-// the ambient rate the fade and the mode initialisers draw the map with, from libgpu's abr
-// table: abr 2 halves the front colour. It reaches the tpage twice, as the fade's own abr and
-// as the value left in g_WorldMapTpageAbr (same define as misc4.c).
-#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
-
-// the other two ambient rates of that table: 1 draws the front whole, which
-// WorldMapUpdateSlotStateMachine leaves in g_WorldMapTpageAbr for its fade transitions, and
-// 3 subtracts it, which the group templates WorldMapInitGroup1Actor and WorldMapInitSlotActor
-// are built with (misc3.c names the first two of the three)
-#define WORLD_MAP_TPAGE_ABR_FULL 1
-#define WORLD_MAP_TPAGE_ABR_SUBTRACTIVE 3
-
-// the screen centre row each slot handler starts its mode with (same define as misc4.c)
-#define WORLD_MAP_SCREEN_CENTER_Y 0x78
-
-// the states a slot handler hands back as its slot's next state: WorldMapUpdateSlots
-// (misc15.c) stores the return value and calls the update handler every frame while it is 1,
-// while 3 does nothing further, which is what a handler that is done returns (same defines as
-// misc4.c)
-#define WORLD_MAP_SLOT_STATE_UPDATE 1
-#define WORLD_MAP_SLOT_STATE_IDLE 3
 
 typedef struct {
     /* 0x0 */ u16 *pStateIds;
@@ -489,7 +438,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
         pActor->state = 1;
         break;
     case 6:
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x40;
         pActor->state = 1;
@@ -501,7 +450,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
         WorldMapStartSlot(6, 4);
         WorldMapStartSlot(7, 4);
         WorldMapStartSlot(8, 4);
-        WorldMapStartSlot(0, 0xC);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_IN);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x40;
         pActor->state = 1;
@@ -511,13 +460,13 @@ int WorldMapUpdateSlotStateMachine(int index) {
         pActor->state = 1;
         break;
     case 9:
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x80;
         pActor->state = 1;
         break;
     case 10:
-        WorldMapStartSlot(0, 0xC);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_IN);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x80;
         WorldMapStartSlot(9, 1);
@@ -569,14 +518,14 @@ int WorldMapUpdateSlotStateMachine(int index) {
         pActor->state = 1;
         break;
     case 63:
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
         g_WorldMapFadeStep = 4;
         pActor->state = 1;
         break;
     case 64:
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         pActor->state = 0;
         break;
     case 0:

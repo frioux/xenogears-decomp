@@ -18,6 +18,203 @@
 // A slot's enter or update handler: it gets the slot's index and returns the next slotState.
 typedef s32 (*WorldMapSlotHandler)(s32 index);
 
+// Constants shared by the world_map units.
+
+// A turn is 4096 units; sums of angles are wrapped back into it.
+#define WORLD_MAP_ANGLE_FULL_TURN 0x1000
+#define WORLD_MAP_ANGLE_HALF_TURN 0x800
+#define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
+#define WORLD_MAP_ANGLE_MASK 0xFFF
+
+// The values WorldMapUpdateSlots reads in WorldMapSlot.slotState, and a slot handler
+// returns: 0 runs the enter handler, 1 the update handler, 2 counts slotStateTimer down
+// and falls back to 1, 3 does nothing further.
+#define WORLD_MAP_SLOT_STATE_ENTER 0
+#define WORLD_MAP_SLOT_STATE_UPDATE 1
+#define WORLD_MAP_SLOT_STATE_WAIT 2
+#define WORLD_MAP_SLOT_STATE_IDLE 3
+
+// The frame buffer's visible size, and the VRAM position the screen image copied at a
+// mode's initialisation goes to.
+#define WORLD_MAP_SCREEN_WIDTH 320
+#define WORLD_MAP_SCREEN_HEIGHT 216
+#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
+#define WORLD_MAP_SCREEN_VRAM_Y 0x100
+// The screen centre row the slot handlers start their modes with.
+#define WORLD_MAP_SCREEN_CENTER_Y 0x78
+
+// The fade the mode initialisers play before the map is drawn: this many frames of
+// WorldMapDrawFadeFrames, lifting the shade by the step each frame.
+#define WORLD_MAP_INIT_FADE_FRAMES 64
+#define WORLD_MAP_INIT_FADE_COLOR_STEP 4
+
+// libgpu's semi-transparency (abr) rates, as passed to GetTPage and kept in
+// g_WorldMapTpageAbr: the front drawn whole, halved, or subtracted.
+#define WORLD_MAP_TPAGE_ABR_FULL 1
+#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
+#define WORLD_MAP_TPAGE_ABR_SUBTRACTIVE 3
+
+// The archive directory this overlay's files are read through.
+#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
+// The mode initialisers spin while ArchiveDataSync reports at least this many reads queued.
+#define WORLD_MAP_ARCHIVE_PENDING_BUSY 3
+
+// The SPU's maximum volume, which SoundPlayAudioManager takes as its volume.
+#define SPU_VOL_MAX 0x7F
+// Frames SoundSetAudioManagerVolumeWithFade takes to reach silence.
+#define WORLD_MAP_SOUND_FADE_OUT_FRAMES 240
+
+// The row width of the loaded tile grid.
+#define WORLD_MAP_GRID_WIDTH 9
+// The grid angle advances by this step every rendered frame.
+#define WORLD_MAP_GRID_ANGLE_STEP 64
+
+// The sectors one tile cell is read from.
+#define WORLD_MAP_TILE_SECTOR_SIZE 0x710
+
+// GPU primitive codes and the packet length of a POLY_FT4 in words past its tag.
+#define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
+#define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
+#define WORLD_MAP_PRIM_TAG_LEN 9
+// The texture page and CLUT of the sprite primitive templates.
+#define WORLD_MAP_PRIM_TPAGE_X 0x340
+#define WORLD_MAP_PRIM_TPAGE_Y 0x100
+#define WORLD_MAP_PRIM_CLUT_X 0x100
+#define WORLD_MAP_PRIM_CLUT_Y 0x1FF
+
+// A primitive colour channel that draws the texture unshaded.
+#define WORLD_MAP_SHADE_NEUTRAL 0x80
+
+// The channel bounds the model tint ramp is clamped to.
+#define WORLD_MAP_TINT_RED_MIN 0x40
+#define WORLD_MAP_TINT_GREEN_MIN 0x80
+#define WORLD_MAP_TINT_CHANNEL_MAX 0xFF
+
+// The words of one sprite set's parameter record.
+#define WORLD_MAP_SPRITE_SET_PARAM_COUNT 14
+
+// The largest scale the scaled group models grow to.
+#define WORLD_MAP_SCALE_MAX 0x7F00
+#define WORLD_MAP_GROUP_LAYER_COUNT 2
+
+// -1 in g_WorldMapAreaId / g_WorldMapMode4AreaId: no area.
+#define WORLD_MAP_AREA_NONE (-1)
+// -1 in either step global: no sprite set / triangle is being resolved.
+#define WORLD_MAP_STEP_NONE (-1)
+
+// g_GameState.mapNum: the low bits are the map number, and the world's maps start here.
+#define WORLD_MAP_MAP_NUM_MASK 0x3FFF
+#define WORLD_MAP_FIRST_MAP_NUM 0x400
+
+// g_GameState.nextMapFlags: the scene id, and the bit set when a battle interrupted the
+// map so that it resumes from its saved state.
+#define WORLD_MAP_ENTRY_SCENE_MASK 0x7FFF
+#define WORLD_MAP_ENTRY_RESUME 0x8000
+
+// g_GameState.worldMapState: with the vehicle bit the low bits name the vehicle; the
+// script position bit places the player at the position a script latched.
+#define WORLD_MAP_STATE_VEHICLE 0x4000
+#define WORLD_MAP_STATE_AT_SCRIPT_POS 0x2000
+#define WORLD_MAP_STATE_VEHICLE_MASK 0x1FFF
+
+// g_WorldMapMode: on foot, riding the gears; 4 and up are vehicles.
+#define WORLD_MAP_MODE_ON_FOOT 1
+#define WORLD_MAP_MODE_GEARS 2
+#define WORLD_MAP_MODE_FIRST_VEHICLE 4
+#define WORLD_MAP_MODE_COUNT 8
+
+// g_WorldMapAreaMode once the map loop ends: leave for a field map or for a battle.
+#define WORLD_MAP_AREA_MODE_EXIT_TO_FIELD 0
+#define WORLD_MAP_AREA_MODE_BATTLE 1
+
+// WorldMapRect.mode: an area entered by walking into it, without a button press.
+#define WORLD_MAP_AREA_RECT_MODE_AUTO_ENTER 1
+
+// Field script variables (g_GameState.fieldScriptMemory indices) the world map uses:
+// the map number left from, a (map number, x, z) triple per party slot, and one bit per
+// minimap marker (two halfwords).
+#define WORLD_MAP_VAR_MAP_NUM 2
+#define WORLD_MAP_VAR_PARTY_MAP(slot) (0x15 + (slot) * 3)
+#define WORLD_MAP_VAR_PARTY_X(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 1)
+#define WORLD_MAP_VAR_PARTY_Z(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 2)
+#define WORLD_MAP_VAR_MINIMAP_MARKERS 0xFE
+
+// g_WorldMapSlots: its capacity, and the fixed slots of the roaming mode: the party on
+// foot from the first, their gears from the fourth, then the vehicle.
+#define WORLD_MAP_SLOT_COUNT 64
+#define WORLD_MAP_SLOT_PARTY_FIRST 1
+#define WORLD_MAP_SLOT_GEAR_FIRST 4
+#define WORLD_MAP_SLOT_VEHICLE 7
+
+// The commands WorldMapUpdateScreenFade takes from its slot, sent to slot 0.
+#define WORLD_MAP_FADE_COMMAND_IN 0xC
+#define WORLD_MAP_FADE_COMMAND_OUT 0xD
+
+// Where the system's palette is uploaded.
+#define WORLD_MAP_SYSTEM_PALETTE_X 0x130
+#define WORLD_MAP_SYSTEM_PALETTE_Y 0x1E0
+
+// Frames a reloaded or starting audio manager takes to fade in.
+#define WORLD_MAP_SOUND_FADE_IN_FRAMES 240
+
+// What the slot update loop does once with a slot whose sprite is to be destroyed.
+#define WORLD_MAP_SLOT_STATE_DESTROY 4
+
+// g_WorldMapAreaRect outside every area.
+#define WORLD_MAP_AREA_RECT_NONE ((WorldMapRect *)-1)
+
+// Just past half a turn: the bound an angle difference is tested below to tell the
+// half where an actor turns forward from the half where it turns back.
+#define WORLD_MAP_ANGLE_HALF_TURN_BOUND 0x801
+
+// The bits WorldMapMoveActorTowardTarget returns for each axis that has arrived.
+#define WORLD_MAP_ARRIVED_X 1
+#define WORLD_MAP_ARRIVED_Z 2
+#define WORLD_MAP_ARRIVED (WORLD_MAP_ARRIVED_X | WORLD_MAP_ARRIVED_Z)
+
+// The scale of the party's sprites, the speed their gears move at, and how many trail
+// entries behind the leader each follower walks, on foot and in gears.
+#define WORLD_MAP_ACTOR_SPRITE_SCALE 0x2000
+#define WORLD_MAP_PARTY_GEAR_MOVE_SPEED 12
+#define WORLD_MAP_CHARACTER1_TRAIL_DELAY 15
+#define WORLD_MAP_CHARACTER2_TRAIL_DELAY 30
+#define WORLD_MAP_GEAR1_TRAIL_DELAY 15
+#define WORLD_MAP_GEAR2_TRAIL_DELAY 31
+
+// The sprite group a party gear's dust comes from is this plus the gear's slot.
+#define WORLD_MAP_GEAR_SPRITE_GROUP_BASE 40
+
+// g_WorldMapZoneProximity: near a zone entry or inside it (0 is neither).
+#define WORLD_MAP_ZONE_PROXIMITY_NEAR 1
+#define WORLD_MAP_ZONE_PROXIMITY_INSIDE 2
+#define WORLD_MAP_ZONE_PROXIMITY_LEVEL_COUNT 3
+
+// The side of a terrain tile, in map units, and of one of its sub-cells.
+#define WORLD_MAP_TILE_SIZE 2048
+#define WORLD_MAP_CELL_UNITS 128
+
+// The overlay's texture page in VRAM and the CLUT row its palettes sit in.
+#define WORLD_MAP_TEXTURE_VRAM_X 0x380
+#define WORLD_MAP_TEXTURE_VRAM_Y 0x100
+#define WORLD_MAP_CLUT_VRAM_Y 0x1FE
+
+// The sprites the two sprite primitive buffers hold.
+#define WORLD_MAP_SPRITE_COUNT 512
+
+// The waypoints of the waypoint-following model, and the headings in the ring its
+// followers read.
+#define WORLD_MAP_WAYPOINT_COUNT 8
+#define WORLD_MAP_WAYPOINT_HEADING_COUNT 32
+
+// The party sprites' animations on the world map; the last is what a gear that nobody
+// rides holds.
+#define WORLD_MAP_ANIM_STAND 0
+#define WORLD_MAP_ANIM_WALK 1
+#define WORLD_MAP_GEAR_ANIM_UNRIDDEN 3
+
+// The screen centre's lower position.
+#define WORLD_MAP_SCREEN_CENTER_Y_LOWERED 0x8C
+
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 #define WORLD_MAP_SPRITES_PER_GROUP 8
 
@@ -226,6 +423,7 @@ typedef union {
 // requests, each list ended by an entry whose first word is 0.
 #define WORLD_MAP_LOAD_QUEUE_SIZE 16
 #define WORLD_MAP_LOAD_RECORD_COUNT 88
+#define WORLD_MAP_LOAD_QUEUE_MASK (WORLD_MAP_LOAD_QUEUE_SIZE - 1)
 
 typedef struct {
     /* 0x0 */ s32 sector;
@@ -626,8 +824,8 @@ extern s32 g_WorldMapAreaMode;
 extern void WorldMapWaitForQueuedLoads(void);
 extern s32 g_WorldMapAreaIndex;
 // The eight waypoint tiles of the current world map zone, in 1/4096 tile units
-extern u16 g_WorldMapWaypointTileX[8];
-extern u16 g_WorldMapWaypointTileZ[8];
+extern u16 g_WorldMapWaypointTileX[WORLD_MAP_WAYPOINT_COUNT];
+extern u16 g_WorldMapWaypointTileZ[WORLD_MAP_WAYPOINT_COUNT];
 extern void WorldMapEmitSpriteTrailEntries(void);
 extern void WorldMapDrawGridSprites(void);
 extern void WorldMapDrawSpriteSets(void);

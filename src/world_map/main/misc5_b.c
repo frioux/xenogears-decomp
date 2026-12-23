@@ -13,22 +13,6 @@
 #define WORLD_MAP_SPRITE_GROUP9 9
 #define WORLD_MAP_SPRITE_GROUP9_TIMER 60
 
-// the map display buffer copied into VRAM when a mode initialises, and the VRAM
-// position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// the two scene layers each group actor pair scales (4/5 and 6/7)
-#define WORLD_MAP_GROUP_LAYER_COUNT 2
-
-// the 12-bit fixed-point scale both layer updaters clamp to
-#define WORLD_MAP_SCALE_MAX 0x7F00
-
 // The slot handler WorldMapAddSlot(WorldMapStartGroupModeSequence, WorldMapUpdateGroupModeSequence)
 // registers: switches on pPlayer->state (65 cases).
 s32 WorldMapUpdateGroupModeSequence(s32 idx) {
@@ -64,8 +48,8 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
         break;
     case 0x11:
         WorldMapStartSlot(2, 2);
-        WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 1;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         pPlayer->state = 1;
         g_WorldMapFadeStep = 0x40;
         SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | 0x13);
@@ -79,8 +63,8 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
         WorldMapStartSlot(5, 1);
         WorldMapStartSlot(6, 1);
         WorldMapStartSlot(7, 1);
-        WorldMapStartSlot(0, 0xC);
-        g_WorldMapTpageAbr = 1;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_IN);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 1;
         pPlayer->state = 1;
         break;
@@ -96,14 +80,14 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
         pPlayer->state = 1;
         break;
     case 0x16:
-        WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 2;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
         g_WorldMapFadeStep = 4;
         pPlayer->state = 1;
         break;
     case 0x40:
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         pPlayer->state = 1;
         break;
     }
@@ -113,7 +97,7 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
 int WorldMapSnapCameraToPlayer(int idx) {
     WorldMapSlot *pPlayer;
 
-    g_WorldMapScreenCenterY = 0x78;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapCameraHeight = 0x400000;
     pPlayer = g_WorldMapSlots + idx;
     g_WorldMapRotationMatrixValid = 1;

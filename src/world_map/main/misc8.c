@@ -13,26 +13,6 @@
 // system/memory.h has it return a u_int, which changes the register use of the shutdown code here
 extern void HeapFree(void* pMem);
 
-// the map display buffer copied into VRAM when the scene initialises, and the
-// VRAM position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// one row of the sprite set parameter tables: x, y, z then the 11 actor slots
-// WorldMapUpdateSpriteSetPrims copies into the slot
-#define WORLD_MAP_SPRITE_SET_PARAM_COUNT 14
-
-// the sprite set slot's tint channels lerp by a step and bounce inside these
-// limits
-#define WORLD_MAP_TINT_RED_MIN 0x40
-#define WORLD_MAP_TINT_GREEN_MIN 0x80
-#define WORLD_MAP_TINT_CHANNEL_MAX 0xFF
-
 typedef struct {
     /* 0x00 */ VECTOR scale;
     /* 0x10 */ u8 pad10[0x90];
@@ -74,7 +54,7 @@ void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapGroup *pOut, Wo
             pActor->work.model.green = WORLD_MAP_TINT_GREEN_MIN;
             pActor->work.model.greenStep = -pActor->work.model.greenStep;
         }
-        pActor->work.model.scaleAngle = (pActor->work.model.scaleAngle + 8) & 0xFFF;
+        pActor->work.model.scaleAngle = (pActor->work.model.scaleAngle + 8) & WORLD_MAP_ANGLE_MASK;
         pActor->work.model.scale += pActor->work.model.scaleStep;
     }
 }
@@ -103,7 +83,7 @@ void WorldMapSetSpritePrimColor(POLY_FT3 *pPrim, s32 count, s32 r, s32 g, s32 b)
 s32 WorldMapSetupSpriteSetPrims(s32 slotIndex) {
     WorldMapGroup *pEntry = &g_WorldMapGroups[slotIndex + 78];
 
-    WorldMapBuildSpritePrims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, 3);
+    WorldMapBuildSpritePrims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
     return 1;
 }
 s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
@@ -191,13 +171,13 @@ void WorldMapInitializeScene(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x40, 0, 4, 2);
-    while (ArchiveDataSync() >= 3) {
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, WORLD_MAP_TPAGE_ABR_HALF_FRONT);
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;

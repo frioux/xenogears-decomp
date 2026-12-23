@@ -21,13 +21,8 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 
 // The shade the fade quads are built with and reset to when a fade ends, and the shade
 // their RGB channels ramp up to (the fast fade steps by 4, so it stops one step short).
-#define WORLD_MAP_SHADE_NEUTRAL 0x80
 #define WORLD_MAP_SHADE_MAX 0xFF
 #define WORLD_MAP_SHADE_MAX_STEP4 0xFC
-
-// Bit 1 of a primitive code byte: the primitive is drawn semi-transparent
-// (same define as misc9.c)
-#define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
 
 // the short vector the sprite-group init calls take their position from (12-bit fixed,
 // scaled down by the callers), in the scratchpad
@@ -37,23 +32,6 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 #define WORLD_MAP_SPRITE_GROUP40 40
 #define WORLD_MAP_SPRITE_GROUP41 41
 #define WORLD_MAP_SPRITE_GROUP42 42
-
-// the map display buffer copied into VRAM when a mode initialises, and the VRAM
-// position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// the SPU's maximum volume, which SoundPlayAudioManager takes as its volume
-#define SPU_VOL_MAX 0x7F
-
-// frames SoundSetAudioManagerVolumeWithFade takes to reach silence
-// (same define as misc6.c)
-#define WORLD_MAP_SOUND_FADE_OUT_FRAMES 240
 
 extern DR_MOVE g_WorldMapDrawMovePrims[];
 extern s16 g_WorldMapScriptModeScript[];
@@ -191,13 +169,13 @@ void WorldMapInitializeFadeMode(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x40, 0, 4, 2);
-    while (ArchiveDataSync() >= 3) {
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, WORLD_MAP_TPAGE_ABR_HALF_FRONT);
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
@@ -336,14 +314,14 @@ s32 WorldMapUpdateFadeModeSequence(s32 index) {
     case 0x3F:
         SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0,
                                            WORLD_MAP_SOUND_FADE_OUT_FRAMES);
-        WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 2;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
         g_WorldMapFadeStep = 4;
         pSlot->state = 1;
         break;
     case 0x40:
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         pSlot->state = 0;
         break;
     case 0:
@@ -357,7 +335,7 @@ s32 WorldMapInitCameraTargetSlotAtPlayerPosition(s32 index) {
 
     g_WorldMapRotationMatrixValid = 0;
     pSlot->last.shakeAmount = 0x1000;
-    g_WorldMapScreenCenterY = 0x78;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
@@ -514,9 +492,9 @@ s32 WorldMapInitScaledGroupSlot(s32 index) {
     *(s32 *)0x1F800004 = 0x7000;
     ScaleMatrix(&pEntry->mat, (VECTOR *)0x1F800000);
     pEntry[1].mat = pEntry->mat;
-    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, 3);
+    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
     pEntry++;
-    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, 3);
+    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
     return 1;
 }
 
@@ -565,8 +543,8 @@ s32 WorldMapInitScanlineNoise(s32 index) {
     g_WorldMapScanlineQuadsSecond = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(POLY_FT4), 0);
     g_WorldMapScanlineAmplitudes = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(u16), 0);
     i = 0;
-    level = 9;
-    code = 0x2C;
+    level = WORLD_MAP_PRIM_TAG_LEN;
+    code = WORLD_MAP_PRIM_CODE_POLY_FT4;
     pQuad = ppQuadBuffers[0];
     shade = WORLD_MAP_SHADE_NEUTRAL;
     for (; i < WORLD_MAP_SCANLINE_COUNT; i++) {
@@ -581,7 +559,7 @@ s32 WorldMapInitScanlineNoise(s32 index) {
     }
     pSrc = (WorldMapBlock16 *)g_WorldMapScanlineQuads[0];
     pDst = (WorldMapBlock16 *)g_WorldMapScanlineQuadsSecond;
-    pEnd = pSrc + 0x1E0;
+    pEnd = pSrc + WORLD_MAP_SCANLINE_COUNT * sizeof(POLY_FT4) / sizeof(WorldMapBlock16);
     do {
         *pDst++ = *pSrc++;
     } while (pSrc != pEnd);
@@ -764,13 +742,13 @@ void WorldMapInitializeScriptMode(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x40, 0, 4, 2);
-    while (ArchiveDataSync() >= 3) {
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, WORLD_MAP_TPAGE_ABR_HALF_FRONT);
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
@@ -864,7 +842,7 @@ s32 WorldMapSetSlotScriptTable(s32 index) {
 s32 WorldMapInitScriptCamera(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
 
-    g_WorldMapScreenCenterY = 0x78;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     pSlot->last.shakeAmount = 0x1000;
     pSlot->pos.vx = g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     pSlot->pos.vy = g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;

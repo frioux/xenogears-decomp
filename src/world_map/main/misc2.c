@@ -13,29 +13,15 @@
 #include "system/sound.h"
 #include "system/string.h"
 
-// the map display buffer the menu mode moves to and from the offscreen VRAM position
-// (same defines as misc4.c)
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
 // the menu-mode fade: WorldMapDrawFadeFrames takes a frame count and a per-frame shade
 // step, so the enter fade lifts the shade from 0 to WORLD_MAP_MENU_FADE_FRAMES *
 // WORLD_MAP_MENU_FADE_COLOR_STEP and the exit fade runs from that 0x80 back down; the abr
 // is the one the fade draws the map with (same defines as misc4.c)
 #define WORLD_MAP_MENU_FADE_FRAMES 16
 #define WORLD_MAP_MENU_FADE_COLOR_STEP 8
-#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
-
-// the world map's own files are read through this archive directory (same define as misc4.c)
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 
 // the ordering table the frame is staged through, in prim tags
 #define WORLD_MAP_OT_TAG_COUNT 0x400
-
-// full SPU volume, what the world map's BGM is played at (same define as misc6.c and misc7.c)
-#define SPU_VOL_MAX 0x7F
 
 // the random timers are the SlotBlock the save slot copies whole: this many halfwords
 #define WORLD_MAP_ENCOUNTER_TIMER_COUNT 16
@@ -378,7 +364,7 @@ void WorldMapUpdateEncounterTimers(void) {
 }
 // The arrays the save copies whole.
 typedef struct {
-    /* 0x0 */ WorldMapSlot slots[64];
+    /* 0x0 */ WorldMapSlot slots[WORLD_MAP_SLOT_COUNT];
 } WorldMapSlotBlock; // Size: 0x2000
 
 typedef struct {
@@ -602,17 +588,17 @@ void WorldMapSyncGearRideActors(void) {
         ride = g_GameState.gearRide[i];
         if (ride != ((u8*)g_GameState.savedGearRide)[i * 2]) {
             if (ride == 0) {
-                pActors[i + 1].pos.vx = pActors[i + 4].pos.vx;
-                pActors[i + 1].pos.vy = pActors[i + 4].pos.vy;
-                pActors[i + 1].pos.vz = pActors[i + 4].pos.vz;
-                pActors[i + 1].work.party.trailDelay = pActors[i + 4].work.party.trailDelay;
+                pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vx = pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vx;
+                pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vy = pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vy;
+                pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vz = pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vz;
+                pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].work.party.trailDelay = pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].work.party.trailDelay;
             } else {
-                ((s16*)((u8*)g_GameState.pad1838 + 0x122))[i * 3] = 0x400;
-                pActors[i + 4].pos.vx = pActors[i + 1].pos.vx;
-                pActors[i + 4].pos.vy = pActors[i + 1].pos.vy;
-                pActors[i + 4].pos.vz = pActors[i + 1].pos.vz;
-                pActors[i + 4].hidden = 0;
-                pActors[i + 4].work.party.trailDelay = pActors[i + 1].work.party.trailDelay;
+                ((s16*)((u8*)g_GameState.pad1838 + 0x122))[i * 3] = WORLD_MAP_FIRST_MAP_NUM;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vx = pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vx;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vy = pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vy;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vz = pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vz;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].hidden = 0;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].work.party.trailDelay = pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].work.party.trailDelay;
             }
         }
     }
@@ -622,8 +608,8 @@ void WorldMapSyncGearRideActors(void) {
             count++;
         }
     }
-    if (!(g_GameState.worldMapState & 0x4000)) {
-        g_WorldMapMode = count != 0 ? 2 : 1;
+    if (!(g_GameState.worldMapState & WORLD_MAP_STATE_VEHICLE)) {
+        g_WorldMapMode = count != 0 ? WORLD_MAP_MODE_GEARS : WORLD_MAP_MODE_ON_FOOT;
     }
 }
 
@@ -784,7 +770,7 @@ void WorldMapPause(void) {
             g_WorldMapPad1PressRepeat |= g_C1ButtonStatePressRepeat;
             g_WorldMapPad2PressRepeat |= g_C2ButtonStatePressRepeat;
         }
-    } while ((g_WorldMapPad1NewlyPressed & 0x800) == 0);
+    } while ((g_WorldMapPad1NewlyPressed & CTRL_BTN_START) == 0);
     SoundEnableAllSpuChannels();
     DrawSync(0);
     Vsync(0);

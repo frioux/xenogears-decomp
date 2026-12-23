@@ -10,28 +10,6 @@
 #include "system/archive.h"
 #include "system/kernel.h"
 
-// the map display buffer copied into VRAM when a mode initialises, and the VRAM
-// position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the fade the mode initialisers play before the map is drawn: this many frames of
-// WorldMapDrawFadeFrames, lifting the shade by WORLD_MAP_INIT_FADE_COLOR_STEP each frame
-// (same defines as misc3.c and misc6.c)
-#define WORLD_MAP_INIT_FADE_FRAMES 64
-#define WORLD_MAP_INIT_FADE_COLOR_STEP 4
-
-// the ambient rate the fade and the mode initialisers draw the map with, from libgpu's abr
-// table: abr 2 halves the front colour. It reaches the tpage twice, as the fade's own abr and
-// as the value left in g_WorldMapTpageAbr (same define as misc3.c).
-#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
-
-// the screen centre row each slot handler starts its mode with, and the row
-// WorldMapUpdateScreenCenterY eases back to
-#define WORLD_MAP_SCREEN_CENTER_Y 0x78
-
 // the camera height the two slot handlers that bring the camera back start it at,
 // WorldMapInitCameraPathFlight and WorldMapInitCutsceneTimeline (0x200 in the map's 12.4
 // position form).
@@ -41,35 +19,6 @@
 // (WorldMapUpdateActorTerrainHeight; misc12.c adds the same value to the player's and the
 // camera path's height)
 #define WORLD_MAP_TERRAIN_HEIGHT_OFFSET 0x18000
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// ArchiveDataSync reports the reads still queued (libarchive.c); both mode initialisers spin
-// while at least this many are pending (same define as misc3.c and misc6.c)
-#define WORLD_MAP_ARCHIVE_PENDING_BUSY 3
-
-// the grid angle advances by this step every rendered frame (same define as misc1.c)
-#define WORLD_MAP_GRID_ANGLE_STEP 64
-
-// an angle is a 4096-step turn counter; sums of angles are wrapped back into it.
-// Owned by include/main/game.h (identical value); this unit does not include it.
-#define WORLD_MAP_ANGLE_MASK 0xFFF
-
-// a POLY_FT4's packet length in words past its tag (same define as misc9.c)
-#define WORLD_MAP_PRIM_TAG_LEN 9
-
-// A POLY_FT4's primitive code byte, and the neutral shade WorldMapSetupPrimTemplates sets
-// all three of the template's colour channels to (same defines as misc9.c and misc7.c)
-#define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
-#define WORLD_MAP_SHADE_NEUTRAL 0x80
-
-// the VRAM page and clut WorldMapSetupPrimTemplates points its prims at (same defines as
-// misc9.c)
-#define WORLD_MAP_PRIM_TPAGE_X 0x340
-#define WORLD_MAP_PRIM_TPAGE_Y 0x100
-#define WORLD_MAP_PRIM_CLUT_X 0x100
-#define WORLD_MAP_PRIM_CLUT_Y 0x1FF
 
 // the sprite groups this unit's slot handlers draw and deactivate:
 // WorldMapUpdateSpriteGroup9Position drives group 9 and resets its state timer to
@@ -96,13 +45,6 @@
 // WorldMapUpdateActorScrollAndGroupRotations slides the actor and the camera's scroll
 // accumulator back along z at half the rate the motion script's WORLD_MAP_SLOT_SCROLL_Z_STEP does
 #define WORLD_MAP_SLOT_ROTATION_Z_STEP 0x4000
-
-// The states every slot handler in this unit hands back as the slot's next state;
-// WorldMapUpdateSlots (misc15.c) stores it and runs the update handler every frame while it
-// is 1. State 3 does nothing further, which is what the no-op handlers return (same defines
-// as misc9.c).
-#define WORLD_MAP_SLOT_STATE_UPDATE 1
-#define WORLD_MAP_SLOT_STATE_IDLE 3
 
 // the scratchpad SVECTOR the sprite-group draw calls read
 #define WORLD_MAP_TILE_POS ((SVECTOR *)0x1F8000A0)
@@ -262,8 +204,8 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
     case 5:
         if (p->work.pathFlight.position > 0x83FF) {
             SoundFadeElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0, 0x100);
-            WorldMapStartSlot(0, 0xD);
-            g_WorldMapTpageAbr = 2;
+            WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+            g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
             g_WorldMapFadeStep = 4;
             p->stateTimer = 0x50;
             p->work.pathFlight.speed = 0;
@@ -276,7 +218,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
             break;
         }
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         break;
     }
     p->work.pathFlight.position = p->work.pathFlight.position + p->work.pathFlight.speed;
@@ -613,9 +555,9 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         }
         p->stateTimer = 0x50;
         p->state = p->state + 1;
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         SoundFadeElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0x79, 0, 0x100);
-        g_WorldMapTpageAbr = 2;
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
         g_WorldMapFadeStep = 4;
         break;
     case 7:
@@ -625,7 +567,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         }
         p->stateTimer = 0;
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         break;
     case 16:
         command = p->command;
@@ -633,7 +575,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
             break;
         }
         SoundFadeElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0x36, 0, 8);
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         g_WorldMapFadeStep = 0x20;
         g_WorldMapTpageAbr = command;
         p->stateTimer = 8;
@@ -657,8 +599,8 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         if (p->stateTimer > 0) {
             break;
         }
-        WorldMapStartSlot(0, 0xC);
-        g_WorldMapTpageAbr = 1;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_IN);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x80;
         p->state = 0;
         p->stateTimer = 1;
@@ -914,7 +856,7 @@ int WorldMapSetupPrimTemplates(WorldMapGroup *pEntry, POLY_FT4 *pPrim, s32 count
     for (i = 0; i < count; i++) {
         setlen(pPrim, WORLD_MAP_PRIM_TAG_LEN);
         pPrim->code = WORLD_MAP_PRIM_CODE_POLY_FT4;
-        pPrim->tpage = GetTPage(1, 3, WORLD_MAP_PRIM_TPAGE_X, WORLD_MAP_PRIM_TPAGE_Y);
+        pPrim->tpage = GetTPage(1, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE, WORLD_MAP_PRIM_TPAGE_X, WORLD_MAP_PRIM_TPAGE_Y);
         pPrim->clut = GetClut(WORLD_MAP_PRIM_CLUT_X, WORLD_MAP_PRIM_CLUT_Y);
         pPrim->r0 = WORLD_MAP_SHADE_NEUTRAL;
         pPrim->g0 = WORLD_MAP_SHADE_NEUTRAL;
