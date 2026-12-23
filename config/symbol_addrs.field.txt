@@ -1164,3 +1164,4 @@ g_MovieFieldStepMode = 0x801D68B4;
 g_FieldJumpStartTrailIndex = 0x800ADB28;
 g_FieldProfileStartTime = 0x800ADB9C;
 g_FieldProfileRenderedTime = 0x800ADBA0;
+g_FieldDebugParticlePageToggle = 0x800ADAFC;

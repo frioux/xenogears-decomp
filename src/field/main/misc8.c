@@ -297,7 +297,7 @@ void FieldUpdateActors(void) {
         g_FieldActors[i].pActorData->prevPosition.z = CONV_TO_GTE(g_FieldActors[i].pActorData->position.vz);
     }
     if (g_FieldSystemMode == 0) {
-        func_80281B00("EVENT CODE");
+        FieldDebugRecordTime("EVENT CODE");
     }
     g_FieldActorModelPointerIndex = 0;
     for (i = 0; i < g_FieldActiveActorCount; i++) {
@@ -334,12 +334,12 @@ void FieldUpdateActors(void) {
         }
     }
     if (g_FieldSystemMode == 0) {
-        func_80281B00("MOV CHECK0");
+        FieldDebugRecordTime("MOV CHECK0");
     }
     pFieldActor = &g_FieldActors[g_PlayerActorIndex];
     FieldUpdatePlayerActorContact(g_PlayerActorIndex, pFieldActor, pFieldActor->pActorData);
     if (g_FieldSystemMode == 0) {
-        func_80281B00("MOV CHECK1");
+        FieldDebugRecordTime("MOV CHECK1");
     }
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         if (!(g_FieldActors[i].status & 0xF00)) {
@@ -366,7 +366,7 @@ void FieldUpdateActors(void) {
         }
     }
     if (g_FieldSystemMode == 0) {
-        func_80281B00("MOV CHECK2");
+        FieldDebugRecordTime("MOV CHECK2");
     }
     if (g_FieldControl.isPlayerControlLocked == 0) {
         if (g_FieldPartyMoveInProgress == 0) {
@@ -377,7 +377,7 @@ void FieldUpdateActors(void) {
     g_FieldActorUpdateComplete = 1;
     FieldUpdatePartyFollowers();
     if (g_FieldSystemMode == 0) {
-        func_80281B00("MOV CHECK3");
+        FieldDebugRecordTime("MOV CHECK3");
     }
 }
 
@@ -660,7 +660,7 @@ void FieldSetActorAnimation(SpriteData* pSprite, int animationId, FieldActor* pF
     }
 }
 
-void func_80281678(ActorData* pActor);
+void FieldDebugSetActorBox(ActorData* pActor);
 
 // Whether x/z is outside (-1) the actor's width by zWidth rectangle, grown by radius
 int FieldCheckPointInExtentZone(int x, int z, ActorData* pActor, int radius) {
@@ -688,7 +688,7 @@ int FieldCheckPointInExtentZone(int x, int z, ActorData* pActor, int radius) {
         return -1;
     }
     if (g_FieldSystemMode == 0) {
-        func_80281678(pActor);
+        FieldDebugSetActorBox(pActor);
     }
     return 0;
 }
@@ -1261,7 +1261,7 @@ void FieldNoOp(void) {
 }
 
 extern s32 g_FieldContactStepCleared;
-extern s32 D_80285988;
+extern s32 g_FieldDebugShowActorBoxes;
 
 // Looks for another actor the player is touching or facing and, if it has a free script
 // slot, starts its talk (2) or touch (3) routine.
@@ -1348,7 +1348,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                                 priority = 3;
                                 pOther->flags12C.fields.direction = direction;
                                 if (g_FieldSystemMode == 0) {
-                                    D_80285988 = 1;
+                                    g_FieldDebugShowActorBoxes = 1;
                                 }
                             }
                         }
@@ -1360,7 +1360,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
                         pOther->flags12C.fields.direction = direction;
                         if (g_FieldSystemMode == 0) {
-                            D_80285988 = 1;
+                            g_FieldDebugShowActorBoxes = 1;
                         }
                     }
                 }

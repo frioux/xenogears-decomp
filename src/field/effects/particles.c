@@ -191,7 +191,7 @@ void FieldParticlesTickAndRender(void) {
         }
         
         if (g_FieldSystemMode == 0) {
-            func_80281B00("PARTICLE  ");
+            FieldDebugRecordTime("PARTICLE  ");
         }
     }
 }
