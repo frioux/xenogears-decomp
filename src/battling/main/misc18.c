@@ -38,7 +38,6 @@ extern void BattleUpdateWorkState0(BattlingActor* pActor, BattleWork* pWork);
 extern void BattleUpdateWorkState1(BattlingActor* pActor, BattleWork* pWork);
 extern void BattleUpdateWorkState3(BattlingActor* pActor, BattleWork* pWork);
 extern void BattleUpdateWorkState2(BattlingActor* pActor, BattleWork* pWork);
-extern void BattleUpdateActorApproach(BattlingActor* p, s32 arg1, s32 arg2);
 extern s32 BattleIsGaugeAboveFraction(BattlingActor* p, s32 arg1);
 extern s32 g_BattleAiTargetDistance;
 

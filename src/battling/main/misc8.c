@@ -40,8 +40,6 @@ extern void BattlePlaySoundEffectById(s32 arg);
 extern void BattleSetScreenMode(s32 mode);
 extern void BattleResetTextListState(void);
 extern void BattleSetTextCursor(s16 a, s16 b);
-extern void BattleSetRowTextColor(void *p, s32 arg);
-extern void BattleDrawTextLeft(u8 *p);
 extern void BattleDrawTextRightOffset(u8 *p, s32 dy);
 extern void ControllerMergeStates(void);
 

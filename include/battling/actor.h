@@ -499,4 +499,6 @@ extern s32 BattleVectorDistance2D(s32 *pFrom, s32 *pTo);
 extern s32 BattleVectorLength(s32 *pVector);
 extern s32 BattleVectorLength2D(s32 *pVector);
 
+extern void BattleUpdateActorApproach(BattlingActor* pActor, s16 targetAngle, s16 maxDistance);
+
 #endif

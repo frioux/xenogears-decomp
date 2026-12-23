@@ -848,7 +848,6 @@ extern u8* g_BattleRootOrderingTable;
 extern s16 g_BattleScreenFadeLevel;
 extern u8 g_BattleResultCode;
 extern u8* g_BattleMessageStringTable;
-extern void BattleEffectAddSlotFromVector(VECTOR* pVec, s32 action);
 extern void BattlePlaySoundEffectById(s32 id);
 extern u8* GetStringEntry(u8* pData, s32 index);
 extern void BattleDrawEffectTile(u8* p0, s32 color, s32 flag);
@@ -1041,15 +1040,9 @@ extern MATRIX g_BattleScaleMatrix;
 
 extern s32 Sprintf(char*, char*, ...);
 extern void BattleSetTextCursor(s32 x, s32 y);
-extern void BattleDrawTextLeft(char* pText);
-extern char* BattleGetDifficultyText(void);
 extern void BattleDrawElapsedTime(void);
-extern void BattleDrawTextPrims(u8* pOt);
 extern void BattleClearOrderingTable(void* pWork);
-extern void BattleAttachActorPrims(void* pWork);
 extern void BattleActorInitModelState(BattlingActor* p, u8 unk4C);
-extern void BattleUpdateNodeTree(void* pNode);
-extern void BattleDrawShadowTree(void* pNode);
 
 // The frame of screen mode 6: the winner's model turning under the pad, with the
 // match statistics that pad 0x1 toggles and Circle leaves.

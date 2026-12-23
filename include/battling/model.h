@@ -195,4 +195,10 @@ extern void BattleSetClut(s16 x, s16 y);
 extern void BattleSetNodeModelPart(BattleModelNode* pNode, BattleModelPart* pPart);
 extern void BattleSetTpage(s16 x, s16 y);
 
+extern void BattleDrawShadowTree(BattleModelNode* pNode);
+
+extern void BattleAttachActorPrims(BattleOrderingTablePair *pWork);
+
+extern void BattleUpdateNodeTree(BattleModelNode* pNode);
+
 #endif

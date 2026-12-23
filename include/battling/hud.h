@@ -56,4 +56,8 @@ extern void BattleQueueLineQuad(s32* pPos, s32* pPos2, u8* pColor);
 extern void BattleSpawnParticleSlots(VECTOR *pA, VECTOR *pB);
 extern void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count);
 
+extern void BattleDrawTextLeft(u8* pText);
+
+extern s32 BattleEffectAddSlotFromVector(VECTOR *pVec, s32 action);
+
 #endif

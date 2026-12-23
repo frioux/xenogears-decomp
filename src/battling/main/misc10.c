@@ -69,7 +69,6 @@ extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern s32 ArchiveCdDataSync(s32 mode);
 extern void BattleEffectStepFire(void);
 extern void BattleDrawFighterSelection(void* pOt, s32 arg);
-extern void BattleDrawTextPrims(void* pOt);
 extern void BattleYieldTask(void);
 extern void SoundSetAudioManagerTempoScaleWithFade(s32 arg0, s32 arg1, s32 arg2);
 extern void BattleEffectFreeResources(void);
@@ -83,7 +82,6 @@ extern void ChangeGameState(s32 state);
 extern void Vsync(s32 mode);
 extern void MainLoop(s32 arg);
 extern void* BattleCreateObject(void);
-extern void BattleAttachActorPrims(void* pData);
 extern s32 BattleCheckActorBelowBreakThreshold(BattlingActor* pActor, s32 checkGaugeLimit);
 void BattleAddSharedPrim(void);
 

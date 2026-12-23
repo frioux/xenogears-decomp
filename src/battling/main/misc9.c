@@ -36,6 +36,7 @@
 #include "battling/model.h"
 #include "battling/actor.h"
 #include "battling/hud.h"
+#include "battling/text.h"
 
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleCameraAngle;
@@ -65,7 +66,6 @@ extern s32 g_BattleTransitionFrames;
 extern int rand(void);
 
 extern s32 g_BattleElapsedFrames;
-extern void BattleDrawTextLeft(char* p);
 
 
 extern BattleModelNode* g_BattleActor0Node; // g_BattleActor0.pObject
@@ -84,8 +84,6 @@ extern void BattleStartReplay(s32);
 extern void BattleRestoreSavedPositions(void);
 extern void BattleInitRenderScene(BattlingActor* pActor);
 extern void BattleSetScreenTileBlack(void);
-extern void BattleDrawTextPrims(void* p);
-extern void BattleAttachActorPrims(void* p);
 extern void BattleAddSharedPrim(void);
 extern void BattleAccumulateSpanColumns(s32 x0, s32 y0, s32 x1, s32 y1);
 extern void AddPrim(void* pOt, void* pPrim);
@@ -99,7 +97,6 @@ extern void BattleResetTextPrimQueue(void);
 extern void BattleDisableBackColor(void);
 extern void BattleEffectQueuePrims(s32 pOt);
 extern void BattleEffectQueueMatrixPrims(MATRIX* pMatrix, s32 pOt);
-extern void BattleUpdateNodeTree(BattleModelNode* pNode);
 extern void BattleUpdateSoundSlotPositions(void);
 extern void BattleSetStageFogColors(void);
 extern void BattleClearSpanTables(void);

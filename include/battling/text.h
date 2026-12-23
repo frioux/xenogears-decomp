@@ -45,4 +45,10 @@ extern BattleTextList* g_BattlePrevTextList;
 extern SystemString g_BattleTutorialWindow;
 extern SystemString g_BattleMessageWindow;
 
+extern void BattleSetRowTextColor(BattleTextList* pList, s32 row);
+
+extern u32 BattleGetDifficultyText(void);
+
+extern void BattleDrawTextPrims(u8 *pOt);
+
 #endif
