@@ -102,10 +102,6 @@ extern int g_C2FramesSinceNewPress;
 // Timer interrupt count
 extern int g_PlayTimeVBlanks;
 
-// Analog => Stick mappings
-extern u_char g_ControllerStickToAnalogX[];
-extern u_char g_ControllerStickToAnalogY[];
-
 extern u_char g_ControllerType;
 
 // Controller buffer start; the PAD library writes raw bytes here, so the record
@@ -123,6 +119,7 @@ extern short D_800594DC;
 extern short D_800595CC;
 extern short D_800595C8;
 
+// Analog => Stick mappings
 extern u_char g_ControllerStickToAnalogX[0x10];
 /*
 u_char g_ControllerStickToAnalogX[0x10] = {
