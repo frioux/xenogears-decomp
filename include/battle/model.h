@@ -4,6 +4,7 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "system/graphics.h"
 #include "battle/actor.h"
 
 // The 3D actors: skeletons, meshes, textures, trails, camera tweens (misc21-25).
@@ -136,15 +137,7 @@ typedef struct {
 
 extern BattleBackdrop *g_BattleBackdropData;
 
-// The prims of the quad banks GfxPanoramaCreate allocates (GfxQuadBanks in the main executable's
-// line_scroll.c, 0x34C bytes): what the battle tints.
-typedef struct {
-    /* 0x000 */ POLY_FT4 ft4[16];
-    /* 0x280 */ POLY_F4 f4[4];
-    /* 0x2E0 */ POLY_G4 g4[2];
-} BattleQuadBanks;
-
-extern BattleQuadBanks *g_BattleStageQuadBanks[2];
+extern GfxQuadBanks *g_BattleStageQuadBanks[2];
 
 // One frame of a battle model, as BattleGetFrame hands it out: a header of
 // self-relative (offset, count) pairs into the same allocation (addresses once

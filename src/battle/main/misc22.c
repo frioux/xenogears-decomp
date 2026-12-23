@@ -34,8 +34,6 @@ extern BattleActor *g_BattleStageActor;
 extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
 extern void BattleDrawStageModel(); // called without a prototype
 extern void BattleDrawScrollingBackdrop(); // called without a prototype
-extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pEye, SVECTOR *pLookAt, MATRIX *pMatrix,
-                               u_long *pOt, s32 band);
 
 // One row of the colour matrix LibGearTextureAnimation.pRows points at.
 typedef struct {

@@ -3,6 +3,7 @@
 
 #include "common.h"
 #include "psyq/libgte.h"
+#include "system/graphics.h"
 
 // The image and layout arguments of GfxPanoramaCreate, which builds the panorama's quad banks
 typedef struct {
@@ -38,7 +39,7 @@ typedef struct {
 
 // The panorama backdrop. FieldSaveStateToSaveBlock saves the whole record for the world map in one copy.
 typedef struct {
-    /* 0x00 */ void* pQuadBanks;
+    /* 0x00 */ GfxQuadBanks* pQuadBanks;
     /* 0x04 */ FieldPanoramaConfig config;
     /* 0x24 */ FieldPanoramaParams params;
     /* 0x36 */ s16 isEnabled;
