@@ -9,7 +9,7 @@ specific to Claude Code sessions on this machine.
 ```sh
 colima status || colima start --vz-rosetta     # Docker for the Linux-only compilers
 make objdiff-config                            # ~30 s, puts the tree in report mode for diffing
-python3 tools/scripts/select_target.py --named-only --max-insns 80
+python3 tools/scripts/placeholders.py          # where names are still owed
 ```
 
 If `disc/SLUS_006.64` is missing, the disc archives are on the Desktop
@@ -18,10 +18,12 @@ If `disc/SLUS_006.64` is missing, the disc archives are on the Desktop
 
 ## Inner loop
 
-1. Replace one `INCLUDE_ASM` with C.
+Matching is complete; this is how a function stays matching when it is edited.
+
+1. Change the C.
 2. `tools/scripts/diff_func.sh <unit> <Func>` until it prints `MATCH` (or `RELOC-ONLY`
    and `tools/scripts/check_bin.sh <bin>` prints `OK`).
-3. Add names to `config/symbol_addrs.<bin>.txt` and declarations to `include/`.
+3. Put new names in `config/symbol_addrs.<bin>.txt` and declarations in `include/`.
 4. After a batch: `make check` (all 25 `OK`), then commit. If parks changed,
    `make parks` and commit `reports/parks.tsv`. `make check` leaves
    the tree in matching mode, so run `make objdiff-config` again before diffing.
