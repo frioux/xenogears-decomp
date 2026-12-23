@@ -13,7 +13,6 @@
 #include "battle/tasks.h"
 #include "system/memory.h"
 
-extern void BattleEmitTrailSegments(); // called without a prototype
 extern void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut);
 extern u8 g_BattleTrailTransformIndices[];
 extern u8* g_BattleTrailArgs;

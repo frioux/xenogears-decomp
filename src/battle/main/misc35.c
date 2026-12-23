@@ -38,8 +38,6 @@ void BattleCalcLookAtRotation(SVECTOR *pFrom, SVECTOR *pTo, u16 *pRot) {
     pRot[2] = ratan2(diff.vy, len);
     pRot[0] = 0;
 }
-typedef void (*BattleVectorCallback)(VECTOR *pFrom, VECTOR *pTo);
-
 extern void BattleEvaluateSplinePoint(s32 group, s32 angle, SVECTOR *pPos, VECTOR *pOut);
 
 // Emits the trail segments for a direction-transform task: for each of the five
