@@ -106,7 +106,6 @@ One worker = one clone = **one `.c` file**. A round is one long rolling launch.
     tools/rounds/clone.sh new <the tags it printed>       # BEFORE the launch, always
     # launch exactly the subagent({...}) line it printed (workflow, options.timeoutMs, args)
     # ... wait for the completion notice ...
-    rm -f ~/xw/r-*/xenogears-decomp/.ninja_lock           # else merge reads UNCOMMITTED
     tools/rounds/clone.sh merge <tags>
     python3 tools/scripts/lint_sources.py -q
     # collect NAME/DATA lines from the reports into a file, then, with NO clones out:
