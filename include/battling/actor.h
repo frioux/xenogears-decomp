@@ -598,4 +598,10 @@ extern s32 BattleVectorLength2D(s32 *pVector);
 
 extern void BattleUpdateActorApproach(BattlingActor* pActor, s16 targetAngle, s16 maxDistance);
 
+/* BattleEffectSlot.mode: what changes over the slot's life. */
+#define BATTLE_EFFECT_MODE_FIXED 0
+#define BATTLE_EFFECT_MODE_GROW 1
+#define BATTLE_EFFECT_MODE_HOMING 2
+#define BATTLE_EFFECT_MODE_STRAIGHT 3
+
 #endif

@@ -23,6 +23,8 @@ extern void BattleCopyPlaneNormal(SVECTOR *pNormal);
 
 // The cross's three axes as the packed colour word of a LINE_F2: code 0x40 in
 // the top byte, then the pure red, green and blue components.
+#define BATTLE_LINE_SLOT_COUNT 100   // the slots of g_BattleLineSlots
+#define BATTLE_TARGET_CROSS_MAX 31   // the crosses BattleAddTargetCross queues
 #define BATTLE_CROSS_LINE_RED 0x400000FF
 #define BATTLE_CROSS_LINE_GREEN 0x4000FF00
 #define BATTLE_CROSS_LINE_BLUE 0x40FF0000
@@ -439,7 +441,7 @@ extern BattlingCrossCenter g_BattleTargetCross0Pos[];
 void BattleAddTargetCross(VECTOR *pPos) {
     s32 count = g_BattleTargetCrossCount;
 
-    if (count < 0x1F) {
+    if (count < BATTLE_TARGET_CROSS_MAX) {
         BattlingCrossCenter *pBase = g_BattleTargetCross0Pos;
         BattlingCrossCenter *p = pBase + count;
         p->pos.vx = pPos->vx;
@@ -510,7 +512,7 @@ void BattleDrawTargetCrosses(u8 *pOt) {
 void *BattleAllocLineSlot(s32 *pStart, s32 *pEnd, s32 colorMask) {
     s32 i;
 
-    for (i = 0; i < 0x64; i++) {
+    for (i = 0; i < BATTLE_LINE_SLOT_COUNT; i++) {
         BattlingSlot *pSlot = &g_BattleLineSlots[i];
 
         if (pSlot->count == 0) {
@@ -552,7 +554,7 @@ void BattleDrawLineSlots(void *pOt) {
     SVECTOR pos[2];
     s32 i;
 
-    for (i = 0; i < 0x64; i++) {
+    for (i = 0; i < BATTLE_LINE_SLOT_COUNT; i++) {
         if (g_BattleLineSlots[i].count != 0) {
             BattlingSlot *pSlot = &g_BattleLineSlots[i];
 

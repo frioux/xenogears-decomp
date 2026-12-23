@@ -246,16 +246,21 @@ void BattleDrawOptionRows4To6(BattleTextList* pList) {
     BattleSetTextColor(0);
 }
 
+// BattleStepOptionValue's flags.
+#define BATTLE_STEP_WRAP 0x1    // past an end, go round to the other
+#define BATTLE_STEP_REPEAT 0x2  // step while the button is held
+#define BATTLE_STEP_REVERSE 0x4 // right decreases the value
+
 s32 BattleStepOptionValue(s32 value, s32 max, s32 flags) {
     s32 step = 1;
     s32 moved;
     s32 buttons;
 
-    if (flags & 4) {
+    if (flags & BATTLE_STEP_REVERSE) {
         step = -1;
     }
     moved = 0;
-    if (flags & 2) {
+    if (flags & BATTLE_STEP_REPEAT) {
         buttons = g_BattleButtonStatePressRepeat;
     } else {
         buttons = g_BattleButtonStateNewlyPressed;
@@ -269,7 +274,7 @@ s32 BattleStepOptionValue(s32 value, s32 max, s32 flags) {
     if (buttons & (CTRL_BTN_RIGHT | CTRL_BTN_LEFT)) {
         moved = 1;
     }
-    if (flags & 1) {
+    if (flags & BATTLE_STEP_WRAP) {
         if (value == -1) {
             value = max;
         }
@@ -297,42 +302,42 @@ void BattleMoveDifficultyCursor(void) {
 }
 
 void BattleMoveSpeedCursor(void) {
-    g_BattleOptionBytes.motionSpeedLevel = BattleStepOptionValue(g_BattleOptionBytes.motionSpeedLevel, 7, 2);
+    g_BattleOptionBytes.motionSpeedLevel = BattleStepOptionValue(g_BattleOptionBytes.motionSpeedLevel, 7, BATTLE_STEP_REPEAT);
 }
 
 void BattleMoveFrameRateCursor(void) {
-    g_BattleOptionBytes.frameRateLevel = BattleStepOptionValue(g_BattleOptionBytes.frameRateLevel, 4, 2);
+    g_BattleOptionBytes.frameRateLevel = BattleStepOptionValue(g_BattleOptionBytes.frameRateLevel, 4, BATTLE_STEP_REPEAT);
 }
 
 void BattleMoveVibrationCursorPad0(void) {
-    g_BattleOptionBytes.player1Vibration = BattleStepOptionValue(g_BattleOptionBytes.player1Vibration, 1, 1);
+    g_BattleOptionBytes.player1Vibration = BattleStepOptionValue(g_BattleOptionBytes.player1Vibration, 1, BATTLE_STEP_WRAP);
 }
 
 void BattleMoveVibrationCursorPad1(void) {
-    g_BattleOptionBytes.player2Vibration = BattleStepOptionValue(g_BattleOptionBytes.player2Vibration, 1, 1);
+    g_BattleOptionBytes.player2Vibration = BattleStepOptionValue(g_BattleOptionBytes.player2Vibration, 1, BATTLE_STEP_WRAP);
 }
 
 void BattleMoveComCursorPad0(void) {
-    g_BattleOptionBytes.player1ComControlled = BattleStepOptionValue(g_BattleOptionBytes.player1ComControlled, 1, 1);
+    g_BattleOptionBytes.player1ComControlled = BattleStepOptionValue(g_BattleOptionBytes.player1ComControlled, 1, BATTLE_STEP_WRAP);
 }
 
 void BattleMoveComCursorPad1(void) {
-    g_BattleOptionBytes.player2ComControlled = BattleStepOptionValue(g_BattleOptionBytes.player2ComControlled, 1, 1);
+    g_BattleOptionBytes.player2ComControlled = BattleStepOptionValue(g_BattleOptionBytes.player2ComControlled, 1, BATTLE_STEP_WRAP);
 }
 
 void BattleMoveMatchCountCursor(void) {
-    g_BattleOptionBytes.matchCount = BattleStepOptionValue(g_BattleOptionBytes.matchCount, 3, 2);
+    g_BattleOptionBytes.matchCount = BattleStepOptionValue(g_BattleOptionBytes.matchCount, 3, BATTLE_STEP_REPEAT);
 }
 
 s32 BattleMoveOnOffCursor(void) {
-    s32 value = BattleStepOptionValue(g_BattleRubberBandEnabled, 1, 1);
+    s32 value = BattleStepOptionValue(g_BattleRubberBandEnabled, 1, BATTLE_STEP_WRAP);
 
     g_BattleRubberBandEnabled = value;
     return value;
 }
 
 void BattleMoveComBehaviorCursor(void) {
-    g_BattleOptionBytes.aiBehaviorLevel = BattleStepOptionValue(g_BattleOptionBytes.aiBehaviorLevel, BATTLE_AI_BEHAVIOR_HARD_BATTLE, 3);
+    g_BattleOptionBytes.aiBehaviorLevel = BattleStepOptionValue(g_BattleOptionBytes.aiBehaviorLevel, BATTLE_AI_BEHAVIOR_HARD_BATTLE, BATTLE_STEP_WRAP | BATTLE_STEP_REPEAT);
 }
 
 void BattleHandleSelectionInputPad0(void) {
@@ -348,7 +353,7 @@ void BattleHandleSelectionInputPad0(void) {
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
         wasSame = (g_BattleCursorIndex0 == g_BattleCursorIndex1);
         do {
-            g_BattleCursorIndex0 = BattleStepOptionValue(g_BattleCursorIndex0, g_BattleEntryCount - 1, 3);
+            g_BattleCursorIndex0 = BattleStepOptionValue(g_BattleCursorIndex0, g_BattleEntryCount - 1, BATTLE_STEP_WRAP | BATTLE_STEP_REPEAT);
         } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & CTRL_BTN_L2) == 0 && !wasSame);
         if (g_BattleCurrentTextPadIndex == 0) {
             if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
@@ -376,7 +381,7 @@ void BattleHandleSelectionInputPad1(void) {
     if ((g_BattleSlotConfirmFlags & 2) == 0) {
         wasSame = (g_BattleCursorIndex0 == g_BattleCursorIndex1);
         do {
-            g_BattleCursorIndex1 = BattleStepOptionValue(g_BattleCursorIndex1, g_BattleEntryCount - 1, 3);
+            g_BattleCursorIndex1 = BattleStepOptionValue(g_BattleCursorIndex1, g_BattleEntryCount - 1, BATTLE_STEP_WRAP | BATTLE_STEP_REPEAT);
         } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & CTRL_BTN_L2) == 0 && !wasSame);
         if (g_BattleButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
             g_BattleSlotConfirmFlags |= 2;

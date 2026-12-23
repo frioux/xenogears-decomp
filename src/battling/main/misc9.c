@@ -9,7 +9,6 @@
 #define BATTLE_CAMERA_ROTATE_STEP 0x20 // angle one frame turns the camera while a pad direction is held
 #define BATTLE_CLUT_ENTRY_COUNT 0x100 // palette entries the backdrop TIM's CLUT holds
 #define BATTLE_SPRITE_PAIR_COUNT 0x40 // quads in the backdrop sprite pool
-#define BATTLE_GRID_STATE_MASK 0x3000000 // the two-bit corner-state field of a grid vertex word
 #define BATTLE_GRID_SPACING 0x100 // one grid vertex to the next, in position units
 // segments each outline function connects
 #define BATTLE_HEXAGON_SEGMENT_COUNT 6
@@ -305,8 +304,8 @@ void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius) {
     s32 dist;
     s32 excess;
 
-    offset.vx = pPos->vx + pDelta->vx - 0x3F80;
-    offset.vz = pPos->vz + pDelta->vz - 0x3F80;
+    offset.vx = pPos->vx + pDelta->vx - BATTLE_SCENE_ORIGIN_OFFSET;
+    offset.vz = pPos->vz + pDelta->vz - BATTLE_SCENE_ORIGIN_OFFSET;
     Square0(&offset, &squared);
     if (radius < SquareRoot0(squared.vx + squared.vz)) {
         VectorNormalS(&offset, &direction);
@@ -325,8 +324,8 @@ void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius) {
         offset.vz = 0;
         while (1) {
             ApplyRotMatrixLV(&offset, pDelta);
-            newOffset.vx = pPos->vx + pDelta->vx - 0x3F80;
-            newOffset.vz = pPos->vz + pDelta->vz - 0x3F80;
+            newOffset.vx = pPos->vx + pDelta->vx - BATTLE_SCENE_ORIGIN_OFFSET;
+            newOffset.vz = pPos->vz + pDelta->vz - BATTLE_SCENE_ORIGIN_OFFSET;
             Square0(&newOffset, &squared);
             dist = SquareRoot0(squared.vx + squared.vz);
             if (radius >= dist) {

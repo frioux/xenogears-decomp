@@ -27,11 +27,6 @@
 #define BATTLE_EFFECT_DRAW_LINE_SLOT 3
 #define BATTLE_EFFECT_DRAW_FLICKER_TRAIL 4
 #define BATTLE_EFFECT_DRAW_FLICKER_LINE 5
-/* BattleEffectSlot.mode: what changes over the slot's life. */
-#define BATTLE_EFFECT_MODE_FIXED 0
-#define BATTLE_EFFECT_MODE_GROW 1
-#define BATTLE_EFFECT_MODE_HOMING 2
-#define BATTLE_EFFECT_MODE_STRAIGHT 3
 // BattlePartMode.mode: what the part animation does when it ends.
 #define BATTLE_PART_MODE_ONCE 0 // goes on to next
 #define BATTLE_PART_MODE_LOOP 1 // restarts, or goes on to next

@@ -15,6 +15,7 @@
 #include "psyq/libetc.h"
 #include "system/font.h"
 #include "battling/debug.h"
+#include "battling/model.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -628,10 +629,10 @@ newRound:
     BattleResetForNextRound();
     g_BattleActor1.position.vx = 0x3E80;
     g_BattleActor1.position.vy = 0;
-    g_BattleActor1.position.vz = 0x3F80;
+    g_BattleActor1.position.vz = BATTLE_SCENE_ORIGIN_OFFSET;
     g_BattleActor0.position.vx = 0x4080;
     g_BattleActor0.position.vy = 0;
-    g_BattleActor0.position.vz = 0x3F80;
+    g_BattleActor0.position.vz = BATTLE_SCENE_ORIGIN_OFFSET;
     for (;;) {
         FontSetColor(0, 0xFF, 0);
         g_BattleFrameWaitCount = 2;
