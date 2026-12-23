@@ -8,6 +8,7 @@
 #include "system/controller.h"
 #include "battle/state.h"
 #include "battle/menu.h"
+#include "battle/results.h"
 #include "psyq/rand.h"
 #include "system/font.h"
 #include "system/kernel.h"
@@ -20,11 +21,9 @@
 // The status flag bits that get a column sprite: BattleBuildStatusIconSprites
 // builds one sprite per set bit among the lowest BATTLE_STATUS_ICON_COUNT of them.
 #define BATTLE_STATUS_ICON_COUNT 5
-// The per-slot effect counter records BattleUpdateFrameScreenMode0 steps: one
-// g_BattleEffectTimerSlots slot pointer and one pair of counter entries each (stride 8 in the tables).
-#define BATTLE_EFFECT_TIMER_SLOT_COUNT 3
-// Stride of one slot's pair in the elapsed and remaining frame tables, one s32 a counter.
-#define BATTLE_EFFECT_TIMER_STRIDE 8
+// Bytes from one party slot's pair of counts to the next in BattleWorkBlock.earnedExperience and
+// shownExperience.
+#define BATTLE_EXPERIENCE_COUNTER_STRIDE 8
 // Digit sprite ids are indices into the value glyph set that starts at this id.
 #define BATTLE_VALUE_DIGIT_SPRITE_BASE 0x92
 // Status icon sprite ids are indices into the icon set that starts at this id.
@@ -52,19 +51,8 @@
 // The source word offset BattleUploadImageFrame wraps at: the end of the sub-image source.
 #define BATTLE_UPLOAD_SOURCE_WORD_LIMIT 199
 
-// Partial view of one effect slot's block, reached through g_BattleEffectTimerSlots: only the
-// four timer flags at 0x15F8 are named here.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x15F8];
-    /* 0x15F8 */ u8 hasSecondCounter; // set while the slot has two counters to step, not one
-    /* 0x15F9 */ u8 countersRunning; // cleared once both of the slot's counters are done
-    /* 0x15FA */ u8 firstCounterDone; // first counter done
-    /* 0x15FB */ u8 secondCounterDone; // second counter done
-} BattleEffectTimerSlot; // Size: 0x15FC (lower bound)
-
 extern u16 g_BattleStatusBitMasks[];
 extern u16 g_BattleSlotBitMasks[];
-extern BattleEffectTimerSlot* g_BattleEffectTimerSlots[];
 extern void BattleEndBuildExperienceDigits(void);
 extern void BattleEndBuildEarnedExperienceDigits(void);
 extern s32 g_BattleCursorWanderDestinations[];
@@ -707,7 +695,7 @@ void BattleUpdateFrameScreenMode2(u8 unused) {
 void BattleUpdateFrameScreenMode0(u8 unused) {
     u8* pWork;
     u8* pCounters;
-    BattleEffectTimerSlot** pSlot;
+    BattleResultsSlot** pSlot;
     s32 offset;
     u8 active;
     u8 done;
@@ -767,47 +755,47 @@ void BattleUpdateFrameScreenMode0(u8 unused) {
         }
     } while (g_BattlePauseActive != 0);
 
-    if (g_BattleDisplayState->effectTimersActive == 0) {
+    if (g_BattleDisplayState->experiencePageActive == 0) {
         return;
     }
-    if (g_BattleEffectTimerSlots[0]->countersRunning == 0) {
+    if (g_BattleResultsSlots[0]->countersRunning == 0) {
         return;
     }
     done = 1;
     pWork = (u8 *)&g_BattleStateWork;
-    pSlot = g_BattleEffectTimerSlots;
+    pSlot = g_BattleResultsSlots;
     offset = 0;
     do {
-        if ((*pSlot)->firstCounterDone == 0) {
+        if ((*pSlot)->experienceCounted == 0) {
             if (*(s32*)((u8 *)&g_BattleWorkBlock.earnedExperience[0][0] + offset) == 0) {
-                (*pSlot)->firstCounterDone = done;
+                (*pSlot)->experienceCounted = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
                 *(s32*)(pCounters + 0x9E20) = *(s32*)((u8 *)&g_BattleWorkBlock.earnedExperience[0][0] + offset) - 1;
                 *(s32*)(pCounters + 0x9E08) = *(s32*)((u8 *)&g_BattleWorkBlock.shownExperience[0][0] + offset) + 1;
             }
         }
-        if ((*pSlot)->secondCounterDone == 0) {
+        if ((*pSlot)->etherExperienceCounted == 0) {
             if (*(s32*)((u8 *)&g_BattleWorkBlock.earnedExperience[0][1] + offset) == 0) {
-                (*pSlot)->secondCounterDone = done;
+                (*pSlot)->etherExperienceCounted = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
                 *(s32*)(pCounters + 0x9E24) = *(s32*)((u8 *)&g_BattleWorkBlock.earnedExperience[0][1] + offset) - 1;
                 *(s32*)(pCounters + 0x9E0C) = *(s32*)((u8 *)&g_BattleWorkBlock.shownExperience[0][1] + offset) + 1;
             }
         }
-        active &= (*pSlot)->firstCounterDone;
-        if (g_BattleEffectTimerSlots[0]->hasSecondCounter != 0) {
-            active &= (*pSlot)->secondCounterDone;
+        active &= (*pSlot)->experienceCounted;
+        if (g_BattleResultsSlots[0]->showEtherExperience != 0) {
+            active &= (*pSlot)->etherExperienceCounted;
         }
-        offset += BATTLE_EFFECT_TIMER_STRIDE;
+        offset += BATTLE_EXPERIENCE_COUNTER_STRIDE;
         pSlot++;
-    } while ((int)pSlot < (int)(g_BattleEffectTimerSlots + BATTLE_EFFECT_TIMER_SLOT_COUNT));
+    } while ((int)pSlot < (int)(g_BattleResultsSlots + MAX_PARTY_MEMBERS));
     if (active == 0) {
         BattleEndBuildExperienceDigits();
         BattleEndBuildEarnedExperienceDigits();
     } else {
-        g_BattleEffectTimerSlots[0]->countersRunning = 0;
+        g_BattleResultsSlots[0]->countersRunning = 0;
     }
 }
 void BattleUpdateFrameByScreenMode(u8 skipMenuPoll) {

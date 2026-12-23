@@ -14,20 +14,20 @@
 void BattleEndDrawExperiencePrims(void) {
     s32 i;
 
-    if (g_BattleDisplayState->effectTimersActive != 0) {
+    if (g_BattleDisplayState->experiencePageActive != 0) {
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], namePrims, name);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], labelPrims, label);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], hpPrims, hp);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], mpPrims, mp);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], maxHpPrims, maxHp);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], maxMpPrims, maxMp);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], levelPrims, level);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], etherLevelPrims, etherLevel);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], experiencePrims, experience);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], etherExperiencePrims, etherExperience);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], earnedExperiencePrims, earnedExperience);
-            DRAW_PRIM_LIST(g_BattleEffectTimerSlots[i], earnedEtherExperiencePrims, earnedEtherExperience);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], namePrims, name);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], labelPrims, label);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], hpPrims, hp);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], mpPrims, mp);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], maxHpPrims, maxHp);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], maxMpPrims, maxMp);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], levelPrims, level);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], etherLevelPrims, etherLevel);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], experiencePrims, experience);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], etherExperiencePrims, etherExperience);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], earnedExperiencePrims, earnedExperience);
+            DRAW_PRIM_LIST(g_BattleResultsSlots[i], earnedEtherExperiencePrims, earnedEtherExperience);
         }
     }
 }
@@ -35,26 +35,26 @@ void BattleEndDrawExperiencePrims(void) {
 void BattleEndDrawStatPrims(void) {
     s32 i;
 
-    if (g_BattleDisplayState->unkA1 != 0) {
-        DRAW_PRIM_LIST(g_BattleStatPanel, namePrims, name);
-        DRAW_PRIM_LIST(g_BattleStatPanel, labelPrims, label);
-        DRAW_PRIM_LIST(g_BattleStatPanel, maxHpPrims, maxHp);
-        DRAW_PRIM_LIST(g_BattleStatPanel, maxMpPrims, maxMp);
-        DRAW_PRIM_LIST(g_BattleStatPanel, maxHpGainPrims, maxHpGain);
-        DRAW_PRIM_LIST(g_BattleStatPanel, maxMpGainPrims, maxMpGain);
+    if (g_BattleDisplayState->statPageActive != 0) {
+        DRAW_PRIM_LIST(g_BattleResultsWork, namePrims, name);
+        DRAW_PRIM_LIST(g_BattleResultsWork, labelPrims, label);
+        DRAW_PRIM_LIST(g_BattleResultsWork, maxHpPrims, maxHp);
+        DRAW_PRIM_LIST(g_BattleResultsWork, maxMpPrims, maxMp);
+        DRAW_PRIM_LIST(g_BattleResultsWork, maxHpGainPrims, maxHpGain);
+        DRAW_PRIM_LIST(g_BattleResultsWork, maxMpGainPrims, maxMpGain);
         for (i = 0; i < BATTLE_END_STAT_ROW_COUNT; i++) {
-            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleStatPanel->statGainBars[i][g_BattleStatPanel->statBarBuffers[i]]);
-            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleStatPanel->statBars[i][g_BattleStatPanel->statBarBuffers[i]]);
-            BattleAddPrimListToOT(g_BattleStatPanel->statPrims[i], g_BattleStatPanel->statCounts[i],
-                                  g_BattleStatPanel->statPrimStarts[i]);
-            BattleAddPrimListToOT(g_BattleStatPanel->statGainPrims[i], g_BattleStatPanel->statGainCounts[i],
-                                  g_BattleStatPanel->statGainPrimStarts[i]);
+            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleResultsWork->statGainBars[i][g_BattleResultsWork->statBarBuffers[i]]);
+            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleResultsWork->statBars[i][g_BattleResultsWork->statBarBuffers[i]]);
+            BattleAddPrimListToOT(g_BattleResultsWork->statPrims[i], g_BattleResultsWork->statCounts[i],
+                                  g_BattleResultsWork->statPrimStarts[i]);
+            BattleAddPrimListToOT(g_BattleResultsWork->statGainPrims[i], g_BattleResultsWork->statGainCounts[i],
+                                  g_BattleResultsWork->statGainPrimStarts[i]);
         }
     }
-    if (g_BattleDisplayState->unk8F != 0) {
-        DRAW_PRIM_LIST(g_BattleStatPanel, namePrims, name);
+    if (g_BattleDisplayState->learnedSkillActive != 0) {
+        DRAW_PRIM_LIST(g_BattleResultsWork, namePrims, name);
         for (i = 0; i < 2; i++) {
-            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleStatPanel->unk34B0[i][g_BattleStatPanel->unk3A88[i]]);
+            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleResultsWork->learnedPrims[i][g_BattleResultsWork->learnedBuffers[i]]);
         }
     }
 }
@@ -62,16 +62,16 @@ void BattleEndDrawStatPrims(void) {
 void BattleEndDrawSpoilPrims(void) {
     s32 i;
 
-    if (g_BattleDisplayState->unkAC != 0) {
-        BattleAddPrimListToOT(g_BattleStatPanel->unk2D30, 7, g_BattleStatPanel->unk3A80);
-        DRAW_PRIM_LIST(g_BattleStatPanel, unk2F60, unk3A81);
-        DRAW_PRIM_LIST(g_BattleStatPanel, unk3140, unk3A83);
-        for (i = 0; i < g_BattleStatPanel->spoilCount; i++) {
-            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleStatPanel->spoilNamePrims[i][g_BattleStatPanel->spoilBuffer]);
-            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleStatPanel->spoilCountPrims[i][g_BattleStatPanel->spoilBuffer]);
+    if (g_BattleDisplayState->spoilsActive != 0) {
+        BattleAddPrimListToOT(g_BattleResultsWork->headingPrims[0], BATTLE_END_HEADING_COUNT, g_BattleResultsWork->heading.primStart);
+        DRAW_PRIM_LIST(g_BattleResultsWork, goldGainedPrims[0], goldGained);
+        DRAW_PRIM_LIST(g_BattleResultsWork, goldTotalPrims[0], goldTotal);
+        for (i = 0; i < g_BattleResultsWork->drop.count; i++) {
+            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleResultsWork->dropNamePrims[i][g_BattleResultsWork->drop.primStart]);
+            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleResultsWork->dropCountPrims[i][g_BattleResultsWork->drop.primStart]);
         }
         for (i = 0; i < 2; i++) {
-            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleStatPanel->unk3410[i][g_BattleStatPanel->unk3A87]);
+            AddPrim(&g_BattleStateWork.pOt[1], &g_BattleResultsWork->titlePrims[i][g_BattleResultsWork->titleBuffer]);
         }
     }
 }
@@ -86,11 +86,11 @@ void BattleEndBuildNameSprites(void) {
     s32 i;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        g_BattleEffectTimerSlots[i]->name.count = 0;
+        g_BattleResultsSlots[i]->name.count = 0;
         if (g_BattleStateWork.slots[i].actorId != 0x7F) {
-            DRAW_PACKAGE(g_BattleEffectTimerSlots[i], namePrims, name, i + 0xFC, 0x20, i * 0x20 + 0x24);
+            DRAW_PACKAGE(g_BattleResultsSlots[i], namePrims, name, i + 0xFC, 0x20, i * 0x20 + 0x24);
         }
-        g_BattleEffectTimerSlots[i]->name.primStart = g_BattleStateWork.bufferIndex;
+        g_BattleResultsSlots[i]->name.primStart = g_BattleStateWork.bufferIndex;
     }
 }
 
@@ -99,22 +99,22 @@ void BattleEndBuildExperienceLabels(void) {
     s32 j;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        g_BattleEffectTimerSlots[i]->label.count = 0;
+        g_BattleResultsSlots[i]->label.count = 0;
         if (g_BattleStateWork.slots[i].actorId != 0x7F) {
             for (j = 0; j < 18; j++) {
-                DRAW_PACKAGE(g_BattleEffectTimerSlots[i], labelPrims, label, g_BattleResultsLabelSprites[j],
+                DRAW_PACKAGE(g_BattleResultsSlots[i], labelPrims, label, g_BattleResultsLabelSprites[j],
                              g_BattleResultsLabelXs[j], g_BattleResultsLabelYs[j] + i * 0x20);
             }
-            if (g_BattleEffectTimerSlots[0]->showEtherExperience != 0) {
-                DRAW_PACKAGE(g_BattleEffectTimerSlots[i], labelPrims, label, 0xE8, 0x88, i * 0x20 + 0x20);
-                DRAW_PACKAGE(g_BattleEffectTimerSlots[i], labelPrims, label, 0xE9, 0x88, i * 0x20 + 0x28);
-                SetShadeTex(&g_BattleEffectTimerSlots[i]->labelPrims[(g_BattleEffectTimerSlots[i]->label.count - 2) * 2 + g_BattleStateWork.bufferIndex], 0);
-                setRGB0(&g_BattleEffectTimerSlots[i]->labelPrims[(g_BattleEffectTimerSlots[i]->label.count - 2) * 2 + g_BattleStateWork.bufferIndex], 0x80, 0x40, 0x40);
-                SetShadeTex(&g_BattleEffectTimerSlots[i]->labelPrims[(g_BattleEffectTimerSlots[i]->label.count - 1) * 2 + g_BattleStateWork.bufferIndex], 0);
-                setRGB0(&g_BattleEffectTimerSlots[i]->labelPrims[(g_BattleEffectTimerSlots[i]->label.count - 1) * 2 + g_BattleStateWork.bufferIndex], 0x40, 0x80, 0x40);
+            if (g_BattleResultsSlots[0]->showEtherExperience != 0) {
+                DRAW_PACKAGE(g_BattleResultsSlots[i], labelPrims, label, 0xE8, 0x88, i * 0x20 + 0x20);
+                DRAW_PACKAGE(g_BattleResultsSlots[i], labelPrims, label, 0xE9, 0x88, i * 0x20 + 0x28);
+                SetShadeTex(&g_BattleResultsSlots[i]->labelPrims[(g_BattleResultsSlots[i]->label.count - 2) * 2 + g_BattleStateWork.bufferIndex], 0);
+                setRGB0(&g_BattleResultsSlots[i]->labelPrims[(g_BattleResultsSlots[i]->label.count - 2) * 2 + g_BattleStateWork.bufferIndex], 0x80, 0x40, 0x40);
+                SetShadeTex(&g_BattleResultsSlots[i]->labelPrims[(g_BattleResultsSlots[i]->label.count - 1) * 2 + g_BattleStateWork.bufferIndex], 0);
+                setRGB0(&g_BattleResultsSlots[i]->labelPrims[(g_BattleResultsSlots[i]->label.count - 1) * 2 + g_BattleStateWork.bufferIndex], 0x40, 0x80, 0x40);
             }
         }
-        g_BattleEffectTimerSlots[i]->label.primStart = g_BattleStateWork.bufferIndex;
+        g_BattleResultsSlots[i]->label.primStart = g_BattleStateWork.bufferIndex;
     }
 }
 
@@ -123,43 +123,43 @@ void BattleEndBuildPointDigits(void) {
     s32 j;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        g_BattleEffectTimerSlots[i]->hp.count = 0;
-        g_BattleEffectTimerSlots[i]->mp.count = 0;
-        g_BattleEffectTimerSlots[i]->maxHp.count = 0;
-        g_BattleEffectTimerSlots[i]->maxMp.count = 0;
+        g_BattleResultsSlots[i]->hp.count = 0;
+        g_BattleResultsSlots[i]->mp.count = 0;
+        g_BattleResultsSlots[i]->maxHp.count = 0;
+        g_BattleResultsSlots[i]->maxMp.count = 0;
         if (g_BattleStateWork.slots[i].actorId != 0x7F) {
             BattleParseNumberToDigits(g_BattleStateWork.work.slots[i].hp);
             for (j = 0; j < 3; j++) {
                 if (g_BattleNumberDigits[6 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                    DRAW_PACKAGE(g_BattleEffectTimerSlots[i], hpPrims, hp, g_BattleNumberDigits[6 + j], (9 + j) * 8,
+                    DRAW_PACKAGE(g_BattleResultsSlots[i], hpPrims, hp, g_BattleNumberDigits[6 + j], (9 + j) * 8,
                                  i * 0x20 + 0x20);
                 }
             }
-            g_BattleEffectTimerSlots[i]->hp.primStart = g_BattleStateWork.bufferIndex;
+            g_BattleResultsSlots[i]->hp.primStart = g_BattleStateWork.bufferIndex;
             BattleParseNumberToDigits(g_BattleStateWork.work.slots[i].mp);
             for (j = 0; j < 2; j++) {
                 if (g_BattleNumberDigits[7 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                    DRAW_PACKAGE(g_BattleEffectTimerSlots[i], mpPrims, mp, g_BattleNumberDigits[7 + j], (10 + j) * 8,
+                    DRAW_PACKAGE(g_BattleResultsSlots[i], mpPrims, mp, g_BattleNumberDigits[7 + j], (10 + j) * 8,
                                  i * 0x20 + 0x28);
                 }
             }
-            g_BattleEffectTimerSlots[i]->mp.primStart = g_BattleStateWork.bufferIndex;
+            g_BattleResultsSlots[i]->mp.primStart = g_BattleStateWork.bufferIndex;
             BattleParseNumberToDigits(g_BattleStateWork.work.maxPoints[i].hp);
             for (j = 0; j < 3; j++) {
                 if (g_BattleNumberDigits[6 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                    DRAW_PACKAGE(g_BattleEffectTimerSlots[i], maxHpPrims, maxHp, g_BattleNumberDigits[6 + j],
+                    DRAW_PACKAGE(g_BattleResultsSlots[i], maxHpPrims, maxHp, g_BattleNumberDigits[6 + j],
                                  (13 + j) * 8, i * 0x20 + 0x20);
                 }
             }
-            g_BattleEffectTimerSlots[i]->maxHp.primStart = g_BattleStateWork.bufferIndex;
+            g_BattleResultsSlots[i]->maxHp.primStart = g_BattleStateWork.bufferIndex;
             BattleParseNumberToDigits(g_BattleStateWork.work.maxPoints[i].mp);
             for (j = 0; j < 2; j++) {
                 if (g_BattleNumberDigits[7 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                    DRAW_PACKAGE(g_BattleEffectTimerSlots[i], maxMpPrims, maxMp, g_BattleNumberDigits[7 + j],
+                    DRAW_PACKAGE(g_BattleResultsSlots[i], maxMpPrims, maxMp, g_BattleNumberDigits[7 + j],
                                  (14 + j) * 8, i * 0x20 + 0x28);
                 }
             }
-            g_BattleEffectTimerSlots[i]->maxMp.primStart = g_BattleStateWork.bufferIndex;
+            g_BattleResultsSlots[i]->maxMp.primStart = g_BattleStateWork.bufferIndex;
         }
     }
 }
@@ -169,8 +169,8 @@ void BattleEndBuildLevelDigits(u8 showNewLevels) {
     s32 j;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        g_BattleEffectTimerSlots[i]->level.count = 0;
-        g_BattleEffectTimerSlots[i]->etherLevel.count = 0;
+        g_BattleResultsSlots[i]->level.count = 0;
+        g_BattleResultsSlots[i]->etherLevel.count = 0;
         if (g_BattleStateWork.slots[i].actorId != 0x7F) {
             if (showNewLevels == 0) {
                 BattleParseNumberToDigits(g_BattleSlotMenuStatus[i].level);
@@ -179,12 +179,12 @@ void BattleEndBuildLevelDigits(u8 showNewLevels) {
             }
             for (j = 0; j < 3; j++) {
                 if (g_BattleNumberDigits[6 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                    DRAW_PACKAGE(g_BattleEffectTimerSlots[i], levelPrims, level, g_BattleNumberDigits[6 + j],
+                    DRAW_PACKAGE(g_BattleResultsSlots[i], levelPrims, level, g_BattleNumberDigits[6 + j],
                                  (18 + j) * 8, i * 0x20 + 0x20);
                 }
             }
-            g_BattleEffectTimerSlots[i]->level.primStart = g_BattleStateWork.bufferIndex;
-            if (g_BattleEffectTimerSlots[0]->showEtherExperience != 0) {
+            g_BattleResultsSlots[i]->level.primStart = g_BattleStateWork.bufferIndex;
+            if (g_BattleResultsSlots[0]->showEtherExperience != 0) {
                 if (showNewLevels == 0) {
                     BattleParseNumberToDigits(g_BattleSlotMenuStatus[i].etherLevel);
                 } else {
@@ -192,18 +192,18 @@ void BattleEndBuildLevelDigits(u8 showNewLevels) {
                 }
                 for (j = 0; j < 3; j++) {
                     if (g_BattleNumberDigits[6 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                        DRAW_PACKAGE(g_BattleEffectTimerSlots[i], etherLevelPrims, etherLevel,
+                        DRAW_PACKAGE(g_BattleResultsSlots[i], etherLevelPrims, etherLevel,
                                      g_BattleNumberDigits[6 + j], (18 + j) * 8, i * 0x20 + 0x28);
                     }
                 }
-                g_BattleEffectTimerSlots[i]->etherLevel.primStart = g_BattleStateWork.bufferIndex;
-                for (j = 0; j < g_BattleEffectTimerSlots[i]->level.count; j++) {
-                    SetShadeTex(&g_BattleEffectTimerSlots[i]->levelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0);
-                    setRGB0(&g_BattleEffectTimerSlots[i]->levelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0x80, 0x40, 0x40);
+                g_BattleResultsSlots[i]->etherLevel.primStart = g_BattleStateWork.bufferIndex;
+                for (j = 0; j < g_BattleResultsSlots[i]->level.count; j++) {
+                    SetShadeTex(&g_BattleResultsSlots[i]->levelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0);
+                    setRGB0(&g_BattleResultsSlots[i]->levelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0x80, 0x40, 0x40);
                 }
-                for (j = 0; j < g_BattleEffectTimerSlots[i]->etherLevel.count; j++) {
-                    SetShadeTex(&g_BattleEffectTimerSlots[i]->etherLevelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0);
-                    setRGB0(&g_BattleEffectTimerSlots[i]->etherLevelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0x40, 0x80, 0x40);
+                for (j = 0; j < g_BattleResultsSlots[i]->etherLevel.count; j++) {
+                    SetShadeTex(&g_BattleResultsSlots[i]->etherLevelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0);
+                    setRGB0(&g_BattleResultsSlots[i]->etherLevelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0x40, 0x80, 0x40);
                 }
             }
         }
@@ -215,26 +215,26 @@ void BattleEndBuildExperienceDigits(void) {
     s32 j;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        g_BattleEffectTimerSlots[i]->experience.count = 0;
-        g_BattleEffectTimerSlots[i]->etherExperience.count = 0;
+        g_BattleResultsSlots[i]->experience.count = 0;
+        g_BattleResultsSlots[i]->etherExperience.count = 0;
         if (g_BattleStateWork.slots[i].actorId != 0x7F) {
             BattleParseNumberToDigits(g_BattleStateWork.work.shownExperience[i][0]);
             for (j = 0; j < 8; j++) {
                 if (g_BattleNumberDigits[1 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                    DRAW_PACKAGE(g_BattleEffectTimerSlots[i], experiencePrims, experience, g_BattleNumberDigits[1 + j], (22 + j) * 8,
+                    DRAW_PACKAGE(g_BattleResultsSlots[i], experiencePrims, experience, g_BattleNumberDigits[1 + j], (22 + j) * 8,
                                  i * 0x20 + 0x20);
                 }
             }
-            g_BattleEffectTimerSlots[i]->experience.primStart = g_BattleStateWork.bufferIndex;
-            if (g_BattleEffectTimerSlots[0]->showEtherExperience != 0) {
+            g_BattleResultsSlots[i]->experience.primStart = g_BattleStateWork.bufferIndex;
+            if (g_BattleResultsSlots[0]->showEtherExperience != 0) {
                 BattleParseNumberToDigits(g_BattleStateWork.work.shownExperience[i][1]);
                 for (j = 0; j < 8; j++) {
                     if (g_BattleNumberDigits[1 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                        DRAW_PACKAGE(g_BattleEffectTimerSlots[i], etherExperiencePrims, etherExperience, g_BattleNumberDigits[1 + j], (22 + j) * 8,
+                        DRAW_PACKAGE(g_BattleResultsSlots[i], etherExperiencePrims, etherExperience, g_BattleNumberDigits[1 + j], (22 + j) * 8,
                                      i * 0x20 + 0x28);
                     }
                 }
-                g_BattleEffectTimerSlots[i]->etherExperience.primStart = g_BattleStateWork.bufferIndex;
+                g_BattleResultsSlots[i]->etherExperience.primStart = g_BattleStateWork.bufferIndex;
             }
         }
     }
@@ -245,26 +245,26 @@ void BattleEndBuildEarnedExperienceDigits(void) {
     s32 j;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        g_BattleEffectTimerSlots[i]->earnedExperience.count = 0;
-        g_BattleEffectTimerSlots[i]->earnedEtherExperience.count = 0;
+        g_BattleResultsSlots[i]->earnedExperience.count = 0;
+        g_BattleResultsSlots[i]->earnedEtherExperience.count = 0;
         if (g_BattleStateWork.slots[i].actorId != 0x7F) {
             BattleParseNumberToDigits(g_BattleStateWork.work.earnedExperience[i][0]);
             for (j = 0; j < 7; j++) {
                 if (g_BattleNumberDigits[2 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                    DRAW_PACKAGE(g_BattleEffectTimerSlots[i], earnedExperiencePrims, earnedExperience, g_BattleNumberDigits[2 + j], (31 + j) * 8,
+                    DRAW_PACKAGE(g_BattleResultsSlots[i], earnedExperiencePrims, earnedExperience, g_BattleNumberDigits[2 + j], (31 + j) * 8,
                                  i * 0x20 + 0x20);
                 }
             }
-            g_BattleEffectTimerSlots[i]->earnedExperience.primStart = g_BattleStateWork.bufferIndex;
-            if (g_BattleEffectTimerSlots[0]->showEtherExperience != 0) {
+            g_BattleResultsSlots[i]->earnedExperience.primStart = g_BattleStateWork.bufferIndex;
+            if (g_BattleResultsSlots[0]->showEtherExperience != 0) {
                 BattleParseNumberToDigits(g_BattleStateWork.work.earnedExperience[i][1]);
                 for (j = 0; j < 7; j++) {
                     if (g_BattleNumberDigits[2 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                        DRAW_PACKAGE(g_BattleEffectTimerSlots[i], earnedEtherExperiencePrims, earnedEtherExperience, g_BattleNumberDigits[2 + j], (31 + j) * 8,
+                        DRAW_PACKAGE(g_BattleResultsSlots[i], earnedEtherExperiencePrims, earnedEtherExperience, g_BattleNumberDigits[2 + j], (31 + j) * 8,
                                      i * 0x20 + 0x28);
                     }
                 }
-                g_BattleEffectTimerSlots[i]->earnedEtherExperience.primStart = g_BattleStateWork.bufferIndex;
+                g_BattleResultsSlots[i]->earnedEtherExperience.primStart = g_BattleStateWork.bufferIndex;
             }
         }
     }

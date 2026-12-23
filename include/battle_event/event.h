@@ -106,9 +106,6 @@ extern u8 g_BattleEventPortraitFiles[]; // per portrait: its file and the mirror
 // Per actor slot: a move instruction has been started and is being waited for.
 extern u8 g_BattleEventMoveStarted[BATTLE_PRIM_POOL_SLOT_COUNT];
 
-// g_BattleWorkBlock.slots[0].state.flags: the original reaches it as a variable of its own.
-extern u8 g_BattleLeaderStateFlags;
-
 extern void BattleSetCameraMode(s32 state);
 extern void BattlePostStateStep(SpriteData *pSprite);
 extern void BattleFreeActorAnimTask(void *pArg);

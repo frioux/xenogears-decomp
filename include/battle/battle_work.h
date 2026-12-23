@@ -37,7 +37,7 @@ typedef struct {
     /* 0x087 */ u8 scaledPanelPrimStart; // the same index for the panel drawn at 1.0 scale
     /* 0x088 */ u8 unk88[0x6];
     /* 0x08E */ u8 effectSlotActive; // raised once the char-4 panel has built slot 0's graphics, cleared after freeing that slot's buffers
-    /* 0x08F */ u8 unk8F;
+    /* 0x08F */ u8 learnedSkillActive; // battle_end's window of a skill just learned
     /* 0x090 */ u8 panelMode[3]; // which panel the slot draws: 0 builds it, 1 draws it scaled, 2 animates it, 3 shrinks it then animates
     /* 0x093 */ u8 statDigitPrimStart[3]; // prim index each slot's stat digits were built at
     /* 0x096 */ u8 stringTableLoaded; // set while g_BattleEntry3StringTable holds the archive entry 3 string table
@@ -48,8 +48,8 @@ typedef struct {
     /* 0x09D */ u8 menuColumnPending; // set when menuColumnPrims has prims to add
     /* 0x09E */ u8 cursorPending; // set when cursorPrims has prims to add
     /* 0x09F */ u8 unk9F;
-    /* 0x0A0 */ u8 effectTimersActive; // BattleUpdateFrameScreenMode0 returns unless set; nothing writes it in retail
-    /* 0x0A1 */ u8 unkA1;
+    /* 0x0A0 */ u8 experiencePageActive; // set while battle_end shows the experience page: BattleUpdateFrameScreenMode0 returns unless set
+    /* 0x0A1 */ u8 statPageActive; // battle_end's window of the stats a level-up raised
     /* 0x0A2 */ u8 slotPanelPrimStart; // prim index those slot panel packages were built at
     /* 0x0A3 */ u8 primStart; // prim index tilePrimLists was built at
     /* 0x0A4 */ u8 actorSpritePrimStart; // prim index actorSpritePrims was built at
@@ -60,7 +60,7 @@ typedef struct {
     /* 0x0A9 */ u8 moveSteps; // position interpolation steps accumulated, 6 per frame
     /* 0x0AA */ u8 frameCount; // incremented every update; the sub-image upload runs on odd values
     /* 0x0AB */ u8 sizeSteps; // size increment steps accumulated, 1 per frame
-    /* 0x0AC */ u8 unkAC;
+    /* 0x0AC */ u8 spoilsActive; // battle_end's gold and item windows
     /* 0x0AD */ u8 gearPanelActive; // set while the gear command panel is up
     /* 0x0AE */ u8 slotStringTableLoaded; // set while g_BattleSlotStringTable holds the slot's archive string table
     /* 0x0AF */ u8 actorSpriteActive; // set while the actor's actorSpritePrims is live

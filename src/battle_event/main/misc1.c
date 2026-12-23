@@ -6,7 +6,6 @@
 #include "system/memory.h"
 #include "battle_event/event.h"
 
-extern u8 g_BattleEncounterEventFile[]; // byte 3 of the main exe's g_BattleEncounterRecord
 extern void* bzero(void*, s32);
 extern s32 SoundGetPendingSpuCommandType(s32);
 extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4* pPrims, s16 x, s16 y);
@@ -32,8 +31,8 @@ void BattleEventInit(void) {
     BattleWaitForArchiveSync();
     ResolveArchiveEntryPointers(pEventFile);
     ResolveArchiveEntryPointers(g_BattleEventSpriteArchive);
-    pData = LZSSHeapDecompress((g_BattleEncounterEventFile[0] + pEventFile->events)->pData, 0);
-    g_BattleEventStrings = LZSSHeapDecompress((g_BattleEncounterEventFile[0] + pEventFile->events)->pStrings, 0);
+    pData = LZSSHeapDecompress((g_BattleEncounterRecord.eventIndex + pEventFile->events)->pData, 0);
+    g_BattleEventStrings = LZSSHeapDecompress((g_BattleEncounterRecord.eventIndex + pEventFile->events)->pStrings, 0);
     HeapFree(pEventFile);
     g_BattlePrimPool = BattleAllocHeapBlock(sizeof(BattlePrimPool), 0);
     bzero(g_BattlePrimPool, sizeof(BattlePrimPool));

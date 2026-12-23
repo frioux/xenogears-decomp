@@ -94,7 +94,7 @@ s32 BattleEventOpPutLeaderInGear(s32 actor, u8 *pCommand) {
     BattleClaimPartyGearArea(0);
     BattleReloadActorSlot(0);
     g_BattleCommandQueue->statRedrawFlags[0] = 1;
-    g_BattleLeaderStateFlags |= 0x80;
+    g_BattleWorkBlock.slots->state.flags |= BATTLE_SLOT_GEAR_STATUS_FLAG;
     BattleLeaveSlotArea(0);
     g_BattleSlotInGear[0] = 2;
     g_BattleGraphicsWork->digitPanels[0].status = 2;

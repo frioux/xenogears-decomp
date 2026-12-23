@@ -1,102 +1,74 @@
 #ifndef _XENO_BATTLE_END_RESULTS_H
 #define _XENO_BATTLE_END_RESULTS_H
 
+#include "common.h"
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
+#include "battle/battle_work.h"
 #include "battle/menu.h"
+#include "battle/results.h"
+#include "battle_end/level_up.h"
 
-// The screens shown after a battle: experience, then the stats a level-up raises, then the spoils.
+// The screens shown after a battle: the experience page, then a window per character for the stats
+// a level-up raised and one per skill learned, then the gold and the items.
 
-// One double-buffered sprite package list: how many packages it holds and the buffer half
-// they were last built in.
-typedef struct {
-    /* 0x0 */ u8 count;
-    /* 0x1 */ u8 primStart;
-} BattlePrimList; // Size: 0x2
-
-// The experience page's block for one party slot. The sprite prims are double-buffered pairs:
-// package n of a list is elements n * 2 and n * 2 + 1.
-typedef struct {
-    /* 0x0000 */ POLY_FT4 namePrims[4 * 2];
-    /* 0x0140 */ POLY_FT4 labelPrims[20 * 2];
-    /* 0x0780 */ POLY_FT4 levelPrims[3 * 2];
-    /* 0x0870 */ POLY_FT4 etherLevelPrims[3 * 2];
-    /* 0x0960 */ POLY_FT4 hpPrims[3 * 2];
-    /* 0x0A50 */ POLY_FT4 maxHpPrims[3 * 2];
-    /* 0x0B40 */ POLY_FT4 mpPrims[2 * 2];
-    /* 0x0BE0 */ POLY_FT4 maxMpPrims[2 * 2];
-    /* 0x0C80 */ POLY_FT4 experiencePrims[8 * 2];
-    /* 0x0F00 */ POLY_FT4 etherExperiencePrims[8 * 2];
-    /* 0x1180 */ POLY_FT4 earnedExperiencePrims[7 * 2];
-    /* 0x13B0 */ POLY_FT4 earnedEtherExperiencePrims[7 * 2];
-    /* 0x15E0 */ BattlePrimList name;
-    /* 0x15E2 */ BattlePrimList label;
-    /* 0x15E4 */ BattlePrimList level;
-    /* 0x15E6 */ BattlePrimList etherLevel;
-    /* 0x15E8 */ BattlePrimList hp;
-    /* 0x15EA */ BattlePrimList maxHp;
-    /* 0x15EC */ BattlePrimList mp;
-    /* 0x15EE */ BattlePrimList maxMp;
-    /* 0x15F0 */ BattlePrimList experience;
-    /* 0x15F2 */ BattlePrimList etherExperience;
-    /* 0x15F4 */ BattlePrimList earnedExperience;
-    /* 0x15F6 */ BattlePrimList earnedEtherExperience;
-    /* 0x15F8 */ u8 showEtherExperience; // the ether level and ether experience rows are drawn too
-    /* 0x15F9 */ u8 countersRunning;
-    /* 0x15FA */ u8 experienceCounted;
-    /* 0x15FB */ u8 etherExperienceCounted;
-} BattleResultsSlot; // Size: 0x15FC (lower bound)
+#define RESULTS_GOLD_MAX 9999999
 
 // The rows of the stat page, one per BattleStatSnapshot stat.
 #define BATTLE_END_STAT_ROW_COUNT 7
+#define BATTLE_END_HEADING_COUNT 7
+#define BATTLE_END_DROP_COUNT 8
+
+// The icons these screens take from the action rows' icon tables (g_BattleActionRowIconSprites).
+#define BATTLE_END_ICON_SPOILS 10
+#define BATTLE_END_ICON_GOLD 11
+#define BATTLE_END_ICON_LEARNED 14
 
 // Appends one sprite package to a list of double-buffered prims.
 #define DRAW_PACKAGE(pBlock, prims, list, sprite, x, y) \
     (pBlock)->list.count += BattleDrawSpritePackage(sprite, &(pBlock)->prims[(pBlock)->list.count * 2], x, y)
 
-// The stat and spoils pages' block.
+// The block of the level-up, skill and spoils windows. Every prim is a pair, one for each frame
+// buffer.
 typedef struct {
-    /* 0x0000 */ POLY_FT4 namePrims[4 * 2];
+    /* 0x0000 */ POLY_FT4 namePrims[4 * 2]; // the character the level-up or skill window is about
     /* 0x0140 */ POLY_FT4 labelPrims[67 * 2];
     /* 0x1630 */ POLY_FT4 maxHpPrims[3 * 2];
     /* 0x1720 */ POLY_FT4 maxMpPrims[2 * 2];
     /* 0x17C0 */ POLY_FT4 maxHpGainPrims[4 * 2];
     /* 0x1900 */ POLY_FT4 maxMpGainPrims[3 * 2];
-    /* 0x19F0 */ POLY_FT4 statPrims[7][3 * 2];
-    /* 0x2080 */ POLY_FT4 statGainPrims[7][4 * 2];
-    /* 0x2940 */ POLY_G4 statBars[7][2];
-    /* 0x2B38 */ POLY_G4 statGainBars[7][2];
-    /* 0x2D30 */ POLY_FT4 unk2D30[7 * 2];
-    /* 0x2F60 */ POLY_FT4 unk2F60[6 * 2];
-    /* 0x3140 */ POLY_FT4 unk3140[9 * 2];
-    /* 0x3410 */ POLY_FT4 unk3410[2][2];
-    /* 0x34B0 */ POLY_FT4 unk34B0[2][2];
-    /* 0x3550 */ POLY_FT4 spoilNamePrims[8][2];
-    /* 0x37D0 */ POLY_FT4 spoilCountPrims[8][2];
+    /* 0x19F0 */ POLY_FT4 statPrims[BATTLE_END_STAT_ROW_COUNT][3 * 2];
+    /* 0x2080 */ POLY_FT4 statGainPrims[BATTLE_END_STAT_ROW_COUNT][4 * 2];
+    /* 0x2940 */ POLY_G4 statBars[BATTLE_END_STAT_ROW_COUNT][2];
+    /* 0x2B38 */ POLY_G4 statGainBars[BATTLE_END_STAT_ROW_COUNT][2];
+    /* 0x2D30 */ POLY_FT4 headingPrims[BATTLE_END_HEADING_COUNT][2];
+    /* 0x2F60 */ POLY_FT4 goldGainedPrims[6][2];
+    /* 0x3140 */ POLY_FT4 goldTotalPrims[9][2];
+    /* 0x3410 */ POLY_FT4 titlePrims[2][2]; // the spoils window's, then the gold window's
+    /* 0x34B0 */ POLY_FT4 learnedPrims[2][2]; // the icon, then the skill's name
+    /* 0x3550 */ POLY_FT4 dropNamePrims[BATTLE_END_DROP_COUNT][2];
+    /* 0x37D0 */ POLY_FT4 dropCountPrims[BATTLE_END_DROP_COUNT][2];
     /* 0x3A50 */ BattlePrimList name;
     /* 0x3A52 */ BattlePrimList label;
     /* 0x3A54 */ BattlePrimList maxHp;
     /* 0x3A56 */ BattlePrimList maxHpGain;
     /* 0x3A58 */ BattlePrimList maxMp;
     /* 0x3A5A */ BattlePrimList maxMpGain;
-    /* 0x3A5C */ u8 statCounts[7];
-    /* 0x3A63 */ u8 statPrimStarts[7];
-    /* 0x3A6A */ u8 statGainCounts[7];
-    /* 0x3A71 */ u8 statGainPrimStarts[7];
-    /* 0x3A78 */ u8 statBarBuffers[7];
-    /* 0x3A7F */ u8 unk3A7F;
-    /* 0x3A80 */ u8 unk3A80; // prim start of unk2D30
-    /* 0x3A81 */ BattlePrimList unk3A81; // of unk2F60
-    /* 0x3A83 */ BattlePrimList unk3A83; // of unk3140
-    /* 0x3A85 */ u8 spoilCount;
-    /* 0x3A86 */ u8 spoilBuffer;
-    /* 0x3A87 */ u8 unk3A87; // buffer of unk3410
-    /* 0x3A88 */ u8 unk3A88[2]; // buffers of unk34B0
-} BattleStatPanel;
+    /* 0x3A5C */ u8 statCounts[BATTLE_END_STAT_ROW_COUNT];
+    /* 0x3A63 */ u8 statPrimStarts[BATTLE_END_STAT_ROW_COUNT];
+    /* 0x3A6A */ u8 statGainCounts[BATTLE_END_STAT_ROW_COUNT];
+    /* 0x3A71 */ u8 statGainPrimStarts[BATTLE_END_STAT_ROW_COUNT];
+    /* 0x3A78 */ u8 statBarBuffers[BATTLE_END_STAT_ROW_COUNT];
+    /* 0x3A7F */ BattlePrimList heading;
+    /* 0x3A81 */ BattlePrimList goldGained;
+    /* 0x3A83 */ BattlePrimList goldTotal;
+    /* 0x3A85 */ BattlePrimList drop; // of dropNamePrims and dropCountPrims
+    /* 0x3A87 */ u8 titleBuffer;
+    /* 0x3A88 */ u8 learnedBuffers[2];
+    /* 0x3A8A */ u8 unk3A8A[2];
+} BattleResultsWork; // Size: 0x3A8C
 
-// One slot each; battle/main/misc14 declares a partial view of the same blocks.
-extern BattleResultsSlot *g_BattleEffectTimerSlots[];
-extern BattleStatPanel *g_BattleStatPanel;
+extern BattleResultsWork *g_BattleResultsWork;
 
 // The experience page's labels: sprite, then where each goes relative to its party row.
 extern u8 g_BattleResultsLabelSprites[];
@@ -119,8 +91,28 @@ extern u8 g_BattleStatBarGainColor; // BattleEndInitStatBarPolys mode
 extern u8 g_BattleStatBarSignSprite;
 extern u8 g_BattleEndFanfarePlayed;
 
-extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
+extern u8 g_BattleResultHeadingSpriteIds[];
+extern s16 g_BattleResultHeadingXs[];
+extern s16 g_BattleResultHeadingYs[];
+extern u8 g_BattleCellItemIds[]; // the item of each command menu cell, beside BattleWorkBlock.commandCellUses
 
+
+extern u8 g_BattleTurnLoopDisabled;
+extern u8 g_BattleOverlayEnabled;
+extern void *g_BattleOverlayHeapBlock1;
+extern void *g_BattleOverlayHeapBlock2;
+extern u8 g_BattleExitPlaysMovie;
+extern u8 g_BattleAllySpriteOverride;
+
+extern u8 *g_BattleItemDescStringTable;
+extern u8 *g_BattleActionMessageBank;
+
+extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
+extern void BattleLoadPartyMemberTextures(u8 *pTimData, u8 firstSpriteId);
+extern void BattleFreeBattleResources(void);
+extern void GamePartyReloadSkinsFromFieldArchive(void);
+
+// main/misc1 and misc2
 extern void BattleEndDrawExperiencePrims(void);
 extern void BattleEndDrawStatPrims(void);
 extern void BattleEndDrawSpoilPrims(void);
@@ -144,5 +136,25 @@ extern void BattleEndBuildPointGainSprites(u8 slot);
 extern void BattleEndBuildStatRows(u8 slot);
 extern void BattleEndPlaySound(u8 soundId);
 extern void BattleEndPlayFanfare(void);
+
+// main/misc3
+extern void BattleEndWaitForConfirm(void);
+extern void BattleEndShowLearnedSkills(u8 slot);
+extern void BattleEndDrawHeadings(void);
+extern void BattleEndDrawGoldDigits(u32 gold);
+extern void BattleEndDrawWindowTitles(void);
+extern void BattleEndAddToInventory(u8 id, u8 count, u8 *ids, u8 *quantities, u8 size);
+extern void BattleEndAddDropsToInventory(u8 *ids, u8 *counts, u8 *kinds);
+extern void BattleEndGatherDrops(u8 *ids, u8 *counts, u8 *kinds);
+extern void BattleEndDrawDropList(void);
+extern void BattleEndOpenResultsScreen(void);
+extern void BattleEndCountExperience(void);
+extern void BattleEndShowLevelUps(void);
+extern void BattleEndShowSpoils(u32 gold);
+extern void BattleEndShowResults(u32 gold);
+extern void BattleEndLoadAssets(void);
+extern void BattleEndCollectSpoils(void);
+extern void BattleEndStoreItemStocks(void);
+extern void func_801E252C(void);
 
 #endif

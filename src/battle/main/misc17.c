@@ -151,11 +151,6 @@ void BattleResolveSlotActionState(void);
 // one, BattleDrawActionRowIcons the gear one, and BattleRunCurrentActionRow reaches the character
 // table inside the work block at +0x1058 with the same stride. battle/main/misc19 names the pair.
 
-// The bytes of one icon's entry in the row-icon tables: g_BattleActionRowIconAltPalettes/6A/6B are three byte views of
-// the four-byte records BattleLoadActionRowGraphics fills, and the two icon drawers below index
-// those and g_BattleActionRowIconSprites with the icon's id times this.
-#define BATTLE_ACTION_ROW_ICON_STRIDE 4
-
 // The sprite packages BattleBuildSpriteColumn8 draws down one column, each 8 pixels below the last.
 #define BATTLE_SPRITE_COLUMN_PACKAGE_COUNT 8
 

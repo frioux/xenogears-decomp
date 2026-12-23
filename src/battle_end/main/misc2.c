@@ -139,19 +139,19 @@ void BattleEndBuildStatLabels(u8 slot) {
     colors[1].r = 0x40;
     colors[1].g = 0x40;
     colors[1].b = 0x40;
-    g_BattleStatPanel->name.count =
-        BattleDrawSpritePackage(slot + 0xFC, g_BattleStatPanel->namePrims, 0x3E, 0xA4);
-    g_BattleStatPanel->name.primStart = g_BattleStateWork.bufferIndex;
-    g_BattleStatPanel->label.count = 0;
+    g_BattleResultsWork->name.count =
+        BattleDrawSpritePackage(slot + 0xFC, g_BattleResultsWork->namePrims, 0x3E, 0xA4);
+    g_BattleResultsWork->name.primStart = g_BattleStateWork.bufferIndex;
+    g_BattleResultsWork->label.count = 0;
     for (i = 0; i < 27; i++) {
-        first = g_BattleStatPanel->label.count;
+        first = g_BattleResultsWork->label.count;
         if (g_BattleStatLabels[i * BATTLE_STAT_LABEL_SIZE] != 0xFF) {
-            DRAW_PACKAGE(g_BattleStatPanel, labelPrims, label, g_BattleStatLabels[i * BATTLE_STAT_LABEL_SIZE],
+            DRAW_PACKAGE(g_BattleResultsWork, labelPrims, label, g_BattleStatLabels[i * BATTLE_STAT_LABEL_SIZE],
                          g_BattleStatLabelXs[i], g_BattleStatLabelYs[i]);
             if (g_BattleStatLabels[i * BATTLE_STAT_LABEL_SIZE + 1] != 0) {
-                for (j = first; j < g_BattleStatPanel->label.count; j++) {
-                    SetShadeTex(&g_BattleStatPanel->labelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0);
-                    setRGB0(&g_BattleStatPanel->labelPrims[j * 2 + g_BattleStateWork.bufferIndex],
+                for (j = first; j < g_BattleResultsWork->label.count; j++) {
+                    SetShadeTex(&g_BattleResultsWork->labelPrims[j * 2 + g_BattleStateWork.bufferIndex], 0);
+                    setRGB0(&g_BattleResultsWork->labelPrims[j * 2 + g_BattleStateWork.bufferIndex],
                             (g_BattleStatLabels[i * BATTLE_STAT_LABEL_SIZE + 2] + colors)->r,
                             (g_BattleStatLabels[i * BATTLE_STAT_LABEL_SIZE + 2] + colors)->g,
                             (g_BattleStatLabels[i * BATTLE_STAT_LABEL_SIZE + 2] + colors)->b);
@@ -159,23 +159,23 @@ void BattleEndBuildStatLabels(u8 slot) {
             }
         }
     }
-    g_BattleStatPanel->label.primStart = g_BattleStateWork.bufferIndex;
+    g_BattleResultsWork->label.primStart = g_BattleStateWork.bufferIndex;
 }
 
 void BattleEndBuildMaxHpDigits(u8 slot) {
     s32 i;
 
-    g_BattleStatPanel->maxHp.count = 0;
-    g_BattleStatPanel->maxMp.count = 0;
-    g_BattleStatPanel->maxHpGain.count = 0;
-    g_BattleStatPanel->maxMpGain.count = 0;
+    g_BattleResultsWork->maxHp.count = 0;
+    g_BattleResultsWork->maxMp.count = 0;
+    g_BattleResultsWork->maxHpGain.count = 0;
+    g_BattleResultsWork->maxMpGain.count = 0;
     BattleParseNumberToDigits(g_BattleStateWork.work.maxPoints[slot].hp);
     for (i = 0; i < 3; i++) {
         if (g_BattleNumberDigits[6 + i] != BATTLE_VALUE_DIGIT_NONE) {
-            DRAW_PACKAGE(g_BattleStatPanel, maxHpPrims, maxHp, g_BattleNumberDigits[6 + i], (23 + i) * 8, 0x80);
+            DRAW_PACKAGE(g_BattleResultsWork, maxHpPrims, maxHp, g_BattleNumberDigits[6 + i], (23 + i) * 8, 0x80);
         }
     }
-    g_BattleStatPanel->maxHp.primStart = g_BattleStateWork.bufferIndex;
+    g_BattleResultsWork->maxHp.primStart = g_BattleStateWork.bufferIndex;
 }
 
 void BattleEndBuildMaxMpDigits(u8 slot) {
@@ -184,10 +184,10 @@ void BattleEndBuildMaxMpDigits(u8 slot) {
     BattleParseNumberToDigits(g_BattleStateWork.work.maxPoints[slot].mp);
     for (i = 0; i < 2; i++) {
         if (g_BattleNumberDigits[7 + i] != BATTLE_VALUE_DIGIT_NONE) {
-            DRAW_PACKAGE(g_BattleStatPanel, maxMpPrims, maxMp, g_BattleNumberDigits[7 + i], (24 + i) * 8, 0x88);
+            DRAW_PACKAGE(g_BattleResultsWork, maxMpPrims, maxMp, g_BattleNumberDigits[7 + i], (24 + i) * 8, 0x88);
         }
     }
-    g_BattleStatPanel->maxMp.primStart = g_BattleStateWork.bufferIndex;
+    g_BattleResultsWork->maxMp.primStart = g_BattleStateWork.bufferIndex;
 }
 
 void BattleEndBuildMaxHpGainDigits(u8 slot) {
@@ -207,20 +207,20 @@ void BattleEndBuildMaxHpGainDigits(u8 slot) {
         gain = oldMax - newMax;
     }
     if (gain != 0) {
-        g_BattleStatPanel->maxHpGain.count =
-            BattleDrawSpritePackage(sprite, g_BattleStatPanel->maxHpGainPrims, 0xD8, 0x80);
+        g_BattleResultsWork->maxHpGain.count =
+            BattleDrawSpritePackage(sprite, g_BattleResultsWork->maxHpGainPrims, 0xD8, 0x80);
         BattleParseNumberToDigits(gain);
         for (i = 0, x = 0xE0 << 16; i < 3; i++) {
             if (g_BattleNumberDigits[6 + i] != BATTLE_VALUE_DIGIT_NONE) {
-                DRAW_PACKAGE(g_BattleStatPanel, maxHpGainPrims, maxHpGain, g_BattleNumberDigits[6 + i], x >> 16, 0x80);
+                DRAW_PACKAGE(g_BattleResultsWork, maxHpGainPrims, maxHpGain, g_BattleNumberDigits[6 + i], x >> 16, 0x80);
                 x += 8 << 16;
             }
         }
-        for (i = 0; i < g_BattleStatPanel->maxHpGain.count; i++) {
-            SetShadeTex(&g_BattleStatPanel->maxHpGainPrims[i * 2 + g_BattleStateWork.bufferIndex], 0);
-            setRGB0(&g_BattleStatPanel->maxHpGainPrims[i * 2 + g_BattleStateWork.bufferIndex], 0x80, 0x40, 0x40);
+        for (i = 0; i < g_BattleResultsWork->maxHpGain.count; i++) {
+            SetShadeTex(&g_BattleResultsWork->maxHpGainPrims[i * 2 + g_BattleStateWork.bufferIndex], 0);
+            setRGB0(&g_BattleResultsWork->maxHpGainPrims[i * 2 + g_BattleStateWork.bufferIndex], 0x80, 0x40, 0x40);
         }
-        g_BattleStatPanel->maxHpGain.primStart = g_BattleStateWork.bufferIndex;
+        g_BattleResultsWork->maxHpGain.primStart = g_BattleStateWork.bufferIndex;
     }
 }
 
@@ -241,20 +241,20 @@ void BattleEndBuildMaxMpGainDigits(u8 slot) {
         gain = oldMax - newMax;
     }
     if (gain != 0) {
-        g_BattleStatPanel->maxMpGain.count =
-            BattleDrawSpritePackage(sprite, g_BattleStatPanel->maxMpGainPrims, 0xD8, 0x88);
+        g_BattleResultsWork->maxMpGain.count =
+            BattleDrawSpritePackage(sprite, g_BattleResultsWork->maxMpGainPrims, 0xD8, 0x88);
         BattleParseNumberToDigits(gain);
         for (i = 0, x = 0xE0 << 16; i < 2; i++) {
             if (g_BattleNumberDigits[7 + i] != BATTLE_VALUE_DIGIT_NONE) {
-                DRAW_PACKAGE(g_BattleStatPanel, maxMpGainPrims, maxMpGain, g_BattleNumberDigits[7 + i], x >> 16, 0x88);
+                DRAW_PACKAGE(g_BattleResultsWork, maxMpGainPrims, maxMpGain, g_BattleNumberDigits[7 + i], x >> 16, 0x88);
                 x += 8 << 16;
             }
         }
-        for (i = 0; i < g_BattleStatPanel->maxMpGain.count; i++) {
-            SetShadeTex(&g_BattleStatPanel->maxMpGainPrims[i * 2 + g_BattleStateWork.bufferIndex], 0);
-            setRGB0(&g_BattleStatPanel->maxMpGainPrims[i * 2 + g_BattleStateWork.bufferIndex], 0x80, 0x40, 0x40);
+        for (i = 0; i < g_BattleResultsWork->maxMpGain.count; i++) {
+            SetShadeTex(&g_BattleResultsWork->maxMpGainPrims[i * 2 + g_BattleStateWork.bufferIndex], 0);
+            setRGB0(&g_BattleResultsWork->maxMpGainPrims[i * 2 + g_BattleStateWork.bufferIndex], 0x80, 0x40, 0x40);
         }
-        g_BattleStatPanel->maxMpGain.primStart = g_BattleStateWork.bufferIndex;
+        g_BattleResultsWork->maxMpGain.primStart = g_BattleStateWork.bufferIndex;
     }
 }
 
@@ -288,13 +288,13 @@ void BattleEndBuildStatRows(u8 slot) {
     for (i = 0; i < BATTLE_END_STAT_ROW_COUNT; i++) {
         pStats = (u8*)&g_BattleStateWork.work.stats[index];
         pNewStats = (u8*)&g_BattleStateWork.work.levelUpStats[index];
-        g_BattleStatPanel->statCounts[i] = 0;
-        g_BattleStatPanel->statGainCounts[i] = 0;
+        g_BattleResultsWork->statCounts[i] = 0;
+        g_BattleResultsWork->statGainCounts[i] = 0;
         BattleEndSetStatBarValues(pStats[i],
                       pNewStats[i], max);
-        BattleEndInitStatBarPolys(g_BattleStatPanel->statBars[i], 0);
-        BattleEndInitStatBarPolys(g_BattleStatPanel->statGainBars[i], g_BattleStatBarGainColor);
-        setXY4(&g_BattleStatPanel->statBars[i][g_BattleStateWork.bufferIndex], 0x78, 0x92 + i * 8,
+        BattleEndInitStatBarPolys(g_BattleResultsWork->statBars[i], 0);
+        BattleEndInitStatBarPolys(g_BattleResultsWork->statGainBars[i], g_BattleStatBarGainColor);
+        setXY4(&g_BattleResultsWork->statBars[i][g_BattleStateWork.bufferIndex], 0x78, 0x92 + i * 8,
                g_BattleStatBarWidth + 0x78, 0x92 + i * 8, 0x78, 0x98 + i * 8, g_BattleStatBarWidth + 0x78,
                0x98 + i * 8);
         if (g_BattleStatBarGainColor == 2) {
@@ -303,33 +303,33 @@ void BattleEndBuildStatRows(u8 slot) {
             gainOffset = g_BattleStatBarGainWidth - 0x78;
             gainX = g_BattleStatBarWidth - gainOffset;
         }
-        setXY4(&g_BattleStatPanel->statGainBars[i][g_BattleStateWork.bufferIndex], gainX, 0x92 + i * 8,
+        setXY4(&g_BattleResultsWork->statGainBars[i][g_BattleStateWork.bufferIndex], gainX, 0x92 + i * 8,
                gainX + g_BattleStatBarGainWidth, 0x92 + i * 8, gainX, 0x98 + i * 8,
                gainX + g_BattleStatBarGainWidth, 0x98 + i * 8);
-        g_BattleStatPanel->statBarBuffers[i] = g_BattleStateWork.bufferIndex;
+        g_BattleResultsWork->statBarBuffers[i] = g_BattleStateWork.bufferIndex;
         BattleParseNumberToDigits(g_BattleStatBarFrom);
         for (j = 0; j < 3; j++) {
             if (g_BattleNumberDigits[6 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                g_BattleStatPanel->statCounts[i] += BattleDrawSpritePackage(g_BattleNumberDigits[6 + j],
-                    &g_BattleStatPanel->statPrims[i][g_BattleStatPanel->statCounts[i] * 2], (23 + j) * 8, 0x90 + i * 8);
+                g_BattleResultsWork->statCounts[i] += BattleDrawSpritePackage(g_BattleNumberDigits[6 + j],
+                    &g_BattleResultsWork->statPrims[i][g_BattleResultsWork->statCounts[i] * 2], (23 + j) * 8, 0x90 + i * 8);
             }
         }
-        g_BattleStatPanel->statPrimStarts[i] = g_BattleStateWork.bufferIndex;
+        g_BattleResultsWork->statPrimStarts[i] = g_BattleStateWork.bufferIndex;
         if (g_BattleStatBarGain != 0) {
-            g_BattleStatPanel->statGainCounts[i] = BattleDrawSpritePackage(g_BattleStatBarSignSprite,
-                g_BattleStatPanel->statGainPrims[i], 0xD8, 0x90 + i * 8);
+            g_BattleResultsWork->statGainCounts[i] = BattleDrawSpritePackage(g_BattleStatBarSignSprite,
+                g_BattleResultsWork->statGainPrims[i], 0xD8, 0x90 + i * 8);
             BattleParseNumberToDigits(g_BattleStatBarGain);
             for (j = 0, x = 0xE0 << 16; j < 3; j++) {
                 if (g_BattleNumberDigits[6 + j] != BATTLE_VALUE_DIGIT_NONE) {
-                    g_BattleStatPanel->statGainCounts[i] += BattleDrawSpritePackage(g_BattleNumberDigits[6 + j],
-                        &g_BattleStatPanel->statGainPrims[i][g_BattleStatPanel->statGainCounts[i] * 2], x >> 16,
+                    g_BattleResultsWork->statGainCounts[i] += BattleDrawSpritePackage(g_BattleNumberDigits[6 + j],
+                        &g_BattleResultsWork->statGainPrims[i][g_BattleResultsWork->statGainCounts[i] * 2], x >> 16,
                         0x90 + i * 8);
                     x += 8 << 16;
                 }
             }
-            BattleEndTintSprites(g_BattleStatPanel->statGainPrims[i], g_BattleStatBarGainColor - 2,
-                          g_BattleStatPanel->statGainCounts[i], g_BattleStateWork.bufferIndex);
-            g_BattleStatPanel->statGainPrimStarts[i] = g_BattleStateWork.bufferIndex;
+            BattleEndTintSprites(g_BattleResultsWork->statGainPrims[i], g_BattleStatBarGainColor - 2,
+                          g_BattleResultsWork->statGainCounts[i], g_BattleStateWork.bufferIndex);
+            g_BattleResultsWork->statGainPrimStarts[i] = g_BattleStateWork.bufferIndex;
         }
     }
 }

@@ -3,6 +3,7 @@
 #include "battle/actor.h"
 #include "battle/command_queue.h"
 #include "battle/battle_work.h"
+#include "battle/results.h"
 #include "battle/state.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
@@ -64,16 +65,6 @@ extern s32 g_BattleStageDisplayId;
 extern s32 g_BattleNextModeHeapBlock1;
 extern s32 g_BattleNextModeHeapBlock2;
 extern u8 g_BattleTurnLoopDisabled;
-extern u8 g_BattleEncounterRecord[];
-
-// What the battle reset copies a character's two condition masks into: one 4-byte
-// pair per party slot.
-typedef struct {
-    /* 0x0 */ u16 commandMask;
-    /* 0x2 */ u16 characterEtherMask;
-} BattleSlotLimits; // Size: 0x4
-
-extern BattleSlotLimits g_BattlePartyConditionMasks[3];
 
 extern void *bzero(u8 *, s32);
 extern void *memmove(u8 *, u8 *, s32);
@@ -181,7 +172,7 @@ void BattleRunScene(void) {
         ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
         ArchiveCdDataSync(0);
     }
-    memmove(g_BattleEncounterRecord, g_GameEncounterRecords + g_GameEncounterIndex * 0x20, 0x20);
+    memmove((u8 *)&g_BattleEncounterRecord, g_GameEncounterRecords + g_GameEncounterIndex * sizeof(BattleEncounterRecord), sizeof(BattleEncounterRecord));
     BattleLoadStage(g_SoundEffectBankIndex);
     BattleUpdateLivingSlotMask();
     display = g_BattleStageDisplayId;
@@ -222,8 +213,8 @@ void BattleRunScene(void) {
 
     for (i = 0; i < 3; i++) {
         if (g_BattleWorkBlock.characterIds[i] != 0x7F) {
-            g_BattlePartyConditionMasks[i].commandMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].commandMask;
-            g_BattlePartyConditionMasks[i].characterEtherMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].characterEtherMask;
+            g_BattlePartyLearnedSkills[i].commandMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].commandMask;
+            g_BattlePartyLearnedSkills[i].characterEtherMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].characterEtherMask;
         }
     }
 
@@ -304,7 +295,7 @@ void BattleRunScene(void) {
         BattleUpdateFrame();
     }
     if (g_BattleOverlayEnabled == 0) {
-        if ((g_BattleExitState & 0x40) == 0 && (g_BattleEncounterRecord[1] & 8) == 0) {
+        if ((g_BattleExitState & 0x40) == 0 && (g_BattleEncounterRecord.flags & BATTLE_ENCOUNTER_NO_RESULTS) == 0) {
             BattleStartScreenFade(0x40, 2, 0x40, 0x40, 0x40);
         }
     }
