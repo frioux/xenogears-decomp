@@ -77,8 +77,6 @@ void PadStop(void);
 }
 #endif
 
-extern int Vsync(int mode);
-
 #endif /* _LIBETC_H_ */
 
 

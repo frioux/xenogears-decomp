@@ -11,6 +11,7 @@
 #include "battling/vblank.h"
 #include "main/game.h"
 #include "system/memory.h"
+#include "psyq/stdio.h"
 
 extern void BattleSetScreenMode(int mode);
 
@@ -1129,10 +1130,10 @@ void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene) {
         BattleSetTextCursor(0xA8, textY);
         BattleDrawTextLeft(g_BattleFighterRecords[pActor->typeId].pName);
         if (g_BattleMode != 2 && g_BattleMode != 3) {
-            Sprintf(text, "%s", BattleGetDifficultyText());
+            sprintf(text, "%s", BattleGetDifficultyText());
             BattleDrawTextLeft(text);
         }
-        Sprintf(text, "%d/%d VS %s", pActor->downCount, g_BattleRoundNumber,
+        sprintf(text, "%d/%d VS %s", pActor->downCount, g_BattleRoundNumber,
                 g_BattleFighterRecords[pActor->pTarget->typeId].pName);
         BattleDrawTextLeft(text);
         BattleDrawElapsedTime();

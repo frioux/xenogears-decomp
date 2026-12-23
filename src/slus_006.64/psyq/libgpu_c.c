@@ -79,7 +79,7 @@ extern char g_StrPrimFT4[]; // "FT4 "
 extern char g_StrPrimGT4[]; // "GT4 "
 extern char g_StrPrimUnsupportedFmt[]; // "unsupported type (%08x)\n"
 
-extern int Vsync(int mode);
+extern int VSync(int mode);
 
 extern int GpuParseTimHeader(u_long *p, TIM_IMAGE *tim);
 extern u_long GpuParseTmdObject(u_long *tmd, int obj_no, u_long *pPrim, u_long *pVert, u_long *pNorm);
@@ -242,14 +242,14 @@ int GpuDrawSync(int mode) {
 }
 
 void GpuStartTimeout(void) {
-    g_GpuTimeoutDeadline = Vsync(-1) + 0xF0;
+    g_GpuTimeoutDeadline = VSync(-1) + 0xF0;
     g_GpuTimeoutCount = 0;
 }
 
 /* SDK sys.c: get_alarm, the GPU timeout check armed by set_alarm
    (GpuStartTimeout); dumps the queue and resets the GPU when it expires. */
 int GpuCheckTimeout(void) {
-    if (g_GpuTimeoutDeadline < Vsync(-1) || g_GpuTimeoutCount++ > 0xF0000) {
+    if (g_GpuTimeoutDeadline < VSync(-1) || g_GpuTimeoutCount++ > 0xF0000) {
         *g_GpuGp1Port;
         printf(g_GpuTimeoutFormat, (g_GpuQueueTail - g_GpuQueueHead) & 0x3F, *g_GpuGp1Port,
                *g_GpuDma2Chcr, *g_GpuDma2Madr);

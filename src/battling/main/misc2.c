@@ -13,6 +13,7 @@
 #include "battling/hud.h"
 #include "main/game.h"
 #include "system/font.h"
+#include "psyq/stdio.h"
 
 /* Entries of the effect context BattleEffectInitContext allocates. */
 #define BATTLE_EFFECT_ENTRY_COUNT 96
@@ -1129,7 +1130,7 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
                         BattleDrawTextCentered("RUBBER BAND MODE");
                     }
                 } else {
-                    Sprintf(text, "ROUND %d", g_BattleRoundNumber);
+                    sprintf(text, "ROUND %d", g_BattleRoundNumber);
                     BattleDrawTextCentered(text);
                     if (g_BattleRubberBandEnabled != 0) {
                         BattleDrawTextCentered("");
@@ -1523,7 +1524,7 @@ void BattleDrawFrameHud(BattlingActor* p) {
         y = 0xB2;
     }
     BattleSetTextCursor(x, y);
-    Sprintf(buf, "%s", g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].value);
+    sprintf(buf, "%s", g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].value);
     if (g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].value == g_BattleGaugeHighlightValue) {
         textScale = 0xE7;
     } else {
@@ -1533,11 +1534,11 @@ void BattleDrawFrameHud(BattlingActor* p) {
     BattleDrawTextLeft(buf);
     BattleSetTextScale(0x100);
     BattleSetTextCursor(x + 0x34, y);
-    Sprintf(buf, "STR:%d", g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].percent);
+    sprintf(buf, "STR:%d", g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].percent);
     BattleDrawTextLeft(buf);
     BattleSetTextCursor(x, y + 0x14);
     y = g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].frameStart >> 4;
-    Sprintf(buf, "FRAME:%d-%d", y, g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].frameCurrent >> 4);
+    sprintf(buf, "FRAME:%d-%d", y, g_BattleSlotGauges[BATTLE_ACTOR_SIDE(p)].frameCurrent >> 4);
     BattleDrawTextLeft(buf);
 }
 
@@ -3434,7 +3435,7 @@ void BattleUpdateResultScreen(BattlingActor* p1, BattlingActor* p2) {
         switch (g_BattleMode) {
         case 1:
             BattleDrawTextCentered("YOU WERE DEFEATED");
-            Sprintf(buf, "     BY %s", g_BattleFighterRecords[p2->typeId].pName);
+            sprintf(buf, "     BY %s", g_BattleFighterRecords[p2->typeId].pName);
             BattleDrawTextCentered(buf);
             break;
         case 2:

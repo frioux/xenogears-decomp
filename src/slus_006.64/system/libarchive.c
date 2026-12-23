@@ -121,7 +121,7 @@ void ArchiveInit(u32 pArchiveTable, u32 pHeaderTable, u32 pDebugTable) {
         CdControl(CdlStandby, 0, &g_ArchiveCdResult);
         ArchiveCdSetMode(CdlModeSpeed | CdlModeSize1);
         ArchiveCdDataSync(0);
-        Vsync(3);
+        VSync(3);
     } else {
         PCinit();
     }
@@ -155,7 +155,7 @@ void ArchiveReset(void) {
         while (CdControlB(CdlPause, 0, &g_ArchiveCdResult) == 0);
         ArchiveCdSetMode(CdlModeSpeed | CdlModeSize1);
         ArchiveCdDataSync(0);
-        Vsync(3);
+        VSync(3);
     }
     CdDataCallback(0);
     CdSyncCallback(NULL);

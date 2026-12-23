@@ -285,7 +285,7 @@ void BattleRunFrame(void) {
 
     g_BattleFrameDepth++;
     GameCheckAndHandleSoftReset();
-    g_BattleCamera.startVsync = Vsync(-1);
+    g_BattleCamera.startVsync = VSync(-1);
     pWork = &g_BattleStateWork;
     pBuffer = &pWork->buffers[0];
     if (pWork->pBuffer == pBuffer) {
@@ -324,10 +324,10 @@ void BattleRunFrame(void) {
     while ((s16)--g_BattleCatchUpFrames != -1) {
         BattleUpdateFrameByScreenMode(1);
     }
-    g_BattleCamera.updateEnd = Vsync(1);
+    g_BattleCamera.updateEnd = VSync(1);
     DrawSync(0);
-    g_BattleCamera.drawEnd = Vsync(1);
-    g_BattleCatchUpFrames = Vsync(-1) - g_BattleCamera.startVsync - g_AnimScriptExtraTicks;
+    g_BattleCamera.drawEnd = VSync(1);
+    g_BattleCatchUpFrames = VSync(-1) - g_BattleCamera.startVsync - g_AnimScriptExtraTicks;
     if ((s16)g_BattleCatchUpFrames < 0) {
         g_BattleCatchUpFrames = 0;
     }
@@ -336,9 +336,9 @@ void BattleRunFrame(void) {
     }
     g_BattleStateWork.waitFrames = (s16)g_BattleCatchUpFrames + g_AnimScriptExtraTicks;
     if (g_AnimScriptExtraTicks != 0) {
-        Vsync(g_AnimScriptExtraTicks + 1);
+        VSync(g_AnimScriptExtraTicks + 1);
     } else {
-        Vsync(0);
+        VSync(0);
     }
     PutDispEnv(&g_BattleStateWork.pBuffer->dispEnv);
     PutDrawEnv(&g_BattleStateWork.pBuffer->drawEnv);
@@ -382,7 +382,7 @@ void BattleLoadEffectOverlay(void) {
         BattleWaitArchiveSync();
         ArchiveSetIndex(alignedIndex, remainder);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         EnterCriticalSection();
         FlushCache();
         ExitCriticalSection();
@@ -398,7 +398,7 @@ void BattlePollDebugSlowMotion(void) {
     BattleUpdatePadState();
     pWork = &g_BattleStateWork;
     if (pWork->padCurrent[0] & PADselect) {
-        Vsync(8);
+        VSync(8);
         g_BattleCatchUpFrames = 0;
     }
 }

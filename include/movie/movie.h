@@ -24,7 +24,7 @@ extern s32 g_MovieDrawHeight;       // negative: the whole picture
 extern s32 g_MovieIsDebugMenu;
 extern s32 g_MovieArchiveDebugTable;
 
-// Vsync counts before and after each decode step, interleaved.
+// VSync counts before and after each decode step, interleaved.
 extern s32 g_MovieFrameStamps[];
 extern s32 g_MovieFrameStampEnds[];
 

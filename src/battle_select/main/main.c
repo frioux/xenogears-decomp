@@ -250,7 +250,7 @@ void BattleSelectRunMenu(void) {
         FontPrintf("\n     LD       Batsu  -");
         FontDrawLetters(g_BattleStateWork.pBuffer->ot);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         PutDrawEnv(&g_BattleStateWork.pBuffer->drawEnv);
         PutDispEnv(&g_BattleStateWork.pBuffer->dispEnv);
         DrawOTag(&g_BattleStateWork.pBuffer->ot[BATTLE_OT_TAG_COUNT - 1]);

@@ -5,7 +5,7 @@
 
 void ChangeClearRCnt(int, int);
 
-int Vsync(int mode) {
+int VSync(int mode) {
     int nGpuStatusReg;
     int nResult;
     int nMax;

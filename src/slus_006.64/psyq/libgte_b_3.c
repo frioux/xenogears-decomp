@@ -64,7 +64,7 @@ void NormalColorDpq3(SVECTOR *pNormal0, SVECTOR *pNormal1, SVECTOR *pNormal2, CV
 }
 
 
-void NormalLightCol(SVECTOR *pNormal, CVECTOR *pColor, CVECTOR *pColorOut) {
+void NormalColorCol(SVECTOR *pNormal, CVECTOR *pColor, CVECTOR *pColorOut) {
     gte_ldv0(pNormal);
     gte_ldrgb(pColor);
     gte_nop();

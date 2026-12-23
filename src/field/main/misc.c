@@ -110,7 +110,7 @@ void FieldScriptSetScreenMode(void) {
             rect.h = 0x200;
             ClearImage(&rect, 0, 0, 0);
             DrawSync(0);
-            Vsync(0);
+            VSync(0);
             SetDefDrawEnv(g_FieldRenderContexts[0].drawEnvs, 0, 0, 0x280, SCREEN_HEIGHT);
             SetDefDrawEnv(g_FieldRenderContexts[1].drawEnvs, 0, 0x100, 0x280, SCREEN_HEIGHT);
             SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, 0x100, 0x280, SCREEN_HEIGHT);
@@ -992,7 +992,7 @@ void FieldScriptNoOpHandler8(void) {}
 
 void FieldWaitForArchiveSync(void) {
     while (FieldArchiveTryDataSync()) {
-        Vsync(0);
+        VSync(0);
     }
 }
 

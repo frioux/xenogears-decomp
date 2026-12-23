@@ -267,7 +267,7 @@ void MovieRunDebugScreen(void) {
         MovieUpdateDarkPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 8, 0xC, 0x270, 0xD8);
         MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 7, 0xB, 0x272, 0xDA);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
         PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
@@ -887,7 +887,7 @@ void MovieDiscChangeTest(void) {
         MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 7, 0x13, 0x132,
                             0xC2);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
         PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
@@ -903,7 +903,7 @@ void MoviePauseCdDrive(void) {
         ArchiveCdDataSync(0);
         ArchiveCdSetMode(0);
         ArchiveCdDataSync(0);
-        Vsync(3);
+        VSync(3);
         while (CdControlB(8, 0, g_MovieCdControlResult) == 0) {
         }
     }
@@ -991,7 +991,7 @@ s32 MovieStepDiscChange(s32 discNumber, s32 step, s32* pResult, s32* pCdResult) 
             case 8:
                 ArchiveCdSetMode(CdlModeSpeed | 0x20);
                 ArchiveCdDataSync(0);
-                Vsync(3);
+                VSync(3);
                 ArchiveReadFileFromCdSector(MOVIE_DISC_HEADER_SECTOR, &header, sizeof(header), 0, 0);
                 ArchiveCdDataSync(0);
                 if (header.magic == MOVIE_DISC_MAGIC) {

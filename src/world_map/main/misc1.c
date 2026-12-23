@@ -108,7 +108,7 @@ void WorldMapMain(void) {
 
     WorldMapFlushDrawAndCache();
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     VSyncCallback(ControllerUpdate);
     InitGeom();
     g_GfxSpritesUseBaseMatrix = 1;
@@ -183,7 +183,7 @@ void WorldMapMain(void) {
         g_WorldMapSceneHandlers[g_WorldMapSceneId].pInit();
         WorldMapUpdateSlots();
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         ControllerResetState();
         g_WorldMapInitModeIndex = g_WorldMapAreaMode;
         WorldMapMainLoop();
@@ -259,7 +259,7 @@ void WorldMapMainLoop(void) {
         }
         // hold the frame until a load lands
         while (WorldMapUpdateLoadQueue() == WORLD_MAP_LOAD_QUEUE_PENDING) {
-            Vsync(0);
+            VSync(0);
         }
         CdSync(1, &g_WorldMapCdSyncResult);
         pEnv = g_WorldMapGfxEnvs;
@@ -273,7 +273,7 @@ void WorldMapMainLoop(void) {
         SpriteAnimFrameListFlush();
         WorldMapUpdateSlots();
         DrawSync(0);
-        Vsync(2);
+        VSync(2);
         GameCheckAndHandleSoftReset();
         PutDispEnv(&g_WorldMapRenderContext->dispEnv);
         PutDrawEnv(&g_WorldMapRenderContext->drawEnv);
@@ -372,7 +372,7 @@ void WorldMapMainLoop(void) {
     }
     WorldMapWaitForQueuedLoads();
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     PutDispEnv(&g_WorldMapGfxEnvs[1].dispEnv);
 }
 
@@ -680,7 +680,7 @@ void WorldMapInitializeRoamingMode(void) {
         WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
         do {
             WorldMapUpdateLoadQueue();
-            Vsync(0);
+            VSync(0);
         } while (WorldMapGetQueuedLoadCount() >= 2);
     } else {
         WorldMapRefreshGrid(&g_WorldMapCameraTarget);
@@ -925,7 +925,7 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
     setShadeTex(&pG4s[0], 1);
     pG4s[1] = pG4s[0];
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     pDispEnv = &g_WorldMapGfxEnvs[1].dispEnv;
     PutDispEnv(pDispEnv);
     PutDrawEnv((DRAWENV*)((u8*)pDispEnv - 0x5C));
@@ -951,14 +951,14 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
         addPrim(&pEnv->pOt[0], pG4);
         addPrim(&pEnv->pOt[0], pTpage);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         PutDispEnv(&pEnv->dispEnv);
         PutDrawEnv(&pEnv->drawEnv);
         i += colorStep;
         DrawOTag(&pEnv->pOt[WORLD_MAP_OT_SIZE - 1]);
     }
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     PutDispEnv(&g_WorldMapGfxEnvs[1].dispEnv);
     HeapFree(pFt4s);
     HeapFree(pG4s);

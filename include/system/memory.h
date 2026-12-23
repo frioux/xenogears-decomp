@@ -7,7 +7,6 @@
 extern void FontSetExternalBuffer(void*);
 extern void FontPrintf(char*, ...);
 extern u_int strlen(char* pString);
-extern int Sprintf(char* pStr, char* pFormat, ...);
 // --------------------------------------
 
 #define VRAM_BASE_ADDRESS 0x80000000

@@ -670,9 +670,9 @@ void MenuPauseCdDrive(void) {
         ArchiveCdDataSync(0);
         ArchiveCdSetMode(0);
         ArchiveCdDataSync(0);
-        Vsync(3);
+        VSync(3);
         for (;;) {
-            Vsync(3);
+            VSync(3);
             if (CdControlB(CdlStop, 0, g_MenuCdStatus) != 0) {
                 break;
             }
@@ -714,24 +714,24 @@ s32 MenuLoadDiscArchive(s32 disc) {
     pStat = g_MenuCdStatus;
     pPoll = pStat;
     do {
-        Vsync(3);
+        VSync(3);
         CdControlB(1, 0, pPoll);
     } while ((*pPoll & 0x10) == 0);
     do {
-        Vsync(3);
+        VSync(3);
         CdControlB(1, 0, pPoll);
     } while ((*pPoll & 0x10) != 0);
     do {
-        Vsync(3);
+        VSync(3);
         ret = CdControlB(1, 0, pPoll);
     } while (((*pPoll & 2) == 0) || (ret == 0));
     for (;;) {
-        Vsync(3);
+        VSync(3);
         if (CdControlB(0x13, 0, g_MenuCdStatus) == 0) {
             continue;
         }
         do {
-            Vsync(3);
+            VSync(3);
         } while (CdControlB(2, (u_char*)&pos, g_MenuCdStatus) == 0);
         pStat = g_MenuCdStatus;
         ret = CdControlB(0x15, 0, pStat);
@@ -744,8 +744,8 @@ s32 MenuLoadDiscArchive(s32 disc) {
     }
     ArchiveCdSetMode(0xA0);
     ArchiveCdDataSync(0);
-    Vsync(3);
-    Vsync(3);
+    VSync(3);
+    VSync(3);
     ArchiveReadFileFromCdSector(0x17, &header, 0x10, 0, 0);
     ArchiveCdDataSync(0);
     if (header.tag == 0x4E45585F) {

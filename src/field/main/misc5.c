@@ -680,7 +680,7 @@ void FieldZoomFadeEffectInitialize(int nSemiTrans, int nABR) {
 
 void FieldDisplay(void) {
     DrawSync(0);
-    Vsync(2);
+    VSync(2);
     ClearImage(&g_FieldCurRenderContext->drawEnvs[0].clip, 0x0, 0x0, 0x0);
     PutDrawEnv(&g_FieldCurRenderContext->drawEnvs[0]);
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
@@ -1122,7 +1122,7 @@ s32 FieldRunStreamTextSegment(void) {
     rect.h = 0x200;
     ClearImage(&rect, 0, 0, 0);
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     SetDefDrawEnv(&g_FieldRenderContexts[0].drawEnvs[0], 0, 0, 0x280, SCREEN_HEIGHT);
     SetDefDrawEnv(&g_FieldRenderContexts[1].drawEnvs[0], 0, 0x100, 0x280, SCREEN_HEIGHT);
     SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, 0x100, 0x280, SCREEN_HEIGHT);
@@ -1137,7 +1137,7 @@ s32 FieldRunStreamTextSegment(void) {
     rect.h = 0x100;
     ClearImage(&rect, 0, 0, 0);
     FieldUploadTextCrawlTextures();
-    Vsync(0);
+    VSync(0);
     DrawSync(0);
 
     while (g_FieldStreamFramePosition < FIELD_TEXT_SEGMENT_END_FRAME) {
@@ -1147,7 +1147,7 @@ s32 FieldRunStreamTextSegment(void) {
             FieldDrawTextCrawl();
         }
         DrawSync(0);
-        Vsync(2);
+        VSync(2);
         ClearImage(&g_FieldCurRenderContext->drawEnvs[0].clip, 0, 0, 0);
         PutDispEnv(&g_FieldCurRenderContext->dispEnv);
         PutDrawEnv(&g_FieldCurRenderContext->drawEnvs[0]);
@@ -1159,7 +1159,7 @@ s32 FieldRunStreamTextSegment(void) {
     g_FieldStreamTextSegmentActive = 0;
     g_MoviePlayerNextUploadEnabled = 1;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     SetDefDrawEnv(&g_FieldRenderContexts[0].drawEnvs[0], 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     SetDefDrawEnv(&g_FieldRenderContexts[1].drawEnvs[0], 0, 0x100, SCREEN_WIDTH, SCREEN_HEIGHT);
     SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, 0x100, SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -1236,7 +1236,7 @@ void FieldRunStreamedSequence(void) {
     g_FieldStreamReadyFlag = 1;
 
     do {
-        Vsync(0);
+        VSync(0);
         FieldStepStreamPlayback(3);
     } while (g_FieldStreamFramePending != 0);
 
@@ -1249,12 +1249,12 @@ void FieldRunStreamedSequence(void) {
                 break;
             case FIELD_MODE_PLAIN:
                 DrawSync(0);
-                Vsync(0);
+                VSync(0);
                 PutDispEnv(&g_FieldCurRenderContext->dispEnv);
                 PutDrawEnv(g_FieldCurRenderContext);
                 FieldStepStreamPlayback(3);
                 DrawSync(0);
-                Vsync(0);
+                VSync(0);
                 PutDispEnv(&g_FieldCurRenderContext->dispEnv);
                 PutDrawEnv(g_FieldCurRenderContext);
                 FieldStepStreamPlayback(3);
@@ -1287,7 +1287,7 @@ void FieldRunStreamedSequence(void) {
                 if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_CIRCLE) {
                     SoundSetCdVolumeWithFade(0, 10);
                     for (i = 0; i < 5; i++) {
-                        Vsync(0);
+                        VSync(0);
                     }
                     break;
                 }
@@ -1302,13 +1302,13 @@ void FieldRunStreamedSequence(void) {
         }
     }
 
-    Vsync(0);
+    VSync(0);
     DrawSync(0);
     MoviePlayerShutdown();
     FieldRenderSyncAndFlush();
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
-    Vsync(0);
+    VSync(0);
     DrawSync(0);
     HeapFree(pOverlayBlock);
     HeapConsolidate();
@@ -1321,7 +1321,7 @@ void FieldRunStreamedSequence(void) {
     rect.h = SCREEN_HEIGHT;
     MoveImage(&rect, 0, g_FieldFrameBufferIndex << 8);
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
 
     pRenderContext = &g_FieldRenderContexts[1];
     g_FieldCurRenderContext = pRenderContext;
@@ -1330,7 +1330,7 @@ void FieldRunStreamedSequence(void) {
     if (g_FieldMode != FIELD_MODE_STEP) {
         FieldImageConvert24BitTo15Bit(0);
     }
-    Vsync(0);
+    VSync(0);
     g_FieldRenderContexts[0].dispEnv.isrgb24 = 0;
     g_FieldCurRenderContext = &g_FieldRenderContexts[0];
     PutDispEnv(&g_FieldRenderContexts[0].dispEnv);
@@ -1341,7 +1341,7 @@ void FieldRunStreamedSequence(void) {
     rect.h = SCREEN_HEIGHT;
     MoveImage(&rect, 0, 0);
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     g_FieldRenderContexts[1].dispEnv.isrgb24 = 0;
     g_FieldCurRenderContext = pRenderContext;
     PutDispEnv(&pRenderContext->dispEnv);

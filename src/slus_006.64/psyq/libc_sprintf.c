@@ -41,7 +41,7 @@ extern const char g_SprintfHexDigitsLower[]; // .rodata, "0123456789abcdef"
 // `long` and `int` have the same size here, so testing SPRINTF_FLAG_LONG leaves no
 // instructions behind, only the block boundary before the SHORT test. `ap` is read
 // through its address because retail keeps it in memory.
-int Sprintf(char* pDst, char* pFormat, ...) {
+int sprintf(char* pDst, char* pFormat, ...) {
     char work[SPRINTF_WORK_SIZE];
     SprintfFormat fmt;
     va_list ap;

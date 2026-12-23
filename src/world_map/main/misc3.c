@@ -332,7 +332,7 @@ void WorldMapInitializeModeWithLookAround(void) {
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
-        Vsync(0);
+        VSync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
     WorldMapAddSlot(WorldMapInitLookAroundCamera, WorldMapUpdateLookAroundCamera);
@@ -514,7 +514,7 @@ void WorldMapInitializeModeWithCameraFlight(void) {
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
-        Vsync(0);
+        VSync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
     WorldMapAddSlot(WorldMapInitCameraPathFlight, WorldMapUpdateCameraPathFlight);

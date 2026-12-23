@@ -1229,7 +1229,7 @@ void FieldRenderPanorama(void) {
         g_FieldCurRenderContextIndex);
 }
 
-// Write-only Vsync(1) sample
+// Write-only VSync(1) sample
 extern s32 g_FieldProfileRenderedTime;
 extern void FieldDebugDrawActorBox(void);
 extern void FieldDebugDrawOverlay(void);
@@ -1242,8 +1242,8 @@ void FieldRenderWorldFrame(void) {
     s32 now;
     s32 wait;
 
-    g_FieldProfileStartTime = Vsync(1);
-    vsync = Vsync(-1);
+    g_FieldProfileStartTime = VSync(1);
+    vsync = VSync(-1);
     FieldUpdateCameraAndActorFacing();
     FieldUpdateProximitySoundSlots();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
@@ -1271,11 +1271,11 @@ void FieldRenderWorldFrame(void) {
         FieldDebugDrawOverlay();
         FieldDebugRecordTime("FntPrint  ");
     }
-    g_FieldProfileRenderedTime = Vsync(1);
+    g_FieldProfileRenderedTime = VSync(1);
     DrawSync(0);
     FieldTextBoxUpdate();
     FieldTextBoxRender(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
-    Vsync(0);
+    VSync(0);
     HeapTickDelayedFree();
     if (g_FieldSkipCounter == 0) {
         ClearImage(&g_FieldCurRenderContext->drawEnvs[1].clip, g_FieldClearColorR, g_FieldClearColorG,
@@ -1292,7 +1292,7 @@ void FieldRenderWorldFrame(void) {
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext->drawEnvs);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        g_FieldProfileStartTime = Vsync(1);
+        g_FieldProfileStartTime = VSync(1);
     }
     GfxFlushImageList();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
@@ -1316,7 +1316,7 @@ void FieldRenderWorldFrame(void) {
     }
     DrawOTag(&g_FieldCurRenderContext->ot3[7]);
     do {
-        now = Vsync(-1);
+        now = VSync(-1);
         wait = g_FieldFrameDelay + 2;
     } while (now < vsync + wait);
 }
@@ -1329,7 +1329,7 @@ void FieldRenderFrame(void) {
     FieldTextBoxUpdate();
     FieldTextBoxRender(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
 
     rect.x = SCREEN_WIDTH;
     rect.w = SCREEN_WIDTH;

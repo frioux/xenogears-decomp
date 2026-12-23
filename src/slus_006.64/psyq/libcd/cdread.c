@@ -47,7 +47,7 @@ extern char* g_CdReadSectorErrorText;
 extern char* g_CdReadShellOpenText;
 extern char* g_CdReadRetryText;
 
-extern int Vsync(int mode);
+extern int VSync(int mode);
 
 void cb_read(u_char, u_char*);
 void cb_data(void);
@@ -89,18 +89,18 @@ void cb_read(u_char status, u_char res[2]) {
     } else {
         ReadAttr.status = -1;
     }
-    ReadAttr.vb_attempt = Vsync(-1);
+    ReadAttr.vb_attempt = VSync(-1);
 
     if (ReadAttr.status < 0) {
         cd_read_retry(/*is_retry=*/true);
     }
 
-    if (Vsync(-1) > ReadAttr.vb_read + READ_TIMEOUT_VBLANKS) {
+    if (VSync(-1) > ReadAttr.vb_read + READ_TIMEOUT_VBLANKS) {
         ReadAttr.status = -1;
     }
 
     if (ReadAttr.status != 0 &&
-        Vsync(-1) <= ReadAttr.vb_read + READ_TIMEOUT_VBLANKS) {
+        VSync(-1) <= ReadAttr.vb_read + READ_TIMEOUT_VBLANKS) {
         return;
     }
 
@@ -154,11 +154,11 @@ int cd_read_retry(bool is_retry) {
 
     // Handle case where the drive tray is open.
     if (CdStatus() & CdlStatShellOpen) {
-        if ((Vsync(-1) & 0x3F) == 0) {
+        if ((VSync(-1) & 0x3F) == 0) {
             puts((char*)&g_CdReadShellOpenText);
         }
         CdControlF(CdlNop, 0);
-        ReadAttr.vb_read = Vsync(-1);
+        ReadAttr.vb_read = VSync(-1);
         ReadAttr.status = -1;
         return ReadAttr.status;
     }
@@ -200,7 +200,7 @@ int cd_read_retry(bool is_retry) {
     CdControlF(CdlReadN, 0);
 
     ReadAttr.status = ReadAttr.nsectors;
-    ReadAttr.vb_attempt = Vsync(-1);
+    ReadAttr.vb_attempt = VSync(-1);
 
     return ReadAttr.status;
 }
@@ -241,7 +241,7 @@ int CdRead(int sectors, u_long* buf, int mode) {
     if (ReadAttr.block_mode & NONBLOCKING) {
         ReadAttr.cbdata = CdDataCallback(NULL);
     }
-    ReadAttr.vb_read = Vsync(-1);
+    ReadAttr.vb_read = VSync(-1);
     if (CdStatus() & (CdlStatPlay | CdlStatSeek | CdlStatRead)) {
         CdControlB(CdlPause, 0, 0);
     }
@@ -252,9 +252,9 @@ int CdReadSync(int mode, u_char* result) {
     int status;
     while (true) {
         status = -1;
-        if (Vsync(-1) <= ReadAttr.vb_read + READ_TIMEOUT_VBLANKS) {
+        if (VSync(-1) <= ReadAttr.vb_read + READ_TIMEOUT_VBLANKS) {
             if (ReadAttr.status < 0 ||
-                Vsync(-1) > ReadAttr.vb_attempt + ATTEMPT_TIMEOUT_VBLANKS) {
+                VSync(-1) > ReadAttr.vb_attempt + ATTEMPT_TIMEOUT_VBLANKS) {
                 cd_read_retry(/*is_retry=*/true);
                 status = ReadAttr.nsectors;
             } else {

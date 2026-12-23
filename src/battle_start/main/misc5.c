@@ -326,7 +326,7 @@ void BattleStartRunRippleTransition(void) {
         BattleStartDrawRipple(&pRipple->timerEntry);
         ResetTempStack();
         DrawSync(0);
-        Vsync(2);
+        VSync(2);
         PutDispEnv(&g_BattleStateWork.pBuffer->dispEnv);
         PutDrawEnv(&g_BattleStateWork.pBuffer->drawEnv);
         DrawOTag(&g_BattleStateWork.pBuffer->ot[BATTLE_OT_TAG_COUNT - 1]);

@@ -1673,7 +1673,7 @@ void NameEntryUpdateAndRender(void) {
     NameEntryRender();
     renderContext = g_Menu->renderContext == 0;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);

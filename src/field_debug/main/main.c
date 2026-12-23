@@ -207,10 +207,10 @@ void FieldDebugPrintSVector(SVECTOR* pVector) {
 
 void FieldDebugRecordTime(const char* pName) {
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        g_FieldDebugProfileSamples[g_FieldDebugProfileSampleCount].time = Vsync(1) - g_FieldProfileStartTime;
+        g_FieldDebugProfileSamples[g_FieldDebugProfileSampleCount].time = VSync(1) - g_FieldProfileStartTime;
         g_FieldDebugProfileSamples[g_FieldDebugProfileSampleCount].pName = pName;
         g_FieldDebugProfileSampleCount++;
-        g_FieldProfileStartTime = Vsync(1);
+        g_FieldProfileStartTime = VSync(1);
     }
 }
 

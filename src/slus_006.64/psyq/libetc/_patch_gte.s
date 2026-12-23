@@ -2,7 +2,7 @@
  * void _patch_gte(void)
  *
  * Overwrites the start of the BIOS exception handler in kernel RAM with the words
- * from ExceptionHandlerPatch up to Vsync (the next symbol; 14 words, the last
+ * from ExceptionHandlerPatch up to VSync (the next symbol; 14 words, the last
  * one padding), then flushes the instruction cache. Interrupts are disabled
  * around the patch. InitGeom calls it when the GTE is set up.
  *
@@ -18,10 +18,10 @@ glabel _patch_gte
     jalr    $t2                                 # B(56h) GetC0Table
      addiu  $t1, $zero, 0x56
     lui     $t2, %hi(ExceptionHandlerPatch)
-    lui     $t1, %hi(Vsync)
+    lui     $t1, %hi(VSync)
     lw      $v0, 0x18($v0)                      # entry 6: the exception handler
     addiu   $t2, $t2, %lo(ExceptionHandlerPatch)    # t2 = next word to copy
-    addiu   $t1, $t1, %lo(Vsync)                # t1 = end of the patch
+    addiu   $t1, $t1, %lo(VSync)                # t1 = end of the patch
 .L_patch_gte_copy:
     lw      $v1, 0x0($t2)
     addiu   $t2, $t2, 0x4

@@ -379,7 +379,7 @@ void BattleReturnToMainLoop(void) {
     BattlePackOptionWord();
     ChangeGameState(1);
     DrawSync(0);
-    Vsync(2);
+    VSync(2);
     g_BattleTransitionFlag = 1;
     MainLoop(0);
 }

@@ -2,6 +2,7 @@
 #include "system/memory.h"
 #include "system/return_address.h"
 #include "psyq/pc.h"
+#include "psyq/stdio.h"
 
 // .sbss
 u16 g_HeapCurContentType;
@@ -741,7 +742,7 @@ FnPrintf_t* g_HeapDebugPrintfFn = FontPrintf;
 // single argument, but can't find a match w/ va
 void HeapPrintf(char* pFormat, void* arg) {
     char sBuffer[1024];
-    Sprintf(sBuffer, pFormat, arg);
+    sprintf(sBuffer, pFormat, arg);
     g_HeapDebugPrintfFn(sBuffer);
 }
 

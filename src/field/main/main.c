@@ -31,7 +31,7 @@ void FieldInitializeControllers(void) {
 
 void FieldRenderSync(void) {
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
 }
 
 // Only ever zeroed (with the three below)
@@ -83,7 +83,7 @@ void FieldWaitForSceneMapFileLoad(void) {
 }
 
 void FieldUpdateDeltaTime(void) {
-    g_FrameDeltaTime = Vsync(1);
+    g_FrameDeltaTime = VSync(1);
 }
 
 void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8) {
@@ -198,7 +198,7 @@ void FieldPartyFreeSkinDataBuffers(void) {
 const char g_StrFieldClearOtagTag[0xC] = { 'C', 'l', 'e', 'a', 'r', ' ', 'O', 'T', 'A', 'G', 0, 0x6B };
 
 void FieldUpdateFrame(void) {
-    g_FieldProfileStartTime = Vsync(1);
+    g_FieldProfileStartTime = VSync(1);
     FieldClearAndSwapOTag();
     FieldPollControllers();
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
@@ -307,7 +307,7 @@ void FieldMain(void) {
             GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
             do {
                 DrawSync(0);
-                Vsync(2);
+                VSync(2);
                 FieldPollControllers();
                 GameCheckAndHandleSoftReset();
             } while (ControllerGetType(0) == 0);
@@ -321,7 +321,7 @@ void FieldMain(void) {
             GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
             do {
                 DrawSync(0);
-                Vsync(2);
+                VSync(2);
                 FieldPollControllers();
                 GameCheckAndHandleSoftReset();
             } while (!(g_FieldP1ButtonsPressRepeat & 0x800));
@@ -476,7 +476,7 @@ void FieldMain(void) {
     FieldResetActorSoundSlots();
     FieldTextBoxFreeAll();
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     FieldFree();
     FieldPartyFreeSkinDataBuffers();
     FieldFreeSedsFile();

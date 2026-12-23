@@ -340,7 +340,7 @@ extern u16 g_FieldP2ButtonsPressRepeat;
 // Read by the menu and the shop as their mode when a script opens them
 extern u16 g_FieldScriptMainMenuMode;
 extern s32 g_FieldFadeUpdateMode; // Fades advance only while this is 2, the one value FieldMain stores
-extern s32 g_FieldProfileStartTime; // A Vsync(1) sample
+extern s32 g_FieldProfileStartTime; // A VSync(1) sample
 extern u16 g_FieldCompassClut[]; // CLUT copied once per direction into g_FieldCompassDirectionCluts
 extern Quad g_FieldCompassQuads[]; // The compass plate (0x0-0xF), its four markers, the needle (0x14), then the shadows
 extern void FieldMatrixCopy(MATRIX* dest, MATRIX* source);

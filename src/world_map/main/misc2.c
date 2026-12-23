@@ -582,7 +582,7 @@ void WorldMapExitMenuMode(void) {
     WorldMapAllocCloudPrimBuffers();
     WorldMapAllocSpritePrimBuffers();
     SystemTransferPaletteToVRAM(0x130, 0x1E0);
-    Vsync(0);
+    VSync(0);
     ControllerResetState();
     mode = g_WorldMapSavedGearToggleBlocked;
     g_WorldMapMode4EntryTriggered = 0;
@@ -737,10 +737,10 @@ void WorldMapDrawLandmarkGear(void) {
 }
 void WorldMapFlushDrawAndCache(void) {
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     EnterCriticalSection();
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     FlushCache();
     ExitCriticalSection();
 }
@@ -754,7 +754,7 @@ void WorldMapPause(void) {
 
     savedValue = g_PlayTimeVBlanks;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     if (g_WorldMapPrimPacketIndex == 0) {
         rect.x = 0;
         rect.y = 0xD8;
@@ -768,7 +768,7 @@ void WorldMapPause(void) {
     SoundMuteAllSpuChannels();
     do {
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         GraphicsDrawPauseLetters(0x88, 0x64);
         g_WorldMapPad2PressRepeat = 0;
         g_WorldMapPad2NewlyPressed = 0;
@@ -787,7 +787,7 @@ void WorldMapPause(void) {
     } while ((g_WorldMapPad1NewlyPressed & 0x800) == 0);
     SoundEnableAllSpuChannels();
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     rect.x = 0;
     rect.y = 0;
     rect.w = WORLD_MAP_SCREEN_WIDTH;
@@ -805,7 +805,7 @@ void WorldMapWaitForControllerConnected(void) {
 
     savedValue = g_PlayTimeVBlanks;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     if (g_WorldMapPrimPacketIndex == 0) {
         rect.x = 0;
         rect.y = 0xD8;
@@ -819,7 +819,7 @@ void WorldMapWaitForControllerConnected(void) {
     SoundMuteAllSpuChannels();
     do {
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         GraphicsDrawPauseLetters(0x88, 0x64);
         g_WorldMapPad2PressRepeat = 0;
         g_WorldMapPad2NewlyPressed = 0;
@@ -838,7 +838,7 @@ void WorldMapWaitForControllerConnected(void) {
     } while (ControllerGetType(0) == 0);
     SoundEnableAllSpuChannels();
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     rect.x = 0;
     rect.y = 0;
     rect.w = WORLD_MAP_SCREEN_WIDTH;
