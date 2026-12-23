@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
+#include "battling/display.h"
 #include "battling/vblank.h"
 #include "battling/option.h"
 #include "battling/actor.h"
@@ -40,21 +41,6 @@
 #define BATTLE_ACTION_DELAY_LONG 60
 #define BATTLE_ACTION_DELAY_SHORT 30
 #define BATTLE_ACTION_DELAY_MIN 10
-
-// gcc 2.7.2 does not merge adjacent byte/halfword stores, so the effect prim
-// fields are written as the word stores its object has (the helpers
-// src/battling/main/misc10.c uses for its own prims).
-#define BattleSetXY0Fast(p, _x0, _y0) *(s32*)&(p)->x0 = (_x0) | ((_y0) << 0x10)
-#define BattleSetXY1Fast(p, _x1, _y1) *(s32*)&(p)->x1 = (_x1) | ((_y1) << 0x10)
-#define BattleSetXY2Fast(p, _x2, _y2) *(s32*)&(p)->x2 = (_x2) | ((_y2) << 0x10)
-#define BattleSetXY3Fast(p, _x3, _y3) *(s32*)&(p)->x3 = (_x3) | ((_y3) << 0x10)
-#define BattleSetWHFast(p, _w, _h) *(s32*)&(p)->w = (_w) | ((_h) << 0x10)
-#define BattleSetUV0Fast(p, _u0, _v0) *(u16*)&(p)->u0 = (_u0) | ((_v0) << 0x8)
-#define BattleSetUV1Fast(p, _u1, _v1) *(u16*)&(p)->u1 = (_u1) | ((_v1) << 0x8)
-#define BattleSetUV2Fast(p, _u2, _v2) *(u16*)&(p)->u2 = (_u2) | ((_v2) << 0x8)
-#define BattleSetUV3Fast(p, _u3, _v3) *(u16*)&(p)->u3 = (_u3) | ((_v3) << 0x8)
-#define BattleSetRGBCFast(p, _r0, _g0, _b0, _code) \
-    *(s32*)&(p)->r0 = (_r0) | ((_g0) << 0x8) | ((_b0) << 0x10) | ((_code) << 0x18)
 
 // Counted up by the vblank callback.
 extern s32 g_BattleEffectGrid;

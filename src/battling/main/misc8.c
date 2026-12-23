@@ -233,19 +233,20 @@ void BattleDrawTextPrims(u8 *pOt) {
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
+// A line of text rendered into VRAM and drawn centred, with one sprite per draw buffer.
 typedef struct {
     /* 0x00 */ u_long *pData;
     /* 0x04 */ SPRT sprt[2];
     /* 0x2C */ u16 width;
     /* 0x2E */ u16 x;
-} Misc8Text; // Size: 0x30
+} BattleCenteredText; // Size: 0x30
 
-extern Misc8Text g_BattleCenteredTextSprites[2];
+extern BattleCenteredText g_BattleCenteredTextSprites[2];
 extern DR_TPAGE g_BattleTextSpriteTpagePrims[];
 
 void BattleInitCenteredTextSprites(void) {
     u_long *pData;
-    Misc8Text *pText;
+    BattleCenteredText *pText;
 
     pData = HeapAlloc(0x6B4, 0);
     pText = g_BattleCenteredTextSprites;
@@ -272,7 +273,7 @@ void BattleInitCenteredTextSprites(void) {
 }
 
 
-void BattleRenderCenteredText(Misc8Text *pText, s32 entry, s32 slot) {
+void BattleRenderCenteredText(BattleCenteredText *pText, s32 entry, s32 slot) {
     s32 width;
 
     width = SystemRenderStringEntry(GetStringEntry(g_BattleMessageStringTable, entry), pText->pData, 0x3F, slot);
@@ -304,7 +305,7 @@ void BattleSetTextSpriteEntry(s32 entry, s32 slot) {
 }
 
 void BattleDrawTextSprites(u8 *pOt) {
-    Misc8Text *pText;
+    BattleCenteredText *pText;
 
     // A text object holds one sprite per draw buffer; the indexed sprite is
     // moved to the object's centred x and given its rendered width.

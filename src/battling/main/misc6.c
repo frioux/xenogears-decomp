@@ -3,22 +3,11 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battling/display.h"
 #include "battling/vblank.h"
 #include "battling/actor.h"
 #include "battling/particle.h"
 #include "battling/hud.h"
-
-// Packet word stores, as include/system/font.h's setXY0Fast / setUV0Fast family.
-#define Misc6SetXY0(p, _x0, _y0) *(u32*)&(p)->x0 = (_x0) | ((_y0) << 0x10)
-#define Misc6SetXY1(p, _x1, _y1) *(u32*)&(p)->x1 = (_x1) | ((_y1) << 0x10)
-#define Misc6SetXY2(p, _x2, _y2) *(u32*)&(p)->x2 = (_x2) | ((_y2) << 0x10)
-#define Misc6SetXY3(p, _x3, _y3) *(u32*)&(p)->x3 = (_x3) | ((_y3) << 0x10)
-#define Misc6SetUV0(p, _u0, _v0) *(u16*)&(p)->u0 = (_u0) | ((_v0) << 0x8)
-#define Misc6SetUV1(p, _u1, _v1) *(u16*)&(p)->u1 = (_u1) | ((_v1) << 0x8)
-#define Misc6SetUV2(p, _u2, _v2) *(u16*)&(p)->u2 = (_u2) | ((_v2) << 0x8)
-#define Misc6SetUV3(p, _u3, _v3) *(u16*)&(p)->u3 = (_u3) | ((_v3) << 0x8)
-#define Misc6SetRGBC(p, _r0, _g0, _b0, _code) \
-    *(u32*)&(p)->r0 = (_r0) | ((_g0) << 0x8) | ((_b0) << 0x10) | ((_code) << 0x18)
 
 // GPU primitive code of the 4-vertex textured flat quad this file emits.
 #define BATTLE_FT4_CODE 0x2C
@@ -461,19 +450,19 @@ u32 BattleDrawTextGlyph(s32 c) {
         c = pGlyph[2] | 3;
         y = g_BattleTextCursorY;
         x = g_BattleTextCursorX;
-        Misc6SetXY0(pPkt, x, y);
+        BattleSetXY0Fast(pPkt, x, y);
         scaledWidth = (c * g_BattleTextScale) >> 8;
-        Misc6SetXY1(pPkt, x + scaledWidth, y);
-        Misc6SetXY2(pPkt, x, y + pGlyph[3]);
-        Misc6SetXY3(pPkt, x + scaledWidth, y + pGlyph[3]);
-        Misc6SetUV0(pPkt, pGlyph[0], pGlyph[1]);
-        Misc6SetUV1(pPkt, pGlyph[0] + c, pGlyph[1]);
-        Misc6SetUV2(pPkt, pGlyph[0], pGlyph[1] + (pGlyph[3] + 1));
-        Misc6SetUV3(pPkt, pGlyph[0] + c, pGlyph[1] + (pGlyph[3] + 1));
+        BattleSetXY1Fast(pPkt, x + scaledWidth, y);
+        BattleSetXY2Fast(pPkt, x, y + pGlyph[3]);
+        BattleSetXY3Fast(pPkt, x + scaledWidth, y + pGlyph[3]);
+        BattleSetUV0Fast(pPkt, pGlyph[0], pGlyph[1]);
+        BattleSetUV1Fast(pPkt, pGlyph[0] + c, pGlyph[1]);
+        BattleSetUV2Fast(pPkt, pGlyph[0], pGlyph[1] + (pGlyph[3] + 1));
+        BattleSetUV3Fast(pPkt, pGlyph[0] + c, pGlyph[1] + (pGlyph[3] + 1));
         pPkt->tpage = g_BattleTextTpage;
         pPkt->clut = g_BattleTextClut;
         setlen(pPkt, 9);
-        Misc6SetRGBC(pPkt, g_BattleTextRed, g_BattleTextGreen, g_BattleTextBlue, BATTLE_FT4_CODE);
+        BattleSetRGBCFast(pPkt, g_BattleTextRed, g_BattleTextGreen, g_BattleTextBlue, BATTLE_FT4_CODE);
         g_BattleTextPrimCount++;
     }
     g_BattleTextCursorX = (u16)g_BattleTextCursorX + 2 + ((pGlyph[2] * g_BattleTextScale) >> 8);
@@ -655,33 +644,33 @@ void BattleDrawEntrySpriteQuad(s32 entryIndex, POLY_FT4* pPkt, s32 side, s32 x, 
     if (shade == 0x40) {
         setlen(pPkt, 9);
         pPkt->code = 0x2D;
-        Misc6SetXY0(pPkt, x, 0x30);
-        Misc6SetXY1(pPkt, x + 0x3C, 0x30);
-        Misc6SetXY2(pPkt, x, 0x70);
-        Misc6SetXY3(pPkt, x + 0x3C, 0x70);
+        BattleSetXY0Fast(pPkt, x, 0x30);
+        BattleSetXY1Fast(pPkt, x + 0x3C, 0x30);
+        BattleSetXY2Fast(pPkt, x, 0x70);
+        BattleSetXY3Fast(pPkt, x + 0x3C, 0x70);
     } else {
         shade = shade + 0x40;
         setlen(pPkt, 9);
-        Misc6SetRGBC(pPkt, shade, shade, shade, BATTLE_FT4_CODE);
+        BattleSetRGBCFast(pPkt, shade, shade, shade, BATTLE_FT4_CODE);
         shade = shade - 0x40;
         shade = shade >> 4;
         x0 = x + 4 - shade;
         y0 = 0x34 - shade;
-        Misc6SetXY0(pPkt, x0, y0);
+        BattleSetXY0Fast(pPkt, x0, y0);
         xRight = x0 + 0x34;
         grow = shade * 2;
         x1 = xRight + grow;
-        Misc6SetXY1(pPkt, x1, y0);
+        BattleSetXY1Fast(pPkt, x1, y0);
         yBottom = y0 + 0x38;
         y1 = yBottom + grow;
-        Misc6SetXY2(pPkt, x0, y1);
-        Misc6SetXY3(pPkt, x1, y1);
+        BattleSetXY2Fast(pPkt, x0, y1);
+        BattleSetXY3Fast(pPkt, x1, y1);
     }
     u = pSprite->texX * 2;
-    Misc6SetUV0(pPkt, u, pSprite->texY);
-    Misc6SetUV1(pPkt, u + 0x3B, pSprite->texY);
-    Misc6SetUV2(pPkt, u, pSprite->texY + 0x3F);
-    Misc6SetUV3(pPkt, u + 0x3B, pSprite->texY + 0x3F);
+    BattleSetUV0Fast(pPkt, u, pSprite->texY);
+    BattleSetUV1Fast(pPkt, u + 0x3B, pSprite->texY);
+    BattleSetUV2Fast(pPkt, u, pSprite->texY + 0x3F);
+    BattleSetUV3Fast(pPkt, u + 0x3B, pSprite->texY + 0x3F);
     pPkt->clut = GetClut(pSprite->clutX, pSprite->clutY);
     pPkt->tpage = GetTPage(1, 0, pSprite->texX & 0xFF80, pSprite->texY);
     AddPrim(g_BattleRootOrderingTable, pPkt);
