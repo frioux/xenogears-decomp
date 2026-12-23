@@ -160,6 +160,6 @@ typedef struct {
     /* 0x140 */ BattlePathSteps paths[8]; // indexed by the tag a path starts from
 } BattleSlotLayout; // Size: 0x340
 
-extern BattleSlotLayout *g_BattleSlotLayout; // the streamed file BattleInitialize resolves; see misc1.c
+extern BattleSlotLayout *g_BattleSlotLayout; // the stage's streamed file, set by BattleRunScene
 
 #endif
