@@ -10,6 +10,9 @@ comments and parked bodies are skipped.
 Kinds, per binary:
   func_matched  func_<addr> functions defined in its C
   func_stub     func_<addr> names that are only an INCLUDE_ASM stub or a park
+  func_ref      func_<addr> names the live code only declares or calls, defined nowhere in the
+                binary's C or assembly source (per binary, and per include/ directory for those a
+                header declares); the detail column lists them
   data          D_<addr> globals its sources name, above the main exe (its own code, data, bss or
                 heap; an address in a library overlay it loads counts under the library), that some
                 code reads: a name is owed
@@ -57,11 +60,13 @@ import probes  # noqa: E402
 from rename_sym import MAIN, Tree  # noqa: E402
 
 OUT = ROOT / "reports" / "placeholders.tsv"
-KINDS = ["func_matched", "func_stub", "data", "data_written", "data_unused",
+KINDS = ["func_matched", "func_stub", "func_ref", "data", "data_written", "data_unused",
          "main_data", "main_data_written", "main_data_unused",
          "locals", "unk_fields", "unk_written", "unk_unused", "unk_types"]
 
 FUNCTION = re.compile(r"(?m)^(?:[A-Za-z_][\w \t*]*?)?\b(func_[0-9A-F]{8})" + park.PARAMS)
+SOURCE = re.compile(r"ASM_SOURCE\([^)]*,\s*(func_[0-9A-F]{8})\s*\)")
+REFERENCE = re.compile(r"\bfunc_[0-9A-F]{8}\b")
 STUB = re.compile(r"INCLUDE_ASM\([^)]*,\s*(func_[0-9A-F]{8})\s*\)")
 DATA = re.compile(r"\bD_([0-9A-F]{8})\b")
 LOCAL = re.compile(r"(?:temp|var|phi)_\w+|new_var\d*|(?:unk)?sp[0-9A-F]{2,}|arg\d+|a[0-3]|v[01]")
@@ -199,14 +204,17 @@ def scan():
     def data_class(key):
         return "" if key in data_read else "_written" if key in data_stored else "_unused"
 
+    references = {}
     for b in tree.bins:
-        matched, stubs = set(), set()
+        matched, stubs, named = set(), set(), set()
         counts[b, "locals"] = 0
         for path in tree.src[b]:
             raw = path.read_text(errors="replace")
             text = probes.clean(raw)
             matched |= set(FUNCTION.findall(text))
+            matched |= set(SOURCE.findall(text))
             stubs |= set(STUB.findall(raw))
+            named |= set(REFERENCE.findall(text))
             for address in DATA.findall(text):
                 where = owner(b, address)
                 (main_data[b] if where == MAIN else data[where]).add(address)
@@ -215,6 +223,7 @@ def scan():
                                            for _, params, body in probes.functions(KNR.sub(") {", raw))[0])
         counts[b, "func_matched"] = len(matched)
         counts[b, "func_stub"] = len(stubs - matched)
+        references[b] = named - matched - stubs
 
     declarations = [(os.path.relpath(p.parent, ROOT), p) for p in tree.headers]
     declarations += [("src/" + b, p) for b in tree.bins for p in tree.src[b]]
@@ -224,13 +233,17 @@ def scan():
         for line, name in declared_fields(raw):
             key = (rel, line, name)
             (unk_fields if key in read else unk_written if key in written else unk_unused)[where] += 1
-        unk_types[where] |= set(UNK_TYPE.findall(probes.clean(raw)))
+        text = probes.clean(raw)
+        unk_types[where] |= set(UNK_TYPE.findall(text))
+        if path.suffix == ".h":
+            references.setdefault(where, set()).update(REFERENCE.findall(text))
 
     for b in tree.bins:
         for address in data[b]:
             kind = "data" + data_class((b, address))
             counts[b, kind] = counts.get((b, kind), 0) + 1
     rows = [(where, kind, n, "") for (where, kind), n in counts.items()]
+    rows += [(where, "func_ref", len(names), " ".join(sorted(names))) for where, names in references.items()]
     for suffix in ("", "_written", "_unused"):
         used = {b: {a for a in main_data[b] if data_class((MAIN, a)) == suffix} for b in sorted(main_data)}
         rows.append((MAIN, "main_data" + suffix, len(set().union(*used.values())),
@@ -246,10 +259,10 @@ def summary(rows):
     total = collections.Counter()
     for _, kind, n, _ in rows:
         total[kind] += int(n)
-    return ("names: func_ %d matched + %d stub, D_ %d read (+%d only written, +%d never referenced), %d unk fields read (+%d only written, +%d never accessed), "
+    return ("names: func_ %d matched + %d stub + %d referenced, D_ %d read (+%d only written, +%d never referenced), %d unk fields read (+%d only written, +%d never accessed), "
             "%d Unk types, "
             "%d functions with default locals" % (
-                total["func_matched"], total["func_stub"],
+                total["func_matched"], total["func_stub"], total["func_ref"],
                 total["data"] + total["main_data"], total["data_written"] + total["main_data_written"],
                 total["data_unused"] + total["main_data_unused"],
                 total["unk_fields"], total["unk_written"], total["unk_unused"], total["unk_types"], total["locals"]))

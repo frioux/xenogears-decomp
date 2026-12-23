@@ -78,7 +78,8 @@ extern SpriteData* g_BattleActorList[];
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
-extern void func_800B2AEC(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
+// in the battle overlay
+extern void BattleShadeModelPrims(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
 
 // The sprite's position in whole units.
 #define SET_VEC_TO_SPRITE(pVec, pSprite)         \
@@ -776,8 +777,8 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         }
         if (pSpriteData->animType == 0xF && pSpriteData->pBase->pDirTransforms != NULL &&
             !pSpriteData->isLit) {
-            func_800B2AEC(((SpriteModelBase*)pSpriteData->pBase)->pModelPart, pSpriteData->pBase->pFramesData,
-                          pSpriteData->pBase->pCurRenderFramesData, pModel->red, pModel->green, pModel->blue);
+            BattleShadeModelPrims(((SpriteModelBase*)pSpriteData->pBase)->pModelPart, pSpriteData->pBase->pFramesData,
+                                  pSpriteData->pBase->pCurRenderFramesData, pModel->red, pModel->green, pModel->blue);
         }
         break;
     }

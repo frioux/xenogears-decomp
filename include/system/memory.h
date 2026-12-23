@@ -4,7 +4,6 @@
 #include "main/main.h"
 
 // Temporary ----------------------------
-extern void func_80031FF8();
 extern void FontSetExternalBuffer(void*);
 extern void FontPrintf(char*, ...);
 extern u_int strlen(char* pString);

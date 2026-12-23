@@ -5,6 +5,7 @@
 #include "psyq/abs.h"
 #include "system/model.h"
 #include "system/graphics.h"
+#include "battle/model.h"
 
 typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 
@@ -39,7 +40,7 @@ typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 #define SCRIPT_JUMP_SHORT_AT(p) (((s16)((p)[2] << 8)) | (p)[1])
 
 // battle's BattleRunAnimScript
-extern void func_800C11CC(SpriteData* pSpriteData);
+extern void BattleRunAnimScript(SpriteData* pSpriteData);
 
 // Sprite-script interpreter: a goto dispatch loop over the opcode byte, one arm per
 // opcode. Ported from the BattleRunAnimScript park in src/battle/main/misc35.c (the battle
@@ -59,7 +60,7 @@ void SpriteAnimScriptRun(SpriteData* pSpriteData) {
     s32 stepY;
 
     if (g_IsBattle) {
-        func_800C11CC(pSpriteData);
+        BattleRunAnimScript(pSpriteData);
         return;
     }
 dispatch:
@@ -700,9 +701,6 @@ void SpriteDrawModelParts(WorkListEntry* pTask) {
     }
 }
 
-// battle's BattleDrawModelPrims
-extern void func_800B1F6C(void* pDirTransforms, void* pFramesData, u_long* pOT,
-                          int flags, s32 arg4, s32 arg5);
 extern MATRIX g_GfxColorMatrix;
 extern MATRIX g_GfxLightSourceMatrix;
 
@@ -773,16 +771,16 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
         if (pSpriteData->drawnAtBack) {
             oldShift = g_GfxOTDepthShift;
             g_GfxOTDepthShift = 0x10;
-            func_800B1F6C(pSpriteData->pBase->pDirTransforms,
-                          g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, 0xFEC,
-                          pSpriteData->blendMode);
+            BattleDrawModelPrims((BattleModelFrame*)pSpriteData->pBase->pDirTransforms,
+                                 (u8*)g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
+                                 g_GfxCurOT, 0, 0xFEC,
+                                 pSpriteData->blendMode);
             g_GfxOTDepthShift = oldShift;
         } else {
-            func_800B1F6C(pSpriteData->pBase->pDirTransforms,
-                          g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, pSpriteData->otDepthOffset,
-                          pSpriteData->blendMode);
+            BattleDrawModelPrims((BattleModelFrame*)pSpriteData->pBase->pDirTransforms,
+                                 (u8*)g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
+                                 g_GfxCurOT, 0, pSpriteData->otDepthOffset,
+                                 pSpriteData->blendMode);
         }
         if (pSpriteData->centersGeomOffset) {
             SetGeomOffset(geomOffsetX, geomOffsetY);
@@ -791,7 +789,7 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
 }
 
 // Draws the sprite through the matrix g_GfxBaseMatrix composed with its own, then
-// hands the model parts to func_800B1F6C.
+// hands the model parts to BattleDrawModelPrims.
 void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
     MATRIX matrix;
     VECTOR vecResult;
@@ -814,16 +812,16 @@ void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
         if (pSpriteData->drawnAtBack) {
             oldShift = g_GfxOTDepthShift;
             g_GfxOTDepthShift = 0x10;
-            func_800B1F6C(pSpriteData->pBase->pDirTransforms,
-                          g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, 0xFEC,
-                          pSpriteData->blendMode);
+            BattleDrawModelPrims((BattleModelFrame*)pSpriteData->pBase->pDirTransforms,
+                                 (u8*)g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
+                                 g_GfxCurOT, 0, 0xFEC,
+                                 pSpriteData->blendMode);
             g_GfxOTDepthShift = oldShift;
         } else {
-            func_800B1F6C(pSpriteData->pBase->pDirTransforms,
-                          g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, pSpriteData->otDepthOffset,
-                          pSpriteData->blendMode);
+            BattleDrawModelPrims((BattleModelFrame*)pSpriteData->pBase->pDirTransforms,
+                                 (u8*)g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
+                                 g_GfxCurOT, 0, pSpriteData->otDepthOffset,
+                                 pSpriteData->blendMode);
         }
     }
 }
