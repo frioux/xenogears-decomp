@@ -22,16 +22,16 @@ func_801E563C = 0x801E563C; // type:func
 func_801E879C = 0x801E879C; // type:func
 
 // battle_effect_2
-func_801FC53C = 0x801FC53C; // type:func
+BattleEffectCreateWave = 0x801FC53C; // type:func
 
 // battle_effect_3
 func_801FC4C4 = 0x801FC4C4; // type:func
 
 // battle_effect_4
-func_801FC7B0 = 0x801FC7B0; // type:func
+BattleEffectCreateSpriteRow = 0x801FC7B0; // type:func
 
 // battle_effect_5
-func_801FC6FC = 0x801FC6FC; // type:func
+BattleEffectCreateSpriteScroll = 0x801FC6FC; // type:func
 
 // battle_effect_6
 BattleEffectRunRippleOnHeapStack = 0x801FC898; // type:func

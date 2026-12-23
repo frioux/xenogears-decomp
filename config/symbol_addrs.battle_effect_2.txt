@@ -1,0 +1,3 @@
+
+BattleEffectUpdateWave = 0x801FC000;
+BattleEffectCreateWave = 0x801FC53C;

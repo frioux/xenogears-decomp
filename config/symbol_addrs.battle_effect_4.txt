@@ -1,0 +1,3 @@
+
+BattleEffectUpdateSpriteRow = 0x801FC0EC;
+BattleEffectCreateSpriteRow = 0x801FC7B0;
