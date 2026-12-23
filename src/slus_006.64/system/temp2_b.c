@@ -70,21 +70,6 @@ void GfxDrawResourceSprites(MenuResourceDirectory* dir, u32 index, s32 x, s32 y,
 
 
 
-// One sprite of a menu resource dirent, converted to screen space with its
-// tpage/clut resolved. x/y stay unsigned: they are added to a screen offset.
-typedef struct {
-    /* 0x00 */ u16 x;
-    /* 0x02 */ u16 y;
-    /* 0x04 */ u8 u;
-    /* 0x05 */ u8 v;
-    /* 0x06 */ u8 width;
-    /* 0x07 */ u8 height;
-    /* 0x08 */ u16 unk8;
-    /* 0x0A */ u16 tpage;
-    /* 0x0C */ u16 clut;
-    /* 0x0E */ u8 unkE[0xA];
-} MenuResourceSprite; // Size: 0x18
-
 // Converts the sprites of one dirent into out[]; returns the sprite count.
 s32 ResourceHelperGetSpriteList(MenuResourceDirectory* dir, u32 index, MenuResourceSprite* out,
                   u16 x, u16 y) {

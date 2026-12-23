@@ -1,6 +1,8 @@
 #ifndef _XENO_MENU_RESOURCES_H
 #define _XENO_MENU_RESOURCES_H
 
+#include "common.h"
+
 #define MENU_RESOURCE_NONE 0xFFFF
 
 #define MENU_TEX_STRING_ATTACK 0xDE
@@ -102,5 +104,64 @@
 #define MENU_STRING_BUY_ANYWAY 0xB2
 #define MENU_STRING_CONFIRM_PURCHASE 0xA3
 #define MENU_STRING_CONFIRM_SELL 0x95
+
+/*
+ * Menu Resource type definitions
+ */
+
+/**
+ * This maps to the header of the file. The actual length of offsets[] is contained in count.
+ *
+ * The 0-length array is a workaround to not having C99 features like Flexible Array Member (FAM) that allows
+ * you to write 'u16 offsets[];'
+ */
+typedef struct {
+    u32 count;
+    u16 offsets[0];
+} MenuResourceDirectory; /* size: (2 * count) + 4 */
+
+/* This is the actual record structure */
+typedef struct {
+    /* 0x00 */ u16 u;
+    /* 0x02 */ s16 v;
+    /* 0x04 */ u16 width;
+    /* 0x06 */ u16 height;
+    /* 0x08 */ u16 x;
+    /* 0x0A */ s16 y;
+    /* 0x0C */ s16 unkC;
+    /* 0x0E */ s16 unkE;
+    /* 0x10 */ s16 texPageId;
+    /* 0x12 */ s16 clutX;
+    /* 0x14 */ s16 clutY;
+    /* 0x16 */ u16 texPageX;
+    /* 0x18 */ s16 texPageY;
+    /* 0x1A */ u8 flipX;
+    /* 0x1B */ u8 flipY;
+} MenuResourceTextureMetadata;
+
+/*
+ * Menu Resource Directory Entries (dirent)
+ */
+
+typedef struct {
+    s16 count;
+    s16 pad;
+    MenuResourceTextureMetadata data[0];
+} MenuResourceDirentTextureMetadata; /* size: (count * sizeof(MenuResourceTextureMetadata)) + 4 */
+
+// One sprite of a menu resource dirent, converted to screen space with its
+// tpage/clut resolved. x/y stay unsigned: they are added to a screen offset.
+typedef struct {
+    /* 0x00 */ u16 x;
+    /* 0x02 */ u16 y;
+    /* 0x04 */ u8 u;
+    /* 0x05 */ u8 v;
+    /* 0x06 */ u8 width;
+    /* 0x07 */ u8 height;
+    /* 0x08 */ u16 unk8;
+    /* 0x0A */ u16 tpage;
+    /* 0x0C */ u16 clut;
+    /* 0x0E */ u8 unkE[0xA];
+} MenuResourceSprite; // Size: 0x18
 
 #endif

@@ -62,7 +62,7 @@ typedef struct {
         } channels;
     } color;
     /* 0x6C */ s32 partCount;
-    /* 0x70 */ BattleSpritePart parts[8];
+    /* 0x70 */ MenuResourceSprite parts[8];
 } BattleNumberEcho; // Size: 0x130
 
 extern BattleNumberEcho *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
@@ -84,7 +84,7 @@ void BattleStepNumberEcho(BattleNumberEcho *pTask) {
 
 void BattleDrawNumberEcho(WorkListEntry *pTask) {
     BattleNumberEcho *pBody;
-    BattleSpritePart *pPart;
+    MenuResourceSprite *pPart;
     MATRIX mtx;
     SVECTOR padVec; // unused: reproduces retail's 0x80 frame
     SVEC vec;

@@ -244,7 +244,7 @@ typedef struct BattleNumberPopup {
     /* 0x84 */ u32 unk84;
     /* 0x88 */ s32 timer;
     /* 0x8C */ s32 partCount;
-    /* 0x90 */ BattleSpritePart parts[12];
+    /* 0x90 */ MenuResourceSprite parts[12];
 } BattleNumberPopup; // Size: 0x1B0
 
 extern BattleNumberPopup *g_BattleNumberPopupList;
@@ -446,7 +446,7 @@ extern SVECTOR g_SpriteQuadCorners[4];
 // The right/bottom sum pairs and the local ordering-table pointer are load-bearing: each copy
 // fixes one scheduling/register choice that retail makes (the scheduler runs here, so the
 // statement order decides nothing, but which pseudo carries the sum does).
-void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color) {
+void BattleDrawSpritePartQuad(MenuResourceSprite *pPart, u32 color) {
     POLY_FT4 *pPoly;
     u_long *pOt;
     s32 width;
@@ -469,8 +469,8 @@ void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color) {
     g_GfxCurWorkBuffer = pPoly + 1;
     setlen(pPoly, BATTLE_SPRITE_QUAD_TAG_LEN);
     *(u_long *)&pPoly->r0 = color;
-    pPoly->tpage = pPart->texPage;
-    pPoly->clut = pPart->clutID;
+    pPoly->tpage = pPart->tpage;
+    pPoly->clut = pPart->clut;
     width = pPart->width;
     height = pPart->height;
     x = pPart->x;
@@ -534,7 +534,7 @@ void BattleDrawEffectSpriteTask(WorkListEntry *pEntry) {
     SVECTOR vec;
     s32 sxy[4];
     s32 i;
-    BattleSpritePart *pPart;
+    MenuResourceSprite *pPart;
 
     pTask = (BattleNumberPopup *)pEntry->pData;
     g_BattleGeomMatrix.t[2] = ReadGeomScreen();
@@ -647,7 +647,7 @@ typedef struct {
         } channels;
     } color;
     /* 0x64 */ s32 partCount;
-    /* 0x68 */ BattleSpritePart parts[6]; // a body part plus the five digits
+    /* 0x68 */ MenuResourceSprite parts[6]; // a body part plus the five digits
 } BattleNumberTask; // Size: 0xF8
 
 extern BattleNumberTask g_BattleNumberSpriteTask;
@@ -664,7 +664,7 @@ extern void TimerWorkListAddTask(void *pData, WorkListEntry *pEntry);
 // uses with this task's rotation and scale, and one textured quad per part.
 void BattleDrawNumberSpriteTask(WorkListEntry *pEntry) {
     BattleNumberTask *pTask;
-    BattleSpritePart *pPart;
+    MenuResourceSprite *pPart;
     MATRIX mtx;
     SVECTOR vec; // unused: reproduces retail's 0x68 frame
     s32 pos[4]; // the VECTOR TransMatrix is given; only x/y/z are set
