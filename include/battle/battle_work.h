@@ -2,6 +2,7 @@
 #define _XENO_BATTLE_WORK_H
 
 #include "psyq/libgpu.h"
+#include "system/sound.h"
 
 // Per-frame battle display state (g_BattleDisplayState): the flags and atlas indices the
 // battle draw units read while building the ordering table. misc1's
@@ -192,7 +193,10 @@ typedef struct {
 // down per record, and BattleSetActorFlag34 raises the flag at +0x34 of the record it is given.
 #define BATTLE_PRIM_POOL_SLOT_COUNT 16
 typedef struct {
-    /* 0x00 */ u8 unk0[0x26];
+    /* 0x00 */ u16 pc[8]; // the event overlay's script thread: a code offset per priority level
+    /* 0x10 */ u8 unk10[0x10];
+    /* 0x20 */ u8 level; // the pc[] entry the thread is running
+    /* 0x21 */ u8 unk21[0x5];
     /* 0x26 */ s16 timer; // counts down to 0 while timerActive
     /* 0x28 */ u8 timerActive;
     /* 0x29 */ u8 unk29[0xB];
@@ -279,13 +283,25 @@ extern BattlePulseWork *g_BattlePulseTrianglePrims;
 // (g_BattlePrimPool): prims holds the two POLY_FT4 primIndex selects between.
 typedef struct {
     /* 0x000 */ BattlePrimPoolSlot slots[BATTLE_PRIM_POOL_SLOT_COUNT];
-    /* 0x380 */ u8 unk380[0x14];
-    /* 0x394 */ u16 workWords[0x208]; // the battle VM's word array, indexed by the script's operand; word 0 and words 0x10 to 0x12 also tell the overlay the battle's outcome (0xFF) and which party slots are down
+    // The fields from here that the battle does not touch belong to the event overlay (battle_event).
+    /* 0x380 */ u16 operands[8]; // the current event instruction's decoded operands
+    /* 0x390 */ u8 *pEventCode; // the event script's instructions, indexed by a thread's pc
+    /* 0x394 */ u16 workWords[0x200]; // the battle VM's word array, indexed by the script's operand; word 0 and words 0x10 to 0x12 also tell the overlay the battle's outcome (0xFF) and which party slots are down
+    /* 0x794 */ u8 threadOrder[BATTLE_PRIM_POOL_SLOT_COUNT]; // the order the event script threads run in
     /* 0x7A4 */ POLY_FT4 prims[2];
     /* 0x7F4 */ u8 primIndex;
     /* 0x7F5 */ u8 unk7F5[0xB];
     /* 0x800 */ u8 unk800; // cleared before the disc change overlay runs
-} BattlePrimPool; // Size: 0x801 (lower bound)
+    /* 0x801 */ u8 eventExitCountdown; // once set, counts script passes down; reaching 1 ends the event run
+    /* 0x802 */ u8 unk802[0x2];
+    /* 0x804 */ u8 actorBusy[BATTLE_PRIM_POOL_SLOT_COUNT]; // per actor slot: set while an event moves it, cleared when its animation ends
+    /* 0x814 */ u8 unk814[0x4];
+    /* 0x818 */ SoundFile *pEventSoundBank; // SEDS file of the event's own sound effects
+    /* 0x81C */ u8 unk81C[0x2];
+    /* 0x81E */ u8 eventMusicVolume;
+    /* 0x81F */ u8 eventMusicLoaded; // set while the event has its own music loaded
+    /* 0x820 */ u8 unk820[0x8];
+} BattlePrimPool; // Size: 0x828
 
 extern BattlePrimPool *g_BattlePrimPool;
 
