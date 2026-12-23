@@ -442,7 +442,7 @@ void BattleRunGearCommandRow(void) {
 }
 
 extern s32 g_BattleStateStepRunning;
-extern BattleActorSprite* g_BattleActorList;
+extern BattleActorSprite* g_BattleActorList[];
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void BattleStepActorAlongPath(BattleActorSprite* pActor, BattleActorSprite* pTarget);
 
@@ -493,7 +493,7 @@ void BattleUpdateStateStep(BattleState* pState) {
             case 4: {
                 s32 index;
 
-                pActor = g_BattleActorList;
+                pActor = g_BattleActorList[0];
                 index = SPRITE_SLOT(pActor);
                 if (index < MAX_PARTY_MEMBERS && g_BattleStateWork.slots[index].isGear == 0 &&
                     g_BattleStateWork.commands[rowIndex = g_BattleCommandRowIndex - 1].kinds[index] == 7) {

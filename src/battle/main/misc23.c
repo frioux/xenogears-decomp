@@ -24,7 +24,7 @@ extern void BattleFreeTextureAnimation(void *);
 extern void BattleRestoreUntintedColors(void);
 extern void BattleInitializeTextureAnimation(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
 
-extern u8 *g_BattleStageActor;
+extern BattleActor *g_BattleStageActor;
 // The stage image the tint is applied to. Its unused byte at +0x11 is the "tint changed" flag.
 extern LibGearTextureAnimation g_BattleImage;
 extern u8 *g_BattleColorTintBase;
@@ -196,8 +196,8 @@ void BattleInitColorTintTable(void) {
     for (i = 0; i < 4; i++) {
         g_BattleColorTintParams[i].isActive = 0;
     }
-    pTexture = ((BattleActor *)g_BattleStageActor)->pTextures;
-    for (i = 0; i < ((BattleActor *)g_BattleStageActor)->numTextures; i++) {
+    pTexture = g_BattleStageActor->pTextures;
+    for (i = 0; i < g_BattleStageActor->numTextures; i++) {
         if (pTexture->isLoaded != 0) {
             // Through void** so gcc reloads the image-list pointer and its count every iteration, as
             // retail does; a typed store through pTarget lets it hoist both (3 instructions short).

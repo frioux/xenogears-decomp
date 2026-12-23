@@ -215,7 +215,7 @@ void BattleStartSlotMarker(WorkListEntry *pSlotTask) {
     SpriteRefreshFrameColors(pSprite);
     BattleUpdateSlotMarker(&pData->timerEntry);
 }
-extern void *g_BattleActingSprite;
+extern SpriteData *g_BattleActingSprite;
 extern s32 g_BattleHudNumberValue;
 
 // The effect task WorkListsAddTasks allocates for BattleSpawnNumberPopup (0x1B0 bytes): the

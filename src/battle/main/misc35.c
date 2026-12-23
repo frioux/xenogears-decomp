@@ -306,7 +306,6 @@ void BattleRemoveSedsEntries(s32 *pBuffer) {
 
 extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexed by the opcode byte
 extern SpriteData *g_BattleActingSprite;
-extern s32 g_BattleActorList[];
 extern s32 g_WorkListCurTimer;
 extern s16 g_BattleCameraFocusDistance;
 extern IVEC3 g_BattleCameraScriptEye;

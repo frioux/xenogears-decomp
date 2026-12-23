@@ -15,7 +15,7 @@
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
 
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern s32 g_BattleActorList[];
+extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
 extern u16 g_BattleDelayCounter;
 extern u16 g_BattleActorDelayCounter;
@@ -193,23 +193,23 @@ void BattleSetCurrentSpriteAndTarget(s32 slot, s32 targetSlot) {
     g_BattleActingSprite = pSprite;
     pSprite->pTargetEntitySprite = pWork->slotSprites[targetSlot];
     g_BattleActorSlotMask = 1 << targetSlot;
-    g_BattleActorList[0] = (s32)pWork->slotSprites[targetSlot];
-    g_BattleActorList[1] = 0;
+    g_BattleActorList[0] = (BattleActorSprite *)pWork->slotSprites[targetSlot];
+    g_BattleActorList[1] = NULL;
 }
 void BattleAdvanceToNextTarget(SpriteData *pActor) {
     s32 i = 0;
-    s32 *pEntry;
+    BattleActorSprite **pEntry;
 
     if (g_BattleActorListCount != 0) {
         pEntry = g_BattleActorList;
         for (i = 0; i != g_BattleActorListCount; i++) {
-            if (pEntry[i] == (s32)pActor->pTargetEntitySprite) {
+            if (pEntry[i] == pActor->pTargetEntitySprite) {
                 break;
             }
         }
     }
     if (i >= g_BattleActorListCount) {
-        pActor->pTargetEntitySprite = (void *)g_BattleActorList[0];
+        pActor->pTargetEntitySprite = g_BattleActorList[0];
     } else {
         pActor->pTargetEntitySprite = (void *)g_BattleActorModelIds[i];
     }
@@ -219,10 +219,10 @@ s32 BattleFindTargetIndex(s32 actor) {
     s32 i = 0;
 
     if (count != 0) {
-        s32 *pEntry = g_BattleActorList;
+        BattleActorSprite **pEntry = g_BattleActorList;
 
         for (i = 0; i != count; i++) {
-            if (pEntry[i] == actor) {
+            if (pEntry[i] == (BattleActorSprite *)actor) {
                 break;
             }
         }
