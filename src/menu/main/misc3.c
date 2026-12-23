@@ -3,6 +3,7 @@
 #include "system/menu.h"
 #include "psyq/libapi.h"
 #include "menu/main.h"
+#include "menu/panels.h"
 #include "system/controller.h"
 #include "system/memory.h"
 
@@ -780,24 +781,8 @@ void MenuResetSlotSelection(void) {
     }
 }
 
-// The memory card progress bar g_Menu->pCardProgressBar points at: the bar quad and the two
-// captions MenuRenderCardProgressBar draws, then the fill that drives the quad's width.
-// (misc4.c declares the same block locally; it is the same allocation.)
-typedef struct {
-    /* 0x000 */ POLY_F4 quads[2];          // The bar quad, one per render context
-    /* 0x030 */ POLY_FT4 captionGlyphs[12][2];  // A twelve glyph string, one prim per render context
-    /* 0x3F0 */ POLY_FT4 blinkingGlyphs[2][2];    // A two glyph string
-    /* 0x490 */ u8 pad490[0x320];
-    /* 0x7B0 */ s32 fillWidth;        // Grows by fillStep per frame while filling, wraps past 0x100
-    /* 0x7B4 */ s32 fillStep;
-    /* 0x7B8 */ u_char renderContext; // Picks this frame's prim out of every pair above
-    /* 0x7B9 */ u8 pad7B9[3];
-} MenuCardProgressBar; // Size: 0x7BC
-
 extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
 
-// pCardProgressBar is a void*, so every access reloads and re-casts it: retail reloads it
-// for each of the three colour bytes, so a pointer local must not be used here.
 // Case 0 frees the bar, 1 builds it and starts it filling, 2 shows it full.
 void MenuSetCardProgressBarState(u_char mode) {
     switch (mode) {
@@ -811,15 +796,15 @@ void MenuSetCardProgressBarState(u_char mode) {
     case MENU_DATA_INITIALIZE:
         g_Menu->pCardProgressBar = HeapAlloc(sizeof(MenuCardProgressBar), 0);
         bzero(g_Menu->pCardProgressBar, sizeof(MenuCardProgressBar));
-        SetPolyF4(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext]);
-        setRGB0(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
-        MenuResourceBuildScaledPolys(g_Menu->resources, 0x160, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->captionGlyphs[0],
+        SetPolyF4(&CARD_PROGRESS_BAR->quads[g_Menu->renderContext]);
+        setRGB0(&CARD_PROGRESS_BAR->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x160, CARD_PROGRESS_BAR->captionGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        MenuResourceBuildScaledPolys(g_Menu->resources, 0x161, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->blinkingGlyphs[0],
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x161, CARD_PROGRESS_BAR->blinkingGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext = *(u_char*)&g_Menu->renderContext;
+        CARD_PROGRESS_BAR->renderContext = *(u_char*)&g_Menu->renderContext;
         g_Menu->pManager->cardProgressBarState = 1;
-        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillStep = 8;
+        CARD_PROGRESS_BAR->fillStep = 8;
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE0);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE1);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0x8F);
@@ -828,10 +813,10 @@ void MenuSetCardProgressBarState(u_char mode) {
         if (g_Menu->pManager->cardProgressBarState == 0) {
             break;
         }
-        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth = 0x100;
-        (((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads)->r0 = 0;
-        (((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads)->g0 = 0xA0;
-        (((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads)->b0 = 0;
+        CARD_PROGRESS_BAR->fillWidth = 0x100;
+        (CARD_PROGRESS_BAR->renderContext + CARD_PROGRESS_BAR->quads)->r0 = 0;
+        (CARD_PROGRESS_BAR->renderContext + CARD_PROGRESS_BAR->quads)->g0 = 0xA0;
+        (CARD_PROGRESS_BAR->renderContext + CARD_PROGRESS_BAR->quads)->b0 = 0;
         g_Menu->pManager->cardProgressBarState = 2;
         break;
     }

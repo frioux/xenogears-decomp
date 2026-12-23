@@ -7,6 +7,7 @@
 #include "psyq/libcd.h"
 #include "main/game.h"
 #include "menu/main.h"
+#include "menu/panels.h"
 #include "system/string.h"
 #include "system/memory.h"
 
@@ -38,23 +39,6 @@ extern s32 g_MenuStatRowLabelOffsetY[]; // Y offset of each stat row of the stat
 extern s32 g_MenuStatRowLabelTexIds[]; // Texture id of each stat row's label, 7 rows per stat group
 
 #define MENU_CHARACTER_SLOT_COUNT 3 // party slots the character cursor wraps over
-#define MENU_STAT_VALUE_COUNT 9 // stat values MenuCopyEquipmentToPanel copies out of the dressing room
-#define MENU_EQUIPMENT_ROW_COUNT 5 // rows of the character panel; the two gear panels draw 4
-
-// The buffer g_Menu->pEquipmentPanel points at (HeapAlloc(0x2AC) in misc10.c):
-// one MenuString per equipment row, then the ids those rows draw the name of.
-typedef struct {
-    /* 0x000 */ MenuString strings[MENU_EQUIPMENT_ROW_COUNT];
-    /* 0x280 */ u16 statValues[MENU_STAT_VALUE_COUNT];
-    /* 0x292 */ u8 pad292[0x2];
-    /* 0x294 */ u8 builtRows[MENU_EQUIPMENT_ROW_COUNT]; // one flag per row MenuBuildEquipmentRows drew
-    /* 0x299 */ u8 renderContext; // renderContext the string prims were built for
-    /* 0x29A */ u8 pad29A[0x2];
-    /* 0x29C */ u8 weaponIds[MENU_EQUIPMENT_ROW_COUNT];
-    /* 0x2A1 */ u8 extraWeaponIds[MENU_EQUIPMENT_ROW_COUNT];
-    /* 0x2A6 */ u8 accessoryIds[MENU_EQUIPMENT_ROW_COUNT];
-    /* 0x2AB */ u8 pad2AB;
-} MenuEquipmentPanel; // Size: 0x2AC
 
 void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup);
 s32 SoundGetVolumeMode(void);
@@ -249,7 +233,7 @@ void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char s
     if (showDelta == 0) {
         pStat = pSaved = g_Menu->pDressingRoom->statValues;
     } else {
-        pStat = (u16*)((u8*)g_Menu->pEquipmentPanel + 0x280);
+        pStat = EQUIPMENT_PANEL->statValues;
         pSaved = g_Menu->pDressingRoom->statValues;
     }
     max[0] = MenuMaxStatValue(0, pStat, pSaved);
@@ -377,7 +361,7 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
         if (layout == 1) {
             rowTableOfs = 5;
         }
-        ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->builtRows[MENU_EQUIPMENT_ROW_COUNT - 1] = 0;
+        EQUIPMENT_PANEL->shouldRenderRows[MENU_EQUIPMENT_ROW_COUNT - 1] = 0;
     }
     if (isGear != 0) {
         pWeaponIds = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].weaponId;
@@ -385,9 +369,9 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
         pAccessoryIds = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].accessorySlots;
     }
     if (fromPanel != 0) {
-        pWeaponIds = ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->weaponIds;
-        pExtraIds = ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->extraWeaponIds;
-        pAccessoryIds = ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->accessoryIds;
+        pWeaponIds = EQUIPMENT_PANEL->weaponIds;
+        pExtraIds = EQUIPMENT_PANEL->extraWeaponIds;
+        pAccessoryIds = EQUIPMENT_PANEL->accessoryIds;
     }
     pHeap = HeapAlloc(0x3F6, 0);
     for (i = 0; i < rowCount; i++) {
@@ -395,14 +379,14 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
         case 0:
             if (layout != 2) {
                 if (isGear == 0) {
-                    ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[0].width = SystemRenderStringEntry(GetWeaponName(pWeaponIds[0]), pHeap, 0x24, 0);
+                    EQUIPMENT_PANEL->strings[0].width = SystemRenderStringEntry(GetWeaponName(pWeaponIds[0]), pHeap, 0x24, 0);
                 } else {
-                    ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[0].width = SystemRenderStringEntry(GetGearWeaponName(pWeaponIds[0]), pHeap, 0x24, 0);
+                    EQUIPMENT_PANEL->strings[0].width = SystemRenderStringEntry(GetGearWeaponName(pWeaponIds[0]), pHeap, 0x24, 0);
                 }
             } else if (isGear == 0) {
-                ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[0].width = SystemRenderStringEntry(GetWeaponName(pExtraIds[0]), pHeap, 0x24, 0);
+                EQUIPMENT_PANEL->strings[0].width = SystemRenderStringEntry(GetWeaponName(pExtraIds[0]), pHeap, 0x24, 0);
             } else {
-                ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[0].width = SystemRenderStringEntry(GetGearWeaponName(pExtraIds[0]), pHeap, 0x24, 0);
+                EQUIPMENT_PANEL->strings[0].width = SystemRenderStringEntry(GetGearWeaponName(pExtraIds[0]), pHeap, 0x24, 0);
             }
             break;
         case 1:
@@ -413,20 +397,20 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
             if (i != MENU_EQUIPMENT_ROW_COUNT - 1 || isGear != 0) {
             if (layout < 2) {
                 if (isGear == 0) {
-                    ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetAccessoryName(pAccessoryIds[i - 1]), pHeap, 0x24, i % 2);
+                    EQUIPMENT_PANEL->strings[i].width = SystemRenderStringEntry(GetAccessoryName(pAccessoryIds[i - 1]), pHeap, 0x24, i % 2);
                 } else if (layout == 0) {
                     if (i == 1) {
-                        ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(pWeaponIds[3]), pHeap, 0x24, 1);
+                        EQUIPMENT_PANEL->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(pWeaponIds[3]), pHeap, 0x24, 1);
                     } else {
-                        ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearAccessoryName(pAccessoryIds[i - 2]), pHeap, 0x24, i % 2);
+                        EQUIPMENT_PANEL->strings[i].width = SystemRenderStringEntry(GetGearAccessoryName(pAccessoryIds[i - 2]), pHeap, 0x24, i % 2);
                     }
                 } else {
-                    ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearAccessoryName(pAccessoryIds[i - 1]), pHeap, 0x24, i % 2);
+                    EQUIPMENT_PANEL->strings[i].width = SystemRenderStringEntry(GetGearAccessoryName(pAccessoryIds[i - 1]), pHeap, 0x24, i % 2);
                 }
             } else if (isGear == 0) {
-                ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetWeaponName(pExtraIds[i]), pHeap, 0x24, i % 2);
+                EQUIPMENT_PANEL->strings[i].width = SystemRenderStringEntry(GetWeaponName(pExtraIds[i]), pHeap, 0x24, i % 2);
             } else {
-                ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(pExtraIds[i]), pHeap, 0x24, i % 2);
+                EQUIPMENT_PANEL->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(pExtraIds[i]), pHeap, 0x24, i % 2);
             }
         }
         }
@@ -445,22 +429,22 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
             LoadImage(&rect, pHeap);
             DrawSync(0);
         }
-        MenuSetStringPrimitives(&((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i], i, 0xC, 0);
+        MenuSetStringPrimitives(&EQUIPMENT_PANEL->strings[i], i, 0xC, 0);
         if (i == MENU_EQUIPMENT_ROW_COUNT - 1 && isGear == 0) {
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].clut =
+            EQUIPMENT_PANEL->strings[i].polys[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
+            EQUIPMENT_PANEL->strings[i].polys[g_Menu->renderContext].clut =
                 ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
-            setUV4(&((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext],
+            setUV4(&EQUIPMENT_PANEL->strings[i].polys[g_Menu->renderContext],
                    g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot], g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot],
                    g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot] + FONT_LETTER_HEIGHT, g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot] + FONT_LETTER_HEIGHT);
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = 0x60;
+            EQUIPMENT_PANEL->strings[i].width = 0x60;
         }
-        MenuSetQuadVertices(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].vertices, rowX,
+        MenuSetQuadVertices(EQUIPMENT_PANEL->strings[i].vertices, rowX,
                             g_MenuEquipmentRowY[i + rowTableOfs][0],
-                            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width, FONT_LETTER_HEIGHT);
-        ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->builtRows[i] = 1;
+                            EQUIPMENT_PANEL->strings[i].width, FONT_LETTER_HEIGHT);
+        EQUIPMENT_PANEL->shouldRenderRows[i] = 1;
     }
-    ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->renderContext = g_Menu->renderContext;
+    EQUIPMENT_PANEL->renderContext = g_Menu->renderContext;
     g_Menu->pManager->shouldRenderPanel[1] = 1;
     HeapFree(pHeap);
 }

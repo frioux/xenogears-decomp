@@ -4,6 +4,7 @@
 #include "system/menu.h"
 #include "menu/gear_window.h"
 #include "menu/main.h"
+#include "menu/panels.h"
 #include "system/graphics.h"
 
 // gear hp/maxHp are 32-bit, so their window numbers have five digits
@@ -405,14 +406,6 @@ void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
     g_Menu->pManager->shouldRenderCharacterWindows[index] = 1;
     pWindow->renderContext = g_Menu->renderContext;
 }
-// Gold window prims (g_Menu->pGoldWindow): the nine digit quads, the 'G' glyph quad
-// per render context and the digit count the quads are packed from.
-typedef struct {
-    /* 0x000 */ POLY_FT4 digitPrims[18]; // two per digit, one per render context
-    /* 0x2D0 */ POLY_FT4 glyphPrims[2]; // one per render context, added by MenuAddGoldAndPlayTimePrims
-    /* 0x320 */ s32 digitPrimCount;
-    /* 0x324 */ u_char renderContext;
-} MenuGoldWindow; // Size: 0x328
 #define MENU_GEAR_FUEL_DIGIT_COUNT 4
 
 // x pixels one gear window row takes: the window's width grows by it per row, and a
@@ -430,8 +423,6 @@ typedef struct {
 // g_Menu->playTimeDigitIds and the seconds at slot 5
 #define MENU_PLAY_TIME_MINUTES_INDEX 3
 #define MENU_PLAY_TIME_SECONDS_INDEX 5
-
-#define GOLD_WINDOW ((MenuGoldWindow*)g_Menu->pGoldWindow)
 
 void MenuSetGoldDigits(s32 x, s32 y) {
     s32 i;

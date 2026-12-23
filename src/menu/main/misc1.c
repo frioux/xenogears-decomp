@@ -4,6 +4,7 @@
 #include "system/archive.h"
 #include "system/memory.h"
 #include "menu/main.h"
+#include "menu/panels.h"
 #include "system/string.h"
 #include "system/model.h"
 
@@ -263,8 +264,8 @@ void MenuDressingRoomManager(u_char isInitialization) {
 
 void MenuGoldWindowManager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pGoldWindow = HeapAlloc(0x328, 0);
-        bzero(g_Menu->pGoldWindow, 0x328);
+        g_Menu->pGoldWindow = HeapAlloc(sizeof(MenuGoldWindow), 0);
+        bzero(g_Menu->pGoldWindow, sizeof(MenuGoldWindow));
         return;
     }
     HeapFree(g_Menu->pGoldWindow);

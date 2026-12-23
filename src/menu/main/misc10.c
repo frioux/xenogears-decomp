@@ -3,6 +3,7 @@
 #include "system/menu.h"
 #include "main/game.h"
 #include "menu/main.h"
+#include "menu/panels.h"
 #include "system/string.h"
 #include "system/memory.h"
 
@@ -48,26 +49,13 @@ void MenuBuildDressingRoomRows(u8);
 int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation) {
     g_Menu->pStatPrims = HeapAlloc(0x32F4, 0);
     bzero(g_Menu->pStatPrims, 0x32F4);
-    g_Menu->pEquipmentPanel = HeapAlloc(0x2AC, 0);
-    bzero(g_Menu->pEquipmentPanel, 0x2AC);
+    g_Menu->pEquipmentPanel = HeapAlloc(sizeof(MenuEquipmentPanel), 0);
+    bzero(g_Menu->pEquipmentPanel, sizeof(MenuEquipmentPanel));
     MenuLoadResourceSet(3);
     MenuRunEquipScreen(partySlot, playOpenAnimation, 0);
     MenuLoadResourceSet(3 | MENU_PANEL_FREE_OFFSET);
     return 1;
 }
-
-// One equipment slot record of pDressingRoom->pCharacterSlots[], as far as this
-// unit reaches (misc9 walks the same records at a 0x28 stride).
-typedef struct {
-    /* 0x00 */ u16 flags;
-    /* 0x02 */ u8 unk2[0xF];
-    /* 0x11 */ u8 hpPerEther; // multiplies the wearer's ether into the hp the slot restores
-    /* 0x12 */ u8 unk12;
-    /* 0x13 */ u8 mpCost;
-    /* 0x14 */ u8 unk14[0x10];
-    /* 0x24 */ u16 fuelCost;
-    /* 0x26 */ u8 unk26[0x2];
-} MenuEquipmentSlot; // Size: 0x28
 
 void MenuInitializeCommandPanel(void) {
     MenuManager* pManager;
@@ -285,9 +273,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
                 SystemRenderStringEntry(GetStringEntryFromBank(g_Menu->pManager->currentCharacterIDs[slot], i),
                     pWorkspace, 0x24, 0);
             if (i < 7 && found != 0) {
-                code[0] = ((u8*)g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[slot]])
-                              [i * sizeof(MenuEquipmentSlot) + 0x12F] +
-                    0x10;
+                code[0] = ((MenuActionRow*)g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[slot]])[i + 7].comboCost + MENU_GLYPH_DIGIT_BASE;
             } else {
                 code[0] = 0xF;
             }
@@ -367,8 +353,8 @@ u8 MenuInitializeGearScreenBuffers(void) {
     bzero(g_Menu->pGearWindowPrims, 0x2AF0);
     g_Menu->pStatPrims = HeapAlloc(0x32F4, 0);
     bzero(g_Menu->pStatPrims, 0x32F4);
-    g_Menu->pEquipmentPanel = HeapAlloc(0x2AC, 0);
-    bzero(g_Menu->pEquipmentPanel, 0x2AC);
+    g_Menu->pEquipmentPanel = HeapAlloc(sizeof(MenuEquipmentPanel), 0);
+    bzero(g_Menu->pEquipmentPanel, sizeof(MenuEquipmentPanel));
     MenuLoadResourceSet(3);
     i = 0;
     while (1) {
@@ -534,8 +520,8 @@ void MenuInitializeCharacterScreenBuffers(void) {
     bzero(g_Menu->pGearWindowPrims, 0x2AF0);
     g_Menu->pStatPrims = HeapAlloc(0x32F4, 0);
     bzero(g_Menu->pStatPrims, 0x32F4);
-    g_Menu->pEquipmentPanel = HeapAlloc(0x2AC, 0);
-    bzero(g_Menu->pEquipmentPanel, 0x2AC);
+    g_Menu->pEquipmentPanel = HeapAlloc(sizeof(MenuEquipmentPanel), 0);
+    bzero(g_Menu->pEquipmentPanel, sizeof(MenuEquipmentPanel));
     MenuLoadResourceSet(3);
     MenuCreateShoulderButtonUi(0, 0);
 }
@@ -800,7 +786,7 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
 void MenuApplyAbilityHeal(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear) {
     GameCharacter* pChar;
     GameCharacter* pTarget;
-    MenuEquipmentSlot* pSlots;
+    MenuActionRow* pSlots;
     GameGear* pGear;
     u32 value;
 
@@ -810,7 +796,7 @@ void MenuApplyAbilityHeal(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targ
     if (isGear == 0) {
         pSlots = pDressingRoom->pCharacterSlots[charIndex];
         pSlots = &pSlots[slotIndex];
-        value = pChar->ether * pSlots->hpPerEther;
+        value = pChar->ether * pSlots->power;
         pTarget->hp = pTarget->hp + value;
         if (pTarget->hp > pTarget->maxHp) {
             pTarget->hp = pTarget->maxHp;

@@ -3,6 +3,7 @@
 #include "menu/save_slot.h"
 #include "menu/prim_buffer.h"
 #include "menu/main.h"
+#include "menu/panels.h"
 #include "system/graphics.h"
 #include "system/memory.h"
 #include "psyq/libapi.h"
@@ -183,24 +184,11 @@ u8 MenuGetGearWeightClassExcess(u8 gearId) {
     return value;
 }
 
-// One 0x28-byte action record of pDressingRoom->pGearBlocks[], as far as this unit
-// reaches (misc9 walks the same records; battle has them as BattleRow).
-typedef struct {
-    /* 0x00 */ u16 flags;
-    /* 0x02 */ u8 unk2[0xF];
-    /* 0x11 */ u8 hpPerEther;
-    /* 0x12 */ u8 unk12;
-    /* 0x13 */ u8 mpCost;
-    /* 0x14 */ u8 unk14[0x10];
-    /* 0x24 */ u16 fuelCost;
-    /* 0x26 */ u8 unk26[0x2];
-} MenuEquipmentSlotRecord; // Size: 0x28
-
 // Sets record 37's fuel cost to 1/45 of the gear's maxHp, rounded down to a multiple of ten.
 void MenuSetGearRepairFuelCost(MenuDressingRoom* pDressingRoom, u8 gearId) {
-    MenuEquipmentSlotRecord* pRecord;
+    MenuActionRow* pRecord;
 
-    pRecord = (MenuEquipmentSlotRecord*)pDressingRoom->pGearBlocks[gearId];
+    pRecord = (MenuActionRow*)pDressingRoom->pGearBlocks[gearId];
     pRecord += 37;
     pRecord->fuelCost = g_GameState.gears[gearId].maxHp / 10 * 2 / 9;
     pRecord->fuelCost = pRecord->fuelCost / 10 * 10;
