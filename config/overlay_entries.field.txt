@@ -5,6 +5,7 @@ MoviePlayerInit = 0x801D3538; // type:func
 MoviePlayerStart = 0x801D37CC; // type:func
 MoviePlayerUpdate = 0x801D3F7C; // type:func
 MoviePlayerShutdown = 0x801D43B0; // type:func
+g_MoviePlayerNextUploadEnabled = 0x801E89E0;
 
 // field_debug
 FieldDebugResetCursor = 0x802811EC; // type:func
