@@ -179,6 +179,7 @@ extern u8 g_BattleValueDigits[]; // its last three
 extern u8 *g_BattleTargetAttackLevel;
 extern u16 g_BattleTargetSlotMask;
 extern u8 g_BattleCommandGridAltIds[];
+extern u8 g_BattleCellItemIds[]; // the item of each command menu cell, beside BattleWorkBlock.commandCellUses
 extern u8 *g_BattleTextStringBank;
 extern u8 g_BattleComboPickedCells[]; // the cell each command slot of the four-slot menu's entry was picked at
 extern u8 *g_BattleEntry3StringTable;

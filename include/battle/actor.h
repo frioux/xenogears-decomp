@@ -74,8 +74,8 @@ typedef struct {
     /* 0x1 */ u8 inGear;      // non-zero while the slot is in its gear (calling it sets 2)
     /* 0x2 */ u8 unk2[2];
     /* 0x4 */ u8 gaugeMax;    // the command menu's gauge at the start of a turn
-    /* 0x5 */ u8 level;      // the character's levels as the battle began: the screen after it
-    /* 0x6 */ u8 etherLevel; // shows these until the experience has been counted
+    /* 0x5 */ u8 level;       // the character's levels as the battle began: battle_end shows these
+    /* 0x6 */ u8 etherLevel;  // until it has counted the experience up
     /* 0x7 */ u8 unk7;
 } BattleSlotMenuStatus; // Size: 0x8
 
@@ -550,7 +550,7 @@ typedef struct {
 // opcode.
 typedef struct {
     /* 0x00 */ u8* pScriptCursor; // the script BattleScriptRunActorTurn walks
-    /* 0x04 */ u8 unk04[0x4];
+    /* 0x04 */ u8* pUnk4Cursor; // a third script, which no code read so far runs
     /* 0x08 */ u8* pScanCursor; // the script BattleScriptRunReaction scans
     /* 0x0C */ u8* pRunCursor; // the script BattleScriptRunTargetedSlotScripts walks (same byte stream as pScriptCursor)
     /* 0x10 */ u32 dwordRegs[4];

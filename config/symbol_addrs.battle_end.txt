@@ -7,7 +7,6 @@ g_BattleStatLabelYs = 0x800C3350; // size:0x36
 g_BattleResultHeadingSpriteIds = 0x800C3388;
 g_BattleResultHeadingXs = 0x800C3390;
 g_BattleResultHeadingYs = 0x800C33A0;
-g_BattleCellItemIds = 0x800D2FE4;
 g_BattleResultsWork = 0x800D334C;
 BattleEndDrawExperiencePrims = 0x801DE048; // type:func
 BattleEndDrawStatPrims = 0x801DE1C4; // type:func

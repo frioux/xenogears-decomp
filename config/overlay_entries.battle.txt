@@ -8,8 +8,8 @@ BattleEndBuildEarnedExperienceDigits = 0x801DF4C0; // type:func
 func_801E252C = 0x801E252C; // type:func
 
 // battle_start
-func_801E5840 = 0x801E5840; // type:func
-func_801E62E0 = 0x801E62E0; // type:func
+BattleStartRunSetupStep = 0x801E5840; // type:func
+BattleStartSpawnLoadTask = 0x801E62E0; // type:func
 func_801E7210 = 0x801E7210; // type:func
 func_801E8588 = 0x801E8588; // type:func
 func_801E893C = 0x801E893C; // type:func

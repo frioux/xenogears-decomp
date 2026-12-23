@@ -94,7 +94,6 @@ extern u8 g_BattleEndFanfarePlayed;
 extern u8 g_BattleResultHeadingSpriteIds[];
 extern s16 g_BattleResultHeadingXs[];
 extern s16 g_BattleResultHeadingYs[];
-extern u8 g_BattleCellItemIds[]; // the item of each command menu cell, beside BattleWorkBlock.commandCellUses
 
 
 extern u8 g_BattleTurnLoopDisabled;
