@@ -15,7 +15,6 @@
 
 extern s32 SoundGetPendingSpuCommandType(u32 flags);
 extern char* ArchiveReadHddFile(char* pFilePath, int* pFileSize);
-extern void SoundLoadWdsFile(void* pWdsFile, void* pUnk);
 extern void HeapFree(void* pMem);
 extern s32 ArchiveDecodeSizeAbsolute(int entryIndex);
 extern u32 ArchiveGetDebugTable(void);

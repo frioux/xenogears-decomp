@@ -64,7 +64,6 @@
 // g_WorldMapAreaId while no map area is loaded
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 extern void WorldMapGetGameStatePosition(void* pVector);
 
@@ -697,10 +696,8 @@ extern void WorldMapSyncGearRideActors(void);
 extern void WorldMapInitMinimapPrims(void);
 extern void GfxAllocateWorkBuffers(s32 size, s32 flags);
 extern void WorldMapAllocShadowBuffers(void);
-extern void* SoundLoadWdsFile(void* pBuffer, s32 arg1);
 extern s32 WorldMapUpdateLoadQueue(void);
 extern s32 WorldMapGetQueuedLoadCount(void);
-extern void SoundAddSedsEntry(void* pFile);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index);
 extern void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler);
@@ -903,7 +900,6 @@ extern u16 g_NextMapFlags[];
 
 extern void SoundSetAudioManagerVolumeWithFade(void* p, s32 arg1, s32 arg2);
 extern void SoundStopAllElements(void);
-extern void SoundRemoveSedsEntry(void* p);
 extern void SpriteDestroy(void* p);
 extern void WorldMapSaveState(void);
 extern void WorldMapFreeAreaNameString(void);

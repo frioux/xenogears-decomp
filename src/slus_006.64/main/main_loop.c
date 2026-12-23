@@ -16,7 +16,6 @@ extern void* g_CurGameStateOverlayBuffer;
 extern void* LZSSHeapDecompress(void*, int flags); 
 extern u8 g_PublishedByLogoCompressed[];
 
-extern void ArchiveReadFileToBuffer(s32, void*, u32, u32);
 
 extern s32 g_DebugTable;
 

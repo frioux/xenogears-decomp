@@ -4,6 +4,7 @@
 #include "psyq/libgte.h"
 #include "system/controller.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
 
 // an angle is a 4096-step turn counter. Owned by misc9.c (identical value); this unit does
 // not include it. WorldMapFindStepDirection walks the whole turn in these steps looking for a
@@ -320,7 +321,6 @@ extern s32 WorldMapMoveActorTowardTarget(WorldMapPlayer *pPlayer);
 extern void WorldMapBuildDirectionFromPositions(s32 *, s32 *, u32 *, s16 *);
 extern void WorldMapPlayBgmFromBuffer(s32, s32);
 extern s32 SoundSetAudioManagerVolumeWithFade(s32, s32, s32);
-extern s32 SoundPlaySoundEffectOnFreePair(s32);
 extern s32 WorldMapGetWaveHeight(s32, s32);
 extern s32 WorldMapResolveFlightStep(s32 *, u32 *, s32 *, s32, s32);
 extern s32 g_SoundAudioManager;

@@ -807,7 +807,6 @@ typedef struct {
 } MenuCardProgressBar; // Size: 0x7BC
 
 extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
-extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
 
 // pCardProgressBar is a void*, so every access reloads and re-casts it: retail reloads it
 // for each of the three colour bytes, so a pointer local must not be used here.

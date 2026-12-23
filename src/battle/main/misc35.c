@@ -18,11 +18,7 @@
 // The word g_DebugTable names, read through its fixed address: as a literal address the
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
 
-extern void SoundFreeWdsEntry(SoundWDSEntry *pWds);
-extern void SoundRemoveSedsEntry(void *pSoundFile);
 extern SoundWDSEntry *g_BattleWdsEntry;
-extern SoundWDSEntry *SoundLoadWdsFile(SoundWDSEntry *pWdsFile, s32 pUnk);
-extern void SoundAddSedsEntry(SoundFile *pSoundFile);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, SpriteAnimPackageFileHeader *pAnimPackageFile,
                                    SVEC2 tex, SVEC2 clut, u32 paletteIndex);

@@ -119,7 +119,6 @@ extern int g_ArchiveStreamStopFlag;
 extern int g_ArchiveCdChannel;
 extern char g_ArchiveCdFilterChannel;
 
-int ArchiveSetIndex(int directoryIndex, int entryIndex);
 int ArchiveGetArchiveOffsetIndices(int* alignedIndex, int* remainder);
 int ArchiveDecodeSize(int entryIndex);
 int ArchiveDecodeSector(int entryIndex);
@@ -140,5 +139,9 @@ extern int ArchiveStartStreamedFilePair(int nIndex, int nBaseIndex, void** pOut1
 extern StreamDataQueueEntry* ArchiveStreamAllocQueueData(int archiveIndex, StreamDataQueueEntry* pEntries);
 extern void ArchiveStreamFileDataCallback(void);
 extern void ArchiveStreamFreeQueueData(StreamDataQueueEntry* pEntries);
+
+extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
+
+extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 channel, u32 flags);
 
 #endif

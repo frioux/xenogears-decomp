@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 
@@ -12,7 +13,6 @@ typedef struct {
 
 extern SoundSedsBank *g_MenuSedsFile;
 extern void WorldMapStartSlot(s32, s32);
-extern void SoundPlaySoundEffectOnFreePair(s32);
 extern u32 g_WorldMapRotationMatrixValid;
 extern u32 g_WorldMapScreenCenterY;
 extern int rand(void);

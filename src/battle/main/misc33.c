@@ -69,9 +69,7 @@ typedef struct {
 
 extern BattleNumberEcho *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pWorkCallback, void *pOnFreeCallback);
-extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
-extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 
 void BattleStepNumberEcho(BattleNumberEcho *pTask) {
     pTask->rot.vz = pTask->rot.vz + pTask->rotZStep;

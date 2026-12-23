@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 extern WorldMapGroup *g_WorldMapGroups;
@@ -69,19 +70,15 @@ extern s32 g_WorldMapExitFlag;
 extern void WorldMapSetSpriteSetParent(int, int);
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
-extern void SoundRemoveSedsEntry(void *p);
 extern void WorldMapWrapPosition(void *p);
 extern s32 WorldMapGetWaveHeight(s32, s32);
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
 extern void WorldMapStartSlot(s32, s32);
-extern void SoundPlaySoundEffectOnFreePair(s32);
 extern void SoundPlaySoundEffectOnReservedPair(s32);
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
-extern void SoundAddSedsEntry(void *pSeds);
-extern s32 ArchiveSetIndex(s32 arg0, s32 arg1);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32 arg0);

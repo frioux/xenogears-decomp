@@ -1101,7 +1101,6 @@ int FieldPartyAllocSlot(int characterId, int* pPartyIndex) {
 
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern int GameCharacterGetGearID(int characterId);
 extern s32 g_GameSceneMapNum;
 extern int g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
@@ -2822,7 +2821,6 @@ void FieldScriptPlaySoundOnPairWithLevels(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 9;
 }
 
-extern int SoundGetActiveElementMask(int);
 
 void FieldScriptWaitSoundElementStopped(void) {
     int inputMask = SoundGetActiveElementMask(-1);

@@ -31,7 +31,6 @@ extern u_int HeapFree(void* pMem);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern BattleBlock *BattleAllocJointObject(BattleBlockPool *pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool *, BattleBlock *);
-extern void SoundRemoveSedsEntry(s32);
 extern BattleActor *g_BattleActors[];
 typedef struct {
     /* 0x0 */ u16 x;

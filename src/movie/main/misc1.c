@@ -47,7 +47,6 @@ typedef struct {
 } MovieStreamEntry; // Size: 0x8
 
 extern s32 g_MovieStreamBufferSize;
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void ArchiveStartStreamQueue(MovieStreamEntry* pQueue, s32 channel, s32 arg2);
 
 #define MOVIE_VERIFY_SECTOR 0x40
@@ -97,7 +96,6 @@ extern u32 g_ArchiveCdHaltCompleteCount;
 extern u32 g_ArchiveCdHaltErrorCount;
 extern u16 g_ArchiveStreamNextSectionId;
 extern u16 g_ArchiveStreamCurSectionId;
-extern s32 ArchiveSetIndex(s32 directoryIndex, s32 entryIndex);
 extern s32 ArchiveDataSync(void);
 extern s32 ArchiveGetCurFileSize(void);
 extern void HeapFree(void* pMem);

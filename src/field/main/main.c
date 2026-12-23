@@ -49,7 +49,6 @@ extern s16 D_800C38FE;
 extern u_long g_FieldCompassClut[];
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void ResolveArchiveEntryPointers(u32* header);
 extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY,
                                  short clutWidth, short clutHeight);

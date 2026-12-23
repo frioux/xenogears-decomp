@@ -8,6 +8,7 @@
 #include "psyq/libetc.h"
 #include "psyq/libgpu.h"
 #include "psyq/libapi.h"
+#include "system/sound.h"
 
 extern unsigned int g_CurGameStateOverlayID;
 extern void* g_CurGameStateOverlayBuffer;
@@ -36,12 +37,10 @@ extern void MainLoop(int);
 extern int ControllerGetType(int);
 extern int ControllerPopState(void);
 extern void* LZSSHeapDecompress(void*, int);
-extern int SoundLoadWdsFile(void*, int);
 extern void SoundInitialize(int);
 extern void SoundReset(void);
 extern int ArchiveGetDiscNumber(void);
 extern void ArchiveCdDataSync(int);
-extern void ArchiveReadFileToBuffer(s32, void*, u32, u32);
 extern void SystemInitializeFont(void*);
 extern void SystemInitializeData(void*);
 

@@ -23,7 +23,6 @@ extern s32 g_BattleHeapDumpScroll;
 extern s32 g_BattleGpuTime;
 extern s32 Vsync(s32 mode);
 
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 
 extern void BattleConfigureScreenDisplays(s32, s32);
 extern void BattleInitDrawEnvs(s32, s32);

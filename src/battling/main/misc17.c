@@ -85,7 +85,6 @@ extern void BattleActorTryBackstep(BattlingActor*, BattleWork*);
 extern void BattleAcquireSoundSlot(u8*, u32, VECTOR*, u32);
 extern s32 BattleStepAngleToward(s32, s16, s16);
 extern void SoundStopAllElements(void);
-extern u32 SoundGetActiveElementMask(u32);
 extern void BattleQueueRandomMessages(BattlingActor*, BattleWork*, s32);
 extern void BattleDispatchWorkState(BattlingActor*);
 extern void BattleEffectCopyBuffers(void);

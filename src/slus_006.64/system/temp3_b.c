@@ -86,7 +86,6 @@ void GameStartEncounterLoad(void) {
 
 extern StreamDataQueueEntry g_SoundSedsStreamQueue[];
 extern u8 g_SoundEffectIds[];
-extern void SoundAddSedsEntry(SoundFile* pSoundFile);
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
 
 void SoundLoadAndPlaySedsBank(void) {

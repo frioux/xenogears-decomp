@@ -6,6 +6,8 @@
 #include "psyq/inline_c.h"
 #include "system/model.h"
 #include "world_map/world_map.h"
+#include "system/archive.h"
+#include "system/sound.h"
 
 extern WorldMapGroup *g_WorldMapGroups;
 extern WorldMapSlot *g_WorldMapSlots;
@@ -124,14 +126,11 @@ extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
 extern void SoundStopAllElements(void);
-extern void SoundRemoveSedsEntry(void *p);
 extern void ModelLoadTextureBlock(void *pBlock);
 
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
 extern int ArchiveCdDataSync(int);
-extern void SoundAddSedsEntry(void *);
-extern int ArchiveSetIndex(int, int);
 extern void WorldMapAddSlot(void *, void *);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);

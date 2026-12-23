@@ -48,7 +48,6 @@ typedef struct {
 extern u8 g_BattleActorArchiveLoading;
 extern BattleActorArchiveFile *g_BattleStageActorArchive;
 extern int *g_BattleStageStreamFile;
-extern int ArchiveReadFileToBuffer(s32 fileIndex, void *pBuffer, u32 arg2, u32 arg3);
 extern int ArchiveDecodeAlignedSize(s32 fileIndex);
 extern int *ArchiveAllocStreamFile(int numEntries, int allocMode);
 
@@ -310,12 +309,6 @@ typedef struct {
 
 extern BattleArchiveEntry g_BattleSoundEffectArchiveEntries[];
 extern void ArchiveStartStreamQueue(void *pRequest, s32 arg1, s32 arg2);
-extern void SoundAddSedsEntry(void *pEntry);
-extern void *SoundLoadWdsFile(void *pBuffer, s32 pUnk);
-extern void SoundFreeWdsEntry(void *pWds);
-extern void SoundRemoveSedsEntry(void *pBuffer);
-extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
-extern s32 SoundGetActiveElementMask(s32 id);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {

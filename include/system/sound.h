@@ -399,4 +399,16 @@ extern void SoundStopElementsByIndex(s32 elementIndex);
 extern void SoundStopElementsForSoundFile(SoundFile* pSoundFile);
 extern int SoundTransferWdsPart(void* pBuffer, int size);
 
+extern s32 SoundGetActiveElementMask(s32 id);
+
+extern void SoundPlaySoundEffectOnFreePair(s32 soundId);
+
+extern void SoundFreeWdsEntry(SoundWDSEntry* pTargetEntry);
+
+extern void SoundRemoveSedsEntry(SoundFile* pSoundFile);
+
+extern void SoundAddSedsEntry(SoundFile* pSoundFile);
+
+extern SoundWDSEntry* SoundLoadWdsFile(SoundWDSEntry* pWdsFile, void* pUnk);
+
 #endif

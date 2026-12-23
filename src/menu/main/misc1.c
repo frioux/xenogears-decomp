@@ -40,7 +40,6 @@ void MenuHidePointerCursors(void);
 void MenuCreateMainMenu(void);
 void MenuSetupScreen(void);
 extern void ArchiveCdDataSync(int mode);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 
 extern u8 g_MenuCardChangeDetectionEnabled;
 extern u8 g_MenuWindowTextBackPressed;
@@ -505,7 +504,6 @@ extern SoundFile* g_MenuSedsFile;
 extern void ResolveArchiveEntryPointers(u32* pFile);
 extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 extern void ModelLoadTextureBlock(u8* pData);
-extern void SoundAddSedsEntry(SoundFile* pSoundFile);
 extern void ResourceHelperGetTexCoords(MenuResourceDirectory* pDir, u32 index, s32* pDirentCount, s32* pTexPageId,
     s32* pClutX, s32* pClutY, s32* pTexPageX, s32* pTexPageY);
 

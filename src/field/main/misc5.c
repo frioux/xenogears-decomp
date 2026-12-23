@@ -1200,7 +1200,6 @@ s32 FieldRunStreamTextSegment(void) {
     FieldFreeTextRender();
 }
 
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void ArchiveCdSeekOrPause(s32 sector);
 extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY, short clutWidth, short clutHeight);
 

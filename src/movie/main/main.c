@@ -3,6 +3,7 @@
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
 #include "movie/movie.h"
+#include "system/archive.h"
 
 extern int Vsync(int mode);
 extern void ArchiveCdDataSync(int mode);
@@ -11,7 +12,6 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern s32 g_MovieRandomSeedA;
 extern s32 g_MovieRandomSeedB;
 
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 extern MovieDrawBuffer* g_MovieDebugDrawBuffer;
 extern s32 g_MovieDebugBufferParity;
@@ -20,7 +20,6 @@ extern u_int g_ArchiveReadRetryCount;
 extern s32 g_ArchiveCdReadRetryExhaustedCount;
 extern u32 g_ArchiveCdHaltCompleteCount;
 extern u32 g_ArchiveCdHaltErrorCount;
-extern s32 ArchiveSetIndex(s32 directoryIndex, s32 entryIndex);
 extern void HeapFree(void* pMem);
 extern void FontPrintf(char* pFormat, ...);
 extern void FontDrawLetters(void* pOt);

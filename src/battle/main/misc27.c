@@ -106,7 +106,6 @@ extern void* g_BattleDebugSprite;
 extern void SoundSetAudioManagerVolumeWithFade(s32* pAudioManager, s32 volume, s32 frames);
 extern void SpriteSetAnimFile(void* pSpriteData, void* pAnimFile);
 // The script opcode handlers below are called with one argument list, whatever each one's definition takes.
-extern void SoundPlaySoundEffectOnFreePair(u32 sound);
 extern void func_801FC898();
 extern void SoundPlaySoundEffectOnLastPair(u32 sound);
 extern void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs);

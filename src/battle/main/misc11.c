@@ -14,7 +14,6 @@ extern u8 g_BattleGaugeMarkYOffsets[][6];
 
 extern void BattleReleaseEffectSlotIfChar4(u8);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern u_int HeapFree(void* pMem);
 extern void* bzero(u_char* pDst, int size);
 extern u8 g_FieldGearToggleBlocked;

@@ -5,6 +5,7 @@
 #include "psyq/memory.h"
 #include "world_map/world_map.h"
 #include "system/sound.h"
+#include "system/archive.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 extern WorldMapGroup *g_WorldMapGroups;
@@ -167,7 +168,6 @@ extern void WorldMapWrapPosition(VECTOR *);
 extern int WorldMapGetWaveHeight(int, int);
 extern void SoundSetAudioManagerVolumeWithFade(void *, int, int);
 extern void SoundStopAllElements(void);
-extern void SoundRemoveSedsEntry(void *);
 // the sound-effect bank header, read for the sed id this overlay's effects are
 // played from. The field is the one SoundFile declares at 0x14; this unit does
 // not include include/system/sound.h (its g_SoundControlFlags is wider than the
@@ -206,11 +206,9 @@ extern s16 g_WorldMapAreaSpawnPositionsZ[];
 extern void WorldMapSetPrimColors(u8 *, s32, s32, s32, s32);
 extern void WorldMapBuildPolyFT4Templates(WorldMapGroup *, u8 *, int, int);
 extern void *g_GameCurLoadedWDS;
-extern void *SoundLoadWdsFile(void *, void *);
 extern void WorldMapUpdateLoadQueue(void);
 extern int Vsync(int);
 extern int WorldMapGetQueuedLoadCount(void);
-extern void SoundAddSedsEntry(void *);
 extern int ArchiveDecodeAlignedSize(u32);
 extern u8 g_SoundBankLoadBuffer[];
 extern void *g_WorldMapSoundBankBuffer;
@@ -238,7 +236,6 @@ extern void WorldMapInitFadeGroups(void);
 extern void WorldMapUpdateFadeGroups(void);
 extern int WorldMapUpdateSlotActorScriptState(int);
 extern void WorldMapStartSlot(s32, s32);
-extern void SoundPlaySoundEffectOnFreePair(s32);
 extern int WorldMapInitCameraTargetsAtPlayerPosition(int);
 extern int WorldMapUpdateCameraSlot(int);
 extern int WorldMapInitActorScript(int);

@@ -7,6 +7,7 @@
 #include "system/menu.h"
 #include "main/game.h"
 #include "psyq/libsn.h"
+#include "system/archive.h"
 
 // Confirmation window choices
 #define MENU_CHOICE_NO 0

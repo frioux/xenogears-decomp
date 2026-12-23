@@ -47,7 +47,6 @@ extern s32 g_GfxOTDepthShift;
 extern s32 g_BattleActorStepTimer;
 extern u16 g_BattleClothSwayPhase;
 extern u16 g_BattleShadeAngle;
-extern void SoundRemoveSedsEntry(void *);
 extern void BattleReleaseSkeletonObjects(BattleBlockPool *, BattleSprite *);
 extern void BattleReleaseSkeletonObjectsByType(BattleBlockPool *, BattleSprite *, u8);
 
@@ -979,7 +978,6 @@ extern void BattleInitializeCloth(LibGearCloth *, u16 *, s32, s32, s16, s16, s16
 extern ModelMesh *BattleInitializeMesh(u8 *, ModelMesh *);
 extern s32 ModelFileTrimHeapBlock(void *);
 extern s32 ModelUnresolvePointers(void *);
-extern void SoundAddSedsEntry(void *);
 
 void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, BattleModelFiles *pModelBuffer, s16 textureX,
                    s16 textureY, s16 clutX, s16 clutY, s16 *pSpawnPos) {

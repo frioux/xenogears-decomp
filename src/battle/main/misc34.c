@@ -49,7 +49,6 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
 extern SpriteData *g_BattleActingSprite;
 extern void *g_BattleWdsEntry;
 extern u16 g_BattleActorSlotMask;
-extern void *SoundLoadWdsFile(void *pBuffer, s32 pUnk);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 // The block BattleCreateActorDistanceTask adds after its timer entry: the actor to
@@ -237,7 +236,6 @@ void BattleTickCountersAndFreeExtraActor(void) {
     }
 }
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
-extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
 void BattleLoadPendingImage(void) {

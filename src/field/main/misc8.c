@@ -1957,7 +1957,6 @@ extern s32 g_FieldArchiveStreamStatus;
 extern void* g_FieldArchiveStreamBlock;
 extern void* g_FieldArchiveStreamCallback;
 int* ArchiveAllocStreamFile(int numEntries, int allocMode);
-void ArchiveReadFileToBuffer(int fileIndex, void* pBuffer, int arg2, int size);
 
 int FieldStepArchiveStream(void) {
     int result = ArchiveReadStreamSector();
@@ -2106,7 +2105,6 @@ extern void* g_MenuSedsFile;
 extern s32 g_SoundSedsFileStaged;
 extern void* g_SoundSedsFileBuffer;
 void SoundGetPendingSpuCommandType(int arg0);
-void SoundAddSedsEntry(SoundFile* pSoundFile);
 
 void FieldLoadSedsFile(void) {
     int size;
