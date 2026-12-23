@@ -10,12 +10,18 @@ comments and parked bodies are skipped.
 Kinds, per binary:
   func_matched  func_<addr> functions defined in its C
   func_stub     func_<addr> names that are only an INCLUDE_ASM stub or a park
-  data          D_<addr> globals its sources use, above the main exe (its own code, data, bss or
-                heap; an address in a library overlay it loads counts under the library)
-  main_data     D_<addr> globals in the main exe's range, each counted once under slus_006.64;
-                the detail column says how many of them each binary uses
+  data          D_<addr> globals its sources name, above the main exe (its own code, data, bss or
+                heap; an address in a library overlay it loads counts under the library), that some
+                code reads: a name is owed
+  data_written  such globals that are only ever written, by pure stores
+  data_unused   such globals that no C refers to beyond declaring them
+  main_data     the same three for D_<addr> globals in the main exe's range, each counted once
+  main_data_written, main_data_unused
+                under slus_006.64 and classed by the accesses of all binaries; the detail column
+                says how many of them each binary names
   locals        matched functions with a decompiler-default name among their parameters and
-                locals: temp_v0, var_s0, phi_x, new_var, sp10, arg0, a0-a3, v0, v1
+                locals: temp_v0, var_s0, phi_x, new_var, sp10, arg0, a0-a3, v0, v1 (but v<n> beside
+                u<n> is a texture coordinate, not a register)
 and per directory of declarations (include/<dir>, and src/<bin> for types private to a .c):
   unk_fields    struct and union members called unk<offset> or field_<offset> that some code
                 reads: a name is owed
@@ -25,12 +31,12 @@ and per directory of declarations (include/<dir>, and src/<bin> for types privat
                 given from the C as it stands
   unk_types     types with Unk and a number in their name
 
-Which declaration an access reaches is decided by clang (required, on PATH; only its syntax
+Which declaration a member access reaches is decided by clang (required, on PATH; only its syntax
 checker runs): every src/**/*.c is parsed with -DNON_MATCHING, so parked bodies count as
 access, and a member is accessed when its own declaration is marked referenced in clang's
-AST. A pure store is the member, or an element or submember of it, as the left operand of a
+AST, a D_ global when an expression names it. A pure store is the member or global, or an element or submember of it, as the left operand of a
 plain `=`; any other use (compound assignment, ++, &, a decayed array passed on, `*p->unk0 = x`)
-is a read, as is an access clang marks without a member expression. Offsets are not compared, so a member counts as unaccessed although the same bytes are
+is a read, as is a member access clang marks without a member expression. Offsets are not compared, so a member counts as unaccessed although the same bytes are
 reached through another view of the object, pointer arithmetic, a whole-struct copy, an
 initialiser or asm still behind INCLUDE_ASM. A statement clang rejects can lose its accesses.
 """
@@ -51,7 +57,9 @@ import probes  # noqa: E402
 from rename_sym import MAIN, Tree  # noqa: E402
 
 OUT = ROOT / "reports" / "placeholders.tsv"
-KINDS = ["func_matched", "func_stub", "data", "main_data", "locals", "unk_fields", "unk_written", "unk_unused", "unk_types"]
+KINDS = ["func_matched", "func_stub", "data", "data_written", "data_unused",
+         "main_data", "main_data_written", "main_data_unused",
+         "locals", "unk_fields", "unk_written", "unk_unused", "unk_types"]
 
 FUNCTION = re.compile(r"(?m)^(?:[A-Za-z_][\w \t*]*?)?\b(func_[0-9A-F]{8})" + park.PARAMS)
 STUB = re.compile(r"INCLUDE_ASM\([^)]*,\s*(func_[0-9A-F]{8})\s*\)")
@@ -85,6 +93,10 @@ FIELD_DECL = re.compile(r"-FieldDecl (0x\w+) .*?> \S+ (?:implicit )?referenced (
 MEMBER = re.compile(r"-MemberExpr .* (?:\.|->)\w+ (0x\w+)$")
 
 
+# a use of a D_ global
+GLOBAL = re.compile(r"-DeclRefExpr .* Var 0x\w+ '(D_[0-9A-F]{8})' ")
+
+
 def pure_store(rows):
     """Whether the last of `rows`, its ancestors before it, is only the target of a plain `=`."""
     for child, parent in zip(rows[:0:-1], rows[-2::-1]):
@@ -98,9 +110,9 @@ def pure_store(rows):
     return False
 
 
-def member_accesses(path):
-    """Three sets of (file, line, name): the members that the translation unit `path` accesses,
-    those it reads and those it stores to."""
+def unit_accesses(path):
+    """For the translation unit `path`: the (file, line, name) sets of the members it accesses,
+    reads and stores to, then the names of the D_ globals it reads and stores to."""
     dump = subprocess.run(
         ["clang", "-target", "mipsel-linux-gnu", "-fsyntax-only", "-w", "-nostdinc", "-ferror-limit=0",
          "-fno-color-diagnostics", "-Iinclude", "-Iinclude/psyq", "-D_LANGUAGE_C", "-DNON_MATCHING",
@@ -109,6 +121,7 @@ def member_accesses(path):
     if "TranslationUnitDecl" not in dump:
         sys.exit("placeholders: clang could not parse %s" % path)
     referenced, read, stored = set(), set(), set()
+    data_read, data_stored = set(), set()
     declared, stack, where, line = {}, [], "", 0
     for row in dump.splitlines():
         for at, number in LOCATION.findall(row.split("'", 1)[0]):
@@ -126,21 +139,26 @@ def member_accesses(path):
         m = MEMBER.search(row)
         if m and m.group(1) in declared:
             (stored if pure_store(stack) else read).add(declared[m.group(1)])
-    return referenced, read, stored
+        m = GLOBAL.search(row)
+        if m:
+            (data_stored if pure_store(stack) else data_read).add(m.group(1)[2:])
+    return referenced, read, stored, data_read, data_stored
 
 
-def accessed_fields(paths):
-    """(members that are read, members that are only written), each {(file, line, name)}."""
+def accesses(paths):
+    """(members that are read, members that are only written), each {(file, line, name)}, and
+    {path: (D_ addresses it reads, D_ addresses it stores to)}."""
     if not shutil.which("clang"):
-        sys.exit("placeholders: clang is needed to tell which struct members are accessed")
-    referenced, read, stored = set(), set(), set()
+        sys.exit("placeholders: clang is needed to tell which members and globals are accessed")
+    referenced, read, stored, data = set(), set(), set(), {}
     with concurrent.futures.ProcessPoolExecutor() as pool:
-        for unit in pool.map(member_accesses, paths):
+        for path, unit in zip(paths, pool.map(unit_accesses, paths)):
             referenced |= unit[0]
             read |= unit[1]
             stored |= unit[2]
+            data[path] = unit[3:]
     written = stored - read
-    return referenced - written, written
+    return referenced - written, written, data
 
 
 def declared_fields(raw):
@@ -157,7 +175,9 @@ def declared_fields(raw):
 
 def has_default_local(params, body):
     toks = params + [";"] + body
-    return any(LOCAL.fullmatch(t) and toks[i - 1] not in (".", "->") for i, t in enumerate(toks))
+    names = {t for i, t in enumerate(toks) if toks[i - 1] not in (".", "->")}
+    # v0 beside u0 is half of a (u, v) pair, not the register
+    return any(LOCAL.fullmatch(t) and not (t[0] == "v" and "u" + t[1:] in names) for t in names)
 
 
 def scan():
@@ -166,7 +186,19 @@ def scan():
     counts, data, main_data = {}, collections.defaultdict(set), collections.defaultdict(set)
     unk_fields, unk_written, unk_unused = collections.Counter(), collections.Counter(), collections.Counter()
     unk_types = collections.defaultdict(set)
-    read, written = accessed_fields(sorted({p for b in tree.bins for p in tree.src[b] if p.suffix == ".c"}))
+    read, written, accessed = accesses(sorted({p for b in tree.bins for p in tree.src[b] if p.suffix == ".c"}))
+    # keyed like the names: an address above the main exe means something else in each overlay
+    data_read, data_stored = set(), set()
+    owner = lambda b, address: MAIN if int(address, 16) < tree.base else tree.library(b, int(address, 16)) or b
+    for b in tree.bins:
+        for path in tree.src[b]:
+            reads, stores = accessed.get(path, ((), ()))
+            data_read.update((owner(b, a), a) for a in reads)
+            data_stored.update((owner(b, a), a) for a in stores)
+
+    def data_class(key):
+        return "" if key in data_read else "_written" if key in data_stored else "_unused"
+
     for b in tree.bins:
         matched, stubs = set(), set()
         counts[b, "locals"] = 0
@@ -176,11 +208,8 @@ def scan():
             matched |= set(FUNCTION.findall(text))
             stubs |= set(STUB.findall(raw))
             for address in DATA.findall(text):
-                value = int(address, 16)
-                if value < tree.base:
-                    main_data[b].add(address)
-                    continue
-                data[tree.library(b, value) or b].add(address)
+                where = owner(b, address)
+                (main_data[b] if where == MAIN else data[where]).add(address)
             if path.suffix == ".c":
                 counts[b, "locals"] += sum(has_default_local(params, body)
                                            for _, params, body in probes.functions(KNR.sub(") {", raw))[0])
@@ -198,10 +227,14 @@ def scan():
         unk_types[where] |= set(UNK_TYPE.findall(probes.clean(raw)))
 
     for b in tree.bins:
-        counts[b, "data"] = len(data[b])
+        for address in data[b]:
+            kind = "data" + data_class((b, address))
+            counts[b, kind] = counts.get((b, kind), 0) + 1
     rows = [(where, kind, n, "") for (where, kind), n in counts.items()]
-    rows.append((MAIN, "main_data", len(set().union(*main_data.values())),
-                 ", ".join("%s %d" % (b, len(main_data[b])) for b in sorted(main_data))))
+    for suffix in ("", "_written", "_unused"):
+        used = {b: {a for a in main_data[b] if data_class((MAIN, a)) == suffix} for b in sorted(main_data)}
+        rows.append((MAIN, "main_data" + suffix, len(set().union(*used.values())),
+                     ", ".join("%s %d" % (b, len(used[b])) for b in used if used[b])))
     rows += [(where, "unk_fields", n, "") for where, n in unk_fields.items()]
     rows += [(where, "unk_written", n, "") for where, n in unk_written.items()]
     rows += [(where, "unk_unused", n, "") for where, n in unk_unused.items()]
@@ -213,10 +246,12 @@ def summary(rows):
     total = collections.Counter()
     for _, kind, n, _ in rows:
         total[kind] += int(n)
-    return ("names: func_ %d matched + %d stub, D_ %d overlay + %d main, %d unk fields read (+%d only written, +%d never accessed), "
+    return ("names: func_ %d matched + %d stub, D_ %d read (+%d only written, +%d never referenced), %d unk fields read (+%d only written, +%d never accessed), "
             "%d Unk types, "
             "%d functions with default locals" % (
-                total["func_matched"], total["func_stub"], total["data"], total["main_data"],
+                total["func_matched"], total["func_stub"],
+                total["data"] + total["main_data"], total["data_written"] + total["main_data_written"],
+                total["data_unused"] + total["main_data_unused"],
                 total["unk_fields"], total["unk_written"], total["unk_unused"], total["unk_types"], total["locals"]))
 
 
