@@ -766,9 +766,9 @@ extern s32 g_MenuPlayTimeQuadXs[];
 void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     s32 i;
 
-    MenuResourceBuildScaledPolys(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[0],
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_PLAY_TIME_COLON, g_Menu->pPrimBuffer->playTimeGlyphs[0],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[0], 0x7A, 0x1000);
-    MenuResourceBuildScaledPolys(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[2],
+    MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_PLAY_TIME_COLON, g_Menu->pPrimBuffer->playTimeGlyphs[2],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[1], 0x7A, 0x1000);
     MenuSetPlayTimeDigits(pSave->playTimeVBlanks);
     for (i = 0; i < (s32)ARRAY_COUNT(g_Menu->playTimeDigitIds); i++) {

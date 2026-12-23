@@ -221,7 +221,7 @@ void MemberChangeMenuInitialize(void) {
 
     // Check flags to see which characters are available and not
     flags = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if (MemberChangeMenuIsCharacterFlagSet(flags, i)) {
             g_Menu->availableCharacters[i] = TRUE;
         } else {

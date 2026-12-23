@@ -425,7 +425,7 @@ u8 MenuRunGearScreen(void) {
                     MenuBuildEquipmentRows(slot, 0, 0, 1);
                     g_Menu->pManager->shouldRenderSubmenuStrings = 1;
                 } else {
-                    MenuPlaySoundEffect(4);
+                    MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 }
                 lastSlot = 0xFF;
                 break;
@@ -434,7 +434,7 @@ u8 MenuRunGearScreen(void) {
                     MenuRunAbilityScreen(slot, 0, 1);
                     MenuFreeAbilityPanel(1);
                 } else {
-                    MenuPlaySoundEffect(4);
+                    MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 }
                 lastSlot = 0xFF;
                 break;
@@ -443,7 +443,7 @@ u8 MenuRunGearScreen(void) {
                     MenuRunAbilityScreen(slot, 0, 2);
                     MenuFreeAbilityPanel(2);
                 } else {
-                    MenuPlaySoundEffect(4);
+                    MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 }
                 lastSlot = 0xFF;
                 break;
@@ -458,7 +458,7 @@ u8 MenuRunGearScreen(void) {
                     }
                     MenuSetGearWindowQuads(slot, 1, g_GameState.gearRide[slot]);
                 } else {
-                    MenuPlaySoundEffect(4);
+                    MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 }
                 lastSlot = 0xFF;
                 break;

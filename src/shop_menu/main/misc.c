@@ -362,7 +362,7 @@ void ShopMenuInitialize(void) {
     g_Menu->unk335 = 0;
 
     flags = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if ((u_short)ShopMenuIsCharacterFlagSet(flags, (u_char)i)) {
             g_Menu->availableCharacters[i] = TRUE;
         } else {
@@ -2139,7 +2139,7 @@ void ShopMenuFreePointerCursors(void) {
 
 void ShopMenuStartOpenAnimation(void) {
     g_Menu->transitionEffectState = MENU_OPEN_ANIMATION_START;
-    ShopMenuPlaySoundEffect(0x5B);
+    ShopMenuPlaySoundEffect(MENU_SOUND_SCREEN_OPEN);
 }
 
 void ShopMenuStartCloseMenuTransition(void) {
@@ -2944,7 +2944,7 @@ u_short ShopMenuGetCharacterEquippedItemFlags(u_char itemID, u_char itemType) {
 
     if (itemID) {
         if (itemType != ITEM_TYPE_ITEM) {
-            for (i = 0; i < 0x10; i++) {
+            for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
                 isItemEquipped = FALSE;
 
                 if (g_Menu->availableCharacters[i]) {
@@ -3368,7 +3368,7 @@ s32 ShopMenuUpdateBuyItemDescriptionGraphics(s32 itemIndex, s32 scrollOffset, u8
     g_Menu->pShop->equipMarkPrimCount = 0;
 
     x = 0x49;
-    for (i = 0, j = 0; i < 0x10; i++) {
+    for (i = 0, j = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if (!g_Menu->availableCharacters[i]) {
             continue;
         }
@@ -3867,7 +3867,7 @@ s32 ShopMenuUpdateItemDescription(u_char itemId, u_char itemType) {
     }
 
     g_Menu->pShop->equipMarkPrimCount = 0;
-    for (k = 0, j = 0; k < 0x10; k++) {
+    for (k = 0, j = 0; k < MENU_AVAILABLE_CHARACTER_COUNT; k++) {
         if (g_Menu->availableCharacters[k] != 0) {
             if (ShopMenuIsCharacterFlagSet(equipFlags, k)) {
                 g_Menu->pShop->shouldRenderPortraitHighlight[j] = 1;
@@ -3972,7 +3972,7 @@ void ShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, 
             g_Menu->pShop->shouldRenderItemRows[i] = 1;
 
             if (pItemSellQtys[scrollOffset + i]) {
-                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, 0xE5,
+                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_MINUS,
                     g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i,
                     0x1000);
 

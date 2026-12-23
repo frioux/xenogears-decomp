@@ -72,14 +72,14 @@ void MainSystemInit(void) {
     pArchiveData = HeapAlloc(ArchiveDecodeSize(6), 0);
     ArchiveReadFileToBuffer(6, pArchiveData, 0, 0);
     ArchiveCdDataSync(0);
-    HeapSetCurrentContentType(0x30);
+    HeapSetCurrentContentType(HEAP_CONTENT_MES_FONT);
     SystemInitializeFont(LZSSHeapDecompress(pArchiveData, 1));
     HeapFree(pArchiveData);
 
     pArchiveData = HeapAlloc(ArchiveDecodeSize(7), 0);
     ArchiveReadFileToBuffer(7, pArchiveData, 0, 0);
     ArchiveCdDataSync(0);
-    HeapSetCurrentContentType(0x31);
+    HeapSetCurrentContentType(HEAP_CONTENT_MES_SYSDATA);
     SystemInitializeData(LZSSHeapDecompress(pArchiveData, 1));
     HeapFree(pArchiveData);
     HeapSetCurrentUser(prevHeapUser);
@@ -104,7 +104,7 @@ void MainSystemInit(void) {
     g_MovieRequest.file = discNumber == 1 ? 0x10 : 0x7;
 
     if (ControllerGetType(0) != 0) {
-        while (g_C1ButtonState == 0x90C) {
+        while (g_C1ButtonState == (CTRL_BTN_START | CTRL_BTN_SELECT | CTRL_BTN_R1 | CTRL_BTN_L1)) {
             ControllerPopState();
         }
     }

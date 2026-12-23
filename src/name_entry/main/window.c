@@ -226,7 +226,7 @@ void NameEntryInitialize(void) {
     g_Menu->unk335 = 0;
 
     flags = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if ((u_short)NameEntryIsCharacterFlagSet(flags, (u_char)i)) {
             g_Menu->availableCharacters[i] = TRUE;
         } else {
@@ -1708,10 +1708,10 @@ void NameEntryFreePointerCursors(void) {
 
 void NameEntryStartOpenAnimation(void) {
     g_Menu->transitionEffectState = MENU_OPEN_ANIMATION_START;
-    NameEntryPlaySoundEffect(0x5B);
+    NameEntryPlaySoundEffect(MENU_SOUND_SCREEN_OPEN);
 }
 
 void NameEntryStartCloseMenuTransition(void) {
     g_Menu->transitionEffectState = MENU_CLOSE_ANIMATION_START;
-    NameEntryPlaySoundEffect(0x5C);
+    NameEntryPlaySoundEffect(MENU_SOUND_SCREEN_CLOSE);
 }

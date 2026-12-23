@@ -124,13 +124,13 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
                 }
             }
             if (refresh) {
-                MenuPlaySoundEffect(0x37);
+                MenuPlaySoundEffect(MENU_SOUND_ITEM_USED);
                 if (--g_GameState.itemQuantities[topRow * 2 + column] == 0) {
                     g_GameState.itemIDs[topRow * 2 + column] = 0;
                 }
                 refresh = 1;
             } else {
-                MenuPlaySoundEffect(4);
+                MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 refresh = 1;
             }
             break;
@@ -806,10 +806,10 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
                 } else {
                     g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].fuel -= pRecord->fuelCost;
                 }
-                MenuPlaySoundEffect(0x37);
+                MenuPlaySoundEffect(MENU_SOUND_ITEM_USED);
                 refresh = 1;
             } else {
-                MenuPlaySoundEffect(4);
+                MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 refresh = 1;
             }
             break;

@@ -68,7 +68,7 @@ u_char MenuEraseCardSaveFile(void) {
                     erase(path);
                     MenuFreeWindow2Strings();
                     g_Menu->soundEffectsEnabled = 1;
-                    MenuPlaySoundEffect(0x34);
+                    MenuPlaySoundEffect(MENU_SOUND_CARD_DONE);
                     g_Menu->soundEffectsEnabled = 0;
                     MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                     g_Menu->pCardData->cardPollMode = 2;

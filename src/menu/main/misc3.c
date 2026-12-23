@@ -968,7 +968,7 @@ u_char MenuLoadGameFromCard(void) {
                 if (fd != 0) {
                     repeat = 0;
                     g_Menu->soundEffectsEnabled = 1;
-                    MenuPlaySoundEffect(0x34);
+                    MenuPlaySoundEffect(MENU_SOUND_CARD_DONE);
                     g_Menu->soundEffectsEnabled = 0;
                     MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {
@@ -1347,7 +1347,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             MenuSetCardProgressBarState(2);
             if (fd != 0) {
                 g_Menu->soundEffectsEnabled = 1;
-                MenuPlaySoundEffect(0x34);
+                MenuPlaySoundEffect(MENU_SOUND_CARD_DONE);
                 g_Menu->soundEffectsEnabled = 0;
                 MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
             } else {
@@ -1698,7 +1698,7 @@ u_char MenuCopyCardSaveFile(void) {
                 MenuFreeWindow2Strings();
                 if (fd != 0) {
                     g_Menu->soundEffectsEnabled = 1;
-                    MenuPlaySoundEffect(0x34);
+                    MenuPlaySoundEffect(MENU_SOUND_CARD_DONE);
                     g_Menu->soundEffectsEnabled = 0;
                     MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {

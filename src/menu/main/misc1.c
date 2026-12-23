@@ -101,7 +101,7 @@ void MenuNormalMenuMain(void) {
                 isHandled = 1;
                 if (g_Menu->mainMenuChoice == 2 && g_Menu->gearCharacterCount == 0) {
                     isHandled = 0;
-                    MenuPlaySoundEffect(4);
+                    MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 }
                 if (isHandled) {
                     g_Menu->pSelectionMenu->isDisabled = 1;
@@ -548,7 +548,7 @@ void MenuBuildAvailableCharacters(void) {
     g_Menu->unk335 = 0;
     g_Menu->availableCharacterCount = 0;
     mask = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if (MenuAndBitMaskLsbFirst(mask, i) != 0) {
             g_Menu->availableCharacters[i] = 1;
         } else {
