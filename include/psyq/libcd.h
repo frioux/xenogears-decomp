@@ -239,6 +239,9 @@ typedef struct {
 // The id of a ring entry: one of the states above, or the id of the sector read into it. The CD
 // data interrupt and its DMA share it with the reader of the ring.
 #define  StRingId(header) (*(volatile u_short*)&(header)->id)
+// The frame number of a ring entry, shared the same way: the CD data interrupt reads its low half
+// from the header that the DMA has just written.
+#define  StRingFrame(header) (*(volatile u_short*)&(header)->frameCount)
 
 #define  EDC 0
 #define  SECTOR_SIZE (512)	/* Sector Size (word) */
