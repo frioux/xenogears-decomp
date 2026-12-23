@@ -1,12 +1,6 @@
 unit	func	compiles	error	fuzzy	bytes	insns	retail_bytes	retail_insns	exact_size
-battle_effect_0/main/main	func_801FC2C0	yes		70.73	1148	287	1080	270	no
-battle_effect_3/main/main	func_801FC1A8	yes		98.52	796	199	796	199	yes
-battle_effect_4/main/main	func_801FC000	yes		99.76	236	59	236	59	yes
-battle_effect_5/main/main	func_801FC000	yes		99.76	236	59	236	59	yes
 battle_effect_6/main/main	func_801FC11C	yes		98.34	740	185	740	185	yes
 battle_effect_6/main/main	func_801FC4A8	yes		91.67	1012	253	1008	252	no
-battle_end/main/misc2	BattleEndGetMaxStat	yes		92.86	112	28	112	28	yes
-battle_event/main/misc1	BattleEventReadArgs	yes		83.74	240	60	244	61	no
 battle_start/main/misc1	func_801E4160	yes		84.62	1812	453	1808	452	no
 battle_start/main/misc1	func_801E5EE8	yes		98.18	936	234	936	234	yes
 battle_start/main/misc2	func_801E6314	yes		82.38	1024	256	1020	255	no
