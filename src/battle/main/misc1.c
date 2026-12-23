@@ -210,7 +210,7 @@ void BattleRunScene(void) {
     BattlePatchInitialPartyStats();
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleWorkBlock.characterIds[i] != 0x7F) {
+        if (g_BattleWorkBlock.characterIds[i] != BATTLE_SLOT_CHARACTER_NONE) {
             g_BattlePartyLearnedSkills[i].commandMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].commandMask;
             g_BattlePartyLearnedSkills[i].characterEtherMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].characterEtherMask;
         }
@@ -912,7 +912,7 @@ void BattleUpdateSlotPanels(void) {
 
     g_BattleDisplayState->scaledPanelPackageCount = 0;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             switch (g_BattleDisplayState->panelMode[i]) {
             case 0:
                 g_BattleDisplayState->panelPackageCounts[i] = 0;

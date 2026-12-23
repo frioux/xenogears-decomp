@@ -730,4 +730,7 @@ typedef struct {
 // The attackLevel of hyper mode (BattleSlotState.attackLevel).
 #define BATTLE_ATTACK_LEVEL_HYPER 4
 
+// BattleStateWork slot actorId of an empty slot.
+#define BATTLE_ACTOR_ID_NONE 0x7F
+
 #endif

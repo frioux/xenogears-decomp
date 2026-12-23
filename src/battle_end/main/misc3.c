@@ -374,7 +374,7 @@ void BattleEndShowLevelUps(void) {
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         waiting = 0;
-        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             if (g_BattleWorkBlock.levelsGained[i].level != 0) {
                 g_BattleDisplayState->primFlags[1] = 1;
                 BattleEndBuildStatLabels(i);
@@ -528,15 +528,15 @@ void BattleEndCollectSpoils(void) {
     }
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleWorkBlock.characterIds[i] == 0x7F) {
-            g_BattleWorkBlock.characterIds[i] = 0xFF;
+        if (g_BattleWorkBlock.characterIds[i] == BATTLE_SLOT_CHARACTER_NONE) {
+            g_BattleWorkBlock.characterIds[i] = BATTLE_END_CHARACTER_NONE;
         }
     }
     if (g_BattleAllySpriteOverride) {
-        g_BattleWorkBlock.characterIds[2] = 0xFF;
-        g_BattleWorkBlock.characterIds[1] = 0xFF;
-        g_BattleStateWork.slots[2].actorId = 0x7F;
-        g_BattleStateWork.slots[1].actorId = 0x7F;
+        g_BattleWorkBlock.characterIds[2] = BATTLE_END_CHARACTER_NONE;
+        g_BattleWorkBlock.characterIds[1] = BATTLE_END_CHARACTER_NONE;
+        g_BattleStateWork.slots[2].actorId = BATTLE_ACTOR_ID_NONE;
+        g_BattleStateWork.slots[1].actorId = BATTLE_ACTOR_ID_NONE;
     }
 
     BattleEndApplyPartyResults();

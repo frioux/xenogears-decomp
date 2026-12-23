@@ -15,8 +15,6 @@
 
 #define BATTLE_DIGIT_TEXT_WIDTH 4
 
-// g_BattleStateWork.slots[].actorId of a slot nobody is in.
-#define BATTLE_ACTOR_ID_NONE 0x7F
 // The actor id whose gear shows no second list of gauge digits.
 #define BATTLE_ACTOR_ID_NO_FUEL_DIGITS 7
 // BattleTableEntry.blockFlags: the slot takes the first turn.

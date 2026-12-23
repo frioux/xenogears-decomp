@@ -87,7 +87,7 @@ void BattleEndBuildNameSprites(void) {
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_BattleResultsSlots[i]->name.count = 0;
-        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             DRAW_PACKAGE(g_BattleResultsSlots[i], namePrims, name, i + 0xFC, 0x20, i * 0x20 + 0x24);
         }
         g_BattleResultsSlots[i]->name.primStart = g_BattleStateWork.bufferIndex;
@@ -100,7 +100,7 @@ void BattleEndBuildExperienceLabels(void) {
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_BattleResultsSlots[i]->label.count = 0;
-        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             for (j = 0; j < 18; j++) {
                 DRAW_PACKAGE(g_BattleResultsSlots[i], labelPrims, label, g_BattleResultsLabelSprites[j],
                              g_BattleResultsLabelXs[j], g_BattleResultsLabelYs[j] + i * 0x20);
@@ -127,7 +127,7 @@ void BattleEndBuildPointDigits(void) {
         g_BattleResultsSlots[i]->mp.count = 0;
         g_BattleResultsSlots[i]->maxHp.count = 0;
         g_BattleResultsSlots[i]->maxMp.count = 0;
-        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             BattleParseNumberToDigits(g_BattleStateWork.work.slots[i].hp);
             for (j = 0; j < 3; j++) {
                 if (g_BattleNumberDigits[6 + j] != BATTLE_VALUE_DIGIT_NONE) {
@@ -171,7 +171,7 @@ void BattleEndBuildLevelDigits(u8 showNewLevels) {
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_BattleResultsSlots[i]->level.count = 0;
         g_BattleResultsSlots[i]->etherLevel.count = 0;
-        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             if (showNewLevels == 0) {
                 BattleParseNumberToDigits(g_BattleSlotMenuStatus[i].level);
             } else {
@@ -217,7 +217,7 @@ void BattleEndBuildExperienceDigits(void) {
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_BattleResultsSlots[i]->experience.count = 0;
         g_BattleResultsSlots[i]->etherExperience.count = 0;
-        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             BattleParseNumberToDigits(g_BattleStateWork.work.shownExperience[i][0]);
             for (j = 0; j < 8; j++) {
                 if (g_BattleNumberDigits[1 + j] != BATTLE_VALUE_DIGIT_NONE) {
@@ -247,7 +247,7 @@ void BattleEndBuildEarnedExperienceDigits(void) {
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_BattleResultsSlots[i]->earnedExperience.count = 0;
         g_BattleResultsSlots[i]->earnedEtherExperience.count = 0;
-        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             BattleParseNumberToDigits(g_BattleStateWork.work.earnedExperience[i][0]);
             for (j = 0; j < 7; j++) {
                 if (g_BattleNumberDigits[2 + j] != BATTLE_VALUE_DIGIT_NONE) {

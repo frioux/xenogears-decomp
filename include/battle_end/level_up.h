@@ -75,4 +75,7 @@ extern void BattleEndRaiseActionPoints(void);
 extern void BattleEndUnlockLevelGearCommands(void);
 extern void BattleEndRollItemDrops(void);
 
+// BattleWorkBlock.characterIds of an empty party slot once the battle has ended.
+#define BATTLE_END_CHARACTER_NONE 0xFF
+
 #endif
