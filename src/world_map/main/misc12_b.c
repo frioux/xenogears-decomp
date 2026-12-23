@@ -49,7 +49,7 @@ s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapSlot *pPlayer) {
             return 1;
         }
     } else if (g_WorldMapAreaId != WORLD_MAP_AREA_NONE) {
-        if (g_WorldMapAreaRect->mode == 1) {
+        if (g_WorldMapAreaRect->mode == WORLD_MAP_AREA_RECT_MODE_AUTO_ENTER) {
             return 1;
         }
     }
@@ -778,7 +778,7 @@ s32 WorldMapInitScreenCenterY(s32 idx) {
     nMode = g_WorldMapMode;
     if (nMode > 0) {
         if (nMode < 6) {
-            g_WorldMapScreenCenterY = 0x8C;
+            g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y_LOWERED;
         } else if (nMode < 8) {
             g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
             pPlayer->state = 1;
@@ -807,18 +807,18 @@ s32 WorldMapUpdateScreenCenterY(s32 idx) {
     case 1:
         pPlayer->work.screen.centerY -= 0x1000;
         g_WorldMapScreenCenterY = pPlayer->work.screen.centerY >> 12;
-        if (g_WorldMapScreenCenterY < 0x78) {
+        if (g_WorldMapScreenCenterY < WORLD_MAP_SCREEN_CENTER_Y) {
             g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
-            pPlayer->work.screen.centerY = 0x78000;
+            pPlayer->work.screen.centerY = WORLD_MAP_SCREEN_CENTER_Y << 12;
             pPlayer->state = 0;
         }
         break;
     case 2:
         pPlayer->work.screen.centerY += 0x1000;
         g_WorldMapScreenCenterY = pPlayer->work.screen.centerY >> 12;
-        if (g_WorldMapScreenCenterY >= 0x8C) {
-            g_WorldMapScreenCenterY = 0x8C;
-            pPlayer->work.screen.centerY = 0x8C000;
+        if (g_WorldMapScreenCenterY >= WORLD_MAP_SCREEN_CENTER_Y_LOWERED) {
+            g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y_LOWERED;
+            pPlayer->work.screen.centerY = WORLD_MAP_SCREEN_CENTER_Y_LOWERED << 12;
             pPlayer->state = 0;
         }
         break;
@@ -836,7 +836,7 @@ s32 WorldMapModeInitFadeRect(s32 idx) {
 
     pPlayer = g_WorldMapSlots + idx;
     pPlayer->work.fade.level = 0xF8;
-    nTpage = GetTPage(0, g_WorldMapTpageAbr, 0x380, 0x100);
+    nTpage = GetTPage(0, g_WorldMapTpageAbr, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
     SetDrawTPage(&g_WorldMapFadeTpage, 1, 0, nTpage);
     pG4 = g_WorldMapFadePrims;
     setPolyG4(pG4);
@@ -848,20 +848,20 @@ s32 WorldMapModeInitFadeRect(s32 idx) {
     pG4[1] = pG4[0];
     g_WorldMapFadePrims[0].x0 = 0;
     g_WorldMapFadePrims[0].y0 = 0;
-    g_WorldMapFadePrims[0].x1 = 0x140;
+    g_WorldMapFadePrims[0].x1 = WORLD_MAP_SCREEN_WIDTH;
     g_WorldMapFadePrims[0].y1 = 0;
     g_WorldMapFadePrims[0].x2 = 0;
-    g_WorldMapFadePrims[0].y2 = 0xD8;
-    g_WorldMapFadePrims[0].x3 = 0x140;
-    g_WorldMapFadePrims[0].y3 = 0xD8;
+    g_WorldMapFadePrims[0].y2 = WORLD_MAP_SCREEN_HEIGHT;
+    g_WorldMapFadePrims[0].x3 = WORLD_MAP_SCREEN_WIDTH;
+    g_WorldMapFadePrims[0].y3 = WORLD_MAP_SCREEN_HEIGHT;
     g_WorldMapFadePrims[1].x0 = 0;
     g_WorldMapFadePrims[1].y0 = 0;
-    g_WorldMapFadePrims[1].x1 = 0x140;
+    g_WorldMapFadePrims[1].x1 = WORLD_MAP_SCREEN_WIDTH;
     g_WorldMapFadePrims[1].y1 = 0;
     g_WorldMapFadePrims[1].x2 = 0;
-    g_WorldMapFadePrims[1].y2 = 0xD8;
-    g_WorldMapFadePrims[1].x3 = 0x140;
-    g_WorldMapFadePrims[1].y3 = 0xD8;
+    g_WorldMapFadePrims[1].y2 = WORLD_MAP_SCREEN_HEIGHT;
+    g_WorldMapFadePrims[1].x3 = WORLD_MAP_SCREEN_WIDTH;
+    g_WorldMapFadePrims[1].y3 = WORLD_MAP_SCREEN_HEIGHT;
     return 1;
 }
 

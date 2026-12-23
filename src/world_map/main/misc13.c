@@ -115,7 +115,7 @@ setPolyFT4(g_WorldMapAreaNamePanelPrim);
 setXYWH(g_WorldMapAreaNamePanelPrim, 0x98, 0x70, 0x90, 0x44);
 setUVWH(g_WorldMapAreaNamePanelPrim, 0x80, 0, 0x7F, 0x3F);
 setRGB0(g_WorldMapAreaNamePanelPrim, WORLD_MAP_SHADE_NEUTRAL, WORLD_MAP_SHADE_NEUTRAL, WORLD_MAP_SHADE_NEUTRAL);
-g_WorldMapAreaNamePanelPrim->tpage = GetTPage(0, 0, 0x380, 0x100);
+g_WorldMapAreaNamePanelPrim->tpage = GetTPage(0, 0, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
 g_WorldMapAreaNamePanelPrim->clut = GetClut(0x130, 0x1E4);
     SetSemiTrans(g_WorldMapAreaNamePanelPrim, 1);
     g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];

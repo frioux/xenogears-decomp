@@ -212,6 +212,9 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_ANIM_WALK 1
 #define WORLD_MAP_GEAR_ANIM_UNRIDDEN 3
 
+// The screen centre's lower position.
+#define WORLD_MAP_SCREEN_CENTER_Y_LOWERED 0x8C
+
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 #define WORLD_MAP_SPRITES_PER_GROUP 8
 

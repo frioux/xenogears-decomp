@@ -2710,7 +2710,7 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     pActor->pSprite->hasShadow = 0;
     pActor->hidden = 0;
-    pActor->pos.vx = g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG] << 12;
+    pActor->pos.vx = g_GameState.fieldScriptMemory[0] << 12;
     pActor->pos.vz = g_GameState.fieldScriptMemory[1] << 12;
     pActor->pos.vy = WorldMapGetTilePlaneHeight(pActor->pos.vx, pActor->pos.vz);
     pActor->dir.vx = pActor->dir.vy = pActor->dir.vz = 0;

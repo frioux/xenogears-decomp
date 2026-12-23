@@ -492,9 +492,9 @@ s32 WorldMapInitScaledGroupSlot(s32 index) {
     *(s32 *)0x1F800004 = 0x7000;
     ScaleMatrix(&pEntry->mat, (VECTOR *)0x1F800000);
     pEntry[1].mat = pEntry->mat;
-    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, 3);
+    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
     pEntry++;
-    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, 3);
+    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
     return 1;
 }
 
@@ -543,8 +543,8 @@ s32 WorldMapInitScanlineNoise(s32 index) {
     g_WorldMapScanlineQuadsSecond = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(POLY_FT4), 0);
     g_WorldMapScanlineAmplitudes = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(u16), 0);
     i = 0;
-    level = 9;
-    code = 0x2C;
+    level = WORLD_MAP_PRIM_TAG_LEN;
+    code = WORLD_MAP_PRIM_CODE_POLY_FT4;
     pQuad = ppQuadBuffers[0];
     shade = WORLD_MAP_SHADE_NEUTRAL;
     for (; i < WORLD_MAP_SCANLINE_COUNT; i++) {
@@ -559,7 +559,7 @@ s32 WorldMapInitScanlineNoise(s32 index) {
     }
     pSrc = (WorldMapBlock16 *)g_WorldMapScanlineQuads[0];
     pDst = (WorldMapBlock16 *)g_WorldMapScanlineQuadsSecond;
-    pEnd = pSrc + 0x1E0;
+    pEnd = pSrc + WORLD_MAP_SCANLINE_COUNT * sizeof(POLY_FT4) / sizeof(WorldMapBlock16);
     do {
         *pDst++ = *pSrc++;
     } while (pSrc != pEnd);

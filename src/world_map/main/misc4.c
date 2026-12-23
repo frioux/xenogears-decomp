@@ -856,7 +856,7 @@ int WorldMapSetupPrimTemplates(WorldMapGroup *pEntry, POLY_FT4 *pPrim, s32 count
     for (i = 0; i < count; i++) {
         setlen(pPrim, WORLD_MAP_PRIM_TAG_LEN);
         pPrim->code = WORLD_MAP_PRIM_CODE_POLY_FT4;
-        pPrim->tpage = GetTPage(1, 3, WORLD_MAP_PRIM_TPAGE_X, WORLD_MAP_PRIM_TPAGE_Y);
+        pPrim->tpage = GetTPage(1, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE, WORLD_MAP_PRIM_TPAGE_X, WORLD_MAP_PRIM_TPAGE_Y);
         pPrim->clut = GetClut(WORLD_MAP_PRIM_CLUT_X, WORLD_MAP_PRIM_CLUT_Y);
         pPrim->r0 = WORLD_MAP_SHADE_NEUTRAL;
         pPrim->g0 = WORLD_MAP_SHADE_NEUTRAL;

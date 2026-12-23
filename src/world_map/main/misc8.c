@@ -83,7 +83,7 @@ void WorldMapSetSpritePrimColor(POLY_FT3 *pPrim, s32 count, s32 r, s32 g, s32 b)
 s32 WorldMapSetupSpriteSetPrims(s32 slotIndex) {
     WorldMapGroup *pEntry = &g_WorldMapGroups[slotIndex + 78];
 
-    WorldMapBuildSpritePrims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, 3);
+    WorldMapBuildSpritePrims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
     return 1;
 }
 s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
