@@ -524,7 +524,6 @@ void WorldMapInitTilePrimBuffers(void) {
 }
 
 extern void *LZSSHeapDecompress(void *pCompressedData, int flags);
-extern void ModelLoadTextureBlock(void *pBlock);
 
 extern u8 *g_WorldMapTexturePackData;
 extern u8 g_WorldMapColorFactors[];

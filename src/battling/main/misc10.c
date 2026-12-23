@@ -132,7 +132,6 @@ extern void BattleFreeScreenBuffer(s32 arg);
 extern void LZSSDecompress(void* pSrc, void* pDst);
 extern void* LZSSHeapDecompress(void* pCompressed, s32 flags);
 extern void BattleInitDrawResources(void);
-extern void ResolveArchiveEntryPointers(void* pHeader);
 extern void BattleBuildFighterList(s32 arg);
 extern void BattleInitViewOriginRing(BattleTextureArchive* pArchive);
 extern void BattleEffectInitTextures(BattleTextureArchive* pArchive);

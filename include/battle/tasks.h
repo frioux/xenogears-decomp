@@ -99,4 +99,6 @@ extern s16 g_BattleCameraFocusDistance;
 extern s16 g_BattleDelayCounter;
 extern u16 g_BattleSlotSoundPlayedMask;
 
+extern BattleDistanceWaitTask* BattleCreateActorDistanceWaitTask(SpriteData* pSpriteData, s32 minDistance, void* pSpriteBytecode);
+
 #endif

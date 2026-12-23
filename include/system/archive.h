@@ -151,4 +151,6 @@ extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 channel, u32 flags);
 
+extern unsigned int ResolveArchiveEntryPointers(SystemOffsetTable* pTable);
+
 #endif

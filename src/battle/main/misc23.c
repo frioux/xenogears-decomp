@@ -970,7 +970,6 @@ typedef struct {
 #define BATTLE_MODEL_SLOT_COUNT 20
 extern s32 g_BattleMeshSlotIndex;
 extern u8 *g_BattleModelFileBuffer;
-extern void ResolveArchiveEntryPointers(u32 *);
 extern void ModelSetEnvMapUvTransform(s16, s16, s32, s32);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleInitializeCloth(LibGearCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
@@ -1266,7 +1265,6 @@ typedef struct {
     /* 0xC */ u8 *pBlockEnd; // pBlockEnd - pBlockStart is the block's size
 } BattleActorImageFile;
 
-extern void ResolveArchiveEntryPointers(u32 *);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleCreateActor(s32, u16, BattleActorScriptFile *, BattleModelFiles *, s16, s16, s16, s16, s16 *);
 

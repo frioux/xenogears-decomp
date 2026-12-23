@@ -172,4 +172,6 @@ extern void ModelPartResolvePointers(ModelPart* pModelPart);
 extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern void SetNearColor(u_char r, u_char g, u_char b);
 
+extern void ModelLoadTextureBlock(ModelTextureBlock* pBlock);
+
 #endif

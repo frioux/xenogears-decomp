@@ -123,7 +123,6 @@ extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
 extern void SoundStopAllElements(void);
-extern void ModelLoadTextureBlock(void *pBlock);
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
 extern int ArchiveCdDataSync(int);

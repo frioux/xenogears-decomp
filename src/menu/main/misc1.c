@@ -5,6 +5,7 @@
 #include "system/memory.h"
 #include "menu/main.h"
 #include "system/string.h"
+#include "system/model.h"
 
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601
@@ -501,9 +502,7 @@ void MenuInitializeCardState(void) {
 
 extern u32* g_MenuResourcesFile; // Relative offsets into the menu resources archive
 
-extern void ResolveArchiveEntryPointers(u32* pFile);
 extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
-extern void ModelLoadTextureBlock(u8* pData);
 
 void MenuLoadResourceFiles(void) {
     TIM_IMAGE tim;
@@ -767,7 +766,6 @@ typedef struct {
 
 extern int ArchiveDecodeAlignedSize(int entryIndex);
 extern void ArchiveCdDataSync(int arg0);
-extern void ResolveArchiveEntryPointers(u32*);
 
 // The gear id the character in party slot `slot` rides. Retail re-derives it at
 // every use in the gear-block loops below (it is spent across a

@@ -198,4 +198,6 @@ extern void BattleAttachActorPrims(BattleOrderingTablePair *pWork);
 extern void BattleUpdateNodeTree(BattleModelNode* pNode);
 extern u_long* g_BattleCurrentOrderingTable;
 
+extern BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stackWords);
+
 #endif

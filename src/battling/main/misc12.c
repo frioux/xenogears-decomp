@@ -126,7 +126,6 @@ extern s32 g_BattlingMainTaskIndex;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;
 extern char g_BattleFrameRateFormat[];
-extern void* BattleCreateTask(void* pEntry, u32 arg1, u32 stackTop, s32 size);
 extern void BattleResumeTask(void* pWork);
 extern void GameCheckAndHandleSoftReset(void);
 extern void FontSetColor(s32 red, s32 green, s32 blue);

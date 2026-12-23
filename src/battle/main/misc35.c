@@ -302,7 +302,6 @@ extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
-extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
 extern s32 ArchiveDataSync(void);
 extern void GfxQueueSpriteTileData(void *pData);
 extern void *AnimScriptResolveVariablePointer(SpriteData *pSpriteData, u8 *pIndex);

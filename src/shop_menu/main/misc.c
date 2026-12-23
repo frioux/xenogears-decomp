@@ -9,6 +9,7 @@
 #include "psyq/libsn.h"
 #include "system/archive.h"
 #include "system/string.h"
+#include "system/model.h"
 
 // Confirmation window choices
 #define MENU_CHOICE_NO 0
