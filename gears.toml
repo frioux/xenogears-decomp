@@ -7,7 +7,7 @@ build = 'build'
 
 [compilation]
 binary = "slus_006.64"
-overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end", "save_menu", "battle_start", "battle_event", "battle_effect_0", "battle_effect_2", "battle_effect_3", "battle_effect_4", "battle_effect_5"]
+overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end", "save_menu", "battle_start", "battle_event", "battle_effect_0", "battle_effect_2", "battle_effect_3", "battle_effect_4", "battle_effect_5", "battle_effect_6"]
 target = 'mips-linux-gnu'
 
 [[build_preset]]
@@ -240,6 +240,7 @@ paths = [
     "battle_effect_3/",
     "battle_effect_4/",
     "battle_effect_5/",
+    "battle_effect_6/",
 ]
 
 # The whole menu overlay is gcc 2.6.3 with no small data: at -G8 the compiler emits a

@@ -83,6 +83,10 @@ categories:
     name: Battle Effect 5 Overlay
     paths:
       - battle_effect_5/
+  - id: battle_effect_6
+    name: Battle Effect 6 Overlay
+    paths:
+      - battle_effect_6/
 
 expected_paths:
   asm: expected/asm
