@@ -188,7 +188,7 @@ void BattleStoreLastGearActionInfo(void) {
     u16 accessoryFlags = g_BattleActingSlot->accessoryEffectFlags4;
     u16 elementBits;
 
-    g_BattleCurWorkBlock->unk5FBC = g_BattleCurrentRow->unk20;
+    g_BattleCurWorkBlock->kindFlags = g_BattleCurrentRow->kindFlags;
     g_BattleCurWorkBlock->unk5FBD = g_BattleCurrentRow->unk21;
     g_BattleCurWorkBlock->element = g_BattleCurrentRow->element;
     g_BattleCurWorkBlock->unk5FBF = g_BattleCurrentRow->unk23;

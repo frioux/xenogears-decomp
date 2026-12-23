@@ -211,7 +211,7 @@ void MenuAddCharacterPrims(MenuCharacter* pCharacter, s32 flag) {
     AddPrim(&g_Menu->pGfxEnv->ot[4], &pCharacter->polysName[pCharacter->renderContext]);
     MenuRenderString(pCharacter->descriptionStringsLength, pCharacter, pCharacter->renderContext);
     MenuRenderString(pCharacter->levelStringLength, pCharacter->polysLevelString, pCharacter->renderContext);
-    MenuRenderString(pCharacter->unk63DigitsPrimCount, pCharacter->polysUnk63Digits, pCharacter->renderContext);
+    MenuRenderString(pCharacter->etherLevelDigitsPrimCount, pCharacter->polysEtherLevelDigits, pCharacter->renderContext);
     MenuRenderString(pCharacter->hpStringLength, pCharacter->polysHpString, pCharacter->renderContext);
     MenuRenderString(pCharacter->maxHpStringLength, pCharacter->polysMaxHpString, pCharacter->renderContext);
     MenuRenderString(pCharacter->mpStringLength, pCharacter->polysMpString, pCharacter->renderContext);

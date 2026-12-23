@@ -30,7 +30,11 @@ typedef struct {
     /* 0x1C */ u8 chance; // percent, rolled against rand() % 100
     /* 0x1D */ u8 conditionKind; // passed as the kind to BattleSetSlotConditionTimer
     /* 0x1E */ u16 conditionFlags; // passed as its flag word; its bits pick the condition word to clear
-    /* 0x20 */ u8 unk20;
+    // One bit per kind of row in the game's tables: 0x80 the plain attacks (a character's rows 0-6),
+    // 0x40 the combo menu's commands (7-13), 0x20 the stronger attacks after them (14-19), 0x10 ethers
+    // (22 on). BattleStoreLastActionInfo hands this and the next three bytes to the target's script;
+    // unk21 and unk23 are 0 in the characters' rows.
+    /* 0x20 */ u8 kindFlags;
     /* 0x21 */ u8 unk21;
     /* 0x22 */ u8 element; // attack element, low 6 bits; copied from the equipped weapon
     /* 0x23 */ u8 unk23;

@@ -1064,7 +1064,7 @@ void MenuBuildSaveData(MenuSaveSlot* pSlot, s32 unused, u8 index) {
             pSlot->mp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].mp;
             pSlot->maxMp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].maxMp;
             pSlot->level[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].level;
-            pSlot->unk19[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].unk63;
+            pSlot->etherLevel[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].etherLevel;
         } else {
             pSlot->characterIds[i] = 0xFF;
         }

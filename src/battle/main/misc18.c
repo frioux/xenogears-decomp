@@ -878,12 +878,11 @@ void BattleClearAllSlotStates(void) {
 }
 void BattleInitPartyStats(void) {
     BattleTableEntry *pActor;
+    BattleTableEntry *pEntry;
     u8 i;
     u8 j;
     u8 *pAttackLevel;
     u16 effectFlags;
-    u8 *pSlotBytes;
-    u8 *pStats;
 
     for (i = 0; i < 3; i++) {
         if (g_BattleWorkBlock.characterIds[i] == BATTLE_SLOT_CHARACTER_NONE) {
@@ -911,8 +910,8 @@ void BattleInitPartyStats(void) {
         g_BattleCurWorkBlock->stats[i].ether = g_BattleActingSlot->ether;
         g_BattleCurWorkBlock->stats[i].etherDefense = g_BattleActingSlot->etherDefense;
         g_BattleCurWorkBlock->stats[i].agility = g_BattleActingSlot->agility;
-        g_BattleCurWorkBlock->counters[i][0] = g_BattleActingSlot->unk3C;
-        g_BattleCurWorkBlock->counters[i][1] = g_BattleActingSlot->unk40;
+        g_BattleCurWorkBlock->shownExperience[i][0] = g_BattleActingSlot->experience;
+        g_BattleCurWorkBlock->shownExperience[i][1] = g_BattleActingSlot->etherExperience;
         g_BattleCurWorkBlock->maxPoints[i].hp = g_BattleActingSlot->maxHp;
         pActor = g_BattleActingSlot;
         effectFlags = 0;
@@ -948,9 +947,9 @@ void BattleInitPartyStats(void) {
         if (g_BattleActingSlot->maxMp >= 100) {
             g_BattleActingSlot->maxMp = 99;
         }
-        pSlotBytes = (u8 *)&g_BattleCurWorkBlock->slots[i];
-        pSlotBytes[0x158] = 5;
-        pSlotBytes[0x159] = 5;
+        pEntry = &g_BattleCurWorkBlock->slots[i];
+        pEntry->state.experienceShare = 5;
+        pEntry->state.etherExperienceShare = 5;
         pAttackLevel[0] = 0;
         g_BattleActingSlotState->baseDefense += g_BattleActingSlotState->defenseFromEquipment;
         g_BattleActingSlotState->baseEtherDefense += g_BattleActingSlotState->etherDefenseFromEquipment;
@@ -1006,8 +1005,7 @@ void BattleInitPartyStats(void) {
         if (g_BattleActingSlot->characterId == 7) {
             g_BattleActingSlotState->hp = g_BattleActingSlot->hp * BATTLE_ACTOR_HP_SCALE;
             g_BattleActingSlotState->maxHp = g_BattleActingSlot->maxHp * BATTLE_ACTOR_HP_SCALE;
-            pStats = &g_BattleActingSlot->unk57;
-            g_BattleActingSlotState->engineOutput = pStats[1];
+            g_BattleActingSlotState->engineOutput = g_BattleActingSlot->attack;
             g_BattleActingSlotState->baseDefense = g_BattleActingSlot->defense * 12;
             g_BattleActingSlotState->baseEtherDefense = g_BattleActingSlot->etherDefense * 6;
             g_BattleActingSlotState->agility = g_BattleActingSlot->agility;
@@ -1329,8 +1327,8 @@ void BattleApplyItemToSlot(u8 slot, u8 row) {
         g_BattleCurWorkBlock->messageStringId = 0x28;
         break;
     case 14:
-        g_GameState.characters[pSlot->characterId].unk44 = 1;
-        g_GameState.characters[pSlot->characterId].unk48 = 1;
+        g_GameState.characters[pSlot->characterId].experienceToNextLevel = 1;
+        g_GameState.characters[pSlot->characterId].etherExperienceToNextLevel = 1;
         break;
     case 15:
         for (i = 0; i < BATTLE_ROW_USE_COUNT_ROWS; i++) {
@@ -1652,7 +1650,7 @@ void BattleDecrementGearConditionTimers(BattleTableEntry *pState, BattleTableEnt
 void BattleStoreLastActionInfo(void) {
     u16 grantedElement = g_BattleActingSlot->activeEffectFlags7 | g_BattleActingSlot->accessoryEffectFlags7;
 
-    g_BattleCurWorkBlock->unk5FBC = g_BattleCurrentRow->unk20;
+    g_BattleCurWorkBlock->kindFlags = g_BattleCurrentRow->kindFlags;
     g_BattleCurWorkBlock->unk5FBD = g_BattleCurrentRow->unk21;
     g_BattleCurWorkBlock->element = g_BattleCurrentRow->element;
     g_BattleCurWorkBlock->unk5FBF = g_BattleCurrentRow->unk23;

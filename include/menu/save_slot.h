@@ -68,9 +68,7 @@ typedef struct {
     /* 0x0010 */ u8 mp[MAX_PARTY_MEMBERS];
     /* 0x0013 */ u8 maxMp[MAX_PARTY_MEMBERS];
     /* 0x0016 */ u8 level[MAX_PARTY_MEMBERS];
-    // GameCharacter.unk63 of the slot's character: a 3-digit number the menus draw
-    // beside the level (MenuDrawSlotResourceSprites, MenuSetCharacterLevelDigits).
-    /* 0x0019 */ u8 unk19[MAX_PARTY_MEMBERS];
+    /* 0x0019 */ u8 etherLevel[MAX_PARTY_MEMBERS];
     /* 0x001C */ u8 characterIds[MAX_PARTY_MEMBERS];
     // The slot builder clears unk1F; unk20 is read and written by nothing.
     /* 0x001F */ u8 unk1F;

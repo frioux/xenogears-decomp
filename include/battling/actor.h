@@ -236,7 +236,8 @@ typedef struct {
     /* 0xB */ s16 guarding : 1;
 } BattleReplayFrame; // Size: 0xC
 
-// The 0x10-byte block the reset zeroes at p + 0x15D8.
+// Seven halfwords BattleActorResetUnk15D8 sets for a round (0x100, 0, 0x10, 0, 0, 0x30, 0x30);
+// nothing reads them.
 typedef struct {
     /* 0x0 */ s16 unk0;
     /* 0x2 */ s16 unk2;
@@ -437,7 +438,7 @@ typedef struct BattlingActor {
     /* 0x15E6 */ u8 pad15E6[0x2];
     /* 0x15E8 */ s16 unk15E8;
     /* 0x15EA */ s16 unk15EA;
-    // Read as two 16-bit words by BattleComputeScaledFieldDelta.
+    // Read by BattleComputeScaledFieldDelta.
     /* 0x15EC */ s16 unk15EC;
     /* 0x15EE */ s16 unk15EE;
     // The actor's step scale, copied from its script's byte at +0xF: it multiplies
