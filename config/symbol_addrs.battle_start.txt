@@ -58,3 +58,4 @@ BattleStartRunCosineRippleTransition = 0x801E9594; // type:func
 BattleStartDrawRipple = 0x801E8A64;
 BattleStartInitRipple = 0x801E8DF0;
 BattleStartInitSlotPanelPrims = 0x801E5EE8;
+BattleStartPlaceSlots = 0x801E4160;

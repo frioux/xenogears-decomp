@@ -66,9 +66,6 @@ extern void* g_SoundStreamBuffer;
 extern u8* g_BattleActionMessageBank;
 extern u8* g_BattleItemDescStringTable;
 
-// An enemy slot's byte of the encounter record, indexed by the slot number.
-#define BATTLE_ENCOUNTER_SLOT(member, slot) (g_BattleEncounterRecord.member - MAX_PARTY_MEMBERS)[slot]
-
 // The set-up data of g_SoundStreamBuffer, once its offsets are pointers.
 typedef struct {
     /* 0x00 */ u32 count;
@@ -90,7 +87,7 @@ extern void BattleLoadPartyMemberTextures(u8* pTimData, u8 firstSpriteId);
 extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4* pPrims, s16 x, s16 y);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
-void func_801E4160(void);
+void BattleStartPlaceSlots(void);
 void BattleStartLoadEnemies(void);
 void BattleStartInitPartySlots(void);
 void BattleStartFillCommandGrids(void);
@@ -137,15 +134,7 @@ void BattleStartResetSlots(void) {
 
 // Places every slot of the encounter: who is in it, the area and spot it stands
 // on, and where that is in the stage's layout.
-// Parked at 84.02% (1812 bytes, ours 453 insns vs retail 452). Retail keeps the encounter record's
-// byte reads and the turn-state stores indexed by the slot counter; ours strength-reduces them into
-// pointers in the enemy loop. Ruled out: index offsets and a byte pointer into the record, separate
-// symbols per array, an unsigned counter, a slot pointer, inverting the empty-entry test, an id
-// local.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_start/nonmatchings/main/misc1", func_801E4160);
-#else
-void func_801E4160(void) {
+void BattleStartPlaceSlots(void) {
     s32 i;
 
     g_BattleSlotPageIndex = 0;
@@ -164,25 +153,26 @@ void func_801E4160(void) {
             g_BattleStateWork.slots[i].area = i;
         }
     }
-    g_BattleSlotPageIndex--;
-    for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if ((BATTLE_ENCOUNTER_SLOT(enemyIds, i) & 0x7F) != BATTLE_ACTOR_ID_NONE) {
-            g_BattleStateWork.slots[i].actorId = BATTLE_ENCOUNTER_SLOT(enemyIds, i) & 0x7F;
-            g_BattleStateWork.slots[i].flags = BATTLE_ENCOUNTER_SLOT(enemyFlags, i) & 0x80;
-            g_BattleStateWork.slots[i].isGear = BATTLE_ENCOUNTER_SLOT(enemyIds, i) & 0x80;
-            g_BattleStateWork.slots[i].unk5 = BATTLE_ENCOUNTER_SLOT(enemyFlags, i) & 1;
-            g_BattleTurnState.slotEnabled[i] = 1;
-            g_BattleStateWork.slots[i].area = BATTLE_ENCOUNTER_SLOT(enemyAreas, i) & 0x7F;
+    g_BattleSlotPageIndex -= 1;
+    for (i = 0; i < BATTLE_ENCOUNTER_ENEMY_COUNT; i++) {
+        if ((g_BattleEncounterRecord.enemyIds[i] & 0x7F) != BATTLE_ACTOR_ID_NONE) {
+            g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].actorId = g_BattleEncounterRecord.enemyIds[i] & 0x7F;
+            g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].flags = g_BattleEncounterRecord.enemyFlags[i] & 0x80;
+            g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].isGear = g_BattleEncounterRecord.enemyIds[i] & 0x80;
+            g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].unk5 = g_BattleEncounterRecord.enemyFlags[i] & 1;
+            g_BattleTurnState.slotEnabled[i + MAX_PARTY_MEMBERS] = 1;
+            g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].area = g_BattleEncounterRecord.enemyAreas[i] & 0x7F;
         } else {
-            g_BattleStateWork.work.slots[i].maxHp = 0;
-            g_BattleStateWork.work.slots[i].hp = 0;
-            g_BattleStateWork.slots[i].actorId = BATTLE_ACTOR_ID_NONE;
-            g_BattleStateWork.slots[i].flags = 0;
-            g_BattleStateWork.slots[i].isGear = 0;
-            g_BattleTurnState.slotEnabled[i] = 0;
+            g_BattleStateWork.work.slots[i + MAX_PARTY_MEMBERS].maxHp = 0;
+            g_BattleStateWork.work.slots[i + MAX_PARTY_MEMBERS].hp = 0;
+            g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].actorId = BATTLE_ACTOR_ID_NONE;
+            g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].flags = 0;
+            g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].isGear = 0;
+            g_BattleTurnState.slotEnabled[i + MAX_PARTY_MEMBERS] = 0;
         }
-        g_BattleSlotNameStringIds[i] = g_BattleStateWork.slots[i].actorId + 1;
+        g_BattleSlotNameStringIds[i + MAX_PARTY_MEMBERS] = g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].actorId + 1;
     }
+    // Eight areas each for the party, the enemies, the party's gears and the enemies' gears.
     for (i = 0; i < 32; i++) {
         g_BattleAreaOccupancy[i].users = 0;
         g_BattleAreaOccupancy[i].spots = 0;
@@ -227,6 +217,8 @@ void func_801E4160(void) {
             }
         }
     }
+    // The side faced is read at the slot's number, unlike the other bytes of the record: this
+    // takes the byte three past the enemy's own.
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             if (g_BattleStateWork.slots[i].isGear == 0) {
@@ -234,17 +226,15 @@ void func_801E4160(void) {
                     g_BattleSlotLayout->spots[g_BattleStateWork.slots[i].area].enemy[g_BattleStateWork.slots[i].spot].x;
                 g_BattleStateWork.slots[i].z =
                     g_BattleSlotLayout->spots[g_BattleStateWork.slots[i].area].enemy[g_BattleStateWork.slots[i].spot].z;
+                g_BattleStateWork.slots[i].sideFlag = g_BattleEncounterRecord.enemyAreas[i] & 0x80;
             } else {
                 g_BattleStateWork.slots[i].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[i].area].enemyX;
                 g_BattleStateWork.slots[i].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[i].area].enemyZ;
+                g_BattleStateWork.slots[i].sideFlag = g_BattleEncounterRecord.enemyAreas[i] & 0x80;
             }
-            // Indexed by the slot, unlike the reads above: this takes the byte three
-            // past the slot's own.
-            g_BattleStateWork.slots[i].sideFlag = g_BattleEncounterRecord.enemyAreas[i] & 0x80;
         }
     }
 }
-#endif
 
 // Copies each enemy's record and scripts out of the encounter's enemy file.
 void BattleStartLoadEnemies(void) {
@@ -565,7 +555,7 @@ void BattleStartRunSetupStep(u8 step) {
         break;
     case 1:
         BattleStartResetSlots();
-        func_801E4160();
+        BattleStartPlaceSlots();
         BattleStartLoadEnemies();
         BattleStartInitPartySlots();
         break;
