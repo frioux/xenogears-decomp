@@ -170,8 +170,8 @@ void BattleLoadStageActor(s32 stage) {
     g_BattleStageLoadQueued = 1;
 }
 extern void BattleStartRunTileFadeTransition(void);
-extern void func_801E91E8(void);
-extern void func_801E9594(void);
+extern void BattleStartRunRippleTransition(void);
+extern void BattleStartRunCosineRippleTransition(void);
 extern void BattleStartRunHeldTileFadeTransition(void);
 extern u8 func_801E7210(void *pData, void *pFileBuffer, void *pStreamBuffer, void *pTileSource,
                         void *pTileSourceTail, void *pColorSources);
@@ -195,11 +195,11 @@ void BattleLoadStage(s32 stage) {
         break;
     case 2:
         ArchiveCdDataSync(0);
-        func_801E91E8();
+        BattleStartRunRippleTransition();
         break;
     case 3:
         ArchiveCdDataSync(0);
-        func_801E9594();
+        BattleStartRunCosineRippleTransition();
         break;
     case 4:
         ArchiveCdDataSync(0);

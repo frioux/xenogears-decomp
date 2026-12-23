@@ -13,8 +13,8 @@ func_801E62E0 = 0x801E62E0; // type:func
 func_801E7210 = 0x801E7210; // type:func
 BattleStartRunTileFadeTransition = 0x801E8588; // type:func
 BattleStartRunHeldTileFadeTransition = 0x801E893C; // type:func
-func_801E91E8 = 0x801E91E8; // type:func
-func_801E9594 = 0x801E9594; // type:func
+BattleStartRunRippleTransition = 0x801E91E8; // type:func
+BattleStartRunCosineRippleTransition = 0x801E9594; // type:func
 
 // battle_event
 func_801E5160 = 0x801E5160; // type:func
