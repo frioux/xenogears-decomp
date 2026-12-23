@@ -60,3 +60,4 @@ BattleStartInitRipple = 0x801E8DF0;
 BattleStartInitSlotPanelPrims = 0x801E5EE8;
 BattleStartPlaceSlots = 0x801E4160;
 BattleStartLoadEnemyActors = 0x801E6314;
+BattleStartLoadStage = 0x801E7210;

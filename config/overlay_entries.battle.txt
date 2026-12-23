@@ -10,7 +10,7 @@ BattleEndMain = 0x801E252C; // type:func
 // battle_start
 BattleStartRunSetupStep = 0x801E5840; // type:func
 BattleStartSpawnLoadTask = 0x801E62E0; // type:func
-func_801E7210 = 0x801E7210; // type:func
+BattleStartLoadStage = 0x801E7210; // type:func
 BattleStartRunTileFadeTransition = 0x801E8588; // type:func
 BattleStartRunHeldTileFadeTransition = 0x801E893C; // type:func
 BattleStartRunRippleTransition = 0x801E91E8; // type:func

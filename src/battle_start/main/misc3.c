@@ -110,16 +110,6 @@ typedef enum {
     BATTLE_START_LAYER_LINE_SCROLL = 7
 } BattleStartLayerType;
 
-// Loads a stage: its model, ground mesh, lights and the layers drawn behind it.
-// Returns whether the screen has to be cleared each frame.
-// Parked: 448 of retail's 449 instructions, about 80 lines different. Retail selects the ground mesh
-// pointers without branches (sltu/negu/and), reuses the section pointer for them and for the four
-// table entries, tests pBase apart from the two arguments, and sets pSource after the stage model's
-// block. Ruled out: a ternary, an explicit -(offset != 0) mask, assigning NULL under a test, and gcc
-// 2.7.2, 2.7.2-cdk for the unit (both score worse).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_start/nonmatchings/main/misc3", func_801E7210);
-#else
 // One layer behind the stage: where it sits in VRAM and how it is drawn.
 typedef struct {
     /* 0x00 */ VECTOR placement;
@@ -160,14 +150,12 @@ typedef struct {
     /* 0x46C */ s16 lightColor[3];
     /* 0x472 */ u8 unk472[2];
     /* 0x474 */ u8 backColor[3];
+    /* 0x477 */ u8 unk477[0x95];
+    // Where the ground mesh and the tables start, as offsets from the stage data; 0 is no mesh.
+    /* 0x50C */ s32 vertices;
+    /* 0x510 */ s32 triangles; // a count, then the triangles
+    /* 0x514 */ s32 tables;
 } BattleStartStageData;
-
-// Where the stage data's ground mesh and tables start, as offsets from its base.
-typedef struct {
-    /* 0x50C */ u32 vertices;
-    /* 0x510 */ u32 triangles; // a count, then the triangles
-    /* 0x514 */ u32 tables;
-} BattleStartStageOffsets;
 
 // Where a part of the stage model stands.
 typedef struct {
@@ -179,22 +167,21 @@ typedef struct {
 
 extern u8 g_BattleStageStatPenalties[4];
 
-u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel, MATRIX* pLightMatrix,
+// Loads a stage: its model, ground mesh, lights and the layers drawn behind it.
+// Returns whether the screen has to be cleared each frame.
+u8 BattleStartLoadStage(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel, MATRIX* pLightMatrix,
                  MATRIX* pColorMatrix, u8* pClearColor) {
-    BattleStartStageData* pStage;
     u8* tableEntries[4];
-    u8* pBase;
-    u8* pSource;
+    BattleStartStageData* pStage;
+    u8* pData; // the loaded file, then the first table of the copy
     BattleStartStageSettings* pSettings;
-    BattleStartStageOffsets* pOffsets;
     BattleStartStageLayer* pLayer;
     BattleStartPartPlacement* pPlacements;
     BattleSprite* pParts;
     ResolvedArchive* pTables;
-    u8* pTable;
+    s32* pTriangleCount;
     SVECTOR* pVertices;
     BattleTriangle* pTriangles;
-    s32* pTriangleCount;
     s32 size;
     s32 i;
     s32 j;
@@ -204,9 +191,10 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
     u16* pCircles;
     u16 circleCount;
     u8* pSection;
+    BattleActor** ppActor;
 
-    pBase = *ppData;
-    if (pModel == NULL || ppData == NULL || pBase == NULL) {
+    pStage = *ppData;
+    if (pModel == NULL || ppData == NULL || pStage == NULL) {
         return 0;
     }
     HeapChangeCurrentUser(4, NULL);
@@ -218,11 +206,11 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
     for (i = 1; i >= 0; i--) {
         g_BattleStageQuadBanks[i] = NULL;
     }
-    for (j = 1; j >= 0; j--) {
-        g_BattleLineScrolls[j].pPositions = NULL;
+    // j steps through g_BattleLineScrolls in bytes.
+    for (j = sizeof(LineScroll); j >= 0; j -= sizeof(LineScroll)) {
+        ((LineScroll*)((u8*)g_BattleLineScrolls + j))->pPositions = NULL;
     }
     g_BattleImage.isLoaded = 0;
-    pSource = pBase;
     if (pModel != NULL) {
         HeapUnpinBlock((HeapBlock*)pModel);
         BattleCreateActor(BATTLE_START_STAGE_ACTOR_SLOT, 0xC4, pModel, pModel, 0, 0, 0, 0, NULL);
@@ -238,46 +226,47 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
             pParts[i].scale.pad = pPlacements->drawMode;
         }
     }
-    size = *(s32*)(pSource - 4);
-    pBase = HeapAlloc(size, 0);
-    g_BattleStageData = (BattleStageData*)pBase;
-    if (pBase == NULL) {
-        return 0;
+    pData = (u8*)pStage;
+    size = ((s32*)pData)[-1];
+    pStage = HeapAlloc(size, 0);
+    g_BattleStageData = (BattleStageData*)pStage;
+    if (pStage == NULL) {
+        return; // retail leaves the result unset
     }
-    pStage = (BattleStartStageData*)pBase;
-    memcpy(pBase, pSource, size);
-    HeapUnpinBlock((HeapBlock*)(pSource - 4));
-    HeapFree(pSource - 4);
+    memcpy(pStage, pData, size);
+    HeapUnpinBlock((HeapBlock*)(pData - 4));
+    HeapFree(pData - 4);
     panoramaCount = 0;
     scrollCount = 0;
-    pOffsets = (BattleStartStageOffsets*)(pBase + 0x50C);
-    size = pOffsets->vertices;
-    pSection = pBase + size;
-    if (size == 0) {
-        pSection = NULL;
+    size = pStage->vertices;
+    pSection = (u8*)pStage + size;
+    pVertices = NULL;
+    if (size != 0) {
+        pVertices = (SVECTOR*)pSection;
     }
-    pVertices = (SVECTOR*)pSection;
-    size = pOffsets->triangles;
-    pTriangleCount = (s32*)(pBase + size);
-    pSection = (u8*)(pTriangleCount + 1);
-    if (size == 0) {
-        pSection = NULL;
+    size = pStage->triangles;
+    pSection = (u8*)pStage + size + 4;
+    pTriangles = NULL;
+    if (size != 0) {
+        pTriangles = (BattleTriangle*)pSection;
     }
-    pTriangles = (BattleTriangle*)pSection;
-    size = pOffsets->tables;
-    pSection = pBase + size;
+    pTriangleCount = (s32*)((u8*)pStage + size);
+    size = pStage->tables;
+    pSection = (u8*)pStage + size;
     pTables = (ResolvedArchive*)pSection;
     ResolveArchiveEntryPointers((SystemOffsetTable*)pTables);
-    pTable = pTables->entries[0];
+    pData = pTables->entries[0];
     pSettings = &pStage->settings;
     if (pModel != NULL) {
-        BattleResetActorScriptState(g_BattleStageActor, &g_BattleBlockPool, (s32)&pTables->entries[1], 0);
-        BattleStartOrQueueAnimation(g_BattleStageActor, g_BattleStageActor, &g_BattleBlockPool, 0);
+        ppActor = &g_BattleStageActor;
+        BattleResetActorScriptState(*ppActor, &g_BattleBlockPool, (s32)&pTables->entries[1], 0);
+        BattleStartOrQueueAnimation(*ppActor, *ppActor, &g_BattleBlockPool, 0);
         BattleComputeJointMatrices((BattleSprite*)g_BattleStageSkeleton, g_BattleStageActor->scale);
     }
     for (i = 0; i < 4; i++) {
-        size = *(s32*)pTable;
-        tableEntries[i] = pTable + size;
+        size = *(s32*)pData;
+        pSection = pData + size;
+        tableEntries[i] = pSection;
     }
     pCircles = (u16*)tableEntries[0];
     circleCount = *pCircles++;
@@ -363,10 +352,9 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
     }
     DrawSync(0);
     HeapFree(pModel);
-    *ppData = pBase;
+    *ppData = pStage;
     return clears;
 }
-#endif
 
 #define BATTLE_START_SCREEN_WIDTH 0x140
 #define BATTLE_START_SCREEN_HEIGHT 0xF0
