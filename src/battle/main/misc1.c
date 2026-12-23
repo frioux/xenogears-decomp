@@ -59,11 +59,9 @@ extern s32 g_BattleSlotGearHpCopy; // the same scaled hp
 extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
 
 extern u8 g_BattleResumeAudioFadePending;
-extern u8 D_800C3D44;
 extern u8 g_BattleDiscChangePending;
 extern s32 g_BattleStageDisplayId;
 extern s32 g_BattleNextModeHeapBlock1;
-extern u8 D_800D2D50;
 extern s32 g_BattleNextModeHeapBlock2;
 extern u8 g_BattleTurnLoopDisabled;
 extern u8 g_BattleEncounterRecord[];
@@ -258,7 +256,7 @@ void BattleRunScene(void) {
     case 3:
         if (g_BattleOverlayEnabled != 0) {
             pPrimPool = g_BattlePrimPool;
-            overlayFlags = D_800C3D44;
+            overlayFlags = g_BattleForceOverlayExitCall;
             pPrimPool->workWords[0] = 0xFF;
             if (overlayFlags != 0 || g_BattleTurnLoopDisabled == 0) {
                 i = 0;
@@ -293,7 +291,7 @@ void BattleRunScene(void) {
     }
 
     BattleUnloadActorArchive();
-    if (D_800D2D50 != 0) {
+    if (g_BattleSkipExitAnimation != 0) {
         nextMode = 1;
     }
     ArchiveSetIndex(0x10, 0);
