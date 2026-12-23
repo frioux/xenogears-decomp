@@ -45,10 +45,6 @@ extern WorldMapSlot *g_WorldMapSlots;
 // the archive directory this overlay's files are read through
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 
-// g_SoundControlFlags bit: an SPU transfer command is in flight (owned by
-// include/system/sound.h, which declares the flags but not their bits)
-#define SOUND_CTL_FLAG_TRANSFER_BUSY (1 << 4)
-
 // the SPU's maximum volume, which SoundPlayAudioManager takes as its volume
 #define SPU_VOL_MAX 0x7F
 

@@ -12,10 +12,6 @@ extern WorldMapGroup *g_WorldMapGroups;
 
 // &g_WorldMapCameraRot with its size known: the same function reads vx directly.
 
-// g_SoundControlFlags bit: an SPU transfer command is in flight (owned by
-// include/system/sound.h, which this unit does not include)
-#define SOUND_CTL_FLAG_TRANSFER_BUSY (1 << 4)
-
 // the SPU's maximum volume, which SoundPlayAudioManager takes as its volume
 #define SPU_VOL_MAX 0x7F
 
@@ -168,16 +164,7 @@ extern void WorldMapWrapPosition(VECTOR *);
 extern int WorldMapGetWaveHeight(int, int);
 extern void SoundSetAudioManagerVolumeWithFade(void *, int, int);
 extern void SoundStopAllElements(void);
-// the sound-effect bank header, read for the sed id this overlay's effects are
-// played from. The field is the one SoundFile declares at 0x14; this unit does
-// not include include/system/sound.h (its g_SoundControlFlags is wider than the
-// one this overlay reads), so the two words it needs are declared here.
-typedef struct {
-    /* 0x00 */ u8 pad0[0x14];
-    /* 0x14 */ u16 sedId;
-} SoundSedsBank; // Size: unknown, only +0x14 is read
-
-extern SoundSedsBank *g_MenuSedsFile;
+extern SoundFile *g_MenuSedsFile;
 extern u8 *g_WorldMapDecompressedMapData;
 extern u16 g_NextMapId;
 extern u16 g_NextMapRotationY;
