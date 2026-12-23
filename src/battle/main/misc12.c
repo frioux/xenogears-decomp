@@ -1268,14 +1268,14 @@ void BattleRecordCommandAmounts(u8 commandRow) {
         g_BattleStateWork.commands[commandRow].amounts[i] = (u16)g_BattleWorkBlock.slotAmounts[i];
         g_BattleStateWork.commands[commandRow].kinds[i] = g_BattleSlotStates[i];
         switch (g_BattleSlotStates[i]) {
-        case 0:
-        case 5:
-            if (g_BattleSlotTotalKinds[i] == 0 || g_BattleSlotTotalKinds[i] == 5) {
+        case BATTLE_SLOT_STATE_HP_DAMAGE:
+        case BATTLE_SLOT_STATE_GUARDED:
+            if (g_BattleSlotTotalKinds[i] == BATTLE_SLOT_STATE_HP_DAMAGE || g_BattleSlotTotalKinds[i] == BATTLE_SLOT_STATE_GUARDED) {
                 g_BattleSlotTotals[i] = g_BattleSlotTotals[i] + (u16)g_BattleWorkBlock.slotAmounts[i];
-            } else if (g_BattleSlotTotalKinds[i] == 2) {
+            } else if (g_BattleSlotTotalKinds[i] == BATTLE_SLOT_STATE_HP_HEAL) {
                 if ((s16)(u16)g_BattleWorkBlock.slotAmounts[i] - (s16)g_BattleSlotTotals[i] >= 0) {
                     g_BattleSlotTotals[i] = (s16)(u16)g_BattleWorkBlock.slotAmounts[i] - (s16)g_BattleSlotTotals[i];
-                    g_BattleSlotTotalKinds[i] = 0;
+                    g_BattleSlotTotalKinds[i] = BATTLE_SLOT_STATE_HP_DAMAGE;
                 } else {
                     g_BattleSlotTotals[i] = (s16)g_BattleSlotTotals[i] - (s16)(u16)g_BattleWorkBlock.slotAmounts[i];
                 }
@@ -1284,15 +1284,15 @@ void BattleRecordCommandAmounts(u8 commandRow) {
                 g_BattleSlotTotalKinds[i] = g_BattleSlotStates[i];
             }
             break;
-        case 2:
-            if (g_BattleSlotTotalKinds[i] == 2) {
+        case BATTLE_SLOT_STATE_HP_HEAL:
+            if (g_BattleSlotTotalKinds[i] == BATTLE_SLOT_STATE_HP_HEAL) {
                 g_BattleSlotTotals[i] = g_BattleSlotTotals[i] + (u16)g_BattleWorkBlock.slotAmounts[i];
-            } else if (g_BattleSlotTotalKinds[i] == 0 || g_BattleSlotTotalKinds[i] == 5) {
+            } else if (g_BattleSlotTotalKinds[i] == BATTLE_SLOT_STATE_HP_DAMAGE || g_BattleSlotTotalKinds[i] == BATTLE_SLOT_STATE_GUARDED) {
                 if ((s16)(u16)g_BattleWorkBlock.slotAmounts[i] - (s16)g_BattleSlotTotals[i] < 0) {
                     g_BattleSlotTotals[i] = (s16)g_BattleSlotTotals[i] - (s16)(u16)g_BattleWorkBlock.slotAmounts[i];
                 } else {
                     g_BattleSlotTotals[i] = (s16)(u16)g_BattleWorkBlock.slotAmounts[i] - (s16)g_BattleSlotTotals[i];
-                    g_BattleSlotTotalKinds[i] = 2;
+                    g_BattleSlotTotalKinds[i] = BATTLE_SLOT_STATE_HP_HEAL;
                 }
             } else {
                 g_BattleSlotTotals[i] = (u16)g_BattleWorkBlock.slotAmounts[i];

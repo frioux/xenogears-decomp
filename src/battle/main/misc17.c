@@ -1268,7 +1268,7 @@ void BattleComputeActionAmount(void) {
         amount += rand() % (amount / 10 + 2);
     }
     switch (hitResult) {
-    case 1:
+    case BATTLE_HIT_RESULT_HIT:
         if (amount > 0) {
             g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
         } else {
@@ -1276,18 +1276,18 @@ void BattleComputeActionAmount(void) {
             g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
         }
         break;
-    case 2:
+    case BATTLE_HIT_RESULT_GUARDED:
         amount /= 2;
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_GUARDED;
         break;
-    case 3:
+    case BATTLE_HIT_RESULT_MISS:
         amount = 0;
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_MISS;
         break;
-    case 4:
+    case BATTLE_HIT_RESULT_HEAL:
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
         break;
-    case 5:
+    case BATTLE_HIT_RESULT_COUNTER:
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_COUNTER;
         break;
     }

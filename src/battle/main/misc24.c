@@ -142,6 +142,24 @@
 #define BATTLE_ANIM_OP_FREE_EXTRA_ACTOR 0x74
 #define BATTLE_ANIM_OP_JUMP_IF_FACING_TARGET 0x75
 
+// The interpolation a texture animation step names; any other value is the sine one.
+#define BATTLE_INTERPOLATION_RISE 1
+#define BATTLE_INTERPOLATION_FALL 2
+#define BATTLE_INTERPOLATION_FALL_CLAMPED 3
+// The camera tween opcode's special origins; any other value selects an actor.
+#define BATTLE_TWEEN_ORIGIN_STAGE_EYE 0xF4
+#define BATTLE_TWEEN_ORIGIN_STAGE_TARGET 0xF5
+#define BATTLE_TWEEN_ORIGIN_ACTOR_TARGET 0xF6
+#define BATTLE_TWEEN_ORIGIN_COMMAND_ACTOR 0xF9
+// The camera value an orbit tween starts from.
+#define BATTLE_TWEEN_START_YAW 0
+#define BATTLE_TWEEN_START_LOOK_AT_YAW 1
+#define BATTLE_TWEEN_START_PITCH 2
+#define BATTLE_TWEEN_START_DISTANCE 3
+#define BATTLE_TWEEN_START_LOOK_AT_DISTANCE 4
+#define BATTLE_TWEEN_START_LOOK_AT_HEIGHT 5
+#define BATTLE_TWEEN_START_HEIGHT 6
+
 extern BattleActor *g_BattleActors[];
 extern u16 g_BattleCurrentActorSlot;
 extern void BattleRunActorScript(BattleActor *pActor, BattleBlockPool *pPool, s32 result, s32 frames, s32 steps);
@@ -252,11 +270,11 @@ u8 BattleGetQueuedCommandCode(s32 row) {
 }
 s16 (*BattleGetInterpolationFunc(s32 interpolation))(s16 angle, s16 divisor, s16 base) {
     switch (interpolation) {
-    case 1:
+    case BATTLE_INTERPOLATION_RISE:
         return BattleInterpolateRise;
-    case 2:
+    case BATTLE_INTERPOLATION_FALL:
         return BattleInterpolateFall;
-    case 3:
+    case BATTLE_INTERPOLATION_FALL_CLAMPED:
         return BattleInterpolateFallClamped;
     }
     return BattleInterpolateSine;
@@ -746,12 +764,12 @@ resume:
             high2 = BattleResolveTargetSlot(pActor, sourceId, &param);
             BattleResolveTargetSlot(pActor, arg, &param);
             low2 = pActor->commandCount;
-            if (arg == 0xFD) {
+            if (arg == BATTLE_ACTOR_SELECT_SELF) {
                 pActor->commandCount = 0;
             }
-            for (i = 0; i < 13; i++) {
+            for (i = 0; i < BATTLE_MASKED_ACTOR_COUNT; i++) {
                 if ((param >> i) & 1) {
-                    if (sourceId == 0xFF) {
+                    if (sourceId == BATTLE_ACTOR_SELECT_FIRST_TARGET) {
                         BattleStartOrQueueAnimation(g_BattleActors[i], g_BattleActors[i], pPool, high);
                     } else {
                         BattleStartOrQueueAnimation(g_BattleActors[i], g_BattleActors[high2], pPool, high);
@@ -759,7 +777,7 @@ resume:
                 }
             }
             pActor->commandCount = low2;
-            if (arg == 0xFD) {
+            if (arg == BATTLE_ACTOR_SELECT_SELF) {
                 return;
             }
             break;
@@ -1029,7 +1047,7 @@ resume:
             x = *pScript++;
             y = *pScript++;
             z = *pScript++;
-            for (i = 0; i < 13; i++) {
+            for (i = 0; i < BATTLE_MASKED_ACTOR_COUNT; i++) {
                 if (((param >> i) & 1) && g_BattleActors[i] != NULL) {
                     g_BattleActors[i]->parentJointIndex = high;
                     g_BattleActors[i]->parentActorSlot = pActor->actorSlot;
@@ -1079,7 +1097,7 @@ resume:
         }
         case BATTLE_ANIM_OP_DETACH_ACTORS:
             BattleResolveTargetSlot(pActor, arg, &param);
-            for (i = 0; i < 13; i++) {
+            for (i = 0; i < BATTLE_MASKED_ACTOR_COUNT; i++) {
                 if (((param >> i) & 1) && g_BattleActors[i] != NULL) {
                     g_BattleActors[i]->parentActorSlot = 0xFF;
                 }
@@ -1278,7 +1296,7 @@ resume:
             break;
         case BATTLE_ANIM_OP_JUMP_IF_RESULTS:
             low = TRUE;
-            for (i = 0; i < 13; i++) {
+            for (i = 0; i < BATTLE_MASKED_ACTOR_COUNT; i++) {
                 if ((g_BattleCommandActorMask >> i) & 1) {
                     switch (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i]) {
                     case BATTLE_SLOT_STATE_HP_DAMAGE:
@@ -1591,15 +1609,15 @@ resume:
             dx = (u8)BattleResolveTargetSlot(pActor, high, &pointY);
             pointY = *pScript++;
             kind = 2;
-            if (high == 0xF6) {
+            if (high == BATTLE_TWEEN_ORIGIN_ACTOR_TARGET) {
                 dx = pActor->targetX;
                 pointY += pActor->targetY;
                 dz = pActor->targetZ;
-            } else if (high == 0xF5) {
+            } else if (high == BATTLE_TWEEN_ORIGIN_STAGE_TARGET) {
                 dx = g_BattleStageData->cameras[low2].target.x;
                 pointY += g_BattleStageData->cameras[low2].target.y;
                 dz = g_BattleStageData->cameras[low2].target.z;
-            } else if (high == 0xF4) {
+            } else if (high == BATTLE_TWEEN_ORIGIN_STAGE_EYE) {
                 dx = g_BattleStageData->cameras[low2].eye.x;
                 pointY += g_BattleStageData->cameras[low2].eye.y;
                 dz = g_BattleStageData->cameras[low2].eye.z;
@@ -1607,8 +1625,8 @@ resume:
                 pointY = BattleGetActorHeight(dx) * pointY / 4096;
                 kind = 0;
                 dz = -1;
-                if (high == 0xF9) {
-                    for (dz = 0; dz < 13; dz++) {
+                if (high == BATTLE_TWEEN_ORIGIN_COMMAND_ACTOR) {
+                    for (dz = 0; dz < BATTLE_MASKED_ACTOR_COUNT; dz++) {
                         if ((g_BattleCommandActorMask >> dz) & 1) {
                             break;
                         }
@@ -1642,20 +1660,20 @@ resume:
                 base = pActor->pSprites->rot[1];
             }
             arg &= 0x1F;
-            if (high == 0) {
+            if (high == BATTLE_TWEEN_START_YAW) {
                 start = g_BattleCameraTweenYaw & 0xFFF;
-            } else if (high == 1) {
+            } else if (high == BATTLE_TWEEN_START_LOOK_AT_YAW) {
                 start = g_BattleCameraTweenLookAtYaw & 0xFFF;
-            } else if (high == 2) {
+            } else if (high == BATTLE_TWEEN_START_PITCH) {
                 start = g_BattleCameraTweenPitch & 0xFFF;
             } else {
-                if (high == 3) {
+                if (high == BATTLE_TWEEN_START_DISTANCE) {
                     start = g_BattleCameraTweenDistance;
-                } else if (high == 4) {
+                } else if (high == BATTLE_TWEEN_START_LOOK_AT_DISTANCE) {
                     start = g_BattleCameraTweenLookAtDistance;
-                } else if (high == 5) {
+                } else if (high == BATTLE_TWEEN_START_LOOK_AT_HEIGHT) {
                     start = g_BattleCameraTweenLookAtHeight;
-                } else if (high == 6) {
+                } else if (high == BATTLE_TWEEN_START_HEIGHT) {
                     start = g_BattleCameraTweenHeight;
                 }
                 delta = delta * g_BattleStageData->modelScale >> 12;
@@ -2215,7 +2233,7 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
             s16 savedSlot = g_BattleCurrentActorSlot;
             u16 savedMask = g_BattleCommandActorMask;
 
-            for (i = 0; i < 13; i++) {
+            for (i = 0; i < BATTLE_MASKED_ACTOR_COUNT; i++) {
                 if ((pActor->modelBitMask >> i) & 1) {
                     action = -1;
                     useActorTable = pReaction->useActorTable;
@@ -2343,7 +2361,7 @@ void BattleUpdateActorFollowTarget(BattleActor *pActor) {
 
     slot = 0;
     if (pActor->followTargetId == BATTLE_ACTOR_SELECT_FIRST_TARGET) {
-        for (slot = 0; slot < 13; slot++) {
+        for (slot = 0; slot < BATTLE_MASKED_ACTOR_COUNT; slot++) {
             if ((pActor->modelBitMask >> slot) & 1) {
                 break;
             }

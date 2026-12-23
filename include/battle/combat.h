@@ -39,6 +39,12 @@ extern s32 BattleComputePeriodicLosses(u8 slot, u32* pAmounts);
 extern void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus);
 
 // Chances, in percent, that an amount is halved.
+// BattleRollHitResult's outcome, which BattleApplyElementAffinity may turn into a heal.
+#define BATTLE_HIT_RESULT_HIT 1
+#define BATTLE_HIT_RESULT_GUARDED 2
+#define BATTLE_HIT_RESULT_MISS 3
+#define BATTLE_HIT_RESULT_HEAL 4
+#define BATTLE_HIT_RESULT_COUNTER 5
 // ActionRow.chanceSource: whose chance the condition is rolled with.
 #define BATTLE_CHANCE_SOURCE_ACTOR 0
 #define BATTLE_CHANCE_SOURCE_ROW 1

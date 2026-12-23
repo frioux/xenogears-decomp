@@ -329,7 +329,7 @@ void BattleApplyElementAffinity(u16 *pAttack, u16 *pDefense, u8 *pHitResult) {
                 attackScale -= 3;
             }
             if (flags & 8) {
-                *pHitResult = 4;
+                *pHitResult = BATTLE_HIT_RESULT_HEAL;
             }
         }
     }
@@ -340,7 +340,7 @@ void BattleApplyElementAffinity(u16 *pAttack, u16 *pDefense, u8 *pHitResult) {
                 attackScale -= 3;
             }
             if (flags & 8) {
-                *pHitResult = 4;
+                *pHitResult = BATTLE_HIT_RESULT_HEAL;
             }
         }
     }
@@ -473,49 +473,49 @@ s32 BattleRollHitResult(void) {
 
     if ((g_BattleCurrentRow->actionFlags & 0x40) != 0 &&
         (g_BattleWorkBlock.slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) != 0) {
-        return 3;
+        return BATTLE_HIT_RESULT_MISS;
     }
 
     if (g_BattleActingSlot->characterId == 4) {
         if ((g_BattleCurrentRow->weaponSlotFlags & 0x80) != 0 &&
             g_GameState.gearPartsIds[0x6C + g_BattleActingSlot->extraWeaponIds[0]] == 0) {
             g_BattleOutOfAmmoFlag = 1;
-            return 3;
+            return BATTLE_HIT_RESULT_MISS;
         }
         if ((g_BattleCurrentRow->weaponSlotFlags & 0x10) != 0 &&
             g_GameState.gearPartsIds[0x6C + g_BattleActingSlot->extraWeaponIds[3]] == 0) {
             g_BattleOutOfAmmoFlag = 1;
-            return 3;
+            return BATTLE_HIT_RESULT_MISS;
         }
     }
 
     if ((g_BattleCurrentRow->actionFlags & 0x200) != 0) {
         if ((g_BattleTargetSlotEntry->blockFlags & 0x8) != 0) {
-            return 3;
+            return BATTLE_HIT_RESULT_MISS;
         }
         if ((g_BattleWorkBlock.slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) != 0) {
-            return 3;
+            return BATTLE_HIT_RESULT_MISS;
         }
     }
 
     if ((g_BattleCurrentRow->actionFlags & 0x1000) != 0) {
-        return 3;
+        return BATTLE_HIT_RESULT_MISS;
     }
     flags = g_BattleTargetSlotEntry->activeEffectFlags3 | g_BattleTargetSlotEntry->accessoryEffectFlags3;
     if ((flags & 0x100) != 0) {
-        return 3;
+        return BATTLE_HIT_RESULT_MISS;
     }
     if ((g_BattleTargetSlotEntry->activeEffectFlags1 & 0x2000) != 0) {
-        return 1;
+        return BATTLE_HIT_RESULT_HIT;
     }
     if ((g_BattleTargetSlotEntry->activeEffectFlags2 & 0x1000) != 0) {
-        return 1;
+        return BATTLE_HIT_RESULT_HIT;
     }
     if ((g_BattleCurrentRow->actionFlags & 0x8000) != 0) {
-        return 1;
+        return BATTLE_HIT_RESULT_HIT;
     }
     if ((g_BattleCurrentRow->actionFlags & 0x2) != 0) {
-        return 5;
+        return BATTLE_HIT_RESULT_COUNTER;
     }
 
     if ((g_BattleActingSlot->activeEffectFlags1 & 0x400) != 0) {
@@ -531,33 +531,33 @@ s32 BattleRollHitResult(void) {
     diff = hit + (s8)g_BattleCurrentRow->hitModifier - evade;
     if ((g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 1) != 0) {
         if (rand() % BATTLE_PERCENT_ROLL_RANGE < 95) {
-            return 2;
+            return BATTLE_HIT_RESULT_GUARDED;
         }
-        return 1;
+        return BATTLE_HIT_RESULT_HIT;
     }
     if ((flags & 0x20) != 0) {
         if ((s16)(rand() % BATTLE_PERCENT_ROLL_RANGE - diff) >= 50) {
-            return 3;
+            return BATTLE_HIT_RESULT_MISS;
         }
-        return 1;
+        return BATTLE_HIT_RESULT_HIT;
     }
     if ((g_BattleTargetSlotEntry->activeEffectFlags3 | g_BattleTargetSlotEntry->accessoryEffectFlags3) & 0x40) {
         if ((s16)(rand() % BATTLE_PERCENT_ROLL_RANGE - diff) >= 50) {
-            return 2;
+            return BATTLE_HIT_RESULT_GUARDED;
         }
-        return 1;
+        return BATTLE_HIT_RESULT_HIT;
     }
     roll = rand() % BATTLE_PERCENT_ROLL_RANGE - diff;
     limit = evadeBonus - 90;
     if (roll >= (s16)(hitBonus - limit)) {
-        return 3;
+        return BATTLE_HIT_RESULT_MISS;
     }
     roll = rand() % BATTLE_PERCENT_ROLL_RANGE - diff;
     limit = evadeBonus - 85;
     if (roll >= (s16)(hitBonus - limit)) {
-        return 2;
+        return BATTLE_HIT_RESULT_GUARDED;
     }
-    return 1;
+    return BATTLE_HIT_RESULT_HIT;
 }
 s16 BattleComputeActionAttackValue(void) {
     u8 weaponAttacks[5];

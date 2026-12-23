@@ -4,14 +4,13 @@
 #include "psyq/inline_c.h"
 #include "system/temp_stack.h"
 #include "battle/model.h"
+#include "battle/tasks.h"
 #include "system/animation.h"
 #include "battle/scene.h"
 #include "system/memory.h"
 
 // A timer work-list entry is stepped twice per frame, so an ease handed a frame
 // count runs twice that many steps.
-// The weight of a whole colour tint.
-#define BATTLE_COLOR_TINT_WEIGHT_FULL 32
 #define BATTLE_TIMER_STEPS_PER_FRAME 2
 // The quad a screen fade draws covers the 320x240 frame.
 #define BATTLE_SCREEN_WIDTH 320

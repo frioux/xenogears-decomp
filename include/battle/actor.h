@@ -159,6 +159,9 @@ typedef struct {
 // The g_BattleActors slot past the slots' own that BATTLE_ACTOR_SELECT_EXTRA names.
 #define BATTLE_EXTRA_ACTOR_SLOT 31
 
+// The g_BattleActors entries a command's 16-bit actor mask is walked over.
+#define BATTLE_MASKED_ACTOR_COUNT 13
+
 // The tween slots BattleReleaseJointObjects frees, as bits of its flags argument.
 #define BATTLE_JOINT_TWEEN_ROTATION 0x1
 #define BATTLE_JOINT_TWEEN_POSITION 0x2
