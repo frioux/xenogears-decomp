@@ -10,6 +10,7 @@
 #include "field/particles.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "system/archive.h"
 
 // Sprite slots in the g_FieldSpriteSlots list (the dimensions of SpriteList)
 #define FIELD_SPRITE_SLOT_COUNT 33
@@ -590,7 +591,6 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
 }
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void ArchiveCdDataSync(int mode);
 
 extern void* g_FieldTextRenderData;

@@ -5,6 +5,7 @@
 #include "system/archive.h"
 #include "system/controller.h"
 #include "movie/movie.h"
+#include "system/font.h"
 
 // The ABSPOS/POS monitor dumps one CD sector as rows of MOVIE_MONITOR_ROW_BYTES bytes, a
 // screenful of MOVIE_MONITOR_ROW_COUNT at a time, and scrolls to the last first-row that
@@ -27,14 +28,12 @@
 extern void HeapFree(void* pMem);
 extern u32 g_ArchiveTable;
 extern int Vsync(s32 mode);
-extern char* ArchiveGetFilePath(int entryIndex);
 extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
 extern void ArchiveCdDataSync(int mode);
 extern s32 g_MoviePadButtons;
 extern s32 g_MoviePrevPadButtons;
 
 extern void FontPrintf(char*, ...);
-extern void FontDrawLetters(void* pOt);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 
 // .bss: the CD sector the viewer below reads, and the row it is scrolled to

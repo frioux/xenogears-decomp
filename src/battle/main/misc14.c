@@ -68,7 +68,6 @@ extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u8 g_BattleBufferIndex; // g_BattleStateWork.bufferIndex as a byte: one function reads it without forming its address first
 extern s32 BattleDrawSpritePackage(); // called without a prototype
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleSetPrimGrey80BlendAdd(u8* p);
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
 extern void BattleBuildStatusIconSprites(void);
 extern void BattleBuildBoosterSprite(void);
@@ -94,14 +93,6 @@ extern int ControllerPopState(void);
 extern void GraphicsDrawPauseLetters(int x, int y);
 extern void SoundMuteAllSpuChannels(void);
 extern void SoundEnableAllSpuChannels(void);
-// The two bytes of the menu's event history: `last` is the event the menu had last
-// frame (the shared header's g_BattleLastMenuEvent), `previous` the event before it.
-typedef struct {
-    /* 0x0 */ u8 previous;
-    /* 0x1 */ u8 last;
-} BattleMenuEventHistory; // Size: 0x2
-
-extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern u8 g_DebugPageIndex;
 extern u8 g_BattleDebugFontLoaded;
 extern void FontSetExternalBuffer(void* pFont);
@@ -109,7 +100,6 @@ extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 max
 extern u8 g_BattleGearAttackDigits[];
 extern u8 g_BattleGearChanceDigits[];
 extern void BattlePollMenuEvent(s32 unused);
-extern void BattleSetPrimGrey80BlendSub(u8 *p);
 
 void BattleStepTwoAxisInterpolation(void) {
     s32 i = 0;

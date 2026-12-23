@@ -1,11 +1,15 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "system/memory.h"
+#include "system/model.h"
 #include "system/archive.h"
 #include "battling/actor.h"
 #include "battling/option.h"
 #include "battling/vblank.h"
 #include "battling/hud.h"
+#include "battling/text.h"
+#include "system/sound.h"
+#include "system/controller.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -29,12 +33,6 @@
 // The archive directory an actor's entry is loaded from below, the value
 // src/battling/main/misc12.c's BattleInitGraphics selects too;
 // include/system/archive.h's ARCHIVE_DIR_* list stops at 0x2C.
-
-// Quarter and three-quarter turn of the 12-bit angle rcos/rsin work in, the space
-// src/battling/main/misc2.c names (BATTLE_ANGLE_QUARTER_TURN,
-// BATTLE_ANGLE_HALF_TURN).
-#define BATTLE_ANGLE_QUARTER_TURN 0x400
-#define BATTLE_ANGLE_THREE_QUARTER_TURN 0xC00
 
 // The fill lengths, in bar pixels, at which the gauge bar's first segment
 // (barPrim[0]) and its tapered second segment (barPrim[1] at pBase+0x18) are full.
@@ -60,13 +58,11 @@ extern s32 g_BattleScreenMode;
 extern s32 g_BattleMode;
 extern u8 g_BattleTransitionFlag;
 extern u8* g_BattleSlotEntryBuffers[];
-extern s32 g_BattleSedsEntryId;
+extern SoundFile* g_BattleSedsFile;
 extern s32 g_BattleAudioManagerEnabled;
-extern s32 g_BattlingAudioManager;
 extern u8 g_BattleRotatedPartModel[];
 extern u8 g_BattleControlFlags;
 extern s32 g_BattleMotionSpeedScale;
-extern u8* g_BattleRootOrderingTable;
 extern u8* g_BattleEffectImageActive;
 
 
@@ -74,39 +70,21 @@ extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern s32 ArchiveCdDataSync(s32 mode);
 extern void BattleEffectStepFire(void);
 extern void BattleDrawFighterSelection(void* pOt, s32 arg);
-extern void BattleDrawTextPrims(void* pOt);
-extern void BattleDrawEffectImage(void* pOt, s32 arg1, s32 arg2);
 extern void BattleYieldTask(void);
-extern void SoundSetAudioManagerTempoScaleWithFade(s32 arg0, s32 arg1, s32 arg2);
 extern void BattleEffectFreeResources(void);
 extern void BattleClearScreen(s32 arg);
 extern void BattleSetScreenMode(s32 arg);
-extern void SoundRemoveSedsEntry(s32 arg);
-extern void SoundStopAudioManager(s32 arg);
-extern void SoundDestroyAudioManager(s32 arg);
 extern void BattlePackOptionWord(void);
 extern void ChangeGameState(s32 state);
 extern void Vsync(s32 mode);
 extern void MainLoop(s32 arg);
 extern void* BattleCreateObject(void);
-extern void* BattleCreateModelPart(void);
-extern void BattleSetNodeModelPart(void* pA, void* pB);
-extern void BattleAttachModelPart(void* pA, void* pB);
-extern void BattleAppendListEntry(void* pList, void* pNode);
-extern void* BattleLoadArchiveEntry(s32 arg);
-extern void BattleAttachActorPrims(void* pData);
-extern s32 BattleCheckActorBelowBreakThreshold(BattleActor* pActor, s32 checkGaugeLimit);
+extern s32 BattleCheckActorBelowBreakThreshold(BattlingActor* pActor, s32 checkGaugeLimit);
 void BattleAddSharedPrim(void);
 
 
 
 
-
-typedef struct {
-    /* 0x0 */ u16 entryIndex;
-    /* 0x2 */ u16 pad2;
-    /* 0x4 */ s32 buffer;
-} Misc10Resource; // Size: 0x8
 
 // The archive header ResolveArchiveEntryPointers relocates before BattleInitViewOriginRing
 // and the rest read it: the message strings and the action-row table are the only
@@ -115,15 +93,11 @@ typedef struct {
     /* 0x0 */ u32 pointerCount; // ResolveArchiveEntryPointers fixes up this many relative pointers, the two below them
     /* 0x4 */ u8* pMessageStrings;
     /* 0x8 */ BattleActionRow* pActionRows;
-} Misc10ArchiveHeader; // Size: 0xC
+} BattleTextArchive; // Size: 0xC
 
-extern Misc10Resource g_BattleLoadResources[];
+extern StreamDataQueueEntry g_BattleLoadResources[];
 
-extern s16 g_BattleDebugFlags;
-extern s32* g_BattleGridCells;
-extern u8* g_BattleMessageStringTable;
 extern s32 g_BattleMultiplyNodeMatrices;
-extern u16 g_BattleFrameWaitCount;
 extern u8 g_BattleIsEventBattle;
 extern u8 g_BattleStageLightIndex;
 extern u8 g_BattleRubberBandEnabled;
@@ -132,12 +106,10 @@ extern s32 g_BattleStateAdvanceRequested;
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleFrameCounter;
 extern s32 g_BattleResultSide;
-extern u8 g_BattleMessageWindow[];
 extern u16 g_C1ButtonState;
 extern u16 g_C2ButtonState;
 extern u16 g_C1ButtonStateNewlyPressed;
 extern u16 g_C1ButtonStatePressRepeat;
-extern s32 g_SoundAudioManager;
 extern u8 g_BattleRequestedMode;
 extern u8 g_BattlingRequestedStartEntry0;
 extern u8 g_BattlingRequestedStartEntry1;
@@ -148,27 +120,18 @@ extern s32 g_BattleStartEntry1;
 extern void* g_BattleSlotEntryBuffer1;
 extern s32 g_BattleFloorOutlineArc;
 
-extern BattleOrderingTablePair* BattleCreateOrderingTablePair(s32 count);
 extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pParent);
-extern void ModelPartResolvePointers(void* pModelPart);
 extern void ArchiveStartStreamQueue(void* pQueue, s32 arg1, s32 arg2);
 extern void BattleSetScreenResolution(s32 width, s32 height);
 extern void BattleClearLineSlots(void);
-extern void ModelSetEnvMapUvTransform(s16 a0, s16 a1, s32 a2, s32 a3);
-extern void ControllerSetFrameCallback(void (*pCallback)(void));
 extern void FontLoadClut(short xDest, u_short yDest);
-extern void SystemTransferPaletteToVRAM(short xDest, short yDest);
 extern void BattleInitTextLists(void);
 extern void BattleInitOptionDefaults(void);
 extern void BattleEffectClearResourcePointers(void);
 extern void BattleFreeScreenBuffer(s32 arg);
-extern void SoundAddSedsEntry(s32 entryId);
-extern s32* SoundCreateAudioManagerOnHeap(void* pData);
-extern void SoundPlayAudioManager(s32* pManager, s32 volume, s32 frames);
 extern void LZSSDecompress(void* pSrc, void* pDst);
 extern void* LZSSHeapDecompress(void* pCompressed, s32 flags);
 extern void BattleInitDrawResources(void);
-extern void ResolveArchiveEntryPointers(void* pHeader);
 extern void BattleBuildFighterList(s32 arg);
 extern void BattleInitViewOriginRing(BattleTextureArchive* pArchive);
 extern void BattleEffectInitTextures(BattleTextureArchive* pArchive);
@@ -182,7 +145,6 @@ extern void BattleFreeNodeTree(BattleModelNode* pNode);
 extern void BattleInitTextWindow(void);
 extern void BattleEffectInitResources(void);
 extern void BattleResetState(void);
-extern void SystemStringReset(void* pString);
 extern void BattleFreeSpriteArchive(void);
 extern void BattleLoadSelectionTextures(s32 entry0, s32 entry1);
 extern void BattleInitTutorialMessage(void);
@@ -191,15 +153,11 @@ extern void BattleReloadSlotEntries(void);
 extern void BattleUpdateTextWindow(void);
 extern void ControllerMergeStates(void);
 extern void BattleYieldTask(void);
-extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
-extern void BattleUpdateFight(BattleActor* pActor1, BattleActor* pActor0);
-extern void BattleOrbitCameraAroundCombatants(BattleActor* pActor1, BattleActor* pActor0);
-extern void BattleUpdateReplay(BattleActor* pActor1, BattleActor* pActor0);
-extern void BattleUpdateResultScreen(BattleActor* pActor1, BattleActor* pActor0);
-extern void BattleRenderCameraFrame(BattleLightGroup* pScene);
-extern void BattleRenderLightGroupFrame(BattleLightGroup* pScene);
+extern void BattleUpdateFight(BattlingActor* pActor1, BattlingActor* pActor0);
+extern void BattleOrbitCameraAroundCombatants(BattlingActor* pActor1, BattlingActor* pActor0);
+extern void BattleUpdateReplay(BattlingActor* pActor1, BattlingActor* pActor0);
+extern void BattleUpdateResultScreen(BattlingActor* pActor1, BattlingActor* pActor0);
 extern void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene);
-extern void BattleClearLightGroupOrderingTable(BattleLightGroup* pScene);
 extern void BattleUpdateTutorialScreen(void);
 extern void BattleUpdateSpinCamera(s32 arg);
 extern void SetGeomScreen(long distance);
@@ -207,16 +165,14 @@ extern void FontSetColor(s32 red, s32 green, s32 blue);
 extern void FontSetPositionsByOffsetClamped(s32 offsetX, s32 offsetY);
 extern void BattleSetScreenTileBlack(void);
 extern void BattleSetScreenTileGrey(void);
-extern void BattleClearAndQueueActorPrims(BattleLightGroup* pScene);
 extern char BattleResetForNextRound(void);
 extern void BattleEffectUploadClut(CVECTOR* pColor0, CVECTOR* pColor1);
-extern void BattleInitActor(BattleActor* pActor, BattleModelBlock* pData, s32 side);
+extern void BattleInitActor(BattlingActor* pActor, BattleModelBlock* pData, s32 side);
 
 extern void BattleSetTpageAndClut(s16 x, s16 y, s16 clutX, s16 clutY);
 extern void BattleClearTpageAndClut(void);
-extern void* BattleRelocateBlockPointers(void* pData);
 extern BattleModelNode* BattleCreateModelTree(BattleModelBlock* pBlock);
-extern u8* BattleSetActorSoundTable(BattleActor* pActor);
+extern u8* BattleSetActorSoundTable(BattlingActor* pActor);
 
 s32 BattleQueueActorPrims(BattleLightGroup* pGroup) {
     BattleOrderingTablePair* pWork = pGroup->pOrderingTables;
@@ -259,7 +215,7 @@ void BattleUpdateEffectTimer(void) {
     }
 }
 
-void BattleActorCreateRotatedPart(BattleActor* pActor) {
+void BattleActorCreateRotatedPart(BattlingActor* pActor) {
     BattleModelNode* pParent;
     BattleModelNode* pNode;
     BattleModelPart* pModelPart;
@@ -275,7 +231,7 @@ void BattleActorCreateRotatedPart(BattleActor* pActor) {
     pNode->rotation.vz = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-void BattleInitActor(BattleActor* pActor, BattleModelBlock* pData, s32 side) {
+void BattleInitActor(BattlingActor* pActor, BattleModelBlock* pData, s32 side) {
     RECT rect;
     BattleActorScript* pScript;
     BattleActionSlot* pActions;
@@ -430,12 +386,12 @@ void BattleFreeSlotEntry(s32 slot) {
     }
 }
 
-void BattleAllocResourceBuffer(Misc10Resource* pResource, u_int allocFlags) {
-    pResource->buffer = (s32)HeapAlloc(ArchiveDecodeAlignedSize(pResource->entryIndex), allocFlags);
+void BattleAllocResourceBuffer(StreamDataQueueEntry* pResource, u_int allocFlags) {
+    pResource->pData = HeapAlloc(ArchiveDecodeAlignedSize(pResource->archiveIndex), allocFlags);
 }
 
 void BattleReturnToMainLoop(void) {
-    SoundRemoveSedsEntry(g_BattleSedsEntryId);
+    SoundRemoveSedsEntry(g_BattleSedsFile);
     if (g_BattleAudioManagerEnabled != 0) {
         SoundStopAudioManager(g_BattlingAudioManager);
         SoundDestroyAudioManager(g_BattlingAudioManager);
@@ -464,9 +420,9 @@ s32 BattleCheckModeOver(void) {
 s32 BattleMain(void) {
     BattleLightGroup* pScene;
     void* pArchive;
-    Misc10Resource* pRes;
+    StreamDataQueueEntry* pRes;
     u8* pBuf;
-    u8* pAudioBlock;
+    AudioManager* pAudioBlock;
     s32 state;
     s32 idleTimer;
     s32 holdFrames;
@@ -484,8 +440,8 @@ s32 BattleMain(void) {
     BattleAllocResourceBuffer(&pRes[3], 1);
     BattleAllocResourceBuffer(&pRes[4], 1);
     ArchiveStartStreamQueue(pRes, 0, 0);
-    g_BattleSedsEntryId = g_BattleLoadResources[1].buffer;
-    pAudioBlock = (u8*)g_BattleLoadResources[0].buffer;
+    g_BattleSedsFile = g_BattleLoadResources[1].pData;
+    pAudioBlock = g_BattleLoadResources[0].pData;
     BattleSetScreenResolution(0x140, 0xDA);
     BattleClearLineSlots();
     ModelSetEnvMapUvTransform(1, 1, 0x40, 0x40);
@@ -502,7 +458,7 @@ s32 BattleMain(void) {
     g_BattleActor1.pObject = NULL;
     BattleFreeScreenBuffer(1);
     ArchiveCdDataSync(0);
-    SoundAddSedsEntry(g_BattleSedsEntryId);
+    SoundAddSedsEntry(g_BattleSedsFile);
     if (g_BattleAudioManagerEnabled == 0) {
         goto sharedAudioManager;
     }
@@ -523,17 +479,17 @@ sharedAudioManager:
     g_BattlingAudioManager = g_SoundAudioManager;
 
 audioManagerReady:
-    LZSSDecompress((void*)g_BattleLoadResources[3].buffer, g_BattleGridCells);
-    HeapFree((void*)g_BattleLoadResources[3].buffer);
+    LZSSDecompress(g_BattleLoadResources[3].pData, g_BattleGridCells);
+    HeapFree(g_BattleLoadResources[3].pData);
     BattleInitDrawResources();
-    pArchive = LZSSHeapDecompress((void*)g_BattleLoadResources[2].buffer, 0);
-    HeapFree((void*)g_BattleLoadResources[2].buffer);
+    pArchive = LZSSHeapDecompress(g_BattleLoadResources[2].pData, 0);
+    HeapFree(g_BattleLoadResources[2].pData);
     ResolveArchiveEntryPointers(pArchive);
-    g_BattleMessageStringTable = ((Misc10ArchiveHeader*)pArchive)->pMessageStrings;
-    g_BattleFighterActionRows = ((Misc10ArchiveHeader*)pArchive)->pActionRows;
+    g_BattleMessageStringTable = ((BattleTextArchive*)pArchive)->pMessageStrings;
+    g_BattleFighterActionRows = ((BattleTextArchive*)pArchive)->pActionRows;
     BattleBuildFighterList(g_BattleTransitionFlag == 1);
-    pArchive = LZSSHeapDecompress((void*)g_BattleLoadResources[4].buffer, 1);
-    HeapFree((void*)g_BattleLoadResources[4].buffer);
+    pArchive = LZSSHeapDecompress(g_BattleLoadResources[4].pData, 1);
+    HeapFree(g_BattleLoadResources[4].pData);
     ResolveArchiveEntryPointers(pArchive);
     BattleInitViewOriginRing(pArchive);
     BattleEffectInitTextures(pArchive);
@@ -558,7 +514,7 @@ reinit:
     g_BattleEffectImageActive = NULL;
     BattleEffectInitResources();
     BattleResetState();
-    SystemStringReset(g_BattleMessageWindow);
+    SystemStringReset(&g_BattleMessageWindow);
     g_BattleScreenMode = -1;
     g_BattleIsEventBattle = 0;
     g_BattleStageLightIndex = 0;
@@ -703,7 +659,7 @@ newRound:
         g_BattleFloorOutlineArc = 0;
         g_BattleSavedScreenMode = g_BattleScreenMode;
         BattleUpdateEffectTimer();
-        SystemStringUpdateAndDraw(g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
+        SystemStringUpdateAndDraw(&g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
         switch (g_BattleSavedScreenMode) {
         case 1:
             BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);
@@ -824,15 +780,6 @@ void BattleSetVertexYForFlipped(s32 isFlipped, s16* pDst, s32 value) {
     }
 }
 
-// Packet word store, as include/system/font.h's setXY0Fast / setUV0Fast family.
-#define Misc10SetXY0(p, _x0, _y0) *(s32*)&(p)->x0 = (_x0) | ((_y0) << 0x10)
-#define Misc10SetXY1(p, _x1, _y1) *(s32*)&(p)->x1 = (_x1) | ((_y1) << 0x10)
-#define Misc10SetXY2(p, _x2, _y2) *(s32*)&(p)->x2 = (_x2) | ((_y2) << 0x10)
-#define Misc10SetXY3(p, _x3, _y3) *(s32*)&(p)->x3 = (_x3) | ((_y3) << 0x10)
-#define Misc10SetUV0(p, _u0, _v0) *(u16*)&(p)->u0 = (_u0) | ((_v0) << 0x8)
-#define Misc10SetRGBC(p, _r0, _g0, _b0, _code) \
-    *(s32*)&(p)->r0 = (_r0) | ((_g0) << 0x8) | ((_b0) << 0x10) | ((_code) << 0x18)
-
 // The vertex offsets the packets above are filled from: eight halfword pairs.
 extern u16 g_BattleGaugeVertexOffsets[];
 
@@ -843,16 +790,16 @@ void BattleInitGaugeEnv(BattleGaugeEnv* pEnv) {
     SetDrawTPage(&pEnv->tpage[1], 0, 0, (u16)GetTPage(0, 1, 0, 0));
 
     setlen(&pEnv->background[0], 6);
-    Misc10SetRGBC(&pEnv->background[0], 0, 0, 0, 0x4C);
+    BattleSetRGBCFast(&pEnv->background[0], 0, 0, 0, 0x4C);
     pEnv->background[0].pad = 0x55555555;
     setlen(&pEnv->background[1], 6);
-    Misc10SetRGBC(&pEnv->background[1], 0, 0, 0, 0x4C);
+    BattleSetRGBCFast(&pEnv->background[1], 0, 0, 0, 0x4C);
     pEnv->background[1].pad = 0x55555555;
     setlen(&pEnv->background[2], 6);
-    Misc10SetRGBC(&pEnv->background[2], 0, 0, 0, 0x4C);
+    BattleSetRGBCFast(&pEnv->background[2], 0, 0, 0, 0x4C);
     pEnv->background[2].pad = 0x55555555;
     setlen(&pEnv->background[3], 6);
-    Misc10SetRGBC(&pEnv->background[3], 0, 0, 0, 0x4C);
+    BattleSetRGBCFast(&pEnv->background[3], 0, 0, 0, 0x4C);
     pEnv->background[3].pad = 0x55555555;
 
     BattleCopyVertexOffsetAdd(&g_BattleGaugeVertexOffsets[0], &pEnv->background[0].x0);
@@ -879,17 +826,17 @@ void BattleInitGaugeEnv(BattleGaugeEnv* pEnv) {
     pEnv->background[2].x0 = 0x121;
 
     setlen(&pEnv->barPrim[0], 5);
-    Misc10SetRGBC(&pEnv->barPrim[0], 0xFF, 0, 0, 0x28);
+    BattleSetRGBCFast(&pEnv->barPrim[0], 0xFF, 0, 0, 0x28);
     setlen(&pEnv->barPrim[1], 5);
-    Misc10SetRGBC(&pEnv->barPrim[1], 0xFF, 0, 0, 0x28);
+    BattleSetRGBCFast(&pEnv->barPrim[1], 0xFF, 0, 0, 0x28);
     setlen(&pEnv->barPrim[2], 5);
-    Misc10SetRGBC(&pEnv->barPrim[2], 0xFF, 0, 0, 0x28);
+    BattleSetRGBCFast(&pEnv->barPrim[2], 0xFF, 0, 0, 0x28);
     setlen(&pEnv->barPrim[3], 5);
-    Misc10SetRGBC(&pEnv->barPrim[3], 0xFF, 0, 0, 0x28);
+    BattleSetRGBCFast(&pEnv->barPrim[3], 0xFF, 0, 0, 0x28);
     setlen(&pEnv->barPrim[4], 5);
-    Misc10SetRGBC(&pEnv->barPrim[4], 0xFF, 0, 0, 0x28);
+    BattleSetRGBCFast(&pEnv->barPrim[4], 0xFF, 0, 0, 0x28);
     setlen(&pEnv->barPrim[5], 5);
-    Misc10SetRGBC(&pEnv->barPrim[5], 0xFF, 0, 0, 0x28);
+    BattleSetRGBCFast(&pEnv->barPrim[5], 0xFF, 0, 0, 0x28);
 
     BattleCopyVertexOffsetAdd(&g_BattleGaugeVertexOffsets[0], &pEnv->barPrim[0].x0);
     BattleCopyVertexOffsetAdd(&g_BattleGaugeVertexOffsets[0xE], &pEnv->barPrim[0].x1);
@@ -922,31 +869,31 @@ void BattleInitGaugeEnv(BattleGaugeEnv* pEnv) {
 
     for (i = 0; i < 6; i++) {
         setlen(&pEnv->barFront[i], 5);
-        Misc10SetRGBC(&pEnv->barFront[i], 0x60, 0x60, 0x80, 0x28);
+        BattleSetRGBCFast(&pEnv->barFront[i], 0x60, 0x60, 0x80, 0x28);
     }
     for (i = 0; i < 6; i++) {
         setlen(&pEnv->barBack[i], 5);
-        Misc10SetRGBC(&pEnv->barBack[i], 0xFF, 0, 0, 0x28);
+        BattleSetRGBCFast(&pEnv->barBack[i], 0xFF, 0, 0, 0x28);
     }
 
-    Misc10SetXY0(&pEnv->gauge[0], 0x14, 0x20);
-    Misc10SetXY1(&pEnv->gauge[0], 0x1C, 0x20);
-    Misc10SetXY2(&pEnv->gauge[0], 0x1C, 0x28);
-    Misc10SetXY0(&pEnv->gauge[1], 0x13, 0x20);
-    Misc10SetXY1(&pEnv->gauge[1], 0x13, 0x29);
-    Misc10SetXY2(&pEnv->gauge[1], 0x1B, 0x29);
-    Misc10SetXY0(&pEnv->gauge[2], 0x13, 0x32);
-    Misc10SetXY1(&pEnv->gauge[2], 0x13, 0x2A);
-    Misc10SetXY2(&pEnv->gauge[2], 0x1B, 0x2A);
+    BattleSetXY0Fast(&pEnv->gauge[0], 0x14, 0x20);
+    BattleSetXY1Fast(&pEnv->gauge[0], 0x1C, 0x20);
+    BattleSetXY2Fast(&pEnv->gauge[0], 0x1C, 0x28);
+    BattleSetXY0Fast(&pEnv->gauge[1], 0x13, 0x20);
+    BattleSetXY1Fast(&pEnv->gauge[1], 0x13, 0x29);
+    BattleSetXY2Fast(&pEnv->gauge[1], 0x1B, 0x29);
+    BattleSetXY0Fast(&pEnv->gauge[2], 0x13, 0x32);
+    BattleSetXY1Fast(&pEnv->gauge[2], 0x13, 0x2A);
+    BattleSetXY2Fast(&pEnv->gauge[2], 0x1B, 0x2A);
 
     // Six iterations: retail's own loop writes three mirrored segments past the
     // end of the array, into the empty meter slots below it.
     for (i = 0; i < 6; i++) {
         pEnv->gaugeMirror[i].y0 = pEnv->gauge[i].y0;
         setlen(&pEnv->gauge[i], 4);
-        Misc10SetRGBC(&pEnv->gauge[i], 0, 0xFF, 0, 0x20);
+        BattleSetRGBCFast(&pEnv->gauge[i], 0, 0xFF, 0, 0x20);
         setlen(&pEnv->gaugeMirror[i], 4);
-        Misc10SetRGBC(&pEnv->gaugeMirror[i], 0, 0xFF, 0, 0x20);
+        BattleSetRGBCFast(&pEnv->gaugeMirror[i], 0, 0xFF, 0, 0x20);
         pEnv->gaugeMirror[i].y1 = pEnv->gauge[i].y1;
         pEnv->gaugeMirror[i].y2 = pEnv->gauge[i].y2;
         pEnv->gaugeMirror[i].x0 = 0x140 - pEnv->gauge[i].x0;
@@ -954,8 +901,8 @@ void BattleInitGaugeEnv(BattleGaugeEnv* pEnv) {
         pEnv->gaugeMirror[i].x2 = 0x140 - pEnv->gauge[i].x2;
     }
 
-    Misc10SetRGBC(&pEnv->meter[0], 0, 0, 0, 0x28);
-    Misc10SetRGBC(&pEnv->meter[1], 0, 0, 0, 0x28);
+    BattleSetRGBCFast(&pEnv->meter[0], 0, 0, 0, 0x28);
+    BattleSetRGBCFast(&pEnv->meter[1], 0, 0, 0, 0x28);
     setlen(&pEnv->meter[0], 5);
     setlen(&pEnv->meter[1], 5);
     setlen(&pEnv->meter[2], 5);
@@ -971,17 +918,17 @@ void BattleInitGaugeEnv(BattleGaugeEnv* pEnv) {
     pEnv->meter[1].y2 = pEnv->meter[1].y3 = 0x1E;
     pEnv->gaugeMirror[1].y0--;
     pEnv->gaugeMirror[1].x2--;
-    Misc10SetRGBC(&pEnv->meter[2], 0xFF, 0, 0, 0x28);
-    Misc10SetXY0(&pEnv->meter[2], 6, 0x32);
-    Misc10SetXY1(&pEnv->meter[2], 0xA, 0x36);
-    Misc10SetXY2(&pEnv->meter[2], 6, 0x4C);
-    Misc10SetXY3(&pEnv->meter[2], 0xA, 0x48);
+    BattleSetRGBCFast(&pEnv->meter[2], 0xFF, 0, 0, 0x28);
+    BattleSetXY0Fast(&pEnv->meter[2], 6, 0x32);
+    BattleSetXY1Fast(&pEnv->meter[2], 0xA, 0x36);
+    BattleSetXY2Fast(&pEnv->meter[2], 6, 0x4C);
+    BattleSetXY3Fast(&pEnv->meter[2], 0xA, 0x48);
     setlen(&pEnv->meter[3], 5);
-    Misc10SetRGBC(&pEnv->meter[3], 0xFF, 0, 0, 0x28);
-    Misc10SetXY0(&pEnv->meter[3], 0x13A, 0x32);
-    Misc10SetXY1(&pEnv->meter[3], 0x136, 0x36);
-    Misc10SetXY2(&pEnv->meter[3], 0x13A, 0x4C);
-    Misc10SetXY3(&pEnv->meter[3], 0x136, 0x48);
+    BattleSetRGBCFast(&pEnv->meter[3], 0xFF, 0, 0, 0x28);
+    BattleSetXY0Fast(&pEnv->meter[3], 0x13A, 0x32);
+    BattleSetXY1Fast(&pEnv->meter[3], 0x136, 0x36);
+    BattleSetXY2Fast(&pEnv->meter[3], 0x13A, 0x4C);
+    BattleSetXY3Fast(&pEnv->meter[3], 0x136, 0x48);
 }
 
 
@@ -1093,9 +1040,9 @@ void BattleInitHudQuads(BattleTextureArchive* pArchive) {
     pPoly = &g_BattleHudQuads[4];
     setlen(pPoly, 4);
     pPoly->code = 0x65;
-    Misc10SetXY0(pPoly, 7, 9);
-    Misc10SetUV0(pPoly, 0, 0);
-    Misc10SetXY1(pPoly, 0x16, 0x16);
+    BattleSetXY0Fast(pPoly, 7, 9);
+    BattleSetUV0Fast(pPoly, 0, 0);
+    BattleSetXY1Fast(pPoly, 0x16, 0x16);
     pPoly->clut = GetClut(0, 0x1F6);
     g_BattleHudQuads[6] = g_BattleHudQuads[5] = *pPoly;
     pPoly = &g_BattleHudQuads[6];
@@ -1111,27 +1058,27 @@ void BattleInitHudQuads(BattleTextureArchive* pArchive) {
     BattleBuildFlippedTexturedQuad(&tim, 0x13A - tim.prect->w * 4, 0x20, &g_BattleHudQuads[14], 0);
     pPoly = &g_BattleHudQuads[8];
     setlen(&g_BattleHudQuads[12], 9);
-    Misc10SetRGBC(&g_BattleHudQuads[12], 0x80, 0, 0, 0x2C);
+    BattleSetRGBCFast(&g_BattleHudQuads[12], 0x80, 0, 0, 0x2C);
     setlen(&g_BattleHudQuads[13], 9);
-    Misc10SetRGBC(&g_BattleHudQuads[13], 0x80, 0, 0, 0x2C);
+    BattleSetRGBCFast(&g_BattleHudQuads[13], 0x80, 0, 0, 0x2C);
     setlen(&g_BattleHudQuads[14], 9);
-    Misc10SetRGBC(&g_BattleHudQuads[14], 0x80, 0, 0, 0x2C);
+    BattleSetRGBCFast(&g_BattleHudQuads[14], 0x80, 0, 0, 0x2C);
     setlen(&g_BattleHudQuads[15], 9);
-    Misc10SetRGBC(&g_BattleHudQuads[15], 0x80, 0, 0, 0x2C);
+    BattleSetRGBCFast(&g_BattleHudQuads[15], 0x80, 0, 0, 0x2C);
     setlen(pPoly, 4);
     pPoly->code = 0x65;
-    Misc10SetXY1(pPoly, 0x40, 8);
-    Misc10SetUV0(pPoly, 0x80, 0);
+    BattleSetXY1Fast(pPoly, 0x40, 8);
+    BattleSetUV0Fast(pPoly, 0x80, 0);
     g_BattleBarTexV = g_BattleHudQuads[12].v0;
     g_BattleMirroredBarTexV = g_BattleHudQuads[14].v0;
     g_BattleHudQuads[12].clut = g_BattleHudQuads[13].clut = g_BattleHudQuads[0].clut;
     g_BattleHudQuads[14].clut = g_BattleHudQuads[15].clut = g_BattleHudQuads[0].clut;
     pPoly->clut = GetClut(0x3A0, 0x110);
-    Misc10SetXY0(pPoly, 0x1E, 0xB);
+    BattleSetXY0Fast(pPoly, 0x1E, 0xB);
     g_BattleHudQuads[10] = *pPoly;
     pPoly = &g_BattleHudQuads[10];
-    Misc10SetUV0(pPoly, 0x80, 8);
-    Misc10SetXY0(pPoly, 0xE3, 0x15);
+    BattleSetUV0Fast(pPoly, 0x80, 8);
+    BattleSetXY0Fast(pPoly, 0xE3, 0x15);
     g_BattleHudQuads[9] = g_BattleHudQuads[8];
     g_BattleHudQuads[11] = g_BattleHudQuads[10];
 
@@ -1189,7 +1136,7 @@ void BattleQueueGaugeBarPrims(u8* pOt, POLY_F4* pBase, s32 value, s32 isFlipped)
     AddPrim(pOt, &pBase[2]);
 }
 
-s32 BattleSetGaugeBarPrimColor(BattleActor* pActor, POLY_F4* pPrim) {
+s32 BattleSetGaugeBarPrimColor(BattlingActor* pActor, POLY_F4* pPrim) {
     u32 color;
 
     if (BattleCheckActorBelowBreakThreshold(pActor, 0) != 0) {

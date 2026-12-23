@@ -17,9 +17,7 @@ typedef struct {
     /* 0x09 */ u8 accessorySlots[3];
     /* 0x0C */ u8 weaponId[4];
     /* 0x10 */ GearWeaponData weaponData[3];
-    // GameGear.unk5C: the four bytes of the equipped weapon's record head, see
-    // MenuApplyGearWeapons. Nothing names those bytes, so neither end can be named.
-    /* 0x28 */ u32 unk28;
+    /* 0x28 */ u32 weaponFileWord; // GameGear.weaponFileIndex and weaponAnimIndexBase, copied as one word
     /* 0x2C */ u32 hp;
     // unk30, unk36 and unk3B are written by neither copy direction; GameGear keeps maxHp
     // after hp and maxFuel after fuel, but nothing shows the save record does.

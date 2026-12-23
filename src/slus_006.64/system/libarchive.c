@@ -4,6 +4,7 @@
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "system/font.h"
 
 // Temp
 
@@ -53,7 +54,6 @@ typedef struct {
 
 extern void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters, unsigned int flags,
     int texpageX, int texpageY, int clutX, int clutY, void* pCompressedFontFile);
-extern void FontDrawLetters(void* ot);
 
 // Debug feedback for a failing CD read: flashes the screen on every retry, and
 // on the last one paints it white and dumps the current archive entry forever.

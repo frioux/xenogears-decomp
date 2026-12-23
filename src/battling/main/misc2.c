@@ -9,13 +9,13 @@
 #include "system/memory.h"
 #include "battling/option.h"
 #include "battling/effect.h"
+#include "battling/text.h"
+#include "battling/hud.h"
 
 /* Entries of the effect context BattleEffectInitContext allocates. */
 #define BATTLE_EFFECT_ENTRY_COUNT 96
 /* Points above the gauge base that make one level. */
 #define BATTLE_GAUGE_POINTS_PER_LEVEL 20
-/* Denominator of a 0..255 gauge fraction. */
-#define BATTLE_GAUGE_FRACTION_SCALE 255
 /* BattleEffectSlot.drawKind: how an effect slot is moved and drawn. */
 #define BATTLE_EFFECT_DRAW_HALF_STEPS 0
 #define BATTLE_EFFECT_DRAW_SPRITE 1
@@ -42,11 +42,6 @@
 #define BATTLE_PERCENT_SCALE 100
 // What prevPartIndex holds when the next model has to restart the part animation.
 #define BATTLE_PART_INDEX_NONE 0xFF
-// Half a turn of the 12-bit angle rcos/rsin/ratan2 work in.
-#define BATTLE_ANGLE_HALF_TURN 0x800
-// A quarter turn of it: BattleUpdateActorMoveInput reads the raw stick axes in the other
-// argument order, so it turns that angle a quarter to compare it with direction.
-#define BATTLE_ANGLE_QUARTER_TURN 0x400
 // The most a facing turns in one frame: the step every BattleStepAngleToward call passes.
 #define BATTLE_ANGLE_STEP_PER_FRAME 0x100
 // An unsigned stick axis reads this at rest; BattleUpdateActorMoveInput subtracts it to get
@@ -153,26 +148,20 @@ extern void BattleEffectSpawnEntries(BattleEffect *, MATRIX *, s32);
 extern void BattleEffectUpdateEntries(BattleEffect *, u8 *, MATRIX *);
 extern BattleEffectTemplate g_BattleEffectTemplateTable[];
 extern void BattleNormalizeVectorToShort(VECTOR *, SVECTOR *);
-extern void BattlePlayActorSoundPair(BattleActor *, s32, VECTOR *, s32);
+extern void BattlePlayActorSoundPair(BattlingActor *, s32, VECTOR *, s32);
 extern s32 g_BattleFrameCounter;
-extern void BattleEffectAddLineSlot(s32, void *, s32, s32);
 extern void BattleEffectSetColor(CVECTOR *);
 extern s32 BattleGetFloorHeightAtPosition(VECTOR *, s32);
-extern s32 BattleVectorLength(VECTOR *);
-extern void BattleQueueLineQuad(VECTOR *, VECTOR *, CVECTOR *);
 extern s32 g_BattleSlotStoreCount;
 extern s32 g_BattleMode;
 extern void BattlePlaySoundEffectById(s32);
 extern s32 g_BattleGaugeHighlightValue;
-extern s32 BattleEffectPackKey(s32, u8, s16, s32);
-extern void BattleEffectAddBeamSlot(s32, void *, void *, s32);
-extern void BattleEffectQueueLineByType(VECTOR *, VECTOR *, s32);
-extern void BattlePlaySoundEffectByIdx(BattleActor *, s32, VECTOR *, s32);
+extern void BattlePlaySoundEffectByIdx(BattlingActor *, s32, VECTOR *, s32);
 extern void BattleResetPartAnim(BattleAnim *);
 extern s32 BattleStepPartAnim(BattleAnim *, s32, s32);
 extern BattlePartMode g_BattlePartModeTable[];
 extern u8 g_BattleResultCode;
-extern s32 BattleIsGaugeAboveFraction(BattleActor *, s32);
+extern s32 BattleIsGaugeAboveFraction(BattlingActor *, s32);
 extern s32 g_BattleTransitionFrames;
 extern u8 g_BattleIsEventBattle;
 extern u8 g_BattleReinitFlag;
@@ -190,14 +179,11 @@ extern s32 g_BattleAiTargetDistance;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleFacingAngle;
 extern void BattleSetTextCursor(s32, s32);
-extern s32 BattleCheckPositionPastMapCenter(u8 *);
 extern void BattleStartEvent(void);
 extern void BattleSetScreenMode(s32);
 extern void BattleMarkSlotAndQueueIfAllMarked(s32);
 extern s32 BattleGetScreenMode(void);
 extern s32 Sprintf(char *, char *, ...);
-extern s32 BattleVectorDistance(u8 *, u8 *);
-extern s32 BattleVectorDistance2D(u8 *, u8 *);
 extern void FontPrintfThunk(char*, ...);
 extern u8 g_BattleActionEntryIndices[];
 extern u8 g_BattleActionEntryCircleIndices[];
@@ -206,13 +192,11 @@ extern s32 g_BattleHitPointZ;
 extern s32 g_BattleMotionSpeedScale;
 extern BattleSlotGauge g_BattleSlotGauges[];
 extern void BattleSetTextScale(s32 scale);
-extern void BattleDrawTextLeft(char* pStr);
 extern u8 g_BattleCameraSpinDirection;
 extern s32 ControllerGetType(s32 controllerIndex);
 extern u8 ControllerStickToAnalogX(s32 buttonState);
 extern u8 ControllerStickToAnalogY(s32 buttonState);
-extern s32 BattleEffectAddSlotFromVector(VECTOR* pVec, s32 action);
-extern s32 BattleActorStopSound(BattleActor* p, s32 idx);
+extern s32 BattleActorStopSound(BattlingActor* p, s32 idx);
 extern s32 BattleStepAngleToward(s32 value, s32 max, s32 step);
 extern u8 g_BattleCameraLerpFrames;
 extern s32 g_BattleElapsedFrames;
@@ -230,20 +214,8 @@ extern u8 g_BattleFrameSkipCountdown;
 extern u8 g_BattleTransitionFlag;
 extern s32 g_BattleCameraAngleStep;
 extern s32 rand(void);
-extern void BattleClearSpriteTables();
-extern void BattleEffectClearEntrySlots();
-extern void BattleEffectClearSlots();
-extern void BattleClearTextSpriteEntries();
-extern void BattleInitSoundSlots();
 extern void BattleRandomizeCameraPosition(void);
-extern void BattleEffectSetSpawnTimer();
 extern void BattleResetEvent(void);
-extern void SystemStringReset();
-extern u8 g_BattleMessageWindow[];
-extern void BattleSpawnSpriteEntries();
-extern void BattleSpawnParticleSlots();
-extern u32 BattleGetGridCellAtPosition();
-extern void BattleMovePointInsideRadius();
 extern void BattleApplyOptionWord(void);
 extern void BattleEffectCreateWork(void);
 extern VECTOR g_BattleCameraTarget;
@@ -256,18 +228,17 @@ extern VECTOR g_BattleSavedPositions[4];
 // its own symbol.
 extern BattleActionSlot g_BattleDefaultActionEntry[];
 extern u8 g_BattleDefaultActionDrawTrail;
-extern void BattleInitSemiTransQuadPacket(BattleActor* p);
-extern void BattleInitActorWork(BattleActor* p);
+extern void BattleInitSemiTransQuadPacket(BattlingActor* p);
+extern void BattleInitActorWork(BattlingActor* p);
 extern u8 g_BattleEventStarted;
-extern s32 BattleVectorLength2D(VECTOR*);
 extern s32 ControllerIsStateStackFull(void);
 extern void ControllerResetState(void);
 extern s32 ControllerPopState(void);
 extern void BattleStartTextScreen(s32);
 extern void FontSetPositionsByOffsetClamped(s32, s32);
 extern void BattleSetSpriteTimer(s32);
-extern void BattleRunActorStateHandler(BattleActor*);
-extern void BattleDispatchWorkState(BattleActor*);
+extern void BattleRunActorStateHandler(BattlingActor*);
+extern void BattleDispatchWorkState(BattlingActor*);
 extern void BattleUpdateEvent(void);
 extern void ControllerMergeStates(void);
 extern void BattleRotateCamera(s32);
@@ -279,11 +250,10 @@ extern s32 g_BattleCameraDebugEnabled;
 extern void BattleStepCameraTargetTowardVector(VECTOR*, s32);
 extern void BattleMoveCameraPosTowardVector(VECTOR*, s32);
 extern char g_StrBattleResultCom2Victory[];
-extern void BattleDrawTextCentered(char*);
 
-void BattleResetMessageQueue(BattleActor* p);
-s32 BattleUpdateControllerActuator(BattleActor* p, s32 duration);
-void BattleActorApplyCenterPosition(BattleActor* p);
+void BattleResetMessageQueue(BattlingActor* p);
+s32 BattleUpdateControllerActuator(BattlingActor* p, s32 duration);
+void BattleActorApplyCenterPosition(BattlingActor* p);
 
 /* Hand-written assembly, down to the nop after its return: the shaded grid renderer saves
    registers below $sp without a frame and has unpadded GTE commands and `add`. */
@@ -358,13 +328,13 @@ void BattleEffectSetMatrix(u8 *pOt, MATRIX *pMatrix) {
     BattleEffectUpdateEntries(pEffect, pOt, pMatrix);
 }
 
-void BattleSpawnEffectSlot(VECTOR *pPos, VECTOR *pPrevPos, BattleActor *pActor, s32 type, s32 percent, s32 key) {
+void BattleSpawnEffectSlot(VECTOR *pPos, VECTOR *pPrevPos, BattlingActor *pActor, s32 type, s32 percent, s32 key) {
     VECTOR motion;
     VECTOR toTarget;
     s32 pad[2];
     BattleEffectTemplate *pEntry;
     BattleEffectSlot *pSlot;
-    BattleActor *pTarget;
+    BattlingActor *pTarget;
     s32 i;
 
     /* Retail scans nine slots although the actor holds eight, and rejects a
@@ -409,13 +379,13 @@ void BattleSpawnEffectSlot(VECTOR *pPos, VECTOR *pPrevPos, BattleActor *pActor, 
 
 /* Returns nothing, but retail leaves the loop's branch delay slot empty, which
    only a non-void return type reproduces. */
-s32 BattleActorUpdateEffectSlots(BattleActor *pActor) {
+s32 BattleActorUpdateEffectSlots(BattlingActor *pActor) {
     SVECTOR step;
     VECTOR diff;
     SVECTOR unit;
     CVECTOR color;
     BattleEffectSlot *pSlot;
-    BattleActor *pTarget = pActor->pTarget;
+    BattlingActor *pTarget = pActor->pTarget;
     s32 distance;
     s32 i;
 
@@ -521,7 +491,7 @@ s32 BattleActorUpdateEffectSlots(BattleActor *pActor) {
     }
 }
 
-void BattleTransformEntryVertex(BattleActor *pActor, s32 partIndex, s32 vertexNumber, VECTOR *pOut) {
+void BattleTransformEntryVertex(BattlingActor *pActor, s32 partIndex, s32 vertexNumber, VECTOR *pOut) {
     BattleModelNode *pNode = pActor->pModelNode->payload.pModel->pNodes[partIndex];
 
     if (vertexNumber != 0 && pNode->state == BATTLE_NODE_MODEL_PART) {
@@ -539,7 +509,7 @@ void BattleTransformEntryVertex(BattleActor *pActor, s32 partIndex, s32 vertexNu
     }
 }
 
-void BattleCommitSlotStates(BattleActor *pActor) {
+void BattleCommitSlotStates(BattlingActor *pActor) {
     BattleHitSlot *pSlot;
     s32 i;
 
@@ -554,7 +524,7 @@ void BattleCommitSlotStates(BattleActor *pActor) {
 }
 
 void BattleStoreSlotPositions(VECTOR *pPos, VECTOR *pEndPos, s32 single, BattleScriptEntry *pEntry, BattleHitSlot *pSlot,
-                              s32 partIndex, BattleActor *pActor) {
+                              s32 partIndex, BattlingActor *pActor) {
     u32 flags;
 
     single &= 1;
@@ -574,7 +544,7 @@ void BattleStoreSlotPositions(VECTOR *pPos, VECTOR *pEndPos, s32 single, BattleS
     g_BattleSlotStoreCount++;
 }
 
-s32 BattleActorCanAddGaugePoints(BattleActor *pActor, s32 points) {
+s32 BattleActorCanAddGaugePoints(BattlingActor *pActor, s32 points) {
     s32 total;
 
     total = (s16)pActor->gaugePoints + points;
@@ -586,7 +556,7 @@ s32 BattleActorCanAddGaugePoints(BattleActor *pActor, s32 points) {
     return 1;
 }
 
-s32 BattleAccumulateGaugePoints(BattleActor *pActor, s32 points, s32 category) {
+s32 BattleAccumulateGaugePoints(BattlingActor *pActor, s32 points, s32 category) {
     s16 total;
     s32 levels;
 
@@ -623,7 +593,7 @@ s32 BattleAccumulateGaugePoints(BattleActor *pActor, s32 points, s32 category) {
     return 1;
 }
 
-void BattleActorSpawnScriptEffect(BattleActor *pActor, BattleScriptEntry *pEntry) {
+void BattleActorSpawnScriptEffect(BattlingActor *pActor, BattleScriptEntry *pEntry) {
     VECTOR posA;
     VECTOR posB;
     s32 key;
@@ -655,7 +625,7 @@ void BattleActorSpawnScriptEffect(BattleActor *pActor, BattleScriptEntry *pEntry
 
 /* found is tested but never set: both search loops return on success, and
    retail keeps the two tests in $a2. */
-void BattleActorProcessScriptAttack(BattleActor *pActor, BattleScriptEntry *pEntry, s32 active) {
+void BattleActorProcessScriptAttack(BattlingActor *pActor, BattleScriptEntry *pEntry, s32 active) {
     VECTOR posA;
     VECTOR posB;
     BattleHitSlot *pSlot;
@@ -760,7 +730,7 @@ INCLUDE_RODATA("asm/battling/nonmatchings/main/misc2", g_StrBattleEther);
 /* Runs the part's script timeline over count frames from frame. i holds the
    part index, then the script offset, then the list index: separate locals
    allocate differently from retail. */
-void BattleActorRunModelScript(BattleActor *pActor, s16 frame, s16 count) {
+void BattleActorRunModelScript(BattlingActor *pActor, s16 frame, s16 count) {
     struct {
         u8 pad0[0x10]; // retail addresses the list 0x10 into a local record
         BattleScriptEntry *pSpawned[BATTLE_SCRIPT_EFFECT_MAX];
@@ -839,7 +809,7 @@ void BattleActorRunModelScript(BattleActor *pActor, s16 frame, s16 count) {
     }
 }
 
-void BattleUpdatePartDrawFlags(BattleActor *pActor) {
+void BattleUpdatePartDrawFlags(BattlingActor *pActor) {
     BattleModelNode **pNodes = pActor->pModelNode->payload.pModel->pNodes;
     s32 i;
 
@@ -860,7 +830,7 @@ void BattleUpdatePartDrawFlags(BattleActor *pActor) {
     }
 }
 
-void BattleActorApplyAnimationCommand(BattleActor *pActor) {
+void BattleActorApplyAnimationCommand(BattlingActor *pActor) {
     BattleReplayFrame *pState = pActor->pState;
     BattleReplayFrame *pData = pActor->pNextState;
     BattleAnim *pAnim;
@@ -881,7 +851,7 @@ void BattleActorApplyAnimationCommand(BattleActor *pActor) {
     }
 }
 
-void BattleActorUpdateAnimation(BattleActor *pActor) {
+void BattleActorUpdateAnimation(BattlingActor *pActor) {
     BattleReplayFrame *pState = pActor->pState;
     BattlePartMode *pMode;
     BattleAnim *pAnim;
@@ -1017,8 +987,8 @@ void BattleActorUpdateAnimation(BattleActor *pActor) {
 }
 
 void BattleSetResultCode(s32 won) {
-    BattleActor *pActor = &g_BattleActor1;
-    BattleActor *pTarget;
+    BattlingActor *pActor = &g_BattleActor1;
+    BattlingActor *pTarget;
     s16 gaugeMax;
     s32 highThreshold;
     s32 lowThreshold;
@@ -1070,7 +1040,7 @@ void BattleSetResultCode(s32 won) {
     g_BattleResultCode = 0x87;
 }
 
-void BattleUpdateRoundOverState(BattleActor *pFirst, BattleActor *pSecond) {
+void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
     char text[0x10];
     s32 screenMode;
 
@@ -1187,11 +1157,11 @@ void BattleUpdateRoundOverState(BattleActor *pFirst, BattleActor *pSecond) {
                                  pFirst->position.vz - pSecond->position.vz);
 }
 
-s32 BattleComputeScaledFieldDelta(BattleActor *pActor, BattleActor *pOther, s32 scale) {
+s32 BattleComputeScaledFieldDelta(BattlingActor *pActor, BattlingActor *pOther, s32 scale) {
     return (pOther->unk15EC * scale) / 32 - pActor->unk15EE;
 }
 
-s32 BattleActorDeltaUnk15E8(BattleActor* pActor, BattleActor* pOther) {
+s32 BattleActorDeltaUnk15E8(BattlingActor* pActor, BattlingActor* pOther) {
     return pOther->unk15EA - pActor->unk15E8;
 }
 
@@ -1317,7 +1287,7 @@ done:
     return hit;
 }
 
-s32 BattleActorResolveHits(BattleActor* pActor) {
+s32 BattleActorResolveHits(BattlingActor* pActor) {
     BattleEffectSlot* pShot;
     BattleHitSlot* pHitSlot;
     VECTOR centerPos;
@@ -1478,7 +1448,7 @@ s32 BattleActorResolveHits(BattleActor* pActor) {
     return 0;
 }
 
-void BattleQueueMessage(BattleActor* p, u8 message) {
+void BattleQueueMessage(BattlingActor* p, u8 message) {
     u8 idx;
 
     if (p->messageQueue.count < sizeof(p->messageQueue.buf)) {
@@ -1489,7 +1459,7 @@ void BattleQueueMessage(BattleActor* p, u8 message) {
     }
 }
 
-s32 BattleDequeueMessage(BattleActor* p) {
+s32 BattleDequeueMessage(BattlingActor* p) {
     u8 idx;
     u8 message;
 
@@ -1502,14 +1472,14 @@ s32 BattleDequeueMessage(BattleActor* p) {
     return message;
 }
 
-void BattleResetMessageQueue(BattleActor* p) {
+void BattleResetMessageQueue(BattlingActor* p) {
     p->messageQueue.count = 0;
     p->messageQueue.writeIdx = 0;
     p->messageQueue.readIdx = 0;
     p->actionIndex = 0;
 }
 
-void BattlePrintMessageQueue(BattleActor* p) {
+void BattlePrintMessageQueue(BattlingActor* p) {
     s32 i;
     s32 idx;
 
@@ -1526,7 +1496,7 @@ char* g_BattleActionGaugeValues[] = {
     "", "A", "B", "AA", "AB", "BA", "BB", "AAA", "AAB", "ABA", "ABB", "BAA", "BAB", "BBA", "BBB",
 };
 
-void BattleActorBeginFrame(BattleActor* p) {
+void BattleActorBeginFrame(BattlingActor* p) {
     BattleActionRow* pActionRow;
 
     p->stepDistance = 0;
@@ -1549,7 +1519,7 @@ void BattleActorBeginFrame(BattleActor* p) {
     }
 }
 
-void BattleDrawFrameHud(BattleActor* p) {
+void BattleDrawFrameHud(BattlingActor* p) {
     char buf[0x10];
     s32 y;
     s32 x;
@@ -1584,7 +1554,7 @@ void BattleDrawFrameHud(BattleActor* p) {
 
 /* non-void return type: as void gcc fills the beq delay slots that retail
    leaves as nop. */
-short BattleActorTryBackstep(BattleActor* p) {
+short BattleActorTryBackstep(BattlingActor* p) {
     u32 flags;
 
     if (g_BattleActorDistance2D >= 0x201) {
@@ -1613,7 +1583,7 @@ short BattleActorTryBackstep(BattleActor* p) {
    after the two angle updates. Written as a read-modify-write in place, or through
    the function's own `flags` local, gcc drops retail's reload of 0xD0 (4 bytes
    short) or swaps the registers of the mask and the loaded word. */
-s32 BattleUpdateActorMoveInput(BattleActor* p) {
+s32 BattleUpdateActorMoveInput(BattlingActor* p) {
     u16 buttons;
     u16 newPresses;
     u8 stickX;
@@ -1852,7 +1822,7 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
 
 /* Non-void return type with bare returns: as void gcc fills the beq delay slots
    that retail leaves as nop. */
-s32 BattleUpdateActorStatus(BattleActor* p) {
+s32 BattleUpdateActorStatus(BattlingActor* p) {
     if (p->flashTimer != 0) {
         p->flashTimer -= 0x10;
     }
@@ -1998,7 +1968,7 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
    calls it with one argument, and as void gcc fills the beqz delay slot with the
    clamp's addiu where retail leaves a nop. */
 char BattleActorApplyImpulse(p, angle, shift, lift)
-BattleActor* p;
+BattlingActor* p;
 s32 angle;
 s32 shift;
 s32 lift;
@@ -2013,7 +1983,7 @@ s32 lift;
     }
 }
 
-void BattleActorBeginKnockback(BattleActor* p, s32 angle, s32 shift, s32 lift) {
+void BattleActorBeginKnockback(BattlingActor* p, s32 angle, s32 shift, s32 lift) {
     p->flags |= BATTLE_ACTOR_FLAG_MODEL_CHANGE;
     p->modelIndex = 8;
     p->prevPartIndex = BATTLE_PART_INDEX_NONE;
@@ -2029,7 +1999,7 @@ void BattleActorBeginKnockback(BattleActor* p, s32 angle, s32 shift, s32 lift) {
 
 /* non-void return type, bare returns: as void gcc fills the beqz/beq delay
    slots that retail leaves as nop. */
-s32 BattleUpdateControllerActuator(BattleActor* p, s32 duration) {
+s32 BattleUpdateControllerActuator(BattlingActor* p, s32 duration) {
     u32 flags;
 
     if (BattleGetScreenMode() == 4) {
@@ -2061,7 +2031,7 @@ s32 BattleUpdateControllerActuator(BattleActor* p, s32 duration) {
 
 /* Non-void return type: as void gcc fills the beq delay slots that retail
    leaves as nop. */
-short BattleActorUpdateHitReaction(BattleActor* p) {
+short BattleActorUpdateHitReaction(BattlingActor* p) {
     s32 targetDistance;
     s32 pushAngle;
     s32 rumbleDuration;
@@ -2141,7 +2111,7 @@ done:
     BattleUpdateControllerActuator(p, rumbleDuration);
 }
 
-BattleActionSlot* BattleActorSelectActionEntry(BattleActor* p, s32 isTriangle) {
+BattleActionSlot* BattleActorSelectActionEntry(BattlingActor* p, s32 isTriangle) {
     s32 idx;
 
     idx = p->actionIndex * 2;
@@ -2153,11 +2123,11 @@ BattleActionSlot* BattleActorSelectActionEntry(BattleActor* p, s32 isTriangle) {
     return &p->pActions[p->actionIndex];
 }
 
-void BattleActorStartVertexEffects(BattleActor* p) {
+void BattleActorStartVertexEffects(BattlingActor* p) {
     p->flags |= 0x80000;
 }
 
-void BattleUpdateActorState(BattleActor* p) {
+void BattleUpdateActorState(BattlingActor* p) {
     BattleActionSlot* pAction;
     s32 lunge;
 
@@ -2345,7 +2315,7 @@ void BattleUpdateActorState(BattleActor* p) {
     }
 }
 
-void BattleActorApplyCenterPosition(BattleActor* p) {
+void BattleActorApplyCenterPosition(BattlingActor* p) {
     p->position = p->edgeMidPos;
     p->modelIndex = 0;
     p->state = 0;
@@ -2374,7 +2344,7 @@ void BattleActorApplyCenterPosition(BattleActor* p) {
      `= 0x80` before the switch with an empty case 2, otherwise gcc emits a flat
      compare chain.
 */
-void BattleActorUpdateVelocity(BattleActor* p) {
+void BattleActorUpdateVelocity(BattlingActor* p) {
     s32 speed;
     s32 facingTarget;
     s32 pushRetention;
@@ -2490,7 +2460,7 @@ void BattleActorUpdateVelocity(BattleActor* p) {
 
 // Returns the index of the edge the segment pFrom..pTo meets, and writes the
 // edge's vector to *ppEdge.
-s32 BattleActorSelectEdgeForSegment(VECTOR* pFrom, VECTOR* pTo, BattleActor* pEdges, VECTOR** ppEdge) {
+s32 BattleActorSelectEdgeForSegment(VECTOR* pFrom, VECTOR* pTo, BattlingActor* pEdges, VECTOR** ppEdge) {
     s32 dz;
     s32 dx;
     s32 side0;
@@ -2553,7 +2523,7 @@ s32 BattleActorSelectEdgeForSegment(VECTOR* pFrom, VECTOR* pTo, BattleActor* pEd
 // previous positions when their vertical spans meet, sharing the push between them
 // by the length of their velocity vectors.  Gives up while the pair is farther
 // apart than BATTLE_ACTOR_SEPARATION_RANGE_MAX.
-s32 BattlePushActorsApart(BattleActor* p, BattleActor* q) {
+s32 BattlePushActorsApart(BattlingActor* p, BattlingActor* q) {
     s32 tmp[4]; // unused: reproduces the original's 0x10-byte frame slot
     VECTOR edge1;
     VECTOR edge2;
@@ -2631,7 +2601,7 @@ s32 BattlePushActorsApart(BattleActor* p, BattleActor* q) {
     }
 }
 
-void BattleActorUpdateGroundMovement(BattleActor* p) {
+void BattleActorUpdateGroundMovement(BattlingActor* p) {
     s32 tmp[4]; // unused: reproduces the original's 0x10-byte frame slot
 
     p->floorY = BattleGetFloorHeightAtPosition(p, 1);
@@ -2665,7 +2635,7 @@ void BattleActorUpdateGroundMovement(BattleActor* p) {
     p->position.vz += p->vz;
 }
 
-void BattleActorSetPartTransform(BattleActor* p) {
+void BattleActorSetPartTransform(BattlingActor* p) {
     p->pModelNode->position.vx = p->position.vx;
     p->pModelNode->position.vy = p->position.vy;
     p->pModelNode->position.vz = p->position.vz;
@@ -2692,7 +2662,7 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
         g_BattleSlotGauges[side].frameCurrent = 0;            \
     } while (0)
 
-void BattleActorResetForRound(BattleActor* p) {
+void BattleActorResetForRound(BattlingActor* p) {
     BattleModelNode* pModelNode;
     BattleModel* pModel;
     BattleActorScript* pScript;
@@ -2783,7 +2753,7 @@ void BattleActorResetForRound(BattleActor* p) {
     ((ActorStateBits*)&p->stateFlags)->dashExhausted = 0;
 }
 
-void BattleActorUpdateVertexPositionsAndEffects(BattleActor* p) {
+void BattleActorUpdateVertexPositionsAndEffects(BattlingActor* p) {
     BattleActorScript* pScript = p->pScript;
     s32 points[3][4];
     s32 side;
@@ -2885,7 +2855,7 @@ void BattleActorUpdateVertexPositionsAndEffects(BattleActor* p) {
 // 'height = dist + 0x40;' has to be its own statement and the y of posA has to be
 // written before its x: together they are what puts retail's addiu of the height in
 // the clamp's delay slot and computes targetY - height above the rcos call.
-void BattleOrbitCameraAroundCombatants(BattleActor* p1, BattleActor* p2) {
+void BattleOrbitCameraAroundCombatants(BattlingActor* p1, BattlingActor* p2) {
     VECTOR posA;
     VECTOR posB;
     s32 angle;
@@ -3013,7 +2983,7 @@ char BattleResetForNextRound(void) {
     g_BattleReinitValue = 0;
     g_BattleFrameSkipCountdown = 0;
     g_BattleRoundNumber++;
-    SystemStringReset(g_BattleMessageWindow);
+    SystemStringReset(&g_BattleMessageWindow);
     g_BattleOptionBytes.frameRateLevel = 0;
     if (g_BattleTransitionFlag != 0) {
         switch ((g_BattleRoundNumber - 1) % BATTLE_STAGE_LIGHT_ROUND_CYCLE) {
@@ -3030,13 +3000,13 @@ char BattleResetForNextRound(void) {
     }
 }
 
-void BattleActorRecordReplayFlags(BattleActor* p) {
+void BattleActorRecordReplayFlags(BattlingActor* p) {
     p->pState->guarding = ((ActorFlagBits*)&p->flags)->guarding;
     p->pState->dashing = ((ActorFlagBits*)&p->flags)->dashing;
     p->pState->spawningVertexEffects = ((ActorFlagBits*)&p->flags)->spawningVertexEffects;
 }
 
-void BattleActorLoadReplayFlags(BattleActor* p) {
+void BattleActorLoadReplayFlags(BattlingActor* p) {
     ((ActorFlagBits*)&p->flags)->guarding = p->pState->guarding;
     ((ActorFlagBits*)&p->flags)->dashing = p->pState->dashing;
     ((ActorFlagBits*)&p->flags)->spawningVertexEffects = p->pState->spawningVertexEffects;
@@ -3048,7 +3018,7 @@ void BattleResetRoundOverFrames(void) {
 
 // The battle's frame update for the combatant pair: frame skipping, the state-slot pair, the
 // gauge/animation refresh, the input pass and the ground, edge and effect updates.
-void BattleUpdateFight(BattleActor* p1, BattleActor* p2) {
+void BattleUpdateFight(BattlingActor* p1, BattlingActor* p2) {
     if (g_BattleFrameSkipCountdown != 0) {
         g_BattleFrameSkipCountdown--;
         return;
@@ -3180,7 +3150,7 @@ void BattleStartReplay(s32 frameCount) {
 // state-slot pair at this frame's records, hands the input to BattleRotateCamera,
 // refreshes the gauges and animation and the two cached vectors the edge code
 // compares, and counts the transition down.
-void BattleUpdateReplay(BattleActor* p1, BattleActor* p2) {
+void BattleUpdateReplay(BattlingActor* p1, BattlingActor* p2) {
     BattleReplayFrame* pSlot1;
     BattleReplayFrame* pSlot2;
     u8 slot;
@@ -3271,7 +3241,7 @@ void BattleUpdateReplay(BattleActor* p1, BattleActor* p2) {
     g_BattleTransitionCountdown--;
 }
 
-void BattleActorSetVictoryAnim(BattleActor* p) {
+void BattleActorSetVictoryAnim(BattlingActor* p) {
     g_BattleMotionSpeedScale = 0x100;
     if (g_BattleTransitionCountdown < BATTLE_TRANSITION_MODEL_SWITCH_COUNTDOWN) {
         p->animSpeed = 0x10;
@@ -3286,7 +3256,7 @@ void BattleActorSetVictoryAnim(BattleActor* p) {
     }
 }
 
-void BattleActorSetDefeatAnim(BattleActor* p) {
+void BattleActorSetDefeatAnim(BattlingActor* p) {
     g_BattleMotionSpeedScale = 0x100;
     p->animSpeed = 0x10;
     p->animSpeedBonus = 0;
@@ -3295,7 +3265,7 @@ void BattleActorSetDefeatAnim(BattleActor* p) {
 }
 
 // Loads the script's camera offsets and puts the camera at a random angle round the actor.
-void BattleInitCameraAroundActor(BattleActor* p) {
+void BattleInitCameraAroundActor(BattlingActor* p) {
     BattleActorScript* pScript = p->pScript;
     s32 angle;
     s32 y;
@@ -3344,7 +3314,7 @@ void BattleResetResultScene(void) {
 // offsets give, then closes the last stretch two units a frame until the camera
 // is within 0x200 of the actor.  While the debug display flag is up the d-pad and
 // the shoulder buttons move the orbit offsets and print all four of them.
-void BattleUpdateCameraPosition(BattleActor* p) {
+void BattleUpdateCameraPosition(BattlingActor* p) {
     VECTOR pos;
     u16 buttons;
 
@@ -3420,7 +3390,7 @@ void BattleRestoreSavedPositions(void) {
 // its end), sets the pad state up for the START prompt, picks the camera rig of the
 // side the result belongs to together with the line the debug read-out shows, then
 // runs the ground, model and animation updates for both actors.
-void BattleUpdateResultScreen(BattleActor* p1, BattleActor* p2) {
+void BattleUpdateResultScreen(BattlingActor* p1, BattlingActor* p2) {
     char buf[0x40];
     u16 buttons;
     s32 floorY;
@@ -3475,7 +3445,7 @@ void BattleUpdateResultScreen(BattleActor* p1, BattleActor* p2) {
         switch (g_BattleMode) {
         case 1:
             BattleDrawTextCentered("YOU WERE DEFEATED");
-            Sprintf(buf, "     BY %s", g_BattleResultRecords[p2->typeId].pName);
+            Sprintf(buf, "     BY %s", g_BattleFighterRecords[p2->typeId].pName);
             BattleDrawTextCentered(buf);
             break;
         case 2:
@@ -3526,7 +3496,7 @@ void BattleUpdateResultScreen(BattleActor* p1, BattleActor* p2) {
     BattleEffectUpdateSlots();
 }
 
-void BattleActorInitModelState(BattleActor* p, u8 modelIndex) {
+void BattleActorInitModelState(BattlingActor* p, u8 modelIndex) {
     p->pState = p->stateSlots;
     p->animSpeed = 0x10;
     p->modelIndex = modelIndex;

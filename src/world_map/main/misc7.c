@@ -6,6 +6,8 @@
 #include "system/model.h"
 #include "system/sound.h"
 #include "world_map/world_map.h"
+#include "system/archive.h"
+#include "system/kernel.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 
@@ -43,10 +45,6 @@ extern WorldMapSlot *g_WorldMapSlots;
 
 // the archive directory this overlay's files are read through
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// g_SoundControlFlags bit: an SPU transfer command is in flight (owned by
-// include/system/sound.h, which declares the flags but not their bits)
-#define SOUND_CTL_FLAG_TRANSFER_BUSY (1 << 4)
 
 // the SPU's maximum volume, which SoundPlayAudioManager takes as its volume
 #define SPU_VOL_MAX 0x7F
@@ -120,9 +118,7 @@ extern DR_MOVE g_WorldMapDrawMovePrims[];
 extern void WorldMapInitPolyFt4Prims(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count, s32 abr);
 extern u8 g_WorldMapScriptModeScript[];
 extern void WorldMapStartSlot(s32 arg0, s32 arg1);
-extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
 extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 arg1, s32 arg2);
-extern s32 *g_SoundAudioManager;
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s16 D_1F8000A0[];
@@ -132,8 +128,6 @@ extern u16 g_WorldMapFadeModeStateFrames[];
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapScreenCenterY;
 extern int WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count);
-extern SoundFile *g_MenuSedsFile;
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
@@ -144,7 +138,6 @@ extern u8 *g_WorldMapScanlineQuads[];
 extern u8 *g_WorldMapScanlineQuadsSecond;
 extern u16 *g_WorldMapScanlineAmplitudes;
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
-extern void SoundRemoveSedsEntry(void *p);
 // mode initialisation
 typedef s32 (*WorldMapSlotFunc)(s32 index);
 
@@ -153,16 +146,12 @@ extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32 arg0);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void *g_GameCurLoadedWDS;
-extern void *SoundLoadWdsFile(void *pWdsFile, s32 arg1);
-extern void ArchiveSetIndex(s32 directoryIndex, s32 entryIndex);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32 mode);
 extern s32 WorldMapGetQueuedLoadCount(void);
-extern void SoundAddSedsEntry(void *pSedsFile);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void *g_WorldMapSoundBankBuffer;
 extern u8 g_SoundBankLoadBuffer[];
-extern void *SoundCreateAudioManagerOnHeap(void *pBankBuffer);
 extern void WorldMapAddSlot(WorldMapSlotFunc pInit, WorldMapSlotFunc pUpdate);
 extern s32 WorldMapModeInitFadeRect(s32 index);
 extern s32 WorldMapUpdateScreenFade(s32 index);

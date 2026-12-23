@@ -9,6 +9,7 @@
 #include "field/camera.h"
 #include "field/stream.h"
 #include "field/stream.h"
+#include "system/archive.h"
 
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF

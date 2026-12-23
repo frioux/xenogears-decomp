@@ -2,12 +2,12 @@
 #include "field/actor.h"
 #include "battle/actor.h"
 #include "psyq/libgte.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "battle/tasks.h"
 
 // The row command codes BattleApplyCommandRowSetup dispatches; each arm there is the whole of
 // what its command does.
@@ -20,7 +20,6 @@
 #define BATTLE_COMMAND_ID_SHOW_TEXT 0xFA // BattleShowTextSlot with the row's argument
 
 extern u16 g_BattleCommandRowWaitTimer;
-extern u16 g_BattleActorAnimationIndex;
 extern u8 g_BattleCommandQueuedAfterStageAnim;
 
 extern s32 g_GfxOTDepthShift;
@@ -31,44 +30,21 @@ extern BattleActor* g_BattleActors[];
 // Retail's call sites hand this the sprite; the callback body ignores it.
 void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
 extern void SpriteSetNextAnimId(SpriteData* pSprite, u16 value);
-extern void SpriteSetSpecialAnimFile(SpriteData* pSprite, void* pAnimFile);
-extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleSetActorTargetFromPathPosition(SpriteData* pSprite);
-extern s16 g_BattleSlotSoundPlayedMask;
 extern s16 g_BattleActorStageFileFirst[]; // per actor slot mode: the first frame of its animation range
 extern s16 g_BattleActorStageFileEnd[]; // and one past its last frame
 
 extern void SpriteSetScale(BattleActorSprite* pSprite, s16 scale);
-extern void SpriteInitFromAnimFileWithClut(BattleActorSprite* pSprite, void* pAnimFile, s16 arg2,
-                                           s16 arg3, s16 arg4, s16 arg5, s16 arg6, s32 arg7);
-extern AnimTask* WorkListsAddTasks(u32 allocSize, void* pData, void* pTimerCallback,
-                                  void* pWorkCallback, void* pOnFreeCallback);
-extern void AnimScriptTick(BattleActorSprite* pSprite);
-extern void SpriteApplyMovementStep(BattleActorSprite* pSprite);
 extern void SpritePlayAnimation(BattleActorSprite* pSprite, s32 animId);
 void BattleActorTickAnimScript(AnimTask* pTask);
 void BattleActorDrawProjected(AnimTask* pTask);
 void BattleFreeActorAnimTask(void* pArg);
 extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 direction);
-extern void SpriteApplyVerticalStep(BattleActorSprite* pSprite);
 extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
-extern void SpriteSetFacing(BattleActorSprite* pSprite, s16 angle);
 extern void BattleFaceActorsTowardEachOther(BattleActorSprite* p0, BattleActorSprite* p1);
-extern void WorkListsRemoveEntriesForData(void* pTask);
-extern void SpriteAnimFrameListRemove(void* pPayload);
-extern void WorkListRemoveTask(void* pTask);
-extern void TimerWorkListRemoveTask(void* pTask);
-extern s32 BattleFindGroundTriangle(s16* pVec, s32 startIndex, s32 depth);
-extern void SpriteDrawFrame(BattleActorSprite* pSprite, u_long* pOT);
-extern void* BattleFindAnimationTask(void* pArg0, s32 animId, s32 mode);
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern u8 g_FlagTimerWorkListAdds;
-extern void BattleLoadActorArchiveFile(BattleActorSprite* pSprite);
-extern void BattleCollectRowActorsAndLinkTarget(BattleActorSprite* pSprite);
 extern void BattleRunCommandRow(BattleActorSprite* pSprite);
-extern void SpriteSetCallback(BattleActorSprite* pSprite, void* pCallback);
-extern void BattleActorLoadStageFileDuringAnim(s32 stageIndex, BattleActorSprite* pSprite);
 extern void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code);
 
 void BattlePrepareCommandRow(void) {
@@ -236,7 +212,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             SpriteSetCallback(pSprite, NULL);
             g_BattleState->actionDone = 1;
             if (BattlePlayNewDeathAnimations() == 0) {
-                if (((SpriteSlotView*)pSprite)->animScriptState != 0) {
+                if (SPRITE_BITS(pSprite)->animScriptState != 0) {
                     return;
                 }
                 if (g_BattleStateWork.slots[SPRITE_SLOT(pSprite)].flags != 0) {
@@ -444,7 +420,6 @@ void BattleRunGearCommandRow(void) {
 extern s32 g_BattleStateStepRunning;
 extern BattleActorSprite* g_BattleActorList[];
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
-extern void BattleStepActorAlongPath(BattleActorSprite* pActor, BattleActorSprite* pTarget);
 
 void BattleUpdateStateStep(BattleState* pState) {
     BattleActorSprite* pSprite;

@@ -2,6 +2,7 @@
 #define _XENO_BATTLE_SCRIPT_H
 
 #include "common.h"
+#include "battle/actor.h"
 
 // One command a slot's script queues (g_BattleCommandArgs), which the script fills a byte at a time
 // and BattleDispatchCommandRecords walks.
@@ -67,5 +68,128 @@ extern void BattleClearSlotAmountSetState4(u8 slot);
 extern s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row);
 extern s32 BattleScriptEvalCondition(u8 **pCursor, u8 slot);
 
+// The command handlers BattleExecScriptOpcode and BattleScriptEvalCondition dispatch to.
+extern void BattleAreaPairValueStoreImm(BattleCommand **ppCmd);
+extern void BattleByteRegAddClamp(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegAddImmClamp(BattleCommand **pCommand, u8 slot);
+extern void BattleByteRegAnd(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegAndImm(BattleCommand **pCommand, u8 slot);
+extern s32 BattleByteRegCopyToMatchedSlot(BattleCommand **ppCommand, u8 slot, u8 row);
+extern void BattleByteRegDiv(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegDivImm(BattleCommand **pCommand, u8 slot);
+extern s32 BattleByteRegEqImm(BattleCommand **ppCmd, u8 slot);
+extern s32 BattleByteRegLeImm(BattleCommand **ppCmd, u8 slot);
+extern void BattleByteRegMod(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegModImm(BattleCommand **pCommand, u8 slot);
+extern void BattleByteRegMulClamp(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegMulImmClamp(BattleCommand **pCommand, u8 slot);
+extern void BattleByteRegOr(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegOrImm(BattleCommand **pCommand, u8 slot);
+extern void BattleByteRegSetFromMatchedSlot(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegSetImm(BattleCommand **pCommand, u8 slot);
+extern void BattleByteRegSetRandom(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegSetReg(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegSubClamp(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegSubImmClamp(BattleCommand **pCommand, u8 slot);
+extern void BattleByteRegXor(BattleCommand **ppCommand, u8 slot);
+extern void BattleByteRegXorImm(BattleCommand **pCommand, u8 slot);
+extern void BattleDwordRegAdd(BattleCommand **ppCmd, u8 slot);
+extern void BattleDwordRegDivImm(BattleCommand **ppCmd, u8 slot);
+extern void BattleDwordRegMulImm(BattleCommand **ppCmd, u8 slot);
+extern void BattleDwordRegSetFromGearHpOrGold(BattleCommand **ppCommand, u8 slot);
+extern void BattleDwordRegSetFromWordReg(BattleCommand **ppCommand, u8 slot);
+extern void BattleDwordRegSetImm(BattleCommand **pCommand, u8 slot);
+extern void BattleDwordRegSetReg(BattleCommand **ppCommand, u8 slot);
+extern void BattleDwordRegSetSlotState(BattleCommand **ppArgs, u8 row);
+extern void BattleDwordRegSub(BattleCommand **ppCmd, u8 slot);
+extern void BattleGridCopyRow(BattleCommand **pCommand, u8 *pGrid);
+extern s32 BattleGridWriteByteAdvanceRow(BattleCommand **pCommand, u8 *pGrid, u8 row);
+extern void BattleGridWriteByteReg(BattleCommand **pCommand, u8 *pGrid, u8 slot, u8 row);
+extern s32 BattleGridWriteOpcodeRow(BattleCommand **pCommand, u8 *pGrid, u8 unused, u8 row);
+extern void BattleGridWriteWordReg(BattleCommand **ppArgs, u8 *pGrid, u8 slot, u8 row);
+extern void BattlePickActorSlotByLowestHp(BattleCommand **ppArgs, u8 row);
+extern void BattlePickActorSlotByLowestHpInGear(BattleCommand **ppArgs, u8 row);
+extern void BattlePickActorSlotByWordVarBits(BattleCommand **ppCmd, u8 slot);
+extern void BattlePickActorSlotByWordVarBitsInGear(BattleCommand **ppCmd, u8 slot);
+extern void BattlePickActorSlotInGear(BattleCommand **ppArgs, u8 row);
+extern void BattlePickActorSlotOnFootInOtherArea(BattleCommand **ppArgs, u8 row);
+extern void BattlePickActorSlotOnFootInSameArea(BattleCommand **ppCommand, u8 actorIndex);
+extern void BattlePickActorSlotWithFlag80(BattleCommand **ppArgs, u8 row);
+extern void BattlePickOtherActorSlotByLowestCountdown(BattleCommand **ppArgs, u8 row);
+extern void BattlePickPartySlotByLowestCountdown(BattleCommand **ppArgs, u8 row);
+extern void BattlePickPartySlotByLowestGearHp(BattleCommand **ppArgs, u8 row);
+extern void BattlePickPartySlotByLowestHp(BattleCommand **ppArgs, u8 row);
+extern void BattlePickPartySlotByWordVarBits(BattleCommand **ppCmd, u8 slot);
+extern void BattlePickPartySlotByWordVarBitsInGear(BattleCommand **ppCmd, u8 slot);
+extern void BattlePickPartySlotByWordVarBitsInGearIncludingEffect20(BattleCommand **ppCmd, u8 slot);
+extern void BattlePickPartySlotByWordVarBitsIncludingEffect20(BattleCommand **ppCmd, u8 slot);
+extern void BattlePickPartySlotInGear(BattleCommand **ppArgs, u8 row);
+extern void BattlePickPartySlotInGearInSameArea(BattleCommand **ppArgs, u8 row);
+extern void BattlePickPartySlotOnFoot(BattleCommand **ppCommand, u8 actorIndex);
+extern void BattlePickPartySlotOnFootInOtherArea(BattleCommand **ppArgs, u8 row);
+extern void BattlePickPartySlotOnFootInSameArea(BattleCommand **ppCommand, u8 actorIndex);
+extern void BattlePickPartySlotWithEffect8000(BattleCommand **ppArgs, u8 row);
+extern void BattlePickSlotByCharacterId(BattleCommand **ppArgs, u8 row);
+extern void BattleResetCountdowns(void);
+extern void BattleSetActorSlotFlagsAndArea(BattleCommand **ppCmd, s32 slot);
+extern void BattleSetForcedTurnSlot(BattleCommand **ppCmd, u8 slot);
+extern s32 BattleSlotStoreGearHpFromDwordReg(BattleCommand **ppCommand, u8 slot, u8 row);
+extern void BattleSlotStoreWord0(BattleCommand **ppCommand, u8 slot);
+extern void BattleSlotStoreWord7A(BattleCommand **ppCommand, u8 slot);
+extern void BattleSlotStoreWordHighBytes(BattleCommand **ppCommand, u8 slot);
+extern void BattleSlotStoreWordLowBytes(BattleCommand **ppCommand, u8 slot);
+extern void BattleStoreActorSlotFlagsC000ClearCount(BattleCommand **ppArgs, u8 row);
+extern void BattleStoreActorSlotInAreaCount(BattleCommand **ppArgs, u8 row);
+extern void BattleStoreActorSlotLiveMask(BattleCommand **ppCmd, u8 slot);
+extern void BattleStoreActorSlotSameAreaCount(BattleCommand **ppArgs, u8 row);
+extern void BattleStoreActorSlotSameAreaMask(BattleCommand **ppCmd, u8 slot);
+extern void BattleStoreCharSlotFlagsC000ClearCount(BattleCommand **ppArgs, u8 row);
+extern void BattleStoreCommandBytes(BattleCommand **ppCommand, u8 *pArgs, u8 row);
+extern void BattleStoreCommandUseCount(BattleCommand **ppArgs, u8 row);
+extern void BattleStoreGoldWord32(BattleCommand **ppArgs, u8 row);
+extern void BattleStorePartySlotInAreaCount(BattleCommand **ppArgs, u8 row);
+extern void BattleStorePartySlotLiveMask(BattleCommand **ppCmd, u8 slot);
+extern void BattleStorePartySlotSameAreaCount(BattleCommand **ppArgs, u8 row);
+extern void BattleStorePartySlotSameAreaMask(BattleCommand **ppCmd, u8 slot);
+extern void BattleWordRegAddClamp(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegAddImmClamp(BattleCommand **pCommand, u8 slot);
+extern void BattleWordRegAnd(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegAndImm(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegCopyFromMatchedSlot(BattleCommand **ppCommand, u8 slot);
+extern s32 BattleWordRegCopyToMatchedSlot(BattleCommand **ppCommand, u8 slot, u8 row);
+extern void BattleWordRegDiv(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegDivImm(BattleCommand **ppCommand, u8 slot);
+extern s32 BattleWordRegEqImm(BattleCommand **ppCmd, u8 slot);
+extern void BattleWordRegMod(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegModImm(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegMulClamp(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegMulImmClamp(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegOr(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegOrImm(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegSetFromByteReg(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegSetImm(BattleCommand **pCommand, u8 slot);
+extern void BattleWordRegSetRandomRange(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegSetReg(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegSetSlotBitMask(BattleCommand **ppCmd, u8 slot);
+extern void BattleWordRegSubClamp(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegSubImmClamp(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegXor(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordRegXorImm(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordTableLoadReg(BattleCommand **ppCommand, u8 slot);
+extern void BattleWordTableStoreImm(BattleCommand **pCommand);
+extern void BattleWordTableStoreReg(BattleCommand **ppCommand, u8 slot);
+extern void BattleWriteWorkBufferWord(BattleCommand **ppCmd);
+
+extern void BattleActorRotateStepZ(BattleActorSprite *pSprite, s8 *pArgs);
+extern void BattleActorSnapToTargetAndFace(BattleActorSprite* pSprite, BattleActorSprite* pTarget);
+extern void BattleActorStartJumpToTarget(BattleActorSprite* pSprite);
+extern void BattleActorUpdateFallMotion(BattleActorSprite* pSprite);
+extern void BattleActorUpdateGroundHeightAndTriangle(BattleActorSprite* pSprite);
+extern void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *pSprite);
+extern void BattleLoadActorArchiveFile(BattleActorSprite *pSprite);
+extern void BattleScriptOffsetFrameCluts(BattleActorSprite *pActor, u8 *pArgs);
+extern void BattleSetActorTargetFromPathPosition(BattleActorSprite *pSprite);
+extern void BattleSteerActorStepTowardTarget(BattleActorSprite *pSprite, u8 *pArgs);
+extern void BattleStepActorAlongPath(BattleActorSprite *pActor, BattleActorSprite *pTarget);
 
 #endif

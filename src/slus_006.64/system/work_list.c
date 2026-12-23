@@ -18,13 +18,9 @@ WorkListEntry* g_WorkList;
 extern u8 g_FlagTimerWorkListAdds; // Read by TimerWorkListAddTask
 extern int g_WorkListCurTimer;
 extern s32 g_NumFlaggedTimerWorkListEntries; // Number of entries with isCounted set
-extern short g_BattleCatchUpFrames; // Set to 0 when g_WorkListCurTimer above reaches 0
 
 void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry);
-void WorkListRemoveTask(WorkListEntry* pTask);
 void WorkListDeleteTask(WorkListEntry* pTask);
-void TimerWorkListAddTask(WorkListEntry* pData, void* pEntry);
-void TimerWorkListRemoveTask(WorkListEntry* pTask);
 void TimerWorkListDeleteTask(WorkListEntry* pTask);
 
 void WorkListsFreeAllEntries(void) {
@@ -410,7 +406,6 @@ void SpriteAnimFrameListClear(void) {
 }
 
 void SpriteClearDirTransforms(SpriteData* pSpriteData);
-void SpriteApplyFrameDirTransforms(SpriteData* pSpriteData, s32 index, void* pVramData);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
@@ -474,7 +469,6 @@ void SpriteAnimFrameListRemove(SpriteData* pSpriteData) {
     }
 }
 
-void SpriteBuildFrame(SpriteData* pSpriteData, u16 animFrame, void* pVramData);
 
 void SpriteAnimFrameListFlush(void) {
     SpriteData* pSpriteData;

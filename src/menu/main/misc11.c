@@ -130,10 +130,10 @@ void MenuApplyGearWeapons(MenuDressingRoom* pDressingRoom, u8 gearId) {
     pGear->weaponData[0].chance = pWeapon->chance;
     pGear->weaponData[0].conditionKind = pWeapon->conditionKind;
 
-    pGear->unk5C[0] = pWeapon->unk0[0];
-    pGear->unk5C[1] = pWeapon->unk0[1];
-    pGear->unk5C[2] = pWeapon->unk0[2];
-    pGear->unk5C[3] = pWeapon->unk0[3];
+    pGear->weaponFileIndex = pWeapon->weaponFileIndex;
+    pGear->weaponAnimIndexBase[0] = pWeapon->weaponAnimIndexBase[0];
+    pGear->weaponAnimIndexBase[1] = pWeapon->weaponAnimIndexBase[1];
+    pGear->weaponAnimIndexBase[2] = pWeapon->weaponAnimIndexBase[2];
 
     if (pGear->weaponData[0].conditionKind == 100) {
         pGear->accessoryEffectFlags3 = pGear->accessoryEffectFlags3 & 0xFFF;
@@ -147,7 +147,7 @@ void MenuApplyGearWeapons(MenuDressingRoom* pDressingRoom, u8 gearId) {
         pGear->weaponData[0].flags = pWeapon->flags;
         pGear->weaponData[0].chance = pWeapon->chance;
         pGear->weaponData[0].conditionKind = pWeapon->conditionKind;
-        pGear->unk5C[1] = pWeapon->unk0[1];
+        pGear->weaponAnimIndexBase[0] = pWeapon->weaponAnimIndexBase[0];
 
         pWeapon = pDressingRoom->pGearWeapons;
         pWeapon += pGear->extraWeaponIds[1];
@@ -155,7 +155,7 @@ void MenuApplyGearWeapons(MenuDressingRoom* pDressingRoom, u8 gearId) {
         pGear->weaponData[1].flags = pWeapon->flags;
         pGear->weaponData[1].chance = pWeapon->chance;
         pGear->weaponData[1].conditionKind = pWeapon->conditionKind;
-        pGear->unk5C[2] = pWeapon->unk0[2];
+        pGear->weaponAnimIndexBase[1] = pWeapon->weaponAnimIndexBase[1];
 
         pWeapon = pDressingRoom->pGearWeapons;
         pWeapon += pGear->extraWeaponIds[3];
@@ -163,7 +163,7 @@ void MenuApplyGearWeapons(MenuDressingRoom* pDressingRoom, u8 gearId) {
         pGear->weaponData[2].flags = pWeapon->flags;
         pGear->weaponData[2].chance = pWeapon->chance;
         pGear->weaponData[2].conditionKind = pWeapon->conditionKind;
-        pGear->unk5C[3] = pWeapon->unk0[3];
+        pGear->weaponAnimIndexBase[2] = pWeapon->weaponAnimIndexBase[2];
     }
 }
 
@@ -227,7 +227,7 @@ void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
         pGear = &g_GameState.gears[i];
         *(MenuSaveBlob0x20*)pSaveGear = *(MenuSaveBlob0x20*)pGear;
         *(MenuSaveBlob0x08*)&pSaveGear->weaponData[2] = *(MenuSaveBlob0x08*)&pGear->weaponData[2];
-        pSaveGear->unk28 = *(u32*)pGear->unk5C;
+        pSaveGear->weaponFileWord = *(u32*)&pGear->weaponFileIndex;
         pSaveGear->fuel = pGear->fuel;
         pSaveGear->hp = pGear->hp;
         pSaveGear->defensePenaltyPercent = pGear->defensePenaltyPercent;
@@ -266,7 +266,7 @@ void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingR
         pSaveGear = &pSlot->gears[i];
         *(MenuSaveBlob0x20*)pGear = *(MenuSaveBlob0x20*)pSaveGear;
         *(MenuSaveBlob0x08*)&pGear->weaponData[2] = *(MenuSaveBlob0x08*)&pSaveGear->weaponData[2];
-        *(u32*)pGear->unk5C = pSaveGear->unk28;
+        *(u32*)&pGear->weaponFileIndex = pSaveGear->weaponFileWord;
         MenuApplyGearFrame(pDressingRoom, i);
         MenuApplyGearArmor(pDressingRoom, i);
         MenuApplyGearEngine(pDressingRoom, i);

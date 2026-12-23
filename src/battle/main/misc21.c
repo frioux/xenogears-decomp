@@ -36,15 +36,11 @@ extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
 extern void BattleResetJointObjectPool(BattleBlockPool* pPool);
 extern void BattleInitializeTrailQuads(LibGearTrailPool* pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock);
-extern u32 ModelResolvePointers(void* pModel);
-extern void ModelPartFreeLightData(void* pLightData);
-extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern void ModelAllocatePackets(ModelPart* pPart, void** ppPacket, void** ppPacketCopy);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void ModelPacketSetBaseClut(s16 x, s16 y);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 BattleUpdateTextureAnimation(void* pRecord, s32 frameStep);
 extern void BattleUpdateAndDrawCloth(LibGearCloth* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 bufferIndex, s32 scale,
                           s16 groundY);
 extern s32 g_GfxOTDepthShift;
@@ -423,7 +419,7 @@ void BattleFreeModelMesh(ModelMesh* pList, s32 freeLight) {
    skips the bump exactly as retail does; each tween arm carries its own
    allocate:/done: labels; the 2D arm is the THEN arm and the 3D arm the else;
    pSprite and pSprites are two live copies (walker at sp+0x90, root at sp+0x98)
-   and the sprite loop bumps the walker in memory; `(k + pTween->projectedStart)`
+   and the sprite loop bumps the walker in memory; `(k + pTween->screenA)`
    is the only spelling that gives retail's index-first addu.
    Residual: the slot scale is read through BattleLight
    (g_BattleLights[i].x), where retail's object names the field addresses
@@ -449,7 +445,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
     MATRIX* pMatrix = &pScratch->work;
     LibGearCloth* pCloth;
     LibGearClothSphere* pSphere;
-    BattleTrail* pTrail;
+    LibGearTrail* pTrail;
     SVECTOR vec;
     s32 macStart[4];
     s32 macEnd[4];
@@ -646,12 +642,12 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 CompMatrix(pTransMatrix, &pSprites[pTrail->jointIndex].globalTransform, pMatrix);
                 SetRotMatrix(pMatrix);
                 SetTransMatrix(pMatrix);
-                gte_ldv0(&pTrail->start);
+                gte_ldv0(&pTrail->sourceA);
                 gte_rtps();
-                gte_stsxy2(&pTrail->projectedStart[pTrail->slot]);
-                gte_ldv0(&pTrail->end);
+                gte_stsxy2(&pTrail->screenA[pTrail->slot]);
+                gte_ldv0(&pTrail->sourceB);
                 gte_rtps();
-                gte_stsxy2(&pTrail->projectedEnd[pTrail->slot]);
+                gte_stsxy2(&pTrail->screenB[pTrail->slot]);
                 if (++pTrail->age == 0) {
                     continue;
                 }
@@ -676,28 +672,28 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 k = pTrail->slot;
                 k += pTrail->age;
                 k &= 7;
-                pTrail->pQuad->x0 = (k + pTrail->projectedStart)->vx;
-                pTrail->pQuad->y0 = (k + pTrail->projectedStart)->vy;
-                pTrail->pQuad->x2 = (k + pTrail->projectedEnd)->vx;
-                pTrail->pQuad->y2 = (k + pTrail->projectedEnd)->vy;
+                pTrail->pQuad->x0 = (k + pTrail->screenA)->vx;
+                pTrail->pQuad->y0 = (k + pTrail->screenA)->vy;
+                pTrail->pQuad->x2 = (k + pTrail->screenB)->vx;
+                pTrail->pQuad->y2 = (k + pTrail->screenB)->vy;
             done:
-                pTrail->pQuad->x1 = (pTrail->slot + pTrail->projectedStart)->vx;
-                pTrail->pQuad->y1 = (pTrail->slot + pTrail->projectedStart)->vy;
-                pTrail->pQuad->x3 = (pTrail->slot + pTrail->projectedEnd)->vx;
-                pTrail->pQuad->y3 = (pTrail->slot + pTrail->projectedEnd)->vy;
+                pTrail->pQuad->x1 = (pTrail->slot + pTrail->screenA)->vx;
+                pTrail->pQuad->y1 = (pTrail->slot + pTrail->screenA)->vy;
+                pTrail->pQuad->x3 = (pTrail->slot + pTrail->screenB)->vx;
+                pTrail->pQuad->y3 = (pTrail->slot + pTrail->screenB)->vy;
             } else {
             CompMatrix(&pSprites->localTransform, &pSprites[pTrail->jointIndex].globalTransform, pMatrix);
             SetRotMatrix(pMatrix);
             SetTransMatrix(pMatrix);
             {
                 s32 side = pTrail->slot & 1;
-                DVECTOR* pStart = &pTrail->projectedStart[side * 4];
-                DVECTOR* pEnd = &pTrail->projectedEnd[side * 4];
+                DVECTOR* pStart = &pTrail->screenA[side * 4];
+                DVECTOR* pEnd = &pTrail->screenB[side * 4];
 
-                gte_ldv0(&pTrail->start);
+                gte_ldv0(&pTrail->sourceA);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(pStart);
-                gte_ldv0(&pTrail->end);
+                gte_ldv0(&pTrail->sourceB);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(pEnd);
                 if (++pTrail->age == 0) {
@@ -723,8 +719,8 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 pTrail->pQuad->blueDelta = pTrail->blueDelta;
                 {
                     s32 other = 1 - side;
-                    DVECTOR* pFrom = &pTrail->projectedStart[other * 4];
-                    DVECTOR* pTo = &pTrail->projectedEnd[other * 4];
+                    DVECTOR* pFrom = &pTrail->screenA[other * 4];
+                    DVECTOR* pTo = &pTrail->screenB[other * 4];
 
                     pTrail->pQuad->x0 = pFrom[0].vx;
                     pTrail->pQuad->y0 = pFrom[1].vx;
@@ -746,58 +742,6 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
         pTrail++;
     }
 }
-// The LIBGEAR_* constants and the JointObject view below duplicate
-// lib_gear/main/main.c's file-local spellings, where BattleUpdateJointObjects's twin lives.
-#define LIBGEAR_JOINT_OPCODE_MASK 0xF
-#define LIBGEAR_JOINT_OBJECT_SET 0
-#define LIBGEAR_JOINT_OBJECT_RELATIVE 1
-#define LIBGEAR_JOINT_OBJECT_ADD 2
-#define LIBGEAR_JOINT_OBJECT_STEP 4
-#define LIBGEAR_JOINT_OBJECT_ACCUMULATE 5
-#define LIBGEAR_JOINT_OBJECT_NO_X 0x10
-#define LIBGEAR_JOINT_OBJECT_NO_Y 0x20
-#define LIBGEAR_JOINT_OBJECT_NO_Z 0x40
-#define LIBGEAR_SCRIPT_LITERAL -0x80
-#define LIBGEAR_JOINT_UPDATE_ADVANCED 0x1
-#define LIBGEAR_JOINT_UPDATE_FINISHED 0x2
-#define LIBGEAR_JOINT_UPDATE_LOOPED 0x4
-#define LIBGEAR_JOINT_UPDATE_ADVANCED_ANY 0x100
-#define LIBGEAR_JOINT_UPDATE_FINISHED_ANY 0x200
-#define LIBGEAR_JOINT_UPDATE_LOOPED_ANY 0x400
-#define LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX 0x7D00
-#define LIBGEAR_ANGLE_MASK 0xFFF
-#define LIBGEAR_ANGLE_HALF_TURN 0x800
-#define LIBGEAR_ANGLE_FULL_TURN 0x1000
-
-// A joint's queued object (Temp3) as the update reads it: bytes 0x4..0xE are a byte
-// script while opcode & 0xF is below LIBGEAR_JOINT_OPCODE_INTERPOLATE and an
-// interpolation from there up, so they share one union.
-typedef struct {
-    /* 0x0 */ u8* pScript;
-    /* 0x4 */ u8* pCursor;
-} JointObjectStep;
-typedef struct {
-    /* 0x0 */ s16 startX;
-    /* 0x2 */ s16 startY;
-    /* 0x4 */ s16 startZ;
-    /* 0x6 */ s16 targetX;
-    /* 0x8 */ s16 targetY;
-    /* 0xA */ s16 targetZ;
-} JointObjectLerp;
-typedef union {
-    JointObjectStep step;
-    JointObjectLerp lerp;
-} JointObjectValue;
-typedef struct {
-    /* 0x0  */ u8 inUse;
-    /* 0x1  */ u8 loops;
-    /* 0x2  */ u8 opcode;
-    /* 0x3  */ u8 type;
-    /* 0x4  */ JointObjectValue value;
-    /* 0x10 */ s16 curFrame;
-    /* 0x12 */ s16 endFrame;
-} JointObject; // Size: 0x14
-
 // Steps every joint's queued rotation, translation and scale object by one frame. Returns the
 // LIBGEAR_JOINT_UPDATE_* bits: the low byte for objects of type objectType, the next for any.
 s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
@@ -835,62 +779,62 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
 
             switch (opcode & LIBGEAR_JOINT_OPCODE_MASK) {
             case LIBGEAR_JOINT_OBJECT_SET:
-                pCursor = pObject->value.step.pCursor;
+                pCursor = pObject->value.script.pCursor;
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
                     pSkeleton->rotation.vx = *(u16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
                     pSkeleton->rotation.vy = *(u16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
                     pSkeleton->rotation.vz = *(u16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 }
                 break;
 
             case LIBGEAR_JOINT_OBJECT_RELATIVE:
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
-                    delta = *(s8*)pObject->value.step.pCursor++;
+                    delta = *(s8*)pObject->value.script.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
                         pSkeleton->rotation.vx += delta;
                     } else {
-                        pCursor = pObject->value.step.pCursor;
-                        pObject->value.step.pCursor++;
+                        pCursor = pObject->value.script.pCursor;
+                        pObject->value.script.pCursor++;
                         low = pCursor[0];
-                        pObject->value.step.pCursor++;
+                        pObject->value.script.pCursor++;
                         delta = *(s8*)(pCursor + 1);
                         value = low | (delta << 8);
                         pSkeleton->rotation.vx = value;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
-                    delta = *(s8*)pObject->value.step.pCursor++;
+                    delta = *(s8*)pObject->value.script.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
                         pSkeleton->rotation.vy += delta;
                     } else {
-                        pCursor = pObject->value.step.pCursor;
-                        pObject->value.step.pCursor++;
+                        pCursor = pObject->value.script.pCursor;
+                        pObject->value.script.pCursor++;
                         low = pCursor[0];
-                        pObject->value.step.pCursor++;
+                        pObject->value.script.pCursor++;
                         delta = *(s8*)(pCursor + 1);
                         value = low | (delta << 8);
                         pSkeleton->rotation.vy = value;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
-                    delta = *(s8*)pObject->value.step.pCursor++;
+                    delta = *(s8*)pObject->value.script.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
                         pSkeleton->rotation.vz += delta;
                     } else {
-                        pCursor = pObject->value.step.pCursor;
-                        pObject->value.step.pCursor++;
+                        pCursor = pObject->value.script.pCursor;
+                        pObject->value.script.pCursor++;
                         low = pCursor[0];
-                        pObject->value.step.pCursor++;
+                        pObject->value.script.pCursor++;
                         delta = *(s8*)(pCursor + 1);
                         value = low | (delta << 8);
                         pSkeleton->rotation.vz = value;
@@ -899,21 +843,21 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                 break;
 
             case LIBGEAR_JOINT_OBJECT_ADD:
-                pCursor = pObject->value.step.pCursor;
+                pCursor = pObject->value.script.pCursor;
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
                     pSkeleton->rotation.vx += *(u16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
                     pSkeleton->rotation.vy += *(u16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
                     pSkeleton->rotation.vz += *(u16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 }
                 break;
 
@@ -1006,20 +950,20 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
             pObject->curFrame++;
             if (pObject->curFrame >= pObject->endFrame) {
                 if (pObject->loops == 0) {
-                    if (pObject->type == objectType) {
+                    if (pObject->objectType == objectType) {
                         result |= LIBGEAR_JOINT_UPDATE_FINISHED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_FINISHED_ANY;
                     BattleFreeJointObject(pPool, (BattleBlock*)pObject);
                     pSkeleton->pRotationObject = NULL;
                 } else {
-                    if (pObject->type == objectType) {
+                    if (pObject->objectType == objectType) {
                         result |= LIBGEAR_JOINT_UPDATE_LOOPED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_LOOPED_ANY;
                     if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) < LIBGEAR_JOINT_OPCODE_INTERPOLATE) {
                         pObject->curFrame = 0;
-                        pObject->value.step.pCursor = pObject->value.step.pScript;
+                        pObject->value.script.pCursor = pObject->value.script.pScript;
                     } else {
                         pObject->curFrame = -1;
                         if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
@@ -1030,7 +974,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                     }
                 }
             } else {
-                if (pObject->type == objectType) {
+                if (pObject->objectType == objectType) {
                     result |= LIBGEAR_JOINT_UPDATE_ADVANCED;
                 }
                 result |= LIBGEAR_JOINT_UPDATE_ADVANCED_ANY;
@@ -1048,60 +992,60 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
 
             switch (moveOpcode & LIBGEAR_JOINT_OPCODE_MASK) {
             case LIBGEAR_JOINT_OBJECT_SET:
-                pCursor = pObject->value.step.pCursor;
+                pCursor = pObject->value.script.pCursor;
                 if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
                     pSkeleton->translation.x = *(s16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 }
                 if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
                     pSkeleton->translation.y = *(s16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 }
                 if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
                     pSkeleton->translation.z = *(s16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 }
                 break;
 
             case LIBGEAR_JOINT_OBJECT_RELATIVE:
                 if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
-                    delta = *(s8*)pObject->value.step.pCursor++;
+                    delta = *(s8*)pObject->value.script.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
                         pSkeleton->translation.x += delta;
                     } else {
-                        pCursor = pObject->value.step.pCursor;
-                        pObject->value.step.pCursor++;
+                        pCursor = pObject->value.script.pCursor;
+                        pObject->value.script.pCursor++;
                         low = pCursor[0];
-                        pObject->value.step.pCursor++;
+                        pObject->value.script.pCursor++;
                         delta = *(s8*)(pCursor + 1);
                         pSkeleton->translation.x = low | (delta << 8);
                     }
                 }
                 if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
-                    delta = *(s8*)pObject->value.step.pCursor++;
+                    delta = *(s8*)pObject->value.script.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
                         pSkeleton->translation.y += delta;
                     } else {
-                        pCursor = pObject->value.step.pCursor;
-                        pObject->value.step.pCursor++;
+                        pCursor = pObject->value.script.pCursor;
+                        pObject->value.script.pCursor++;
                         low = pCursor[0];
-                        pObject->value.step.pCursor++;
+                        pObject->value.script.pCursor++;
                         delta = *(s8*)(pCursor + 1);
                         pSkeleton->translation.y = low | (delta << 8);
                     }
                 }
                 if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
-                    delta = *(s8*)pObject->value.step.pCursor++;
+                    delta = *(s8*)pObject->value.script.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
                         pSkeleton->translation.z += delta;
                     } else {
-                        pCursor = pObject->value.step.pCursor;
-                        pObject->value.step.pCursor++;
+                        pCursor = pObject->value.script.pCursor;
+                        pObject->value.script.pCursor++;
                         low = pCursor[0];
-                        pObject->value.step.pCursor++;
+                        pObject->value.script.pCursor++;
                         delta = *(s8*)(pCursor + 1);
                         pSkeleton->translation.z = low | (delta << 8);
                     }
@@ -1109,25 +1053,25 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                 break;
 
             case LIBGEAR_JOINT_OBJECT_ADD:
-                pCursor = pObject->value.step.pCursor;
+                pCursor = pObject->value.script.pCursor;
                 if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
                     vec.vx = *(u16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 } else {
                     vec.vx = 0;
                 }
                 if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
                     vec.vy = *(u16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 } else {
                     vec.vy = 0;
                 }
                 if (!(moveOpcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
                     vec.vz = *(u16*)pCursor;
                     pCursor += 2;
-                    pObject->value.step.pCursor += 2;
+                    pObject->value.script.pCursor += 2;
                 } else {
                     vec.vz = 0;
                 }
@@ -1188,20 +1132,20 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
             pObject->curFrame++;
             if (pObject->curFrame >= pObject->endFrame) {
                 if (pObject->loops == 0) {
-                    if (pObject->type == objectType) {
+                    if (pObject->objectType == objectType) {
                         result |= LIBGEAR_JOINT_UPDATE_FINISHED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_FINISHED_ANY;
                     BattleFreeJointObject(pPool, (BattleBlock*)pObject);
                     pSkeleton->pTranslationObject = NULL;
                 } else {
-                    if (pObject->type == objectType) {
+                    if (pObject->objectType == objectType) {
                         result |= LIBGEAR_JOINT_UPDATE_LOOPED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_LOOPED_ANY;
                     if ((moveOpcode & LIBGEAR_JOINT_OPCODE_MASK) < LIBGEAR_JOINT_OPCODE_INTERPOLATE) {
                         pObject->curFrame = 0;
-                        pObject->value.step.pCursor = pObject->value.step.pScript;
+                        pObject->value.script.pCursor = pObject->value.script.pScript;
                     } else {
                         pObject->curFrame = -1;
                         if ((moveOpcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
@@ -1212,7 +1156,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                     }
                 }
             } else {
-                if (pObject->type == objectType) {
+                if (pObject->objectType == objectType) {
                     result |= LIBGEAR_JOINT_UPDATE_ADVANCED;
                 }
                 result |= LIBGEAR_JOINT_UPDATE_ADVANCED_ANY;
@@ -1280,14 +1224,14 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
             pObject->curFrame++;
             if (pObject->curFrame >= pObject->endFrame) {
                 if (pObject->loops == 0) {
-                    if (pObject->type == objectType) {
+                    if (pObject->objectType == objectType) {
                         result |= LIBGEAR_JOINT_UPDATE_FINISHED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_FINISHED_ANY;
                     BattleFreeJointObject(pPool, (BattleBlock*)pObject);
                     pSkeleton->pScaleObject = NULL;
                 } else {
-                    if (pObject->type == objectType) {
+                    if (pObject->objectType == objectType) {
                         result |= LIBGEAR_JOINT_UPDATE_LOOPED;
                     }
                     result |= LIBGEAR_JOINT_UPDATE_LOOPED_ANY;
@@ -1299,7 +1243,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                     }
                 }
             } else {
-                if (pObject->type == objectType) {
+                if (pObject->objectType == objectType) {
                     result |= LIBGEAR_JOINT_UPDATE_ADVANCED;
                 }
                 result |= LIBGEAR_JOINT_UPDATE_ADVANCED_ANY;

@@ -28,5 +28,6 @@ extern int g_DebugTable;
 
 extern int g_KernelMenuFrameCount;
 extern int g_RenderContextIndex; // current menu render context
+extern u16 g_NextMapId;
 
 #endif

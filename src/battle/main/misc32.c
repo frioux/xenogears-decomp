@@ -1,16 +1,12 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "battle/tasks.h"
-#include "battle/sprite.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
+#include "battle/model.h"
 
-extern void SpriteRefreshFrameColors(void *pObj);
 extern void GfxQueueSpriteTileData(void *pData);
-extern void WorkListsRemoveEntriesForData(void *pTask);
-extern void TimerWorkListRemoveTask(void *pTask);
 // left unprototyped: the ramp passes a third argument the callee (misc31) does not read
 extern void BattleSetSpriteColorFromAngle(); // called with a third argument it does not take
 
@@ -31,7 +27,6 @@ typedef struct {
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleFreeSpriteColorTask(); // called with an argument it does not take
-extern void *TimerWorkListAllocateTask(void *pData, s32 dataSize);
 
 // Pulses the current slot's sprite colour: retires the task still running for another
 // slot, then makes one for this slot's sprite out of the state block's per-slot sprite and
@@ -64,12 +59,10 @@ void BattleStartSpriteColorPulse(void) {
     pTask->slot = pWork->pulseSlot;
     pSpriteData->prim &= 0xFE;
 }
-extern s16 g_BattleHighlightedSlotMask;
 
 void BattleClearHighlightedSlotMask(void) {
     g_BattleHighlightedSlotMask = 0;
 }
-extern WorkListEntry* TimerWorkListFindEntryForDataAndCallback(WorkListEntry* pTargetEntry, WorkListCallback_t pCallback);
 extern void BattleStartSlotMarker(WorkListEntry *pSlotTask);
 extern void BattleUpdateSlotMarker(WorkListEntry *pTask);
 
@@ -112,7 +105,6 @@ void BattleSetHighlightedSlots(u16 mask) {
 
 extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleDrawModelPrims(void *pFrame, void *pPrimBuffer, u_long *pOt, s32 flags, s32 depthBias, s32 blendMode);
 
 // Draws one step of a colour-ramp effect: the block's position and rotation go through the
 // sprite base matrix, the perspective scale comes from the transformed depth, and the model
@@ -179,9 +171,6 @@ void BattleFreeSlotMarker(WorkListEntry *pTask) {
     HeapFree(pData);
 }
 
-extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
-extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
-extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern u8 g_BattleSlotMarkerModel[];
 
@@ -249,18 +238,15 @@ typedef struct BattleNumberPopup {
     /* 0x84 */ u32 unk84;
     /* 0x88 */ s32 timer;
     /* 0x8C */ s32 partCount;
-    /* 0x90 */ BattleSpritePart parts[12];
+    /* 0x90 */ MenuResourceSprite parts[12];
 } BattleNumberPopup; // Size: 0x1B0
 
 extern BattleNumberPopup *g_BattleNumberPopupList;
-extern u8 *g_BattleSpriteArchive;
-extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_t pTimerCallback, WorkListCallback_t pWorkCallback, WorkListCallback_t pOnFreeCallback);
 extern void BattleInitNumberSpriteTask(void);
 extern void BattleDrawEffectSpriteTask(WorkListEntry *pEntry);
 extern void BattleUnlinkAndFreeTask(void *pEntry);
 extern void BattleStepEffectColorFade(BattleNumberPopup *pTask);
 extern void BattleStepEffectPosition(BattleNumberPopup *pTask);
-extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 
 
 // Skips a slot whose row has no command, no command value or no sprite, and hands the
@@ -452,7 +438,7 @@ extern SVECTOR g_SpriteQuadCorners[4];
 // The right/bottom sum pairs and the local ordering-table pointer are load-bearing: each copy
 // fixes one scheduling/register choice that retail makes (the scheduler runs here, so the
 // statement order decides nothing, but which pseudo carries the sum does).
-void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color) {
+void BattleDrawSpritePartQuad(MenuResourceSprite *pPart, u32 color) {
     POLY_FT4 *pPoly;
     u_long *pOt;
     s32 width;
@@ -475,8 +461,8 @@ void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color) {
     g_GfxCurWorkBuffer = pPoly + 1;
     setlen(pPoly, BATTLE_SPRITE_QUAD_TAG_LEN);
     *(u_long *)&pPoly->r0 = color;
-    pPoly->tpage = pPart->texPage;
-    pPoly->clut = pPart->clutID;
+    pPoly->tpage = pPart->tpage;
+    pPoly->clut = pPart->clut;
     width = pPart->width;
     height = pPart->height;
     x = pPart->x;
@@ -540,7 +526,7 @@ void BattleDrawEffectSpriteTask(WorkListEntry *pEntry) {
     SVECTOR vec;
     s32 sxy[4];
     s32 i;
-    BattleSpritePart *pPart;
+    MenuResourceSprite *pPart;
 
     pTask = (BattleNumberPopup *)pEntry->pData;
     g_BattleGeomMatrix.t[2] = ReadGeomScreen();
@@ -592,7 +578,6 @@ void BattleStepEffectGreyFade(BattleNumberPopup *pTask) {
     }
 }
 
-extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void BattleStepEffectGreyFade(BattleNumberPopup *pTask);
 
 void BattleStepEffectColorHold(BattleNumberPopup *pTask) {
@@ -620,7 +605,6 @@ void BattleStepEffectPosition(BattleNumberPopup *pTask) {
     }
 }
 extern BattleNumberPopup *g_BattleNumberSpriteTaskPtr;
-extern void WorkListRemoveTask(WorkListEntry *pEntry);
 
 void BattleFreeNumberSpriteTask(BattleNumberPopup *pTask) {
     g_BattleNumberSpriteTaskPtr = NULL;
@@ -653,24 +637,20 @@ typedef struct {
         } channels;
     } color;
     /* 0x64 */ s32 partCount;
-    /* 0x68 */ BattleSpritePart parts[6]; // a body part plus the five digits
+    /* 0x68 */ MenuResourceSprite parts[6]; // a body part plus the five digits
 } BattleNumberTask; // Size: 0xF8
 
 extern BattleNumberTask g_BattleNumberSpriteTask;
 extern s32 g_BattleNumberSpriteValue;
 
-extern void GfxDrawResourceSprites(u8 *pArchive, u32 index, s32 x, s32 y, u_long *pOt);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
-extern void WorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
-extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback_t callback);
-extern void TimerWorkListAddTask(void *pData, WorkListEntry *pEntry);
 
 // The number sprite's draw callback: draws the sprite body GfxDrawResourceSprites hands out at
 // the centre of the screen, then the same transform block misc33's BattleDrawNumberEcho
 // uses with this task's rotation and scale, and one textured quad per part.
 void BattleDrawNumberSpriteTask(WorkListEntry *pEntry) {
     BattleNumberTask *pTask;
-    BattleSpritePart *pPart;
+    MenuResourceSprite *pPart;
     MATRIX mtx;
     SVECTOR vec; // unused: reproduces retail's 0x68 frame
     s32 pos[4]; // the VECTOR TransMatrix is given; only x/y/z are set

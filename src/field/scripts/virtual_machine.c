@@ -14,6 +14,7 @@
 #include "field/panorama.h"
 #include "field/camera.h"
 #include "field/text_box.h"
+#include "system/animation.h"
 
 extern void FontPrintfThunk(char*, ...);
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"

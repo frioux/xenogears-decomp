@@ -8,13 +8,12 @@
 #include "battle/menu.h"
 #include "battle/model.h"
 #include "battle/scene.h"
+#include "system/animation.h"
 
 extern BattleActor *g_BattleActors[];
 extern u16 g_BattleCurrentActorSlot;
-extern void BattleStartOrQueueAnimation(BattleActor *pActor, BattleActor *pSource, BattleBlockPool *pPool, s32 command);
 extern void BattleRunActorScript(BattleActor *pActor, BattleBlockPool *pPool, s32 result, s32 frames, s32 steps);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 BattleUpdateJointObjects(BattleBlockPool *pPool, BattleSprite *pSprites, u32 blockTag, s32 scale);
 extern void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *quadIndex);
 extern BattleBlock *BattleAllocJointObject(BattleBlockPool *pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool *pPool, BattleBlock *pBlock);
@@ -74,11 +73,11 @@ s32 BattleGetActorRadius(s32 slot) {
     return radius;
 }
 void BattleAllocateTrails(BattleActor *pActor) {
-    BattleTrail *pTrails;
+    LibGearTrail *pTrails;
     s32 i;
 
     if (pActor->numTrails != 0) {
-        pTrails = HeapAlloc(pActor->numTrails * sizeof(BattleTrail), 0);
+        pTrails = HeapAlloc(pActor->numTrails * sizeof(LibGearTrail), 0);
         for (i = 0; i < pActor->numTrails; i++) {
             pTrails[i].jointIndex = -1;
             pTrails[i].pQuad = 0;
@@ -86,12 +85,12 @@ void BattleAllocateTrails(BattleActor *pActor) {
         pActor->pTrails = pTrails;
     }
 }
-void BattleSetActorDefaultAnimation(s32 slot, u16 command) {
+void BattleSetActorDefaultAnimation(s32 slot, u16 animation) {
     BattleActor *pActor;
 
     pActor = g_BattleActors[slot];
     if (pActor != 0) {
-        pActor->commands[0] = command;
+        pActor->defaultAnimation = animation;
     }
 }
 void BattleSetActorDrawEnabled(u32 value) {
@@ -169,28 +168,26 @@ void BattleResetActorScriptState(BattleActor *pActor, BattleBlockPool *pPool, s3
     pActor->groundTriangleIndex = -1;
 }
 
-// Appends one command byte to the actor's pending command queue, or, when the
-// queue is empty, seeds the actor's current command from the source actor's
-// command tables. The two per-command byte queues sit at 0x2A (command) and
-// 0x2E (argument); 0x2B counts the entries already queued.
-void BattleStartOrQueueAnimation(BattleActor *pActor, BattleActor *pSource, BattleBlockPool *pPool, s32 command) {
+// Starts an animation of the source actor on pActor, or queues it while the actor's commandCount
+// asks for that (LibGearStartOrQueueAnimation).
+void BattleStartOrQueueAnimation(BattleActor *pActor, BattleActor *pSource, BattleBlockPool *pPool, s32 animId) {
     s32 *pGroupTable;
     u16 mask;
 
     if (pActor != 0) {
         if (pSource != 0) {
             if (pActor->commandCount != 0) {
-                if (pActor->commandCount < 5) {
+                if (pActor->commandCount < LIBGEAR_MODEL_COMMAND_COUNT_MAX) {
                     pActor->commandCount = pActor->commandCount + 1;
                 }
-                pActor->commands[pActor->commandCount] = pSource->actorSlot;
-                pActor->commandArgs[pActor->commandCount] = command;
+                pActor->queuedActorSlots[pActor->commandCount - 2] = pSource->actorSlot;
+                pActor->queuedAnimIds[pActor->commandCount - 2] = animId;
             } else {
-                if (command < 0x50) {
-                    pActor->pScript = ((s32 *)(u32)pSource->pScriptTable)[command];
+                if (animId < LIBGEAR_ANIM_ID_WAD_BASE) {
+                    pActor->pScript = ((s32 *)(u32)pSource->pScriptTable)[animId];
                 } else {
-                    pGroupTable = ((BattleActorFile *)pSource->pBuffer)->entries[0];
-                    pActor->pScript = pGroupTable[command - 0x4E];
+                    pGroupTable = ((ResolvedArchive *)pSource->pBuffer)->entries[0];
+                    pActor->pScript = pGroupTable[animId - LIBGEAR_ANIM_WAD_INDEX_OFFSET];
                 }
                 mask = g_BattleCommandActorMask;
                 pActor->repeatCount = 0;
@@ -279,38 +276,21 @@ void BattleUpdateActorAttachment(BattleActor *pActor) {
 }
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern u8 g_BattleActorActionFileBases[];
-extern u16 g_BattleCameraTweenYaw;
-extern u16 g_BattleCameraTweenPitch;
-extern u16 g_BattleCameraTweenDistance;
-extern u16 g_BattleCameraTweenLookAtYaw;
-extern u16 g_BattleCameraTweenLookAtDistance;
 extern u8 g_BattleStageLoadQueued;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleSetJointTransform(BattleActor *pActor, BattleSprite *pSprite, char flags, s16 x, s16 y, s16 z);
-extern s32 BattleApplyKeyframeFrame(BattleSprite *pSprites, LibGearAnimation *pFrame);
-extern s32 BattleFindGroundTriangle(SVECTOR *pPoint, s32 hint, s32 depth);
-extern void BattleFreeActorBuffer(BattleActor *pActor);
 extern void BattleReleaseSkeletonObjects(BattleBlockPool *pPool, BattleSprite *pSprites);
 extern void BattleReleaseJointObjects(BattleBlockPool *pPool, BattleSprite *pSprites, s32 index, u32 flags);
 extern void BattleReleaseSkeletonObjectsByType(BattleBlockPool *pPool, BattleSprite *pSprites, u8 tag);
-extern LibGearAnimation *BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut);
 extern void BattleQueueJointTransformCommand(BattleActor *pActor, BattleBlockPool *pPool, BattleSprite *pSprite, u8 flags,
                                              u8 command, u8 tag, u8 blockFlags, s16 x, s16 y, s16 z, s16 dx, s16 dy, s16 dz,
                                              s16 duration);
-extern void BattleReleaseCameraTweens(BattleBlockPool *pPool);
-extern s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, s16 *pMask);
 extern void BattleSetCameraTween(BattleBlockPool *pPool, s32 index, s32 opcode, s32 tag, s16 x, s16 y, s16 z, s16 dx, s16 dy,
                                       s16 dz, s16 duration);
 extern void BattleSetJointVisibility(BattleActor *pActor, BattleSprite *pSprite, s32 flags);
-extern s32 BattleSetupKeyframeObjects(BattleBlockPool *pPool, BattleSprite *pSprites, LibGearAnimation *pFrame, u32 flags,
-                                            s32 tag);
-extern s32 BattleSetupPoseTween(BattleBlockPool *pPool, BattleSprite *pSprites, LibGearAnimation *pFrame, u32 frames, u32 absolute,
-                         u32 blockFlags, s32 tagArg);
-extern s32 BattleSetupKeyframeObjectsKeepPose(BattleBlockPool *pPool, BattleSprite *pSprites, LibGearAnimation *pFrame, u32 flags, s32 tag);
 extern int abs(int value);
 extern int rand(void);
-extern void BattleFreeTextureAnimation(LibGearTextureAnimation *pTexture);
 extern void BattleInitializeTextureAnimation(LibGearTextureAnimation *pTexture, LibGearTextureAnimation *pTarget, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
                           s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, u32 width, u32 height,
                           s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));
@@ -480,12 +460,12 @@ resume:
             if (pActor->isModelLoading == 0) {
                 if (pActor->pBuffer != 0 && pActor->pActionTableHigh == 0) {
                     if (ArchiveDataSync() == 0) {
-                        BattleActorFile *pFile;
+                        ResolvedArchive *pFile;
                         SVEC2 tex;
                         SVEC2 clut;
 
                         ResolveArchiveEntryPointers((void *)pActor->pBuffer);
-                        pFile = ((BattleActorFile *)pActor->pBuffer)->entries[1];
+                        pFile = ((ResolvedArchive *)pActor->pBuffer)->entries[1];
                         ResolveArchiveEntryPointers(pFile);
                         pActor->pSoundBank2 = pFile;
                         if (pFile->entries[5] != pFile->entries[4]) {
@@ -499,7 +479,7 @@ resume:
                         } else {
                             pActor->hasSedsEntry2 = 0;
                         }
-                        pFile = ((BattleActorFile *)pActor->pBuffer)->entries[0];
+                        pFile = ((ResolvedArchive *)pActor->pBuffer)->entries[0];
                         ResolveArchiveEntryPointers(pFile);
                         pFile = pFile->entries[0];
                         ResolveArchiveEntryPointers(pFile);
@@ -1165,7 +1145,7 @@ resume:
             param = pActor->commandCount;
             if (param >= 2) {
                 for (i = 1; i < param; i++) {
-                    if (pActor->commandArgs[i + 1] == arg) {
+                    if (pActor->queuedAnimIds[i - 1] == arg) {
                         goto runQueuedCommands;
                     }
                 }
@@ -1404,8 +1384,8 @@ resume:
                     pActor->commandCount = 0;
                     if (param >= 2) {
                         for (i = 1; i < param; i++) {
-                            BattleStartOrQueueAnimation(pActor, g_BattleActors[pActor->commands[i + 1]], pPool,
-                                                          pActor->commandArgs[i + 1]);
+                            BattleStartOrQueueAnimation(pActor, g_BattleActors[pActor->queuedActorSlots[i - 1]], pPool,
+                                                          pActor->queuedAnimIds[i - 1]);
                         }
                         return;
                     }
@@ -1916,12 +1896,10 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern void BattleCreateJointTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                       BattleStepAnimCommand *pInfo, BattleActor *pModel);
 extern void BattleStopSpriteTrail(); // called without a prototype
-extern s32 BattleInitializeTrail(BattleTrail *pEntry, LibGearTrailPool *pQuadPool, s16 spriteIndex, s32 project3D, s16 count,
+extern s32 BattleInitializeTrail(LibGearTrail *pEntry, LibGearTrailPool *pQuadPool, s16 spriteIndex, s32 project3D, s16 count,
                                     u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f, s16 x0, s16 y0, s16 z0,
                                     s16 x1, s16 y1, s16 z1, u16 semiTrans);
-extern void SoundPlaySoundEffectOnFreePair(s32 sound);
 extern void SoundSetElementVolumeById(s32 sound, s32 volume);
-extern void BattleQueueActorCommandPreservingSelection(u16 slot, u16 mask, s32 action);
 
 void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *quadIndex) {
     BattleStepCommand *pCommand;

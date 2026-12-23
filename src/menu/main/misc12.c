@@ -7,6 +7,7 @@
 #include "system/archive.h"
 #include "system/menu.h"
 #include "menu/main.h"
+#include "system/string.h"
 
 // The 0x10-byte header of a file sector on the archive CD.
 typedef struct {
@@ -46,7 +47,6 @@ extern u_char g_MenuCdStatus;
 extern u_char g_MenuCdStatusTable[] __asm__("g_MenuCdStatus");
 extern int Vsync(int mode);
 extern void ArchiveCdDataSync(int mode);
-extern u_char ArchiveCdSetMode(u_char mode);
 extern u32 ArchiveGetDebugTable(void);
 extern void ArchiveStopTransfer(int mode);
 extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
@@ -54,7 +54,6 @@ extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSi
 void MenuClearGlyphTexture(void);
 void MenuBuildGlyphTexture(s32 index);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
-extern void* GetStringEntry(void* pStringData, u32 index);
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
@@ -65,7 +64,6 @@ void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkI
 void MenuInitializeIconQuads(void);
 
 extern s32 g_MenuSubMenuChoiceIds[];
-extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 len, s32 mode);
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern void MenuMovePointerCursor(s32 slot, s32 doInit);

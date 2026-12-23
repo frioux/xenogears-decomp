@@ -6,6 +6,8 @@
 #include "psyq/libgpu.h"
 #include "battle/command_queue.h"
 #include "battle/menu.h"
+#include "battle/scene.h"
+#include "system/string.h"
 
 // The sound the battle menu plays when it refuses an input: the branch that found
 // nothing to act on. battle/main/misc12 names the same id for the same call.
@@ -53,8 +55,6 @@ extern u_int HeapFree(void* pMem);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 extern void* bzero(u_char* pDst, int size);
-extern u8 *GetStringEntry(u8 *, s32);
-extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void BattleLayoutSlotGraphics(s32, u16, u16, u16, u16);
 extern void BattleDrawSpriteQuad(u8, s32, s32, s32, u16);
 extern void BattleBuildTileRow0Prims(u8, s32, s32, u16);
@@ -64,7 +64,6 @@ extern void BattleBuildTileRow3Prims(u8, s32, s32, s32, u16);
 extern void BattleDrawItemTitle(u8, u8);
 extern void BattleDrawCommandCellIcons(u8 column, u8 cellRow);
 extern void BattleDrawMenuEntryString(u8, u8);
-extern void *g_BattleSpriteArchive;
 extern s32 MenuResourceBuildMirroredPolys(void *, s32, void *, s32, s16, s16, s32, s32, s32);
 // The slot entries' gearId as a byte array: indexing the entries for it in BattleRunSlotCommandMenu
 // makes gcc share the slot's index arithmetic with the row table's and drops retail's registers.
@@ -90,7 +89,6 @@ extern u8 g_BattleSlotGearIds[];
 
 #define BATTLE_CURSOR_STEP_FRAMES 3
 #define BATTLE_CURSOR_FRAME_MAX 4
-extern u_long *g_BattleDigitImageBuffers[];
 // a second name for the buffers: with one, the digit loads do not match
 extern u_long *g_BattleDigitImageBuffersAlt[] __asm__("g_BattleDigitImageBuffers");
 extern void *GetItemName(s32);

@@ -36,8 +36,6 @@ typedef struct {
 
 extern BattlingSlot g_BattleLineSlots[];
 
-extern void *BattleAllocLineSlot();
-extern void BattleInitGaugeEnv(void *);
 
 
 extern s32 g_BattleTargetCrossCount;
@@ -65,17 +63,12 @@ extern void BattleCopyWords(void *, void *, s32);
 extern void BattleDrawGridSpans(s32, s32, s32);
 
 
-typedef union {
-    /* 0x0 */ u32 word;
-    /* 0x0 */ u8 bytes[4];
-} BattlingPacketWord;
 
 extern u16 g_BattleQuadTexPage;
 extern u16 g_BattleQuadClut;
 extern u8 g_BattleQuadTexU;
 extern u8 g_BattleQuadTexV;
 
-extern u8 *g_BattleRootOrderingTable;
 
 // The bar primitives the gauge draws into, and the two texture rows the gauge
 // quads sample from.
@@ -84,10 +77,9 @@ extern POLY_FT4 g_BattleGaugeBarPacket1[];
 extern DR_TPAGE g_BattleHudTpagePrims[4];
 extern u8 g_BattleBarTexV;
 
-extern s32 BattleSetGaugeBarPrimColor(BattleActor *pActor, POLY_F4 *pPrim);
-extern void BattleQueueGaugeBarPrims(u8 *pOt, void *pBase, s32 value, s32 flag);
+extern s32 BattleSetGaugeBarPrimColor(BattlingActor *pActor, POLY_F4 *pPrim);
 
-void BattleQueueGaugePrims(BattleActor *pActor0, BattleActor *pActor1) {
+void BattleQueueGaugePrims(BattlingActor *pActor0, BattlingActor *pActor1) {
     BattleGaugeEnv *pEnv;
     POLY_FT4 *pBarQuad;
     s32 i;
@@ -327,7 +319,7 @@ void BattlingLoadTextureArchive(BattleTextureArchive *pArchive) {
     }
 }
 
-void BattleInitSemiTransQuadPacket(BattleActor *pActor) {
+void BattleInitSemiTransQuadPacket(BattlingActor *pActor) {
     POLY_FT4 *p = pActor->quadPackets;
 
     *(u32 *)&p->r0 = 0x2C101010;
@@ -345,7 +337,7 @@ void BattleInitSemiTransQuadPacket(BattleActor *pActor) {
 // The ground shadow under one actor: a square on the plane under the pair of
 // world points the actor stands on, squashed flat by a rotation matrix whose Y
 // row is that plane's normal and added to the ordering table at its depth.
-void BattleDrawActorShadow(BattleActor *pActor, u_long *pOt, MATRIX *pMatrix) {
+void BattleDrawActorShadow(BattlingActor *pActor, u_long *pOt, MATRIX *pMatrix) {
     SVECTOR quad[4];
     VECTOR center;
     VECTOR unusedCenter; // retail's frame has a slot here that nothing stores into
@@ -423,21 +415,9 @@ void BattleDrawActorShadow(BattleActor *pActor, u_long *pOt, MATRIX *pMatrix) {
     AddPrim(pOt + otIndex, pPacket);
 }
 
-// One flat line of a battle target's cross, colour and code written as the
-// single packed word the tag length and colour live in.
-typedef struct {
-    /* 0x0 */ u8 pad0[0x3];
-    /* 0x3 */ u8 tagLength;
-    /* 0x4 */ BattlingPacketWord color;
-    /* 0x8 */ s16 x0;
-    /* 0xA */ s16 y0;
-    /* 0xC */ s16 x1;
-    /* 0xE */ s16 y1;
-} BattlingCrossLine; // Size: 0x10
-
 // A battle target's cross in one draw buffer: the X, Y and Z axis segments.
 typedef struct {
-    /* 0x00 */ BattlingCrossLine line[3];
+    /* 0x00 */ LINE_F2 line[3];
 } BattlingCrossPrims; // Size: 0x30
 
 // The cross, one set of prims per draw buffer, then the centre it sits on.
@@ -514,12 +494,12 @@ void BattleDrawTargetCrosses(u8 *pOt) {
                    &(g_BattleDrawBufferIndex + pEntry->prims)->line[2].x0,
                    &(g_BattleDrawBufferIndex + pEntry->prims)->line[2].x1);
 
-        (g_BattleDrawBufferIndex + pEntry->prims)->line[0].tagLength = 3;
-        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[0].color.word = BATTLE_CROSS_LINE_RED;
-        (g_BattleDrawBufferIndex + pEntry->prims)->line[1].tagLength = 3;
-        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[1].color.word = BATTLE_CROSS_LINE_GREEN;
-        (g_BattleDrawBufferIndex + pEntry->prims)->line[2].tagLength = 3;
-        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[2].color.word = BATTLE_CROSS_LINE_BLUE;
+        setlen(&(g_BattleDrawBufferIndex + pEntry->prims)->line[0], 3);
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[0].r0 = BATTLE_CROSS_LINE_RED;
+        setlen(&(g_BattleDrawBufferIndex + pEntry->prims)->line[1], 3);
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[1].r0 = BATTLE_CROSS_LINE_GREEN;
+        setlen(&(g_BattleDrawBufferIndex + pEntry->prims)->line[2], 3);
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[2].r0 = BATTLE_CROSS_LINE_BLUE;
 
         AddPrimLineF2(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[0]);
         AddPrimLineF2(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[1]);
@@ -738,10 +718,10 @@ typedef struct {
 
 extern u32 g_BattleOptionFlags;
 extern u8 g_BattleTransitionFlag;
-extern u8 g_BattleExtraEntries[];
+// The fighter BattleAppendExtraQueueEntry adds to the selection.
+#define BATTLE_EXTRA_FIGHTER 22
 extern u8 g_BattleExtraEntryQueued;
 extern s32 g_BattleEntryCount;
-extern u8** g_BattleEntries;
 
 void BattleEnableExtraEntry(void) {
     u32 value;
@@ -760,7 +740,7 @@ void BattleAppendExtraQueueEntry(void) {
         return;
     }
     g_BattleExtraEntryQueued = 1;
-    g_BattleEntries[g_BattleEntryCount++] = g_BattleExtraEntries;
+    g_BattleEntries[g_BattleEntryCount++] = &g_BattleFighterRecords[BATTLE_EXTRA_FIGHTER];
 }
 
 s32 BattleEnableExtraEntryIfAllSlotBitsSet(void) {

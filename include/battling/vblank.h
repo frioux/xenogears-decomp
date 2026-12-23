@@ -2,6 +2,7 @@
 #define _XENO_BATTLING_VBLANK_H
 
 #include "common.h"
+#include "system/sound.h"
 
 // Vertical blanks played (saved games keep it and the menu shows it as the play time).
 // This overlay's code was built with it volatile: its main loop (BattleRunMainLoop) keeps a load
@@ -10,5 +11,9 @@
 // volatile, so include/system/controller.h declares it without.
 // Counted up by ControllerUpdate, the VSyncCallback handler.
 extern volatile int g_PlayTimeVBlanks;
+
+extern s16 g_BattleDebugFlags;
+extern s16 g_BattleFrameWaitCount;
+extern AudioManager* g_BattlingAudioManager; // the battle's music
 
 #endif

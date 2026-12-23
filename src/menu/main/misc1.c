@@ -4,6 +4,8 @@
 #include "system/archive.h"
 #include "system/memory.h"
 #include "menu/main.h"
+#include "system/string.h"
+#include "system/model.h"
 
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601
@@ -40,7 +42,6 @@ void MenuHidePointerCursors(void);
 void MenuCreateMainMenu(void);
 void MenuSetupScreen(void);
 extern void ArchiveCdDataSync(int mode);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 
 extern u8 g_MenuCardChangeDetectionEnabled;
 extern u8 g_MenuWindowTextBackPressed;
@@ -500,14 +501,8 @@ void MenuInitializeCardState(void) {
 #define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
 
 extern u32* g_MenuResourcesFile; // Relative offsets into the menu resources archive
-extern SoundFile* g_MenuSedsFile;
 
-extern void ResolveArchiveEntryPointers(u32* pFile);
 extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
-extern void ModelLoadTextureBlock(u8* pData);
-extern void SoundAddSedsEntry(SoundFile* pSoundFile);
-extern void ResourceHelperGetTexCoords(MenuResourceDirectory* pDir, u32 index, s32* pDirentCount, s32* pTexPageId,
-    s32* pClutX, s32* pClutY, s32* pTexPageX, s32* pTexPageY);
 
 void MenuLoadResourceFiles(void) {
     TIM_IMAGE tim;
@@ -771,7 +766,6 @@ typedef struct {
 
 extern int ArchiveDecodeAlignedSize(int entryIndex);
 extern void ArchiveCdDataSync(int arg0);
-extern void ResolveArchiveEntryPointers(u32*);
 
 // The gear id the character in party slot `slot` rides. Retail re-derives it at
 // every use in the gear-block loops below (it is spent across a

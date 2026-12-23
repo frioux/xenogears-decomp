@@ -4,6 +4,7 @@
 #include "system/archive.h"
 #include "psyq/libgpu.h"
 #include "psyq/libcd.h"
+#include "system/kernel.h"
 
 extern u8 g_DebugPageIndex;
 extern s32* g_DebuggerState;
@@ -11,7 +12,6 @@ extern u8 g_BattleExitState;
 extern u8 g_BattleExitPlaysMovie;
 extern u8 g_GameResumeScene;
 extern u8 g_GameEncounterLoadPending;
-extern u16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 D_8006F952;
 extern s16 g_NextMapFlags;

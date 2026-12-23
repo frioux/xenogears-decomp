@@ -21,15 +21,12 @@ extern s32 g_ModelBaseClut;
 extern void* g_pCurModelLightData;
 extern void* g_pCurModelPacket;
 extern SVECTOR* g_pCurModelNormals;
-extern SVECTOR* g_pCurModelVertices;
 
 extern u8* g_pCurModelPrimData;
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;
 extern s32 g_GfxOTDepthShift;
-extern u32* g_pCurModelOt;
-extern ModelPacketNode* g_pCurModelPacketNode;
 
 typedef int (*ModelPrimInitFn_t)(void* pPrim, short* pIndices, int flags);
 
@@ -43,16 +40,6 @@ typedef struct {
 
 extern MATRIX g_ModelLightDirections;
 extern MATRIX g_ModelLightColors;
-
-// A directional light: the vector it travels along and its colour.
-typedef struct {
-    /* 0x0  */ s32 x;
-    /* 0x4  */ s32 y;
-    /* 0x8  */ s32 z;
-    /* 0xC  */ s16 r;
-    /* 0xE  */ s16 g;
-    /* 0x10 */ s16 b;
-} ModelLight; // Size: 0x14
 
 // When a model file has been loaded somewhere in memory, the relative pointers
 // in the file needs to be resolved to their concrete address.
@@ -897,13 +884,6 @@ long MathGetLargestVectorComponent(long x, long y, long z) {
     return result;
 }
 
-// A block of TIM images: the image count followed by the byte offset of each
-// image from the start of the block. The low two bits of an offset are reserved.
-typedef struct {
-    /* 0x0 */ s32 count;
-    /* 0x4 */ u32 offsets[1]; // count entries
-} ModelTextureBlock;
-
 void ModelLoadTextureBlock(ModelTextureBlock* pBlock) {
     TIM_IMAGE tim;
     int i;
@@ -1168,26 +1148,18 @@ void ModelUpdatePartPose(ModelPoseState* pPose) {
     }
 }
 
-// Saved state of a model part's vertex data, so that a part can have its
-// vertices replaced and later restored.
-typedef struct {
-    /* 0x0 */ ModelPart* pModelPart;
-    /* 0x4 */ SVECTOR* pVertices;
-    /* 0x8 */ SVECTOR* pNormals;
-} ModelPartVertexBackup;
-
-void ModelRestorePartVertices(ModelPartVertexBackup* pBackup) {
+void ModelRestorePartVertices(ModelPoseState* pPose) {
     ModelPart* pModelPart;
 
-    if (pBackup != NULL) {
-        pModelPart = pBackup->pModelPart;
+    if (pPose != NULL) {
+        pModelPart = pPose->pModelPart;
         HeapFree(pModelPart->pVertices);
         if (pModelPart->flags & 0x10) {
             HeapFree(pModelPart->pNormals);
         }
-        pModelPart->pVertices = pBackup->pVertices;
-        pModelPart->pNormals = pBackup->pNormals;
-        HeapFree(pBackup);
+        pModelPart->pVertices = pPose->pBaseVertices;
+        pModelPart->pNormals = pPose->pBaseNormals;
+        HeapFree(pPose);
     }
 }
 

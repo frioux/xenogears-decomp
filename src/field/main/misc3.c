@@ -17,10 +17,12 @@
 #include "field/script_vm.h"
 #include "field/script_vm.h"
 #include "field/script_vm.h"
+#include "system/archive.h"
+#include "system/animation.h"
 
 extern void ArchiveCdDataSync(int mode);
 
-extern void ModelSetDirectionalLight(int index, FieldLight* pLight);
+extern void ModelSetDirectionalLight(int index, ModelLight* pLight);
 extern void ModelSetLightMatrix(MATRIX* pMatrix);
 
 // Aims the camera and loads the map's three lights and ambient colour from pData.
@@ -37,9 +39,9 @@ void FieldInitCameraAndLights(s16* pData) {
     RotMatrix(&g_Scene.worldRotation, &g_Scene.worldToScreenMatrix);
     MulMatrix2(&g_Scene.viewMatrix, &g_Scene.worldToScreenMatrix);
 
-    g_FieldWorld.lights[0].vx = *pData++;
-    g_FieldWorld.lights[0].vy = *pData++;
-    g_FieldWorld.lights[0].vz = *pData++;
+    g_FieldWorld.lights[0].x = *pData++;
+    g_FieldWorld.lights[0].y = *pData++;
+    g_FieldWorld.lights[0].z = *pData++;
     pData++;
     g_FieldWorld.lights[0].r = (u16)*pData++ << 3;
     g_FieldWorld.lights[0].g = (u16)*pData++ << 3;
@@ -47,9 +49,9 @@ void FieldInitCameraAndLights(s16* pData) {
     pData++;
     ModelSetDirectionalLight(0, &g_FieldWorld.lights[0]);
 
-    g_FieldWorld.lights[1].vx = *pData++;
-    g_FieldWorld.lights[1].vy = *pData++;
-    g_FieldWorld.lights[1].vz = *pData++;
+    g_FieldWorld.lights[1].x = *pData++;
+    g_FieldWorld.lights[1].y = *pData++;
+    g_FieldWorld.lights[1].z = *pData++;
     pData++;
     g_FieldWorld.lights[1].r = (u16)*pData++ << 3;
     g_FieldWorld.lights[1].g = (u16)*pData++ << 3;
@@ -57,9 +59,9 @@ void FieldInitCameraAndLights(s16* pData) {
     pData++;
     ModelSetDirectionalLight(1, &g_FieldWorld.lights[1]);
 
-    g_FieldWorld.lights[2].vx = *pData++;
-    g_FieldWorld.lights[2].vy = *pData++;
-    g_FieldWorld.lights[2].vz = *pData++;
+    g_FieldWorld.lights[2].x = *pData++;
+    g_FieldWorld.lights[2].y = *pData++;
+    g_FieldWorld.lights[2].z = *pData++;
     pData++;
     g_FieldWorld.lights[2].r = (u16)*pData++ << 3;
     g_FieldWorld.lights[2].g = (u16)*pData++ << 3;
@@ -93,7 +95,6 @@ extern void GfxSetRenderContext(int context);
 extern void GfxFreeWorkBuffers(void);
 extern void FieldFreeActorData(int actorIndex);
 extern void ModelRestorePartVertices(ModelPoseState* pPose);
-extern void ModelPartFreeLightData(ModelPart* pModelPart);
 extern void GfxLineScrollFree(void* pLineScroll);
 extern void FontFree(void);
 extern void LibGearShutdown(void);
@@ -208,7 +209,6 @@ void FieldLoadTIMWithClut(u_long *pTimData, short x, short y, short clutX, short
 extern s32 g_GameSceneMapNum;
 
 extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern void ArchiveStartImageStream(int, int*, int, int, short, short, short, short, short, short);
 
 void FieldStartMapImageStream(void) {
     int* pStreamFile;
@@ -518,7 +518,6 @@ extern void FieldLoadTIM(u_long* pTimData);
 extern void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex);
 extern void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8);
 extern void GfxLoadClutsAccelerated(u8* pData, int x, u16 y);
-extern void GfxAllocateWorkBuffers(int workBufferSize, unsigned int allocFlag);
 extern void WorkListsReset(void);
 extern void FieldTextBoxInitialize(void);
 extern void FieldFadeInitialize(void);
@@ -526,11 +525,8 @@ extern void FieldLoadAndCreateObjectModels(void);
 extern void FieldLoadActorAnimationFiles(void);
 extern int FieldAnyActorUsesOT2(void);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
-extern void ModelResolvePointers(ModelFileHeader* pModelFile);
 extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
-extern int ModelFileTrimHeapBlock(ModelFileHeader* pModelFile);
 extern ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, s32 allocFlags);
 
 typedef struct {

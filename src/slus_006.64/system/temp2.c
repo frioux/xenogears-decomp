@@ -3,6 +3,7 @@
 #include "system/animation.h"
 #include "psyq/inline_c.h"
 #include "psyq/abs.h"
+#include "system/model.h"
 
 typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 
@@ -44,7 +45,6 @@ extern void func_800C11CC(SpriteData* pSpriteData);
 extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
-extern void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, s32 code, u8* pArgs);
 extern void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pIndex);
 extern void AnimScriptStackPushU24(SpriteData* pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData* pSpriteData);
@@ -302,7 +302,6 @@ dispatch:
 
 
 // Work list and image-list setup; g_GfxWorkListCapacity is the work list entry budget.
-extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
 extern u8 g_GfxSpritesUseBaseMatrix;
 extern void WorkListsReset(void);
@@ -320,8 +319,15 @@ void GfxResetWorkLists(void) {
 extern void SpriteAnimFrameListReset(void);
 extern void SpriteAnimFrameListClear(void);
 
-// Defined here so that the compiler places it in .sbss (%gp_rel)
-Image* g_GfxImageList[2];
+// Defined here so that the compiler places them in .sbss (%gp_rel)
+int g_GfxCurContext;
+int g_GfxWorkBufferSize;
+s32 g_GfxSpriteTileListHeads; // the first of the two per-context sprite tile lists
+s32 g_GfxSpriteTileListHead2;
+void* g_GfxWorkBuffers;
+Image* g_GfxImageList[NUM_RENDER_CONTEXTS];
+void* g_GfxCurWorkBufferEnd;
+void* g_GfxCurWorkBuffer;
 
 void GfxAllocateWorkBuffers(int workBufferSize, unsigned int allocFlag) {
     void* pWorkBuffers;
@@ -330,7 +336,7 @@ void GfxAllocateWorkBuffers(int workBufferSize, unsigned int allocFlag) {
     pWorkBuffers = HeapAlloc(workBufferSize * NUM_RENDER_CONTEXTS, allocFlag);
     g_GfxWorkBuffers = pWorkBuffers;
     g_GfxWorkBuffer2 = pWorkBuffers + workBufferSize;
-    D_80059304 = 0;
+    g_GfxSpriteTileListHead2 = 0;
     g_GfxSpriteTileListHeads = 0;
     g_GfxImageList[0] = NULL;
     SpriteAnimFrameListReset();
@@ -391,14 +397,14 @@ typedef struct {
     struct LinkedListEntry* pNext;
 } LinkedListEntry;
 
-// include/system/animation.h already types g_GfxSpriteTileListHeads as a scalar; the real
-// object is the two per-context list heads, so address it through a cast.
+// The two list heads as one array. They are defined singly because GfxAllocateWorkBuffers clears
+// each through %gp_rel, which maspsx does not emit for the second element of an array.
 #define g_GfxSpriteTileLists ((LinkedListEntry**)&g_GfxSpriteTileListHeads)
 
 // g_GfxWorkBuffers and the g_GfxWorkBuffer2 that follows it are the two
 // per-context buffer bases, reached as one array through the symbol's address:
 // indexing the symbol is what makes maspsx emit %hi/%lo rather than %gp_rel.
-// animation.h names them singly (GfxAllocateWorkBuffers sets each), so the
+// They are defined singly (GfxAllocateWorkBuffers sets each), so the
 // pair is read here through a view.
 typedef struct {
     /* 0x0 */ void* pBuffers[NUM_RENDER_CONTEXTS];
@@ -480,7 +486,6 @@ void SpriteSetTaskHandler(WorkListEntry* pTask, int handlerIndex) {
 extern s32 g_GfxOTDepthShift;
 extern u8 g_BattleActorSpritesSuspended;
 extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
-extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pArg);
 
 // SpriteData as this unit reads it: the per-context frames-data pair at 0x2C
 // (two scalars in the shared header, because other units assign them singly),
@@ -694,7 +699,6 @@ void SpriteDrawScaledTile(WorkListEntry* pTask) {
 void SpriteTaskNoOp(void) {}
 
 extern void SpriteUpdateTransformMatrix(SpriteData* pSpriteData);
-extern void ModelRenderPacket(void* pDirTransforms, void* pFramesData, u_long* pOT, int flags);
 
 // Draws the sprite through its transform matrix, then its model parts.
 void SpriteDrawModelParts(WorkListEntry* pTask) {

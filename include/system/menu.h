@@ -146,50 +146,6 @@
 #define MENU_SOUND_TRANSACTION_COMPLETE 0xD1 // purchase/sale applied (shop_menu, gear_shop_menu)
 
 /*
- * Menu Resource type definitions
- */
-
-/**
- * This maps to the header of the file. The actual length of offsets[] is contained in count.
- *
- * The 0-length array is a workaround to not having C99 features like Flexible Array Member (FAM) that allows
- * you to write 'u16 offsets[];'
- */
-typedef struct {
-    u32 count;
-    u16 offsets[0];
-} MenuResourceDirectory; /* size: (2 * count) + 4 */
-
-/* This is the actual record structure */
-typedef struct {
-    /* 0x00 */ u16 u;
-    /* 0x02 */ s16 v;
-    /* 0x04 */ u16 width;
-    /* 0x06 */ u16 height;
-    /* 0x08 */ u16 x;
-    /* 0x0A */ s16 y;
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ s16 unkE;
-    /* 0x10 */ s16 texPageId;
-    /* 0x12 */ s16 clutX;
-    /* 0x14 */ s16 clutY;
-    /* 0x16 */ u16 texPageX;
-    /* 0x18 */ s16 texPageY;
-    /* 0x1A */ u8 flipX;
-    /* 0x1B */ u8 flipY;
-} MenuResourceTextureMetadata;
-
-/*
- * Menu Resource Directory Entries (dirent)
- */
-
-typedef struct {
-    s16 count;
-    s16 pad;
-    MenuResourceTextureMetadata data[0];
-} MenuResourceDirentTextureMetadata; /* size: (count * sizeof(MenuResourceTextureMetadata)) + 4 */
-
-/*
  * end menu resources
  */
 
@@ -235,9 +191,9 @@ typedef struct {
     /* 0x4 */ u_short price;
     /* 0x6 */ u8 equipGroup; // group id
     /* 0x7 */ u8 unk7;
-    /* 0x8 */ u16 slotFlags; // Copied into GameCharacterSlot.flags
-    /* 0xA */ u8 chance; // Copied into GameCharacterSlot.chance
-    /* 0xB */ u8 conditionKind; // Copied into GameCharacterSlot.conditionKind
+    /* 0x8 */ u16 slotFlags; // Copied into CharacterWeaponData.flags
+    /* 0xA */ u8 chance; // Copied into CharacterWeaponData.chance
+    /* 0xB */ u8 conditionKind; // Copied into CharacterWeaponData.conditionKind
     /* 0xC */ u8 attack;
     /* 0xD */ u8 unkD[3];
 } MenuShopWeapon; // Size: 0x10
@@ -453,7 +409,8 @@ typedef struct {
 
 // TODO: these are placeholders so the struct is the right size
 typedef struct {
-    /* 0x00 */ u8 unk0[4];
+    /* 0x00 */ u8 weaponFileIndex; // these four are copied into the GameGear fields of the same name
+    /* 0x01 */ u8 weaponAnimIndexBase[3];
     /* 0x04 */ u32 equipFlags;
     /* 0x08 */ u16 price;
     /* 0x0A */ u16 unkA;

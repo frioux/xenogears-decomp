@@ -460,7 +460,6 @@ extern u_short g_FieldTextBoxStringVramPositions[];
 extern s32 g_FieldTextBoxAllocationCursor;
 // g_FieldDialogs is only ever handed straight back to GetStringEntry here.
 extern void* g_FieldDialogs;
-extern u_char* GetStringEntry(void* pDialogs, s32 dialogIndex);
 // The string init takes the values unsigned: the VRAM strip and the two extents
 // are passed without a sign extension.
 extern void SystemStringInit(SystemString* pString, s32 vramX, s32 vramY, s32 x, s32 y, s32 maxWidth,

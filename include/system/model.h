@@ -145,4 +145,37 @@ typedef struct {
     /* 0x10 */ ModelLodWeight* pLodWeights;
 } ModelPoseState; // Size: 0x14
 
+// A directional light: the vector it travels along and its colour.
+typedef struct {
+    /* 0x00 */ s32 x;
+    /* 0x04 */ s32 y;
+    /* 0x08 */ s32 z;
+    /* 0x0C */ s16 r;
+    /* 0x0E */ s16 g;
+    /* 0x10 */ s16 b;
+    /* 0x12 */ s16 pad12;
+} ModelLight; // Size: 0x14
+
+// A block of TIM images: the image count followed by the byte offset of each
+// image from the start of the block. The low two bits of an offset are reserved.
+typedef struct {
+    /* 0x0 */ s32 count;
+    /* 0x4 */ u32 offsets[1]; // count entries
+} ModelTextureBlock;
+
+extern int ModelFileTrimHeapBlock(ModelFileHeader* pModelFile);
+extern void ModelPartFreeLightData(ModelPart* pModelPart);
+extern void ModelSetScreenSize(u32 width, u32 height);
+extern int ModelUnresolvePointers(ModelFileHeader* pModelFile);
+extern int ModelResolvePointers(ModelFileHeader* pModelFile);
+extern void ModelPartResolvePointers(ModelPart* pModelPart);
+extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
+extern void SetNearColor(u_char r, u_char g, u_char b);
+
+extern void ModelLoadTextureBlock(ModelTextureBlock* pBlock);
+extern void ModelSetEnvMapUvTransform(s16 a0, s16 a1, s32 a2, s32 a3);
+extern u32* g_pCurModelOt;
+extern ModelPacketNode* g_pCurModelPacketNode;
+extern SVECTOR* g_pCurModelVertices;
+
 #endif

@@ -7,6 +7,9 @@
 #include "system/controller.h"
 #include "system/memory.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
+#include "system/animation.h"
+#include "system/string.h"
 
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 
@@ -63,12 +66,10 @@
 // g_WorldMapAreaId while no map area is loaded
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 extern void WorldMapGetGameStatePosition(void* pVector);
 
 extern void* g_MenuResourcesFile;
-extern void* g_MenuSedsFile;
 extern void* g_WorldMapDecompressedMapData;
 extern s32 g_WorldMapTexturePackFileIndex;
 extern void* g_WorldMapTexturePackData;
@@ -150,7 +151,6 @@ extern u8 g_GfxSpritesUseBaseMatrix;
 extern u8 g_GameEncounterLoadPending;
 extern u8 g_SoundBankLoadBuffer[];
 extern void* g_SoundPendingAudioManager;
-extern void* g_SoundAudioManager;
 extern s32 g_WorldMapBattleMusicFileIndex;
 extern void* g_WorldMapBattleMusicFileBuffer;
 
@@ -163,8 +163,6 @@ extern void WorldMapSetLevelFileIndices(s32 flags, s32 scriptValue);
 extern s32 WorldMapFindAreaOfModeAtPosition(void* pPosition, s32 index, s32 mode);
 extern void LoadGameStateOverlay(s32 state);
 extern void ChangeGameState(s32 state);
-extern void* SoundCreateAudioManagerOnHeap(void* pFile);
-extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 arg2);
 extern void SoundStopAllAudioManagers(void);
 
 // The overlay's entry point: sets up the hardware and the level the game state asks for,
@@ -669,7 +667,6 @@ extern s32 g_WorldMapInitModeIndex;
 extern int g_AnimScriptExtraTicks;
 extern s16 g_SoundControlFlags;
 extern u8 g_SoundBankLoadBuffer[];
-extern void* g_SoundAudioManager;
 extern void* g_SoundPendingAudioManager;
 extern void* g_GameCurLoadedWDS;
 
@@ -689,23 +686,15 @@ extern void WorldMapQueueThreeFileLoads(void);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32);
 extern s32 Vsync(s32);
-extern void SystemTransferPaletteToVRAM(s32, s32);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void SoundStopAllAudioManagers(void);
-extern void SoundDestroyAudioManager(void* pManager);
 extern void WorldMapSetPlayerPositionFromPoint(s32 areaIndex);
 extern void WorldMapLoadState(void);
 extern void WorldMapSyncGearRideActors(void);
 extern void WorldMapInitMinimapPrims(void);
-extern void GfxAllocateWorkBuffers(s32 size, s32 flags);
 extern void WorldMapAllocShadowBuffers(void);
-extern void* SoundLoadWdsFile(void* pBuffer, s32 arg1);
 extern s32 WorldMapUpdateLoadQueue(void);
 extern s32 WorldMapGetQueuedLoadCount(void);
-extern void SoundAddSedsEntry(void* pFile);
-extern void* SoundCreateAudioManagerOnHeap(void* pFile);
-extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 arg2);
-extern void SoundReloadAudioManagerSamples(void* pManager, s32 volume, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index);
 extern void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler);
@@ -908,8 +897,6 @@ extern u16 g_NextMapFlags[];
 
 extern void SoundSetAudioManagerVolumeWithFade(void* p, s32 arg1, s32 arg2);
 extern void SoundStopAllElements(void);
-extern void SoundRemoveSedsEntry(void* p);
-extern void SpriteDestroy(void* p);
 extern void WorldMapSaveState(void);
 extern void WorldMapFreeAreaNameString(void);
 extern void WorldMapFreeMode4AreaNameString(void);
@@ -976,7 +963,6 @@ void WorldMapFreeAreaResources(void) {
 
 extern WorldMapColorFactors g_WorldMapColorFactors;
 
-extern void SetNearColor(long rfc, long gfc, long bfc);
 
 void WorldMapInitGfxEnv(void) {
     WorldMapGfxEnv* pEnv;

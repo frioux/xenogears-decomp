@@ -5,6 +5,8 @@
 #include "system/controller.h"
 #include "system/menu.h"
 #include "main/game.h"
+#include "system/string.h"
+#include "system/model.h"
 
 // Size of the selection menu's framebuffer rect; UpdateAndRender copies it to the other
 // display buffer one MENU_SCREEN_HEIGHT further down in VRAM.
@@ -75,7 +77,6 @@ extern s32 g_MemberChangeMenuStatLabelGlyphIndexes[];
 // = { 'L', 'V',   0xFFFF, 'H',  'P',  '/',  'M'   'P'   '/'  }
 
 extern void* g_MenuResourcesFile; // Pointer to menu resources file
-extern void* g_MenuSedsFile; // SEDS file pointer
 extern u8 g_MenuDebugEnabled;
 
 extern u16 g_SystemPalette1;

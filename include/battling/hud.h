@@ -20,6 +20,26 @@ typedef struct {
 
 extern BattleGaugeEnv g_BattleDrawEnvPair[2];
 
+// One fighter of the selection screen, indexed by BattlingActor.typeId.
+typedef struct {
+    /* 0x0 */ s32 typeId;
+    /* 0x4 */ u8* pFileName;
+    /* 0x8 */ u8* pName;
+} BattleFighterRecord; // Size: 0xC
+
+extern BattleFighterRecord g_BattleFighterRecords[];
+extern BattleFighterRecord** g_BattleEntries; // the ones the selection offers (BattleBuildFighterList)
+
+// Where a fighter's picture on the selection screen goes in VRAM.
+typedef struct {
+    /* 0x00 */ RECT clut;
+    /* 0x08 */ RECT image;
+    /* 0x10 */ u16 unk10;
+    /* 0x12 */ u16 unk12;
+} BattleFighterPictureRects; // Size: 0x14
+
+extern BattleFighterPictureRects* g_BattleSpriteRects; // one per fighter
+
 // The texture archive after LZSSHeapDecompress and ResolveArchiveEntryPointers: a pointer
 // count, then one pointer to a TIM per texture.
 typedef struct {
@@ -38,5 +58,29 @@ typedef struct {
     /* 0x6C */ u_long* pViewRingTim;
     /* 0x70 */ u_long* pTims[9]; // uploaded and not looked at again
 } BattleTextureArchive; // Size: 0x94
+
+extern void BattleClearSpriteTables(void);
+extern void BattleClearTextSpriteEntries(void);
+extern void BattleDrawLineQuads(u32* pOt);
+extern void BattleDrawParticleSlots(u32* pOt);
+extern void BattleDrawTextCentered(u8* pText);
+extern void BattleDrawTimedSpritePrims(void* pOt);
+extern void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key);
+extern void BattleEffectAddLineSlot(s32 side, VECTOR *pVec, u32 key, s32 widthIndex);
+extern void BattleEffectClearSlots(void);
+extern s32 BattleEffectPackKey(s32 side, s32 partIndex, s32 vertexIndex, s32 tag);
+extern void BattleEffectQueueLineByType(s32 pA, s32 pB, s32 type);
+extern s32 BattleGetTextWidth(u8* pText);
+extern void BattleInitGaugeEnv(BattleGaugeEnv* pEnv);
+extern void BattleQueueLineQuad(s32* pPos, s32* pPos2, u8* pColor);
+extern void BattleSpawnParticleSlots(VECTOR *pA, VECTOR *pB);
+extern void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count);
+
+extern void BattleDrawTextLeft(u8* pText);
+
+extern s32 BattleEffectAddSlotFromVector(VECTOR *pVec, s32 action);
+extern s32 g_BattleLineQuadDrawCount;
+extern s32 g_BattleLineQuadQueueCount;
+extern POLY_FT4* g_BattleTextPrimBuffers[];
 
 #endif

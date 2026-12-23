@@ -2,12 +2,6 @@
 #include "battling/actor.h"
 #include "battling/option.h"
 
-// battle actor.h is not includable in this overlay, so the constants these
-// bodies share with the other battle units are spelled here again.
-// Half and three-quarter turn of the 12-bit angle space; BATTLE_ANGLE_HALF_TURN is
-// spelled the same in battling/misc17.c, battle/misc3.c and battle/misc4.c.
-#define BATTLE_ANGLE_HALF_TURN 0x800
-#define BATTLE_ANGLE_THREE_QUARTER_TURN 0xC00
 // The gauge's full value. An actor's break threshold is this minus its
 // breakThresholdOffset, and the points within BATTLE_BREAK_PROXIMITY_RANGE above
 // that threshold are the proximity BattleGetActorBreakProximity reports as 1.
@@ -27,42 +21,39 @@ typedef struct {
     /* 0x0 */ u8 messages[3];
 } BattleActionMessages; // Size: 0x3
 
-extern s32 BattleActorCanAddGaugePoints(BattleActor* p, s32 arg1);
-extern void BattleActorTryBackstep(BattleActor* p);
-extern void BattleQueueMessage(BattleActor* p, s32 arg1);
+extern s32 BattleActorCanAddGaugePoints(BattlingActor* p, s32 arg1);
+extern void BattleActorTryBackstep(BattlingActor* p);
 extern u8 g_BattleRubberBandEnabled;
-extern u32 BattleGetGridCellAtPosition(VECTOR* p);
 extern void BattleRollWorkActionFlags(BattleWork* pWork);
-extern s32 BattleRollActorFlag8000(BattleActor* pActor, s32 arg1);
+extern s32 BattleRollActorFlag8000(BattlingActor* pActor, s32 arg1);
 extern s32 g_BattleActorDistance2D;
-extern s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork);
-extern s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork);
-extern void BattleResetMessageQueue(BattleActor* p);
+extern s32 BattleTryUpdateFacingFromPosition(BattlingActor* pActor, BattleWork* pWork);
+extern s32 BattleQueueActionMessages(BattlingActor* pActor, BattleWork* pWork);
+extern void BattleResetMessageQueue(BattlingActor* p);
 extern BattleWork g_BattleWorkSlots;
 extern BattleWork g_BattleWorkSlotPlayer2;
 extern BattleActionMessages g_BattleActionMessages[];
 extern u8 g_BattleIsEventBattle;
-extern void BattleUpdateWorkState0(BattleActor* pActor, BattleWork* pWork);
-extern void BattleUpdateWorkState1(BattleActor* pActor, BattleWork* pWork);
-extern void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork);
-extern void BattleUpdateWorkState2(BattleActor* pActor, BattleWork* pWork);
-extern void BattleUpdateActorApproach(BattleActor* p, s32 arg1, s32 arg2);
-extern s32 BattleIsGaugeAboveFraction(BattleActor* p, s32 arg1);
+extern void BattleUpdateWorkState0(BattlingActor* pActor, BattleWork* pWork);
+extern void BattleUpdateWorkState1(BattlingActor* pActor, BattleWork* pWork);
+extern void BattleUpdateWorkState3(BattlingActor* pActor, BattleWork* pWork);
+extern void BattleUpdateWorkState2(BattlingActor* pActor, BattleWork* pWork);
+extern s32 BattleIsGaugeAboveFraction(BattlingActor* p, s32 arg1);
 extern s32 g_BattleAiTargetDistance;
 
 
-s32 BattleCheckActorBelowBreakThreshold(BattleActor* pActor, s32 checkGaugeLimit) {
+s32 BattleCheckActorBelowBreakThreshold(BattlingActor* pActor, s32 checkGaugeLimit) {
     if (checkGaugeLimit != 0) {
         return BattleActorCanAddGaugePoints(pActor, pActor->breakThresholdOffset);
     }
     return pActor->gaugePoints < BATTLE_GAUGE_FULL - pActor->breakThresholdOffset;
 }
 
-s32 BattleGetActorBreakThreshold(BattleActor* pActor, BattleWork* pWork) {
+s32 BattleGetActorBreakThreshold(BattlingActor* pActor, BattleWork* pWork) {
     return BATTLE_GAUGE_FULL - pActor->breakThresholdOffset;
 }
 
-s32 BattleGetActorBreakProximity(BattleActor* pActor) {
+s32 BattleGetActorBreakProximity(BattlingActor* pActor) {
     s32 points;
     s32 threshold;
 
@@ -72,7 +63,7 @@ s32 BattleGetActorBreakProximity(BattleActor* pActor) {
 }
 
 // retail spells each limit as (x * k) << 6 >> 4; folding it to x * (4 * k) is 2 insns shorter
-s32 BattleRollActorActionChance(BattleActor* pActor, s32 unused) {
+s32 BattleRollActorActionChance(BattlingActor* pActor, s32 unused) {
     BattleWork* pWork;
 
     pWork = pActor->pWork;
@@ -111,7 +102,7 @@ tail:
     }
     return 1;
 }
-s32 BattleRollActorFlag8000(BattleActor* pActor, s32 checkDistance) {
+s32 BattleRollActorFlag8000(BattlingActor* pActor, s32 checkDistance) {
     BattleWork* pWork;
 
     pWork = pActor->pWork;
@@ -137,7 +128,7 @@ void BattleRollWorkActionFlags(BattleWork* pWork) {
     pWork->flags.bits.random = rand();
     pWork->savedHitsTaken = pWork->pOwner->hitsTaken;
 }
-void BattleQueueMessages4Then3(BattleActor* pActor) {
+void BattleQueueMessages4Then3(BattlingActor* pActor) {
     if ((pActor->pTarget->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
         if ((rand() & 3) != 0) {
             return;
@@ -155,7 +146,9 @@ void BattleQueueMessages4Then3(BattleActor* pActor) {
     }
     BattleQueueMessage(pActor, 4);
     BattleQueueMessage(pActor, 3);
-}s32 BattleCheckPositionPastMapCenter(VECTOR* pPos) {
+}
+
+s32 BattleCheckPositionPastMapCenter(VECTOR* pPos) {
     VECTOR pos;
 
     pos = *pPos;
@@ -187,7 +180,7 @@ s32 BattleSetFacingFromPosition(VECTOR* pPos, BattleWork* pWork) {
 // comparison's own 1 from $v0, and a `return 1;` there costs an instruction retail
 // does not have. The body runs to the end of the if, so its false path falls into
 // the epilogue with $v0 still holding the callee's 0.
-s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork) {
+s32 BattleTryUpdateFacingFromPosition(BattlingActor* pActor, BattleWork* pWork) {
     s32 distance;
 
     if (g_BattleIsEventBattle == 0) {
@@ -221,7 +214,7 @@ s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork) {
     }
 }
 
-void BattleSetActorFlag2AndClearQueue(BattleActor* pActor, BattleWork* pWork) {
+void BattleSetActorFlag2AndClearQueue(BattlingActor* pActor, BattleWork* pWork) {
     u8 difficulty;
 
     difficulty = pWork->difficulty;
@@ -241,7 +234,7 @@ void BattleSetActorFlag2AndClearQueue(BattleActor* pActor, BattleWork* pWork) {
     BattleResetMessageQueue(pActor);
 }
 
-void BattleEnterWorkState0(BattleActor* pActor) {
+void BattleEnterWorkState0(BattlingActor* pActor) {
     BattleWork* pWork;
 
     pWork = pActor->pWork;
@@ -250,7 +243,7 @@ void BattleEnterWorkState0(BattleActor* pActor) {
     pWork->delay = (2 - pWork->difficulty) * 30 + 0x5A;
     BattleRollWorkActionFlags(pWork);
 }
-void BattleUpdateWorkState0(BattleActor* pActor, BattleWork* pWork) {
+void BattleUpdateWorkState0(BattlingActor* pActor, BattleWork* pWork) {
     s32 distance;
 
     pWork->maxDistance = 0;
@@ -299,7 +292,7 @@ void BattleUpdateWorkState0(BattleActor* pActor, BattleWork* pWork) {
         break;
     }
 }
-void BattleQueueRandomMessages(BattleActor* pActor) {
+void BattleQueueRandomMessages(BattlingActor* pActor) {
     s32 count;
     s32 roll;
 
@@ -316,7 +309,7 @@ void BattleQueueRandomMessages(BattleActor* pActor) {
     }
 }
 
-void BattleQueueMessagesAndSetScaledDelay(BattleActor* pActor, BattleWork* pWork) {
+void BattleQueueMessagesAndSetScaledDelay(BattlingActor* pActor, BattleWork* pWork) {
     int one;
 
     if (pActor->pTarget->state == 4) {
@@ -331,7 +324,7 @@ void BattleQueueMessagesAndSetScaledDelay(BattleActor* pActor, BattleWork* pWork
     }
     BattleRollWorkActionFlags(pWork);
 }
-s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork) {
+s32 BattleQueueActionMessages(BattlingActor* pActor, BattleWork* pWork) {
     s32 choice;
     s32 i;
     s32 one;
@@ -368,7 +361,7 @@ s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork) {
     return 0;
 }
 
-void BattleEnterWorkState1(BattleActor* pActor) {
+void BattleEnterWorkState1(BattlingActor* pActor) {
     BattleWork* pWork;
     u8 difficulty;
 
@@ -388,7 +381,7 @@ void BattleEnterWorkState1(BattleActor* pActor) {
     BattleRollWorkActionFlags(pWork);
 }
 
-s32 BattleDecideActorAction(BattleActor* pActor, BattleWork* pWork) {
+s32 BattleDecideActorAction(BattlingActor* pActor, BattleWork* pWork) {
     if (pActor->flaggedActionCount != 0) {
         if ((rand() & 1) == 0) {
             return 1;
@@ -409,7 +402,7 @@ s32 BattleDecideActorAction(BattleActor* pActor, BattleWork* pWork) {
     }
     return 1;
 }
-void BattleUpdateWorkState1(BattleActor* pActor, BattleWork* pWork) {
+void BattleUpdateWorkState1(BattlingActor* pActor, BattleWork* pWork) {
     u8 ticks;
 
     if (BattleTryUpdateFacingFromPosition(pActor, pWork) != 0) {
@@ -464,7 +457,7 @@ void BattleUpdateWorkState1(BattleActor* pActor, BattleWork* pWork) {
         BattleEnterWorkState2(pActor, rand() & 1);
     }
 }
-void BattleEnterWorkState3(BattleActor* pActor, s32 unused) {
+void BattleEnterWorkState3(BattlingActor* pActor, s32 unused) {
     BattleWork* pWork;
     s32 roll;
     s16 d;
@@ -479,7 +472,7 @@ void BattleEnterWorkState3(BattleActor* pActor, s32 unused) {
     pWork->setFlag8000 = BattleRollActorFlag8000(pActor, 1);
     pWork->flags.bytes.effectReactCount = 0;
 }
-void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork) {
+void BattleUpdateWorkState3(BattlingActor* pActor, BattleWork* pWork) {
     s16 angle;
     s32 distance;
     s32 roll;
@@ -545,7 +538,7 @@ void BattleUpdateWorkState3(BattleActor* pActor, BattleWork* pWork) {
     }
     pWork->delay--;
 }
-void BattleEnterWorkState2(BattleActor* pActor, s32 unused) {
+void BattleEnterWorkState2(BattlingActor* pActor, s32 unused) {
     BattleWork* pWork;
 
     pWork = pActor->pWork;
@@ -560,7 +553,7 @@ void BattleEnterWorkState2(BattleActor* pActor, s32 unused) {
     pWork->setFlag8000 = BattleRollActorFlag8000(pActor, 0);
     pWork->flags.bytes.effectReactCount = 0;
 }
-void BattleUpdateWorkState2(BattleActor* pActor, BattleWork* pWork) {
+void BattleUpdateWorkState2(BattlingActor* pActor, BattleWork* pWork) {
     s16 angle;
     s32 distance;
     s32 roll;
@@ -626,7 +619,7 @@ void BattleUpdateWorkState2(BattleActor* pActor, BattleWork* pWork) {
     }
     pWork->delay--;
 }
-void BattleLoadWorkActionChances(BattleActor* pActor) {
+void BattleLoadWorkActionChances(BattlingActor* pActor) {
     BattleActionRow* pActionRow;
     BattleWork* pWork;
 
@@ -638,7 +631,7 @@ void BattleLoadWorkActionChances(BattleActor* pActor) {
     pWork->actionChance3 = pActionRow->actionChances[3];
 }
 
-void BattleInitActorWork(BattleActor* pActor) {
+void BattleInitActorWork(BattlingActor* pActor) {
     BattleWork* pWork;
 
     pWork = &g_BattleWorkSlots;
@@ -675,7 +668,7 @@ void BattleInitActorWork(BattleActor* pActor) {
     BattleResetMessageQueue(pActor);
 }
 
-void BattleDispatchWorkState(BattleActor* pActor) {
+void BattleDispatchWorkState(BattlingActor* pActor) {
     BattleWork* pWork;
 
     if ((pActor->flags & 0x40) != 0) {

@@ -14,20 +14,15 @@ extern u8 g_BattleGaugeMarkYOffsets[][6];
 
 extern void BattleReleaseEffectSlotIfChar4(u8);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern u_int HeapFree(void* pMem);
 extern void* bzero(u_char* pDst, int size);
 extern u8 g_FieldGearToggleBlocked;
 extern void BattleBuildSpritePrimLists(); // called without a prototype
 // These three differ from their definitions: BattleClearSlotGuard returns nothing, BattleRollAutoCommand's
 // pField is an s16 *, BattleHandleAttackInput takes a u8.
-extern u8 BattleClearSlotGuard(u8 slot);
-extern void BattleRollAutoCommand(u8 slot, u8 *pInfo, u8 *pField);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u8 g_BattleExitState;
-extern u8 g_BattleMenuEventHistory;
 extern void BattleNoOpCallback(); // called without a prototype
-extern s32 BattleHandleAttackInput(u32 slot);
 
 // Gauge marks: one line per point of the maximum below the top one, double
 // buffered, and the count lit (one fewer when the gauge is full).
@@ -205,23 +200,23 @@ void BattleRunSlotTurnMenu(u8 slot) {
     if (g_BattleSlotMenuStatus[slot].inGear == 0) {
         if (g_BattleCommandQueue->slots[slot].commandDisabled[9] == 0) {
             g_BattleCommandQueue->menuState = 1;
-            g_BattleMenuEventHistory = 0;
+            g_BattleMenuEventHistory.previous = 0;
         } else {
             g_BattleCommandQueue->menuState = 4;
-            g_BattleMenuEventHistory = 3;
+            g_BattleMenuEventHistory.previous = 3;
         }
         if (g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 2) {
             g_BattleCommandQueue->menuState = 2;
-            g_BattleMenuEventHistory = 1;
+            g_BattleMenuEventHistory.previous = 1;
         }
         BattleAllocDrawBuffer();
     } else {
         if (g_BattleCommandQueue->slots[slot].commandDisabled[9] == 0) {
             g_BattleCommandQueue->menuState = 0x10;
-            g_BattleMenuEventHistory = 0;
+            g_BattleMenuEventHistory.previous = 0;
         } else {
             g_BattleCommandQueue->menuState = 0x13;
-            g_BattleMenuEventHistory = 3;
+            g_BattleMenuEventHistory.previous = 3;
         }
         BattleSetupGearCommandPanel(slot);
     }

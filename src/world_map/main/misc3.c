@@ -4,6 +4,8 @@
 #include "system/controller.h"
 #include "system/sound.h"
 #include "world_map/world_map.h"
+#include "system/archive.h"
+#include "system/kernel.h"
 
 // the map display buffer copied into VRAM when a mode initialises, and the VRAM
 // position it is copied to (same defines as misc4.c)
@@ -81,20 +83,16 @@ typedef struct {
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern void WorldMapExpireGroupTrailEntries(s32 arg0);
 extern void WorldMapStartSlot(s32 arg0, s32 arg1);
-extern s32* g_SoundAudioManager;
 
 extern void SoundSetAudioManagerVolumeWithFade(s32* pManager);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, void* arg1, s32 arg2);
-extern void SoundPlaySoundEffectOnFreePair(s32 arg0);
 extern void SoundFadeElementVolumeById(s32 arg0, s32 arg1, s32 arg2);
 
-extern SoundFile* g_MenuSedsFile;
 
 extern WorldMapScriptSlot* g_WorldMapSlots;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s16 g_WorldMapGridWrapFlags;
 extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
@@ -368,8 +366,6 @@ s32 WorldMapApproachValue(s32 current, s32 target, s32 step) {
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
-extern void SoundAddSedsEntry(void* pSeds);
-extern s32 ArchiveSetIndex(s32 arg0, s32 arg1);
 extern void WorldMapAddSlot(void* p0, void* p1);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);

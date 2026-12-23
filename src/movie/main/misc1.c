@@ -3,10 +3,11 @@
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
 #include "movie/movie.h"
+#include "system/archive.h"
+#include "system/font.h"
 
 extern int Vsync(int mode);
 extern void ArchiveCdDataSync(int mode);
-extern u_char ArchiveCdSetMode(u_char mode);
 extern u32 ArchiveGetDebugTable(void);
 extern void ArchiveStopTransfer(int mode);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
@@ -47,10 +48,7 @@ typedef struct {
 } MovieStreamEntry; // Size: 0x8
 
 extern s32 g_MovieStreamBufferSize;
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
-extern MovieStreamEntry* ArchiveStreamAllocQueueData(s32 archiveIndex, MovieStreamEntry* pEntries);
 extern void ArchiveStartStreamQueue(MovieStreamEntry* pQueue, s32 channel, s32 arg2);
-extern void ArchiveStreamFreeQueueData(MovieStreamEntry* pEntries);
 
 #define MOVIE_VERIFY_SECTOR 0x40
 #define MOVIE_VERIFY_SECTOR_SIZE 0x2000
@@ -85,7 +83,6 @@ extern u32* g_MovieDebugCounters;
 extern s32 g_MovieDebugCounterTotal;
 extern s32 g_ArchiveCdLessMemoryCount;
 extern s32 g_ArchiveStreamSectionPositionErrors;
-extern u_int g_ArchiveReadRetryCount;
 extern u_int g_ArchiveCdDriveState;
 extern s32 g_ArchiveFilePositionErrorCount;
 extern s32 g_ArchiveStreamPositionErrors;
@@ -99,13 +96,10 @@ extern u32 g_ArchiveCdHaltCompleteCount;
 extern u32 g_ArchiveCdHaltErrorCount;
 extern u16 g_ArchiveStreamNextSectionId;
 extern u16 g_ArchiveStreamCurSectionId;
-extern void ArchiveChangeStreamingFile(void* pStreamFile);
-extern s32 ArchiveSetIndex(s32 directoryIndex, s32 entryIndex);
 extern s32 ArchiveDataSync(void);
 extern s32 ArchiveGetCurFileSize(void);
 extern void HeapFree(void* pMem);
 extern void FontPrintf(char* pFormat, ...);
-extern void FontDrawLetters(void* pOt);
 extern void HeapDebugDump(u_int mode, u_int startBlockIdx, int endBlockIdx, u_int flags);
 extern void MovieClearFrameBuffer(void);
 
@@ -124,13 +118,8 @@ extern s32 g_MovieHeapDebugEnabled;
 extern s32 g_MovieStreamSectionIndex;
 extern u8 g_MovieStreamReleaseData[];
 extern s32 g_MovieStreamReleaseSection;
-extern u32* ArchiveReadStreamSector(void);
-extern s32 ArchiveGetStreamBlock(u8* pArg0, s32* pArg1);
-extern void ArchiveReleaseStreamBlock(u32* pStream);
-extern void ArchiveReleaseStreamSection(s32 arg0);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern void ArchiveStartImageStream(int, int*, int, int, short, short, short, short, short, short);
 extern s32 ArchiveGetDiscNumber(void);
 
 #define MOVIE_DISC_CHANGE_STEPS 9

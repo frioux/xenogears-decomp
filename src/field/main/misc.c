@@ -1,6 +1,7 @@
 #include "common.h"
 #include "main/game.h"
 #include "system/math.h"
+#include "system/graphics.h"
 #include "system/archive.h"
 #include "system/sound.h"
 #include "field/main.h"
@@ -14,6 +15,8 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/panorama.h"
+#include "system/controller.h"
+#include "system/animation.h"
 
 // The field's display window: 10 lines in from the top of the 320x224
 // framebuffer, and narrower than it.
@@ -175,7 +178,6 @@ void FieldScriptSetCharacterStatusFlags(void) {
 
 extern s32 g_FieldSourcePaletteBuffer;
 extern s32 g_FieldFadedPaletteBuffer;
-extern void GfxFadePalette(s32 count, s32 level, u16* pDst, u16* pSrc);
 
 void FieldScriptRunPaletteFade(void) {
     u8 command = SCRIPT_READ_U8_REL(1);
@@ -1043,7 +1045,6 @@ int FieldArchiveTryDataSync(void) {
     return 0;
 }
 
-extern void ControllerSetControllerFlag(int);
 
 void FieldScriptClearControllerFlag(void) {
     if (SCRIPT_READ_U8_REL(1) == 0) {
@@ -1101,7 +1102,6 @@ int FieldPartyAllocSlot(int characterId, int* pPartyIndex) {
 
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern int GameCharacterGetGearID(int characterId);
 extern s32 g_GameSceneMapNum;
 extern int g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
@@ -1894,7 +1894,6 @@ void FieldScriptFreeScriptArgs(void) {
 extern void SoundSetAudioManagerVolumeWithFade(s32, int, int);
 extern s32 g_GameAudioAndWdsLoaded;
 extern s32 g_GameRequestedWdsBankIndex;
-extern s32 g_SoundAudioManager;
 
 void FieldScriptFadeAudioVolume(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
@@ -1927,7 +1926,6 @@ void FieldScriptFadeAudioNote(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundSetAudioManagerTempoScaleWithFade(int, int, int);
 
 void FieldScriptFadeAudioTempoScale(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
@@ -1960,7 +1958,6 @@ void FieldScriptFadeAudioPan(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundMuteElementsByFlags(int, int);
 
 void FieldScriptSetAudioMuteFlags(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
@@ -2770,7 +2767,6 @@ void FieldScriptSetCurrentActorColors(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
 }
 
-extern void SpriteSetBlendMode(void*, int);
 
 void FieldScriptSetSpriteBlendMode(void) {
     SpriteSetBlendMode(g_FieldActors[g_FieldCurActorIndex].pSpriteData, FieldScriptVMGetArgument(1));
@@ -2824,7 +2820,6 @@ void FieldScriptPlaySoundOnPairWithLevels(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 9;
 }
 
-extern int SoundGetActiveElementMask(int);
 
 void FieldScriptWaitSoundElementStopped(void) {
     int inputMask = SoundGetActiveElementMask(-1);

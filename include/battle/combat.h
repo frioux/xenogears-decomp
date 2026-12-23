@@ -34,4 +34,8 @@ extern u8 g_BattleCurSlotIndex;
 extern u8 g_BattleSlotCharacterIds[]; // BattleTableEntry.characterId of slot 0, one every 0x170 bytes
 extern u8 g_BattleAmountThirdFlag;
 
+extern void BattleClearSlotGuard(u8 slot);
+extern s32 BattleComputePeriodicLosses(u8 slot, u32* pAmounts);
+extern void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus);
+
 #endif

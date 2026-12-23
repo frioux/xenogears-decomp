@@ -8,6 +8,7 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "system/string.h"
 
 // Digit sprite ids are indices into the glyph set that starts at this id.
 #define BATTLE_DIGIT_SPRITE_BASE 0x67
@@ -32,12 +33,9 @@ extern s32 func_801E563C(void);
 extern void func_801E879C(s32);
 extern void func_8028022C(void);
 extern void SoundSetAudioManagerVolumeWithFade(s32 *, s32, s32);
-extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern u8 *g_BattleActionMessageBank;
-extern u8 *GetStringEntry(u8 *, s32);
 extern void BattleRunSlotTurn(u8);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
-extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void BattleScriptRunActorTurn(); // called without a prototype
 extern void BattleResetActorCountdown(void);
 extern void BattleRenderActionMessage(void);
@@ -52,7 +50,6 @@ extern u8 g_BattleSceneResources[];
 extern u16 g_BattleSlotDigitXOffsets[];
 extern u16 g_BattleStatDigitXOffsets[];
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern void *g_BattleSpriteArchive;
 extern s32 MenuResourceBuildRotatedPolys(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 extern void BattleTintDigitPrims(POLY_FT4 *, s32, s32, s32);
 extern u8 g_BattleCountdownsEnabled;
@@ -66,11 +63,8 @@ extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
 
 // The battle teardown reads the sub-system globals below; none of them has a
 // header of its own.
-extern s32 *g_SoundAudioManager;
-extern s32 *g_SoundSedsBank;
 extern s32 *g_SoundStreamReserveStart;
 extern s32 *g_SoundStreamReserveBlock;
-extern s32 *g_SystemStreamedFileData;
 extern u8 g_SoundBankLoadBuffer[];
 extern u8 g_GameResumeScene;
 extern u8 g_GameEncounterIndex;
@@ -83,7 +77,6 @@ extern u8 g_DebugPageIndex;
 extern u8 D_800C3D44;
 extern u8 g_BattleDiscChangePending;
 extern s32 g_BattleStageDisplayId;
-extern u8 g_BattleMenuEventHistory;
 extern s32 g_BattleNextModeHeapBlock1;
 extern u8 D_800D2D50;
 extern s32 g_BattleNextModeHeapBlock2;
@@ -103,13 +96,9 @@ extern BattleSlotLimits g_BattlePartyConditionMasks[3];
 
 extern void *bzero(u8 *, s32);
 extern void *memmove(u8 *, u8 *, s32);
-extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern void ArchiveCdDataSync(s32);
 extern u_int HeapFree(void* pMem);
 extern void func_801E0A34(void);
-extern s32 *SoundCreateAndPlayAudioManager(u8 *, s32, s32);
-extern void SoundStopElementsForSoundFile(s32 *);
-extern void SoundRemoveSedsEntry(s32 *);
 extern void func_801E252C(void);
 extern void BattleRunNextReadyTurn(void);
 extern void BattleUpdateLivingSlotMask(void);
@@ -178,7 +167,7 @@ void BattleRunScene(void) {
     pAudioManager = g_SoundAudioManager;
     g_DebugPageIndex = 0;
     g_BattleLastMenuEvent = 0xFF;
-    g_BattleMenuEventHistory = 0xFF;
+    g_BattleMenuEventHistory.previous = 0xFF;
     g_BattleSoundEnabled = 0;
     g_BattleAudioManager = pAudioManager;
 

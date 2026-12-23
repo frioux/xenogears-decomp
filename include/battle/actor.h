@@ -29,9 +29,7 @@
 // The actor slots the u16 slot mask walks one bit apiece (BattleCollectMaskedSlotActors;
 // the per-slot byte tables in misc12/misc32 hold this many entries).
 #define BATTLE_ACTOR_SLOT_COUNT 11
-// BattleTestSlotBit range: the 49 slot bits BattleEnableExtraEntryIfAllSlotBitsSet walks
-#define BATTLE_SLOT_BIT_COUNT 49
-// byte stride of one slot record in the g_BattleSlotRecordFlags/8 tables
+// byte stride of one slot record, sizeof(BattleSlotPlace)
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
 // activeSlotMask holds one bit per actor slot, low bit first: the low MAX_PARTY_MEMBERS bits are
 // the party slots and the bits above them up to bit 10 are the other actors. A row runs for one
@@ -251,41 +249,11 @@ typedef struct BattleActorSprite {
     /* 0x9E */ s16 animScriptWaitTimer;
     /* 0xA0 */ SVEC targetPosition;
     /* 0xA6 */ u8 unkA6[0x2];
-    /* 0xA8 */ u32 flags_0xA8; // its top two bits are the low half of the actor slot; see SPRITE_SLOT in battle/sprite.h
+    /* 0xA8 */ u32 flags_0xA8; // its top two bits are the low half of the actor slot; see SPRITE_SLOT in system/sprite.h
     /* 0xAC */ BattleActorFlagWord flags_0xAC;
     /* 0xB0 */ s8 animId; // animation id SpritePlayAnimation is handed
     /* 0xB1 */ u8 unkB1[0x3];
 } BattleActorSprite; // Size: 0xB4
-
-// One queued trail, numTrails of them at BattleActor.pTrails: LibGearTrail with its pool, quad and
-// projected points typed.
-typedef struct {
-    /* 0x00 */ s16 jointIndex; // the joint start and end move with; negative = idle record
-    /* 0x02 */ u8 is3D; // non-zero = start/end are projected to 3D, otherwise to screen
-    /* 0x03 */ u8 isSemiTrans; // second argument of BattleAllocTrailQuad
-    /* 0x04 */ LibGearTrailPool* pQuadPool;
-    /* 0x08 */ LibGearTrailQuad* pQuad; // the quad BattleAllocTrailQuad handed out; NULL until the first step
-    /* 0x0C */ SVECTOR start;
-    /* 0x14 */ SVECTOR end;
-    /* 0x1C */ DVECTOR projectedStart[8]; // where `start` projects at each of the eight step slots
-    /* 0x3C */ DVECTOR projectedEnd[8];   // where `end` projects at each of the eight step slots
-    /* 0x5C */ s16 slot; // which of the eight step slots this record is on
-    /* 0x5E */ s16 age; // advanced per frame, runs to numFrames
-    /* 0x60 */ s16 numFrames; // capped at 7
-    /* 0x62 */ s16 lifetime; // frames a quad lasts; the colour deltas are divided by it
-    /* 0x64 */ s16 red; // start of the interpolation, red component << 6
-    /* 0x66 */ s16 green;
-    /* 0x68 */ s16 blue;
-    /* 0x6A */ s16 redDelta; // per-step change towards the end colour
-    /* 0x6C */ s16 greenDelta;
-    /* 0x6E */ s16 blueDelta;
-} BattleTrail; // Size: 0x70
-
-// An archive ResolveArchiveEntryPointers has turned into pointers: a count, then the entries.
-typedef struct {
-    /* 0x0 */ u32 count;
-    /* 0x4 */ void *entries[6];
-} BattleActorFile; // Size: 0x1C
 
 // A battle participant. g_BattleActors[] holds one pointer per slot. Only the
 // fields read by src/battle/main/misc24 and misc25 are named. The size is the one
@@ -309,10 +277,10 @@ typedef struct {
     /* 0x024 */ s16 height;
     /* 0x026 */ s16 width;
     /* 0x028 */ s16 depth;
-    /* 0x02A */ u8 commands[0x1]; // the command being run: low 7 bits index the action entry tables
-    /* 0x02B */ u8 commandCount;
-    /* 0x02C */ u8 unk2C[0x2];
-    /* 0x02E */ u8 commandArgs[0x6]; // the argument queued alongside commands[n]
+    /* 0x02A */ u8 defaultAnimation; // the animation ids 0xFE and 0xFF stand for: low 7 bits index the action entry tables, bit 7 is a flag
+    /* 0x02B */ u8 commandCount; // as in libgear's Model: 0 starts an animation at once, 1 has them queued, and each one queued adds 1
+    /* 0x02C */ u8 queuedActorSlots[LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH]; // g_BattleActors slot whose script table the queued animation is from
+    /* 0x030 */ u8 queuedAnimIds[LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH];
     /* 0x034 */ u8 doUpdate; // gates the per-frame animation update and the drawing; inherited from the parent actor
     /* 0x035 */ u8 isCountdownPending; // the actor script waits on the countdown, then clears it
     /* 0x036 */ u8 skipGroundSnap; // non-zero: BattleSnapActorToGround leaves the sprite's y alone
@@ -365,8 +333,8 @@ typedef struct {
     /* 0x0A4 */ mem_addr pScriptStart; // where pScriptCursor restarts each loop
     /* 0x0A8 */ mem_addr pModelFile; // the loaded model file; freed just before BattleFreeModelMesh(pMesh)
     /* 0x0AC */ mem_addr pModelSource; // the model's source record; BattleFreeActor releases it, as LibGearFreeModel does
-    /* 0x0B0 */ BattleActorFile* pSoundBank1; // the archive block whose entries[1] is the SEDS file of battle sound bank 1
-    /* 0x0B4 */ BattleActorFile* pSoundBank2; // and of bank 2
+    /* 0x0B0 */ ResolvedArchive* pSoundBank1; // the archive block whose entries[1] is the SEDS file of battle sound bank 1
+    /* 0x0B4 */ ResolvedArchive* pSoundBank2; // and of bank 2
     /* 0x0B8 */ POLY_FT4 polys[2]; // the screen quads BattleDrawActor fills, one per double-buffered frame: quadIndex picks one
     /* 0x108 */ u8 unk108[0x2];
     /* 0x10A */ u16 modelBitMask;
@@ -374,7 +342,7 @@ typedef struct {
     /* 0x10D */ u8 numCloths; // 0x24-byte records at pCloths
     /* 0x10E */ u8 numTextures; // 0x30-byte upload records at pTextures
     /* 0x10F */ u8 unk10F;
-    /* 0x110 */ BattleTrail* pTrails; // numTrails of them
+    /* 0x110 */ LibGearTrail* pTrails; // numTrails of them
     /* 0x114 */ LibGearCloth* pCloths; // numCloths entries, freed one by one with BattleFreeCloth
     /* 0x118 */ LibGearTextureAnimation* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
 } BattleActor; // Size: 0x11C
@@ -417,11 +385,11 @@ typedef struct {
     /* 0x4D */ u8 responsivenessFromEquipment; // added into responsiveness (0x9F) when the slot's stats are built
     /* 0x4E */ u8 agilityFromEquipment; // added into agility, minus weightPenalty
     /* 0x4F */ u8 accessoryHealTenths; // tenths of maxHp the gear's repair row restores (BattleComputeGearAccessoryHealAmount); BattleInitPartyStats prices that row in fuel by it
-    /* 0x50 */ u8 agilityPenaltyOffsets[4]; // each offsets the g_BattleAgilityPenalties entry of the same index
+    /* 0x50 */ u8 agilityPenaltyOffsets[4]; // each offsets the agilityPenalties[] entry of the same index
     /* 0x54 */ u8 etherAmplificationFromEquipment; // added to etherAmplification
-    /* 0x55 */ u8 unk55;
-    /* 0x56 */ u8 attackFromEquipment; // added to attack and unk3E
-    /* 0x57 */ u8 chargeRowCosts; // the fuel the charge command restores, in units of the first row's cost
+    // By GEAR_ACCESSORY_BONUS_*, as in GameGear: [ATTACK] is added to attack and unk3E, [CHARGE] is the
+    // fuel the charge command restores, in units of the first row's cost.
+    /* 0x55 */ u8 accessoryBonuses[GEAR_ACCESSORY_BONUS_COUNT];
     /* 0x58 */ u8 unk58[0x4];
     // From the weapon the gear carries: which of the gear's extra archive files it needs (one-based, 0 for
     // none; BattleLoadActorFiles), then per weapon slot the one-based animation index a step
@@ -479,15 +447,10 @@ typedef struct {
 // at these offsets) and the 0xCC after them are the battle copy of it.
 // Only the fields read by src/battle/main/misc18 and misc19 are named.
 typedef struct {
-    /* 0x000 */ u16 flags;
-    /* 0x002 */ u8 chance; // percent, rolled against rand() % 100 by BattleTryApplySlotCondition
-    /* 0x003 */ u8 conditionKind; // passed as that function's kind word; its bits pick the condition word to clear
-    // The four equipped-weapon records GameCharacter keeps at 0x00 (GameCharacterSlot): the
-    // cached attack of each sits at +0x4 of its record, which is what BattleInitPartyStats sums into
-    // the snapshot attack of character 4, the one with four guns (records 0 and 3).
-    /* 0x004 */ u8 weaponSlot0Attack; // GameCharacterSlot.attack of the first record
-    /* 0x005 */ u8 unk05[0x3]; // the rest of that record: unk5, characterId, unk7
-    /* 0x008 */ GameCharacterSlot weaponSlots[3]; // records 1-3
+    // BattleTryApplySlotCondition is given the weapon's chance, a percentage, and conditionKind, whose
+    // bits pick the condition word to clear. Character 4 is the one with four guns:
+    // BattleInitPartyStats sums the attack of guns 0 and 3 into its snapshot attack.
+    /* 0x000 */ CharacterWeaponData weaponData[4];
     /* 0x020 */ u8 unk20[0x8]; // GameCharacter.unk20: no code reads or writes it
     // The equipment bonuses of the character record these 0xA4 bytes are (include/main/game.h,
     // GameCharacter at the same offsets): misc18's BattleInitPartyStats adds each to the stat it names.
@@ -720,9 +683,9 @@ typedef struct {
     /* 0x5FA0 */ u8 slotStates[BATTLE_SLOT_COUNT];
     /* 0x5FAC */ u16 activeSlotMask; // the slots the current row runs for
     /* 0x5FAE */ u16 livingSlotMask; // the living slots when the action began
-    /* 0x5FB0 */ u16 actionParam; // g_BattleActionParam: becomes the queued command's code or argument
+    /* 0x5FB0 */ u16 actionParam; // becomes the queued command's code or argument
     /* 0x5FB2 */ u8 unk5FB2[0x4];
-    /* 0x5FB6 */ u16 revivedSlotMask; // g_BattleRevivedSlotFlags: one bit per slot, and 0x8000 for an item that had no effect
+    /* 0x5FB6 */ u16 revivedSlotMask; // one bit per slot, and 0x8000 for an item that had no effect
     /* 0x5FB8 */ u8 unk5FB8[0x4];
     // The five bytes from here on are g_BattleActionOperands: a targeted slot's script gets them in
     // its byte registers 9 to 13.

@@ -4,6 +4,9 @@
 #include "psyq/memory.h"
 #include "system/model.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
+#include "system/archive.h"
+#include "system/kernel.h"
 
 // the map display buffer copied into VRAM when a mode initialises, and the VRAM
 // position it is copied to
@@ -189,16 +192,12 @@ extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
 extern int WorldMapSetupPrimTemplates(WorldMapEntry *, POLY_FT4 *, s32);
-extern u8 *g_MenuSedsFile;
 extern void WorldMapWrapPosition(void *);
 extern s32 WorldMapGetWaveHeight(s32, s32);
-extern void SoundPlaySoundEffectOnFreePair(s32);
 
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
-extern void SoundRemoveSedsEntry(void *p);
 extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
@@ -211,8 +210,6 @@ extern void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1);
 extern void WorldMapDrawFadeFrames(s32, s32, s32, s32);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32);
-extern void SoundAddSedsEntry(u8 *);
-extern void ArchiveSetIndex(s32, s32);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32);

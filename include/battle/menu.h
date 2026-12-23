@@ -7,6 +7,13 @@
 // The battle menus, slot panels, command input and message text (misc1-3, misc11-17).
 // Declarations two or more units agree on; a unit whose own declaration differs keeps it.
 
+// The two bytes of the menu's event history: `last` is the event the menu had last
+// frame (the shared header's g_BattleLastMenuEvent), `previous` the event before it.
+typedef struct {
+    /* 0x0 */ u8 previous;
+    /* 0x1 */ u8 last;
+} BattleMenuEventHistory; // Size: 0x2
+
 extern void BattleSetOverlayArg(u8 overlayArg);
 extern s32 BattleUpdateFrame(void);
 extern void BattleTickSlotCountdowns(void);
@@ -205,5 +212,15 @@ extern void *g_BattleSlotStringTable;
 extern u8 g_BattleCursorScrollState;
 extern u16 g_BattleLivingSlotMask;
 extern u16 g_BattlePendingSlotMask;
+
+extern void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart);
+extern s32 BattleHandleAttackInput(u8 slot);
+extern void BattleInitSpritePrimPair(POLY_FT4 *p, u8 useAltPalette, u8 page);
+
+extern void BattleSetPrimGrey80BlendSub(POLY_FT4 *p);
+
+extern void BattleSetPrimGrey80BlendAdd(POLY_FT4 *p);
+extern BattleMenuEventHistory g_BattleMenuEventHistory;
+extern u_long *g_BattleDigitImageBuffers[];
 
 #endif

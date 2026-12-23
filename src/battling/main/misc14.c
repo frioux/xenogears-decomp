@@ -12,26 +12,14 @@ extern u8 g_BattleDrawBufferIndex;
 extern u32 g_BattleShadowColor[];
 extern s32 g_BattleBackColorEnabled;
 extern s32 g_BattleTimerStartCount;
-extern u32 g_BattleCurrentOrderingTable;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_ModelRenderTestFlags;
 extern BattleOrderingTablePair *g_BattlePendingDisplayWork;
 extern s32 g_BattleShadowColorChanged;
-extern u8 *g_BattleRootOrderingTable;
 
 extern void ModelSetDirectionalLight(s32 index, void *pLight);
 extern u32 GetGp(void);
 extern void BattleResumeTask(void *pCtx);
-
-typedef struct {
-    /* 0x00 */ u32 tag;
-    /* 0x04 */ u32 color; // the draw-buffer colour word BattleSetShadowPacketColor copies into every entry
-    /* 0x08 */ u8 xy0[4];
-    /* 0x0C */ s16 x1;
-    /* 0x0E */ s16 y1;
-    /* 0x10 */ s16 x2;
-    /* 0x12 */ u16 y2;
-} Misc14Entry; // Size: 0x14
 
 void BattleEnableBackColor(void) {
     g_BattleBackColorEnabled = 1;
@@ -41,7 +29,6 @@ void BattleDisableBackColor(void) {
     g_BattleBackColorEnabled = 0;
 }
 
-extern void ModelRenderPacket(void *pPart, void *pPacket, u_long *pOT, s32 flags);
 
 void BattleRenderActorModel(BattleModelPart *pPart) {
     g_ModelRenderTestFlags = 0;
@@ -52,7 +39,7 @@ void BattleRenderActorModel(BattleModelPart *pPart) {
             gte_SetBackColor(0x40, 0x40, 0x40);
         }
     }
-    ModelRenderPacket(pPart->pModelPart, pPart->pPackets[g_BattleDrawBufferIndex], (u_long *)g_BattleCurrentOrderingTable, pPart->renderMode);
+    ModelRenderPacket(pPart->pModelPart, pPart->pPackets[g_BattleDrawBufferIndex], g_BattleCurrentOrderingTable, pPart->renderMode);
 }
 
 // The colour word BattleSetShadowColor copies in one move; the fourth byte
@@ -77,11 +64,11 @@ void BattleSetShadowPacketColor(BattleModelNode *pNode) {
     s32 bufferIndex = g_BattleDrawBufferIndex;
     BattleShadowBuffers *pRender = pNode->payload.pShadow->pBuffers;
     s32 count = pRender->polyCount;
-    Misc14Entry *pPacket = pRender->pPackets[bufferIndex];
+    POLY_F3 *pPacket = pRender->pPackets[bufferIndex];
     u32 color = g_BattleShadowColor[bufferIndex];
 
     while (--count != -1) {
-        pPacket->color = color;
+        *(u32 *)&pPacket->r0 = color;
         pPacket++;
     }
 }
@@ -166,7 +153,7 @@ void BattleClearOrderingTable(BattleOrderingTablePair *pWork) {
     s32 n = pWork->count;
 
     ClearOTagR(pWork->pOt[g_BattleDrawBufferIndex], n);
-    g_BattleCurrentOrderingTable = (u32)pWork->pOt[g_BattleDrawBufferIndex];
+    g_BattleCurrentOrderingTable = pWork->pOt[g_BattleDrawBufferIndex];
     g_GfxOTDepthShift = pWork->depthShift;
 }
 
@@ -402,14 +389,9 @@ void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleMode
     BattleResetPartAnim(pAnim);
 }
 
-extern u32 ModelResolvePointers(void *pModel);
 extern BattleModelNode *BattleCreateObject(void);
-extern void BattleAppendListEntry(BattleModelNode *pList, BattleModelNode *pNode);
-extern void BattleSetNodeModelPart(BattleModelNode *pNode, BattleModelPart *pData);
 extern void BattleSetNodeEntryList(BattleModelNode *pNode, BattleModel *pData);
 extern BattleModel *BattleCreateEntryList(void);
-extern BattleModelPart *BattleCreateModelPart(void);
-extern void BattleAttachModelPart(BattleModelPart *pPart, ModelPart *pModelPart);
 extern void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleModelNode *pNode);
 
 BattleModelNode *BattleCreateModelTree(BattleModelBlock *pBlock) {
@@ -626,13 +608,6 @@ s32 BattleStepPartAnim(BattleAnim *pAnim, s32 frames, s32 blendFrames) {
         return 0;
     }
 }
-
-// A swapped-out execution context: the register file BattleResumeTask restores
-// (word 0x1C $gp, 0x1D $sp, 0x1E $fp, 0x1F $ra) and the stack it runs on.
-typedef struct {
-    /* 0x00 */ u32 regs[0x20];
-    /* 0x80 */ u32 stackBase;
-} BattleTask; // Size: 0x84
 
 BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stackWords) {
     BattleTask *pTask;

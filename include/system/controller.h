@@ -159,4 +159,7 @@ u_short g_ControllerButtonMasks[8] = {
 };
 */
 
+extern void ControllerSetControllerFlag(u_char value);
+extern void ControllerSetFrameCallback(int callback);
+
 #endif

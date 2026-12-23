@@ -3,6 +3,7 @@
 #include "system/memory.h"
 #include "system/menu.h"
 #include "menu/main.h"
+#include "system/string.h"
 
 // Pixels a window grows by per frame while its opening tween runs
 #define MENU_WINDOW_OPEN_STEP 0x20
@@ -39,8 +40,6 @@ void MenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short he
 void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening);
 void MenuLoadCharacterNameTexture(u_char nameId, u_char textureSlot);
 void MenuRevealSelectionMenu(s32 count, u32* pEntries);
-void* GetStringEntry(void* pStringData, u32 index);
-s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 length, s32 mode);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 
 extern u32 g_MenuMainSelectionResourceIds[];

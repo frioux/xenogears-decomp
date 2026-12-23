@@ -3,19 +3,16 @@
 #include "battle/actor.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "system/temp_stack.h"
 #include "battle/menu.h"
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"
+#include "battle/script.h"
+#include "battle/tasks.h"
 
-extern void TimerWorkListSetTaskCallback();
-extern void WorkListSetTaskCallback();
 extern void SpriteLoadGteTransform(SpriteData* pSpriteData);
-extern void AnimScriptTick(void* pSprite);
-extern s32 SpriteScaleValue(void* pSprite, s32 value);
 extern void BattleEmitTrailSegments(); // called without a prototype
 extern void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut);
 extern u8 g_BattleTrailTransformIndices[];
@@ -24,7 +21,6 @@ extern s16 g_BattleTrailRadius[];
 extern s16 g_BattleTrailSemiTrans[];
 extern s16 g_BattleTrailOtDepth[];
 extern u_long* g_GfxCurOT;
-extern u8* TimerWorkListAllocateTask();
 
 typedef struct {
     /* 0x0 */ u8 r;
@@ -63,8 +59,6 @@ typedef struct {
     /* 0x6 */ u16 rotationZ;
 } BattleJointTransform; // Size: 0x8
 
-extern BattleTrailTask* WorkListsAddTasks(s32 allocSize, void* pData, void* pTimerCallback,
-                                              void* pWorkCallback, void* pOnFreeCallback);
 
 // One SVECTOR per trail corner: the direction-transform table, the corner array and the
 // segment count BattleEmitTrailSegments draws are all this long.
@@ -94,46 +88,24 @@ extern u8 D_800C3564;
 extern SpriteData* g_BattleActingSprite;
 extern u8 g_BattleSavedDrawEnvIsbg;
 extern u8 g_BattleSavedDrawEnvColor[3];
-extern u16 g_BattleSlotSoundPlayedMask;
-extern u16 g_BattleCameraFocusDistance;
-extern s16 g_BattleActorDelayCounter;
-extern s16 g_BattleDelayCounter;
-extern u16 g_BattleActorSlotMask;
 extern s32 g_AnimScriptExtraTicks;
 extern void* g_BattleDebugSprite;
 
 extern void SoundSetAudioManagerVolumeWithFade(s32* pAudioManager, s32 volume, s32 frames);
-extern void SpriteSetAnimFile(void* pSpriteData, void* pAnimFile);
 // The script opcode handlers below are called with one argument list, whatever each one's definition takes.
-extern void BattleActorUpdateFallMotion(SpriteData* pSpriteData);
-extern void SoundPlaySoundEffectOnFreePair(u32 sound);
 extern void func_801FC898();
 extern void SoundPlaySoundEffectOnLastPair(u32 sound);
-extern void SoundPlaySoundEffectOnPair(u32 sound, u32 arg1);
-extern void SoundStopElementsById(u32 sound);
 extern void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptFreeExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptCommandExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptStartColorTint(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleScriptUploadTextures(SpriteData* pSpriteData, u8* pArgs);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, u32 animId);
 extern void BattleSetSpriteModelPartsDraw(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleScriptOffsetFrameCluts(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleScriptPlaySpriteAnimation(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleActorUpdateGroundHeightAndTriangle(SpriteData* pSpriteData);
 extern void BattleActorFaceTarget(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleSteerActorStepTowardTarget(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleActorSetStepTowardTarget(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleActorCopyLinkedStep(SpriteData* pSpriteData, u8* pArgs);
-extern void WorkListsRemoveEntriesForData(void* pData);
-extern void BattleScriptLoadFixed3(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleReadScriptHalfwords3(s16* pOut, u8* pArgs);
-extern void BattleScriptAddHalfwords3(s16* pOut, u8* pArgs);
-extern void BattleScriptCall801FC4C4WithActorState(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleScriptCall801FC53CWithScaledBytes(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleStartScreenShatter(SpriteData* pSpriteData, u8* pArgs);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s32 direction);
-extern void BattleActorRotateStepZ(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationZFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationXFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationFromVelocity(SpriteData* pSpriteData, u8* pArgs);
@@ -141,8 +113,6 @@ extern void SpriteEnsureDirTransforms(SpriteData* pSpriteData);
 extern void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pArgs);
 extern void func_801FC7B0(SpriteData* pSpriteData, u8* pArgs);
 extern void func_801FC6FC(SpriteData* pSpriteData, u8* pArgs);
-extern WorkListEntry* TimerWorkListFindEntryForDataAndCallback(void* pData, void* pCallback);
-extern WorkListEntry* TimerWorkListFindEntryByCallback(void* pCallback);
 // The 0x18-byte block BattleCreateSpriteFollowTask adds after its timer entry: the
 // actor whose joint leads, the sprite it drags along, the two direction-transform
 // slots the script byte at 0x24/0x28 packs (one nibble each), and the frame and
@@ -170,21 +140,6 @@ extern void BattleStartSpritePolarMotionTask(SpriteData* pSpriteData);
 extern void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleClearSpriteDirectionTransforms(SpriteData* pSpriteData, u8* pArgs);
 
-extern long BattleSpriteDistanceToTarget(SpriteData* pSpriteData);
-
-// The distance-wait task of BattleCreateActorDistanceWaitTask, which
-// hangs BattleUpdateDistanceWaitTask on its timer entry: the sprite to watch, the animation it plays
-// while the task waits, the distance measured last frame, the bound that ends the wait
-// and the sprite bytecode the task resumes from.
-typedef struct {
-    /* 0x00 */ WorkListEntry timerEntry;
-    /* 0x1C */ SpriteData* pSpriteData;
-    /* 0x20 */ u8 unk20[0x4];
-    /* 0x24 */ s32 animId;
-    /* 0x28 */ s32 distance;
-    /* 0x2C */ s32 minDistance;
-    /* 0x30 */ void* pSpriteBytecode;
-} BattleDistanceWaitTask; // Size: 0x34
 
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern u_int HeapFree(void* pMem);
@@ -785,7 +740,7 @@ void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut) {
                                                  (mem_addr)pSpriteData->pBase->pDirTransforms);
         x = pTransform->translationX;
         y = pTransform->translationY;
-        if (((SpriteBitsView*)pSpriteData)->mirrored) {
+        if (SPRITE_BITS(pSpriteData)->mirrored) {
             x = -x;
         }
         x = (x * pSpriteData->scale) / 0x2000;
@@ -803,14 +758,6 @@ extern u16 g_BattleTrailEdgeY0;
 extern u16 g_BattleTrailEdgeX1;
 extern u16 g_BattleTrailEdgeY1;
 
-// The trail's segment counter: the depth stagger and the texture column the quad
-// samples are both taken from it, the column from its low byte.
-typedef union {
-    /* 0x0 */ s32 count;
-    /* 0x0 */ u8 bytes[4];
-} BattleTrailSegmentCount;
-
-extern BattleTrailSegmentCount g_BattleTrailSegmentCount;
 
 // The trail's per-segment renderer: one LINE_F2 for the segment and one textured POLY_FT4
 // for the ribbon quad, whose far corners it leaves in g_BattleTrailEdge* for the next call.

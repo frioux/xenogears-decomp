@@ -1443,6 +1443,7 @@ g_GfxLightSourceMatrix = 0x8004FDA0;
 g_GfxOTDepthShift = 0x80050100;
 g_GfxWorkListCapacity = 0x800591A8;
 g_GfxSpriteTileListHeads = 0x80059300;
+g_GfxSpriteTileListHead2 = 0x80059304;
 g_GfxCurWorkBufferBase = 0x80059524;
 g_SoundHeapStorage = 0x80065B0C;
 g_SoundTimerTickCounter = 0x80059504;

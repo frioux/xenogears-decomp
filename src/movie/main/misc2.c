@@ -5,6 +5,7 @@
 #include "system/archive.h"
 #include "system/controller.h"
 #include "movie/movie.h"
+#include "system/sound.h"
 
 // The marker every movie stream file's header starts with (MovieFileHeader.magic).
 #define MOVIE_FILE_HEADER_MAGIC 0x160
@@ -12,14 +13,10 @@
 // The SPU's maximum volume, which SoundPlayAudioManager takes as its volume.
 #define SPU_VOL_MAX 0x7F
 
-extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 frames);
 extern s32 SoundGetPendingSpuCommandType(u32 flags);
-extern void* SoundCreateAudioManagerOnHeap(void* pFile);
 extern char* ArchiveReadHddFile(char* pFilePath, int* pFileSize);
-extern void SoundLoadWdsFile(void* pWdsFile, void* pUnk);
 extern void HeapFree(void* pMem);
 extern s32 ArchiveDecodeSizeAbsolute(int entryIndex);
-extern char* ArchiveGetFilePath(int entryIndex);
 extern u32 ArchiveGetDebugTable(void);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);

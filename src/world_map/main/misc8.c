@@ -6,6 +6,9 @@
 #include "psyq/inline_c.h"
 #include "system/model.h"
 #include "world_map/world_map.h"
+#include "system/archive.h"
+#include "system/sound.h"
+#include "system/kernel.h"
 
 extern WorldMapGroup *g_WorldMapGroups;
 extern WorldMapSlot *g_WorldMapSlots;
@@ -107,7 +110,6 @@ extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
 extern s32 g_GfxOTDepthShift;
 
-extern void ModelPartFreeLightData(ModelPart *pModelPart);
 extern int Vsync(int mode);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 WorldMapGetQueuedLoadCount(void);
@@ -117,21 +119,15 @@ extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapScreenCenterY;
 extern void HeapFree(void *pMem);
 extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
-extern void *g_MenuSedsFile;
 extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
 extern void SoundStopAllElements(void);
-extern void SoundRemoveSedsEntry(void *p);
-extern void ModelLoadTextureBlock(void *pBlock);
 
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
 extern int ArchiveCdDataSync(int);
-extern void SoundAddSedsEntry(void *);
-extern int ArchiveSetIndex(int, int);
 extern void WorldMapAddSlot(void *, void *);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
@@ -148,14 +144,10 @@ extern s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, SVECTOR *pPos, s16 *pRot);
 extern void WorldMapWrapDelta(void *pDelta);
 extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
-extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 mode);
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;
-extern void SpriteSetFacing(void *p, s32 angle);
-extern void SpriteDrawFrame(void *p, u32 *pTbl);
 extern void GfxSetBaseMatrix(MATRIX *p);
-extern void AnimScriptTick(void *p);
 
 void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapModelOut *pOut, WorldMapModel *pModel) {
     if (pActor->state == 0) {

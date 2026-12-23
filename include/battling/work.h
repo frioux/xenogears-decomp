@@ -30,7 +30,7 @@ typedef union {
 
 // The state of the routines that play a computer-controlled actor, one per side.
 typedef struct {
-    /* 0x00 */ struct BattleActor* pOwner;
+    /* 0x00 */ struct BattlingActor* pOwner;
     /* 0x04 */ s16 delay;
     /* 0x06 */ u8 unk6;
     /* 0x07 */ u8 unk7;

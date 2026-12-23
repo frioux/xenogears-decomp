@@ -5,6 +5,7 @@
 #include "system/memory.h"
 #include "system/menu.h"
 #include "menu/main.h"
+#include "system/string.h"
 
 // One page of the inventory window: 8 row panels of MENU_INVENTORY_ROW_ITEM_COUNT items each.
 #define MENU_INVENTORY_ROW_ITEM_COUNT 2
@@ -101,21 +102,12 @@ void MenuBuildItemPrims(s32 column, s32 topRow);
 void MenuSetAllPrimsShadingMode(s32 shadingMode);
 void MenuBuildPartyCharacterPrims(s32 panelKind);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
-extern void* GetStringEntry(void* pStringData, u32 index);
-extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 len, s32 mode);
-extern u8* GetStringEntryFromBank14(s32 index);
-extern u8* GetStringEntryFromBank30(s32 index);
-extern u8* GetStringEntryFromBank34(s32 index);
 void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 u16 MenuAndBitMaskMsbFirst(u32 mask, u8 index);
 void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear, u_char row);
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
 void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 void MenuBuildEquipmentRows(u8 partySlot, u8 layout, u8 fromPanel, u8 isGear);
-extern u8* GetWeaponName(s32 itemId);
-extern u8* GetAccessoryName(s32 itemId);
-extern u8* GetGearWeaponName(s32 itemId);
-extern u8* GetGearAccessoryName(s32 itemId);
 extern u32 MenuAndBitMaskLsbFirst32(u32 mask, u8 index);
 u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtraGroup, u_char isGear);
 void MenuDrawStatTable(u8 partySlot, u8 isEquipScreen, u8 showDelta, u8 statGroup);

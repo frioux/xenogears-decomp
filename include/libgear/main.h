@@ -3,6 +3,7 @@
 
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "system/archive.h"
 #include "system/math.h"
 #include "system/model.h"
 
@@ -21,6 +22,13 @@
 // Queued joint object (LibGearAllocJointObject); defined with the pool below
 struct _LibGearJointObject;
 typedef struct _LibGearJointObject LibGearJointObject;
+
+// Psy-Q angles wrap at LIBGEAR_ANGLE_FULL_TURN, so this offset into rsin/rcos is a quarter turn
+#define LIBGEAR_QUARTER_TURN 0x400
+// A turn and its half: a difference of two angles is masked to a turn and folded into -half..+half
+#define LIBGEAR_ANGLE_MASK 0xFFF
+#define LIBGEAR_ANGLE_HALF_TURN 0x800
+#define LIBGEAR_ANGLE_FULL_TURN 0x1000
 
 struct _ModelJoint;
 typedef struct _ModelJoint ModelJoint;
@@ -118,6 +126,67 @@ struct _LibGearJointObject {
     /* 0x12 */ s16 endFrame; // frame the interpolation runs to
 }; // Size: 0x14
 
+// LibGearJointObject::opcode & this mask is the command the joint update dispatches on
+#define LIBGEAR_JOINT_OPCODE_MASK 0xF
+// LibGearJointObject::opcode below the interpolation walks a byte script through the value at 0x4
+#define LIBGEAR_JOINT_OBJECT_SET 0
+#define LIBGEAR_JOINT_OBJECT_RELATIVE 1
+#define LIBGEAR_JOINT_OBJECT_ADD 2
+// ...and from the interpolation up interpolates that value
+#define LIBGEAR_JOINT_OBJECT_STEP 4
+#define LIBGEAR_JOINT_OBJECT_ACCUMULATE 5
+
+// LibGearJointObject::opcode bits that say the command leaves that channel alone
+#define LIBGEAR_JOINT_OBJECT_NO_X 0x10
+#define LIBGEAR_JOINT_OBJECT_NO_Y 0x20
+#define LIBGEAR_JOINT_OBJECT_NO_Z 0x40
+
+// A script byte that introduces a 16-bit value instead of a relative step
+#define LIBGEAR_SCRIPT_LITERAL -0x80
+
+// LibGearStepModelAnimation's result bits: low bits are the state of the objects
+// whose type is the model's, the 0x100 block the same for any object
+#define LIBGEAR_JOINT_UPDATE_ADVANCED 0x1
+#define LIBGEAR_JOINT_UPDATE_FINISHED 0x2
+#define LIBGEAR_JOINT_UPDATE_LOOPED 0x4
+#define LIBGEAR_JOINT_UPDATE_ADVANCED_ANY 0x100
+#define LIBGEAR_JOINT_UPDATE_FINISHED_ANY 0x200
+#define LIBGEAR_JOINT_UPDATE_LOOPED_ANY 0x400
+
+// LibGearJointObject::curFrame stops accumulating before it reaches this
+#define LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX 0x7D00
+
+// A joint's queued object (LibGearJointObject) as the joint update reads it. Bytes 0x4..0xE are a
+// byte script while opcode & 0xF is below LIBGEAR_JOINT_OBJECT_STEP and an
+// interpolation from LIBGEAR_JOINT_OPCODE_INTERPOLATE up, so they share one
+// union: the script holds its start and its cursor, the interpolation its start
+// and target values.
+typedef struct {
+    /* 0x0 */ u8* pScript;
+    /* 0x4 */ u8* pCursor;
+} JointObjectScript;
+typedef struct {
+    /* 0x0 */ s16 startX;
+    /* 0x2 */ s16 startY;
+    /* 0x4 */ s16 startZ;
+    /* 0x6 */ s16 targetX;
+    /* 0x8 */ s16 targetY;
+    /* 0xA */ s16 targetZ;
+} JointObjectLerp;
+typedef union {
+    JointObjectScript script;
+    JointObjectLerp lerp;
+} JointObjectValue;
+typedef struct {
+    /* 0x0  */ u8 inUse;
+    /* 0x1  */ u8 loops;
+    /* 0x2  */ u8 opcode;
+    /* 0x3  */ u8 objectType;
+    /* 0x4  */ JointObjectValue value;
+    /* 0x10 */ s16 curFrame;
+    /* 0x12 */ s16 endFrame;
+} JointObject; // Size: 0x14
+
 typedef struct {
     /* 0x0 */ LibGearJointObject* pObjects;
     /* 0x4 */ u16 freeIndex; // lowest index that may be free; the alloc scan starts here
@@ -137,7 +206,7 @@ typedef struct {
     /* 0x0  */ u_short x0;
     /* 0x2  */ u_short y0;
     /* 0x4  */ u_short z0;
-    /* 0x6  */ s16 inUse;
+    /* 0x6  */ s16 strength; // 0 = the light is off
     /* 0x8  */ u_short offsetX;
     /* 0xA  */ u_short offsetY;
     /* 0xC  */ u_short offsetZ;
@@ -146,18 +215,17 @@ typedef struct {
     /* 0x12 */ s16 jointIndex;
 } LibGearLight; // Size: 0x14
 
-// Per-model texture upload state, Model::unk118 entries. A battle sound-bank record
-// is also read through this type, where 0x8 holds its SEDS entry and 0x14 its base id.
+// Per-model texture upload state, Model::pTextures entries.
 struct _LibGearTextureAnimation;
 typedef struct _LibGearTextureAnimation {
     /* 0x0  */ struct _LibGearTextureAnimation* pTarget; // a second region the result is copied over, or NULL
     /* 0x4  */ u16* pPixels; // the region's own pixels: what a fade or blend reads, and what the upload writes back
-    /* 0x8  */ void* pStartPixels; // the colours a blend starts from; the fourth argument of GfxBlendPalette
-    /* 0xC  */ void* pResultPixels; // where a fade or blend writes: the third argument of GfxFadePalette/80026FE8, and what LoadImage uploads
+    /* 0x8  */ u16* pStartPixels; // the colours a blend starts from; the fourth argument of GfxBlendPalette
+    /* 0xC  */ u16* pResultPixels; // where a fade or blend writes: the third argument of GfxFadePalette/80026FE8, and what LoadImage uploads
     /* 0x10 */ u8 mode; // 0/1 raw copy, 4 fade, 5 blend
     /* 0x11 */ u8 isDirty; // set on the target once a copy has written into its pixels
     /* 0x12 */ s16 pixelCount; // pixels the upload writes; the GPF helpers loop this many times
-    /* 0x14 */ u16 angle; // advanced by angleStep per frame, first argument of pInterpolate; a sound-bank record read through this type keeps its base id here
+    /* 0x14 */ u16 angle; // advanced by angleStep per frame, first argument of pInterpolate
     /* 0x16 */ u16 angleStep;
     /* 0x18 */ u16 prevFrame; // the interpolated frame last applied; the same value again skips the upload
     /* 0x1A */ u16 isLoaded; // buffers below are held; cleared by LibGearFreeTextureAnimation
@@ -233,8 +301,8 @@ typedef struct {
     /* 0x8  */ LibGearTrailQuad* pQuad; // the quad this entry drives; NULL = none allocated yet
     /* 0xC  */ SVECTOR sourceA; // the two points the joint's matrix projects
     /* 0x14 */ SVECTOR sourceB;
-    /* 0x1C */ u16 screenA[16]; // projected x/y, two 0x10-byte slots of four SXY quads
-    /* 0x3C */ u16 screenB[16];
+    /* 0x1C */ DVECTOR screenA[8]; // where sourceA projects at each step slot; with is3D, two VECTORs instead
+    /* 0x3C */ DVECTOR screenB[8];
     /* 0x5C */ s16 slot; // the quad the next projection writes; counts down and wraps at 8
     /* 0x5E */ s16 age; // frames drawn; 0 after the wrap retires the entry
     /* 0x60 */ s16 numFrames; // age the entry is driven to before it takes another quad
@@ -257,14 +325,33 @@ typedef struct {
     /* 0x14 */ u32 dataOffset; // offset from the start of this entry
 } LibGearAnimation; // Size: 0x18
 
+// Animation ids below LIBGEAR_ANIM_ID_HIGH_BASE are in Model::pEntryTableLow
+// (indexed id + 1), and from it up in pEntryTableHigh (indexed id - 0x3F)
+#define LIBGEAR_ANIM_ID_HIGH_BASE 0x40
+#define LIBGEAR_ANIM_ID_HIGH_INDEX_OFFSET (LIBGEAR_ANIM_ID_HIGH_BASE - 1)
+
+// From this id up it is Model::defaultAnimation that names the animation
+#define LIBGEAR_ANIM_ID_DEFAULT_BASE 0xFE
+
+// Animation ids below this one index Model::pScriptTable directly; from it up they come from
+// the secondary wad, at index id - LIBGEAR_ANIM_WAD_INDEX_OFFSET
+#define LIBGEAR_ANIM_ID_WAD_BASE 0x50
+#define LIBGEAR_ANIM_WAD_INDEX_OFFSET 0x4E
+
 // Animations a model can have waiting
 #define LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH 4
+// Model::commandCount with the queue full: another animation replaces the last one queued
+#define LIBGEAR_MODEL_COMMAND_COUNT_MAX (LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH + 1)
+
+// Model::defaultAnimation: low 7 bits index the entry tables, bit 7 is a flag
+#define LIBGEAR_DEFAULT_ANIM_ID_MASK 0x7F
+#define LIBGEAR_DEFAULT_ANIM_FLAG 0x80
 
 typedef struct {
     /* 0x0   */ ModelMesh* pMesh;
     /* 0x4   */ ModelJoint* pSkeleton; // Array of joints
     /* 0x8   */ u32* pScriptTable; // address of the entry table a queued animation id indexes
-    /* 0xC   */ LibGearTextureAnimation* pSecondaryWad; // the record whose pPixels is the table of animation values for ids from 0x50 up, indexed id - 0x4E
+    /* 0xC   */ ResolvedArchive* pSecondaryWad; // the archive whose entries[0] is the table of animation values for ids from 0x50 up, indexed id - 0x4E
     /* 0x10  */ u32 pScript; // the table entry that id selects
     /* 0x14  */ LibGearAnimation** pEntryTableLow; // entries for animation ids below 0x40 (indexed id + 1)
     /* 0x18  */ LibGearAnimation** pEntryTableHigh; // and from 0x40 up (indexed id - 0x3F)
@@ -333,8 +420,8 @@ typedef struct {
     /* 0xA4  */ u8* pScriptStart; // where pScriptCursor restarts each loop
     /* 0xA8  */ void* pModelFile;
     /* 0xAC  */ void* pModelSource; // the model's source record; LibGearFreeModel releases it
-    /* 0xB0  */ void* pSoundBank1; // the record whose +8 is the SEDS entry of battle sound bank 1
-    /* 0xB4  */ void* pSoundBank2; // and bank 2
+    /* 0xB0  */ ResolvedArchive* pSoundBank1; // the archive whose entries[1] is the SEDS file of battle sound bank 1
+    /* 0xB4  */ ResolvedArchive* pSoundBank2; // and of bank 2
     /* 0xB8  */ POLY_FT4 polys[2];
     /* 0x108 */ u8 pad108[0x2];
     /* 0x10A */ u16 modelBitMask;

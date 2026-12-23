@@ -5,31 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 
-// The render block GfxPanoramaCreate allocates: sixteen textured quads, the flat and
-// Gouraud rows GfxProjectQuadBanks fills (one bank of each per screen context), then
-// the draw state the quads are sized from.
-typedef struct {
-    POLY_FT4 ft4[16];  // 0x000
-    POLY_F4 f4[4];     // 0x280
-    POLY_G4 g4[2];     // 0x2E0
-    s32 imageWidth;      // 0x328: texels; the strips wrap here
-    s32 imageHeight;        // 0x32C
-    s32 repeatsPerTurn;  // 0x330: images per full turn of the view; negated for a negative distance
-    s16 vramX;        // 0x334
-    s16 vramY;        // 0x336
-    s16 colorMode;        // 0x338
-    u16 texV;        // 0x33A
-    u16 offsetX;         // 0x33C: stored, never read here
-    s16 worldY;        // 0x33E
-    s16 distance;        // 0x340
-    u16 unk342;        // 0x342
-    s16 hasBackdrop;        // 0x344
-    s16 floorScale;      // 0x346: 0x100 = 1.0; scales the second projected point
-    s16 shrinkDistance;  // 0x348: view distance per shrink step; 0 keeps full size
-    s16 shrinkStart;        // 0x34A
-} GfxQuadBanks; // Size: 0x34C
-
-void* GfxPanoramaCreate(s32 vramX, s32 vramY, s32 imageWidth, s32 imageHeight, s32 clutX,
+GfxQuadBanks* GfxPanoramaCreate(s32 vramX, s32 vramY, s32 imageWidth, s32 imageHeight, s32 clutX,
                     s32 clutY, s32 colorMode, s32 repeatsPerTurn, VECTOR* pPlacement, u8* pColors,
                     u16 floorScale, u16 shrinkDistance, u16 shrinkStart) {
     DRAWENV env;

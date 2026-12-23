@@ -6,6 +6,23 @@
 #include "system/model.h"
 #include "battling/display.h"
 
+// Parts of a turn in the 12-bit angles rcos, rsin and ratan2 work in.
+#define BATTLE_ANGLE_QUARTER_TURN 0x400
+#define BATTLE_ANGLE_HALF_TURN 0x800
+#define BATTLE_ANGLE_THREE_QUARTER_TURN 0xC00
+
+// A vertex of the battle floor: the grid is 128 vertices along x by 128 along z.
+typedef union {
+    /* 0x0 */ s32 word;
+    struct {
+        /* 0x0 */ s16 height;
+        /* 0x2 */ s16 flags; // bits 8-9: the state BATTLE_GRID_STATE_MASK takes out of word
+    } fields;
+    /* 0x0 */ u16 rawHeight; // the height, loaded unsigned
+} BattleGridCell; // Size: 0x4
+
+extern BattleGridCell* g_BattleGridCells;
+
 // BattleModelPart.flags bit 0: neither the part nor its shadow is drawn.
 #define BATTLE_MODEL_PART_HIDDEN 0x1
 // BattleModelPart.flags bit 4: r, g, b replace the default back colour.
@@ -87,17 +104,6 @@ typedef struct {
     /* 0x18 */ BattlePartDesc* pPartDescs;
 } BattleModel; // Size: 0x1C
 
-// The payload of a light node. ModelSetDirectionalLight normalizes the direction.
-typedef struct {
-    /* 0x00 */ s32 dirX;
-    /* 0x04 */ s32 dirY;
-    /* 0x08 */ s32 dirZ;
-    /* 0x0C */ s16 r;
-    /* 0x0E */ s16 g;
-    /* 0x10 */ s16 b;
-    /* 0x12 */ u16 pad12;
-} BattleLight; // Size: 0x14
-
 // The projected copy of a model part that is drawn as its shadow.
 typedef struct {
     /* 0x00 */ s16 vertexCount;
@@ -127,7 +133,7 @@ typedef union {
     BattleModelPart* pModelPart;
     BattleModel* pModel;
     BattleShadowData* pShadow;
-    BattleLight* pLight;
+    ModelLight* pLight;
 } BattleNodePayload;
 
 // A node of the battle's scene tree (BattleCreateObject). BattleUpdateNodeTree composes the
@@ -161,5 +167,37 @@ typedef struct {
     /* 0x28A */ u8 b;
     /* 0x28B */ u8 pad28B;
 } BattleLightGroup; // Size: 0x28C
+
+// A swapped-out execution context: the register file BattleResumeTask restores
+// (word 0x1C $gp, 0x1D $sp, 0x1E $fp, 0x1F $ra) and the stack it runs on.
+typedef struct {
+    /* 0x00 */ u32 regs[0x20];
+    /* 0x80 */ u32 stackBase;
+} BattleTask; // Size: 0x84
+
+extern void BattleAppendListEntry(BattleModelNode* pList, BattleModelNode* pNode);
+extern void BattleAttachModelPart(BattleModelPart* pPart, ModelPart* pModelPart);
+extern s32 BattleClearAndQueueActorPrims(BattleLightGroup* pGroup);
+extern s32 BattleClearLightGroupOrderingTable(BattleLightGroup* pGroup);
+extern BattleModelPart* BattleCreateModelPart(void);
+extern BattleOrderingTablePair* BattleCreateOrderingTablePair(u16 count);
+extern void BattleFreeLightGroup(BattleLightGroup* pGroup);
+extern u32 BattleGetGridCellAtPosition(VECTOR* pPos);
+extern void* BattleLoadArchiveEntry(s32 entryIndex);
+extern void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius);
+extern s32 BattleRenderCameraFrame(BattleLightGroup* pGroup);
+extern s32 BattleRenderLightGroupFrame(BattleLightGroup* pGroup);
+extern void BattleSetClut(s16 x, s16 y);
+extern void BattleSetNodeModelPart(BattleModelNode* pNode, BattleModelPart* pPart);
+extern void BattleSetTpage(s16 x, s16 y);
+
+extern void BattleDrawShadowTree(BattleModelNode* pNode);
+
+extern void BattleAttachActorPrims(BattleOrderingTablePair *pWork);
+
+extern void BattleUpdateNodeTree(BattleModelNode* pNode);
+extern u_long* g_BattleCurrentOrderingTable;
+
+extern BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stackWords);
 
 #endif

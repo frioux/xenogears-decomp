@@ -7,6 +7,7 @@
 #include "util/copyspec.h"
 #include "gear_shop/gear_shop.h"
 #include "libgear/main.h"
+#include "system/string.h"
 
 // Menu resource ids: the first texture of a glyph sequence that is stepped one glyph per frame
 #define MENU_TEX_SPARKLE_GLYPH_0 0x167
@@ -2805,10 +2806,10 @@ void GearShopMenuApplyGearWeapons(MenuDressingRoom* dressingRoom, u8 gearId) {
     pGear->weaponData[0].chance = pWeapon->chance;
     pGear->weaponData[0].conditionKind = pWeapon->conditionKind;
 
-    pGear->unk5C[0] = pWeapon->unk0[0];
-    pGear->unk5C[1] = pWeapon->unk0[1];
-    pGear->unk5C[2] = pWeapon->unk0[2];
-    pGear->unk5C[3] = pWeapon->unk0[3];
+    pGear->weaponFileIndex = pWeapon->weaponFileIndex;
+    pGear->weaponAnimIndexBase[0] = pWeapon->weaponAnimIndexBase[0];
+    pGear->weaponAnimIndexBase[1] = pWeapon->weaponAnimIndexBase[1];
+    pGear->weaponAnimIndexBase[2] = pWeapon->weaponAnimIndexBase[2];
 
     if (pGear->weaponData[0].conditionKind == 100) {
         pGear->accessoryEffectFlags3 = pGear->accessoryEffectFlags3 & 0xFFF;
@@ -2822,7 +2823,7 @@ void GearShopMenuApplyGearWeapons(MenuDressingRoom* dressingRoom, u8 gearId) {
         pGear->weaponData[0].flags = pWeapon->flags;
         pGear->weaponData[0].chance = pWeapon->chance;
         pGear->weaponData[0].conditionKind = pWeapon->conditionKind;
-        pGear->unk5C[1] = pWeapon->unk0[1];
+        pGear->weaponAnimIndexBase[0] = pWeapon->weaponAnimIndexBase[0];
 
         pWeapon = dressingRoom->pGearWeapons;
         pWeapon += pGear->extraWeaponIds[1];
@@ -2830,7 +2831,7 @@ void GearShopMenuApplyGearWeapons(MenuDressingRoom* dressingRoom, u8 gearId) {
         pGear->weaponData[1].flags = pWeapon->flags;
         pGear->weaponData[1].chance = pWeapon->chance;
         pGear->weaponData[1].conditionKind = pWeapon->conditionKind;
-        pGear->unk5C[2] = pWeapon->unk0[2];
+        pGear->weaponAnimIndexBase[1] = pWeapon->weaponAnimIndexBase[1];
 
         pWeapon = dressingRoom->pGearWeapons;
         pWeapon += pGear->extraWeaponIds[3];
@@ -2838,7 +2839,7 @@ void GearShopMenuApplyGearWeapons(MenuDressingRoom* dressingRoom, u8 gearId) {
         pGear->weaponData[2].flags = pWeapon->flags;
         pGear->weaponData[2].chance = pWeapon->chance;
         pGear->weaponData[2].conditionKind = pWeapon->conditionKind;
-        pGear->unk5C[3] = pWeapon->unk0[3];
+        pGear->weaponAnimIndexBase[2] = pWeapon->weaponAnimIndexBase[2];
     }
 }
 

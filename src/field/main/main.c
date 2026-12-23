@@ -19,6 +19,8 @@
 #include "field/stream.h"
 #include "field/stream.h"
 #include "field/stream.h"
+#include "system/sound.h"
+#include "system/kernel.h"
 
 extern int g_FrameDeltaTime;
 
@@ -49,8 +51,6 @@ extern s16 D_800C38FE;
 extern u_long g_FieldCompassClut[];
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
-extern void ResolveArchiveEntryPointers(u32* header);
 extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY,
                                  short clutWidth, short clutHeight);
 
@@ -257,7 +257,6 @@ extern s32 g_GamePartyMemberSkins[3];
 extern s32 g_GameWdsBankHeaderReadPending;
 extern s32 g_GameWdsStreamInProgress;
 extern s32 g_FieldFadeUpdateMode;
-extern u16 g_NextMapId;
 extern u16 g_NextMapFlags;
 extern u16 g_NextMapRotationY;
 extern u16 g_GamePendingWdsBankIndex;
@@ -276,7 +275,6 @@ extern s8 g_ShopIndex;
 extern s32 g_GameStagedFileTag;
 extern HeapBlock* g_GameStagedFileBuffer;
 extern s32 g_GameStagedFileSyncCount;
-extern s32 g_SoundAudioManager;
 extern s32 g_GamePartyQueuedSkinKind;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 

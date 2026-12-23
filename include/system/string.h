@@ -109,4 +109,17 @@ extern void SystemStringSetColor(SystemString* pString, u8 red, u8 green, u8 blu
 extern void SystemStringClearHighlightRow(SystemString* pString);
 extern void SystemStringUpdateAndDraw(SystemString* pString, u_long* pOt, int context);
 
+extern void* GetAccessoryName(int entryId);
+extern void* GetGearAccessoryName(int entryId);
+extern void* GetGearWeaponName(int entryId);
+extern void* GetStringEntryFromBank(int groupIndex, int entryId);
+extern void* GetStringEntryFromBank12(int entryId);
+extern void* GetStringEntryFromBank14(int entryId);
+extern void* GetStringEntryFromBank30(int entryId);
+extern void* GetStringEntryFromBank34(int entryId);
+extern void* GetWeaponName(int entryId);
+extern int SystemRenderStringEntry(void* pCur, void* pCharBuffer, int maxWidth, int plane);
+extern void* GetStringEntry(void* stringData, u32 entry);
+extern void SystemTransferPaletteToVRAM(short xDest, short yDest);
+
 #endif

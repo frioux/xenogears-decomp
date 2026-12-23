@@ -382,4 +382,36 @@ extern s32 SoundCalculateAudioManagerSize(s32 elementCount);
 extern void SoundResetEnvelope(AudioEnvelope* pEnvelope);
 extern void SoundSetVolumeWithPhase(s32, SpuVolume*, s32);
 
+extern AudioManager* SoundCreateAndPlayAudioManager(SoundFile* pFile, s32 volume, s32 frames);
+extern AudioManager* SoundCreateAudioManagerOnHeap(AudioManager* pManager);
+extern void SoundDestroyAudioManager(AudioManager* pManager);
+extern SoundFile* SoundFindSedsEntry(SoundFile* pSoundFile, s16 sedId);
+extern SoundWDSEntry* SoundLoadPartialWdsFile(SoundWDSEntry* pWdsFile, int size, int mode);
+extern void SoundMuteElementsByFlags(AudioManager* pManager, u32 flags);
+extern void SoundPlayAudioManager(AudioManager* pManager, s32 volume, s32 frames);
+extern void SoundPlaySoundEffectOnPair(s32 soundId, s32 element);
+extern void SoundPlaySoundEffectOnPairWithLevels(s32 soundId, s32 element, s32 volume, s32 pan);
+extern void SoundReloadAudioManagerSamples(AudioManager* pManager, s32 volume, s32 frames);
+extern void SoundSetAudioManagerTempoScaleWithFade(AudioManager* pManager, s32 scale, s32 frames);
+extern void SoundStopAudioManager(AudioManager* manager);
+extern void SoundStopElementsById(s32 sedId);
+extern void SoundStopElementsByIndex(s32 elementIndex);
+extern void SoundStopElementsForSoundFile(SoundFile* pSoundFile);
+extern int SoundTransferWdsPart(void* pBuffer, int size);
+
+extern s32 SoundGetActiveElementMask(s32 id);
+
+extern void SoundPlaySoundEffectOnFreePair(s32 soundId);
+
+extern void SoundFreeWdsEntry(SoundWDSEntry* pTargetEntry);
+
+extern void SoundRemoveSedsEntry(SoundFile* pSoundFile);
+
+extern void SoundAddSedsEntry(SoundFile* pSoundFile);
+
+extern SoundWDSEntry* SoundLoadWdsFile(SoundWDSEntry* pWdsFile, void* pUnk);
+extern AudioManager* g_SoundAudioManager;
+extern SoundFile* g_MenuSedsFile;
+extern SoundFile* g_SoundSedsBank;
+
 #endif

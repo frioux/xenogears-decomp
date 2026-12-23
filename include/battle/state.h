@@ -19,26 +19,26 @@
 #define BATTLE_COMMAND_RECORD_COUNT 32
 #define BATTLE_PATH_POINT_COUNT 9
 
-// One 0x1C-byte per-slot record (g_BattleSlotRecords).
+// One 0x1C-byte per-slot record.
 typedef struct {
     /* 0x00 */ u8 area;     // the slot's area: indexes the slot layout's spots and paths
     /* 0x01 */ u8 spot;
-    /* 0x02 */ u8 actorId;  // which actor the slot holds (g_BattleSlotActorIds); also indexes per-mode animation tables
+    /* 0x02 */ u8 actorId;  // which actor the slot holds; also indexes per-mode animation tables
     /* 0x03 */ u8 flags;    // bit 7 is tested by BattleActorSlotHasFlag80; 0 means idle
     // Non-zero while the slot's actor fights in its gear: damage and healing go to the gear's
     // hp and fuel instead of the character's hp and mp, and the gear's archive is loaded.
     // Calling the gear in sets it together with GameState.gearRide.
-    /* 0x04 */ u8 isGear; // g_BattleSlotIsGear
+    /* 0x04 */ u8 isGear;
     /* 0x05 */ u8 unk5;
     /* 0x06 */ u8 sideFlag; // non-zero faces the slot's sprite 0x800 (half a turn)
     /* 0x07 */ u8 unk7[3];
-    /* 0x0A */ u16 x;       // where the slot stands (g_BattleSlotPositions)
+    /* 0x0A */ u16 x;       // where the slot stands
     /* 0x0C */ u16 z;
     /* 0x0E */ u16 y;
     /* 0x10 */ u8 unk10[0xC];
 } BattleSlotPlace; // Size: 0x1C
 
-// One queued command (g_BattleCommandRows): what it does to each slot and how it plays.
+// One queued command: what it does to each slot and how it plays.
 typedef struct {
     /* 0x00 */ u16 amounts[BATTLE_ACTOR_SLOT_COUNT]; // applied to each slot; the value an effect sprite draws
     /* 0x16 */ u16 slotMask; // the slots it acts on; the start-anim-task command keeps its task id here

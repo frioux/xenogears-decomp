@@ -4,7 +4,9 @@
 #include "system/controller.h"
 #include "battling/option.h"
 #include "battling/display.h"
+#include "battling/model.h"
 #include "battling/text.h"
+#include "battling/hud.h"
 
 // the battle tile grid is 128 rows by 128 columns of 4-byte cells
 #define BATTLE_GRID_CELL_COUNT 16384
@@ -19,18 +21,14 @@ extern s32 g_BattleCursorIndex0;
 extern s32 g_BattleCursorIndex1;
 extern u8 g_BattleTextSpriteEntry0;
 extern u8 g_BattleTextSpriteEntry1;
-extern u16 g_BattleScreenHeight;
-extern void *g_BattleMessageStringTable;
 extern u8 g_BattleTextPadIndex;
 extern s32 g_BattleMode;
-extern s32 g_BattleSpriteArchiveBuffer;
 extern s32 g_BattleStateAdvanceRequested;
 extern s32 g_BattleSpriteArchiveFreed;
 extern s32 g_BattleSlotConfirmFlags;
 extern s32 g_BattleEntryCount;
 extern s32 g_BattleSlotConfirmLatched;
 
-extern void BattleClearTextSpriteEntries(void);
 extern void BattleInitTutorialMessage(void);
 extern void BattleLoadSlotEntry(s32 slot, s32 entryId);
 extern void SoundStopAllElements(void);
@@ -39,8 +37,6 @@ extern void BattlePlaySoundEffectById(s32 arg);
 extern void BattleSetScreenMode(s32 mode);
 extern void BattleResetTextListState(void);
 extern void BattleSetTextCursor(s16 a, s16 b);
-extern void BattleSetRowTextColor(void *p, s32 arg);
-extern void BattleDrawTextLeft(u8 *p);
 extern void BattleDrawTextRightOffset(u8 *p, s32 dy);
 extern void ControllerMergeStates(void);
 
@@ -59,12 +55,8 @@ extern void BattleDrawTextList(BattleTextList *p);
 extern s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex);
 extern void BattleUpdateOptionTextInput(void);
 extern void BattleDrawVibrationOptions(void);
-extern s32 BattleGetTextWidth(u32 pText);
 extern void BattleSetTextColor(s32 color);
 extern void BattleInitCenteredTextSprites(void);
-extern void *GetStringEntry(void *pStringData, u32 entry);
-extern s32 SystemRenderStringEntry(void *pCur, void *pCharBuffer, s32 mode, s32 flag);
-extern s32 BattleLoadArchiveEntry(s32 entry);
 extern void ArchiveCdDataSync(s32 mode);
 
 void BattleRequestStateAdvance(void) {
@@ -195,18 +187,17 @@ void BattleResetTextPrimQueue(void) {
     g_BattleTextPrimCount = 0;
 }
 
-extern u8 *g_BattleTextPrimBuffers[];
 extern s32 g_BattleScreenCopyRequest;
 extern DR_MOVE g_BattleScreenMovePrims[];
 extern DR_TPAGE g_BattleTextWindowTpagePrims[];
 
 void BattleDrawTextPrims(u8 *pOt) {
     s32 i;
-    u8 *pPrim;
+    POLY_FT4 *pPrim;
     RECT rect;
 
     pPrim = g_BattleTextPrimBuffers[g_BattleDrawBufferIndex];
-    for (i = 0; i < g_BattleTextPrimCount; i++, pPrim += 0x28) {
+    for (i = 0; i < g_BattleTextPrimCount; i++, pPrim++) {
         AddPrim(pOt, pPrim);
     }
     g_BattleTextPrimCount = 0;
@@ -232,19 +223,20 @@ void BattleDrawTextPrims(u8 *pOt) {
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
+// A line of text rendered into VRAM and drawn centred, with one sprite per draw buffer.
 typedef struct {
     /* 0x00 */ u_long *pData;
     /* 0x04 */ SPRT sprt[2];
     /* 0x2C */ u16 width;
     /* 0x2E */ u16 x;
-} Misc8Text; // Size: 0x30
+} BattleCenteredText; // Size: 0x30
 
-extern Misc8Text g_BattleCenteredTextSprites[2];
+extern BattleCenteredText g_BattleCenteredTextSprites[2];
 extern DR_TPAGE g_BattleTextSpriteTpagePrims[];
 
 void BattleInitCenteredTextSprites(void) {
     u_long *pData;
-    Misc8Text *pText;
+    BattleCenteredText *pText;
 
     pData = HeapAlloc(0x6B4, 0);
     pText = g_BattleCenteredTextSprites;
@@ -271,7 +263,7 @@ void BattleInitCenteredTextSprites(void) {
 }
 
 
-void BattleRenderCenteredText(Misc8Text *pText, s32 entry, s32 slot) {
+void BattleRenderCenteredText(BattleCenteredText *pText, s32 entry, s32 slot) {
     s32 width;
 
     width = SystemRenderStringEntry(GetStringEntry(g_BattleMessageStringTable, entry), pText->pData, 0x3F, slot);
@@ -303,7 +295,7 @@ void BattleSetTextSpriteEntry(s32 entry, s32 slot) {
 }
 
 void BattleDrawTextSprites(u8 *pOt) {
-    Misc8Text *pText;
+    BattleCenteredText *pText;
 
     // A text object holds one sprite per draw buffer; the indexed sprite is
     // moved to the object's centred x and given its rendered width.
@@ -654,28 +646,15 @@ void BattleSetScreenTileBlack(void) {
     g_BattleDrawBuffers[1].tile.h = screenHeight;
 }
 
-typedef struct {
-    /* 0x0 */ s16 height;
-    /* 0x2 */ s16 flags;
-} Misc8BattleGrid; // Size: 0x4
-
-typedef struct {
-    /* 0x00 */ SPRT sprt;
-    /* 0x14 */ SPRT copies[5];
-} Misc8DimSprites; // Size: 0x78
-
-extern Misc8BattleGrid *g_BattleGridCells;
 extern POLY_G4 g_BattleBackdropQuads[2];
-extern DR_TPAGE g_BattleDimTpagePrims[4];
 extern u8 g_BattleFogColors;
-extern Misc8DimSprites g_BattleDimSprites;
 extern void BattleInitDrawEnvPair(void);
 extern void BattleCopyWords(void *pDst, void *pSrc, s32 n);
 extern void BattleInitSpanBuffers(void);
 
 void BattleInitDrawResources(void) {
     POLY_G4 *pQuad;
-    Misc8DimSprites *pDim;
+    SPRT *pDim;
     s32 i;
 
     BattleInitDrawEnvPair();
@@ -698,29 +677,29 @@ void BattleInitDrawResources(void) {
     *(u32 *)&pQuad->x3 = 0x600140;
     g_BattleBackdropQuads[1] = g_BattleBackdropQuads[0];
 
-    SetDrawTPage(&g_BattleDimTpagePrims[0], 0, 0, GetTPage(2, 2, 0, 0x100));
-    SetDrawTPage(&g_BattleDimTpagePrims[1], 0, 0, GetTPage(2, 2, 0, 0));
-    SetDrawTPage(&g_BattleDimTpagePrims[2], 0, 0, GetTPage(2, 2, 0x100, 0x100));
-    SetDrawTPage(&g_BattleDimTpagePrims[3], 0, 0, GetTPage(2, 2, 0x100, 0));
+    SetDrawTPage(&g_BattleDimTpagePrims[0][0], 0, 0, GetTPage(2, 2, 0, 0x100));
+    SetDrawTPage(&g_BattleDimTpagePrims[0][1], 0, 0, GetTPage(2, 2, 0, 0));
+    SetDrawTPage(&g_BattleDimTpagePrims[1][0], 0, 0, GetTPage(2, 2, 0x100, 0x100));
+    SetDrawTPage(&g_BattleDimTpagePrims[1][1], 0, 0, GetTPage(2, 2, 0x100, 0));
 
-    pDim = &g_BattleDimSprites;
-    *(u32 *)&pDim->sprt.r0 = 0x64707070;
-    setlen(&pDim->sprt, 4);
-    *(u32 *)&pDim->sprt.x0 = 0;
-    *(u16 *)&pDim->sprt.u0 = 0;
-    *(u32 *)&pDim->sprt.w = 0xDB0080;
-    setShadeTex(&pDim->sprt, 0);
-    setSemiTrans(&pDim->sprt, 1);
+    pDim = &g_BattleDimSprites[0][0];
+    *(u32 *)&pDim->r0 = 0x64707070;
+    setlen(pDim, 4);
+    *(u32 *)&pDim->x0 = 0;
+    *(u16 *)&pDim->u0 = 0;
+    *(u32 *)&pDim->w = 0xDB0080;
+    setShadeTex(pDim, 0);
+    setSemiTrans(pDim, 1);
 
-    BattleCopyWords(&pDim->copies[0], &pDim->sprt, sizeof(pDim->copies));
+    BattleCopyWords(&pDim[1], pDim, sizeof(g_BattleDimSprites) - sizeof(SPRT));
 
-    pDim->copies[1].u0 = pDim->copies[2].u0 = 0x80;
-    pDim->copies[1].x0 = pDim->copies[2].x0 = 0x80;
-    pDim->copies[3].x0 = pDim->copies[4].x0 = 0x100;
-    pDim->copies[3].w = pDim->copies[4].w = 0x40;
+    pDim[2].u0 = pDim[3].u0 = 0x80;
+    pDim[2].x0 = pDim[3].x0 = 0x80;
+    pDim[4].x0 = pDim[5].x0 = 0x100;
+    pDim[4].w = pDim[5].w = 0x40;
 
     for (i = 0; i < BATTLE_GRID_CELL_COUNT; i++) {
-        g_BattleGridCells[i].height = g_BattleGridCells[i].height * 12;
+        g_BattleGridCells[i].fields.height = g_BattleGridCells[i].fields.height * 12;
     }
     BattleInitSpanBuffers();
 }

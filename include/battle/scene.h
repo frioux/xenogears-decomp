@@ -6,6 +6,7 @@
 #include "psyq/libgpu.h"
 #include "field/actor.h"
 #include "system/sound.h"
+#include "system/menu_resources.h"
 #include "battle/actor.h"
 
 // The battle scene: sprite actors, camera, frame loop, effects (misc26-35).
@@ -73,23 +74,10 @@ static inline void BattleCopyVector(SVECTOR *pDst, SVECTOR *pSrc) {
 extern SoundFile *g_BattleSoundBankMain;
 extern SoundFile *g_BattleSoundBankSecondary;
 
-// One 0x18-byte part of a sprite the number effects draw: ResourceHelperGetSpriteList converts a
-// menu dirent into it, and BattleDrawSpritePartQuad projects the four corners (x,y) + (width,height).
-typedef struct {
-    /* 0x00 */ u16 x;
-    /* 0x02 */ u16 y;
-    /* 0x04 */ u8 u;
-    /* 0x05 */ u8 v;
-    /* 0x06 */ u8 width;
-    /* 0x07 */ u8 height;
-    /* 0x08 */ u8 unk8[0x2];
-    /* 0x0A */ u16 texPage; // copied into the primitive's tpage
-    /* 0x0C */ u16 clutID; // and into its clut
-    /* 0x0E */ u8 unkE[0xA];
-} BattleSpritePart; // Size: 0x18
-
-extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, BattleSpritePart *pOut, s16 x, s16 y);
-extern void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color);
+// The number effects draw a sprite of MenuResourceSprite parts. Its definition (system/temp2_b.c) takes x
+// and y unsigned; the battle passes them as signed halfwords.
+extern s32 ResourceHelperGetSpriteList(MenuResourceDirectory *pDir, u32 index, MenuResourceSprite *pOut, s16 x, s16 y);
+extern void BattleDrawSpritePartQuad(MenuResourceSprite *pPart, u32 color);
 
 // The matrix the number effects draw with: its t[2] is set to the geom screen distance.
 extern MATRIX g_BattleGeomMatrix;
@@ -198,5 +186,9 @@ extern u8 g_BattleSedsLoaded;
 extern s32 g_BattleNumberColorMode;
 extern u8 g_BattleScreenFadeBlocked; // set while a fade is already being driven outside the battle
 extern s16 g_BattleActorListCount;
+
+extern void BattleUpdateStateStep(BattleState* pState);
+extern MenuResourceDirectory *g_BattleSpriteArchive;
+extern SoundWDSEntry *g_BattleWdsEntry;
 
 #endif

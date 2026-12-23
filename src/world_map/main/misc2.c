@@ -7,6 +7,8 @@
 #include "libgear/main.h"
 #include "psyq/inline_c.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
+#include "system/string.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 
@@ -44,9 +46,6 @@ extern WorldMapSlot *g_WorldMapSlots;
 extern int Vsync(int mode);
 extern int rand(void);
 extern void SoundStopAllAudioManagers(void);
-extern void SoundDestroyAudioManager(s32* pFile);
-extern void* SoundCreateAudioManagerOnHeap(void* pFile);
-extern void SoundPlayAudioManager(s32* pFile, s32 volume, s32 frames);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 
 typedef struct {
@@ -95,10 +94,8 @@ typedef struct {
 } Vector16; // Size: 0x8
 
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
-extern void SystemTransferPaletteToVRAM(short xDest, short yDest);
 extern void ControllerResetState(void);
 extern void ArchiveCdDataSync(s32 arg0);
-extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void* g_MenuResourcesFile;
 extern void* g_WorldMapDecompressBuffer;
 extern u_long* g_WorldMapSavedVramTexture;
@@ -143,7 +140,6 @@ extern s16 g_WorldMapEncounterTimers[];
 extern s32 g_WorldMapEncounterTimerCount;
 extern s32 g_WorldMapEncounterTimerPeriod;
 extern s32 g_WorldMapEncounterTimerCountdown;
-extern s32* g_SoundAudioManager;
 extern s32 g_WorldMapFrameAnimEntryCount;
 extern WorldMapEntry* g_WorldMapTileAnimEntries;
 extern WorldMapEntry* g_WorldMapFrameAnimEntries;

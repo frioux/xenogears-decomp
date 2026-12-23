@@ -3,6 +3,8 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "system/archive.h"
+#include "system/model.h"
+#include "system/graphics.h"
 #include "battle/actor.h"
 #include "battle/state.h"
 #include "libgear/main.h"
@@ -19,8 +21,6 @@ extern BattleActor *g_BattleActors[];
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleFreeJointObjectPool(BattleBlockPool *);
-extern void BattleStartOrQueueAnimation(BattleActor *, BattleActor *, BattleBlockPool *, void *);
-extern void BattleFreeTextureAnimation(void *);
 extern void BattleRestoreUntintedColors(void);
 extern void BattleInitializeTextureAnimation(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
 
@@ -49,13 +49,8 @@ extern s32 g_GfxOTDepthShift;
 extern s32 g_BattleActorStepTimer;
 extern u16 g_BattleClothSwayPhase;
 extern u16 g_BattleShadeAngle;
-extern void BattleInitializeJointObjectPool(BattleBlockPool *, s32);
-extern void BattleFreeModelMesh(void *, s32);
-extern void SoundRemoveSedsEntry(void *);
 extern void BattleReleaseSkeletonObjects(BattleBlockPool *, BattleSprite *);
 extern void BattleReleaseSkeletonObjectsByType(BattleBlockPool *, BattleSprite *, u8);
-extern void BattleFreeModelSkeleton(void *);
-extern void BattleFreeActorBuffer(void *);
 
 extern u8 g_BattleTriangleVisitStamp;
 extern s32 BattleSearchTriangleNeighbors(s32, s32, s32);
@@ -428,7 +423,6 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
 }
 
 extern void GfxShadeColorsTowards(s32, u16 *, u16 *, u16 *, s32, s32, s32, s32, s32);
-extern void GfxFadePalette(s32, s32, void *, void *);
 
 void BattleApplyStageColorTints(void) {
     u32 *pData;
@@ -942,7 +936,7 @@ void BattleInitActorSystem(void) {
 typedef struct {
     /* 0x0 */ u32 pointerCount;
     /* 0x4 */ void **ppParts; // [1] is the part block BattleResetActorScriptState takes, [2] its address
-    /* 0x8 */ BattleActorFile *pSoundBank; // the actor's sound bank 1
+    /* 0x8 */ ResolvedArchive *pSoundBank; // the actor's sound bank 1
 } BattleActorScriptFile;
 
 typedef struct {
@@ -954,7 +948,7 @@ typedef struct {
 } BattleModelFiles;
 
 // The model record a model buffer's ppBlocks[1] points at: the actor's size, the
-// command it starts with, how many of each sub-record it carries, and then the
+// animation it plays by default, how many of each sub-record it carries, and then the
 // variable-length stream the cloths are unpacked from.
 typedef struct {
     /* 0x00 */ u16 unk0;
@@ -962,7 +956,7 @@ typedef struct {
     /* 0x04 */ u16 width;
     /* 0x06 */ u16 depth;
     /* 0x08 */ s16 scale; // scaled by the stage's modelScale to give the actor's scale
-    /* 0x0A */ u8 command;
+    /* 0x0A */ u8 defaultAnimation;
     /* 0x0C */ u16 flags; // copied into the actor's flags4A
     /* 0x0E */ u8 numTrails;
     /* 0x0F */ u8 padF;
@@ -977,18 +971,10 @@ typedef struct {
 #define BATTLE_MODEL_SLOT_COUNT 20
 extern s32 g_BattleMeshSlotIndex;
 extern u8 *g_BattleModelFileBuffer;
-extern void ResolveArchiveEntryPointers(u32 *);
-extern void ModelSetEnvMapUvTransform(s16, s16, s32, s32);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleInitializeCloth(LibGearCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
-extern void BattleResetActorScriptState(BattleActor *, BattleBlockPool *, void *, void *);
 extern ModelMesh *BattleInitializeMesh(u8 *, ModelMesh *);
-extern BattleSprite *BattleInitializeSkeleton(void *, void *, s32, s32, s16, s16, s16, s16);
-extern s32 ModelFileTrimHeapBlock(void *);
-extern s32 ModelUnresolvePointers(void *);
-extern s32 SoundFindSedsEntry(void *, s16);
-extern void SoundAddSedsEntry(void *);
 
 void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, BattleModelFiles *pModelBuffer, s16 textureX,
                    s16 textureY, s16 clutX, s16 clutY, s16 *pSpawnPos) {
@@ -999,7 +985,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     u8 *pFileEnd;
     void **ppBlocks;
     void **ppParts;
-    BattleActorFile *pSoundBank;
+    ResolvedArchive *pSoundBank;
     LibGearCloth *pBlocks;
     u16 *pData;
     u8 *pModelFile;
@@ -1046,7 +1032,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     pActor->height = ((BattleModelHeader *)pData)->height;
     pActor->width = ((BattleModelHeader *)pData)->width;
     pActor->depth = ((BattleModelHeader *)pData)->depth;
-    pActor->commands[0] = ((BattleModelHeader *)pData)->command;
+    pActor->defaultAnimation = ((BattleModelHeader *)pData)->defaultAnimation;
     pActor->flags4A = ((BattleModelHeader *)pData)->flags;
     if (pActor->flags4A & 0x200) {
         ModelSetEnvMapUvTransform(2, 2, 0x40, 0x40);
@@ -1170,7 +1156,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
         ppParts = pPartBuffer->ppParts;
         pActor->pSoundBank1 = pPartBuffer->pSoundBank;
         BattleResetActorScriptState(pActor, &g_BattleBlockPool, &ppParts[2], ppParts[1]);
-        BattleStartOrQueueAnimation(pActor, pActor, &g_BattleBlockPool, NULL);
+        BattleStartOrQueueAnimation(pActor, pActor, &g_BattleBlockPool, 0);
         BattleSnapActorToGround(pActor);
     }
     if ((flags & 0x2) == 0) {
@@ -1279,7 +1265,6 @@ typedef struct {
     /* 0xC */ u8 *pBlockEnd; // pBlockEnd - pBlockStart is the block's size
 } BattleActorImageFile;
 
-extern void ResolveArchiveEntryPointers(u32 *);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleCreateActor(s32, u16, BattleActorScriptFile *, BattleModelFiles *, s16, s16, s16, s16, s16 *);
 
@@ -1333,10 +1318,7 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
     HeapFree(g_BattleArchiveEntry[0].pData);
 }
 
-extern u16 g_BattleHighlightedSlotMask;
 extern s32 g_ModelRenderTestFlags;
-extern s32 BattleGetActorRadius(s32);
-extern void BattlePushActorOutOfCircles(s32);
 extern void BattleStepCameraTweens(BattleBlockPool *, s32, s32, s32);
 extern u16 g_BattleShadeScale;
 
@@ -1522,30 +1504,30 @@ void BattleFreeActor(s32 actorSlot) {
     }
 }
 
-void BattleSetActorAnimation(u16 actorSlot, u16 actorMask, void *command) {
+void BattleSetActorAnimation(u16 actorSlot, u16 actorMask, s32 animId) {
     g_BattleCurrentActorSlot = actorSlot;
     g_BattleCommandActorMask = actorMask;
-    ((u8 *)g_BattleActors[actorSlot])[0x35] = 0;
+    g_BattleActors[actorSlot]->isCountdownPending = 0;
     if (g_BattleActors[actorSlot] != NULL) {
-        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, command);
+        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, animId);
     }
 }
 
-void BattleQueueTrackedActorCommand(u16 actorSlot, u16 actorMask, void *command) {
+void BattleQueueTrackedActorCommand(u16 actorSlot, u16 actorMask, s32 animId) {
     g_BattleCurrentActorSlot = actorSlot;
     g_BattleCommandActorMask = actorMask;
     g_BattleActorSwitchFlag = 1;
-    ((u8 *)g_BattleActors[actorSlot])[0x35] = 1;
+    g_BattleActors[actorSlot]->isCountdownPending = 1;
     g_NumFlaggedTimerWorkListEntries = 0;
     g_FlagTimerWorkListAdds = 1;
     BattleSetCurrentSpriteAndTarget(actorSlot, BattleFindFirstActorInMask());
     g_BattleCommandRowIndex = 1;
     g_BattleStateWork.commands[0].kinds[BattleFindFirstActorInMask()] = 0;
     if (g_BattleActors[actorSlot] != NULL) {
-        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, command);
+        BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, animId);
     }
 }
-void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, void *command) {
+void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, s32 animId) {
     u16 savedSlot;
     u16 savedMask;
 
@@ -1553,10 +1535,10 @@ void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, vo
     savedMask = g_BattleCommandActorMask;
     g_BattleCurrentActorSlot = actorSlot;
     g_BattleCommandActorMask = actorMask;
-    ((u8 *)g_BattleActors[actorSlot])[0x35] = 0;
+    g_BattleActors[actorSlot]->isCountdownPending = 0;
     if (g_BattleActors[actorSlot] != NULL) {
         if ((s32)actorSlot != BattleFindFirstActorInMask()) {
-            BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, command);
+            BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, animId);
         }
     }
     g_BattleCurrentActorSlot = savedSlot;

@@ -3,9 +3,9 @@
 #include "system/animation.h"
 #include "system/memory.h"
 #include "system/model.h"
+#include "system/sound.h"
 #include "system/temp_stack.h"
 #include "battle/state.h"
-#include "battle/sprite.h"
 
 extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 extern void ModelLoadImageList(void* pImg, int arg1, int x, int y, int arg4, int arg5, int arg6);
@@ -54,7 +54,6 @@ void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pIndex) {
 // The 24-bit one, signed from its third byte.
 #define SCRIPT_S24_AT(p) (((s8)(p)[2] << 16) + ((p)[1] << 8) + (p)[0])
 
-#define SPRITE_BITS(pSprite) ((SpriteBitsView*)(pSprite))
 
 // SpriteDataI1 of a sprite of type 2: a model, whose colour follows its pointers.
 typedef struct {
@@ -75,15 +74,9 @@ typedef struct {
     /* 0x1 */ u8 y;
 } SpriteOffset;
 
-// A sound-effect bank: the sound opcodes put its id in the high half of the sound number.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x14];
-    /* 0x14 */ u16 bankId;
-} BattleSoundBank;
-
 extern s32 g_AnimScriptExtraTicks;
 extern s32 g_WorkListCurTimer;
-extern BattleSoundBank* g_BattleSoundBankMain;
+extern SoundFile* g_BattleSoundBankMain;
 extern MATRIX g_GfxBaseMatrix;
 extern SpriteData* g_BattleActingSprite;
 extern SpriteData* g_BattleActorList[];
@@ -93,9 +86,7 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
-extern void SpriteSetSVec(SVEC* pVector, s16 x, s16 y, s16 z);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s16 angle);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void func_800B2AEC(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
 
@@ -150,17 +141,17 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         break;
     }
     case 0xB9: {
-        BattleSoundBank* pBank;
+        SoundFile* pBank;
 
-        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
+        pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
-            SoundPlaySoundEffectOnFreePair(pArgs[0] | (pBank->bankId << 16));
+            SoundPlaySoundEffectOnFreePair(pArgs[0] | (pBank->sedId << 16));
         }
         break;
     }
     case 0xB0:
         if (g_BattleSoundBankMain != NULL) {
-            SoundPlaySoundEffectOnFreePair(pArgs[0] | (g_BattleSoundBankMain->bankId << 16));
+            SoundPlaySoundEffectOnFreePair(pArgs[0] | (g_BattleSoundBankMain->sedId << 16));
         }
         break;
     case 0xCC:
@@ -1210,7 +1201,6 @@ typedef struct {
     /* 0x2C */ u16 moveScale; // SpriteData.motionScale
 } SpriteAnimState; // Size: 0x30
 
-extern void AnimScriptTick(SpriteData* pSpriteData);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
 
 // flags_0xAC keeps the animation id in its top byte and flags_0xB0 the animation
@@ -1351,8 +1341,6 @@ void SpriteSetupAnimPackage(SpriteAnimPackage* pAnimPackage, SpriteAnimPackageFi
     }
 }
 
-extern s32 SpriteAnimPackageTestFlag8000(void*);
-extern void SpriteSetupAnimPackage(SpriteAnimPackage*, SpriteAnimPackageFileHeader*, SVEC2, SVEC2, u32);
 
 void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPackageFile) {
     SpriteAnimPackage* pAnimPackage;
@@ -1405,23 +1393,23 @@ void SpriteSetFacing(SpriteData* pSpriteData, s16 angle) {
     s32 waitTimer;
 
     pSpriteData->facingAngle = angle;
-    oldDirection = ((SpriteBitsView*)pSpriteData)->facingIndex;
+    oldDirection = SPRITE_BITS(pSpriteData)->facingIndex;
     if ((angle + 0x400) & 1) {
-        ((SpriteBitsView*)pSpriteData)->mirrored = 1;
+        SPRITE_BITS(pSpriteData)->mirrored = 1;
     } else {
-        ((SpriteBitsView*)pSpriteData)->mirrored = 0;
+        SPRITE_BITS(pSpriteData)->mirrored = 0;
     }
     if (pSpriteData->pDefaultAnimFile != NULL) {
-        switch (((SpriteBitsView*)pSpriteData)->directionMode) {
+        switch (SPRITE_BITS(pSpriteData)->directionMode) {
         case 0:
             if (((s16)(angle + 0x400) & 0xFFF) > 0x800) {
-                ((SpriteBitsView*)pSpriteData)->mirrored = 1;
+                SPRITE_BITS(pSpriteData)->mirrored = 1;
             } else {
-                ((SpriteBitsView*)pSpriteData)->mirrored = 0;
+                SPRITE_BITS(pSpriteData)->mirrored = 0;
             }
             pAnim = pSpriteData->pCurAnimation;
             frameOffset = pAnim->frameOffsets[0];
-            ((SpriteBitsView*)pSpriteData)->facingIndex = 0;
+            SPRITE_BITS(pSpriteData)->facingIndex = 0;
             pSpriteData->unk5C = (u32)&CUR_ANIM(pSpriteData)->frameOffsets[1];
             pSpriteData->pFrameList = (u16*)(frameOffset + (u32)pAnim->frameOffsets);
             break;
@@ -1430,39 +1418,39 @@ void SpriteSetFacing(SpriteData* pSpriteData, s16 angle) {
             direction = angle;
             if (direction < 3) {
                 pSpriteData->pFrameList = (u16*)ANIM_FRAMES(pSpriteData, direction);
-                ((SpriteBitsView*)pSpriteData)->mirrored = 0;
+                SPRITE_BITS(pSpriteData)->mirrored = 0;
             } else {
                 pSpriteData->pFrameList = (u16*)ANIM_FRAMES(pSpriteData, 1);
-                ((SpriteBitsView*)pSpriteData)->mirrored = 1;
+                SPRITE_BITS(pSpriteData)->mirrored = 1;
             }
-            ((SpriteBitsView*)pSpriteData)->facingIndex = angle;
+            SPRITE_BITS(pSpriteData)->facingIndex = angle;
             break;
         case 2:
             angle = ((angle + 0x500) >> 9) & 7;
             direction = angle;
             if (direction < 5) {
                 pSpriteData->pFrameList = (u16*)ANIM_FRAMES(pSpriteData, direction);
-                ((SpriteBitsView*)pSpriteData)->mirrored = 0;
+                SPRITE_BITS(pSpriteData)->mirrored = 0;
             } else {
                 angle = (angle - 5) ^ 3;
                 pSpriteData->pFrameList = (u16*)ANIM_FRAMES(pSpriteData, angle);
-                ((SpriteBitsView*)pSpriteData)->mirrored = 1;
+                SPRITE_BITS(pSpriteData)->mirrored = 1;
             }
-            ((SpriteBitsView*)pSpriteData)->facingIndex = angle;
+            SPRITE_BITS(pSpriteData)->facingIndex = angle;
             break;
         }
-        if (oldDirection != ((SpriteBitsView*)pSpriteData)->facingIndex) {
+        if (oldDirection != SPRITE_BITS(pSpriteData)->facingIndex) {
             waitTimer = pSpriteData->animScriptWaitTimer;
             pOldBytecode = pSpriteData->pSpriteBytecode;
-            scriptIndex = ((SpriteBitsView*)pSpriteData)->scriptIndex;
+            scriptIndex = SPRITE_BITS(pSpriteData)->scriptIndex;
             pSpriteData->pSpriteBytecode =
                 (void*)(CUR_ANIM(pSpriteData)->scriptOffset + (u32)&CUR_ANIM(pSpriteData)->scriptOffset);
-            ((SpriteBitsView*)pSpriteData)->frameListIndex = 0x3F;
-            ((SpriteBitsView*)pSpriteData)->scriptIndex = 0;
+            SPRITE_BITS(pSpriteData)->frameListIndex = 0x3F;
+            SPRITE_BITS(pSpriteData)->scriptIndex = 0;
             SpriteAnimScriptRunCommands(pSpriteData, pOldBytecode, scriptIndex);
             pSpriteData->animScriptWaitTimer = waitTimer;
         }
-        pSpriteData->flipX = ((SpriteBitsView*)pSpriteData)->frameFlipped ^ ((SpriteBitsView*)pSpriteData)->mirrored;
+        pSpriteData->flipX = SPRITE_BITS(pSpriteData)->frameFlipped ^ SPRITE_BITS(pSpriteData)->mirrored;
     }
 }
 

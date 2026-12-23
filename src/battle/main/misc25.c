@@ -7,6 +7,7 @@
 #include "battle/combat.h"
 #include "battle/model.h"
 #include "battle/scene.h"
+#include "system/animation.h"
 
 // Bits of a model-part transform command's flags byte: bits 0-2 pick the component,
 // 0x20/0x40 add the node's current component to the start/target, 0x80 recurses.
@@ -17,24 +18,15 @@
 // g_BattleCameraTweens holds the blocks BattleAllocJointObject hands out, one per camera value.
 #define BATTLE_BLOCK_SLOT_COUNT 9
 
-extern s16 g_BattleCameraTweenYaw;
-extern s16 g_BattleCameraTweenPitch;
-extern s16 g_BattleCameraTweenDistance;
-extern s16 g_BattleCameraTweenLookAtYaw;
-extern s16 g_BattleCameraTweenLookAtDistance;
 
 extern u8 g_BattleCurrentActorSlot;
 extern BattleBlock *g_BattleCameraTweens[];
-extern s32 g_BattlePrimCursor;
 
 extern u_int HeapFree(void* pMem);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern BattleBlock *BattleAllocJointObject(BattleBlockPool *pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool *, BattleBlock *);
-extern s32 BattleFindGroundTriangle(s32 pPoint, s32 startIndex, s32 depth);
-extern void SoundRemoveSedsEntry(s32);
 extern BattleActor *g_BattleActors[];
-extern void BattleStartOrQueueAnimation(BattleActor *, BattleActor *, BattleBlockPool *, s32);
 typedef struct {
     /* 0x0 */ u16 x;
     /* 0x2 */ s16 y;
@@ -94,29 +86,29 @@ s32 BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut) {
     u8 conditions;
 
     *pOut = 0;
-    if ((code & 0xFF) >= 0xFE) {
+    if ((code & 0xFF) >= LIBGEAR_ANIM_ID_DEFAULT_BASE) {
         if ((code & 0xFF) == 0xFF) {
             conditions = BattleGetActorActionConditionMask(pActor->actorSlot);
             if ((conditions & 4) && (pActor->flags4A & 0x100)) {
-                pActor->commands[0] = 0x1B;
+                pActor->defaultAnimation = 0x1B;
             } else if ((conditions & BATTLE_ACTION_CONDITION_LOW_HP) && (pActor->flags4A & 0x80)) {
                 if (!(g_BattleWorkBlock.slots[pActor->actorSlot].affinityFlags & 1)) {
-                    pActor->commands[0] = 6;
+                    pActor->defaultAnimation = 6;
                 }
             } else if (!(pActor->flags4A & 0x400)) {
-                pActor->commands[0] = 1;
+                pActor->defaultAnimation = 1;
             }
             if (conditions & 1) {
-                pActor->commands[0] |= 0x80;
+                pActor->defaultAnimation |= LIBGEAR_DEFAULT_ANIM_FLAG;
             }
         }
-        code = pActor->commands[0] & 0x7F;
-        *pOut = pActor->commands[0] & 0x80;
+        code = pActor->defaultAnimation & LIBGEAR_DEFAULT_ANIM_ID_MASK;
+        *pOut = pActor->defaultAnimation & LIBGEAR_DEFAULT_ANIM_FLAG;
     }
-    if ((code & 0xFF) < 0x40) {
+    if ((code & 0xFF) < LIBGEAR_ANIM_ID_HIGH_BASE) {
         return ((s32 *)(u32)pActor->pActionTableLow)[(code & 0xFF) + 1];
     }
-    return ((s32 *)(u32)pActor->pActionTableHigh)[(code & 0xFF) - 0x3F];
+    return ((s32 *)(u32)pActor->pActionTableHigh)[(code & 0xFF) - LIBGEAR_ANIM_ID_HIGH_INDEX_OFFSET];
 }
 // Queues a transform command on pNode (and, with flag 0x80, on every child) and
 // applies the command's target transform to the node when it is issued directly
@@ -277,12 +269,8 @@ typedef struct {
     /* 0x38 */ SpriteData sprite;
 } BattlePartTask;
 
-extern BattlePartTask *AnimTaskSpawnAt(s32 animIndex, void *pAnimFile, void *pOffset, s32 nodeSize);
 extern void SpriteSetDirection(SpriteData *pSprite, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
-extern BattleWorkCallback WorkListTaskGetTaskCallback(void *pTask);
-extern void TimerWorkListSetTaskCallback(void *pTask, BattleWorkCallback pCallback);
 extern void BattleSpriteFollowJointTask(void *pTask);
 
 void BattleCreateJointTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
@@ -708,7 +696,6 @@ s16 BattleGetCameraGroundHeight(s32 quadIndex) {
     return vec[1];
 }
 
-extern s32 BattleGetActorRadius(s32 index);
 
 s32 BattlePushPointOutOfActors(u16 *pPos, BattleQueryPoint *pOut) {
     s32 i;

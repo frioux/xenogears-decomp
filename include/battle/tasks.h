@@ -5,6 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "system/animation.h"
+#include "system/sound.h"
 
 // Blocks the battle hangs on the work lists: each starts with its timer entry.
 
@@ -32,6 +33,37 @@ typedef struct {
     /* 0x0003C */ BattleShatterPiece pieces[2][BATTLE_SHATTER_ROWS][BATTLE_SHATTER_COLS]; // [upper left or lower right]
 } BattleScreenShatter; // Size: 0x10F7C
 
+// The trail's segment counter: the depth stagger and the texture column the quad
+// samples are both taken from it, the column from its low byte.
+typedef union {
+    /* 0x0 */ s32 count;
+    /* 0x0 */ u8 bytes[4];
+} BattleTrailSegmentCount;
+
+// The distance-wait task of BattleCreateActorDistanceWaitTask, which
+// hangs BattleUpdateDistanceWaitTask on its timer entry: the sprite to watch, the animation it plays
+// while the task waits, the distance measured last frame, the bound that ends the wait
+// and the sprite bytecode the task resumes from.
+typedef struct {
+    /* 0x00 */ WorkListEntry timerEntry;
+    /* 0x1C */ SpriteData* pSpriteData;
+    /* 0x20 */ u8 unk20[0x4];
+    /* 0x24 */ s32 animId;
+    /* 0x28 */ s32 distance;
+    /* 0x2C */ s32 minDistance;
+    /* 0x30 */ void* pSpriteBytecode;
+} BattleDistanceWaitTask; // Size: 0x34
+
+// A packed battle archive buffer: the word at 0 counts the three header words that
+// follow it plus one offset word per chunk, so a directory walk runs count - 3
+// times over the offsets at 0x10. Each offset is relative to the buffer start and
+// the chunk it points at begins with a signature word saying what the chunk holds.
+typedef struct {
+    /* 0x00 */ s32 dirWordCount;
+    /* 0x04 */ u8 unk4[0xC];
+    /* 0x10 */ s32 chunkOffsets[1];
+} BattleSoundArchive;
+
 extern BattleScreenShatter *BattleInitScreenShatter(BattleScreenShatter *pWork);
 extern void BattleUpdateShatter(WorkListEntry *pTask); // of the block in pData
 extern void BattleDrawShatter(WorkListEntry *pTask);
@@ -46,5 +78,30 @@ typedef struct {
 
 extern BattleSpriteColorTask *g_BattleSpriteColorTask;
 extern void BattleSpriteColorTaskTick(BattleSpriteColorTask *pTask);
+
+extern void BattleActorLoadStageFileDuringAnim(s32 stageIndex, SpriteData *pSpriteData);
+extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);
+extern s32 BattleFindTargetIndex(s32 actor);
+extern void BattleReadScriptHalfwords3(u16 *pOut, s8 *pArgs);
+extern void BattleRemoveSedsEntries(s32 *pBuffer);
+extern void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs);
+extern void BattleScriptAddHalfwords3(u16 *pOut, s8 *pArgs);
+extern void BattleScriptCall801FC4C4WithActorState(SpriteData *pSprite, s8 *pArg);
+extern void BattleScriptCall801FC53CWithScaledBytes(u8 *pArg, s8 *pArgs);
+extern void BattleScriptLoadFixed3(u32 *pOut, s8 *pArgs);
+extern void BattleScriptPlaySpriteAnimation(s32 unused, u8 *pArgs);
+extern void BattleScriptUploadTextures(s32 unused, u8 *pArgs);
+extern long BattleSpriteDistanceToTarget(SpriteData* pSpriteData);
+extern BattleTrailSegmentCount g_BattleTrailSegmentCount;
+extern s16 g_BattleActorAnimationIndex;
+extern s16 g_BattleActorDelayCounter;
+extern u16 g_BattleActorSlotMask;
+extern s16 g_BattleCameraFocusDistance;
+extern s16 g_BattleDelayCounter;
+extern u16 g_BattleSlotSoundPlayedMask;
+
+extern BattleDistanceWaitTask* BattleCreateActorDistanceWaitTask(SpriteData* pSpriteData, s32 minDistance, void* pSpriteBytecode);
+extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
+extern SoundFile *BattleLoadArchiveChunks(BattleSoundArchive *pBuffer);
 
 #endif

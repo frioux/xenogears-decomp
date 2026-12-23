@@ -64,11 +64,7 @@ void GameLoadDefaultState(void) {
 }
 
 extern u8 g_SystemStreamedFileIndex;
-extern s32 g_SystemStreamedFileBuffer;
-extern s32 g_SystemStreamedSecondFileBuffer;
-extern s32 g_SystemStreamedFileData;
 
-extern s32 ArchiveStartStreamedFilePair(s32, s32, s32*, s32*, s32*);
 
 void ArchiveLoadStreamedFilePair(void) {
     ArchiveStartStreamedFilePair(g_SystemStreamedFileIndex, 0, &g_SystemStreamedFileBuffer, &g_SystemStreamedSecondFileBuffer, &g_SystemStreamedFileData);
@@ -87,7 +83,6 @@ void GameStartEncounterLoad(void) {
 
 extern StreamDataQueueEntry g_SoundSedsStreamQueue[];
 extern u8 g_SoundEffectIds[];
-extern void SoundAddSedsEntry(SoundFile* pSoundFile);
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
 
 void SoundLoadAndPlaySedsBank(void) {

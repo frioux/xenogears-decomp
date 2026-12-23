@@ -2,6 +2,7 @@
 #include "system/sprite.h"
 #include "system/memory.h"
 #include "psyq/libgpu.h"
+#include "system/animation.h"
 
 extern void SpriteLoadGteTransform(SpriteData* pSpriteData);
 extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
@@ -143,7 +144,7 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
             pFrameData[i].texPage = GetTPage(spriteFlags & 1, tpageMode, pTexEntry->x, pTexEntry->y);
             pFrameData[i].clutID = GetClut((spriteFlags >> 1) & 0xF0, ((spriteFlags >> 9) & 0xF) + 0x1CC);
         } else {
-            if (((SpriteBitsView*)pOwner)->hasFieldAnimState == 1 &&
+            if (SPRITE_BITS(pOwner)->hasFieldAnimState == 1 &&
                 (pTexPositions = (u16*)pOwner->pAnimState->pTexPositions) != 0) {
                 pTexPosition = (u16*)(((spriteFlags << 1) & 0x1C) + (mem_addr)pTexPositions);
                 texY = pTexPosition[1] & 0xFF;
@@ -354,7 +355,7 @@ void SpriteLoadGteTransform(SpriteData* pSpriteData) {
     xOffset = (s8)pSpriteData->pBase->offsetX;
     xOffset <<= pSpriteData->coordShift;
 
-    if (((SpriteBitsView*)pSpriteData)->mirrored) {
+    if (SPRITE_BITS(pSpriteData)->mirrored) {
         xOffset = -xOffset;
     }
 
@@ -442,7 +443,7 @@ void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pOrderingEntry) {
     s32 texW;
     s32 texH;
 
-    flipX = ((SpriteBitsView*)pSpriteData)->mirrored;
+    flipX = SPRITE_BITS(pSpriteData)->mirrored;
     offsetY = (s8)pSpriteData->pBase->offsetY;
     offsetY = offsetY << pSpriteData->coordShift;
     offsetX = (s8)pSpriteData->pBase->offsetX;

@@ -66,4 +66,6 @@ typedef struct {
 
 extern Font* g_Font;
 
+extern void FontDrawLetters(void* ot);
+
 #endif

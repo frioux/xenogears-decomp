@@ -1,32 +1,26 @@
 #include "common.h"
-
-// Same value as include/battle/actor.h's BATTLE_ACTOR_SLOT_COUNT; duplicated here
-// because this unit does not include that header.
 #include "system/memory.h"
 #include "psyq/libgte.h"
 #include "field/actor.h"
 #include "psyq/libetc.h"
 #include "psyq/libsn.h"
 #include "system/temp_stack.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"
+#include "battle/script.h"
+#include "battle/tasks.h"
+#include "system/font.h"
 
 // The number sprite BattleSpawnNumberEcho builds: how many frames it lives.
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
 // Per-frame step SpriteColorAddClamp is handed while a sprite fades out.
 #define BATTLE_SPRITE_FADE_COLOR_STEP (-4)
-// One bit per actor slot in the slot mask, matching the 11-entry per-slot tables.
-
 
 extern BattleActorSprite *g_BattleActorList[];
-extern u8 *g_BattleSpriteArchive;
-extern s16 g_BattleActorSlotMask;
 extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
-extern void BattleUpdateStateStep(); // called without a prototype
 extern s32 D_800C3E20;
 extern u8 g_BattleHexDigitTable[];
 extern u32 g_BattleDecimalDivisors[];
@@ -35,10 +29,8 @@ extern s32 g_NumFlaggedTimerWorkListEntries;
 
 extern s16 SpriteComputeAngleFromPoints(DVECTOR, DVECTOR);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 BattleLoadArchiveChunks(s32);
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void SpriteSetDirection(BattleActorSprite *p, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(BattleActorSprite *p, s32 animId);
 
 // What WorkListsAddTasks allocates for the fade-out task (0x130 bytes) and what
@@ -64,15 +56,10 @@ typedef struct {
         } channels;
     } color;
     /* 0x6C */ s32 partCount;
-    /* 0x70 */ BattleSpritePart parts[8];
+    /* 0x70 */ MenuResourceSprite parts[8];
 } BattleNumberEcho; // Size: 0x130
 
-extern BattleNumberEcho *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
-                                          void *pWorkCallback, void *pOnFreeCallback);
-extern void BattleRemoveSedsEntries(s32);
-extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
-extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 
 void BattleStepNumberEcho(BattleNumberEcho *pTask) {
     pTask->rot.vz = pTask->rot.vz + pTask->rotZStep;
@@ -89,7 +76,7 @@ void BattleStepNumberEcho(BattleNumberEcho *pTask) {
 
 void BattleDrawNumberEcho(WorkListEntry *pTask) {
     BattleNumberEcho *pBody;
-    BattleSpritePart *pPart;
+    MenuResourceSprite *pPart;
     MATRIX mtx;
     SVECTOR padVec; // unused: reproduces retail's 0x80 frame
     SVEC vec;
@@ -299,15 +286,12 @@ extern void GameCheckAndHandleSoftReset(void);
 extern void GfxSetRenderContext(s32 index);
 extern void GfxSetBaseMatrix(MATRIX *pMatrix);
 extern void GfxSetCurrentOT(u_long *pOt);
-extern void FontDrawLetters(u_long *pOt);
 extern void func_80280A9C(void);
-extern void BattleUpdateAndDrawActors(MATRIX *pMatrix, void *pList, u_long *pOt, s32 index);
 extern void SpriteAnimFrameListFlush(void);
 extern void WorkListUpdate(void);
 extern void TimerWorkListUpdate(void);
 extern void GfxFlushImageList(void);
 extern s32 ArchiveDataSync(void);
-extern u16 g_BattleCatchUpFrames;
 extern int Vsync(s32 mode);
 extern void BattlePollDebugSlowMotion(void);
 
@@ -428,7 +412,6 @@ void BattleReloadStageFile(void) {
 }
 extern int ControllerGetButtonState(int controllerIndex);
 
-extern u16 g_BattleCatchUpFrames;
 extern int Vsync(s32 mode);
 extern void BattleUpdatePadState(void);
 
@@ -516,7 +499,7 @@ void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command) {
 
     pBlock = HeapAlloc(0x1000, 1);
     SetTempStack(pBlock + 0xF9C);
-    BattleSetActorAnimation(slot, mask, (void *)command);
+    BattleSetActorAnimation(slot, mask, command);
     ResetTempStack();
     HeapFree(pBlock);
 }
@@ -601,7 +584,6 @@ void BattleSetStateStep(s32 step) {
 
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
 
-extern void BattleStepActorAlongPath(BattleActorSprite *p, void *pTarget);
 
 // The last state of an actor's walk along the path-position list: while the list has a
 // point left it copies that point into the sprite and faces it, and once the list is

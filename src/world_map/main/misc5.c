@@ -2,6 +2,9 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
+#include "system/archive.h"
+#include "system/kernel.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 extern WorldMapGroup *g_WorldMapGroups;
@@ -63,13 +66,6 @@ extern WorldMapGroup *g_WorldMapGroups;
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
 
-// sound-effect bank header: +0x14 is the sed id sound commands are played from,
-// the same field SoundFile declares at the same offset
-typedef struct {
-    /* 0x00 */ u8 pad0[0x14];
-    /* 0x14 */ u16 sedId;
-} SoundSedsBank; // Size: unknown, only +0x14 is read
-
 // One control point of the track table at g_WorldMapGroup0PathPoints (stride 8): three halfword
 // coordinates that WorldMapInterpolateQuadraticVector reads, plus the -1
 // terminator that ends a track.
@@ -94,28 +90,22 @@ extern void WorldMapBuildViewMatrix(s32 *pPos);
 extern int rand(void);
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
-extern SoundSedsBank *g_MenuSedsFile;
 extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
 extern void WorldMapSetSpriteSetParent(int, int);
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
-extern void SoundRemoveSedsEntry(void *p);
 extern void WorldMapWrapPosition(void *p);
 extern s32 WorldMapGetWaveHeight(s32, s32);
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
 extern void WorldMapStartSlot(s32, s32);
-extern void SoundPlaySoundEffectOnFreePair(s32);
 extern void SoundPlaySoundEffectOnReservedPair(s32);
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
-extern void SoundAddSedsEntry(void *pSeds);
-extern s32 ArchiveSetIndex(s32 arg0, s32 arg1);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32 arg0);

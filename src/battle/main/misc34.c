@@ -4,11 +4,12 @@
 #include "psyq/libgte.h"
 #include "system/sound.h"
 #include "system/archive.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"
+#include "battle/tasks.h"
+#include "battle/script.h"
 
 // x and y of the path position that ends the battle state's walk. The same value
 // misc33's BATTLE_TARGET_POSITION_NONE spells; that define is file-local there.
@@ -17,23 +18,14 @@
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
-extern u16 g_BattleDelayCounter;
-extern u16 g_BattleActorDelayCounter;
 extern s32 g_BattleSpriteAnimDoneCount;
 extern s32 g_BattleNumberSpriteTaskPtr;
 extern u8 g_FlagTimerWorkListAdds;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);
 extern void *g_TimerWorkList;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 BattleSpriteDistanceToTarget(SpriteData *pSpriteData);
-extern void BattleSetActorTargetFromPathPosition(BattleActorSprite *pActor);
-extern void BattleActorSnapToTargetAndFace(SpriteData *pSprite, SpriteData *pTarget);
 extern void BattleStartMoveToTargetPosition(BattleActorSprite *pActor, s32 animId);
-extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
-extern SpriteData *SpriteSpawnChild(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
-extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern u16 g_BattleConditionAnimIds[];
 extern s32 BattleGetActorConditionCode(); // called without a prototype
 extern u16 BattleGetActorStatusEffectBits(); // called without a prototype
@@ -50,9 +42,6 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
 }
 
 extern SpriteData *g_BattleActingSprite;
-extern void *g_BattleWdsEntry;
-extern u16 g_BattleActorSlotMask;
-extern void *SoundLoadWdsFile(void *pBuffer, s32 pUnk);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 // The block BattleCreateActorDistanceTask adds after its timer entry: the actor to
@@ -107,7 +96,6 @@ void BattleSignalSpriteAnimDone(void) {
     g_BattleSpriteAnimDoneCount++;
 }
 
-extern void SpriteSetCallback(SpriteData *pSpriteData, void *pCallback);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 
 // The animation the actor is playing is byte 3 of its 0xAC flag word.
@@ -141,7 +129,7 @@ s32 BattleGetPendingTaskCount(void) {
 }
 
 s32 BattleIsNumberSpriteTaskActive(void) {
-    return g_BattleNumberSpriteTaskPtr != 0;
+    return g_BattleNumberSpriteTaskPtr != NULL;
 }
 
 void BattleRequestStageActorAnim(SpriteData *pSprite) {
@@ -240,7 +228,6 @@ void BattleTickCountersAndFreeExtraActor(void) {
     }
 }
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
-extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
 void BattleLoadPendingImage(void) {
@@ -425,7 +412,7 @@ void BattleResetActorSpritesAfterAction(void) {
                 (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                 if (BattleAbsDiff(((BattleActorSprite *)pSprite)->position.parts.xWhole, g_BattleStateWork.slots[i].x) >= BATTLE_SLOT_SNAP_RANGE ||
                     BattleAbsDiff(((BattleActorSprite *)pSprite)->position.parts.zWhole, g_BattleStateWork.slots[i].z) >= BATTLE_SLOT_SNAP_RANGE) {
-                    ((SpriteBitsView *)pSprite)->ticksTwice = 1;
+                    SPRITE_BITS(pSprite)->ticksTwice = 1;
                     ((BattleActorSprite *)pSprite)->targetPosition.x = g_BattleStateWork.slots[i].x;
                     ((BattleActorSprite *)pSprite)->targetPosition.z = g_BattleStateWork.slots[i].z;
                     ((BattleActorSprite *)pSprite)->targetPosition.y = 0;
@@ -437,7 +424,7 @@ void BattleResetActorSpritesAfterAction(void) {
     BattleWaitForActorAnimations();
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleStateWork.slotSprites[i] != NULL) {
-            ((SpriteBitsView *)g_BattleStateWork.slotSprites[i])->ticksTwice = 0;
+            SPRITE_BITS(g_BattleStateWork.slotSprites[i])->ticksTwice = 0;
         }
     }
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {

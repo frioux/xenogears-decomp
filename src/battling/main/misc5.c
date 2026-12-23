@@ -3,8 +3,10 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battling/model.h"
 #include "battling/particle.h"
 #include "battling/hud.h"
+#include "battling/actor.h"
 
 // Entries in the 0xA-byte sprite-entry table and in each 0xC-byte primitive template buffer.
 #define BATTLE_SPRITE_ENTRY_MAX 255
@@ -81,8 +83,6 @@ extern BattleSlot g_BattleEffectSlots[];
 extern BattleAction g_BattleEffectActions[];
 extern CVECTOR g_BattleEffectColor;
 extern u32 g_BattleEffectSpawnTick;
-extern u32 g_BattleLineQuadQueueCount;
-extern u32 g_BattleLineQuadDrawCount;
 extern u16 g_BattleEffectClutPalette[];
 extern u16 g_BattleEffectClutPaletteEntry1;
 extern u16 g_BattleEffectClutPaletteEntry2;
@@ -100,7 +100,6 @@ extern s32 g_BattleFrameCounter;
 extern VECTOR g_BattleViewOrigin;
 
 extern TILE_1 *g_BattleSpritePrimTemplates[];
-extern u8 *g_BattleGridCells;
 extern u8 g_BattleDrawBufferIndex;
 
 // The palette banks the sprite sheet's TIMs carry, shifted by the third TIM's
@@ -125,14 +124,9 @@ extern void BattleResetLineQuadQueue(void);
 
 extern int rand(void);
 
-extern void BattleDrawLineQuads(s32);
 extern void BattleEffectJitterSVector(SVECTOR *pVec);
-extern s32 BattleVectorLength(s32 *pVec);
-extern s32 BattleVectorLength2D(s32 *pVec);
-extern void BattleQueueLineQuad(s32 *pPos, s32 *pPos2, u8 *pColor);
 extern void BattleEffectQueueLineQuads(VECTOR *pA, VECTOR *pB, s32 type);
 extern void BattleCopyWords(void *, void *, s32);
-extern void BattleDrawParticleSlots(s32);
 
 void BattleEffectUploadClut(CVECTOR *pColor0, CVECTOR *pColor1) {
     s32 r;
@@ -1106,7 +1100,7 @@ void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
             col = xShifted >> 24;
             row = (zShifted >> 24) << 7;
             index = row + col;
-            groundY = *(u16 *)(g_BattleGridCells + index * 4);
+            groundY = g_BattleGridCells[index].rawHeight;
             pEntry->groundY = groundY;
             pEntry->y = groundY;
             pEntry->vy = -(rand() % 10 + 10);

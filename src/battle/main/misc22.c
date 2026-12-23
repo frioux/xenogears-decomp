@@ -19,23 +19,16 @@
 
 extern s32 g_GfxOTDepthShift;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleProjectPointOntoTriangle(void *, void *, void *, s32, s32);
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
 extern s32 g_BattleStageSkeleton;
-extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern LineScroll g_BattleLineScrolls[];
-extern s32 BattleGetActorRadius(void *pArg);
 extern void HeapFreeIfNotNull(void *p);
 extern void GfxLineScrollFree(LineScroll *pLineScroll);
 extern u_int HeapFree(void* pMem);
 
 extern BattleActor *g_BattleStageActor;
 extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
-extern void BattleDrawStageModel(); // called without a prototype
-extern void BattleDrawScrollingBackdrop(); // called without a prototype
-extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pEye, SVECTOR *pLookAt, MATRIX *pMatrix,
-                               u_long *pOt, s32 band);
 
 // One row of the colour matrix LibGearTextureAnimation.pRows points at.
 typedef struct {
@@ -124,7 +117,7 @@ void BattleRenderTrailQuads(LibGearTrailPool *pBuffer, MATRIX *pMatrix, s32 step
         pSpr->blue -= pSpr->blueDelta * step;
     }
 }
-s32 BattleInitializeTrail(BattleTrail *pTrail, LibGearTrailPool *pPool, s16 spriteIndex, s32 project3D, s16 numFrames,
+s32 BattleInitializeTrail(LibGearTrail *pTrail, LibGearTrailPool *pPool, s16 spriteIndex, s32 project3D, s16 numFrames,
                   u16 lifetime, u8 startRed, u8 startGreen, u8 startBlue, u8 endRed, u8 endGreen, u8 endBlue,
                   s16 startVx, s16 startVy, s16 startVz, s16 endVx, s16 endVy, s16 endVz, u16 semiTrans) {
     if (pTrail != 0) {
@@ -133,12 +126,12 @@ s32 BattleInitializeTrail(BattleTrail *pTrail, LibGearTrailPool *pPool, s16 spri
         pTrail->jointIndex = spriteIndex;
         pTrail->is3D = project3D;
         pTrail->pQuadPool = pPool;
-        pTrail->start.vx = startVx;
-        pTrail->start.vy = startVy;
-        pTrail->start.vz = startVz;
-        pTrail->end.vx = endVx;
-        pTrail->end.vy = endVy;
-        pTrail->end.vz = endVz;
+        pTrail->sourceA.vx = startVx;
+        pTrail->sourceA.vy = startVy;
+        pTrail->sourceA.vz = startVz;
+        pTrail->sourceB.vx = endVx;
+        pTrail->sourceB.vy = endVy;
+        pTrail->sourceB.vz = endVz;
         pTrail->slot = 0;
         if (numFrames < BATTLE_TWEEN_STEP_MAX) {
             pTrail->numFrames = numFrames;
@@ -291,7 +284,7 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
                 case 2:
                     fill = (((colour1 & 0x3F) << 10) + ((y1 & 0x1F) << 5)) | (x1 & 0x1F);
                     for (row = 0; row < (s16)w * (s16)h; row++) {
-                        ((u16 *)pImage->pStartPixels)[row] = fill;
+                        pImage->pStartPixels[row] = fill;
                     }
                     break;
             }
@@ -343,7 +336,7 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
-                            ((u16 *)pImage->pStartPixels)[row * (s16)w + col] = pRows[(s16)y1 + row][(s16)x1 + col];
+                            pImage->pStartPixels[row * (s16)w + col] = pRows[(s16)y1 + row][(s16)x1 + col];
                         }
                     }
                     break;
@@ -361,7 +354,7 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
                                     colour = colour1;
                                     break;
                             }
-                            ((u16 *)pImage->pStartPixels)[row * (s16)w + col] = colour;
+                            pImage->pStartPixels[row * (s16)w + col] = colour;
                         }
                     }
                     break;
@@ -372,8 +365,6 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
     return pImage;
 }
 
-extern void GfxFadePalette(s32 count, s32 level, u16 *pDst, u16 *pSrc);
-extern void GfxBlendPalette(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2);
 
 // Advances an animated image and redraws it when the interpolated frame changed, then copies the
 // part of it that overlaps pTarget into that image's pixels. Returns the frame, -1 when unused.

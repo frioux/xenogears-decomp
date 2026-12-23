@@ -4,6 +4,7 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "system/graphics.h"
 #include "battle/actor.h"
 
 // The 3D actors: skeletons, meshes, textures, trails, camera tweens (misc21-25).
@@ -136,15 +137,7 @@ typedef struct {
 
 extern BattleBackdrop *g_BattleBackdropData;
 
-// The prims of the quad banks GfxPanoramaCreate allocates (GfxQuadBanks in the main executable's
-// line_scroll.c, 0x34C bytes): what the battle tints.
-typedef struct {
-    /* 0x000 */ POLY_FT4 ft4[16];
-    /* 0x280 */ POLY_F4 f4[4];
-    /* 0x2E0 */ POLY_G4 g4[2];
-} BattleQuadBanks;
-
-extern BattleQuadBanks *g_BattleStageQuadBanks[2];
+extern GfxQuadBanks *g_BattleStageQuadBanks[2];
 
 // One frame of a battle model, as BattleGetFrame hands it out: a header of
 // self-relative (offset, count) pairs into the same allocation (addresses once
@@ -193,12 +186,14 @@ extern void BattleLoadArchiveFilePair(s32 pairIndex);
 extern void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clutY);
 extern void BattleFreeAllActors(void);
 extern void BattleFreeActor(s32 actorSlot);
-extern void BattleSetActorAnimation(u16 actorSlot, u16 actorMask, void *command);
+extern void BattleSetActorAnimation(u16 actorSlot, u16 actorMask, s32 animId);
+extern void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, s32 animId);
 
 extern u8 BattleClampScaledByte(s16 factor, s16 value, s32 base);
 extern s32 BattleGetActorHeight(s32 slot);
 extern void BattleAllocateTrails(BattleActor *pActor);
-extern void BattleSetActorDefaultAnimation(s32 slot, u16 command);
+extern void BattleSetActorDefaultAnimation(s32 slot, u16 animation);
+extern void BattleStartOrQueueAnimation(BattleActor *pActor, BattleActor *pSource, BattleBlockPool *pPool, s32 animId);
 extern void BattleSetActorDrawEnabled(u32 value);
 extern void BattleSwapActorSlots(s32 slotA, s32 slotB);
 extern s32 BattleStepActorAnimation(BattleActor *pActor, BattleBlockPool *pPool, s32 frames, u8 *quadIndex,
@@ -233,5 +228,41 @@ extern s32 g_BattleTriangleCount;
 extern u8 g_BattleStageIndex;
 extern u16 g_BattleQueuedStageFileIndex;
 extern s16 g_BattleClothSwayStrength;
+
+extern s32 BattleApplyKeyframeFrame(BattleSprite* pSprites, s16* pFrame);
+extern void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s32 depthBias, s32 blendMode);
+extern void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pEye, SVECTOR *pLookAt, MATRIX *pMatrix, u_long *pOt, s32 index);
+extern void BattleDrawStageModel(ModelMesh *pMesh, BattleSprite *pSkeleton, MATRIX *pMatrix, s32 unusedLight, s32 unused, u_long *pOt, s32 packetIndex, s32 otIndex);
+extern void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
+extern s32 BattleFindGroundTriangle(s32 pPoint, s32 startIndex, s32 depth);
+extern void BattleFreeActorBuffer(BattleActor *pActor);
+extern void BattleFreeModelMesh(ModelMesh* pList, s32 freeLight);
+extern void BattleFreeModelSkeleton(BattleSprite* pSprites);
+extern void BattleFreeTextureAnimation(LibGearTextureAnimation *pImage);
+extern s32 BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut);
+extern s32 BattleGetActorRadius(s32 slot);
+extern s32 BattleGetPrimitiveBufferSize(BattleModelFrame *pFrame);
+extern BattleBlockPool*BattleInitializeJointObjectPool(BattleBlockPool* pPool, s32 count);
+extern BattleSprite*BattleInitializeSkeleton(ModelMesh* pMesh, ModelJointEntry* pEntries, s32 packetIndex, s32 hasTexture, s16 texX, s16 texY, s16 clutX, s16 clutY);
+extern void BattleModelScaleVertices(BattleModelFrame *pFrame, s32 shift);
+extern void BattleProjectPointOntoTriangle(SVECTOR *pBase, SVECTOR *pA, SVECTOR *pB, SVECTOR *pOut, VECTOR *pNormal);
+extern void BattlePushActorOutOfCircles(void *actor);
+extern void BattleReleaseCameraTweens(s32 pPool);
+extern void BattleResetActorScriptState(BattleActor *pActor, BattleBlockPool *pPool, s32 actionTable, s32 actionTableLow);
+extern s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, u16 *pOut);
+extern void BattleSetClearColorPointers(s32 sourceA, s32 sourceB);
+extern s32 BattleSetupKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, s32 tagArg);
+extern s32 BattleSetupKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, s32 tagArg);
+extern s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames, u32 absolute, u32 blockFlags, s32 tagArg);
+extern void BattleUpdateAndDrawActors(MATRIX *pViewMatrix, MATRIX *pLightMatrix, u_long *pOt, s32 quadIndex);
+extern s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale);
+extern s32 BattleUpdateTextureAnimation(LibGearTextureAnimation *pImage, s32 frameStep);
+extern s16 g_BattleCameraTweenDistance;
+extern s16 g_BattleCameraTweenLookAtDistance;
+extern s16 g_BattleCameraTweenLookAtYaw;
+extern s16 g_BattleCameraTweenPitch;
+extern s16 g_BattleCameraTweenYaw;
+extern u16 g_BattleHighlightedSlotMask;
+extern u8 *g_BattlePrimCursor;
 
 #endif

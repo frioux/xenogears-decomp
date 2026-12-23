@@ -5,35 +5,11 @@
 #include "psyq/inline_c.h"
 #include "psyq/rand.h"
 #include "system/memory.h"
+#include "system/model.h"
+#include "system/graphics.h"
+#include "system/sound.h"
 #include "libgear/main.h"
 #include "system/animation.h"
-
-// Animation ids below LIBGEAR_ANIM_ID_HIGH_BASE are in Model::pEntryTableLow
-// (indexed id + 1), and from it up in pEntryTableHigh (indexed id - 0x3F)
-#define LIBGEAR_ANIM_ID_HIGH_BASE 0x40
-#define LIBGEAR_ANIM_ID_HIGH_INDEX_OFFSET (LIBGEAR_ANIM_ID_HIGH_BASE - 1)
-
-// From this id up it is Model::defaultAnimation that names the animation
-#define LIBGEAR_ANIM_ID_DEFAULT_BASE 0xFE
-
-// Animation ids below this one index Model::pScriptTable directly; from it up they come from
-// the secondary wad, at index id - LIBGEAR_ANIM_WAD_INDEX_OFFSET
-#define LIBGEAR_ANIM_ID_WAD_BASE 0x50
-#define LIBGEAR_ANIM_WAD_INDEX_OFFSET 0x4E
-
-// Psy-Q angles wrap at LIBGEAR_ANGLE_FULL_TURN, so this offset into rsin/rcos is a quarter turn
-#define LIBGEAR_QUARTER_TURN 0x400
-// A turn and its half: a difference of two angles is masked to a turn and folded into -half..+half
-#define LIBGEAR_ANGLE_MASK 0xFFF
-#define LIBGEAR_ANGLE_HALF_TURN 0x800
-#define LIBGEAR_ANGLE_FULL_TURN 0x1000
-
-// Model::defaultAnimation: low 7 bits index the entry tables, bit 7 is a flag
-#define LIBGEAR_DEFAULT_ANIM_ID_MASK 0x7F
-#define LIBGEAR_DEFAULT_ANIM_FLAG 0x80
-
-// Model::commandCount with the queue full: another animation replaces the last one queued
-#define LIBGEAR_MODEL_COMMAND_COUNT_MAX (LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH + 1)
 
 // Model::flags bits
 #define LIBGEAR_MODEL_FLAG_USE_WIDTH 0x8 // the width runs along the joint's x, else the depth along z
@@ -61,36 +37,6 @@
 #define LIBGEAR_JOINT_CHANNEL_MASK 0x7
 #define LIBGEAR_JOINT_CHANNEL_ROTATION 0
 #define LIBGEAR_JOINT_CHANNEL_TRANSLATION 1
-
-// LibGearJointObject::opcode & this mask is the command the joint update dispatches on
-#define LIBGEAR_JOINT_OPCODE_MASK 0xF
-// LibGearJointObject::opcode below the interpolation walks a byte script through the value at 0x4
-#define LIBGEAR_JOINT_OBJECT_SET 0
-#define LIBGEAR_JOINT_OBJECT_RELATIVE 1
-#define LIBGEAR_JOINT_OBJECT_ADD 2
-// ...and from the interpolation up interpolates that value
-#define LIBGEAR_JOINT_OBJECT_STEP 4
-#define LIBGEAR_JOINT_OBJECT_ACCUMULATE 5
-
-// LibGearJointObject::opcode bits that say the command leaves that channel alone
-#define LIBGEAR_JOINT_OBJECT_NO_X 0x10
-#define LIBGEAR_JOINT_OBJECT_NO_Y 0x20
-#define LIBGEAR_JOINT_OBJECT_NO_Z 0x40
-
-// A script byte that introduces a 16-bit value instead of a relative step
-#define LIBGEAR_SCRIPT_LITERAL -0x80
-
-// LibGearStepModelAnimation's result bits: low bits are the state of the objects
-// whose type is the model's, the 0x100 block the same for any object
-#define LIBGEAR_JOINT_UPDATE_ADVANCED 0x1
-#define LIBGEAR_JOINT_UPDATE_FINISHED 0x2
-#define LIBGEAR_JOINT_UPDATE_LOOPED 0x4
-#define LIBGEAR_JOINT_UPDATE_ADVANCED_ANY 0x100
-#define LIBGEAR_JOINT_UPDATE_FINISHED_ANY 0x200
-#define LIBGEAR_JOINT_UPDATE_LOOPED_ANY 0x400
-
-// LibGearJointObject::curFrame stops accumulating before it reaches this
-#define LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX 0x7D00
 
 // Interpolation curves LibGearGetInterpolationFunc picks by type; 0 (the default) is the sine
 #define LIBGEAR_INTERPOLATE_RISE 1
@@ -123,7 +69,7 @@ s16 LibGearInterpolateRise(s16 a, s16 b, s16 c);
 s16 LibGearInterpolateFall(s16 a, s16 b, s16 c);
 s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c);
 
-extern LibGearTextureAnimation* g_BattleSoundBankMain;
+extern SoundFile* g_BattleSoundBankMain;
 extern u32 g_LibGearDirectKeyframes;
 extern u16 g_LibGearModelBitMask;
 extern u16 g_LibGearCurrentModelIndex;
@@ -132,8 +78,6 @@ extern s16 g_LibGearSwingAngle;
 extern s16 g_LibGearSwingScale;
 
 void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* pLightMatrix, s32 renderMode, s32 frameStep, u_long* pOt, s32 packetIndex);
-void GfxFadePalette(s32 count, s32 level, void* pDst, void* pSrc);
-void GfxBlendPalette(s32 count, s32 level, void* pDst, void* pSrc, void* pSrc2);
 void LibGearUpdateModelAttachment(Model* pModel);
 extern LibGearTrailPool g_LibGearTrailPool;
 
@@ -534,10 +478,10 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
     LibGearTextureAnimation* pTexture;
     LibGearTrail* pTrail;
     LibGearClothSphere* pSphere;
-    u8* pPointA;
-    u8* pPointB;
-    u16* pPrevA;
-    u16* pPrevB;
+    DVECTOR* pPointA;
+    DVECTOR* pPointB;
+    DVECTOR* pPrevA;
+    DVECTOR* pPrevB;
     POLY_FT4* pShadow;
     SVECTOR svec;
     VECTOR vec;
@@ -767,11 +711,11 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
 
                 gte_ldv0(&pTrail->sourceA);
                 gte_rtps();
-                gte_stsxy2((u_long*)&((DVECTOR*)pTrail->screenA)[pTrail->slot]);
+                gte_stsxy2((u_long*)&pTrail->screenA[pTrail->slot]);
 
                 gte_ldv0(&pTrail->sourceB);
                 gte_rtps();
-                gte_stsxy2((u_long*)&((DVECTOR*)pTrail->screenB)[pTrail->slot]);
+                gte_stsxy2((u_long*)&pTrail->screenB[pTrail->slot]);
 
                 pTrail->age++;
                 if (pTrail->age == 0) {
@@ -792,24 +736,24 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
                     pTrail->pQuad->blueDelta = pTrail->blueDelta;
 
                     oldSlot = (pTrail->slot + pTrail->age) & 7;
-                    pTrail->pQuad->x0 = ((DVECTOR*)pTrail->screenA)[oldSlot].vx;
-                    pTrail->pQuad->y0 = ((DVECTOR*)pTrail->screenA)[oldSlot].vy;
-                    pTrail->pQuad->x2 = ((DVECTOR*)pTrail->screenB)[oldSlot].vx;
-                    pTrail->pQuad->y2 = ((DVECTOR*)pTrail->screenB)[oldSlot].vy;
+                    pTrail->pQuad->x0 = (oldSlot + pTrail->screenA)->vx;
+                    pTrail->pQuad->y0 = (oldSlot + pTrail->screenA)->vy;
+                    pTrail->pQuad->x2 = (oldSlot + pTrail->screenB)->vx;
+                    pTrail->pQuad->y2 = (oldSlot + pTrail->screenB)->vy;
                 }
 
-                pTrail->pQuad->x1 = ((DVECTOR*)pTrail->screenA)[pTrail->slot].vx;
-                pTrail->pQuad->y1 = ((DVECTOR*)pTrail->screenA)[pTrail->slot].vy;
-                pTrail->pQuad->x3 = ((DVECTOR*)pTrail->screenB)[pTrail->slot].vx;
-                pTrail->pQuad->y3 = ((DVECTOR*)pTrail->screenB)[pTrail->slot].vy;
+                pTrail->pQuad->x1 = (pTrail->slot + pTrail->screenA)->vx;
+                pTrail->pQuad->y1 = (pTrail->slot + pTrail->screenA)->vy;
+                pTrail->pQuad->x3 = (pTrail->slot + pTrail->screenB)->vx;
+                pTrail->pQuad->y3 = (pTrail->slot + pTrail->screenB)->vy;
             } else {
                 CompMatrix(&pRoot->localTransform, &pRoot[pTrail->jointIndex].globalTransform, pScratch);
                 SetRotMatrix(pScratch);
                 SetTransMatrix(pScratch);
 
                 bank = pTrail->slot & 1;
-                pPointA = (u8*)&pTrail->screenA[8 * bank];
-                pPointB = (u8*)&pTrail->screenB[8 * bank];
+                pPointA = &pTrail->screenA[4 * bank];
+                pPointB = &pTrail->screenB[4 * bank];
 
                 gte_ldv0(&pTrail->sourceA);
                 gte_mvmva(1, 0, 0, 0, 0);
@@ -837,59 +781,28 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
                     pTrail->pQuad->greenDelta = pTrail->greenDelta;
                     pTrail->pQuad->blueDelta = pTrail->blueDelta;
 
-                    pPrevA = &pTrail->screenA[8 * (1 - bank)];
-                    pPrevB = &pTrail->screenB[8 * (1 - bank)];
+                    pPrevA = &pTrail->screenA[4 * (1 - bank)];
+                    pPrevB = &pTrail->screenB[4 * (1 - bank)];
 
-                    pTrail->pQuad->x0 = pPrevA[0];
-                    pTrail->pQuad->y0 = pPrevA[2];
-                    pTrail->pQuad->z0 = pPrevA[4];
-                    pTrail->pQuad->x2 = pPrevB[0];
-                    pTrail->pQuad->y2 = pPrevB[2];
-                    pTrail->pQuad->z2 = pPrevB[4];
+                    pTrail->pQuad->x0 = pPrevA[0].vx;
+                    pTrail->pQuad->y0 = pPrevA[1].vx;
+                    pTrail->pQuad->z0 = pPrevA[2].vx;
+                    pTrail->pQuad->x2 = pPrevB[0].vx;
+                    pTrail->pQuad->y2 = pPrevB[1].vx;
+                    pTrail->pQuad->z2 = pPrevB[2].vx;
                 }
 
-                pTrail->pQuad->x1 = *(u16*)(pPointA + 0);
-                pTrail->pQuad->y1 = *(u16*)(pPointA + 4);
-                pTrail->pQuad->z1 = *(u16*)(pPointA + 8);
-                pTrail->pQuad->x3 = *(u16*)(pPointB + 0);
-                pTrail->pQuad->y3 = *(u16*)(pPointB + 4);
-                pTrail->pQuad->z3 = *(u16*)(pPointB + 8);
+                pTrail->pQuad->x1 = pPointA[0].vx;
+                pTrail->pQuad->y1 = pPointA[1].vx;
+                pTrail->pQuad->z1 = pPointA[2].vx;
+                pTrail->pQuad->x3 = pPointB[0].vx;
+                pTrail->pQuad->y3 = pPointB[1].vx;
+                pTrail->pQuad->z3 = pPointB[2].vx;
             }
         }
         pTrail++;
     }
 }
-
-// A joint's queued object (LibGearJointObject) as this update reads it. Bytes 0x4..0xE are a
-// byte script while opcode & 0xF is below LIBGEAR_JOINT_OBJECT_STEP and an
-// interpolation from LIBGEAR_JOINT_OPCODE_INTERPOLATE up, so they share one
-// union: the script holds its start and its cursor, the interpolation its start
-// and target values.
-typedef struct {
-    /* 0x0 */ u8* pScript;
-    /* 0x4 */ u8* pCursor;
-} JointObjectScript;
-typedef struct {
-    /* 0x0 */ s16 startX;
-    /* 0x2 */ s16 startY;
-    /* 0x4 */ s16 startZ;
-    /* 0x6 */ s16 targetX;
-    /* 0x8 */ s16 targetY;
-    /* 0xA */ s16 targetZ;
-} JointObjectLerp;
-typedef union {
-    JointObjectScript script;
-    JointObjectLerp lerp;
-} JointObjectValue;
-typedef struct {
-    /* 0x0  */ u8 inUse;
-    /* 0x1  */ u8 loops;
-    /* 0x2  */ u8 opcode;
-    /* 0x3  */ u8 objectType;
-    /* 0x4  */ JointObjectValue value;
-    /* 0x10 */ s16 curFrame;
-    /* 0x12 */ s16 endFrame;
-} JointObject; // Size: 0x14
 
 // Steps every joint's queued rotation, translation and scale object by one frame. Returns the
 // LIBGEAR_JOINT_UPDATE_* bits: the low byte for objects of type objectType, the next for any.
@@ -2407,7 +2320,7 @@ LibGearTextureAnimation* LibGearInitializeTextureAnimation(LibGearTextureAnimati
                 case 2:
                     fill = (((colour1 & 0x3F) << 10) + ((y1 & 0x1F) << 5)) | (x1 & 0x1F);
                     for (row = 0; row < (s16)w * (s16)h; row++) {
-                        ((u16*)pTexture->pStartPixels)[row] = fill;
+                        pTexture->pStartPixels[row] = fill;
                     }
                     break;
             }
@@ -2459,7 +2372,7 @@ LibGearTextureAnimation* LibGearInitializeTextureAnimation(LibGearTextureAnimati
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
-                            ((u16*)pTexture->pStartPixels)[row * (s16)w + col] = ((TextureRow*)pRows)[(s16)y1 + row].pixels[(s16)x1 + col];
+                            pTexture->pStartPixels[row * (s16)w + col] = ((TextureRow*)pRows)[(s16)y1 + row].pixels[(s16)x1 + col];
                         }
                     }
                     break;
@@ -2477,7 +2390,7 @@ LibGearTextureAnimation* LibGearInitializeTextureAnimation(LibGearTextureAnimati
                                     colour = colour1;
                                     break;
                             }
-                            ((u16*)pTexture->pStartPixels)[row * (s16)w + col] = colour;
+                            pTexture->pStartPixels[row * (s16)w + col] = colour;
                         }
                     }
                     break;
@@ -2573,7 +2486,7 @@ s32 LibGearUpdateTextureAnimation(LibGearTextureAnimation* pTexture, s32 frameSt
             pDstBase = pTarget->pPixels;
 
             if (pTarget->mode < 4) {
-                pSrcBase = (u16*)pTexture->pResultPixels;
+                pSrcBase = pTexture->pResultPixels;
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
                         (pDstBase + dstRect.x + x)[(dstRect.y + y) * pTarget->rect.w] =
@@ -2672,7 +2585,7 @@ void LibGearTransformLights(Model** pModels) {
     int i;
 
     for (i = 0; i < 2; i++) {
-        if (g_LibGearLights[i].inUse != 0) {
+        if (g_LibGearLights[i].strength != 0) {
             if (g_LibGearLights[i].modelSlot >= 0 && (pModel = pModels[g_LibGearLights[i].modelSlot]) != NULL) {
                 CompMatrix(
                     &pModel->pSkeleton[0].localTransform,
@@ -3159,7 +3072,7 @@ void LibGearStartOrQueueAnimation(Model* pModel, Model* pSource, s32 pPool, s32 
             if (animId < LIBGEAR_ANIM_ID_WAD_BASE) {
                 pModel->pScript = pSource->pScriptTable[animId];
             } else {
-                pModel->pScript = ((u32*)pSource->pSecondaryWad->pPixels)[animId - LIBGEAR_ANIM_WAD_INDEX_OFFSET];
+                pModel->pScript = ((u32*)pSource->pSecondaryWad->entries[0])[animId - LIBGEAR_ANIM_WAD_INDEX_OFFSET];
             }
 
             pModel->repeatCount = 0;
@@ -4287,24 +4200,24 @@ void LibGearPlayAnimationScript(Model* pModel, LibGearAnimation* pAnimation, s32
     }
 }
 
-// Returns the SEDS base id (record field 0x14) of the sound bank `type` selects, 0
+// Returns the SEDS id of the sound bank `type` selects, 0
 // being the global main bank. There is NO default return: retail's `li v0,2` for the
 // last compare is what an unknown type returns, and adding `return 2;` both shifts
 // this arm order (the type == 1 arm must be the else, so its body is emitted last)
 // and lets cc1 fill the unknown-type branch's delay slot with arm 2's pointer load.
 s32 LibGearGetSoundBankId(Model* pModel, s32 type) {
-    LibGearTextureAnimation* pBank;
+    SoundFile* pBank;
 
     if (type == 0) {
-        return g_BattleSoundBankMain->angle << 16;
+        return g_BattleSoundBankMain->sedId << 16;
     } else if (type != 1) {
         if (type == 2) {
-            pBank = ((LibGearTextureAnimation*)pModel->pSoundBank2)->pStartPixels;
-            return pBank->angle << 16;
+            pBank = pModel->pSoundBank2->entries[1];
+            return pBank->sedId << 16;
         }
     } else {
-        pBank = ((LibGearTextureAnimation*)pModel->pSoundBank1)->pStartPixels;
-        return pBank->angle << 16;
+        pBank = pModel->pSoundBank1->entries[1];
+        return pBank->sedId << 16;
     }
 }
 
@@ -4328,7 +4241,7 @@ typedef struct {
             /* 0xA  */ u16 offsetX;
             /* 0xC  */ u16 offsetY;
             /* 0xE  */ u16 offsetZ;
-            /* 0x10 */ u16 inUse;
+            /* 0x10 */ u16 strength;
         } light;
         // type 7
         struct {
@@ -4411,11 +4324,11 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                         g_LibGearLights[pLightCommand->index].offsetX = pLightCommand->args.light.offsetX;
                         g_LibGearLights[pLightCommand->index].offsetY = pLightCommand->args.light.offsetY;
                         g_LibGearLights[pLightCommand->index].offsetZ = pLightCommand->args.light.offsetZ;
-                        g_LibGearLights[pLightCommand->index].inUse = pLightCommand->args.light.inUse;
+                        g_LibGearLights[pLightCommand->index].strength = pLightCommand->args.light.strength;
                     }
                     pModel->pScriptCursor += 0x12;
                 } else {
-                    g_LibGearLights[pCmd->index].inUse = 0;
+                    g_LibGearLights[pCmd->index].strength = 0;
                     pModel->pScriptCursor += 6;
                 }
                 break;
@@ -4884,12 +4797,8 @@ typedef struct {
 } LibGearJointInfo; // Size: 0x14
 
 // Allocates a work list task plus a LibGearJointTask; returns the task
-extern void* AnimTaskSpawnAt(s32 index, void* pAnimFile, s32 arg2, s32 jointTaskSize);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetScale(SpriteData* pSpriteData, s16 scale);
-extern WorkListCallback_t WorkListTaskGetTaskCallback(WorkListEntry* pTask);
-extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void LibGearSpriteFollowJointTask(void* pTask);
 
 void LibGearCreateJointTask(void* pAnimFile, s32 animIndex, s32 pOffset, s16 direction, s16 scale, LibGearJointInfo* pInfo, Model* pModel) {
@@ -5058,7 +4967,7 @@ void LibGearInitialize(int capacity) {
     }
 
     for (i = 0; i < 2; i++) {
-        g_LibGearLights[i].inUse = 0;
+        g_LibGearLights[i].strength = 0;
     }
 }
 
@@ -5085,7 +4994,7 @@ typedef struct {
 typedef struct {
     u32 unk0; // 0x0
     u32* pAnimTables; // pAnimTables[1] is the entry table, pAnimTables[2] the first wad // 0x4
-    LibGearTextureAnimation* pSoundBank; // 0x8
+    ResolvedArchive* pSoundBank; // 0x8
 } ModelSource; // Size: 0xC
 
 // The archive entry a gear model is built from
@@ -5099,11 +5008,7 @@ typedef struct {
 
 void LibGearAllocateTrails(Model* pModel);
 void ModelLoadImageList(void* pImageData, s16 a1, s16 a2, s16 a3, s16 a4, s16 a5, s16 a6);
-void ModelSetEnvMapUvTransform(s16 a0, s16 a1, s32 a2, s32 a3);
 void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s32 scale, s16 offsetX, s16 offsetY, s16 offsetZ, s32 numSpheres, s16 texX, s16 texY, s16 uWidth, s16 vHeight, s16 clutX, s16 clutY, u8 red0, u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1);
-void ResolveArchiveEntryPointers(void* pTable);
-s32 SoundFindSedsEntry(void* pEntry, s16 bank);
-void SoundAddSedsEntry(void* pEntry);
 
 // The heap copy of the model file being created, and the mesh slot it takes
 extern ModelFileHeader* g_LibGearModelFile;
@@ -5115,7 +5020,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
     Model* pModel;
     ModelResource* pResource;
     ModelFileHeader* pModelFile;
-    LibGearTextureAnimation* pSoundBank;
+    ResolvedArchive* pSoundBank;
     u32* pAnimTables;
     void* pImageData;
     u8* pModelStart;
@@ -5153,9 +5058,9 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
         ResolveArchiveEntryPointers(pAnimTables);
         ResolveArchiveEntryPointers((void*)pAnimTables[1]);
         pSoundBank = pSource->pSoundBank;
-        if (pSoundBank->pResultPixels != pSoundBank->pStartPixels) {
-            if (SoundFindSedsEntry(pSoundBank->pStartPixels, 0) == 0) {
-                SoundAddSedsEntry(pSoundBank->pStartPixels);
+        if (pSoundBank->entries[2] != pSoundBank->entries[1]) {
+            if (SoundFindSedsEntry(pSoundBank->entries[1], 0) == 0) {
+                SoundAddSedsEntry(pSoundBank->entries[1]);
                 pModel->hasSedsEntry = 1;
             }
         }
@@ -5441,7 +5346,7 @@ void LibGearFreeModel(s32 modelIndex) {
     }
 
     if (g_LibGearModels[modelIndex]->hasSedsEntry != 0) {
-        SoundRemoveSedsEntry(((LibGearTextureAnimation*)g_LibGearModels[modelIndex]->pSoundBank1)->pStartPixels);
+        SoundRemoveSedsEntry(g_LibGearModels[modelIndex]->pSoundBank1->entries[1]);
     }
 
     if (g_LibGearModels[modelIndex]->pModelSource != NULL) {

@@ -7,37 +7,22 @@
 #include "field/actor.h"
 #include "battle/actor.h"
 #include "psyq/inline_c.h"
-#include "battle/sprite.h"
 #include "battle/state.h"
 #include "psyq/libetc.h"
 #include "battle/menu.h"
+#include "battle/model.h"
 #include "battle/scene.h"
+#include "battle/script.h"
+#include "battle/tasks.h"
 
 // The word g_DebugTable names, read through its fixed address: as a literal address the
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
 
-extern void SoundFreeWdsEntry(SoundWDSEntry *pWds);
-extern void SoundRemoveSedsEntry(void *pSoundFile);
-extern SoundWDSEntry *g_BattleWdsEntry;
-extern SoundWDSEntry *SoundLoadWdsFile(SoundWDSEntry *pWdsFile, s32 pUnk);
-extern void SoundAddSedsEntry(SoundFile *pSoundFile);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
-extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, SpriteAnimPackageFileHeader *pAnimPackageFile,
-                                   SVEC2 tex, SVEC2 clut, u32 paletteIndex);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // Prototyped on purpose: an implicit memcpy declaration makes cdk cc1 emit the
 // memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
-
-// A packed battle archive buffer: the word at 0 counts the three header words that
-// follow it plus one offset word per chunk, so a directory walk runs count - 3
-// times over the offsets at 0x10. Each offset is relative to the buffer start and
-// the chunk it points at begins with a signature word saying what the chunk holds.
-typedef struct {
-    /* 0x00 */ s32 dirWordCount;
-    /* 0x04 */ u8 unk4[0xC];
-    /* 0x10 */ s32 chunkOffsets[1];
-} SoundArchiveBuffer;
 
 void BattleCalcLookAtRotation(SVECTOR *pFrom, SVECTOR *pTo, u16 *pRot) {
     MATRIX mtx; // unused: reproduces retail's 0x20-byte stack slot
@@ -57,7 +42,6 @@ void BattleCalcLookAtRotation(SVECTOR *pFrom, SVECTOR *pTo, u16 *pRot) {
 typedef void (*BattleVectorCallback)(VECTOR *pFrom, VECTOR *pTo);
 
 extern void BattleEvaluateSplinePoint(s32 group, s32 angle, SVECTOR *pPos, VECTOR *pOut);
-extern s32 g_BattleTrailSegmentCount;
 
 // Emits the trail segments for a direction-transform task: for each of the five
 // rotation groups it averages the four source positions under the group's eight
@@ -70,7 +54,7 @@ void BattleEmitTrailSegments(s32 partCount, SVECTOR *pVectors, BattleVectorCallb
     s32 i;
     s32 n;
 
-    g_BattleTrailSegmentCount = 0;
+    g_BattleTrailSegmentCount.count = 0;
     if (partCount < 5) {
         if (partCount < 3) {
             if (partCount < 2) {
@@ -242,7 +226,7 @@ void BattleFreeWdsEntry(void) {
     g_BattleWdsEntry = 0;
 }
 
-SoundFile *BattleLoadArchiveChunks(SoundArchiveBuffer *pBuffer) {
+SoundFile *BattleLoadArchiveChunks(BattleSoundArchive *pBuffer) {
     SVEC2 tex;
     SVEC2 clut;
     SoundFile *pSeds;
@@ -307,38 +291,23 @@ void BattleRemoveSedsEntries(s32 *pBuffer) {
 extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexed by the opcode byte
 extern SpriteData *g_BattleActingSprite;
 extern s32 g_WorkListCurTimer;
-extern s16 g_BattleCameraFocusDistance;
 extern IVEC3 g_BattleCameraScriptEye;
 extern IVEC3 g_BattleCameraScriptLookAt;
 
 extern void SpriteAnimFrameListSetFrame(SpriteData *pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData *pSpriteData);
-extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void SpriteSetMoveSpeed(SpriteData *pSpriteData, s32 speed);
 extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
-extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 mode, void *pValue);
-extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
-extern void SpriteSetAnimEntry(SpriteData *pSpriteData, u8 *pScript);
-extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
-extern void BattleActorUpdateFallMotion(SpriteData *pSpriteData);
-extern void BattleActorStartJumpToTarget(SpriteData *pSpriteData);
 extern s32 ArchiveDataSync(void);
-extern s32 BattleFindTargetIndex(SpriteData *pSpriteData);
 extern void GfxQueueSpriteTileData(void *pData);
-extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
-extern void BattleModelScaleVertices(void *pFrame, s32 shift);
-extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
-extern void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, void *command);
 extern void *AnimScriptResolveVariablePointer(SpriteData *pSpriteData, u8 *pIndex);
 extern void AnimScriptStackPushU24(SpriteData *pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData *pSpriteData);
 extern s32 AnimScriptStackPopU8(SpriteData *pSpriteData);
 extern void AnimScriptStackPushU8(SpriteData *pSpriteData, u8 value);
-extern void SpriteAnimScriptExecCommand(SpriteData *pSpriteData, s32 code, u8 *pArgs);
 
 typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 
@@ -357,21 +326,6 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 #define SCRIPT_WORD_AT(p) (((s8 *)(p))[1] << 8 | (p)[0])
 // The 24-bit block offset, signed from its top byte.
 #define SCRIPT_U24_AT(p) (((s8)(p)[2] << 16) + ((p)[1] << 8) + (p)[0])
-
-// SpriteData's 0xAC flag word as the script opcodes read it: SpriteBitsView
-// (include/field/actor.h) with the frame flip split out of its unkAC_3 field.
-typedef struct {
-    /* 0x00 */ u8 unk0[0xAC];
-    /* 0xAC */ u32 slotHigh : 2;
-    /* 0xAC */ u32 mirrored : 1;
-    /* 0xAC */ u32 frameFlipped : 1; // opcode 0xBE's flip bit; xored with mirrored into flipX
-    /* 0xAC */ u32 unkAC_4 : 3;
-    /* 0xAC */ u32 speed : 12; // 8.8 multiplier of every wait the script asks for
-    /* 0xAC */ u32 unkAC_19 : 13;
-} AnimScriptBits; // Size: 0xB0
-
-#define SPRITE_BITS(pSprite) ((SpriteBitsView *)(pSprite))
-#define SCRIPT_BITS(pSprite) ((AnimScriptBits *)(pSprite))
 
 void BattleRunAnimScript(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -401,7 +355,7 @@ dispatch:
             if (code < 0x40) {
                 frames = (code & 0xF) + 1;
             }
-            frames = frames * SCRIPT_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
+            frames = frames * SPRITE_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
             if (frames == 0) {
                 frames = 1;
             }
@@ -519,7 +473,7 @@ dispatch:
             pTarget = pSpriteData->pTargetEntitySprite;
             pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
             offset = (s8)pArgs[0] * pSpriteData->scale / 4096;
-            if (SCRIPT_BITS(pSpriteData)->mirrored == 0) {
+            if (SPRITE_BITS(pSpriteData)->mirrored == 0) {
                 offset = -offset;
             }
             targetX = ((BattleActorSprite *)pTarget)->position.parts.xWhole;
@@ -691,7 +645,7 @@ dispatch:
             value = pArgs[0] | ((s8)pArgs[1] << 8);
             waitFrames = ((value >> 11) & 0xF) + 1;
             frame = value & 0x1FF;
-            waitFrames = waitFrames * SCRIPT_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
+            waitFrames = waitFrames * SPRITE_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
             if (waitFrames == 0) {
                 waitFrames = 1;
             }
@@ -706,8 +660,8 @@ dispatch:
                     frame = *(u8 *)(frame + (u32)pSpriteData->pFrameRemap - 1);
                 }
             }
-            SCRIPT_BITS(pSpriteData)->frameFlipped = value >> 9;
-            pSpriteData->flipX = SCRIPT_BITS(pSpriteData)->frameFlipped ^ SCRIPT_BITS(pSpriteData)->mirrored;
+            SPRITE_BITS(pSpriteData)->frameFlipped = value >> 9;
+            pSpriteData->flipX = SPRITE_BITS(pSpriteData)->frameFlipped ^ SPRITE_BITS(pSpriteData)->mirrored;
             if ((value >> 10) & 1) {
                 pSpriteData->flipY = 1;
             } else {
@@ -836,7 +790,7 @@ dispatch:
                 pSpriteData->animScriptWaitTimer++;
                 return;
             }
-            waitFrames = (pArgs[0] + 2) * SCRIPT_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
+            waitFrames = (pArgs[0] + 2) * SPRITE_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
             if (waitFrames == 0) {
                 waitFrames = 1;
             }

@@ -7,6 +7,9 @@
 #include "system/menu.h"
 #include "main/game.h"
 #include "psyq/libsn.h"
+#include "system/archive.h"
+#include "system/string.h"
+#include "system/model.h"
 
 // Confirmation window choices
 #define MENU_CHOICE_NO 0
@@ -91,7 +94,6 @@ extern u32* g_MenuResourcesFile; // Pointer to the overlay's resources file
 // switch jump tables as the only .rodata, which shifts the whole unit.
 const u8 g_StrGameSerial[0x10] = {0x42, 0x49, 0x53, 0x4C, 0x50, 0x53, 0x2D, 0x30,
                              0x30, 0x38, 0x30, 0x30, 0x00, 0x00, 0x03, 0x00};
-extern SoundFile* g_MenuSedsFile; // SEDS file pointer
 
 extern int g_ShopItemCount; // Number of items
 extern s32 g_ShopSubmenuStringIds[];
@@ -2733,11 +2735,11 @@ void ShopMenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 character
     pCharacter = &g_GameState.characters[characterIndex];
 
     if (pCharacter->characterId == MENU_CHARACTER_ID_BILLY) {
-        pDressingRoom->statValues[0] = pCharacter->slots[0].attack + pCharacter->slots[3].attack;
+        pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + pCharacter->weaponData[3].attack;
     } else {
-        pDressingRoom->statValues[0] = pCharacter->slots[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
+        pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
     }
-    pDressingRoom->statValues[0] = pCharacter->slots[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
+    pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
     pDressingRoom->statValues[1] = pCharacter->hitPercentage + pCharacter->hitPercentageFromEquipment;
     pDressingRoom->statValues[2] = pCharacter->defenseFromAccessories + (pCharacter->defense + pCharacter->defenseFromEquipment);
     pDressingRoom->statValues[3] = pCharacter->evadePercentage + pCharacter->evadePercentageFromEquipment;
