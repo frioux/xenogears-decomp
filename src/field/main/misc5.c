@@ -1098,7 +1098,8 @@ void FieldImageConvert24BitTo15Bit(int nIndex) {
     HeapFree(pImage15Bit);
 }
 
-extern s32 D_801E89E0;
+// movie_player's: each finished frame takes it as whether the next is uploaded to VRAM
+extern s32 g_MoviePlayerNextUploadEnabled;
 
 s32 FieldRunStreamTextSegment(void) {
     RECT rect;
@@ -1114,7 +1115,7 @@ s32 FieldRunStreamTextSegment(void) {
     }
 
     g_FieldStreamTextSegmentActive = 1;
-    D_801E89E0 = 0;
+    g_MoviePlayerNextUploadEnabled = 0;
     rect.x = 0;
     rect.y = 0;
     rect.w = 0x500;
@@ -1156,7 +1157,7 @@ s32 FieldRunStreamTextSegment(void) {
     }
 
     g_FieldStreamTextSegmentActive = 0;
-    D_801E89E0 = 1;
+    g_MoviePlayerNextUploadEnabled = 1;
     DrawSync(0);
     Vsync(0);
     SetDefDrawEnv(&g_FieldRenderContexts[0].drawEnvs[0], 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);

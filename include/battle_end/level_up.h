@@ -24,7 +24,7 @@ typedef struct {
     /* 0x0C6 */ u8 etherDefense[2];
     /* 0x0C8 */ u8 maxMp[2];
     /* 0x0CA */ u8 unkCA[2];
-    /* 0x0CC */ u8 actionPointLevels[3]; // the levels GameSkillRow.unk17 goes to 4, 5 and 6 at
+    /* 0x0CC */ u8 actionPointLevels[3]; // the levels GameSkillRow.gaugeMax goes to 4, 5 and 6 at
     /* 0x0CF */ u8 unkCF;
     /* 0x0D0 */ u8 gearCommandSources[9]; // the command (one-based) that unlocks gear command 3 + i; 0xFF ends
     /* 0x0D9 */ u8 unkD9[7];

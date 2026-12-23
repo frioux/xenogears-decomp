@@ -559,28 +559,28 @@ void BattleEndRaiseActionPoints(void) {
     for (i = 0; i < LEVEL_UP_CHARACTER_COUNT; i++) {
         character = &g_LevelUpGameState->characters[i];
         row = &g_LevelUpGameState->skillRows[i];
-        if (row->unk17 == 7) {
+        if (row->gaugeMax == 7) {
             continue;
         }
-        switch (row->unk17) {
+        switch (row->gaugeMax) {
             case 3:
                 if (character->level >= g_LevelUpTable->characters[i].actionPointLevels[0]) {
-                    row->unk17 = 4;
+                    row->gaugeMax = 4;
                 }
                 break;
             case 4:
                 if (character->level >= g_LevelUpTable->characters[i].actionPointLevels[1]) {
-                    row->unk17 = 5;
+                    row->gaugeMax = 5;
                 }
                 break;
             case 5:
                 if (character->level >= g_LevelUpTable->characters[i].actionPointLevels[2]) {
-                    row->unk17 = 6;
+                    row->gaugeMax = 6;
                 }
                 break;
             case 6:
                 if (character->level >= 50 && (g_GameState.progressFlags & 0x4000)) {
-                    row->unk17 = 7;
+                    row->gaugeMax = 7;
                 }
                 break;
         }
