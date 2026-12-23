@@ -83,12 +83,6 @@ typedef struct {
 extern BattleLight g_BattleLights[];
 extern ModelMesh g_BattleMeshSlots[]; // a slot is free while its pParts is NULL
 
-// An archive ResolveArchiveEntryPointers has turned into pointers: a count, then the entries.
-typedef struct {
-    /* 0x0 */ u32 count;
-    /* 0x4 */ void *entries[6];
-} BattleActorFile; // Size: 0x1C
-
 // Opcode 1 of a step script: start one of the actor's sprite animations at a point of its model.
 typedef struct {
     /* 0x00 */ s16 frame;

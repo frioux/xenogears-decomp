@@ -185,7 +185,6 @@ extern u8 g_BattlePulseSlot;
 extern u8 g_BattleQueuedCommandsRunning;
 extern u8 g_BattleTaskListBusy;
 extern u8 g_BattleFrameDrawSuppressed;
-extern u8 *g_BattleCurOT[];
 extern u8 g_BattleSceneRunning;
 extern u8 g_BattleSlotGearIds[];
 extern u8 g_BattleSlotStates[];

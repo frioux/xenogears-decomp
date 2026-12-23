@@ -281,6 +281,12 @@ typedef struct {
     /* 0x6E */ s16 blueDelta;
 } BattleTrail; // Size: 0x70
 
+// An archive ResolveArchiveEntryPointers has turned into pointers: a count, then the entries.
+typedef struct {
+    /* 0x0 */ u32 count;
+    /* 0x4 */ void *entries[6];
+} BattleActorFile; // Size: 0x1C
+
 // A battle participant. g_BattleActors[] holds one pointer per slot. Only the
 // fields read by src/battle/main/misc24 and misc25 are named. The size is the one
 // BattleRunActorScript allocates and copies when it clones an actor. The gear
@@ -359,8 +365,8 @@ typedef struct {
     /* 0x0A4 */ mem_addr pScriptStart; // where pScriptCursor restarts each loop
     /* 0x0A8 */ mem_addr pModelFile; // the loaded model file; freed just before BattleFreeModelMesh(pMesh)
     /* 0x0AC */ mem_addr pModelSource; // the model's source record; BattleFreeActor releases it, as LibGearFreeModel does
-    /* 0x0B0 */ u8* pSoundBank1; // the libgear texture-upload record whose +8 SEDS entry feeds battle sound bank 1
-    /* 0x0B4 */ u8* pSoundBank2; // and bank 2
+    /* 0x0B0 */ BattleActorFile* pSoundBank1; // the archive block whose entries[1] is the SEDS file of battle sound bank 1
+    /* 0x0B4 */ BattleActorFile* pSoundBank2; // and of bank 2
     /* 0x0B8 */ POLY_FT4 polys[2]; // the screen quads BattleDrawActor fills, one per double-buffered frame: quadIndex picks one
     /* 0x108 */ u8 unk108[0x2];
     /* 0x10A */ u16 modelBitMask;

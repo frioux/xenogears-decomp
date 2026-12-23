@@ -23,7 +23,7 @@ extern BattleRow* g_BattleCurrentRow;
 #define BATTLE_COMMAND_MASK_ALL 0xFFF8
 extern BattleTableEntry* g_BattleActingSlot;
 extern void BattleSetGearHpFromCharacterHp(u8 slot, BattleTableEntry* pSource);
-extern u8* g_BattleCurSlotState;
+extern BattleSlotState* g_BattleCurSlotState;
 
 s32 BattleGetActorConditionCode(u8 slot) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];
@@ -862,7 +862,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
 void BattleComputeGearHealAmount(void) {
     g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] =
-        (u32)(g_BattleCurrentRow->power * ((BattleSlotState*)g_BattleCurSlotState)->maxHp) / 20;
+        (u32)(g_BattleCurrentRow->power * g_BattleCurSlotState->maxHp) / 20;
 }
 void BattleStoreSlotResults(void) {
     BattleTableEntry* p;

@@ -66,13 +66,6 @@ typedef struct {
 extern BattleTrailTask* WorkListsAddTasks(s32 allocSize, void* pData, void* pTimerCallback,
                                               void* pWorkCallback, void* pOnFreeCallback);
 
-// A battle sound-effect bank: the id the script's sound opcodes play from is the
-// 0x14 halfword, which the effect id packs into the high half of the argument.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x14];
-    /* 0x14 */ u16 bankId;
-} BattleSoundBank;
-
 // One SVECTOR per trail corner: the direction-transform table, the corner array and the
 // segment count BattleEmitTrailSegments draws are all this long.
 #define BATTLE_TRAIL_SEGMENTS 5
@@ -103,7 +96,6 @@ extern u8 g_BattleSavedDrawEnvIsbg;
 extern u8 g_BattleSavedDrawEnvColor[3];
 extern u16 g_BattleSlotSoundPlayedMask;
 extern u16 g_BattleCameraFocusDistance;
-extern BattleSoundBank* g_BattleSoundBankMain;
 extern s16 g_BattleActorDelayCounter;
 extern s16 g_BattleDelayCounter;
 extern u16 g_BattleActorSlotMask;
@@ -199,13 +191,6 @@ extern u_int HeapFree(void* pMem);
 extern s32 g_GfxOTDepthShift;
 extern MATRIX g_GfxBaseMatrix;
 
-// The sprite's colour as the line primitives copy it: red, green, blue and the
-// primitive code as one word, which the shared SpriteData header's four u8
-// fields cannot express. system/temp2 keeps the same view.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x28];
-    /* 0x28 */ u32 color;
-} BattleSpriteColorWord; // Size: 0x2C
 // The identity matrix a sprite carrying its own transform set draws its line
 // through; the other choice is the shared g_GfxBaseMatrix.
 extern MATRIX g_BattleSpriteOwnMatrix;
@@ -216,7 +201,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     SpriteDataI1* pBase;
     WorkListEntry* pWork;
     SpriteDirectionTransform* pTransform;
-    BattleSoundBank* pBank;
+    SoundFile* pBank;
     VECTOR vecA;
     VECTOR vecB;
     s16 scale;
@@ -333,7 +318,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             }
             if (((g_BattleSlotSoundPlayedMask >> SPRITE_SLOT(pSpriteData)) & 1) == 0) {
                 g_BattleSlotSoundPlayedMask |= 1 << SPRITE_SLOT(pSpriteData);
-                SoundPlaySoundEffectOnFreePair((value + 0x52) | (g_BattleSoundBankMain->bankId << 16));
+                SoundPlaySoundEffectOnFreePair((value + 0x52) | (g_BattleSoundBankMain->sedId << 16));
             }
         }
         break;
@@ -342,26 +327,26 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         func_801FC898();
         break;
     case 79:
-        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
+        pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
-            SoundPlaySoundEffectOnLastPair(pArgs[0] | (pBank->bankId << 16));
+            SoundPlaySoundEffectOnLastPair(pArgs[0] | (pBank->sedId << 16));
         }
         break;
     case 82:
-        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
+        pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
-            SoundPlaySoundEffectOnPair(pArgs[0] | (pBank->bankId << 16), pArgs[1]);
+            SoundPlaySoundEffectOnPair(pArgs[0] | (pBank->sedId << 16), pArgs[1]);
         }
         break;
     case 77:
-        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
+        pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
-            SoundStopElementsById(pArgs[0] | (pBank->bankId << 16));
+            SoundStopElementsById(pArgs[0] | (pBank->sedId << 16));
         }
         break;
     case 78:
         if (g_BattleSoundBankMain != NULL) {
-            SoundStopElementsById(pArgs[0] | (g_BattleSoundBankMain->bankId << 16));
+            SoundStopElementsById(pArgs[0] | (g_BattleSoundBankMain->sedId << 16));
         }
         break;
     case 76:
@@ -1230,7 +1215,7 @@ void BattleDrawActorLinePrim(WorkListEntry* pWork) {
     vec.vz -= pSpriteData->step.z >> shift;
     RotTransPers(&vec, (s32*)&pLine->x1, &flag, &flag);
     setlen(pLine, 3);
-    *(u32*)&pLine->r0 = ((BattleSpriteColorWord*)pSpriteData)->color;
+    *(u32*)&pLine->r0 = *(u32*)&pSpriteData->red;
     AddPrim(&g_GfxCurOT[otz], pLine);
     pTpage = (DR_TPAGE*)g_GfxCurWorkBuffer;
     if ((u8*)(pTpage + 1) >= g_GfxCurWorkBufferEnd) {
@@ -1305,7 +1290,7 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
     vec.vz = coord;
     RotTransPers(&vec, (s32*)&pLine->x1, &interp, &interp);
     setlen(pLine, 3);
-    *(u32*)&pLine->r0 = ((BattleSpriteColorWord*)pSpriteData)->color;
+    *(u32*)&pLine->r0 = *(u32*)&pSpriteData->red;
     AddPrim(&g_GfxCurOT[otz], pLine);
     pTpage = (DR_TPAGE*)g_GfxCurWorkBuffer;
     if ((u8*)(pTpage + 1) >= g_GfxCurWorkBufferEnd) {

@@ -410,7 +410,7 @@ void BattleSnapActorToGround(BattleActor *pActor) {
 void BattleFreeActorBuffer(BattleActor *pActor) {
     if (pActor->pBuffer != 0) {
         if (pActor->hasSedsEntry2 != 0) {
-            SoundRemoveSedsEntry(((s32 *)pActor->pSoundBank2)[2]);
+            SoundRemoveSedsEntry(pActor->pSoundBank2->entries[1]);
             pActor->hasSedsEntry2 = 0;
         }
         HeapFree((void *)pActor->pBuffer);

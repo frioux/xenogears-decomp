@@ -5,6 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "field/actor.h"
+#include "system/sound.h"
 #include "battle/actor.h"
 
 // The battle scene: sprite actors, camera, frame loop, effects (misc26-35).
@@ -67,6 +68,10 @@ static inline void BattleCopyVector(SVECTOR *pDst, SVECTOR *pSrc) {
     pDst->vy = pSrc->vy;
     pDst->vz = pSrc->vz;
 }
+
+// The SEDS files of the battle's own sound effects: banks 0 and 3 of the step scripts.
+extern SoundFile *g_BattleSoundBankMain;
+extern SoundFile *g_BattleSoundBankSecondary;
 
 // One 0x18-byte part of a sprite the number effects draw: ResourceHelperGetSpriteList converts a
 // menu dirent into it, and BattleDrawSpritePartQuad projects the four corners (x,y) + (width,height).

@@ -44,7 +44,6 @@ extern void BattleRenderActionMessage(void);
 extern void BattleRestartRevivedSlotCountdowns(void);
 extern u16 g_BattleClock;
 extern u8 g_BattleLastMenuActorSlot;
-extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleStatDigitSpriteIds[];
 extern u8 g_BattleSlotDigitSpriteIds[];
 // The scene resource block pointer's word is followed by the scene's three
@@ -532,9 +531,9 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
         for (i = 7; i >= 0; i--) {
             g_BattleSlotScriptFlags[i].targeted = 0;
         }
-        setXYWH(&g_BattleGraphicsWork->turnMarkerPolys[g_BattlePrimStartIndex[0]],
+        setXYWH(&g_BattleGraphicsWork->turnMarkerPolys[g_BattleStateWork.bufferIndex],
             g_BattleCommandQueue->actorIndex * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10), 8, 0x18, 0x18);
-        g_BattleGraphicsWork->turnMarkerPrimStart = g_BattlePrimStartIndex[0];
+        g_BattleGraphicsWork->turnMarkerPrimStart = g_BattleStateWork.bufferIndex;
         g_BattleGraphicsWork->turnMarkerVisible = 1;
         if ((g_BattleWorkBlock.slots[g_BattleCommandQueue->actorIndex].activeEffectFlags1 & 0x2080) == 0 &&
             (g_BattleWorkBlock.slots[g_BattleCommandQueue->actorIndex].activeEffectFlags2 & 0x1000) == 0) {
@@ -747,7 +746,7 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
     s32 i;
 
     for (i = 0; i < count; i++) {
-        AddPrim(g_BattleCurOT[0] + 4, &pPrim[i * 2 + primStart]);
+        AddPrim(g_BattleStateWork.pOt + 1, &pPrim[i * 2 + primStart]);
     }
 }
 
@@ -757,11 +756,11 @@ void BattleTintDigitPrims(POLY_FT4 *pPrim, s32 first, s32 last, s32 shadeMode) {
     s32 i;
 
     for (i = first; i < last; i++) {
-        SetShadeTex(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0);
+        SetShadeTex(&pPrim[g_BattleStateWork.bufferIndex + i * 2], 0);
         if ((shadeMode & 0xFF) != 1) {
-            setRGB0(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0x80, 0, 0);
+            setRGB0(&pPrim[g_BattleStateWork.bufferIndex + i * 2], 0x80, 0, 0);
         } else {
-            setRGB0(&pPrim[g_BattlePrimStartIndex[0] + i * 2], 0x80, 0x80, 0);
+            setRGB0(&pPrim[g_BattleStateWork.bufferIndex + i * 2], 0x80, 0x80, 0);
         }
     }
 }
@@ -945,7 +944,7 @@ void BattleRenderSlotGaugeDigits(s32 slot) {
                 0x25);
         }
     }
-    g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattlePrimStartIndex[0];
+    g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattleStateWork.bufferIndex;
 }
 
 
@@ -973,22 +972,22 @@ void BattleUpdateSlotPanels(void) {
                     (s16)(i * 96 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x48)), 0x1C);
                 // Every package of the panel that is not a digit is blended grey.
                 for (; first < g_BattleDisplayState->panelPackageCounts[i] * 2; first += 2) {
-                    BattleSetPrimGrey40BlendSub(&g_BattleGraphicsWork->panelPrims[i][g_BattlePrimStartIndex[0] + first]);
+                    BattleSetPrimGrey40BlendSub(&g_BattleGraphicsWork->panelPrims[i][g_BattleStateWork.bufferIndex + first]);
                 }
-                g_BattleDisplayState->panelPrimStart[i] = g_BattlePrimStartIndex[0];
+                g_BattleDisplayState->panelPrimStart[i] = g_BattleStateWork.bufferIndex;
                 g_BattleDisplayState->panelPending[i] = 1;
                 break;
             case 1:
                 g_BattleDisplayState->scaledPanelPackageCount = MenuResourceBuildRotatedPolys(g_BattleSpriteArchive, 0x52,
-                    (u8 *)g_BattleGraphicsWork->scaledPanelPrims, g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
+                    (u8 *)g_BattleGraphicsWork->scaledPanelPrims, g_BattleStateWork.bufferIndex, x, y, 0x1000, 0x1000, 0xC00);
                 first = g_BattleDisplayState->scaledPanelPackageCount * 2;
                 g_BattleDisplayState->scaledPanelPackageCount += MenuResourceBuildRotatedPolys(g_BattleSpriteArchive, 0x53,
                     (u8 *)&g_BattleGraphicsWork->scaledPanelPrims[g_BattleDisplayState->scaledPanelPackageCount * 2],
-                    g_BattlePrimStartIndex[0], x, y, 0x1000, 0x1000, 0xC00);
+                    g_BattleStateWork.bufferIndex, x, y, 0x1000, 0x1000, 0xC00);
                 for (; first < g_BattleDisplayState->scaledPanelPackageCount * 2; first += 2) {
-                    BattleSetPrimGrey40BlendSub(&g_BattleGraphicsWork->scaledPanelPrims[first + g_BattlePrimStartIndex[0]]);
+                    BattleSetPrimGrey40BlendSub(&g_BattleGraphicsWork->scaledPanelPrims[first + g_BattleStateWork.bufferIndex]);
                 }
-                g_BattleDisplayState->scaledPanelPrimStart = g_BattlePrimStartIndex[0];
+                g_BattleDisplayState->scaledPanelPrimStart = g_BattleStateWork.bufferIndex;
                 break;
             case 3:
                 if (g_BattleSlotMenuStatus[i].inGear != 0) {
@@ -1018,7 +1017,7 @@ void BattleAddTurnMarkerPrims(void) {
     if (g_BattleGraphicsWork->turnMarkerVisible != 0) {
         setRGB0(&g_BattleGraphicsWork->turnMarkerPolys[g_BattleGraphicsWork->turnMarkerPrimStart],
                 g_BattleGraphicsWork->turnMarkerShade, g_BattleGraphicsWork->turnMarkerShade, g_BattleGraphicsWork->turnMarkerShade);
-        AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->turnMarkerPolys[g_BattleGraphicsWork->turnMarkerPrimStart]);
-        AddPrim(g_BattleCurOT[0] + 4, &g_BattleGraphicsWork->turnMarkerModes[g_BattleGraphicsWork->turnMarkerPrimStart]);
+        AddPrim(g_BattleStateWork.pOt + 1, &g_BattleGraphicsWork->turnMarkerPolys[g_BattleGraphicsWork->turnMarkerPrimStart]);
+        AddPrim(g_BattleStateWork.pOt + 1, &g_BattleGraphicsWork->turnMarkerModes[g_BattleGraphicsWork->turnMarkerPrimStart]);
     }
 }

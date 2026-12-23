@@ -10,8 +10,6 @@
 #include "battle/scene.h"
 
 extern BattleActor *g_BattleActors[];
-extern LibGearTextureAnimation *g_BattleSoundBankMain;
-extern LibGearTextureAnimation *g_BattleSoundBankSecondary;
 extern u16 g_BattleCurrentActorSlot;
 extern void BattleStartOrQueueAnimation(BattleActor *pActor, BattleActor *pSource, BattleBlockPool *pPool, s32 command);
 extern void BattleRunActorScript(BattleActor *pActor, BattleBlockPool *pPool, s32 result, s32 frames, s32 steps);
@@ -489,14 +487,14 @@ resume:
                         ResolveArchiveEntryPointers((void *)pActor->pBuffer);
                         pFile = ((BattleActorFile *)pActor->pBuffer)->entries[1];
                         ResolveArchiveEntryPointers(pFile);
-                        pActor->pSoundBank2 = (u8 *)pFile;
+                        pActor->pSoundBank2 = pFile;
                         if (pFile->entries[5] != pFile->entries[4]) {
                             ModelLoadImageList(pFile->entries[4], 1, 0x380, 0x100, 1, 0, 0x1D0);
                         }
-                        if (((BattleActorFile *)pActor->pSoundBank2)->entries[2] !=
-                                ((BattleActorFile *)pActor->pSoundBank2)->entries[1] &&
-                            SoundFindSedsEntry(((BattleActorFile *)pActor->pSoundBank2)->entries[1], 0) == NULL) {
-                            SoundAddSedsEntry(((BattleActorFile *)pActor->pSoundBank2)->entries[1]);
+                        if (pActor->pSoundBank2->entries[2] !=
+                                pActor->pSoundBank2->entries[1] &&
+                            SoundFindSedsEntry(pActor->pSoundBank2->entries[1], 0) == NULL) {
+                            SoundAddSedsEntry(pActor->pSoundBank2->entries[1]);
                             pActor->hasSedsEntry2 = 1;
                         } else {
                             pActor->hasSedsEntry2 = 0;
@@ -508,15 +506,15 @@ resume:
                         pActor->pActionTableHigh = (s32)pFile;
                         DrawSync(0);
                         HeapInsertAlloc((void *)pActor->pBuffer,
-                                        (s32)((BattleActorFile *)pActor->pSoundBank2)->entries[2] - pActor->pBuffer);
-                        if (((BattleActorFile *)pActor->pSoundBank2)->entries[1] !=
-                            ((BattleActorFile *)pActor->pSoundBank2)->entries[0]) {
+                                        (s32)pActor->pSoundBank2->entries[2] - pActor->pBuffer);
+                        if (pActor->pSoundBank2->entries[1] !=
+                            pActor->pSoundBank2->entries[0]) {
                             tex.x = 0x380;
                             tex.y = 0x100;
                             clut.x = 0;
                             clut.y = 0x1D0;
                             SpriteSetupAnimPackage(&g_SpriteAnimPackageDirs6,
-                                                   ((BattleActorFile *)pActor->pSoundBank2)->entries[0], tex, clut, 0);
+                                                   pActor->pSoundBank2->entries[0], tex, clut, 0);
                         }
                         pActor->isModelLoading = 1;
                     }
@@ -1795,21 +1793,21 @@ void BattlePlayAnimationScript(BattleActor *pActor, LibGearAnimation *pCommand, 
     }
 }
 s32 BattleGetSoundBankId(BattleActor *pActor, s32 bank) {
-    LibGearTextureAnimation *pBank;
+    SoundFile *pBank;
 
     if (bank == 0) {
-        return g_BattleSoundBankMain->angle << 16;
+        return g_BattleSoundBankMain->sedId << 16;
     }
     if (bank == 1) {
-        pBank = ((LibGearTextureAnimation *)pActor->pSoundBank1)->pStartPixels;
-        return pBank->angle << 16;
+        pBank = pActor->pSoundBank1->entries[1];
+        return pBank->sedId << 16;
     }
     if (bank == 2) {
-        pBank = ((LibGearTextureAnimation *)pActor->pSoundBank2)->pStartPixels;
-        return pBank->angle << 16;
+        pBank = pActor->pSoundBank2->entries[1];
+        return pBank->sedId << 16;
     }
     if (bank == 3) {
-        return g_BattleSoundBankSecondary->angle << 16;
+        return g_BattleSoundBankSecondary->sedId << 16;
     }
 }
 // The commands of an actor's step script, the list BattlePlayAnimationScript installs and
@@ -2077,7 +2075,7 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
                 soundOffset = 0;
                 if (pSound->stageMode == 1 && g_BattleStageData->soundMode != 0) {
                     SoundPlaySoundEffectOnFreePair(
-                        (((LibGearTextureAnimation *)((LibGearTextureAnimation *)pActor->pSoundBank1)->pStartPixels)->angle << 16) |
+                        (((SoundFile *)pActor->pSoundBank1->entries[1])->sedId << 16) |
                         (g_BattleStageData->soundMode + 10));
                 }
                 bankId = BattleGetSoundBankId(pActor, pSound->bank);

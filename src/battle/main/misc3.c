@@ -55,7 +55,6 @@
 // texel rects take its low six bits, doubled to a halfword offset.
 #define BATTLE_TEX_PAGE_COORD_MASK 0x3F
 
-extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleAllySpriteOverride;
 extern u8 *g_BattleSpriteArchive;
 extern s32 g_SystemSemiTransMode;
@@ -376,7 +375,7 @@ void BattleInitPulseTrianglePrims(void) {
     }
     g_BattlePulseTrianglePrims->fade.value = 0xFF;
     g_BattlePulseTrianglePrims->fading = 1;
-    g_BattlePulseTrianglePrims->firstPrim = g_BattlePrimStartIndex[0];
+    g_BattlePulseTrianglePrims->firstPrim = g_BattleStateWork.bufferIndex;
     g_BattleDisplayState->pulseTriangleActive = 1;
 }
 

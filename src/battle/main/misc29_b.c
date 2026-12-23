@@ -309,24 +309,6 @@ typedef struct {
     /* 0x2 */ s16 soundId;
 } BattleArchiveEntry; // Size: 0x4
 
-/* Archive read request filled in on the stack and handed to ArchiveStartStreamQueue: the archive
-   file index to load and the buffer it is decoded into, twice, then the third entry
-   zeroed because ArchiveStartStreamQueue walks 8-byte entries until one's fileIndex is 0. */
-typedef struct {
-    /* 0x0  */ u16 fileIndex1;
-    /* 0x2  */ u16 pad2;
-    /* 0x4  */ void *pBuffer1;
-    /* 0x8  */ u16 fileIndex2;
-    /* 0xA  */ u16 padA;
-    /* 0xC  */ void *pBuffer2;
-    /* 0x10 */ u16 fileIndex3; // zero: ends the entry list ArchiveStartStreamQueue walks
-    /* 0x12 */ u16 pad12;
-    /* 0x14 */ s32 buffer3;
-    /* 0x18 */ u16 unk18;
-    /* 0x1A */ u16 pad1A;
-    /* 0x1C */ s32 unk1C;
-} BattleArchiveRequest; // Size: 0x20
-
 extern BattleArchiveEntry g_BattleSoundEffectArchiveEntries[];
 extern void ArchiveStartStreamQueue(void *pRequest, s32 arg1, s32 arg2);
 extern void SoundAddSedsEntry(void *pEntry);
@@ -338,7 +320,7 @@ extern s32 SoundGetActiveElementMask(s32 id);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
-    BattleArchiveRequest request;
+    StreamDataQueueEntry request[4]; // the third entry ends the list
     BattleArchiveEntry *pEntry;
     BattleArchiveEntry *pTable;
     void *pBuffer1;
@@ -354,20 +336,20 @@ void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
     // the table needs its own pointer local; spelling every site as g_BattleSoundEffectArchiveEntries[i] moves a register.
     pTable = g_BattleSoundEffectArchiveEntries;
     pEntry = &pTable[entryIndex];
-    request.fileIndex1 = pEntry->fileIndex;
-    pBuffer1 = HeapAlloc(ArchiveDecodeAlignedSize(request.fileIndex1), 0);
-    request.pBuffer1 = pBuffer1;
+    request[0].archiveIndex = pEntry->fileIndex;
+    pBuffer1 = HeapAlloc(ArchiveDecodeAlignedSize(request[0].archiveIndex), 0);
+    request[0].pData = pBuffer1;
     if (entryIndex == 8) {
-        request.fileIndex2 = pTable[8].fileIndex + 1;
+        request[1].archiveIndex = pTable[8].fileIndex + 1;
     } else {
         fileIndex = pEntry->fileIndex + 1;
-        request.fileIndex2 = fileIndex + variant;
+        request[1].archiveIndex = fileIndex + variant;
     }
-    pBuffer2 = HeapAlloc(ArchiveDecodeAlignedSize(request.fileIndex2), 0);
-    request.pBuffer2 = pBuffer2;
-    request.buffer3 = 0;
-    request.fileIndex3 = 0;
-    ArchiveStartStreamQueue(&request, 0, 0);
+    pBuffer2 = HeapAlloc(ArchiveDecodeAlignedSize(request[1].archiveIndex), 0);
+    request[1].pData = pBuffer2;
+    request[2].pData = 0;
+    request[2].archiveIndex = 0;
+    ArchiveStartStreamQueue(request, 0, 0);
 
     BattleWaitArchiveSync();
     SoundAddSedsEntry(pBuffer1);
@@ -375,7 +357,7 @@ void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
     while (SoundGetPendingSpuCommandType(0) != 0) {
         BattleRunFrame();
     }
-    id = g_BattleSoundEffectArchiveEntries[entryIndex].soundId + variant + (*(u16 *)((u8 *)pBuffer1 + 0x14) << 16);
+    id = g_BattleSoundEffectArchiveEntries[entryIndex].soundId + variant + (((SoundFile *)pBuffer1)->sedId << 16);
     SoundPlaySoundEffectOnFreePair(id);
     while (SoundGetActiveElementMask(id) != 0) {
         BattleRunFrame();
@@ -388,7 +370,6 @@ void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
 
 extern void GfxFreeWorkBuffers(void);
 extern void WorkListsFreeAllEntries(void);
-extern void *g_BattleSoundBankMain;
 extern void *g_BattleSceneResources;
 extern u8 g_IsBattle;
 extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);

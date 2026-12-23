@@ -91,13 +91,13 @@ typedef struct {
     /* 0x0A79 */ u8 unkA79[0xF7];
     /* 0x0B70 */ BattleFrameBuffer buffers[2];
     /* 0x8C50 */ BattleFrameBuffer *pBuffer; // the buffer being built
-    /* 0x8C54 */ u_long *pOt;                // its ordering table (g_BattleCurOT)
+    /* 0x8C54 */ u_long *pOt;                // its ordering table
     // The pad state of the two controllers (battle/main/misc33 BattleUpdatePadState).
     /* 0x8C58 */ u16 padCurrent[2];
     /* 0x8C5C */ u16 padPressed[2];
     /* 0x8C60 */ u16 padReleased[2];
     /* 0x8C64 */ BattlePadFrame padHistory[4]; // controller 0, newest first
-    /* 0x8C84 */ s32 bufferIndex;            // which buffer: also g_BattlePrimStartIndex
+    /* 0x8C84 */ s32 bufferIndex;            // which buffer is being built, and so which half of every double-buffered prim list
     /* 0x8C88 */ u8 unk8C88[4];
     /* 0x8C8C */ SpriteData *slotSprites[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x8CB8 */ void *slotTasks[BATTLE_ACTOR_SLOT_COUNT]; // the work-list entry of each slot's sprite task

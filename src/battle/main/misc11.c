@@ -11,7 +11,6 @@
 
 extern u8 g_BattleAutoCommandRunning;
 extern u8 g_BattleGaugeMarkYOffsets[][6];
-extern s32 g_BattlePrimStartIndex[];
 
 extern void BattleReleaseEffectSlotIfChar4(u8);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
@@ -39,12 +38,12 @@ void BattleUpdateGaugeMarks(u8 gaugeMax, u8 gaugeValue) {
         gaugeValue--;
     }
     for (i = 0; i < gaugeMax - 1; i++) {
-        setXY2(&g_BattleGraphicsWork->gaugeMarks[i * 2 + g_BattlePrimStartIndex[0]],
+        setXY2(&g_BattleGraphicsWork->gaugeMarks[i * 2 + g_BattleStateWork.bufferIndex],
                0xC, g_BattleGaugeMarkYOffsets[gaugeMax][i] + 0x5E,
                0x12, g_BattleGaugeMarkYOffsets[gaugeMax][i] + 0x5E);
     }
     g_BattleDisplayState->primRowCount = gaugeValue;
-    g_BattleDisplayState->primRowStart = *(u8 *)g_BattlePrimStartIndex;
+    g_BattleDisplayState->primRowStart = g_BattleStateWork.bufferIndex;
 }
 
 void BattleFreeSlotStringTable(void) {

@@ -1,10 +1,10 @@
 #include "common.h"
 #include "main/game.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 #include "battle/command_queue.h"
 #include "battle/battle_work.h"
 #include "psyq/libgpu.h"
-#include "battle/draw.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
 
@@ -91,8 +91,6 @@
 #define BATTLE_QUEUED_ACTION_COUNT 7
 #define BATTLE_QUEUED_ACTION_NONE 0xFF
 
-extern s32 g_BattlePrimStartIndex[];
-extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
 
 // One status row's rendered name image.
 typedef struct {
@@ -126,7 +124,7 @@ extern u_long *g_BattleDigitImageBuffers[];
 void BattleBuildMenuColumnPackages(u8, u8 *);
 extern void* bzero(u_char* pDst, int size);
 extern u_int HeapFree(void* pMem);
-extern u8 *g_BattleCurSlotState;
+extern BattleSlotState *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
 extern void *g_BattleActionHandlers[];
 extern u8 g_BattleActionRowResult; // cleared by BattleRunCurrentActionRow ahead of the row, and what it returns
@@ -306,7 +304,7 @@ void BattleBuildSpriteColumn8(s32 scrollY) {
             (u8 *)&g_BattleGraphicsWork->spriteColumnPrims[g_BattleDisplayState->spriteColumnPackageCount * 2], 0x20,
             (s16)(offset + scrollY));
     }
-    g_BattleDisplayState->spriteColumnPrimStart = g_BattlePrimStartIndex[0];
+    g_BattleDisplayState->spriteColumnPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleDisplayState->spriteColumnPending = 1;
 }
 void BattleDrawAbilityTitle(u8 column, u8 row, s32 slot) {
@@ -323,7 +321,7 @@ void BattleDrawAbilityTitle(u8 column, u8 row, s32 slot) {
     u = (entry - line * BATTLE_STATUS_COLUMN_ENTRY_COUNT) * 0x78;
     v = line * 16;
     BattleSetPolyFT4Rect(
-        &g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattlePrimStartIndex[0]],
+        &g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattleStateWork.bufferIndex],
         0x20, 0xA4, u, v, 0x60, 0x10);
     g_BattleGraphicsWork->pPacketPrims->digitCount = 0;
     if (g_BattleWorkBlock.characterIds[(u8)slot] == 1) {
@@ -334,7 +332,7 @@ void BattleDrawAbilityTitle(u8 column, u8 row, s32 slot) {
                 continue;
             }
             BattleSetPolyFT4RectH13(
-                &g_BattleGraphicsWork->pPacketPrims->digitQuads[g_BattleGraphicsWork->pPacketPrims->digitCount * 2 + g_BattlePrimStartIndex[0]],
+                &g_BattleGraphicsWork->pPacketPrims->digitQuads[g_BattleGraphicsWork->pPacketPrims->digitCount * 2 + g_BattleStateWork.bufferIndex],
                 digitX, 0xA6, (digit * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
             g_BattleGraphicsWork->pPacketPrims->digitCount++;
         }
@@ -377,13 +375,13 @@ void BattleDrawAbilityIcons(u8 slot, u8 column, u8 line) {
         col = 0xC;
         break;
     }
-    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattlePrimStartIndex[0]],
+    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattleStateWork.bufferIndex],
                            0xDA, 0xAA, g_BattleActionRowIconUs[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconVs[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[row * BATTLE_ACTION_ROW_ICON_STRIDE]);
-    g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattlePrimStartIndex[0]].clut =
+    g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattleStateWork.bufferIndex].clut =
         g_BattleActionRowIconAltPalettes[row * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
-    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattlePrimStartIndex[0]],
+    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattleStateWork.bufferIndex],
                            0xFE, 0xAA, g_BattleActionRowIconUs[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconVs[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[col * BATTLE_ACTION_ROW_ICON_STRIDE]);
-    g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattlePrimStartIndex[0]].clut =
+    g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattleStateWork.bufferIndex].clut =
         g_BattleActionRowIconAltPalettes[col * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
 }
 void BattleDrawAbilityDescription(u8 slot, u8 column, u8 line) {
@@ -411,8 +409,8 @@ void BattleDrawAbilityDescription(u8 slot, u8 column, u8 line) {
     rect.w = 0x3C;
     rect.h = 0xD;
     BattleLoadImageAndSync(&rect, pBuf);
-    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->lineQuads[0][g_BattlePrimStartIndex[0]], 0x30, 0xB6, 0, 0, width1 & 0xFF);
-    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->lineQuads[1][g_BattlePrimStartIndex[0]], 0x30, 0xC6, 0, 0, width2 & 0xFF);
+    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->lineQuads[0][g_BattleStateWork.bufferIndex], 0x30, 0xB6, 0, 0, width1 & 0xFF);
+    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->lineQuads[1][g_BattleStateWork.bufferIndex], 0x30, 0xC6, 0, 0, width2 & 0xFF);
     HeapFree(pBuf);
 }
 void BattleDrawAbilityDetailIfLearned(u8 slot, u8 column, u8 line) {
@@ -431,29 +429,29 @@ void BattleDrawAbilityDetailIfLearned(u8 slot, u8 column, u8 line) {
         BattleDrawAbilityTitle(column, line, slot);
         BattleDrawAbilityIcons(slot, column, line);
         BattleDrawAbilityDescription(slot, column, line);
-        g_BattleGraphicsWork->pPacketPrims->cellPrimStart = g_BattlePrimStartIndex[0];
+        g_BattleGraphicsWork->pPacketPrims->cellPrimStart = g_BattleStateWork.bufferIndex;
         g_BattleGraphicsWork->pPacketPrims->cellPending = 1;
     } else {
         g_BattleGraphicsWork->pPacketPrims->cellPending = 0;
     }
 }
 void BattleDrawAbilityListText(s32 scrollY) {
-    g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]].clut = g_SystemPalette1;
-    g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattlePrimStartIndex[0]].clut = g_SystemPalette1;
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]], 0x34, 0x34, 0, scrollY, 0x60, 0x60);
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattlePrimStartIndex[0]], 0xB8, 0x34, 0x78, scrollY, 0x60, 0x60);
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[2][g_BattlePrimStartIndex[0]], 0x9C, 0x34, 0, scrollY, 0x10, 0x60);
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[3][g_BattlePrimStartIndex[0]], 0x120, 0x34, 0x40, scrollY, 0x10, 0x60);
-    g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattlePrimStartIndex[0];
+    g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattleStateWork.bufferIndex].clut = g_SystemPalette1;
+    g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattleStateWork.bufferIndex].clut = g_SystemPalette1;
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattleStateWork.bufferIndex], 0x34, 0x34, 0, scrollY, 0x60, 0x60);
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattleStateWork.bufferIndex], 0xB8, 0x34, 0x78, scrollY, 0x60, 0x60);
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[2][g_BattleStateWork.bufferIndex], 0x9C, 0x34, 0, scrollY, 0x10, 0x60);
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[3][g_BattleStateWork.bufferIndex], 0x120, 0x34, 0x40, scrollY, 0x10, 0x60);
+    g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattleStateWork.bufferIndex;
 }
 void BattleDrawComboMenuText(void) {
-    g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]].clut = g_SystemPalette1;
-    g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattlePrimStartIndex[0]].clut = g_SystemPalette1;
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]], 0x36, 0x62, 0, 0, 0x60, 0x40);
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattlePrimStartIndex[0]], 0xC2, 0x62, 0x78, 0, 0x60, 0x40);
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[2][g_BattlePrimStartIndex[0]], 0x96, 0x62, 0, 0, 0x10, 0x40);
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[3][g_BattlePrimStartIndex[0]], 0x122, 0x62, 0x40, 0, 0x10, 0x40);
-    g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattlePrimStartIndex[0];
+    g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattleStateWork.bufferIndex].clut = g_SystemPalette1;
+    g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattleStateWork.bufferIndex].clut = g_SystemPalette1;
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattleStateWork.bufferIndex], 0x36, 0x62, 0, 0, 0x60, 0x40);
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[1][g_BattleStateWork.bufferIndex], 0xC2, 0x62, 0x78, 0, 0x60, 0x40);
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[2][g_BattleStateWork.bufferIndex], 0x96, 0x62, 0, 0, 0x10, 0x40);
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[3][g_BattleStateWork.bufferIndex], 0x122, 0x62, 0x40, 0, 0x10, 0x40);
+    g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleGraphicsWork->pPacketPrims->textPending = 1;
     g_BattleDisplayState->primState = 3;
 }
@@ -516,7 +514,7 @@ scanColumn:
     if (column < BATTLE_SPRITE_COLUMN_COUNT) {
         goto scanColumn;
     }
-    g_BattleDisplayState->menuColumnPrimStart = g_BattlePrimStartIndex[0];
+    g_BattleDisplayState->menuColumnPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleDisplayState->menuColumnPending = 1;
 }
 
@@ -639,21 +637,21 @@ drawSlotCell:
         goto drawSlotCell;
     }
 cellsDone:
-    g_BattleDisplayState->spriteColumnPrimStart = g_BattleDrawState.primStart;
+    g_BattleDisplayState->spriteColumnPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleDisplayState->spriteColumnPending = 1;
     gaugeX = remaining * 4 + 0x80;
     pGraphics = g_BattleGraphicsWork;
-    setXY4(&pGraphics->pPacketPrims->gouraudQuads[g_BattleDrawState.primStart],
+    setXY4(&pGraphics->pPacketPrims->gouraudQuads[g_BattleStateWork.bufferIndex],
            0x80, 0x34,
            gaugeX, 0x34,
            0x80, 0x3C,
            gaugeX, 0x3C);
-    setXY4(&pGraphics->pPacketPrims->flatQuads[g_BattleDrawState.primStart],
+    setXY4(&pGraphics->pPacketPrims->flatQuads[g_BattleStateWork.bufferIndex],
            gaugeX, 0x34,
            0xF0, 0x34,
            gaugeX, 0x3C,
            0xF0, 0x3C);
-    pGraphics->pPacketPrims->numberPrimStart = g_BattleDrawState.primStart;
+    pGraphics->pPacketPrims->numberPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleGraphicsWork->pPacketPrims->numberPending = 1;
 }
 
@@ -723,12 +721,12 @@ void BattleDrawSlotCommandList(u8 slot, u8 *commandIds, u16 *costs) {
         HeapFree(*pBuf);
     }
     HeapFree(g_BattleTextWorkspace);
-    g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]].clut = g_SystemPalette1;
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]],
+    g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattleStateWork.bufferIndex].clut = g_SystemPalette1;
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattleStateWork.bufferIndex],
                          0x94, 0x54, 0, 0, 0x60, 0x40);
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[2][g_BattlePrimStartIndex[0]],
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[2][g_BattleStateWork.bufferIndex],
                          0xFC, 0x54, 0, 0, 0x20, 0x40);
-    g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattlePrimStartIndex[0];
+    g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleGraphicsWork->pPacketPrims->textPending = 1;
     g_BattleDisplayState->primState = 4;
 }
@@ -740,7 +738,7 @@ void BattleDrawActionRowIcons(u8 slot, u8 command) {
     u32 rowOffset;
     u32 gearOff;
 
-    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattlePrimStartIndex[0]],
+    BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattleStateWork.bufferIndex],
                          0x7C, 0xA4, 0, (u8)(command * 0x10), 0x60, 0x10);
     rowOffset = (command + BATTLE_ACTION_ROW_FIRST) * sizeof(BattleRow) + slot * BATTLE_GEAR_ROW_STRIDE;
     flags = g_BattleWorkBlock.gearRows[slot][command + BATTLE_ACTION_ROW_FIRST].targetFlags;
@@ -765,15 +763,15 @@ void BattleDrawActionRowIcons(u8 slot, u8 command) {
         col = 0xC;
         break;
     }
-    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattlePrimStartIndex[0]],
+    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattleStateWork.bufferIndex],
                             0x24, 0xA6, g_BattleActionRowIconUs[row * BATTLE_ACTION_ROW_ICON_STRIDE],
                             g_BattleActionRowIconVs[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[row * BATTLE_ACTION_ROW_ICON_STRIDE]);
-    g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattlePrimStartIndex[0]].clut =
+    g_BattleGraphicsWork->pPacketPrims->rowIconQuads[g_BattleStateWork.bufferIndex].clut =
         g_BattleActionRowIconAltPalettes[row * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
-    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattlePrimStartIndex[0]],
+    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattleStateWork.bufferIndex],
                             0x48, 0xA6, g_BattleActionRowIconUs[col * BATTLE_ACTION_ROW_ICON_STRIDE],
                             g_BattleActionRowIconVs[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[col * BATTLE_ACTION_ROW_ICON_STRIDE]);
-    g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattlePrimStartIndex[0]].clut =
+    g_BattleGraphicsWork->pPacketPrims->targetIconQuads[g_BattleStateWork.bufferIndex].clut =
         g_BattleActionRowIconAltPalettes[col * BATTLE_ACTION_ROW_ICON_STRIDE] != 0 ? g_SystemPalette2 : g_SystemPalette1;
 }
 void BattleDrawSlotCommandDescription(u8 slot, u8 command) {
@@ -797,8 +795,8 @@ void BattleDrawSlotCommandDescription(u8 slot, u8 command) {
     rect.w = 0x3C;
     rect.h = 0xD;
     BattleLoadImageAndSync(&rect, pBuf);
-    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->lineQuads[0][g_BattlePrimStartIndex[0]], 0x88, 0xB6, 0, 0, width1 & 0xFF);
-    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->lineQuads[1][g_BattlePrimStartIndex[0]], 0x88, 0xC6, 0, 0, width2 & 0xFF);
+    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->lineQuads[0][g_BattleStateWork.bufferIndex], 0x88, 0xB6, 0, 0, width1 & 0xFF);
+    BattleSetPolyFT4RectH13(&g_BattleGraphicsWork->pPacketPrims->lineQuads[1][g_BattleStateWork.bufferIndex], 0x88, 0xC6, 0, 0, width2 & 0xFF);
     HeapFree(pBuf);
 }
 void BattleDrawSlotCommandDetail(u8 slot, u8 command) {
@@ -813,7 +811,7 @@ void BattleDrawSlotCommandDetail(u8 slot, u8 command) {
         if ((g_BattleWorkBlock.slots[slot].disabledCommands & sealMasks[command]) == 0) {
             BattleDrawActionRowIcons(slot, command);
             BattleDrawSlotCommandDescription(slot, command);
-            g_BattleGraphicsWork->pPacketPrims->cellPrimStart = g_BattlePrimStartIndex[0];
+            g_BattleGraphicsWork->pPacketPrims->cellPrimStart = g_BattleStateWork.bufferIndex;
             g_BattleGraphicsWork->pPacketPrims->cellPending = 1;
         } else {
             g_BattleGraphicsWork->pPacketPrims->cellPending = 0;
@@ -916,12 +914,12 @@ tensRect.h = 0xD;
             HeapFree(*pBuf);
         }
         HeapFree(g_BattleTextWorkspace);
-        g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]].clut = g_SystemPalette1;
-        BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattlePrimStartIndex[0]],
+        g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattleStateWork.bufferIndex].clut = g_SystemPalette1;
+        BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[0][g_BattleStateWork.bufferIndex],
                              0xA0, 0xAC, 0, 0, 0x60, 0x20);
-        BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[2][g_BattlePrimStartIndex[0]],
+        BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[2][g_BattleStateWork.bufferIndex],
                              0x104, 0xAC, 0, 0, 0x18, 0x20);
-        g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattlePrimStartIndex[0];
+        g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattleStateWork.bufferIndex;
         g_BattleGraphicsWork->pPacketPrims->textPending = 1;
         BattleInitSlotGraphics(0, 0x98, 0xA8, 0x8C, 0x28, 0, 1);
         g_BattleDisplayState->primState = 5;
@@ -1005,7 +1003,7 @@ u8 BattleRunCurrentActionRow(void) {
         if (mask & g_BattleCurWorkBlock->activeSlotMask) {
             pSlot = &g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex];
             g_BattleTargetSlotEntry = pSlot;
-            g_BattleCurSlotState = (u8 *)&pSlot->state;
+            g_BattleCurSlotState = &pSlot->state;
             g_BattleTargetAttackLevel = &pSlot->state.attackLevel;
             if (g_BattleCurSlotIndex < MAX_PARTY_MEMBERS) {
                 BattleRollCounterAttack();

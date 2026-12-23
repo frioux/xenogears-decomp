@@ -26,35 +26,7 @@ extern u8 g_BattleCommandQueuedAfterStageAnim;
 extern s32 g_GfxOTDepthShift;
 extern u_long* g_GfxCurOT;
 
-// The model position a per-slot record points at, copied into the actor's own
-// position by BattleActorSyncPositionFromModel.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x5C];
-    /* 0x5C */ s32 x;
-    /* 0x60 */ s32 y;
-    /* 0x64 */ s32 z;
-} BattleModelPosition; // Size: 0x68
-
-typedef struct {
-    /* 0x0 */ u8 unk0[0x4];
-    /* 0x4 */ BattleModelPosition* pModelPosition;
-} BattleSlotRecord; // Size: 0x8
-
-// The texture coordinate pair a sprite animation state carries at +0xE; retail
-// copies both halves with one unaligned word move.
-typedef struct {
-    /* 0x0 */ s16 texX;
-    /* 0x2 */ s16 texY;
-} SpriteTexCoordPair; // Size: 0x4
-
-// What BattleStateWork.slotTasks points at: an object whose +0xC entry retail calls with
-// the object itself while the slot is being released, right before the work lists drop it.
-typedef struct BattleSlotResource {
-    /* 0x00 */ u8 unk0[0xC];
-    /* 0x0C */ void (*pOnFree)(struct BattleSlotResource* pSelf);
-} BattleSlotResource; // Size: 0x10
-
-extern BattleSlotRecord* g_BattleActors[];
+extern BattleActor* g_BattleActors[];
 
 // Retail's call sites hand this the sprite; the callback body ignores it.
 void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
@@ -313,8 +285,8 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             index = g_BattleStateWork.commands[g_BattleCommandRowIndex].param;
             pSlotSprite = g_BattleStateWork.slotSprites[index];
             pSprite->pVramData = pSlotSprite->pVramData;
-            *(SpriteTexCoordPair*)&pSprite->pAnimState->texX =
-                *(SpriteTexCoordPair*)&((SpriteDataI3*)pSlotSprite->pAnimState)->texX;
+            *(SVEC2*)&pSprite->pAnimState->texX =
+                *(SVEC2*)&((SpriteDataI3*)pSlotSprite->pAnimState)->texX;
             pSprite->flags |= 0x40000000;
             HeapFree(pSprite->pBase->pFramesData);
             pBlock = HeapAlloc(HeapGetNextBlockHeader(pSlotSprite->pBase->pFramesData), 0);
@@ -865,14 +837,14 @@ void BattleSpriteProjectToScreen(s32 index, s16* pScreenX, s16* pScreenY, s16* p
 }
 void BattleReleaseActorSlot(s32 index) {
     BattleStateWork* pWork = &g_BattleStateWork;
-    BattleSlotResource* pResource;
+    WorkListEntry* pTask;
     void* pBuffer;
 
-    pResource = pWork->slotTasks[index];
-    if (pResource == NULL) {
+    pTask = pWork->slotTasks[index];
+    if (pTask == NULL) {
         return;
     }
-    BattleFindAnimationTask(pResource, 0, 2);
+    BattleFindAnimationTask(pTask, 0, 2);
     if (index < MAX_PARTY_MEMBERS) {
         pBuffer = pWork->partyBuffers[index].pBuffer;
         if (pBuffer != NULL) {
@@ -880,8 +852,8 @@ void BattleReleaseActorSlot(s32 index) {
         }
         pWork->partyBuffers[index].pBuffer = NULL;
     }
-    pResource->pOnFree(pResource);
-    WorkListsRemoveEntriesForData(pResource);
+    pTask->onFreeCallback(pTask);
+    WorkListsRemoveEntriesForData(pTask);
     g_BattleStateWork.slotSprites[index] = NULL;
     g_BattleStateWork.slotTasks[index] = NULL;
 }
@@ -935,7 +907,7 @@ void BattleFreeModelPartySprites(s32 keepSlot) {
     BattleStateWork* pWork;
     s32 i;
     SpriteData* pSprite;
-    BattleSlotResource* pResource;
+    WorkListEntry* pTask;
 
     i = 0;
     do {
@@ -943,8 +915,8 @@ void BattleFreeModelPartySprites(s32 keepSlot) {
         if (i != keepSlot) {
             pSprite = pWork->slotSprites[i];
             if (pSprite != NULL && pSprite->pDefaultAnimFile == NULL) {
-                pResource = pSprite->pAnimTask;
-                pResource->pOnFree(pResource);
+                pTask = pSprite->pAnimTask;
+                pTask->onFreeCallback(pTask);
                 pWork->slotSprites[i] = NULL;
                 pWork->slotTasks[i] = NULL;
             }
@@ -956,14 +928,14 @@ void BattleFreeModelPartySprites(s32 keepSlot) {
 
 void BattleActorSyncPositionFromModel(AnimTask* pTask) {
     BattleActorSprite* pSprite;
-    BattleSlotRecord* pRecord;
+    BattleActor* pActor;
     s32 index;
     u32 unused[2]; // unused: reproduces retail's 0x28 frame
 
     pSprite = pTask->task1.pData;
     index = SPRITE_SLOT(pSprite);
-    pRecord = g_BattleActors[index];
-    if (pRecord == NULL) {
+    pActor = g_BattleActors[index];
+    if (pActor == NULL) {
         return;
     }
     if (pSprite->animScriptWaitTimer == 0) {
@@ -977,8 +949,8 @@ void BattleActorSyncPositionFromModel(AnimTask* pTask) {
             SpriteApplyMovementStep(pSprite);
         }
     }
-    pSprite->position.value.x = pRecord->pModelPosition->x << 16;
-    pSprite->position.value.y = pRecord->pModelPosition->y << 16;
-    pSprite->position.value.z = pRecord->pModelPosition->z << 16;
+    pSprite->position.value.x = pActor->pSprites->pos[0] << 16;
+    pSprite->position.value.y = pActor->pSprites->pos[1] << 16;
+    pSprite->position.value.z = pActor->pSprites->pos[2] << 16;
 }
 

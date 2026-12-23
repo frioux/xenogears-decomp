@@ -2,12 +2,14 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
+#include "system/archive.h"
 #include "battle/actor.h"
 #include "battle/state.h"
 #include "libgear/main.h"
 #include "system/memory.h"
 #include "battle/menu.h"
 #include "battle/model.h"
+#include "system/archive.h"
 #include "battle/scene.h"
 
 extern u8 *g_BattleClearColorA;
@@ -940,7 +942,7 @@ void BattleInitActorSystem(void) {
 typedef struct {
     /* 0x0 */ u32 pointerCount;
     /* 0x4 */ void **ppParts; // [1] is the part block BattleResetActorScriptState takes, [2] its address
-    /* 0x8 */ LibGearTextureAnimation *pSoundBank; // whose +8 SEDS entry becomes the actor's sound bank 1
+    /* 0x8 */ BattleActorFile *pSoundBank; // the actor's sound bank 1
 } BattleActorScriptFile;
 
 typedef struct {
@@ -997,7 +999,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     u8 *pFileEnd;
     void **ppBlocks;
     void **ppParts;
-    LibGearTextureAnimation *pSoundBank;
+    BattleActorFile *pSoundBank;
     LibGearCloth *pBlocks;
     u16 *pData;
     u8 *pModelFile;
@@ -1027,9 +1029,9 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
         ResolveArchiveEntryPointers((u32 *)ppParts);
         ResolveArchiveEntryPointers((u32 *)ppParts[1]);
         pSoundBank = pPartBuffer->pSoundBank;
-        if (pSoundBank->pResultPixels != pSoundBank->pStartPixels) {
-            if (SoundFindSedsEntry(pSoundBank->pStartPixels, 0) == 0) {
-                SoundAddSedsEntry(pSoundBank->pStartPixels);
+        if (pSoundBank->entries[2] != pSoundBank->entries[1]) {
+            if (SoundFindSedsEntry(pSoundBank->entries[1], 0) == 0) {
+                SoundAddSedsEntry(pSoundBank->entries[1]);
                 pActor->hasSedsEntry1 = 1;
             }
         }
@@ -1166,7 +1168,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     }
     if ((flags & 0x40) == 0) {
         ppParts = pPartBuffer->ppParts;
-        pActor->pSoundBank1 = (u8 *)pPartBuffer->pSoundBank;
+        pActor->pSoundBank1 = pPartBuffer->pSoundBank;
         BattleResetActorScriptState(pActor, &g_BattleBlockPool, &ppParts[2], ppParts[1]);
         BattleStartOrQueueAnimation(pActor, pActor, &g_BattleBlockPool, NULL);
         BattleSnapActorToGround(pActor);
@@ -1186,26 +1188,6 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     }
 }
 
-// Archive entry allocated by BattleLoadActorFiles / BattleLoadArchiveFilePair, stored in g_BattleArchiveEntry.
-// A list of {archive file index, buffer that file is decoded into} pairs: the
-// file index at 0x0/0x8/0x10/0x18 is the argument ArchiveDecodeAlignedSize and
-// ArchiveStartStreamQueue take, so the list is terminated by a zero pair. The 0x18-byte
-// variant stops after the third pair, the 0x20-byte one adds a fourth.
-typedef struct {
-    /* 0x0  */ u16 fileIndex1;
-    /* 0x2  */ u16 pad2;
-    /* 0x4  */ void *pBuffer1;
-    /* 0x8  */ u16 fileIndex2;
-    /* 0xA  */ u16 padA;
-    /* 0xC  */ void *pBuffer2;
-    /* 0x10 */ u16 fileIndex3;
-    /* 0x12 */ u16 pad12;
-    /* 0x14 */ s32 pBuffer3;
-    /* 0x18 */ u16 fileIndex4;
-    /* 0x1A */ u16 pad1A;
-    /* 0x1C */ s32 pBuffer4;
-} BattleArchiveFileQueue; // Size: 0x20
-
 // The current archive position, saved around the index switch in
 // BattleLoadActorFiles. Retail's frame reserves 0x10 bytes for it; only the first two
 // words are ever read.
@@ -1216,20 +1198,14 @@ typedef struct {
     /* 0xC */ s32 unkC;
 } BattleArchivePos; // Size: 0x10
 
-extern BattleArchiveFileQueue *g_BattleArchiveEntry;
+// The files BattleLoadActorFiles and BattleLoadArchiveFilePair stream in, up to an entry with archive index 0.
+extern StreamDataQueueEntry *g_BattleArchiveEntry;
 extern int ArchiveDecodeAlignedSize(unsigned int);
-extern void ArchiveStartStreamQueue(BattleArchiveFileQueue *, s32, s32);
+extern void ArchiveStartStreamQueue(StreamDataQueueEntry *, s32, s32);
 extern u8 g_BattleGearFileCounts[];
 
-// BattleArchiveFileQueue seen as the zero-terminated file list it is filled as.
-typedef struct {
-    /* 0x0 */ u16 fileIndex;
-    /* 0x2 */ u16 pad2;
-    /* 0x4 */ void *pBuffer;
-} BattleArchiveFile; // Size: 0x8
-
 void BattleLoadActorFiles(s32 slot) {
-    BattleArchiveFile *pFile;
+    StreamDataQueueEntry *pFile;
     BattleArchivePos pos;
     s32 count;
     s32 textIndex;
@@ -1246,31 +1222,31 @@ void BattleLoadActorFiles(s32 slot) {
     if (g_BattleGearFileCounts[fileIndex] < count) {
         count = 0;
     }
-    g_BattleArchiveEntry = HeapAlloc(0x20, 1);
-    pFile = (BattleArchiveFile *)g_BattleArchiveEntry;
+    g_BattleArchiveEntry = HeapAlloc(4 * sizeof(StreamDataQueueEntry), 1);
+    pFile = g_BattleArchiveEntry;
     pTable--; // from the count byte of a two-byte row back to its first file index
     fileIndex = pTable[fileIndex] + 1;
-    pFile->fileIndex = fileIndex;
-    pFile->pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
+    pFile->archiveIndex = fileIndex;
+    pFile->pData = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
     pFile++;
     fileIndex++;
-    pFile->fileIndex = fileIndex;
-    pFile->pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 0);
+    pFile->archiveIndex = fileIndex;
+    pFile->pData = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 0);
     pFile++;
     if (count != 0) {
         fileIndex += count;
-        pFile->fileIndex = fileIndex;
-        pFile->pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
+        pFile->archiveIndex = fileIndex;
+        pFile->pData = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
         pFile++;
     }
-    pFile->fileIndex = 0;
-    pFile->pBuffer = NULL;
+    pFile->archiveIndex = 0;
+    pFile->pData = NULL;
     ArchiveStartStreamQueue(g_BattleArchiveEntry, 0, 0);
     ArchiveSetIndex(pos.alignedIndex, pos.remainder);
 }
 
 void BattleLoadArchiveFilePair(s32 pairIndex) {
-    BattleArchiveFileQueue *pEntry;
+    StreamDataQueueEntry *pEntry;
     s32 alignedIndex;
     s32 remainder;
     s32 entryIndex;
@@ -1278,23 +1254,23 @@ void BattleLoadArchiveFilePair(s32 pairIndex) {
     ArchiveGetArchiveOffsetIndices(&alignedIndex, &remainder);
     ArchiveSetIndex(0x28, 0);
     HeapChangeCurrentUser(4, NULL);
-    pEntry = HeapAlloc(0x18, 1);
+    pEntry = HeapAlloc(3 * sizeof(StreamDataQueueEntry), 1);
     g_BattleArchiveEntry = pEntry;
     pairIndex *= 2;
     entryIndex = pairIndex + 1;
     ArchiveGetFilePath(entryIndex);
-    pEntry->fileIndex1 = entryIndex;
-    pEntry->pBuffer1 = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 1);
+    pEntry[0].archiveIndex = entryIndex;
+    pEntry[0].pData = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 1);
     entryIndex = pairIndex + 2;
-    pEntry->fileIndex2 = entryIndex;
-    pEntry->pBuffer2 = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 1);
-    pEntry->fileIndex3 = 0;
-    pEntry->pBuffer3 = 0;
+    pEntry[1].archiveIndex = entryIndex;
+    pEntry[1].pData = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 1);
+    pEntry[2].archiveIndex = 0;
+    pEntry[2].pData = 0;
     ArchiveStartStreamQueue(g_BattleArchiveEntry, 0, 0);
     ArchiveSetIndex(alignedIndex, remainder);
 }
 
-// Payload reached through BattleArchiveFileQueue::pBuffer3: a count-prefixed list of
+// Payload reached through g_BattleArchiveEntry[2].pData: a count-prefixed list of
 // 16-bit entries plus the block bounded by pBlockStart..pBlockEnd.
 typedef struct {
     /* 0x0 */ s32 pointerCount; // relative pointers ResolveArchiveEntryPointers fixes up
@@ -1318,10 +1294,10 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
     s32 slot;
     s32 part;
 
-    BattleCreateActor(actorSlot, 0, g_BattleArchiveEntry->pBuffer2, g_BattleArchiveEntry->pBuffer1, textureX, textureY, clutX, clutY, 0);
+    BattleCreateActor(actorSlot, 0, g_BattleArchiveEntry[1].pData, g_BattleArchiveEntry[0].pData, textureX, textureY, clutX, clutY, 0);
     g_BattleActors[actorSlot]->isBusy = 1;
     g_BattleActors[actorSlot]->isFromArchive = 1;
-    pData = (BattleActorImageFile *)g_BattleArchiveEntry->pBuffer3;
+    pData = g_BattleArchiveEntry[2].pData;
     if (pData != NULL) {
         ResolveArchiveEntryPointers((u32 *)pData);
         pSrc = (s16 *)pData->pEntries;
@@ -1354,7 +1330,7 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
     }
     HeapFree(g_BattleArchiveEntry);
     DrawSync(0);
-    HeapFree(g_BattleArchiveEntry->pBuffer1);
+    HeapFree(g_BattleArchiveEntry[0].pData);
 }
 
 extern u16 g_BattleHighlightedSlotMask;
@@ -1503,7 +1479,7 @@ void BattleFreeActor(s32 actorSlot) {
             BattleFreeModelMesh((*ppSlot)->pMesh, 1);
         }
         if ((*ppSlot)->hasSedsEntry1 != 0) {
-            SoundRemoveSedsEntry(((LibGearTextureAnimation *)(*ppSlot)->pSoundBank1)->pStartPixels);
+            SoundRemoveSedsEntry((*ppSlot)->pSoundBank1->entries[1]);
         }
         if ((*ppSlot)->pModelSource != NULL) {
             HeapFree((void *)(*ppSlot)->pModelSource);
