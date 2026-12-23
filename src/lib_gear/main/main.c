@@ -8,33 +8,6 @@
 #include "libgear/main.h"
 #include "system/animation.h"
 
-// Animation ids below LIBGEAR_ANIM_ID_HIGH_BASE are in Model::pEntryTableLow
-// (indexed id + 1), and from it up in pEntryTableHigh (indexed id - 0x3F)
-#define LIBGEAR_ANIM_ID_HIGH_BASE 0x40
-#define LIBGEAR_ANIM_ID_HIGH_INDEX_OFFSET (LIBGEAR_ANIM_ID_HIGH_BASE - 1)
-
-// From this id up it is Model::defaultAnimation that names the animation
-#define LIBGEAR_ANIM_ID_DEFAULT_BASE 0xFE
-
-// Animation ids below this one index Model::pScriptTable directly; from it up they come from
-// the secondary wad, at index id - LIBGEAR_ANIM_WAD_INDEX_OFFSET
-#define LIBGEAR_ANIM_ID_WAD_BASE 0x50
-#define LIBGEAR_ANIM_WAD_INDEX_OFFSET 0x4E
-
-// Psy-Q angles wrap at LIBGEAR_ANGLE_FULL_TURN, so this offset into rsin/rcos is a quarter turn
-#define LIBGEAR_QUARTER_TURN 0x400
-// A turn and its half: a difference of two angles is masked to a turn and folded into -half..+half
-#define LIBGEAR_ANGLE_MASK 0xFFF
-#define LIBGEAR_ANGLE_HALF_TURN 0x800
-#define LIBGEAR_ANGLE_FULL_TURN 0x1000
-
-// Model::defaultAnimation: low 7 bits index the entry tables, bit 7 is a flag
-#define LIBGEAR_DEFAULT_ANIM_ID_MASK 0x7F
-#define LIBGEAR_DEFAULT_ANIM_FLAG 0x80
-
-// Model::commandCount with the queue full: another animation replaces the last one queued
-#define LIBGEAR_MODEL_COMMAND_COUNT_MAX (LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH + 1)
-
 // Model::flags bits
 #define LIBGEAR_MODEL_FLAG_USE_WIDTH 0x8 // the width runs along the joint's x, else the depth along z
 #define LIBGEAR_MODEL_FLAG_OWN_UPDATE 0x10 // keep doUpdate instead of inheriting the parent's
@@ -61,36 +34,6 @@
 #define LIBGEAR_JOINT_CHANNEL_MASK 0x7
 #define LIBGEAR_JOINT_CHANNEL_ROTATION 0
 #define LIBGEAR_JOINT_CHANNEL_TRANSLATION 1
-
-// LibGearJointObject::opcode & this mask is the command the joint update dispatches on
-#define LIBGEAR_JOINT_OPCODE_MASK 0xF
-// LibGearJointObject::opcode below the interpolation walks a byte script through the value at 0x4
-#define LIBGEAR_JOINT_OBJECT_SET 0
-#define LIBGEAR_JOINT_OBJECT_RELATIVE 1
-#define LIBGEAR_JOINT_OBJECT_ADD 2
-// ...and from the interpolation up interpolates that value
-#define LIBGEAR_JOINT_OBJECT_STEP 4
-#define LIBGEAR_JOINT_OBJECT_ACCUMULATE 5
-
-// LibGearJointObject::opcode bits that say the command leaves that channel alone
-#define LIBGEAR_JOINT_OBJECT_NO_X 0x10
-#define LIBGEAR_JOINT_OBJECT_NO_Y 0x20
-#define LIBGEAR_JOINT_OBJECT_NO_Z 0x40
-
-// A script byte that introduces a 16-bit value instead of a relative step
-#define LIBGEAR_SCRIPT_LITERAL -0x80
-
-// LibGearStepModelAnimation's result bits: low bits are the state of the objects
-// whose type is the model's, the 0x100 block the same for any object
-#define LIBGEAR_JOINT_UPDATE_ADVANCED 0x1
-#define LIBGEAR_JOINT_UPDATE_FINISHED 0x2
-#define LIBGEAR_JOINT_UPDATE_LOOPED 0x4
-#define LIBGEAR_JOINT_UPDATE_ADVANCED_ANY 0x100
-#define LIBGEAR_JOINT_UPDATE_FINISHED_ANY 0x200
-#define LIBGEAR_JOINT_UPDATE_LOOPED_ANY 0x400
-
-// LibGearJointObject::curFrame stops accumulating before it reaches this
-#define LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX 0x7D00
 
 // Interpolation curves LibGearGetInterpolationFunc picks by type; 0 (the default) is the sine
 #define LIBGEAR_INTERPOLATE_RISE 1
@@ -859,37 +802,6 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
         pTrail++;
     }
 }
-
-// A joint's queued object (LibGearJointObject) as this update reads it. Bytes 0x4..0xE are a
-// byte script while opcode & 0xF is below LIBGEAR_JOINT_OBJECT_STEP and an
-// interpolation from LIBGEAR_JOINT_OPCODE_INTERPOLATE up, so they share one
-// union: the script holds its start and its cursor, the interpolation its start
-// and target values.
-typedef struct {
-    /* 0x0 */ u8* pScript;
-    /* 0x4 */ u8* pCursor;
-} JointObjectScript;
-typedef struct {
-    /* 0x0 */ s16 startX;
-    /* 0x2 */ s16 startY;
-    /* 0x4 */ s16 startZ;
-    /* 0x6 */ s16 targetX;
-    /* 0x8 */ s16 targetY;
-    /* 0xA */ s16 targetZ;
-} JointObjectLerp;
-typedef union {
-    JointObjectScript script;
-    JointObjectLerp lerp;
-} JointObjectValue;
-typedef struct {
-    /* 0x0  */ u8 inUse;
-    /* 0x1  */ u8 loops;
-    /* 0x2  */ u8 opcode;
-    /* 0x3  */ u8 objectType;
-    /* 0x4  */ JointObjectValue value;
-    /* 0x10 */ s16 curFrame;
-    /* 0x12 */ s16 endFrame;
-} JointObject; // Size: 0x14
 
 // Steps every joint's queued rotation, translation and scale object by one frame. Returns the
 // LIBGEAR_JOINT_UPDATE_* bits: the low byte for objects of type objectType, the next for any.

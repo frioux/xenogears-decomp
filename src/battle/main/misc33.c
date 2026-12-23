@@ -516,7 +516,7 @@ void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command) {
 
     pBlock = HeapAlloc(0x1000, 1);
     SetTempStack(pBlock + 0xF9C);
-    BattleSetActorAnimation(slot, mask, (void *)command);
+    BattleSetActorAnimation(slot, mask, command);
     ResetTempStack();
     HeapFree(pBlock);
 }

@@ -22,6 +22,13 @@
 struct _LibGearJointObject;
 typedef struct _LibGearJointObject LibGearJointObject;
 
+// Psy-Q angles wrap at LIBGEAR_ANGLE_FULL_TURN, so this offset into rsin/rcos is a quarter turn
+#define LIBGEAR_QUARTER_TURN 0x400
+// A turn and its half: a difference of two angles is masked to a turn and folded into -half..+half
+#define LIBGEAR_ANGLE_MASK 0xFFF
+#define LIBGEAR_ANGLE_HALF_TURN 0x800
+#define LIBGEAR_ANGLE_FULL_TURN 0x1000
+
 struct _ModelJoint;
 typedef struct _ModelJoint ModelJoint;
 struct _ModelJoint {
@@ -117,6 +124,67 @@ struct _LibGearJointObject {
     /* 0x10 */ s16 curFrame; // counted up to endFrame by the joint update
     /* 0x12 */ s16 endFrame; // frame the interpolation runs to
 }; // Size: 0x14
+
+// LibGearJointObject::opcode & this mask is the command the joint update dispatches on
+#define LIBGEAR_JOINT_OPCODE_MASK 0xF
+// LibGearJointObject::opcode below the interpolation walks a byte script through the value at 0x4
+#define LIBGEAR_JOINT_OBJECT_SET 0
+#define LIBGEAR_JOINT_OBJECT_RELATIVE 1
+#define LIBGEAR_JOINT_OBJECT_ADD 2
+// ...and from the interpolation up interpolates that value
+#define LIBGEAR_JOINT_OBJECT_STEP 4
+#define LIBGEAR_JOINT_OBJECT_ACCUMULATE 5
+
+// LibGearJointObject::opcode bits that say the command leaves that channel alone
+#define LIBGEAR_JOINT_OBJECT_NO_X 0x10
+#define LIBGEAR_JOINT_OBJECT_NO_Y 0x20
+#define LIBGEAR_JOINT_OBJECT_NO_Z 0x40
+
+// A script byte that introduces a 16-bit value instead of a relative step
+#define LIBGEAR_SCRIPT_LITERAL -0x80
+
+// LibGearStepModelAnimation's result bits: low bits are the state of the objects
+// whose type is the model's, the 0x100 block the same for any object
+#define LIBGEAR_JOINT_UPDATE_ADVANCED 0x1
+#define LIBGEAR_JOINT_UPDATE_FINISHED 0x2
+#define LIBGEAR_JOINT_UPDATE_LOOPED 0x4
+#define LIBGEAR_JOINT_UPDATE_ADVANCED_ANY 0x100
+#define LIBGEAR_JOINT_UPDATE_FINISHED_ANY 0x200
+#define LIBGEAR_JOINT_UPDATE_LOOPED_ANY 0x400
+
+// LibGearJointObject::curFrame stops accumulating before it reaches this
+#define LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX 0x7D00
+
+// A joint's queued object (LibGearJointObject) as the joint update reads it. Bytes 0x4..0xE are a
+// byte script while opcode & 0xF is below LIBGEAR_JOINT_OBJECT_STEP and an
+// interpolation from LIBGEAR_JOINT_OPCODE_INTERPOLATE up, so they share one
+// union: the script holds its start and its cursor, the interpolation its start
+// and target values.
+typedef struct {
+    /* 0x0 */ u8* pScript;
+    /* 0x4 */ u8* pCursor;
+} JointObjectScript;
+typedef struct {
+    /* 0x0 */ s16 startX;
+    /* 0x2 */ s16 startY;
+    /* 0x4 */ s16 startZ;
+    /* 0x6 */ s16 targetX;
+    /* 0x8 */ s16 targetY;
+    /* 0xA */ s16 targetZ;
+} JointObjectLerp;
+typedef union {
+    JointObjectScript script;
+    JointObjectLerp lerp;
+} JointObjectValue;
+typedef struct {
+    /* 0x0  */ u8 inUse;
+    /* 0x1  */ u8 loops;
+    /* 0x2  */ u8 opcode;
+    /* 0x3  */ u8 objectType;
+    /* 0x4  */ JointObjectValue value;
+    /* 0x10 */ s16 curFrame;
+    /* 0x12 */ s16 endFrame;
+} JointObject; // Size: 0x14
 
 typedef struct {
     /* 0x0 */ LibGearJointObject* pObjects;
@@ -257,8 +325,27 @@ typedef struct {
     /* 0x14 */ u32 dataOffset; // offset from the start of this entry
 } LibGearAnimation; // Size: 0x18
 
+// Animation ids below LIBGEAR_ANIM_ID_HIGH_BASE are in Model::pEntryTableLow
+// (indexed id + 1), and from it up in pEntryTableHigh (indexed id - 0x3F)
+#define LIBGEAR_ANIM_ID_HIGH_BASE 0x40
+#define LIBGEAR_ANIM_ID_HIGH_INDEX_OFFSET (LIBGEAR_ANIM_ID_HIGH_BASE - 1)
+
+// From this id up it is Model::defaultAnimation that names the animation
+#define LIBGEAR_ANIM_ID_DEFAULT_BASE 0xFE
+
+// Animation ids below this one index Model::pScriptTable directly; from it up they come from
+// the secondary wad, at index id - LIBGEAR_ANIM_WAD_INDEX_OFFSET
+#define LIBGEAR_ANIM_ID_WAD_BASE 0x50
+#define LIBGEAR_ANIM_WAD_INDEX_OFFSET 0x4E
+
 // Animations a model can have waiting
 #define LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH 4
+// Model::commandCount with the queue full: another animation replaces the last one queued
+#define LIBGEAR_MODEL_COMMAND_COUNT_MAX (LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH + 1)
+
+// Model::defaultAnimation: low 7 bits index the entry tables, bit 7 is a flag
+#define LIBGEAR_DEFAULT_ANIM_ID_MASK 0x7F
+#define LIBGEAR_DEFAULT_ANIM_FLAG 0x80
 
 typedef struct {
     /* 0x0   */ ModelMesh* pMesh;

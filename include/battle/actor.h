@@ -307,10 +307,10 @@ typedef struct {
     /* 0x024 */ s16 height;
     /* 0x026 */ s16 width;
     /* 0x028 */ s16 depth;
-    /* 0x02A */ u8 commands[0x1]; // the command being run: low 7 bits index the action entry tables
-    /* 0x02B */ u8 commandCount;
-    /* 0x02C */ u8 unk2C[0x2];
-    /* 0x02E */ u8 commandArgs[0x6]; // the argument queued alongside commands[n]
+    /* 0x02A */ u8 defaultAnimation; // the animation ids 0xFE and 0xFF stand for: low 7 bits index the action entry tables, bit 7 is a flag
+    /* 0x02B */ u8 commandCount; // as in libgear's Model: 0 starts an animation at once, 1 has them queued, and each one queued adds 1
+    /* 0x02C */ u8 queuedActorSlots[LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH]; // g_BattleActors slot whose script table the queued animation is from
+    /* 0x030 */ u8 queuedAnimIds[LIBGEAR_MODEL_COMMAND_QUEUE_LENGTH];
     /* 0x034 */ u8 doUpdate; // gates the per-frame animation update and the drawing; inherited from the parent actor
     /* 0x035 */ u8 isCountdownPending; // the actor script waits on the countdown, then clears it
     /* 0x036 */ u8 skipGroundSnap; // non-zero: BattleSnapActorToGround leaves the sprite's y alone

@@ -193,12 +193,14 @@ extern void BattleLoadArchiveFilePair(s32 pairIndex);
 extern void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clutY);
 extern void BattleFreeAllActors(void);
 extern void BattleFreeActor(s32 actorSlot);
-extern void BattleSetActorAnimation(u16 actorSlot, u16 actorMask, void *command);
+extern void BattleSetActorAnimation(u16 actorSlot, u16 actorMask, s32 animId);
+extern void BattleQueueActorCommandPreservingSelection(u16 actorSlot, u16 actorMask, s32 animId);
 
 extern u8 BattleClampScaledByte(s16 factor, s16 value, s32 base);
 extern s32 BattleGetActorHeight(s32 slot);
 extern void BattleAllocateTrails(BattleActor *pActor);
-extern void BattleSetActorDefaultAnimation(s32 slot, u16 command);
+extern void BattleSetActorDefaultAnimation(s32 slot, u16 animation);
+extern void BattleStartOrQueueAnimation(BattleActor *pActor, BattleActor *pSource, BattleBlockPool *pPool, s32 animId);
 extern void BattleSetActorDrawEnabled(u32 value);
 extern void BattleSwapActorSlots(s32 slotA, s32 slotB);
 extern s32 BattleStepActorAnimation(BattleActor *pActor, BattleBlockPool *pPool, s32 frames, u8 *quadIndex,
