@@ -196,9 +196,8 @@ def hasm_units():
     return out
 
 
-def functions():
-    """{(unit, name): [(mnemonic, operands)]} over every .s splat wrote."""
-    out = {}
+def blocks():
+    """(unit, name, lines) for every function in the .s files splat wrote."""
     base = os.path.join(ROOT, "asm")
     for path in sorted(glob.glob(os.path.join(base, "**", "*.s"), recursive=True)):
         parts = os.path.relpath(path, base)[:-2].split(os.sep)
@@ -216,18 +215,21 @@ def functions():
             # a D_ label after a function's .size is padding with no .size of its own
             if label[:1] == ["glabel"] and (name is None or name.startswith("D_")):
                 if name:
-                    out[(unit, name)] = ops
-                name, ops = label[1], []
-            elif name and line.startswith(".size %s," % name):
-                out[(unit, name)] = ops
-                name = None
+                    yield unit, name, lines
+                name, lines = label[1], [line]
             elif name:
-                m = INSN.match(line)
-                if m:
-                    ops.append((m.group(1), m.group(2)))
+                lines.append(line)
+                if line.startswith(".size %s," % name):
+                    yield unit, name, lines
+                    name = None
         if name:
-            out[(unit, name)] = ops
-    return out
+            yield unit, name, lines
+
+
+def functions():
+    """{(unit, name): [(mnemonic, operands)]} over every function of blocks()."""
+    return {(unit, name): [(m.group(1), m.group(2)) for m in map(INSN.match, lines) if m]
+            for unit, name, lines in blocks()}
 
 
 def classify():
