@@ -186,7 +186,13 @@ extract:
 	$(PYTHON) tools/scripts/extract_overlays.py "$(DISC)"
 	$(PYTHON) tools/scripts/verify_disc.py
 
+# Write a disc image holding build/out (run `make build` first): a copy of the original
+# with the built binaries in place, byte-identical to it when the build matches.
+# Usage: make disc [DISC=<original .bin of either disc>]; output goes to build/disc/.
+disc:
+	$(PYTHON) tools/scripts/build_disc.py $(if $(DISC),"$(DISC)")
+
 ### Settings
 .SECONDARY:
-.PHONY: all clean default extract docker shell build check objdiff-config report parks probes placeholders snapshot progress progress-publish
+.PHONY: all clean default extract disc docker shell build check objdiff-config report parks probes placeholders snapshot progress progress-publish
 SHELL = /bin/bash -e -o pipefail

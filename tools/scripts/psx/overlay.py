@@ -56,6 +56,11 @@ class OverlayExtractor(object):
             with open(file_path, "wb") as fh:
                 self.disc.extract_sectors(sector, size, fh)
 
+    def entry_index(self, overlay: Overlay):
+        """The overlay's 0-based index in the file table."""
+        self.__set_directory_id(overlay.directory_id)
+        return overlay.file_id + self.current_directory_id - 1
+
     def __set_directory_id(self, nybble_index, offset=0):
         byte_offset = offset + (nybble_index * 2)
         lsb, msb = self.header[byte_offset:byte_offset+2]
