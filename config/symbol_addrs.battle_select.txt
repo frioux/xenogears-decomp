@@ -8,3 +8,7 @@ g_BattleSelectSoundBank = 0x800D39D8;
 BattleSelectInit = 0x801E0124;
 BattleSelectRunMenu = 0x801E0238;
 BattleSelectMain = 0x801E0A34;
+D_801E1DD1 = 0x801E1DD1; // defined:True
+D_801E1DD2 = 0x801E1DD2; // defined:True
+D_801E1DDA = 0x801E1DDA; // defined:True
+D_801E1DDB = 0x801E1DDB; // defined:True
