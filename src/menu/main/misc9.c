@@ -26,11 +26,6 @@
 // Row sprite records at the start of the ability panel; 0xE..0x1B is the shaded copy
 // of the same rows that MenuSetAbilityPanelShading walks alongside them.
 #define MENU_PANEL_ROW_STRING_COUNT 0xC
-// The one character with two weapon slots: its equipment panel carries a second
-// weapon slot group, which the left/right input and the weapon move below both
-// switch between.
-#define MENU_TWO_WEAPON_SLOT_CHARACTER_ID 4
-
 extern u8 g_MenuCharacterRowStringIds[][6]; // 6 u8 string IDs per panel
 extern u16 g_MenuInventoryWindowHeight;
 extern u8 g_DressingRoomItemIds[];
@@ -1231,7 +1226,7 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
 // accessory slot equipSlot - 1. isGear picks the character or its gear, which also
 // picks the inventory the item is taken from: weapons, accessories or gear
 // parts. The result is 1 when the item cannot be moved - the character has two
-// weapon slots (id MENU_TWO_WEAPON_SLOT_CHARACTER_ID) and the slot is taken.
+// weapon slots (CHARACTER_ID_BILLY) and the slot is taken.
 //
 // pQuantities is assigned in BOTH arms of the isGear test although both values
 // derive from pIds: retail emits two full `la` of g_GameState there, and cse
@@ -1312,7 +1307,7 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
             if (slotItem == 0) {
                 g_GameState.characters[characterId].weaponId[0] = newItem;
                 updated = 0;
-            } else if (characterId == MENU_TWO_WEAPON_SLOT_CHARACTER_ID) {
+            } else if (characterId == CHARACTER_ID_BILLY) {
                 result = 1;
             }
         } else {
@@ -1332,7 +1327,7 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
             if (slotItem == 0) {
                 g_GameState.gears[gearId].weaponId[0] = newItem;
                 updated = 0;
-            } else if (characterId == MENU_TWO_WEAPON_SLOT_CHARACTER_ID) {
+            } else if (characterId == CHARACTER_ID_BILLY) {
                 result = 1;
             }
         } else {
@@ -1769,7 +1764,7 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
                 break;
             case MENU_INPUT_RIGHT:
             case MENU_INPUT_LEFT:
-                if (g_Menu->pManager->currentCharacterIDs[partySlot] == MENU_TWO_WEAPON_SLOT_CHARACTER_ID) {
+                if (g_Menu->pManager->currentCharacterIDs[partySlot] == CHARACTER_ID_BILLY) {
                     group ^= 1;
                     prevSlot = 0xFF;
                     needsOpen = 1;

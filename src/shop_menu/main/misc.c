@@ -52,7 +52,6 @@ void ShopMenuClearBuyMenuGraphics(void);
 #define MENU_EXTRA_WEAPON_ID_START 50
 
 // Billy is character 4: the only one whose attack is the sum of his four guns
-#define MENU_CHARACTER_ID_BILLY 4
 
 // Sound effect played when a purchase or a sale is applied
 
@@ -2698,7 +2697,7 @@ void ShopMenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 character
 
     pCharacter = &g_GameState.characters[characterIndex];
 
-    if (pCharacter->characterId == MENU_CHARACTER_ID_BILLY) {
+    if (pCharacter->characterId == CHARACTER_ID_BILLY) {
         pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + pCharacter->weaponData[3].attack;
     } else {
         pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
@@ -3140,8 +3139,8 @@ void ShopMenuComputeStatChange(s32* pDelta, s8* pIsImprovement, u8 itemId, u8 it
     switch (itemType) {
         case ITEM_TYPE_WEAPON:
             // Billy carries four guns, so both his current and his preview value are sums
-            characterIndex = MENU_CHARACTER_ID_BILLY;
-            if (characterId != MENU_CHARACTER_ID_BILLY) {
+            characterIndex = CHARACTER_ID_BILLY;
+            if (characterId != CHARACTER_ID_BILLY) {
                 pCurWeapon = &g_Menu->pDressingRoom->pWeaponsData[g_GameState.characters[characterId].weaponId[0]];
                 newValue[0] = pCurWeapon->attack + g_GameState.characters[characterId].attack;
                 pCurWeapon = &g_Menu->pDressingRoom->pWeaponsData[itemId];

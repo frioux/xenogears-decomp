@@ -417,7 +417,7 @@ u8 MenuRunGearScreen(void) {
             g_Menu->pManager->shouldRenderGearChoiceStrings[5] = 0;
             switch (g_Menu->subMenuChoice) {
             case 0:
-                if (g_Menu->pManager->currentCharacterIDs[slot] != 7) {
+                if (g_Menu->pManager->currentCharacterIDs[slot] != CHARACTER_ID_CHUCHU) {
                     g_Menu->pManager->shouldRenderSubmenuStrings = 0;
                     MenuRunEquipScreen(slot, 0, 1);
                     MenuFreeEquipList();
@@ -430,7 +430,7 @@ u8 MenuRunGearScreen(void) {
                 lastSlot = 0xFF;
                 break;
             case 1:
-                if (g_Menu->pManager->currentCharacterIDs[slot] != 7) {
+                if (g_Menu->pManager->currentCharacterIDs[slot] != CHARACTER_ID_CHUCHU) {
                     MenuRunAbilityScreen(slot, 0, 1);
                     MenuFreeAbilityPanel(1);
                 } else {
@@ -439,7 +439,7 @@ u8 MenuRunGearScreen(void) {
                 lastSlot = 0xFF;
                 break;
             case 2:
-                if (g_Menu->pManager->currentCharacterIDs[slot] != 7) {
+                if (g_Menu->pManager->currentCharacterIDs[slot] != CHARACTER_ID_CHUCHU) {
                     MenuRunAbilityScreen(slot, 0, 2);
                     MenuFreeAbilityPanel(2);
                 } else {
@@ -896,7 +896,7 @@ void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex)
     pChar->weaponData[0].flags = pWeapon->slotFlags;
     pChar->weaponData[0].chance = pWeapon->chance;
     pChar->weaponData[0].conditionKind = pWeapon->conditionKind;
-    if (pChar->characterId == 4) {
+    if (pChar->characterId == CHARACTER_ID_BILLY) {
         pWeapon = pDressingRoom->pWeaponsData;
         pWeapon += pChar->extraWeaponIds[0];
         pChar->weaponData[0].attack = pWeapon->attack;
@@ -919,7 +919,7 @@ void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 charIndex) {
     GameCharacter* pChar;
 
     pChar = &g_GameState.characters[charIndex];
-    if (pChar->characterId == 4) {
+    if (pChar->characterId == CHARACTER_ID_BILLY) {
         pDressingRoom->statValues[0] = (pChar->weaponData[0].attack + pChar->weaponData[3].attack) * 6 / 10;
     } else {
         pDressingRoom->statValues[0] = pChar->attack + pChar->attackFromEquipment + pChar->weaponData[0].attack;
@@ -960,15 +960,15 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     u32 pilotId;
 
     if (g_GameState.progressFlags & 0x1000) {
-        g_GearPilotIds[9] = 10;
+        g_GearPilotIds[9] = CHARACTER_ID_EMERADA2;
     }
     if (gearIndex == 7) {
-        g_GameState.gears[7].hp = g_GameState.characters[7].hp * 50;
-        g_GameState.gears[7].maxHp = g_GameState.characters[7].maxHp * 50;
-        g_GameState.gears[7].engineOutput = g_GameState.characters[7].attack + g_GameState.characters[7].attackFromEquipment;
-        g_GameState.gears[7].baseDefense = (g_GameState.characters[7].defense + g_GameState.characters[7].defenseFromEquipment) * 12;
-        g_GameState.gears[7].baseEtherDefense = (g_GameState.characters[7].etherDefense + g_GameState.characters[7].etherDefenseFromEquipment) * 6;
-        g_GameState.gears[7].agility = g_GameState.characters[7].agility + g_GameState.characters[7].agilityFromEquipment;
+        g_GameState.gears[7].hp = g_GameState.characters[CHARACTER_ID_CHUCHU].hp * 50;
+        g_GameState.gears[7].maxHp = g_GameState.characters[CHARACTER_ID_CHUCHU].maxHp * 50;
+        g_GameState.gears[7].engineOutput = g_GameState.characters[CHARACTER_ID_CHUCHU].attack + g_GameState.characters[CHARACTER_ID_CHUCHU].attackFromEquipment;
+        g_GameState.gears[7].baseDefense = (g_GameState.characters[CHARACTER_ID_CHUCHU].defense + g_GameState.characters[CHARACTER_ID_CHUCHU].defenseFromEquipment) * 12;
+        g_GameState.gears[7].baseEtherDefense = (g_GameState.characters[CHARACTER_ID_CHUCHU].etherDefense + g_GameState.characters[CHARACTER_ID_CHUCHU].etherDefenseFromEquipment) * 6;
+        g_GameState.gears[7].agility = g_GameState.characters[CHARACTER_ID_CHUCHU].agility + g_GameState.characters[CHARACTER_ID_CHUCHU].agilityFromEquipment;
     }
     pGear = &g_GameState.gears[gearIndex];
     pilotId = g_GearPilotIds[gearIndex];

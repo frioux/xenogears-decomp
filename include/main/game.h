@@ -24,6 +24,20 @@
 #define MENU_ACCESSORY_SLOT_COUNT 3
 #define MAX_PARTY_MEMBERS 3
 #define MAX_BENCHED_PARTY_MEMBERS 6
+// Character ids: the index of g_GameState.characters and the values of
+// partyMembers[] and characterId. The spellings are those of the debug encounter
+// picker, whose g_BattleSelectCharacterNames is indexed by these values.
+#define CHARACTER_ID_FEI 0
+#define CHARACTER_ID_ELLY 1
+#define CHARACTER_ID_SHITAN 2
+#define CHARACTER_ID_BALTHO 3
+#define CHARACTER_ID_BILLY 4
+#define CHARACTER_ID_LICO 5
+#define CHARACTER_ID_EMERADA 6
+#define CHARACTER_ID_CHUCHU 7
+#define CHARACTER_ID_MARIA 8
+#define CHARACTER_ID_SHITAN2 9
+#define CHARACTER_ID_EMERADA2 10
 #define CHARACTER_ID_NONE 0xFF
 // g_WorldMapAreaId / g_WorldMapMode4AreaId when no area is loaded: both are cleared
 // to it before a map's tables are read, and the mode-4 exit guards test it.
