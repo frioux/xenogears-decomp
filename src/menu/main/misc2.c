@@ -1,4 +1,5 @@
 #include "common.h"
+#include "menu/main_exe.h"
 
 #include "psyq/libapi.h"
 #include "psyq/libgte.h"
@@ -27,22 +28,10 @@ extern u32 g_MenuBitMasksLsbFirst32[];
 extern s32 g_MenuCardEventErrorCodes[]; // Card result to error code
 
 s32 MenuWaitForCardEvent(void);
-extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
-extern int Vsync(int mode);
 
 s32 MenuCheckCardSlot(u8 index);
 extern void MenuPollInput(void);
 extern void MenuUpdateCardStatus(void);
-extern void GameRandomByteRange(s32 arg0, u8 arg1);
-extern void GameCheckAndHandleSoftReset(void);
-extern s32* g_DebuggerState; // -1 when no debugger is attached
-extern s32 ArchiveGetDiscNumber(void);
-extern int ControllerGetType(int controllerIndex);
-extern int ControllerPopState(void);
-extern void ControllerResetState(void);
-extern void SoundEnableAllSpuChannels(void);
-extern void SoundMuteAllSpuChannels(void);
-extern int ControllerIsStateStackFull(void);
 
 void MenuSetupScreen(void) {
     g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;

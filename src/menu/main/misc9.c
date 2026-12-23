@@ -7,6 +7,7 @@
 #include "menu/main.h"
 #include "menu/panels.h"
 #include "system/string.h"
+#include "menu/main_exe.h"
 
 // One page of the inventory window: 8 row panels of MENU_INVENTORY_ROW_ITEM_COUNT items each.
 #define MENU_INVENTORY_ROW_ITEM_COUNT 2
@@ -48,7 +49,6 @@ extern s32 g_MenuPanelValueQuadX[];
 extern s32 g_MenuPanelValueQuadY[];
 
 void MenuSwapInventoryItems(s32 index0, s32 index1);
-void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtraGroup, u_char isGear);
 // misc10 defines slotIndex as u8; the call here passes the whole word.
 void MenuApplyAbilityHeal(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, s32 slotIndex, u8 isGear);

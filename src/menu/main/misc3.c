@@ -1,4 +1,5 @@
 #include "common.h"
+#include "menu/main_exe.h"
 
 #include "system/menu.h"
 #include "psyq/libapi.h"
@@ -21,7 +22,6 @@ extern u16 g_BattleWordTable[0x10];
 extern u16 g_MenuBattleWordTableShadow[0x10];
 extern u_char MenuWaitWindowInputOrCardChange(u_char);
 extern int MenuEnumerateCardSaveFiles(u_char);
-extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 
 /* Enumerate one memory card's save directory into records[]: the per-card index
    range is cleared to MENU_SLOT_NONE, the card's "buXX:" prefix is listed with
@@ -168,7 +168,6 @@ void MenuMarkSlotsWithGameSave(int card) {
     }
 }
 
-extern void Vsync(s32 count);
 
 u_char MenuReadCardSaves(void) {
     char path[0x40];
@@ -771,7 +770,6 @@ void MenuResetSlotSelection(void) {
     }
 }
 
-extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
 
 // Case 0 frees the bar, 1 builds it and starts it filling, 2 shows it full.
 void MenuSetCardProgressBarState(u_char mode) {
@@ -1042,8 +1040,6 @@ u_char MenuFindFreeChunkIndex(u_char card, u_char chunkIndex) {
     return chunkIndex;
 }
 
-extern int ArchiveGetDiscNumber(void);
-extern int SystemEncodeGlyphCodes(u8* pInput, u16* pOutput);
 
 // Fills the save-slot header from the party and writes the game state out. The name
 // strings are reached through a base pointer indexed per iteration: that makes the

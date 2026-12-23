@@ -10,6 +10,7 @@
 #include "system/string.h"
 #include "system/graphics.h"
 #include "system/memory.h"
+#include "menu/main_exe.h"
 
 // The 0x10-byte header of a file sector on the archive CD.
 typedef struct {
@@ -43,18 +44,11 @@ typedef struct {
 extern MenuSectorHeader g_MenuEmptySectorHeader;
 
 extern u_char g_MenuCdStatus[]; // CdControlB's result bytes, the drive status first
-extern int Vsync(int mode);
-extern void ArchiveCdDataSync(int mode);
-extern u32 ArchiveGetDebugTable(void);
-extern void ArchiveStopTransfer(int mode);
-extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
 
 void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkIndex);
 void MenuInitializeIconQuads(void);
 
 extern s32 g_MenuSubMenuChoiceIds[];
-extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
-extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 
 // Draws a party slot's two three-digit stats.
 void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave) {

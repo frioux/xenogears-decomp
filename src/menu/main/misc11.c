@@ -761,7 +761,6 @@ void MenuBuildGlyphTexture(s32 index) {
     HeapFree(pBits);
     HeapFree(pTexture);
 }
-s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 
 extern s32 g_MenuPlayTimeQuadXs[];
 

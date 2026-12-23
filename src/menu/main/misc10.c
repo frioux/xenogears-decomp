@@ -6,6 +6,7 @@
 #include "menu/panels.h"
 #include "system/string.h"
 #include "system/memory.h"
+#include "menu/main_exe.h"
 
 // Percentage at or above which a dressing-room row gets its stat-value bar drawn.
 #define MENU_STAT_PERCENT_BAR_MIN 50
@@ -42,8 +43,6 @@
 extern u8 g_FieldGearToggleBlocked;
 
 void MenuBuildDressingRoomRowPrims(u8, u8, u8*, u32);
-s32 MenuResourceBuildScaledPolys(MenuResourceDirectory*, u32, POLY_FT4*, s32, s32, s32, s32);
-void SystemDecodeGlyphCodesN(u16*, u8*, int);
 void MenuBuildDressingRoomRows(u8);
 
 int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation) {

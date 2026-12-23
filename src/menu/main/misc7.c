@@ -48,7 +48,6 @@ extern u16 g_MenuCharacterPortraitX;
 extern u16 g_MenuCharacterPortraitY;
 
 s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
-s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuSetGearWindowNamePrims(u_char index, u_char isGear);
 void MenuSetCharacterIconPrims(u_char isGear);
 void MenuSetGearWindowHpDigits(u_char index, u_char isGear);

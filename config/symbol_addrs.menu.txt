@@ -493,5 +493,3 @@ g_MenuCardEventsOpen = 0x801EA6F8;
 g_MenuSlotIconClut = 0x801EA8C4;
 g_MenuSlotIconRect = 0x801EA8E4;
 g_MenuSlotIconClutRect = 0x801EA8EC;
-g_MenuSubMenuCursorXPositions = 0x801E9A1C;
-g_MenuSubMenuCursorYPositions = 0x801E9A48;

@@ -10,6 +10,7 @@
 #include "menu/panels.h"
 #include "system/string.h"
 #include "system/memory.h"
+#include "menu/main_exe.h"
 
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with
@@ -41,10 +42,6 @@ extern s32 g_MenuStatRowLabelTexIds[]; // Texture id of each stat row's label, 7
 #define MENU_CHARACTER_SLOT_COUNT 3 // party slots the character cursor wraps over
 
 void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup);
-s32 SoundGetVolumeMode(void);
-void SoundSetVolumeMode(s32 arg0);
-void Vsync(s32 mode);
-s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 
 void MenuSetGearWindowQuads(s32 partySlot, u_char showShoulderButtons, u_char isRiding) {
     u_char selected = (isRiding == 0);
@@ -621,8 +618,6 @@ extern s32 g_MenuCharacterLabelYPositions[]; // Y positions of the label glyphs 
 extern s32 g_MenuGearCharacterLabelYPositions[]; // Y positions of the label glyphs of the second row
 
 s32 MenuBeginCardOperation(void);
-void* GetItemName(int entryId);
-void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 
 void MenuShutdown(void) {
     s32 i;

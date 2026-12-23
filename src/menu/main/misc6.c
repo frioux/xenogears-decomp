@@ -17,7 +17,6 @@
 #define MENU_SOUND_CHARACTER_WINDOWS_OPEN 0x5D
 #define MENU_SOUND_MAIN_MENU_OPEN 0x5E
 
-s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 
 extern u32 g_MenuShoulderButtonArrowX[];
 extern u32 g_MenuShoulderButtonArrowY[];
@@ -173,20 +172,17 @@ void MenuClearSubMenuChoiceFlags(void) {
     }
 }
 void MenuSetSubMenuChoiceStringVertices(void) {
-    // Unused stack that rounds the frame up to retail's 0x60 (0x50 and 99.98 without it)
-    u8 pad[0x48];
-
     MenuLoadSubMenuChoiceStrings(0);
     // Each store re-forms the prim address from g_Menu, so the sum stays inline: a
     // POLY_FT4* local is 496 bytes/65.41 and polys[renderContext] 660 bytes/93.62.
-    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->x0 = g_MenuSubMenuCursorXPositions[g_Menu->subMenuChoice][0] + 0x16 + g_MenuSubMenuChoiceLabelXOffsets[g_Menu->subMenuChoice][0];
-    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->y0 = g_MenuSubMenuCursorYPositions[g_Menu->subMenuChoice][0] - 0x22;
-    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->x1 = g_MenuSubMenuCursorXPositions[g_Menu->subMenuChoice][0] + 0x16 + g_MenuSubMenuChoiceLabelXOffsets[g_Menu->subMenuChoice][0] + g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].width;
-    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->y1 = g_MenuSubMenuCursorYPositions[g_Menu->subMenuChoice][0] - 0x22;
-    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->x2 = g_MenuSubMenuCursorXPositions[g_Menu->subMenuChoice][0] + 0x16 + g_MenuSubMenuChoiceLabelXOffsets[g_Menu->subMenuChoice][0];
-    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->y2 = g_MenuSubMenuCursorYPositions[g_Menu->subMenuChoice][0] - 0x15;
-    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->x3 = g_MenuSubMenuCursorXPositions[g_Menu->subMenuChoice][0] + 0x16 + g_MenuSubMenuChoiceLabelXOffsets[g_Menu->subMenuChoice][0] + g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].width;
-    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->y3 = g_MenuSubMenuCursorYPositions[g_Menu->subMenuChoice][0] - 0x15;
+    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->x0 = g_MenuCursorXPositions[g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST] + 0x16 + g_MenuSubMenuChoiceLabelXOffsets[g_Menu->subMenuChoice];
+    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->y0 = g_MenuCursorYPositions[g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST] - 0x22;
+    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->x1 = g_MenuCursorXPositions[g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST] + 0x16 + g_MenuSubMenuChoiceLabelXOffsets[g_Menu->subMenuChoice] + g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].width;
+    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->y1 = g_MenuCursorYPositions[g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST] - 0x22;
+    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->x2 = g_MenuCursorXPositions[g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST] + 0x16 + g_MenuSubMenuChoiceLabelXOffsets[g_Menu->subMenuChoice];
+    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->y2 = g_MenuCursorYPositions[g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST] - 0x15;
+    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->x3 = g_MenuCursorXPositions[g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST] + 0x16 + g_MenuSubMenuChoiceLabelXOffsets[g_Menu->subMenuChoice] + g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].width;
+    (g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].polys + g_Menu->renderContext)->y3 = g_MenuCursorYPositions[g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST] - 0x15;
     g_Menu->subMenuChoiceStrings[g_Menu->subMenuChoice].renderContext = (u_char)g_Menu->renderContext;
     g_Menu->pManager->shouldRenderSubMenuChoiceStrings[g_Menu->subMenuChoice] = 1;
 }

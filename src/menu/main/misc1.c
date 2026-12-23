@@ -7,6 +7,7 @@
 #include "menu/panels.h"
 #include "system/string.h"
 #include "system/model.h"
+#include "menu/main_exe.h"
 
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601
@@ -16,18 +17,14 @@ extern u_char g_MenuMainTitleStringIds[]; // String IDs of the menu strings
 u_char MenuRunSelectedChoice(u_char choiceBase);
 // misc3 defines it returning u_char; the caller here tests the whole word.
 s32 MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
-extern int ArchiveGetDiscNumber(void);
 
 extern u32 g_MenuMainRowXOffsets[];
 extern s32 g_MenuLoadGameSelectionResourceIds[];
 extern u8 g_MenuLoadGameRowStringIds[];
 extern u32 g_MenuLoadGameRowXOffsets[];
-extern void ArchiveCdDataSync(int mode);
 
-extern u8 g_GameDiscChangeRequest;
 extern u8 g_MenuSavedMainMenuChoice;
 
-void GameLoadDefaultState(void);
 
 u_char MenuRunSelectedChoice(u_char choiceBase) {
     u_char result;
@@ -469,9 +466,7 @@ void MenuInitializeCardState(void) {
 #define FIELD_TPAGE_X(_i)   ((_i) * 6) + 4
 #define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
 
-extern u32* g_MenuResourcesFile; // Relative offsets into the menu resources archive
 
-extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 
 void MenuLoadResourceFiles(void) {
     TIM_IMAGE tim;
@@ -729,8 +724,6 @@ typedef struct {
 // back to HeapFree.
 #define MENU_RESOURCE_SET_FREE_BASE 0x10
 
-extern int ArchiveDecodeAlignedSize(int entryIndex);
-extern void ArchiveCdDataSync(int arg0);
 
 // The gear id the character in party slot `slot` rides. Retail re-derives it at
 // every use in the gear-block loops below (it is spent across a

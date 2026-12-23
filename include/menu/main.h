@@ -10,7 +10,6 @@
 
 // Which overlay the menu was entered as, and which shop it opens
 extern u8 g_MenuOverlayIndex;
-extern u8 g_ShopIndex;
 extern u8 g_MenuSoftResetEnabled;
 extern u8 g_GearPilotIds[];
 extern s32 g_MenuCardSlotTotals[];
@@ -29,7 +28,9 @@ extern u8 g_MenuColumnRowStringIds[];
 extern u8 g_MenuRowDigitTextureIds[]; // [13][5] texture ids
 // X offset of each row's text from its cursor, as MenuSetRowQuadVertices reads them
 extern u32 g_MenuPanelRowXOffsets[];
-extern u32 g_MenuCursorXPositions[];
+// Cursor positions of the main menu rows, then from MENU_CURSOR_SUBMENU_FIRST of the submenu choices
+#define MENU_CURSOR_SUBMENU_FIRST 7
+extern s32 g_MenuCursorXPositions[];
 extern s32 g_MenuCursorYPositions[];
 
 extern s32 g_MenuAbilityListWindowWidth[];
@@ -86,7 +87,7 @@ extern MenuCardPrefix g_MenuCardPathPrefix1;
 
 extern s32 g_MenuSubMenuChoiceLabelX[];
 extern s32 g_MenuSubMenuChoiceLabelY[];
-extern s16 g_MenuSubMenuChoiceLabelXOffsets[][2];
+extern s32 g_MenuSubMenuChoiceLabelXOffsets[];
 extern s32 g_MenuSlotHpDigitX;
 extern s32 g_MenuSlotHpDigitY;
 extern s32 g_MenuSlotMaxHpDigitX;
@@ -108,10 +109,9 @@ extern u8 g_MenuCardEventsOpen;
 extern u8 g_MenuSlotIconClut[];
 extern RECT g_MenuSlotIconRect[];
 extern RECT g_MenuSlotIconClutRect[];
-// Entries 7 on of g_MenuCursorXPositions/YPositions, read as halfwords; indexing those arrays
-// instead grows MenuSetSubMenuChoiceStringVertices' stack frame by 0x30
-extern s16 g_MenuSubMenuCursorXPositions[][2];
-extern s16 g_MenuSubMenuCursorYPositions[][2];
+
+// The main executable's; it takes x, y and scale as u16, but no caller here masks them.
+s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 
 // misc1.c
 void MenuInitializeCardState(void);
