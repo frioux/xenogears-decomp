@@ -48,6 +48,18 @@ extern s16 g_FieldCameraDirectionDelta[];
 // show neither the bit nor what it guarded. Halfword fields, a high bit, tests of the target, its index or the
 // player index do not match, nor do arms that also hold the x and z lines.
 // FieldScriptVMStepActorMove (misc7.c) has the same case 2 with no such test.
+// Where the test sat (from the sched1 dumps): retail reads BOTH ranges after the branch and adds them straight
+// into a0, so the whole call was under the test, once per arm:
+//   if (g_FieldScriptVMCurActor->flags & 0x2000) { radius = FieldGetVec1Magnitude(target + cur); }
+//   else { radius = FieldGetVec1Magnitude(target + cur); }
+// matches, and so does any pair of arms that differ in source and compile alike (the same offset under another
+// name, a margin constant that is 0 in both). Narrower placements do not: the select inside the argument
+// ('Magnitude(test ? a + b : a + c)') is 6 lines off (the sum gets its own register: lhu v1 / lhu v0 / addu a0,v1,v0);
+// the select on the current actor's range alone, as an accessor macro or a local, reads the target's range
+// before the branch and puts the table back in v0 (10 to 12 lines off, right size); the test through pActorData
+// instead of the global is 272 instructions. 0x2000 is the bit this function tests at the top (it doubles the
+// speed), which makes it the natural guess, but the bytes do not show it. An earlier or other-region build in
+// which the two arms still differ would settle it. xenogears-pc's body for this function is the second lead below.
 // Second lead (idea from xenogears-ex-machina), also a probe: case 2 matches with the actor index in its own int,
 // the current actor held in rotation ('rotation = (s32)g_FieldScriptVMCurActor;'), the actor table held in
 // pSpriteData ('pSpriteData = (SpriteData*)g_FieldActors;') and a loop note right after pTargetActor is loaded:
