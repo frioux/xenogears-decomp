@@ -119,8 +119,6 @@
 #define WORLD_MAP_SCALE_STEP 0x100
 #define WORLD_MAP_ACTOR_SCALE_MAX 0x6000
 
-// the same halfword seen as a 2-element array: taking &<scalar global> is folded back
-// into a bare memory operand, while the array's decay stays in a register
 extern s32 WorldMapStartActorScript(s32);
 extern s32 WorldMapInitCutsceneTimeline(s32 index);
 extern s32 WorldMapUpdateCutsceneTimeline(s32 index);

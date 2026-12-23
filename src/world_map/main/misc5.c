@@ -64,8 +64,6 @@
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
-// the two offsets accumulated by the random jitter below: [0] the path frame
-// WorldMapBuildViewMatrix builds the view matrix from, [1] the one WorldMapBuildPathFrame fills
 extern void SoundPlaySoundEffectOnReservedPair(s32);
 
 s32 WorldMapUpdateActorState(s32 idx) {
