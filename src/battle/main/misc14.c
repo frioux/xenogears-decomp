@@ -65,8 +65,8 @@ typedef struct {
 extern u16 g_BattleStatusBitMasks[];
 extern u16 g_BattleSlotBitMasks[];
 extern BattleEffectTimerSlot* g_BattleEffectTimerSlots[];
-extern void func_801DF270(void);
-extern void func_801DF4C0(void);
+extern void BattleEndBuildExperienceDigits(void);
+extern void BattleEndBuildEarnedExperienceDigits(void);
 extern s32 g_BattleCursorWanderDestinations[];
 extern u8 g_BattleBufferIndex; // g_BattleStateWork.bufferIndex as a byte: one function reads it without forming its address first
 extern s32 BattleDrawSpritePackage(); // called without a prototype
@@ -804,8 +804,8 @@ void BattleUpdateFrameScreenMode0(u8 unused) {
         pSlot++;
     } while ((int)pSlot < (int)(g_BattleEffectTimerSlots + BATTLE_EFFECT_TIMER_SLOT_COUNT));
     if (active == 0) {
-        func_801DF270();
-        func_801DF4C0();
+        BattleEndBuildExperienceDigits();
+        BattleEndBuildEarnedExperienceDigits();
     } else {
         g_BattleEffectTimerSlots[0]->countersRunning = 0;
     }

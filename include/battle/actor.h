@@ -74,7 +74,9 @@ typedef struct {
     /* 0x1 */ u8 inGear;      // non-zero while the slot is in its gear (calling it sets 2)
     /* 0x2 */ u8 unk2[2];
     /* 0x4 */ u8 gaugeMax;    // the command menu's gauge at the start of a turn
-    /* 0x5 */ u8 unk5[3];
+    /* 0x5 */ u8 level;      // the character's levels as the battle began: the screen after it
+    /* 0x6 */ u8 etherLevel; // shows these until the experience has been counted
+    /* 0x7 */ u8 unk7;
 } BattleSlotMenuStatus; // Size: 0x8
 
 extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
@@ -633,7 +635,7 @@ typedef struct {
         /* 0x1 */ u8 etherLevel;
     } levelsGained[MAX_PARTY_MEMBERS]; // written by the overlay that ends a battle
     /* 0x1028 */ BattleStatSnapshot stats[MAX_PARTY_MEMBERS];
-    /* 0x1040 */ u8 unk1040[0x18];
+    /* 0x1040 */ BattleStatSnapshot levelUpStats[MAX_PARTY_MEMBERS]; // stats after the battle's levels
     /* 0x1058 */ ActionRow actorRows[MAX_PARTY_MEMBERS][0x26];
     /* 0x2228 */ ActionRow gearRows[MAX_PARTY_MEMBERS][0x2A];
     /* 0x35D8 */ ActionRow otherRows[200]; // the rows of the slots after the party's, which share one table
