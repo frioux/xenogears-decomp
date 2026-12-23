@@ -1,4 +1,5 @@
 #include "common.h"
+#include "field/script_vm.h"
 #include "main/game.h"
 #include "battle/actor.h"
 #include "battle/combat.h"
@@ -471,7 +472,7 @@ s32 BattleRollHitResult(void) {
     evadeBonus = 0;
 
     if ((g_BattleCurrentRow->actionFlags & 0x40) != 0 &&
-        (g_BattleWorkBlock.slots[g_BattleCurSlotIndex].state.flags & 0x80) != 0) {
+        (g_BattleWorkBlock.slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) != 0) {
         return 3;
     }
 
@@ -492,7 +493,7 @@ s32 BattleRollHitResult(void) {
         if ((g_BattleTargetSlotEntry->blockFlags & 0x8) != 0) {
             return 3;
         }
-        if ((g_BattleWorkBlock.slots[g_BattleCurSlotIndex].state.flags & 0x80) != 0) {
+        if ((g_BattleWorkBlock.slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) != 0) {
             return 3;
         }
     }
@@ -667,7 +668,7 @@ s16 BattleComputeActionAttackValue(void) {
                 amount += (u16)amount >> 2;
             }
         }
-        if (g_BattleActingSlot->characterId == 8 && (g_BattleWorkBlock.slots[g_BattleActingSlotIndex].state.flags & 0x80) == 0 &&
+        if (g_BattleActingSlot->characterId == 8 && (g_BattleWorkBlock.slots[g_BattleActingSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) == 0 &&
             (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION)) {
             amount = amount * g_BattleWorkBlock.slots[g_BattleActingSlotIndex].state.etherAmplification / 4;
         }
@@ -1025,7 +1026,7 @@ void BattleInitPartyStats(void) {
             pAttackLevel[1] = 0;
             g_GameState.skillRows[3].statusFlags = 0x8000;
         }
-        if (g_GameState.fieldScriptMemory[0] >= 0xE7) {
+        if (g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG] >= 0xE7) {
             if ((((u8 *)&g_GameState)[0x2355] & 0x80) == 0) {
                 ((u8 *)&g_GameState)[0x89A] = 0x27;
                 ((u8 *)&g_GameState)[0x834] = 0x1E;
@@ -1078,7 +1079,7 @@ void BattlePatchInitialPartyStats(void) {
     if (statusFlags & 0x2000) {
         g_GameState.skillRows[8].characterEtherMask |= 0x800;
     }
-    if (g_GameState.fieldScriptMemory[0] < 187) {
+    if (g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG] < 187) {
         g_GameState.gears[0].attackPower = 10;
         g_GameState.gears[1].attackPower = 10;
         g_GameState.gears[11].attackPower = 9;
@@ -1205,7 +1206,7 @@ void BattleApplyItemToSlot(u8 slot, u8 row) {
     if (amountCount != 0) {
         return;
     }
-    if ((g_BattleWorkBlock.slots[slot].state.flags & 0x80) && pAction->flags != 1) {
+    if ((g_BattleWorkBlock.slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) && pAction->flags != 1) {
         g_BattleWorkBlock.messageStringId = 0x30;
         g_BattleWorkBlock.revivedSlotMask |= BATTLE_ITEM_NO_EFFECT_FLAG;
         return;
@@ -1481,7 +1482,7 @@ u16 BattleDecrementSlotConditionTimers(u8 slot) {
     u8 *pTimers = (u8 *)(slot * sizeof(BattleTableEntry) + (u32)&g_BattleWorkBlock.slots[0].state.conditionTimers[1]);
     u32 expired;
 
-    if (g_BattleWorkBlock.slots[slot].state.flags & 0x80) {
+    if (g_BattleWorkBlock.slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
         BattleDecrementGearConditionTimers((BattleTableEntry *)pState, pEntry, pTimers);
         return 0;
     }

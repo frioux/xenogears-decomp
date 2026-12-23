@@ -35,7 +35,7 @@ void BattleEventDrawPortrait(u8 portrait, s32 flags, s32 x, s32 y, s32 width) {
     file = g_BattleEventPortraitFiles[portrait * 2 + mirrored] + BATTLE_EVENT_PORTRAIT_FIRST_FILE;
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     pFile = BattleAllocHeapBlock(ArchiveDecodeAlignedSize(file), 1);
-    ArchiveReadFileToBuffer(file, pFile, 0, 0x80);
+    ArchiveReadFileToBuffer(file, pFile, 0, CdlModeSpeed);
     BattleWaitForArchiveSync();
     OpenTIM((u_long*)pFile);
     ReadTIM(&tim);
@@ -434,7 +434,7 @@ void BattleEventPlayMusic(s16 musicId, u8 volume) {
     file = musicId + 4;
     size = ArchiveDecodeAlignedSize(file);
     g_BattlePrimPool->pMusicFile = g_SoundBankLoadBuffer;
-    ArchiveReadFileToBuffer(file, g_SoundBankLoadBuffer, 0, 0x80);
+    ArchiveReadFileToBuffer(file, g_SoundBankLoadBuffer, 0, CdlModeSpeed);
     BattleWaitForArchiveSync();
     memmove(g_SoundBankLoadBuffer, g_BattlePrimPool->pMusicFile, size);
     g_BattlePrimPool->musicLoaded = 1;

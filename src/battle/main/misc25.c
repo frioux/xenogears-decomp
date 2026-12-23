@@ -62,19 +62,19 @@ s32 BattleFindFirstActorInMask(void) {
     return i;
 }
 s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, u16 *pOut) {
-    if ((id & 0xFF) == 0xFF) {
+    if ((id & 0xFF) == BATTLE_ACTOR_SELECT_FIRST_TARGET) {
         id = BattleFindFirstActorInMask();
-    } else if ((id & 0xFF) == 0xFE) {
+    } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_CURRENT) {
         id = g_BattleCurrentActorSlot;
-    } else if ((id & 0xFF) == 0xFD || (id & 0xFF) == 0xF9) {
+    } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_SELF || (id & 0xFF) == 0xF9) {
         id = pActor->actorSlot;
-    } else if ((id & 0xFF) == 0xFC) {
+    } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_LINKED) {
         id = pActor->linkedActorSlot;
-    } else if ((id & 0xFF) == 0xFA) {
+    } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_EXTRA) {
         id = 0x1F;
-    } else if ((id & 0xFF) == 0xF8) {
+    } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_CHILD_0) {
         id = pActor->actorSlot * 2 + 0xD;
-    } else if ((id & 0xFF) == 0xF7) {
+    } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_CHILD_1) {
         id = pActor->actorSlot * 2 + 0xE;
     }
     *pOut = 1 << (id & 0xFF);

@@ -47,7 +47,7 @@ void BattleEndStorePartyVitals(void) {
             gear = &g_LevelUpGameState->gears[entry->gearId];
             slotGear = (GameGear *)&entry->state;
 
-            if (entry->characterId == 7 && (g_BattleWorkBlock.slots[i].state.flags & 0x80)) {
+            if (entry->characterId == 7 && (g_BattleWorkBlock.slots[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
                 entry->hp = (entry->state.hp + 1) / 50;
                 if (entry->hp == 0) {
                     entry->hp = 1;

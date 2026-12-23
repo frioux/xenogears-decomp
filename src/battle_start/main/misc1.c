@@ -441,12 +441,12 @@ void BattleStartInitSlotMenus(void) {
         }
         if (g_BattleStateWork.work.slots[i].gearId == GEAR_ID_NONE ||
             (g_BattleEncounterRecord.flags & BATTLE_ENCOUNTER_NO_GEAR_CALL)) {
-            g_BattleCommandQueue->slots[i].commandDisabled[7] = g_BattleCommandBitMasks[7];
-            g_BattleStateWork.work.slots[i].disabledCommands |= g_BattleCommandBitMasks[7];
+            g_BattleCommandQueue->slots[i].commandDisabled[BATTLE_COMMAND_INDEX_CALL_GEAR] = g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_CALL_GEAR];
+            g_BattleStateWork.work.slots[i].disabledCommands |= g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_CALL_GEAR];
         }
         if (g_BattleEncounterRecord.flags & BATTLE_ENCOUNTER_NO_COMMAND_8) {
-            g_BattleCommandQueue->slots[i].commandDisabled[8] = g_BattleCommandBitMasks[8];
-            g_BattleStateWork.work.slots[i].disabledCommands |= g_BattleCommandBitMasks[8];
+            g_BattleCommandQueue->slots[i].commandDisabled[BATTLE_COMMAND_INDEX_ESCAPE] = g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_ESCAPE];
+            g_BattleStateWork.work.slots[i].disabledCommands |= g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_ESCAPE];
         }
     }
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
@@ -540,7 +540,7 @@ void BattleStartLoadParty(void) {
     pQueue[2].archiveIndex = 0;
     pQueue[2].pData = NULL;
     pQueue[1].archiveIndex = g_BattleEncounterRecord.formation * 2 + 3;
-    ArchiveStartStreamQueue(pQueue, 0, 0x80);
+    ArchiveStartStreamQueue(pQueue, 0, CdlModeSpeed);
 }
 
 // The overlay's entry point from battle: runs one step of the battle's set-up.

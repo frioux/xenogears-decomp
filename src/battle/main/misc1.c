@@ -81,7 +81,7 @@ void BattleLoadOverlay(void) {
         g_BattleOverlayHeapBlock1 = first;
         second = BattleAllocHeapBlock(first + 0x7FE1B000, 1);
         g_BattleOverlayHeapBlock2 = second;
-        ArchiveReadFileToBuffer(1, (void *)0x801E5000, 0, 0x80);
+        ArchiveReadFileToBuffer(1, (void *)0x801E5000, 0, CdlModeSpeed);
         BattleWaitForArchiveSync();
         BattleEventInit();
     }
@@ -134,8 +134,8 @@ void BattleRunScene(void) {
 
     pAudioManager = g_SoundAudioManager;
     g_DebugPageIndex = 0;
-    g_BattleLastMenuEvent = 0xFF;
-    g_BattleMenuEventHistory.previous = 0xFF;
+    g_BattleLastMenuEvent = BATTLE_MENU_EVENT_EXIT;
+    g_BattleMenuEventHistory.previous = BATTLE_MENU_EVENT_EXIT;
     g_BattleSoundEnabled = 0;
     g_BattleAudioManager = pAudioManager;
 
@@ -153,7 +153,7 @@ void BattleRunScene(void) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         skinBlock1 = BattleAllocHeapBlock(4, 1);
         skinBlock2 = BattleAllocHeapBlock(skinBlock1 + 0x7FE20000, 1);
-        ArchiveReadFileToBuffer(1, (void *)0x801E0000, 0, 0x80);
+        ArchiveReadFileToBuffer(1, (void *)0x801E0000, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         HeapFree((void *)skinBlock1);
         HeapFree((void *)skinBlock2);
@@ -167,7 +167,7 @@ void BattleRunScene(void) {
 
     if (g_DebuggerState[0] != -1) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
-        ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
+        ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
     }
     memmove((u8 *)&g_BattleEncounterRecord, g_GameEncounterRecords + g_GameEncounterIndex * sizeof(BattleEncounterRecord), sizeof(BattleEncounterRecord));
@@ -287,7 +287,7 @@ void BattleRunScene(void) {
     g_BattleNextModeHeapBlock1 = block1;
     block2 = BattleAllocHeapBlock(block1 + 0x7FE22000, 1);
     g_BattleNextModeHeapBlock2 = block2;
-    ArchiveReadFileToBuffer(4, (void *)0x801DE000, 0, 0x80);
+    ArchiveReadFileToBuffer(4, (void *)0x801DE000, 0, CdlModeSpeed);
     BattleRunExitSequence(nextMode);
     while (g_BattleSceneRunning != 0) {
         BattleUpdateFrame();
@@ -421,7 +421,7 @@ void BattleShowActionMessage(void) {
         g_BattleCommandQueue->commandFinished = 0;
         for (i = 0x3B; i != 0; i--) {
             BattleUpdateFrame();
-            if (g_BattleMenuEvent != 8) {
+            if (g_BattleMenuEvent != BATTLE_MENU_EVENT_IDLE) {
                 break;
             }
         }

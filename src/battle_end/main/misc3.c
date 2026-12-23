@@ -16,7 +16,7 @@ void BattleEndWaitForConfirm(void) {
     BattleEndPlayFanfare();
     BattleUpdateFrame();
     g_BattleDisplayState->battleMenuOpen = 1;
-    while (g_BattleMenuEvent != 4) {
+    while (g_BattleMenuEvent != BATTLE_MENU_EVENT_CIRCLE) {
         BattleUpdateFrame();
     }
     g_BattleDisplayState->battleMenuOpen = 0;
@@ -322,7 +322,7 @@ void BattleEndOpenResultsScreen(void) {
     }
 
     g_BattleDisplayState->battleMenuOpen = 1;
-    while (g_BattleMenuEvent != 4) {
+    while (g_BattleMenuEvent != BATTLE_MENU_EVENT_CIRCLE) {
         BattleUpdateFrame();
     }
     g_BattleDisplayState->battleMenuOpen = 0;
@@ -336,7 +336,7 @@ void BattleEndCountExperience(void) {
     g_BattleDisplayState->battleMenuOpen = 1;
     g_BattleResultsSlots[0]->countersRunning = 1;
     while (g_BattleResultsSlots[0]->countersRunning) {
-        if (g_BattleMenuEvent == 4) {
+        if (g_BattleMenuEvent == BATTLE_MENU_EVENT_CIRCLE) {
             break;
         }
         BattleEndPlaySound(0x5B);
@@ -364,7 +364,7 @@ void BattleEndShowLevelUps(void) {
     BattleEndBuildLevelDigits(1);
     BattleUpdateFrame();
     g_BattleDisplayState->battleMenuOpen = 1;
-    while (g_BattleMenuEvent != 4) {
+    while (g_BattleMenuEvent != BATTLE_MENU_EVENT_CIRCLE) {
         BattleUpdateFrame();
     }
     g_BattleDisplayState->battleMenuOpen = 0;
@@ -387,7 +387,7 @@ void BattleEndShowLevelUps(void) {
                 BattleUpdateFrame();
             }
             g_BattleDisplayState->battleMenuOpen = 1;
-            while (g_BattleMenuEvent != 4) {
+            while (g_BattleMenuEvent != BATTLE_MENU_EVENT_CIRCLE) {
                 if (!waiting) {
                     break;
                 }
@@ -418,7 +418,7 @@ void BattleEndShowSpoils(u32 gold) {
     g_BattleDisplayState->spoilsActive = 1;
     SoundPlaySoundEffectOnLastPair((g_BattleSoundBankMain->sedId << 16) | 0x5B);
     g_BattleDisplayState->battleMenuOpen = 1;
-    while (g_BattleMenuEvent != 4) {
+    while (g_BattleMenuEvent != BATTLE_MENU_EVENT_CIRCLE) {
         BattleUpdateFrame();
     }
     g_BattleDisplayState->battleMenuOpen = 0;
@@ -485,7 +485,7 @@ void BattleEndLoadAssets(void) {
 
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
     archive = BattleAllocHeapBlock(ArchiveDecodeAlignedSize(2), 1);
-    ArchiveReadFileToBuffer(2, (u8 *)archive, 0, 0x80);
+    ArchiveReadFileToBuffer(2, (u8 *)archive, 0, CdlModeSpeed);
     BattleWaitForArchiveSync();
     ResolveArchiveEntryPointers((SystemOffsetTable *)archive);
     g_BattleWorkBlock.levelUpTable = LZSSHeapDecompress(archive->entries[0], 0);

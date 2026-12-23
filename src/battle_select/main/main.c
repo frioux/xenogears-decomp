@@ -307,7 +307,7 @@ void BattleSelectMain(void) {
     size = ArchiveDecodeAlignedSize(i);
     HeapChangeCurrentUser(2, 0);
     pBuffer = BattleAllocHeapBlock(size, 1);
-    ArchiveReadFileToBuffer(i, pBuffer, 0, 0x80);
+    ArchiveReadFileToBuffer(i, pBuffer, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
     memmove(g_GameEncounterRecords, pBuffer, 0x200);
     HeapFree(pBuffer);
@@ -316,7 +316,7 @@ void BattleSelectMain(void) {
     BattleSetArchive20Entry2();
     size = ArchiveDecodeAlignedSize(4);
     g_BattleSelectSoundBank = BattleAllocHeapBlock(size, 1);
-    ArchiveReadFileToBuffer(4, g_BattleSelectSoundBank, 0, 0x80);
+    ArchiveReadFileToBuffer(4, g_BattleSelectSoundBank, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
     memmove(g_SoundBankLoadBuffer, g_BattleSelectSoundBank, size);
     HeapFree(g_BattleSelectSoundBank);

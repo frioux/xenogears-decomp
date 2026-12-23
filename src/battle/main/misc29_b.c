@@ -67,7 +67,7 @@ void BattleLoadStageActorArchive(s32 stage) {
     streamIndex = stage * 2 + 0x23;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 0);
     g_BattleStageActorArchive = pBuffer;
-    ArchiveReadFileToBuffer(fileIndex, pBuffer, 0, 0x80);
+    ArchiveReadFileToBuffer(fileIndex, pBuffer, 0, CdlModeSpeed);
     BattleWaitArchiveSync();
     pFile = g_BattleStageActorArchive;
     mode = (*(u16 *)(pFile->chunkOffset + (s32)pFile) >> 12) & 3;
@@ -367,7 +367,7 @@ void BattleRunExitSequence(s32 mode) {
     BattleWaitArchiveSync();
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(5), 1);
-    ArchiveReadFileToBuffer(5, pBuffer, 0, 0x80);
+    ArchiveReadFileToBuffer(5, pBuffer, 0, CdlModeSpeed);
     BattleWaitArchiveSync();
     g_GameWdsEntrySlot3 = SoundLoadWdsFile(pBuffer, 0);
     while (SoundGetPendingSpuCommandType(0) != 0) {
@@ -505,7 +505,7 @@ void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 return
                 BattleWaitArchiveSync();
                 ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
                 pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(7), 0);
-                ArchiveReadFileToBuffer(7, pBuffer, 0, 0x80);
+                ArchiveReadFileToBuffer(7, pBuffer, 0, CdlModeSpeed);
                 BattleWaitArchiveSync();
                 BattleFreeWdsEntry();
                 g_BattleWdsEntry = SoundLoadWdsFile(pBuffer, 0);

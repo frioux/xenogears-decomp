@@ -224,7 +224,7 @@ void BattleLoadPendingImage(void) {
         BattleWaitArchiveSync();
         ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(1), 0);
-        ArchiveReadFileToBuffer(1, pBuffer, 0, 0x80);
+        ArchiveReadFileToBuffer(1, pBuffer, 0, CdlModeSpeed);
         BattleWaitArchiveSync();
         ModelLoadImageList(pBuffer, 0, 0, 0, 0, 0, 0);
         BattleRunFrame();
@@ -275,7 +275,7 @@ void BattleLoadSoundWdsFile(void) {
     BattleWaitArchiveSync();
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
     pWds = HeapAlloc(ArchiveDecodeAlignedSize(5), 0);
-    ArchiveReadFileToBuffer(5, pWds, 0, 0x80);
+    ArchiveReadFileToBuffer(5, pWds, 0, CdlModeSpeed);
     BattleWaitArchiveSync();
     if (SoundFindWdsEntry(pWds->id) == NULL) {
         BattleFreeWdsEntry();

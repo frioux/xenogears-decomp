@@ -1,4 +1,5 @@
 #include "common.h"
+#include "system/archive.h"
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
 #include "battle/menu.h"
@@ -27,7 +28,7 @@ void BattleEventInit(void) {
     queue[1].pData = g_BattleEventSpriteArchive;
     queue[2].archiveIndex = 0;
     queue[2].pData = NULL;
-    ArchiveStartStreamQueue(queue, 0, 0x80);
+    ArchiveStartStreamQueue(queue, 0, CdlModeSpeed);
     BattleWaitForArchiveSync();
     ResolveArchiveEntryPointers(pEventFile);
     ResolveArchiveEntryPointers(g_BattleEventSpriteArchive);
@@ -79,7 +80,7 @@ void BattleEventInit(void) {
     g_BattlePrimPool->musicLoaded = 0;
     BattleSetArchive20Entry0();
     g_BattlePrimPool->pSoundFile = BattleAllocHeapBlock(ArchiveDecodeAlignedSize(4), 0);
-    ArchiveReadFileToBuffer(4, g_BattlePrimPool->pSoundFile, 0, 0x80);
+    ArchiveReadFileToBuffer(4, g_BattlePrimPool->pSoundFile, 0, CdlModeSpeed);
     BattleWaitForArchiveSync();
     SoundAddSedsEntry(g_BattlePrimPool->pSoundFile);
     SoundGetPendingSpuCommandType(0x10);

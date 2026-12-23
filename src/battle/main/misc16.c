@@ -92,7 +92,7 @@ u8 BattleTryUseSlotCommand(u8 slot, u8 command) {
     u16 fuel;
     u16 rowFlags;
 
-    statusMasks[0] = g_BattleCommandBitMasks[13];
+    statusMasks[0] = g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_GEAR_BOOSTER];
     statusMasks[1] = g_BattleCommandBitMasks[14];
     statusMasks[2] = g_BattleCommandBitMasks[15];
     statusMasks[3] = g_BattleCommandBitMasks[3];
@@ -144,7 +144,7 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
     cursor = 0;
     lastCursor = 0xFF;
     result = 2;
-    statusMasks[0] = g_BattleCommandBitMasks[13];
+    statusMasks[0] = g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_GEAR_BOOSTER];
     statusMasks[1] = g_BattleCommandBitMasks[14];
     statusMasks[2] = g_BattleCommandBitMasks[15];
     statusMasks[3] = g_BattleCommandBitMasks[3];
@@ -176,22 +176,22 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
         BattleStepAnimatedCursorPrim(0x8C, cursor * 0x10 + 0x58, &cursorFrame, &cursorTimer);
         BattleUpdateFrame();
         switch (g_BattleMenuEvent) {
-        case 5:
+        case BATTLE_MENU_EVENT_CROSS:
             result = 0;
             break;
-        case 4:
+        case BATTLE_MENU_EVENT_CIRCLE:
             if (BattleTryUseSlotCommand(slot, cursor) != 0) {
                 result = 1;
                 g_BattleCommandQueue->commandId = cursor + 0x10;
             }
             break;
-        case 1:
+        case BATTLE_MENU_EVENT_CURSOR_DOWN:
             cursor++;
             if (cursor >= commandCount) {
                 cursor = BATTLE_SLOT_COMMAND_COUNT - 1;
             }
             break;
-        case 3:
+        case BATTLE_MENU_EVENT_CURSOR_UP:
             cursor--;
             if (cursor < 0) {
                 cursor = 0;

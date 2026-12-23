@@ -769,7 +769,7 @@ void BattleDrawSlotCommandDescription(u8 slot, u8 command) {
 void BattleDrawSlotCommandDetail(u8 slot, u8 command) {
     u16 sealMasks[BATTLE_SLOT_COMMAND_COUNT];
 
-    sealMasks[0] = g_BattleCommandBitMasks[13];
+    sealMasks[0] = g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_GEAR_BOOSTER];
     sealMasks[1] = g_BattleCommandBitMasks[14];
     sealMasks[2] = g_BattleCommandBitMasks[15];
     sealMasks[3] = g_BattleCommandBitMasks[3];

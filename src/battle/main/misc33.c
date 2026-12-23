@@ -379,7 +379,7 @@ void BattleLoadEffectOverlay(void) {
         BattleWaitArchiveSync();
         ArchiveGetArchiveOffsetIndices(&alignedIndex, &remainder);
         ArchiveSetIndex(0xC, 2);
-        ArchiveReadFileToBuffer(overlay + 2, (void *)0x801FC000, 0, 0x80);
+        ArchiveReadFileToBuffer(overlay + 2, (void *)0x801FC000, 0, CdlModeSpeed);
         BattleWaitArchiveSync();
         ArchiveSetIndex(alignedIndex, remainder);
         DrawSync(0);
@@ -619,7 +619,7 @@ void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 1);
     entry = *(s32 *)pSprite->pAnimState;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entry), 1);
-    ArchiveReadFileToBuffer(entry, pBuffer, 0, 0x80);
+    ArchiveReadFileToBuffer(entry, pBuffer, 0, CdlModeSpeed);
     g_BattleActorArchiveBuffer = pBuffer;
     g_BattleActorArchivePartKey = SPRITE_SLOT(pSprite);
 }
