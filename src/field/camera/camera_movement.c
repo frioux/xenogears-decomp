@@ -7,6 +7,7 @@
 #include "field/script_vm.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "psyq/libgte.h"
 
 // Bits of the first argument byte of a camera-movement script instruction: the
 // low nibble selects which of the four movement vectors is started, the high bit

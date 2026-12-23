@@ -363,4 +363,13 @@ extern void FieldPartyFreeSkinDataBuffers(void);
 extern void FieldPartyRestoreGearFlags(void);
 extern void FieldPartyToggleGears(void);
 
+extern FieldActor* g_FieldScriptVMCurFieldActor;
+extern s32 g_FieldPartyTrailIndices[3]; // Per party member, its entry in g_FieldPartyTrail
+extern void FieldActorApplyPositionTransform(void);
+extern void FieldActorCopyPlacement(int dstActorId, int srcActorId);
+extern void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex);
+extern void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex);
+extern void FieldRestoreActorAnimStates(void);
+extern int FieldWalkmeshTraceMoveWithFlags(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags);
+
 #endif

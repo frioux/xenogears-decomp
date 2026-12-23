@@ -17,6 +17,9 @@
 #include "field/panorama.h"
 #include "field/script_vm.h"
 #include "field/gear.h"
+#include "field/game.h"
+#include "psyq/libgte.h"
+#include "psyq/memory.h"
 
 // Zoom fade effect: five texture tiles, FIELD_ZOOM_FADE_TILE_WIDTH pixels
 // wide, two polygons each
@@ -243,7 +246,6 @@ void FieldZoomFadeEffectLoadTextures(int nSemiTrans, int nABR) {
 }
 
 extern int g_FieldScreenTileFadeRadius;
-extern void FontFree(void);
 extern void FieldInitScreenTiles(void);
 extern void FieldFreeScreenTiles(void);
 
@@ -343,12 +345,6 @@ end:
 }
 
 extern int g_GameStagedFileSize;
-extern void* g_GameStagedFileBuffer;
-extern s32 g_GameWdsBankLoadState;
-extern s32 g_GameRequestedWdsBankIndex;
-extern int ArchiveDataSync(void);
-extern void GamePartySyncSkinData(void);
-extern void GamePartySyncStreamedData(void);
 
 // Tears the field down, runs the exit fade the pending g_FieldFadeMode selects
 // and restores the screen. FieldLoad and the stream calls reset the fade state,
@@ -973,12 +969,7 @@ void FieldRestoreFramebuffers(void) {
 }
 
 extern void* g_FieldCompressedPartyStreamData[];
-extern int g_GamePartyMemberSkins[3];
 extern void* g_PartyStreamDataPointers[];
-extern int ArchiveDecodeAlignedSize(int entryIndex);
-extern void ArchiveCdDataSync(int mode);
-extern void LZSSDecompress(void*, void*);
-extern void ArchiveStartStreamQueue(StreamDataQueueEntry*, int, int);
 
 void FieldSaveFramebuffers(void) {
     int i;
@@ -1116,7 +1107,6 @@ void FieldImageConvert24BitTo15Bit(int nIndex) {
 }
 
 extern s32 D_801E89E0;
-extern void GameCheckAndHandleSoftReset(void);
 
 s32 FieldRunStreamTextSegment(void) {
     RECT rect;
@@ -1190,7 +1180,6 @@ s32 FieldRunStreamTextSegment(void) {
 
 extern void ArchiveCdSeekOrPause(s32 sector);
 
-extern u_short g_FieldP1ButtonsPressRepeat;
 extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
 
@@ -1452,7 +1441,6 @@ void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
     FieldClampPolyFT4UVs(pPoly, uLeft, vBottom, uRight, vBottom, uLeft, vTop, uRight, vTop);
 }
 
-extern long ratan2(long y, long x);
 extern s32 g_FieldSpriteAnimFrame;
 extern s32 g_FieldSpritePaletteRow;
 

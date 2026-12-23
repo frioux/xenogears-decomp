@@ -73,4 +73,17 @@ extern int FieldScriptVMRun(int maxInstructionCount);
 extern int FieldScriptVMStepActorWalk(int);
 extern int FieldScriptWritePartyMemberPosition(int partyMemberIndex);
 
+extern void FieldScriptRequestWdsBank(void);
+extern void FieldScriptResetPartyMemberPosition(int partyMemberIndex);
+extern void FieldScriptSetParticleBankDirections(int index);
+extern void FieldScriptVMEmptyHook(void);
+extern void FieldScriptVMHandlerChangeMap(void);
+extern void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount);
+extern void FieldScriptVMHandlerOpenTextBoxForActor(void);
+extern void FieldScriptVMHandlerUpdatePlayerControl(void);
+extern void FieldScriptVMResetActorHistory(void);
+extern void FieldScriptVMSaveSceneState(void);
+extern int FieldScriptVMStepActorMove(int frameLimit);
+extern void FieldScriptWritePartyMemberIDs(void);
+
 #endif

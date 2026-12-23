@@ -20,13 +20,9 @@
 #include "system/kernel.h"
 #include "field/graphics.h"
 #include "field/gear.h"
+#include "field/game.h"
 
 extern int g_FrameDeltaTime;
-
-extern void ArchiveCdDataSync(int mode);
-
-extern s32 g_GameSceneMapNum;
-extern int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 arg1);
 
 void FieldInitializeControllers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
@@ -46,9 +42,6 @@ extern s16 D_800C2690;
 extern s16 D_800C2692;
 extern s16 D_800C38FC;
 extern s16 D_800C38FE;
-extern u_long g_FieldCompassClut[];
-
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 
 // Six values per texture: x, y, clutX, clutY, clutWidth, clutHeight
 extern s16 g_FieldUITextureRects[];
@@ -81,7 +74,7 @@ void FieldLoadUITextures(void) {
     g_FieldCompassClutRect[0].y = 0xFB;
     g_FieldCompassClutRect[0].w = 0x10;
     g_FieldCompassClutRect[0].h = 1;
-    StoreImage(g_FieldCompassClutRect, g_FieldCompassClut);
+    StoreImage(g_FieldCompassClutRect, (u_long*)g_FieldCompassClut);
     DrawSync(0);
     HeapFree(g_GameUITextureFileBuffer);
 }
@@ -107,9 +100,6 @@ void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5
     pOut->m[2][1] = x7;
     pOut->m[2][2] = x8;
 }
-
-extern StreamDataQueueEntry g_FieldModelStreamQueue[];
-extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 
 // Starts the stream that reloads every model slot and the gear overlay
 void FieldStartObjectModelStream(void) {
@@ -187,8 +177,6 @@ void FieldLoadAndCreateObjectModels(void) {
     FieldCreateStreamedObjectModels();
 }
 
-extern void* g_PartyDataBuffers[];
-
 void FieldPartyAllocateSkinDataBuffers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     g_PartyDataBuffers[0] = HeapAlloc(0x14000, 0);
@@ -207,8 +195,6 @@ void FieldPartyFreeSkinDataBuffers(void) {
     HeapFree(g_PartyDataBuffers[1]);
     HeapFree(g_PartyDataBuffers[2]);
 }
-
-extern s32 g_FieldProfileStartTime;
 
 // The last string of its original object: the byte after the terminator is linker garbage,
 // not the zero cc1 would pad a literal with, so it has to be spelled out.
@@ -236,46 +222,14 @@ s32 FieldIsWdsReloadBlocked(void) {
 }
 
 // FieldMain's field-state globals; none of them have a home header yet.
-extern s32 g_DebugTable;
-extern s32 g_FieldWdsFileEntry;
-extern s32 g_SoundWdsEntryFile3;
-extern s32 g_GameWdsEntrySlot3;
-extern s32 g_GamePartySkinsInitialized;
-extern s32 g_GamePartyMemberSkins[3];
-extern s32 g_GameWdsBankHeaderReadPending;
-extern s32 g_GameWdsStreamInProgress;
-extern s32 g_FieldFadeUpdateMode;
 extern u16 g_NextMapFlags;
 extern u16 g_NextMapRotationY;
 extern u16 g_GamePendingWdsBankIndex;
-extern s8 g_GameDiscChangeRequest;
-extern s32 g_GameRequestedWdsBankIndex;
-extern s32 g_GamePartyUsesGearSkins;
-extern u8 g_SoundEffectBankIndex;
-extern s32 g_GameLoadedWdsBankIndex;
-extern s32 g_GameReusePendingAudioManager;
-extern s32 g_GameWdsBankLoadState;
-extern u16 g_FieldP1ButtonsPressRepeat;
-extern u16 g_FieldP1ButtonsHeld;
-extern u16 g_FieldP2ButtonsPressRepeat;
-extern u16 g_FieldScriptMainMenuMode;
-extern s8 g_ShopIndex;
-extern s32 g_GameStagedFileTag;
-extern HeapBlock* g_GameStagedFileBuffer;
-extern s32 g_GameStagedFileSyncCount;
-extern s32 g_GamePartyQueuedSkinKind;
-extern s32 g_GameAudioManagerVolumeRestorePending;
 
-extern void FieldUpdateDeltaTime(void);
 extern void func_802811EC(void);
-extern void ControllerResetState(void);
-extern void GameCheckAndHandleSoftReset(void);
 extern void SoundMuteAllSpuChannels(void);
 extern void SoundEnableAllSpuChannels(void);
 extern void GraphicsDrawPauseLetters(s16 x, s16 y);
-extern void SoundSetAudioManagerVolumeWithFade(s32 audioManager, s32 volume, s32 frames);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern s32 ArchiveDataSync(void);
 extern s32 ControllerGetType(s32 port);
 
 void FieldMain(void) {

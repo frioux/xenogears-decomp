@@ -16,8 +16,10 @@
 #include "field/text_box.h"
 #include "system/animation.h"
 #include "field/gear.h"
+#include "field/game.h"
+#include "system/kernel.h"
+#include "psyq/memory.h"
 
-extern void FontPrintfThunk(char*, ...);
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 
 // Script variable addresses this file writes, named for what the stored value is
@@ -281,9 +283,6 @@ int FieldScriptVMRun(int maxInstructionCount) {
 
 }
 
-extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
-extern FieldActor* g_FieldScriptVMCurFieldActor;
-
 // Gives every actor a turn: its lowest-priority-number script slot runs until it yields.
 void FieldScriptRunActorRoutines(void) {
     int i;
@@ -402,8 +401,6 @@ void FieldScriptRunFirstActorRoutine3(void) {
     g_FieldScriptRoutineRunning = 0;
 }
 
-extern s32 g_GamePartySkinsInitialized;
-
 #define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
 
 // Restore the models' animations on return to the field, then apply the screen
@@ -497,9 +494,6 @@ void FieldLoadActorAnimationFiles(void) {
 extern void FieldRestoreStateFromSaveBlock(void);
 extern void FieldCreateActorSprite(int actorIndex, int spriteId, void* pAnimFile, int modelKind, int clutIndex, int spriteVariant,
                           int skipAnimTick);
-extern void SpriteAllocTexPositions(SpriteData* pSpriteData, s32 count, u_int allocFlags);
-extern void* g_PartyDataBuffers[];
-extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
 
 #define SPRITE_TEX_POSITIONS(i) (((SpriteData*)g_FieldActors[i].pSpriteData)->pAnimState->pTexPositions)
 
@@ -653,9 +647,6 @@ void FieldScriptWritePartyMemberIDs(void) {
 }
 
 extern u16 g_BattleClock;
-extern u_char g_GameDiscChangeRequest;
-extern s32 g_GameRequestedWdsBankIndex;
-extern s32 g_GameSceneMapNum;
 void FieldScriptSyncMemoryWithGameState(void) {
     int i;
 
@@ -676,10 +667,6 @@ void FieldScriptSyncMemoryWithGameState(void) {
     }
 }
 
-extern u16 g_FieldP1ButtonsHeld;
-extern char g_PlayTimeSeconds;
-extern char g_PlayTimeMinutes;
-extern char g_PlayTimeHours;
 // Only ever zeroed
 extern s32 D_8004F2F4;
 
@@ -753,6 +740,7 @@ extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
 extern s32 g_SavedGearRide[3];
 extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
+extern void SpriteRestoreAnimState(SpriteData* pSpriteData, void* pState);
 
 // Pulls the field state that FieldSaveStateToSaveBlock pushed into the save block back out, one memcpy per block,
 // then each actor's rotation/status/ActorData and the script memory.

@@ -2,6 +2,7 @@
 #define _XENO_FIELD_STREAM_H
 
 #include "common.h"
+#include "system/archive.h"
 
 // The CD stream (a movie, or a run of still images) a script asked the field to play
 typedef struct {
@@ -37,5 +38,10 @@ extern s32 g_FieldStreamPlayerInitialized;
 extern s32 g_FieldStreamReadyFlag;
 extern s32 g_FieldStreamSceneActive;
 extern s32 g_FieldStreamStepRequests;
+
+// FieldLoadActorAnimationFiles passes a second argument, so its unit has no prototype
+extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
+
+extern StreamDataQueueEntry g_FieldModelStreamQueue[];
 
 #endif

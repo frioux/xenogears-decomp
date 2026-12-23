@@ -10,6 +10,8 @@
 #include "field/stream.h"
 #include "system/archive.h"
 #include "field/graphics.h"
+#include "field/game.h"
+#include "system/memory.h"
 
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF
@@ -17,9 +19,6 @@
 #define FIELD_REQUEST_CODE_NONE 0xFF
 // ActorData::dialogCursorPosition while the box uses the script's choice lines.
 #define FIELD_DIALOG_CURSOR_NONE 0xFF
-
-extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
-extern s32 g_FieldPartyActorSlots[];
 
 void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     int nTextBoxIndex;
@@ -148,16 +147,6 @@ void FieldScriptVMHandlerOpenTextBoxMode3(void) {
 }
 
 int FieldTextBoxCheckPortraitIdAvailable(int targetId);
-extern s32 ArchiveCdDataSync(s32 arg0);
-extern u32 ArchiveDecodeAlignedSize(u32 entryIndex);
-extern void ArchiveStartStreamQueue(void* pRequest, s32 arg1, s32 arg2);
-
-// The text box can keep three face textures loaded at a time.
-typedef struct {
-    /* 0x0 */ s16 portraitId;
-    /* 0x2 */ s16 state; // 0 = free, 1 = loading, 2 = loaded
-    /* 0x4 */ s16 hasSecondTexture;
-} FieldPortraitSlot; // Size: 0x6
 
 // One archive read; the array of these handed to ArchiveStartStreamQueue ends with a zero entry.
 typedef struct {
@@ -166,7 +155,6 @@ typedef struct {
     /* 0x4 */ void* pBuffer;
 } FieldArchiveRequest; // Size: 0x8
 
-extern FieldPortraitSlot g_FieldPortraitSlots[3];
 // Where the two TIMs of each portrait go in VRAM, eight shorts per slot:
 // x, y, clutX, clutY of the first and then of the second.
 extern s16 g_FieldPortraitVramPositions[];
@@ -280,13 +268,8 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
     return 0;
 }
 
-// The dialog data the two text size lookups read; system.c owns its layout.
-typedef struct FieldDialogData FieldDialogData;
-
-extern FieldDialogData* g_FieldDialogs;
-extern int DialogGetWidth(FieldDialogData* pDialogData, int dialogIndex);
-extern int DialogGetHeight(FieldDialogData* pDialogData, int dialogIndex);
-extern s32 FieldTextBoxLoadPortrait(s32 faceId);
+extern int DialogGetWidth(void* pDialogData, int dialogIndex);
+extern int DialogGetHeight(void* pDialogData, int dialogIndex);
 extern void FieldTextBoxMarkInUse(int textBoxIndex);
 
 // Text box flag bits, see g_FieldTextBoxes[].flags in include/field/text_box.h.

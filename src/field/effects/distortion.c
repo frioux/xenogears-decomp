@@ -3,6 +3,7 @@
 #include "field/effects.h"
 #include "field/main.h"
 #include "field/script_vm.h"
+#include "psyq/libgte.h"
 
 extern u_short g_FieldDistortionStripPositions[30];
 

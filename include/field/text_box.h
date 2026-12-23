@@ -91,4 +91,18 @@ extern void FieldTextBoxRender(u_long* pOt, int ctx);
 extern s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height, s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags);
 extern void FieldTextBoxUpdate(void);
 
+// The text box can keep three face textures loaded at a time.
+#define FIELD_PORTRAIT_SLOT_COUNT 3
+
+typedef struct {
+    /* 0x0 */ s16 portraitId;
+    /* 0x2 */ s16 state; // 0 = free, 1 = loading, 2 = loaded
+    /* 0x4 */ s16 hasSecondTexture;
+} FieldPortraitSlot; // Size: 0x6
+
+extern void* g_FieldDialogs; // The scene's dialog bank, read by GetStringEntry, DialogGetWidth and DialogGetHeight
+extern FieldPortraitSlot g_FieldPortraitSlots[FIELD_PORTRAIT_SLOT_COUNT];
+extern void FieldTextBoxInitializePrimitives(int index);
+extern s32 FieldTextBoxOpen(s32 actorIndex, s32 mode);
+
 #endif

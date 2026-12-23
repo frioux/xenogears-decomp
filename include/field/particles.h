@@ -137,4 +137,7 @@ extern void FieldInitializeParticles(void);
 extern void FieldParticleActorStop(int actorIndex, int mode);
 extern void FieldParticlesTickAndRender(void);
 
+extern void FieldParticleStart(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, int* pTimer);
+extern void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, MATRIX* pMatWorldToScreen);
+
 #endif

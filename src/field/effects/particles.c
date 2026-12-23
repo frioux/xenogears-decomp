@@ -7,8 +7,10 @@
 #include "field/particles.h"
 #include "field/world.h"
 #include "field/gear.h"
+#include "field/game.h"
+#include "psyq/libgte.h"
+#include "psyq/rand.h"
 
-extern s32 g_GfxOTDepthShift;
 extern u8 g_FieldParticleDirectionByOctant[8];
 
 static inline SetVector(SVECTOR* pVec, short value) {

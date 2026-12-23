@@ -9,8 +9,8 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/effects.h"
-
-extern FieldActor* g_FieldScriptVMCurFieldActor;
+#include "field/game.h"
+#include "psyq/libgte.h"
 
 void FieldScriptVMHandlerStopVM(void) {
     g_FieldScriptVMStopFlag = 1;

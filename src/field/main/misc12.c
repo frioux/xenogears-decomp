@@ -8,12 +8,12 @@
 #include "field/text_box.h"
 #include "field/world.h"
 #include "field/state.h"
+#include "field/game.h"
+#include "psyq/libgte.h"
 
-extern s32 g_FieldPartyTrailIndices[MAX_PARTY_MEMBERS];
 extern u16 g_FieldCameraRelativeAngleLUT[];
 extern u16 g_FieldFacingAngleLUT[];
 extern s16 g_FieldCameraDirectionDelta[];
-extern s32 g_FieldPartyActorSlots[];
 
 #define FIELD_WALK_STUCK_FRAME_LIMIT 65
 

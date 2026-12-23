@@ -21,6 +21,9 @@
 #include "field/particles.h"
 #include "field/text_box.h"
 #include "field/gear.h"
+#include "field/game.h"
+#include "field/graphics.h"
+#include "psyq/rand.h"
 
 // FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
 // FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
@@ -38,7 +41,6 @@
 #define FIELD_CAMERA_STEP_DISTANCE_MIN 8
 
 extern u_char g_FieldDirectionMasks[]; // Bit mask of each of the eight movement directions
-extern u16 g_FieldP1ButtonsHeld; // Buttons held this frame (player 1)
 
 void FieldMatrixResetTranslation(MATRIX *matrix) {
     matrix->t[2] = 0;
@@ -326,7 +328,6 @@ int FieldCameraUpdateFromTarget(VECTOR* pPos, int floorY) {
     }
 }
 
-extern int rand(void);
 // A camera coordinate only takes a step when the step cannot overshoot it.
 // The difference is spelled out instead of held in a local: retail computes the
 // `subu` after the `beq` that compares the two high halves, i.e. in its delay slot.
@@ -653,10 +654,6 @@ int FieldMathUpdateAngle(int curAngle, int targetAngle, int delta) {
     return result;
 }
 
-extern void FieldCameraUpdate(void);
-extern void func_80281B00(const char* pName);
-extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-
 void FieldUpdateCameraAndActorFacing(void) {
     VECTOR eye;
     VECTOR at;
@@ -819,9 +816,7 @@ void FieldMatrixCopyRotation(MATRIX* dest, MATRIX* source) {
 extern s16 g_FieldCompassAngle; // Compass angle, interpolated towards g_FieldCompassTargetAngle every frame
 extern s16 g_FieldCompassTargetAngle; // Compass angle the player actor's facing asks for
 extern u16 g_FieldCompassDirectionMasks[]; // Eight blockedDirections masks, then four x/y screen offsets for the compass
-extern u16 g_FieldCompassClut[]; // CLUT copied once per direction into g_FieldCompassDirectionCluts
 extern u16 g_FieldCompassDirectionCluts[]; // One CLUT per direction, black for a blocked one
-extern Quad g_FieldCompassQuads[]; // The compass plate (0x0-0xF), its four markers, the needle (0x14), then the shadows
 
 #define FIELD_COMPASS_CLUT_COUNT 8
 #define FIELD_COMPASS_CLUT_SIZE 16
@@ -958,14 +953,8 @@ int FieldAnyActorUsesOT2(void) {
     return 0;
 }
 
-extern u16 g_FieldP2ButtonsHeld; // Buttons held this frame (player 2)
-extern u16 g_FieldP1ButtonsNewlyPressed; // Buttons newly pressed this frame (player 1)
-extern u16 g_FieldP2ButtonsNewlyPressed; // Buttons newly pressed this frame (player 2)
-extern u16 g_FieldP1ButtonsPressRepeat; // Buttons newly pressed or auto-repeating this frame (player 1)
-extern u16 g_FieldP2ButtonsPressRepeat; // Buttons newly pressed or auto-repeating this frame (player 2)
 extern int g_FieldMouseState[];
 extern int ControllerPopState(void);
-extern void ControllerResetState(void);
 
 void FieldPollControllers(void) {
     g_FieldP1ButtonsHeld = 0;
@@ -1011,7 +1000,6 @@ extern s32 g_ModelEmittedPacketCount;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelRenderTestFlags;
 extern void ModelUpdatePartPose(ModelPoseState* pPose);
-extern void ModelSetLightMatrix(MATRIX* pMatrix);
 extern void ModelSetBackColor12(s32 x, s32 y, s32 z);
 
 void FieldRenderModels(void) {
@@ -1243,15 +1231,10 @@ void FieldRenderPanorama(void) {
         g_FieldCurRenderContextIndex);
 }
 
-// Write-only Vsync(1) samples
-extern s32 g_FieldProfileStartTime;
+// Write-only Vsync(1) sample
 extern s32 g_FieldProfileRenderedTime;
-extern u_long* g_FieldFadedPaletteBuffer;
-extern void FieldRenderCompass(void);
-extern void FieldRenderModels(void);
 extern void func_80281450(void);
 extern void func_80281400(void);
-extern void GfxFlushImageList(void);
 
 // Draws one field frame. The model, actor, particle and distortion passes run on
 // the scratchpad stack.
@@ -1319,7 +1302,7 @@ void FieldRenderWorldFrame(void) {
     }
     FieldUpdateLineScrolls();
     if (g_FieldScreenRestorePending != 0) {
-        LoadImage(&g_FieldFadedPaletteRect, g_FieldFadedPaletteBuffer);
+        LoadImage(&g_FieldFadedPaletteRect, (u_long*)g_FieldFadedPaletteBuffer);
         g_FieldScreenRestorePending = 0;
     }
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
@@ -1394,9 +1377,7 @@ void FieldSetSpriteColorRGB(SpriteData* pSpriteData, u_char* pColor) {
     }
 }
 
-extern void SpriteSetColor(SpriteData* pSpriteData, u8 red, u8 green, u8 blue);
 extern CVECTOR g_NearColor;
-extern s32 g_GfxOTDepthShift;
 
 // Draws every field actor's sprite, or places its gear model.
 void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
@@ -1730,17 +1711,6 @@ u_int FieldOnActorSpriteAnimationEnd(SpriteData* pSpriteData) {
     return pActorData->flags;
 }
 
-// Per-sprite-id placement table, stride 8; misc3's FieldLoad walks the same array
-// to upload the clut of each entry (offset 0x4/0x6).
-typedef struct {
-    /* 0x0 */ u16 texX;
-    /* 0x2 */ u16 texY;
-    /* 0x4 */ u16 clut;
-    /* 0x6 */ s16 clutLoaded;
-} FieldSpritePlacement; // Size: 0x8
-
-extern FieldSpritePlacement g_FieldSpritePlacements[];
-extern s32 g_GamePartySkinsInitialized;
 extern SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
 extern SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5,
                                                    s32 arg6);
@@ -1889,7 +1859,6 @@ void FieldLoadTIM(u_long* pTimData) {
     }
 }
 
-extern s32 g_FieldPartyTrailIndices[3];
 extern void FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pActor, ActorData* pData);
 
 void FieldSnapPartyToPlayer(void) {

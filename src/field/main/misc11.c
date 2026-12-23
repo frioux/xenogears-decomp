@@ -12,12 +12,12 @@
 #include "system/graphics.h"
 #include "system/memory.h"
 #include "field/stream.h"
+#include "field/game.h"
+#include "field/graphics.h"
+#include "psyq/libgte.h"
 
 // An actor script data word holds 12 bits; SetActorDataWord clamps to the maximum
 #define FIELD_ACTOR_DATA_WORD_MAX 0xFFF
-
-// g_FieldLineScrolls.pLineScrolls, .pDatas and .lengths hold this many entries
-#define FIELD_LINE_SCROLL_MAX 32
 
 // Number of steps a stepping actor rotation takes; curDoorStep counts them
 #define FIELD_DOOR_STEP_COUNT 31
@@ -182,16 +182,6 @@ void FieldScriptVMHandlerSwapVariables(void) {
 
 void GfxLineScrollUpdate(LineScroll*);
 
-typedef struct {
-    /* 0x0   */ s16 numLineScrolls;
-    /* 0x2   */ s16 pad2;
-    /* 0x4   */ LineScroll* pLineScrolls[FIELD_LINE_SCROLL_MAX];
-    /* 0x84  */ u8* pDatas[FIELD_LINE_SCROLL_MAX];
-    /* 0x104 */ s16 lengths[FIELD_LINE_SCROLL_MAX];
-} LineScrollTable; // Size: 0x144
-
-extern LineScrollTable g_FieldLineScrolls;
-
 void FieldUpdateLineScrolls(void) {
     int i;
 
@@ -345,11 +335,8 @@ void FieldScriptVMHandlerAndWalkmeshMaterialByte(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-extern FieldActor* g_FieldScriptVMCurFieldActor;
 // Write-only copy of the next-map flags
 extern s16 g_FieldScriptEntryValue;
-extern int rcos(int);
-extern int rsin(int);
 
 void FieldScriptVMHandlerSetActorPositionOffsetFromRotation(void) {
     g_FieldScriptVMCurActor->positionOffset.vx = ((u_int)rsin(g_FieldScriptVMCurFieldActor->rotation.y) * 9) >> 10;
@@ -357,9 +344,6 @@ void FieldScriptVMHandlerSetActorPositionOffsetFromRotation(void) {
     g_FieldScriptVMCurActor->flags |= 0x800;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
-
-extern s32 g_GameWdsBankLoadState;
-extern int g_GameSceneMapNum;
 
 void FieldSetActorAnimation(int, int, FieldActor*);
 
@@ -590,10 +574,6 @@ void FieldScriptVMHandlerChangeMap(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-extern u8 g_SoundEffectBankIndex;
-extern u8 g_GameEncounterIndex;
-extern u8 g_GameEncounterLoadPending;
-
 void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
     int mapNum;
 
@@ -637,9 +617,6 @@ void FieldScriptVMHandlerStartBattle(void) {
     g_FieldScriptVMStopFlag = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
-extern s8 g_ShopIndex;
-extern u_short g_FieldScriptMainMenuMode;
 
 void FieldScriptVMHandlerWriteWalkmeshMaterialByte(void) {
     int value = FieldScriptGetWalkmeshMaterialByte(SCRIPT_READ_U8_REL(1), SCRIPT_READ_U8_REL(2));

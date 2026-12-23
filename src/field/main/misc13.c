@@ -6,14 +6,11 @@
 #include "field/main.h"
 #include "field/particles.h"
 #include "field/script_vm.h"
+#include "field/game.h"
 
-extern s16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
-extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
-extern int GameCharacterGetGearID(int characterId);
 extern void FieldSetActorAnimation(int pSpriteData, int animationId, FieldActor* pActor);
 extern void FieldPartyMemberLeaveGear(s32);
 extern void FieldPartyUpdateGearRides(s32);
-extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 
 void FieldPartyApplyGearRideChanges(void) {
     s32 i;

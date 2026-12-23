@@ -18,6 +18,10 @@
 #include "system/controller.h"
 #include "system/animation.h"
 #include "field/gear.h"
+#include "field/game.h"
+#include "psyq/libgte.h"
+#include "system/memory.h"
+#include "psyq/rand.h"
 
 // The field's display window: 10 lines in from the top of the 320x224
 // framebuffer, and narrower than it.
@@ -77,11 +81,6 @@
 // directory's own, and the battle sound directory's.
 #define FIELD_WDS_BANK_ARCHIVE_OFFSET 2
 #define FIELD_WDS_BATTLE_BANK_ARCHIVE_OFFSET 0x1F
-
-extern int rcos(int);
-extern int rsin(int);
-
-extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 
 void FieldSetScreenDimensions(void) {
     g_FieldRenderContexts[0].dispEnv.screen.x = 0;
@@ -175,8 +174,7 @@ void FieldScriptSetCharacterStatusFlags(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-extern s32 g_FieldSourcePaletteBuffer;
-extern s32 g_FieldFadedPaletteBuffer;
+extern u16* g_FieldSourcePaletteBuffer;
 
 void FieldScriptRunPaletteFade(void) {
     u8 command = SCRIPT_READ_U8_REL(1);
@@ -196,7 +194,7 @@ void FieldScriptRunPaletteFade(void) {
         g_FieldFadedPaletteRect.y = y;
         g_FieldFadedPaletteRect.w = 0x100;
         g_FieldFadedPaletteRect.h = level;
-        StoreImage(&g_FieldFadedPaletteRect, (void*)g_FieldSourcePaletteBuffer);
+        StoreImage(&g_FieldFadedPaletteRect, (u_long*)g_FieldSourcePaletteBuffer);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
         g_FieldScriptVMStopFlag = 1;
         break;
@@ -205,15 +203,15 @@ void FieldScriptRunPaletteFade(void) {
         g_FieldScriptMaxInstructionCount += 0x20;
         row = FieldScriptVMGetArgument(2);
         level = FieldScriptVMGetArgument(4);
-        GfxFadePalette(0x100, level, (u16*)(g_FieldFadedPaletteBuffer + (row << 9)),
-                      (u16*)(g_FieldSourcePaletteBuffer + (row << 9)));
+        GfxFadePalette(0x100, level, g_FieldFadedPaletteBuffer + row * 0x100,
+                      g_FieldSourcePaletteBuffer + row * 0x100);
         g_FieldScreenRestorePending = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
         break;
     }
     case 2:
-        HeapFree((void*)g_FieldSourcePaletteBuffer);
-        HeapFree((void*)g_FieldFadedPaletteBuffer);
+        HeapFree(g_FieldSourcePaletteBuffer);
+        HeapFree(g_FieldFadedPaletteBuffer);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
         g_FieldScriptVMStopFlag = 1;
         break;
@@ -302,7 +300,6 @@ void FieldScriptWriteBattleResultCode(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_GameWdsBankLoadState;
 extern u8 g_BattleTransitionFlag;
 extern u8 g_BattleRequestedMode;
 // The two entries battling copies to g_BattleStartEntry0/1
@@ -454,9 +451,6 @@ void FieldScriptInitSpriteSheet(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
-extern void SetRotMatrix(MATRIX*);
-extern void SetTransMatrix(MATRIX*);
-
 // Transforms a script point by a gear model's joint matrix and writes it to script variables.
 void FieldScriptTransformPointByGearModelMatrix(void) {
     MATRIX matrix;
@@ -544,8 +538,6 @@ void FieldScriptSetPartyMemberFlag(void) {
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
-
-extern s16 g_FieldScriptMainMenuMode;
 
 // Sets the shop index a script step selects to the inverse of its argument's low
 // bit (0/1), then steps over the instruction.
@@ -1027,9 +1019,6 @@ void FieldWaitForArchiveSync(void) {
     }
 }
 
-extern int ArchiveDataSync(void);
-extern void ArchiveCdDataSync(int mode);
-
 int FieldArchiveTryDataSync(void) {
     if (g_FieldArchiveStreamActive != 0) {
         return -1;
@@ -1095,11 +1084,6 @@ int FieldPartyAllocSlot(int characterId, int* pPartyIndex) {
     return -1;
 }
 
-extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern int GameCharacterGetGearID(int characterId);
-extern s32 g_GameSceneMapNum;
-extern int g_GamePartyMemberSkins[MAX_PARTY_MEMBERS];
 extern void* g_FieldPartyModelLoadBuffer;
 extern s32 g_FieldPartyModelLoadCharacter;
 extern s32 g_FieldPartyModelLoadPartyIndex;
@@ -1181,12 +1165,6 @@ extern s32 g_FieldWdsLoadEntryIndex;
 extern s32 g_FieldWdsLoadSlotIndex;
 
 extern void* g_GameWdsEntries[];
-
-extern s32 g_GameWdsEntrySlot3;
-
-extern void SoundGetPendingSpuCommandType(int);
-
-extern u_int HeapFree(void* pMem);
 
 void FieldScriptLoadWdsSoundFile(void) {
     int flags;
@@ -1472,8 +1450,6 @@ void FieldScriptScrollModelTextureUVs(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-extern void* g_PartyDataBuffers[];
-extern void LZSSDecompress(void*, void*);
 extern void FieldScriptRunPartyModelRoutine(int);
 
 void FieldScriptFinishPartyModelLoad(void) {
@@ -1490,9 +1466,6 @@ void FieldScriptFinishPartyModelLoad(void) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     }
 }
-
-extern FieldActor* g_FieldScriptVMCurFieldActor;
-extern s32 g_FieldPartyGearActorIndices[MAX_PARTY_MEMBERS];
 
 // Bytecode opcode a party member's actor runs once its model file has loaded; its
 // argument is the character id that was just loaded.
@@ -1564,8 +1537,6 @@ void FieldScriptRunPartyModelRoutine(int characterId) {
     }
 }
 
-extern void FieldPartyLoadMemberSkin(int characterId, int partyIndex);
-
 void FieldScriptAddPartyMember(void) {
     int characterId;
     int partyIndex;
@@ -1613,8 +1584,6 @@ void FieldScriptAddPartyMemberShort(void) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     }
 }
-
-extern s32 g_FieldPartyActorSlots[];
 
 // One 0x10 byte block of the 0x14000 byte party model buffers (a 320x128 image)
 typedef struct {
@@ -1717,9 +1686,6 @@ void FieldPartyRemoveMemberActor(int partyIndex) {
     g_GamePartyMembers[partyIndex] = ACTOR_ID_INVALID;
     g_GamePartyMemberSkins[partyIndex] = ACTOR_ID_INVALID;
 }
-
-extern void FieldPartyRemoveMemberActor(int partyIndex);
-extern void FieldPartyShiftSlotDown(int partyIndex);
 
 // The three party slots held by g_GamePartyMembers / g_GamePartyMemberSkins.
 // Spelled through a struct pointer because the array form makes cc1 materialise the
@@ -1879,10 +1845,6 @@ void FieldScriptFreeScriptArgs(void) {
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
-
-extern void SoundSetAudioManagerVolumeWithFade(s32, int, int);
-extern s32 g_GameAudioAndWdsLoaded;
-extern s32 g_GameRequestedWdsBankIndex;
 
 void FieldScriptFadeAudioVolume(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
@@ -2494,7 +2456,6 @@ void FieldScriptModifyActorFlags(void) {
 
 // Fills encounterSlots[0..encounterSlotCount-1] with distinct random numbers in [0, encounterSlotPeriod] and
 // bumps them by one, so the empty mark 0xFFFF becomes 0.
-extern int rand(void);
 
 void FieldScheduleRandomEncounters(void) {
     int i;
@@ -2775,14 +2736,10 @@ void FieldScriptSetSoundElementVolumeFade(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 
-extern void SoundSetElementVolumeByIndex(int, int);
-
 void FieldScriptSetSoundElementVolume(void) {
     SoundSetElementVolumeByIndex(FieldScriptVMGetArgument(3) * 2, FieldScriptVMGetArgument(1));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
-
-extern void SoundSetElementPanByIndex(int, int);
 
 void FieldScriptSetSoundElementPan(void) {
     SoundSetElementPanByIndex(FieldScriptVMGetArgument(3) * 2, FieldScriptVMGetArgument(1));
@@ -2825,8 +2782,6 @@ void FieldScriptPlaySoundOnPair3WithLevels(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
 
-extern s32 g_GameAudioFadeInPending;
-
 void FieldScriptLoadWdsBankMuted(void) {
     if (g_FieldBattleGate == 0) {
         g_FieldScriptVMStopFlag = 1;
@@ -2844,9 +2799,6 @@ void FieldScriptLoadWdsBank(void) {
         FieldScriptRequestWdsBank();
     }
 }
-
-extern s32 g_GameWdsStreamInProgress;
-extern void SoundFreeLoadedWdsAndAudioManager(void);
 
 void FieldScriptRequestWdsBank(void) {
     s32 stopValue;

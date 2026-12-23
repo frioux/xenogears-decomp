@@ -13,6 +13,8 @@
 #include "field/camera.h"
 #include "field/stream.h"
 #include "field/gear.h"
+#include "field/game.h"
+#include "psyq/rand.h"
 
 // ActorData::flags bit 20, and a script slot's flags_0x12 while it holds no priority: the
 // same two names src/field/scripts/virtual_machine.c uses for this slot bookkeeping.
@@ -21,25 +23,14 @@
 // g_FieldRequestCode while no request is pending; field/main/main.c arms one from here.
 #define FIELD_REQUEST_CODE_NONE 0xFF
 
-extern void FieldActorApplyPositionTransform();
 extern int ArchiveGetDiscNumber(void);
-extern int g_GameSceneMapNum;
 extern void GameWaitForCdData(void);
-extern void GamePartySyncSkinData(void);
-extern void GamePartySyncStreamedData(void);
-extern void* g_PartyDataBuffers[];
 // Write-only
 extern s16 D_800AFD20;
-extern u16 g_FieldP1ButtonsHeld;
-extern u16 g_FieldP1ButtonsNewlyPressed;
 // Write-only: the party trail index when a jump starts
 extern s32 g_FieldJumpStartTrailIndex;
 extern u16 g_FieldPadFacingAngles[]; // Camera-relative facing angle per d-pad direction
 extern u16 g_FieldAlternatePadFacingAngles[];
-// The four shorts at 0x800B2340 are one object (see field/party/stats.c).
-// An array (or struct) member: a store through an actor may change it, so retail stores the
-// actor flag first. misc8 declares it as an array too.
-extern s32 g_FieldPartyTrailIndices[];
 
 #define FIELD_JUMP_STAND_STILL_FRAMES_MAX 0x20 // Frames standing still on a no-jump material before a held jump button counts
 // Script variables holding a party member's stored map id and position: three per
@@ -777,7 +768,6 @@ void FieldScriptVMHandlerReloadSceneMapData(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-extern s32 g_FieldPartyGearActorIndices[];
 int FieldGetPartySlotByActorIndex(int actorIndex) {
     int i;
 
@@ -852,8 +842,6 @@ void FieldScriptVMHandlerPartyMemberLeaveGear(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
-extern s32 g_FieldPartyActorSlots[];
-
 // The non-void return type is required: declared void, cc1 (reorg) moves `sll
 // v0,v1,1` into the `beq nActorIndex,0xFF` delay slot instead of a `nop`.
 // position is 16.16 fixed point, so halves 1 and 5 are the integer vx and vz
@@ -910,9 +898,7 @@ void FieldScriptReadPartyMemberPosition(s32 partyIndex, s32* pMapData, s32* pX, 
     }
 }
 
-extern int GameCharacterGetGearID(int characterId);
 extern void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void);
-extern s32 g_FieldPartyGearActorIndices[3];
 
 void FieldScriptVMHandlerSetUpPartyGearActor(void) {
     int partyIndex;
@@ -1025,9 +1011,7 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-extern s32 g_FieldPartyGearActorIndices[];
 extern u8 g_FieldCharacterSpriteIndices[];
-extern s32 FieldScriptPlaceActorAtEntrance(s32 nInstructionOffset);
 
 void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
     FieldActor* pFieldActor;
@@ -1181,11 +1165,6 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
     }
     g_FieldScriptVMStopFlag = 1;
 }
-
-extern s32 ArchiveCdDataSync(s32 arg0);
-extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
-extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
-extern StreamDataQueueEntry g_FieldModelStreamQueue[];
 
 void FieldScriptVMHandlerUpdateActorModelSlot(void) {
     ActorData* pActor;

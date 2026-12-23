@@ -12,6 +12,11 @@
 #include "field/state.h"
 #include "system/archive.h"
 #include "field/script_vm.h"
+#include "field/game.h"
+#include "field/stream.h"
+#include "psyq/libgte.h"
+#include "psyq/memory.h"
+#include "psyq/libapi.h"
 
 // Sprite slots in the g_FieldSpriteSlots list (the dimensions of SpriteList)
 #define FIELD_SPRITE_SLOT_COUNT 33
@@ -371,10 +376,6 @@ enum {
 
 extern s32 g_FieldMapSpriteTable[];
 
-extern s32 g_GameSceneMapNum;
-extern u16 g_FieldP1ButtonsPressRepeat;
-extern void FieldLoadAreaMapPieces();
-
 // Show the current map's full-screen picture until the button is pressed.
 void FieldShowAreaMap(void) {
     RECT rect;
@@ -591,9 +592,6 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
     return (u_char*)pData + index;
 }
 
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveCdDataSync(int mode);
-
 extern void* g_FieldTextRenderData;
 extern void* g_FieldTextRenderCursor;
 extern s32 g_FieldTextRenderRow;
@@ -754,9 +752,6 @@ void FieldUploadTextCrawlTextures(void) {
     DrawSync(0);
     HeapFree(pBuffer);
 }
-
-extern void FieldLoadTextRenderFiles();
-extern void FieldInitTextCrawlPrims();
 
 void FieldInitTextRender(void) {
     RECT rect; // unused, but the original frame has this 8-byte slot

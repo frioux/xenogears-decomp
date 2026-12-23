@@ -18,6 +18,10 @@
 #include "psyq/inline_c.h"
 #include "system/animation.h"
 #include "field/gear.h"
+#include "field/game.h"
+#include "psyq/libgte.h"
+#include "psyq/rand.h"
+#include "psyq/memory.h"
 
 // Field-archive file ids this unit streams from: the WDS file it hands to SoundLoadWdsFile
 // and the menu SEDS file it stages in g_MenuSedsFile.
@@ -101,8 +105,6 @@ u_int FieldPopActorScriptWorkWord(void) {
 
     return ((u_int*)pActor->pScriptWorkWords)[g_FieldModelScriptWordIndex++];
 }
-
-extern int rand(void);
 
 // Resets an actor's runtime state and drops it on the walkmesh
 void FieldResetActor(int actorIndex) {
@@ -265,7 +267,6 @@ void FieldAllocActorData(int actorIndex) {
 // -1 when the leader left no trail entry this frame.
 extern s32 g_FieldLeaderTrailStalled;
 extern s32 g_FieldActorModelPointerIndex;
-void func_80281B00(const char* pName);
 void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
@@ -273,7 +274,6 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
 void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdatePartyFollowers(void);
 void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActor);
-void SpritePlayAnimation(int, int);
 
 void FieldUpdateActors(void) {
     FieldActor* pFieldActor;
@@ -396,7 +396,6 @@ typedef struct {
 } FieldPartyTrailEntry; // Size: 0x48
 
 extern FieldPartyTrailEntry g_FieldPartyTrail[];
-extern s32 g_FieldPartyTrailIndices[];
 
 // This unit only tests the party slot against zero, and the original loads it signed.
 
@@ -911,8 +910,6 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
 }
 
 extern s32 g_FieldUpdatingActorIndex;
-extern s32 g_FieldPartyActorSlots[];
-extern u16 g_FieldP1ButtonsHeld;
 int FieldCheckActorAtRest(ActorData* pActor);
 
 /* Matched (R508): 368 insns / 1472 bytes, retail's exactly. The only objdiff
@@ -1111,8 +1108,6 @@ void FieldConvertIVec3ToSVector(SVECTOR* pDst, IVEC3* pSrc) {
     pDst->vz = pSrc->z >> 0x10;
 }
 
-void SpriteSetDirection(SpriteData*, s16);
-
 void FieldSetActorSidestep(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
 
     if (pActorData->moveModified.vx != 0 || pActorData->moveModified.vz != 0) {
@@ -1298,7 +1293,6 @@ s32 FieldGetModelFloorHeight(int actorIndex, ModelPart* pModelPart, int refX, in
 void FieldNoOp(void) {
 }
 
-extern u_short g_FieldP1ButtonsNewlyPressed;
 extern s32 g_FieldContactStepCleared;
 extern s32 D_80285988;
 
@@ -1464,8 +1458,6 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
     }
 }
 
-extern void FontPrintfThunk(char* pFormat, ...);
-extern void ControllerResetState(void);
 s32 FieldGetModelFloorHeight(int actorIndex, ModelPart* pModelPart, int refX, int refZ, s32* pHeight,
                   VECTOR* pNormal);
 
@@ -1946,7 +1938,6 @@ finishWalk:
 extern s32 g_FieldArchiveStreamStatus;
 extern void* g_FieldArchiveStreamBlock;
 extern void* g_FieldArchiveStreamCallback;
-int* ArchiveAllocStreamFile(int numEntries, int allocMode);
 
 int FieldStepArchiveStream(void) {
     int result = ArchiveReadStreamSector();
@@ -2092,7 +2083,6 @@ void FieldLoadStreamSeds(void) {
 
 extern s32 g_SoundSedsFileStaged;
 extern void* g_SoundSedsFileBuffer;
-void SoundGetPendingSpuCommandType(int arg0);
 
 void FieldLoadSedsFile(int unused) {
     int size;
@@ -2129,14 +2119,9 @@ typedef struct {
 
 extern FieldWdsBlock* g_FieldWdsBlocks;
 extern s32 g_FieldWdsBlockIndex;
-extern SoundWDSEntry* g_GameCurLoadedWDS;
-extern s32 g_GameWdsBankLoadState;
 extern s32 g_GameLoadedWdsStreamId;
-extern s32 g_GameWdsStreamInProgress;
 extern s32 g_FieldWdsBankLoadQueued;
 extern u8 g_FieldWdsBankEntries[];
-extern void ArchiveCdDataSync(int mode);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
 void FieldStartArchiveStream(int archiveIndex, int unused, void* pCallback);
 
 void FieldWdsStreamCallback(FieldWdsBlock* pBlock) {
@@ -2204,17 +2189,9 @@ int FieldRunArchiveStreamSteps(void) {
 }
 
 extern s32 g_GameWdsFileLoadState;
-extern s32 g_GameLoadedWdsBankIndex;
-extern s32 g_GameAudioFadeInPending;
-extern s32 g_GameReusePendingAudioManager;
-extern s32 g_GameWdsBankHeaderReadPending;
 extern s32 g_GameAudioManagerRunning;
-extern s32 g_GameAudioAndWdsLoaded;
 extern s32 g_GameHasLoadedWDS;
 extern u8 g_SoundBankLoadBuffer[];
-extern AudioManager* g_SoundPendingAudioManager;
-int ArchiveDataSync(void);
-void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 arg1, s32 arg2);
 
 int FieldUpdateWdsAndAudioLoad(s32 bankIndex) {
     s32 state = g_GameWdsStreamInProgress;
@@ -2286,9 +2263,6 @@ void FieldFreePendingAudioManager(void) {
 }
 
 extern s32 g_GameWdsEntryFreed;
-extern s16 g_GameWdsEntryReleased;
-extern s32 g_SoundWdsEntryFile3;
-extern SoundWDSEntry* g_FieldWdsFileEntry;
 extern void* g_FieldWdsFileBuffer; // WDS File Buffer
 
 int FieldFinishWdsFileLoad(void) {
@@ -2353,8 +2327,6 @@ void FieldGetDistanceScaledValue(int distance, int* pOut, int volume) {
     *pOut = (u_int)(scaled * volume) >> 16;
 }
 
-extern void SoundSetElementVolumeByIndex(int, int);
-extern void SoundSetElementPanByIndex(int, int);
 void FieldActorWorldToScreenPosition(int, int*, int*);
 
 void FieldUpdateActorSoundSlot(int soundId, int volume, int deltaX, int distance, int actorIndex) {

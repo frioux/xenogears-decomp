@@ -337,4 +337,22 @@ extern void FieldStopSedsPlayback(void);
 extern void FieldUpdateProximitySoundSlots(void);
 extern int FieldUpdateWdsAndAudioLoad(s32 bankIndex);
 
+// The two pads as FieldPollControllers last sampled them
+extern u16 g_FieldP1ButtonsHeld;
+extern u16 g_FieldP1ButtonsNewlyPressed;
+extern u16 g_FieldP1ButtonsPressRepeat;
+extern u16 g_FieldP2ButtonsHeld;
+extern u16 g_FieldP2ButtonsNewlyPressed;
+extern u16 g_FieldP2ButtonsPressRepeat;
+// Read by the menu and the shop as their mode when a script opens them
+extern u16 g_FieldScriptMainMenuMode;
+extern s32 g_FieldFadeUpdateMode; // Fades advance only while this is 2, the one value FieldMain stores
+extern s32 g_FieldProfileStartTime; // A Vsync(1) sample
+extern u16 g_FieldCompassClut[]; // CLUT copied once per direction into g_FieldCompassDirectionCluts
+extern Quad g_FieldCompassQuads[]; // The compass plate (0x0-0xF), its four markers, the needle (0x14), then the shadows
+extern void FieldMatrixCopy(MATRIX* dest, MATRIX* source);
+extern int FieldInventoryAddItem(u_int nItemId);
+extern void FieldReleaseWdsEntry(void);
+extern u16* g_FieldFadedPaletteBuffer;
+
 #endif

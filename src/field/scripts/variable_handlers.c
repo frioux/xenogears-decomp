@@ -1,6 +1,7 @@
 #include "common.h"
 #include "field/script_vm.h"
 #include "field/actor.h"
+#include "psyq/rand.h"
 
 void FieldScriptVMHandlerNoOp(void) {}
 
