@@ -479,6 +479,8 @@ extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetScale(SpriteData* pSpriteData, s16 scale);
 extern void ArchiveCdDataSync(int mode);
 extern int ArchiveDataSync(void);
+extern void ModelAllocatePackets(ModelPart* pModelPart, void** ppPacket0, void** ppPacket1);
+extern void ModelInitializePacket(ModelPart* pModelPart, void* pPacket, int mode);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern u32 ArchiveGetDebugTable(void);
 extern int ControllerGetType(int controllerIndex);
@@ -553,6 +555,9 @@ extern s32 g_WorldMapScreenCenterY;
 extern SVECTOR *g_WorldMapShadows;
 extern u16 g_WorldMapSlotStateIds[];
 extern s16 g_WorldMapTrailCursor;
+// Both read paths zero these two before a read; nothing reads them.
+extern s32 D_8009BE48;
+extern s32 D_8009CCB0;
 extern s32 g_GfxOTDepthShift;
 extern u8 g_SoundBankLoadBuffer[];
 extern SoundWDSEntry *g_GameCurLoadedWDS;
@@ -825,6 +830,7 @@ extern void WorldMapInitSpriteGroupSprites(s32 groupIndex, SVECTOR* pPos, s16* p
 extern void WorldMapDeactivateSpriteGroup(s32 groupIndex);
 extern void WorldMapExpireGroupTrailEntries(s32 groupIndex);
 extern s32 WorldMapInitPartyActorSlotSprite(s32 slotIndex);
+extern void WorldMapInitActorSpriteBySlot(WorldMapSlot *pActor, int index);
 extern int WorldMapModeInitCharacterSprite1(int index);
 extern int WorldMapModeInitCharacterSprite2(int index);
 extern int WorldMapMoveActorTowardTarget(WorldMapSlot *pActor);

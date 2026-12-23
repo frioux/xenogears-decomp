@@ -1066,8 +1066,6 @@ void WorldMapWaitForQueuedLoads(void) {
 }
 
 
-extern s32 D_8009BE48;
-extern s32 D_8009CCB0;
 
 void WorldMapReadFileEntries(WorldMapLoadEntry* pEntry) {
     s32 retry;

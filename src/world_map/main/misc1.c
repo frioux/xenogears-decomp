@@ -117,6 +117,8 @@ extern void WorldMapSelectMode(void);
 extern void WorldMapSetLevelFileIndices(s32 flags, s32 scriptValue);
 extern void LoadGameStateOverlay(s32 state);
 extern void ChangeGameState(s32 state);
+extern void WorldMapMainLoop(void);
+extern void WorldMapSetPositionFromState(void);
 
 // The overlay's entry point: sets up the hardware and the level the game state asks for,
 // runs the area handlers and the frame loop, then hands over to the next game state.

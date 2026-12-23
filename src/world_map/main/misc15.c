@@ -65,14 +65,11 @@ extern s32 g_WorldMapCdCurrentSector;
 extern s32 g_WorldMapCdReadSectorsLeft;
 extern s32 g_WorldMapCdReadBytesLeft;
 extern u8 *g_WorldMapCdReadDest;
-extern s32 D_8009BE48;
-extern s32 D_8009CCB0;
 extern void WorldMapCdReadCallback(s32 mode, u8 *pResult);
 extern void WorldMapCdReadyCallback(s32 mode, u8 *pResult);
-extern s32 g_WorldMapCdSectorBuffer;
-extern s32 D_8009BCD0;
-extern s32 D_8009BCD4;
+extern s32 g_WorldMapCdSectorBuffer[3];
 extern s32 WorldMapStepCdReadState(void);
+extern void WorldMapStartCdRead(WorldMapCdRequest *p);
 
 s32 WorldMapUpdateLoadQueue(void) {
     s32 result = 0;
@@ -150,9 +147,9 @@ void WorldMapCdReadCallback(s32 mode, u8 *pResult) {
         switch (g_WorldMapCdReadState) {
         case 1:
             g_WorldMapCdReadState = 2;
-            D_8009BCD4 = 0;
-            D_8009BCD0 = 0;
-            g_WorldMapCdSectorBuffer = 0;
+            g_WorldMapCdSectorBuffer[2] = 0;
+            g_WorldMapCdSectorBuffer[1] = 0;
+            g_WorldMapCdSectorBuffer[0] = 0;
             CdReadyCallback(WorldMapCdReadyCallback);
             CdControlF(CdlReadS, NULL);
             break;
@@ -201,7 +198,7 @@ void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
     s32 nextSector;
 
     if (mode == CdlDataReady) {
-        pSectorLoc = (CdlLOC *)&g_WorldMapCdSectorBuffer;
+        pSectorLoc = (CdlLOC *)g_WorldMapCdSectorBuffer;
         CdGetSector(pSectorLoc, 3);
         sector = CdPosToInt(pSectorLoc);
         if (sector == g_WorldMapCdExpectedSector) {

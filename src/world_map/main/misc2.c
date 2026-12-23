@@ -907,9 +907,9 @@ void WorldMapDecompressMapData(void) {
     pHeader = (WorldMapMapDataHeader*)pBase;
     g_WorldMapModelData = (ModelFileHeader*)(pBase + pHeader->modelOffset);
     g_WorldMapModelRelocs = (s32*)(pBase + pHeader->modelRelocOffset);
-    g_WorldMapSpriteSetTable = (s32)(pBase + pHeader->spriteSetOffset);
+    g_WorldMapSpriteSetTable = (WorldMapSpriteSetTable*)(pBase + pHeader->spriteSetOffset);
     g_WorldMapPrimBlocks = (WorldMapPrimBlock*)(pBase + pHeader->primBlocksOffset);
-    g_WorldMapSpriteGroups = (s32)(pBase + pHeader->spriteGroupOffset);
+    g_WorldMapSpriteGroups = (WorldMapSpriteGroup*)(pBase + pHeader->spriteGroupOffset);
     g_WorldMapTileAnimSet = (WorldMapAnimSet*)(pBase + pHeader->tileAnimOffset);
     g_WorldMapFrameAnimSet = (WorldMapAnimSet*)(pBase + pHeader->frameAnimOffset);
 }

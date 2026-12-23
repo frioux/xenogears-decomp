@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/abs.h"
 #include "psyq/libetc.h"
 #include "psyq/libgpu.h"
 #include "system/controller.h"

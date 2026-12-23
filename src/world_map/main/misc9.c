@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/abs.h"
 #include "psyq/rand.h"
 #include "psyq/libetc.h"
 #include "psyq/libgpu.h"
@@ -2959,7 +2960,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
     switch (pActor->state) {
     case 0:
     case 1:
-        if (((u8 *)&g_GameState.unk22B0)[1] == 0) {
+        if (g_GameState.gearRide[0] == 0) {
             switch (WorldMapUpdateSlotTurnAndAreaEntry(pActor)) {
             case 1:
                 pActor->state = 0x40;
@@ -3052,7 +3053,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         break;
     case 8:
         if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
-            if (((u8 *)&g_GameState.unk22B0)[2] == 0) {
+            if (g_GameState.gearRide[1] == 0) {
                 WorldMapStartSlot(2, 1);
                 pActor[1].targetSlot = g_WorldMapZoneId;
                 WorldMapStartSlot(5, 8);
@@ -3065,7 +3066,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         break;
     case 9:
         if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
-            if (((u8 *)&g_GameState.unk22B0)[3] == 0) {
+            if (g_GameState.gearRide[2] == 0) {
                 WorldMapStartSlot(3, 1);
                 pActor[2].targetSlot = g_WorldMapZoneId;
                 WorldMapStartSlot(6, 8);
@@ -3169,7 +3170,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         break;
     case 42:
         pTrail = g_WorldMapTrail;
-        ((u8 *)&g_GameState.unk22B0)[1] = 0;
+        g_GameState.gearRide[0] = 0;
         pActor->work.party.trailDelay = 1;
         g_WorldMapTrailCursor = 0;
         *(VECTOR *)pScratch = pActor->pos;
@@ -3187,12 +3188,12 @@ int WorldMapUpdateLeaderActorSlot(int index) {
             pActor->state = 1;
             break;
         case 2:
-            if (((u8 *)&g_GameState.unk22B0)[2] == 0) {
+            if (g_GameState.gearRide[1] == 0) {
                 pActor->state++;
             }
             break;
         case 3:
-            if ((((u8 *)&g_GameState.unk22B0)[2] | ((u8 *)&g_GameState.unk22B0)[3]) == 0) {
+            if ((g_GameState.gearRide[1] | g_GameState.gearRide[2]) == 0) {
                 pActor->state++;
             }
             break;
@@ -3363,7 +3364,7 @@ int WorldMapUpdateActorSlot(int index) {
     switch (pActor->state) {
     case 0:
     case 1:
-        if (((u8 *)&g_GameState.unk22B0)[index] == 0) {
+        if (g_GameState.gearRide[index - 1] == 0) {
             pTrail = &g_WorldMapTrail[(g_WorldMapTrailCursor - pActor->work.party.trailDelay) & (WORLD_MAP_TRAIL_COUNT - 1)];
             if ((pActor->pos.vx == pTrail->pos.vx) & (pActor->pos.vy == pTrail->pos.vy) &
                 (pActor->pos.vz == pTrail->pos.vz)) {
@@ -3440,7 +3441,7 @@ int WorldMapUpdateActorSlot(int index) {
         }
         break;
     case 42:
-        ((u8 *)&g_GameState.unk22B0)[index] = 0;
+        g_GameState.gearRide[index - 1] = 0;
         pActor->state = 0x40;
         break;
     case 48:
