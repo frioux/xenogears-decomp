@@ -115,7 +115,6 @@ typedef struct {
 extern Misc10Resource g_BattleLoadResources[];
 
 extern s16 g_BattleDebugFlags;
-extern s32* g_BattleGridCells;
 extern u8* g_BattleMessageStringTable;
 extern s32 g_BattleMultiplyNodeMatrices;
 extern u16 g_BattleFrameWaitCount;

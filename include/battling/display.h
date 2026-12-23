@@ -38,4 +38,10 @@ typedef struct {
     /* 0x48 */ TILE tiles[2];
 } BattleOrderingTablePair; // Size: 0x68
 
+// The sprites BattleRenderLightGroupFrame draws over the frame: they subtract the other draw
+// buffer's picture, in three columns of one sprite per draw buffer. The first two columns share a
+// texture page.
+extern SPRT g_BattleDimSprites[3][2];
+extern DR_TPAGE g_BattleDimTpagePrims[2][2];
+
 #endif

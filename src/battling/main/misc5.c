@@ -3,6 +3,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battling/model.h"
 #include "battling/particle.h"
 #include "battling/hud.h"
 
@@ -100,7 +101,6 @@ extern s32 g_BattleFrameCounter;
 extern VECTOR g_BattleViewOrigin;
 
 extern TILE_1 *g_BattleSpritePrimTemplates[];
-extern u8 *g_BattleGridCells;
 extern u8 g_BattleDrawBufferIndex;
 
 // The palette banks the sprite sheet's TIMs carry, shifted by the third TIM's
@@ -1106,7 +1106,7 @@ void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
             col = xShifted >> 24;
             row = (zShifted >> 24) << 7;
             index = row + col;
-            groundY = *(u16 *)(g_BattleGridCells + index * 4);
+            groundY = g_BattleGridCells[index].rawHeight;
             pEntry->groundY = groundY;
             pEntry->y = groundY;
             pEntry->vy = -(rand() % 10 + 10);

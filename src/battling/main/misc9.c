@@ -39,7 +39,6 @@
 
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleCameraAngle;
-extern s32* g_BattleGridCells;
 extern u8 g_BattleDrawBufferIndex;
 
 typedef struct {
@@ -92,14 +91,6 @@ extern void BattleAccumulateSpanColumns(s32 x0, s32 y0, s32 x1, s32 y1);
 extern void AddPrim(void* pOt, void* pPrim);
 
 extern u8* g_BattleRootOrderingTable;
-// One draw-buffer pair of sprites and tpage prims, set up by misc8's
-// BattleInitDrawResources; misc8.c declares the same 0x14-byte block as Misc8DimSprites.
-// the sprite block's fifth element: the name the original object uses for the
-// base of the three SPRT AddPrim calls (g_BattleDimSprites + 5 sprites)
-extern SPRT g_BattleDimSpriteCopy3[];
-extern DR_TPAGE g_BattleDimTpagePrims[];
-// element 2 of g_BattleDimTpagePrims; the original object names the middle pair
-extern DR_TPAGE g_BattleDimTpagePrim2[];
 // The node pointers the light group's matrices are copied into, and the two
 // effect node trees walked after them.
 
@@ -195,13 +186,6 @@ void BattleCopyPlaneNormal(SVECTOR* pNormal) {
 
 extern void MathTriangleNormal(SVECTOR* pVertex1, SVECTOR* pVertex2, SVECTOR* pVertex3, SVECTOR* pNormal);
 
-// A vertex of the battle floor grid: the floor height in the low halfword, and
-// the corner-state field the height patch tests in the high one.
-typedef union {
-    /* 0x0 */ s32 word;
-    /* 0x0 */ u16 height;
-} BattleGridVertex;
-
 // The floor height under pPos: the height of the battle grid cell's plane at
 // that point, taking whichever of the cell's two triangles contains it. The
 // corners are the four grid vertices around pPos, each pulled in by its
@@ -219,7 +203,7 @@ s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights) {
     SVECTOR tri[3];
     SVECTOR padBottom[1];
     VECTOR* pRef;
-    BattleGridVertex* pCell;
+    BattleGridCell* pCell;
     s32 originX;
     s32 originZ;
     s32 x;
@@ -232,44 +216,44 @@ s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights) {
     originZ = z & 0xFFFFFF00;
     x = x >> 8;
     z = z >> 8;
-    pCell = (BattleGridVertex*)((u32)((z << 7) + x) * 4 + (u32)g_BattleGridCells);
+    pCell = (BattleGridCell*)((u32)((z << 7) + x) * 4 + (u32)g_BattleGridCells);
 
     corner00.vx = originX;
-    corner00.vy = pCell[0].height;
+    corner00.vy = pCell[0].rawHeight;
     corner00.vz = originZ;
     corner11.vx = originX + BATTLE_GRID_SPACING;
-    corner11.vy = pCell[0x81].height;
+    corner11.vy = pCell[0x81].rawHeight;
     corner11.vz = originZ + BATTLE_GRID_SPACING;
     corner10.vx = originX + BATTLE_GRID_SPACING;
-    corner10.vy = pCell[1].height;
+    corner10.vy = pCell[1].rawHeight;
     corner10.vz = originZ;
     corner01.vx = originX;
-    corner01.vy = pCell[0x80].height;
+    corner01.vy = pCell[0x80].rawHeight;
     corner01.vz = originZ + BATTLE_GRID_SPACING;
 
     if (fixHeights) {
-        switch (g_BattleGridCells[(z << 7) + x] & BATTLE_GRID_STATE_MASK) {
+        switch (g_BattleGridCells[(z << 7) + x].word & BATTLE_GRID_STATE_MASK) {
         case 0x1000000:
             corner00.vy = corner00.vy + 0xC0;
         case 0x3000000:
             corner00.vy = corner00.vy + 0x40;
             break;
         }
-        switch (g_BattleGridCells[(z << 7) + x + 0x81] & BATTLE_GRID_STATE_MASK) {
+        switch (g_BattleGridCells[(z << 7) + x + 0x81].word & BATTLE_GRID_STATE_MASK) {
         case 0x1000000:
             corner11.vy = corner11.vy + 0xC0;
         case 0x3000000:
             corner11.vy = corner11.vy + 0x40;
             break;
         }
-        switch (g_BattleGridCells[(z << 7) + x + 1] & BATTLE_GRID_STATE_MASK) {
+        switch (g_BattleGridCells[(z << 7) + x + 1].word & BATTLE_GRID_STATE_MASK) {
         case 0x1000000:
             corner10.vy = corner10.vy + 0xC0;
         case 0x3000000:
             corner10.vy = corner10.vy + 0x40;
             break;
         }
-        switch (g_BattleGridCells[(z << 7) + x + 0x80] & BATTLE_GRID_STATE_MASK) {
+        switch (g_BattleGridCells[(z << 7) + x + 0x80].word & BATTLE_GRID_STATE_MASK) {
         case 0x1000000:
             corner01.vy = corner01.vy + 0xC0;
         case 0x3000000:
@@ -325,7 +309,7 @@ s16 BattleGetGridHeightAtPosition(BattleGridPosition* pPos) {
     col = shiftedX >> 24;
     row = (shiftedZ >> 24) << 7;
 
-    return *(s16*)&g_BattleGridCells[row + col];
+    return g_BattleGridCells[row + col].fields.height;
 }
 
 u32 BattleGetGridCellAtPosition(s32* pPos) {
@@ -334,7 +318,7 @@ u32 BattleGetGridCellAtPosition(s32* pPos) {
 
     col = pPos[0] >> 8;
     row = pPos[2] >> 8;
-    return (u32)g_BattleGridCells[(row << 7) + col];
+    return g_BattleGridCells[(row << 7) + col].word;
 }
 
 void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius) {
@@ -993,11 +977,11 @@ s32 BattleRenderLightGroupFrame(BattleLightGroup* pGroup) {
     BattleEffectQueuePrims(pWork->pOt[g_BattleDrawBufferIndex]);
     BattleAttachActorPrims(pWork);
     BattleAddSharedPrim();
-    AddPrim(g_BattleRootOrderingTable, &g_BattleDimSpriteCopy3[g_BattleDrawBufferIndex]);
-    AddPrim(g_BattleRootOrderingTable, &g_BattleDimTpagePrim2[g_BattleDrawBufferIndex]);
-    AddPrim(g_BattleRootOrderingTable, &g_BattleDimSpriteCopy3[g_BattleDrawBufferIndex - 2]);
-    AddPrim(g_BattleRootOrderingTable, &g_BattleDimSpriteCopy3[g_BattleDrawBufferIndex - 4]);
-    AddPrim(g_BattleRootOrderingTable, &g_BattleDimTpagePrim2[g_BattleDrawBufferIndex - 2]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimSprites[2][g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimTpagePrims[1][g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimSprites[1][g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimSprites[0][g_BattleDrawBufferIndex]);
+    AddPrim(g_BattleRootOrderingTable, &g_BattleDimTpagePrims[0][g_BattleDrawBufferIndex]);
     return 0;
 }
 

@@ -11,6 +11,18 @@
 #define BATTLE_ANGLE_HALF_TURN 0x800
 #define BATTLE_ANGLE_THREE_QUARTER_TURN 0xC00
 
+// A vertex of the battle floor: the grid is 128 vertices along x by 128 along z.
+typedef union {
+    /* 0x0 */ s32 word;
+    struct {
+        /* 0x0 */ s16 height;
+        /* 0x2 */ s16 flags; // bits 8-9: the state BATTLE_GRID_STATE_MASK takes out of word
+    } fields;
+    /* 0x0 */ u16 rawHeight; // the height, loaded unsigned
+} BattleGridCell; // Size: 0x4
+
+extern BattleGridCell* g_BattleGridCells;
+
 // BattleModelPart.flags bit 0: neither the part nor its shadow is drawn.
 #define BATTLE_MODEL_PART_HIDDEN 0x1
 // BattleModelPart.flags bit 4: r, g, b replace the default back colour.
