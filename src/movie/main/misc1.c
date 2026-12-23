@@ -5,13 +5,8 @@
 #include "movie/movie.h"
 #include "system/archive.h"
 #include "system/font.h"
-
-extern int Vsync(int mode);
-extern void ArchiveCdDataSync(int mode);
-extern u32 ArchiveGetDebugTable(void);
-extern void ArchiveStopTransfer(int mode);
-extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
-extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
+#include "psyq/libetc.h"
+#include "system/memory.h"
 
 // .data
 extern s32 g_MovieStreamReadErrors;
@@ -41,14 +36,7 @@ extern MovieColour g_MovieGlowTargetColours[];
 extern s32 g_MovieGlowFadeSteps[];
 extern s32 g_MovieGlowFadeDurations[];
 
-typedef struct {
-    /* 0x0 */ u16 archiveIndex;
-    /* 0x2 */ u16 pad2;
-    /* 0x4 */ u32 pData;
-} MovieStreamEntry; // Size: 0x8
-
 extern s32 g_MovieStreamBufferSize;
-extern void ArchiveStartStreamQueue(MovieStreamEntry* pQueue, s32 channel, s32 arg2);
 
 #define MOVIE_VERIFY_SECTOR 0x40
 #define MOVIE_VERIFY_SECTOR_SIZE 0x2000
@@ -76,35 +64,15 @@ extern s32 g_MovieStreamErrorSize;
 extern s32 g_MovieStreamErrorFilePositionCount;
 extern s32 g_MovieStreamErrorStreamPositionCount;
 extern s32 g_MovieStreamErrorSectionPositionCount;
-extern MovieStreamEntry* g_MovieStreamQueueData;
+extern StreamDataQueueEntry* g_MovieStreamQueueData;
 extern u32* g_MovieStreamReferenceBuffer;
 extern u32* g_MovieStreamVerifyBuffer;
 extern u32* g_MovieDebugCounters;
 extern s32 g_MovieDebugCounterTotal;
-extern s32 g_ArchiveCdLessMemoryCount;
-extern s32 g_ArchiveStreamSectionPositionErrors;
-extern u_int g_ArchiveCdDriveState;
-extern s32 g_ArchiveFilePositionErrorCount;
-extern s32 g_ArchiveStreamPositionErrors;
-extern u32 g_ArchiveCdReadStartCount;
-extern u32 g_ArchiveCdReadCompleteCount;
-extern u32 g_ArchiveCdReadStatusErrorCount;
-extern u32 g_ArchiveCdDataSectorCompleteCount;
-extern u32 g_ArchiveCdDataSectorErrorCount;
-extern s32 g_ArchiveCdReadRetryExhaustedCount;
-extern u32 g_ArchiveCdHaltCompleteCount;
-extern u32 g_ArchiveCdHaltErrorCount;
-extern u16 g_ArchiveStreamNextSectionId;
-extern u16 g_ArchiveStreamCurSectionId;
-extern s32 ArchiveDataSync(void);
-extern s32 ArchiveGetCurFileSize(void);
-extern void HeapFree(void* pMem);
-extern void FontPrintf(char* pFormat, ...);
-extern void HeapDebugDump(u_int mode, u_int startBlockIdx, int endBlockIdx, u_int flags);
 extern void MovieClearFrameBuffer(void);
 
 extern s32 g_MovieStreamCommand;
-extern MovieStreamEntry* g_MovieStreamSections;
+extern StreamDataQueueEntry* g_MovieStreamSections;
 extern u32* g_MovieStreamWritePtr;
 extern s32 g_MovieStreamBytesLeft;
 extern u32* g_MovieStreamBlock;
@@ -118,9 +86,6 @@ extern s32 g_MovieHeapDebugEnabled;
 extern s32 g_MovieStreamSectionIndex;
 extern u8 g_MovieStreamReleaseData[];
 extern s32 g_MovieStreamReleaseSection;
-extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
-extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern s32 ArchiveGetDiscNumber(void);
 
 #define MOVIE_DISC_CHANGE_STEPS 9
 #define MOVIE_DISC_CHANGE_NOT_PLAYSTATION 1
@@ -146,10 +111,6 @@ typedef struct {
 #define MOVIE_DISC_FILE_ID_SIZE 0x7A
 #define MOVIE_DEBUG_TABLE_SIZE 0x40000
 #define MOVIE_DISC_CHANGE_DONE 9
-
-extern u32 g_ArchiveTable;
-extern u32 g_ArchiveHeader;
-extern u32 g_ArchiveDebugTable;
 
 // Matching this body leans on a handful of measured spellings:
 // - `SVECTOR sv` and `u32 spare2[6]` are dead locals: `sv` (declared first) moves

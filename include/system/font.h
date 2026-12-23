@@ -68,4 +68,11 @@ extern Font* g_Font;
 
 extern void FontDrawLetters(void* ot);
 
+extern void FontFree(void);
+extern void FontLoadClut(short color, u_short clearColor);
+extern void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters, unsigned int flags, int texpageX, int texpageY, int clutX, int clutY, void* pCompressedFontFile);
+extern void FontPrintfThunk(char* pFormat, ...);
+extern void FontSetColor(int red, int green, int blue);
+extern void FontSetPositionsByOffsetClamped(int offsetX, int offsetY);
+
 #endif

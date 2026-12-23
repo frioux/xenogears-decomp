@@ -9,16 +9,13 @@
 #include "psyq/libgpu.h"
 #include "psyq/pc.h"
 #include "system/font.h"
+#include "main/game.h"
+#include "system/kernel.h"
 
 extern unsigned int g_CurGameState;
-extern unsigned int g_CurGameStateOverlayID;
-extern void* g_CurGameStateOverlayBuffer;
 
-extern void* LZSSHeapDecompress(void*, int flags); 
 extern u8 g_PublishedByLogoCompressed[];
 
-
-extern s32 g_DebugTable;
 
 void ChangeGameState(unsigned int state) {
     g_CurGameState = state;

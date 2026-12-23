@@ -100,4 +100,61 @@ extern void SpriteSetBlendMode(SpriteData* pSpriteData, s32 blendMode);
 extern SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage);
 extern void SpriteRefreshFrameColors(SpriteData* pSpriteData);
 
+extern void* AnimScriptResolveVariablePointer(SpriteData* pSpriteData, u8* pIndex);
+extern s32 AnimScriptStackPopU24(SpriteData* pSpriteData);
+extern s32 AnimScriptStackPopU8(SpriteData* pSpriteData);
+extern void AnimScriptStackPushU24(SpriteData* pSpriteData, s32 value);
+extern void AnimScriptStackPushU8(SpriteData* pSpriteData, u8 value);
+extern SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused);
+extern SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused, s32 pendingClut);
+extern void SpriteAllocTexPositions(SpriteData* pSpriteData, s32 count, u_int allocFlags);
+extern void SpriteAnimFrameListClear(void);
+extern void SpriteAnimFrameListFlush(void);
+extern void SpriteAnimFrameListReset(void);
+extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 animFrame);
+extern s32 SpriteAnimPackageGetFrameCount(u16* pFlags);
+extern void SpriteAnimScriptRun(SpriteData* pSpriteData);
+extern void SpriteClearDirTransforms(SpriteData* pSpriteData);
+extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
+extern void SpriteComputeTransformMatrix(SpriteData* pSpriteData);
+extern void SpriteDataInit(SpriteData* pSpriteData);
+extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pOrderingEntry);
+extern void SpriteEnsureDirTransforms(SpriteData* pSpriteData);
+extern void SpriteGetFirstFrameExtents(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
+extern void SpriteInitBaseWithInternalStorage(SpriteData* pSpriteData);
+extern void SpriteLoadGteTransform(SpriteData* pSpriteData);
+extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
+extern void SpriteReallocFramesData(SpriteData* pSpriteData, s32 count);
+extern void SpriteRestoreAnimState(SpriteData* pSpriteData, SpriteAnimState* pState);
+extern void SpriteSaveAnimState(SpriteData* pSpriteData, SpriteAnimState* pState);
+extern void SpriteSetColor(SpriteData *pSpriteData, u8 red, u8 green, u8 blue);
+extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
+extern void SpriteSetIVec3(IVEC3* pVector, s32 x, s32 y, s32 z);
+extern void SpriteSetMoveSpeed(SpriteData* pSpriteData, s32 moveSpeed);
+extern void SpriteSetNextAnimId(SpriteData* pSpriteData, u16 animId);
+extern void SpriteSetScale(SpriteData* pSpriteData, s32 scale);
+extern void SpriteSetSpeedScale(SpriteData* pSpriteData, u32 speedScale);
+extern void SpriteSetTaskHandler(WorkListEntry* pTask, int handlerIndex);
+extern void SpriteUpdateTransformMatrix(SpriteData* pSpriteData);
+extern void TimerWorkListClearParentSprites(WorkListEntry* pTargetEntry);
+extern void TimerWorkListUpdate(void);
+extern void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry);
+extern void WorkListUpdate(void);
+extern void WorkListsDeleteTasks(WorkListEntry* pTasks);
+extern void WorkListsFreeAllEntries(void);
+extern void WorkListsReset(void);
+
+extern u8 g_AnimScriptCommandLengths[];
+extern int g_AnimScriptExtraTicks; // Animation scripts run this many ticks more than one
+extern SpriteData* g_BattleActingSprite; // the sprite the battle script is animating
+extern u8 g_FlagTimerWorkListAdds; // Read by TimerWorkListAddTask
+extern u8 g_IsBattle;
+extern s32 g_NumFlaggedTimerWorkListEntries; // Number of entries with isCounted set
+extern s32 g_NumTimerWorkListEntries;
+extern SpriteAnimPackage g_SpriteAnimPackageDirs5[];
+extern SpriteAnimPackage g_SpriteAnimPackageDirs6[];
+extern SVECTOR g_SpriteQuadCorners[4];
+extern WorkListEntry* g_TimerWorkList;
+extern s32 g_WorkListCurTimer;
+
 #endif

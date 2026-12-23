@@ -52,7 +52,6 @@
 #define BATTLE_MENU_EVENT_NONE 0xFE
 
 extern u8 g_BattleTargetCandidates[];
-extern long ratan2(long y, long x);
 extern u8 g_BattleTargetCandidateCount;
 
 
@@ -453,7 +452,6 @@ void BattleAdvanceSlotMenuStateGearSecondItem(u8 actorSlot) {
         break;
     }
 }
-extern u8 g_BattleExitState;
 extern s32 BattleTryEscape(); // called without a prototype
 void BattleAdvanceSlotMenuStateGearEscape(u8 actorSlot) {
     u8 slot;

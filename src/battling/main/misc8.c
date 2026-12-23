@@ -7,6 +7,9 @@
 #include "battling/model.h"
 #include "battling/text.h"
 #include "battling/hud.h"
+#include "system/archive.h"
+#include "system/graphics.h"
+#include "system/sound.h"
 
 // the battle tile grid is 128 rows by 128 columns of 4-byte cells
 #define BATTLE_GRID_CELL_COUNT 16384
@@ -31,14 +34,12 @@ extern s32 g_BattleSlotConfirmLatched;
 
 extern void BattleInitTutorialMessage(void);
 extern void BattleLoadSlotEntry(s32 slot, s32 entryId);
-extern void SoundStopAllElements(void);
 extern void BattleBlurImage(u16 *pPixels, u16 *pEnd);
 extern void BattlePlaySoundEffectById(s32 arg);
 extern void BattleSetScreenMode(s32 mode);
 extern void BattleResetTextListState(void);
 extern void BattleSetTextCursor(s16 a, s16 b);
 extern void BattleDrawTextRightOffset(u8 *p, s32 dy);
-extern void ControllerMergeStates(void);
 
 extern s32 g_BattleCurrentTextPadIndex;
 extern s32 g_BattleTextEntryCursor;
@@ -46,7 +47,6 @@ extern s32 g_BattleButtonState;
 extern s32 g_BattleButtonStatePressRepeat;
 extern s32 g_BattleButtonStateNewlyPressed;
 extern u8 g_BattleStickPushSoundPlayed;
-extern int ControllerGetType(int controllerIndex);
 
 
 extern void BattleDrawTextSprites(u8 *p);
@@ -57,7 +57,6 @@ extern void BattleUpdateOptionTextInput(void);
 extern void BattleDrawVibrationOptions(void);
 extern void BattleSetTextColor(s32 color);
 extern void BattleInitCenteredTextSprites(void);
-extern void ArchiveCdDataSync(s32 mode);
 
 void BattleRequestStateAdvance(void) {
     g_BattleStateAdvanceRequested = 1;
@@ -219,9 +218,6 @@ void BattleDrawTextPrims(u8 *pOt) {
     }
     g_BattleScreenCopyRequest = 0;
 }
-
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
 
 // A line of text rendered into VRAM and drawn centred, with one sprite per draw buffer.
 typedef struct {

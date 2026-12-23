@@ -13,7 +13,6 @@
 #include "field/camera.h"
 #include "field/stream.h"
 #include "field/gear.h"
-#include "field/game.h"
 #include "psyq/rand.h"
 
 // ActorData::flags bit 20, and a script slot's priority while it holds no priority: the
@@ -23,8 +22,6 @@
 // g_FieldRequestCode while no request is pending; field/main/main.c arms one from here.
 #define FIELD_REQUEST_CODE_NONE 0xFF
 
-extern int ArchiveGetDiscNumber(void);
-extern void GameWaitForCdData(void);
 // Write-only
 extern s16 D_800AFD20;
 // Write-only: the party trail index when a jump starts

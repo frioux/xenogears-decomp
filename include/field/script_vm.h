@@ -1,6 +1,8 @@
 #ifndef _XENO_FIELD_SCRIPT_VIRTUAL_MACHINE_H
 #define _XENO_FIELD_SCRIPT_VIRTUAL_MACHINE_H
 
+#include "main/game.h"
+
 #define FIELD_SCRIPT_VM_VAR_UNSIGNED -1
 #define FIELD_SCRIPT_VM_VAR_SIGNED 0
 
@@ -49,8 +51,6 @@ extern s32 g_FieldScriptRoutineRunning;
 extern s32 g_FieldScriptSpritesBuilt;
 extern s32 g_FieldScriptSuppressPanorama;
 extern s32 g_FieldScriptVMScriptEndFlag;
-extern s32 g_FieldScriptTimerFlags;
-extern s32 g_FieldScriptTimerFrameCounter;
 
 extern int FieldScriptArgument1(int index, int mask);
 extern int FieldScriptArgument2(int index, int mask);

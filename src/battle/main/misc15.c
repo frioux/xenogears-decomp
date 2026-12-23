@@ -29,7 +29,6 @@
 #define BATTLE_COMBO_STEP_MAX 7
 
 extern u8 g_BattleNumberDigits[];
-extern int ArchiveDataSync(void);
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the work block's characterIds is a second copy.
 extern u8 g_ComboMenuSlotCharacterIds[];

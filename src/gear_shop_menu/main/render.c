@@ -8,7 +8,8 @@
 #include "gear_shop/gear_shop.h"
 #include "libgear/main.h"
 #include "system/string.h"
-#include "menu/main_exe.h"
+#include "system/memory.h"
+#include "system/kernel.h"
 
 // Menu resource ids: the first texture of a glyph sequence that is stepped one glyph per frame
 #define MENU_TEX_SPARKLE_GLYPH_0 0x167
@@ -73,9 +74,6 @@
 
 // Current row and scroll offset while nothing has been drawn yet, so the first frame redraws
 #define MENU_ROW_INDEX_NONE 0xFF
-
-extern s32 g_GfxOTDepthShift;
-extern s32 g_MenuGfxEnvOtBuffer0[2];
 
 // main.c defines these three; retail's callers here saw no prototype. The narrow arguments go
 // unmasked, and one GearShopMenuFreePointerCursors call passes a 0 the definition does not take.

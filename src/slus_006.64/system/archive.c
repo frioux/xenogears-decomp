@@ -3,6 +3,7 @@
 #include "psyq/pc.h"
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
+#include "system/font.h"
 
 // sector read errors tolerated before the drive is halted
 #define ARCHIVE_READ_RETRY_MAX 3
@@ -11,38 +12,20 @@
 #define ARCHIVE_IMAGE_BLOCK_TYPE0 0x1200
 #define ARCHIVE_IMAGE_BLOCK_TYPE1 0x1201
 
-extern s8* g_ArchiveStreamWritePointer;
-extern StreamDataQueueEntry* g_ArchiveStreamQueue;
 extern s32 g_ArchiveStreamQueueCount;
-extern s32 g_ArchiveStreamQueueIndex;
 
-extern s16 g_ArchiveStreamReadSectionId;
-extern u16 g_ArchiveStreamNextSectionId;
-extern u16 g_ArchiveStreamCurSectionId;
-extern void* g_ArchiveCurStreamFile; // Current stream file struct
 extern s32 g_ArchiveSectorHeaderLastWord;
-extern u32 g_ArchiveCurEntryIndex;
-extern s16 g_ArchiveDebugStreamSectionCount;
 extern void ArchiveCdReadyReadFile(u_char status);
 extern void ArchiveCdReadyReadStreamFile(u_char status);
 extern void ArchiveCdReadyReadImageStream(u_char status);
 extern void ArchiveStreamLoadSection(s32 unused, s32 nQueueIndex);
 extern void ArchiveImageStreamProcessSector();
 void ArchiveCdReadyReadQueuedFile(u_char status);
-extern void ArchiveCdDataSync(int);
-extern int ArchiveDecodeSizeAligned(int);
-extern int ArchiveDecodeSectorAligned(int);
-extern s32 g_ArchiveCurFileSector;
-extern void FontPrintfThunk(char*, ...);
 extern s32 g_ArchiveImageBlocksLeft;
 extern int g_ArchiveStreamFileHandle;
 extern CdlLOC g_ArchiveSectorLocation;
-extern u8 g_ArchiveSectorScratch[];
-extern s32 g_ArchiveFilePositionErrorCount;
-extern s32 g_ArchiveStreamSectionPositionErrors;
 extern s32 g_ArchiveStreamResumedFile;
 extern s32 g_ArchiveStreamSeekWindow;
-extern s32 g_ArchiveStreamPositionErrors;
 extern s16 g_ArchiveImageRectX;
 extern s16 g_ArchiveImageRectY;
 extern s16 g_ArchiveImageRectW;

@@ -10,6 +10,7 @@
 #include "battle/script.h"
 #include "battle/combat.h"
 #include "system/string.h"
+#include "system/memory.h"
 
 // The hp, mp and fuel amounts BattleComputePeriodicLosses fills, in that order
 // (battle/main/misc19.c): BattleApplyPeriodicLosses queues one action per
@@ -62,9 +63,7 @@ extern void BattleRunItemAction(); // called without a prototype
 extern s32 BattleDrawAttackNameRow(u8, s32, s32, u8, u32 **, u8);
 extern u8 g_BattleSlotSpriteColumnIds[];
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern void *GetStringEntryFromBank1C(s32, s32);
 extern u8 g_BattleCommandStatusMasks[];
-extern u8 GameRandomByteRange(s32, u8);
 extern u8 g_BattleCommandStepTable[][3];
 typedef struct {
     /* 0x0 */ u16 x;
@@ -103,7 +102,6 @@ extern BattleSlotLayout *g_BattleSlotLayout __asm__("g_BattleSlotParamTable");
 // draw, handed to BattleDrawAttackNameRow in pairs, freed at the end.
 extern u_long *g_BattleSlotTextBuffers[BATTLE_COMMAND_TEXT_BUFFER_COUNT];
 extern s32 BattleDrawGearAttackChoiceRow(u8, s32, s32, u8, u_long **);
-extern u_int HeapFree(void* pMem);
 
 // Applies the amounts of queued command `row` to every slot: damage and healing of hp (the gear's when
 // the slot is in one), of the entry's +4/+6 pair and of its +0x90/+0x92 pair. A slot whose hp runs out

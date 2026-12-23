@@ -5,6 +5,7 @@
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
+#include "system/kernel.h"
 
 // Packages the panel list built at gfx+0x46A0 holds; BattleAddSpriteColumnPrimLists
 // adds all of them every frame.
@@ -13,7 +14,6 @@
 // xStep / yStep to the sprite's offsets.
 #define BATTLE_MOVE_STEPS_PER_FRAME 6
 
-extern u8 g_DebugPageIndex;
 extern s32 g_BattleRenderString;
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
 // state.fuel is the slot's current value, state.maxFuel the value it is filled to
@@ -25,8 +25,6 @@ extern BattleSlotGraphics *g_BattleSlotGraphics[];
 
 
 extern s32 MenuResourceBuildScaledPolys(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
-// Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 MenuResourceBuildRotatedPolys(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 
 // Adds every visible part of the battle HUD to the ordering table.
 void BattleAddHudPrimLists(void) {

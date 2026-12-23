@@ -19,14 +19,6 @@
 // The fade this function starts is 40 frames long, and it then waits that many.
 #define BATTLE_FADE_FRAME_COUNT 40
 
-extern int ArchiveDataSync(void);
-extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
-extern u8 g_BattleStageLoadQueued;  // set once the stage's archive reads are queued; BattleRequestStageLoad clears it
-extern SpriteData *g_BattleActingSprite;
-extern s32 g_NumFlaggedTimerWorkListEntries;
-extern void SpritePlayAnimation(void *, s32);
-extern void ArchiveStopTransfer(s32);
-
 void BattleAllocScreenShatter(void) {
     BattleScreenShatter *pWork = HeapAlloc(sizeof(BattleScreenShatter), 1);
 

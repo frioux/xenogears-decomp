@@ -4,9 +4,11 @@
 #include "system/menu.h"
 #include "menu/gear_window.h"
 #include "menu/main.h"
-#include "menu/main_exe.h"
 #include "menu/panels.h"
 #include "system/graphics.h"
+
+// Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
+extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
 // gear hp/maxHp are 32-bit, so their window numbers have five digits
 #define MENU_GEAR_HP_DIGIT_COUNT 5

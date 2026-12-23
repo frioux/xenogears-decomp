@@ -10,39 +10,14 @@
 #include "psyq/libapi.h"
 #include "system/sound.h"
 #include "system/model.h"
+#include "main/game.h"
+#include "system/graphics.h"
+#include "system/string.h"
 
-extern unsigned int g_CurGameStateOverlayID;
-extern void* g_CurGameStateOverlayBuffer;
-extern u_short g_C1ButtonState;
-
-extern s32 g_SoundWdsEntryFile3;
-extern s32 g_GameWdsEntrySlot3;
-extern u_char g_MovieRequestSection;
-extern u_char g_MovieRequestFile;
-extern u_char g_MovieReturnGameState;
-extern u_char g_MovieRequestStreamMode;
 extern u_char g_BuiltinArchiveTable[];
 extern u_char g_BuiltinArchiveHeader[];
 
-extern void ControllerUpdate(void);
 extern void SoundGetPendingSpuCommandType(int);
-extern void SystemResetGlobalState(void);
-extern void GameStartEncounterLoad(void);
-extern void GfxResetWorkLists(void);
-extern void BattlingSetMainTaskIndex(int);
-extern void SystemNop(void);
-extern void GameShowSplashScreen(void);
-extern void ChangeGameState(unsigned int);
-extern void MainLoop(int);
-extern int ControllerGetType(int);
-extern int ControllerPopState(void);
-extern void* LZSSHeapDecompress(void*, int);
-extern void SoundInitialize(int);
-extern void SoundReset(void);
-extern int ArchiveGetDiscNumber(void);
-extern void ArchiveCdDataSync(int);
-extern void SystemInitializeFont(void*);
-extern void SystemInitializeData(void*);
 
 void MainSystemInit(void) {
     RECT rect;
@@ -121,7 +96,7 @@ void MainSystemInit(void) {
 
     g_CurGameStateOverlayID = -1;
     g_CurGameStateOverlayBuffer = NULL;
-    g_MovieRequestSection = 1;
+    g_MovieRequestSection[0] = 1;
     g_MovieReturnGameState = 1;
     g_MovieRequestStreamMode = 0;
     discNumber = ArchiveGetDiscNumber();

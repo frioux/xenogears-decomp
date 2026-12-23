@@ -6,6 +6,7 @@
 #include "system/archive.h"
 #include "system/font.h"
 #include "system/string.h"
+#include "system/graphics.h"
 
 // The string index a game state string id maps to when it names no string
 #define SYSTEM_STRING_INDEX_NONE 0xFF
@@ -84,20 +85,6 @@ extern void* g_SystemFontFile;
 extern SystemDataEntries* g_SystemDataEntries;
 
 extern u8 g_SystemPaletteData[];
-extern s16 g_SystemPalette1;
-extern s16 g_SystemPalette2;
-
-// Header at the start of the font file. Glyph bitmaps are 0x16 bytes each
-// (0x16 * code is how SystemFontDrawGlyph addresses one) and start at 0x2's offset.
-typedef struct {
-    /* 0x0 */ u16 unk0;
-    /* 0x2 */ u16 glyphDataOffset;
-    /* 0x4 */ u16 leadByte;              // first byte of a two-byte code
-    /* 0x6 */ u16 doubleByteGlyphOffset; // bias added to a two-byte glyph's address
-    /* 0x8 */ u16 narrowGlyphCount;      // this many codes from 0xC draw 2px wide
-    /* 0xA */ u16 narrowTrailByteCount;  // trail bytes below this draw 2px wide
-    /* 0xC */ u16 singleByteCodeBase;
-} SystemFontFileHeader; // Size: 0xE
 
 // Font file metrics, filled in by SystemInitializeFont
 extern void* g_SystemFontGlyphData;
@@ -307,21 +294,6 @@ void* GetStringEntry(void* stringData, u32 entry) {
     SystemStringBank* pBank = stringData;
     return (u8*)pBank + pBank->offsets[entry];
 }
-
-// One dialog's window size
-typedef struct {
-    /* 0x0 */ u8 width;
-    /* 0x1 */ u8 height;
-} DialogDimensions; // Size: 0x2
-
-// Dialog data: a header, then (dimensionOffset entries past it) one
-// DialogDimensions per dialog, in dialog order.
-typedef struct {
-    /* 0x0 */ u16 dimensionOffset;
-    /* 0x2 */ u16 unk2;
-    /* 0x4 */ u16 unk4;
-    /* 0x6 */ DialogDimensions dimensions[1];
-} DialogDataHeader; // Size: 0x8
 
 int DialogGetWidth(DialogDataHeader* pDialogData, int dialogIndex) {
     DialogDimensions* pDimensions = &pDialogData->dimensions[pDialogData->dimensionOffset] + dialogIndex;

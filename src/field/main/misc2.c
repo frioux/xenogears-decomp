@@ -21,9 +21,13 @@
 #include "field/particles.h"
 #include "field/text_box.h"
 #include "field/gear.h"
-#include "field/game.h"
+#include "psyq/libetc.h"
+#include "system/font.h"
+#include "system/debug.h"
 #include "field/graphics.h"
 #include "psyq/rand.h"
+
+extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
 // FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
 // FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
@@ -954,7 +958,6 @@ int FieldAnyActorUsesOT2(void) {
 }
 
 extern int g_FieldMouseState[];
-extern int ControllerPopState(void);
 
 void FieldPollControllers(void) {
     g_FieldP1ButtonsHeld = 0;
@@ -994,14 +997,10 @@ void FieldPollControllers(void) {
     }
 }
 
-// Composes every actor's model matrix (and its sprite's parent matrix), then
-// submits the models that are on screen.
-extern s32 g_ModelEmittedPacketCount;
-extern s32 g_ModelPolyCount;
-extern s32 g_ModelRenderTestFlags;
-extern void ModelUpdatePartPose(ModelPoseState* pPose);
 extern void ModelSetBackColor12(s32 x, s32 y, s32 z);
 
+// Composes every actor's model matrix (and its sprite's parent matrix), then
+// submits the models that are on screen.
 void FieldRenderModels(void) {
     SVECTOR rotation;
     VECTOR scale;
@@ -1710,12 +1709,6 @@ u_int FieldOnActorSpriteAnimationEnd(SpriteData* pSpriteData) {
     pActorData->flags |= 0x10000;
     return pActorData->flags;
 }
-
-extern SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
-extern SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5,
-                                                   s32 arg6);
-extern void SpriteReallocFramesData(SpriteData* pSpriteData, s32 size);
-extern void SpriteGetFirstFrameExtents(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
 
 void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {

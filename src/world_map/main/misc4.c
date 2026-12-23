@@ -123,7 +123,6 @@ extern s32 WorldMapStartActorScript(s32);
 extern s32 WorldMapInitCutsceneTimeline(s32 index);
 extern s32 WorldMapUpdateCutsceneTimeline(s32 index);
 extern s32 WorldMapUpdateFallingModel(s32 index);
-extern void SoundSetElementVolumeById(s32, s32);
 extern s32 WorldMapUpdateGroup14And15Scale(s32);
 extern s32 WorldMapUpdateSpriteGroup9Position(s32);
 extern s32 WorldMapInitFallingModel(s32);

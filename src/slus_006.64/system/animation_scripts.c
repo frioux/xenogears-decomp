@@ -7,7 +7,6 @@
 #include "system/temp_stack.h"
 #include "battle/state.h"
 
-extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 extern void ModelLoadImageList(void* pImg, int arg1, int x, int y, int arg4, int arg5, int arg6);
 extern u8 g_GfxPauseLettersCompressed[];
 // What SpriteUploadScriptImages uploads and where; SpriteAnimScriptExecCommand sets them.
@@ -74,17 +73,8 @@ typedef struct {
     /* 0x1 */ u8 y;
 } SpriteOffset;
 
-extern s32 g_AnimScriptExtraTicks;
-extern s32 g_WorkListCurTimer;
-extern SoundFile* g_BattleSoundBankMain;
-extern MATRIX g_GfxBaseMatrix;
-extern SpriteData* g_BattleActingSprite;
 extern SpriteData* g_BattleActorList[];
-extern IVEC3 g_BattleCameraScriptEye;
-extern IVEC3 g_BattleCameraScriptLookAt;
-extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
@@ -904,7 +894,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
     case 0xBD: {
         u8* pAnimations;
 
-        pAnimations = g_SpriteAnimPackageDirs5.pAnimations;
+        pAnimations = g_SpriteAnimPackageDirs5[0].pAnimations;
         SpriteSpawnChild(pSpriteData, ((u16*)pAnimations)[pArgs[0] + 1] + (s32)pAnimations, pSpriteData->pVramData);
         break;
     }
@@ -1182,27 +1172,6 @@ void SpriteSetPositionXZ(SpriteData* pSpriteData, s32 x, s32 z) {
     pSpriteData->position.x = x << 16;
 }
 
-// Animation state copied in and out of a script suspension record (see SpriteRestoreAnimState).
-// The offsets are the record's own, not SpriteData's.
-typedef struct {
-    /* 0x00 */ IVEC3 position; // SpriteData.position
-    /* 0x0C */ s32 pad0C;
-    /* 0x10 */ u16 facingAngle; // SpriteData.facingAngle
-    /* 0x12 */ u16 animIndex; // flags_0xA8 bits 11..16
-    /* 0x14 */ s16 animId; // top byte of flags_0xAC
-    /* 0x16 */ s16 nextAnimId; // low byte of flags_0xB0
-    /* 0x18 */ s16 scriptIndex; // flags_0xA8 bits 22..27
-    /* 0x1C */ s32 stepYOverride; // pAnimState->stepYOverride
-    /* 0x20 */ s32 gravityOverride; // pAnimState->gravityOverride
-    /* 0x24 */ u16 scaleX; // SpriteData.pBase->scale
-    /* 0x26 */ u16 scaleY;
-    /* 0x28 */ u16 scaleZ;
-    /* 0x2A */ u16 scale; // SpriteData.scale
-    /* 0x2C */ u16 moveScale; // SpriteData.motionScale
-} SpriteAnimState; // Size: 0x30
-
-extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
-
 // flags_0xAC keeps the animation id in its top byte and flags_0xB0 the animation
 // flag byte in its low byte.
 void SpriteRestoreAnimState(SpriteData* pSpriteData, SpriteAnimState* pState) {
@@ -1265,7 +1234,7 @@ void SpriteSetDirection(SpriteData* pSpriteData, s16 direction) {
     SpriteUpdateMoveStep(pSpriteData);
 }
 
-void SpriteSetScale(SpriteData* pSpriteData, short scale) {
+void SpriteSetScale(SpriteData* pSpriteData, s32 scale) {
     SpriteDataI1* pBase = pSpriteData->pBase;
     if (pBase) {
         pSpriteData->scale = scale;
@@ -1315,11 +1284,6 @@ void SpriteComputeTransformMatrix(SpriteData* pSpriteData) {
         ScaleMatrix(&pSpriteData->pBase->transformMatrix, &scale);
     }
 }
-
-// Set animation package
-extern u8 g_IsBattle;
-extern u8 g_BattleStageFileLoadDone;
-extern u8 g_BattleRequestedStageFileId;
 
 void SpriteSetupAnimPackage(SpriteAnimPackage* pAnimPackage, SpriteAnimPackageFileHeader* pAnimPackageFile, SVEC2 tex,
                    SVEC2 clut, u32 paletteIndex) {
@@ -1483,10 +1447,6 @@ void SpriteSetFacing(SpriteData* pSpriteData, s16 angle) {
 #define ANIM_SCRIPT_CMD_SET_FRAME 0xBE        // sets curSpriteFrame and the flip bits
 #define ANIM_SCRIPT_CMD_CALL 0xE2             // subroutine call through AnimScriptStackPushU24
 #define ANIM_SCRIPT_CMD_SET_FRAME_COUNTER 0xB3 // writes flags_0xA8's frame-counter field
-
-extern u8 g_AnimScriptCommandLengths[]; // instruction length per opcode
-extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
-extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 
 // Run Sprite Animation VM: executes animation bytecode commands for one sprite until the
 // script pointer comes back to pEnd with the same script index. Commands below 0x80 are

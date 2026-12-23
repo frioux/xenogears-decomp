@@ -63,10 +63,6 @@ typedef struct {
 } WorldMapClipWork; // Size: 0x4C
 
 extern s32 WorldMapFindTrianglesAtPosition(VECTOR *pPos, s32 setIndex);
-extern s32 g_ModelRenderTestFlags;
-extern s32 g_ModelPolyCount;
-extern s32 g_ModelEmittedPacketCount;
-extern void GfxSetBaseMatrix(MATRIX *p);
 
 s32 WorldMapInitSceneScriptCamera(s32 slotIndex) {
     WorldMapSlot *pActor = &g_WorldMapSlots[slotIndex];

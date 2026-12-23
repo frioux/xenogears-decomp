@@ -14,21 +14,9 @@
 #define ARCHIVE_TABLE_SECTOR 0x18
 #define ARCHIVE_HEADER_SECTOR 0x28
 
-extern s32 g_ArchiveCurFileSector;
-
-extern s32 g_ArchiveStreamQueue;
-extern s32 g_ArchiveStreamQueueIndex;
-extern u16 g_ArchiveStreamReadSectionId;
-extern u32 g_ArchiveCurEntryIndex;
-extern int ArchiveDecodeSizeAligned(int entryIndex);
-extern s16 g_ArchiveDebugStreamSectionCount;
-extern s8* g_ArchiveStreamWritePointer;
-extern u16 g_ArchiveStreamNextSectionId;
-extern u8 g_ArchiveSectorScratch[];
 extern s32 g_ArchiveDebugStreamSector;  // debug stream: sector buffer being split
 extern s32 g_ArchiveDebugStreamPayload;  // debug stream: payload cursor inside that sector
 extern s16 g_ArchiveDebugStreamBlockCount;  // debug stream: sub-blocks in that sector
-extern u16 g_ArchiveDebugStreamFrameNumber;  // debug stream: sector header word at +8
 
 // Header of one sector of the debug stream
 typedef struct {
@@ -51,9 +39,6 @@ typedef struct {
     /* 0x0 */ u8 sector[3];
     /* 0x3 */ u8 size[4];
 } ArchiveEntry; // Size: 0x7
-
-extern void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters, unsigned int flags,
-    int texpageX, int texpageY, int clutX, int clutY, void* pCompressedFontFile);
 
 // Debug feedback for a failing CD read: flashes the screen on every retry, and
 // on the last one paints it white and dumps the current archive entry forever.
@@ -554,9 +539,9 @@ u_char* ArchiveReadStreamSector(void) {
         }
 
         g_ArchiveDebugFileHandle = -1;
-        if (g_ArchiveStreamQueue != 0) {
+        if (g_ArchiveStreamQueue != NULL) {
             nQueueIndex = g_ArchiveStreamQueueIndex + 1;
-            pEntry = ((StreamDataQueueEntry*)g_ArchiveStreamQueue) + nQueueIndex;
+            pEntry = g_ArchiveStreamQueue + nQueueIndex;
             nId = *(u_short*)pEntry;
             g_ArchiveStreamQueueIndex = nQueueIndex;
             g_ArchiveCurEntryIndex = nId;

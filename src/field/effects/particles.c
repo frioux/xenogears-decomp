@@ -7,7 +7,8 @@
 #include "field/particles.h"
 #include "field/world.h"
 #include "field/gear.h"
-#include "field/game.h"
+#include "system/graphics.h"
+#include "system/debug.h"
 #include "psyq/libgte.h"
 #include "psyq/rand.h"
 

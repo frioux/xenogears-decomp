@@ -3,13 +3,15 @@
 #include "system/archive.h"
 #include "system/memory.h"
 #include "system/sound.h"
-
-extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
+#include "psyq/rand.h"
+#include "system/graphics.h"
+#include "system/menu.h"
+#include "system/string.h"
 
 // .bss
 u8 D_8005946C;
-u32 g_SoundStreamReserveStart;
-u32 g_SoundStreamReserveBlock;
+void* g_SoundStreamReserveStart;
+void* g_SoundStreamReserveBlock;
 u8 g_SystemBackdropColor[3];
 u8 g_GameEncounterLoadPending;
 u8 g_SoundEffectBankIndex;
@@ -83,7 +85,6 @@ void GameStartEncounterLoad(void) {
 
 extern StreamDataQueueEntry g_SoundSedsStreamQueue[];
 extern u8 g_SoundEffectIds[];
-extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
 
 void SoundLoadAndPlaySedsBank(void) {
     int i;
@@ -94,7 +95,7 @@ void SoundLoadAndPlaySedsBank(void) {
     ArchiveSetIndex(0xC, 0);
 
     g_SoundStreamReserveStart = HeapAlloc(4, 1);
-    g_SoundStreamReserveBlock = HeapAlloc(g_SoundStreamReserveStart + 0x7FE1C000, 1);
+    g_SoundStreamReserveBlock = HeapAlloc((u32)g_SoundStreamReserveStart - 0x801E4000, 1);
     pEndAddress = (void*)0x801E4000;
     g_SoundSedsBank = HeapAlloc(ArchiveDecodeAlignedSize(2), 1);
     g_SoundStreamBuffer = HeapAlloc(ArchiveDecodeAlignedSize(3), 1);
@@ -123,8 +124,6 @@ void SoundLoadAndPlaySedsBank(void) {
         }
     }
 }
-
-extern int rand(void);
 
 u8 GameRandomByteRange(s32 min, u8 max) {
     u32 minByte;

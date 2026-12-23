@@ -6,7 +6,6 @@
 #include "battle/script.h"
 
 extern u8 *g_BattleSlotParamTable;
-extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 
 void BattlePickPartySlotOnFootInOtherArea(BattleCommand **ppArgs, u8 row) {
     u8 tried[3];

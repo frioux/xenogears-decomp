@@ -16,11 +16,13 @@
 #include "field/script_vm.h"
 #include "field/panorama.h"
 #include "field/gear.h"
-#include "field/game.h"
+#include "system/controller.h"
+#include "system/font.h"
 #include "psyq/libgte.h"
 #include "psyq/rand.h"
 #include "psyq/memory.h"
 #include "psyq/libapi.h"
+#include "system/menu.h"
 
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value), FIELD_FADE_COLOR_STEP
@@ -134,10 +136,6 @@ void FieldBrightenVramCluts(void) {
         HeapFree(pImage);
     }
 }
-
-extern u_char g_FieldDiscChangeFade;
-
-extern s32 g_WorldMapAudioManagerLoaded;
 
 // Loads the scene map, fades the field in, runs it until the state machine
 // leaves state 1 and then tears the field down
@@ -305,7 +303,6 @@ void FieldEnterScene(void) {
 #define FIELD_ENCOUNTER_COUNT 16
 
 extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
-extern void* LoadGameStateOverlay(unsigned int overlayIndex);
 extern void func_80281204(int);
 
 // Counts the encounter slots down and, when one expires, picks a battle formation
@@ -390,9 +387,6 @@ foundSlot:
         func_80281204(i);
     }
 }
-
-extern void GameStartEncounterLoad(void);
-extern void ChangeGameState(unsigned int state);
 
 // Field game state machine: one case per transition
 void FieldAdvanceGameState(int state) {
@@ -520,14 +514,9 @@ void FieldRenderSyncAndFlush(void) {
 // The strip tables below cover the frame buffer in six 0x40 x 0x20 blocks
 #define FIELD_FRAMEBUFFER_STRIP_COUNT 6
 
-extern void* g_MenuResourcesFile;
-extern u_char g_MenuDebugEnabled;
-extern u_char g_MenuOverlayIndex;
-extern u_long* g_MenuGfxEnvOtBuffer0[2];
 // x,y pairs: the source and VRAM corner of each strip
 extern s16 g_FieldMenuVramStripSources[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
 extern s16 g_FieldMenuVramStripBackups[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
-extern void MenuMain(void);
 
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data

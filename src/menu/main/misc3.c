@@ -1,5 +1,7 @@
 #include "common.h"
-#include "menu/main_exe.h"
+#include "psyq/libetc.h"
+#include "system/archive.h"
+#include "system/string.h"
 
 #include "system/menu.h"
 #include "psyq/libapi.h"
@@ -18,7 +20,6 @@
 
 extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
-extern u16 g_BattleWordTable[0x10];
 extern u16 g_MenuBattleWordTableShadow[0x10];
 extern u_char MenuWaitWindowInputOrCardChange(u_char);
 extern int MenuEnumerateCardSaveFiles(u_char);

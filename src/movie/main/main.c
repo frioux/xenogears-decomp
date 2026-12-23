@@ -5,34 +5,23 @@
 #include "movie/movie.h"
 #include "system/archive.h"
 #include "system/font.h"
+#include "main/game.h"
+#include "main/main.h"
+#include "psyq/libetc.h"
+#include "system/controller.h"
+#include "system/memory.h"
+#include "system/sound.h"
 
-extern int Vsync(int mode);
-extern void ArchiveCdDataSync(int mode);
-extern u32 ArchiveGetDebugTable(void);
-extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern s32 g_MovieRandomSeedA;
 extern s32 g_MovieRandomSeedB;
 
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 extern MovieDrawBuffer* g_MovieDebugDrawBuffer;
 extern s32 g_MovieDebugBufferParity;
-extern s32 g_ArchiveCdLessMemoryCount;
-extern s32 g_ArchiveCdReadRetryExhaustedCount;
-extern u32 g_ArchiveCdHaltCompleteCount;
-extern u32 g_ArchiveCdHaltErrorCount;
-extern void HeapFree(void* pMem);
-extern void FontPrintf(char* pFormat, ...);
-extern void HeapDebugDump(u_int mode, u_int startBlockIdx, int endBlockIdx, u_int flags);
 extern s32 g_MoviePadButtons;
 extern s32 g_MoviePrevPadButtons;
 extern s32 g_MovieCursorIndex;
 extern s32 g_MovieHeapDebugEnabled;
-extern s32 ArchiveGetDiscNumber(void);
-extern u_char g_MovieRequestSection[];
-extern u_char g_MovieRequestFile;
-extern u_char g_MovieReturnGameState;
-extern u_char g_MovieRequestStreamMode;
-extern s16 g_ArchiveDebugStreamFrameNumber;
 extern u16 g_MovieRequestTotalFrames;
 extern s32 g_MovieStreamSkipCount;
 extern s32 g_MovieStreamFileIndex;
@@ -41,13 +30,6 @@ extern s32 g_MovieLoopPlayback;
 extern s32 g_MovieStreamArchiveSection;
 extern s32 g_MovieStreamRgb24;
 extern s32 g_MoviePadToggleFlag;
-extern void ChangeGameState(s32 state);
-extern void MainLoop(s32 errorCode);
-extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
-extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
-extern void* FontLoadFont(s32, s32, s32, s32, s32, u32, s32, s32, s32, s32, void*);
-extern void SetDispMask(int mask);
-extern void GameCheckAndHandleSoftReset(void);
 extern void func_801D3538(int, int, int, int, int, int, int);
 extern void func_801D43B0(void);
 extern s32 MovieStartStreamWithMode(u8 mode);
@@ -78,7 +60,6 @@ extern s32 MovieCheckStreamFileHeader(void);
 #define MOVIE_MENU_EXIT 13
 #define MOVIE_MENU_ITEM_COUNT 14
 
-extern int ControllerGetButtonState(int controllerIndex);
 extern s32 g_MoviePadRepeatCount;
 extern s32 g_MoviePadRepeatDelay;
 

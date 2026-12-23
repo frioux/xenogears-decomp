@@ -19,8 +19,11 @@
 #include "field/text_box.h"
 #include "field/graphics.h"
 #include "field/gear.h"
-#include "field/game.h"
+#include "system/controller.h"
+#include "system/font.h"
 #include "psyq/memory.h"
+
+extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
 extern void ModelSetDirectionalLight(u16 index, ModelLight* pLight);
 
@@ -85,12 +88,6 @@ void FieldInitCameraAndLights(s16* pData) {
 void FieldLZSSDecompress(void* _unused, void* pCompressed, void* pDecompressed) {
     LZSSDecompress(pCompressed, pDecompressed);
 }
-
-extern void WorkListsFreeAllEntries(void);
-extern void GfxFreeWorkBuffers(void);
-extern void ModelRestorePartVertices(ModelPoseState* pPose);
-extern void GfxLineScrollFree(LineScroll* pLineScroll);
-extern void HeapFreeIfNotNull(void* pData);
 
 void FieldFree(void) {
     FieldActorModelData* pModelData;
@@ -457,16 +454,7 @@ void FieldResetPortraitSlots(void) {
 
 // --- FieldLoad: reads the staged field scene file into the field globals -----
 
-extern s32 g_GameStagedFileIndex;
-extern u8 g_GameEncounterRecords[];
-
 extern void func_802812A4(void);
-extern GfxQuadBanks* GfxPanoramaCreate(s32 vramX, s32 vramY, s32 imageWidth, s32 imageHeight, s32 clutX, s32 clutY, s32 colorMode, s32 repeatsPerTurn, VECTOR* pPlacement, u8* pColors, s16 floorScale, s16 shrinkDistance, s16 shrinkStart);
-extern void GfxLoadClutsAccelerated(u8* pData, int x, u16 y);
-extern void WorkListsReset(void);
-extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
-extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
-extern ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, s32 allocFlags);
 
 // The 0x100-byte block the loader copies into the sprite placement table
 typedef struct {

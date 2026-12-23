@@ -359,7 +359,6 @@ typedef struct {
     s16 stream1RightVolume;       // 0x66
 } SoundCdSeqState; // Size: 0x68
 extern SoundCdSeqState* g_SoundCdSequencerState;
-extern AudioManager* g_SoundEffectAudioManager;
 // Script interpreter tables (the bytes live in the exe's .sdata, one entry per command).
 typedef u8* (*SoundScriptHandler)(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
 extern SoundScriptHandler g_SoundScriptHandlers[];
@@ -370,14 +369,12 @@ extern u8 g_SoundNoteTypePitchOffsets[]; // offset of the note command's pitch f
 s32 SoundTimerInterruptHandler(void);
 void SoundSpuIRQHandler(void);
 void SoundOnTransferCallback(void);
-void SoundSetVolumeMode(s32 mode);
 void SoundHeapInitialize(void* startAddress, unsigned int size);
 void SoundSpuMemoryInitialize(void);
 void* SoundHeapAllocate(unsigned int allocSize);
 void SoundClearVoiceDataPointers(void);
 void SoundSetCdAttr(long reverb, long mix);
 void SoundSetMasterVolumeWithFade(s32 volume, s32 frames);
-void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 void SoundSetupCdMix(s32 vol);
 int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg);
 AudioManager* SoundCreateAudioManagerForElementCount(s32 elementCount);

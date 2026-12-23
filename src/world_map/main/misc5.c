@@ -64,8 +64,6 @@
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
-extern void SoundPlaySoundEffectOnReservedPair(s32);
-
 s32 WorldMapUpdateActorState(s32 idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
 

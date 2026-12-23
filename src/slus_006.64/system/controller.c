@@ -5,6 +5,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libsn.h"
 #include "psyq/pc.h"
+#include "system/kernel.h"
 
 int ControllerGetButtonState(int controllerIndex) {
     ControllerBuffer* pController;
@@ -253,7 +254,6 @@ void ControllerResetState(void) {
 }
 
 extern u_char D_8005938C;
-extern int g_DebugTable;
 extern int g_ControllerDebugBreakEnabled;
 extern int g_ControllerFrameCallback;
 extern int D_80050204;
@@ -284,9 +284,6 @@ extern void SendPAD(void* pDest, int destSize, void* pSrc, int srcSize);
 
 extern u_char g_PlayTimeStopped;
 extern u_char g_PlayTimeFrameCounter;
-extern u_char g_PlayTimeSeconds;
-extern u_char g_PlayTimeMinutes;
-extern u_char g_PlayTimeHours;
 
 void ControllerUpdatePlayTime(void) {
     int limit;

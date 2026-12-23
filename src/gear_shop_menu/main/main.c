@@ -6,12 +6,17 @@
 #include "system/debug.h"
 #include "system/sound.h"
 #include "libgear/main.h"
-#include "menu/main_exe.h"
+#include "system/memory.h"
+#include "psyq/libetc.h"
+#include "system/kernel.h"
 
 #include "gear_shop/gear_shop.h"
 #include "psyq/libsn.h"
 #include "psyq/rand.h"
 #include "system/string.h"
+
+// Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
+extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
 // Options of the Tune up / Buy / Sell / Exit menu, i.e. the range mainMenuChoice runs over
 #define MENU_GEAR_SHOP_MAIN_MENU_COUNT 4
@@ -2255,7 +2260,7 @@ void GearShopMenuUpdateAndRender(void) {
     g_Menu->pGfxEnv = (g_Menu->pGfxEnv == g_Menu->gfxEnvs) ? &g_Menu->gfxEnvs[1] : g_Menu->gfxEnvs;
     g_Menu->renderContext = g_Menu->renderContext == 0;
     ClearOTagR((u32 *)g_Menu->pGfxEnv->ot, ARRAY_COUNT(g_Menu->pGfxEnv->ot));
-    ClearOTagR((u32* )g_Menu->pGfxEnv->otBuffer, 0x400);
+    ClearOTagR(g_Menu->pGfxEnv->otBuffer, 0x400);
     GearShopMenuUpdateCameraMatrices();
     GearShopMenuRenderDebugValues();
     GearShopMenuRender();
@@ -2265,8 +2270,8 @@ void GearShopMenuUpdateAndRender(void) {
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     ClearImage(&g_Menu->pGfxEnv->drawEnv.clip, 0U, 0U, 0U);
-    AddPrims((void* ) g_Menu->pGfxEnv->otBuffer, &g_Menu->pGfxEnv->ot[0xF], g_Menu->pGfxEnv->ot);
-    DrawOTag((u32 *)(g_Menu->pGfxEnv->otBuffer + 0xFFC));
+    AddPrims(g_Menu->pGfxEnv->otBuffer, &g_Menu->pGfxEnv->ot[0xF], g_Menu->pGfxEnv->ot);
+    DrawOTag(&g_Menu->pGfxEnv->otBuffer[0x3FF]);
 }
 
 void GearShopMenuInitializePointerCursors(u8 mode) {

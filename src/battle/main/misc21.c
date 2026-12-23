@@ -30,20 +30,14 @@ typedef struct {
     /* 0x40 */ MATRIX trans;
 } BattleScratchMatrices; // Size: 0x60
 
-extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
-extern u_int HeapFree(void* pMem);
-extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
 extern void BattleResetJointObjectPool(BattleBlockPool* pPool);
 extern void BattleInitializeTrailQuads(LibGearTrailPool* pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock);
-extern void ModelAllocatePackets(ModelPart* pPart, void** ppPacket, void** ppPacketCopy);
-extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void ModelPacketSetBaseClut(s16 x, s16 y);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleUpdateAndDrawCloth(LibGearCloth* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 bufferIndex, s32 scale,
                           s16 groundY);
-extern s32 g_GfxOTDepthShift;
 
 ModelMesh* BattleInitializeMesh(u8* pModel, ModelMesh* pList) {
     u32 count;

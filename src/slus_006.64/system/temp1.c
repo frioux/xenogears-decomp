@@ -1,6 +1,7 @@
 #include "common.h"
 #include "system/menu.h"
 #include "system/animation.h"
+#include "system/graphics.h"
 
 // Sprite / Animation functions
 
@@ -123,9 +124,6 @@ void SpriteApplyMovementStep(SpriteData* pSpriteData) {
     SpriteApplyVerticalStep(pSpriteData);
 }
 
-// non-prototype on purpose: the second argument is a frame index, not in the header's prototype
-extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
-
 void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData) {
     u16* pAnimFlags;
     s32 animIndex;
@@ -176,9 +174,6 @@ void AnimTaskCountedTimerTick(void) {
     g_AnimTimerTickCount++;
     AnimTaskTimerTick();
 }
-
-extern void GfxQueueSpriteTileData(void* pData);
-extern void TimerWorkListClearParentSprites(WorkListEntry* pTask);
 
 void AnimTaskFree(AnimTask* pAnimTask) {
     WorkListEntry* pTask = &pAnimTask->task1;
@@ -296,9 +291,6 @@ u32 AnimScriptGetBlockCount(AnimScriptLoopBlock* pBlock) {
 
     return pData->count + 1;
 }
-
-extern int g_AnimScriptExtraTicks;
-extern void SpriteAnimScriptRun(SpriteData* pSpriteData);
 
 void AnimScriptTick(SpriteData* pSpriteData) {
     int i;
@@ -421,11 +413,6 @@ void SpriteClearDirTransforms(SpriteData* pSpriteData) {
         (i + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = 0;
     }
 }
-
-extern void SpriteComputeTransformMatrix(SpriteData* pSpriteData);
-extern void SpriteSetScale(SpriteData* pSpriteData, s32 scale);
-extern u8 g_IsBattle;
-extern SpriteData* g_BattleActingSprite;
 
 void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
@@ -597,10 +584,6 @@ void SpriteInitBaseWithRenderFrames(SpriteData* pSpriteData) {
     pSpriteData->pBase->pNextSpriteData = NULL;
 }
 
-extern u8 g_SpriteAnimPackageDirs5[];
-extern u8 g_SpriteAnimPackageDirs6[];
-extern s32 SpriteAnimPackageGetFrameCount(u16* pFlags);
-
 AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, void* pOwner) {
     AnimTask* pEntry;
     SpriteData* pSpriteData;
@@ -640,7 +623,6 @@ AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, v
 }
 
 
-extern u8 g_FlagTimerWorkListAdds;
 extern void AnimTaskSetupForAnimType(AnimTask* pAnimTask);
 
 SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
@@ -789,8 +771,6 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
 }
 
 
-SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused);
-
 SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused, s32 pendingClut) {
     SpriteData* pSpriteData;
 
@@ -863,8 +843,6 @@ SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 t
     return SpriteInitFromAnimFile(pSpriteData, pAnimFile, clutX, clutY, texX, texY, unused);
 }
 
-extern u8 g_IsBattle;
-
 void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
     u8* pAnimations;
     u16 animOffset;
@@ -904,9 +882,6 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
 }
 
 extern void func_800BC158(AnimTask* pAnimTask);
-extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
-extern IVEC3 g_BattleCameraScriptEye;
-extern IVEC3 g_BattleCameraScriptLookAt;
 
 void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
     WorkListEntry* pTimerTask = &pAnimTask->task1;

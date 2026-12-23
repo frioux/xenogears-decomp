@@ -7,6 +7,7 @@
 #include "battling/particle.h"
 #include "battling/hud.h"
 #include "battling/actor.h"
+#include "psyq/rand.h"
 
 // Entries in the 0xA-byte sprite-entry table and in each 0xC-byte primitive template buffer.
 #define BATTLE_SPRITE_ENTRY_MAX 255
@@ -121,8 +122,6 @@ extern u16 g_BattleEffectLineTextureV;
 extern u16 g_BattleEffectLineTextureClut;
 extern void BattleInitSpriteBuffers(void);
 extern void BattleResetLineQuadQueue(void);
-
-extern int rand(void);
 
 extern void BattleEffectJitterSVector(SVECTOR *pVec);
 extern void BattleEffectQueueLineQuads(VECTOR *pA, VECTOR *pB, s32 type);

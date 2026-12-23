@@ -6,6 +6,7 @@
 #include "system/memory.h"
 #include "battling/effect.h"
 #include "battling/model.h"
+#include "psyq/rand.h"
 
 
 // Palette entries g_BattleEffectClut holds.
@@ -24,7 +25,6 @@ extern u16 g_BattleEffectClut[];
 
 extern VECTOR g_BattleViewOrigin;
 
-extern s32 rand(void);
 extern void AddPrimTile16(u8* pLink, u32 addr);
 
 BattleEffect* BattleEffectCreateWorkKind(s32 arg0, s32 arg1);

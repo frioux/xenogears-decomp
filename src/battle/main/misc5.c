@@ -6,8 +6,6 @@
 #include "battle/menu.h"
 #include "battle/script.h"
 
-extern u16 g_BattleWordTable[];
-
 
 void BattleShowTextSlot(u8 slot) {
     g_BattleDisplayState->primFlags[4] = 1;

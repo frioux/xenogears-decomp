@@ -214,7 +214,7 @@ typedef struct {
     /* 0x0  */ DRAWENV drawEnv;
     /* 0x5C */ DISPENV dispEnv;
     /* 0x70 */ unsigned long ot[16];  // 0x70 = ot[0], 0x74 = ot[1], 0x78 = ot[2], 0x7C = ot[3], 0x80 = ot[4]
-    /* 0xB0 */ u32 otBuffer;
+    /* 0xB0 */ u_long* otBuffer;
 } GfxEnvironment; // Size: 0xB4
 
 typedef struct {
@@ -972,5 +972,12 @@ typedef struct {
 
 extern SystemMenu* g_Menu;
 extern u8 g_MenuDebugEnabled;
+
+extern void MenuMain(void);
+
+extern u_long* g_MenuGfxEnvOtBuffer0[2];
+extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
+extern void* g_MenuResourcesFile;
+extern u8 g_MenuSavedMainMenuChoice;
 
 #endif

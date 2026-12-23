@@ -5,6 +5,9 @@
 #include "system/archive.h"
 #include "system/controller.h"
 #include "movie/movie.h"
+#include "main/game.h"
+#include "psyq/libetc.h"
+#include "system/sound.h"
 
 // Frames the pad is held before it starts repeating every frame; the pause buttons then stop
 // the movie after MOVIE_PAUSE_STOP_DELAY_FRAMES, fading the CD out over MOVIE_PAUSE_CD_FADE_FRAMES.
@@ -12,10 +15,6 @@
 #define MOVIE_PAUSE_STOP_DELAY_FRAMES 5
 #define MOVIE_PAUSE_CD_FADE_FRAMES 10
 
-extern s32 ArchiveDecodeSizeAbsolute(int entryIndex);
-extern int ControllerGetButtonState(int controllerIndex);
-extern void SoundSetCdVolumeWithFade(s32 volume, s32 frames);
-extern int Vsync(s32 mode);
 extern MATRIX g_MovieViewMatrix;
 extern u32 g_MovieCurrentFrame;
 extern s32 g_MovieStopCountdown;
@@ -75,9 +74,7 @@ extern void func_801D3538(int, int, int, int, int, int, int);
 extern void func_801D43B0(void);
 extern void func_801D3F7C(void);
 extern void func_801D4318(void);
-extern void GameCheckAndHandleSoftReset(void);
 extern s32 g_MovieStreamStepPaused;
-extern u8 g_MovieReturnGameState;
 
 typedef struct {
     /* 0x0   */ u8 pad0[0x90];

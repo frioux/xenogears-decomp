@@ -7,21 +7,14 @@
 #include "battle/combat.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
-
+#include "system/memory.h"
 
 extern u8 g_BattleAutoCommandRunning;
 extern u8 g_BattleGaugeMarkYOffsets[][6];
 
 extern void BattleReleaseEffectSlotIfChar4(u8);
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern u_int HeapFree(void* pMem);
 extern void* bzero(u_char* pDst, int size);
-extern u8 g_FieldGearToggleBlocked;
 extern void BattleBuildSpritePrimLists(); // called without a prototype
-// These three differ from their definitions: BattleClearSlotGuard returns nothing, BattleRollAutoCommand's
-// pField is an s16 *, BattleHandleAttackInput takes a u8.
-extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
-extern u8 g_BattleExitState;
 extern void BattleNoOpCallback(); // called without a prototype
 
 // Gauge marks: one line per point of the maximum below the top one, double

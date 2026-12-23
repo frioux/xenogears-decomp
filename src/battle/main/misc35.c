@@ -19,7 +19,6 @@
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
 
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
-extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // Prototyped on purpose: an implicit memcpy declaration makes cdk cc1 emit the
 // memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
@@ -266,7 +265,7 @@ SoundFile *BattleLoadArchiveChunks(BattleSoundArchive *pBuffer) {
             tex.y = 0x100;
             clut.x = 0;
             clut.y = 0x1F4;
-            SpriteSetupAnimPackage(&g_SpriteAnimPackageDirs6, (SpriteAnimPackageFileHeader *)pChunk, tex, clut, 0);
+            SpriteSetupAnimPackage(g_SpriteAnimPackageDirs6, (SpriteAnimPackageFileHeader *)pChunk, tex, clut, 0);
             break;
         }
     }
@@ -288,26 +287,7 @@ void BattleRemoveSedsEntries(s32 *pBuffer) {
     }
 }
 
-extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexed by the opcode byte
-extern SpriteData *g_BattleActingSprite;
-extern s32 g_WorkListCurTimer;
-extern IVEC3 g_BattleCameraScriptEye;
-extern IVEC3 g_BattleCameraScriptLookAt;
-
-extern void SpriteAnimFrameListSetFrame(SpriteData *pSpriteData, s32 frame);
-extern void SpriteSetFrameFromAnimIndex(SpriteData *pSpriteData);
-extern void SpriteSetMoveSpeed(SpriteData *pSpriteData, s32 speed);
-extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
-extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
-// Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 ArchiveDataSync(void);
-extern void GfxQueueSpriteTileData(void *pData);
-extern void *AnimScriptResolveVariablePointer(SpriteData *pSpriteData, u8 *pIndex);
-extern void AnimScriptStackPushU24(SpriteData *pSpriteData, s32 value);
-extern s32 AnimScriptStackPopU24(SpriteData *pSpriteData);
-extern s32 AnimScriptStackPopU8(SpriteData *pSpriteData);
-extern void AnimScriptStackPushU8(SpriteData *pSpriteData, u8 value);
 
 typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 

@@ -39,9 +39,6 @@ extern s32 g_FieldStreamReadyFlag;
 extern s32 g_FieldStreamSceneActive;
 extern s32 g_FieldStreamStepRequests;
 
-// FieldLoadActorAnimationFiles passes a second argument, so its unit has no prototype
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-
 extern StreamDataQueueEntry g_FieldModelStreamQueue[];
 
 #endif

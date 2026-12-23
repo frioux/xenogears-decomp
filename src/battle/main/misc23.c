@@ -13,6 +13,7 @@
 #include "battle/model.h"
 #include "system/archive.h"
 #include "battle/scene.h"
+#include "system/animation.h"
 
 extern u8 *g_BattleClearColorA;
 extern u8 *g_BattleClearColorB;
@@ -30,8 +31,6 @@ extern LibGearTextureAnimation g_BattleImage;
 extern u8 *g_BattleColorTintBase;
 extern void *g_BattleColorTintWork;
 extern u8 g_BattleActorSwitchFlag;
-extern u8 g_FlagTimerWorkListAdds;
-extern s32 g_NumFlaggedTimerWorkListEntries;
 
 // One colour tint: the four of them are applied to the stage image and the prim colours in order.
 typedef struct {
@@ -45,7 +44,6 @@ typedef struct {
 extern BattleColorTint g_BattleColorTintParams[4];
 
 
-extern s32 g_GfxOTDepthShift;
 extern s32 g_BattleActorStepTimer;
 extern u16 g_BattleClothSwayPhase;
 extern u16 g_BattleShadeAngle;
@@ -421,8 +419,6 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
     pDst[1] = pSrc[1];
     pDst[2] = pSrc[2];
 }
-
-extern void GfxShadeColorsTowards(s32, u16 *, u16 *, u16 *, s32, s32, s32, s32, s32);
 
 void BattleApplyStageColorTints(void) {
     u32 *pData;
@@ -1186,8 +1182,6 @@ typedef struct {
 
 // The files BattleLoadActorFiles and BattleLoadArchiveFilePair stream in, up to an entry with archive index 0.
 extern StreamDataQueueEntry *g_BattleArchiveEntry;
-extern int ArchiveDecodeAlignedSize(unsigned int);
-extern void ArchiveStartStreamQueue(StreamDataQueueEntry *, s32, s32);
 extern u8 g_BattleGearFileCounts[];
 
 void BattleLoadActorFiles(s32 slot) {
@@ -1318,7 +1312,6 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
     HeapFree(g_BattleArchiveEntry[0].pData);
 }
 
-extern s32 g_ModelRenderTestFlags;
 extern void BattleStepCameraTweens(BattleBlockPool *, s32, s32, s32);
 extern u16 g_BattleShadeScale;
 

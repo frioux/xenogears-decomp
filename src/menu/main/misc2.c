@@ -1,5 +1,7 @@
 #include "common.h"
-#include "menu/main_exe.h"
+#include "psyq/libetc.h"
+#include "system/archive.h"
+#include "system/kernel.h"
 
 #include "psyq/libapi.h"
 #include "psyq/libgte.h"

@@ -9,7 +9,8 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/effects.h"
-#include "field/game.h"
+#include "system/archive.h"
+#include "system/font.h"
 #include "psyq/libgte.h"
 
 void FieldScriptVMHandlerStopVM(void) {

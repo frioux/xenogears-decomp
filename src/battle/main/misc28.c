@@ -6,6 +6,8 @@
 #include "battle/tasks.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "system/graphics.h"
+#include "system/memory.h"
 
 // An effect record is only drawn once its projected depth reaches this.
 #define BATTLE_EFFECT_MIN_DRAW_DEPTH 64
@@ -16,27 +18,13 @@
 // One row of the pieces.
 typedef BattleShatterPiece BattleShatterRow[BATTLE_SHATTER_COLS];
 
-extern u_int HeapFree(void* pMem);
-extern void GfxQueueSpriteTileData(void *pArg);
-extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 extern SVECTOR g_BattleShatterUpperVertices[3];
 extern SVECTOR g_BattleShatterLowerVertices[3];
-extern void ReadGeomOffset(long *ofx, long *ofy);
-extern long ReadGeomScreen(void);
-extern void SetGeomOffset(long ofx, long ofy);
-extern void SetGeomScreen(long h);
-extern void SetRotMatrix(MATRIX *m);
-extern void SetTransMatrix(MATRIX *m);
-extern long RotTransPers3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0, long *sxy1, long *sxy2, long *p, long *flag);
-extern void AddPrim(void *ot, void *p);
-extern u_long *g_GfxCurOT;
-extern long ratan2(long y, long x);
 extern void ModelLoadImageList(void *pImg, s32 arg1, s32 arg2, s32 arg3);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleCreateShatterTask(void);
 extern void BattleDrawShatterTask(WorkListEntry *pTask);
 extern void BattleDestroyShatterTask(BattleScreenShatter *pTask);
-extern s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleActorSprite *pActor, s16 direction);
 extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);

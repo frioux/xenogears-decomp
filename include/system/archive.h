@@ -157,4 +157,39 @@ extern void* g_SystemStreamedSecondFileBuffer;
 extern s32* g_SystemStreamedFileData;
 extern s32 g_ArchiveReadRetryCount;
 
+extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
+extern int ArchiveCdDataSync(int mode);
+extern void ArchiveCdSeekOrPause(int entryIndex);
+extern int ArchiveDataSync(void);
+extern int ArchiveDecodeAlignedSize(); // (unsigned int entryIndex); FieldLoadActorAnimationFiles passes a second argument
+extern int ArchiveDecodeSectorAligned(int entryIndex);
+extern int ArchiveDecodeSizeAbsolute(int entryIndex);
+extern int ArchiveDecodeSizeAligned(int entryIndex);
+extern int ArchiveGetCurFileSize(void);
+extern u32 ArchiveGetDebugTable(void);
+extern int ArchiveGetDiscNumber(void);
+extern int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 tag);
+extern int ArchiveNoOp(); // battle_scene.c passes it arguments
+extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 channel, u32 flags);
+extern char* ArchiveReadHddFile(char* pFilePath, int* pFileSize);
+extern int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel, s32 mode);
+extern void ArchiveStopTransfer(int channel);
+extern void LZSSDecompress(void* pCompressed, void* pDecompressed);
+extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
+
+extern u32 g_ArchiveCurEntryIndex;
+extern s32 g_ArchiveCurFileSector;
+extern s16 g_ArchiveDebugStreamFrameNumber;
+extern s16 g_ArchiveDebugStreamSectionCount;
+extern s32 g_ArchiveFilePositionErrorCount;
+extern u8 g_ArchiveSectorScratch[];
+extern u16 g_ArchiveStreamCurSectionId;
+extern u16 g_ArchiveStreamNextSectionId;
+extern s32 g_ArchiveStreamPositionErrors;
+extern StreamDataQueueEntry* g_ArchiveStreamQueue;
+extern s32 g_ArchiveStreamQueueIndex;
+extern u16 g_ArchiveStreamReadSectionId;
+extern s32 g_ArchiveStreamSectionPositionErrors;
+extern s8* g_ArchiveStreamWritePointer;
+
 #endif

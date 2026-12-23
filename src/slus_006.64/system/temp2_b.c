@@ -1,10 +1,7 @@
 #include "common.h"
 #include "system/menu.h"
 #include "psyq/inline_c.h"
-
-// Not part of temp2: that file defines these two (%gp_rel), this one reaches them with %hi/%lo.
-extern void* g_GfxCurWorkBuffer;
-extern void* g_GfxCurWorkBufferEnd;
+#include "system/animation.h"
 
 // Queues one semi-transparent textured quad per record of the dirent.
 void GfxDrawResourceSprites(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {

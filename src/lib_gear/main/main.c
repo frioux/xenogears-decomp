@@ -10,6 +10,7 @@
 #include "system/sound.h"
 #include "libgear/main.h"
 #include "system/animation.h"
+#include "main/game.h"
 
 // Model::flags bits
 #define LIBGEAR_MODEL_FLAG_USE_WIDTH 0x8 // the width runs along the joint's x, else the depth along z
@@ -61,15 +62,12 @@
 // Value g_LibGearPendingFrameCount is clamped to
 #define LIBGEAR_PENDING_FRAME_MAX 6
 
-extern s32 g_GfxOTDepthShift;
-
 // Interpolation helpers; LibGearGetInterpolationFunc picks one for a type
 s16 LibGearInterpolateSine(s16 angle, s16 divisor, s16 offset);
 s16 LibGearInterpolateRise(s16 a, s16 b, s16 c);
 s16 LibGearInterpolateFall(s16 a, s16 b, s16 c);
 s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c);
 
-extern SoundFile* g_BattleSoundBankMain;
 extern u32 g_LibGearDirectKeyframes;
 extern u16 g_LibGearModelBitMask;
 extern u16 g_LibGearCurrentModelIndex;
@@ -4798,7 +4796,6 @@ typedef struct {
 
 // Allocates a work list task plus a LibGearJointTask; returns the task
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void SpriteSetScale(SpriteData* pSpriteData, s16 scale);
 extern void LibGearSpriteFollowJointTask(void* pTask);
 
 void LibGearCreateJointTask(void* pAnimFile, s32 animIndex, s32 pOffset, s16 direction, s16 scale, LibGearJointInfo* pInfo, Model* pModel) {

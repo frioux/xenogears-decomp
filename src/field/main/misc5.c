@@ -17,7 +17,8 @@
 #include "field/panorama.h"
 #include "field/script_vm.h"
 #include "field/gear.h"
-#include "field/game.h"
+#include "psyq/libetc.h"
+#include "system/font.h"
 #include "psyq/libgte.h"
 #include "psyq/memory.h"
 
@@ -343,8 +344,6 @@ end:
     FieldRestoreScreenImage();
     FieldLoadFont();
 }
-
-extern int g_GameStagedFileSize;
 
 // Tears the field down, runs the exit fade the pending g_FieldFadeMode selects
 // and restores the screen. FieldLoad and the stream calls reset the fade state,
@@ -969,7 +968,6 @@ void FieldRestoreFramebuffers(void) {
 }
 
 extern void* g_FieldCompressedPartyStreamData[];
-extern void* g_PartyStreamDataPointers[];
 
 void FieldSaveFramebuffers(void) {
     int i;
@@ -1178,9 +1176,6 @@ s32 FieldRunStreamTextSegment(void) {
     FieldFreeTextRender();
 }
 
-extern void ArchiveCdSeekOrPause(s32 sector);
-
-extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
 
 void FieldRunStreamedSequence(void) {

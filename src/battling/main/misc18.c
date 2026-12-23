@@ -158,7 +158,8 @@ s32 BattleCheckPositionPastMapCenter(VECTOR* pPos) {
         return 1;
     }
     return ((BattleGetGridCellAtPosition(pPos) & 0x3000000) ^ 0x1000000) < 1;
-}extern long ratan2(long y, long x);
+}
+
 extern s32 g_BattleFacingAngle;
 
 s32 BattleSetFacingFromPosition(VECTOR* pPos, BattleWork* pWork) {

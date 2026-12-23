@@ -7,6 +7,13 @@
 #include "system/model.h"
 #include "system/sprite.h"
 #include "system/sound.h"
+#include "main/game.h"
+#include "psyq/libetc.h"
+#include "system/animation.h"
+#include "system/archive.h"
+#include "system/controller.h"
+#include "system/graphics.h"
+#include "system/menu.h"
 
 // A slot's enter or update handler: it gets the slot's index and returns the next slotState.
 typedef s32 (*WorldMapSlotHandler)(s32 index);
@@ -471,28 +478,6 @@ typedef struct {
     /* 0xA0 */ SVECTOR pos;
 } WorldMapSpriteScratch; // Size: 0xA8
 
-// Functions of the main executable that no shared header declares.
-extern int Vsync(int mode);
-// system/temp1.c defines it without a return value, but every caller here stores one
-extern SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused);
-extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
-extern void SpriteSetScale(SpriteData* pSpriteData, s16 scale);
-extern void ArchiveCdDataSync(int mode);
-extern int ArchiveDataSync(void);
-extern void ModelAllocatePackets(ModelPart* pModelPart, void** ppPacket0, void** ppPacket1);
-extern void ModelInitializePacket(ModelPart* pModelPart, void* pPacket, int mode);
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern u32 ArchiveGetDebugTable(void);
-extern int ControllerGetType(int controllerIndex);
-extern int ControllerPopState(void);
-extern void ControllerResetState(void);
-extern void* LZSSHeapDecompress(void* pSrc, int flags);
-extern void SoundFadeElementVolumeById(s32 id, s32 value, s32 frames);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 volume, s32 frames);
-extern void SoundStopAllAudioManagers(void);
-extern void SoundStopAllElements(void);
-
 extern WorldMapSlot *g_WorldMapSlots;
 extern WorldMapGroup *g_WorldMapGroups;
 extern WorldMapTrail g_WorldMapTrail[];
@@ -518,10 +503,6 @@ extern VECTOR g_WorldMapPlayerPosition;
 extern SVECTOR g_WorldMapGridOrigin;
 extern VECTOR g_WorldMapScrollTarget;
 
-extern u8 g_FieldGearToggleBlocked;
-// An array, not a scalar: WorldMapFreeAreaResources keeps its address in a register.
-extern s16 g_NextMapFlags[];
-extern s16 g_NextMapRotationY;
 // The area the player stands in, or (WorldMapRect *)-1.
 extern WorldMapRect *g_WorldMapAreaRect;
 extern WorldMapRect **g_WorldMapRects;
@@ -558,10 +539,6 @@ extern s16 g_WorldMapTrailCursor;
 // Both read paths zero these two before a read; nothing reads them.
 extern s32 D_8009BE48;
 extern s32 D_8009CCB0;
-extern s32 g_GfxOTDepthShift;
-extern u8 g_SoundBankLoadBuffer[];
-extern SoundWDSEntry *g_GameCurLoadedWDS;
-extern void *g_MenuResourcesFile;
 
 // The next chunk of the CD request being read. WorldMapStartCdRead sets it and
 // WorldMapCdReadyCallback, which runs in the CD interrupt, advances it.

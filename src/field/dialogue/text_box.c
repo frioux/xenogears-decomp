@@ -10,7 +10,6 @@
 #include "field/stream.h"
 #include "system/archive.h"
 #include "field/graphics.h"
-#include "field/game.h"
 #include "system/memory.h"
 
 // ActorData::faceId while the actor has no portrait face.
@@ -261,8 +260,6 @@ int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
     return 0;
 }
 
-extern int DialogGetWidth(void* pDialogData, int dialogIndex);
-extern int DialogGetHeight(void* pDialogData, int dialogIndex);
 extern void FieldTextBoxMarkInUse(int textBoxIndex);
 
 // Text box flag bits, see g_FieldTextBoxes[].flags in include/field/text_box.h.

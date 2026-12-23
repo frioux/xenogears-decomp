@@ -10,7 +10,7 @@
 #include "system/string.h"
 #include "system/graphics.h"
 #include "system/memory.h"
-#include "menu/main_exe.h"
+#include "psyq/libetc.h"
 
 // The 0x10-byte header of a file sector on the archive CD.
 typedef struct {

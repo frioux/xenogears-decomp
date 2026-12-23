@@ -8,6 +8,8 @@
 #include "battle/combat.h"
 #include "battle/menu.h"
 #include "system/string.h"
+#include "system/graphics.h"
+#include "system/memory.h"
 
 // Owned by include/system/menu.h, which this unit does not include.
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
@@ -100,8 +102,6 @@ typedef struct {
 extern BattleRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
 extern BattleTableEntry *g_BattleActingSlot;
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
 extern u8 g_BattleComboMenuSpriteIds[];  // 16 sprite ids, one per battle party column
 extern s16 g_BattleComboSpriteXs[][2];
 extern s16 g_BattleComboSpriteYs[][2];
@@ -118,7 +118,6 @@ void BattleDrawSlotCommandDescription(u8, u8);
 s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 void BattleBuildMenuColumnPackages(u8, u8 *);
 extern void* bzero(u_char* pDst, int size);
-extern u_int HeapFree(void* pMem);
 extern BattleSlotState *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
 extern void *g_BattleActionHandlers[];

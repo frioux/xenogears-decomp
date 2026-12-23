@@ -6,11 +6,12 @@
 #include "system/sound.h"
 #include "psyq/libgpu.h"
 #include "psyq/libcd.h"
+#include "system/kernel.h"
 
 // .data
 s32 D_8004F2F4 = 0;
 s32 g_FieldScreenSetupDone = 0;
-s32 g_SoundPendingAudioManager = 0;
+AudioManager* g_SoundPendingAudioManager = NULL;
 s32 g_FieldTextRenderEnabled = 0;
 s32 g_WorldMapAudioManagerLoaded = 0;
 s32 g_GameWdsBankLoadState = -1;
@@ -46,12 +47,7 @@ s32 g_FieldP2RenderToggle = 0;
 s32 g_FieldDisableGearRender = 0;
 s16 g_GameWdsEntryReleased = 0;
 
-extern void *g_GameUITextureFileBuffer;
-extern void *g_SoundSedsFileBuffer;
 extern StreamDataQueueEntry g_PartyStreamDataQueue[4];
-extern int g_GamePartyMemberSkins[3];
-extern void* g_PartyDataBuffers[];
-extern void* g_PartyStreamDataPointers[];
 
 // Conway's Game of Life, drawn as 8x8 tiles. One byte per cell, 28 rows of 40.
 #define SYSTEM_CELL_ROWS 28
@@ -98,8 +94,6 @@ void SystemIncrementCellNeighborCount(s32 row, s32 column) {
 
     g_SystemCellNeighborCounts[row * SYSTEM_CELL_COLUMNS + column] += 1;
 }
-
-extern int g_RenderContextIndex;
 
 typedef struct {
     /* 0x0 */ u8 link[3]; // OT link address, written by AddPrim and preserved with the length byte
@@ -186,19 +180,13 @@ void SystemStepCellGrid(u_long* pOt) {
 }
 
 
-extern u8 g_FieldDiscChangeFade;
-extern u8 g_GameDiscChangeRequest;
-extern s32 g_FieldPartyGearActorIndices[3];
-extern s32 g_FieldPartyActorSlots[3];
-extern void* g_GameWdsEntries[];
-
 void SystemResetGlobalState(void) {
     int i;
 
     g_GameWdsFileLoadState = 1;
     g_FieldScriptTimerFlags = 0xFF;
     g_GameRequestedWdsBankIndex = 0xFF;
-    g_SoundPendingAudioManager = 0;
+    g_SoundPendingAudioManager = NULL;
     g_GameAudioAndWdsLoaded = 0;
     g_FieldScreenSetupDone = 0;
     g_GamePartyQueuedSkinKind = 0;
@@ -447,9 +435,6 @@ void GamePartySyncStreamedData(void) {
 }
 
 
-extern int g_GameStagedFileSize; // File size
-extern void* g_GameStagedFileBuffer; // File buffer
-
 
 int ArchiveLoadStagedFileIfChanged(int fileIndex, s32 tag) {
     if (g_GameStagedFileTag == tag && g_GameStagedFileIndex == fileIndex) {
@@ -476,8 +461,6 @@ void ArchiveLoadFileToPinnedBuffer(int index) {
     HeapPinBlock(g_GameStagedFileBuffer);
     ArchiveReadFileToBuffer(index + 0xB8, g_GameStagedFileBuffer, 0, CdlModeSpeed);
 }
-
-extern SoundWDSEntry* g_GameCurLoadedWDS;
 
 void GameFreeLoadedWdsEntry(void) {
     if (g_GameHasLoadedWDS == 1) {

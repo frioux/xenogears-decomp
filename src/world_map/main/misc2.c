@@ -71,8 +71,6 @@ extern void LibGearRenderFrame(MATRIX* pMatrix, s32 arg1, s32* pOT, s32 arg3, s3
 
 extern s16 g_WorldMapTileGroupHalf4Remap[];
 extern u16 g_WorldMapEncounterProgressCutoffs[];
-extern u8 g_GameEncounterRecords[];
-extern u8 g_GameEncounterIndex;
 
 extern s32 g_WorldMapTileAnimEntryCount;
 extern u8 g_WorldMapTileAnimSprites[];
@@ -468,8 +466,6 @@ void WorldMapLoadState(void) {
     g_WorldMapScreenCenterY = pSave->fadeLevel;
 }
 
-extern void LZSSDecompress(void* pSrc, void* pDst);
-
 void WorldMapEnterMenuMode(void) {
     RECT rect;
     void* pTemp;
@@ -752,8 +748,6 @@ void WorldMapFlushDrawAndCache(void) {
 }
 
 extern void GraphicsDrawPauseLetters(int x, int y);
-extern void SoundMuteAllSpuChannels(void);
-extern void SoundEnableAllSpuChannels(void);
 
 void WorldMapPause(void) {
     RECT rect;

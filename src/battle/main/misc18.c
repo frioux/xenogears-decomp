@@ -3,6 +3,7 @@
 #include "battle/actor.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
+#include "psyq/rand.h"
 
 // The timer index the flag-to-timer mapping leaves when a condition flag owns no timer.
 #define BATTLE_CONDITION_TIMER_INDEX_NONE 0xF
@@ -59,7 +60,6 @@ extern s32 g_BattleSlotAmounts[];
 
 extern void BattleRestoreEtherRowTargets(u8, u8);
 
-extern s32 rand(void);
 extern s8 BattleTryApplySlotCondition(u8, u8, u16);
 extern void BattleSetSlotConditionTimer(u8, u8, u16, s32);
 extern void BattleApplyItemToSlot(u8, u8);

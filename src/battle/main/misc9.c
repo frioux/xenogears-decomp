@@ -15,7 +15,6 @@
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 
 extern u8 *g_BattleSlotParamTable;
-extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 
 void BattlePickPartySlotByWordVarBits(BattleCommand **ppCmd, u8 slot) {
     u8 candidates[BATTLE_OTHER_SLOT_COUNT];

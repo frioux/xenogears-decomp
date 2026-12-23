@@ -11,11 +11,7 @@
 #define BATTLE_SLOT_ARG_SOURCE_HP 1
 #define BATTLE_SLOT_ARG_SOURCE_GOLD 2
 
-extern u16 g_BattleWordTable[];
 
-
-
-u8 GameRandomByteRange(int, u8);
 
 void BattleByteRegSetFromMatchedSlot(BattleCommand **ppCommand, u8 slot) {
     u16 *pWordRegs = g_BattleSlotRegs[slot].wordRegs;

@@ -59,14 +59,11 @@ void BattleSetTextCursor(s32 a, s32 b);
 void BattleDrawTextRight(u8* pText);
 void BattleSetTextSpriteEntry(s32 entry, s32 mode);
 void BattlePlaySoundEffectById(s32 arg);
-void ArchiveCdDataSync(int mode);
 void BattleLoadSlotEntry(s32 index, s32 value);
 void BattleFreeSlotEntry(s32 index);
-s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
 s32 BattleStepOptionValue(s32 value, s32 max, s32 flags);
 void BattleSetCurrentTextList(s32 arg);
 void BattleDrawFighterSelection(void* pOt, s32 arg);
-extern int ControllerGetType(int controllerIndex);
 
 // Sets both combatants' previous mode to 3, so the next frame restarts the current mode's
 // effects and sound.

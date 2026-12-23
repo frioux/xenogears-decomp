@@ -6,7 +6,6 @@
 #include "battle/scene.h"
 #include "battle/model.h"
 
-extern void GfxQueueSpriteTileData(void *pData);
 // left unprototyped: the ramp passes a third argument the callee (misc31) does not read
 extern void BattleSetSpriteColorFromAngle(); // called with a third argument it does not take
 
@@ -24,8 +23,6 @@ typedef struct {
     /* 0x64 */ void *pFrame; // the model frame BattleDrawModelPrims transforms
 } BattleSlotMarker; // Size: 0x68
 
-extern u8 g_FlagTimerWorkListAdds;
-extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleFreeSpriteColorTask(); // called with an argument it does not take
 
 // Pulses the current slot's sprite colour: retires the task still running for another
@@ -103,7 +100,6 @@ void BattleSetHighlightedSlots(u16 mask) {
     }
 }
 
-extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 
 // Draws one step of a colour-ramp effect: the block's position and rotation go through the
@@ -204,7 +200,6 @@ void BattleStartSlotMarker(WorkListEntry *pSlotTask) {
     SpriteRefreshFrameColors(pSprite);
     BattleUpdateSlotMarker(&pData->timerEntry);
 }
-extern SpriteData *g_BattleActingSprite;
 extern s32 g_BattleHudNumberValue;
 
 // The effect task WorkListsAddTasks allocates for BattleSpawnNumberPopup (0x1B0 bytes): the
@@ -400,8 +395,6 @@ void BattleSpawnNumberPopup(BattleActorSprite *pSprite, s32 value, s32 kind) {
     }
 }
 
-extern void WorkListsDeleteTasks(WorkListEntry *pTasks);
-
 // The g_BattleNumberPopupList list's on-free callback: unlink the entry, then free it.
 void BattleUnlinkAndFreeTask(void *pEntry) {
     BattleNumberPopup *pCur;
@@ -425,10 +418,6 @@ void BattleUnlinkAndFreeTask(void *pEntry) {
     }
     WorkListsDeleteTasks(pEntry);
 }
-
-// The four sprite corners BattleDrawSpritePartQuad hands RotTransPers4, reused by every sprite of a
-// frame: the entry's rectangle in its own order, top-left, top-right, bottom-right, bottom-left.
-extern SVECTOR g_SpriteQuadCorners[4];
 
 #define BATTLE_SPRITE_QUAD_TAG_LEN 9 // POLY_FT4's packet length in words, minus the tag's own word
 
@@ -642,8 +631,6 @@ typedef struct {
 
 extern BattleNumberTask g_BattleNumberSpriteTask;
 extern s32 g_BattleNumberSpriteValue;
-
-extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 
 // The number sprite's draw callback: draws the sprite body GfxDrawResourceSprites hands out at
 // the centre of the screen, then the same transform block misc33's BattleDrawNumberEcho

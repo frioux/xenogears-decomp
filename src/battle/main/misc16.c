@@ -8,6 +8,8 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 #include "system/string.h"
+#include "system/graphics.h"
+#include "system/memory.h"
 
 // The sound the battle menu plays when it refuses an input: the branch that found
 // nothing to act on. battle/main/misc12 names the same id for the same call.
@@ -47,11 +49,8 @@ extern u8 *g_BattleItemDescStringTable;
 
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 extern BattleSlotRect *g_BattleSlotRects[];
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
 extern u8 g_BattleCommandCellPanelSprites[];
 
-extern u_int HeapFree(void* pMem);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 extern void* bzero(u_char* pDst, int size);
@@ -91,7 +90,6 @@ extern u8 g_BattleSlotGearIds[];
 #define BATTLE_CURSOR_FRAME_MAX 4
 // a second name for the buffers: with one, the digit loads do not match
 extern u_long *g_BattleDigitImageBuffersAlt[] __asm__("g_BattleDigitImageBuffers");
-extern void *GetItemName(s32);
 
 
 // The commands a slot can be given, one per status condition BattleTryUseSlotCommand

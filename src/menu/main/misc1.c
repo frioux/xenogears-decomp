@@ -7,7 +7,7 @@
 #include "menu/panels.h"
 #include "system/string.h"
 #include "system/model.h"
-#include "menu/main_exe.h"
+#include "system/kernel.h"
 
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601
@@ -22,8 +22,6 @@ extern u32 g_MenuMainRowXOffsets[];
 extern s32 g_MenuLoadGameSelectionResourceIds[];
 extern u8 g_MenuLoadGameRowStringIds[];
 extern u32 g_MenuLoadGameRowXOffsets[];
-
-extern u8 g_MenuSavedMainMenuChoice;
 
 
 u_char MenuRunSelectedChoice(u_char choiceBase) {

@@ -5,22 +5,12 @@
 #include "system/memory.h"
 #include "system/archive.h"
 #include "system/font.h"
-
-extern s32* g_DebuggerState; // Debugger state pointer. -1 when no debugger is attached
-extern void FontPrintf(char* pFormat, ...);
+#include "system/kernel.h"
 
 // Debug menu state shared with the menu overlays
-extern u8 g_ShopIndex;       // Sub-parameter: character, shop or CD number
-extern u8 g_MenuOverlayIndex;       // Index of the menu overlay the menu was entered with
 extern char* g_MenuOverlayNames[];  // Per-overlay name tables, one entry per overlay
-extern void* g_MenuResourcesFile;    // Menu resources file
 extern void* g_MenuGearShopHeapAnchorBlock;
 extern void* g_MenuGearShopHeapReserve;
-extern void* g_MenuGfxEnvOtBuffer0;
-extern void* g_MenuGfxEnvOtBuffer1;
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
-extern void ArchiveCdDataSync(int mode);
-extern void ChangeGameState(unsigned int state);
 
 // Menu overlay entry points, loaded at 0x801C5000. func_801C62A8 is MenuOverlayMain in the
 // overlay (symbol_addrs.menu.txt); the spelling stays func_ here because this binary's own
@@ -250,8 +240,8 @@ void MenuExecute(void) {
             ArchiveReadFileToBuffer(0x6B9, (void*)0x801DC000, 0, 0x80);
             ArchiveCdDataSync(0);
             ArchiveSetIndex(0x10, 0);
-            g_MenuGfxEnvOtBuffer0 = HeapAlloc(0x4000, 0);
-            g_MenuGfxEnvOtBuffer1 = HeapAlloc(0x4000, 0);
+            g_MenuGfxEnvOtBuffer0[0] = HeapAlloc(0x4000, 0);
+            g_MenuGfxEnvOtBuffer0[1] = HeapAlloc(0x4000, 0);
         }
         // Reserve the rest of the heap, up to where the menu overlay is loaded
         pBlockReserve = HeapAlloc(4, 1);
@@ -290,8 +280,8 @@ void MenuExecute(void) {
         if (g_MenuOverlayIndex == 5) {
             HeapFree(g_MenuGearShopHeapAnchorBlock);
             HeapFree(g_MenuGearShopHeapReserve);
-            HeapFree(g_MenuGfxEnvOtBuffer0);
-            HeapFree(g_MenuGfxEnvOtBuffer1);
+            HeapFree(g_MenuGfxEnvOtBuffer0[0]);
+            HeapFree(g_MenuGfxEnvOtBuffer0[1]);
         }
         g_MenuDebugEnabled = 1;
         MainLoop(0);

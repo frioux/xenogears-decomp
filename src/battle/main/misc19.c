@@ -3,13 +3,13 @@
 #include "main/game.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
+#include "psyq/rand.h"
 
 // The battle work block's per-actor gear action-row table: 0x2A rows of 0x28 bytes
 // per actor at +0x2228.
 #define BATTLE_GEAR_ROW_TABLE 0x2228
 
 
-extern int rand(void);
 extern void BattleStoreSlotResults(void);
 
 extern BattleRow* g_BattleCurrentRow;

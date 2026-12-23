@@ -9,6 +9,8 @@
 #include "battle/scene.h"
 #include "battle/script.h"
 #include "system/string.h"
+#include "system/kernel.h"
+#include "system/memory.h"
 
 // Digit sprite ids are indices into the glyph set that starts at this id.
 #define BATTLE_DIGIT_SPRITE_BASE 0x67
@@ -20,19 +22,16 @@
 #define BATTLE_SKIP_WAIT_FRAMES 3
 
 extern u8 g_BattleOverlayEnabled;
-extern u8 g_BattleExitState;
 // The same byte again as an array: its decay is a real address value, so cc1 keeps
 // one `la` for the mode test and the write-back instead of a symbol access each.
 extern u8 g_BattleExitState_bytes[] __asm__("g_BattleExitState");
 extern s32 g_BattleOverlayHeapBlock1;
 extern s32 g_BattleOverlayHeapBlock2;
-extern s32 *g_DebuggerState;
 
 extern void func_801E5160(void);
 extern s32 func_801E563C(void);
 extern void func_801E879C(s32);
 extern void func_8028022C(void);
-extern void SoundSetAudioManagerVolumeWithFade(s32 *, s32, s32);
 extern u8 *g_BattleActionMessageBank;
 extern void BattleRunSlotTurn(u8);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
@@ -40,7 +39,6 @@ extern void BattleScriptRunActorTurn(); // called without a prototype
 extern void BattleResetActorCountdown(void);
 extern void BattleRenderActionMessage(void);
 extern void BattleRestartRevivedSlotCountdowns(void);
-extern u16 g_BattleClock;
 extern u8 g_BattleLastMenuActorSlot;
 extern u8 g_BattleStatDigitSpriteIds[];
 extern u8 g_BattleSlotDigitSpriteIds[];
@@ -50,7 +48,6 @@ extern u8 g_BattleSceneResources[];
 extern u16 g_BattleSlotDigitXOffsets[];
 extern u16 g_BattleStatDigitXOffsets[];
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
-extern s32 MenuResourceBuildRotatedPolys(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 extern void BattleTintDigitPrims(POLY_FT4 *, s32, s32, s32);
 extern u8 g_BattleCountdownsEnabled;
 extern u16 g_BattleSlotHpDigitRemainder; // hp display value, split into digits by BattleBuildSlotHpDigits
@@ -61,19 +58,8 @@ extern s32 g_BattleSlotGearHpDigitRemainder; // scaled hp display value, split i
 extern s32 g_BattleSlotGearHpCopy; // the same scaled hp
 extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
 
-// The battle teardown reads the sub-system globals below; none of them has a
-// header of its own.
-extern s32 *g_SoundStreamReserveStart;
-extern s32 *g_SoundStreamReserveBlock;
-extern u8 g_SoundBankLoadBuffer[];
-extern u8 g_GameResumeScene;
-extern u8 g_GameEncounterIndex;
-extern u8 g_GameEncounterLoadPending;
-extern u8 g_GameDiscChangeRequest;
-extern u8 g_SoundEffectBankIndex;
 extern s32 *g_BattleSlotParamTable;
 extern u8 g_BattleResumeAudioFadePending;
-extern u8 g_DebugPageIndex;
 extern u8 D_800C3D44;
 extern u8 g_BattleDiscChangePending;
 extern s32 g_BattleStageDisplayId;
@@ -83,7 +69,6 @@ extern s32 g_BattleNextModeHeapBlock2;
 extern u8 g_BattleTurnLoopDisabled;
 extern u8 g_BattleEncounterRecord[];
 extern u8 D_8006F9DD;
-extern u8 g_GameEncounterRecords[];
 
 // What the battle reset copies a character's two condition masks into: one 4-byte
 // pair per party slot.
@@ -96,8 +81,6 @@ extern BattleSlotLimits g_BattlePartyConditionMasks[3];
 
 extern void *bzero(u8 *, s32);
 extern void *memmove(u8 *, u8 *, s32);
-extern void ArchiveCdDataSync(s32);
-extern u_int HeapFree(void* pMem);
 extern void func_801E0A34(void);
 extern void func_801E252C(void);
 extern void BattleRunNextReadyTurn(void);
@@ -935,7 +918,6 @@ void BattleRenderSlotGaugeDigits(s32 slot) {
     }
     g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattleStateWork.bufferIndex;
 }
-
 
 void BattleUpdateSlotPanels(void) {
     s32 first;

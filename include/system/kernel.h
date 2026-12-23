@@ -30,4 +30,10 @@ extern int g_KernelMenuFrameCount;
 extern int g_RenderContextIndex; // current menu render context
 extern u16 g_NextMapId;
 
+extern void SystemNop(void);
+extern void SystemResetGlobalState(void);
+
+extern u8 g_DebugPageIndex;
+extern s32* g_DebuggerState; // -1 when no debugger is attached
+
 #endif

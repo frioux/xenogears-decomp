@@ -5,20 +5,12 @@
 #include "psyq/libgpu.h"
 #include "psyq/libcd.h"
 #include "system/kernel.h"
+#include "main/main.h"
+#include "system/font.h"
 
-extern u8 g_DebugPageIndex;
-extern s32* g_DebuggerState;
-extern u8 g_BattleExitState;
 extern u8 g_BattleExitPlaysMovie;
-extern u8 g_GameResumeScene;
-extern u8 g_GameEncounterLoadPending;
-extern s16 g_NextMapRotationY;
 extern s16 D_8006F952;
-extern s16 g_NextMapFlags;
 extern void BattleRunScene(void) __asm__("func_80070F40"); // overlay entry: the main exe's bss label is the only definition in this link
-extern void ChangeGameState(unsigned int state);
-extern void MainLoop(s32 arg0);
-extern void* FontLoadFont(s32 startX, s32 startY, s32 width, s32 height, s32 maxLetters, u32 flags, s32 texpageX, s32 texpageY, s32 clutX, s32 clutY, void* pCompressedFontFile);
 extern void SystemInitializeDisplayEnvironments(void);
 
 void GameSetUpDisplayAndChangeState(void) {
@@ -54,7 +46,7 @@ void GameSetUpDisplayAndChangeState(void) {
         g_NextMapId = 0x1EA;
         g_NextMapRotationY = 0;
         D_8006F952 = 0;
-        g_NextMapFlags = 0;
+        g_NextMapFlags[0] = 0;
         ChangeGameState(1);
     }
 
@@ -66,7 +58,6 @@ void GameSetUpDisplayAndChangeState(void) {
 }
 
 extern DISPENV g_BattleDispEnv;
-extern s32 ArchiveNoOp();
 
 void SystemInitializeDisplayEnvironments(void) {
     u8* pEnv;

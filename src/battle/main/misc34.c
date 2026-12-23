@@ -15,15 +15,11 @@
 // misc33's BATTLE_TARGET_POSITION_NONE spells; that define is file-local there.
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
 
-extern s32 g_NumFlaggedTimerWorkListEntries;
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
 extern s32 g_BattleSpriteAnimDoneCount;
 extern s32 g_BattleNumberSpriteTaskPtr;
-extern u8 g_FlagTimerWorkListAdds;
-extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-extern void *g_TimerWorkList;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleStartMoveToTargetPosition(BattleActorSprite *pActor, s32 animId);
 extern u16 g_BattleConditionAnimIds[];
@@ -41,7 +37,6 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
     return BATTLE_ABS_DIFF(a - b);
 }
 
-extern SpriteData *g_BattleActingSprite;
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 // The block BattleCreateActorDistanceTask adds after its timer entry: the actor to
@@ -95,8 +90,6 @@ void BattleStepActorAlongPath(BattleActorSprite *pActor, BattleActorSprite *pTar
 void BattleSignalSpriteAnimDone(void) {
     g_BattleSpriteAnimDoneCount++;
 }
-
-extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 
 // The animation the actor is playing is byte 3 of its 0xAC flag word.
 void BattleActorLoadStageFileDuringAnim(s32 stageIndex, SpriteData *pSpriteData) {
@@ -227,7 +220,6 @@ void BattleTickCountersAndFreeExtraActor(void) {
         BattleFreeActor(0xB);
     }
 }
-extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
 void BattleLoadPendingImage(void) {
@@ -321,7 +313,7 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
             continue;
         }
         pTaskSprite = (SpriteData *)pEntry->pData;
-        if (pTaskSprite->pVramData != &g_SpriteAnimPackageDirs5) {
+        if (pTaskSprite->pVramData != g_SpriteAnimPackageDirs5) {
             continue;
         }
         if (mode != 2) {
@@ -359,7 +351,7 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 animId) {
     if (BattleFindAnimationTask(pActor, animId, 0) != 0) {
         return;
     }
-    pPackage = &g_SpriteAnimPackageDirs5;
+    pPackage = g_SpriteAnimPackageDirs5;
     pAnims = pPackage->pAnimations;
     // The sum has to be spelled offset-first as integers: the pointer form
     // ((u8 *)pAnims + offset) makes gcc add the base first, which is 99.75%.

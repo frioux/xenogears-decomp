@@ -5,6 +5,7 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "system/kernel.h"
 
 // The command byte of a queue record that holds no command: the clear loops below fill the
 // whole record table with it (the same name battle/main/misc13 uses for the byte).
@@ -15,7 +16,6 @@
 
 extern u8 g_BattleActionOperands[];
 
-extern s32* g_DebuggerState;
 extern void BattleQueueCommandF8(u8 actorSlot);
 extern void BattleDispatchCommandRecords(u8 actorSlot);
 extern void BattleQueueCommand1BAndFE(u8 actorSlot);

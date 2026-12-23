@@ -8,7 +8,6 @@
 #include "field/text_box.h"
 #include "field/world.h"
 #include "field/state.h"
-#include "field/game.h"
 #include "psyq/libgte.h"
 
 extern u16 g_FieldCameraRelativeAngleLUT[];

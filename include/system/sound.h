@@ -414,4 +414,35 @@ extern AudioManager* g_SoundAudioManager;
 extern SoundFile* g_MenuSedsFile;
 extern SoundFile* g_SoundSedsBank;
 
+extern void SoundEnableAllSpuChannels(void);
+extern void SoundFadeElementVolumeById(s32 id, s32 value, s32 frames);
+extern void SoundFadeElementVolumeByIndex(s32 elementIndex, s32 value, s32 frames);
+extern void SoundFreeLoadedWdsAndAudioManager(void);
+extern s32 SoundGetVolumeMode(void);
+extern void SoundInitialize(s32 flags);
+extern void SoundLoadAndPlaySedsBank(void);
+extern void SoundMuteAllSpuChannels(void);
+extern void SoundPlaySoundEffectOnLastPair(s32 soundId);
+extern void SoundPlaySoundEffectOnReservedPair(s32 soundId);
+extern void SoundReset(void);
+extern void SoundSetAudioManagerNoteOffsetWithFade(AudioManager* pManager, s32 noteOffset, s32 frames);
+extern void SoundSetAudioManagerPanWithFade(AudioManager* pManager, s32 pan, s32 frames);
+extern void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 volume, s32 frames);
+extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
+extern void SoundSetElementPanByIndex(s32 elementIndex, s32 value);
+extern void SoundSetElementVolumeById(s32 id, s32 value);
+extern void SoundSetElementVolumeByIndex(s32 elementIndex, s32 value);
+extern void SoundSetVolumeMode(s32 mode);
+extern void SoundStopAllAudioManagers(void);
+extern void SoundStopAllElements(void);
+
+extern u8 g_SoundBankLoadBuffer[];
+extern u8 g_SoundEffectBankIndex;
+extern AudioManager* g_SoundPendingAudioManager;
+extern void* g_SoundSedsFileBuffer;
+extern s32 g_SoundSedsFileStaged;
+extern void* g_SoundStreamReserveBlock;
+extern void* g_SoundStreamReserveStart;
+extern SoundWDSEntry* g_SoundWdsEntryFile3;
+
 #endif

@@ -2,6 +2,7 @@
 #include "system/memory.h"
 #include "system/temp_stack.h"
 #include "psyq/libgpu.h"
+#include "system/graphics.h"
 
 // Defined at the bottom; declared here so a body parked above them compiles.
 extern RECT* g_GfxLoadImageRect;

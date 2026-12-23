@@ -162,4 +162,14 @@ u_short g_ControllerButtonMasks[8] = {
 extern void ControllerSetControllerFlag(u_char value);
 extern void ControllerSetFrameCallback(int callback);
 
+extern int ControllerGetButtonState(int controllerIndex);
+extern int ControllerGetType(int controllerIndex);
+extern int ControllerIsStateStackFull(void);
+extern void ControllerMergeStates(void);
+extern int ControllerPopState(void);
+extern void ControllerResetState(void);
+extern u_char ControllerStickToAnalogX(int buttonState);
+extern u_char ControllerStickToAnalogY(int buttonState);
+extern void ControllerUpdate(void);
+
 #endif

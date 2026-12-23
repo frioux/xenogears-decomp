@@ -4,6 +4,8 @@
 #include "system/debug.h"
 #include "main/main.h"
 #include "psyq/inline_c.h"
+#include "system/graphics.h"
+#include "system/math.h"
 
 extern u8 g_NearColor;
 extern u8 g_NearColorG;
@@ -19,14 +21,9 @@ extern s32 g_ModelBaseTexPage;
 extern s32 g_ModelBaseClut;
 
 extern void* g_pCurModelLightData;
-extern void* g_pCurModelPacket;
 extern SVECTOR* g_pCurModelNormals;
 
 extern u8* g_pCurModelPrimData;
-extern s32 g_ModelRenderTestFlags;
-extern s32 g_ModelPolyCount;
-extern s32 g_ModelEmittedPacketCount;
-extern s32 g_GfxOTDepthShift;
 
 typedef int (*ModelPrimInitFn_t)(void* pPrim, short* pIndices, int flags);
 

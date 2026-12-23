@@ -6,6 +6,7 @@
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"
+#include "system/memory.h"
 
 // A timer work-list entry is stepped twice per frame, so an ease handed a frame
 // count runs twice that many steps.
@@ -79,20 +80,13 @@ extern BattleColorTintFadeTask *g_BattleColorTintFadeTask; // the fade, while on
 extern BattleScreenFadeTask g_BattleOwnedScreenFadeTask;
 extern BattleScreenFadeTask g_BattleStaticScreenFadeTask;
 extern BattleScreenFadeTask *g_BattleOwnedScreenFade; // the owned one, once it is set up
-// the camera shake offset, its sign flipped every two frames
-extern u8 g_FlagTimerWorkListAdds;
-extern s32 g_NumFlaggedTimerWorkListEntries;
-
-extern u_long *g_GfxCurOT;
 
 extern BattleShakeTask *BattleGetShakeTask(void);
 extern void BattleStepShakeTask(BattleShakeTask *pTask);
-extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern void BattleStepColorTintFade(void *pArg);
 extern void BattleFreeColorTintFade(BattleColorTintFadeTask *pTask);
 extern void BattleApplyColorTintFade(WorkListEntry *pEntry);
 extern RECT g_BattleVramCopyRect;
-extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
 
 extern DR_TPAGE g_BattleDrawTPage;
 
@@ -509,8 +503,6 @@ typedef struct {
     /* 0x04 */ u32 unk4; // the colour entries the 2D path reads
     /* 0x08 */ u16 index[18];
 } BattleModelMeshPrim; // Size: 0x2C
-
-extern s32 g_GfxOTDepthShift;
 
 // A transformed primitive is linked at the GTE's screen Z scaled the way the
 // ordering table is, biased by the caller, and never into the nearest entries.

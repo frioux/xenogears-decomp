@@ -178,4 +178,16 @@ extern u32* g_pCurModelOt;
 extern ModelPacketNode* g_pCurModelPacketNode;
 extern SVECTOR* g_pCurModelVertices;
 
+extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
+extern void ModelInitializePacket(ModelPart* pModelPart, void* pPacket, int mode);
+extern ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, int allocFlags);
+extern void ModelRestorePartVertices(ModelPoseState* pPose);
+extern void ModelSetLightMatrix(MATRIX* pMatrix);
+extern void ModelUpdatePartPose(ModelPoseState* pPose);
+
+extern s32 g_ModelEmittedPacketCount;
+extern s32 g_ModelPolyCount;
+extern s32 g_ModelRenderTestFlags;
+extern void* g_pCurModelPacket;
+
 #endif
