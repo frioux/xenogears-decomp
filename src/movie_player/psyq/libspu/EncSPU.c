@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/abs.h"
 #include "psyq/libpress.h"
 
 // 16-bit words of one SPU ADPCM block: the header, then 28 samples of 4 bits
@@ -19,6 +20,7 @@
 
 // The samples are scaled up by this many bits while they are quantized
 #define ENCSPU_FRACTION_BITS 10
+#define ENCSPU_SHIFT_UP(x) ((x) < 0 ? -(-(x) << ENCSPU_FRACTION_BITS) : (x) << ENCSPU_FRACTION_BITS)
 #define ENCSPU_SHIFT_DOWN(x) ((x) < 0 ? -(-(x) >> ENCSPU_FRACTION_BITS) : (x) >> ENCSPU_FRACTION_BITS)
 #define ENCSPU_CLAMP_SHORT(x)  \
     if ((x) > 0x7FFF) {        \
@@ -34,20 +36,11 @@ void EncSPUQuantizeBlock(u_short* src, short* dst, short* pShift, long byteSwap,
 long EncSPUEncode(u_short* src, short* dst, long size, long loopStart, long loop, long byteSwap,
                   long proceed, short* work);
 
-// Parked: 96.86%, 97 of 97 instructions. One difference: retail scales the clamped sample with
-// `sll 16; sra 16; sll 10` where combine folds the last two into `sra 6`; the scaled value and its
-// magnitude then swap $v0 and $v1. (The magnitude is cc1's abs pattern, the shift search a `for`.)
-// Lead: combine keeps the pair only if the sign-extended sample has another use before or after the
-// shift; no source for one that leaves no instruction behind was found. Ruled out: long, short and
-// u_short samples, `*`, `<<=`, chained shifts, a 64-bit or bitfield step, a shift count variable,
-// inline clamp and scale helpers, all four compilers, the permuter.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libspu/EncSPU", EncSPUQuantizeBlock);
-#else
 void EncSPUQuantizeBlock(u_short* src, short* dst, short* pShift, long byteSwap, long* work) {
     long i;
     long max;
     long amplitude;
+    long scaled;
     long value;
     long mask;
 
@@ -68,9 +61,9 @@ void EncSPUQuantizeBlock(u_short* src, short* dst, short* pShift, long byteSwap,
         if (sample < ENCSPU_SAMPLE_MIN) {
             clamped = ENCSPU_SAMPLE_MIN;
         }
-        value = clamped << ENCSPU_FRACTION_BITS;
-        work[i] = value;
-        value = value < 0 ? -value : value;
+        scaled = ENCSPU_SHIFT_UP(clamped);
+        work[i] = scaled;
+        value = abs(scaled);
         if (max < value) {
             max = value;
         }
@@ -97,7 +90,6 @@ void EncSPUQuantizeBlock(u_short* src, short* dst, short* pShift, long byteSwap,
         dst[i] = rounded;
     }
 }
-#endif
 
 long EncSPUEncode(u_short* src, short* dst, long size, long loopStart, long loop, long byteSwap,
                   long proceed, short* work) {
