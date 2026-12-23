@@ -51,6 +51,10 @@ categories:
     name: Battle End Overlay
     paths:
       - battle_end/
+  - id: save_menu
+    name: Save Menu Overlay
+    paths:
+      - save_menu/
 
 expected_paths:
   asm: expected/asm

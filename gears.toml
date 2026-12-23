@@ -7,7 +7,7 @@ build = 'build'
 
 [compilation]
 binary = "slus_006.64"
-overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end"]
+overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end", "save_menu"]
 target = 'mips-linux-gnu'
 
 [[build_preset]]
@@ -240,6 +240,7 @@ build_variables = {
 paths = [ "menu/main/misc1.", "menu/main/misc2.", "menu/main/misc3.", "menu/main/misc4.",
     "menu/main/misc5.", "menu/main/misc6.", "menu/main/misc7.", "menu/main/misc8.", "menu/main/misc9.",
     "menu/main/misc10.", "menu/main/misc11.", "menu/main/misc12.",
+    "save_menu/",
 ]
 
 # The whole field overlay is Default's gcc 2.7.2 with no small data: every function of every
