@@ -739,7 +739,7 @@ void BattleFollowSlotsWithCamera(void) {
     }
 }
 
-void BattleSetSpriteColorFromAngle(u8 *pEntry, s32 angle) {
+void BattleSetSpriteColorFromAngle(u8 *pEntry, s32 angle, s32 z) {
     s32 color;
 
     color = rcos(angle << 6);
@@ -754,7 +754,7 @@ void BattleSetSpriteColorFromAngle(u8 *pEntry, s32 angle) {
     pEntry[0x2A] = color;
     SpriteRefreshFrameColors(pEntry);
 }
-void BattleFreeSpriteColorTask(void) {
+void BattleFreeSpriteColorTask(WorkListEntry *pEntry) {
     BattleSpriteColorTask *pTask;
 
     pTask = g_BattleSpriteColorTask;

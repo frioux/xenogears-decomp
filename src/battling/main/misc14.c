@@ -482,7 +482,7 @@ s16 BattleInterpolateAngle(s32 angle, s32 target, s32 frames) {
 // target clamps to it. The two step bodies are shared by both dispatches (retail
 // inlines the step compute at all four sites), so the arms are jumped to rather
 // than repeated: gcc 2.7.2 cross-jumps only one of two duplicated arm pairs.
-s16 BattleStepAngleToward(s32 angle, s32 target, s32 step) {
+s32 BattleStepAngleToward(s32 angle, s32 target, s32 step) {
     s32 diff;
     s16 goal = target;
     s16 result;

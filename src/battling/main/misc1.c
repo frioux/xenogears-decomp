@@ -1028,7 +1028,7 @@ extern MATRIX g_BattleScaleMatrix;
 
 extern void BattleSetTextCursor(s32 x, s32 y);
 extern void BattleDrawElapsedTime(void);
-extern void BattleClearOrderingTable(void* pWork);
+extern void BattleClearOrderingTable(BattleOrderingTablePair *pWork);
 extern void BattleActorInitModelState(BattlingActor* p, u8 unk4C);
 
 // The frame of screen mode 6: the winner's model turning under the pad, with the

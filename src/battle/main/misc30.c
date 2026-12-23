@@ -25,7 +25,7 @@ extern u8 g_BattleCommandQueuedAfterStageAnim;
 extern BattleActor* g_BattleActors[];
 
 // Retail's call sites hand this the sprite; the callback body ignores it.
-void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
+extern void BattlePostStateStep(SpriteData *pSprite);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s16 g_BattleActorStageFileFirst[]; // per actor slot mode: the first frame of its animation range
 extern s16 g_BattleActorStageFileEnd[]; // and one past its last frame
@@ -309,7 +309,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
     }
 }
 
-void BattlePostStateStep(void) {
+void BattlePostStateStep(SpriteData *pSprite) {
     g_BattleState->actionDone = 1;
     g_BattleState->pendingStep = g_BattleState->stateStep;
 }
@@ -837,7 +837,7 @@ void BattleActorSetFacingFromSideFlag(s32 index) {
     SpriteSetFacing(pSprite, direction);
     SpriteSetDirection(pSprite, direction);
 }
-void BattleNoOpCallback(void) {
+void BattleNoOpCallback(u8 slot, s32 mask) {
 }
 
 void BattleReloadActorSlot(s32 index) {

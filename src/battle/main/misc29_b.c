@@ -473,7 +473,7 @@ void BattleInitFrameRenderState(void) {
 void BattleEmptyHook(void) {
 }
 
-extern void BattlePostStateStep(void);
+extern void BattlePostStateStep(SpriteData *pSprite);
 extern BattleState *BattleCreateState(void);
 
 void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 returnSlot) {

@@ -284,7 +284,7 @@ void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
     }
 }
 
-s32 BattleTryEscape(void) {
+s32 BattleTryEscape(u8 slot) {
     g_BattleCurWorkBlock->rowIndex = 0;
     if (rand() % 100 < 50) {
         BattleStoreSlotResults();

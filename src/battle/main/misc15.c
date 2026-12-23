@@ -36,7 +36,7 @@ extern u8 g_BattleCommandGridAltUses[];
 extern s32 BattleIsAmmoForEquippedWeapon(); // called without a prototype
 extern void BattleLoadAmmo(); // called without a prototype
 extern u8 BattleRunComboMenu(u8 actorSlot);
-extern void BattleNoOpCallback(); // called without a prototype
+extern void BattleNoOpCallback(u8 slot, s32 mask);
 extern u8 g_BattleCommandCellRow;
 extern u8 g_BattleCommandCellColumn;
 

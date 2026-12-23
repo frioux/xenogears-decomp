@@ -62,7 +62,7 @@ extern void BattleRunItemAction(); // called without a prototype
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleDrawAttackNameRow(u8, s32, s32, u8, u32 **, u8);
 extern u8 g_BattleSlotSpriteColumnIds[];
-extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
+extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
 extern u8 g_BattleCommandStatusMasks[];
 extern u8 g_BattleCommandStepTable[][3];
 typedef struct {

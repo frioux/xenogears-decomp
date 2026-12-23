@@ -35,7 +35,7 @@ extern void func_8028022C(void);
 extern u8 *g_BattleActionMessageBank;
 extern void BattleRunSlotTurn(u8);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
-extern void BattleScriptRunActorTurn(); // called without a prototype
+extern void BattleScriptRunActorTurn(u8 actorSlot, s32 effectFlag);
 extern void BattleResetActorCountdown(void);
 extern void BattleRenderActionMessage(void);
 extern void BattleRestartRevivedSlotCountdowns(void);
@@ -47,7 +47,7 @@ extern u8 g_BattleSlotDigitSpriteIds[];
 extern u8 g_BattleSceneResources[];
 extern u16 g_BattleSlotDigitXOffsets[];
 extern u16 g_BattleStatDigitXOffsets[];
-extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
+extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
 extern void BattleTintDigitPrims(POLY_FT4 *, s32, s32, s32);
 extern u8 g_BattleCountdownsEnabled;
 extern u16 g_BattleSlotHpDigitRemainder; // hp display value, split into digits by BattleBuildSlotHpDigits

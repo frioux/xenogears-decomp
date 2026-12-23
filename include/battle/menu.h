@@ -26,7 +26,7 @@ extern void BattleDrawFrameByScreenMode(void);
 extern void BattleInitPanelMove(s32 slot);
 extern void BattleStepPanelMove(s32 slot);
 extern void BattleLoadImageAndSync(RECT *pRect, u_long *pData);
-extern s32 BattleDrawSpritePackageHalfScale(s32 id, s32 pPrims, s16 x, s16 y);
+extern s32 BattleDrawSpritePackageHalfScale(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
 
 extern void BattleSetPrimGrey80BlendModeFromGlobal(POLY_FT4 *p);
 extern void BattleSetPrimGrey40BlendSub(POLY_FT4 *p);

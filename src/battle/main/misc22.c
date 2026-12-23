@@ -146,7 +146,7 @@ s32 BattleInitializeTrail(LibGearTrail *pTrail, LibGearTrailPool *pPool, s16 spr
         return 0;
     }
 }
-void BattleStopSpriteTrail(s16 *pSpriteIndex) {
+void BattleStopSpriteTrail(s16 *pSpriteIndex, s32 quadIndex) {
     *pSpriteIndex = -1;
 }
 s16 BattleInterpolateSine(s16 angle, s16 divisor, s16 base) {

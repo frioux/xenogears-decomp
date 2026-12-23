@@ -77,7 +77,7 @@ extern u8* g_BattleStageLightRow;
 // their corner colours (corner 0/1 near, corner 2/3 far).
 extern POLY_G4 g_BattleBackdropQuads[2];
 
-extern s32 BattleClearOrderingTable();
+extern void BattleClearOrderingTable(BattleOrderingTablePair *pWork);
 extern void ModelSetDirectionalLight(s32 index, ModelLight* pPoly);
 extern void BattleUpdateSpinCamera(s32 isSmooth);
 extern void BattleStartReplay(s32);
@@ -974,6 +974,6 @@ s32 BattleClearAndQueueActorPrims(BattleLightGroup* pGroup) {
     return 0;
 }
 
-s32 BattleClearLightGroupOrderingTable(BattleLightGroup* pGroup) {
-    return BattleClearOrderingTable(pGroup->pOrderingTables);
+void BattleClearLightGroupOrderingTable(BattleLightGroup* pGroup) {
+    BattleClearOrderingTable(pGroup->pOrderingTables);
 }

@@ -23,7 +23,7 @@ extern BattleActor *g_BattleActors[];
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleFreeJointObjectPool(BattleBlockPool *);
 extern void BattleRestoreUntintedColors(void);
-extern void BattleInitializeTextureAnimation(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
+extern LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimation *pImage, void *pTarget, u16 mode, u32 flags, s16 (*pRows)[3], s16 x0, s16 y0, s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 requestedWidth, u32 requestedHeight, s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u16 angle, s16 divisor, s16 offset));
 
 extern BattleActor *g_BattleStageActor;
 // The stage image the tint is applied to. Its unused byte at +0x11 is the "tint changed" flag.

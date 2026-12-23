@@ -255,7 +255,7 @@ void BattleWriteWorkBufferWord(BattleCommand **ppCmd) {
 
     g_BattlePrimPool->workWords[pCmd->operand1] = pCmd->operand2;
 }
-void BattleSetPartyCommandDisabled(BattleCommand **ppCmd) {
+void BattleSetPartyCommandDisabled(BattleCommand **ppCmd, u8 slot) {
     u8 set = (*ppCmd)->operand2 != 0;
     s32 i;
 

@@ -205,13 +205,13 @@ BattleModelNode* BattleCreateShadowTree(BattleModelNode* pSourceNode, BattleMode
         BattleAppendListEntry(pParent, BattleCreateShadowTree(pSourceNode->pNextSibling, pParent));
     return pShadowNode;
 }
-void BattleResetShadowCountAndCreateTree(BattleModelNode* pRoot) {
+BattleModelNode* BattleResetShadowCountAndCreateTree(BattleModelNode* pRoot) {
     g_BattleShadowNodeCount = 0;
-    BattleCreateShadowTree(pRoot, NULL);
+    return BattleCreateShadowTree(pRoot, NULL);
 }
-void BattleInitShadowTree(BattleModelNode* pRoot) {
+BattleModelNode* BattleInitShadowTree(BattleModelNode* pRoot) {
     g_BattleShadowSourceRoot = pRoot;
-    BattleResetShadowCountAndCreateTree(pRoot);
+    return BattleResetShadowCountAndCreateTree(pRoot);
 }
 void BattleDrawShadowTree(BattleModelNode* pNode) {
     BattleShadowData* pShadow;

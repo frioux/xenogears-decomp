@@ -147,7 +147,7 @@ s32 BattleActorSlotHasFlag80(u8 actorIndex) {
 // byte grid pArgs (0x100 bytes of 8-byte rows) as their second argument.
 
 // The definitions (misc4-9) take the script position as BattleCommand **; the opcode table here holds them all as u8 **.
-extern void BattleSetPartyCommandDisabled(); // called without a prototype
+extern void BattleSetPartyCommandDisabled(BattleCommand **ppCmd, u8 slot);
 
 // Comparison opcodes whose definitions live in misc9.c.
 

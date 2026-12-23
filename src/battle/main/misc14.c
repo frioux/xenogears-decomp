@@ -340,7 +340,7 @@ void BattleBuildGearFuelDigits(u8 slot) {
     g_BattleSpriteColumnWork->primStart[9] = g_BattleStateWork.bufferIndex;
 }
 
-void BattleBuildSpritePrimLists(void) {
+void BattleBuildSpritePrimLists(u8 slot) {
     BattleDrawSlotSpriteColumns();
     BattleBuildStatusIconSprites();
     BattleBuildBoosterSprite();

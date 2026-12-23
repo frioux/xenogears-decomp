@@ -452,7 +452,7 @@ void BattleAdvanceSlotMenuStateGearSecondItem(u8 actorSlot) {
         break;
     }
 }
-extern s32 BattleTryEscape(); // called without a prototype
+extern s32 BattleTryEscape(u8 slot);
 void BattleAdvanceSlotMenuStateGearEscape(u8 actorSlot) {
     u8 slot;
 
@@ -512,7 +512,7 @@ void BattleAdvanceSlotMenuStateGearEscape(u8 actorSlot) {
         break;
     }
 }
-extern void BattleLoadEntry3StringTable(); // called without a prototype
+extern void BattleLoadEntry3StringTable(u8 slot);
 void BattleAdvanceSlotMenuStateGearCommand(u8 actorSlot) {
     u8 slot;
 

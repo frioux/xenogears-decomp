@@ -339,7 +339,7 @@ void BattleLoadTextTimImages(BattleTextureArchive* pArchive) {
 }
 
 
-void BattleSetTextCursor(s16 x, s16 y) {
+void BattleSetTextCursor(s32 x, s32 y) {
     g_BattleTextCursorX = x;
     g_BattleTextCursorY = y;
 }

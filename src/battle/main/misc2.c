@@ -635,11 +635,11 @@ void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
     DrawSync(0);
 }
 
-s32 BattleDrawSpritePackage(s32 id, s32 pPrims, s16 x, s16 y) {
+s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y) {
     return MenuResourceBuildScaledPolys(g_BattleSpriteArchive, id, pPrims, g_BattleStateWork.bufferIndex, x, y, 0x1000);
 }
 
-s32 BattleDrawSpritePackageHalfScale(s32 id, s32 pPrims, s16 x, s16 y) {
+s32 BattleDrawSpritePackageHalfScale(s32 id, POLY_FT4 *pPrims, s16 x, s16 y) {
     return MenuResourceBuildScaledPolys(g_BattleSpriteArchive, id, pPrims, g_BattleStateWork.bufferIndex, x, y, 0x800);
 }
 

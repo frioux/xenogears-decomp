@@ -75,7 +75,7 @@ extern void BattleEffectFreeResources(void);
 extern void BattleClearScreen(s32 arg);
 extern void BattleSetScreenMode(s32 arg);
 extern void BattlePackOptionWord(void);
-extern void* BattleCreateObject(void);
+extern BattleModelNode* BattleCreateObject(void);
 extern s32 BattleCheckActorBelowBreakThreshold(BattlingActor* pActor, s32 checkGaugeLimit);
 void BattleAddSharedPrim(void);
 

@@ -52,7 +52,7 @@ extern BattleSlotRect *g_BattleSlotRects[];
 extern u8 g_BattleCommandCellPanelSprites[];
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
+extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
 extern void* bzero(u_char* pDst, int size);
 extern void BattleLayoutSlotGraphics(s32, u16, u16, u16, u16);
 extern void BattleDrawSpriteQuad(u8, s32, s32, s32, u16);

@@ -14,8 +14,8 @@ extern u8 g_BattleGaugeMarkYOffsets[][6];
 
 extern void BattleReleaseEffectSlotIfChar4(u8);
 extern void* bzero(u_char* pDst, int size);
-extern void BattleBuildSpritePrimLists(); // called without a prototype
-extern void BattleNoOpCallback(); // called without a prototype
+extern void BattleBuildSpritePrimLists(u8 slot);
+extern void BattleNoOpCallback(u8 slot, s32 mask);
 
 // Gauge marks: one line per point of the maximum below the top one, double
 // buffered, and the count lit (one fewer when the gauge is full).
@@ -67,7 +67,7 @@ void BattleFreeEntry3StringTable(void) {
     }
 }
 
-void BattleLoadEntry3StringTable(void) {
+void BattleLoadEntry3StringTable(u8 slot) {
     s32 pBuffer;
 
     if (g_BattleDisplayState->stringTableLoaded == 0) {

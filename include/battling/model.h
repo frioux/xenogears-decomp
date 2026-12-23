@@ -178,7 +178,7 @@ typedef struct {
 extern void BattleAppendListEntry(BattleModelNode* pList, BattleModelNode* pNode);
 extern void BattleAttachModelPart(BattleModelPart* pPart, ModelPart* pModelPart);
 extern s32 BattleClearAndQueueActorPrims(BattleLightGroup* pGroup);
-extern s32 BattleClearLightGroupOrderingTable(BattleLightGroup* pGroup);
+extern void BattleClearLightGroupOrderingTable(BattleLightGroup* pGroup);
 extern BattleModelPart* BattleCreateModelPart(void);
 extern BattleOrderingTablePair* BattleCreateOrderingTablePair(u16 count);
 extern void BattleFreeLightGroup(BattleLightGroup* pGroup);

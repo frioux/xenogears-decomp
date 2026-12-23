@@ -115,7 +115,7 @@ void BattleDrawAbilityDescription(u8, u8, u8);
 void BattleDrawActionRowIcons(u8, u8);
 void BattleDrawSlotCommandDescription(u8, u8);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
+extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
 void BattleBuildMenuColumnPackages(u8, u8 *);
 extern void* bzero(u_char* pDst, int size);
 extern BattleSlotState *g_BattleCurSlotState;

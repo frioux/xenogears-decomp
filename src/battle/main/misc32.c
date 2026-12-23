@@ -6,8 +6,7 @@
 #include "battle/scene.h"
 #include "battle/model.h"
 
-// left unprototyped: the ramp passes a third argument the callee (misc31) does not read
-extern void BattleSetSpriteColorFromAngle(); // called with a third argument it does not take
+extern void BattleSetSpriteColorFromAngle(u8 *pEntry, s32 angle, s32 z);
 
 // The color-ramp task's own data block, reached through the task entry's +0x4: the two
 // work-list entries WorkListsAddTasks fills in, then the task's own fields.
@@ -23,7 +22,7 @@ typedef struct {
     /* 0x64 */ void *pFrame; // the model frame BattleDrawModelPrims transforms
 } BattleSlotMarker; // Size: 0x68
 
-extern void BattleFreeSpriteColorTask(); // called with an argument it does not take
+extern void BattleFreeSpriteColorTask(WorkListEntry *pEntry);
 
 // Pulses the current slot's sprite colour: retires the task still running for another
 // slot, then makes one for this slot's sprite out of the state block's per-slot sprite and
@@ -242,7 +241,6 @@ extern void BattleDrawEffectSpriteTask(WorkListEntry *pEntry);
 extern void BattleUnlinkAndFreeTask(void *pEntry);
 extern void BattleStepEffectColorFade(BattleNumberPopup *pTask);
 extern void BattleStepEffectPosition(BattleNumberPopup *pTask);
-
 
 // Skips a slot whose row has no command, no command value or no sprite, and hands the
 // row's kind and the sprite to BattleSpawnNumberPopup after publishing the row's timer and

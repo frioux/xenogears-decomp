@@ -316,7 +316,7 @@ void BattleScriptSkipFailedBlock(u8** pCursor) {
         BattleScriptCursorSkipWord(pCursor);
     }
 }
-void BattleScriptRunActorTurn(u8 actorSlot) {
+void BattleScriptRunActorTurn(u8 actorSlot, s32 effectFlag) {
     u8* pCursor;
     u8 value;
     u8 slot;
