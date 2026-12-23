@@ -63,8 +63,6 @@
 // the fade quad covers the whole frame buffer, not the 216-line draw area the envs set up
 #define WORLD_MAP_BUFFER_HEIGHT 0xF0
 
-// g_WorldMapAreaId while no map area is loaded
-
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 
 extern s32 g_WorldMapTexturePackFileIndex;
@@ -81,7 +79,6 @@ typedef struct {
 } WorldMapPoint; // Size: 0x8
 
 extern WorldMapPoint* g_WorldMapPoints;
-
 
 extern u8 g_MenuDebugEnabled;
 extern u_char g_WorldMapCdSyncResult;
@@ -402,7 +399,6 @@ s32 WorldMapModeInitNop(s32 index) {
     return 1;
 }
 
-
 extern void WorldMapDrawMinimap(void);
 
 s32 WorldMapUpdateRoamingFrame(s32 index) {
@@ -535,7 +531,6 @@ void WorldMapQueuePartyActorAnimLoads(void) {
     ArchiveStartStreamQueue(g_WorldMapStreamQueue, 0, 0);
 }
 
-
 void WorldMapQueueThreeFileLoads(void) {
     g_WorldMapTexturePackData = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapTexturePackFileIndex), 1);
     g_WorldMapLoadedFileData = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapReloadFileIndex), 1);
@@ -617,7 +612,6 @@ extern void* g_SoundPendingAudioManager;
 
 // The slot handlers every map installs, and the extra list a level adds (indexed by
 // g_WorldMapLevelIndex). Each table is terminated by a NULL enter handler.
-
 typedef struct {
     /* 0x0 */ WorldMapSlotHandler pEnterHandler;
     /* 0x4 */ WorldMapSlotHandler pUpdateHandler;
@@ -629,7 +623,6 @@ extern WorldMapSlotInitEntry* g_WorldMapLevelSlotInitEntries[];
 extern void WorldMapSetPlayerPositionFromPoint(s32 areaIndex);
 extern void WorldMapInitMinimapPrims(void);
 extern void WorldMapAllocShadowBuffers(void);
-
 
 // Sets the area up (textures, map data, sprites, sound) and adds its slot handlers: the
 // area's own set on entering, or new enter handlers when coming back from another mode.
@@ -809,7 +802,6 @@ void WorldMapInitializeRoamingMode(void) {
     SystemTransferPaletteToVRAM(0x130, 0x1E0);
 }
 
-
 extern void GfxFreeWorkBuffers(void);
 
 void WorldMapFreeAreaResources(void) {
@@ -861,8 +853,6 @@ void WorldMapFreeAreaResources(void) {
     WorldMapFreeLoadQueues();
 }
 
-
-
 void WorldMapInitGfxEnv(void) {
     WorldMapGfxEnv* pEnv;
     s32 nNear;
@@ -911,7 +901,6 @@ void WorldMapInitGfxEnv(void) {
     }
     SetFogNearFar(nNear, 0xE80, g_WorldMapProjectionDistance);
 }
-
 
 void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
     POLY_FT4* pFt4s;
@@ -1026,13 +1015,6 @@ void WorldMapSelectMode(void) {
     }
 }
 
-
-
-
-
-
-
-
 void WorldMapSetPositionFromState(void) {
     s32 nMode;
     s32 nPos;
@@ -1095,7 +1077,6 @@ typedef union {
     /* 0x0 */ u8 block[1];
 } WorldMapPointTableBlock; // Size: 0x8
 
-
 void WorldMapDecompressMapTables(void) {
     u8* pBase;
     u8* pMapBase;
@@ -1141,8 +1122,6 @@ void WorldMapAllocWorkBuffers(void) {
     g_WorldMapGfxEnvs[0].pOt = HeapAlloc(WORLD_MAP_WORK_BUFFER_SIZE, 0);
     g_WorldMapGfxEnvs[1].pOt = HeapAlloc(WORLD_MAP_WORK_BUFFER_SIZE, 0);
 }
-
-
 
 // A POLY_G4 whose four vertex colours are written as whole words, 0x00BBGGRR; the
 // primitive code is the top byte of the first.
@@ -1192,23 +1171,7 @@ void WorldMapInitBackdropPrims(void) {
     setPolyG4(&g_WorldMapBackdropPrims[3][1]);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 extern SVECTOR g_WorldMapQuadVertices[24];
-
 
 // Scratchpad area the frame projection works in: GTE's input rotation at 0x00 and, at 0x48 and
 // 0x58, the word and flag RotTransPers4 writes for the fourth vertex. The two matrix work areas
@@ -1222,7 +1185,6 @@ typedef struct {
     /* 0x58 */ long tileOtz;
     /* 0x5C */ long tileOtzFlag;
 } WorldMapProjectionScratch; // Size: 0x60, a view of the 0x1F800000 scratchpad
-
 
 void WorldMapDrawBackdrop(void) {
     WorldMapProjectionScratch* pScratch;
@@ -1348,19 +1310,6 @@ void WorldMapDrawSky(void) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 // The minimap's two textured quads; the second is a copy of the first.
 extern POLY_FT4 g_WorldMapMinimapQuads[2];
 extern DR_TPAGE g_WorldMapMinimapDrawTpage;
@@ -1438,7 +1387,6 @@ typedef struct {
     /* 0x10C */ s32 matrixTransZ;
 } WorldMapScratch; // Size: 0x110
 
-
 extern SVECTOR g_WorldMapMinimapArrowVertices[];
 extern u16 g_WorldMapMinimapMarkerPositions[0x20 * 2]; // an x and a y each
 
@@ -1510,9 +1458,6 @@ void WorldMapDrawMinimap(void) {
     }
     addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapMinimapQuads[g_WorldMapPrimPacketIndex]);
 }
-
-
-
 
 void WorldMapAllocShadowBuffers(void) {
     SVECTOR* pSlot;

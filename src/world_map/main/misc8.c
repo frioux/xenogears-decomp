@@ -13,7 +13,6 @@
 // system/memory.h has it return a u_int, which changes the register use of the shutdown code here
 extern void HeapFree(void* pMem);
 
-
 // the map display buffer copied into VRAM when the scene initialises, and the
 // VRAM position it is copied to
 #define WORLD_MAP_SCREEN_WIDTH 320
@@ -34,11 +33,6 @@ extern void HeapFree(void* pMem);
 #define WORLD_MAP_TINT_GREEN_MIN 0x80
 #define WORLD_MAP_TINT_CHANNEL_MAX 0xFF
 
-
-
-
-
-
 typedef struct {
     /* 0x00 */ VECTOR scale;
     /* 0x10 */ u8 pad10[0x90];
@@ -47,17 +41,7 @@ typedef struct {
     /* 0xF0 */ MATRIX mat;
 } WorldMapModel; // Size: 0x110
 
-typedef struct {
-    /* 0x00 */ u8 pad0[0x20];
-    /* 0x20 */ MATRIX mat;
-} WorldMapModelOut; // Size: 0x40
-
-// Partial view of the GTE work area in the scratchpad at 0x1F800000.
-
-
-
-
-void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapModelOut *pOut, WorldMapModel *pModel) {
+void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapGroup *pOut, WorldMapModel *pModel) {
     if (pActor->state == 0) {
         return;
     }

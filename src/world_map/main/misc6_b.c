@@ -4,9 +4,6 @@
 #include "world_map/world_map.h"
 #include "system/sound.h"
 
-
-
-
 // `case 0:` is explicit because the jump table has a slot for it (65 entries).
 int WorldMapUpdateSlotActorScriptState(int index) {
     WorldMapSlot *pActor = &g_WorldMapSlots[index];

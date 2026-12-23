@@ -262,12 +262,11 @@ void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
     }
 }
 
-
 extern SVECTOR D_1F8000A0;
 
 #define WORLD_MAP_ROT_VECTOR ((SVECTOR *)0x1F8000A0)
 
-void WorldMapBuildPathFrame(WorldMapPathFrame *pOut, VECTOR *pTarget, s32 height, u16 *pAngles) {
+void WorldMapBuildPathFrame(WorldMapPathFrame *pOut, VECTOR *pTarget, s32 height, SVECTOR *pAngles) {
     MATRIX *pMtx;
     s16 *pScratch;
 
@@ -276,8 +275,8 @@ void WorldMapBuildPathFrame(WorldMapPathFrame *pOut, VECTOR *pTarget, s32 height
     pOut->at.vx = 0;
     pOut->at.vy = pTarget->vy >> 12;
     pOut->at.vz = 0;
-    D_1F8000A0.vx = pAngles[0];
-    WORLD_MAP_ROT_VECTOR->vy = pAngles[1];
+    D_1F8000A0.vx = pAngles->vx;
+    WORLD_MAP_ROT_VECTOR->vy = pAngles->vy;
     WORLD_MAP_ROT_VECTOR->vz = 0;
     RotMatrixYXZ(WORLD_MAP_ROT_VECTOR, pMtx);
     *(s32 *)0x1F800000 = 0;
@@ -288,16 +287,14 @@ void WorldMapBuildPathFrame(WorldMapPathFrame *pOut, VECTOR *pTarget, s32 height
     pOut->eye.vy = pOut->at.vy + ((VECTOR *)0x1F800010)->vy;
     pOut->eye.vz = ((VECTOR *)0x1F800010)->vz;
     pScratch[0] = 0;
-    WORLD_MAP_ROT_VECTOR->vy = pAngles[1];
-    WORLD_MAP_ROT_VECTOR->vz = pAngles[2];
+    WORLD_MAP_ROT_VECTOR->vy = pAngles->vy;
+    WORLD_MAP_ROT_VECTOR->vz = pAngles->vz;
     RotMatrixYXZ(WORLD_MAP_ROT_VECTOR, pMtx);
     pScratch[0] = 0;
     WORLD_MAP_ROT_VECTOR->vy = -0x1000;
     WORLD_MAP_ROT_VECTOR->vz = 0;
     ApplyMatrix(pMtx, WORLD_MAP_ROT_VECTOR, &pOut->up);
 }
-
-
 
 void WorldMapExtractRotationFromMatrix(MATRIX *pMtx, SVECTOR *pRot) {
     u16 *pAngles = (u16 *)pMtx;
@@ -316,8 +313,6 @@ void WorldMapExtractRotationFromMatrix(MATRIX *pMtx, SVECTOR *pRot) {
     MulMatrix0((MATRIX *)0x1F800130, (MATRIX *)0x1F800110, (MATRIX *)0x1F8000F0);
     pRot->vz = -ratan2(*(s16 *)0x1F8000F6, *(s16 *)0x1F8000F8);
 }
-
-
 
 // Scratchpad work area of the look-at builder: the view axes, all length 0x1000.
 #define LOOK_AT_DELTA ((VECTOR *)0x1F800000)
@@ -353,15 +348,6 @@ void WorldMapBuildViewMatrix(WorldMapPathFrame *p) {
     ApplyMatrix(LOOK_AT_ROTATION, LOOK_AT_EYE, LOOK_AT_DELTA);
     TransMatrix(&g_WorldMapViewMatrix, LOOK_AT_DELTA);
 }
-
-
-
-
-
-
-
-
-
 
 void WorldMapBuildViewMatrixFromRotation(WorldMapPathFrame *p) {
     MATRIX *pMtx = (MATRIX *)0x1F8000F0;
@@ -453,7 +439,6 @@ void WorldMapSetSlotWaitFrames(s32 index, u16 value) {
     pSlot->slotStateTimer = value;
 }
 
-
 void WorldMapUpdateSlots(void) {
     WorldMapSlot *pSlot;
     s32 i;
@@ -499,7 +484,6 @@ void WorldMapInitTilePrimBuffers(void) {
     }
     memcpy(g_WorldMapGfxEnvs[1].pTilePrims, g_WorldMapGfxEnvs[0].pTilePrims, WORLD_MAP_TILE_PRIM_BUFFER_SIZE);
 }
-
 
 extern u16 g_WorldMapTpageIds2[];
 
@@ -562,7 +546,6 @@ void WorldMapLoadClutAndTpageIds(void) {
     HeapFree(pData);
 }
 
-
 void WorldMapSetGridPosition(VECTOR *p) {
     u32 *pEnd;
     s32 i;
@@ -611,7 +594,6 @@ void WorldMapFreeTileCells(void) {
     }
 }
 
-
 void WorldMapSubmitTileCellLoads(void) {
     u32 first;
     u32 second;
@@ -630,7 +612,7 @@ void WorldMapSubmitTileCellLoads(void) {
                 id = g_WorldMapGridTileIds.ids[i * WORLD_MAP_GRID_WIDTH + j];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
-                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[id]);
                 }
             }
         }
@@ -641,7 +623,7 @@ void WorldMapSubmitTileCellLoads(void) {
                 id = g_WorldMapGridTileIds.ids[i * WORLD_MAP_GRID_WIDTH + j];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
-                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[id]);
                 }
             }
         }
@@ -654,7 +636,7 @@ void WorldMapSubmitTileCellLoads(void) {
                 id = g_WorldMapGridTileIds.ids[i * WORLD_MAP_GRID_WIDTH + j];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
                     g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
-                    WorldMapAddFileLoadRequest((s32)pPath, id << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
+                    WorldMapAddFileLoadRequest(pPath, id << 11, WORLD_MAP_TILE_SECTOR_SIZE, g_WorldMapTileCellPointers[id]);
                 }
             }
         }

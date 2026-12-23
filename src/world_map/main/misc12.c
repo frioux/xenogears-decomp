@@ -26,19 +26,16 @@
 #define WORLD_MAP_ROT_RAMP_STATE_FALL 2
 #define WORLD_MAP_ROT_RAMP_STATE_RAISED 3
 
-
-
-
-void WorldMapGetGameStatePosition(s32 *pOut) {
-    pOut[0] = g_GameState.scriptPosX << 12;
-    pOut[1] = g_GameState.scriptPosY << 12;
-    pOut[2] = g_GameState.scriptPosZ << 12;
+void WorldMapGetGameStatePosition(VECTOR *pOut) {
+    pOut->vx = g_GameState.scriptPosX << 12;
+    pOut->vy = g_GameState.scriptPosY << 12;
+    pOut->vz = g_GameState.scriptPosZ << 12;
 }
 
-void WorldMapSetGameStatePosition(s32 *pIn) {
-    g_GameState.scriptPosX = pIn[0] >> 12;
-    g_GameState.scriptPosY = pIn[1] >> 12;
-    g_GameState.scriptPosZ = pIn[2] >> 12;
+void WorldMapSetGameStatePosition(VECTOR *pIn) {
+    g_GameState.scriptPosX = pIn->vx >> 12;
+    g_GameState.scriptPosY = pIn->vy >> 12;
+    g_GameState.scriptPosZ = pIn->vz >> 12;
 }
 
 void WorldMapSelectAreaRectByZone(void) {
@@ -63,15 +60,15 @@ void WorldMapSelectAreaRectByZone(void) {
     g_WorldMapAreaRect = pRect;
     g_WorldMapAreaId = nEntry;
 }
-s32 WorldMapFindStepDirection(s32 *pPos, s32 *pDir, s32 nSpeed) {
+s32 WorldMapFindStepDirection(VECTOR *pPos, VECTOR *pDir, s32 nSpeed) {
     s32 nAngle;
-    s32 out[4];
-    s32 rot[4];
+    VECTOR out;
+    VECTOR rot;
 
     for (nAngle = 0; nAngle < WORLD_MAP_ANGLE_FULL_TURN; nAngle += WORLD_MAP_ANGLE_SEARCH_STEP) {
-        rot[0] = rcos(nAngle);
-        rot[2] = -rsin(nAngle);
-        if (WorldMapResolveStep(pPos, rot, out, nSpeed, 2) == 1) {
+        rot.vx = rcos(nAngle);
+        rot.vz = -rsin(nAngle);
+        if (WorldMapResolveStep(pPos, &rot, &out, nSpeed, 2) == 1) {
             return nAngle;
         }
     }
@@ -182,8 +179,6 @@ s32 WorldMapInitVehicle(s32 idx) {
     return nRet;
 }
 
-
-
 s32 WorldMapModeInitVehicle(s32 idx) {
     WorldMapSlot *pPlayer;
     u16 *pScratchPos;
@@ -257,7 +252,6 @@ extern s16 g_WorldMapVehicleRoute1Z[];
 extern s16 g_WorldMapVehicleRoute2X[];
 extern s16 g_WorldMapVehicleRoute2Z[];
 
-
 typedef struct {
     /* 0x00 */ VECTOR pos;
     /* 0x10 */ u8 pad10[0x80];
@@ -265,7 +259,6 @@ typedef struct {
     /* 0xA0 */ SVECTOR rot;
     /* 0xA8 */ SVECTOR sprite;
 } WorldMapModeScratch;
-
 
 #define WORLD_MAP_CAMERA_ROLL (*(s16 *)&g_WorldMapCameraRot.vz)
 
@@ -382,14 +375,14 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             }
             break;
         default:
-            result = WorldMapResolveFlightStep(&pPlayer->pos, &pPlayer->dir, (s32 *)&pScratch->next, pPlayer->work.vehicle.speed, g_WorldMapMode);
+            result = WorldMapResolveFlightStep(&pPlayer->pos, &pPlayer->dir, &pScratch->next, pPlayer->work.vehicle.speed, g_WorldMapMode);
             if (result == 0) {
                 pPlayer->work.vehicle.speed = 0;
                 pPlayer->dir.vz = 0;
                 pPlayer->dir.vx = 0;
             }
             if (result == 1) {
-                WorldMapFindZoneAtPosition((s32 *)&pScratch->next, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
+                WorldMapFindZoneAtPosition(&pScratch->next, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
                 if (g_WorldMapZoneProximity != 2) {
                     pPlayer->pos = pScratch->next;
                 } else {
@@ -482,11 +475,11 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 }
             }
             pPlayer->angle &= 0xFFF;
-            result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, (s32 *)&pScratch->next,
+            result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, &pScratch->next,
                                    pPlayer->moveSpeed << 12, g_WorldMapMode);
             if (result == 0) {
                 pPlayer->dir = pScratch->next;
-                result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, (s32 *)&pScratch->next,
+                result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, &pScratch->next,
                                        pPlayer->moveSpeed << 12, g_WorldMapMode);
                 if (result == 0) {
                     pPlayer->dir.vz = 0;
@@ -495,7 +488,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             }
             if (result == 1) {
                 pScratch->next.vy = WorldMapGetTilePlaneHeight(pScratch->next.vx, pScratch->next.vz) + 0x18000;
-                WorldMapFindZoneAtPosition((s32 *)&pScratch->next, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
+                WorldMapFindZoneAtPosition(&pScratch->next, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
                 if (g_WorldMapZoneProximity != 2) {
                     pPlayer->pos = pScratch->next;
                 } else {
@@ -561,11 +554,11 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             }
         }
         pPlayer->angle &= 0xFFF;
-        result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, (s32 *)&pScratch->next,
+        result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, &pScratch->next,
                                pPlayer->moveSpeed << 12, g_WorldMapMode);
         if (result == 0) {
             pPlayer->dir = pScratch->next;
-            result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, (s32 *)&pScratch->next,
+            result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, &pScratch->next,
                                    pPlayer->moveSpeed << 12, g_WorldMapMode);
             if (result == 0) {
                 pPlayer->dir.vz = 0;
@@ -574,7 +567,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         }
         if (result == 1) {
             pScratch->next.vy = WorldMapGetWaveHeight(pScratch->next.vx, pScratch->next.vz) + 0x18000;
-            WorldMapFindZoneAtPosition((s32 *)&pScratch->next, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
+            WorldMapFindZoneAtPosition(&pScratch->next, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
             if (g_WorldMapZoneProximity != 2) {
                 pPlayer->pos = pScratch->next;
                 if ((pPlayer->dir.vx | pPlayer->dir.vz) != 0) {
@@ -733,7 +726,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             pScratch->pos.vx = 0x4B40000;
             pScratch->pos.vz = 0x1C00000;
             pScratch->pos.vy = pPlayer->work.vehicle.targetY;
-            WorldMapBuildDirectionFromPositions(&pPlayer->pos, (s32 *)&pScratch->pos, &pPlayer->dir, &pPlayer->angle);
+            WorldMapBuildDirectionFromPositions(&pPlayer->pos, &pScratch->pos, &pPlayer->dir, &pPlayer->angle);
             pPlayer->work.vehicle.targetX = pScratch->pos.vx >> 12;
             pPlayer->work.vehicle.targetZ = pScratch->pos.vz >> 12;
         }
@@ -759,7 +752,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         pScratch->pos.vx = 0x4937000;
         pScratch->pos.vz = 0x21E2000;
         pScratch->pos.vy = 0x30000;
-        WorldMapBuildDirectionFromPositions(&pPlayer->pos, (s32 *)&pScratch->pos, &pPlayer->dir, &pPlayer->angle);
+        WorldMapBuildDirectionFromPositions(&pPlayer->pos, &pScratch->pos, &pPlayer->dir, &pPlayer->angle);
         pPlayer->work.vehicle.targetX = pScratch->pos.vx >> 12;
         pPlayer->work.vehicle.targetZ = pScratch->pos.vz >> 12;
         g_WorldMapScrollTarget = pPlayer->pos;
@@ -804,7 +797,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         pPlayer->pos.vy = WorldMapGetTilePlaneHeight(pPlayer->pos.vx, pPlayer->pos.vz) + 0x18000;
         pScratch->pos.vx = g_WorldMapVehicleRoute1X[pPlayer->last.routePoint * 4] << 12;
         pScratch->pos.vz = g_WorldMapVehicleRoute1Z[pPlayer->last.routePoint * 4] << 12;
-        WorldMapBuildDirectionFromPositions(&pPlayer->pos, (s32 *)&pScratch->pos, &pPlayer->dir, &pPlayer->angle);
+        WorldMapBuildDirectionFromPositions(&pPlayer->pos, &pScratch->pos, &pPlayer->dir, &pPlayer->angle);
         pPlayer->work.vehicle.targetX = pScratch->pos.vx >> 12;
         pPlayer->work.vehicle.targetZ = pScratch->pos.vz >> 12;
         pPlayer->targetAngle = pPlayer->angle;
@@ -871,7 +864,7 @@ turn:
         pPlayer->pos.vy = WorldMapGetWaveHeight(pPlayer->pos.vx, pPlayer->pos.vz) + 0x18000;
         pScratch->pos.vx = g_WorldMapVehicleRoute2X[pPlayer->last.routePoint * 4] << 12;
         pScratch->pos.vz = g_WorldMapVehicleRoute2Z[pPlayer->last.routePoint * 4] << 12;
-        WorldMapBuildDirectionFromPositions(&pPlayer->pos, (s32 *)&pScratch->pos, &pPlayer->dir, &pPlayer->angle);
+        WorldMapBuildDirectionFromPositions(&pPlayer->pos, &pScratch->pos, &pPlayer->dir, &pPlayer->angle);
         pPlayer->work.vehicle.targetX = pScratch->pos.vx >> 12;
         pPlayer->work.vehicle.targetZ = pScratch->pos.vz >> 12;
         pPlayer->targetAngle = pPlayer->angle;
@@ -1049,12 +1042,6 @@ rise:
     }
     return ret;
 }
-
-
-
-
-
-
 
 s32 WorldMapModeInitActorRotation(s32 idx) {
     WorldMapSlot *pPlayer;

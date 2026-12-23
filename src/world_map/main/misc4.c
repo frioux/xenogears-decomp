@@ -119,8 +119,6 @@
 #define WORLD_MAP_SCALE_STEP 0x100
 #define WORLD_MAP_ACTOR_SCALE_MAX 0x6000
 
-
-
 // the same halfword seen as a 2-element array: taking &<scalar global> is folded back
 // into a bare memory operand, while the array's decay stays in a register
 extern s32 WorldMapStartActorScript(s32);
@@ -293,19 +291,12 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
         pDst[1].vx = g_WorldMapPathFrame.eye.vx << 12;
         pDst[1].vy = g_WorldMapPathFrame.eye.vy << 12;
         pDst[1].vz = g_WorldMapPathFrame.eye.vz << 12;
-        dist = WorldMapGetTileDistance((s32 *)&pDst[0], (s32 *)&pDst[1]) >> 3;
+        dist = WorldMapGetTileDistance(&pDst[0], &pDst[1]) >> 3;
         pScratch[8] = dist;
         SoundSetElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0x87 - dist);
     }
     return 1;
 }
-
-
-
-
-
-
-
 
 s32 WorldMapInitActorAtScrollPosition(s32 index) {
     WorldMapSlot *p;
@@ -585,7 +576,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         break;
     case 4: {
         p->stateTimer = p->stateTimer - 1;
-        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         ((SVECTOR *)(pScratch + 0xA0))->vx = rand() % 12 - 6;
         ((SVECTOR *)(pScratch + 0xA0))->vy = rand() % 12 - 6;
         g_WorldMapPathFrame.eye.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
@@ -604,7 +595,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
     }
     case 5: {
         p->stateTimer = p->stateTimer - 1;
-        WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         ((SVECTOR *)(pScratch + 0xA0))->vx = rand() % 4 - 2;
         ((SVECTOR *)(pScratch + 0xA0))->vy = rand() % 4 - 2;
         g_WorldMapPathFrame.eye.vx += ((SVECTOR *)(pScratch + 0xA0))->vx;
@@ -681,16 +672,6 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
     }
     return 1;
 }
-
-
-
-
-
-
-
-
-
-
 
 s32 WorldMapInitActorRotationMatrix(s32 index) {
     WorldMapSlot *p;
@@ -929,7 +910,6 @@ s32 WorldMapUpdateFallingModel(s32 index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-
 // Returns nothing, but is not void: its caller WorldMapInitGroup9And10Actor is compiled against an int result.
 int WorldMapSetupPrimTemplates(WorldMapGroup *pEntry, POLY_FT4 *pPrim, s32 count) {
     s32 i;
@@ -1049,8 +1029,6 @@ s32 WorldMapUpdateSpriteGroup9Position(s32 index) {
     }
     return result;
 }
-
-
 
 s32 WorldMapInitSpriteGroup10Position(s32 index) {
     return WORLD_MAP_SLOT_STATE_IDLE;

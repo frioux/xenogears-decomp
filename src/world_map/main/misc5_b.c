@@ -5,7 +5,6 @@
 #include "world_map/world_map.h"
 #include "system/sound.h"
 
-
 // Tile coordinates the sprite-group calls below read out of the scratchpad: the
 // three halfwords at 0x1F8000A0 are one short vector, handed over by address.
 #define WORLD_MAP_TILE_POS ((SVECTOR *)0x1F8000A0)
@@ -29,11 +28,6 @@
 
 // the 12-bit fixed-point scale both layer updaters clamp to
 #define WORLD_MAP_SCALE_MAX 0x7F00
-
-
-
-
-
 
 // The slot handler WorldMapAddSlot(WorldMapStartGroupModeSequence, WorldMapUpdateGroupModeSequence)
 // registers: switches on pPlayer->state (65 cases).
@@ -116,7 +110,6 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
     return 1;
 }
 
-
 int WorldMapSnapCameraToPlayer(int idx) {
     WorldMapSlot *pPlayer;
 
@@ -135,7 +128,6 @@ int WorldMapSnapCameraToPlayer(int idx) {
     pPlayer->work.pathCamera.position = 0;
     return 1;
 }
-
 
 s32 WorldMapUpdatePathCamera(s32 idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
@@ -203,7 +195,7 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         pScratch[2] = *pScrollZ - *pCamZ;
         pScratch[1] = 0;
         pScratch[0] = 0;
-        WorldMapWrapDelta(pScratch);
+        WorldMapWrapDelta((VECTOR *)pScratch);
         *pScroll += pScratch[2];
         *pCamZ = *pScrollZ;
         nOffset = pPlayer->work.pathCamera.position;
@@ -243,7 +235,7 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         pScratch[2] = *pScrollZ - *pCamZ;
         pScratch[1] = 0;
         pScratch[0] = 0;
-        WorldMapWrapDelta(pScratch);
+        WorldMapWrapDelta((VECTOR *)pScratch);
         *pScroll += pScratch[2];
         g_WorldMapCameraTarget.vx = g_WorldMapScrollTarget.vx;
         g_WorldMapCameraTarget.vy = g_WorldMapScrollTarget.vy;
@@ -275,7 +267,7 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         g_WorldMapPathFrame.eye.vy = pScratch[1] >> 16;
         g_WorldMapPathFrame.at.vy = g_WorldMapCameraTarget.vy >> 12;
     }
-    WorldMapBuildViewMatrix((s32 *)&g_WorldMapPathFrame);
+    WorldMapBuildViewMatrix(&g_WorldMapPathFrame);
     WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, &g_WorldMapCameraRot);
 skipPath:
     jitter = rand() % (pPlayer->last.shakeAmount >> 12) - (pPlayer->last.shakeAmount >> 13);
@@ -284,14 +276,6 @@ skipPath:
     g_WorldMapPathFrame.at.vy += ((u16 *)pScratch)[0x51];
     return 1;
 }
-
-
-
-
-
-
-
-
 
 int WorldMapInitGroup4Actor(int idx) {
     WorldMapGroup *pLayer;

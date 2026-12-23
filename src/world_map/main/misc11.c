@@ -3,8 +3,6 @@
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
 
-
-
 s32 WorldMapInitPartyActorSlot(WorldMapSlot *pActor, s32 index) {
     s32 kind = g_GameState.partyMembers[index] != CHARACTER_ID_NONE;
     s32 result = 1;
@@ -205,11 +203,11 @@ int WorldMapUpdateLeaderGearActorSlot(int index) {
                     }
                     WorldMapUpdateSpriteGroupFromActor(0x2C, pActor, (WorldMapScreenPos *)pScratch);
                 }
-                j = WorldMapResolveStep(&pActor->pos, &pActor->dir, &pScratch[0x24], pActor->moveSpeed << 12,
+                j = WorldMapResolveStep(&pActor->pos, &pActor->dir, (VECTOR *)&pScratch[0x24], pActor->moveSpeed << 12,
                                   g_WorldMapMode);
                 if (j == 0) {
                     pActor->dir = *(VECTOR *)&pScratch[0x24];
-                    j = WorldMapResolveStep(&pActor->pos, &pActor->dir, &pScratch[0x24], pActor->moveSpeed << 12,
+                    j = WorldMapResolveStep(&pActor->pos, &pActor->dir, (VECTOR *)&pScratch[0x24], pActor->moveSpeed << 12,
                                       g_WorldMapMode);
                     if (j == 0) {
                         pActor->dir.vz = 0;
@@ -351,7 +349,7 @@ int WorldMapUpdateLeaderGearActorSlot(int index) {
             ((s16 *)pScratch)[0x50] = pActor->pos.vx >> 12;
             ((s16 *)pScratch)[0x51] = pActor->pos.vy >> 12;
             ((s16 *)pScratch)[0x52] = pActor->pos.vz >> 12;
-            WorldMapInitSpriteGroupSprites(5, &((s16 *)pScratch)[0x50], NULL);
+            WorldMapInitSpriteGroupSprites(5, (SVECTOR *)&((s16 *)pScratch)[0x50], NULL);
             pActor->stateTimer = 8;
             pActor->state++;
         }

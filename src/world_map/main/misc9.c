@@ -12,7 +12,6 @@
 #include "world_map/world_map.h"
 #include "system/animation.h"
 
-
 // the map display buffer copied into VRAM when the scene initialises, and the
 // VRAM position it is copied to
 #define WORLD_MAP_SCREEN_WIDTH 320
@@ -186,7 +185,7 @@ s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
     }
     if (g_WorldMapRotationMatrixValid == 0) {
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      (u16 *)&g_WorldMapCameraRot);
+                      &g_WorldMapCameraRot);
     }
     switch (pActor->state) {
     case 0:
@@ -204,9 +203,9 @@ s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
         pActor->work.scriptCamera.targetRotX = WorldMapApproachValue(pActor->work.scriptCamera.targetRotX, 0x200000, 0x2000);
         break;
     }
-    WorldMapApproachViewRotation(pActor, pScratch);
-    WorldMapApproachHeight(pActor, pScratch);
-    WorldMapApproachScrollTarget(pActor, pScratch);
+    WorldMapApproachViewRotation(pActor, (VECTOR *)pScratch);
+    WorldMapApproachHeight(pActor, (VECTOR *)pScratch);
+    WorldMapApproachScrollTarget(pActor, (VECTOR *)pScratch);
     shake = rand() % (pActor->last.shakeAmount >> 12);
     shake -= pActor->last.shakeAmount >> 13;
     *(s16 *)(pScratch + 0xA2) = shake;
@@ -326,8 +325,6 @@ s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
 #define WORLD_MAP_CLIP_PAST_EDGE01 0x1
 #define WORLD_MAP_CLIP_PAST_EDGE12 0x2
 #define WORLD_MAP_CLIP_PAST_EDGE02 0x4
-
-// Partial view of the GTE work area in the scratchpad at 0x1F800000.
 
 // The scratchpad slots the sprite-set pass of WorldMapDrawSpriteSets works in.
 typedef struct {
@@ -644,7 +641,6 @@ void WorldMapDrawSpriteSets(void) {
                           g_WorldMapRenderContext->pOt, g_WorldMapModelRenderModes[(s16)g_WorldMapGroups[i].flags]);
     }
 }
-
 
 s32 WorldMapFindSpriteSet(void *pArg, s16 *pOut) {
     WorldMapGroup *pEntry = g_WorldMapGroups;
@@ -1801,7 +1797,6 @@ s32 WorldMapSetWaypointModelParents(s32 index) {
     return 1;
 }
 
-
 s32 WorldMapUpdateWaypointSlot(s32 index) {
     WorldMapSlot* pSlot;
     WorldMapGroup* pLayer;
@@ -1893,7 +1888,7 @@ s32 WorldMapUpdateWaypointSlot(s32 index) {
     pPos->vx = pSlot->pos.vx;
     pPos->vy = pSlot->pos.vy + 0x30000;
     pPos->vz = pSlot->pos.vz;
-    WorldMapQueueZoneEntry(index, (s32*)pPos, 0x80, 0xB0);
+    WorldMapQueueZoneEntry(index, pPos, 0x80, 0xB0);
     return 1;
 }
 
@@ -1997,7 +1992,7 @@ s32 WorldMapUpdateDriftModelSlot(s32 index) {
     pPos->vz = pSlot->pos.vz >> 12;
     pEntry = (WorldMapGroup*)(tileIndex * sizeof(WorldMapGroup) + (u32)g_WorldMapGroups);
     pEntry[12].pos = *(VECTOR*)pPos;
-    WorldMapQueueZoneEntry(index, (s32*)pSlotPos, 0x180, 0xC0);
+    WorldMapQueueZoneEntry(index, pSlotPos, 0x180, 0xC0);
     g_GameState.driftModelXFraction = pSlot->pos.vx;
     g_GameState.driftModelX = pSlot->pos.vx >> 12;
     g_GameState.driftModelZFraction = pSlot->pos.vz;
@@ -2316,7 +2311,7 @@ void WorldMapFreePrimTemplateBuffers(void) {
     HeapFree(g_WorldMapPrimTemplateBuffer[1]);
 }
 
-void WorldMapInitSpriteGroupSprites(s32 groupIndex, SVECTOR* pPos, s16* pRot) {
+void WorldMapInitSpriteGroupSprites(s32 groupIndex, SVECTOR* pPos, SVECTOR* pRot) {
     WorldMapSprite* pSprite;
     s32 i;
     s32 found;
@@ -2385,9 +2380,9 @@ void WorldMapInitSpriteGroupSprites(s32 groupIndex, SVECTOR* pPos, s16* pRot) {
             }
             *(s32*)&pSprite->x = 0;
             pSprite->z = 0;
-            pSprite->rotX = -pRot[0];
-            pSprite->rotY = -pRot[1];
-            pSprite->rotZ = -pRot[2];
+            pSprite->rotX = -pRot->vx;
+            pSprite->rotY = -pRot->vy;
+            pSprite->rotZ = -pRot->vz;
             pSprite++;
         }
     } else {
@@ -2404,9 +2399,9 @@ void WorldMapInitSpriteGroupSprites(s32 groupIndex, SVECTOR* pPos, s16* pRot) {
                 pSprite->lifeTimer = lifeTimer;
             }
             *(SVECTOR*)&pSprite->x = *pPos;
-            pSprite->rotX = -pRot[0];
-            pSprite->rotY = -pRot[1];
-            pSprite->rotZ = -pRot[2];
+            pSprite->rotX = -pRot->vx;
+            pSprite->rotY = -pRot->vy;
+            pSprite->rotZ = -pRot->vz;
             pSprite++;
         }
     }
@@ -2558,17 +2553,6 @@ pEntry->trailFlags.flags = 0;
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
 void WorldMapEmitSpriteTrailEntries(void) {
     WorldMapSprite* pSprite;
     WorldMapTrailEntry* pEntry;
@@ -2688,7 +2672,7 @@ typedef struct {
     /* 0x28 */ MATRIX view;     // copy of g_WorldMapViewMatrix
     /* 0x48 */ MATRIX sprite;   // identity or RotMatrixZ, scaled, then given the translation
     /* 0x68 */ MATRIX identity; // copy of g_WorldMapIdentityMatrix
-    /* 0x88 */ s32 wrap[4];     // delta WorldMapWrapDeltaScaled wraps (x, unused, z)
+    /* 0x88 */ VECTOR wrap;     // delta WorldMapWrapDeltaScaled wraps (vx and vz)
     /* 0x98 */ s32 scale[3];    // the sprite matrix's x, y and depth scale
     /* 0xA4 */ u8 padA4[8];
     /* 0xAC */ s32 flag;        // GTE FLAG read back after each projection
@@ -2735,17 +2719,17 @@ void WorldMapDrawTrailEntries(void) {
         pScratch->quad[1] = g_WorldMapTrailEntryQuads[pEntry->trailFlags.status.active][1];
         pScratch->quad[2] = g_WorldMapTrailEntryQuads[pEntry->trailFlags.status.active][2];
         pScratch->quad[3] = g_WorldMapTrailEntryQuads[pEntry->trailFlags.status.active][3];
-        pScratch->wrap[0] = (pEntry->x >> 12) - camX;
-        pScratch->wrap[2] = (pEntry->z >> 12) - camZ;
-        WorldMapWrapDeltaScaled(pScratch->wrap);
-        setVector(&pScratch->delta, pScratch->wrap[0], pEntry->y >> 12, -pScratch->wrap[2]);
+        pScratch->wrap.vx = (pEntry->x >> 12) - camX;
+        pScratch->wrap.vz = (pEntry->z >> 12) - camZ;
+        WorldMapWrapDeltaScaled(&pScratch->wrap);
+        setVector(&pScratch->delta, pScratch->wrap.vx, pEntry->y >> 12, -pScratch->wrap.vz);
         gte_SetRotMatrixRows_gpr(&pScratch->view);
         gte_ldv0(&pScratch->delta);
         gte_mvmva(1, 0, 0, 3, 0);
-        gte_stlvnl(pScratch->wrap);
-        pScratch->sprite.t[0] = pScratch->wrap[0] + pScratch->view.t[0];
-        pScratch->sprite.t[1] = pScratch->wrap[1] + pScratch->view.t[1];
-        pScratch->sprite.t[2] = pScratch->wrap[2] + pScratch->view.t[2];
+        gte_stlvnl(&pScratch->wrap);
+        pScratch->sprite.t[0] = pScratch->wrap.vx + pScratch->view.t[0];
+        pScratch->sprite.t[1] = pScratch->wrap.vy + pScratch->view.t[1];
+        pScratch->sprite.t[2] = pScratch->wrap.vz + pScratch->view.t[2];
         gte_SetRotTransMatrix_gpr(&pScratch->sprite);
         gte_ldv3(&pScratch->quad[0], &pScratch->quad[1], &pScratch->quad[2]);
         gte_rtpt();
@@ -2991,11 +2975,11 @@ int WorldMapUpdateLeaderActorSlot(int index) {
                     }
                     WorldMapUpdateSpriteGroupFromActor(WORLD_MAP_SPRITE_GROUP47, pActor, (WorldMapScreenPos *)pScratch);
                 }
-                i = WorldMapResolveStep(&pActor->pos, &pActor->dir, pScratch + 0x24, pActor->moveSpeed << 12,
+                i = WorldMapResolveStep(&pActor->pos, &pActor->dir, (VECTOR *)(pScratch + 0x24), pActor->moveSpeed << 12,
                                      g_WorldMapMode);
                 if (i == 0) {
                     pActor->dir = *(VECTOR *)(pScratch + 0x24);
-                    i = WorldMapResolveStep(&pActor->pos, &pActor->dir, pScratch + 0x24,
+                    i = WorldMapResolveStep(&pActor->pos, &pActor->dir, (VECTOR *)(pScratch + 0x24),
                                          pActor->moveSpeed << 12, g_WorldMapMode);
                     if (i == 0) {
                         pActor->dir.vz = 0;
@@ -3599,13 +3583,13 @@ int WorldMapMoveActorTowardTarget(WorldMapSlot *pActor) {
     return result;
 }
 
-void WorldMapQueueZoneEntry(s32 slotIndex, s32 *pPosition, s16 radius, s16 height) {
+void WorldMapQueueZoneEntry(s32 slotIndex, VECTOR *pPosition, s16 radius, s16 height) {
     WorldMapZoneEntry *pEntry = &g_WorldMapZoneEntries[g_WorldMapZoneEntryCount];
 
     pEntry->id = slotIndex;
-    pEntry->x = pPosition[0];
-    pEntry->y = pPosition[1];
-    pEntry->z = pPosition[2];
+    pEntry->x = pPosition->vx;
+    pEntry->y = pPosition->vy;
+    pEntry->z = pPosition->vz;
     pEntry->height = height;
     pEntry->radius = radius;
     g_WorldMapZoneEntryCount = (g_WorldMapZoneEntryCount + 1) & (WORLD_MAP_ZONE_ENTRY_COUNT - 1);

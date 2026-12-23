@@ -9,9 +9,6 @@
 #include "system/archive.h"
 #include "system/kernel.h"
 
-
-// &g_WorldMapCameraRot with its size known: the same function reads vx directly.
-
 // the SPU's maximum volume, which SoundPlayAudioManager takes as its volume
 #define SPU_VOL_MAX 0x7F
 
@@ -122,11 +119,6 @@
 // misc4.c)
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_IDLE 3
-
-
-
-
-
 
 typedef struct {
     /* 0x0 */ u16 *pStateIds;

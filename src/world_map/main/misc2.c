@@ -13,7 +13,6 @@
 #include "system/sound.h"
 #include "system/string.h"
 
-
 // the map display buffer the menu mode moves to and from the offscreen VRAM position
 // (same defines as misc4.c)
 #define WORLD_MAP_SCREEN_WIDTH 320
@@ -45,7 +44,6 @@
 // skin records, and the zone rows of tile counts follow it
 #define WORLD_MAP_TILE_GROUP_SIZE 0x200
 
-
 typedef struct {
     /* 0x0 */ s16 tile;
     /* 0x2 */ s16 duration;
@@ -64,15 +62,12 @@ typedef struct {
     /* 0xA */ s16 frameTimer;
 } WorldMapAnimEntry; // Size: 0xC
 
-
 extern void* g_WorldMapDecompressBuffer;
 extern u_long* g_WorldMapSavedVramTexture;
 extern u_long* g_WorldMapSavedVramStrip;
 extern s32 g_WorldMapSavedGearToggleBlocked;
 
-
 extern void LibGearRenderFrame(MATRIX* pMatrix, s32 arg1, s32* pOT, s32 arg3, s32 arg4);
-
 
 extern s16 g_WorldMapTileGroupHalf4Remap[];
 extern u16 g_WorldMapEncounterProgressCutoffs[];
@@ -97,12 +92,12 @@ void WorldMapFreeShadowBuffers(void) {
     HeapFree(g_WorldMapShadows);
 }
 
-void WorldMapAddShadow(s16 shape, s32* pPosition) {
+void WorldMapAddShadow(s16 shape, VECTOR* pPosition) {
     s32 index;
 
     index = g_WorldMapShadowCount;
-    g_WorldMapShadows[index].vx = pPosition[0] >> 12;
-    g_WorldMapShadows[index].vz = pPosition[2] >> 12;
+    g_WorldMapShadows[index].vx = pPosition->vx >> 12;
+    g_WorldMapShadows[index].vz = pPosition->vz >> 12;
     g_WorldMapShadows[index].vy = shape;
     g_WorldMapShadowCount = (index + 1) & 0xF;
 }
@@ -451,7 +446,6 @@ void WorldMapSaveState(void) {
     pSave->cameraTarget.vz = g_WorldMapCameraTarget.vz;
 }
 
-
 void WorldMapLoadState(void) {
     WorldMapSaveData* pSave;
 
@@ -493,7 +487,7 @@ void WorldMapEnterMenuMode(void) {
         *pOut = g_GameState.gearRide[i];
     }
     g_WorldMapSavedGearToggleBlocked = g_FieldGearToggleBlocked;
-    if ((s16)WorldMapGetTileHalfIndex((s32)&g_WorldMapScrollTarget) == 4) {
+    if ((s16)WorldMapGetTileHalfIndex(&g_WorldMapScrollTarget) == 4) {
         g_FieldGearToggleBlocked = 1;
     }
     WorldMapWaitForQueuedLoads();
@@ -641,7 +635,7 @@ void WorldMapSyncGearRideActors(void) {
 
 // Weighted random pick from the 16 tile counts in the group's zone row: pick a value in
 // 1..sum, then decrement the next non-zero tile once per unit.
-s32 WorldMapRollEncounter(s32 pPosition, s32 progress) {
+s32 WorldMapRollEncounter(VECTOR* pPosition, s32 progress) {
     u8 buf[0x10];
     s32 zone;
     u16* pLimit;
@@ -697,16 +691,6 @@ s32 WorldMapRollEncounter(s32 pPosition, s32 progress) {
     g_GameEncounterIndex = i;
     return 1;
 }
-
-
-
-
-
-
-
-
-
-
 
 // Draws the gear model at its wrapped position relative to the camera, when it projects
 // in front of it.
@@ -821,7 +805,6 @@ void WorldMapPause(void) {
     PutDrawEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].drawEnv);
     g_PlayTimeVBlanks = savedValue;
 }
-
 
 void WorldMapWaitForControllerConnected(void) {
     RECT rect;

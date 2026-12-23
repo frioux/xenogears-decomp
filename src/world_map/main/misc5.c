@@ -8,7 +8,6 @@
 #include "system/archive.h"
 #include "system/kernel.h"
 
-
 // Tile coordinates the sprite-group calls below read out of the scratchpad: the
 // three halfwords at 0x1F8000A0 are one short vector, handed over by address.
 #define WORLD_MAP_TILE_POS ((SVECTOR *)0x1F8000A0)
@@ -64,10 +63,6 @@
 // return (same defines as misc4.c, misc6.c and misc9.c).
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_IDLE 3
-
-
-
-
 
 // the two offsets accumulated by the random jitter below: [0] the path frame
 // WorldMapBuildViewMatrix builds the view matrix from, [1] the one WorldMapBuildPathFrame fills
@@ -257,7 +252,7 @@ int WorldMapUpdateShakingCamera(s32 idx) {
         g_WorldMapPathFrame.at.vy = g_WorldMapCameraTarget.vy >> 12;
         g_WorldMapPathFrame.eye.vy = (g_WorldMapCameraTarget.vy >> 12) - 0x40;
         g_WorldMapPathFrame.eye.vz = (g_WorldMapCameraTarget.vz - nOffsetZ) >> 12;
-        WorldMapBuildViewMatrix((s32 *)&g_WorldMapPathFrame);
+        WorldMapBuildViewMatrix(&g_WorldMapPathFrame);
         WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, &g_WorldMapCameraRot);
         break;
     case 5:
@@ -279,11 +274,6 @@ int WorldMapUpdateShakingCamera(s32 idx) {
     return 1;
 }
 
-
-
-
-
-
 int WorldMapSetupGroup4And5ScaledPrims(int idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
     WorldMapGroup *pBlock = &g_WorldMapGroups[4];
@@ -293,7 +283,7 @@ int WorldMapSetupGroup4And5ScaledPrims(int idx) {
     s32 i;
 
     for (i = 0; i < WORLD_MAP_GROUP_LAYER_COUNT; i++) {
-        WorldMapSetupPrimTemplates(pBlock, (s32)pLayer->pPackets[0],
+        WorldMapSetupPrimTemplates(pBlock, pLayer->pPackets[0],
                                    pLayer->pModel->polyCount);
         pLayer++;
         pBlock++;
@@ -370,7 +360,7 @@ int WorldMapSetupGroup6And7ScaledPrims(int idx) {
     s32 i;
 
     for (i = 0; i < WORLD_MAP_GROUP_LAYER_COUNT; i++) {
-        WorldMapSetupPrimTemplates(pBlock, (s32)pLayer->pPackets[0],
+        WorldMapSetupPrimTemplates(pBlock, pLayer->pPackets[0],
                                    pLayer->pModel->polyCount);
         pLayer++;
         pBlock++;
@@ -465,7 +455,7 @@ int WorldMapActivateSpriteGroup9Timed(int idx) {
         WORLD_MAP_TILE_POS->vy = pPlayer->pos.vy >> 12;
         WORLD_MAP_TILE_POS->vz = pPlayer->pos.vz >> 12;
         WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP9, WORLD_MAP_TILE_POS,
-                      (s32)g_WorldMapSpriteGroup9Rotation);
+                      g_WorldMapSpriteGroup9Rotation);
     } else {
         pPlayer->stateTimer = WORLD_MAP_SPRITE_GROUP9_TIMER;
         pPlayer->pos = g_WorldMapPlayerPosition;
@@ -590,7 +580,7 @@ s32 WorldMapUpdateGroup0Actor(s32 idx) {
         pRot->vy = pLayer->pos.vy;
         pRot->vz = pLayer->pos.vz;
         pOutRot->vz = -*(u16 *)&pOutRot->vz;
-        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP18, pRot, (s32)pOutRot);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP18, pRot, pOutRot);
     }
     return result;
 }

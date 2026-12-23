@@ -71,14 +71,6 @@ extern void HeapFree(void* pMem);
 #define WORLD_MAP_SCRIPT_CMD_STEP 2
 #define WORLD_MAP_SCRIPT_CMD_STEP_LONG 4
 
-
-
-
-
-
-
-
-
 typedef s32 (*WorldMapScriptHandler)(WorldMapSlot* pSlot, s32 arg1, s16 arg2, s16 arg3);
 extern WorldMapScriptHandler g_WorldMapScriptOpHandlers[];
 
@@ -87,8 +79,6 @@ extern WorldMapScriptHandler g_WorldMapScriptOpHandlers[];
 typedef struct {
     /* 0x0 */ u8 bytes[8];
 } WorldMapBytes8; // Size: 0x8
-
-
 
 s32 WorldMapUpdateFrame(s32 index) {
     VECTOR *pState;
@@ -241,7 +231,6 @@ void WorldMapApproachViewRotation(WorldMapSlot* pPlayer, VECTOR* pDelta) {
     g_WorldMapCameraRot.vz = pPlayer->dir.vz >> 12;
 
 }
-
 
 void WorldMapApproachHeight(WorldMapSlot* pPlayer, VECTOR* pDelta) {
     s32 cur = pPlayer->work.scriptCamera.cameraHeight;
@@ -397,7 +386,7 @@ s32 WorldMapInitLookAroundCamera(s32 slotIndex) {
     g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
-    WorldMapBuildPathFrame((s16 *)&g_WorldMapPathFrame, (s32 *)&g_WorldMapCameraTarget, g_WorldMapCameraHeight, (u16 *)&g_WorldMapCameraRot);
+    WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     *(WorldMapBytes8 *)0x1F8000A0 = *(WorldMapBytes8 *)&g_WorldMapPathFrame.eye;
     *(WorldMapBytes8 *)&g_WorldMapPathFrame.eye = *(WorldMapBytes8 *)&g_WorldMapPathFrame.at;
     *(WorldMapBytes8 *)&g_WorldMapPathFrame.at = *(WorldMapBytes8 *)0x1F8000A0;
@@ -444,7 +433,7 @@ s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
     pTarget = &g_WorldMapCameraTarget;
     g_WorldMapCameraRot.vx = pSlot->dir.vx >> 12;
     g_WorldMapCameraRot.vy = pSlot->dir.vy >> 12;
-    WorldMapBuildPathFrame(pName, pTarget, g_WorldMapCameraHeight, (u16*)&g_WorldMapCameraRot);
+    WorldMapBuildPathFrame(pName, pTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     *(WorldMapBytes8*)(pScratch + 0xA0) = *pName;
     *pName = *(WorldMapBytes8*)&g_WorldMapPathFrame.at;
     *(WorldMapBytes8*)&g_WorldMapPathFrame.at = *(WorldMapBytes8*)(pScratch + 0xA0);
@@ -452,8 +441,6 @@ s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
     SetGeomScreen(g_WorldMapProjectionDistance);
     return 1;
 }
-
-
 
 s32 WorldMapSlotEnterNop(s32 index) {
     return 1;

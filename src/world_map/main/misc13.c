@@ -17,7 +17,6 @@
 // (which is measured from +x) before rcos/rsin take it.
 #define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
 
-
 // One 16-byte row of the world map tile-kind table. The kinds are read as s16
 // pairs over the byte row; a s16 member makes gcc re-form the base address.
 typedef struct {
@@ -47,7 +46,6 @@ typedef struct {
 } WorldMapTileGridScratch; // Size: 0xC0
 
 #define WORLD_MAP_TILE_EDGES ((VECTOR*)0x1F800000)
-
 
 // WorldMapSlot.state values, followed by WorldMapUpdateAreaNameString: the slot's
 // string holds nothing yet, or it holds the current area's name.
@@ -79,7 +77,6 @@ extern s32 g_WorldMapTileShapeHalfAxisZ[];
 extern s32 g_WorldMapTileShapeHalfOrigin[];
 extern s32 g_WorldMapTileShapeHalfOriginZ[];
 extern POLY_FT4 g_WorldMapAreaNamePanelPrim[];
-
 
 s32 WorldMapInitAreaNameString(s32 index) {
     SystemString* pString;
@@ -179,7 +176,6 @@ void WorldMapFreeMode4AreaNameString(void) {
     SystemStringFree(&g_WorldMapMode4AreaNameString);
 }
 
-
 // Writes count shades of the 256-colour palette pSrc to pDst, each one a step nearer the tint
 // in pFactors. Colour 0 is the transparent one and is copied as it is.
 void WorldMapBuildFadedCluts(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
@@ -220,19 +216,6 @@ void WorldMapBuildFadedCluts(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void WorldMapWrapPosition(VECTOR* p) {
     if (p->vx >= g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12)) {
@@ -485,25 +468,6 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     return pScratch->edges[1].vy << 12;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 s32 WorldMapGetTileValue(VECTOR* p) {
     s16 idx;
     s32 sub;
@@ -588,19 +552,14 @@ s32 WorldMapGetTileDistance(VECTOR* p0, VECTOR* p1) {
     return SquareRoot0(sqx + sqz);
 }
 
-
-
-
-
-
-void WorldMapBuildDirectionFromPositions(VECTOR* p0, VECTOR* p1, s32* pVector, s16* pAngle) {
+void WorldMapBuildDirectionFromPositions(VECTOR* p0, VECTOR* p1, VECTOR* pVector, s16* pAngle) {
     s32 dx;
     s32 dz;
 
     dx = p1->vx - p0->vx;
     dz = p1->vz - p0->vz;
     *pAngle = (ratan2(dz, dx) + WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
-    pVector[0] = rcos(*pAngle);
-    pVector[2] = -rsin(*pAngle);
+    pVector->vx = rcos(*pAngle);
+    pVector->vz = -rsin(*pAngle);
 }
 

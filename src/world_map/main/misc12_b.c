@@ -11,10 +11,6 @@
 #define WORLD_MAP_CAMERA_RAMP_MAX 0x40000
 #define WORLD_MAP_CAMERA_RAMP_ARRIVE 0x40
 
-
-
-
-
 s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapSlot *pPlayer) {
     switch (g_WorldMapPad1Held >> 12) {
     case 1:
@@ -331,12 +327,6 @@ s32 WorldMapUpdateFlightControls(WorldMapSlot *pPlayer) {
     return 0;
 }
 
-
-
-
-
-
-
 s32 WorldMapModeInitFollowCamera(s32 idx) {
     WorldMapSlot *pPlayer;
     s32 nMode;
@@ -355,8 +345,6 @@ s32 WorldMapModeInitFollowCamera(s32 idx) {
     }
     return 1;
 }
-
-
 
 #define WORLD_MAP_SCROLL_SNAP_STEP 64
 
@@ -716,11 +704,6 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
     return nRet;
 }
 
-
-
-
-
-
 // Picks the camera path point: for each of the three points it builds the path frame, samples a
 // 6x6 patch of tile heights around the camera position, and stops at the first point that clears
 // them; the previous point nLimit is kept when its height is within 0x40.
@@ -787,15 +770,6 @@ s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs) {
     }
     return i;
 }
-
-
-
-
-
-
-
-
-
 
 s32 WorldMapInitScreenCenterY(s32 idx) {
     WorldMapSlot *pPlayer;
@@ -892,7 +866,6 @@ s32 WorldMapModeInitFadeRect(s32 idx) {
     return 1;
 }
 
-
 #define WORLD_MAP_FADE_RECT_TPAGE_X 0x380
 #define WORLD_MAP_FADE_RECT_TPAGE_Y 0x100
 #define WORLD_MAP_FADE_LEVEL_MAX 0xFF
@@ -957,18 +930,4 @@ s32 WorldMapUpdateScreenFade(s32 idx) {
     }
     return nRet;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 

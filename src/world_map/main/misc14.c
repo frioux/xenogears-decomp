@@ -356,15 +356,6 @@ if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } e
     return 1;
 }
 
-
-
-
-
-
-
-
-
-
 s32 WorldMapResolveStepAgainstTerrain(void* p0, VECTOR* p1, VECTOR* p2, s32 mode, s32 kind) {
     s32 ret;
     s32 state = 0;
@@ -791,16 +782,6 @@ s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, 
     return ret;
 }
 
-
-
-
-
-
-
-
-
-
-
 // Unprototyped, so kind is passed on as the raw word.
 // The third probe call reaches `probe` through the scratch pointer: no saved
 // register is left for it, so the base is rebuilt at the use.
@@ -1064,8 +1045,6 @@ void WorldMapWaitForQueuedLoads(void) {
         WorldMapUpdateLoadQueue();
     } while (WorldMapGetQueuedLoadCount() != 0);
 }
-
-
 
 void WorldMapReadFileEntries(WorldMapLoadEntry* pEntry) {
     s32 retry;
