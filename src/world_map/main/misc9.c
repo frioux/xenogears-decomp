@@ -59,7 +59,7 @@ s32 WorldMapInitSceneScriptCamera(s32 slotIndex) {
     g_WorldMapCameraRot.vz = 0;
     pActor->dir.vx = pActor->work.scriptCamera.targetRotX = g_WorldMapCameraRot.vx << 12;
     pActor->dir.vy = pActor->work.scriptCamera.targetRotY = g_WorldMapCameraRot.vy << 12;
-    g_WorldMapScreenCenterY = 0x78;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     pActor->dir.vz = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot.vz << 12;
     g_WorldMapRotationMatrixValid = 0;
     g_WorldMapCameraHeight = 0x960000;
@@ -218,10 +218,6 @@ s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
 // have it
 #define WORLD_MAP_SPRITE_SET_FLAG_FINDABLE 0x1
 
-// the actor slot pool g_WorldMapSlots points at: one WorldMapSlot, and one
-// projected depth, per slot
-#define WORLD_MAP_ACTOR_SLOT_COUNT 64
-
 // a sprite whose projected depth reaches this is not drawn
 #define WORLD_MAP_SPRITE_SZ_MAX 0xB00
 
@@ -245,10 +241,6 @@ s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
 // the scale all three axes of a sprite set's mesh get before ScaleMatrix (a half,
 // in the 1.12 form it reads)
 #define WORLD_MAP_SPRITE_SET_SCALE 0x800
-
-// just past half a turn: the bound an angle difference is tested below to tell the
-// half where the actor turns forward from the half where it turns back
-#define WORLD_MAP_ANGLE_HALF_TURN_BOUND 0x801
 
 // how far an actor slot's facing turns each frame toward its target
 #define WORLD_MAP_ACTOR_TURN_STEP 0x100
@@ -307,7 +299,7 @@ typedef struct {
 typedef struct {
     /* 0x00 */ SVECTOR vec;
     /* 0x08 */ VECTOR delta; // x and z only
-    /* 0x18 */ s32 depth[WORLD_MAP_ACTOR_SLOT_COUNT];
+    /* 0x18 */ s32 depth[WORLD_MAP_SLOT_COUNT];
 } WorldMapSpriteProjection; // Size: 0x118
 
 // The scratchpad region the triangle pass works in: the scale vector the matrix
@@ -920,7 +912,7 @@ void WorldMapDrawSlotSprites(void) {
     i = 0;
     pCam = (VECTOR *)&g_WorldMapCameraTarget;
     pActor = g_WorldMapSlots;
-    for (; i < WORLD_MAP_ACTOR_SLOT_COUNT; i++, pActor++) {
+    for (; i < WORLD_MAP_SLOT_COUNT; i++, pActor++) {
         if ((pActor->hidden == 0) & (pActor->pSprite != 0)) {
             pProj->delta.vx = pActor->pos.vx - pCam->vx;
             pProj->delta.vz = pActor->pos.vz - pCam->vz;
@@ -934,7 +926,7 @@ void WorldMapDrawSlotSprites(void) {
     SetRotMatrix(pMat);
     SetTransMatrix(pMat);
     pActor = g_WorldMapSlots;
-    for (i = 0; i < WORLD_MAP_ACTOR_SLOT_COUNT; i++, pActor++) {
+    for (i = 0; i < WORLD_MAP_SLOT_COUNT; i++, pActor++) {
         if ((pActor->hidden == 0) & (pActor->pSprite != 0)) {
             v = ((WorldMapSpritePosWhole *)pActor->pSprite)->x;
             pProj->vec.vx = v;
@@ -950,7 +942,7 @@ void WorldMapDrawSlotSprites(void) {
     GfxSetBaseMatrix(&g_WorldMapViewMatrix);
     i = 0;
     pActor = g_WorldMapSlots;
-    for (; i < WORLD_MAP_ACTOR_SLOT_COUNT; i++, pActor++) {
+    for (; i < WORLD_MAP_SLOT_COUNT; i++, pActor++) {
         if ((pActor->hidden == 0) & (pActor->pSprite != 0) & (pProj->depth[i] < WORLD_MAP_SPRITE_SZ_MAX)) {
             SpriteDrawFrame(pActor->pSprite, g_WorldMapRenderContext->pOt + (pProj->depth[i] >> 4));
             d = pActor->angle - pActor->work.script.facing;
@@ -2832,23 +2824,9 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 slotIndex) {
 // and the constant the mode handlers pass is the group a party actor's trail sprites live in.
 #define WORLD_MAP_SLOT_SPRITE_GROUP_BASE 0x2E
 #define WORLD_MAP_SPRITE_GROUP47 0x2F
-#define WORLD_MAP_ACTOR_SPRITE_SCALE 0x2000
-
-// Trail entries a party actor's position lags behind by: WorldMapUpdateActorSlot reads
-// g_WorldMapTrail[cursor - trailDelay], and character 2 trails twice as far behind as 1.
-#define WORLD_MAP_CHARACTER1_TRAIL_DELAY 15
-#define WORLD_MAP_CHARACTER2_TRAIL_DELAY 30
 
 // The scratchpad the slot handlers build their positions in.
 #define WORLD_MAP_SCRATCH_ADDRESS 0x1F800000
-
-// The levels WorldMapFindZoneAtPosition writes to g_WorldMapZoneProximity: INSIDE when the
-// position is within a zone's radius, NEAR when it is only within the extra 0x10 beyond it (0
-// is no zone). g_WorldMapZoneTrailFlags is walked one band of LEVEL_COUNT levels per zone, which
-// is the offset the zone 7 branch adds to reach its own band.
-#define WORLD_MAP_ZONE_PROXIMITY_NEAR 1
-#define WORLD_MAP_ZONE_PROXIMITY_INSIDE 2
-#define WORLD_MAP_ZONE_PROXIMITY_LEVEL_COUNT 3
 
 extern WorldMapZoneEntry g_WorldMapZoneEntries[];
 
@@ -2886,7 +2864,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
             case 1:
                 pActor->state = 0x40;
                 g_WorldMapLoopActive = 0;
-                g_WorldMapAreaMode = 0;
+                g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
                 break;
             case 3:
                 if (g_WorldMapZoneId == 7) {
@@ -3016,7 +2994,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         pActor->state++;
         // falls through
     case 14:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
             pActor->state++;
         }
         g_WorldMapScrollTarget = pActor->pos;
@@ -3053,8 +3031,8 @@ int WorldMapUpdateLeaderActorSlot(int index) {
     case 18:
         pTrail = g_WorldMapTrail;
         g_WorldMapTrailCursor = 0;
-        pScratch[0xC] = g_GameState.fieldScriptMemory[0x16] << 12;
-        pScratch[0xE] = g_GameState.fieldScriptMemory[0x17] << 12;
+        pScratch[0xC] = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(0)] << 12;
+        pScratch[0xE] = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(0)] << 12;
         pScratch[0xD] = WorldMapGetTilePlaneHeight(pScratch[0xC], pScratch[0xE]);
         *(u16 *)&pScratch[0x28] = *(u16 *)&g_GameState.partyActorAngles[0];
         for (i = WORLD_MAP_TRAIL_COUNT - 1; i != -1; i--) {
@@ -3065,8 +3043,8 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         pActor->state = 0xD;
         break;
     case 40:
-        pActor->pos.vx = g_GameState.fieldScriptMemory[0x16] << 12;
-        pActor->pos.vz = g_GameState.fieldScriptMemory[0x17] << 12;
+        pActor->pos.vx = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(0)] << 12;
+        pActor->pos.vz = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(0)] << 12;
         pActor->pos.vy = WorldMapGetTilePlaneHeight(pActor->pos.vx, pActor->pos.vz);
         pActor->angle = pActor->work.party.drawAngle = ((WorldMapPartyAngles *)g_GameState.partyActorAngles)->angle[0];
         pScratch[0] = pActor->pos.vx + rcos((s16)pActor->angle) * 0x30;
@@ -3079,7 +3057,7 @@ int WorldMapUpdateLeaderActorSlot(int index) {
         pActor->state++;
         break;
     case 41:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
             SpritePlayAnimation(pActor->pSprite, 0);
             pActor->dir.vz = 0;
             pActor->dir.vy = 0;
@@ -3328,7 +3306,7 @@ int WorldMapUpdateActorSlot(int index) {
         pActor->state++;
         /* falls through */
     case 9:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
             pActor->state++;
         }
         WorldMapUpdateSpriteGroupFromActor(index + WORLD_MAP_SLOT_SPRITE_GROUP_BASE, pActor, (WorldMapScreenPos *)pScratch);
@@ -3341,8 +3319,8 @@ int WorldMapUpdateActorSlot(int index) {
         }
         break;
     case 40:
-        pActor->pos.vx = g_GameState.fieldScriptMemory[0x13 + index * 3] << 12;
-        pActor->pos.vz = g_GameState.fieldScriptMemory[0x14 + index * 3] << 12;
+        pActor->pos.vx = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(index - WORLD_MAP_SLOT_PARTY_FIRST)] << 12;
+        pActor->pos.vz = g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(index - WORLD_MAP_SLOT_PARTY_FIRST)] << 12;
         pActor->pos.vy = WorldMapGetTilePlaneHeight(pActor->pos.vx, pActor->pos.vz);
         angle = (&g_GameState.worldMapPlayerRotation)[index];
         pActor->work.party.drawAngle = angle;
@@ -3357,7 +3335,7 @@ int WorldMapUpdateActorSlot(int index) {
         pActor->state++;
         /* falls through */
     case 41:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
             pActor->state++;
         }
         break;
@@ -3374,7 +3352,7 @@ int WorldMapUpdateActorSlot(int index) {
         pActor->state++;
         /* falls through */
     case 49:
-        if (WorldMapMoveActorTowardTarget(pActor) == 3) {
+        if (WorldMapMoveActorTowardTarget(pActor) == WORLD_MAP_ARRIVED) {
             pActor->state++;
         }
         break;

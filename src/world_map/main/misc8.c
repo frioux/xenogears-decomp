@@ -54,7 +54,7 @@ void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapGroup *pOut, Wo
             pActor->work.model.green = WORLD_MAP_TINT_GREEN_MIN;
             pActor->work.model.greenStep = -pActor->work.model.greenStep;
         }
-        pActor->work.model.scaleAngle = (pActor->work.model.scaleAngle + 8) & 0xFFF;
+        pActor->work.model.scaleAngle = (pActor->work.model.scaleAngle + 8) & WORLD_MAP_ANGLE_MASK;
         pActor->work.model.scale += pActor->work.model.scaleStep;
     }
 }
@@ -171,13 +171,13 @@ void WorldMapInitializeScene(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x40, 0, 4, 2);
-    while (ArchiveDataSync() >= 3) {
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, WORLD_MAP_TPAGE_ABR_HALF_FRONT);
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapFadeStep = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;

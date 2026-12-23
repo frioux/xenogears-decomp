@@ -102,6 +102,97 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 // -1 in either step global: no sprite set / triangle is being resolved.
 #define WORLD_MAP_STEP_NONE (-1)
 
+// g_GameState.mapNum: the low bits are the map number, and the world's maps start here.
+#define WORLD_MAP_MAP_NUM_MASK 0x3FFF
+#define WORLD_MAP_FIRST_MAP_NUM 0x400
+
+// g_GameState.nextMapFlags: the scene id, and the bit set when a battle interrupted the
+// map so that it resumes from its saved state.
+#define WORLD_MAP_ENTRY_SCENE_MASK 0x7FFF
+#define WORLD_MAP_ENTRY_RESUME 0x8000
+
+// g_GameState.worldMapState: with the vehicle bit the low bits name the vehicle; the
+// script position bit places the player at the position a script latched.
+#define WORLD_MAP_STATE_VEHICLE 0x4000
+#define WORLD_MAP_STATE_AT_SCRIPT_POS 0x2000
+#define WORLD_MAP_STATE_VEHICLE_MASK 0x1FFF
+
+// g_WorldMapMode: on foot, riding the gears; 4 and up are vehicles.
+#define WORLD_MAP_MODE_ON_FOOT 1
+#define WORLD_MAP_MODE_GEARS 2
+#define WORLD_MAP_MODE_FIRST_VEHICLE 4
+#define WORLD_MAP_MODE_COUNT 8
+
+// g_WorldMapAreaMode once the map loop ends: leave for a field map or for a battle.
+#define WORLD_MAP_AREA_MODE_EXIT_TO_FIELD 0
+#define WORLD_MAP_AREA_MODE_BATTLE 1
+
+// WorldMapRect.mode: an area entered by walking into it, without a button press.
+#define WORLD_MAP_AREA_RECT_MODE_AUTO_ENTER 1
+
+// Field script variables (g_GameState.fieldScriptMemory indices) the world map uses:
+// the map number left from, a (map number, x, z) triple per party slot, and one bit per
+// minimap marker (two halfwords).
+#define WORLD_MAP_VAR_MAP_NUM 2
+#define WORLD_MAP_VAR_PARTY_MAP(slot) (0x15 + (slot) * 3)
+#define WORLD_MAP_VAR_PARTY_X(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 1)
+#define WORLD_MAP_VAR_PARTY_Z(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 2)
+#define WORLD_MAP_VAR_MINIMAP_MARKERS 0xFE
+
+// g_WorldMapSlots: its capacity, and the fixed slots of the roaming mode: the party on
+// foot from the first, their gears from the fourth, then the vehicle.
+#define WORLD_MAP_SLOT_COUNT 64
+#define WORLD_MAP_SLOT_PARTY_FIRST 1
+#define WORLD_MAP_SLOT_GEAR_FIRST 4
+#define WORLD_MAP_SLOT_VEHICLE 7
+
+// The commands WorldMapUpdateScreenFade takes from its slot, sent to slot 0.
+#define WORLD_MAP_FADE_COMMAND_IN 0xC
+#define WORLD_MAP_FADE_COMMAND_OUT 0xD
+
+// Where the system's palette is uploaded.
+#define WORLD_MAP_SYSTEM_PALETTE_X 0x130
+#define WORLD_MAP_SYSTEM_PALETTE_Y 0x1E0
+
+// Frames a reloaded or starting audio manager takes to fade in.
+#define WORLD_MAP_SOUND_FADE_IN_FRAMES 240
+
+// What the slot update loop does once with a slot whose sprite is to be destroyed.
+#define WORLD_MAP_SLOT_STATE_DESTROY 4
+
+// g_WorldMapAreaRect outside every area.
+#define WORLD_MAP_AREA_RECT_NONE ((WorldMapRect *)-1)
+
+// Just past half a turn: the bound an angle difference is tested below to tell the
+// half where an actor turns forward from the half where it turns back.
+#define WORLD_MAP_ANGLE_HALF_TURN_BOUND 0x801
+
+// The bits WorldMapMoveActorTowardTarget returns for each axis that has arrived.
+#define WORLD_MAP_ARRIVED_X 1
+#define WORLD_MAP_ARRIVED_Z 2
+#define WORLD_MAP_ARRIVED (WORLD_MAP_ARRIVED_X | WORLD_MAP_ARRIVED_Z)
+
+// The scale of the party's sprites, the speed their gears move at, and how many trail
+// entries behind the leader each follower walks, on foot and in gears.
+#define WORLD_MAP_ACTOR_SPRITE_SCALE 0x2000
+#define WORLD_MAP_PARTY_GEAR_MOVE_SPEED 12
+#define WORLD_MAP_CHARACTER1_TRAIL_DELAY 15
+#define WORLD_MAP_CHARACTER2_TRAIL_DELAY 30
+#define WORLD_MAP_GEAR1_TRAIL_DELAY 15
+#define WORLD_MAP_GEAR2_TRAIL_DELAY 31
+
+// The sprite group a party gear's dust comes from is this plus the gear's slot.
+#define WORLD_MAP_GEAR_SPRITE_GROUP_BASE 40
+
+// g_WorldMapZoneProximity: near a zone entry or inside it (0 is neither).
+#define WORLD_MAP_ZONE_PROXIMITY_NEAR 1
+#define WORLD_MAP_ZONE_PROXIMITY_INSIDE 2
+#define WORLD_MAP_ZONE_PROXIMITY_LEVEL_COUNT 3
+
+// The side of a terrain tile, in map units, and of one of its sub-cells.
+#define WORLD_MAP_TILE_SIZE 2048
+#define WORLD_MAP_CELL_UNITS 128
+
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 #define WORLD_MAP_SPRITES_PER_GROUP 8
 
@@ -310,6 +401,7 @@ typedef union {
 // requests, each list ended by an entry whose first word is 0.
 #define WORLD_MAP_LOAD_QUEUE_SIZE 16
 #define WORLD_MAP_LOAD_RECORD_COUNT 88
+#define WORLD_MAP_LOAD_QUEUE_MASK (WORLD_MAP_LOAD_QUEUE_SIZE - 1)
 
 typedef struct {
     /* 0x0 */ s32 sector;

@@ -438,7 +438,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
         pActor->state = 1;
         break;
     case 6:
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x40;
         pActor->state = 1;
@@ -450,7 +450,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
         WorldMapStartSlot(6, 4);
         WorldMapStartSlot(7, 4);
         WorldMapStartSlot(8, 4);
-        WorldMapStartSlot(0, 0xC);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_IN);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x40;
         pActor->state = 1;
@@ -460,13 +460,13 @@ int WorldMapUpdateSlotStateMachine(int index) {
         pActor->state = 1;
         break;
     case 9:
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x80;
         pActor->state = 1;
         break;
     case 10:
-        WorldMapStartSlot(0, 0xC);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_IN);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x80;
         WorldMapStartSlot(9, 1);
@@ -518,14 +518,14 @@ int WorldMapUpdateSlotStateMachine(int index) {
         pActor->state = 1;
         break;
     case 63:
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
         g_WorldMapFadeStep = 4;
         pActor->state = 1;
         break;
     case 64:
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         pActor->state = 0;
         break;
     case 0:

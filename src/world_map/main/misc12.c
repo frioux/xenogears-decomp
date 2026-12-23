@@ -98,7 +98,7 @@ s32 WorldMapInitVehicle(s32 idx) {
     pPlayer->work.vehicle.pitch = 0;
     pPlayer->work.vehicle.pitchState = 0;
     pScratchPos = (u16 *)0x1F800000;
-    switch (g_GameState.worldMapState & 0x1FFF) {
+    switch (g_GameState.worldMapState & WORLD_MAP_STATE_VEHICLE_MASK) {
     case 0:
         nRet = 3;
         break;
@@ -188,7 +188,7 @@ s32 WorldMapModeInitVehicle(s32 idx) {
     g_WorldMapGroups[0].hidden = pPlayer->hidden;
     nRet = 1;
     pScratchPos = (u16 *)0x1F800000;
-    if ((g_GameState.worldMapState & 0x1FFF) == 0) {
+    if ((g_GameState.worldMapState & WORLD_MAP_STATE_VEHICLE_MASK) == 0) {
         nRet = 3;
     }
     switch (g_WorldMapMode) {
@@ -281,8 +281,8 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             WorldMapStartSlot(8, 9);
             g_WorldMapScrollTarget = pPlayer->pos;
             g_WorldMapPlayerAngle = pPlayer->angle;
-            g_GameState.worldMapState |= 0x4000;
-            area = g_GameState.worldMapState & 0x1FFF;
+            g_GameState.worldMapState |= WORLD_MAP_STATE_VEHICLE;
+            area = g_GameState.worldMapState & WORLD_MAP_STATE_VEHICLE_MASK;
             switch (area) {
             case 1:
                 pPlayer->state = 0xC;
@@ -311,7 +311,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 g_WorldMapZoneEntryCount = 0;
                 break;
             case 3:
-                SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0, 0xF0);
+                SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0, WORLD_MAP_SOUND_FADE_OUT_FRAMES);
                 pScratch->rot.vx = pPlayer->pos.vx >> 12;
                 pScratch->rot.vy = pPlayer->pos.vy >> 12;
                 pScratch->rot.vz = pPlayer->pos.vz >> 12;
@@ -327,16 +327,16 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 break;
             }
             g_GameState.gearRide[0] = 1;
-            if (g_GameState.partyMembers[1] != 0xFF) {
+            if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
                 g_GameState.gearRide[1] = 1;
             }
-            if (g_GameState.partyMembers[2] != 0xFF) {
+            if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
                 g_GameState.gearRide[2] = 1;
             }
             WorldMapInitEncounterTimers();
-            g_WorldMapAreaRect = (WorldMapRect *)-1;
-            g_WorldMapAreaId = -1;
-            g_WorldMapMode4AreaId = -1;
+            g_WorldMapAreaRect = WORLD_MAP_AREA_RECT_NONE;
+            g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
+            g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
         }
     }
     switch (pPlayer->state) {
@@ -350,7 +350,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         switch (result) {
         case 1:
             g_WorldMapLoopActive = 0;
-            g_WorldMapAreaMode = 0;
+            g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
             break;
         case 4:
             if (WorldMapGetTileKindValue(2, WorldMapGetTileHalfIndex(&pPlayer->pos)) != 0) {
@@ -360,13 +360,13 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                     pPlayer->targetAngle = result;
                     pPlayer->work.vehicle.targetY = WorldMapGetTilePlaneHeight(pPlayer->pos.vx, pPlayer->pos.vz);
                     WorldMapStartSlot(0xB, 0xA);
-                    SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0, 0xF0);
+                    SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0, WORLD_MAP_SOUND_FADE_OUT_FRAMES);
                     pPlayer->last.routePoint = 1;
                     WorldMapDeactivateSpriteGroup(0x3C);
                     WorldMapDeactivateSpriteGroup(0x3F);
-                    g_WorldMapAreaRect = (WorldMapRect *)-1;
-                    g_WorldMapAreaId = -1;
-                    g_WorldMapMode4AreaId = -1;
+                    g_WorldMapAreaRect = WORLD_MAP_AREA_RECT_NONE;
+                    g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
+                    g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
                     g_WorldMapZoneId = 0;
                     g_WorldMapZoneProximity = 0;
                     g_WorldMapZoneEntryCount = 0;
@@ -382,7 +382,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             }
             if (result == 1) {
                 WorldMapFindZoneAtPosition(&pScratch->next, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
-                if (g_WorldMapZoneProximity != 2) {
+                if (g_WorldMapZoneProximity != WORLD_MAP_ZONE_PROXIMITY_INSIDE) {
                     pPlayer->pos = pScratch->next;
                 } else {
                     pPlayer->work.vehicle.speed = 0;
@@ -435,7 +435,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 WorldMapInitSpriteGroupSprites(2, &pScratch->sprite, &pScratch->rot);
             } else {
                 g_WorldMapLoopActive = 0;
-                g_WorldMapAreaMode = 0;
+                g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
             }
             break;
         case 4:
@@ -452,18 +452,18 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 pScratch->sprite.vz = pPlayer->pos.vz >> 12;
                 WorldMapInitSpriteGroupSprites(2, &pScratch->sprite, &pScratch->rot);
                 WorldMapDeactivateSpriteGroup(1);
-                g_WorldMapAreaRect = (WorldMapRect *)-1;
-                g_WorldMapAreaId = -1;
-                g_WorldMapMode4AreaId = -1;
+                g_WorldMapAreaRect = WORLD_MAP_AREA_RECT_NONE;
+                g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
+                g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
             }
             break;
         default:
             result = pPlayer->angle - g_GameState.scriptAngle;
-            if (__builtin_abs(result) > 0x800) {
+            if (__builtin_abs(result) > WORLD_MAP_ANGLE_HALF_TURN) {
                 if (result < 0) {
-                    result += 0x1000;
+                    result += WORLD_MAP_ANGLE_FULL_TURN;
                 } else {
-                    result -= 0x1000;
+                    result -= WORLD_MAP_ANGLE_FULL_TURN;
                 }
             }
             if (__builtin_abs(result) > 0x80) {
@@ -473,7 +473,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                     pPlayer->angle = g_GameState.scriptAngle + 0x80;
                 }
             }
-            pPlayer->angle &= 0xFFF;
+            pPlayer->angle &= WORLD_MAP_ANGLE_MASK;
             result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, &pScratch->next,
                                    pPlayer->moveSpeed << 12, g_WorldMapMode);
             if (result == 0) {
@@ -488,7 +488,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             if (result == 1) {
                 pScratch->next.vy = WorldMapGetTilePlaneHeight(pScratch->next.vx, pScratch->next.vz) + 0x18000;
                 WorldMapFindZoneAtPosition(&pScratch->next, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
-                if (g_WorldMapZoneProximity != 2) {
+                if (g_WorldMapZoneProximity != WORLD_MAP_ZONE_PROXIMITY_INSIDE) {
                     pPlayer->pos = pScratch->next;
                 } else {
                     pPlayer->work.vehicle.speed = 0;
@@ -533,16 +533,16 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 WorldMapInitSpriteGroupSprites(2, &pScratch->sprite, &pScratch->rot);
             } else {
                 g_WorldMapLoopActive = 0;
-                g_WorldMapAreaMode = 0;
+                g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
             }
             break;
         }
         result = pPlayer->angle - g_GameState.scriptAngle;
-        if (__builtin_abs(result) > 0x800) {
+        if (__builtin_abs(result) > WORLD_MAP_ANGLE_HALF_TURN) {
             if (result < 0) {
-                result += 0x1000;
+                result += WORLD_MAP_ANGLE_FULL_TURN;
             } else {
-                result -= 0x1000;
+                result -= WORLD_MAP_ANGLE_FULL_TURN;
             }
         }
         if (__builtin_abs(result) > 0x80) {
@@ -552,7 +552,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 pPlayer->angle = g_GameState.scriptAngle + 0x80;
             }
         }
-        pPlayer->angle &= 0xFFF;
+        pPlayer->angle &= WORLD_MAP_ANGLE_MASK;
         result = WorldMapResolveStep(&pPlayer->pos, &pPlayer->dir, &pScratch->next,
                                pPlayer->moveSpeed << 12, g_WorldMapMode);
         if (result == 0) {
@@ -567,7 +567,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         if (result == 1) {
             pScratch->next.vy = WorldMapGetWaveHeight(pScratch->next.vx, pScratch->next.vz) + 0x18000;
             WorldMapFindZoneAtPosition(&pScratch->next, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
-            if (g_WorldMapZoneProximity != 2) {
+            if (g_WorldMapZoneProximity != WORLD_MAP_ZONE_PROXIMITY_INSIDE) {
                 pPlayer->pos = pScratch->next;
                 if ((pPlayer->dir.vx | pPlayer->dir.vz) != 0) {
                     WorldMapUpdateEncounterTimers();
@@ -654,12 +654,12 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             WorldMapStartSlot(4, 3);
             WorldMapStartSlot(1, 3);
             g_GameState.gearRide[0] = 1;
-            if (g_GameState.partyMembers[1] != 0xFF) {
+            if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
                 WorldMapStartSlot(5, 3);
                 WorldMapStartSlot(2, 3);
                 g_GameState.gearRide[1] = 1;
             }
-            if (g_GameState.partyMembers[2] != 0xFF) {
+            if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
                 WorldMapStartSlot(6, 3);
                 WorldMapStartSlot(3, 3);
                 g_GameState.gearRide[2] = 1;
@@ -690,12 +690,12 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             WorldMapStartSlot(1, 3);
             WorldMapStartSlot(4, 3);
             g_GameState.gearRide[0] = 1;
-            if (g_GameState.partyMembers[1] != 0xFF) {
+            if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
                 WorldMapStartSlot(2, 3);
                 WorldMapStartSlot(5, 3);
                 g_GameState.gearRide[1] = 1;
             }
-            if (g_GameState.partyMembers[2] != 0xFF) {
+            if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
                 WorldMapStartSlot(3, 3);
                 WorldMapStartSlot(6, 3);
                 g_GameState.gearRide[2] = 1;
@@ -733,7 +733,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         g_WorldMapPlayerAngle = pPlayer->angle;
         break;
     case 0x21:
-        if (WorldMapMoveActorTowardTarget(pPlayer) == 3) {
+        if (WorldMapMoveActorTowardTarget(pPlayer) == WORLD_MAP_ARRIVED) {
             pPlayer->state++;
         }
         pPlayer->pos.vy = pPlayer->work.vehicle.targetY;
@@ -743,7 +743,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
     case 0x22:
         pPlayer->state = 0x40;
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         break;
     case 0x24:
         pPlayer->state++;
@@ -767,7 +767,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         RotMatrixYXZ(&pScratch->rot, &g_WorldMapGroups[1].mat);
         break;
     case 0x25:
-        if (WorldMapMoveActorTowardTarget(pPlayer) == 3) {
+        if (WorldMapMoveActorTowardTarget(pPlayer) == WORLD_MAP_ARRIVED) {
             pPlayer->state++;
             pPlayer->pos.vy = 0x30000;
             pPlayer->work.vehicle.targetY = WorldMapGetTilePlaneHeight(pPlayer->pos.vx, pPlayer->pos.vz) + 0x18000;
@@ -807,22 +807,22 @@ s32 WorldMapUpdateVehicle(s32 idx) {
         if (pPlayer->last.routePoint == 4) {
             pPlayer->stateTimer = 0x40;
             pPlayer->state++;
-            WorldMapStartSlot(0, 0xD);
-            g_WorldMapTpageAbr = 2;
+            WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+            g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
             g_WorldMapFadeStep = 4;
         }
         // fallthrough
     case 0x29:
-        if (WorldMapMoveActorTowardTarget(pPlayer) == 3) {
+        if (WorldMapMoveActorTowardTarget(pPlayer) == WORLD_MAP_ARRIVED) {
             pPlayer->state--;
         }
 turn:
         result = pPlayer->targetAngle - g_GameState.scriptAngle;
-        if (__builtin_abs(result) > 0x800) {
+        if (__builtin_abs(result) > WORLD_MAP_ANGLE_HALF_TURN) {
             if (result < 0) {
-                result += 0x1000;
+                result += WORLD_MAP_ANGLE_FULL_TURN;
             } else {
-                result -= 0x1000;
+                result -= WORLD_MAP_ANGLE_FULL_TURN;
             }
         }
         if (__builtin_abs(result) > 0x10) {
@@ -832,7 +832,7 @@ turn:
                 pPlayer->angle = g_GameState.scriptAngle + 0x10;
             }
         }
-        pPlayer->angle &= 0xFFF;
+        pPlayer->angle &= WORLD_MAP_ANGLE_MASK;
         pScratch->rot.vx = -(pPlayer->work.vehicle.pitch >> 12);
         pScratch->rot.vy = pPlayer->angle;
         pScratch->rot.vz = WORLD_MAP_CAMERA_ROLL;
@@ -854,7 +854,7 @@ turn:
             g_GameState.nextMapFlags = 1;
             g_GameState.entryAngle = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
-            g_WorldMapAreaMode = 0;
+            g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
             g_WorldMapExitFlag = 1;
         }
         goto turn;
@@ -874,22 +874,22 @@ turn:
         if (pPlayer->last.routePoint == 7) {
             pPlayer->stateTimer = 0x40;
             pPlayer->state++;
-            WorldMapStartSlot(0, 0xD);
-            g_WorldMapTpageAbr = 2;
+            WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+            g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
             g_WorldMapFadeStep = 4;
         }
         // fallthrough
     case 0x31:
 walk:
-        if (WorldMapMoveActorTowardTarget(pPlayer) == 3) {
+        if (WorldMapMoveActorTowardTarget(pPlayer) == WORLD_MAP_ARRIVED) {
             pPlayer->state--;
         }
         result = pPlayer->targetAngle - g_GameState.scriptAngle;
-        if (__builtin_abs(result) > 0x800) {
+        if (__builtin_abs(result) > WORLD_MAP_ANGLE_HALF_TURN) {
             if (result < 0) {
-                result += 0x1000;
+                result += WORLD_MAP_ANGLE_FULL_TURN;
             } else {
-                result -= 0x1000;
+                result -= WORLD_MAP_ANGLE_FULL_TURN;
             }
         }
         if (__builtin_abs(result) > 0x10) {
@@ -899,7 +899,7 @@ walk:
                 pPlayer->angle = g_GameState.scriptAngle + 0x10;
             }
         }
-        pPlayer->angle &= 0xFFF;
+        pPlayer->angle &= WORLD_MAP_ANGLE_MASK;
         pPlayer->pos.vy = WorldMapGetWaveHeight(pPlayer->pos.vx, pPlayer->pos.vz) + 0x18000;
         pScratch->rot.vx = -(pPlayer->work.vehicle.pitch >> 12);
         pScratch->rot.vy = pPlayer->angle;
@@ -922,7 +922,7 @@ walk:
             g_GameState.nextMapFlags = 6;
             g_GameState.entryAngle = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
-            g_WorldMapAreaMode = 0;
+            g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
             g_WorldMapExitFlag = 1;
         }
         goto walk;
@@ -1001,8 +1001,8 @@ rise:
         if (--pPlayer->stateTimer < 0) {
             pPlayer->state++;
             pPlayer->stateTimer = 0x80;
-            WorldMapStartSlot(0, 0xD);
-            g_WorldMapTpageAbr = 2;
+            WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+            g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
             g_WorldMapFadeStep = 4;
         }
         pPlayer->pos.vx += pPlayer->dir.vx * 8;
@@ -1015,7 +1015,7 @@ rise:
             g_GameState.mapNum = 0x1F0;
             g_GameState.entryAngle = g_WorldMapCameraRot.vy;
             g_WorldMapLoopActive = 0;
-            g_WorldMapAreaMode = 0;
+            g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
             g_GameState.nextMapFlags = 0;
             g_WorldMapExitFlag = 1;
         }

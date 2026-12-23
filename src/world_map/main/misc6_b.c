@@ -26,15 +26,15 @@ int WorldMapUpdateSlotActorScriptState(int index) {
         pActor->state = 1;
         break;
     case 4:
-        WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 1;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x80;
         pActor->state = 1;
         break;
     case 5:
-        WorldMapStartSlot(0, 0xC);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_IN);
         WorldMapStartSlot(4, 1);
-        g_WorldMapTpageAbr = 1;
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x80;
         pActor->state = 1;
         break;
@@ -43,8 +43,8 @@ int WorldMapUpdateSlotActorScriptState(int index) {
         pActor->state = 1;
         break;
     case 7:
-        WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 2;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
         g_WorldMapFadeStep = 4;
         pActor->state = 1;
         break;
@@ -56,7 +56,7 @@ int WorldMapUpdateSlotActorScriptState(int index) {
         break;
     case 0x40:
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         pActor->state = 0;
         break;
     case 0:
@@ -70,7 +70,7 @@ int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
 
     g_WorldMapRotationMatrixValid = 0;
     pActor->last.shakeAmount = 0x1000;
-    g_WorldMapScreenCenterY = 0x78;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;

@@ -90,13 +90,13 @@ s32 WorldMapUpdateActorState(s32 idx) {
         pPlayer->state = 1;
         break;
     case 10:
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         g_WorldMapFadeStep = 4;
         pPlayer->state = 1;
         break;
     case 11:
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         pPlayer->state = 1;
         break;
     }
@@ -509,7 +509,7 @@ s32 WorldMapUpdateGroup0Actor(s32 idx) {
     VectorNormal(pVec1, pVec0);
     pRot = (SVECTOR *)&pScratch[0x28];
     pRot->vx = 0;
-    pRot->vy = ratan2(pVec0->vx, pVec0->vz) & 0xFFF;
+    pRot->vy = ratan2(pVec0->vx, pVec0->vz) & WORLD_MAP_ANGLE_MASK;
     pRot->vz = pPlayer->work.pathActor.roll;
     pMat = (MATRIX *)&pScratch[0x3C];
     RotMatrixYXZ(pRot, pMat);
@@ -556,7 +556,7 @@ void WorldMapInitializeModeWithGroupActors(void) {
     DrawSync(0);
     WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
                            WORLD_MAP_TPAGE_ABR_HALF_FRONT);
-    while (ArchiveDataSync() >= 3) {
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();

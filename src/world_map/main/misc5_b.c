@@ -48,8 +48,8 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
         break;
     case 0x11:
         WorldMapStartSlot(2, 2);
-        WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 1;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         pPlayer->state = 1;
         g_WorldMapFadeStep = 0x40;
         SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | 0x13);
@@ -63,8 +63,8 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
         WorldMapStartSlot(5, 1);
         WorldMapStartSlot(6, 1);
         WorldMapStartSlot(7, 1);
-        WorldMapStartSlot(0, 0xC);
-        g_WorldMapTpageAbr = 1;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_IN);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 1;
         pPlayer->state = 1;
         break;
@@ -80,14 +80,14 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
         pPlayer->state = 1;
         break;
     case 0x16:
-        WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 2;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
         g_WorldMapFadeStep = 4;
         pPlayer->state = 1;
         break;
     case 0x40:
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         pPlayer->state = 1;
         break;
     }
@@ -97,7 +97,7 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
 int WorldMapSnapCameraToPlayer(int idx) {
     WorldMapSlot *pPlayer;
 
-    g_WorldMapScreenCenterY = 0x78;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     g_WorldMapCameraHeight = 0x400000;
     pPlayer = g_WorldMapSlots + idx;
     g_WorldMapRotationMatrixValid = 1;

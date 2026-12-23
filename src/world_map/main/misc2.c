@@ -364,7 +364,7 @@ void WorldMapUpdateEncounterTimers(void) {
 }
 // The arrays the save copies whole.
 typedef struct {
-    /* 0x0 */ WorldMapSlot slots[64];
+    /* 0x0 */ WorldMapSlot slots[WORLD_MAP_SLOT_COUNT];
 } WorldMapSlotBlock; // Size: 0x2000
 
 typedef struct {
@@ -593,7 +593,7 @@ void WorldMapSyncGearRideActors(void) {
                 pActors[i + 1].pos.vz = pActors[i + 4].pos.vz;
                 pActors[i + 1].work.party.trailDelay = pActors[i + 4].work.party.trailDelay;
             } else {
-                ((s16*)((u8*)g_GameState.pad1838 + 0x122))[i * 3] = 0x400;
+                ((s16*)((u8*)g_GameState.pad1838 + 0x122))[i * 3] = WORLD_MAP_FIRST_MAP_NUM;
                 pActors[i + 4].pos.vx = pActors[i + 1].pos.vx;
                 pActors[i + 4].pos.vy = pActors[i + 1].pos.vy;
                 pActors[i + 4].pos.vz = pActors[i + 1].pos.vz;
@@ -608,8 +608,8 @@ void WorldMapSyncGearRideActors(void) {
             count++;
         }
     }
-    if (!(g_GameState.worldMapState & 0x4000)) {
-        g_WorldMapMode = count != 0 ? 2 : 1;
+    if (!(g_GameState.worldMapState & WORLD_MAP_STATE_VEHICLE)) {
+        g_WorldMapMode = count != 0 ? WORLD_MAP_MODE_GEARS : WORLD_MAP_MODE_ON_FOOT;
     }
 }
 
@@ -770,7 +770,7 @@ void WorldMapPause(void) {
             g_WorldMapPad1PressRepeat |= g_C1ButtonStatePressRepeat;
             g_WorldMapPad2PressRepeat |= g_C2ButtonStatePressRepeat;
         }
-    } while ((g_WorldMapPad1NewlyPressed & 0x800) == 0);
+    } while ((g_WorldMapPad1NewlyPressed & CTRL_BTN_START) == 0);
     SoundEnableAllSpuChannels();
     DrawSync(0);
     Vsync(0);

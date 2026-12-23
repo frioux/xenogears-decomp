@@ -204,8 +204,8 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
     case 5:
         if (p->work.pathFlight.position > 0x83FF) {
             SoundFadeElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0, 0x100);
-            WorldMapStartSlot(0, 0xD);
-            g_WorldMapTpageAbr = 2;
+            WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
+            g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
             g_WorldMapFadeStep = 4;
             p->stateTimer = 0x50;
             p->work.pathFlight.speed = 0;
@@ -218,7 +218,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
             break;
         }
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         break;
     }
     p->work.pathFlight.position = p->work.pathFlight.position + p->work.pathFlight.speed;
@@ -555,9 +555,9 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         }
         p->stateTimer = 0x50;
         p->state = p->state + 1;
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         SoundFadeElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0x79, 0, 0x100);
-        g_WorldMapTpageAbr = 2;
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
         g_WorldMapFadeStep = 4;
         break;
     case 7:
@@ -567,7 +567,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         }
         p->stateTimer = 0;
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
         break;
     case 16:
         command = p->command;
@@ -575,7 +575,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
             break;
         }
         SoundFadeElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0x36, 0, 8);
-        WorldMapStartSlot(0, 0xD);
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_OUT);
         g_WorldMapFadeStep = 0x20;
         g_WorldMapTpageAbr = command;
         p->stateTimer = 8;
@@ -599,8 +599,8 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
         if (p->stateTimer > 0) {
             break;
         }
-        WorldMapStartSlot(0, 0xC);
-        g_WorldMapTpageAbr = 1;
+        WorldMapStartSlot(0, WORLD_MAP_FADE_COMMAND_IN);
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapFadeStep = 0x80;
         p->state = 0;
         p->stateTimer = 1;

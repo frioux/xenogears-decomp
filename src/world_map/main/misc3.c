@@ -90,7 +90,7 @@ s32 WorldMapRunSlotScript(s32 index) {
 
 s32 WorldMapScriptOp00End(void) {
     g_WorldMapLoopActive = 0;
-    g_WorldMapAreaMode = 0;
+    g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
     return 0;
 }
 
@@ -344,7 +344,7 @@ s32 WorldMapInitLookAroundCamera(s32 slotIndex) {
     g_WorldMapCameraHeight = 0x400000;
     g_WorldMapCameraRot.vz = 0;
     pPlayer->pos.vx = -0x80000;
-    g_WorldMapScreenCenterY = 0x78;
+    g_WorldMapScreenCenterY = WORLD_MAP_SCREEN_CENTER_Y;
     pPlayer->pos.vy = g_WorldMapCameraRot.vy << 12;
     pPlayer->dir = pPlayer->pos;
     g_WorldMapRotationMatrixValid = 0;
@@ -367,7 +367,7 @@ s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
 
     if (g_WorldMapPad1NewlyPressed & CTRL_BTN_CROSS) {
         g_WorldMapLoopActive = 0;
-        g_WorldMapAreaMode = 0;
+        g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
     }
     if (g_WorldMapPad1Held & CTRL_BTN_UP) {
         pSlot->pos.vx += WORLD_MAP_SLOT_TARGET_STEP;
