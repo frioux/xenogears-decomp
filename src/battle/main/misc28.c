@@ -5,6 +5,7 @@
 #include "battle/state.h"
 #include "battle/tasks.h"
 #include "battle/scene.h"
+#include "battle/script.h"
 
 // An effect record is only drawn once its projected depth reaches this.
 #define BATTLE_EFFECT_MIN_DRAW_DEPTH 64

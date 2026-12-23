@@ -8,6 +8,8 @@
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"
+#include "battle/tasks.h"
+#include "battle/script.h"
 
 // x and y of the path position that ends the battle state's walk. The same value
 // misc33's BATTLE_TARGET_POSITION_NONE spells; that define is file-local there.
@@ -23,12 +25,8 @@ extern s32 g_BattleNumberSpriteTaskPtr;
 extern u8 g_FlagTimerWorkListAdds;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);
 extern void *g_TimerWorkList;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 BattleSpriteDistanceToTarget(SpriteData *pSpriteData);
-extern void BattleSetActorTargetFromPathPosition(BattleActorSprite *pActor);
-extern void BattleActorSnapToTargetAndFace(SpriteData *pSprite, SpriteData *pTarget);
 extern void BattleStartMoveToTargetPosition(BattleActorSprite *pActor, s32 animId);
 extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
 extern SpriteData *SpriteSpawnChild(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);

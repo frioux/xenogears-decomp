@@ -229,4 +229,33 @@ extern u8 g_BattleStageIndex;
 extern u16 g_BattleQueuedStageFileIndex;
 extern s16 g_BattleClothSwayStrength;
 
+extern s32 BattleApplyKeyframeFrame(BattleSprite* pSprites, s16* pFrame);
+extern void BattleDrawModelPrims(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s32 depthBias, s32 blendMode);
+extern void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pEye, SVECTOR *pLookAt, MATRIX *pMatrix, u_long *pOt, s32 index);
+extern void BattleDrawStageModel(ModelMesh *pMesh, BattleSprite *pSkeleton, MATRIX *pMatrix, s32 unusedLight, s32 unused, u_long *pOt, s32 packetIndex, s32 otIndex);
+extern void BattleExpandModelPrims(BattleModelFrame *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
+extern s32 BattleFindGroundTriangle(s32 pPoint, s32 startIndex, s32 depth);
+extern void BattleFreeActorBuffer(BattleActor *pActor);
+extern void BattleFreeModelMesh(ModelMesh* pList, s32 freeLight);
+extern void BattleFreeModelSkeleton(BattleSprite* pSprites);
+extern void BattleFreeTextureAnimation(LibGearTextureAnimation *pImage);
+extern s32 BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut);
+extern s32 BattleGetActorRadius(s32 slot);
+extern s32 BattleGetPrimitiveBufferSize(BattleModelFrame *pFrame);
+extern BattleBlockPool*BattleInitializeJointObjectPool(BattleBlockPool* pPool, s32 count);
+extern BattleSprite*BattleInitializeSkeleton(ModelMesh* pMesh, ModelJointEntry* pEntries, s32 packetIndex, s32 hasTexture, s16 texX, s16 texY, s16 clutX, s16 clutY);
+extern void BattleModelScaleVertices(BattleModelFrame *pFrame, s32 shift);
+extern void BattleProjectPointOntoTriangle(SVECTOR *pBase, SVECTOR *pA, SVECTOR *pB, SVECTOR *pOut, VECTOR *pNormal);
+extern void BattlePushActorOutOfCircles(void *actor);
+extern void BattleReleaseCameraTweens(s32 pPool);
+extern void BattleResetActorScriptState(BattleActor *pActor, BattleBlockPool *pPool, s32 actionTable, s32 actionTableLow);
+extern s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, u16 *pOut);
+extern void BattleSetClearColorPointers(s32 sourceA, s32 sourceB);
+extern s32 BattleSetupKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, s32 tagArg);
+extern s32 BattleSetupKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, s32 tagArg);
+extern s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames, u32 absolute, u32 blockFlags, s32 tagArg);
+extern void BattleUpdateAndDrawActors(MATRIX *pViewMatrix, MATRIX *pLightMatrix, u_long *pOt, s32 quadIndex);
+extern s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale);
+extern s32 BattleUpdateTextureAnimation(LibGearTextureAnimation *pImage, s32 frameStep);
+
 #endif

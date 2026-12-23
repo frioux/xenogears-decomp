@@ -206,4 +206,8 @@ extern u8 g_BattleCursorScrollState;
 extern u16 g_BattleLivingSlotMask;
 extern u16 g_BattlePendingSlotMask;
 
+extern void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart);
+extern s32 BattleHandleAttackInput(u8 slot);
+extern void BattleInitSpritePrimPair(POLY_FT4 *p, u8 useAltPalette, u8 page);
+
 #endif

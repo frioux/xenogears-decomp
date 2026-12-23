@@ -19,21 +19,17 @@
 
 extern s32 g_GfxOTDepthShift;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleProjectPointOntoTriangle(void *, void *, void *, s32, s32);
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
 extern s32 g_BattleStageSkeleton;
 extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern LineScroll g_BattleLineScrolls[];
-extern s32 BattleGetActorRadius(void *pArg);
 extern void HeapFreeIfNotNull(void *p);
 extern void GfxLineScrollFree(LineScroll *pLineScroll);
 extern u_int HeapFree(void* pMem);
 
 extern BattleActor *g_BattleStageActor;
 extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
-extern void BattleDrawStageModel(); // called without a prototype
-extern void BattleDrawScrollingBackdrop(); // called without a prototype
 
 // One row of the colour matrix LibGearTextureAnimation.pRows points at.
 typedef struct {

@@ -13,6 +13,8 @@
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"
+#include "battle/script.h"
+#include "battle/tasks.h"
 
 // The number sprite BattleSpawnNumberEcho builds: how many frames it lives.
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
@@ -25,7 +27,6 @@ extern BattleActorSprite *g_BattleActorList[];
 extern u8 *g_BattleSpriteArchive;
 extern s16 g_BattleActorSlotMask;
 extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
-extern void BattleUpdateStateStep(); // called without a prototype
 extern s32 D_800C3E20;
 extern u8 g_BattleHexDigitTable[];
 extern u32 g_BattleDecimalDivisors[];
@@ -68,7 +69,6 @@ typedef struct {
 
 extern BattleNumberEcho *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pWorkCallback, void *pOnFreeCallback);
-extern void BattleRemoveSedsEntries(s32);
 extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
@@ -300,7 +300,6 @@ extern void GfxSetBaseMatrix(MATRIX *pMatrix);
 extern void GfxSetCurrentOT(u_long *pOt);
 extern void FontDrawLetters(u_long *pOt);
 extern void func_80280A9C(void);
-extern void BattleUpdateAndDrawActors(MATRIX *pMatrix, void *pList, u_long *pOt, s32 index);
 extern void SpriteAnimFrameListFlush(void);
 extern void WorkListUpdate(void);
 extern void TimerWorkListUpdate(void);
@@ -600,7 +599,6 @@ void BattleSetStateStep(s32 step) {
 
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
 
-extern void BattleStepActorAlongPath(BattleActorSprite *p, void *pTarget);
 
 // The last state of an actor's walk along the path-position list: while the list has a
 // point left it copies that point into the sprite and faces it, and once the list is

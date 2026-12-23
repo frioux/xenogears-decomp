@@ -12,6 +12,8 @@
 #include "battle/menu.h"
 #include "battle/model.h"
 #include "battle/scene.h"
+#include "battle/script.h"
+#include "battle/tasks.h"
 
 // The word g_DebugTable names, read through its fixed address: as a literal address the
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
@@ -320,18 +322,11 @@ extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
 extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleRunSpriteScriptOp(SpriteData *pSpriteData, s32 mode, void *pValue);
 extern void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames);
 extern void SpriteSetAnimEntry(SpriteData *pSpriteData, u8 *pScript);
 extern void BattleCreateActorDistanceWaitTask(SpriteData *pSpriteData, s32 minDistance, void *pCallback);
-extern void BattleActorUpdateFallMotion(SpriteData *pSpriteData);
-extern void BattleActorStartJumpToTarget(SpriteData *pSpriteData);
 extern s32 ArchiveDataSync(void);
-extern s32 BattleFindTargetIndex(SpriteData *pSpriteData);
 extern void GfxQueueSpriteTileData(void *pData);
-extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
-extern void BattleModelScaleVertices(void *pFrame, s32 shift);
-extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
 extern void *AnimScriptResolveVariablePointer(SpriteData *pSpriteData, u8 *pIndex);
 extern void AnimScriptStackPushU24(SpriteData *pSpriteData, s32 value);
 extern s32 AnimScriptStackPopU24(SpriteData *pSpriteData);

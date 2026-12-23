@@ -180,4 +180,16 @@ extern void BattleWordTableStoreImm(BattleCommand **pCommand);
 extern void BattleWordTableStoreReg(BattleCommand **ppCommand, u8 slot);
 extern void BattleWriteWorkBufferWord(BattleCommand **ppCmd);
 
+extern void BattleActorRotateStepZ(BattleActorSprite *pSprite, s8 *pArgs);
+extern void BattleActorSnapToTargetAndFace(BattleActorSprite* pSprite, BattleActorSprite* pTarget);
+extern void BattleActorStartJumpToTarget(BattleActorSprite* pSprite);
+extern void BattleActorUpdateFallMotion(BattleActorSprite* pSprite);
+extern void BattleActorUpdateGroundHeightAndTriangle(BattleActorSprite* pSprite);
+extern void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *pSprite);
+extern void BattleLoadActorArchiveFile(BattleActorSprite *pSprite);
+extern void BattleScriptOffsetFrameCluts(BattleActorSprite *pActor, u8 *pArgs);
+extern void BattleSetActorTargetFromPathPosition(BattleActorSprite *pSprite);
+extern void BattleSteerActorStepTowardTarget(BattleActorSprite *pSprite, u8 *pArgs);
+extern void BattleStepActorAlongPath(BattleActorSprite *pActor, BattleActorSprite *pTarget);
+
 #endif

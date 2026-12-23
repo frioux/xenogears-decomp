@@ -26,7 +26,6 @@ extern BattleSlotGraphics *g_BattleSlotGraphics[];
 
 extern s32 MenuResourceBuildScaledPolys(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleAddPrimListToOT(u8 *pDest, s32 packageCount, s32 primStart);
 extern s32 MenuResourceBuildRotatedPolys(void *pDir, s32 id, u8 *pPrim, s32 context, u16 x, u16 y, u16 u, u16 v, u16 w);
 
 // Adds every visible part of the battle HUD to the ordering table.

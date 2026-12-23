@@ -9,6 +9,8 @@
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"
+#include "battle/script.h"
+#include "battle/tasks.h"
 
 // The battle's display region; the second of the two frame buffers starts one height down.
 #define BATTLE_DISP_WIDTH 320
@@ -197,7 +199,6 @@ extern void func_801E9594(void);
 extern void func_801E893C(void);
 extern u8 func_801E7210(void *pData, void *pFileBuffer, void *pStreamBuffer, void *pTileSource,
                         void *pTileSourceTail, void *pColorSources);
-extern void BattleSetClearColorPointers(void *pColorSources, void *pDestination);
 extern s32 g_SystemStreamedFileData;
 extern void *g_SystemStreamedSecondFileBuffer;
 extern void *g_SystemStreamedFileBuffer;
@@ -371,7 +372,6 @@ extern void GfxFreeWorkBuffers(void);
 extern void WorkListsFreeAllEntries(void);
 extern void *g_BattleSceneResources;
 extern u8 g_IsBattle;
-extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);
 extern void *D_800D39C8;
 
 void BattleRunExitSequence(s32 mode) {
@@ -448,7 +448,6 @@ void BattleFreeBattleResources(void) {
     HeapFree(g_BattleSceneResources);
 }
 
-extern void BattleActorUpdateGroundHeightAndTriangle(SpriteData *pSprite);
 
 extern u8 g_IsBattle;
 extern u8 g_FlagTimerWorkListAdds;
@@ -522,9 +521,6 @@ void BattleEmptyHook(void) {
 
 extern void *g_BattleWdsEntry;
 extern void BattlePostStateStep(void);
-extern void BattleSetActorTargetFromPathPosition(SpriteData *pSprite);
-extern void BattleLoadActorArchiveFile(SpriteData *pSprite);
-extern void BattleCollectRowActorsAndLinkTarget(SpriteData *pSprite);
 extern BattleState *BattleCreateState(void);
 
 void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 returnSlot) {

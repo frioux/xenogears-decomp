@@ -44,7 +44,6 @@ extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetInd
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void ModelPacketSetBaseClut(s16 x, s16 y);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 BattleUpdateTextureAnimation(void* pRecord, s32 frameStep);
 extern void BattleUpdateAndDrawCloth(LibGearCloth* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 bufferIndex, s32 scale,
                           s16 groundY);
 extern s32 g_GfxOTDepthShift;

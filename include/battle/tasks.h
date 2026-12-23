@@ -47,4 +47,18 @@ typedef struct {
 extern BattleSpriteColorTask *g_BattleSpriteColorTask;
 extern void BattleSpriteColorTaskTick(BattleSpriteColorTask *pTask);
 
+extern void BattleActorLoadStageFileDuringAnim(s32 stageIndex, SpriteData *pSpriteData);
+extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode);
+extern s32 BattleFindTargetIndex(s32 actor);
+extern void BattleReadScriptHalfwords3(u16 *pOut, s8 *pArgs);
+extern void BattleRemoveSedsEntries(s32 *pBuffer);
+extern void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs);
+extern void BattleScriptAddHalfwords3(u16 *pOut, s8 *pArgs);
+extern void BattleScriptCall801FC4C4WithActorState(SpriteData *pSprite, s8 *pArg);
+extern void BattleScriptCall801FC53CWithScaledBytes(u8 *pArg, s8 *pArgs);
+extern void BattleScriptLoadFixed3(u32 *pOut, s8 *pArgs);
+extern void BattleScriptPlaySpriteAnimation(s32 unused, u8 *pArgs);
+extern void BattleScriptUploadTextures(s32 unused, u8 *pArgs);
+extern long BattleSpriteDistanceToTarget(SpriteData* pSpriteData);
+
 #endif

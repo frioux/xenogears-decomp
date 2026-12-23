@@ -13,7 +13,6 @@ extern BattleActor *g_BattleActors[];
 extern u16 g_BattleCurrentActorSlot;
 extern void BattleRunActorScript(BattleActor *pActor, BattleBlockPool *pPool, s32 result, s32 frames, s32 steps);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern s32 BattleUpdateJointObjects(BattleBlockPool *pPool, BattleSprite *pSprites, u32 blockTag, s32 scale);
 extern void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *quadIndex);
 extern BattleBlock *BattleAllocJointObject(BattleBlockPool *pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool *pPool, BattleBlock *pBlock);
@@ -285,29 +284,17 @@ extern u8 g_BattleStageLoadQueued;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleSetJointTransform(BattleActor *pActor, BattleSprite *pSprite, char flags, s16 x, s16 y, s16 z);
-extern s32 BattleApplyKeyframeFrame(BattleSprite *pSprites, LibGearAnimation *pFrame);
-extern s32 BattleFindGroundTriangle(SVECTOR *pPoint, s32 hint, s32 depth);
-extern void BattleFreeActorBuffer(BattleActor *pActor);
 extern void BattleReleaseSkeletonObjects(BattleBlockPool *pPool, BattleSprite *pSprites);
 extern void BattleReleaseJointObjects(BattleBlockPool *pPool, BattleSprite *pSprites, s32 index, u32 flags);
 extern void BattleReleaseSkeletonObjectsByType(BattleBlockPool *pPool, BattleSprite *pSprites, u8 tag);
-extern LibGearAnimation *BattleGetActorActionEntry(BattleActor *pActor, u32 id, s32 *pOut);
 extern void BattleQueueJointTransformCommand(BattleActor *pActor, BattleBlockPool *pPool, BattleSprite *pSprite, u8 flags,
                                              u8 command, u8 tag, u8 blockFlags, s16 x, s16 y, s16 z, s16 dx, s16 dy, s16 dz,
                                              s16 duration);
-extern void BattleReleaseCameraTweens(BattleBlockPool *pPool);
-extern s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, s16 *pMask);
 extern void BattleSetCameraTween(BattleBlockPool *pPool, s32 index, s32 opcode, s32 tag, s16 x, s16 y, s16 z, s16 dx, s16 dy,
                                       s16 dz, s16 duration);
 extern void BattleSetJointVisibility(BattleActor *pActor, BattleSprite *pSprite, s32 flags);
-extern s32 BattleSetupKeyframeObjects(BattleBlockPool *pPool, BattleSprite *pSprites, LibGearAnimation *pFrame, u32 flags,
-                                            s32 tag);
-extern s32 BattleSetupPoseTween(BattleBlockPool *pPool, BattleSprite *pSprites, LibGearAnimation *pFrame, u32 frames, u32 absolute,
-                         u32 blockFlags, s32 tagArg);
-extern s32 BattleSetupKeyframeObjectsKeepPose(BattleBlockPool *pPool, BattleSprite *pSprites, LibGearAnimation *pFrame, u32 flags, s32 tag);
 extern int abs(int value);
 extern int rand(void);
-extern void BattleFreeTextureAnimation(LibGearTextureAnimation *pTexture);
 extern void BattleInitializeTextureAnimation(LibGearTextureAnimation *pTexture, LibGearTextureAnimation *pTarget, u16 mode, u32 effects, MATRIX *pRows, s16 x0, s16 y0,
                           s16 color0, s16 x1, s16 y1, s16 color1, s16 x, s16 y, u32 width, u32 height,
                           s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(s16, s16, s16));

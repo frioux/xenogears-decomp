@@ -21,13 +21,10 @@ extern u8 g_FieldGearToggleBlocked;
 extern void BattleBuildSpritePrimLists(); // called without a prototype
 // These three differ from their definitions: BattleClearSlotGuard returns nothing, BattleRollAutoCommand's
 // pField is an s16 *, BattleHandleAttackInput takes a u8.
-extern u8 BattleClearSlotGuard(u8 slot);
-extern void BattleRollAutoCommand(u8 slot, u8 *pInfo, u8 *pField);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u8 g_BattleExitState;
 extern u8 g_BattleMenuEventHistory;
 extern void BattleNoOpCallback(); // called without a prototype
-extern s32 BattleHandleAttackInput(u32 slot);
 
 // Gauge marks: one line per point of the maximum below the top one, double
 // buffered, and the count lit (one fewer when the gauge is full).

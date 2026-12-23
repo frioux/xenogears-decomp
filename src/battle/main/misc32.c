@@ -4,6 +4,7 @@
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
+#include "battle/model.h"
 
 extern void SpriteRefreshFrameColors(void *pObj);
 extern void GfxQueueSpriteTileData(void *pData);
@@ -110,7 +111,6 @@ void BattleSetHighlightedSlots(u16 mask) {
 
 extern void SpriteSetIVec3(IVEC3 *pVector, s32 x, s32 y, s32 z);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleDrawModelPrims(void *pFrame, void *pPrimBuffer, u_long *pOt, s32 flags, s32 depthBias, s32 blendMode);
 
 // Draws one step of a colour-ramp effect: the block's position and rotation go through the
 // sprite base matrix, the perspective scale comes from the transformed depth, and the model
@@ -177,8 +177,6 @@ void BattleFreeSlotMarker(WorkListEntry *pTask) {
     HeapFree(pData);
 }
 
-extern s32 BattleGetPrimitiveBufferSize(void *pFrame);
-extern void BattleExpandModelPrims(void *pFrame, u8 *pDst, s32 mode, u8 shadeTex);
 extern void SpriteSetSVec(SVECTOR *pVector, s16 x, s16 y, s16 z);
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern u8 g_BattleSlotMarkerModel[];

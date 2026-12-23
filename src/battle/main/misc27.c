@@ -9,6 +9,8 @@
 #include "battle/model.h"
 #include "system/animation.h"
 #include "battle/scene.h"
+#include "battle/script.h"
+#include "battle/tasks.h"
 
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListSetTaskCallback();
@@ -104,7 +106,6 @@ extern void* g_BattleDebugSprite;
 extern void SoundSetAudioManagerVolumeWithFade(s32* pAudioManager, s32 volume, s32 frames);
 extern void SpriteSetAnimFile(void* pSpriteData, void* pAnimFile);
 // The script opcode handlers below are called with one argument list, whatever each one's definition takes.
-extern void BattleActorUpdateFallMotion(SpriteData* pSpriteData);
 extern void SoundPlaySoundEffectOnFreePair(u32 sound);
 extern void func_801FC898();
 extern void SoundPlaySoundEffectOnLastPair(u32 sound);
@@ -114,25 +115,14 @@ extern void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptFreeExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptCommandExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptStartColorTint(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleScriptUploadTextures(SpriteData* pSpriteData, u8* pArgs);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, u32 animId);
 extern void BattleSetSpriteModelPartsDraw(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleScriptOffsetFrameCluts(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleScriptPlaySpriteAnimation(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleActorUpdateGroundHeightAndTriangle(SpriteData* pSpriteData);
 extern void BattleActorFaceTarget(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleSteerActorStepTowardTarget(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleActorSetStepTowardTarget(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleActorCopyLinkedStep(SpriteData* pSpriteData, u8* pArgs);
 extern void WorkListsRemoveEntriesForData(void* pData);
-extern void BattleScriptLoadFixed3(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleReadScriptHalfwords3(s16* pOut, u8* pArgs);
-extern void BattleScriptAddHalfwords3(s16* pOut, u8* pArgs);
-extern void BattleScriptCall801FC4C4WithActorState(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleScriptCall801FC53CWithScaledBytes(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleStartScreenShatter(SpriteData* pSpriteData, u8* pArgs);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s32 direction);
-extern void BattleActorRotateStepZ(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationZFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationXFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationFromVelocity(SpriteData* pSpriteData, u8* pArgs);
@@ -169,7 +159,6 @@ extern void BattleStartSpritePolarMotionTask(SpriteData* pSpriteData);
 extern void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleClearSpriteDirectionTransforms(SpriteData* pSpriteData, u8* pArgs);
 
-extern long BattleSpriteDistanceToTarget(SpriteData* pSpriteData);
 
 // The distance-wait task of BattleCreateActorDistanceWaitTask, which
 // hangs BattleUpdateDistanceWaitTask on its timer entry: the sprite to watch, the animation it plays

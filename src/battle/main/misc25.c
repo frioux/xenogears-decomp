@@ -31,7 +31,6 @@ extern u_int HeapFree(void* pMem);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern BattleBlock *BattleAllocJointObject(BattleBlockPool *pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool *, BattleBlock *);
-extern s32 BattleFindGroundTriangle(s32 pPoint, s32 startIndex, s32 depth);
 extern void SoundRemoveSedsEntry(s32);
 extern BattleActor *g_BattleActors[];
 typedef struct {
@@ -707,7 +706,6 @@ s16 BattleGetCameraGroundHeight(s32 quadIndex) {
     return vec[1];
 }
 
-extern s32 BattleGetActorRadius(s32 index);
 
 s32 BattlePushPointOutOfActors(u16 *pPos, BattleQueryPoint *pOut) {
     s32 i;

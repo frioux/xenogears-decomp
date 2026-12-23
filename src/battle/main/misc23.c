@@ -19,7 +19,6 @@ extern BattleActor *g_BattleActors[];
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleFreeJointObjectPool(BattleBlockPool *);
-extern void BattleFreeTextureAnimation(void *);
 extern void BattleRestoreUntintedColors(void);
 extern void BattleInitializeTextureAnimation(void *, s32, u16, u32, s32, s16, s16, s16, s16, s16, s16, s16, s16, u32, u32, s16, s16, s16, s32);
 
@@ -48,13 +47,9 @@ extern s32 g_GfxOTDepthShift;
 extern s32 g_BattleActorStepTimer;
 extern u16 g_BattleClothSwayPhase;
 extern u16 g_BattleShadeAngle;
-extern void BattleInitializeJointObjectPool(BattleBlockPool *, s32);
-extern void BattleFreeModelMesh(void *, s32);
 extern void SoundRemoveSedsEntry(void *);
 extern void BattleReleaseSkeletonObjects(BattleBlockPool *, BattleSprite *);
 extern void BattleReleaseSkeletonObjectsByType(BattleBlockPool *, BattleSprite *, u8);
-extern void BattleFreeModelSkeleton(void *);
-extern void BattleFreeActorBuffer(void *);
 
 extern u8 g_BattleTriangleVisitStamp;
 extern s32 BattleSearchTriangleNeighbors(s32, s32, s32);
@@ -981,9 +976,7 @@ extern void ModelSetEnvMapUvTransform(s16, s16, s32, s32);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleInitializeCloth(LibGearCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
-extern void BattleResetActorScriptState(BattleActor *, BattleBlockPool *, void *, void *);
 extern ModelMesh *BattleInitializeMesh(u8 *, ModelMesh *);
-extern BattleSprite *BattleInitializeSkeleton(void *, void *, s32, s32, s16, s16, s16, s16);
 extern s32 ModelFileTrimHeapBlock(void *);
 extern s32 ModelUnresolvePointers(void *);
 extern s32 SoundFindSedsEntry(void *, s16);
@@ -1334,8 +1327,6 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
 
 extern u16 g_BattleHighlightedSlotMask;
 extern s32 g_ModelRenderTestFlags;
-extern s32 BattleGetActorRadius(s32);
-extern void BattlePushActorOutOfCircles(s32);
 extern void BattleStepCameraTweens(BattleBlockPool *, s32, s32, s32);
 extern u16 g_BattleShadeScale;
 

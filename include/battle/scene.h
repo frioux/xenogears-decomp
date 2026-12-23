@@ -199,4 +199,6 @@ extern s32 g_BattleNumberColorMode;
 extern u8 g_BattleScreenFadeBlocked; // set while a fade is already being driven outside the battle
 extern s16 g_BattleActorListCount;
 
+extern void BattleUpdateStateStep(BattleState* pState);
+
 #endif

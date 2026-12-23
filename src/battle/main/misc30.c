@@ -7,6 +7,7 @@
 #include "system/animation.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "battle/tasks.h"
 
 // The row command codes BattleApplyCommandRowSetup dispatches; each arm there is the whole of
 // what its command does.
@@ -33,7 +34,6 @@ extern void SpriteSetNextAnimId(SpriteData* pSprite, u16 value);
 extern void SpriteSetSpecialAnimFile(SpriteData* pSprite, void* pAnimFile);
 extern s32 SpriteAnimPackageTestFlag8000(void* pFrames);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
-extern void BattleSetActorTargetFromPathPosition(SpriteData* pSprite);
 extern s16 g_BattleSlotSoundPlayedMask;
 extern s16 g_BattleActorStageFileFirst[]; // per actor slot mode: the first frame of its animation range
 extern s16 g_BattleActorStageFileEnd[]; // and one past its last frame
@@ -58,16 +58,11 @@ extern void WorkListsRemoveEntriesForData(void* pTask);
 extern void SpriteAnimFrameListRemove(void* pPayload);
 extern void WorkListRemoveTask(void* pTask);
 extern void TimerWorkListRemoveTask(void* pTask);
-extern s32 BattleFindGroundTriangle(s16* pVec, s32 startIndex, s32 depth);
 extern void SpriteDrawFrame(BattleActorSprite* pSprite, u_long* pOT);
-extern void* BattleFindAnimationTask(void* pArg0, s32 animId, s32 mode);
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern u8 g_FlagTimerWorkListAdds;
-extern void BattleLoadActorArchiveFile(BattleActorSprite* pSprite);
-extern void BattleCollectRowActorsAndLinkTarget(BattleActorSprite* pSprite);
 extern void BattleRunCommandRow(BattleActorSprite* pSprite);
 extern void SpriteSetCallback(BattleActorSprite* pSprite, void* pCallback);
-extern void BattleActorLoadStageFileDuringAnim(s32 stageIndex, BattleActorSprite* pSprite);
 extern void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code);
 
 void BattlePrepareCommandRow(void) {
@@ -443,7 +438,6 @@ void BattleRunGearCommandRow(void) {
 extern s32 g_BattleStateStepRunning;
 extern BattleActorSprite* g_BattleActorList[];
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
-extern void BattleStepActorAlongPath(BattleActorSprite* pActor, BattleActorSprite* pTarget);
 
 void BattleUpdateStateStep(BattleState* pState) {
     BattleActorSprite* pSprite;
