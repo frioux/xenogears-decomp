@@ -21,8 +21,8 @@ extern u_long *g_BattleStartRippleOT;
 
 extern void BattleStartRunSetupStep(u8 step);
 
-void func_801E8A64(WorkListEntry *pTask);
-BattleStartRipple *func_801E8DF0(BattleStartRipple *pRipple);
+void BattleStartDrawRipple(WorkListEntry *pTask);
+BattleStartRipple *BattleStartInitRipple(BattleStartRipple *pRipple);
 
 void BattleStartUpdateRipple(WorkListEntry *pTask) {
     BattleStartRipple *pRipple;
@@ -59,13 +59,7 @@ void BattleStartUpdateRipple(WorkListEntry *pTask) {
     }
 }
 
-// Parked: 185 instructions, as retail; only s0 and s1 are swapped (retail has pPoly in s0 and the
-// amplitude in s1). The sine mode's angle is the phase alone. Tried: 400 declaration orders, the
-// amplitude as a block local, an inline function's parameter, multiplied in the other order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_start/nonmatchings/main/misc5", func_801E8A64);
-#else
-void func_801E8A64(WorkListEntry *pTask) {
+void BattleStartDrawRipple(WorkListEntry *pTask) {
     long geomOffset[2];
     MATRIX mtx;
     long depth;
@@ -102,12 +96,12 @@ void func_801E8A64(WorkListEntry *pTask) {
                 for (n = 0; n != 3; n++) {
                     if (g_BattleStartRippleUseCosine != 0) {
                         amplitude = pRipple->amplitude;
-                        wave = rcos(pRipple->angle + pPiece->phases[n]) * amplitude;
+                        wave = rcos(pRipple->angle + pPiece->phases[n]);
                     } else {
                         amplitude = pRipple->amplitude;
-                        wave = rsin(pPiece->phases[n]) * amplitude;
+                        wave = rsin(pPiece->phases[n]);
                     }
-                    wave /= ONE;
+                    wave = wave * amplitude / ONE;
                     pVertex[n].vz = wave >> 2;
                     shade = wave >> 7;
                     shade += pRipple->brightness;
@@ -130,7 +124,8 @@ void func_801E8A64(WorkListEntry *pTask) {
                     }
                 }
                 otIndex = RotTransPers3(pVertex, pVertex + 1, pVertex + 2,
-                                        (long *)&pPoly->x0, (long *)&pPoly->x1, (long *)&pPoly->x2, &depth, &flag) >> 6;
+                                        (long *)&pPoly->x0, (long *)&pPoly->x1, (long *)&pPoly->x2, &depth, &flag);
+                otIndex >>= 6;
                 if (!(flag & 0x8000)) {
                     AddPrim(g_BattleStartRippleOT + otIndex, pPoly);
                 }
@@ -140,7 +135,6 @@ void func_801E8A64(WorkListEntry *pTask) {
     SetGeomOffset(geomOffset[0], geomOffset[1]);
     SetGeomScreen(screen);
 }
-#endif
 
 void BattleStartFreeRipple(void *p) {
     DrawSync(0);
@@ -158,25 +152,16 @@ BattleStartRipple *BattleStartAllocRipple(void) {
 
     pRipple->timerEntry.pData = pRipple;
     pRipple->workEntry.pData = pRipple;
-    return func_801E8DF0(pRipple);
+    return BattleStartInitRipple(pRipple);
 }
 
-// Parked at 93.6% (253 insns vs retail 254). Untried lead: phases[i] stored in both branches
-// (retail stores it straight from v0 through its own pointer). Residual: retail strength-reduces the phases pointer,
-// hoists (v - 0x65) << 4 into the vertex loop preheader and keeps a copy of the first x giv; ours
-// keeps v reduced and indexes phases by i. The sister BattleStartInitTileFade matched with x/y
-// centre variables; the same spellings here did not.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_start/nonmatchings/main/misc5", func_801E8DF0);
-#else
-BattleStartRipple *func_801E8DF0(BattleStartRipple *pRipple) {
+BattleStartRipple *BattleStartInitRipple(BattleStartRipple *pRipple) {
     VECTOR corner;
-    BattleStartRipplePiece *pPiece;
     POLY_GT3 *pPoly;
     SVECTOR *pVertices;
-    s32 dist;
     s32 row;
     s32 half;
+    BattleStartRipplePiece *pPiece;
     s32 col;
     s32 i;
     s32 u;
@@ -205,7 +190,6 @@ BattleStartRipple *func_801E8DF0(BattleStartRipple *pRipple) {
     for (half = 0; half != 2; half++) {
         for (row = 0; row != BATTLE_SHATTER_ROWS; row++) {
             for (col = 0; col != BATTLE_SHATTER_COLS; col++) {
-                v = row * BATTLE_SHATTER_TILE_SIZE;
                 pPiece = &pRipple->pieces[half][row][col];
                 if (half == 0) {
                     pVertices = g_BattleStartRippleUpperVertices;
@@ -215,27 +199,30 @@ BattleStartRipple *func_801E8DF0(BattleStartRipple *pRipple) {
                 for (i = 0; i != 3; i++) {
                     copyVector(&pPiece->vertices[i], &pVertices[i]);
                     if (half == 0) {
-                        pPiece->vertices[i].vx += (col * BATTLE_SHATTER_TILE_SIZE - 0x9B) << 4;
-                        pPiece->vertices[i].vy += (v - 0x6B) << 4;
+                        pPiece->vertices[i].vx += (col * BATTLE_SHATTER_TILE_SIZE - BATTLE_START_CENTRE_X +
+                                                    BATTLE_START_RIPPLE_UPPER_CENTRE) * 16;
+                        pPiece->vertices[i].vy += (row * BATTLE_SHATTER_TILE_SIZE - BATTLE_START_CENTRE_Y +
+                                                    BATTLE_START_RIPPLE_UPPER_CENTRE) * 16;
                     } else {
-                        pPiece->vertices[i].vx += (col * BATTLE_SHATTER_TILE_SIZE - 0x95) << 4;
-                        pPiece->vertices[i].vy += (v - 0x65) << 4;
+                        pPiece->vertices[i].vx += (col * BATTLE_SHATTER_TILE_SIZE - BATTLE_START_CENTRE_X +
+                                                    BATTLE_START_RIPPLE_LOWER_CENTRE) * 16;
+                        pPiece->vertices[i].vy += (row * BATTLE_SHATTER_TILE_SIZE - BATTLE_START_CENTRE_Y +
+                                                    BATTLE_START_RIPPLE_LOWER_CENTRE) * 16;
                     }
                     copyVector(&corner, &pPiece->vertices[i]);
                     Square0(&corner, &corner);
                     if (g_BattleStartRippleUseCosine != 0) {
-                        dist = SquareRoot0(corner.vx + corner.vy);
-                        dist *= 2;
+                        pPiece->phases[i] = SquareRoot0(corner.vx + corner.vy) * 2;
                     } else {
-                        dist = SquareRoot0(corner.vx + corner.vy);
-                        dist = dist * 3 / 5;
+                        pPiece->phases[i] = SquareRoot0(corner.vx + corner.vy) * 3 / 5;
                     }
-                    pPiece->phases[i] = dist;
                 }
                 for (i = 0; i != 2; i++) {
                     s32 texX = col * BATTLE_SHATTER_TILE_SIZE;
+                    s32 texY = row * BATTLE_SHATTER_TILE_SIZE;
 
                     u = texX & 0x3F;
+                    v = texY;
                     pPoly = &pPiece->polys[i];
                     SetPolyGT3(pPoly);
                     SetShadeTex(pPoly, 0);
@@ -256,7 +243,6 @@ BattleStartRipple *func_801E8DF0(BattleStartRipple *pRipple) {
     }
     return pRipple;
 }
-#endif
 
 void BattleStartRunRippleTransition(void) {
     RECT rect;
@@ -337,7 +323,7 @@ void BattleStartRunRippleTransition(void) {
             g_BattleStateWork.buffers[g_BattleStateWork.bufferIndex].drawEnv.b0, -0xC);
         SetTempStack(SCRATCH_STACK_TOP);
         BattleStartUpdateRipple(&pRipple->timerEntry);
-        func_801E8A64(&pRipple->timerEntry);
+        BattleStartDrawRipple(&pRipple->timerEntry);
         ResetTempStack();
         DrawSync(0);
         Vsync(2);

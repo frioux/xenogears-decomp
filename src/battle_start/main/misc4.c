@@ -17,9 +17,7 @@
 // A piece nearer than this is not drawn.
 #define BATTLE_START_MIN_DRAW_DEPTH 64
 #define BATTLE_START_FADE_STEP 3
-// The centre of the 320x224 picture, and a triangle's centroid within its square.
-#define BATTLE_START_CENTRE_X 160
-#define BATTLE_START_CENTRE_Y 112
+// A triangle's centroid within its square.
 #define BATTLE_START_FADE_UPPER_CENTRE 10
 #define BATTLE_START_FADE_LOWER_CENTRE 22
 

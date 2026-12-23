@@ -9,3 +9,5 @@ g_BattleEffectRippleUseCosine = 0x801FCE14;
 g_BattleEffectRippleUpperVertices = 0x801FCE18;
 g_BattleEffectRippleLowerVertices = 0x801FCE30;
 g_BattleEffectRippleOT = 0x801FCE48;
+BattleEffectDrawRipple = 0x801FC11C;
+BattleEffectInitRipple = 0x801FC4A8;

@@ -98,7 +98,7 @@ void BattleStartInitTurnOrder(void);
 void BattleStartInitSlotMenus(void);
 void BattleStartLoadParty(void);
 void BattleStartInitGaugePrims(void);
-void func_801E5EE8(void);
+void BattleStartInitSlotPanelPrims(void);
 void BattleStartInitTurnMarker(void);
 void BattleStartRenderDigitStrings(void);
 void BattleStartInitStatusPrims(void);
@@ -657,27 +657,22 @@ void BattleStartRenderDigitStrings(void) {
 }
 
 // Draws each party slot's panel labels and gear gauge digits at its place on screen.
-// Parked at 98.01% (936 bytes, 234 insns both). The only residual is where the doubled slot-panel
-// count is formed around the first half-scale draw: retail shifts in that call's delay slot. Ruled
-// out: doubling before the call, a prim pointer local, assignment inside the subscript, shifting in
-// place.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_start/nonmatchings/main/misc1", func_801E5EE8);
-#else
-void func_801E5EE8(void) {
+void BattleStartInitSlotPanelPrims(void) {
     s32 i;
     s32 j;
+    s32 firstPrim;
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             g_BattleDisplayState->slotPanelPackageCounts[i] += BattleDrawSpritePackageHalfScale(
                 0x52, &g_BattleGraphicsWork->slotPanelPrims[i][g_BattleDisplayState->slotPanelPackageCounts[i] * 2],
                 i * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x44), 0x24);
-            j = g_BattleDisplayState->slotPanelPackageCounts[i] * 2;
+            firstPrim = g_BattleDisplayState->slotPanelPackageCounts[i] * 2;
             g_BattleDisplayState->slotPanelPackageCounts[i] += BattleDrawSpritePackageHalfScale(
-                0x53, &g_BattleGraphicsWork->slotPanelPrims[i][j],
+                0x53, &g_BattleGraphicsWork->slotPanelPrims[i][g_BattleDisplayState->slotPanelPackageCounts[i] * 2],
                 i * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x44), 0x24);
-            for (; j < g_BattleDisplayState->slotPanelPackageCounts[i] * 2; j += 2) {
+            // Shade the second package's polygons, two per sprite.
+            for (j = firstPrim; j < g_BattleDisplayState->slotPanelPackageCounts[i] * 2; j += 2) {
                 BattleSetPrimGrey40BlendSub(&g_BattleGraphicsWork->slotPanelPrims[i][j + g_BattleStateWork.bufferIndex]);
             }
             BattleDrawSpritePackage(i + 0x61, g_BattleGraphicsWork->slotListPrims[i],
@@ -694,11 +689,10 @@ void func_801E5EE8(void) {
     g_BattleDisplayState->slotPanelPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleDisplayState->slotListPrimStart = g_BattleStateWork.bufferIndex;
 }
-#endif
 
 void BattleStartInitStatusPrims(void) {
     BattleStartInitGaugePrims();
-    func_801E5EE8();
+    BattleStartInitSlotPanelPrims();
 }
 
 void BattleStartInitMarkerAndDigits(void) {
