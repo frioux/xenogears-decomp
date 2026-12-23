@@ -391,7 +391,7 @@ s32 BattleRollGearHitResult(void) {
         return 1;
     }
     evade = g_BattleTargetSlotEntry->evade;
-    roundCount = ((u8 *)&g_GameState.progressFlags)[g_BattleActingSlotState->extraWeaponIds[0]];
+    roundCount = g_GameState.gearWeaponAmmo[g_BattleActingSlotState->extraWeaponIds[0] - AMMO_ITEM_ID_FIRST];
     hit = g_BattleActingSlot->hit;
     if (!roundCount) {
         hit += g_BattleActingSlotState->responsiveness;
@@ -404,7 +404,7 @@ s32 BattleRollGearHitResult(void) {
             return 3;
         }
         if ((g_BattleCurrentRow->weaponSlotFlags & 0x20) &&
-            ((u8 *)&g_GameState.progressFlags)[g_BattleActingSlotState->extraWeaponIds[3]] == 0) {
+            g_GameState.gearWeaponAmmo[g_BattleActingSlotState->extraWeaponIds[3] - AMMO_ITEM_ID_FIRST] == 0) {
             return 3;
         }
     }
@@ -754,7 +754,7 @@ s32 BattleIsGearAmmoForEquippedWeapon(u8 index) {
     return g_GameState.gears[gearId].weaponData[2].weaponId == weaponId;
 }
 void BattleLoadGearAmmo(u8 index) {
-    BattleGearAmmoRecord *pRecord = &g_BattleCurWorkBlock->gearAmmo[index - BATTLE_AMMO_ITEM_ID_FIRST];
+    BattleGearAmmoRecord *pRecord = &g_BattleCurWorkBlock->gearAmmo[index - AMMO_ITEM_ID_FIRST];
     u8 weaponId = pRecord->weaponId;
     u8 gearId = g_GameState.characters[4].gearId;
     u8 weaponSlot;
@@ -791,8 +791,8 @@ void BattleSpendGearAmmo(void) {
     switch (g_BattleCurWorkBlock->rowIndex) {
     case 0:
         weaponId = g_BattleActingSlotState->extraWeaponIds[0];
-        if (((u8 *)&g_GameState.progressFlags)[weaponId] != 0) {
-            ((u8 *)&g_GameState.progressFlags)[weaponId] = ((u8 *)&g_GameState.progressFlags)[weaponId] + 0xFF;
+        if (g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] != 0) {
+            g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] = g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] + 0xFF;
         }
         break;
     case 3:
@@ -808,25 +808,25 @@ void BattleSpendGearAmmo(void) {
     case 13:
     case 14:
         weaponId = g_BattleActingSlotState->extraWeaponIds[0];
-        if (((u8 *)&g_GameState.progressFlags)[weaponId] != 0) {
-            ((u8 *)&g_GameState.progressFlags)[weaponId] = ((u8 *)&g_GameState.progressFlags)[weaponId] + 0xFF;
+        if (g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] != 0) {
+            g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] = g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] + 0xFF;
         }
         weaponId = g_BattleActingSlotState->extraWeaponIds[3];
-        if (((u8 *)&g_GameState.progressFlags)[weaponId] != 0) {
-            ((u8 *)&g_GameState.progressFlags)[weaponId] = ((u8 *)&g_GameState.progressFlags)[weaponId] + 0xFF;
+        if (g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] != 0) {
+            g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] = g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] + 0xFF;
         }
         break;
     case 15:
         weaponId = g_BattleActingSlotState->extraWeaponIds[0];
-        if (((u8 *)&g_GameState.progressFlags)[weaponId] != 0) {
-            ((u8 *)&g_GameState.progressFlags)[weaponId] = ((u8 *)&g_GameState.progressFlags)[weaponId] + 0xFF;
+        if (g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] != 0) {
+            g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] = g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] + 0xFF;
         }
         break;
     case 2:
     case 17:
         weaponId = g_BattleActingSlotState->extraWeaponIds[3];
-        if (((u8 *)&g_GameState.progressFlags)[weaponId] != 0) {
-            ((u8 *)&g_GameState.progressFlags)[weaponId] = ((u8 *)&g_GameState.progressFlags)[weaponId] + 0xFF;
+        if (g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] != 0) {
+            g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] = g_GameState.gearWeaponAmmo[weaponId - AMMO_ITEM_ID_FIRST] + 0xFF;
         }
         break;
     case 1:

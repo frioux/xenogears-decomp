@@ -1276,12 +1276,10 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
             slotItem = *pSlot;
             newItem = panelItem;
             if (slotItem != 0) {
-                // No GameState field covers 0x2286: one byte per weapon id, clamped to the inventory
-                // maximum. The gear weapons have the same table at progressFlags.
-                if (((u_char*)&g_GameState)[0x2286 + *pSlot] < MAX_INVENTORY_WEAPONS) {
+                if (g_GameState.weaponAmmo[*pSlot - AMMO_ITEM_ID_FIRST] < MAX_INVENTORY_WEAPONS) {
                     newItem = 0;
                 }
-                ((u_char*)&g_GameState)[0x2286 + *pSlot] = MAX_INVENTORY_WEAPONS;
+                g_GameState.weaponAmmo[*pSlot - AMMO_ITEM_ID_FIRST] = MAX_INVENTORY_WEAPONS;
             } else {
                 *pSlot = newItem;
                 updated = 0;
@@ -1301,10 +1299,10 @@ u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtra
                 *pSlot = newItem;
                 updated = 0;
             } else {
-                if (((u8*)&g_GameState.progressFlags)[*pSlot] < MAX_INVENTORY_WEAPONS) {
+                if (g_GameState.gearWeaponAmmo[*pSlot - AMMO_ITEM_ID_FIRST] < MAX_INVENTORY_WEAPONS) {
                     newItem = 0;
                 }
-                ((u8*)&g_GameState.progressFlags)[*pSlot] = MAX_INVENTORY_WEAPONS;
+                g_GameState.gearWeaponAmmo[*pSlot - AMMO_ITEM_ID_FIRST] = MAX_INVENTORY_WEAPONS;
             }
         }
     } else if (isGear == 0) {

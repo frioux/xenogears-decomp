@@ -45,6 +45,8 @@
 #define MAX_INVENTORY_WEAPONS 100
 #define MAX_INVENTORY_ACCESSORIES 200
 #define MAX_INVENTORY_ITEMS 150
+#define AMMO_ITEM_ID_FIRST 50
+#define NUM_AMMO_ITEMS 0x30
 
 #define MAX_GOLD_AMOUNT 9999999
 
@@ -374,19 +376,16 @@ typedef struct {
     /* 0x2120 */ undefined8 gearWeaponsIds[0x64];
     /* 0x2184 */ undefined8 gearPartsQty[0x96];
     /* 0x221A */ undefined8 gearPartsIds[0x96];
-    // WorldMapUpdateActorSlot indexes `((u8*)&g_GameState.unk22B0)[index]` for index 0..2, a 3-byte
-    // per-actor array over 0x22B0..0x22B2, so it overlaps gearRide[0..2] one byte off; nothing else
-    // in the program touches this byte.
     /* 0x22B0 */ undefined8 unk22B0;
     /* 0x22B1 */ undefined8 gearRide[MAX_PARTY_MEMBERS];
     /* 0x22B4 */ undefined8 unk22B4[0x2];
-    // 0x22B6 is also the base of the gear ammo counts, one byte per gear weapon id
-    // (`((u8*)&g_GameState.progressFlags)[weaponId]`; the character ammo counts start at
-    // 0x2286). As a u16 it holds flags: 0x4000 unlocks hyper mode (FieldScriptUnlockHyperMode),
-    // and FieldScriptCopyCharacter ORs 0x2000 into it for character 9 and 0x1000 for
-    // character 10, which MenuFillDressingRoomGearStats tests.
+    // 0x4000 unlocks hyper mode (FieldScriptUnlockHyperMode); FieldScriptCopyCharacter ORs
+    // 0x2000 into it for character 9 and 0x1000 for character 10, which
+    // MenuFillDressingRoomGearStats tests.
     /* 0x22B6 */ undefined16 progressFlags;
-    /* 0x22B8 */ undefined8 unk22B8[0x60];
+    // Rounds left of each ammo, indexed by item id less AMMO_ITEM_ID_FIRST
+    /* 0x22B8 */ u8 weaponAmmo[NUM_AMMO_ITEMS];
+    /* 0x22E8 */ u8 gearWeaponAmmo[NUM_AMMO_ITEMS];
     // One bit per character id that is in the party: FieldScriptSetPartyMemberFlag sets or
     // clears the bit of the character a script names.
     /* 0x2318 */ u16 partyMemberFlags;

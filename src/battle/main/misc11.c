@@ -175,17 +175,17 @@ void BattleRunSlotTurnMenu(u8 slot) {
     }
     if (g_BattleWorkBlock.characterIds[slot] == 4) {
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
-            if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[0]] == 0) {
+            if (g_GameState.weaponAmmo[g_GameState.characters[4].extraWeaponIds[0] - AMMO_ITEM_ID_FIRST] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[0] = g_BattleCommandBitMasks[0];
             }
-            if (((u8 *)&g_GameState + 0x2286)[g_GameState.characters[4].extraWeaponIds[3]] == 0) {
+            if (g_GameState.weaponAmmo[g_GameState.characters[4].extraWeaponIds[3] - AMMO_ITEM_ID_FIRST] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[2] = g_BattleCommandBitMasks[2];
             }
         } else {
-            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[4].gearId].extraWeaponIds[0]] == 0) {
+            if (g_GameState.gearWeaponAmmo[g_GameState.gears[g_GameState.characters[4].gearId].extraWeaponIds[0] - AMMO_ITEM_ID_FIRST] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[0] = g_BattleCommandBitMasks[0];
             }
-            if (((u8 *)&g_GameState + 0x22B6)[g_GameState.gears[g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].gearId].extraWeaponIds[3]] == 0) {
+            if (g_GameState.gearWeaponAmmo[g_GameState.gears[g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].gearId].extraWeaponIds[3] - AMMO_ITEM_ID_FIRST] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[2] = g_BattleCommandBitMasks[2];
             }
         }

@@ -837,15 +837,15 @@ void BattleOpenAmmoWindow(u8 slot) {
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
             weaponIds[0] = g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].extraWeaponIds[0];
             weaponIds[1] = g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].extraWeaponIds[3];
-            counts[0] = ((u8 *)&g_GameState)[0x2286 + weaponIds[0]];
-            counts[1] = ((u8 *)&g_GameState)[0x2286 + weaponIds[1]];
+            counts[0] = g_GameState.weaponAmmo[weaponIds[0] - AMMO_ITEM_ID_FIRST];
+            counts[1] = g_GameState.weaponAmmo[weaponIds[1] - AMMO_ITEM_ID_FIRST];
         } else {
             weaponIds[0] = g_GameState.gears[g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].gearId]
                                .extraWeaponIds[0];
             weaponIds[1] = g_GameState.gears[g_GameState.characters[g_BattleWorkBlock.characterIds[slot]].gearId]
                                .extraWeaponIds[3];
-            counts[0] = ((u8 *)&g_GameState.progressFlags)[weaponIds[0]];
-            counts[1] = ((u8 *)&g_GameState.progressFlags)[weaponIds[1]];
+            counts[0] = g_GameState.gearWeaponAmmo[weaponIds[0] - AMMO_ITEM_ID_FIRST];
+            counts[1] = g_GameState.gearWeaponAmmo[weaponIds[1] - AMMO_ITEM_ID_FIRST];
         }
         BattleAllocPacketPrimitives();
         BattleLoadActionRowGraphics();

@@ -245,7 +245,7 @@ s32 BattleIsAmmoForEquippedWeapon(u8 recordIndex) {
 // (`defaultRow` when none does), copies the ammo's attack and condition over that gun's record,
 // refills its rounds, and does the same in the slot entry of character 4 if in the party.
 void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
-    BattleAmmoRecord* pRecord = &g_BattleCurWorkBlock->ammo[itemId - BATTLE_AMMO_ITEM_ID_FIRST];
+    BattleAmmoRecord* pRecord = &g_BattleCurWorkBlock->ammo[itemId - AMMO_ITEM_ID_FIRST];
     u8 id = pRecord->weaponId;
     u8 row;
     u8 i;

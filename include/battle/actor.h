@@ -545,8 +545,7 @@ typedef struct {
 extern BattleSlotRegs g_BattleSlotRegs[]; // per non-party slot, slot number less MAX_PARTY_MEMBERS
 
 // One gear ammo type of the battle work block's gearAmmo table. An ammo's item id is its index
-// plus BATTLE_AMMO_ITEM_ID_FIRST.
-#define BATTLE_AMMO_ITEM_ID_FIRST 50
+// plus AMMO_ITEM_ID_FIRST.
 typedef struct {
     /* 0x0 */ u8 unk0[0xC];
     /* 0xC */ u8 roundCount; // the rounds a load gives: written over the weapon's ammo count
@@ -573,7 +572,7 @@ typedef struct {
 } BattleItemEntry; // Size: 0x10
 
 // One ammo type of character 4's guns. Its item id is its index plus
-// BATTLE_AMMO_ITEM_ID_FIRST too.
+// AMMO_ITEM_ID_FIRST too.
 typedef struct {
     /* 0x0 */ u8 unk0[0x3];
     /* 0x3 */ u8 roundCount; // the rounds a load gives: written over the weapon's ammo count
