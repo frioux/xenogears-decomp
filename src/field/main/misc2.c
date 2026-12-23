@@ -1045,7 +1045,7 @@ void FieldRenderModels(void) {
         pActor = &g_FieldActors[i];
 
         if (i < g_FieldActiveActorCount) {
-            switch (pActor->pActorData->extraRotationAxis) {
+            switch (pActor->pActorData->flags12C.fields.extraRotationAxis) {
             case 1:
                 rotation.vx = pActor->pActorData->extraRotationAngle;
                 rotation.vy = 0;
@@ -1189,7 +1189,7 @@ void FieldRenderActors(void) {
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         if ((*(u_int*)&g_FieldActors[i].status & 0x60) == 0x40) {
-            if ((g_FieldActors[i].pActorData->flags & 0x600) != 0x200 && !(g_FieldActors[i].pActorData->flags & 0x1000) && !g_FieldActors[i].pActorData->scriptFlags.fields.scriptFlags_0x0) {
+            if ((g_FieldActors[i].pActorData->flags & 0x600) != 0x200 && !(g_FieldActors[i].pActorData->flags & 0x1000) && !g_FieldActors[i].pActorData->scriptFlags.fields.isDisabled) {
                 AnimScriptTick((SpriteData*)g_FieldActors[i].pSpriteData);
             }
         } else if (g_FieldActors[i].pActorData->flags & 0x1000000) {
@@ -1528,7 +1528,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
             if (pData->flags & 0x2000000) {
                 continue;
             }
-            flags134 = pData->flags134;
+            flags134 = pData->flags134.flags;
             if (!(flags134 & 0x60)) {
                 FieldSetSpriteColorRGB(pSprite, &pData->red);
                 SpriteDrawFrame(pSprite, &pOt[otz]);
@@ -1545,7 +1545,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
                 }
                 SpriteDrawFrameKeepTop(pSprite, &pOt[secondOtz], pData->spriteClipY);
             }
-            if (((u32)pData->flags134 >> 5) & 2) {
+            if (((u32)pData->flags134.flags >> 5) & 2) {
                 FieldSetSpriteColorRGB(pSprite, &pData->red2);
                 SpriteDrawFrameKeepBottom(pSprite, &pOt[otz], pData->spriteClipY);
             }
@@ -1734,13 +1734,13 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
     g_FieldActors[actorIndex].pActorData->spriteSource = spriteVariant;
 
     pActorData = g_FieldActors[actorIndex].pActorData;
-    pActorData->flags134 = (pActorData->flags134 & ~0xF) | (clutIndex & 0xF);
+    pActorData->flags134.flags = (pActorData->flags134.flags & ~0xF) | (clutIndex & 0xF);
 
     pActorData = g_FieldActors[actorIndex].pActorData;
-    pActorData->flags130 = (pActorData->flags130 & 0xCFFFFFFF) | ((modelKind & 3) << 28);
+    pActorData->flags130.flags = (pActorData->flags130.flags & 0xCFFFFFFF) | ((modelKind & 3) << 28);
 
     pActorData = g_FieldActors[actorIndex].pActorData;
-    pActorData->flags134 = (pActorData->flags134 & ~0x10) | ((skipAnimTick & 1) << 4);
+    pActorData->flags134.flags = (pActorData->flags134.flags & ~0x10) | ((skipAnimTick & 1) << 4);
 
     if (modelKind == 0) {
         vramY = g_FieldSpritePlacements[spriteId].texY;

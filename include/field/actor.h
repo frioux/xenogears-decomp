@@ -42,33 +42,32 @@ typedef struct {
     u_short currentIP; // Instruction Pointer
     u_char waitTimer; // Used for sleep() logic in scripts
     u_char scriptId;
-    u_int flags_0: 16;
+    u_int moveFramesLeft: 16; // Frames a move may still take, 0xFFFF = not loaded yet
     u_int state: 2; // Execution state
-    u_int flags_0x12: 4;
+    u_int priority: 4; // The lowest runs first; ACTOR_SCRIPT_PRIORITY_NONE = free
     u_int isInUse: 1;
-    u_int flags_0x17: 2;
-    u_int flags_0x19: 7;
+    u_int moveMode: 2; // What the move's arguments give: 0 a position, 1 an offset, 2 an actor, 3 an angle
+    u_int unk19: 7;
 } ActorScriptSlot;
 
-// TODO: Fix the horrible naming of these bitfields.
 typedef union {
     u_int flags;
     struct {
-        u_int scriptFlags_0x0: 1; // isDisabled?
-        u_int scriptFlags_0x1: 7;
-        u_int scriptFlags_0x8: 1;
-        u_int type: 7;
-        u_int scriptFlags_0xX: 1;
-        u_int scriptFlags_0xA: 1; // isDialogActivationDisabled?
-        u_int scriptFlags_0x10: 1;
-        u_int scriptFlags_0x11: 1;
-        u_int scriptFlags_0x13: 1;
-        u_int scriptFlags_0x14: 1;
-        u_int scriptFlags_0x15: 1;
-        u_int scriptFlags_0x16: 1;
-        u_int scriptFlags_0x17: 1;
-        u_int scriptFlags_0x18: 1;
-        u_int scriptFlags_0x19: 6;
+        u_int isDisabled: 1; // Its scripts do not run, and other actors neither collide with it nor talk to it
+        u_int unk1: 7;
+        u_int blockedByMaterialP: 1; // Bit 0 of walkmesh.move
+        u_int unk9: 7; // move, layer and the FIELD_SCRIPT_FLAG_* bits
+        u_int isOffWalkmesh: 1; // A script moves it through the air; cleared when it is placed on the walkmesh
+        u_int isDialogActivationDisabled: 1; // Neither talking to it nor touching it starts a routine
+        u_int hasScriptYPos: 1; // scriptYPos overrides the walkmesh height
+        u_int unk13: 1;
+        u_int isDoorOpen: 1; // The door step handlers ran the opening to its end
+        u_int unk15: 1;
+        u_int isAwaitingLanding: 1; // Set by scripted moves, cleared once it stands on the ground
+        u_int isTouchActivationDisabled: 1; // Touching it does not start its routine 3
+        u_int unk18: 1;
+        u_int isAnimationLocked: 1; // Moving does not change curAnimationId
+        u_int unk1A: 6;
     } fields;
     // Overlapping views of bits 8-10
     struct {
@@ -83,22 +82,43 @@ typedef union {
     } layers;
 } ActorScriptFlags;
 
-// Layouts of ActorData::flags130 and ActorData::flags134. The members themselves are plain words
-// because most of the overlay masks and shifts them whole.
-typedef struct {
-    u_int altTexY0: 9;
-    u_int altTexX1: 10;
-    u_int altTexY1: 9;
-    u_int modelKind: 2;
-    u_int pad1E: 2;
+// The three words at the end of ActorData: some code masks and shifts them whole, some reads the fields
+typedef union {
+    u_int flags;
+    struct {
+        u_int extraRotationAxis: 2;
+        u_int portraitSlot: 3; // Tentative
+        u_int isDoorMoving: 1; // Between the first door step and the last
+        u_int scriptStackDepth: 3; // Keeps track of recursion level in scripts - inc on call, dec on ret
+        u_int direction: 3; // Bit 9
+        u_int hasScriptArgs: 1;
+        u_int gearModelSlot: 3; // g_LibGearModels slot
+        u_int altTexCount: 2; // positions the script gave the sprite besides its package's own (SpriteDataI3.pTexPositions[1], [2])
+        u_int altTexX0: 10;
+        u_int unk1C: 4;
+    } fields;
+} ActorFlags12C;
+
+typedef union {
+    int flags;
+    struct {
+        u_int altTexY0: 9;
+        u_int altTexX1: 10;
+        u_int altTexY1: 9;
+        u_int modelKind: 2;
+        u_int unk1E: 2;
+    } fields;
 } ActorFlags130;
 
-typedef struct {
-    u_int clutIndex: 4;
-    u_int skipAnimTick: 1;
-    u_int spriteClipMode: 2; // Which side of spriteClipY is drawn: 1 the top, 2 the bottom in the second colour
-    u_int hasTargetTrack: 1; // pTargetTrack is allocated
-    u_int pad8: 24;
+typedef union {
+    int flags;
+    struct {
+        u_int clutIndex: 4;
+        u_int skipAnimTick: 1;
+        u_int spriteClipMode: 2; // Which side of spriteClipY is drawn: 1 the top, 2 the bottom in the second colour
+        u_int hasTargetTrack: 1; // pTargetTrack is allocated
+        u_int unk8: 24;
+    } fields;
 } ActorFlags134;
 
 // Snapshot of the script arguments, allocated on the heap behind
@@ -122,7 +142,7 @@ typedef struct {
 
     /* 0x8  */ short walkmeshTriIds[4]; // Pri 0 - 3
     /* 0x10 */ short walkmeshId; // pol
-    /* 0x12 */ short pad_0x12;
+    /* 0x12 */ short unk12;
     /* 0x14 */ u_int curWalkmeshTriMaterial; // ID
         // 0x20: P
         // 0x40: G
@@ -163,7 +183,7 @@ typedef struct {
     /* 0xE6  */ short defaultAnimationId;
     /* 0xE8  */ short curAnimationId;
     /* 0xEA  */ short animationOverride; // 0xFF = none; replaces the computed animation id
-    /* 0xEC  */ short scriptYPos; // Y the script set; overrides the walkmesh height while scriptFlags_0x10 is set
+    /* 0xEC  */ short scriptYPos; // Y the script set; overrides the walkmesh height while hasScriptYPos is set
     /* 0xEE  */ short spriteClipY; // Y (in the frame's own space) the sprite's frames are cut off at
     /* 0xF0  */ int fallSpeed; // 16.16, accumulated by gravity and clamped to the material's limit
     /* 0xF4  */ u_short scaleX;
@@ -193,22 +213,9 @@ typedef struct {
     /* 0x128 */ u_short attachedGearJoint; // Model slot << 12 | animation id, 0xFFFF = none
     /* 0x12A */ u_short pad12A;
 
-
-    // 0x1C0 => Stack index, bit 0x100 is not used since there's only four elements in the stack
-    u_int extraRotationAxis: 2;
-    u_int portraitSlot: 3; // Tentative
-    u_int flags12C_0x5: 1;
-    u_int flags12C_0x6: 3; // Keeps track of recursion level in scripts - inc on call, dec on ret
-    /* flags12C_0x9 */ u_int direction: 3;
-    u_int hasScriptArgs: 1;
-    u_int gearModelSlot: 3; // g_LibGearModels slot
-    u_int altTexCount: 2; // positions the script gave the sprite besides its package's own (SpriteDataI3.pTexPositions[1], [2])
-    u_int altTexX0: 10;
-    u_int flags12C_0x1C: 4;
-
-
-    /* 0x130 */ int flags130; // ActorFlags130
-    /* 0x134 */ int flags134; // ActorFlags134
+    /* 0x12C */ ActorFlags12C flags12C;
+    /* 0x130 */ ActorFlags130 flags130;
+    /* 0x134 */ ActorFlags134 flags134;
 } ActorData;
 
 typedef struct {

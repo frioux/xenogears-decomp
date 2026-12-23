@@ -447,13 +447,6 @@ void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY
 
 #define TEXT_BOX_STRING(index) (&g_FieldTextBoxes[index].string)
 
-// The portrait index sits in bits 1-3 of ActorData's script flag word at 0x12C,
-// which the header declares only as bitfields (a bitfield read narrows the load).
-typedef struct {
-    /* 0x000 */ undefined8 unk0[0x12C];
-    /* 0x12C */ u_int scriptFlags;
-} ActorScriptFlagWord;
-
 // The VRAM strip each text box uploads its glyph row to: x, y per box
 extern u_short g_FieldTextBoxStringVramPositions[];
 extern s32 g_FieldTextBoxAllocationCursor;
@@ -533,10 +526,10 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     if (pActorData->faceId != 0xFF && !(boxFlags & 0x2)) {
         if (!(boxFlags & 0x402)) {
             FieldTextBoxSetPortraitUV(textBoxIndex,
-                ((((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE) | 1);
+                ((pActorData->flags12C.flags >> 1) & 0xE) | 1);
         } else {
             FieldTextBoxSetPortraitUV(textBoxIndex,
-                (((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE);
+                (pActorData->flags12C.flags >> 1) & 0xE);
         }
         g_FieldTextBoxes[textBoxIndex].portraitID =
             g_FieldActors[curActorIndex].pActorData->faceId;

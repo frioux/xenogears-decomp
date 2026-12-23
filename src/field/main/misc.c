@@ -641,20 +641,6 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
     g_FieldScriptMaxInstructionCount += 4;
 }
 
-// ActorData's words at 0x12C/0x130 as the bitfields the original source assigns.
-typedef struct {
-    u8 unk0[0x12C];
-    u32 unk12C_0 : 16;
-    u32 altTexCount : 2;
-    u32 altTexX0 : 10;
-    u32 unk12C_28 : 4;
-    u32 altTexY0 : 9;
-    u32 altTexX1 : 10;
-    u32 altTexY1 : 9;
-    u32 modelKind : 2;
-    u32 pad130_30 : 2;
-} ActorAltTexView;
-
 void FieldScriptSetActorTexPosition(void) {
     SpriteData* pSpriteData;
     ActorData* pCurActor;
@@ -667,10 +653,10 @@ void FieldScriptSetActorTexPosition(void) {
     SpriteAllocTexPositions(pSpriteData, 2, 0);
     pSpriteData->pAnimState->pTexPositions[1].x = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
-    ((ActorAltTexView*)pCurActor)->altTexX0 = type << 6;
+    pCurActor->flags12C.fields.altTexX0 = type << 6;
     pSpriteData->pAnimState->pTexPositions[1].y = value;
-    ((ActorAltTexView*)pCurActor)->altTexY0 = value;
-    ((ActorAltTexView*)pCurActor)->altTexCount = 1;
+    pCurActor->flags130.fields.altTexY0 = value;
+    pCurActor->flags12C.fields.altTexCount = 1;
     pCurActor->scriptInstructionPointer += 5;
 }
 
@@ -690,15 +676,15 @@ void FieldScriptSetActorTexPositionPair(void) {
     SpriteAllocTexPositions(pSpriteData, 3, 0);
     pSpriteData->pAnimState->pTexPositions[1].x = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
-    ((ActorAltTexView*)pCurActor)->altTexX0 = type << 6;
+    pCurActor->flags12C.fields.altTexX0 = type << 6;
     pSpriteData->pAnimState->pTexPositions[1].y = value;
-    ((ActorAltTexView*)pCurActor)->altTexY0 = value;
+    pCurActor->flags130.fields.altTexY0 = value;
     pSpriteData->pAnimState->pTexPositions[2].x = type2 << 6;
-    ((ActorAltTexView*)pCurActor)->altTexX1 = type2 << 6;
+    pCurActor->flags130.fields.altTexX1 = type2 << 6;
     pSpriteData->pAnimState->pTexPositions[2].y = value2;
-    ((ActorAltTexView*)pCurActor)->altTexY1 = value2;
+    pCurActor->flags130.fields.altTexY1 = value2;
     pCurActor->scriptInstructionPointer += 9;
-    ((ActorAltTexView*)pCurActor)->altTexCount = 2;
+    pCurActor->flags12C.fields.altTexCount = 2;
 }
 
 // Start of particle handlers
@@ -1631,9 +1617,9 @@ void FieldPartyShiftSlotDown(int partyIndex) {
         pSpriteDataBlob = g_FieldSpriteData;
         FieldCreateActorSprite(actorIndex, pActor->spriteId,
                       (void*)(pSpriteDataBlob->offsets[pActor->spriteSource & 0x7F] + (s32)pSpriteDataBlob),
-                      ACTOR_BITS(pActor)->modelKind, ACTOR_BITS(pActor)->clutIndex,
+                      pActor->flags130.fields.modelKind, pActor->flags134.fields.clutIndex,
                       g_FieldActors[actorIndex].pActorData->spriteSource,
-                      ACTOR_BITS(g_FieldActors[actorIndex].pActorData)->skipAnimTick);
+                      g_FieldActors[actorIndex].pActorData->flags134.fields.skipAnimTick);
     }
 
     g_GamePartyMembers[partyIndex + 1] = ACTOR_ID_INVALID;
@@ -1839,9 +1825,9 @@ void FieldScriptRemovePartyMemberSlot(void) {
 }
 
 void FieldScriptFreeScriptArgs(void) {
-    if (g_FieldScriptVMCurActor->hasScriptArgs) {
+    if (g_FieldScriptVMCurActor->flags12C.fields.hasScriptArgs) {
         HeapFree(g_FieldScriptVMCurActor->pScriptArgs);
-        g_FieldScriptVMCurActor->hasScriptArgs = 0;
+        g_FieldScriptVMCurActor->flags12C.fields.hasScriptArgs = 0;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
@@ -1983,15 +1969,6 @@ void FieldScriptSetActorFaceId(void) {
     g_FieldScriptVMCurActor->faceId = FieldPartySlotToCharacter(FieldScriptVMGetArgument(1));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
-
-// The paired rotation op writes the same three components, in the same
-// vx/vz/vy order, to two vectors of 0x6 bytes each (an SVECTOR without its pad
-// word); 0x800B21A0..0x800B21AC.
-typedef struct {
-    /* 0x0 */ s16 vx;
-    /* 0x2 */ s16 vy;
-    /* 0x4 */ s16 vz;
-} FieldRotationVector; // Size: 0x6
 
 void FieldScriptSetRotationVectorPair(void) {
     g_FieldRotationVectorPair[0].x = FieldScriptVMGetInstructionArgument(1);

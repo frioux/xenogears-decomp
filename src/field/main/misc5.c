@@ -1444,14 +1444,6 @@ void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
 extern s32 g_FieldSpriteAnimFrame;
 extern s32 g_FieldSpritePaletteRow;
 
-// Camera eye and at, 16.16 fixed point (the sprite colour code below reads
-// them as three longs each)
-typedef struct {
-    /* 0x0 */ s32 vx;
-    /* 0x4 */ s32 vy;
-    /* 0x8 */ s32 vz;
-} FieldCameraPosition;
-
 // Primitive count one render context's sprite poly list holds
 #define FIELD_SPRITE_POLY_COUNT 0x6D
 

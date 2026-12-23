@@ -42,7 +42,7 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
         }
         
         if (!(lowerFlags & 0x1)) {
-            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x12 != 7) {
+            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority != 7) {
                 FieldScriptVMHandlerEndScript();
             }
             g_FieldTextBoxes[nTextBoxIndex].status = 0;
@@ -81,7 +81,7 @@ void FieldScriptVMHandlerSetTextBoxChoiceLines(void) {
 }
 
 s32 FieldCheckActorFacingCamera(void) {
-    return ((g_FieldScriptVMCurActor->direction - (FieldGetCameraDirection() & 0xffff)) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) < 5;
+    return ((g_FieldScriptVMCurActor->flags12C.fields.direction - (FieldGetCameraDirection() & 0xffff)) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) < 5;
 }
 
 // Reset text box?
@@ -197,7 +197,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
 
     for (i = 0; i < 3; i++) {
         if (g_FieldPortraitSlots[i].portraitId == faceId) {
-            g_FieldScriptVMCurActor->portraitSlot = i;
+            g_FieldScriptVMCurActor->flags12C.fields.portraitSlot = i;
             return 0;
         }
     }
@@ -218,7 +218,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
         return -1;
     }
 
-    g_FieldScriptVMCurActor->portraitSlot = g_FieldPortraitSlotCursor;
+    g_FieldScriptVMCurActor->flags12C.fields.portraitSlot = g_FieldPortraitSlotCursor;
     ArchiveSetIndex(4, 0);
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].portraitId = faceId;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = 1;
@@ -374,7 +374,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     y = 0x10;
     switch ((faceFlags >> 4) & 0x3) {
     case FIELD_TEXT_BOX_POSITION_FROM_ACTOR:
-        if (!(((g_FieldScriptVMCurActor->direction - (FieldGetCameraDirection() & 0xFFFF)) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) < 5)) {
+        if (!(((g_FieldScriptVMCurActor->flags12C.fields.direction - (FieldGetCameraDirection() & 0xFFFF)) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) < 5)) {
             if (flagsUnion & FIELD_TEXT_BOX_FLAG_BOTTOM) {
                 goto layoutBelow;
             }

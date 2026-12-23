@@ -57,10 +57,10 @@ void FieldFreeActorData(int actorIndex) {
 
     if (actorIndex < g_FieldActiveActorCount) {
         pActor = g_FieldActors[actorIndex].pActorData;
-        if (pActor->flags134 & FIELD_ACTOR_HAS_TARGET_TRACK) {
+        if (pActor->flags134.flags & FIELD_ACTOR_HAS_TARGET_TRACK) {
             HeapFree(pActor->pTargetTrack);
         }
-        if (pActor->hasScriptArgs) {
+        if (pActor->flags12C.fields.hasScriptArgs) {
             HeapFree(pActor->pScriptArgs);
         }
         if (g_FieldActors[actorIndex].status & 0x2000) {
@@ -140,10 +140,10 @@ void FieldResetActor(int actorIndex) {
     pActor->curDoorStep = 0;
     pActor->scriptInstructionPointer = 0;
     pActor->stuckFrameCount = 0;
-    pActor->flags12C_0x5 = 0;
+    pActor->flags12C.fields.isDoorMoving = 0;
     pActor->updateAngle = 0x200;
     pActor->solidRange = pActor->width;
-    pActor->extraRotationAxis = 0;
+    pActor->flags12C.fields.extraRotationAxis = 0;
 
     pActor->blue2 = 0x80;
     pActor->green2 = 0x80;
@@ -153,19 +153,19 @@ void FieldResetActor(int actorIndex) {
     pActor->red = 0x80;
     pActor->attachedGearJoint = 0xFFFF;
 
-    pActor->altTexCount = 0;
-    ((ActorFlags130*)&pActor->flags130)->altTexY1 = 0;
-    ((ActorFlags130*)&pActor->flags130)->altTexY0 = 0;
-    ((ActorFlags130*)&pActor->flags130)->altTexX1 = 0;
-    pActor->altTexX0 = 0;
+    pActor->flags12C.fields.altTexCount = 0;
+    pActor->flags130.fields.altTexY1 = 0;
+    pActor->flags130.fields.altTexY0 = 0;
+    pActor->flags130.fields.altTexX1 = 0;
+    pActor->flags12C.fields.altTexX0 = 0;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
         pActor->scripts[i].waitTimer = 0;
         pActor->scripts[i].state = 0;
         pActor->scripts[i].isInUse = 0;
-        pActor->scripts[i].flags_0x17 = 0;
-        pActor->scripts[i].flags_0x12 = 0xF;
-        pActor->scripts[i].flags_0 = 0xFFFF;
+        pActor->scripts[i].moveMode = 0;
+        pActor->scripts[i].priority = 0xF;
+        pActor->scripts[i].moveFramesLeft = 0xFFFF;
         pActor->scripts[i].currentIP = 0xFFFF;
         pActor->scripts[i].scriptId = 0xFF;
     }
@@ -173,7 +173,7 @@ void FieldResetActor(int actorIndex) {
     pActor->pSpecialAnimFile = NULL;
     pActor->characterId = 0xFF;
     pActor->moveSpeed = 0x100;
-    ((ActorFlags134*)&pActor->flags134)->hasTargetTrack = 0;
+    pActor->flags134.fields.hasTargetTrack = 0;
     pActor->dialogHeight = 0;
     pActor->dialogWidth = 0;
     pActor->dialogY = 0;
@@ -184,10 +184,10 @@ void FieldResetActor(int actorIndex) {
     pActor->curAnimationId = 0;
     pActor->walkmeshId = 0;
     pActor->scriptYPos = 0;
-    pActor->flags12C_0x6 = 0;
-    pActor->direction = 0;
-    pActor->hasScriptArgs = 0;
-    ((ActorFlags134*)&pActor->flags134)->spriteClipMode = 0;
+    pActor->flags12C.fields.scriptStackDepth = 0;
+    pActor->flags12C.fields.direction = 0;
+    pActor->flags12C.fields.hasScriptArgs = 0;
+    pActor->flags134.fields.spriteClipMode = 0;
 
     pActor->frameCounter = rand();
     pActor->scaleX = 0x1000;
@@ -199,7 +199,7 @@ void FieldResetActor(int actorIndex) {
     pActor->rotation.vx = -0x8000;
     pActor->rotation.vz = -0x8000;
     pActor->specialAnimArchiveIndex = -1;
-    pActor->portraitSlot = 0;
+    pActor->flags12C.fields.portraitSlot = 0;
     pActor->hitTimer = 0;
     pActor->walkmeshTriIds[3] = 0;
     pActor->walkmeshTriIds[2] = 0;
@@ -609,7 +609,7 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
                 pSprite->step.x = (rsin(a) * scale >> 12) * (s16)pActor->pActorData->scaleX;
                 pSprite->step.z = (-(rcos(a) * scale) >> 12) * (s16)pActor->pActorData->scaleZ;
             } else {
-                u_int modelSlot = pActor->pActorData->gearModelSlot;
+                u_int modelSlot = pActor->pActorData->flags12C.fields.gearModelSlot;
 
                 pSprite->step.x = -g_LibGearModels[modelSlot]->posDeltaX << 16;
                 pSprite->step.z = -g_LibGearModels[modelSlot]->posDeltaZ << 16;
@@ -624,13 +624,6 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
 }
 
 extern u8 g_FieldModelAnimationIdsByActor[];
-
-// This unit reads the 0x12C word whole; the ActorData bitfields there make gcc
-// narrow the load to a byte.
-typedef struct {
-    /* 0x0   */ u8 unk0[0x12C];
-    /* 0x12C */ u_int flags12C;
-} ActorFlags12CView; // Size: 0x130
 
 void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActor) {
     if (!(pFieldActor->status & 0x40)) {
@@ -653,12 +646,12 @@ void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActo
         return;
     }
     if (animationId < FIELD_GEAR_ANIMATION_ID_BASE) {
-        LibGearSetModelAnimation(pFieldActor->pActorData->gearModelSlot, 0, g_FieldModelAnimationIdsByActor[animationId]);
-        g_FieldModelAnimationIds[pFieldActor->pActorData->gearModelSlot] = g_FieldModelAnimationIdsByActor[animationId];
+        LibGearSetModelAnimation(pFieldActor->pActorData->flags12C.fields.gearModelSlot, 0, g_FieldModelAnimationIdsByActor[animationId]);
+        g_FieldModelAnimationIds[pFieldActor->pActorData->flags12C.fields.gearModelSlot] = g_FieldModelAnimationIdsByActor[animationId];
     } else {
         animationId -= FIELD_GEAR_ANIMATION_ID_BASE;
-        LibGearSetModelAnimation(pFieldActor->pActorData->gearModelSlot, 0, animationId);
-        g_FieldModelAnimationIds[pFieldActor->pActorData->gearModelSlot] = animationId;
+        LibGearSetModelAnimation(pFieldActor->pActorData->flags12C.fields.gearModelSlot, 0, animationId);
+        g_FieldModelAnimationIds[pFieldActor->pActorData->flags12C.fields.gearModelSlot] = animationId;
     }
 }
 
@@ -727,7 +720,7 @@ int FieldCheckActorInZone2D(IVEC3* pOffset, ActorData* pActor) {
     long triggerPos4;
     FieldZone2D* pZone;
 
-    if (!pActor->hasScriptArgs) {
+    if (!pActor->flags12C.fields.hasScriptArgs) {
         return 0;
     }
     actorPosition2D = (CONV_TO_GTE(pActor->position.vx + pOffset->x) << 0x10) + CONV_TO_GTE(pActor->position.vz + pOffset->z);
@@ -870,9 +863,9 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
 
     if (pActor->canInteract != 0xFF) {
         if ((g_FieldActors[pActor->canInteract].pActorData->flags & 0xC0) == 0xC0) {
-            if (!(pActor->flags134 & 0x80)) {
+            if (!(pActor->flags134.flags & 0x80)) {
                 pActor->pTargetTrack = HeapAlloc(0xC, 0);
-                pActor->flags134 |= 0x80;
+                pActor->flags134.flags |= 0x80;
             }
             delta.vx = g_FieldActors[pActor->canInteract].rotation.x -
                 ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationX;
@@ -1170,7 +1163,7 @@ s32 FieldGetModelFloorHeight(int actorIndex, ModelPart* pModelPart, int refX, in
     pScratch->sxyRef = (refX << 16) + refZ;
     pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
     pActorData = g_FieldActors[actorIndex].pActorData;
-    switch (pActorData->extraRotationAxis) {
+    switch (pActorData->flags12C.fields.extraRotationAxis) {
     case 1:
         pScratch->rotation.vx = pActorData->extraRotationAngle;
         pScratch->rotation.vy = 0;
@@ -1347,7 +1340,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                             delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                             delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
                             angle = -ratan2(delta.vz, delta.vx);
-                            pOther->direction = angle >> 9;
+                            pOther->flags12C.fields.direction = angle >> 9;
                         }
                     } else if (!(pOther->scriptFlags.flags & 0xA20000)) {
                         routine = 3;
@@ -1355,7 +1348,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                         delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                         delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
-                        pOther->direction = direction;
+                        pOther->flags12C.fields.direction = direction;
                         if (g_FieldContactStepCleared == 0 && (pOther->scriptFlags.flags & 0x8000000)) {
                             g_FieldContactStepCleared = 1;
                             ((SpriteData*)pFieldActor->pSpriteData)->step.y = 0;
@@ -1379,7 +1372,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                                 talkFound = 1;
                                 routine = 2;
                                 priority = 3;
-                                pOther->direction = direction;
+                                pOther->flags12C.fields.direction = direction;
                                 if (g_FieldSystemMode == 0) {
                                     D_80285988 = 1;
                                 }
@@ -1391,7 +1384,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                         delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                         delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
-                        pOther->direction = direction;
+                        pOther->flags12C.fields.direction = direction;
                         if (g_FieldSystemMode == 0) {
                             D_80285988 = 1;
                         }
@@ -1425,14 +1418,14 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                                 talkFound = 1;
                                 routine = 2;
                                 priority = 3;
-                                pOther->direction = direction;
+                                pOther->flags12C.fields.direction = direction;
                             }
                         }
                     } else if (!(pOther->scriptFlags.flags & 0xA20000) && otherY < radiusSq.vx) {
                         routine = 3;
                         priority = 4;
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
-                        pOther->direction = direction;
+                        pOther->flags12C.fields.direction = direction;
                     }
                 }
             }
@@ -1445,10 +1438,10 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
             }
             if (j == ACTOR_MAX_NUM_SCRIPTS) {
                 for (j = 0; j < ACTOR_MAX_NUM_SCRIPTS; j++) {
-                    if (pOther->scripts[j].flags_0x12 == 0xF && !pOther->scripts[j].isInUse) {
+                    if (pOther->scripts[j].priority == 0xF && !pOther->scripts[j].isInUse) {
                         pOther->scripts[j].currentIP = FieldScriptGetBytecodeOffset(i, routine);
                         pOther->scripts[j].scriptId = routine;
-                        pOther->scripts[j].flags_0x12 = priority;
+                        pOther->scripts[j].priority = priority;
                         pOther->rotation.vx = pOther->rotation.vy |= 0x8000;
                         break;
                     }
@@ -1512,7 +1505,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         if (i == actorIndex) {
             continue;
         }
-        if (g_FieldActors[i].pActorData->scriptFlags.fields.scriptFlags_0x0) {
+        if (g_FieldActors[i].pActorData->scriptFlags.fields.isDisabled) {
             continue;
         }
         pOther = g_FieldActors[i].pActorData;
@@ -1644,9 +1637,9 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
     } else {
         g_FieldActors[pActor->canInteract].pActorData->flags |= 0x8000;
         if (savedCanInteract == ACTOR_ID_INVALID) {
-            if (!(pActor->flags134 & FIELD_ACTOR_HAS_TARGET_TRACK)) {
+            if (!(pActor->flags134.flags & FIELD_ACTOR_HAS_TARGET_TRACK)) {
                 pActor->pTargetTrack = HeapAlloc(sizeof(FieldActorTargetTrack), 0);
-                pActor->flags134 |= FIELD_ACTOR_HAS_TARGET_TRACK;
+                pActor->flags134.flags |= FIELD_ACTOR_HAS_TARGET_TRACK;
             }
             ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationX =
                 g_FieldActors[pActor->canInteract].rotation.x;

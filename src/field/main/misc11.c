@@ -137,7 +137,7 @@ void FieldScriptVMHandlerSetActorSpriteClip(void) {
     int value;
 
     value = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5));
-    g_FieldScriptVMCurActor->flags134 = (g_FieldScriptVMCurActor->flags134 & 0xFFFFFF9F) | ((value & 3) << 5);
+    g_FieldScriptVMCurActor->flags134.flags = (g_FieldScriptVMCurActor->flags134.flags & 0xFFFFFF9F) | ((value & 3) << 5);
     g_FieldScriptVMCurActor->spriteClipY = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
 }
@@ -149,7 +149,7 @@ void FieldScriptVMHandlerSetActorSpriteClipByIndex(void) {
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         pActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
         value = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(6));
-        pActor->flags134 = (pActor->flags134 & 0xFFFFFF9F) | ((value & 3) << 5);
+        pActor->flags134.flags = (pActor->flags134.flags & 0xFFFFFF9F) | ((value & 3) << 5);
         pActor->spriteClipY = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(6));
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
@@ -418,8 +418,8 @@ arrived:
     pActorData->curAnimationId = 0;
     FieldSetActorAnimation(pSpriteData, 0, &g_FieldActors[g_PlayerActorIndex]);
     g_FieldScriptVMStopFlag = 1;
-    pActorData->scripts[pActorData->curScriptIndex].flags_0 = 0xFFFF;
-    pActorData->scripts[pActorData->curScriptIndex].flags_0x17 = 0;
+    pActorData->scripts[pActorData->curScriptIndex].moveFramesLeft = 0xFFFF;
+    pActorData->scripts[pActorData->curScriptIndex].moveMode = 0;
     pActorData->scriptFlags.flags &= ~0x200000;
     if (useTarget == 1) {
         pActorData->flags &= ~0x38;
@@ -830,9 +830,9 @@ void FieldScriptVMHandlerCopyScriptShort(void) {
 
 // The two functions seems to be related to handling room transitions
 void FieldScriptVMHandlerStepActorRotationOn(void) {
-    if (!g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x13) {
-        if (!(g_FieldScriptVMCurActor->flags12C_0x5)) {
-            g_FieldScriptVMCurActor->flags12C_0x5 = 1;
+    if (!g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen) {
+        if (!(g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving)) {
+            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 1;
             g_FieldScriptVMCurActor->curDoorStep = 0;
             FieldPlaySoundOnPair(8, 3);
         } else {
@@ -844,8 +844,8 @@ void FieldScriptVMHandlerStepActorRotationOn(void) {
                     g_FieldActors[g_FieldCurActorIndex].rotation.y -= FIELD_DOOR_STEP_ANGLE;
                 }
             } else {
-                g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x13 = 0x1;
-                g_FieldScriptVMCurActor->flags12C_0x5 = 0;
+                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = 0x1;
+                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0;
                 g_FieldScriptVMCurActor->curDoorStep = 0;
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             }
@@ -858,9 +858,9 @@ void FieldScriptVMHandlerStepActorRotationOn(void) {
 }
 
 void FieldScriptVMHandlerStepActorRotationOff(void) {
-    if (g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x13) {
-        if (!(g_FieldScriptVMCurActor->flags12C_0x5)) {
-            g_FieldScriptVMCurActor->flags12C_0x5 = 1;
+    if (g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen) {
+        if (!(g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving)) {
+            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 1;
             g_FieldScriptVMCurActor->curDoorStep = 0;
             FieldPlaySoundOnPair(8, 3);
         } else {
@@ -872,8 +872,8 @@ void FieldScriptVMHandlerStepActorRotationOff(void) {
                     g_FieldActors[g_FieldCurActorIndex].rotation.y += FIELD_DOOR_STEP_ANGLE;
                 }
             } else {
-                g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x13 = 0;
-                g_FieldScriptVMCurActor->flags12C_0x5 = 0;
+                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = 0;
+                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0;
                 g_FieldScriptVMCurActor->curDoorStep = 0;
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             }
@@ -889,9 +889,9 @@ void FieldScriptVMHandlerStepActorMoveOn() {
     int angle;
     int delta;
 
-    if (!g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x13) {
-        if (!g_FieldScriptVMCurActor->flags12C_0x5) {
-            g_FieldScriptVMCurActor->flags12C_0x5 = 0x1;
+    if (!g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen) {
+        if (!g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving) {
+            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0x1;
             g_FieldScriptVMCurActor->curDoorStep = 0;
             FieldPlaySoundOnPair(8, 3);
             g_FieldScriptVMCurActor->moveStep.vx = g_FieldScriptVMCurActor->position.vx;
@@ -919,8 +919,8 @@ void FieldScriptVMHandlerStepActorMoveOn() {
                         break;
                 }
             } else {
-                g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x13 = 1;
-                g_FieldScriptVMCurActor->flags12C_0x5 = 0;
+                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = 1;
+                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0;
                 g_FieldScriptVMCurActor->curDoorStep = 0;   
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
             }
@@ -936,9 +936,9 @@ void FieldScriptVMHandlerStepActorMoveOff(void) {
     int angle;
     int delta;
     
-    if (g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x13) {
-        if (!g_FieldScriptVMCurActor->flags12C_0x5) {
-            g_FieldScriptVMCurActor->flags12C_0x5 = 0x1;
+    if (g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen) {
+        if (!g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving) {
+            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0x1;
             g_FieldScriptVMCurActor->curDoorStep = 0x0;
             FieldPlaySoundOnPair(8, 3);
         } else {
@@ -963,8 +963,8 @@ void FieldScriptVMHandlerStepActorMoveOff(void) {
                         break;
                 }
             } else {
-                g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x13 = 0x0;
-                g_FieldScriptVMCurActor->flags12C_0x5 = 0x0;
+                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = 0x0;
+                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0x0;
                 g_FieldScriptVMCurActor->curDoorStep = 0;
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
             }
@@ -997,19 +997,19 @@ void FieldScriptVMHandlerStopTimer(void) {
 }
 
 void FieldScriptVMHandlerSetActorModelRotationX(void) {
-    g_FieldScriptVMCurActor->extraRotationAxis = 0x1;
+    g_FieldScriptVMCurActor->flags12C.fields.extraRotationAxis = 0x1;
     g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
 void FieldScriptVMHandlerSetActorModelRotationY(void) {
-    g_FieldScriptVMCurActor->extraRotationAxis = 0x2;
+    g_FieldScriptVMCurActor->flags12C.fields.extraRotationAxis = 0x2;
     g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
 void FieldScriptVMHandlerSetActorModelRotationZ(void) {
-    g_FieldScriptVMCurActor->extraRotationAxis = 0x3;
+    g_FieldScriptVMCurActor->flags12C.fields.extraRotationAxis = 0x3;
     g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
@@ -1353,10 +1353,10 @@ void FieldScriptHandleTriggerZone2D(void) {
         NormalClip(triggerPos4, triggerPos1, actorPosition2D) >= 0
     ) {
         // If we're inside the trigger zone, call script function based on argument
-        if (g_FieldScriptVMCurActor->flags12C_0x6 != SCRIPT_MAX_STACK_SIZE) {
-            g_FieldScriptVMCurActor->scriptPointersStack[g_FieldScriptVMCurActor->flags12C_0x6] = g_FieldScriptVMCurActor->scriptInstructionPointer + 4;
+        if (g_FieldScriptVMCurActor->flags12C.fields.scriptStackDepth != SCRIPT_MAX_STACK_SIZE) {
+            g_FieldScriptVMCurActor->scriptPointersStack[g_FieldScriptVMCurActor->flags12C.fields.scriptStackDepth] = g_FieldScriptVMCurActor->scriptInstructionPointer + 4;
             g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(2);
-            g_FieldScriptVMCurActor->flags12C_0x6++;;
+            g_FieldScriptVMCurActor->flags12C.fields.scriptStackDepth++;;
             return;
         }
     }
@@ -1397,10 +1397,10 @@ void FieldScriptHandleTriggerZone(void) {
             NormalClip(triggerPos4, triggerPos1, actorPosition2D) >= 0
         ) {
             // If we're inside the trigger zone, call script function based on argument
-            if (g_FieldScriptVMCurActor->flags12C_0x6 != SCRIPT_MAX_STACK_SIZE) {
-                g_FieldScriptVMCurActor->scriptPointersStack[g_FieldScriptVMCurActor->flags12C_0x6] = g_FieldScriptVMCurActor->scriptInstructionPointer + 4;
+            if (g_FieldScriptVMCurActor->flags12C.fields.scriptStackDepth != SCRIPT_MAX_STACK_SIZE) {
+                g_FieldScriptVMCurActor->scriptPointersStack[g_FieldScriptVMCurActor->flags12C.fields.scriptStackDepth] = g_FieldScriptVMCurActor->scriptInstructionPointer + 4;
                 g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(2);
-                g_FieldScriptVMCurActor->flags12C_0x6++;;
+                g_FieldScriptVMCurActor->flags12C.fields.scriptStackDepth++;;
                 return;
             }
         }
