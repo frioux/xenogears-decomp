@@ -6,6 +6,9 @@
 #include "system/graphics.h"
 #include "system/memory.h"
 #include "battle/state.h"
+#include "battle/model.h"
+extern void *memcpy(u_char *pDst, u_char *pSrc, int size);
+#include "psyq/rand.h"
 
 // One of a sprite's quads flying apart.
 typedef struct {
@@ -16,11 +19,6 @@ typedef struct {
     /* 0x30 */ s32 gravity;
     /* 0x34 */ SVECTOR vertices[4];
 } BattleEffectShard; // Size: 0x54
-
-typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ u32 packetsOffset; // from the start of the model
-} BattleEffectShatterModel;
 
 // Heads each polygon's packet in the model.
 typedef struct {
@@ -38,9 +36,14 @@ typedef struct {
     /* 0x5C */ s32 framesLeft;
     /* 0x60 */ u8 unk60[0x4];
     /* 0x64 */ u8 *pPrims[2]; // the polygons of each frame buffer; one block
-    /* 0x6C */ BattleEffectShatterModel *pModel;
+    /* 0x6C */ BattleModelFrame *pModel;
     /* 0x70 */ BattleEffectShard *pShards;
 } BattleEffectShatter;
+
+extern SVECTOR g_BattleEffectShatterOrigin; // the origin the shards fly from
+extern void BattleCalcLookAtRotation(SVECTOR *pFrom, SVECTOR *pTo, u16 *pRot);
+
+void func_801FC1A8(WorkListEntry *pTask);
 
 void BattleEffectDestroyShatter(WorkListEntry *pTask) {
     BattleEffectShatter *pShatter = pTask->pData;
@@ -101,7 +104,7 @@ void func_801FC1A8(WorkListEntry *pTask) {
     CompMatrix(&g_GfxBaseMatrix, &pShatter->transform, &base);
     pShard = pShatter->pShards;
     pPrim = pShatter->pPrims[g_BattleStateWork.bufferIndex];
-    pPacket = (BattleEffectShatterPacket *)(pShatter->pModel->packetsOffset + (u32)pShatter->pModel);
+    pPacket = (BattleEffectShatterPacket *)(pShatter->pModel->primsOffset + (u32)pShatter->pModel);
     count = pShatter->count;
     for (i = 0; i != count; i++, pShard++) {
         translation.vx = pShard->position.vx >> 16;
@@ -164,4 +167,212 @@ void func_801FC1A8(WorkListEntry *pTask) {
 }
 #endif
 
+// Parked at 96.9% (596 of 596 instructions, gcc-2.7.2-cdk). Residual: saved registers are permuted
+// (retail keeps the model in s0, the transform in s2, the task in s4, the frame count in s1; ours
+// s4, s1, s2, s0) and a few spin registers. Tried: count/pointer copies, declaration and statement
+// order.
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle_effect_3/nonmatchings/main/main", func_801FC4C4);
+#else
+void func_801FC4C4(BattleModelFrame *pModel, u8 *pPrims, MATRIX *pTransform, s32 gravity, s32 speed,
+                   s32 speedRange, s32 spinRange, s32 frames) {
+    SVECTOR center;
+    SVECTOR rotation;
+    VECTOR velocity;
+    MATRIX matrix;
+    BattleEffectShatter *pShatter;
+    BattleEffectShard *pShard;
+    u8 *pBuffer;
+    BattleEffectShatterPacket *pPacket;
+    SVECTOR *pVertices;
+    SVECTOR *pCorner0;
+    SVECTOR *pCorner1;
+    SVECTOR *pCorner2;
+    SVECTOR *pCorner3;
+    s32 size;
+    s32 code;
+    s32 count;
+    s32 spin;
+    s32 i;
+
+    pShatter = (BattleEffectShatter *)WorkListsAddTasks(sizeof(BattleEffectShatter), NULL,
+                                                        (WorkListCallback_t)BattleEffectUpdateShatter,
+                                                        (WorkListCallback_t)func_801FC1A8,
+                                                        (WorkListCallback_t)BattleEffectDestroyShatter);
+    pShatter->pModel = pModel;
+    count = pModel->primCount;
+    pShatter->count = count;
+    pShard = HeapAlloc(count * sizeof(BattleEffectShard), 0);
+    pShatter->pShards = pShard;
+    pShatter->transform = *pTransform;
+    size = BattleGetPrimitiveBufferSize(pModel);
+    pShatter->framesLeft = frames;
+    if (pPrims == NULL) {
+        pBuffer = HeapAlloc(size * 2, 0);
+        BattleExpandModelPrims(pModel, pBuffer, 0, 1);
+        memcpy(pBuffer + size, pBuffer, size);
+    } else {
+        pBuffer = pPrims;
+    }
+    pShatter->pPrims[0] = pBuffer;
+    pShatter->pPrims[1] = pBuffer + size;
+    pPacket = (BattleEffectShatterPacket *)(pModel->primsOffset + (u32)pModel);
+    pVertices = (SVECTOR *)(pModel->vertexOffset + (u32)pModel);
+    for (i = 0; i != count; i++) {
+        code = pPacket->code & 0x1C;
+        code |= ((pPacket->flags ^ 1) & 1) << 8;
+        switch (code) {
+        case 0:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[4] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[5] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[6] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x10:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[8] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[9] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[10] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x18:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[10] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[12] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner3 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 8:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[4] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[5] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[6] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner3 = (SVECTOR *)(((u16 *)pPacket)[7] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 4:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[10] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[12] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x14:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[14] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[15] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[16] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0xC:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[12] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[14] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner3 = (SVECTOR *)(((u16 *)pPacket)[15] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x1C:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[18] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[19] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[20] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner3 = (SVECTOR *)(((u16 *)pPacket)[21] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x100:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[5] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[6] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[7] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x110:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[8] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x108:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[5] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[6] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[7] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner3 = (SVECTOR *)(((u16 *)pPacket)[8] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x104:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[9] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[10] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x114:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[9] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x10C:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[12] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner3 = (SVECTOR *)(((u16 *)pPacket)[14] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        case 0x118:
+        case 0x11C:
+            pCorner0 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner1 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner2 = (SVECTOR *)(((u16 *)pPacket)[15] * sizeof(SVECTOR) + (u32)pVertices);
+            pCorner3 = (SVECTOR *)(((u16 *)pPacket)[17] * sizeof(SVECTOR) + (u32)pVertices);
+            break;
+        }
+        if (code & 8) {
+            center = *pCorner0;
+            center.vx += pCorner1->vx;
+            center.vy += pCorner1->vy;
+            center.vz += pCorner1->vz;
+            center.vx += pCorner2->vx;
+            center.vy += pCorner2->vy;
+            center.vz += pCorner2->vz;
+            center.vx += pCorner3->vx;
+            center.vy += pCorner3->vy;
+            center.vz += pCorner3->vz;
+            center.vx /= 4;
+            center.vy /= 4;
+            center.vz /= 4;
+        } else {
+            center = *pCorner0;
+            center.vx += pCorner1->vx;
+            center.vy += pCorner1->vy;
+            center.vz += pCorner1->vz;
+            center.vx += pCorner2->vx;
+            center.vy += pCorner2->vy;
+            center.vz += pCorner2->vz;
+            center.vx /= 3;
+            center.vy /= 3;
+            center.vz /= 3;
+            pCorner3 = pCorner2;
+        }
+        pShard->vertices[0].vx = pCorner0->vx - center.vx;
+        pShard->vertices[0].vy = pCorner0->vy - center.vy;
+        pShard->vertices[0].vz = pCorner0->vz - center.vz;
+        pShard->vertices[1].vx = pCorner1->vx - center.vx;
+        pShard->vertices[1].vy = pCorner1->vy - center.vy;
+        pShard->vertices[1].vz = pCorner1->vz - center.vz;
+        pShard->vertices[2].vx = pCorner2->vx - center.vx;
+        pShard->vertices[2].vy = pCorner2->vy - center.vy;
+        pShard->vertices[2].vz = pCorner2->vz - center.vz;
+        pShard->vertices[3].vx = pCorner3->vx - center.vx;
+        pShard->vertices[3].vy = pCorner3->vy - center.vy;
+        pShard->vertices[3].vz = pCorner3->vz - center.vz;
+        pShard->position.vx = center.vx << 16;
+        pShard->position.vy = center.vy << 16;
+        pShard->position.vz = center.vz << 16;
+        spin = (rand() & 0xFF) * speedRange / 256;
+        velocity.vy = 0;
+        velocity.vz = 0;
+        velocity.vx = speed + spin;
+        BattleCalcLookAtRotation(&center, &g_BattleEffectShatterOrigin, (u16 *)&rotation);
+        RotMatrix(&rotation, &matrix);
+        ApplyMatrixLV(&matrix, &velocity, &velocity);
+        pShard->velocity.vx = velocity.vx;
+        pShard->velocity.vy = velocity.vy;
+        pShard->velocity.vz = velocity.vz;
+        pShard->rotation.vx = 0;
+        pShard->rotation.vy = 0;
+        pShard->rotation.vz = 0;
+        spin = (rand() & 0xFF) * spinRange / 256;
+        spin -= spin / 2;
+        pShard->rotationSpeed.vx = spin;
+        spin = (rand() & 0xFF) * spinRange / 256;
+        spin -= spin / 2;
+        pShard->rotationSpeed.vy = spin;
+        spin = (rand() & 0xFF) * spinRange / 256;
+        spin -= spin / 2;
+        pShard->rotationSpeed.vz = spin;
+        pShard->gravity = gravity;
+        pShard++;
+        pPacket = (BattleEffectShatterPacket *)((u8 *)pPacket + (pPacket->length + 1) * 4);
+    }
+}
+#endif

@@ -1,3 +1,4 @@
 
 BattleEffectDestroyShatter = 0x801FC074;
 BattleEffectUpdateShatter = 0x801FC0CC;
+g_BattleEffectShatterOrigin = 0x801FCE14;
