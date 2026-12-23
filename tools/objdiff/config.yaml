@@ -59,6 +59,10 @@ categories:
     name: Battle Start Overlay
     paths:
       - battle_start/
+  - id: battle_event
+    name: Battle Event Overlay
+    paths:
+      - battle_event/
 
 expected_paths:
   asm: expected/asm
