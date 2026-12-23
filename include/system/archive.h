@@ -65,6 +65,12 @@ typedef struct {
     /* 0x4 */ void* pData;
 } StreamDataQueueEntry;
 
+// An archive block once ResolveArchiveEntryPointers has turned its offsets into pointers.
+typedef struct {
+    /* 0x0 */ u32 count;
+    /* 0x4 */ void* entries[1]; // count of them
+} ResolvedArchive; // Size: 0x8
+
 typedef struct {
     // the length of this array is unknown because we've lost the context giving the number of entries
     u8 *entries[1];

@@ -73,11 +73,11 @@ s32 BattleGetActorRadius(s32 slot) {
     return radius;
 }
 void BattleAllocateTrails(BattleActor *pActor) {
-    BattleTrail *pTrails;
+    LibGearTrail *pTrails;
     s32 i;
 
     if (pActor->numTrails != 0) {
-        pTrails = HeapAlloc(pActor->numTrails * sizeof(BattleTrail), 0);
+        pTrails = HeapAlloc(pActor->numTrails * sizeof(LibGearTrail), 0);
         for (i = 0; i < pActor->numTrails; i++) {
             pTrails[i].jointIndex = -1;
             pTrails[i].pQuad = 0;
@@ -186,7 +186,7 @@ void BattleStartOrQueueAnimation(BattleActor *pActor, BattleActor *pSource, Batt
                 if (animId < LIBGEAR_ANIM_ID_WAD_BASE) {
                     pActor->pScript = ((s32 *)(u32)pSource->pScriptTable)[animId];
                 } else {
-                    pGroupTable = ((BattleActorFile *)pSource->pBuffer)->entries[0];
+                    pGroupTable = ((ResolvedArchive *)pSource->pBuffer)->entries[0];
                     pActor->pScript = pGroupTable[animId - LIBGEAR_ANIM_WAD_INDEX_OFFSET];
                 }
                 mask = g_BattleCommandActorMask;
@@ -477,12 +477,12 @@ resume:
             if (pActor->isModelLoading == 0) {
                 if (pActor->pBuffer != 0 && pActor->pActionTableHigh == 0) {
                     if (ArchiveDataSync() == 0) {
-                        BattleActorFile *pFile;
+                        ResolvedArchive *pFile;
                         SVEC2 tex;
                         SVEC2 clut;
 
                         ResolveArchiveEntryPointers((void *)pActor->pBuffer);
-                        pFile = ((BattleActorFile *)pActor->pBuffer)->entries[1];
+                        pFile = ((ResolvedArchive *)pActor->pBuffer)->entries[1];
                         ResolveArchiveEntryPointers(pFile);
                         pActor->pSoundBank2 = pFile;
                         if (pFile->entries[5] != pFile->entries[4]) {
@@ -496,7 +496,7 @@ resume:
                         } else {
                             pActor->hasSedsEntry2 = 0;
                         }
-                        pFile = ((BattleActorFile *)pActor->pBuffer)->entries[0];
+                        pFile = ((ResolvedArchive *)pActor->pBuffer)->entries[0];
                         ResolveArchiveEntryPointers(pFile);
                         pFile = pFile->entries[0];
                         ResolveArchiveEntryPointers(pFile);
@@ -1913,7 +1913,7 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern void BattleCreateJointTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                       BattleStepAnimCommand *pInfo, BattleActor *pModel);
 extern void BattleStopSpriteTrail(); // called without a prototype
-extern s32 BattleInitializeTrail(BattleTrail *pEntry, LibGearTrailPool *pQuadPool, s16 spriteIndex, s32 project3D, s16 count,
+extern s32 BattleInitializeTrail(LibGearTrail *pEntry, LibGearTrailPool *pQuadPool, s16 spriteIndex, s32 project3D, s16 count,
                                     u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f, s16 x0, s16 y0, s16 z0,
                                     s16 x1, s16 y1, s16 z1, u16 semiTrans);
 extern void SoundPlaySoundEffectOnFreePair(s32 sound);

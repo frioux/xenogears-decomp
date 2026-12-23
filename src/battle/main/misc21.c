@@ -423,7 +423,7 @@ void BattleFreeModelMesh(ModelMesh* pList, s32 freeLight) {
    skips the bump exactly as retail does; each tween arm carries its own
    allocate:/done: labels; the 2D arm is the THEN arm and the 3D arm the else;
    pSprite and pSprites are two live copies (walker at sp+0x90, root at sp+0x98)
-   and the sprite loop bumps the walker in memory; `(k + pTween->projectedStart)`
+   and the sprite loop bumps the walker in memory; `(k + pTween->screenA)`
    is the only spelling that gives retail's index-first addu.
    Residual: the slot scale is read through BattleLight
    (g_BattleLights[i].x), where retail's object names the field addresses
@@ -449,7 +449,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
     MATRIX* pMatrix = &pScratch->work;
     LibGearCloth* pCloth;
     LibGearClothSphere* pSphere;
-    BattleTrail* pTrail;
+    LibGearTrail* pTrail;
     SVECTOR vec;
     s32 macStart[4];
     s32 macEnd[4];
@@ -646,12 +646,12 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 CompMatrix(pTransMatrix, &pSprites[pTrail->jointIndex].globalTransform, pMatrix);
                 SetRotMatrix(pMatrix);
                 SetTransMatrix(pMatrix);
-                gte_ldv0(&pTrail->start);
+                gte_ldv0(&pTrail->sourceA);
                 gte_rtps();
-                gte_stsxy2(&pTrail->projectedStart[pTrail->slot]);
-                gte_ldv0(&pTrail->end);
+                gte_stsxy2(&pTrail->screenA[pTrail->slot]);
+                gte_ldv0(&pTrail->sourceB);
                 gte_rtps();
-                gte_stsxy2(&pTrail->projectedEnd[pTrail->slot]);
+                gte_stsxy2(&pTrail->screenB[pTrail->slot]);
                 if (++pTrail->age == 0) {
                     continue;
                 }
@@ -676,28 +676,28 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 k = pTrail->slot;
                 k += pTrail->age;
                 k &= 7;
-                pTrail->pQuad->x0 = (k + pTrail->projectedStart)->vx;
-                pTrail->pQuad->y0 = (k + pTrail->projectedStart)->vy;
-                pTrail->pQuad->x2 = (k + pTrail->projectedEnd)->vx;
-                pTrail->pQuad->y2 = (k + pTrail->projectedEnd)->vy;
+                pTrail->pQuad->x0 = (k + pTrail->screenA)->vx;
+                pTrail->pQuad->y0 = (k + pTrail->screenA)->vy;
+                pTrail->pQuad->x2 = (k + pTrail->screenB)->vx;
+                pTrail->pQuad->y2 = (k + pTrail->screenB)->vy;
             done:
-                pTrail->pQuad->x1 = (pTrail->slot + pTrail->projectedStart)->vx;
-                pTrail->pQuad->y1 = (pTrail->slot + pTrail->projectedStart)->vy;
-                pTrail->pQuad->x3 = (pTrail->slot + pTrail->projectedEnd)->vx;
-                pTrail->pQuad->y3 = (pTrail->slot + pTrail->projectedEnd)->vy;
+                pTrail->pQuad->x1 = (pTrail->slot + pTrail->screenA)->vx;
+                pTrail->pQuad->y1 = (pTrail->slot + pTrail->screenA)->vy;
+                pTrail->pQuad->x3 = (pTrail->slot + pTrail->screenB)->vx;
+                pTrail->pQuad->y3 = (pTrail->slot + pTrail->screenB)->vy;
             } else {
             CompMatrix(&pSprites->localTransform, &pSprites[pTrail->jointIndex].globalTransform, pMatrix);
             SetRotMatrix(pMatrix);
             SetTransMatrix(pMatrix);
             {
                 s32 side = pTrail->slot & 1;
-                DVECTOR* pStart = &pTrail->projectedStart[side * 4];
-                DVECTOR* pEnd = &pTrail->projectedEnd[side * 4];
+                DVECTOR* pStart = &pTrail->screenA[side * 4];
+                DVECTOR* pEnd = &pTrail->screenB[side * 4];
 
-                gte_ldv0(&pTrail->start);
+                gte_ldv0(&pTrail->sourceA);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(pStart);
-                gte_ldv0(&pTrail->end);
+                gte_ldv0(&pTrail->sourceB);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(pEnd);
                 if (++pTrail->age == 0) {
@@ -723,8 +723,8 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 pTrail->pQuad->blueDelta = pTrail->blueDelta;
                 {
                     s32 other = 1 - side;
-                    DVECTOR* pFrom = &pTrail->projectedStart[other * 4];
-                    DVECTOR* pTo = &pTrail->projectedEnd[other * 4];
+                    DVECTOR* pFrom = &pTrail->screenA[other * 4];
+                    DVECTOR* pTo = &pTrail->screenB[other * 4];
 
                     pTrail->pQuad->x0 = pFrom[0].vx;
                     pTrail->pQuad->y0 = pFrom[1].vx;

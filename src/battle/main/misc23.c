@@ -941,7 +941,7 @@ void BattleInitActorSystem(void) {
 typedef struct {
     /* 0x0 */ u32 pointerCount;
     /* 0x4 */ void **ppParts; // [1] is the part block BattleResetActorScriptState takes, [2] its address
-    /* 0x8 */ BattleActorFile *pSoundBank; // the actor's sound bank 1
+    /* 0x8 */ ResolvedArchive *pSoundBank; // the actor's sound bank 1
 } BattleActorScriptFile;
 
 typedef struct {
@@ -998,7 +998,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     u8 *pFileEnd;
     void **ppBlocks;
     void **ppParts;
-    BattleActorFile *pSoundBank;
+    ResolvedArchive *pSoundBank;
     LibGearCloth *pBlocks;
     u16 *pData;
     u8 *pModelFile;

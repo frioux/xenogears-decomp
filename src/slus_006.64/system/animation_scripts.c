@@ -3,6 +3,7 @@
 #include "system/animation.h"
 #include "system/memory.h"
 #include "system/model.h"
+#include "system/sound.h"
 #include "system/temp_stack.h"
 #include "battle/state.h"
 
@@ -73,15 +74,9 @@ typedef struct {
     /* 0x1 */ u8 y;
 } SpriteOffset;
 
-// A sound-effect bank: the sound opcodes put its id in the high half of the sound number.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x14];
-    /* 0x14 */ u16 bankId;
-} BattleSoundBank;
-
 extern s32 g_AnimScriptExtraTicks;
 extern s32 g_WorkListCurTimer;
-extern BattleSoundBank* g_BattleSoundBankMain;
+extern SoundFile* g_BattleSoundBankMain;
 extern MATRIX g_GfxBaseMatrix;
 extern SpriteData* g_BattleActingSprite;
 extern SpriteData* g_BattleActorList[];
@@ -148,17 +143,17 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         break;
     }
     case 0xB9: {
-        BattleSoundBank* pBank;
+        SoundFile* pBank;
 
-        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
+        pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
-            SoundPlaySoundEffectOnFreePair(pArgs[0] | (pBank->bankId << 16));
+            SoundPlaySoundEffectOnFreePair(pArgs[0] | (pBank->sedId << 16));
         }
         break;
     }
     case 0xB0:
         if (g_BattleSoundBankMain != NULL) {
-            SoundPlaySoundEffectOnFreePair(pArgs[0] | (g_BattleSoundBankMain->bankId << 16));
+            SoundPlaySoundEffectOnFreePair(pArgs[0] | (g_BattleSoundBankMain->sedId << 16));
         }
         break;
     case 0xCC:
