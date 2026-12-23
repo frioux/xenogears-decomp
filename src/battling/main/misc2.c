@@ -9,6 +9,7 @@
 #include "system/memory.h"
 #include "battling/option.h"
 #include "battling/effect.h"
+#include "battling/text.h"
 
 /* Entries of the effect context BattleEffectInitContext allocates. */
 #define BATTLE_EFFECT_ENTRY_COUNT 96
@@ -231,8 +232,6 @@ extern void BattleInitSoundSlots();
 extern void BattleRandomizeCameraPosition(void);
 extern void BattleEffectSetSpawnTimer();
 extern void BattleResetEvent(void);
-extern void SystemStringReset();
-extern u8 g_BattleMessageWindow[];
 extern void BattleSpawnSpriteEntries();
 extern void BattleSpawnParticleSlots();
 extern u32 BattleGetGridCellAtPosition();
@@ -3006,7 +3005,7 @@ char BattleResetForNextRound(void) {
     g_BattleReinitValue = 0;
     g_BattleFrameSkipCountdown = 0;
     g_BattleRoundNumber++;
-    SystemStringReset(g_BattleMessageWindow);
+    SystemStringReset(&g_BattleMessageWindow);
     g_BattleOptionBytes.frameRateLevel = 0;
     if (g_BattleTransitionFlag != 0) {
         switch ((g_BattleRoundNumber - 1) % BATTLE_STAGE_LIGHT_ROUND_CYCLE) {

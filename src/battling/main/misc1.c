@@ -5,26 +5,9 @@
 #include "battling/actor.h"
 #include "battling/option.h"
 #include "battling/hud.h"
-
-// The two windows the tutorial and the battle script write their text into. Each is a
-// SystemString, which src/slus_006.64/system/system.c declares.
-typedef struct {
-    /* 0x00 */ s16 lineWidth;
-    /* 0x02 */ s16 curRow;
-    /* 0x04 */ s16 x;
-    /* 0x06 */ s16 y;
-    /* 0x08 */ s16 spriteWidth;
-    /* 0x0A */ s16 maxWidth;
-    /* 0x0C */ s16 maxRows;
-    /* 0x0E */ u8 unkE[0x5A];
-    /* 0x68 */ u8 glyphsPerStep;
-    /* 0x69 */ u8 unk69[0x27];
-} BattleTextWindow; // Size: 0x90
-
-extern BattleTextWindow g_BattleTutorialWindow;
+#include "battling/text.h"
 
 extern void BattleSetScreenMode(int mode);
-extern void SystemStringFree(void* pString);
 
 void BattleEndTutorial(void) {
     BattleSetScreenMode(3);
@@ -238,7 +221,6 @@ s32 BattleActorSteerTowardMapCenter(BattlingActor* pActor) {
     return 0;
 }
 
-extern BattleTextWindow g_BattleMessageWindow;
 extern BattlingActor* g_pBattleScriptActor;
 extern s16 g_BattleScriptGaugePoints;
 extern s32 g_BattleActorDistance2D;
@@ -254,8 +236,6 @@ extern u8 g_BattleWindowPrimsEnabled;
 extern void BattleResetMessageQueue(BattlingActor* pActor);
 extern void BattleQueueMessage(BattlingActor* pActor, s32 index);
 extern s32 BattleCheckPositionPastMapCenter(VECTOR* pPos);
-extern s32 SystemStringGetStopCode(void* pString);
-extern void SystemStringClearStateFlags(void* pString);
 extern void BattleRecenterViewPositions(s32 mode);
 extern s32 BattleRunScriptSubcommand(s32 mode);
 
@@ -579,7 +559,7 @@ void BattleLoadTextureTimAndPrims(BattleTextureArchive* pArchive) {
 extern s32 g_BattleMessageIndex;
 extern s32 g_BattleMessageShownIndex;
 
-extern s32 SystemStringInit(void* pString, s16 a, s16 b, s16 c, s16 d, s16 e, s16 f);
+extern void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y, s16 maxWidth, s16 maxRows);
 
 void BattleInitMessageWindow(void) {
     g_BattleMessageShownIndex = -1;
@@ -588,8 +568,6 @@ void BattleInitMessageWindow(void) {
 }
 
 extern u8 g_BattleTutorialWindowEnabled;
-extern s16 g_BattleMessageWindowLineCount;
-extern s16 g_BattleMessageWindowY;
 extern s32 g_BattleTutorialScriptEntryPoints[];
 extern s32 g_BattleWindowTargetX;
 extern s32 g_BattleWindowPosX;
@@ -598,21 +576,17 @@ extern s32 g_BattleWindowPosY;
 extern s16 g_BattleScriptGaugePoints;
 extern void BattlePlaySoundEffectById(s32 id);
 
-// Selects the tutorial page's text window: page 0 plays the page sound and uses
-// its own two size words. The g_BattleMessageWindowY store is written per arm, not through a
-// shared local: gcc cross-jumps the two identical tails into retail's single
-// store, and a `value` local instead measures 89.15% (the else arm's constant is
-// then stolen into the bnez delay slot and the shared store lands after the call's
-// argument load).
+// Starts a tutorial page's script. Page 0 is the menu: it shows the tutorial window and moves the
+// message window down to its last two rows.
 void BattleSelectTutorialPage(u32 page) {
     g_BattleTutorialWindowEnabled = page < 1;
     if (page == 0) {
         BattlePlaySoundEffectById(0x37);
-        g_BattleMessageWindowLineCount = 2;
-        g_BattleMessageWindowY = 0xB4;
+        g_BattleMessageWindow.maxRows = 2;
+        g_BattleMessageWindow.y = 0xB4;
     } else {
-        g_BattleMessageWindowLineCount = 4;
-        g_BattleMessageWindowY = 0x9A;
+        g_BattleMessageWindow.maxRows = 4;
+        g_BattleMessageWindow.y = 0x9A;
     }
     BattleStartScript(g_BattleTutorialScriptEntryPoints[page]);
     g_BattleWindowTargetX = 0xA0;
@@ -634,7 +608,6 @@ extern s32 g_BattleScriptCameraMode;
 extern s32 g_BattleEventStep;
 extern u8 g_BattleTutorialScript[];
 extern u8* GetStringEntry(u8* pData, s32 index);
-extern void SystemStringPushBuffer(void* pString, u8* pEntry);
 
 void BattleInitTutorialMessage(void) {
     g_BattleOptionBytes.player1ComControlled = 0;
@@ -659,10 +632,7 @@ extern u8* g_BattleRootOrderingTable;
 extern u16 g_C1ButtonStatePressRepeat;
 extern u16 g_C1ButtonStateNewlyPressed;
 extern void ControllerMergeStates(void);
-extern void SystemStringSetColor(void* pString, s32 red, s32 green, s32 blue);
-extern void SystemStringSetHighlightRow(void* pString, s32 lineOffset);
-extern void SystemStringReset(void* pString);
-extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
+extern void SystemStringSetHighlightRow(SystemString* pString, s32 row);
 extern void BattleUpdateFight(BattlingActor* pActor1, BattlingActor* pActor0);
 
 // The tutorial text has this many lines; the pad scrolls the window's first line.
@@ -676,8 +646,8 @@ extern void BattleUpdateFight(BattlingActor* pActor1, BattlingActor* pActor0);
    cast rather than through a typed cursor.
 */
 void BattleUpdateTutorialScreen(void) {
-    BattleTextWindow* pMsg;
-    u8* pWindow;
+    SystemString* pMsg;
+    SystemString* pWindow;
     u8* pOpcode;
 
     if (g_BattleWindowPrimsEnabled != 0) {
@@ -702,7 +672,7 @@ void BattleUpdateTutorialScreen(void) {
         if ((s8)g_BattleTutorialLineOffset < 0) {
             g_BattleTutorialLineOffset = BATTLE_TUTORIAL_LINE_COUNT - 1;
         }
-        pWindow = (u8*)&g_BattleTutorialWindow;
+        pWindow = &g_BattleTutorialWindow;
         SystemStringSetColor(pWindow, (g_BattleFrameCounter * 7) & 0x3F, 0xC0, 0x10);
         SystemStringSetHighlightRow(pWindow, (s8)g_BattleTutorialLineOffset);
         if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
@@ -885,9 +855,7 @@ extern u8 g_BattleResultCode;
 extern u8* g_BattleMessageStringTable;
 extern void BattleEffectAddSlotFromVector(VECTOR* pVec, s32 action);
 extern void BattlePlaySoundEffectById(s32 id);
-extern void SystemStringFreeBufferStack(void* pString);
 extern u8* GetStringEntry(u8* pData, s32 index);
-extern void SystemStringPushBuffer(void* pString, u8* pEntry);
 extern void BattleDrawEffectTile(u8* p0, s32 color, s32 flag);
 extern void BattleClearScreen(s32 arg);
 extern void BattleReturnToMainLoop(void);
@@ -900,7 +868,7 @@ extern void BattleUpdateScriptCamera(s32 mode);
 
 void BattleUpdateEvent(void) {
     BattlingActor* pActor;
-    BattleTextWindow* pMsg;
+    SystemString* pMsg;
     BattleModelNode* pOrigin;
     VECTOR vec;
     s32 i;

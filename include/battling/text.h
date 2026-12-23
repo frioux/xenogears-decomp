@@ -3,6 +3,7 @@
 
 #include "common.h"
 #include "psyq/libgpu.h"
+#include "system/string.h"
 
 #define BATTLE_TEXT_ENTRY_DISABLED 0x4 // the cursor steps over the row
 
@@ -39,5 +40,9 @@ extern BattleTextList g_BattleDefaultTextList[]; // g_BattleTextLists[3]
 extern BattleTextList g_BattleOptionTextList[];  // g_BattleTextLists[5] and [6], one per side
 extern BattleTextList* g_BattleCurrentTextList;
 extern BattleTextList* g_BattlePrevTextList;
+
+// The windows the tutorial and the battle script write their text into.
+extern SystemString g_BattleTutorialWindow;
+extern SystemString g_BattleMessageWindow;
 
 #endif

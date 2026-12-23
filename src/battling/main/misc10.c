@@ -6,6 +6,7 @@
 #include "battling/option.h"
 #include "battling/vblank.h"
 #include "battling/hud.h"
+#include "battling/text.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -126,7 +127,6 @@ extern s32 g_BattleStateAdvanceRequested;
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleFrameCounter;
 extern s32 g_BattleResultSide;
-extern u8 g_BattleMessageWindow[];
 extern u16 g_C1ButtonState;
 extern u16 g_C2ButtonState;
 extern u16 g_C1ButtonStateNewlyPressed;
@@ -176,7 +176,6 @@ extern void BattleFreeNodeTree(BattleModelNode* pNode);
 extern void BattleInitTextWindow(void);
 extern void BattleEffectInitResources(void);
 extern void BattleResetState(void);
-extern void SystemStringReset(void* pString);
 extern void BattleFreeSpriteArchive(void);
 extern void BattleLoadSelectionTextures(s32 entry0, s32 entry1);
 extern void BattleInitTutorialMessage(void);
@@ -185,7 +184,6 @@ extern void BattleReloadSlotEntries(void);
 extern void BattleUpdateTextWindow(void);
 extern void ControllerMergeStates(void);
 extern void BattleYieldTask(void);
-extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
 extern void BattleUpdateFight(BattlingActor* pActor1, BattlingActor* pActor0);
 extern void BattleOrbitCameraAroundCombatants(BattlingActor* pActor1, BattlingActor* pActor0);
 extern void BattleUpdateReplay(BattlingActor* pActor1, BattlingActor* pActor0);
@@ -552,7 +550,7 @@ reinit:
     g_BattleEffectImageActive = NULL;
     BattleEffectInitResources();
     BattleResetState();
-    SystemStringReset(g_BattleMessageWindow);
+    SystemStringReset(&g_BattleMessageWindow);
     g_BattleScreenMode = -1;
     g_BattleIsEventBattle = 0;
     g_BattleStageLightIndex = 0;
@@ -697,7 +695,7 @@ newRound:
         g_BattleFloorOutlineArc = 0;
         g_BattleSavedScreenMode = g_BattleScreenMode;
         BattleUpdateEffectTimer();
-        SystemStringUpdateAndDraw(g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
+        SystemStringUpdateAndDraw(&g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
         switch (g_BattleSavedScreenMode) {
         case 1:
             BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);
