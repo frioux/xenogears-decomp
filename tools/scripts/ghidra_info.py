@@ -21,7 +21,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.environ.get("GHIDRA_OUT", os.path.expanduser("~/xw/ghidra-out"))
 SLUS = "slus_006.64"
-RAM = (0x80000000, 0x80200000)
+RAM = (0x80000000, 0x80300000)
 
 
 def die(msg):

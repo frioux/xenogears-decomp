@@ -46,7 +46,7 @@ import ghidra.program.model.lang.Register;
 import ghidra.program.model.pcode.VarnodeAST;
 
 public class XgExport extends GhidraScript {
-    static final long RAM_START = 0x80000000L, RAM_END = 0x80200000L;
+    static final long RAM_START = 0x80000000L, RAM_END = 0x80300000L; // the debug overlays load above the retail 2 MB
     static final long GP = 0x80059170L;
     static final String SLUS = "slus_006.64";
 
