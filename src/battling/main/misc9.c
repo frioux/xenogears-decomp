@@ -100,7 +100,6 @@ extern void BattleSetStageFogColors(void);
 extern void BattleClearSpanTables(void);
 extern void BattleRenderShadedSpans(s32 pOt, s32 x, s32 z);
 extern void BattleDrawFrameHud(BattlingActor* pActor);
-extern void AddPrimPolyG4(void* pOt, void* pPrim);
 extern MATRIX g_BattleBaseMatrix;
 
 void BattleDrawHexagonOutline(s32 posX, s32 posZ, s32 heading) {

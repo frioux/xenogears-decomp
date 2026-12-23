@@ -36,11 +36,8 @@ extern void BattleSubmitShadowPackets(ModelPart* pData, void* pPacket, void* pUn
 extern void BattleAddShadowQuads(VertexIndexSet* pVerts, s16 n);
 extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
 extern void BattleAddShadowTriangles(VertexIndexSet* pVerts, s16 n);
-extern void AddPrimLineF4(void* pOT, void* pPrim);
 extern VECTOR g_BattleShadowPlaneNormal;
 extern void BattleProjectVertsToGround(SVECTOR* pSrc, SVECTOR* pDst, s32 n);
-extern void AddPrimTile(void* pOT, void* pPrim);
-extern void AddPrimLineF3(void* pOT, void* pPrim);
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleYieldTask);
 void BattleProjectShadowVerts(ModelPart* pModelPart, SVECTOR* pShadowVerts) {
