@@ -29,7 +29,7 @@
 // The actor slots the u16 slot mask walks one bit apiece (BattleCollectMaskedSlotActors;
 // the per-slot byte tables in misc12/misc32 hold this many entries).
 #define BATTLE_ACTOR_SLOT_COUNT 11
-// byte stride of one slot record in the g_BattleSlotRecordFlags/8 tables
+// byte stride of one slot record, sizeof(BattleSlotPlace)
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
 // activeSlotMask holds one bit per actor slot, low bit first: the low MAX_PARTY_MEMBERS bits are
 // the party slots and the bits above them up to bit 10 are the other actors. A row runs for one
@@ -385,7 +385,7 @@ typedef struct {
     /* 0x4D */ u8 responsivenessFromEquipment; // added into responsiveness (0x9F) when the slot's stats are built
     /* 0x4E */ u8 agilityFromEquipment; // added into agility, minus weightPenalty
     /* 0x4F */ u8 accessoryHealTenths; // tenths of maxHp the gear's repair row restores (BattleComputeGearAccessoryHealAmount); BattleInitPartyStats prices that row in fuel by it
-    /* 0x50 */ u8 agilityPenaltyOffsets[4]; // each offsets the g_BattleAgilityPenalties entry of the same index
+    /* 0x50 */ u8 agilityPenaltyOffsets[4]; // each offsets the agilityPenalties[] entry of the same index
     /* 0x54 */ u8 etherAmplificationFromEquipment; // added to etherAmplification
     // By GEAR_ACCESSORY_BONUS_*, as in GameGear: [ATTACK] is added to attack and unk3E, [CHARGE] is the
     // fuel the charge command restores, in units of the first row's cost.
@@ -683,9 +683,9 @@ typedef struct {
     /* 0x5FA0 */ u8 slotStates[BATTLE_SLOT_COUNT];
     /* 0x5FAC */ u16 activeSlotMask; // the slots the current row runs for
     /* 0x5FAE */ u16 livingSlotMask; // the living slots when the action began
-    /* 0x5FB0 */ u16 actionParam; // g_BattleActionParam: becomes the queued command's code or argument
+    /* 0x5FB0 */ u16 actionParam; // becomes the queued command's code or argument
     /* 0x5FB2 */ u8 unk5FB2[0x4];
-    /* 0x5FB6 */ u16 revivedSlotMask; // g_BattleRevivedSlotFlags: one bit per slot, and 0x8000 for an item that had no effect
+    /* 0x5FB6 */ u16 revivedSlotMask; // one bit per slot, and 0x8000 for an item that had no effect
     /* 0x5FB8 */ u8 unk5FB8[0x4];
     // The five bytes from here on are g_BattleActionOperands: a targeted slot's script gets them in
     // its byte registers 9 to 13.
