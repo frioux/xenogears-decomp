@@ -14,7 +14,8 @@ is measured by `objdiff` and published at <https://frioux.github.io/xenogears-de
 |---|---|
 | `config/*.yaml` | splat configs, one per binary: where each C unit sits in the binary |
 | `config/symbol_addrs.<bin>.txt` | symbol names and addresses, one file per binary |
-| `src/<bin>/...` | C source. One directory per binary: `slus_006.64`, `field`, `member_change_menu`, `shop_menu`, `gear_shop_menu`, `lib_gear` |
+| `config/overlay_entries.<bin>.txt` | functions `<bin>` calls in the overlays it loads (`battle`, `field`, `movie`); see section 9 |
+| `src/<bin>/...` | C source, one directory per binary |
 | `include/` | headers. `common.h` is included first by every unit |
 | `asm/` (generated) | splat output. `asm/<bin>/nonmatchings/<unit>/<Func>.s` is the target for each unmatched function |
 | `expected/` (generated) | the original code assembled to `.o` files, for diffing |
@@ -26,9 +27,13 @@ is measured by `objdiff` and published at <https://frioux.github.io/xenogears-de
 | `tools/progress/` | progress site renderer and publisher |
 | `disc/` (gitignored) | `SLUS_006.64` and overlay `.bin` files extracted from the disc. Never commit these |
 
-Binaries and overlays built and checked: `slus_006.64`, `field.bin`, `battling.bin`,
-`world_map.bin`, `battle.bin`, `menu.bin`, `movie.bin`, `member_change_menu.bin`,
-`shop_menu.bin`, `gear_shop_menu.bin`, `lib_gear.bin`.
+Binaries built and checked, 25 in all (`config/checksum.sha` is the list the tools read):
+`slus_006.64`, `field`, `battling`, `world_map`, `battle`, `menu`, `movie`,
+`member_change_menu`, `shop_menu`, `gear_shop_menu`, `lib_gear`, `battle_end`, `save_menu`,
+`battle_start`, `battle_event`, `battle_effect_0` and `_2` to `_6`, `movie_player`,
+`battle_select`, `field_debug`, `battle_debug`. The last fourteen are wired but still all
+`INCLUDE_ASM`; `reports/overlays.md` says what each one is, where it is on the disc and who
+calls it.
 
 ## 2. Environment
 
@@ -78,8 +83,8 @@ for running splat and the scripts on the host; the container has its own.
 | `tools/scripts/cc1_equiv.py` | prove the permuter's native compilers emit byte for byte what `tools/gcc-*` emit, over every unit, parked body and a sample of mutated candidates. Run after changing `tools/permuter-native/`, a preset or a compiler. |
 | `tools/rounds/permute_sweep.py` | the same over every parked body, closest first, in its own clone (`~/xw/r-permute`); results in `~/xw/permuter-results.tsv`, `--report` lists them, `tools/rounds/permute-brief.js` is the worker brief that ports them. |
 | `tools/scripts/own_rodata.py <bin>/<unit>` | give an overlay unit its own switch jump tables so a C `switch` links (section "Switch jump tables in overlays"). |
-| `tools/scripts/ghidra_info.py <Func\|addr>` | whole-program facts from a headless Ghidra pass: inferred prototype, callers across all eleven binaries with the constants they pass, callees, globals, strings, and the struct offsets reached through each parameter or global. `--struct <global>` / `--struct-of <Func> paramN` aggregate offsets over every function touching that base; `--leaves [--bin B]` lists unmatched functions leaf-first; `--c` appends Ghidra's C (reading aid only). Reads `~/xw/ghidra-out` (`GHIDRA_OUT`), keyed by address, and re-resolves names from the current `symbol_addrs`, so it survives renames. |
-| `tools/ghidra/run.sh [bin ...]` | regenerate that database (~80 s for all eleven; needs Ghidra, `brew install ghidra`, and `build/out/*.elf` from a matching build). Only needed after a splat boundary change or a new overlay, not after renames. |
+| `tools/scripts/ghidra_info.py <Func\|addr>` | whole-program facts from a headless Ghidra pass: inferred prototype, callers across all the binaries with the constants they pass, callees, globals, strings, and the struct offsets reached through each parameter or global. `--struct <global>` / `--struct-of <Func> paramN` aggregate offsets over every function touching that base; `--leaves [--bin B]` lists unmatched functions leaf-first; `--c` appends Ghidra's C (reading aid only). Reads `~/xw/ghidra-out` (`GHIDRA_OUT`), keyed by address, and re-resolves names from the current `symbol_addrs`, so it survives renames. |
+| `tools/ghidra/run.sh [bin ...]` | regenerate that database (a few minutes for all of them; needs Ghidra, `brew install ghidra`, and `build/out/*.elf` from a matching build). Only needed after a splat boundary change or a new overlay, not after renames. |
 | `tools/scripts/variants.py <unit> <Func> <dir-or-file>` | score many candidate bodies of one function (live or parked) against retail in one compiler run, with the unit's preset (or `--cc`/`--g`): one `*.c` file per variant, or one file with `//== name` markers. Compares as `diff_func.sh` does; exact matches first. Needs report mode; 900 variants of a small function take about 5 s. |
 | `tools/scripts/cc1_probe.sh <unit> <snippet.c> [--gcc NAME] [--opt -O2] [--gp -G0]` | compile a self-contained snippet with one unit's real cc1 and flags (parsed out of `build.ninja`, so it needs report mode) and print the assembly, then one `PROBE <sym> high=<reg> low=<reg>` line per symbol address the snippet takes. Answers "which register does this spelling put the `%hi` in?" in ~10 s without editing the unit; `tools/scripts/probe_example.c` is a worked example. |
 | `make shell` | bash inside the build container with the repo mounted |
@@ -235,7 +240,7 @@ INCLUDE_ASM("asm/<bin>/nonmatchings/<unit>", Func);
 make check
 ```
 
-All eleven outputs must print `OK`. This is the only definition of "matched". If a
+Every output must print `OK` (25 of them). This is the only definition of "matched". If a
 function diffs clean but `make check` fails, the usual cause is data: a global you
 defined moved or resized, a `.rodata` string or jump table moved, or an unnamed
 symbol was still referenced from asm elsewhere.
@@ -424,7 +429,7 @@ gate after un-parking is `make check`.
 | Preset | gcc | Flags that differ | Applies to |
 |---|---|---|---|
 | Default | 2.7.2-psx | `-O2 -G8`, maspsx `--use-comm-section` | everything not listed below |
-| PSY-Q | 2.7.2-psx | `-O3 -G0`, maspsx `--aspsx-version=2.56 --expand-div` | `slus_006.64/psyq/` |
+| PSY-Q | 2.7.2-psx | `-O3 -G0`, maspsx `--aspsx-version=2.56 --expand-div` | `slus_006.64/psyq/`, `movie_player/psyq/`* |
 | XenoLibrary | 2.6.3-psx | Default flags | `system/sound`, `system/temp3_b`, `system/battle_scene`, `shop_menu/main/misc`, `member_change_menu/main/misc`, `gear_shop_menu/main/{main,render}` |
 | XenoArchive | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `graphics/line_scroll`, `system/libarchive`, `system/archive` |
 | XenoGraphics | 2.7.2-cdk-psx | maspsx `--aspsx-version=2.67` | `system/{work_list,rendering,animation_scripts,graphics,temp1,temp2,temp2_b}` |
@@ -432,12 +437,17 @@ gate after un-parking is `make check`.
 | XenoLibraryDiv | 2.6.3-psx | maspsx `--expand-div` | `lib_gear/main/main` |
 | XenoWorldMap | 2.7.2-psx | `-G0`, maspsx `--dont-expand-li --expand-div` | `world_map/` |
 | XenoBattling | 2.7.2-psx | `-G0` | `battling/` |
-| XenoBattle | 2.6.3-psx | `-G0` | `battle/main/misc1` .. `misc20` |
+| XenoBattle | 2.6.3-psx | `-G0` | `battle/main/misc1` .. `misc20`, `battle_end/`*, `battle_start/main/misc{1,3}`*, `battle_event/main/misc{1,2,3}`*, `battle_debug/main/misc1`*, `battle_select/`* |
 | XenoBattleDiv | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `battle/main/misc21` .. `misc25` |
-| XenoBattleTail | 2.7.2-cdk-psx | `-G0`, maspsx `--dont-expand-li` | `battle/main/misc26` .. `misc35` |
-| XenoMenu260 | 2.6.3-psx | `-G0` | `menu/` |
-| XenoField | 2.7.2-psx | `-G0` | `field/` |
-| XenoMovie | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `movie/` |
+| XenoBattleTail | 2.7.2-cdk-psx | `-G0`, maspsx `--dont-expand-li` | `battle/main/misc26` .. `misc35`, `battle_start/main/misc{2,4,5}`*, `battle_event/main/misc4`*, `battle_effect_*/`*, `battle_debug/main/misc2`* |
+| XenoMenu260 | 2.6.3-psx | `-G0` | `menu/`, `save_menu/`* |
+| XenoField | 2.7.2-psx | `-G0` | `field/`, `field_debug/`* |
+| XenoMovie | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `movie/`, `movie_player/main/`* |
+
+\* No C has been matched there yet. The `li` spelling and the division trap are read from the
+bytes, the gcc version is a guess: settle it with `try_flags.sh` on the unit's first few functions.
+A path key matches anywhere in the unit's path, so `menu/main/misc1.` would also claim
+`save_menu/main/misc1.`; that is why `save_menu`'s units have names.
 
 Common `cc1` flags: `-mips1 -mcpu=3000 -funsigned-char -fpeephole -ffunction-cse
 -fpcc-struct-return -fcommon -fverbose-asm -msoft-float -mgas -fgnu-linker`.
@@ -661,19 +671,25 @@ and what the planner excludes and why. `INCLUDE_ASM` stubs by area in December 2
 
 | Area | Stubs | of which not C (`config/not_c.tsv`) |
 |---|---|---|
-| `src/slus_006.64/psyq` | 85 | 81 |
-| `src/slus_006.64/system` | 68 | 42 |
-| `src/battle` | 49 | 0 |
-| `src/field` | 38 | 0 |
-| `src/battling` | 37 | 18 |
-| `src/world_map` | 26 | 2 |
-| `src/movie` | 5 | 0 |
-| `src/menu` | 4 | 0 |
-| `src/lib_gear` | 1 | 0 |
-| `src/gear_shop_menu` | 1 | 0 |
+| `src/battle_event` | 105 | 0 |
+| `src/slus_006.64/psyq` | 83 | 83 |
+| `src/save_menu` | 68 | 0 |
+| `src/battle_end` | 61 | 0 |
+| `src/battle_start` | 51 | 0 |
+| `src/slus_006.64/system` | 43 | 42 |
+| `src/movie_player/psyq` | 40 | 4 |
+| `src/field_debug` | 29 | 0 |
+| `src/battle_effect_*` | 29 | 0 |
+| `src/battle_debug` | 16 | 0 |
+| `src/battling` | 13 | 13 |
+| `src/movie_player/main` | 9 | 0 |
+| `src/battle_select` | 3 | 0 |
+| `src/world_map` | 2 | 2 |
+| `src/field` | 1 | 0 |
 
-`src/shop_menu` and `src/member_change_menu` have none. Beyond matching: recover names for
-`func_`/`D_` symbols in matched units.
+The other binaries have none. Most of `save_menu/main/window` is a copy of functions already
+decompiled in the other menus: `tools/scripts/twin_for.py <Func> --bin save_menu` names each
+one's twin. Beyond matching: recover names for `func_`/`D_` symbols in matched units.
 
 ## 9. Adding an overlay
 
@@ -711,8 +727,18 @@ and what the planner excludes and why. `INCLUDE_ASM` stubs by area in December 2
    address order (25 per unit), and replace the `asm` subsegment with one `c`
    range per unit at the function's **file offset** (the first hex field in the
    disassembly comment, not the vram). Rebuild: bytes must still be identical.
-6. `overlays = [...]` in `gears.toml`, a category in `tools/objdiff/config.yaml`,
-   and add `<name>` to the `case` in `tools/scripts/check_bin.sh` and to
-   `BINARIES` in `tools/scripts/select_target.py`.
+6. `overlays = [...]` in `gears.toml`, a preset for its units, a category in
+   `tools/objdiff/config.yaml` (its path ends in `/`, or `battle` would also claim
+   `battle_end`; Psy-Q units go under `<name>/psyq/`, listed in the `sdk` category too), and
+   `ABBREV` in `tools/rounds/next_round.py`. `check_bin.sh`, `select_target.py` and
+   `tools/ghidra/run.sh` read `config/checksum.sha`.
+
+**An overlay that calls into another one** (`battle_end` into `battle`) lists the host's
+`config/symbol_addrs.<host>.txt` between its own table and the main exe's in
+`symbol_addrs_path`; splat then names the host's functions and writes their addresses to
+`linker/undefined_*_auto`. In the other direction the host's calls go in
+`config/overlay_entries.<host>.txt`, which only the host's yaml loads: the overlays share
+addresses, and an entry of one is the middle of another's function. `rename_sym.py` knows
+both files.
 
 `tools/rounds/overlay-brief.js` is the worker brief for steps 2-5.

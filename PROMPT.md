@@ -401,7 +401,7 @@ a field of a shared header. Expect to bisect by reverting one worker's file at a
   `*_worker_transcript.jsonl` keeps every `tool_start` `argsPayload`, so a heredoc that wrote the
   body re-runs verbatim (round 713's controller_c no-go: re-ran it, measured 78.01, re-parked the
   block - and `check_bin.sh` passed). Measure it before merging it, never merge it live.
-- `make check` green on all eleven is the only definition of done. Never edit
+- `make check` green on every binary is the only definition of done. Never edit
   `config/checksum.sha`, `expected/` or the extracted binaries. Never commit `asm/`,
   `build/`, `expected/`, `linker/`, `objdiff.json`, `build.ninja`, `disc/` or notes.
 - No inline assembly in game code, no `#pragma`, no per-function flags. A function
