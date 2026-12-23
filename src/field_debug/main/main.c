@@ -1212,4 +1212,367 @@ int func_80284FB4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s
     return 0;
 }
 
-INCLUDE_ASM("asm/field_debug/nonmatchings/main/main", func_802851B0);
+void func_802851B0(u32 bank) {
+    switch (bank) {
+    case 0:
+        FontPrintfThunk("main_se");
+        break;
+    case 1:
+        FontPrintfThunk("bat_se");
+        break;
+    case 2:
+        FontPrintfThunk("gear_se");
+        break;
+    case 3:
+        FontPrintfThunk("ambi");
+        break;
+    case 4:
+        FontPrintfThunk("ambi2");
+        break;
+    case 5:
+        FontPrintfThunk("ambi3");
+        break;
+    case 6:
+        FontPrintfThunk("ambi4");
+        break;
+    case 32:
+        FontPrintfThunk("minato");
+        break;
+    case 33:
+        FontPrintfThunk("lahan");
+        break;
+    case 34:
+        FontPrintfThunk("jyukai");
+        break;
+    case 35:
+        FontPrintfThunk("shitan");
+        break;
+    case 36:
+        FontPrintfThunk("musi");
+        break;
+    case 37:
+        FontPrintfThunk("church");
+        break;
+    case 38:
+        FontPrintfThunk("battle2");
+        break;
+    case 39:
+        FontPrintfThunk("chuchu");
+        break;
+    case 40:
+        FontPrintfThunk("over");
+        break;
+    case 41:
+        FontPrintfThunk("orgel");
+        break;
+    case 42:
+        FontPrintfThunk("battle3");
+        break;
+    case 43:
+        FontPrintfThunk("ajito");
+        break;
+    case 44:
+        FontPrintfThunk("emerada");
+        break;
+    case 45:
+        FontPrintfThunk("ellie");
+        break;
+    case 46:
+        FontPrintfThunk("world");
+        break;
+    case 47:
+        FontPrintfThunk("sad");
+        break;
+    case 48:
+        FontPrintfThunk("ave");
+        break;
+    case 49:
+        FontPrintfThunk("ellie2");
+        break;
+    case 50:
+        FontPrintfThunk("balto");
+        break;
+    case 51:
+        FontPrintfThunk("dajil");
+        break;
+    case 52:
+        FontPrintfThunk("maria1");
+        break;
+    case 53:
+        FontPrintfThunk("maria2");
+        break;
+    case 54:
+        FontPrintfThunk("heshu");
+        break;
+    case 55:
+        FontPrintfThunk("kaisou");
+        break;
+    case 56:
+        FontPrintfThunk("pinch");
+        break;
+    case 57:
+        FontPrintfThunk("porgan");
+        break;
+    case 58:
+        FontPrintfThunk("babel");
+        break;
+    case 59:
+        FontPrintfThunk("solachu");
+        break;
+    case 60:
+        FontPrintfThunk("shinnyu");
+        break;
+    case 61:
+        FontPrintfThunk("inbou");
+        break;
+    case 62:
+        FontPrintfThunk("ido");
+        break;
+    case 63:
+        FontPrintfThunk("takeoff");
+        break;
+    case 64:
+        FontPrintfThunk("glaerf");
+        break;
+    case 65:
+        FontPrintfThunk("last");
+        break;
+    case 66:
+        FontPrintfThunk("shebat");
+        break;
+    case 67:
+        FontPrintfThunk("dungeon");
+        break;
+    case 68:
+        FontPrintfThunk("lastbat");
+        break;
+    case 69:
+        FontPrintfThunk("solaris");
+        break;
+    case 181:
+        FontPrintfThunk("vomaria");
+        break;
+    case 182:
+        FontPrintfThunk("melmv");
+        break;
+    case 183:
+        FontPrintfThunk("yugumv");
+        break;
+    case 184:
+        FontPrintfThunk("zoharumv");
+        break;
+    case 185:
+        FontPrintfThunk("vomagic5");
+        break;
+    case 186:
+        FontPrintfThunk("vomagic4");
+        break;
+    case 187:
+        FontPrintfThunk("vomagic3");
+        break;
+    case 188:
+        FontPrintfThunk("voivent3");
+        break;
+    case 189:
+        FontPrintfThunk("voivent2");
+        break;
+    case 190:
+        FontPrintfThunk("vobossm");
+        break;
+    case 191:
+        FontPrintfThunk("vobossl");
+        break;
+    case 192:
+        FontPrintfThunk("vochu6");
+        break;
+    case 193:
+        FontPrintfThunk("vomagic2");
+        break;
+    case 194:
+        FontPrintfThunk("vomagic1");
+        break;
+    case 7:
+        FontPrintfThunk("movie14");
+        break;
+    case 195:
+        FontPrintfThunk("movie15");
+        break;
+    case 196:
+        FontPrintfThunk("movie16");
+        break;
+    case 197:
+        FontPrintfThunk("movie18");
+        break;
+    case 198:
+        FontPrintfThunk("voivent");
+        break;
+    case 199:
+        FontPrintfThunk("damage");
+        break;
+    case 200:
+        FontPrintfThunk("vofei");
+        break;
+    case 201:
+        FontPrintfThunk("vofei1");
+        break;
+    case 202:
+        FontPrintfThunk("vofei2");
+        break;
+    case 203:
+        FontPrintfThunk("vofei3");
+        break;
+    case 204:
+        FontPrintfThunk("vofei4");
+        break;
+    case 205:
+        FontPrintfThunk("vofei5");
+        break;
+    case 206:
+        FontPrintfThunk("vofei6");
+        break;
+    case 207:
+        FontPrintfThunk("voellie");
+        break;
+    case 208:
+        FontPrintfThunk("voellie1");
+        break;
+    case 209:
+        FontPrintfThunk("voellie2");
+        break;
+    case 210:
+        FontPrintfThunk("voellie3");
+        break;
+    case 211:
+        FontPrintfThunk("voellie4");
+        break;
+    case 212:
+        FontPrintfThunk("voellie5");
+        break;
+    case 213:
+        FontPrintfThunk("voellie6");
+        break;
+    case 214:
+        FontPrintfThunk("voellie7");
+        break;
+    case 215:
+        FontPrintfThunk("voellie8");
+        break;
+    case 216:
+        FontPrintfThunk("voshita");
+        break;
+    case 217:
+        FontPrintfThunk("voshita1");
+        break;
+    case 218:
+        FontPrintfThunk("voshita2");
+        break;
+    case 219:
+        FontPrintfThunk("voshita3");
+        break;
+    case 220:
+        FontPrintfThunk("voshita4");
+        break;
+    case 221:
+        FontPrintfThunk("voshita5");
+        break;
+    case 222:
+        FontPrintfThunk("voshita6");
+        break;
+    case 223:
+        FontPrintfThunk("vobaluto");
+        break;
+    case 224:
+        FontPrintfThunk("vobalu1");
+        break;
+    case 225:
+        FontPrintfThunk("vobalu2");
+        break;
+    case 226:
+        FontPrintfThunk("vobalu3");
+        break;
+    case 227:
+        FontPrintfThunk("vobalu4");
+        break;
+    case 228:
+        FontPrintfThunk("vobalu5");
+        break;
+    case 229:
+        FontPrintfThunk("vobalu6");
+        break;
+    case 230:
+        FontPrintfThunk("vobalu7");
+        break;
+    case 231:
+        FontPrintfThunk("vorico");
+        break;
+    case 232:
+        FontPrintfThunk("vorico1");
+        break;
+    case 233:
+        FontPrintfThunk("vorico2");
+        break;
+    case 234:
+        FontPrintfThunk("vorico3");
+        break;
+    case 235:
+        FontPrintfThunk("vorico4");
+        break;
+    case 236:
+        FontPrintfThunk("vorico5");
+        break;
+    case 237:
+        FontPrintfThunk("vobilly");
+        break;
+    case 238:
+        FontPrintfThunk("vobilly1");
+        break;
+    case 239:
+        FontPrintfThunk("vobilly2");
+        break;
+    case 240:
+        FontPrintfThunk("vobilly3");
+        break;
+    case 241:
+        FontPrintfThunk("vobilly4");
+        break;
+    case 242:
+        FontPrintfThunk("vobilly5");
+        break;
+    case 243:
+        FontPrintfThunk("voeme");
+        break;
+    case 244:
+        FontPrintfThunk("voeme1");
+        break;
+    case 245:
+        FontPrintfThunk("voeme2");
+        break;
+    case 246:
+        FontPrintfThunk("voeme3");
+        break;
+    case 247:
+        FontPrintfThunk("voeme4");
+        break;
+    case 248:
+        FontPrintfThunk("voeme5");
+        break;
+    case 249:
+        FontPrintfThunk("vochu");
+        break;
+    case 250:
+        FontPrintfThunk("vochu1");
+        break;
+    case 251:
+        FontPrintfThunk("vochu2");
+        break;
+    case 252:
+        FontPrintfThunk("vochu3");
+        break;
+    case 253:
+        FontPrintfThunk("vochu4");
+        break;
+    case 254:
+        FontPrintfThunk("vochu5");
+        break;
+    }
+}
