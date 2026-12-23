@@ -19,7 +19,7 @@ extern void ArchiveCdReadyReadFile(u_char status);
 extern void ArchiveCdReadyReadStreamFile(u_char status);
 extern void ArchiveCdReadyReadImageStream(u_char status);
 extern void ArchiveStreamLoadSection(s32 unused, s32 nQueueIndex);
-extern void ArchiveImageStreamProcessSector();
+extern void ArchiveImageStreamProcessSector(s32 unused0, s32 unused1);
 void ArchiveCdReadyReadQueuedFile(u_char status);
 extern s32 g_ArchiveImageBlocksLeft;
 extern int g_ArchiveStreamFileHandle;
@@ -1313,7 +1313,7 @@ void ArchiveImageStreamSectorCallback(void) {
     g_ArchiveStreamCurSectionId += 1;
 }
 
-void ArchiveImageStreamProcessSector(void) {
+void ArchiveImageStreamProcessSector(s32 unused0, s32 unused1) {
     ArchiveStreamFileSectionHeader* pSection;
     ArchiveStreamFileSectionHeader* pIter;
     ArchiveStreamFileSectionHeader* pSections;
