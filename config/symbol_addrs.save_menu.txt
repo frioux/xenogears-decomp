@@ -1,0 +1,11 @@
+NameEntryCreateModalStrings = 0x801C9FC0;
+NameEntryFreeModalStrings = 0x801CA39C;
+NameEntryFree = 0x801CA400;
+NameEntryBuildPrims = 0x801CA558;
+NameEntryOpen = 0x801CADC8;
+NameEntryUploadName = 0x801CB1C4;
+NameEntryLoadName = 0x801CB25C;
+NameEntryGetNameLength = 0x801CB2F0;
+NameEntryRun = 0x801CB33C;
+NameEntryMain = 0x801CBDBC;
+g_NameEntryGlyphGrid = 0x801CBEC0;
