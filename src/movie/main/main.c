@@ -133,21 +133,21 @@ void MovieMain(void) {
         g_MoviePadButtons = 0;
     }
 
-    if (g_MovieRequestSection[0] != 0xFF && (g_MoviePadButtons & 0x100) == 0) {
+    if (g_MovieRequest.section != 0xFF && (g_MoviePadButtons & 0x100) == 0) {
         g_MovieIsDebugMenu = 0;
         g_MovieStreamChannel = 1;
         g_MovieStartFrame = 1;
-        g_MovieStreamArchiveSection = g_MovieRequestSection[0] & 0x7F;
-        g_MovieStreamFileIndex = g_MovieRequestFile;
-        if (g_MovieRequestSection[0] & 0x80) {
+        g_MovieStreamArchiveSection = g_MovieRequest.section & 0x7F;
+        g_MovieStreamFileIndex = g_MovieRequest.file;
+        if (g_MovieRequest.section & 0x80) {
             g_MovieTotalFrames = g_MovieRequestTotalFrames;
         } else {
             g_MovieTotalFrames = 0xE9;
         }
-        MovieStartStreamWithMode(g_MovieRequestStreamMode);
+        MovieStartStreamWithMode(g_MovieRequest.streamMode);
         MoviePlayerShutdown();
         HeapFree(pReserved);
-        ChangeGameState(g_MovieReturnGameState);
+        ChangeGameState(g_MovieRequest.returnGameState);
         MainLoop(0);
     }
 

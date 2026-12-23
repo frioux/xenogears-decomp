@@ -169,10 +169,10 @@ void BattleLoadStageActor(s32 stage) {
     BattleStartStageActorAnimation();
     g_BattleStageLoadQueued = 1;
 }
-extern void func_801E8588(void);
-extern void func_801E91E8(void);
-extern void func_801E9594(void);
-extern void func_801E893C(void);
+extern void BattleStartRunTileFadeTransition(void);
+extern void BattleStartRunRippleTransition(void);
+extern void BattleStartRunCosineRippleTransition(void);
+extern void BattleStartRunHeldTileFadeTransition(void);
 extern u8 func_801E7210(void *pData, void *pFileBuffer, void *pStreamBuffer, void *pTileSource,
                         void *pTileSourceTail, void *pColorSources);
 extern u8 g_BattleLightMatrix[];
@@ -191,19 +191,19 @@ void BattleLoadStage(s32 stage) {
         break;
     case 1:
         ArchiveCdDataSync(0);
-        func_801E8588();
+        BattleStartRunTileFadeTransition();
         break;
     case 2:
         ArchiveCdDataSync(0);
-        func_801E91E8();
+        BattleStartRunRippleTransition();
         break;
     case 3:
         ArchiveCdDataSync(0);
-        func_801E9594();
+        BattleStartRunCosineRippleTransition();
         break;
     case 4:
         ArchiveCdDataSync(0);
-        func_801E893C();
+        BattleStartRunHeldTileFadeTransition();
         break;
     case 5:
         BattleRunScreenShatterTransition();
@@ -220,14 +220,14 @@ void BattleLoadStage(s32 stage) {
     BattleSetClearColorPointers(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
 }
 
-extern void func_801E62E0(s32 arg0);
+extern void BattleStartSpawnLoadTask(s32 arg0);
 extern void BattleInitFrameRenderState(void);
 extern void BattleInitStateWorkBuffers(void);
 
 void BattleInitStageDisplay(s32 stage) {
     BattleInitFrameRenderState();
     BattleInitStateWorkBuffers();
-    func_801E62E0(stage);
+    BattleStartSpawnLoadTask(stage);
     SoundFreeWdsEntry((void *)g_GameWdsEntrySlot3);
 
     SpriteSetSVec(&g_BattleCamera.wantedEye, g_BattleStageData->cameras[0].eye.x, g_BattleStageData->cameras[0].eye.y,
@@ -334,7 +334,7 @@ void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
 }
 
 extern void *g_BattleSceneResources;
-extern void *D_800D39C8;
+extern void *g_BattleEnemyData;
 
 void BattleRunExitSequence(s32 mode) {
     SpriteData *pFadeSprite;
@@ -385,7 +385,7 @@ void BattleRunExitSequence(s32 mode) {
         BattleRunFrame();
     }
     HeapFree(pBuffer);
-    HeapFree(D_800D39C8);
+    HeapFree(g_BattleEnemyData);
     g_BattleStateWork.unk8DA8 = 0;
 }
 

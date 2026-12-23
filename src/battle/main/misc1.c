@@ -3,6 +3,7 @@
 #include "battle/actor.h"
 #include "battle/command_queue.h"
 #include "battle/battle_work.h"
+#include "battle/results.h"
 #include "battle/state.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
@@ -28,8 +29,8 @@ extern u8 g_BattleExitState_bytes[] __asm__("g_BattleExitState");
 extern s32 g_BattleOverlayHeapBlock1;
 extern s32 g_BattleOverlayHeapBlock2;
 
-extern void func_801E5160(void);
-extern s32 func_801E563C(void);
+extern void BattleEventInit(void);
+extern s32 BattleEventShutdown(void);
 extern void BattleEventRunScripts(s32);
 extern void func_8028022C(void);
 extern u8 *g_BattleActionMessageBank;
@@ -64,21 +65,11 @@ extern s32 g_BattleStageDisplayId;
 extern s32 g_BattleNextModeHeapBlock1;
 extern s32 g_BattleNextModeHeapBlock2;
 extern u8 g_BattleTurnLoopDisabled;
-extern u8 g_BattleEncounterRecord[];
-
-// What the battle reset copies a character's two condition masks into: one 4-byte
-// pair per party slot.
-typedef struct {
-    /* 0x0 */ u16 commandMask;
-    /* 0x2 */ u16 characterEtherMask;
-} BattleSlotLimits; // Size: 0x4
-
-extern BattleSlotLimits g_BattlePartyConditionMasks[3];
 
 extern void *bzero(u8 *, s32);
 extern void *memmove(u8 *, u8 *, s32);
-extern void func_801E0A34(void);
-extern void func_801E252C(void);
+extern void BattleSelectMain(void);
+extern void BattleEndMain(void);
 extern void BattleRunNextReadyTurn(void);
 extern void BattleUpdateLivingSlotMask(void);
 
@@ -94,7 +85,7 @@ void BattleLoadOverlay(void) {
         g_BattleOverlayHeapBlock2 = second;
         ArchiveReadFileToBuffer(1, (void *)0x801E5000, 0, 0x80);
         BattleWaitForArchiveSync();
-        func_801E5160();
+        BattleEventInit();
     }
 }
 
@@ -109,7 +100,7 @@ void BattleFadeOutAudioIfOverlayIdle(void) {
 
     result = 0;
     if (g_BattleOverlayEnabled != 0) {
-        result = func_801E563C();
+        result = BattleEventShutdown();
     }
     if (result == 0 && g_BattleExitState == 0x81) {
         SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0, 0xF0);
@@ -169,7 +160,7 @@ void BattleRunScene(void) {
         HeapFree((void *)skinBlock1);
         HeapFree((void *)skinBlock2);
         if (g_GameResumeScene == 0) {
-            func_801E0A34();
+            BattleSelectMain();
         } else {
             g_GameEncounterIndex = g_GameResumeScene - 1;
             g_GameResumeScene = 0;
@@ -181,7 +172,7 @@ void BattleRunScene(void) {
         ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
         ArchiveCdDataSync(0);
     }
-    memmove(g_BattleEncounterRecord, g_GameEncounterRecords + g_GameEncounterIndex * 0x20, 0x20);
+    memmove((u8 *)&g_BattleEncounterRecord, g_GameEncounterRecords + g_GameEncounterIndex * sizeof(BattleEncounterRecord), sizeof(BattleEncounterRecord));
     BattleLoadStage(g_SoundEffectBankIndex);
     BattleUpdateLivingSlotMask();
     display = g_BattleStageDisplayId;
@@ -222,8 +213,8 @@ void BattleRunScene(void) {
 
     for (i = 0; i < 3; i++) {
         if (g_BattleWorkBlock.characterIds[i] != 0x7F) {
-            g_BattlePartyConditionMasks[i].commandMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].commandMask;
-            g_BattlePartyConditionMasks[i].characterEtherMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].characterEtherMask;
+            g_BattlePartyLearnedSkills[i].commandMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].commandMask;
+            g_BattlePartyLearnedSkills[i].characterEtherMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].characterEtherMask;
         }
     }
 
@@ -259,7 +250,7 @@ void BattleRunScene(void) {
             pPrimPool->workWords[0] = 0xFF;
             if (overlayFlags != 0 || g_BattleTurnLoopDisabled == 0) {
                 i = 0;
-                pPrimPool->unk800 = 0;
+                pPrimPool->scriptsDisabled = 0;
                 pMenuEvent = g_BattleExitState_bytes;
                 savedFlags = *pMenuEvent;
                 offset = 0;
@@ -304,12 +295,12 @@ void BattleRunScene(void) {
         BattleUpdateFrame();
     }
     if (g_BattleOverlayEnabled == 0) {
-        if ((g_BattleExitState & 0x40) == 0 && (g_BattleEncounterRecord[1] & 8) == 0) {
+        if ((g_BattleExitState & 0x40) == 0 && (g_BattleEncounterRecord.flags & BATTLE_ENCOUNTER_NO_RESULTS) == 0) {
             BattleStartScreenFade(0x40, 2, 0x40, 0x40, 0x40);
         }
     }
     BattleFadeOutAudioIfOverlayIdle();
-    func_801E252C();
+    BattleEndMain();
     HeapFree((void *)g_BattleNextModeHeapBlock1);
     HeapFree((void *)g_BattleNextModeHeapBlock2);
 }

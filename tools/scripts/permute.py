@@ -114,6 +114,24 @@ def run(cmd, **kw):
     return subprocess.run(cmd, cwd=ROOT, **kw)
 
 
+PACKED = r"\b(\w+\s*:\s*\d+)\s*__attribute__\s*\(\(packed\)\)"
+
+
+def strip_packed(source):
+    """(source without packed bitfields' attribute, the bitfields that had one).
+
+    The permuter's C parser rejects the attribute there, but the layout needs it: the compile
+    step puts it back with restore_packed."""
+    return re.sub(PACKED, r"\1", source), sorted({re.sub(r"\s", "", b) for b in re.findall(PACKED, source)})
+
+
+def restore_packed(source, bitfields):
+    for name, width in (b.split(":") for b in bitfields):
+        source = re.sub(r"\b%s\s*:\s*%s\s*;" % (name, width),
+                        "%s : %s __attribute__((packed));" % (name, width), source)
+    return source
+
+
 def setup(unit, func):
     f = ninja_flags(unit)
     source, asm = function_source(unit, func)
@@ -135,7 +153,12 @@ def setup(unit, func):
 
     sys.path.insert(0, TOOL)
     from strip_other_fns import strip_other_fns
-    open(os.path.join(d, "base.c"), "w").write(strip_other_fns(pre.stdout, func))
+    text, f["packed"] = strip_packed(pre.stdout)
+    # `sizeof(T) + (u32)p` reads as sizeof((T)(+(u32)p)) to the permuter's parser.
+    text = re.sub(r"\bsizeof\s*\(\s*(\w+)\s*\)", r"(sizeof(\1))", text)
+    open(os.path.join(d, "base.c"), "w").write(strip_other_fns(text, func))
+    restore = "".join(" -e 's/\\b%s *: *%s *;/%s : %s __attribute__((packed));/'" % (tuple(b.split(":")) * 2)
+                      for b in f["packed"])
 
     # The permuter's own cpp pass is a no-op on preprocessed text, but it calls plain `cpp`.
     shim = os.path.join(d, "bin")
@@ -149,11 +172,12 @@ def setup(unit, func):
 # maspsx reads stdin to EOF; without </dev/null it hangs whenever the caller's stdin is an open pipe.
 set -e
 cd %(root)s
-%(cc1)s %(opt)s %(gp)s %(cc)s -quiet -o "$3.s" "$1"
+sed%(restore)s "$1" > "$3.c"
+%(cc1)s %(opt)s %(gp)s %(cc)s -quiet -o "$3.s" "$3.c"
 python3 tools/maspsx/maspsx.py %(msx)s %(endian)s -Iinclude -I build %(opt)s %(gp)s \\
     -march=r3000 -mtune=r3000 -no-pad-sections -o "$3" "$3.s" </dev/null 2>/dev/null
-rm -f "$3.s"
-""" % dict(f, root=ROOT, cc1=cc1_path(f["gcc"])))
+rm -f "$3.s" "$3.c"
+""" % dict(f, root=ROOT, restore=restore or " -e ''", cc1=cc1_path(f["gcc"])))
     os.chmod(compile_sh, 0o755)
 
     wrap = os.path.join(d, "target.s")
@@ -225,7 +249,7 @@ def patch_compiler(d):
     def compile(self, source, *, show_errors=False):
         show = show_errors or self.show_errors or self.debug_mode
         with tempfile.NamedTemporaryFile(prefix="permuter", suffix=".c", mode="w", delete=False) as c:
-            c.write(source)
+            c.write(restore_packed(source, f["packed"]))
         if dump:
             shutil.copy(c.name, os.path.join(dump, os.path.basename(c.name)))
         s_name, o_name = c.name[:-2] + ".s", c.name[:-2] + ".o"

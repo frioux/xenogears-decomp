@@ -32,6 +32,8 @@ func=$2
 cd "$(dirname "$0")/../.."
 
 target=expected/asm/$unit.s.o
+[ -f "src/$unit.c" ] || { echo "no such unit: src/$unit.c" >&2; exit 1; }
+[ -f "$target" ] || { echo "missing $target: run 'make objdiff-config' first" >&2; exit 1; }
 base=build/src/$unit.c.o
 # A parked function is only compiled under NON_MATCHING: diff that build of the unit.
 if python3 -c 'import sys; sys.path.insert(0, "tools/scripts"); import park
@@ -41,7 +43,6 @@ fi
 
 # Inside the container (or on linux/x86_64): build the unit and emit the diff.
 if [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ]; then
-    [ -f "$target" ] || { echo "missing $target: run 'make objdiff-config' first" >&2; exit 1; }
     grep -q -- '-DSKIP_ASM' build.ninja || { echo "build.ninja is not in report mode: run 'make objdiff-config' first" >&2; exit 1; }
     ninja_file=build.ninja
     if [ "$base" = "build/parks/src/$unit.c.o" ]; then

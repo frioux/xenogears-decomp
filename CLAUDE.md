@@ -54,6 +54,8 @@ the directory name `xenogears-decomp`.
 - Object layout follows the C file: `INCLUDE_ASM` lines must stay in address order,
   and converting a tiny function whose original has trailing padding shifts every
   later symbol. Both cases link fine but fail `make check`.
+- splat reads any `word:` in a comment of a symbol file as an attribute (`// slot 0: flags`) and
+  aborts; what the build then reports is a missing `linker/<bin>.ld`.
 - `make build` and `make objdiff-config` each start with a clean and take ~30 s.
   Everything incremental goes through `ninja` inside the container
   (`make shell`, or `diff_func.sh` which does it for you).

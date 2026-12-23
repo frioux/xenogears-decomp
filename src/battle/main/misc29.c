@@ -106,14 +106,7 @@ BattleScreenShatter *BattleInitScreenShatter(BattleScreenShatter *pWork) {
     return pWork;
 }
 
-#define BATTLE_FLIP_FRAME_BUFFER()                                                            \
-    g_BattleStateWork.pBuffer = g_BattleStateWork.pBuffer == &g_BattleStateWork.buffers[0] \
-                                     ? &g_BattleStateWork.buffers[1]                         \
-                                     : &g_BattleStateWork.buffers[0];                        \
-    g_BattleStateWork.pOt = g_BattleStateWork.pBuffer->ot;                                  \
-    ClearOTagR(g_BattleStateWork.pBuffer->ot, BATTLE_OT_TAG_COUNT)
-
-extern void func_801E5840(u8 fileIndex);
+extern void BattleStartRunSetupStep(u8 step);
 
 void BattleRunScreenShatterTransition(void) {
     RECT rect;
@@ -177,7 +170,7 @@ void BattleRunScreenShatterTransition(void) {
             case 1:
             case 3:
             case 4:
-                func_801E5840(fileIndex);
+                BattleStartRunSetupStep(fileIndex);
                 fileIndex++;
                 loadStep++;
                 break;
@@ -205,5 +198,5 @@ void BattleRunScreenShatterTransition(void) {
     BattleDrawSyncAndFree(pWork);
     SetDispMask(0);
     ArchiveCdDataSync(0);
-    func_801E5840(3);
+    BattleStartRunSetupStep(3);
 }

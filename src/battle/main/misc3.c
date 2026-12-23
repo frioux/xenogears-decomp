@@ -30,10 +30,6 @@
 #define BATTLE_ACTION_ROW_LABEL_ID_BASE 0xA
 #define BATTLE_ACTION_ROW_ICON_ID_BASE 0x15
 
-// The digit glyphs g_BattleDigitImageBuffers holds, 0 through 9: the one row of
-// six-pixel digits BattleLoadActionRowGraphics uploads beside the action rows.
-#define BATTLE_DIGIT_IMAGE_COUNT 10
-
 // tpage's semi-transparency rate field, the `abr` arg of GetTPage (bits 5-6): the
 // add and subtract modes the BlendAdd and BlendSub setters below turn on in it.
 #define BATTLE_PRIM_TPAGE_BLEND_ADD 0x20

@@ -74,7 +74,9 @@ typedef struct {
     /* 0x1 */ u8 inGear;      // non-zero while the slot is in its gear (calling it sets 2)
     /* 0x2 */ u8 unk2[2];
     /* 0x4 */ u8 gaugeMax;    // the command menu's gauge at the start of a turn
-    /* 0x5 */ u8 unk5[3];
+    /* 0x5 */ u8 level;       // the character's levels as the battle began: battle_end shows these
+    /* 0x6 */ u8 etherLevel;  // until it has counted the experience up
+    /* 0x7 */ u8 unk7;
 } BattleSlotMenuStatus; // Size: 0x8
 
 extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
@@ -348,6 +350,20 @@ typedef struct {
     /* 0x118 */ LibGearTextureAnimation* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeTextureAnimation
 } BattleActor; // Size: 0x11C
 
+// Which of the inventory's lists a dropped item goes into (BattleWorkBlock.droppedItemKinds).
+#define DROP_KIND_WEAPON 0
+#define DROP_KIND_ACCESSORY 1
+#define DROP_KIND_ITEM 2
+#define DROP_KIND_GEAR_WEAPON 3
+#define DROP_KIND_GEAR_PART 4
+
+// An enemy slot's drops: the second is rolled when the first is missed.
+typedef struct {
+    /* 0x0 */ u8 chances[2]; // percent
+    /* 0x2 */ u8 itemIds[2];
+    /* 0x4 */ u8 kinds[2]; // DROP_KIND_*
+} BattleEnemyDrops; // Size: 0x6
+
 // The per-slot action state a slot entry carries at +0xA4 (0xCC bytes): the
 // status words, the scaled stats and the slot's copy of the equipped weapon
 // records. g_BattleCurSlotState and g_BattleActingSlotState point at the acting and the defending
@@ -431,11 +447,11 @@ typedef struct {
     /* 0xA4 */ u8 attackLevel; // the gear's attack level, 0-3: the plain attacks raise it and the special ones spend it. 4 is hyper mode, a chance rolled at level 3 that lasts three turns
     /* 0xA5 */ u8 attackLevelMax; // how far plain attacks can raise it: the highest group of gear commands the pilot has
     /* 0xA6 */ u8 unkA6[0x2];
-    // Set by four script ops for the non-party slots (BattleSlotStoreWord0 and the three after it);
-    // no function here reads them.
-    /* 0xA8 */ u32 unkA8;
-    /* 0xAC */ u8 unkAC[3][2]; // three halfwords, their low bytes set by one op and their high bytes by another
-    /* 0xB2 */ u16 unkB2;
+    // Set by four script ops for the non-party slots (BattleSlotStoreWord0 and the three after it):
+    // what battle_end gives the party for an enemy slot it defeated.
+    /* 0xA8 */ u32 experience;
+    /* 0xAC */ BattleEnemyDrops drops;
+    /* 0xB2 */ u16 gold;
     // How the overlay that ends a battle splits what it earned between the character's two
     // experience counts: each gets its share out of the sum of both. BattleInitPartyStats sets 5 and 5.
     /* 0xB4 */ u8 experienceShare;
@@ -534,7 +550,7 @@ typedef struct {
 // opcode.
 typedef struct {
     /* 0x00 */ u8* pScriptCursor; // the script BattleScriptRunActorTurn walks
-    /* 0x04 */ u8 unk04[0x4];
+    /* 0x04 */ u8* unk4; // a third script, which no code read so far runs
     /* 0x08 */ u8* pScanCursor; // the script BattleScriptRunReaction scans
     /* 0x0C */ u8* pRunCursor; // the script BattleScriptRunTargetedSlotScripts walks (same byte stream as pScriptCursor)
     /* 0x10 */ u32 dwordRegs[4];
@@ -627,20 +643,25 @@ typedef struct {
         /* 0x0 */ u16 hp;
         /* 0x2 */ u16 mp;
     } maxPoints[MAX_PARTY_MEMBERS]; // before the equipment's share, as stats
-    /* 0x100C */ u8 unk100C[0x16];
+    // What the overlay that ends a battle (battle_end) found: the DROP_KIND_* and item each
+    // defeated enemy slot dropped, then what each party slot learned (one-based, 0 for none).
+    /* 0x100C */ u8 droppedItemKinds[8];
+    /* 0x1014 */ u8 droppedItemIds[8]; // 0 for none
+    /* 0x101C */ u8 learnedCommands[MAX_PARTY_MEMBERS];
+    /* 0x101F */ u8 learnedEthers[MAX_PARTY_MEMBERS];
     /* 0x1022 */ struct {
         /* 0x0 */ u8 level;
         /* 0x1 */ u8 etherLevel;
     } levelsGained[MAX_PARTY_MEMBERS]; // written by the overlay that ends a battle
     /* 0x1028 */ BattleStatSnapshot stats[MAX_PARTY_MEMBERS];
-    /* 0x1040 */ u8 unk1040[0x18];
+    /* 0x1040 */ BattleStatSnapshot levelUpStats[MAX_PARTY_MEMBERS]; // the stats after the battle's level-ups
     /* 0x1058 */ ActionRow actorRows[MAX_PARTY_MEMBERS][0x26];
     /* 0x2228 */ ActionRow gearRows[MAX_PARTY_MEMBERS][0x2A];
     /* 0x35D8 */ ActionRow otherRows[200]; // the rows of the slots after the party's, which share one table
     /* 0x5518 */ BattleItemEntry items[48];
     /* 0x5818 */ BattleAmmoRecord ammo[50];
     /* 0x5B38 */ BattleGearAmmoRecord gearAmmo[50];
-    /* 0x5F20 */ u8 unk5F20[0x4];
+    /* 0x5F20 */ struct LevelUpTable *levelUpTable; // loaded by battle_end (battle_end/level_up.h)
     /* 0x5F24 */ BattleActionWork actionWork;
     /* 0x5F54 */ s32 characterDamageTaken[3]; // per party slot, over the battle, while on foot; nothing reads either total
     /* 0x5F60 */ s32 gearDamageTaken[3]; // and in a gear
@@ -653,7 +674,8 @@ typedef struct {
     /* 0x5FAC */ u16 activeSlotMask; // the slots the current row runs for
     /* 0x5FAE */ u16 livingSlotMask; // the living slots when the action began
     /* 0x5FB0 */ u16 actionParam; // becomes the queued command's code or argument
-    /* 0x5FB2 */ u8 unk5FB2[0x4];
+    /* 0x5FB2 */ u8 unk5FB2[0x2];
+    /* 0x5FB4 */ u16 defeatedEnemyMask; // one bit per enemy slot, from slot MAX_PARTY_MEMBERS
     /* 0x5FB6 */ u16 revivedSlotMask; // one bit per slot, and 0x8000 for an item that had no effect
     /* 0x5FB8 */ u8 unk5FB8[0x4];
     // The five bytes from here on are g_BattleActionOperands: a targeted slot's script gets them in
@@ -665,7 +687,9 @@ typedef struct {
     /* 0x5FC0 */ u8 savedRowIndex; // the rowIndex the command operands were saved from
     /* 0x5FC1 */ u8 actorIndex; // selects the actor's row table (stride 0x690)
     /* 0x5FC2 */ u8 rowIndex; // selects the row in it (stride 0x28)
-    /* 0x5FC3 */ u8 unk5FC3[4];
+    /* 0x5FC3 */ u8 unk5FC3;
+    /* 0x5FC4 */ s8 experiencePenalty; // quarters of the battle's experience battle_end takes off
+    /* 0x5FC5 */ u8 unk5FC5[2];
     /* 0x5FC7 */ u8 messageStringId; // g_BattleActionMessageId: the line shown after the action, 0 for none
     /* 0x5FC8 */ u8 commandCellUses[0x30]; // per command menu cell: how many of its item are left
     /* 0x5FF8 */ u8 commandGridIds[0x30]; // and the item, 0 for none

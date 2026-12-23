@@ -99,6 +99,7 @@ build:
 	tools/scripts/patch_maspsx.sh
 	$(MAKE) clean; \
 	$(GEARS) matching; \
+	$(PYTHON) tools/scripts/host_syms.py; \
 	ninja -t clean; \
 	ninja -j$(NUMPROC)
 
@@ -106,6 +107,7 @@ objdiff-config:
 	tools/scripts/patch_maspsx.sh
 	$(MAKE) clean; \
 	$(GEARS) report; \
+	$(PYTHON) tools/scripts/host_syms.py; \
 	sed -i 's/ -DNON_MATCHING -DSKIP_ASM / -DSKIP_ASM /' build.ninja; \
 	ninja -t clean; \
 	ninja -j$(NUMPROC); \

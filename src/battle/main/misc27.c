@@ -86,7 +86,7 @@ extern u8 g_BattleSavedDrawEnvColor[3];
 extern void* g_BattleDebugSprite;
 
 // The script opcode handlers below are called with one argument list, whatever each one's definition takes.
-extern void func_801FC898();
+extern void BattleEffectRunRippleOnHeapStack();
 extern void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptFreeExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptCommandExtraActor(SpriteData* pSpriteData, u8* pArgs);
@@ -100,8 +100,8 @@ extern void SpriteSetDirection(SpriteData* pSpriteData, s32 direction);
 extern void BattleSetRotationZFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationXFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationFromVelocity(SpriteData* pSpriteData, u8* pArgs);
-extern void func_801FC7B0(SpriteData* pSpriteData, u8* pArgs);
-extern void func_801FC6FC(SpriteData* pSpriteData, u8* pArgs);
+extern void BattleEffectCreateSpriteRow(SpriteData* pSpriteData, u8* pArgs);
+extern void BattleEffectCreateSpriteScroll(SpriteData* pSpriteData, u8* pArgs);
 // The 0x18-byte block BattleCreateSpriteFollowTask adds after its timer entry: the
 // actor whose joint leads, the sprite it drags along, the two direction-transform
 // slots the script byte at 0x24/0x28 packs (one nibble each), and the frame and
@@ -262,7 +262,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     }
     case 84:
-        func_801FC898();
+        BattleEffectRunRippleOnHeapStack();
         break;
     case 79:
         pBank = (SoundFile*)pSpriteData->pSedsFile;
@@ -479,10 +479,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleScriptAddHalfwords3((s16*)((u8*)pSpriteData->pBase + 0x4C), pArgs);
         break;
     case 29:
-        BattleScriptCall801FC4C4WithActorState(pSpriteData, pArgs);
+        BattleScriptShatterModel(pSpriteData, pArgs);
         break;
     case 25:
-        BattleScriptCall801FC53CWithScaledBytes(pSpriteData, pArgs);
+        BattleScriptCreateWave(pSpriteData, pArgs);
         break;
     case 24:
         BattleStartScreenShatter(pSpriteData, pArgs);
@@ -596,10 +596,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleCreateTrailTask(pSpriteData, AnimScriptResolveVariablePointer(pSpriteData, pArgs));
         break;
     case 36:
-        func_801FC7B0(pSpriteData, pArgs);
+        BattleEffectCreateSpriteRow(pSpriteData, pArgs);
         break;
     case 37:
-        func_801FC6FC(pSpriteData, pArgs);
+        BattleEffectCreateSpriteScroll(pSpriteData, pArgs);
         break;
     case 2:
         pWork = TimerWorkListFindEntryForDataAndCallback(pSpriteData->pAnimTask, BattleUpdateTrailTask);

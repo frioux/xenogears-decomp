@@ -64,7 +64,7 @@ STALE_IDLE = 20
 BIG = 350
 ABBREV = {"battle": "b", "battling": "bt", "field": "f", "menu": "m", "world_map": "wm", "lib_gear": "lg",
           "slus_006.64": "s", "gear_shop_menu": "gs", "shop_menu": "sh", "member_change_menu": "mc",
-          "movie": "mv", "battle_end": "be", "save_menu": "sv", "battle_start": "bs", "battle_event": "bv",
+          "movie": "mv", "battle_end": "be", "name_entry": "ne", "battle_start": "bs", "battle_event": "bv",
           "movie_player": "mp", "battle_effect_0": "e0", "battle_effect_2": "e2", "battle_effect_3": "e3",
           "battle_effect_4": "e4", "battle_effect_5": "e5", "battle_effect_6": "e6", "field_debug": "fd",
           "battle_debug": "bd", "battle_select": "sl"}

@@ -134,27 +134,27 @@ void BattleSlotStoreWord0(BattleCommand **ppCommand, u8 slot) {
     s32 actorSlot = slot + MAX_PARTY_MEMBERS;
     s32 hi = (*ppCommand)->operand2 << 8;
 
-    g_BattleWorkBlock.slots[actorSlot].state.unkA8 = (*ppCommand)->operand1 | hi;
+    g_BattleWorkBlock.slots[actorSlot].state.experience = (*ppCommand)->operand1 | hi;
 }
 void BattleSlotStoreWord7A(BattleCommand **ppCommand, u8 slot) {
     u32 value = (*ppCommand)->operand1 | ((*ppCommand)->operand2 << 8);
     s32 actorSlot = slot + MAX_PARTY_MEMBERS;
 
-    g_BattleWorkBlock.slots[actorSlot].state.unkB2 = value;
+    g_BattleWorkBlock.slots[actorSlot].state.gold = value;
 }
 void BattleSlotStoreWordHighBytes(BattleCommand **ppCommand, u8 slot) {
     s32 actorSlot = slot + MAX_PARTY_MEMBERS;
 
-    g_BattleWorkBlock.slots[actorSlot].state.unkAC[2][1] = (*ppCommand)->operand1;
-    g_BattleWorkBlock.slots[actorSlot].state.unkAC[1][1] = (*ppCommand)->operand2;
-    g_BattleWorkBlock.slots[actorSlot].state.unkAC[0][1] = (*ppCommand)->operand3;
+    g_BattleWorkBlock.slots[actorSlot].state.drops.kinds[1] = (*ppCommand)->operand1;
+    g_BattleWorkBlock.slots[actorSlot].state.drops.itemIds[1] = (*ppCommand)->operand2;
+    g_BattleWorkBlock.slots[actorSlot].state.drops.chances[1] = (*ppCommand)->operand3;
 }
 void BattleSlotStoreWordLowBytes(BattleCommand **ppCommand, u8 slot) {
     s32 actorSlot = slot + MAX_PARTY_MEMBERS;
 
-    g_BattleWorkBlock.slots[actorSlot].state.unkAC[2][0] = (*ppCommand)->operand1;
-    g_BattleWorkBlock.slots[actorSlot].state.unkAC[1][0] = (*ppCommand)->operand2;
-    g_BattleWorkBlock.slots[actorSlot].state.unkAC[0][0] = (*ppCommand)->operand3;
+    g_BattleWorkBlock.slots[actorSlot].state.drops.kinds[0] = (*ppCommand)->operand1;
+    g_BattleWorkBlock.slots[actorSlot].state.drops.itemIds[0] = (*ppCommand)->operand2;
+    g_BattleWorkBlock.slots[actorSlot].state.drops.chances[0] = (*ppCommand)->operand3;
 }
 void BattleStoreCommandBytes(BattleCommand **ppCommand, u8 *pArgs, u8 row) {
     (pArgs + (row * sizeof(BattleCommandArg) + (*ppCommand)->operand1))[0] = (*ppCommand)->operand2;

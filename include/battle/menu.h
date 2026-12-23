@@ -174,10 +174,12 @@ extern u8 g_BattleLerpDirY;
 extern s32 g_BattleLerpStepsPerFrame;
 extern u16 g_BattleSavedDisabledCommands[];
 extern u8 g_BattleValueDigitSpriteIds[];
-extern u8 g_BattleValueDigits[];
+extern u8 g_BattleNumberDigits[9]; // the glyph ids BattleParseNumberToDigits fills, most significant first
+extern u8 g_BattleValueDigits[]; // its last three
 extern u8 *g_BattleTargetAttackLevel;
 extern u16 g_BattleTargetSlotMask;
 extern u8 g_BattleCommandGridAltIds[];
+extern u8 g_BattleCellItemIds[]; // the item of each command menu cell, beside BattleWorkBlock.commandCellUses
 extern u8 *g_BattleTextStringBank;
 extern u8 g_BattleComboPickedCells[]; // the cell each command slot of the four-slot menu's entry was picked at
 extern u8 *g_BattleEntry3StringTable;
@@ -221,6 +223,8 @@ extern void BattleSetPrimGrey80BlendSub(POLY_FT4 *p);
 
 extern void BattleSetPrimGrey80BlendAdd(POLY_FT4 *p);
 extern BattleMenuEventHistory g_BattleMenuEventHistory;
+// The digit glyphs, 0 through 9: a row of six-pixel digits uploaded beside the action rows.
+#define BATTLE_DIGIT_IMAGE_COUNT 10
 extern u_long *g_BattleDigitImageBuffers[];
 
 #endif

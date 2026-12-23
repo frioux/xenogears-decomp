@@ -56,10 +56,11 @@ segments:
     subsegments:
       # main/misc4 is assembled differently (`li` is addiu); the cuts before it are ours.
       - [0x0, .rodata, main/misc1]
+      - [0x2C, rodata] # the pad cc1 puts before misc3's 8-aligned table
       - [0x30, .rodata, main/misc3]
       - [0x160, c, main/misc1]
       - [0x1750, c, main/misc2]
       - [0x2E14, c, main/misc3]
-      - [0x4430, c, main/misc4]
+      - [0x43E8, c, main/misc4]
       - [0x4B5C, data]
   - [0x5000]

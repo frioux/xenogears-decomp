@@ -52,10 +52,10 @@ categories:
     name: Battle End Overlay
     paths:
       - battle_end/
-  - id: save_menu
-    name: Save Menu Overlay
+  - id: name_entry
+    name: Name Entry Overlay
     paths:
-      - save_menu/
+      - name_entry/
   - id: battle_start
     name: Battle Start Overlay
     paths:
