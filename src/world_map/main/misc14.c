@@ -439,19 +439,6 @@ void WorldMapAlignPerpendicularToReference(void* pOut, VECTOR* pDir, VECTOR* pRe
     }
     pResult->vy = 0;
 }
-// A step leaves the triangle it started in through one of the triangle's three
-// edges, so the mesh carries a neighbour index per edge: -1 where the triangle
-// has no neighbour on that side.
-typedef struct {
-    /* 0x0 */ s16 vert[3];
-    /* 0x6 */ s16 next[3];
-    /* 0xC */ u16 kind;
-} WorldMapStepTriangle; // Size: 0xE
-
-typedef struct {
-    /* 0x0 */ u8 pad0[8];
-    /* 0x8 */ WorldMapStepTriangle tris[1];
-} WorldMapStepMesh; // Size: 0x16
 
 // The walk keeps its working vectors in the scratchpad: one candidate direction
 // per mesh edge, the position the step is resolved at, and the normal and the
@@ -487,15 +474,11 @@ typedef struct {
 #define WORLD_MAP_CLIP_EDGE02 5
 #define WORLD_MAP_CLIP_EDGE12 6
 
-
-// The callee was defined in a TU that took its kind as a raw word: an unprototyped
-// declaration makes each call copy the s32 rather than narrow it to the s16.
-
 // Moves pBase along pDelta by scale and settles pOut on the walkable triangle mesh under it, or
 // on the terrain where there is none. Returns 0 when the step is blocked; pOut is then the
 // direction to slide along.
 s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, s32 kind) {
-    WorldMapStepTriangle* pTri;
+    WorldMapTriangle* pTri;
     WorldMapStepScratch* pStep;
     s32 mode;
     s32 ret;

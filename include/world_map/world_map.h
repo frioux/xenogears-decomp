@@ -5,6 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "system/model.h"
+#include "system/sprite.h"
 #include "system/sound.h"
 
 // A slot's enter or update handler: it gets the slot's index and returns the next slotState.
@@ -214,16 +215,6 @@ typedef union {
     } slotScale;
 } WorldMapSlotWork; // Size: 0x28
 
-// The sprite object SpriteAllocFromAnimFile returns (SpriteData in include/field/actor.h).
-// The world map clears bit 2 of the flag word at 0x3C as a whole word, which that header's
-// bitfields cannot express, and compares the current animation id, byte 3 of its 0xAC word.
-typedef struct {
-    /* 0x00 */ u8 pad0[0x3C];
-    /* 0x3C */ u32 flags;
-    /* 0x40 */ u8 pad40[0x6F];
-    /* 0xAF */ s8 animId;
-} WorldMapActorSprite; // Size: 0xB0
-
 // The world map keeps WORLD_MAP_LOAD_QUEUE_SIZE lists of up to WORLD_MAP_LOAD_RECORD_COUNT
 // requests, each list ended by an entry whose first word is 0.
 #define WORLD_MAP_LOAD_QUEUE_SIZE 16
@@ -283,7 +274,7 @@ typedef struct {
     /* 0x38 */ VECTOR dir; // the step's direction; the scripted cameras' rotation
     /* 0x48 */ s16 angle;
     /* 0x4A */ s16 moveSpeed;
-    /* 0x4C */ WorldMapActorSprite *pSprite;
+    /* 0x4C */ SpriteData *pSprite;
     /* 0x50 */ WorldMapSlotWork work;
     /* 0x78 */ s32 targetAngle;
     /* 0x7C */ union {
@@ -309,9 +300,11 @@ typedef struct {
 } WorldMapScreenPos; // Size: 0xB0
 
 // One triangle of a group's mesh: three indices into WorldMapMesh::pVerts.
+// A step leaves the triangle it is in through one of its three edges, so each triangle has a
+// neighbour index per edge: -1 where it has no neighbour on that side.
 typedef struct {
     /* 0x0 */ s16 vert[3];
-    /* 0x6 */ u8 pad6[0x6];
+    /* 0x6 */ s16 next[3];
     /* 0xC */ u16 kind;
 } WorldMapTriangle; // Size: 0xE
 
@@ -446,12 +439,44 @@ typedef struct {
     /* 0x0 */ s16 ids[81];
 } WorldMapTileIdGrid; // Size: 0xA2
 
+// The unit the primitive buffers are copied in.
+typedef struct {
+    /* 0x0 */ s32 w[4];
+} WorldMapBlock16; // Size: 0x10
+
+typedef struct {
+    /* 0x00 */ s16 id;
+    /* 0x02 */ undefined16 pad02;
+    /* 0x04 */ s32 x;
+    /* 0x08 */ s32 y;
+    /* 0x0C */ s32 z;
+    /* 0x10 */ s32 height;
+    /* 0x14 */ s16 radius;
+    /* 0x16 */ undefined16 pad16;
+} WorldMapZoneEntry; // Size: 0x18
+
+// The two GTE scale vectors the fade groups are scaled by, in the scratchpad. The
+// address is a literal on purpose: naming a symbol here makes gcc materialise %hi/%lo
+// through a saved register where the original stores through a bare lui $at.
+typedef struct {
+    /* 0x00 */ VECTOR first;
+    /* 0x10 */ VECTOR second;
+} WorldMapScaleVectors; // Size: 0x20
+
+#define WORLD_MAP_SCALE_VECTORS ((WorldMapScaleVectors *)0x1F800000)
+
+// The scratchpad while a slot places its sprite group: the position handed to the group calls.
+typedef struct {
+    /* 0x00 */ u8 unk0[0xA0];
+    /* 0xA0 */ SVECTOR pos;
+} WorldMapSpriteScratch; // Size: 0xA8
+
 // Functions of the main executable that no shared header declares.
 extern int Vsync(int mode);
 // system/temp1.c defines it without a return value, but every caller here stores one
-extern WorldMapActorSprite* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused);
-extern void SpritePlayAnimation(WorldMapActorSprite* pSprite, s32 animId);
-extern void SpriteSetScale(WorldMapActorSprite* pSprite, s16 scale);
+extern SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused);
+extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
+extern void SpriteSetScale(SpriteData* pSpriteData, s16 scale);
 extern void ArchiveCdDataSync(int mode);
 extern int ArchiveDataSync(void);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);

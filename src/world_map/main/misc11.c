@@ -4,17 +4,6 @@
 #include "world_map/world_map.h"
 
 
-typedef struct {
-    /* 0x00 */ s16 id;
-    /* 0x02 */ undefined16 pad02;
-    /* 0x04 */ s32 x;
-    /* 0x08 */ s32 y;
-    /* 0x0C */ s32 z;
-    /* 0x10 */ s32 height;
-    /* 0x14 */ s16 radius;
-    /* 0x16 */ undefined16 pad16;
-} WorldMapZoneEntry; // Size: 0x18
-
 
 s32 WorldMapInitPartyActorSlot(WorldMapSlot *pActor, s32 index) {
     s32 kind = g_GameState.partyMembers[index] != CHARACTER_ID_NONE;
@@ -134,7 +123,7 @@ int WorldMapInitPartyActorSprite0(int index) {
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapActorAnimFiles[0], 0x100, 0x1FD, 0x140, 0x140, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x2000);
-    pActor->pSprite->flags &= ~4;
+    pActor->pSprite->hasShadow = 0;
     pActor->pos.vx = g_GameState.fieldScriptMemory[0x16] << 12;
     pActor->pos.vz = g_GameState.fieldScriptMemory[0x17] << 12;
     pActor->pos.vy = WorldMapGetTilePlaneHeight(pActor->pos.vx, pActor->pos.vz);
@@ -206,12 +195,12 @@ int WorldMapUpdateLeaderGearActorSlot(int index) {
                 break;
             default:
                 if ((pActor->dir.vx == 0) & (pActor->dir.vy == 0) & (pActor->dir.vz == 0)) {
-                    if (pActor->pSprite->animId != 0) {
+                    if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 0) {
                         SpritePlayAnimation(pActor->pSprite, 0);
                         WorldMapDeactivateSpriteGroup(0x2C);
                     }
                 } else {
-                    if (pActor->pSprite->animId != 1) {
+                    if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 1) {
                         SpritePlayAnimation(pActor->pSprite, 1);
                     }
                     WorldMapUpdateSpriteGroupFromActor(0x2C, pActor, (WorldMapScreenPos *)pScratch);
@@ -257,7 +246,7 @@ int WorldMapUpdateLeaderGearActorSlot(int index) {
             }
             g_WorldMapZoneEntryCount = 0;
         } else {
-            if (pActor->pSprite->animId != 3) {
+            if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 3) {
                 SpritePlayAnimation(pActor->pSprite, 3);
                 WorldMapDeactivateSpriteGroup(0x2C);
             }
@@ -504,7 +493,7 @@ int WorldMapInitPartyActorSprite1(int index) {
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapActorAnimFiles[1], 0x100, 0x1FC, 0x160, 0x140, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x2000);
-    pActor->pSprite->flags &= ~4;
+    pActor->pSprite->hasShadow = 0;
     pActor->pos.vx = g_GameState.fieldScriptMemory[0x19] << 12;
     pActor->pos.vz = g_GameState.fieldScriptMemory[0x1A] << 12;
     pActor->pos.vy = WorldMapGetTilePlaneHeight(pActor->pos.vx, pActor->pos.vz);
@@ -558,12 +547,12 @@ int WorldMapUpdateGearActorSlot(int index) {
             pTrail = &g_WorldMapTrail[(g_WorldMapTrailCursor - pActor->work.party.trailDelay) & 0x1F];
             if ((pActor->pos.vx == pTrail->pos.vx) & (pActor->pos.vy == pTrail->pos.vy) &
                 (pActor->pos.vz == pTrail->pos.vz)) {
-                if (pActor->pSprite->animId != 0) {
+                if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 0) {
                     SpritePlayAnimation(pActor->pSprite, 0);
                     WorldMapDeactivateSpriteGroup(index + 0x28);
                 }
             } else {
-                if (pActor->pSprite->animId != 1) {
+                if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 1) {
                     SpritePlayAnimation(pActor->pSprite, 1);
                 }
                 WorldMapUpdateSpriteGroupFromActor(index + 0x28, pActor, (WorldMapScreenPos *)pScratch);
@@ -573,7 +562,7 @@ int WorldMapUpdateGearActorSlot(int index) {
             pActor->pos.vz = pTrail->pos.vz;
             pActor->angle = pTrail->angle;
         } else {
-            if (pActor->pSprite->animId != 3) {
+            if ((s8)pActor->pSprite->flags_0xAC.bytes[3] != 3) {
                 SpritePlayAnimation(pActor->pSprite, 3);
                 WorldMapDeactivateSpriteGroup(index + 0x28);
             }
@@ -760,7 +749,7 @@ int WorldMapInitPartyActorSprite2(int index) {
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapActorAnimFiles[2], 0x100, 0x1FB, 0x280, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x2000);
-    pActor->pSprite->flags &= ~4;
+    pActor->pSprite->hasShadow = 0;
     pActor->pos.vx = g_GameState.fieldScriptMemory[0x1C] << 12;
     pActor->pos.vz = g_GameState.fieldScriptMemory[0x1D] << 12;
     pActor->pos.vy = WorldMapGetTilePlaneHeight(pActor->pos.vx, pActor->pos.vz);

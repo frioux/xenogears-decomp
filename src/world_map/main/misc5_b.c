@@ -35,17 +35,11 @@
 
 
 
-// partial view of the scratchpad: the position handed to the sprite-group calls
-typedef struct {
-    /* 0x00 */ u8 pad0[0xA0];
-    /* 0xA0 */ SVECTOR pos;
-} WorldMapScratch;
-
 // The slot handler WorldMapAddSlot(WorldMapStartGroupModeSequence, WorldMapUpdateGroupModeSequence)
 // registers: switches on pPlayer->state (65 cases).
 s32 WorldMapUpdateGroupModeSequence(s32 idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
-    WorldMapScratch *pScratch = (WorldMapScratch *)0x1F800000;
+    WorldMapSpriteScratch *pScratch = (WorldMapSpriteScratch *)0x1F800000;
 
     switch (pPlayer->state) {
     case 0:

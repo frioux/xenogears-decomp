@@ -40,20 +40,10 @@ typedef struct {
 // corner at scratchpad 0x1F8000A0, whose vy is that corner's grid height.
 #define WORLD_MAP_TILE_POS ((SVECTOR*)0x1F8000A0)
 
-// The scratchpad block the tile geometry is built in: the three VECTOR slots at the
-// base (the edge vectors and their normal) and, at 0xA0, the corner heights the quad
-// phase stores.
-typedef struct {
-    /* 0x0 */ u16 vx;
-    /* 0x2 */ u16 vy;
-    /* 0x4 */ u16 vz;
-    /* 0x6 */ u16 pad;
-} WorldMapTileCorner; // Size: 0x8
-
 typedef struct {
     /* 0x000 */ VECTOR edges[3];
     /* 0x030 */ u8 pad30[0x70];
-    /* 0x0A0 */ WorldMapTileCorner cornerHeight[4];
+    /* 0x0A0 */ SVECTOR cornerHeight[4];
 } WorldMapTileGridScratch; // Size: 0xC0
 
 #define WORLD_MAP_TILE_EDGES ((VECTOR*)0x1F800000)
@@ -487,9 +477,9 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     pScratch->edges[1].vx = (x >> 12) & 0x7F;
     pScratch->edges[1].vz = -((z >> 12) & 0x7F);
     if (pCell->flags & 0x80) {
-        setVector(&pScratch->edges[2], 0, (s16)pScratch->cornerHeight[0].vy, 0);
+        setVector(&pScratch->edges[2], 0, pScratch->cornerHeight[0].vy, 0);
     } else {
-        setVector(&pScratch->edges[2], 0x80, (s16)pScratch->cornerHeight[1].vy, 0);
+        setVector(&pScratch->edges[2], 0x80, pScratch->cornerHeight[1].vy, 0);
     }
     WorldMapInterpolatePlaneHeight((VECTOR*)&pScratch->edges[1], (VECTOR*)&pScratch->edges[2], (VECTOR*)pScratch->edges);
     return pScratch->edges[1].vy << 12;

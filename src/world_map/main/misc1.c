@@ -1364,31 +1364,8 @@ extern POLY_FT4 g_WorldMapMinimapQuads[2];
 extern DR_TPAGE g_WorldMapMinimapDrawTpage;
 extern TILE g_WorldMapMinimapMarkerTiles[0x40];
 
-// A projected map triangle, in GPU packet order: colour, screen pair, colour, pair, colour,
-// pair. 0x1C bytes each, four per buffer half.
-typedef struct {
-    /* 0x00 */ u32 tag;
-    /* 0x04 */ u8 r0;
-    /* 0x05 */ u8 g0;
-    /* 0x06 */ u8 b0;
-    /* 0x07 */ u8 code;
-    /* 0x08 */ s16 x0;
-    /* 0x0A */ s16 y0;
-    /* 0x0C */ u8 r1;
-    /* 0x0D */ u8 g1;
-    /* 0x0E */ u8 b1;
-    /* 0x0F */ u8 pad1;
-    /* 0x10 */ s16 x1;
-    /* 0x12 */ s16 y1;
-    /* 0x14 */ u8 r2;
-    /* 0x15 */ u8 g2;
-    /* 0x16 */ u8 b2;
-    /* 0x17 */ u8 pad2;
-    /* 0x18 */ s16 x2;
-    /* 0x1A */ s16 y2;
-} WorldMapTriPrim; // Size: 0x1C
-
-extern WorldMapTriPrim g_WorldMapMinimapArrowPrims[8];
+// Four per frame.
+extern POLY_G3 g_WorldMapMinimapArrowPrims[8];
 
 void WorldMapInitMinimapPrims(void) {
     POLY_FT4* pPrim;
@@ -1422,7 +1399,7 @@ void WorldMapInitMinimapPrims(void) {
     SetSemiTrans(pPrim, 1);
     pPrim[1] = pPrim[0];
     SetDrawTPage(&g_WorldMapMinimapDrawTpage, 1, 0, GetTPage(0, 1, 0x380, 0x100));
-    pPoly = (POLY_G3*)g_WorldMapMinimapArrowPrims;
+    pPoly = g_WorldMapMinimapArrowPrims;
     for (i = 0; i < 8; i++, pPoly++) {
         setPolyG3(pPoly);
         pPoly->r0 = 0xFF;
@@ -1460,20 +1437,14 @@ typedef struct {
 } WorldMapScratch; // Size: 0x110
 
 
-// The minimap position of one marker.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 y;
-} WorldMapTilePos; // Size: 0x4
-
 extern SVECTOR g_WorldMapMinimapArrowVertices[];
-extern WorldMapTilePos g_WorldMapMinimapMarkerPositions[0x20];
+extern u16 g_WorldMapMinimapMarkerPositions[0x20 * 2]; // an x and a y each
 
 // Draws the minimap's arrows and markers: each set bit of the visibility word places one
 // marker.
 void WorldMapDrawMinimap(void) {
     WorldMapScratch* pScratch;
-    WorldMapTriPrim* pTri;
+    POLY_G3* pTri;
     TILE* pTile;
     SVECTOR* pVertex;
     s32* pTarget;
@@ -1527,8 +1498,8 @@ void WorldMapDrawMinimap(void) {
                 pTile->y0 = g_GameState.waypointModelZ / 341 + 0x77;
                 break;
             default:
-                pTile->x0 = ((u16*)g_WorldMapMinimapMarkerPositions)[i * 2] + 0xD0;
-                pTile->y0 = ((u16*)g_WorldMapMinimapMarkerPositions)[i * 2 + 1] + 0x78;
+                pTile->x0 = g_WorldMapMinimapMarkerPositions[i * 2] + 0xD0;
+                pTile->y0 = g_WorldMapMinimapMarkerPositions[i * 2 + 1] + 0x78;
                 break;
             }
             addPrim(g_WorldMapRenderContext->pOt, pTile);
@@ -1541,19 +1512,12 @@ void WorldMapDrawMinimap(void) {
 
 
 
-typedef struct {
-    /* 0x0 */ u32 w0;
-    /* 0x4 */ u32 w1;
-    /* 0x8 */ u32 w2;
-    /* 0xC */ u32 w3;
-} WorldMapChunk; // Size: 0x10
-
 void WorldMapAllocShadowBuffers(void) {
     SVECTOR* pSlot;
     POLY_FT4* pPrim;
-    WorldMapChunk* pSrc;
-    WorldMapChunk* pDst;
-    WorldMapChunk* pEnd;
+    WorldMapBlock16* pSrc;
+    WorldMapBlock16* pDst;
+    WorldMapBlock16* pEnd;
     s32 i;
 
     g_WorldMapShadows = HeapAlloc(WORLD_MAP_SHADOW_COUNT * sizeof(SVECTOR), 0);
@@ -1585,10 +1549,10 @@ void WorldMapAllocShadowBuffers(void) {
         SetSemiTrans(pPrim, 1);
         pPrim++;
     }
-    pSrc = (WorldMapChunk*)g_WorldMapShadowPrims[0];
-    pDst = (WorldMapChunk*)g_WorldMapShadowPrims[1];
-    // the copy is the whole slot prim buffer, counted in WorldMapChunk units
-    pEnd = pSrc + WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4) / sizeof(WorldMapChunk);
+    pSrc = (WorldMapBlock16*)g_WorldMapShadowPrims[0];
+    pDst = (WorldMapBlock16*)g_WorldMapShadowPrims[1];
+    // the copy is the whole slot prim buffer, counted in WorldMapBlock16 units
+    pEnd = pSrc + WORLD_MAP_SHADOW_COUNT * sizeof(POLY_FT4) / sizeof(WorldMapBlock16);
     do {
         *pDst++ = *pSrc++;
     } while (pSrc != pEnd);

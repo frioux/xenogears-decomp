@@ -124,23 +124,6 @@
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
 
-// the scratchpad's work-vector area: a world position is written here and the
-// sprite draw call reads it back
-typedef struct {
-    /* 0x00 */ u8 pad00[0xA0];
-    /* 0xA0 */ SVECTOR position;
-} WorldMapScratchpad; // Size: 0xA8
-
-// the two GTE scale vectors the group actors of a fading slot are scaled by, in
-// the scratchpad. The address is a literal on purpose: naming a symbol here makes
-// gcc materialise %hi/%lo through a saved register where the original stores
-// through a bare lui $at.
-typedef struct {
-    /* 0x00 */ VECTOR first;
-    /* 0x10 */ VECTOR second;
-} WorldMapScaleVectors; // Size: 0x20
-
-#define WORLD_MAP_SCALE_VECTORS ((WorldMapScaleVectors *)0x1F800000)
 
 
 
@@ -210,20 +193,20 @@ s32 WorldMapUpdateGroup12Actor(s32 index) {
     WorldMapGroup *pRoot = g_WorldMapGroups;
 
     if (pActor->command == 1) {
-        WorldMapScratchpad *pScratch = PSX_SCRATCH;
+        WorldMapSpriteScratch *pScratch = PSX_SCRATCH;
 
         pActor->command = 0;
         pRoot[12].hidden = 1;
         pRoot[15].hidden = 1;
         WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP24);
-        pScratch->position.vx = pActor->pos.vx >> 12;
-        pScratch->position.vy = pActor->pos.vy >> 12;
-        pScratch->position.vz = pActor->pos.vz >> 12;
-        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP29, &pScratch->position, 0);
+        pScratch->pos.vx = pActor->pos.vx >> 12;
+        pScratch->pos.vy = pActor->pos.vy >> 12;
+        pScratch->pos.vz = pActor->pos.vz >> 12;
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP29, &pScratch->pos, 0);
         return WORLD_MAP_SLOT_STATE_IDLE;
     }
     {
-    WorldMapScratchpad *pScratch = PSX_SCRATCH;
+    WorldMapSpriteScratch *pScratch = PSX_SCRATCH;
 
     pActor->pos.vz += pActor->dir.vz;
     WorldMapWrapPosition(&pActor->pos);
@@ -231,10 +214,10 @@ s32 WorldMapUpdateGroup12Actor(s32 index) {
     pRoot[12].pos.vx = pActor->pos.vx >> 12;
     pRoot[12].pos.vy = pActor->pos.vy >> 12;
     pRoot[12].pos.vz = pActor->pos.vz >> 12;
-    pScratch->position.vx = pActor->pos.vx >> 12;
-    pScratch->position.vy = pActor->pos.vy >> 12;
-    pScratch->position.vz = pActor->pos.vz >> 12;
-    WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP24, &pScratch->position, 0);
+    pScratch->pos.vx = pActor->pos.vx >> 12;
+    pScratch->pos.vy = pActor->pos.vy >> 12;
+    pScratch->pos.vz = pActor->pos.vz >> 12;
+    WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP24, &pScratch->pos, 0);
     }
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
@@ -265,7 +248,7 @@ s32 WorldMapInitGroup13Actor(s32 index) {
 s32 WorldMapUpdateGroup13Actor(s32 index) {
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
     WorldMapGroup *pGroup = &g_WorldMapGroups[13];
-    WorldMapScratchpad *pScratch = PSX_SCRATCH;
+    WorldMapSpriteScratch *pScratch = PSX_SCRATCH;
 
     pActor->pos.vz += pActor->dir.vz;
     WorldMapWrapPosition(&pActor->pos);
@@ -273,10 +256,10 @@ s32 WorldMapUpdateGroup13Actor(s32 index) {
     pGroup->pos.vx = pActor->pos.vx >> 12;
     pGroup->pos.vy = pActor->pos.vy >> 12;
     pGroup->pos.vz = pActor->pos.vz >> 12;
-    pScratch->position.vx = pActor->pos.vx >> 12;
-    pScratch->position.vy = pActor->pos.vy >> 12;
-    pScratch->position.vz = pActor->pos.vz >> 12;
-    WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP25, &pScratch->position, 0);
+    pScratch->pos.vx = pActor->pos.vx >> 12;
+    pScratch->pos.vy = pActor->pos.vy >> 12;
+    pScratch->pos.vz = pActor->pos.vz >> 12;
+    WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP25, &pScratch->pos, 0);
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 

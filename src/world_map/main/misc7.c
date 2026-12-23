@@ -56,53 +56,14 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 // (same define as misc6.c)
 #define WORLD_MAP_SOUND_FADE_OUT_FRAMES 240
 
-typedef struct {
-    /* 0x0 */ s32 w0;
-    /* 0x4 */ s32 w1;
-    /* 0x8 */ s32 w2;
-    /* 0xC */ s32 w3;
-} Quad; // Size: 0x10
-
-
-// One world map fade quad: a textured quad per fade-table entry, jittered by
-// WorldMapDrawScanlineNoise so the wipe does not move in one block. The tpage word sits after the
-// second vertex's texcoords, where the original object reads it.
-typedef struct {
-    /* 0x00 */ u8 tag[3];
-    /* 0x03 */ u8 len;
-    /* 0x04 */ u8 r;
-    /* 0x05 */ u8 g;
-    /* 0x06 */ u8 b;
-    /* 0x07 */ u8 code;
-    /* 0x08 */ s16 x0;
-    /* 0x0A */ s16 y0;
-    /* 0x0C */ u8 u0;
-    /* 0x0D */ u8 v0;
-    /* 0x0E */ u16 pad0E;
-    /* 0x10 */ s16 x1;
-    /* 0x12 */ s16 y1;
-    /* 0x14 */ u8 u1;
-    /* 0x15 */ u8 v1;
-    /* 0x16 */ u16 tpage;
-    /* 0x18 */ s16 x2;
-    /* 0x1A */ s16 y2;
-    /* 0x1C */ u8 u2;
-    /* 0x1D */ u8 v2;
-    /* 0x1E */ u16 pad1E;
-    /* 0x20 */ s16 x3;
-    /* 0x22 */ s16 y3;
-    /* 0x24 */ u8 u3;
-    /* 0x25 */ u8 v3;
-    /* 0x26 */ u16 pad26;
-} WorldMapScanlineQuad; // Size: 0x28
 
 
 extern DR_MOVE g_WorldMapDrawMovePrims[];
 extern s16 g_WorldMapScriptModeScript[];
 extern u16 g_WorldMapFadeModeStateIds[];
 extern u16 g_WorldMapFadeModeStateFrames[];
-extern u8 *g_WorldMapScanlineQuads[];
-extern u8 *g_WorldMapScanlineQuadsSecond;
+extern POLY_FT4 *g_WorldMapScanlineQuads[];
+extern POLY_FT4 *g_WorldMapScanlineQuadsSecond;
 extern u16 *g_WorldMapScanlineAmplitudes;
 // mode initialisation
 
@@ -182,15 +143,6 @@ s32 WorldMapInitFadeGroups(s32 index) {
 
 
 
-// The two GTE scale vectors the fade groups are scaled by, in the scratchpad. The
-// address is a literal on purpose: naming a symbol here makes gcc materialise %hi/%lo
-// through a saved register where the original stores through a bare lui $at.
-typedef struct {
-    /* 0x00 */ VECTOR first;
-    /* 0x10 */ VECTOR second;
-} WorldMapScaleVectors; // Size: 0x20
-
-#define WORLD_MAP_SCALE_VECTORS ((WorldMapScaleVectors *)0x1F800000)
 
 s32 WorldMapUpdateFadeGroups(s32 index) {
     WorldMapGroup *pGroup = g_WorldMapGroups;
@@ -615,38 +567,38 @@ s32 WorldMapInitScaledGroupSlot(s32 index) {
     return 1;
 }
 s32 WorldMapInitScanlineNoise(s32 index) {
-    u8 **ppQuadBuffers = g_WorldMapScanlineQuads;
-    Quad *pSrc;
-    Quad *pDst;
-    Quad *pEnd;
+    POLY_FT4 **ppQuadBuffers = g_WorldMapScanlineQuads;
+    WorldMapBlock16 *pSrc;
+    WorldMapBlock16 *pDst;
+    WorldMapBlock16 *pEnd;
     u16 *pFill;
     u16 value;
     u8 level;
     u8 code;
     u8 shade;
-    WorldMapScanlineQuad *pQuad;
+    POLY_FT4 *pQuad;
     s32 i;
 
-    ppQuadBuffers[0] = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(WorldMapScanlineQuad), 0);
-    g_WorldMapScanlineQuadsSecond = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(WorldMapScanlineQuad), 0);
+    ppQuadBuffers[0] = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(POLY_FT4), 0);
+    g_WorldMapScanlineQuadsSecond = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(POLY_FT4), 0);
     g_WorldMapScanlineAmplitudes = HeapAlloc(WORLD_MAP_SCANLINE_COUNT * sizeof(u16), 0);
     i = 0;
     level = 9;
     code = 0x2C;
-    pQuad = (WorldMapScanlineQuad *)ppQuadBuffers[0];
+    pQuad = ppQuadBuffers[0];
     shade = WORLD_MAP_SHADE_NEUTRAL;
     for (; i < WORLD_MAP_SCANLINE_COUNT; i++) {
-        pQuad->code = code;
-        pQuad->len = level;
-        pQuad->r = shade;
-        pQuad->g = shade;
-        pQuad->b = shade;
+        setcode(pQuad, code);
+        setlen(pQuad, level);
+        pQuad->r0 = shade;
+        pQuad->g0 = shade;
+        pQuad->b0 = shade;
         pQuad->code |= 1;
         pQuad->tpage = GetTPage(2, 0, 0x280, 0x100);
         pQuad++;
     }
-    pSrc = (Quad *)g_WorldMapScanlineQuads[0];
-    pDst = (Quad *)g_WorldMapScanlineQuadsSecond;
+    pSrc = (WorldMapBlock16 *)g_WorldMapScanlineQuads[0];
+    pDst = (WorldMapBlock16 *)g_WorldMapScanlineQuadsSecond;
     pEnd = pSrc + 0x1E0;
     do {
         *pDst++ = *pSrc++;
@@ -660,7 +612,7 @@ s32 WorldMapInitScanlineNoise(s32 index) {
     return 1;
 }
 s32 WorldMapDrawScanlineNoise(s32 index) {
-    WorldMapScanlineQuad *pQuad = (WorldMapScanlineQuad *)g_WorldMapScanlineQuads[g_WorldMapPrimPacketIndex];
+    POLY_FT4 *pQuad = g_WorldMapScanlineQuads[g_WorldMapPrimPacketIndex];
     u16 *pFade = g_WorldMapScanlineAmplitudes;
     DR_MOVE *pMove;
     s32 delta;
