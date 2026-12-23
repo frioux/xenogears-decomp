@@ -10,10 +10,10 @@
 // `asm` subsegment and psyq/libgte_average_b_2 begins.
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_average_b", RotAverageNclip4);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_average_b", RotAverageNclip4);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_average_b", TransposeMatrix);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_average_b", TransposeMatrix);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_average_b", RotMatrixYXZ);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_average_b", RotMatrixYXZ);

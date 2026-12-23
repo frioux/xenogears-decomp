@@ -2,22 +2,17 @@
 
 /* The file-server entry points are `break` calls into the dev-kit debug stub:
    the stub takes its arguments in a1..a3 (a0 unused) and answers with a status
-   in v0 and the result in v1. */
+   in v0 and the result in v1. These entry points are Psy-Q assembly. */
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libsn", PCopen);
+ASM_SOURCE("src/slus_006.64/psyq/libsn", PCopen);
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libsn", PCclose);
+ASM_SOURCE("src/slus_006.64/psyq/libsn", PCclose);
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libsn", PClseek);
+ASM_SOURCE("src/slus_006.64/psyq/libsn", PClseek);
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libsn", PCcreate);
+ASM_SOURCE("src/slus_006.64/psyq/libsn", PCcreate);
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libsn", PCinit);
+ASM_SOURCE("src/slus_006.64/psyq/libsn", PCinit);
 
 int PCread(int fd, char *buff, int len) {
     int nTotal;
@@ -44,8 +39,7 @@ int PCread(int fd, char *buff, int len) {
     return nTotal;
 }
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libsn", _SN_read);
+ASM_SOURCE("src/slus_006.64/psyq/libsn", _SN_read);
 
 int PCwrite(int fd, char *buff, int len) {
     int nTotal;
@@ -71,3 +65,5 @@ int PCwrite(int fd, char *buff, int len) {
     }
     return nTotal;
 }
+
+ASM_SOURCE("src/slus_006.64/psyq/libsn", _SN_write);

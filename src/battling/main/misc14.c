@@ -632,12 +632,10 @@ void BattleFreeTask(void *pTask) {
     HeapFree(pTask);
 }
 
-// Handwritten assembly: saves the main stack pointer and the current task into pContext.
-// Plain C gives these seven instructions in $v0/$v1; retail has $t0/$t1. No local cc1
-// (gcc 2.6.0 to 2.8.0, -O0 to -O3) takes $t0 in a leaf while $v0 and $v1 are free.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleSaveTaskGlobals);
+// Save and restore the task switcher's globals.
+ASM_SOURCE("src/battling/main/misc14", BattleSaveTaskGlobals);
 
-// Handwritten assembly: writes them back. Plain C gives the same instructions in $v0, not $t0.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleLoadTaskGlobals);
+ASM_SOURCE("src/battling/main/misc14", BattleLoadTaskGlobals);
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", BattleResumeTask);
+// Runs a cooperative task until it yields.
+ASM_SOURCE("src/battling/main/misc14", BattleResumeTask);

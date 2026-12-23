@@ -5,7 +5,8 @@
 
 Only valid right after `make check` passed on the same sources (`make report`
 runs it first): a unit's C file then links byte-identically, so each of its
-functions that is not an INCLUDE_ASM stub came from C and is matched. objdiff
+functions that is not assembly (an ASM_SOURCE line or an INCLUDE_ASM stub) came
+from C and is matched. objdiff
 compares unlinked objects, and scores some of them below 100 because they spell
 a relocation differently (a section-relative jump table, `D_x + 0x20` for
 `D_y`) from the original.
@@ -16,7 +17,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-STUB = re.compile(r'^\s*INCLUDE_ASM\(\s*"([^"]*)"\s*,\s*(\w+)', re.M)
+STUB = re.compile(r'^\s*(?:INCLUDE_ASM|ASM_SOURCE)\(\s*"([^"]*)"\s*,\s*(\w+)', re.M)
 
 
 def stubbed(src):

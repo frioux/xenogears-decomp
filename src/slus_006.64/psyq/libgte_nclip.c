@@ -10,4 +10,4 @@
 // subsegments in config/slus_006.64.yaml, so this file covers 0x3AF0C-0x3AF30.
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_nclip", NormalClip);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_nclip", NormalClip);

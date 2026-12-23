@@ -9,4 +9,4 @@
 // ApplyMatrix. Nothing else separates the three files.
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_mulmatrix2", MulMatrix2);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_mulmatrix2", MulMatrix2);

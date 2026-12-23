@@ -39,7 +39,8 @@ extern void BattleAddShadowTriangles(VertexIndexSet* pVerts, s16 n);
 extern VECTOR g_BattleShadowPlaneNormal;
 extern void BattleProjectVertsToGround(SVECTOR* pSrc, SVECTOR* pDst, s32 n);
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleYieldTask);
+// Switches from the running task back to the main context.
+ASM_SOURCE("src/battling/main/misc15", BattleYieldTask);
 void BattleProjectShadowVerts(ModelPart* pModelPart, SVECTOR* pShadowVerts) {
     VECTOR vec;
     VECTOR vecUnused;
@@ -229,12 +230,11 @@ void BattleDrawShadowTree(BattleModelNode* pNode) {
     if (pNode->pNextSibling != NULL)
         BattleDrawShadowTree(pNode->pNextSibling);
 }
-// Projects n vertices along the shadow normal onto the ground plane.
-// Hand-written assembly: a leaf that multiplies and divides in $t0-$t9 with $v0/$v1/$a3 never touched.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleProjectVertsToGround);
+// Projects n vertices onto the ground plane for the drop shadows.
+ASM_SOURCE("src/battling/main/misc15", BattleProjectVertsToGround);
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleAddShadowTriangles);
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", BattleAddShadowQuads);
+ASM_SOURCE("src/battling/main/misc15", BattleAddShadowTriangles);
+ASM_SOURCE("src/battling/main/misc15", BattleAddShadowQuads);
 void BattleResetQuad4Verts(BattleEffectQuadTrail* pTrail) {
     pTrail->v3 = *(SVECTOR*)&pTrail->entry.x;
     pTrail->v2 = pTrail->v3;

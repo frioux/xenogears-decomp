@@ -37,42 +37,15 @@ extern void StopPAD2(void);
 extern int SysEnqIntRP(int prio, u_long *pEntry);
 extern int SysDeqIntRP(int prio, u_long *pEntry);
 
-/* The seven B0/C0 BIOS call gates of this unit -- ChangeClearPAD (0xB0/0x5B),
-   InitPAD2, StartPAD2, StopPAD2 (0xB0/0x12, 0x13, 0x14), PAD_init2
-   (0xB0/0x15), SysEnqIntRP, SysDeqIntRP (0xC0/0x2, 0x3) -- are hand-written
-   assembly in Psy-Q's libapi, not compiled C: LIBAPI/A91.OBJ, A18.OBJ, A19.OBJ
-   and A20.OBJ for the PAD ones, L02.OBJ and L03.OBJ for SysEnqIntRP and
-   SysDeqIntRP. Each ships as three code words with no epilogue plus one pad nop
-   (InitPAD2: 240a00b0 01400008 24090012 00000000); retail's linker kept the pad,
-   so the pad word is an instruction after .size in the stub and
-   tools/scripts/convertible.py marks all seven BLOCKED. There is no C original to
-   recover, and no C definition reproduces the bytes:
+/* ChangeClearPAD, InitPAD2, StartPAD2, StopPAD2, PAD_init2, SysEnqIntRP and
+   SysDeqIntRP are BIOS call gates, assembly in Psy-Q's libapi (A18, A19, A20,
+   A91, L02 and L03.OBJ): three instructions, no epilogue and a pad nop. C cannot
+   produce them: cc1 appends jr $ra; nop after an inline-asm block, noreturn does
+   not suppress it, and gcc never jumps to a constant address with a function
+   number in $t1. GetGp (A94) is assembly for another reason, given in its file. */
+ASM_SOURCE("src/slus_006.64/psyq/libapi", ChangeClearPAD);
 
-   - an inline-asm macro with the vector and index as parameters and hard-coded
-     clobbers ("$10"/"$9", no =r outputs) measures 33.33% and 20 bytes, because
-     cc1 appends its own return, jr $ra plus a nop, after every asm block;
-   - __attribute__((noreturn)) does not suppress it (cc1 still emits j $31), a
-     for(;;) after the block emits its own `$L: j $L`, and maspsx has no option
-     that drops the epilogue;
-   - gcc also never jumps through a constant vector with the function index in
-     $t1: it passes argument 0 in $a0 and calls with jal a symbol.
-
-   The honest options are these stubs, or a hasm subsegment of the same shape as
-   the twenty sibling BIOS stubs above (FlushCache .. Krom2RawAdd), whose
-   DEFINE_FN macro in psyq/libapi/bios.s writes the same .size-then-nop tail.
-   The hasm form is deliberately not taken: it would lower the stub count without
-   matching anything.
-
-   GetGp (LIBAPI/A94) is the same verdict for a different reason. Its body is
-   `jr $ra; addu $v0,$gp,$zero` and it is the symbol after ChangeClearPAD -- the
-   two words at 0x800405E4 that ChangeClearPAD's own .size used to swallow. No C
-   returns the gp value with the move in the return delay slot: gcc pins the copy
-   before the jr $ra (best attempt, `register u_long ret __asm__("$2")` plus an
-   addu into $2: objdiff 20.00%, 12 bytes, gcc emitting move v0,gp then
-   jr ra; nop), and neither maspsx nor the assembler fills that delay slot. */
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", ChangeClearPAD);
-
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", GetGp);
+ASM_SOURCE("src/slus_006.64/psyq/libapi", GetGp);
 
 long SetRCnt(long spec, short target, long mode) {
     int i = spec & 0xFFFF;
@@ -218,30 +191,21 @@ int PadIntrVerifier(void) {
     return pending;
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", InitPAD2);
+ASM_SOURCE("src/slus_006.64/psyq/libapi", InitPAD2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", StartPAD2);
+ASM_SOURCE("src/slus_006.64/psyq/libapi", StartPAD2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", StopPAD2);
+ASM_SOURCE("src/slus_006.64/psyq/libapi", StopPAD2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", PAD_init2);
+ASM_SOURCE("src/slus_006.64/psyq/libapi", PAD_init2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", SysEnqIntRP);
+ASM_SOURCE("src/slus_006.64/psyq/libapi", SysEnqIntRP);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", SysDeqIntRP);
+ASM_SOURCE("src/slus_006.64/psyq/libapi", SysDeqIntRP);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", EnablePAD);
-/*
-Best 0%: a hand-written tail jump through the patch hook in .bss
-(lui/lw into t1, jr t1, no $ra save). gcc 2.7.2 will not sibcall through a
-function pointer -- every C spelling tested gives a full frame plus jalr.
-Re-confirmed: `((void (*)(void))jtbl_800593AC)();` gives lui/lw v0, addiu sp,-24,
-sw ra, jalr v0, lw ra, addiu sp,24, jr ra -- no sibling call is even attempted
-for an indirect callee, so no C spelling can reach this. Target is retail asm.
-*/
+// Tail jumps through the pointers _patch_pad fills in, and the patch itself.
+ASM_SOURCE("src/slus_006.64/psyq/libapi", EnablePAD);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", DisablePAD);
-/* Same blocker as EnablePAD: hand-written tail jump through D_800593B0; gcc makes
-   a 24-byte frame plus jalr (0%). */
+ASM_SOURCE("src/slus_006.64/psyq/libapi", DisablePAD);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi", _patch_pad);
+ASM_SOURCE("src/slus_006.64/psyq/libapi", _patch_pad);

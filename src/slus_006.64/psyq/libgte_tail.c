@@ -14,18 +14,18 @@
 // seven files one unit's worth of code.
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail", CompMatrix);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail", CompMatrix);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail", ApplyMatrixLV);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail", ApplyMatrixLV);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail", ApplyRotMatrix);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail", ApplyRotMatrix);
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail", PushMatrix);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail", PushMatrix);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail", PopMatrix);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail", PopMatrix);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail", ScaleMatrixL);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail", ScaleMatrixL);

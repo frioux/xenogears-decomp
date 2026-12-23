@@ -972,35 +972,35 @@ void ModelSetScreenSize(u32 width, u32 height) {
     g_ModelClipRight = width;
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawPolysAverageZ);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawPolysAverageZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawTrianglesFarZ);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawTrianglesFarZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawQuadsFarZ);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawQuadsFarZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawTrianglesNearZ);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawTrianglesNearZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawQuadsNearZ);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawQuadsNearZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyF3);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawLitPolyF3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawDepthCuedTrianglesAverageZ);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawDepthCuedTrianglesAverageZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawDepthCuedPolyFT3FarZ);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawDepthCuedPolyFT3FarZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyFT3);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawLitPolyFT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyGT3);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawLitPolyGT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyG3);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawLitPolyG3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyF4);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawLitPolyF4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawLitPolyFT4);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawLitPolyFT4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawDepthCuedPolyFT4AverageZ);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawDepthCuedPolyFT4AverageZ);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawDepthCuedPolyFT4FarZ);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawDepthCuedPolyFT4FarZ);
 
 // A value that eases toward target by step per call, clamped so that it never
 // overshoots it. It is the state ModelLodWeight keeps after its callback.
@@ -1160,15 +1160,10 @@ void ModelRestorePartVertices(ModelPoseState* pPose) {
     }
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelDrawEnvMapPolyFT3);
+ASM_SOURCE("src/slus_006.64/system/model", ModelDrawEnvMapPolyFT3);
 
-// Handwritten assembly like the rest of 0x80030988..0x80030C98. The original
-// masks a 16-bit field at D_800308D0 + {0x30,0x5C,0x7C} (a0) and + {0x3C,0x68,0x88}
-// (a1) with `lh` + `andi 0xF83F` and writes a2/a3 to +{0x34,0x60,0x80}/+{0x40,0x6C,0x8C}.
-// C under gcc 2.7.2-cdk gives the same 42-instruction shape with the block address in $v1
-// and the scratch word in $v0, loaded with `lhu`. Retail has $t0 and $t1 with $v0 and $v1
-// free, which no local cc1 (gcc 2.6.0 to 2.8.0, -O0 to -O3) does in a leaf.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", ModelSetEnvMapUvTransform);
+// Patches the shift and offset instructions inside ModelDrawEnvMapPolyFT3.
+ASM_SOURCE("src/slus_006.64/system/model", ModelSetEnvMapUvTransform);
 
 void ModelSetDirectionalLight(u16 index, ModelLight* pLight) {
     VECTOR direction;
@@ -1394,46 +1389,44 @@ int ModelPartIsCulled(ModelPart* pModelPart, s32 testFlags) {
     return 1;
 }
 
-// AddPrim with the packet length passed in: one hand-written function per libgpu primitive,
-// in setlen order, differing only in the length (both constants are loaded through $at).
-// GT4 writes 11 where libgpu's setPolyGT4 writes 12.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyF3);
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyFT3);
+// addPrim that also writes the packet length: one function per libgpu primitive.
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimPolyF3);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimPolyFT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyG3);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimPolyG3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyGT3);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimPolyGT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyF4);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimPolyF4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyFT4);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimPolyFT4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyG4);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimPolyG4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyGT4);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimPolyGT4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineF2);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimLineF2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineG2);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimLineG2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineF3);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimLineF3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineG3);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimLineG3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineF4);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimLineF4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineG4);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimLineG4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimSprt);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimSprt);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimSprt8);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimSprt8);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimSprt16);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimSprt16);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimTile);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile1);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimTile1);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile8);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimTile8);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile16);
+ASM_SOURCE("src/slus_006.64/system/model", AddPrimTile16);

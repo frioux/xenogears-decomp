@@ -8,4 +8,4 @@
 // file covers 0x3AF3C-0x3AFB4. See psyq/libgte_nclip.
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_nclip_b", RotTransPers4);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_nclip_b", RotTransPers4);

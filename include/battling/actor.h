@@ -11,6 +11,10 @@
 // `stateFlags` at +0xD4, as masks and as bitfields. A copy between fields and most constant field
 // writes only compile to retail's code when written as bitfield assignments.
 
+// The entries of g_BattlePartModeTable (values of modelIndex) whose mode and
+// next part are rewritten at run time: the event fade's and the victory pose.
+#define BATTLE_PART_INDEX_EVENT 10
+#define BATTLE_PART_INDEX_VICTORY 16
 // flags bit 12: a new modelIndex was picked.
 #define BATTLE_ACTOR_FLAG_MODEL_CHANGE 0x1000
 // flags bit 17: the camera spin direction this actor's facing is already turned for,

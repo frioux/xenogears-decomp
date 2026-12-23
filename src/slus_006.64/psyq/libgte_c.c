@@ -2,10 +2,10 @@
 #include "psyq/libgte.h"
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_c", RotMatrix);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_c", RotMatrix);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_c", rcos);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_c", rcos);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_c", rsin);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_c", rsin);

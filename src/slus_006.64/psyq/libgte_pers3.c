@@ -7,4 +7,4 @@
 // 0x3AED0 (an `asm` subsegment), so the file covers 0x3AE7C-0x3AED0.
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_pers3", RotTransPers3);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_pers3", RotTransPers3);

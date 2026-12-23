@@ -105,10 +105,10 @@ segments:
       - [0x9C6C, .rodata, psyq/libspu/Spu]
       - [0x9CB4, .rodata, psyq/libspu/SpuSetIRQ]
       - [0x9CE4, .rodata, psyq/libspu/SpuSetCommonAttr]
-      - [0x9D24, asm]
-      - [0x9D60, hasm]
+      - [0x9D24, c, main/start]
+      - [0x9D60, c, main/clear_memory]
       - [0x9D78, c, main/main] # main
-      - [0xA164, asm]
+      - [0xA164, c, main/printf]
       - [0xA16C, c, main/main_loop]
       - [0xA9E4, c, system/kernel_menu]
       - [0xADCC, c, system/temp3]
@@ -135,7 +135,7 @@ segments:
       - [0x22094, c, system/memory]
       # A separate object: g_HeapDebugPrintfFn is %gp_rel in memory and %hi/%lo here.
       - [0x235CC, c, system/heap_debug]
-      - [0x23688, hasm, util/lzss]
+      - [0x23688, c, util/lzss]
       - [0x23754, c, system/system]
       - [0x25E9C, c, system/controller]
       # One object with its printf: .data has the font file, printf's output hook, then the font CLUT.
@@ -145,31 +145,31 @@ segments:
       - [0x2FF38, c, psyq/libgte_c]
       - [0x300E8, c, psyq/libc]
       - [0x303F8, c, psyq/libc_sprintf] # Sprintf alone: memmove/strlen/memchr sit above it and get inlined in the shared TU
-      - [0x30C54, hasm, psyq/libapi/FlushCache]
-      - [0x30C64, hasm, psyq/libapi/_bu_init]
-      - [0x30C74, hasm, psyq/libapi/OpenEvent]
-      - [0x30C84, hasm, psyq/libapi/CloseEvent]
-      - [0x30C94, hasm, psyq/libapi/TestEvent]
-      - [0x30CA4, hasm, psyq/libapi/EnableEvent]
-      - [0x30CB4, hasm, psyq/libapi/DisableEvent]
-      - [0x30CC4, hasm, psyq/libapi/UnDeliverEvent]
-      - [0x30CD4, hasm, psyq/libapi/EnterCriticalSection]
-      - [0x30CE4, hasm, psyq/libapi/ExitCriticalSection]
-      - [0x30CF4, asm] #SwEnterCriticalSection/SwExitCriticalSection
-      - [0x30D34, hasm, psyq/libapi/open]
-      - [0x30D44, hasm, psyq/libapi/read]
-      - [0x30D54, hasm, psyq/libapi/write]
-      - [0x30D64, hasm, psyq/libapi/close]
-      - [0x30D74, hasm, psyq/libapi/format]
-      - [0x30D84, hasm, psyq/libapi/firstfile]
-      - [0x30D94, hasm, psyq/libapi/nextfile]
-      - [0x30DA4, hasm, psyq/libapi/rename]
-      - [0x30DB4, hasm, psyq/libapi/erase]
-      - [0x30DC4, hasm, psyq/libapi/Krom2RawAdd]
+      - [0x30C54, c, psyq/libapi/FlushCache]
+      - [0x30C64, c, psyq/libapi/_bu_init]
+      - [0x30C74, c, psyq/libapi/OpenEvent]
+      - [0x30C84, c, psyq/libapi/CloseEvent]
+      - [0x30C94, c, psyq/libapi/TestEvent]
+      - [0x30CA4, c, psyq/libapi/EnableEvent]
+      - [0x30CB4, c, psyq/libapi/DisableEvent]
+      - [0x30CC4, c, psyq/libapi/UnDeliverEvent]
+      - [0x30CD4, c, psyq/libapi/EnterCriticalSection]
+      - [0x30CE4, c, psyq/libapi/ExitCriticalSection]
+      - [0x30CF4, c, psyq/libapi/SwEnterCriticalSection] #SwEnterCriticalSection/SwExitCriticalSection
+      - [0x30D34, c, psyq/libapi/open]
+      - [0x30D44, c, psyq/libapi/read]
+      - [0x30D54, c, psyq/libapi/write]
+      - [0x30D64, c, psyq/libapi/close]
+      - [0x30D74, c, psyq/libapi/format]
+      - [0x30D84, c, psyq/libapi/firstfile]
+      - [0x30D94, c, psyq/libapi/nextfile]
+      - [0x30DA4, c, psyq/libapi/rename]
+      - [0x30DB4, c, psyq/libapi/erase]
+      - [0x30DC4, c, psyq/libapi/Krom2RawAdd]
       - [0x30DD4, c, psyq/libapi]
       - [0x3137C, c, psyq/libapi_b] # Likely part of libapi
       - [0x31508, c, psyq/libcd/event]
-      - [0x31618, hasm, psyq/libapi/DeliverEvent]
+      - [0x31618, c, psyq/libapi/DeliverEvent]
       - [0x31628, c, psyq/libcd/sys]
       - [0x31DB4, c, psyq/libcd/bios]
       - [0x3358C, c, psyq/libc2/puts]
@@ -179,70 +179,69 @@ segments:
       - [0x35B7C, c, psyq/libgpu_b]
       - [0x36E8C, c, psyq/libgpu_c]
       - [0x393C4, c, psyq/libgte]
-      - [0x39778, asm] # MatrixNormal's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x39778, pad] # MatrixNormal's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3977C, c, psyq/libgte_loadaverage]
-      - [0x39A08, asm] # LoadAverageCol's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x39A08, pad] # LoadAverageCol's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x39A0C, c, psyq/libgte_mulmatrix0]
-      - [0x39B18, asm] # MulMatrix0's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x39B18, pad] # MulMatrix0's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x39B1C, c, psyq/libgte_tail]
-      - [0x3A070, asm] # ScaleMatrixL's tail pad words (Psy-Q pads a function to 16 bytes)
+      - [0x3A070, pad] # ScaleMatrixL's tail pad words (Psy-Q pads a function to 16 bytes)
       - [0x3A07C, c, psyq/libgte_tail_c]
-      - [0x3A2C4, asm] # ApplyRotMatrixLV's tail pad words (Psy-Q pads a function to 16 bytes)
+      - [0x3A2C4, pad] # ApplyRotMatrixLV's tail pad words (Psy-Q pads a function to 16 bytes)
       - [0x3A2CC, c, psyq/libgte_mulmatrix]
-      - [0x3A3D8, asm] # MulMatrix's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3A3D8, pad] # MulMatrix's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3A3DC, c, psyq/libgte_mulmatrix2]
-      - [0x3A4E8, asm] # MulMatrix2's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3A4E8, pad] # MulMatrix2's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3A4EC, c, psyq/libgte_tail_b]
-      - [0x3A598, asm] # ApplyMatrixSV's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3A598, pad] # ApplyMatrixSV's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3A59C, c, psyq/libgte_tail_d]
-      - [0x3A6F0, asm] # ScaleMatrix's tail pad words (3 words)
+      - [0x3A6F0, pad] # ScaleMatrix's tail pad words (3 words)
       - [0x3A6FC, c, psyq/libgte_tail_e] # SetRotMatrix on
       - [0x3A8DC, c, psyq/libgte_b]
-      - [0x3A8E8, asm] # ReadGeomScreen's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3A8E8, pad] # ReadGeomScreen's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3A8EC, c, psyq/libgte_b_2] # SetBackColor on
-      - [0x3A944, asm] # SetGeomOffset's tail pad words (2 words)
+      - [0x3A944, pad] # SetGeomOffset's tail pad words (2 words)
       - [0x3A94C, c, psyq/libgte_b_2_b] # SetGeomScreen on
-      - [0x3A958, asm] # SetGeomScreen's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3A958, pad] # SetGeomScreen's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3A95C, c, psyq/libgte_b_3] # LocalLight on
-      - [0x3AB30, asm] # AverageSZ4's tail pad words (3 words)
+      - [0x3AB30, pad] # AverageSZ4's tail pad words (3 words)
       - [0x3AB3C, c, psyq/libgte_b_4] # LightColor on
-      - [0x3AD48, asm] # Lzc's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3AD48, pad] # Lzc's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3AD4C, c, psyq/libgte_b_4_b] # RotTransSV on
       - [0x3AE4C, c, psyq/libgte_pers] # RotTransPers
-      - [0x3AE78, asm] # RotTransPers's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3AE78, pad] # RotTransPers's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3AE7C, c, psyq/libgte_pers3] # RotTransPers3
-      - [0x3AED0, asm] # RotTransPers3's tail pad words (3 words)
+      - [0x3AED0, pad] # RotTransPers3's tail pad words (3 words)
       - [0x3AEDC, c, psyq/libgte_xform] # RotTrans on
-      - [0x3AF04, asm] # RotTrans's tail pad words (2 words)
+      - [0x3AF04, pad] # RotTrans's tail pad words (2 words)
       - [0x3AF0C, c, psyq/libgte_nclip] # NormalClip on
-      - [0x3AF30, asm] # NormalClip's tail pad words (3 words)
+      - [0x3AF30, pad] # NormalClip's tail pad words (3 words)
       - [0x3AF3C, c, psyq/libgte_nclip_b] # RotTransPers4 on
-      - [0x3AFB4, asm] # RotTransPers4's tail pad words (2 words)
+      - [0x3AFB4, pad] # RotTransPers4's tail pad words (2 words)
       - [0x3AFBC, c, psyq/libgte_average] # RotAverage4 on
-      - [0x3B038, asm] # RotAverage4's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3B038, pad] # RotAverage4's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3B03C, c, psyq/libgte_average_b] # RotAverageNclip4 on
-      - [0x3B3B8, asm] # RotMatrixYXZ's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3B3B8, pad] # RotMatrixYXZ's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3B3BC, c, psyq/libgte_average_b_2] # RotMatrixYXZ on
-      - [0x3B648, asm] # RotMatrixZYX's tail pad word (Psy-Q pads a function to 16 bytes)
+      - [0x3B648, pad] # RotMatrixZYX's tail pad word (Psy-Q pads a function to 16 bytes)
       - [0x3B64C, c, psyq/libgte_average_b_3] # RotMatrixX on
-      - [0x3B7E4, asm] # RotMatrixX's tail pad words (2 words)
+      - [0x3B7E4, pad] # RotMatrixX's tail pad words (2 words)
       - [0x3B7EC, c, psyq/libgte_average_c] # RotMatrixY on
-      - [0x3B984, asm] # RotMatrixY's tail pad words (2 words)
+      - [0x3B984, pad] # RotMatrixY's tail pad words (2 words)
       - [0x3B98C, c, psyq/libgte_average_d] # RotMatrixZ on
-      - [0x3BB24, asm] # RotMatrixZ's tail pad words (2 words)
+      - [0x3BB24, pad] # RotMatrixZ's tail pad words (2 words)
       - [0x3BB2C, c, psyq/libgte_average_e] # ratan2 on
-      - [0x3BCAC, asm] # Part of libetc
+      - [0x3BCAC, c, psyq/libetc/patch_gte] # Part of libetc
       - [0x3BD4C, c, psyq/libetc/vsync]
       - [0x3BF30, c, psyq/libapi_3]
       - [0x3BF40, c, psyq/libetc/intr]
       - [0x3C650, c, psyq/libapi_2]
-      - [0x3C6C8, asm] # CLIPEvbf's tail pad words (2 words)
+      - [0x3C6C8, pad] # CLIPEvbf's tail pad words (2 words)
       - [0x3C6D0, c, psyq/libapi_2_b]
       - [0x3C720, c, psyq/libetc/intr_vsync]
       - [0x3C848, c, psyq/libetc/intr_dma]
       - [0x3CAF0, c, psyq/libetc/video_mode]
       - [0x3CB18, c, psyq/libsn]
-      - [0x3CD30, asm]
       - [0x3CD48, c, psyq/libspu/SpuInit] # S_I
       - [0x3CD68, c, psyq/libspu/_SpuInit] # S_INI
       - [0x3CEDC, c, psyq/libspu/Spu] # SPU

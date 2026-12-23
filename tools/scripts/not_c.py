@@ -7,14 +7,15 @@
 The list depends only on the retail instructions and the splat configs, never on
 what has been decompiled, so matching a function cannot change it. The planner
 (tools/rounds/next_round.py) and the progress site (tools/progress/render.py)
-both read it. Needs splat output in asm/, i.e. any build.
+both read it, and tools/scripts/lint_sources.py holds every ASM_SOURCE function
+to it: assembly source is only for what this list can show is not C. Needs splat
+output in asm/, i.e. any build.
 
 Reasons:
-  handwritten  an instruction, register choice or stack use no compiler here emits,
-               or a `hasm` splat segment
+  handwritten  an instruction, register choice or stack use no compiler here emits
   sdk          the same, in a Psy-Q library unit (<bin>/psyq/)
-  padding      nothing but nops
-  data         a data table that splat disassembled as a function
+  padding      nothing but nops, under no name of its own
+  data         a data table, or zeroed storage, that splat disassembled as a function
 
 splat's "Handwritten function" comment is NOT evidence: it fires on any GTE
 instruction, which C emits through the gte_* macros. When in doubt a function is
@@ -47,9 +48,17 @@ LIBGTE = {
 }
 
 
-def signals(name, ops):
+def signals(name, ops, lines=()):
     """The hand-written-assembly evidence in a function's list of (mnemonic, operands)."""
     out, bios, self_address = set(), False, False
+    # cc1 never branches into a delay slot, so it never puts a label on one
+    branch = False
+    for line in lines:
+        m = INSN.match(line)
+        if m:
+            branch = m.group(1)[:1] in ("b", "j") and m.group(1) != "break"
+        elif branch and re.match(r"\s*\.L\w+:", line):
+            out.add("delay-slot-label")
     # a switch scales its index before `jr`, or in a loop walks its table with a pointer
     scales = any(op == "sll" or op == "addiu" and "%lo(jtbl_" in args for op, args in ops)
     literal = set()  # registers holding a `li` constant, until written again or a branch
@@ -89,6 +98,8 @@ def signals(name, ops):
         # cc1 emits no tail calls: without a jump table only `jr $ra` comes from C
         elif op == "jr" and regs != ["ra"] and not scales:
             out.add("computed-jump")
+        elif op == "j" and not args.startswith(".L"):
+            out.add("tail-jump")
         # cc1 calls a function by name, even itself, never through its own address
         if "%%lo(%s)" % name in args:
             self_address = True
@@ -187,15 +198,6 @@ def t0_scratch(ops):
     return bool(regs & {"t0", "t1"}) and not regs & {"v0", "v1"}
 
 
-def hasm_units():
-    out = set()
-    for cfg in glob.glob(os.path.join(ROOT, "config", "*.yaml")):
-        binary = os.path.basename(cfg)[:-5]
-        for m in re.finditer(r"^\s*-\s*\[\s*0x([0-9A-Fa-f]+)\s*,\s*hasm\s*(?:,\s*([\w./]+))?", open(cfg).read(), re.M):
-            out.add("%s/%s" % (binary, m.group(2) or m.group(1).upper()))
-    return out
-
-
 def blocks():
     """(unit, name, lines) for every function in the .s files splat wrote."""
     base = os.path.join(ROOT, "asm")
@@ -226,26 +228,20 @@ def blocks():
             yield unit, name, lines
 
 
-def functions():
-    """{(unit, name): [(mnemonic, operands)]} over every function of blocks()."""
-    return {(unit, name): [(m.group(1), m.group(2)) for m in map(INSN.match, lines) if m]
-            for unit, name, lines in blocks()}
-
-
 def classify():
-    funcs = functions()
+    funcs = {(unit, name): lines for unit, name, lines in blocks()}
     if not funcs:
         sys.exit("not_c: no splat output under asm/; build first")
-    hasm = hasm_units()
     rows = []
-    for (unit, name), ops in sorted(funcs.items()):
-        evidence = signals(name, ops)
-        if unit in hasm:
-            evidence.add("hasm-segment")
+    for (unit, name), lines in sorted(funcs.items()):
+        ops = [(m.group(1), m.group(2)) for m in map(INSN.match, lines) if m]
+        evidence = signals(name, ops, lines)
         if name in LIBGTE:
             evidence.add("no-macro")
         if ops and all(op == "nop" for op, _ in ops):
-            reason, evidence = "padding", {"nops"}
+            # zero words under a name of their own are storage the code reads and writes
+            named = not name.startswith(("D_", "func_"))
+            reason, evidence = ("data", {"zero-words"}) if named else ("padding", {"nops"})
         elif ops and all(op == ".word" for op, _ in ops):  # splat found no instructions
             reason, evidence = "data", {"raw-words"}
         elif name.startswith(("g_", "D_")) and not os.path.exists(os.path.join(ROOT, "src", unit + ".c")):

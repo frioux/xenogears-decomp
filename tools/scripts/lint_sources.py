@@ -33,6 +33,10 @@ Checks, all of which have cost real time in this repo:
    reproduces a macro of the original source (AGENTS.md, section 6). The one
    exception: a pinned local is allowed in a function that carries a
    `// RECONSTRUCTED:` comment above its first one.
+8. An `ASM_SOURCE` line whose `.s` file is missing (the symptom is again a
+   missing `.o`), a `.s` under `src/` that no `ASM_SOURCE` line includes, and an
+   `ASM_SOURCE` function that `config/not_c.tsv` does not list: assembly source
+   is only for what tools/scripts/not_c.py can show is not C.
 
 Exit status is 1 if anything is found, so it can gate a commit.
 """
@@ -40,6 +44,7 @@ import re
 import sys
 from pathlib import Path
 
+import not_c
 import park
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,6 +54,7 @@ DEF_RE = re.compile(
     r"undefined32|mem_addr)\s*\**\s*(\w+)\s*\([^;{]*\)\s*\{",
     re.M,
 )
+SOURCE_RE = re.compile(r'ASM_SOURCE\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)')
 STUB_RE = re.compile(r'INCLUDE_ASM\(\s*"[^"]+"\s*,\s*(\w+)\s*\)')
 # A definition that is not `static`: only those need a symbol_addrs entry (a static
 # helper has no symbol in retail, so splat never names it).
@@ -120,8 +126,22 @@ def main():
     sym = {p.name[len("symbol_addrs."):-len(".txt")]:
            ENTRY_RE.findall(p.read_text())
            for p in (ROOT / "config").glob("symbol_addrs.*.txt")}
+    assembly, included = not_c.load(), set()
     for src in sorted((ROOT / "src").rglob("*.c")):
         text = src.read_text(errors="replace")
+        # 8. assembly source: the file is there, and the function is on the not-C list
+        unit = str(src.relative_to(ROOT / "src"))[:-2]
+        for folder, name in SOURCE_RE.findall(strip_comments(text)[0]):
+            path = ROOT / folder / (name + ".s")
+            included.add(path)
+            if not path.is_file():
+                problems += 1
+                print(f"{src.relative_to(ROOT)}: ASM_SOURCE names {folder}/{name}.s, which does not exist")
+            elif (re.search(r"^glabel\s+%s$" % name, path.read_text(), re.M)
+                  and (unit, name) not in assembly):
+                problems += 1
+                print(f"{src.relative_to(ROOT)}: {name} is ASM_SOURCE but not in config/not_c.tsv "
+                      f"(nothing shows it is not C)")
         # 6. the park tools only see a park written exactly as park.py writes it
         if len(park.parks(text)) != len(re.findall(r"^#if.*\bNON_MATCHING\b", text, re.M)):
             problems += 1
@@ -178,6 +198,9 @@ def main():
             print(f"{rel}: {name} is defined in C but has no entry in "
                   f"config/symbol_addrs.{binary}.txt (splat will keep the asm's "
                   f"func_<addr> and objdiff will not pair them)")
+    for path in sorted(set((ROOT / "src").rglob("*.s")) - included):
+        problems += 1
+        print(f"{path.relative_to(ROOT)}: no ASM_SOURCE line includes this file")
     # 5. a symbol_addrs entry that duplicates one the same yaml also loads
     slus = sym.get("slus_006.64", [])
     names = {n for n, _ in slus}

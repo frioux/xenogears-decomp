@@ -568,13 +568,31 @@ void BattleInitMessageWindow(void) {
 }
 
 extern u8 g_BattleTutorialWindowEnabled;
-extern s32 g_BattleTutorialScriptEntryPoints[];
 extern s32 g_BattleWindowTargetX;
 extern s32 g_BattleWindowPosX;
 extern s32 g_BattleWindowTargetY;
 extern s32 g_BattleWindowPosY;
 extern s16 g_BattleScriptGaugePoints;
 extern void BattlePlaySoundEffectById(s32 id);
+
+// .data
+
+// The tutorial's script for BattleRunScript, all pages in one stream.
+u8 g_BattleTutorialScript[] = {0}; /* contents come from the disc */
+
+// Where each tutorial page starts in g_BattleTutorialScript, by BattleSelectTutorialPage's page.
+u8* g_BattleTutorialScriptEntryPoints[] = {
+    &g_BattleTutorialScript[0x34],
+    &g_BattleTutorialScript[0x08],
+    &g_BattleTutorialScript[0x0C],
+    &g_BattleTutorialScript[0x74],
+    &g_BattleTutorialScript[0xA8],
+    &g_BattleTutorialScript[0x38],
+    &g_BattleTutorialScript[0xD8],
+    &g_BattleTutorialScript[0x104],
+    &g_BattleTutorialScript[0x11C],
+    &g_BattleTutorialScript[0x04],
+};
 
 // Starts a tutorial page's script. Page 0 is the menu: it shows the tutorial window and moves the
 // message window down to its last two rows.
@@ -588,7 +606,7 @@ void BattleSelectTutorialPage(u32 page) {
         g_BattleMessageWindow.maxRows = 4;
         g_BattleMessageWindow.y = 0x9A;
     }
-    BattleStartScript(g_BattleTutorialScriptEntryPoints[page]);
+    BattleStartScript((s32)g_BattleTutorialScriptEntryPoints[page]);
     g_BattleWindowTargetX = 0xA0;
     g_BattleWindowPosX = 0xA0;
     g_BattleWindowTargetY = 0x6D;
@@ -605,7 +623,6 @@ extern s32 D_800925DC;
 extern u8 g_BattleTutorialLineOffset;
 extern s32 g_BattleScriptCameraMode;
 extern s32 g_BattleEventStep;
-extern u8 g_BattleTutorialScript[];
 
 void BattleInitTutorialMessage(void) {
     g_BattleOptionBytes.player1ComControlled = 0;
@@ -711,9 +728,23 @@ void BattleUpdateTutorialScreen(void) {
 // (0x80091084 + 4) and cannot be folded into g_BattleGridNeighbourSteps: spelled
 // as &g_BattleGridNeighbourSteps[1] gcc derives it from the x-column base (one
 // addiu s8,s8,4 in the prologue) and stops re-forming it for the final step, which
-// is 96.31% at the exact 488 bytes against this spelling's 100.00%.
-extern s32 g_BattleGridNeighbourSteps[];
+// is 96.31% at the exact 488 bytes against this spelling's 100.00%. The table is defined
+// here, so the z column's symbol is made with an assembler .set.
 extern s32 g_BattleGridNeighbourStepZ[];
+__asm__(".globl g_BattleGridNeighbourStepZ\n"
+        "\t.set g_BattleGridNeighbourStepZ, g_BattleGridNeighbourSteps + 4\n");
+
+// .data
+s32 g_BattleGridNeighbourSteps[] = {
+    -1, -1,
+    0, -1,
+    1, -1,
+    -1, 0,
+    1, 0,
+    -1, 1,
+    0, 1,
+    1, 1,
+};
 
 // Walks the actor's position down the battle grid, one grid cell at a time, as
 // long as a lower neighbour cell exists, then stamps the height it ended on and
@@ -813,7 +844,10 @@ void BattleResetEvent(void) {
     g_BattleEventStarted = 0;
 }
 
-extern u8 g_BattleEventScript;
+// .data
+
+// The script BattleStartEvent runs.
+u8 g_BattleEventScript[] = {0}; /* contents come from the disc */
 extern u8 g_BattleInputEnabled;
 extern s32 g_BattleEventStep;
 
@@ -821,7 +855,7 @@ void BattleStartEvent(void) {
     if (g_BattleEventStarted != 0) {
         return;
     }
-    BattleStartScript((s32)&g_BattleEventScript);
+    BattleStartScript((s32)g_BattleEventScript);
     g_BattleEventStarted = 1;
     g_BattleInputEnabled = 0;
     g_BattleOptionBytes.player1ComControlled = 0;
@@ -895,7 +929,7 @@ void BattleUpdateEvent(void) {
         g_BattleScreenFadeLevel -= 8;
 fade:
         pActor->animSpeed = 0x10;
-        pActor->modelIndex = 0xA;
+        pActor->modelIndex = BATTLE_PART_INDEX_EVENT;
         pActor->animSpeedBonus = 0;
         pActor->gaugePoints = 0x1000;
         pActor->flags |= 0x400;
@@ -951,7 +985,8 @@ extern s32 g_BattleRenderOffsetY;
 extern s32 g_BattleRenderOffsetZ;
 extern s32 g_BattleRenderModelScale;
 extern s16 g_BattleRenderAngleY;
-extern BattleLightGroup* g_BattleLightGroup;
+// .data
+BattleLightGroup* g_BattleLightGroup = NULL;
 extern BattleModelNode* g_BattleNodeTree;
 
 void BattleInitRenderScene(BattlingActor* pActor) {

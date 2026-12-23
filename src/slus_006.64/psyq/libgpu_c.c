@@ -297,7 +297,7 @@ void GpuMemset(void *p, int value, int n) {
 }
 
 // BIOS call stub.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", GPU_cw);
+ASM_SOURCE("src/slus_006.64/psyq/libgpu_c", GPU_cw);
 
 int OpenTIM(u_long *addr) {
     g_GpuCurTIMHandle = addr;
@@ -877,5 +877,5 @@ void SetFogNearFar(long a, long b, long h) {
     SetDQB(f);
 }
 // Two data words, not code.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", g_LibgteVersionStamp);
+ASM_SOURCE("src/slus_006.64/psyq/libgpu_c", g_LibgteVersionStamp);
 

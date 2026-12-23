@@ -88,31 +88,37 @@ def function_lines(path):
     return lines
 
 
-def write_listings(out_dir, excluded):
-    """Write the assembly of each not-C function to <out>/asm/<unit>/<Func>.txt; return their keys.
-
-    asm/ is not in the repo, so the site carries these itself. A render without
-    asm/ (CI) keeps the listings already published.
-    """
-    dest = os.path.join(out_dir, "asm")
-    if os.path.isdir(os.path.join(not_c.ROOT, "asm")):
-        shutil.rmtree(dest, ignore_errors=True)
-        for unit, name, lines in not_c.blocks():
-            if (unit, name) in excluded:
-                path = os.path.join(dest, unit, name + ".txt")
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path, "w") as fh:
-                    fh.writelines(lines)
-    return {key for key in excluded if os.path.exists(os.path.join(dest, key[0], key[1] + ".txt"))}
+ASM_SOURCE_RE = re.compile(r'^ASM_SOURCE\("([^"]*)",\s*(\w+)\)', re.M)
 
 
-def compact_unit(u, src_dir, excluded, listings):
+def assembly_sources(path):
+    """Map each label of a C file's ASM_SOURCE lines to the repo path of the .s that holds it."""
+    out = {}
+    try:
+        with open(path) as fh:
+            includes = ASM_SOURCE_RE.findall(fh.read())
+    except OSError:
+        return out
+    for folder, name in includes:
+        source = folder + "/" + name + ".s"
+        out[name] = source
+        try:
+            with open(os.path.join(not_c.ROOT, source)) as fh:
+                for label in re.findall(r"^glabel\s+(\w+)", fh.read(), re.M):
+                    out.setdefault(label, source)
+        except OSError:
+            pass
+    return out
+
+
+def compact_unit(u, src_dir, excluded):
     cats = u.get("metadata", {}).get("progress_categories", [])
     src = os.path.join(src_dir, u["name"] + ".c")
     lines = function_lines(src)
+    sources = assembly_sources(src)
     funcs = []
     for f in u.get("functions", []):
-        funcs.append([f["name"], int(f.get("size", 0) or 0), round(float(f.get("fuzzy_match_percent", 0) or 0), 1), lines.get(f["name"], 0), excluded.get((u["name"], f["name"]), ""), int((u["name"], f["name"]) in listings)])
+        funcs.append([f["name"], int(f.get("size", 0) or 0), round(float(f.get("fuzzy_match_percent", 0) or 0), 1), lines.get(f["name"], 0), excluded.get((u["name"], f["name"]), ""), sources.get(f["name"], "")])
     funcs.sort(key=lambda f: (f[2] >= 100, f[2], -f[1]))
     out = {"name": u["name"], "cat": cats[0] if cats else "", "m": overall(u.get("measures", {})), "f": funcs}
     if os.path.exists(src):
@@ -206,7 +212,6 @@ def main():
         history = write_history(args.history, snap)
 
     os.makedirs(args.out, exist_ok=True)
-    listings = write_listings(args.out, excluded)
     cat_names = {c["id"]: c["name"] for c in report.get("categories", [])}
     data = {
         "commit": commit,
@@ -219,7 +224,7 @@ def main():
                         "d": decompilable(c["measures"], [u for u in report["units"]
                              if c["id"] in u.get("metadata", {}).get("progress_categories", [])], excluded)}
                        for c in report.get("categories", [])],
-        "units": [compact_unit(u, args.src, excluded, listings) for u in report["units"]],
+        "units": [compact_unit(u, args.src, excluded) for u in report["units"]],
         "history": history,
     }
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
@@ -412,7 +417,7 @@ function fnList(u) {
     let name = el('span', null, f[0]);
     if (f[5] || u.src) {
       name = el('a', null, f[0]);
-      name.href = f[5] ? 'asm/' + u.name + '/' + f[0] + '.txt' : D.repo + '/blob/main/' + u.src + (f[3] ? '#L' + f[3] : '');
+      name.href = D.repo + '/blob/main/' + (f[5] || u.src + (f[3] ? '#L' + f[3] : ''));
       name.target = '_blank'; name.rel = 'noopener';
       if (!f[5] && !f[3]) name.title = 'definition not found; links to the file';
     }

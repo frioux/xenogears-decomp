@@ -9,4 +9,4 @@
 // psyq/libgte_average_b.
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_average_b_3", RotMatrixX);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_average_b_3", RotMatrixX);

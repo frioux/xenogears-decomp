@@ -5,12 +5,12 @@
 // See psyq/libapi_2.
 
 // Two data words, not code.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_2_b", g_LibapiVersionStamp);
+ASM_SOURCE("src/slus_006.64/psyq/libapi_2_b", g_LibapiVersionStamp);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_2_b", _96_remove);
+ASM_SOURCE("src/slus_006.64/psyq/libapi_2_b", _96_remove);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_2_b", ReturnFromException);
+ASM_SOURCE("src/slus_006.64/psyq/libapi_2_b", ReturnFromException);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_2_b", ResetEntryInt);
+ASM_SOURCE("src/slus_006.64/psyq/libapi_2_b", ResetEntryInt);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_2_b", HookEntryInt);
+ASM_SOURCE("src/slus_006.64/psyq/libapi_2_b", HookEntryInt);

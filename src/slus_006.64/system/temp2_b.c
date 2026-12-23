@@ -105,8 +105,6 @@ s32 ResourceHelperGetSpriteList(MenuResourceDirectory* dir, u32 index, MenuResou
     return count;
 }
 
-// Hand-written GTE palette fade (`addi`, `bne $zero`, unfilled delay slots).
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", GfxFadePalette);
+ASM_SOURCE("src/slus_006.64/system/temp2_b", GfxFadePalette);
 
-// Hand-written GTE palette blend (`add`, `addi`).
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", GfxBlendPalette);
+ASM_SOURCE("src/slus_006.64/system/temp2_b", GfxBlendPalette);

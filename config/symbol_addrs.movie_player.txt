@@ -136,3 +136,7 @@ g_pCdRequestReg = 0x801E885C;
 EncSPUQuantizeBlock = 0x801D53C0; // type:func
 EncSPUEncode = 0x801D5544; // type:func
 g_EncSPUContinueShift = 0x801E882C;
+g_DecDCTvlcMaxSize = 0x801D4C94;
+g_DecDCTvlc2MaxSize = 0x801D502C;
+g_DecDCTvlcContext = 0x801D5008; // size:0x24
+g_DecDCTvlc2Context = 0x801D539C; // size:0x24

@@ -72,7 +72,7 @@ void LoadAverageShort0(SVECTOR *pVector0, SVECTOR *pVector1, long p0, long p1, S
 
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_loadaverage", LoadAverageByte);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_loadaverage", LoadAverageByte);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_loadaverage", LoadAverageCol);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_loadaverage", LoadAverageCol);

@@ -563,7 +563,5 @@ void WorldMapDrawTerrainBlock(u32* pSrc, u_long* pOt, POLY_FT3* pPrims, SVECTOR*
     WorldMapEmitTerrainBlockPrims(pSrc, pOt, pPrims);
 }
 
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", WorldMapEmitTerrainBlockPrims);
-// Hand-written assembly, not C: it saves $s0/$s1 at 4($sp)/8($sp) of an 8-byte frame,
-// the second of which is in the caller's frame.
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", WorldMapEmitGridSprites);
+ASM_SOURCE("src/world_map/main/misc16", WorldMapEmitTerrainBlockPrims);
+ASM_SOURCE("src/world_map/main/misc16", WorldMapEmitGridSprites);

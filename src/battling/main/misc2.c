@@ -148,7 +148,10 @@ extern VECTOR g_BattleEffectPos;
 extern MATRIX g_BattleBaseMatrix;
 extern void BattleEffectSpawnEntries(BattleEffect *, MATRIX *, s32);
 extern void BattleEffectUpdateEntries(BattleEffect *, u8 *, MATRIX *);
-extern BattleEffectTemplate g_BattleEffectTemplateTable[];
+
+// .data
+BattleEffectTemplate g_BattleEffectTemplateTable[] = {0}; /* contents come from the disc */
+
 extern void BattleNormalizeVectorToShort(VECTOR *, SVECTOR *);
 extern void BattlePlayActorSoundPair(BattlingActor *, s32, VECTOR *, s32);
 extern s32 g_BattleFrameCounter;
@@ -157,16 +160,13 @@ extern s32 BattleGetFloorHeightAtPosition(VECTOR *, s32);
 extern s32 g_BattleSlotStoreCount;
 extern s32 g_BattleMode;
 extern void BattlePlaySoundEffectById(s32);
-extern s32 g_BattleGaugeHighlightValue;
+extern char* g_BattleGaugeHighlightValue;
 extern void BattlePlaySoundEffectByIdx(BattlingActor *, s32, VECTOR *, s32);
 extern void BattleResetPartAnim(BattleAnim *);
 extern s32 BattleStepPartAnim(BattleAnim *, s32, s32);
-extern BattlePartMode g_BattlePartModeTable[];
 extern s32 BattleIsGaugeAboveFraction(BattlingActor *, s32);
 extern s32 g_BattleTransitionFrames;
 extern u8 g_BattleIsEventBattle;
-extern u8 g_BattleReinitFlag;
-extern u8 g_BattleReinitValue;
 extern s32 g_BattleRoundOver;
 extern s32 g_BattleRoundOverFrames;
 extern s32 g_BattleResultSide;
@@ -184,8 +184,6 @@ extern void BattleStartEvent(void);
 extern void BattleSetScreenMode(s32);
 extern void BattleMarkSlotAndQueueIfAllMarked(s32);
 extern s32 BattleGetScreenMode(void);
-extern u8 g_BattleActionEntryIndices[];
-extern u8 g_BattleActionEntryCircleIndices[];
 extern s32 g_BattleHitPointX;
 extern s32 g_BattleHitPointZ;
 extern s32 g_BattleMotionSpeedScale;
@@ -201,8 +199,6 @@ extern s32 g_BattleCameraRigTargetYOffset;
 extern s32 g_BattleCameraRigYOffset;
 extern s32 g_BattleCameraRigRadius;
 extern s32 g_BattleTransitionCountdown;
-extern u8 g_BattleScratchVariantTag;
-extern u8 g_BattleScratchVariantValue;
 extern u8 g_BattleStateSlotIndex;
 extern u8 g_BattleStageLightIndex;
 extern u8 D_800928F0;
@@ -244,9 +240,8 @@ void BattleResetMessageQueue(BattlingActor* p);
 s32 BattleUpdateControllerActuator(BattlingActor* p, s32 duration);
 void BattleActorApplyCenterPosition(BattlingActor* p);
 
-/* Hand-written assembly, down to the nop after its return: the shaded grid renderer saves
-   registers below $sp without a frame and has unpadded GTE commands and `add`. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleDrawGridSpans);
+// Draws the textured battle floor.
+ASM_SOURCE("src/battling/main/misc2", BattleDrawGridSpans);
 
 /* The depth is consumed out of $a2 by gte_ldir123_dp_a2, so the third
    parameter must stay in place. */
@@ -277,15 +272,11 @@ void BattleScaleStridedSVectorGpf12(SVECTOR *pIn, SVECTOR *pOut, s32 scale) {
     gte_stir123_lh(pOut);
 }
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleBlurImage);
+ASM_SOURCE("src/battling/main/misc2", BattleBlurImage);
 
-/* Hand-written assembly: hand-scheduled GTE loads and MVMVAs, temps $t1-$t6 with $v0/$v1 free. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleScaleMatrixColumns);
+ASM_SOURCE("src/battling/main/misc2", BattleScaleMatrixColumns);
 
-/* Hand-written assembly: plain C (`do { w = *pSrc++; *pDst++ = w; } while (pSrc != pEnd);`)
-   gives the same eight instructions with the word in $v0. Retail has it in $t0, which no
-   local cc1 (gcc 2.6.0 to 2.8.0, -O0 to -O3) takes in a leaf while $v0 is free. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleCopyWords);
+ASM_SOURCE("src/battling/main/misc2", BattleCopyWords);
 
 void BattleEffectInitContext(void) {
     BattleEffect *pEffect = BattleEffectCreateWorkKind(3, 0);
@@ -714,7 +705,16 @@ void BattleActorProcessScriptAttack(BattlingActor *pActor, BattleScriptEntry *pE
     }
 }
 
-INCLUDE_RODATA("asm/battling/nonmatchings/main/misc2", g_StrBattleEther);
+// .data
+
+// The gauge label an ether attack shows, compared by address.
+char* g_BattleGaugeHighlightValue = "ETHER";
+
+// The mode and following part of each model part animation, by modelIndex.
+BattlePartMode g_BattlePartModeTable[] = {0}; /* contents come from the disc */
+
+// For each action index, the action index triangle leads to and then the one circle does.
+u8 g_BattleActionEntryIndices[] = {0}; /* contents come from the disc */
 
 /* Runs the part's script timeline over count frames from frame. i holds the
    part index, then the script offset, then the list index: separate locals
@@ -1038,8 +1038,8 @@ void BattleUpdateRoundOverState(BattlingActor *pFirst, BattlingActor *pSecond) {
     if (!BattleIsGaugeAboveFraction(pFirst, 0x60) || !BattleIsGaugeAboveFraction(pSecond, 0x60)) {
         if (g_BattleIsEventBattle != 0 && !BattleCheckPositionPastMapCenter(pFirst) &&
             !BattleCheckPositionPastMapCenter(pSecond)) {
-            g_BattleReinitFlag = 1;
-            g_BattleReinitValue = 0xA;
+            g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].mode = 1;
+            g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].next = BATTLE_PART_INDEX_EVENT;
             BattleStartEvent();
         }
     }
@@ -2107,7 +2107,7 @@ BattleActionSlot* BattleActorSelectActionEntry(BattlingActor* p, s32 isTriangle)
     if (isTriangle != 0) {
         p->actionIndex = g_BattleActionEntryIndices[idx];
     } else {
-        p->actionIndex = g_BattleActionEntryCircleIndices[idx];
+        p->actionIndex = g_BattleActionEntryIndices[idx + 1];
     }
     return &p->pActions[p->actionIndex];
 }
@@ -2968,8 +2968,8 @@ char BattleResetForNextRound(void) {
     BattleResetEvent();
     g_BattleInputEnabled = 0;
     D_800928F0 = 0;
-    g_BattleReinitFlag = 0;
-    g_BattleReinitValue = 0;
+    g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].mode = 0;
+    g_BattlePartModeTable[BATTLE_PART_INDEX_EVENT].next = 0;
     g_BattleFrameSkipCountdown = 0;
     g_BattleRoundNumber++;
     SystemStringReset(&g_BattleMessageWindow);
@@ -3235,7 +3235,7 @@ void BattleActorSetVictoryAnim(BattlingActor* p) {
     if (g_BattleTransitionCountdown < BATTLE_TRANSITION_MODEL_SWITCH_COUNTDOWN) {
         p->animSpeed = 0x10;
         p->animSpeedBonus = 0;
-        p->modelIndex = 0x10;
+        p->modelIndex = BATTLE_PART_INDEX_VICTORY;
         p->flags |= 0x400;
     } else {
         p->animSpeed = 0x10;
@@ -3286,13 +3286,13 @@ void BattleResetResultScene(void) {
     BattleInitSoundSlots();
     pWinnerScript = (g_BattleResultSide != 0) ? g_BattleActor0.pScript : g_BattleActor1.pScript;
     if (pWinnerScript->flags != 0) {
-        g_BattleScratchVariantTag = 1;
-        variantValue = 0x10;
+        g_BattlePartModeTable[BATTLE_PART_INDEX_VICTORY].mode = 1;
+        variantValue = BATTLE_PART_INDEX_VICTORY;
     } else {
-        g_BattleScratchVariantTag = 2;
+        g_BattlePartModeTable[BATTLE_PART_INDEX_VICTORY].mode = 2;
         variantValue = -1;
     }
-    g_BattleScratchVariantValue = variantValue;
+    g_BattlePartModeTable[BATTLE_PART_INDEX_VICTORY].next = variantValue;
     g_BattleActor1.position.vy = 0x100;
     g_BattleActor0.position.vy = 0x100;
     g_BattleActor1.prevPosition.vy = 0x100;

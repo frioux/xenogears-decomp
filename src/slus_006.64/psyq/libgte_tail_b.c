@@ -11,8 +11,8 @@
 // psyq/libgte_tail_d. Keep the six files one unit's worth of code.
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail_b", ApplyMatrix);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail_b", ApplyMatrix);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail_b", ApplyMatrixSV);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail_b", ApplyMatrixSV);
 

@@ -15,9 +15,9 @@ is measured by `objdiff` and published at <https://frioux.github.io/xenogears-de
 | `config/*.yaml` | splat configs, one per binary: where each C unit sits in the binary |
 | `config/symbol_addrs.<bin>.txt` | symbol names and addresses, one file per binary |
 | `config/overlay_entries.<bin>.txt` | functions `<bin>` calls in the overlays it loads (`battle`, `field`, `movie`, `slus_006.64`); see section 9 |
-| `src/<bin>/...` | C source, one directory per binary |
+| `src/<bin>/...` | C source, one directory per binary. A `.s` file here is the source of a function that was assembly in the original too (`ASM_SOURCE`, section 4) |
 | `include/` | headers. `common.h` is included first by every unit |
-| `asm/` (generated) | splat output. `asm/<bin>/nonmatchings/<unit>/<Func>.s` is the target for each unmatched function |
+| `asm/` (generated) | splat output: the disassembly `expected/` is built from, the listing behind each `INCLUDE_ASM` stub (`asm/<bin>/nonmatchings/<unit>/<Func>.s`), and the data segments not yet in C. Nothing in it is source |
 | `expected/` (generated) | the original code assembled to `.o` files, for diffing |
 | `build/` (generated) | compiler output, `build/out/*` final binaries, `build/progress.json` report |
 | `gears.toml` | compiler and flag presets per source path. Read this before touching a unit |
@@ -31,8 +31,7 @@ Binaries built and checked, 25 in all (`config/checksum.sha` is the list the too
 `slus_006.64`, `field`, `battling`, `world_map`, `battle`, `menu`, `movie`,
 `member_change_menu`, `shop_menu`, `gear_shop_menu`, `lib_gear`, `battle_end`, `name_entry`,
 `battle_start`, `battle_event`, `battle_effect_0` and `_2` to `_6`, `movie_player`,
-`battle_select`, `field_debug`, `battle_debug`. `movie_player`, `field_debug` and
-`battle_debug` are wired but still all `INCLUDE_ASM`; `reports/overlays.md` says what each one is, where it is on the disc and who
+`battle_select`, `field_debug`, `battle_debug`. `reports/overlays.md` says what each one is, where it is on the disc and who
 calls it.
 
 ## 2. Environment
@@ -77,7 +76,7 @@ for running splat and the scripts on the host; the container has its own.
 | `tools/scripts/probes.py` | list the live functions that hold a compiler-steering probe (section 6) that can be told mechanically (empty, nested, single-assignment or bare multi-statement `do { } while (0)`, pointer parameters copied to a local of the same type, identical `if`/`else` arms, `volatile` casts and declarations, `-(-x)`) in `reports/probes.tsv`; `--check` fails if the file is stale. The planner offers them as its `probe` class. Dead stores still need a reader. |
 | `tools/scripts/rename_sym.py --bin <bin> Old=New ...` | rename functions and `D_` data of one binary (`-f names.txt` for a batch, `-n` for a dry run): its symbol table, its sources, the headers only it includes and the binaries that refer to its symbol; a main-exe symbol is renamed everywhere. Adds the `symbol_addrs` entry when there is none, and writes nothing if any pair has a problem (name taken, ambiguous shared header, stub). |
 | `tools/scripts/placeholders.py` | count the placeholder names per binary (`func_`, default locals, and `D_` globals that some code reads, those only ever written, those no C refers to beyond declaring them) and per declaring directory (`unk` fields split the same way, `Unk` types; needs `clang`) into `reports/placeholders.tsv`; `--check` fails if the file is stale. |
-| `tools/scripts/lint_sources.py` | scan `src/` for source mistakes that only surface as a confusing link error (a function both `INCLUDE_ASM`'d and defined in C, an unclosed block comment, ...) and for inline assembly in `.c` files. `make check` runs it. |
+| `tools/scripts/lint_sources.py` | scan `src/` for source mistakes that only surface as a confusing link error (a function both `INCLUDE_ASM`'d and defined in C, an unclosed block comment, ...), for inline assembly in `.c` files, and for assembly source out of step with its `ASM_SOURCE` lines or with `config/not_c.tsv`. `make check` runs it. |
 | `tools/scripts/check_bin.sh <bin>` | rebuild in matching mode and byte-check one output (~35 s). Use it when objdiff refuses to reach 100% for a function whose only difference is a relocation the linker resolves identically (a section-relative `.rodata` jump table against a named `jtbl_`). Leaves the tree in matching mode. |
 | `tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N]` | run [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) on one function, parked or live: thousands of small random edits to the C, each compiled with the unit's compiler and scored against the original (0 = identical). For a body that is structurally right and a register or delay slot off. Prints `RESULT PERMUTER_ZERO\|BETTER\|NONE` and the best candidate's diff; port the change by hand and confirm with `diff_func.sh`. Fetches the permuter into `tools/decomp-permuter` (gitignored) on first use; needs report mode. `--minutes 0` only scores the body. On an arm64 host it runs native builds of the same `cc1`s (`tools/permuter-native/`, image built on first use) at about 7x the Rosetta speed on a 670-instruction function and 10-20x on smaller ones (roughly 70-250 candidates a second), so a 10-minute run is 40,000 to 150,000. `-j` defaults to every VM core; pass a smaller one when sharing the machine. |
 | `tools/scripts/cc1_equiv.py` | prove the permuter's native compilers emit byte for byte what `tools/gcc-*` emit, over every unit, parked body and a sample of mutated candidates. Run after changing `tools/permuter-native/`, a preset or a compiler. |
@@ -96,8 +95,8 @@ works on a copy of report mode's, under `build/parks/`):
 - **matching** (`make build` / `make check`): `INCLUDE_ASM` pulls the original
   assembly in, output must be byte-identical.
 - **report** (`make objdiff-config` / `make report`): `INCLUDE_ASM` expands to
-  nothing, so each `.o` holds only the C we have written, and objdiff compares it
-  against `expected/`. This is the mode for iterating on a function. Parked bodies
+  nothing, so each `.o` holds only the source we have written (C, and the
+  `ASM_SOURCE` assembly), and objdiff compares it against `expected/`. This is the mode for iterating on a function. Parked bodies
   are not compiled here (`make objdiff-config` removes the `-DNON_MATCHING` that
   gears adds), so they never count as progress.
 
@@ -346,6 +345,18 @@ asm (`include/include_asm.h`). `INCLUDE_RODATA(FOLDER, NAME)`
 does the same for a `.rodata` symbol that no stub of the unit references. Both expand
 to nothing under `SKIP_ASM`, `M2CTX` and `PERMUTER`.
 
+**Assembly source**: a function that is assembly in the original (hand-written, or
+Psy-Q library assembly) is `ASM_SOURCE("src/<bin>/<unit>", Func);` in its unit's C
+file, at its place in address order, and `src/<bin>/<unit>/Func.s` is its source: a
+header comment with the prototype, what it does and what marks it as assembly, local
+labels named `.L<Func>_<what>` (fragments of one unit are assembled together, so the
+prefix keeps them apart), comments on what the code is for. A unit that is nothing
+but assembly is a C file of `ASM_SOURCE` lines. Unlike `INCLUDE_ASM` it is part of
+every build mode. It is not a way to finish a function that will not match:
+`lint_sources.py` rejects an `ASM_SOURCE` function that `config/not_c.tsv` does not
+list, and that list comes from instruction evidence alone. `make check` is what
+shows an edit to a `.s` left the bytes alone.
+
 
 ### Is the preset wrong? (`tools/scripts/try_flags.sh`)
 
@@ -568,7 +579,8 @@ arguments after the GTE command and gcc materialises them in the entry block.
 - Matching means `make check` passes. Never edit `config/checksum.sha`,
   `expected/`, or the extracted binaries to make it pass.
 - No inline assembly in game code, no `#pragma`s, no per-function compiler flags.
-  A function either matches as C or stays `INCLUDE_ASM`. Assembly is allowed only
+  A function either matches as C or stays `INCLUDE_ASM`; `ASM_SOURCE` (section 4)
+  is only for what `config/not_c.tsv` shows was never C. Assembly is otherwise allowed only
   inside a header macro that reproduces a macro of the original source: the Psy-Q
   GTE macros (`include/psyq/inline_c.h`, `inline_o.h`), the debug break
   `pollhost()` (`include/psyq/libsn.h`), the stack switch pair `SetTempStack` /
@@ -672,25 +684,9 @@ writes anything. Pass `model` explicitly only to override this.
 ## 8. Where the work is
 
 `python3 tools/rounds/next_round.py --stats` prints the live pool: stubs and bytes by class,
-and what the planner excludes and why. `INCLUDE_ASM` stubs by area in December 2026:
+and what the planner excludes and why. No `INCLUDE_ASM` stub is left: every function is C
+or, for the ones `config/not_c.tsv` lists, assembly source (`ASM_SOURCE`).
 
-| Area | Stubs | of which not C (`config/not_c.tsv`) |
-|---|---|---|
-| `src/slus_006.64/psyq` | 83 | 83 |
-| `src/slus_006.64/system` | 43 | 42 |
-| `src/movie_player/psyq` | 40 | 4 |
-| `src/field_debug` | 29 | 0 |
-| `src/battle_debug` | 16 | 0 |
-| `src/battling` | 13 | 13 |
-| `src/movie_player/main` | 9 | 0 |
-| `src/battle_effect_*` | 6 | 0 |
-| `src/battle_start` | 6 | 0 |
-| `src/world_map` | 2 | 2 |
-| `src/battle_end` | 1 | 0 |
-| `src/battle_event` | 1 | 0 |
-| `src/field` | 1 | 0 |
-
-The other binaries have none, and those of the last battle overlays are all parked with a body.
 Beyond matching: recover names for `func_`/`D_` symbols in matched units.
 
 ## 9. Adding an overlay

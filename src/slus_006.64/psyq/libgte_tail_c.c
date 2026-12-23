@@ -11,7 +11,7 @@
 // 0x3A2C4 is ApplyRotMatrixLV's own pad, which starts psyq/libgte_mulmatrix.
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail_c", SetMulMatrix);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail_c", SetMulMatrix);
 
 // Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail_c", ApplyRotMatrixLV);
+ASM_SOURCE("src/slus_006.64/psyq/libgte_tail_c", ApplyRotMatrixLV);

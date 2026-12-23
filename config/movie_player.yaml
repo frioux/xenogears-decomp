@@ -58,9 +58,9 @@ segments:
       - [0xAC, .rodata, psyq/libcd/stream]
       - [0xC4, c, main/main]
       - [0x144C, c, psyq/libpress/libpress]
-      - [0x1C94, asm] # the word before a hand-written function, which reaches it by address
+      - [0x1C94, c, psyq/libpress/vlc_max_size] # a word in .text; in one segment with vlc, splat reads DecDCTvlcSize as its data
       - [0x1C98, c, psyq/libpress/vlc]
-      - [0x202C, asm] # the word before a hand-written function, which reaches it by address
+      - [0x202C, c, psyq/libpress/vlc2_max_size] # as vlc_max_size
       - [0x2030, c, psyq/libpress/vlc2]
       - [0x23C0, c, psyq/libspu/EncSPU]
       - [0x283C, c, psyq/libcd/stream]

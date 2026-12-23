@@ -1,5 +1,5 @@
 #include "common.h"
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libpress/vlc", DecDCTvlcSize);
+ASM_SOURCE("src/movie_player/psyq/libpress/vlc", DecDCTvlcSize);
 
-INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libpress/vlc", DecDCTvlc);
+ASM_SOURCE("src/movie_player/psyq/libpress/vlc", DecDCTvlc);

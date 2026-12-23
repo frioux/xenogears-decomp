@@ -7,27 +7,21 @@
 // is an `asm` subsegment in config/slus_006.64.yaml and psyq/libgte_loadaverage
 // continues from 0x3977C.
 //
-// The stubs are Sony's hand-written vector.s. VectorNormal, VectorNormalS and
-// VectorNormalSS share VectorNormalCore and a private calling convention (operands
-// and results in $t0-$t2, $ra parked in $a3); VectorNormalS branches into the
+// These are Sony's hand-written Psy-Q routines. VectorNormalS branches into the
 // middle of VectorNormalSS.
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", InitGeom);
+ASM_SOURCE("src/slus_006.64/psyq/libgte", InitGeom);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", SquareRoot0);
+ASM_SOURCE("src/slus_006.64/psyq/libgte", SquareRoot0);
 
-// Psy-Q hand-written assembly (LZCS/LZCR, `addi`, `sub`).
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", InvSquareRoot);
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", VectorNormalS);
+ASM_SOURCE("src/slus_006.64/psyq/libgte", InvSquareRoot);
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", VectorNormal);
+ASM_SOURCE("src/slus_006.64/psyq/libgte", VectorNormalS);
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", VectorNormalSS);
+ASM_SOURCE("src/slus_006.64/psyq/libgte", VectorNormal);
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", VectorNormalCore);
+ASM_SOURCE("src/slus_006.64/psyq/libgte", VectorNormalSS);
 
-// Hand-written Psy-Q assembly.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte", MatrixNormal);
+ASM_SOURCE("src/slus_006.64/psyq/libgte", VectorNormalCore);
+
+ASM_SOURCE("src/slus_006.64/psyq/libgte", MatrixNormal);
