@@ -206,7 +206,7 @@ int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 channel, s32 flags) 
     return 0;
 }
 
-int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
+int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel, s32 mode) {
     StreamDataQueueEntry* pEntry;
     StreamDataQueueEntry* pCurEntry;
     s32* pWord;

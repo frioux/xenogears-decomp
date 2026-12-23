@@ -398,12 +398,12 @@ BattleModelNode* BattleResetObject(BattleModelNode* pObj) {
     return pObj;
 }
 
-void BattleCreateObject(void) {
+BattleModelNode* BattleCreateObject(void) {
     void* pObj;
 
     HeapSetCurrentContentType(8);
     pObj = HeapAlloc(sizeof(BattleModelNode), 0);
-    BattleResetObject(pObj);
+    return BattleResetObject(pObj);
 }
 
 void BattleAppendListEntry(BattleModelNode* pList, BattleModelNode* pNode) {

@@ -222,7 +222,7 @@ int ArchiveGetArchiveOffsetIndices(int* alignedIndex, int* remainder) {
     return g_CurArchiveOffset;
 }
 
-unsigned short ArchiveGetDiscNumber(void) {
+int ArchiveGetDiscNumber(void) {
     return ((ArchiveHeaderTable*)g_ArchiveHeader)->discNumber;
 }
 
@@ -432,7 +432,7 @@ int ArchiveDecodeSectorAligned(int entryIndex) {
 
 // Possible start of archive2.c
 
-void ArchiveCdDataSync(int mode) {
+int ArchiveCdDataSync(int mode) {
     int nResult;
 
     if (mode == 0) {
@@ -440,7 +440,7 @@ void ArchiveCdDataSync(int mode) {
             nResult = ArchiveDataSync();
         } while (0 < nResult);
     }
-    ArchiveDataSync();
+    return ArchiveDataSync();
 }
 
 void* ArchiveChangeStreamingFile(void* pStreamFile) {

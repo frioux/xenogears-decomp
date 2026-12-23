@@ -796,15 +796,15 @@ AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s3
 }
 
 
+SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused);
 
+SpriteData* SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused, s32 pendingClut) {
+    SpriteData* pSpriteData;
 
-
-extern void SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
-
-void SpriteAllocFromAnimFileWithClut(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused, s32 pendingClut) {
     g_SpritePendingClut = pendingClut;
-    SpriteAllocFromAnimFile(pAnimFile, clutX, clutY, texX, texY, unused);
+    pSpriteData = SpriteAllocFromAnimFile(pAnimFile, clutX, clutY, texX, texY, unused);
     g_SpritePendingClut = 0;
+    return pSpriteData;
 }
 
 extern SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16 clutX, s16 clutY, s16 texX,
@@ -862,13 +862,12 @@ SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16
     return pSprite;
 }
 
-
-void SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused) {
+SpriteData* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused) {
     SpriteData* pSpriteData;
 
     pSpriteData = HeapAlloc(sizeof(SpriteData), 0);
     pSpriteData->allocatedDataSize = sizeof(SpriteData);
-    SpriteInitFromAnimFile(pSpriteData, pAnimFile, clutX, clutY, texX, texY, unused);
+    return SpriteInitFromAnimFile(pSpriteData, pAnimFile, clutX, clutY, texX, texY, unused);
 }
 
 extern u8 g_IsBattle;
