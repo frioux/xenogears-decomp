@@ -49,9 +49,9 @@ void FieldLoadUITextures(void) {
     int i;
 
     if (g_GameUITextureFileStaged == 0) {
-        g_GameUITextureFileBuffer = HeapAlloc(ArchiveDecodeAlignedSize(0xA7), 1);
+        g_GameUITextureFileBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_UI_TEXTURE_FILE), 1);
         HeapPinBlock(g_GameUITextureFileBuffer);
-        ArchiveReadFileToBuffer(0xA7, g_GameUITextureFileBuffer, 0, 0x80);
+        ArchiveReadFileToBuffer(FIELD_UI_TEXTURE_FILE, g_GameUITextureFileBuffer, 0, 0x80);
         ArchiveCdDataSync(0);
     }
     HeapUnpinBlock(g_GameUITextureFileBuffer);
@@ -116,25 +116,25 @@ void FieldStartObjectModelStream(void) {
     if (g_FieldSuppressStateChange == 0) {
         g_FieldGearOverlayBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE23FF8, 1);
     } else {
-        g_FieldGearOverlayBuffer = HeapAlloc(ArchiveDecodeAlignedSize(0x6B9), 1);
+        g_FieldGearOverlayBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_FILE), 1);
     }
     FieldMoveStoredImageToHeap(1);
 
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
-        g_FieldModelStreamQueue[i * 2 + 1].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BB;
-        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BB), 1);
+        g_FieldModelStreamQueue[i * 2 + 1].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + FIELD_ARCHIVE_MODEL_ENTRY + 1;
+        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + FIELD_ARCHIVE_MODEL_ENTRY + 1), 1);
         g_FieldActorModelSlotSpriteBuffers[i] = pBuffer;
         g_FieldModelStreamQueue[i * 2 + 1].pData = pBuffer;
     }
 
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
-        g_FieldModelStreamQueue[i * 2].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BA;
-        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BA), 0);
+        g_FieldModelStreamQueue[i * 2].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + FIELD_ARCHIVE_MODEL_ENTRY;
+        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + FIELD_ARCHIVE_MODEL_ENTRY), 0);
         g_FieldActorModelSlotDataBuffers[i] = pBuffer;
         g_FieldModelStreamQueue[i * 2].pData = pBuffer;
     }
 
-    g_FieldModelStreamQueue[i * 2].archiveIndex = 0x6B9;
+    g_FieldModelStreamQueue[i * 2].archiveIndex = FIELD_GEAR_OVERLAY_FILE;
     g_FieldModelStreamQueue[i * 2].pData = g_FieldGearOverlayBuffer;
     g_FieldModelStreamQueue[i * 2 + 1].archiveIndex = 0;
     g_FieldModelStreamQueue[i * 2 + 1].pData = NULL;
@@ -176,9 +176,9 @@ void FieldLoadAndCreateObjectModels(void) {
 
 void FieldPartyAllocateSkinDataBuffers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
-    g_PartyDataBuffers[0] = HeapAlloc(0x14000, 0);
-    g_PartyDataBuffers[1] = HeapAlloc(0x14000, 0);
-    g_PartyDataBuffers[2] = HeapAlloc(0x14000, 0);
+    g_PartyDataBuffers[0] = HeapAlloc(FIELD_PARTY_DATA_BUFFER_SIZE, 0);
+    g_PartyDataBuffers[1] = HeapAlloc(FIELD_PARTY_DATA_BUFFER_SIZE, 0);
+    g_PartyDataBuffers[2] = HeapAlloc(FIELD_PARTY_DATA_BUFFER_SIZE, 0);
     HeapPinBlock(g_PartyDataBuffers[0]);
     HeapPinBlock(g_PartyDataBuffers[1]);
     HeapPinBlock(g_PartyDataBuffers[2]);

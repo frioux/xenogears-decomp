@@ -28,9 +28,6 @@ extern u16 g_FieldAlternatePadFacingAngles[];
 #define FIELD_SCRIPT_VAR_PARTY_MAP(member) (0x2A + (member) * 6)
 #define FIELD_SCRIPT_VAR_PARTY_X(member) (FIELD_SCRIPT_VAR_PARTY_MAP(member) + 2)
 #define FIELD_SCRIPT_VAR_PARTY_Z(member) (FIELD_SCRIPT_VAR_PARTY_MAP(member) + 4)
-// The two consecutive archive entries a model slot streams; a model's entry offset is
-// its index times the count.
-#define FIELD_ARCHIVE_MODEL_ENTRY 0x6BA
 #define FIELD_ARCHIVE_MODEL_ENTRY_COUNT 2
 
 void FieldScriptVMHandlerDisableDialogActivation(void) {
@@ -132,7 +129,7 @@ void FieldScriptVMHandlerShowActorById(void) {
         pFieldActor = &g_FieldActors[FieldScriptVMGetActorIndex(1)];
         if (!(pFieldActor->pActorData->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE)) {
             pFieldActor->status &= ~ACTOR_STATUS_INVISIBLE;
-            pFieldActor->pActorData->flags &= ~0x2000000;
+            pFieldActor->pActorData->flags &= ~ACTOR_FLAG_SPRITE_HIDDEN;
         }
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
@@ -152,7 +149,7 @@ void FieldScriptVMHandlerShowActor(void) {
     FieldActor* pActor = &g_FieldActors[g_FieldCurActorIndex];
     pActor->status &= ~ACTOR_STATUS_INVISIBLE;
     g_FieldScriptVMCurActor->curAnimationId = 0xFF;
-    g_FieldScriptVMCurActor->flags &= 0xFDFFFFFF;
+    g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_SPRITE_HIDDEN;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
@@ -161,14 +158,14 @@ void FieldScriptVMHandlerHideActorSpriteAndShadowById(void) {
 
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         pFieldActor = &g_FieldActors[FieldScriptVMGetActorIndex(1)];
-        pFieldActor->pActorData->flags |= 0x02000000;
+        pFieldActor->pActorData->flags |= ACTOR_FLAG_SPRITE_HIDDEN;
         pFieldActor->pActorData->flags |= ACTOR_FLAG_HIDDEN;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
 void FieldScriptVMHandlerHideActorSpriteAndShadow(void) {
-    g_FieldScriptVMCurActor->flags |= 0x02000800;
+    g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_SPRITE_HIDDEN | ACTOR_FLAG_HIDDEN;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 

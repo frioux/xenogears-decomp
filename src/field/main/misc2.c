@@ -1500,7 +1500,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
                 otz -= 2;
             }
             if ((u16)(pData->curAnimationId + 0x22) < 2) {
-                if (pData->flags & 0x2000000) {
+                if (pData->flags & ACTOR_FLAG_SPRITE_HIDDEN) {
                     continue;
                 }
                 SpriteSetColor(pSprite, pData->red, pData->green, pData->blue);
@@ -1516,7 +1516,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
                 continue;
             }
             ((u8*)pSprite)[0x3D] = 0;
-            if (pData->flags & 0x2000000) {
+            if (pData->flags & ACTOR_FLAG_SPRITE_HIDDEN) {
                 continue;
             }
             flags134 = pData->flags134.flags;

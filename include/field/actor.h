@@ -33,6 +33,7 @@
 #define ACTOR_FLAG_GEAR_MODEL 0x2000          // drawn as the gear model of its slot
 #define ACTOR_FLAG_ANIMATION_ENDED 0x10000
 #define ACTOR_FLAG_MODEL_DRIVEN_MOTION 0x20000
+#define ACTOR_FLAG_SPRITE_HIDDEN 0x2000000 // the sprite is not drawn
 #define ACTOR_FLAG_TALK_DISABLED 0x4000000
 
 #include "psyq/libgte.h"

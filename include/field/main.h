@@ -353,6 +353,15 @@ extern u16* g_FieldFadedPaletteBuffer;
 // image handler add an image number to it
 #define FIELD_MAP_IMAGE_FIRST_FILE 0x7FB
 
+// Field archive entries: the texture file of the UI, the overlay that runs the streamed
+// gear models and, two to a model, the files of those models
+#define FIELD_UI_TEXTURE_FILE 0xA7
+#define FIELD_GEAR_OVERLAY_FILE 0x6B9
+#define FIELD_ARCHIVE_MODEL_ENTRY 0x6BA
+
+// The size of each of g_PartyDataBuffers
+#define FIELD_PARTY_DATA_BUFFER_SIZE 0x14000
+
 // g_FieldRequestCode while no field request is pending
 #define FIELD_REQUEST_CODE_NONE 0xFF
 // The pending request: the low bits also pick the menu overlay that serves it. A script
