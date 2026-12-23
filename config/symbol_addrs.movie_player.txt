@@ -132,3 +132,6 @@ g_StRingAddr = 0x801E8A14;
 g_StRingSize = 0x801E8A18;
 g_pCdIndexReg = 0x801E8850;
 g_pCdRequestReg = 0x801E885C;
+EncSPUQuantizeBlock = 0x801D53C0; // type:func
+EncSPUEncode = 0x801D5544; // type:func
+g_EncSPUContinueShift = 0x801E882C;
