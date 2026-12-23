@@ -109,8 +109,6 @@ extern void SpriteSetAnimFile(void* pSpriteData, void* pAnimFile);
 extern void SoundPlaySoundEffectOnFreePair(u32 sound);
 extern void func_801FC898();
 extern void SoundPlaySoundEffectOnLastPair(u32 sound);
-extern void SoundPlaySoundEffectOnPair(u32 sound, u32 arg1);
-extern void SoundStopElementsById(u32 sound);
 extern void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptFreeExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptCommandExtraActor(SpriteData* pSpriteData, u8* pArgs);

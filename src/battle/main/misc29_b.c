@@ -51,7 +51,6 @@ extern int *g_BattleStageStreamFile;
 extern int ArchiveReadFileToBuffer(s32 fileIndex, void *pBuffer, u32 arg2, u32 arg3);
 extern int ArchiveDecodeAlignedSize(s32 fileIndex);
 extern int *ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern int ArchiveStartImageStream(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9);
 
 void BattleLoadStageActorArchive(s32 stage) {
     RECT rect;

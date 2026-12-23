@@ -7,6 +7,7 @@
 #include "system/controller.h"
 #include "system/memory.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
 
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 
@@ -163,8 +164,6 @@ extern void WorldMapSetLevelFileIndices(s32 flags, s32 scriptValue);
 extern s32 WorldMapFindAreaOfModeAtPosition(void* pPosition, s32 index, s32 mode);
 extern void LoadGameStateOverlay(s32 state);
 extern void ChangeGameState(s32 state);
-extern void* SoundCreateAudioManagerOnHeap(void* pFile);
-extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 arg2);
 extern void SoundStopAllAudioManagers(void);
 
 // The overlay's entry point: sets up the hardware and the level the game state asks for,
@@ -692,7 +691,6 @@ extern s32 Vsync(s32);
 extern void SystemTransferPaletteToVRAM(s32, s32);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void SoundStopAllAudioManagers(void);
-extern void SoundDestroyAudioManager(void* pManager);
 extern void WorldMapSetPlayerPositionFromPoint(s32 areaIndex);
 extern void WorldMapLoadState(void);
 extern void WorldMapSyncGearRideActors(void);
@@ -703,9 +701,6 @@ extern void* SoundLoadWdsFile(void* pBuffer, s32 arg1);
 extern s32 WorldMapUpdateLoadQueue(void);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern void SoundAddSedsEntry(void* pFile);
-extern void* SoundCreateAudioManagerOnHeap(void* pFile);
-extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 arg2);
-extern void SoundReloadAudioManagerSamples(void* pManager, s32 volume, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index);
 extern void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler);

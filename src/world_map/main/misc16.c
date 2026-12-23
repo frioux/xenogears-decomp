@@ -3,6 +3,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "world_map/world_map.h"
+#include "system/archive.h"
 
 #define WORLD_MAP_GRID_CELL_COUNT 81
 #define WORLD_MAP_GRID_WIDTH 9
@@ -325,7 +326,6 @@ extern s16 g_WorldMapGridCornerTileIndices[];
 extern u8* g_WorldMapTileCellPointers[];
 extern u32 ArchiveGetDebugTable(void);
 extern s32 ArchiveDecodeSector(s32 entryIndex);
-extern u8* ArchiveGetFilePath(s32 entryIndex);
 
 // Frees the tile images that left the grid, then queues loads for the cells that entered it,
 // from the CD or from files: the two edge rows, the two edge columns, then the corners.

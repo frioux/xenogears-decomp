@@ -27,7 +27,6 @@
 extern void HeapFree(void* pMem);
 extern u32 g_ArchiveTable;
 extern int Vsync(s32 mode);
-extern char* ArchiveGetFilePath(int entryIndex);
 extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
 extern void ArchiveCdDataSync(int mode);
 extern s32 g_MoviePadButtons;

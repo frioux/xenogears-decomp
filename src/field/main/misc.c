@@ -1927,7 +1927,6 @@ void FieldScriptFadeAudioNote(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundSetAudioManagerTempoScaleWithFade(int, int, int);
 
 void FieldScriptFadeAudioTempoScale(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
@@ -1960,7 +1959,6 @@ void FieldScriptFadeAudioPan(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundMuteElementsByFlags(int, int);
 
 void FieldScriptSetAudioMuteFlags(void) {
     if (g_GameAudioAndWdsLoaded != 0) {

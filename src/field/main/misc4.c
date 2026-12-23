@@ -163,8 +163,6 @@ extern void LibGearSetDirectKeyframes(u32 shouldRender);
 extern void FieldZoomFadeEffectSetPolygonColor(int color);
 extern void FieldStartWdsBankLoad(int arg0, int arg1);
 extern void ControllerResetState(void);
-extern void SoundStopAudioManager(AudioManager* manager);
-extern void SoundDestroyAudioManager(AudioManager* pManager);
 extern void SoundFreeWdsEntry(SoundWDSEntry* pTargetEntry);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void FieldRestoreActorsOnReturn(void);

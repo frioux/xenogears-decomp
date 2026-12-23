@@ -68,7 +68,6 @@ extern s32 g_SystemStreamedFileBuffer;
 extern s32 g_SystemStreamedSecondFileBuffer;
 extern s32 g_SystemStreamedFileData;
 
-extern s32 ArchiveStartStreamedFilePair(s32, s32, s32*, s32*, s32*);
 
 void ArchiveLoadStreamedFilePair(void) {
     ArchiveStartStreamedFilePair(g_SystemStreamedFileIndex, 0, &g_SystemStreamedFileBuffer, &g_SystemStreamedSecondFileBuffer, &g_SystemStreamedFileData);

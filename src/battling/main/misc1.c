@@ -6,6 +6,7 @@
 #include "battling/option.h"
 #include "battling/hud.h"
 #include "battling/text.h"
+#include "system/sound.h"
 
 extern void BattleSetScreenMode(int mode);
 
@@ -766,7 +767,6 @@ void BattleActorWalkDownGrid(BattlingActor* pWalker) {
 
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattlingAudioManager;
-extern void SoundStopAudioManager(s32 arg);
 extern void SoundStopAllElements(void);
 extern void BattleActorWalkDownGrid(BattlingActor* p);
 

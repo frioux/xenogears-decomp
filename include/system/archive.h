@@ -122,9 +122,23 @@ extern char g_ArchiveCdFilterChannel;
 int ArchiveSetIndex(int directoryIndex, int entryIndex);
 int ArchiveGetArchiveOffsetIndices(int* alignedIndex, int* remainder);
 int ArchiveDecodeSize(int entryIndex);
-char* ArchiveGetFilePath(int entryIndex);
 int ArchiveDecodeSector(int entryIndex);
 void ArchiveCdSeekToFile(int entryIndex);
 void ArchiveCdDriveCommandHandler(u_char status, u_char* pResult);
+
+extern void ArchiveCdSetMode(u_char mode);
+extern void* ArchiveChangeStreamingFile(void* pStreamFile);
+extern char* ArchiveGetFilePath(int entryIndex);
+extern s32 ArchiveGetStreamBlock(s32* ppData, s32* ppBlock);
+extern void ArchiveImageStreamSectorCallback(void);
+extern u_char* ArchiveReadStreamSector(void);
+extern u_short ArchiveReleaseStreamBlock(ArchiveStreamFileSectionHeader* pSection);
+extern u_short ArchiveReleaseStreamSection(ArchiveStreamFileSectionHeader* pSection);
+extern void ArchiveRestorePendingCount(void);
+extern int ArchiveStartImageStream(int index, u32* pStreamFile, int channel, int unused, u16 type0PlaceMode, u16 type0X, u16 type0Y, u16 type1PlaceMode, u16 type1X, u16 type1Y);
+extern int ArchiveStartStreamedFilePair(int nIndex, int nBaseIndex, void** pOut1, void** pOut2, void** pOut3);
+extern StreamDataQueueEntry* ArchiveStreamAllocQueueData(int archiveIndex, StreamDataQueueEntry* pEntries);
+extern void ArchiveStreamFileDataCallback(void);
+extern void ArchiveStreamFreeQueueData(StreamDataQueueEntry* pEntries);
 
 #endif

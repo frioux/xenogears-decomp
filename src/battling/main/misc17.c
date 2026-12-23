@@ -5,6 +5,7 @@
 #include "battling/vblank.h"
 #include "battling/option.h"
 #include "battling/actor.h"
+#include "system/sound.h"
 
 #define BATTLE_SPU_ADDR_BASE 0x60000
 #define BATTLE_SOUND_ID_NONE 0xFF
@@ -85,10 +86,8 @@ extern void BattleAcquireSoundSlot(u8*, u32, VECTOR*, u32);
 extern s32 BattleStepAngleToward(s32, s16, s16);
 extern void SoundStopAllElements(void);
 extern u32 SoundGetActiveElementMask(u32);
-extern void SoundStopElementsByIndex(u8);
 extern void BattleQueueRandomMessages(BattlingActor*, BattleWork*, s32);
 extern void BattleDispatchWorkState(BattlingActor*);
-extern void SoundPlaySoundEffectOnPairWithLevels(s32, s32, s32, s32);
 extern void BattleEffectCopyBuffers(void);
 extern void SoundSetElementPanByIndex(s32, s32);
 extern void SoundSetElementVolumeByIndex(s32, s32);

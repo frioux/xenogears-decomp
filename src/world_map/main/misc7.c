@@ -162,7 +162,6 @@ extern void SoundAddSedsEntry(void *pSedsFile);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void *g_WorldMapSoundBankBuffer;
 extern u8 g_SoundBankLoadBuffer[];
-extern void *SoundCreateAudioManagerOnHeap(void *pBankBuffer);
 extern void WorldMapAddSlot(WorldMapSlotFunc pInit, WorldMapSlotFunc pUpdate);
 extern s32 WorldMapModeInitFadeRect(s32 index);
 extern s32 WorldMapUpdateScreenFade(s32 index);

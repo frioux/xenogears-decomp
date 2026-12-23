@@ -17,6 +17,7 @@
 #include "field/script_vm.h"
 #include "field/script_vm.h"
 #include "field/script_vm.h"
+#include "system/archive.h"
 
 extern void ArchiveCdDataSync(int mode);
 
@@ -208,7 +209,6 @@ void FieldLoadTIMWithClut(u_long *pTimData, short x, short y, short clutX, short
 extern s32 g_GameSceneMapNum;
 
 extern int* ArchiveAllocStreamFile(int numEntries, int allocMode);
-extern void ArchiveStartImageStream(int, int*, int, int, short, short, short, short, short, short);
 
 void FieldStartMapImageStream(void) {
     int* pStreamFile;

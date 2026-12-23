@@ -7,6 +7,7 @@
 #include "libgear/main.h"
 #include "psyq/inline_c.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 
@@ -44,9 +45,6 @@ extern WorldMapSlot *g_WorldMapSlots;
 extern int Vsync(int mode);
 extern int rand(void);
 extern void SoundStopAllAudioManagers(void);
-extern void SoundDestroyAudioManager(s32* pFile);
-extern void* SoundCreateAudioManagerOnHeap(void* pFile);
-extern void SoundPlayAudioManager(s32* pFile, s32 volume, s32 frames);
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 
 typedef struct {

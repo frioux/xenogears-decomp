@@ -5,6 +5,7 @@
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
 #include "world_map/world_map.h"
+#include "system/archive.h"
 
 #define WORLD_MAP_TILE_PRIM_COUNT 0x800
 #define WORLD_MAP_TILE_PRIM_BUFFER_SIZE (WORLD_MAP_TILE_PRIM_COUNT * sizeof(POLY_FT3))
@@ -668,7 +669,6 @@ void WorldMapFreeTileCells(void) {
 
 extern s16 g_WorldMapGridTileIds[];
 extern s32 ArchiveDecodeSector(s32 entryIndex);
-extern u8 *ArchiveGetFilePath(s32 entryIndex);
 
 void WorldMapSubmitTileCellLoads(void) {
     u32 first;

@@ -1956,7 +1956,6 @@ finishWalk:
 extern s32 g_FieldArchiveStreamStatus;
 extern void* g_FieldArchiveStreamBlock;
 extern void* g_FieldArchiveStreamCallback;
-int ArchiveReadStreamSector(void);
 int* ArchiveAllocStreamFile(int numEntries, int allocMode);
 void ArchiveReadFileToBuffer(int fileIndex, void* pBuffer, int arg2, int size);
 
@@ -1989,8 +1988,6 @@ void FieldStartArchiveStream(int archiveIndex, int allocMode, void* pCallback) {
     g_FieldArchiveStreamCallback = pCallback;
 }
 
-void SoundStopElementsByIndex(int);
-void SoundPlaySoundEffectOnPairWithLevels(void*, int, int, int);
 
 void FieldPlaySoundElementPair(int soundId, int volume, int pan, int pairIndex) {
     int slot;
@@ -2016,7 +2013,6 @@ void FieldPlaySoundOnPair(int soundId, int pairIndex) {
 
 extern s32 g_FieldSedsEntryIndex;
 extern SoundFile* g_FieldSedsFile;
-void SoundPlaySoundEffectOnPair(s32 arg0, s32 arg1);
 
 typedef struct {
     /* 0x0 */ u_short frameOffset;
@@ -2155,9 +2151,6 @@ extern s32 g_FieldWdsBankLoadQueued;
 extern u8 g_FieldWdsBankEntries[];
 extern void ArchiveCdDataSync(int mode);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
-void ArchiveReleaseStreamBlock(void* pData);
-void SoundTransferWdsPart(void* pBuffer, int size);
-SoundWDSEntry* SoundLoadPartialWdsFile(void* pBuffer, int size, int arg2);
 void FieldStartArchiveStream(int archiveIndex, int unused, void* pCallback);
 
 void FieldWdsStreamCallback(FieldWdsBlock* pBlock) {
@@ -2237,10 +2230,7 @@ extern AudioManager* g_SoundAudioManager;
 extern AudioManager* g_SoundPendingAudioManager;
 int FieldFinishWdsFileLoad(void);
 int ArchiveDataSync(void);
-AudioManager* SoundCreateAudioManagerOnHeap(void* pData);
-void SoundPlayAudioManager(AudioManager* pManager, s32 arg1, s32 arg2);
 void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 arg1, s32 arg2);
-void SoundReloadAudioManagerSamples(AudioManager* pManager, s32 arg1, s32 arg2);
 
 int FieldUpdateWdsAndAudioLoad(s32 bankIndex) {
     s32 state = g_GameWdsStreamInProgress;

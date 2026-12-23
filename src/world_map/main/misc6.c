@@ -4,6 +4,7 @@
 #include "system/memory.h"
 #include "psyq/memory.h"
 #include "world_map/world_map.h"
+#include "system/sound.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 extern WorldMapGroup *g_WorldMapGroups;
@@ -209,14 +210,11 @@ extern void *SoundLoadWdsFile(void *, void *);
 extern void WorldMapUpdateLoadQueue(void);
 extern int Vsync(int);
 extern int WorldMapGetQueuedLoadCount(void);
-extern u16 g_SoundControlFlags;
 extern void SoundAddSedsEntry(void *);
 extern int ArchiveDecodeAlignedSize(u32);
 extern u8 g_SoundBankLoadBuffer[];
 extern void *g_WorldMapSoundBankBuffer;
-extern void *SoundCreateAudioManagerOnHeap(void *);
 extern s32 *g_SoundAudioManager;
-extern void SoundPlayAudioManager(s32 *, int, int);
 extern void WorldMapAddSlot(void *, void *);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);

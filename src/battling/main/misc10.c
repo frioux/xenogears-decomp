@@ -7,6 +7,7 @@
 #include "battling/vblank.h"
 #include "battling/hud.h"
 #include "battling/text.h"
+#include "system/sound.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
@@ -70,13 +71,10 @@ extern s32 ArchiveCdDataSync(s32 mode);
 extern void BattleEffectStepFire(void);
 extern void BattleDrawFighterSelection(void* pOt, s32 arg);
 extern void BattleYieldTask(void);
-extern void SoundSetAudioManagerTempoScaleWithFade(s32 arg0, s32 arg1, s32 arg2);
 extern void BattleEffectFreeResources(void);
 extern void BattleClearScreen(s32 arg);
 extern void BattleSetScreenMode(s32 arg);
 extern void SoundRemoveSedsEntry(s32 arg);
-extern void SoundStopAudioManager(s32 arg);
-extern void SoundDestroyAudioManager(s32 arg);
 extern void BattlePackOptionWord(void);
 extern void ChangeGameState(s32 state);
 extern void Vsync(s32 mode);
@@ -141,8 +139,6 @@ extern void BattleInitOptionDefaults(void);
 extern void BattleEffectClearResourcePointers(void);
 extern void BattleFreeScreenBuffer(s32 arg);
 extern void SoundAddSedsEntry(s32 entryId);
-extern s32* SoundCreateAudioManagerOnHeap(void* pData);
-extern void SoundPlayAudioManager(s32* pManager, s32 volume, s32 frames);
 extern void LZSSDecompress(void* pSrc, void* pDst);
 extern void* LZSSHeapDecompress(void* pCompressed, s32 flags);
 extern void BattleInitDrawResources(void);

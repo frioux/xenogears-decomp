@@ -46,7 +46,6 @@ extern u_char g_MenuCdStatus;
 extern u_char g_MenuCdStatusTable[] __asm__("g_MenuCdStatus");
 extern int Vsync(int mode);
 extern void ArchiveCdDataSync(int mode);
-extern u_char ArchiveCdSetMode(u_char mode);
 extern u32 ArchiveGetDebugTable(void);
 extern void ArchiveStopTransfer(int mode);
 extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
