@@ -1,6 +1,6 @@
 #include "common.h"
 #include "psyq/libgte.h"
-#include "system/animation.h"
+#include "battle/tasks.h"
 #include "battle/sprite.h"
 #include "battle/sprite.h"
 #include "battle/state.h"
@@ -39,21 +39,9 @@ typedef struct {
     /* 0x04 */ BattleSlotMarker *pData;
 } BattleSlotMarkerTask; // Size: 0x8
 
-// The sprite colour pulse task g_BattleSpriteColorTask holds (misc31 owns the type and
-// its tick): the work-list entry, the sprite it tints and the battle slot it was
-// created for, which g_BattlePulseSlot retires.
-typedef struct {
-    /* 0x00 */ WorkListEntry entry;
-    /* 0x1C */ SpriteData *pSpriteData;
-    /* 0x20 */ s32 angle;
-    /* 0x24 */ s32 slot;
-} BattleSpriteColorTask; // Size: 0x28
-
-extern BattleSpriteColorTask *g_BattleSpriteColorTask;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleFreeSpriteColorTask(); // called with an argument it does not take
-extern void BattleSpriteColorTaskTick(BattleSpriteColorTask *pTask);
 extern void *TimerWorkListAllocateTask(void *pData, s32 dataSize);
 
 // Pulses the current slot's sprite colour: retires the task still running for another
@@ -553,8 +541,8 @@ void BattleProjectPointToScreen(SVECTOR *pVec, s32 *pOut) {
     s32 ofx;
     s32 ofy;
 
-    SetRotMatrix(&g_BattleViewMatrix);
-    SetTransMatrix(&g_BattleViewMatrix);
+    SetRotMatrix(&g_BattleCamera.viewMatrix);
+    SetTransMatrix(&g_BattleCamera.viewMatrix);
     RotTransPers(pVec, (s32 *)sxy, &p, &flag);
     ReadGeomOffset(&ofx, &ofy);
     pOut[0] = (sxy[0] - ofx) * 2;

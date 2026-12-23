@@ -308,10 +308,6 @@ extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexe
 extern SpriteData *g_BattleActingSprite;
 extern s32 g_BattleActorList[];
 extern s32 g_WorkListCurTimer;
-extern SVECTOR g_BattleCameraEye;
-extern SVECTOR g_BattleCameraLookAt;
-extern SVEC g_BattleCameraRotation;
-extern u16 g_BattleCameraDistance;
 extern s16 g_BattleCameraFocusDistance;
 extern IVEC3 g_BattleCameraScriptEye;
 extern IVEC3 g_BattleCameraScriptLookAt;
@@ -466,16 +462,19 @@ dispatch:
                 g_BattleCameraLookAt.vz = pSpriteData->position.z >> 16;
             }
             break;
-        case 0x99:
-            pSpriteData->pBase->rotation.x = g_BattleCameraRotation.x;
-            pSpriteData->pBase->rotation.y = g_BattleCameraRotation.y;
-            pSpriteData->pBase->rotation.z = g_BattleCameraRotation.z;
+        case 0x99: {
+            SVECTOR *pRotation = &g_BattleCamera.rotation;
+
+            pSpriteData->pBase->rotation.x = pRotation->vx;
+            pSpriteData->pBase->rotation.y = pRotation->vy;
+            pSpriteData->pBase->rotation.z = pRotation->vz;
             break;
+        }
         case 0x9A: {
             SpriteDataI1 *pBase;
 
             pBase = pSpriteData->pBase;
-            vec.vx = g_BattleCameraDistance;
+            vec.vx = g_BattleCamera.distance;
             vec.vy = 0;
             vec.vz = 0;
             RotMatrix((SVECTOR *)&pBase->rotation, &mtx);
@@ -493,13 +492,13 @@ dispatch:
             break;
         }
         case 0x9B:
-            pSpriteData->scale = (g_BattleCameraFocusDistance << 12) / *(s32 *)&g_BattleCameraDistance;
+            pSpriteData->scale = (g_BattleCameraFocusDistance << 12) / g_BattleCamera.distance;
             break;
         case 0x9C:
             vec.vx = (g_BattleCameraFocusDistance << 12) / pSpriteData->scale;
             vec.vy = 0;
             vec.vz = 0;
-            RotMatrix((SVECTOR *)&g_BattleCameraRotation, &mtx);
+            RotMatrix(&g_BattleCamera.rotation, &mtx);
             ApplyMatrix(&mtx, &vec, &out);
             if (SPRITE_BITS(pSpriteData)->animType == BATTLE_ANIM_GROUP_A) {
                 pSpriteData->position.x = g_BattleCameraScriptLookAt.x - (out.vx << 16);

@@ -66,19 +66,6 @@ typedef struct {
 extern BattleTrailTask* WorkListsAddTasks(s32 allocSize, void* pData, void* pTimerCallback,
                                               void* pWorkCallback, void* pOnFreeCallback);
 
-// The animation frame the battle anim script keeps.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
-    /* 0x04 */ s16 eyeX;
-    /* 0x06 */ s16 eyeY;
-    /* 0x08 */ s16 eyeZ;
-    /* 0x0A */ u8 unkA[0x2];
-    /* 0x0C */ s16 lookAtX;
-    /* 0x0E */ s16 lookAtY;
-    /* 0x10 */ s16 lookAtZ;
-    /* 0x12 */ u8 unk12[0xE];
-} BattleCameraWanted;
-
 // A battle sound-effect bank: the id the script's sound opcodes play from is the
 // 0x14 halfword, which the effect id packs into the high half of the argument.
 typedef struct {
@@ -117,9 +104,6 @@ extern u8 g_BattleSavedDrawEnvColor[3];
 extern u16 g_BattleSlotSoundPlayedMask;
 extern u16 g_BattleCameraFocusDistance;
 extern BattleSoundBank* g_BattleSoundBankMain;
-extern SVECTOR g_BattleCameraEye;
-extern SVECTOR g_BattleCameraLookAt;
-extern BattleCameraWanted g_BattleCamera;
 extern s16 g_BattleActorDelayCounter;
 extern s16 g_BattleDelayCounter;
 extern u16 g_BattleActorSlotMask;
@@ -388,13 +372,13 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 103:
         pSpriteData->animScriptWaitTimer++;
-        vecA.vx = g_BattleCamera.eyeX - g_BattleCameraEye.vx;
-        vecA.vy = g_BattleCamera.eyeY - g_BattleCameraEye.vy;
-        vecA.vz = g_BattleCamera.eyeZ - g_BattleCameraEye.vz;
+        vecA.vx = g_BattleCamera.wantedEye.vx - g_BattleCameraEye.vx;
+        vecA.vy = g_BattleCamera.wantedEye.vy - g_BattleCameraEye.vy;
+        vecA.vz = g_BattleCamera.wantedEye.vz - g_BattleCameraEye.vz;
         Square0(&vecA, &vecA);
-        vecB.vx = g_BattleCamera.lookAtX - g_BattleCameraLookAt.vx;
-        vecB.vy = g_BattleCamera.lookAtY - g_BattleCameraLookAt.vy;
-        vecB.vz = g_BattleCamera.lookAtZ - g_BattleCameraLookAt.vz;
+        vecB.vx = g_BattleCamera.wantedLookAt.vx - g_BattleCameraLookAt.vx;
+        vecB.vy = g_BattleCamera.wantedLookAt.vy - g_BattleCameraLookAt.vy;
+        vecB.vz = g_BattleCamera.wantedLookAt.vz - g_BattleCameraLookAt.vz;
         Square0(&vecB, &vecB);
         if (SquareRoot0(vecA.vx + vecA.vy + vecA.vz) < 4) {
             if (SquareRoot0(vecB.vx + vecB.vy + vecB.vz) < 4) {

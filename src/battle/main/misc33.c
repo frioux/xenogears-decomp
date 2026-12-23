@@ -289,16 +289,6 @@ s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base) {
     pBuf[0] = count + 1;
     return count + 1;
 }
-// g_BattleCamera as the frame loop uses it: words BattleRunFrame does not touch, the base
-// matrix the frame draws with, and the frame's vsync readings.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x20];
-    /* 0x20 */ MATRIX base;
-    /* 0x40 */ s32 updateEnd; // Vsync(1) once the frame's work is queued
-    /* 0x44 */ s32 drawEnd; // and again after DrawSync
-    /* 0x48 */ s32 startVsync; // Vsync(-1) when the frame began
-} BattleFrameTiming; // Size: 0x4C
-extern BattleFrameTiming g_BattleCamera;
 extern s32 g_BattleFrameDepth;
 extern s32 g_DebugTable;
 extern u8 g_BattleLightMatrix[];
@@ -347,12 +337,12 @@ void BattleRunFrame(void) {
     GfxSetRenderContext(pWork->bufferIndex);
     BattleUpdateCamera();
     BattleUpdateViewAndDrawScene();
-    GfxSetBaseMatrix(&g_BattleCamera.base);
+    GfxSetBaseMatrix(&g_BattleCamera.viewMatrix);
     GfxSetCurrentOT(pWork->pOt);
     if (g_DebugTable != -1) {
         FontDrawLetters(pWork->pOt);
     }
-    BattleUpdateAndDrawActors(&g_BattleCamera.base, g_BattleLightMatrix, g_GfxCurOT, pWork->bufferIndex);
+    BattleUpdateAndDrawActors(&g_BattleCamera.viewMatrix, g_BattleLightMatrix, g_GfxCurOT, pWork->bufferIndex);
     SetTempStack(SCRATCH_STACK_TOP);
     SpriteAnimFrameListFlush();
     WorkListUpdate();
@@ -437,7 +427,6 @@ void BattleReloadStageFile(void) {
     g_BattleStageFileLoadDone = 1;
 }
 extern int ControllerGetButtonState(int controllerIndex);
-extern u16 g_BattleFrameStartVsync;
 
 extern u16 g_BattleCatchUpFrames;
 extern int Vsync(s32 mode);
@@ -482,7 +471,7 @@ void BattleUpdatePadState(void) {
     pWork->padHistory[0].current = pWork->padCurrent[0];
     pWork->padHistory[0].pressed = pWork->padPressed[0];
     pWork->padHistory[0].released = pWork->padReleased[0];
-    pWork->padHistory[0].vsyncCount = g_BattleFrameStartVsync;
+    pWork->padHistory[0].vsyncCount = g_BattleCamera.startVsync;
 }
 
 void BattleResetStateGlobals(void) {

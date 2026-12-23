@@ -32,29 +32,9 @@ extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetCallback(void *, void *);
 extern void ArchiveStopTransfer(s32);
 
-/* The work-list entry a task block starts with: how WorkListEntry of
-   include/system/animation.h lays out, repeated here, that header holding tentative
-   definitions of main-exe globals an overlay unit cannot include. */
-/* The work buffer carved out at battle init: the timer and work list entries the
-   task lists hang the block on (misc28's BattleCreateShatterTask removes both again),
-   then the frame counter and pieces of misc28's BattleScreenShatter. */
-typedef struct {
-    /* 0x00000 */ WorkListEntry timerEntry; // the entry TimerWorkListRemoveTask takes
-    /* 0x0001C */ WorkListEntry workEntry;  // the entry WorkListRemoveTask takes
-    /* 0x00038 */ s32 frameCount;              // zeroed by BattleInitScreenShatter, raised once per update pass
-    /* 0x0003C */ u8 pieces[0x10F40];   // misc28's BattleShatterPiece records, 0x7C bytes each
-} BattleScreenShatter; // Size: 0x10F7C
-
 void BattleClearStageActorArchiveLoadStarted(void) {
     g_BattleStageActorArchiveLoadStarted = 0;
 }
-
-// The three actor spawn positions the stage loader blits into the framebuffer; the
-// same table the slot allocator hands out.
-typedef struct {
-    /* 0x0 */ s16 x;
-    /* 0x2 */ s16 y;
-} BattleActorSlotPos; // Size: 0x4
 
 /* The actor stage archive as this unit reads it: the word at +4 is an offset from the
    buffer start to the file's chunk header, whose first u16 carries the stage variant
@@ -64,7 +44,6 @@ typedef struct {
     /* 0x4 */ u32 chunkOffset;
 } BattleActorArchiveFile;
 
-extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
 extern u8 g_BattleActorArchiveLoading;
 extern BattleActorArchiveFile *g_BattleStageActorArchive;
 extern int *g_BattleStageStreamFile;
@@ -268,16 +247,6 @@ void BattleLoadStage(s32 stage) {
     BattleSetClearColorPointers(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
 }
 
-/* The stage origins BattleInitStageDisplay publishes: g_BattleCameraEye is the origin
-   pair 8 bytes behind g_BattleCameraLookAt, so both globals are two of these. */
-typedef struct {
-    /* 0x0 */ SVEC vec;
-    /* 0x6 */ u16 unk6;
-} BattleStageOrigin; // Size: 0x8
-
-extern BattleStageOrigin g_BattleCameraWantedEye[2];
-extern BattleStageOrigin g_BattleCameraEye[2];
-extern SVEC g_BattleCameraLookAt;
 extern s32 g_GameWdsEntrySlot3;
 extern void func_801E62E0(s32 arg0);
 extern void BattleInitFrameRenderState(void);
@@ -289,11 +258,11 @@ void BattleInitStageDisplay(s32 stage) {
     func_801E62E0(stage);
     SoundFreeWdsEntry((void *)g_GameWdsEntrySlot3);
 
-    SpriteSetSVec(&g_BattleCameraWantedEye[0].vec, g_BattleStageData->cameras[0].eye.x, g_BattleStageData->cameras[0].eye.y,
+    SpriteSetSVec(&g_BattleCamera.wantedEye, g_BattleStageData->cameras[0].eye.x, g_BattleStageData->cameras[0].eye.y,
                   g_BattleStageData->cameras[0].eye.z);
-    SpriteSetSVec(&g_BattleCameraEye[0].vec, g_BattleStageData->cameras[0].eye.x, g_BattleStageData->cameras[0].eye.y,
+    SpriteSetSVec(&g_BattleCameraEye, g_BattleStageData->cameras[0].eye.x, g_BattleStageData->cameras[0].eye.y,
                   g_BattleStageData->cameras[0].eye.z);
-    SpriteSetSVec(&g_BattleCameraWantedEye[1].vec, g_BattleStageData->cameras[0].target.x, g_BattleStageData->cameras[0].target.y,
+    SpriteSetSVec(&g_BattleCamera.wantedLookAt, g_BattleStageData->cameras[0].target.x, g_BattleStageData->cameras[0].target.y,
                   g_BattleStageData->cameras[0].target.z);
     SpriteSetSVec(&g_BattleCameraLookAt, g_BattleStageData->cameras[0].target.x, g_BattleStageData->cameras[0].target.y,
                   g_BattleStageData->cameras[0].target.z);

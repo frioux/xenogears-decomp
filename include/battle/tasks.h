@@ -1,0 +1,50 @@
+#ifndef _XENO_BATTLE_TASKS_H
+#define _XENO_BATTLE_TASKS_H
+
+#include "common.h"
+#include "psyq/libgte.h"
+#include "psyq/libgpu.h"
+#include "system/animation.h"
+
+// Blocks the battle hangs on the work lists: each starts with its timer entry.
+
+// The screen shatter tiles a 320x224 picture with 16x16 squares, two triangles each.
+#define BATTLE_SHATTER_TILE_SIZE 16
+#define BATTLE_SHATTER_ROWS 14
+#define BATTLE_SHATTER_COLS 20
+
+// One triangle of the shattering screen.
+typedef struct {
+    /* 0x00 */ SVECTOR rot;
+    /* 0x08 */ SVECTOR rotStep; // added to rot every update
+    /* 0x10 */ VECTOR pos;
+    /* 0x20 */ u8 unk20[0x4];
+    /* 0x24 */ POLY_FT3 polys[2]; // one per frame buffer
+    /* 0x64 */ s32 timer; // frames before the piece starts to move
+    /* 0x68 */ VECTOR velocity; // 16.16
+    /* 0x78 */ s32 gravity;
+} BattleShatterPiece; // Size: 0x7C
+
+typedef struct {
+    /* 0x00000 */ WorkListEntry timerEntry;
+    /* 0x0001C */ WorkListEntry workEntry;
+    /* 0x00038 */ s32 frameCount; // zeroed by BattleInitScreenShatter, raised once per update pass
+    /* 0x0003C */ BattleShatterPiece pieces[2][BATTLE_SHATTER_ROWS][BATTLE_SHATTER_COLS]; // [upper left or lower right]
+} BattleScreenShatter; // Size: 0x10F7C
+
+extern BattleScreenShatter *BattleInitScreenShatter(BattleScreenShatter *pWork);
+extern void BattleUpdateShatter(WorkListEntry *pTask); // of the block in pData
+extern void BattleDrawShatter(WorkListEntry *pTask);
+
+// The sprite colour pulse of the highlighted slot.
+typedef struct {
+    /* 0x00 */ WorkListEntry entry;
+    /* 0x1C */ SpriteData *pSpriteData;
+    /* 0x20 */ s32 angle; // stepped each frame
+    /* 0x24 */ s32 slot; // the battle slot it was created for
+} BattleSpriteColorTask; // Size: 0x28
+
+extern BattleSpriteColorTask *g_BattleSpriteColorTask;
+extern void BattleSpriteColorTaskTick(BattleSpriteColorTask *pTask);
+
+#endif

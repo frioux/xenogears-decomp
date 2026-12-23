@@ -286,8 +286,6 @@ extern u16 g_BattleCameraTweenPitch;
 extern u16 g_BattleCameraTweenDistance;
 extern u16 g_BattleCameraTweenLookAtYaw;
 extern u16 g_BattleCameraTweenLookAtDistance;
-extern SVECTOR g_BattleCameraEye;
-extern SVECTOR g_BattleCameraLookAt;
 extern u8 g_BattleStageLoadQueued;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;

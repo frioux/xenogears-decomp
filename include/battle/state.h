@@ -74,7 +74,7 @@ typedef struct {
     /* 0x0 */ u16 current;
     /* 0x2 */ u16 pressed;
     /* 0x4 */ u16 released;
-    /* 0x6 */ u16 vsyncCount; // g_BattleFrameStartVsync
+    /* 0x6 */ u16 vsyncCount; // g_BattleCamera.startVsync
 } BattlePadFrame; // Size: 0x8
 
 typedef struct {

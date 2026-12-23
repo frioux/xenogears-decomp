@@ -22,8 +22,6 @@ extern s16 g_BattleCameraTweenPitch;
 extern s16 g_BattleCameraTweenDistance;
 extern s16 g_BattleCameraTweenLookAtYaw;
 extern s16 g_BattleCameraTweenLookAtDistance;
-extern SVECTOR g_BattleCameraEye[];
-extern SVECTOR g_BattleCameraLookAt;
 
 extern u8 g_BattleCurrentActorSlot;
 extern BattleBlock *g_BattleCameraTweens[];
@@ -643,9 +641,9 @@ void BattleStepCameraTweens(BattleBlockPool *pPool, s32 frames, s32 unused, s32 
                 g_BattleCameraLookAt.vz = outZ;
                 break;
             case 8:
-                g_BattleCameraEye[0].vx = outX;
-                g_BattleCameraEye[0].vy = outY;
-                g_BattleCameraEye[0].vz = outZ;
+                g_BattleCameraEye.vx = outX;
+                g_BattleCameraEye.vy = outY;
+                g_BattleCameraEye.vz = outZ;
                 break;
             }
         }
@@ -680,16 +678,16 @@ s16 BattleGetCameraGroundHeight(s32 quadIndex) {
     s32 sz;
     s32 len;
 
-    dx = g_BattleCameraLookAt.vx - g_BattleCameraEye[0].vx;
-    dy = (g_BattleCameraLookAt.vy - g_BattleCameraEye[0].vy) / 4;
-    dz = g_BattleCameraLookAt.vz - g_BattleCameraEye[0].vz;
+    dx = g_BattleCameraLookAt.vx - g_BattleCameraEye.vx;
+    dy = (g_BattleCameraLookAt.vy - g_BattleCameraEye.vy) / 4;
+    dz = g_BattleCameraLookAt.vz - g_BattleCameraEye.vz;
     len = SquareRoot0(dx * dx + dy * dy + dz * dz) + 1;
     sx = (dx << 9) / len;
     sy = (dy << 9) / len;
     sz = (dz << 9) / len;
-    vec[0] = g_BattleCameraEye[0].vx + sx;
-    vec[1] = g_BattleCameraEye[0].vy + sy;
-    vec[2] = g_BattleCameraEye[0].vz + sz;
+    vec[0] = g_BattleCameraEye.vx + sx;
+    vec[1] = g_BattleCameraEye.vy + sy;
+    vec[2] = g_BattleCameraEye.vz + sz;
     result = -1;
     if (BattleIsPointWithinBounds(vec) != 0 && quadIndex != g_BattleCameraGroundQuadIndex) {
         g_BattleCameraGroundQuadIndex = quadIndex;

@@ -35,6 +35,39 @@ typedef struct BattleState {
 
 extern BattleState *g_BattleState;
 
+// The VRAM positions of the three actor slots' texture areas; a loaded slot's sprite takes one.
+typedef struct {
+    /* 0x0 */ s16 x;
+    /* 0x2 */ s16 y;
+} BattleActorSlotPos; // Size: 0x4
+
+extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
+
+// The camera's wanted position, which g_BattleCameraEye and g_BattleCameraLookAt are eased towards,
+// and what the frame is drawn with.
+typedef struct {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ SVECTOR wantedEye;
+    /* 0x0C */ SVECTOR wantedLookAt;
+    /* 0x14 */ SVECTOR rotation; // the direction from the eye to the look-at point
+    /* 0x1C */ s32 distance; // between the eye and the look-at point
+    /* 0x20 */ MATRIX viewMatrix;
+    /* 0x40 */ s32 updateEnd; // Vsync(1) once the frame's work is queued
+    /* 0x44 */ s32 drawEnd; // and again after DrawSync
+    /* 0x48 */ s32 startVsync; // Vsync(-1) when the frame began
+} BattleCamera; // Size: 0x4C
+
+extern BattleCamera g_BattleCamera;
+extern SVECTOR g_BattleCameraEye;
+extern SVECTOR g_BattleCameraLookAt;
+extern SVECTOR g_BattleCameraShakeOffset; // added to the view matrix\'s translation
+
+static inline void BattleCopyVector(SVECTOR *pDst, SVECTOR *pSrc) {
+    pDst->vx = pSrc->vx;
+    pDst->vy = pSrc->vy;
+    pDst->vz = pSrc->vz;
+}
+
 // One 0x18-byte part of a sprite the number effects draw: ResourceHelperGetSpriteList converts a
 // menu dirent into it, and BattleDrawSpritePartQuad projects the four corners (x,y) + (width,height).
 typedef struct {
@@ -156,7 +189,6 @@ extern u8 g_BattleAllActorTasksDone;
 extern u_long *g_BattleSavedGfxOT;
 extern s32 *g_BattleAudioManager;
 extern u16 g_BattleDeathPlayedSlotMask;
-extern MATRIX g_BattleViewMatrix;
 extern u8 g_BattleSedsLoaded;
 extern s32 g_BattleNumberColorMode;
 extern u8 g_BattleScreenFadeBlocked; // set while a fade is already being driven outside the battle

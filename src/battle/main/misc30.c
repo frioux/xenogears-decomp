@@ -23,10 +23,6 @@ extern u16 g_BattleCommandRowWaitTimer;
 extern u16 g_BattleActorAnimationIndex;
 extern u8 g_BattleCommandQueuedAfterStageAnim;
 
-// The camera: the wanted eye and look-at, and the current ones they are copied to.
-extern u16 g_BattleCameraWantedEye[];
-extern u16 g_BattleCameraEye[];
-extern u16 g_BattleCameraLookAt[];
 extern s32 g_GfxOTDepthShift;
 extern u_long* g_GfxCurOT;
 
@@ -110,7 +106,7 @@ void BattlePrepareCommandRow(void) {
     u16 mask;
     s32 x;
     s32 z;
-    u16* pStates;
+    SVECTOR* pLookAt;
 
     BattleSetCurrentActorSprite(g_BattleStateWork.commands[g_BattleCommandRowIndex].actorSlot);
     pSprite = g_BattleState->pCurSprite;
@@ -140,13 +136,8 @@ void BattlePrepareCommandRow(void) {
         pSprite->targetPosition.y = 0;
         pSprite->targetPosition.z = z;
         BattleFrameCameraOnSlots(mask);
-        g_BattleCameraEye[0] = g_BattleCameraWantedEye[0];
-        g_BattleCameraEye[1] = g_BattleCameraWantedEye[1];
-        g_BattleCameraEye[2] = g_BattleCameraWantedEye[2];
-        pStates = g_BattleCameraWantedEye + 4;
-        g_BattleCameraLookAt[0] = pStates[0];
-        g_BattleCameraLookAt[1] = pStates[1];
-        g_BattleCameraLookAt[2] = pStates[2];
+        BattleCopyVector(&g_BattleCameraEye, &g_BattleCamera.wantedEye);
+        BattleCopyVector(&g_BattleCameraLookAt, &g_BattleCamera.wantedLookAt);
         BattleFaceActorsTowardEachOther(pSprite, pTarget);
     }
     BattleLoadPendingImage();
@@ -802,8 +793,8 @@ void BattleActorDrawProjected(AnimTask* pTask) {
     vec.vy = coord;
     coord = pSprite->position.parts.zWhole;
     vec.vz = coord;
-    SetRotMatrix(&g_BattleViewMatrix);
-    SetTransMatrix(&g_BattleViewMatrix);
+    SetRotMatrix(&g_BattleCamera.viewMatrix);
+    SetTransMatrix(&g_BattleCamera.viewMatrix);
     otz = (RotTransPers(&vec, &out.sxy, (u_long*)&out.sxy, &out.flag) >> g_GfxOTDepthShift) +
           pSprite->otDepthOffset;
     if (out.flag & 0x8000) {
@@ -862,8 +853,8 @@ void BattleSpriteProjectToScreen(s32 index, s16* pScreenX, s16* pScreenY, s16* p
     vz = pSprite->position.parts.zWhole;
     vec.vz = vz;
     PushMatrix();
-    SetRotMatrix(&g_BattleViewMatrix);
-    SetTransMatrix(&g_BattleViewMatrix);
+    SetRotMatrix(&g_BattleCamera.viewMatrix);
+    SetTransMatrix(&g_BattleCamera.viewMatrix);
     *pDepth = RotTransPers(&vec, (long*)sxy, &flag, &flag) >> 4;
     *pScreenX = sxy[0];
     *pScreenY = sxy[1];

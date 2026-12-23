@@ -90,9 +90,6 @@ extern BattleScreenFadeTask g_BattleOwnedScreenFadeTask;
 extern BattleScreenFadeTask g_BattleStaticScreenFadeTask;
 extern BattleScreenFadeTask *g_BattleOwnedScreenFade; // the owned one, once it is set up
 // the camera shake offset, its sign flipped every two frames
-extern s16 g_BattleCameraShakeOffset;
-extern s16 g_BattleCameraShakeOffsetY;
-extern s16 g_BattleCameraShakeOffsetZ;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 
@@ -106,12 +103,6 @@ extern BattleColorTintFadeTask *WorkListsAddTasks(s32 allocSize, void *pData, vo
 extern void BattleStepColorTintFade(void *pArg);
 extern void BattleFreeColorTintFade(BattleColorTintFadeTask *pTask);
 extern void BattleApplyColorTintFade(WorkListEntry *pEntry);
-// VRAM positions of the three actor-slot spawn areas.
-typedef struct {
-    s16 x;
-    s16 y;
-} BattleActorSlotPos;
-extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
 extern RECT g_BattleVramCopyRect;
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
@@ -1212,19 +1203,19 @@ void BattleStepShakeTask(BattleShakeTask *pTask) {
     }
     pTask->frame++;
     if (pTask->frame & 2) {
-        g_BattleCameraShakeOffset = -pTask->current.vx;
+        g_BattleCameraShakeOffset.vx = -pTask->current.vx;
     } else {
-        g_BattleCameraShakeOffset = pTask->current.vx;
+        g_BattleCameraShakeOffset.vx = pTask->current.vx;
     }
     if (pTask->frame & 2) {
-        g_BattleCameraShakeOffsetY = -pTask->current.vy;
+        g_BattleCameraShakeOffset.vy = -pTask->current.vy;
     } else {
-        g_BattleCameraShakeOffsetY = pTask->current.vy;
+        g_BattleCameraShakeOffset.vy = pTask->current.vy;
     }
     if (pTask->frame & 2) {
-        g_BattleCameraShakeOffsetZ = -pTask->current.vz;
+        g_BattleCameraShakeOffset.vz = -pTask->current.vz;
     } else {
-        g_BattleCameraShakeOffsetZ = pTask->current.vz;
+        g_BattleCameraShakeOffset.vz = pTask->current.vz;
     }
     if (pTask->current.vx == 0 && pTask->current.vy == 0 && pTask->current.vz == 0 && pTask->framesLeft == 0) {
         pTask->entry.onFreeCallback(pTask);
