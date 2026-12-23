@@ -49,13 +49,13 @@ segments:
     type: code
     start: 0x0
     vram: 0x801c5000
-    bss_size: 0x20000 # yolo
+    # No bss beyond the file: nothing in the overlay refers to an address past its end, and
+    # nothing clears one. Its zeroed variables are in the image, which is padded to a CD sector.
+    bss_size: 0
     align: 4
     subalign: 4
     subsegments:
       - [0x0, .rodata, main/misc]
       - [0x18, c, main/misc]
       - [0x6180, data]
-      - { vram: 0x801CB59C, type: bss }
-  - [0x659C, databin]
   - [0x6800]

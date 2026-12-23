@@ -52,7 +52,9 @@ segments:
     type: code
     start: 0x0
     vram: 0x801c5000
-    bss_size: 0x20000
+    # No bss beyond the file: its own code refers to no address past its end (the references
+    # there are into lib_gear, loaded at 0x801DC000), and nothing clears one.
+    bss_size: 0
     align: 4
     subalign: 4
     subsegments:
@@ -61,5 +63,4 @@ segments:
       - [0x11c, c, main/main]
       - [0x91d0, c, main/render]
       - [ 0x1197C, data ]
-      - { vram: 0x801d9800, type: bss}
   - [0x14800]
