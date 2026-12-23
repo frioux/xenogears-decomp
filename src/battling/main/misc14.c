@@ -9,6 +9,7 @@
 #include "psyq/libapi.h"
 #include "system/graphics.h"
 #include "battling/heap.h"
+#include "psyq/kernel.h"
 
 // .bss/.sdata of the overlay (supplied by splat's asm segments)
 extern u8 g_BattleDrawBufferIndex;
@@ -161,7 +162,7 @@ void BattleSetOrderingTableTarget(BattleOrderingTablePair *pWork) {
 }
 
 void BattleCaptureTimerCount(void) {
-    g_BattleTimerStartCount = GetRCnt(0xF2000001);
+    g_BattleTimerStartCount = GetRCnt(RCntCNT1);
 }
 
 // The word an ordered prim starts with, as this walk reads it: the low 24 bits
@@ -196,7 +197,7 @@ void BattleCompactOrderingTable(s32 frameWait) {
         return;
     }
     do {
-        elapsed = GetRCnt(0xF2000001) - start;
+        elapsed = GetRCnt(RCntCNT1) - start;
         if (elapsed < 0) {
             elapsed += 0x10000;
         }
