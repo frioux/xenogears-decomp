@@ -1,0 +1,51 @@
+# What each binary must end below, image plus bss. Load addresses are not here: they are
+# config/<bin>.yaml's vrams. tools/scripts/memory_map.py reads both.
+#
+#   <binary>  <limit: a const, or another binary, meaning its load address>  [follows=<bin>]
+#
+# calls <binary> <other>: <binary> names addresses in <other> under a name <other> does not
+# define (func_800xxxxx), which neither its yaml nor its overlay_entries file says.
+#
+# follows=<bin>: the binary loads where <bin>'s bss ends, so `make shiftable` takes its
+# base from that link rather than from the yaml.
+
+const heap_end   0x801FC000   # HeapInit's end argument (main/main.c)
+const stack      0x801FFFF0   # the PS-X EXE header's initial stack pointer
+const devkit_end 0x80800000   # the debug overlays sit above retail's 2 MB
+
+calls slus_006.64 battle    # the sprite code's func_800B*/func_800C11CC (system/temp1.c, temp2.c)
+calls field lib_gear        # the field models are lib_gear's (LibGear*)
+calls world_map lib_gear
+calls lib_gear field        # func_800796F4 (lib_gear/main/main.c)
+
+# The main exe and the overlays loaded at its end stay under the menu overlays.
+slus_006.64          menu
+field                menu        follows=slus_006.64
+battle               menu        follows=slus_006.64
+world_map            menu        follows=slus_006.64
+battling             menu        follows=slus_006.64
+movie                menu        follows=slus_006.64
+
+# Loaded into heap blocks at fixed addresses.
+menu                 heap_end
+member_change_menu   heap_end
+name_entry           heap_end
+shop_menu            heap_end
+gear_shop_menu       lib_gear    # the gear shop loads lib_gear above itself (system/menu.c)
+lib_gear             heap_end
+movie_player         heap_end
+
+# What battle loads.
+battle_end           battle_effect_0
+battle_select        battle_effect_0
+battle_start         battle_effect_0
+battle_event         battle_effect_0
+battle_effect_0      stack
+battle_effect_2      stack
+battle_effect_3      stack
+battle_effect_4      stack
+battle_effect_5      stack
+battle_effect_6      stack
+
+field_debug          devkit_end
+battle_debug         devkit_end
