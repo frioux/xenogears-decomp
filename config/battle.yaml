@@ -50,7 +50,8 @@ segments:
     type: code
     start: 0x0
     vram: 0x8006FAF0
-    bss_size: 0x20000 # yolo
+    # The main exe's overlay table (g_MainGameStates) clears 0x800C3A70 (the file end) .. 0x800D39F0 inclusive.
+    bss_size: 0xFF84
     align: 4
     subalign: 4
     subsegments:
@@ -126,4 +127,5 @@ segments:
       - [0x4FA00, c, main/misc34]
       - [0x50D38, c, main/misc35]
       - [0x52558, data]
+      - { vram: 0x800C3A70, type: bss4 }
   - [0x53F80]

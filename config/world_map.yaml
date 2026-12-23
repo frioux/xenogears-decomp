@@ -49,7 +49,8 @@ segments:
     type: code
     start: 0x0
     vram: 0x8006faf0
-    bss_size: 0x20000 # yolo
+    # The main exe's overlay table (g_MainGameStates) clears 0x8009BBB4 .. 0x8009D80C inclusive.
+    bss_size: 0x1C5C
     align: 4
     subalign: 4
     subsegments:
@@ -97,5 +98,7 @@ segments:
       - [0x26CF4, c, main/misc15]
       - [0x28554, c, main/misc16]
       - [0x2a39c, data]
-  - [0x2C0C0, databin]
+      - { vram: 0x8009BBB4, type: bss4 }
+  # The file runs 0x2 bytes into the bss: these are its zeros, loaded over its start.
+  - [0x2C0C4, databin]
   - [0x2C0C6]

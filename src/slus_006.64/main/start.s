@@ -6,15 +6,15 @@
  * $gp and then "returns" to MainSystemInit.
  *
  * The cleared words are those after g_HeapDebugPrintfFn up to and including
- * D_8006FAEC; g_HeapDebugPrintfFn itself is not written.
+ * g_MainBssLastWord; g_HeapDebugPrintfFn itself is not written.
  *
  * Hand-written: it has no return and continues into the next function.
  */
 glabel start
     lui     $t0, %hi(g_HeapDebugPrintfFn)
     addiu   $t0, $t0, %lo(g_HeapDebugPrintfFn)
-    lui     $t1, %hi(D_8006FAEC)            # t1 = last word to clear
-    addiu   $t1, $t1, %lo(D_8006FAEC)
+    lui     $t1, %hi(g_MainBssLastWord)     # t1 = last word to clear
+    addiu   $t1, $t1, %lo(g_MainBssLastWord)
 .Lstart_clearBss:
     addiu   $t0, $t0, 4
     bne     $t0, $t1, .Lstart_clearBss
