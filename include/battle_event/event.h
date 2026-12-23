@@ -16,6 +16,8 @@
 
 // The 16-bit operand at p[0], p[1] of a script.
 #define BATTLE_EVENT_WORD(p) ((p)[0] + ((p)[1] << 8))
+// Set in an operand that is a value rather than a variable, in the commands that take either.
+#define BATTLE_EVENT_LITERAL_FLAG 0x8000
 // The script variable whose byte address is that operand.
 #define BATTLE_EVENT_VAR(p) (g_BattlePrimPool->workWords[(((p)[1] << 8) | (p)[0]) >> 1])
 // priorities[] of a level with no script on it.
