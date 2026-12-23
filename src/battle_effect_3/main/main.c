@@ -43,7 +43,7 @@ typedef struct {
 extern SVECTOR g_BattleEffectShatterOrigin; // the origin the shards fly from
 extern void BattleCalcLookAtRotation(SVECTOR *pFrom, SVECTOR *pTo, u16 *pRot);
 
-void func_801FC1A8(WorkListEntry *pTask);
+void BattleEffectDrawShatter(WorkListEntry *pTask);
 
 void BattleEffectDestroyShatter(WorkListEntry *pTask) {
     BattleEffectShatter *pShatter = pTask->pData;
@@ -75,14 +75,7 @@ void BattleEffectUpdateShatter(WorkListEntry *pTask) {
     }
 }
 
-// Parked at 98.8% (199 of 199 instructions, gcc-2.7.2-cdk). Residual: the jump table dispatch only:
-// retail loads the table address before shifting the index. Lead: it matches with a variable that is
-// always 0 as the first vertex's index in both RotTransPers calls. Not reproduced by a vertex pointer,
-// pShard->vertices, an sxy array or any case order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_effect_3/nonmatchings/main/main", func_801FC1A8);
-#else
-void func_801FC1A8(WorkListEntry *pTask) {
+void BattleEffectDrawShatter(WorkListEntry *pTask) {
     MATRIX base;
     VECTOR translation;
     MATRIX matrix;
@@ -107,9 +100,9 @@ void func_801FC1A8(WorkListEntry *pTask) {
     pPacket = (BattleEffectShatterPacket *)(pShatter->pModel->primsOffset + (u32)pShatter->pModel);
     count = pShatter->count;
     for (i = 0; i != count; i++, pShard++) {
-        translation.vx = pShard->position.vx >> 16;
-        translation.vy = pShard->position.vy >> 16;
-        translation.vz = pShard->position.vz >> 16;
+        translation.vx = ((s16 *)&pShard->position.vx)[1];
+        translation.vy = ((s16 *)&pShard->position.vy)[1];
+        translation.vz = ((s16 *)&pShard->position.vz)[1];
         TransMatrix(&matrix, &translation);
         RotMatrix(&pShard->rotation, &matrix);
         CompMatrix(&base, &matrix, &matrix);
@@ -136,7 +129,11 @@ void func_801FC1A8(WorkListEntry *pTask) {
             *(s32 *)&((POLY_F4 *)pPrim)->x2 = sxy2;
             *(s32 *)&((POLY_F4 *)pPrim)->x3 = sxy3;
             break;
-        case 4:    // FT3
+        case 4: // FT3
+            *(s32 *)&((POLY_FT3 *)pPrim)->x0 = sxy0;
+            *(s32 *)&((POLY_FT3 *)pPrim)->x1 = sxy1;
+            *(s32 *)&((POLY_FT3 *)pPrim)->x2 = sxy2;
+            break;
         case 0x10: // G3
             *(s32 *)&((POLY_G3 *)pPrim)->x0 = sxy0;
             *(s32 *)&((POLY_G3 *)pPrim)->x1 = sxy1;
@@ -147,7 +144,12 @@ void func_801FC1A8(WorkListEntry *pTask) {
             *(s32 *)&((POLY_GT3 *)pPrim)->x1 = sxy1;
             *(s32 *)&((POLY_GT3 *)pPrim)->x2 = sxy2;
             break;
-        case 0xC:  // FT4
+        case 0xC: // FT4
+            *(s32 *)&((POLY_FT4 *)pPrim)->x0 = sxy0;
+            *(s32 *)&((POLY_FT4 *)pPrim)->x1 = sxy1;
+            *(s32 *)&((POLY_FT4 *)pPrim)->x2 = sxy2;
+            *(s32 *)&((POLY_FT4 *)pPrim)->x3 = sxy3;
+            break;
         case 0x18: // G4
             *(s32 *)&((POLY_G4 *)pPrim)->x0 = sxy0;
             *(s32 *)&((POLY_G4 *)pPrim)->x1 = sxy1;
@@ -165,7 +167,6 @@ void func_801FC1A8(WorkListEntry *pTask) {
         pPacket = (BattleEffectShatterPacket *)((u8 *)pPacket + (pPacket->length + 1) * 4);
     }
 }
-#endif
 
 void BattleEffectCreateShatter(void *pData, u8 *pPrims, MATRIX *pTransform, s32 gravity, s32 speed,
                    s32 speedRange, s32 spinRange, s32 frames) {
@@ -191,7 +192,7 @@ void BattleEffectCreateShatter(void *pData, u8 *pPrims, MATRIX *pTransform, s32 
 
     pShatter = (BattleEffectShatter *)WorkListsAddTasks(sizeof(BattleEffectShatter), NULL,
                                                         (WorkListCallback_t)BattleEffectUpdateShatter,
-                                                        (WorkListCallback_t)func_801FC1A8,
+                                                        (WorkListCallback_t)BattleEffectDrawShatter,
                                                         (WorkListCallback_t)BattleEffectDestroyShatter);
     pModel = pData;
     pShatter->pModel = pModel;

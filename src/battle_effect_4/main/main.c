@@ -17,16 +17,10 @@ typedef struct {
 } BattleEffectSpriteRow; // Size: 0x4C
 
 void BattleEffectDrawSpriteRow(WorkListEntry *pTask);
-s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBounds *pBounds);
+s32 BattleEffectGetFrameBounds(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBounds *pBounds);
 void BattleEffectDrawSpriteQuads(SpriteFrameData *pQuads, s32 count, s32 x, s32 y, s32 otIndex, SpriteData *pSprite);
 
-// Parked: 59 instructions, as retail, 3 of them different. Retail shifts quadCount in the register it
-// was loaded into, and steps its second quad pointer from tileY where this steps it from width.
-// Lead: a second read of tileY in the loop fixes the pointer (decomp-permuter, duplicated if arms).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_effect_4/nonmatchings/main/main", func_801FC000);
-#else
-s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBounds *pBounds) {
+s32 BattleEffectGetFrameBounds(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBounds *pBounds) {
     SpriteFrameData *pQuad;
     s32 count;
     s32 i;
@@ -34,7 +28,10 @@ s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBo
     s32 top;
     s32 right;
     s32 bottom;
+    s32 x;
     s32 y;
+    s32 width;
+    s32 height;
 
     pBounds->top = 0x400;
     pBounds->bottom = -0x400;
@@ -43,11 +40,14 @@ s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBo
     count = pSprite->quadCount;
     pQuad = pSprite->pBase->pCurRenderFramesData;
     for (i = 0; i != count; i++, pQuad++) {
+        x = pQuad->tileX;
+        width = pQuad->width;
+        height = pQuad->height;
         y = pQuad->tileY;
         top = y;
-        bottom = y + pQuad->height;
-        left = pQuad->tileX;
-        right = left + pQuad->width;
+        left = x;
+        bottom = y + height;
+        right = x + width;
         if (left < pBounds->left) {
             pBounds->left = left;
         }
@@ -65,7 +65,6 @@ s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBo
     *pHeight = pBounds->bottom - pBounds->top;
     return count;
 }
-#endif
 
 void BattleEffectUpdateSpriteRow(WorkListEntry *pTask) {
     BattleEffectSpriteRow *pRow;
@@ -224,7 +223,7 @@ void BattleEffectDrawSpriteRow(WorkListEntry *pTask) {
         SpriteLoadGteTransform(pSprite);
     }
 
-    count = func_801FC000(pSprite, &width, &height, &bounds);
+    count = BattleEffectGetFrameBounds(pSprite, &width, &height, &bounds);
     pQuads = pSprite->pBase->pCurRenderFramesData;
     corner.vz = 0;
     corner.vy = bounds.top;

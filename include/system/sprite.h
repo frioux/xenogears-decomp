@@ -165,7 +165,7 @@ typedef struct {
     // word 0x40
     /* 0x40 */ u32 scalesBeforeRotation : 1; // SpriteComputeTransformMatrix's order of the two
     /* 0x40 */ u32 isLit : 1; // SpriteDrawLitModelParts sets up its light and colour matrices
-    /* 0x40 */ u8 quadCount : 6; // entries of pCurRenderFramesData the current frame fills
+    /* 0x40 */ u32 quadCount : 6; // entries of pCurRenderFramesData the current frame fills
     /* 0x41 */ u32 coordShift : 5; // left shift of the frame's coordinates
     /* 0x41 */ u32 animType : 4; // AnimEntryGetNumDirections; indexes g_SpriteTaskHandlers
     /* 0x42 */ u32 frameQueued : 1; // set while the sprite waits on the frame list

@@ -140,13 +140,6 @@ u16 BattleEventFindFreeLevel(BattlePrimPoolSlot* pActor) {
     return i;
 }
 
-// 83.74%: 60 of retail's 61 instructions. In the highBitLiteral branch retail truncates the halved
-// address again (srl 31; addu; sll 15; sra 16; sll 1) where this gives sra 1; sll 1, and retail's
-// frame is 16 bytes against 8. Ruled out: s16/u16/s32 value, s16/s32 index locals, value /= 2,
-// casts, static inline getters, decomp-permuter (6 min, no improvement).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_event/nonmatchings/main/misc1", BattleEventReadArgs);
-#else
 void BattleEventReadArgs(u8* pCommand, u8 count, u8 literalMask, u8 highBitLiteral) {
     s32 i;
     s16 value;
@@ -154,10 +147,10 @@ void BattleEventReadArgs(u8* pCommand, u8 count, u8 literalMask, u8 highBitLiter
     for (i = 0; i < count; i++) {
         if (highBitLiteral) {
             value = BATTLE_EVENT_WORD(&pCommand[1 + i * 2]);
-            if (value < 0) {
-                g_BattlePrimPool->args[i] = value & 0x7FFF;
+            if (value & BATTLE_EVENT_LITERAL_FLAG) {
+                g_BattlePrimPool->args[i] = value & ~BATTLE_EVENT_LITERAL_FLAG;
             } else {
-                g_BattlePrimPool->args[i] = g_BattlePrimPool->workWords[(s16)(value / 2)];
+                g_BattlePrimPool->args[i] = g_BattlePrimPool->workWords[value / 2];
             }
         } else if ((literalMask << i) & 0x80) {
             g_BattlePrimPool->args[i] = BATTLE_EVENT_WORD(&pCommand[1 + i * 2]);
@@ -166,7 +159,6 @@ void BattleEventReadArgs(u8* pCommand, u8 count, u8 literalMask, u8 highBitLiter
         }
     }
 }
-#endif
 
 u8 BattleEventCompare(s16 lhs, s16 rhs, u8 comparison) {
     u8 result = 0;

@@ -11,6 +11,10 @@
 #define EFFECT_DISC_ROWS 16
 #define EFFECT_DISC_COLS 16
 #define EFFECT_DISC_RADIUS 0x40
+// Where a column is in its texture page, 64 pixels wide.
+#define EFFECT_DISC_U(col) (((col) * EFFECT_DISC_TILE_SIZE) & 0x3F)
+// The second frame buffer is this far below the first in VRAM.
+#define EFFECT_FRAME_HEIGHT 224
 // The second controller's button that ends the effect.
 #define EFFECT_EXIT_BUTTON 0x100
 
@@ -90,25 +94,16 @@ void BattleEffectDestroyDisc(EffectDisc *pDisc) {
     g_GfxOTDepthShift = 4;
 }
 
-// Parked at 70% (ours 287 insns vs retail 270, gcc-2.7.2-cdk; 2.6.x scores 72-73% only). Residual:
-// we hoist the vertex z constant 0x200 out of the grid loops and spill it around every call; retail
-// loads it inside each half's branch, and leaves the two polygon loop unreduced. Tried: u/v
-// placement, member-wise vertex writes, loop bound spellings.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_effect_0/nonmatchings/main/main", func_801FC2C0);
-#else
-void func_801FC2C0(void) {
+void BattleEffectCreateDisc(void) {
     EffectDisc *pDisc;
     EffectDiscPiece *pPiece;
     POLY_FT3 *pPoly;
-    s32 half;
     s32 row;
+    s32 half;
     s32 col;
     s32 i;
     s32 angle;
     s32 radius;
-    s32 u;
-    s32 v;
 
     g_GfxOTDepthShift = 0;
     pDisc = (EffectDisc *)WorkListsAddTasks(sizeof(EffectDisc), 0, (WorkListCallback_t)BattleEffectUpdateDisc,
@@ -121,17 +116,17 @@ void func_801FC2C0(void) {
                 if (half == 0) {
                     setVector(&pPiece->squarePoints[0], col * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS,
                               row * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS, 0x200);
-                    setVector(&pPiece->squarePoints[1], col * EFFECT_DISC_TILE_SIZE - (EFFECT_DISC_RADIUS - EFFECT_DISC_TILE_SIZE),
+                    setVector(&pPiece->squarePoints[1], (col + 1) * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS,
                               row * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS, 0x200);
                     setVector(&pPiece->squarePoints[2], col * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS,
-                              row * EFFECT_DISC_TILE_SIZE - (EFFECT_DISC_RADIUS - EFFECT_DISC_TILE_SIZE), 0x200);
+                              (row + 1) * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS, 0x200);
                 } else {
-                    setVector(&pPiece->squarePoints[0], col * EFFECT_DISC_TILE_SIZE - (EFFECT_DISC_RADIUS - EFFECT_DISC_TILE_SIZE),
+                    setVector(&pPiece->squarePoints[0], (col + 1) * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS,
                               row * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS, 0x200);
                     setVector(&pPiece->squarePoints[2], col * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS,
-                              row * EFFECT_DISC_TILE_SIZE - (EFFECT_DISC_RADIUS - EFFECT_DISC_TILE_SIZE), 0x200);
-                    setVector(&pPiece->squarePoints[1], col * EFFECT_DISC_TILE_SIZE - (EFFECT_DISC_RADIUS - EFFECT_DISC_TILE_SIZE),
-                              row * EFFECT_DISC_TILE_SIZE - (EFFECT_DISC_RADIUS - EFFECT_DISC_TILE_SIZE), 0x200);
+                              (row + 1) * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS, 0x200);
+                    setVector(&pPiece->squarePoints[1], (col + 1) * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS,
+                              (row + 1) * EFFECT_DISC_TILE_SIZE - EFFECT_DISC_RADIUS, 0x200);
                 }
                 for (i = 0; i != 3; i++) {
                     radius = ABS(ABS(pPiece->squarePoints[i].vx) > ABS(pPiece->squarePoints[i].vy)
@@ -142,23 +137,27 @@ void func_801FC2C0(void) {
                     pPiece->discPoints[i].vy = rcos(angle) * radius / ONE;
                 }
                 for (i = 0; i != 2; i++) {
-                    u = (col * EFFECT_DISC_TILE_SIZE) & 0x3F;
-                    v = row * EFFECT_DISC_TILE_SIZE;
                     pPoly = &pPiece->polys[i];
                     SetPolyFT3(pPoly);
-                    pPoly->tpage = GetTPage(2, 0, col * EFFECT_DISC_TILE_SIZE, i != 0 ? 0 : 0xE0);
+                    if (i != 0) {
+                        pPoly->tpage = GetTPage(2, 0, col * EFFECT_DISC_TILE_SIZE, 0);
+                    } else {
+                        pPoly->tpage = GetTPage(2, 0, col * EFFECT_DISC_TILE_SIZE, EFFECT_FRAME_HEIGHT);
+                    }
                     setRGB0(pPoly, 0x80, 0xA0, 0x80);
                     pPoly->tpage = GetTPage(2, 0, col * EFFECT_DISC_TILE_SIZE,
-                                            (1 - g_BattleStateWork.bufferIndex) * 0xE0);
+                                            (1 - g_BattleStateWork.bufferIndex) * EFFECT_FRAME_HEIGHT);
                     if (half == 0) {
-                        setUV3(pPoly, u, v, u + EFFECT_DISC_TILE_SIZE, v, u, v + EFFECT_DISC_TILE_SIZE);
+                        setUV3(pPoly, EFFECT_DISC_U(col), row * EFFECT_DISC_TILE_SIZE,
+                               EFFECT_DISC_U(col) + EFFECT_DISC_TILE_SIZE, row * EFFECT_DISC_TILE_SIZE,
+                               EFFECT_DISC_U(col), row * EFFECT_DISC_TILE_SIZE + EFFECT_DISC_TILE_SIZE);
                     } else {
-                        setUV3(pPoly, u + EFFECT_DISC_TILE_SIZE, v, u + EFFECT_DISC_TILE_SIZE, v + EFFECT_DISC_TILE_SIZE, u,
-                               v + EFFECT_DISC_TILE_SIZE);
+                        setUV3(pPoly, EFFECT_DISC_U(col) + EFFECT_DISC_TILE_SIZE, row * EFFECT_DISC_TILE_SIZE,
+                               EFFECT_DISC_U(col) + EFFECT_DISC_TILE_SIZE, row * EFFECT_DISC_TILE_SIZE + EFFECT_DISC_TILE_SIZE,
+                               EFFECT_DISC_U(col), row * EFFECT_DISC_TILE_SIZE + EFFECT_DISC_TILE_SIZE);
                     }
                 }
             }
         }
     }
 }
-#endif

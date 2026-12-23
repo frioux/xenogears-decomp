@@ -2,3 +2,4 @@
 BattleEffectUpdateDisc = 0x801FC000;
 BattleEffectDrawDisc = 0x801FC064;
 BattleEffectDestroyDisc = 0x801FC278;
+BattleEffectCreateDisc = 0x801FC2C0;
