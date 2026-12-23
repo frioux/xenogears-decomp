@@ -1,10 +1,2 @@
 unit	func	compiles	error	fuzzy	bytes	insns	retail_bytes	retail_insns	exact_size
-battle_effect_6/main/main	func_801FC11C	yes		98.34	740	185	740	185	yes
-battle_effect_6/main/main	func_801FC4A8	yes		91.67	1012	253	1008	252	no
-battle_start/main/misc1	func_801E4160	yes		84.62	1812	453	1808	452	no
-battle_start/main/misc1	func_801E5EE8	yes		98.18	936	234	936	234	yes
-battle_start/main/misc2	func_801E6314	yes		82.38	1024	256	1020	255	no
-battle_start/main/misc3	func_801E7210	yes		94.51	1792	448	1796	449	no
-battle_start/main/misc5	func_801E8A64	yes		98.34	740	185	740	185	yes
-battle_start/main/misc5	func_801E8DF0	yes		93.57	1012	253	1016	254	no
 field/main/misc12	FieldScriptVMStepActorWalk	yes		99.43	1076	269	1080	270	no
