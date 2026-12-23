@@ -211,7 +211,7 @@ void FieldUpdateFrame(void) {
 // player actor's script flags have 0x800 set.
 s32 FieldIsWdsReloadBlocked(void) {
     if (g_FieldWdsBankReloadPending == 1 && g_FieldJumpButtonActionMode == 0) {
-        if (g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) {
+        if (g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & FIELD_SCRIPT_FLAG_JUMPING) {
             return -1;
         }
     }

@@ -328,7 +328,7 @@ void FieldScriptRunActorRoutines(void) {
         nInstructionPointer = g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP;
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer = nInstructionPointer;
-        if (!(g_FieldScriptVMCurActor->scriptFlags.flags & 1)) {
+        if (!(g_FieldScriptVMCurActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_DISABLED)) {
             FieldScriptVMRun(FIELD_SCRIPT_VM_ACTOR_INSTRUCTION_LIMIT);
         }
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP = g_FieldScriptVMCurActor->scriptInstructionPointer;
@@ -535,12 +535,12 @@ void FieldCreateActorSprites(void) {
                         pActors[g_FieldPartyActorSlots[i]].pSpriteData = pSpriteData;
                         g_FieldActors[g_FieldPartyGearActorIndices[i]].pSpriteData = pSwap;
 
-                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= 0x200;
-                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~0x500;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_ROBOT;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_PLAYER);
                         g_FieldActors[g_FieldPartyGearActorIndices[i]].status |= ACTOR_STATUS_INVISIBLE;
                     } else {
-                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= 0x400;
-                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~0x300;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PLAYER;
+                        g_FieldActors[g_FieldPartyGearActorIndices[i]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_ROBOT);
                     }
                 }
             }
@@ -556,7 +556,7 @@ void FieldCreateActorSprites(void) {
             offset = FieldScriptGetBytecodeOffset(i, 2);
             g_FieldScriptVMCurActor->scriptInstructionPointer = offset;
             if (SCRIPT_READ_U8(offset) == 0) {
-                g_FieldScriptVMCurActor->flags |= 0x4000000;
+                g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_TALK_DISABLED;
             }
 
             g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
@@ -577,7 +577,7 @@ void FieldCreateActorSprites(void) {
             if (g_FieldScriptSpritesBuilt == 0) {
                 pSpriteDataBlob = g_FieldSpriteData;
                 FieldCreateActorSprite(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
-                g_FieldScriptVMCurActor->flags |= 0x800;
+                g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_HIDDEN;
             }
         }
     }
@@ -810,7 +810,7 @@ void FieldRestoreActorAnimStates(void) {
         if (!(g_FieldActors[i].pActorData->flags & 0x1000000)) {
             if (g_FieldSceneReloadFlags == 0) {
                 SpriteRestoreAnimState(g_FieldActors[i].pSpriteData, g_WorldMapSaveCursor);
-            } else if (!(g_FieldActors[i].pActorData->scriptFlags.flags & 0x600) || nDiff == 0) {
+            } else if (!(g_FieldActors[i].pActorData->scriptFlags.flags & (FIELD_SCRIPT_FLAG_TYPE_ROBOT | FIELD_SCRIPT_FLAG_TYPE_PLAYER)) || nDiff == 0) {
                 // On a scene reload a party actor's sprite is only kept while nobody's ride changed
                 SpriteRestoreAnimState(g_FieldActors[i].pSpriteData, g_WorldMapSaveCursor);
             }

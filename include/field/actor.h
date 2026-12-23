@@ -12,6 +12,29 @@
 // get the player there (FieldPlayerSetMapTransitionFlag, FieldScriptVMHandlerMapTransition)
 #define FIELD_SCRIPT_FLAG_MAP_TRANSITION 0x80
 
+// Further ActorData::scriptFlags bits (see ActorScriptFlags)
+#define FIELD_SCRIPT_FLAG_DISABLED 0x1
+// walkmesh.move: the field debug page prints these as "People", "Robo" and "Play"
+#define FIELD_SCRIPT_FLAG_TYPE_PEOPLE 0x100
+#define FIELD_SCRIPT_FLAG_TYPE_ROBOT 0x200
+#define FIELD_SCRIPT_FLAG_TYPE_PLAYER 0x400
+#define FIELD_SCRIPT_FLAG_JUMPING 0x800
+#define FIELD_SCRIPT_FLAG_OFF_WALKMESH 0x10000
+#define FIELD_SCRIPT_FLAG_NO_DIALOG 0x20000
+#define FIELD_SCRIPT_FLAG_SCRIPT_Y_POS 0x40000
+#define FIELD_SCRIPT_FLAG_AWAITING_LANDING 0x400000
+#define FIELD_SCRIPT_FLAG_NO_TOUCH 0x800000
+#define FIELD_SCRIPT_FLAG_ANIMATION_LOCKED 0x2000000
+
+// ActorData::flags bits
+#define ACTOR_FLAG_OFFSCREEN 0x200            // set by FieldRenderActorSprites
+#define ACTOR_FLAG_UPDATE_OFFSCREEN 0x400     // moves even while offscreen
+#define ACTOR_FLAG_HIDDEN 0x800
+#define ACTOR_FLAG_GEAR_MODEL 0x2000          // drawn as the gear model of its slot
+#define ACTOR_FLAG_ANIMATION_ENDED 0x10000
+#define ACTOR_FLAG_MODEL_DRIVEN_MOTION 0x20000
+#define ACTOR_FLAG_TALK_DISABLED 0x4000000
+
 #include "psyq/libgte.h"
 #include "system/model.h"
 #include "system/sprite.h"
@@ -19,7 +42,11 @@
 
 #define ACTOR_ID_INVALID 0xFF
 
+// FieldActor::status bits
 #define ACTOR_STATUS_INVISIBLE 0x20
+#define ACTOR_STATUS_SPRITE 0x40            // a sprite, with no 3D model to load or free
+#define ACTOR_STATUS_MORPHING_MODEL 0x2000  // the model has a pose to morph
+#define ACTOR_STATUS_USE_OT2 0x8000
 
 #define NUM_8DIR_MOVEMENT_DIRECTIONS 0x8
 #define MASK_8DIR_MOVEMENT_NUM_DIRECTIONS 0x7

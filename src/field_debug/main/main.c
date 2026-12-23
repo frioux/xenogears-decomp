@@ -495,13 +495,13 @@ int FieldDebugDrawPage(u_long* ot) {
                 break;
             }
             switch ((g_FieldActors[g_FieldPartyActorSlots[i]].pActorData->scriptFlags.flags >> 8) & 7) {
-            case 1:
+            case FIELD_SCRIPT_FLAG_TYPE_PEOPLE >> 8:
                 FontPrintfThunk("People ");
                 break;
-            case 2:
+            case FIELD_SCRIPT_FLAG_TYPE_ROBOT >> 8:
                 FontPrintfThunk("Robo ");
                 break;
-            case 4:
+            case FIELD_SCRIPT_FLAG_TYPE_PLAYER >> 8:
                 FontPrintfThunk("Play ");
                 break;
             default:

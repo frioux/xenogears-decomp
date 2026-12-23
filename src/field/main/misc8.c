@@ -65,7 +65,7 @@ void FieldFreeActorData(int actorIndex) {
         if (pActor->flags12C.fields.hasScriptArgs) {
             HeapFree(pActor->pScriptArgs);
         }
-        if (g_FieldActors[actorIndex].status & 0x2000) {
+        if (g_FieldActors[actorIndex].status & ACTOR_STATUS_MORPHING_MODEL) {
             HeapFree(pActor->pScriptWorkWords);
         }
         if (pActor->specialAnimArchiveIndex != -1) {
@@ -250,7 +250,7 @@ void FieldAllocActorData(int actorIndex) {
         }
         pActor = g_FieldActors[actorIndex].pActorData;
         g_FieldActors[actorIndex].spriteFlags = 0;
-        if (g_FieldActors[actorIndex].status & 0x2000) {
+        if (g_FieldActors[actorIndex].status & ACTOR_STATUS_MORPHING_MODEL) {
             pModelData = g_FieldActors[actorIndex].pModelData;
             pActor->pScriptWorkWords = HeapAlloc(0x80, 0);
             if (pModelData->pPose != NULL) {
@@ -303,8 +303,8 @@ void FieldUpdateActors(void) {
         if ((pFieldActor->status & 0xF80) != 0x200) {
             continue;
         }
-        if (!(pActor->scriptFlags.flags & 0x10001)) {
-            if ((pActor->flags & 0x600) != 0x200) {
+        if (!(pActor->scriptFlags.flags & (FIELD_SCRIPT_FLAG_DISABLED | FIELD_SCRIPT_FLAG_OFF_WALKMESH))) {
+            if ((pActor->flags & (ACTOR_FLAG_OFFSCREEN | ACTOR_FLAG_UPDATE_OFFSCREEN)) != ACTOR_FLAG_OFFSCREEN) {
                 pActor->curWalkmeshTriMaterial = FieldActorGetWalkmeshTriMaterial(pActor);
                 FieldUpdateActorExternalMovement(i, pFieldActor, pActor);
                 FieldUpdateActorMovement(i, pFieldActor, pActor);
@@ -312,7 +312,7 @@ void FieldUpdateActors(void) {
             continue;
         }
         if (pActor->flags & 0x1000000) {
-            if (!(pActor->scriptFlags.flags & 0x10000)) {
+            if (!(pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_OFF_WALKMESH)) {
                 if (pActor->curAnimationId != pActor->animationOverride) {
                     pActor->animationOverride = 2;
                     g_FieldActors[i].pActorData->curAnimationId = g_FieldActors[i].pActorData->animationOverride;
@@ -344,13 +344,13 @@ void FieldUpdateActors(void) {
         }
         pFieldActor = &g_FieldActors[i];
         pActor = pFieldActor->pActorData;
-        if ((pActor->flags & 0x600) == 0x200) {
+        if ((pActor->flags & (ACTOR_FLAG_OFFSCREEN | ACTOR_FLAG_UPDATE_OFFSCREEN)) == ACTOR_FLAG_OFFSCREEN) {
             continue;
         }
         if ((pFieldActor->status & 0xF80) != 0x200) {
             continue;
         }
-        if (pActor->scriptFlags.flags & 0x10001) {
+        if (pActor->scriptFlags.flags & (FIELD_SCRIPT_FLAG_DISABLED | FIELD_SCRIPT_FLAG_OFF_WALKMESH)) {
             continue;
         }
         if (i == g_PlayerActorIndex) {
@@ -359,7 +359,7 @@ void FieldUpdateActors(void) {
         FieldUpdateActorHeight(i, 0x7FFFFFFF, pFieldActor, pActor, 0);
         pSprite = g_FieldActors[i].pSpriteData;
         if (*(u_short*)&pSprite->pAnimState->signal == 1) {
-            pActor->scriptFlags.flags &= ~0x800;
+            pActor->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_JUMPING;
         }
     }
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
@@ -492,7 +492,7 @@ void FieldUpdatePartyFollowers(void) {
                     }
                 }
                 if (g_FieldPartyTrailIndices[partyId] == g_FieldPartyTrailIndices[0]) {
-                    pActorData->scriptFlags.flags &= ~0x800;
+                    pActorData->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_JUMPING;
                     pActorData->curAnimationId = pActorData->defaultAnimationId;
                     if (pActorData->curAnimationId < 0) {
                         pActorData->curAnimationId = 0;
@@ -502,9 +502,9 @@ void FieldUpdatePartyFollowers(void) {
                 }
             }
             if (trailFlags & 0x800) {
-                pActorData->scriptFlags.flags |= 0x800;
+                pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_JUMPING;
             } else {
-                pActorData->scriptFlags.flags &= ~0x800;
+                pActorData->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_JUMPING;
             }
             if (pActorData->curAnimationId != g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].animationId) {
                 pActorData->curAnimationId = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].animationId;
@@ -582,7 +582,7 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
     s16 a;
     int scale;
 
-    if (!(pActor->status & 0x40)) {
+    if (!(pActor->status & ACTOR_STATUS_SPRITE)) {
         scale = (0x40000 / pActor->pActorData->moveSpeed >> 8) << 5;
         a = angle & FIELD_ANGLE_MASK;
         if (!(angle & 0x8000)) {
@@ -595,7 +595,7 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
     } else {
         a = angle;
         if (!(a & 0x8000)) {
-            if (!(pActor->pActorData->flags & 0x2000)) {
+            if (!(pActor->pActorData->flags & ACTOR_FLAG_GEAR_MODEL)) {
                 if (!(pActor->pActorData->flags & 0x80000)) {
                     SpriteSetDirection(pSprite, a);
                 } else {
@@ -605,7 +605,7 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
                     pSprite->step.z = (-(rcos(a) * scale) >> 12) * (s16)pActor->pActorData->scaleZ;
                     pSprite->moveSpeed = 0x4000000 / pActor->pActorData->moveSpeed;
                 }
-            } else if (!(pActor->pActorData->flags & 0x20000)) {
+            } else if (!(pActor->pActorData->flags & ACTOR_FLAG_MODEL_DRIVEN_MOTION)) {
                 scale = (0x80000 / pActor->pActorData->moveSpeed >> 8) << 5;
                 a = angle & FIELD_ANGLE_MASK;
                 pSprite->step.x = (rsin(a) * scale >> 12) * (s16)pActor->pActorData->scaleX;
@@ -628,19 +628,19 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
 extern u8 g_FieldModelAnimationIdsByActor[];
 
 void FieldSetActorAnimation(SpriteData* pSprite, int animationId, FieldActor* pFieldActor) {
-    if (!(pFieldActor->status & 0x40)) {
+    if (!(pFieldActor->status & ACTOR_STATUS_SPRITE)) {
         return;
     }
     if (animationId != 3 && g_FieldJumpButtonActionMode == 0) {
-        pFieldActor->pActorData->scriptFlags.flags &= ~0x800;
+        pFieldActor->pActorData->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_JUMPING;
     }
     if (animationId == ACTOR_ID_INVALID) {
         animationId = 0;
     }
     if (animationId != g_FieldJumpButtonAnimationId) {
-        pFieldActor->pActorData->scriptFlags.flags &= ~0x800;
+        pFieldActor->pActorData->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_JUMPING;
     }
-    if (!(pFieldActor->pActorData->flags & 0x2000)) {
+    if (!(pFieldActor->pActorData->flags & ACTOR_FLAG_GEAR_MODEL)) {
         if (pFieldActor->pActorData->flags & 0x1000000) {
             return;
         }
@@ -864,7 +864,7 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
         }
     }
 
-    if ((pActor->flags & 0x22000) == 0x22000) {
+    if ((pActor->flags & (ACTOR_FLAG_GEAR_MODEL | ACTOR_FLAG_MODEL_DRIVEN_MOTION)) == (ACTOR_FLAG_GEAR_MODEL | ACTOR_FLAG_MODEL_DRIVEN_MOTION)) {
         pActor->move.vx -= (g_LibGearModels[g_FieldActorModelPointerIndex]->posDeltaX << 16) /
             pActor->moveSpeed << 8;
         pActor->move.vz -= (g_LibGearModels[g_FieldActorModelPointerIndex]->posDeltaZ << 16) /
@@ -907,7 +907,7 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
         return;
     }
     animationId = 1;
-    if ((pActor->scriptFlags.flags & 0x4000) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS) && g_FieldPlayerInputEnabled == 1) {
+    if ((pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_PLAYER_ACTOR) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS) && g_FieldPlayerInputEnabled == 1) {
         animationId = 2;
     }
     if (pActor->scriptFlags.flags & 0x1800) {
@@ -934,7 +934,7 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
         if (moving) {
             goto dispatch;
         }
-        if (!(pActor->scriptFlags.flags & 0x40800)) {
+        if (!(pActor->scriptFlags.flags & (FIELD_SCRIPT_FLAG_JUMPING | FIELD_SCRIPT_FLAG_SCRIPT_Y_POS))) {
             goto locked;
         }
     }
@@ -966,11 +966,11 @@ dispatch:
         if (index == g_PlayerActorIndex) {
             if (g_FieldPartyActorSlots[1] != ACTOR_ID_INVALID) {
                 pActor->scriptFlags.flags =
-                    savedFlags | (g_FieldActors[g_FieldPartyActorSlots[1]].pActorData->scriptFlags.flags & 0x600);
+                    savedFlags | (g_FieldActors[g_FieldPartyActorSlots[1]].pActorData->scriptFlags.flags & (FIELD_SCRIPT_FLAG_TYPE_ROBOT | FIELD_SCRIPT_FLAG_TYPE_PLAYER));
             }
             if (g_FieldPartyActorSlots[2] != ACTOR_ID_INVALID) {
                 pActor->scriptFlags.flags |=
-                    g_FieldActors[g_FieldPartyActorSlots[2]].pActorData->scriptFlags.flags & 0x600;
+                    g_FieldActors[g_FieldPartyActorSlots[2]].pActorData->scriptFlags.flags & (FIELD_SCRIPT_FLAG_TYPE_ROBOT | FIELD_SCRIPT_FLAG_TYPE_PLAYER);
             }
         }
         if ((pActor->scriptFlags.flags & 0x41800) == 0 && pActor->canInteract == ACTOR_ID_INVALID &&
@@ -979,7 +979,7 @@ dispatch:
         } else {
             result = FieldProbeWalkmeshAtAngle(&pos, pActor, points, angle);
         }
-        pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x600) | (savedFlags & 0x600);
+        pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~(FIELD_SCRIPT_FLAG_TYPE_ROBOT | FIELD_SCRIPT_FLAG_TYPE_PLAYER)) | (savedFlags & (FIELD_SCRIPT_FLAG_TYPE_ROBOT | FIELD_SCRIPT_FLAG_TYPE_PLAYER));
     }
     if (result == -1) {
         goto stopped;
@@ -1001,7 +1001,7 @@ stopped:
     pActor->rotation.vy |= 0x8000;
 tail:
     pActor->flags &= ~0x1000;
-    if (pActor->scriptFlags.flags & 0x800) {
+    if (pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_JUMPING) {
         if (g_FieldJumpButtonActionMode == 0) {
             if (((s16*)&pSprite->position)[3] != pSprite->groundY) {
                 if (animationId == 2) {
@@ -1028,7 +1028,7 @@ tail:
     if (pActor->animationOverride != ACTOR_ID_INVALID) {
         animationId = pActor->animationOverride;
     }
-    if ((pActor->curAnimationId != animationId) && !(pActor->scriptFlags.flags & 0x2000000)) {
+    if ((pActor->curAnimationId != animationId) && !(pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_ANIMATION_LOCKED)) {
         pActor->curAnimationId = animationId;
         FieldSetActorAnimation(pSprite, animationId, pFieldActor);
     }
@@ -1299,11 +1299,11 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
         routine = 0xFF;
         // A second local: retail computes rotY before the loop and copies it inside.
         myRotY = rotY;
-        if (!(pOther->scriptFlags.flags & 1) && pActor->canInteract != i) {
+        if (!(pOther->scriptFlags.flags & FIELD_SCRIPT_FLAG_DISABLED) && pActor->canInteract != i) {
             otherY = (s16)(pOther->position.vy >> 16) + pOther->positionOffset.vy;
             if (pOther->flags & 0x180) {
                 if (pOther->flags & 0x100) {
-                    if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound && !(pOther->flags & 0x4000000)) {
+                    if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound && !(pOther->flags & ACTOR_FLAG_TALK_DISABLED)) {
                         if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
                             talkFound = 1;
                             routine = 2;
@@ -1332,7 +1332,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
             if (pOther->scriptFlags.flags & 0x2000) {
                 if (otherY >= headY && myY >= otherY - pOther->height && i != actorIndex &&
                     FieldCheckPointInExtentZone(myX, myZ, pOther, 0x10) == 0) {
-                    if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound && !(pOther->flags & 0x4000000)) {
+                    if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound && !(pOther->flags & ACTOR_FLAG_TALK_DISABLED)) {
                         if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
                             delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                             delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
@@ -1380,7 +1380,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                     radius.vz = farRadius + pOther->solidRange;
                     Square0(&radius, &radiusSq);
                     if (otherY < radiusSq.vz && (g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound &&
-                        !(pOther->flags & 0x4000000)) {
+                        !(pOther->flags & ACTOR_FLAG_TALK_DISABLED)) {
                         if (!(pOther->scriptFlags.flags & 0x220000)) {
                             angle = -ratan2(delta.vz, delta.vx);
                             direction = (angle >> 9) & 7;
@@ -1532,7 +1532,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
             otherY = (s16)(pOther->position.vy >> 16);
             groundY = otherY - pOther->height;
         }
-        if (pActor->canInteract == i && !(scriptFlags & 0x40800)) {
+        if (pActor->canInteract == i && !(scriptFlags & (FIELD_SCRIPT_FLAG_JUMPING | FIELD_SCRIPT_FLAG_SCRIPT_Y_POS))) {
             goto touch;
         }
         if (otherY < floorY || myY < groundY) {
@@ -1548,7 +1548,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         pActor->move.vy = pOther->moveModified.vy;
         pActor->move.vz = pOther->moveModified.vz;
         hitCount = 2;
-        if (!(scriptFlags & 0x40800)) {
+        if (!(scriptFlags & (FIELD_SCRIPT_FLAG_JUMPING | FIELD_SCRIPT_FLAG_SCRIPT_Y_POS))) {
             pActor->canInteract = i;
             contact = 1;
         }
@@ -1622,13 +1622,13 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
                 FieldGetActorDistance2D(actorIndex, pActor->canInteract);
         }
     }
-    if (!(pActor->scriptFlags.flags & 0x10000) && !(pActor->flags & 0x200000)) {
+    if (!(pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_OFF_WALKMESH) && !(pActor->flags & 0x200000)) {
         FieldUpdateActorHeight(actorIndex, nearest, pFieldActor, pActor, hitCount);
     }
     pSprite = g_FieldActors[actorIndex].pSpriteData;
     if (*(u_short*)&pSprite->pAnimState->signal == 1) {
         ControllerResetState();
-        pActor->scriptFlags.flags &= ~0x800;
+        pActor->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_JUMPING;
     }
     FieldFreeScratchpad(sizeof(FieldSquareScratch));
 }
@@ -1682,7 +1682,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
     if (pActor->flags & 0x200000) {
         return -1;
     }
-    if (pActor->scriptFlags.flags & 0x10000) {
+    if (pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_OFF_WALKMESH) {
         return -1;
     }
     if (!(actorIndex == g_PlayerActorIndex && g_FieldPlayerWalkForced == 1) && pSprite->step.y == 0 &&
@@ -1802,7 +1802,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         pSprite->groundY = y;
         pActor->position.vy = y << 16;
     }
-    if (pActor->scriptFlags.flags & 0x40000) {
+    if (pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_SCRIPT_Y_POS) {
         pActor->position.vy = pActor->scriptYPos << 16;
         pSprite->step.y = 0;
     }

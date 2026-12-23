@@ -164,7 +164,7 @@ void FieldScriptVMHandlerSetActorScriptWorkWord(void) {
         value = FIELD_ACTOR_DATA_WORD_MAX;
     }
 
-    if (g_FieldActors[g_FieldCurActorIndex].status & 0x2000) {
+    if (g_FieldActors[g_FieldCurActorIndex].status & ACTOR_STATUS_MORPHING_MODEL) {
         ((u_int*)g_FieldScriptVMCurActor->pScriptWorkWords)[index] = value;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
@@ -335,7 +335,7 @@ void FieldScriptVMHandlerAndWalkmeshMaterialByte(void) {
 void FieldScriptVMHandlerSetActorPositionOffsetFromRotation(void) {
     g_FieldScriptVMCurActor->positionOffset.vx = ((u_int)rsin(g_FieldScriptVMCurFieldActor->rotation.y) * 9) >> 10;
     g_FieldScriptVMCurActor->positionOffset.vz = -(rcos(g_FieldScriptVMCurFieldActor->rotation.y) * 36) >> 12;
-    g_FieldScriptVMCurActor->flags |= 0x800;
+    g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_HIDDEN;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 

@@ -162,7 +162,7 @@ void FieldScriptVMHandlerHideActorSpriteAndShadowById(void) {
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         pFieldActor = &g_FieldActors[FieldScriptVMGetActorIndex(1)];
         pFieldActor->pActorData->flags |= 0x02000000;
-        pFieldActor->pActorData->flags |= 0x800;
+        pFieldActor->pActorData->flags |= ACTOR_FLAG_HIDDEN;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
@@ -336,7 +336,7 @@ void FieldScriptPlaceActorOnWalkmesh(s32 nX, s32 nZ) {
     pActor->fallSpeed = 0;
     pActor->scriptYPos = 0;
     pActor->curYPos = pActor->position.vy >> 16;
-    pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
+    pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~FIELD_SCRIPT_FLAG_SCRIPT_Y_POS) | FIELD_SCRIPT_FLAG_AWAITING_LANDING;
 }
 
 // Writes the actor's Y position (fixed point) and the cached short copies
@@ -656,7 +656,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             }
         jump:
             if (!FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
-                g_FieldScriptVMCurActor->scriptFlags.flags |= 0x800;
+                g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_JUMPING;
                 g_FieldJumpStartTrailIndex = g_FieldPartyTrailIndices[0];
             }
             goto buttons;
@@ -665,7 +665,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
                 && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
-                pActor->scriptFlags.flags |= 0x800;
+                pActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_JUMPING;
                 g_FieldJumpStartTrailIndex = g_FieldPartyTrailIndices[0];
                 pActor->curAnimationId = 0xFF;
                 g_FieldState.jumpButtonCooldownTimer = g_FieldState.jumpButtonCooldownFrames;
@@ -930,21 +930,21 @@ void FieldScriptVMHandlerSetUpPartyGearActor(void) {
         }
         FieldScriptPlaceActorOnWalkmesh(nX, nY);
         FieldActorApplyPositionTransform();
-        g_FieldScriptVMCurActor->scriptFlags.flags = (g_FieldScriptVMCurActor->scriptFlags.flags | 0x400) & ~0x300;
+        g_FieldScriptVMCurActor->scriptFlags.flags = (g_FieldScriptVMCurActor->scriptFlags.flags | FIELD_SCRIPT_FLAG_TYPE_PLAYER) & ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_ROBOT);
         if (nFlag == 0) {
             g_FieldActors[g_FieldCurActorIndex].status |= ACTOR_STATUS_INVISIBLE;
         }
     } else {
         FieldScriptVMHandlerSetActorModelFromSpriteIndex0();
         g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
-        g_FieldScriptVMCurActor->flags |= 0x800;
+        g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_HIDDEN;
         return;
     }
     if (g_FieldWalkmeshTriCount - 1 < g_FieldScriptVMCurActor->walkmeshId) {
         g_FieldScriptVMCurActor->walkmeshId = 0;
     }
-    g_FieldScriptVMCurActor->scriptFlags.flags |= 0x20000;
-    g_FieldScriptVMCurActor->flags |= 0xC00;
+    g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_NO_DIALOG;
+    g_FieldScriptVMCurActor->flags |= (ACTOR_FLAG_UPDATE_OFFSCREEN | ACTOR_FLAG_HIDDEN);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
@@ -988,8 +988,8 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
         D_800AFD20 = -0xC0;
         g_FieldActors[g_FieldCurActorIndex].status = nStatus & ~ACTOR_STATUS_INVISIBLE;
         FieldActorApplyPositionTransform();
-        g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;
-        g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
+        g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PEOPLE;
+        g_FieldScriptVMCurActor->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_MAP_TRANSITION;
         g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
     } else {
         FieldCreateActorSprite(g_FieldCurActorIndex, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
@@ -1020,8 +1020,8 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
         if (partyId == 0) {
             g_PlayerActorIndex = g_FieldCurActorIndex;
             g_FieldPlayerActorIndex16 = g_FieldCurActorIndex;
-            g_FieldScriptVMCurActor->scriptFlags.flags |= 0x4400;
-            g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
+            g_FieldScriptVMCurActor->scriptFlags.flags |= (FIELD_SCRIPT_FLAG_TYPE_PLAYER | FIELD_SCRIPT_FLAG_PLAYER_ACTOR);
+            g_FieldScriptVMCurActor->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_MAP_TRANSITION;
         }
         g_FieldPartyActorSlots[partyId] = g_FieldCurActorIndex;
         nReloadFlags = g_FieldSceneReloadFlags;
@@ -1035,34 +1035,34 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             pSprite = (void*)(*(s32*)((u8*)pOffsets + nByteOffset) + (s32)pSpriteData);
             FieldCreateActorSprite(g_FieldCurActorIndex, g_FieldCharacterSpriteIndices[characterId] + nReloadFlags, pSprite, 0, 0,
                 (g_FieldCharacterSpriteIndices[characterId] + g_FieldSceneReloadFlags) | 0x80, 1);
-            g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
-            g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
+            g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PLAYER;
+            g_FieldScriptVMCurActor->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_ROBOT);
             if (g_pGameState->gearRide[partyId] != 0) {
                 pOldSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
                 g_FieldActors[g_FieldCurActorIndex].pSpriteData = g_FieldActors[g_FieldPartyGearActorIndices[partyId]].pSpriteData;
                 g_FieldActors[g_FieldPartyGearActorIndices[partyId]].pSpriteData = pOldSprite;
-                g_FieldScriptVMCurActor->scriptFlags.flags |= 0x200;
-                g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x500;
+                g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_ROBOT;
+                g_FieldScriptVMCurActor->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_PLAYER);
             }
         } else {
             FieldCreateActorSprite(g_FieldCurActorIndex, partyId, g_PartyDataBuffers[partyId], 1, 0, partyId, 1);
-            g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
-            g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
+            g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PLAYER;
+            g_FieldScriptVMCurActor->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_ROBOT);
         }
         g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
         D_800AFD20 = -0xC0;
         FieldScriptPlaceActorAtEntrance(FieldScriptVMGetVariableValue(SCRIPT_VAR_NEXT_MAP_FLAGS));
         FieldActorApplyPositionTransform();
-        g_FieldScriptVMCurActor->flags &= ~0x800;
+        g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_HIDDEN;
     } else {
         FieldCreateActorSprite(g_FieldCurActorIndex, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
-        g_FieldScriptVMCurActor->scriptFlags.flags |= 0x1;
+        g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_DISABLED;
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->flags |= ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE;
     }
-    g_FieldScriptVMCurActor->scriptFlags.flags |= 0x20000;
-    g_FieldScriptVMCurActor->flags |= 0x400;
+    g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_NO_DIALOG;
+    g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_UPDATE_OFFSCREEN;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
@@ -1103,7 +1103,7 @@ void FieldScriptVMHandlerSetActorModelFromSpriteIndex0(void) {
     FieldCreateActorSprite(g_FieldCurActorIndex, 0, (void*)(pSpriteData->offsets[0] + (s32)pSpriteData), 0, 0, 0x80, 1);
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptFlags.fields.blockedByMaterialP = 0x1;
-    g_FieldScriptVMCurActor->flags |= 0x800;
+    g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_HIDDEN;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
@@ -1141,7 +1141,7 @@ void FieldScriptVMHandlerReleaseActorModel(void) {
 
     pActor = g_FieldScriptVMCurActor;
     nModelIndex = pActor->flags12C.fields.gearModelSlot;
-    pActor->flags &= ~0x2000;
+    pActor->flags &= ~ACTOR_FLAG_GEAR_MODEL;
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
             g_LibGearModels[nModelIndex]->doUpdate = 0;
@@ -1176,7 +1176,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
 
     pActor = g_FieldScriptVMCurActor;
     nSlot = pActor->flags12C.fields.gearModelSlot;
-    pActor->flags &= ~0x2000;
+    pActor->flags &= ~ACTOR_FLAG_GEAR_MODEL;
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
 
     switch (SCRIPT_READ_U8_REL(1)) {
@@ -1215,7 +1215,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
 
                 pSpriteActor = g_FieldScriptVMCurActor;
                 pSpriteActor->scriptInstructionPointer += 4;
-                pSpriteActor->flags |= 0x2000;
+                pSpriteActor->flags |= ACTOR_FLAG_GEAR_MODEL;
                 nScale = (s16)pSpriteActor->scaleX;
                 pPosition = (s16*)&pSpriteActor->position;
                 g_LibGearModels[nSlot]->scale = (nScale * 5) >> 6;
@@ -1246,10 +1246,10 @@ void FieldScriptVMHandlerAllocateActorModelSlot(void) {
     archiveBase *= FIELD_ARCHIVE_MODEL_ENTRY_COUNT;
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
-    g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;
+    g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PEOPLE;
     g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
-    g_FieldScriptVMCurActor->flags |= 0x2000;
-    g_FieldScriptVMCurActor->flags &= ~0x800;
+    g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_GEAR_MODEL;
+    g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_HIDDEN;
     g_FieldActorModelSlotArchiveBase[g_FieldActorModelSlotCount] = archiveBase;
     g_FieldActorModelSpriteRow[g_FieldActorModelSlotCount] = 0;
     g_FieldScriptVMCurActor->flags12C.fields.gearModelSlot = g_FieldActorModelSlotCount & 7;
@@ -1272,9 +1272,9 @@ void FieldScriptVMHandlerSetActorModelFromSpriteIndexWithClut(void) {
     FieldCreateActorSprite(g_FieldCurActorIndex, spriteIndex, pSprite, 0, clutIndex, spriteIndex | 0x80, 1);
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
-    g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;
-    g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
-    g_FieldScriptVMCurActor->flags &= ~0x800;
+    g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PEOPLE;
+    g_FieldScriptVMCurActor->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_MAP_TRANSITION;
+    g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_HIDDEN;
     g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
 }
 
@@ -1290,8 +1290,8 @@ void FieldScriptVMHandlerSetActorModelFromSpriteIndex(void) {
     FieldCreateActorSprite(g_FieldCurActorIndex, spriteIndex, (void*)(pSpriteData->offsets[spriteIndex] + (s32)pSpriteData), 0, 0, spriteIndex | 0x80, 0);
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
-    g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;
-    g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
-    g_FieldScriptVMCurActor->flags &= ~0x800;
+    g_FieldScriptVMCurActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PEOPLE;
+    g_FieldScriptVMCurActor->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_MAP_TRANSITION;
+    g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_HIDDEN;
     g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
 }

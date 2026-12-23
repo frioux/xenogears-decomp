@@ -111,9 +111,9 @@ void FieldFree(void) {
 
     for (i = 0; i < g_FieldNumActors; i++) {
         FieldFreeActorData(i);
-        if (!(g_FieldActors[i].status & 0x40)) {
+        if (!(g_FieldActors[i].status & ACTOR_STATUS_SPRITE)) {
             pModelData = g_FieldActors[i].pModelData;
-            if (g_FieldActors[i].status & 0x2000) {
+            if (g_FieldActors[i].status & ACTOR_STATUS_MORPHING_MODEL) {
                 ModelRestorePartVertices(pModelData->pPose);
             }
             ModelPartFreeLightData(pModelData->pModelPart);
@@ -624,7 +624,7 @@ void FieldLoad(void) {
         g_FieldActors[i].childMatrix.t[1] = g_FieldActors[i].transformMatrix.t[1] = pSpawn[1];
         g_FieldActors[i].childMatrix.t[2] = g_FieldActors[i].transformMatrix.t[2] = pSpawn[2];
         pSpawn += 3;
-        if ((g_FieldActors[i].status & 0x40) == 0) {
+        if ((g_FieldActors[i].status & ACTOR_STATUS_SPRITE) == 0) {
             pModel = HeapAlloc(sizeof(FieldActorModelData), 0);
             g_FieldActors[i].pModelData = pModel;
             pOffsets = (s32*)(*pSpawn * 4 + (s32)g_FieldModelFile);
@@ -636,7 +636,7 @@ void FieldLoad(void) {
                                   (g_FieldActors[i].status & 0xC) >> 2);
             memcpy(pModel->pPrimitiveBuffers[1], pModel->pPrimitiveBuffers[0],
                    pModel->pModelPart->modelPacketSize);
-            if (g_FieldActors[i].status & 0x2000) {
+            if (g_FieldActors[i].status & ACTOR_STATUS_MORPHING_MODEL) {
                 HeapChangeCurrentUser(3, 0);
                 pModel->pPose = ModelPartCreatePose(pModel->pModelPart, 0);
                 HeapChangeCurrentUser(8, 0);
@@ -723,7 +723,7 @@ void FieldLoad(void) {
     }
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        if (g_FieldActors[i].status & 0x40) {
+        if (g_FieldActors[i].status & ACTOR_STATUS_SPRITE) {
             if ((g_FieldActors[i].pActorData->flags & 0x1000000) == 0) {
                 SpriteSetFacing(g_FieldActors[i].pSpriteData,
                               (s16)(g_CamInterpolation.curAngleY + g_FieldActors[i].pActorData->rotation.vz));

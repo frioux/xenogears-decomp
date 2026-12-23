@@ -1223,9 +1223,9 @@ void FieldScriptLoadSpecialAnimArchive(void) {
 
 void FieldScriptSetActorModelDrivenMotion(void) {
     if (SCRIPT_READ_U8_REL(1) == 0) {
-        g_FieldScriptVMCurActor->flags |= 0x20000;
+        g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_MODEL_DRIVEN_MOTION;
     } else {
-        g_FieldScriptVMCurActor->flags &= ~0x20000;
+        g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_MODEL_DRIVEN_MOTION;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
@@ -1644,15 +1644,15 @@ void FieldPartyRemoveMemberActor(int partyIndex) {
     FieldCreateActorSprite(actorIndex, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
 
     pActor = g_FieldScriptVMCurActor;
-    pActor->scriptFlags.flags |= 1;
-    pActor->flags |= 0x100000;
+    pActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_DISABLED;
+    pActor->flags |= ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE;
     g_FieldScriptVMStopFlag = 0;
     g_FieldScriptVMCurActor = pPrevActor;
     g_FieldScriptVMCurFieldActor = pPrevFieldActor;
     g_FieldCurActorIndex = prevActorIndex;
     pActor->scriptInstructionPointer = prevScriptPointer;
-    pActor->scriptFlags.flags |= 0x20000;
-    pActor->flags |= 0x400;
+    pActor->scriptFlags.flags |= FIELD_SCRIPT_FLAG_NO_DIALOG;
+    pActor->flags |= ACTOR_FLAG_UPDATE_OFFSCREEN;
     g_FieldPartyActorSlots[partyIndex] = ACTOR_ID_INVALID;
     g_GamePartyMembers[partyIndex] = ACTOR_ID_INVALID;
     g_GamePartyMemberSkins[partyIndex] = ACTOR_ID_INVALID;
@@ -1800,7 +1800,7 @@ void FieldScriptRemovePartyMemberSlot(void) {
             if (g_PartySlots->slot0 != FIELD_PARTY_SLOT_NONE && g_FieldPartyActorSlots[0] != FIELD_PARTY_SLOT_NONE) {
                 g_PlayerActorIndex = g_FieldPartyActorSlots[0];
                 pActor = g_FieldActors[g_FieldPartyActorSlots[0]].pActorData;
-                pActor->scriptFlags.flags = (pActor->scriptFlags.flags | 0x4400) & ~0x80;
+                pActor->scriptFlags.flags = (pActor->scriptFlags.flags | (FIELD_SCRIPT_FLAG_TYPE_PLAYER | FIELD_SCRIPT_FLAG_PLAYER_ACTOR)) & ~FIELD_SCRIPT_FLAG_MAP_TRANSITION;
             } else {
                 g_PlayerActorIndex = 0;
             }
@@ -1963,9 +1963,9 @@ void FieldScriptSetRotationVectorPair(void) {
 
 void FieldScriptSetActorHidden(void) {
     if (FieldScriptVMGetArgument(1) == 0) {
-        g_FieldScriptVMCurActor->flags &= ~0x800;
+        g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_HIDDEN;
     } else {
-        g_FieldScriptVMCurActor->flags |= 0x800;
+        g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_HIDDEN;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
@@ -2079,10 +2079,10 @@ void FieldScriptSetCameraAtFollowTargetY(void) {
 void FieldScriptSetActorUpdateWhenOffscreen(void) {
     switch (SCRIPT_READ_U8_REL(1)) {
         case 0:
-            g_FieldScriptVMCurActor->flags &= ~0x400;
+            g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_UPDATE_OFFSCREEN;
             break;
         case 1:
-            g_FieldScriptVMCurActor->flags |= 0x400;
+            g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_UPDATE_OFFSCREEN;
             break;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;

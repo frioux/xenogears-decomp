@@ -582,7 +582,7 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
             -g_FieldTextBoxes[textBoxIndex].positionOffsetY;
     }
 
-    if ((g_FieldActors[actorIndex].pActorData->flags & 0x200) && !(boxFlags & 0x1)) {
+    if ((g_FieldActors[actorIndex].pActorData->flags & ACTOR_FLAG_OFFSCREEN) && !(boxFlags & 0x1)) {
         g_FieldTextBoxes[textBoxIndex].status = 0;
         return -1;
     }

@@ -1312,7 +1312,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
     if (FieldWalkmeshTraceMove(&v, &pActor->position, pActor, pPoints, &out, 0) == -1) {
         return -1;
     }
-    if (pActor->scriptFlags.flags & 0x40000) {
+    if (pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_SCRIPT_Y_POS) {
         out.vy = *(u_short*)&pActor->scriptYPos;
     } else if ((out.vy << 16) < pActor->position.vy && g_FieldWalkOverrideActive == 0) {
         return -1;

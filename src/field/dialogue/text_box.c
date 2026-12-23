@@ -30,7 +30,7 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
         return;
     }
     
-    if (g_FieldActors[g_FieldTextBoxes[nTextBoxIndex].talkingActorID].pActorData->flags & 0x200) {
+    if (g_FieldActors[g_FieldTextBoxes[nTextBoxIndex].talkingActorID].pActorData->flags & ACTOR_FLAG_OFFSCREEN) {
         upperFlags = g_FieldScriptVMCurActor->dialogFlags >> 0x10;
         if (g_FieldScriptVMCurActor->dialogFlags >> 0x10 == 0) {
             lowerFlags = g_FieldScriptVMCurActor->dialogFlags & 0xFFFF;
