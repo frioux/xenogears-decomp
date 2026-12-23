@@ -32,50 +32,6 @@ extern s16 g_FieldCameraDirectionDelta[];
 // FieldWalkPartyActorToPoint's direction argument that keeps the actor's current facing
 #define FIELD_WALK_DIRECTION_NONE 0xFF
 
-// PARKED 99.39%, 1076 bytes against retail's 1080. Only case 2 differs: retail keeps g_FieldActors in a0
-// (v0 here) and the current actor in a1 (a2 here), and has a nop after 'lw s0,0x4C(v1)'.
-// A second derivation, made from the assembly without this body, came out the same everywhere else.
-// Mechanism (from the scheduler dumps, cc1 -dS -dR; this cc1 runs both scheduling passes at -O2): retail has a
-// scheduling boundary right after 'lw s0,0x4C(v1)', so sched2 cannot lift the current actor's lhu into the load
-// delay slot. The current actor's pointer was loaded before that boundary and is live across it, which makes it a
-// multi-block pseudo and gives it a1; a short-lived temporary held v0 while the table pointer was live, which
-// pushes the table to a0. The boundary is either a conditional jump that exists at flow and is deleted by the last
-// jump pass (sched2 keeps flow's block ends), or a loop note in the middle of the block.
-// Lead: it matches
-// exactly without the pTailActor copy in case 2 and with a test of one low-16 bit of a word of the current actor
-// (flags, scriptFlags or the 0x12C bitfields) before the radius line, when the test has no effect: a dead
-// assignment under it, or the radius line in both arms. The last jump pass deletes it. That is a probe: the bytes
-// show neither the bit nor what it guarded. Halfword fields, a high bit, tests of the target, its index or the
-// player index do not match, nor do arms that also hold the x and z lines.
-// FieldScriptVMStepActorMove (misc7.c) has the same case 2 with no such test.
-// Where the test sat (from the sched1 dumps): retail reads BOTH ranges after the branch and adds them straight
-// into a0, so the whole call was under the test, once per arm:
-//   if (g_FieldScriptVMCurActor->flags & 0x2000) { radius = FieldGetVec1Magnitude(target + cur); }
-//   else { radius = FieldGetVec1Magnitude(target + cur); }
-// matches, and so does any pair of arms that differ in source and compile alike (the same offset under another
-// name, a margin constant that is 0 in both). Narrower placements do not: the select inside the argument
-// ('Magnitude(test ? a + b : a + c)') is 6 lines off (the sum gets its own register: lhu v1 / lhu v0 / addu a0,v1,v0);
-// the select on the current actor's range alone, as an accessor macro or a local, reads the target's range
-// before the branch and puts the table back in v0 (10 to 12 lines off, right size); the test through pActorData
-// instead of the global is 272 instructions. 0x2000 is the bit this function tests at the top (it doubles the
-// speed), which makes it the natural guess, but the bytes do not show it. An earlier or other-region build in
-// which the two arms still differ would settle it. xenogears-pc's body for this function is the second lead below.
-// Second lead (idea from xenogears-ex-machina), also a probe: case 2 matches with the actor index in its own int,
-// the current actor held in rotation ('rotation = (s32)g_FieldScriptVMCurActor;'), the actor table held in
-// pSpriteData ('pSpriteData = (SpriteData*)g_FieldActors;') and a loop note right after pTargetActor is loaded:
-// an empty do-while(0) there, or one do-while(0) from the index line to the pTargetActor line, or from the radius
-// line to the end of the case. Each part is needed. Without the do-while: 9 lines off (the lhu fills the nop).
-// pActorData instead of rotation: 2. The table inline or in a FieldActor* local: 3. So retail's a0 and a1 are
-// variables set more than once and something ends a scheduling region after the target load.
-// Compiled-out debug forms (about 130 shapes, at this place, on either actor or its flags): most leave nothing
-// after the first jump pass or cse. An arm survives to flow only if it sets a variable used elsewhere, or holds a
-// const call, a float or long long conversion, or a zero-count loop; those match only on a flag bit of the current
-// actor. 'if (DEBUG && !(x)) while (1);' with DEBUG 0 survives too, and is 3 lines off at best.
-// Ruled out without a test: static inline helpers for the target, the sum or the current actor; copies of either
-// pointer or of the ranges in any type or order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc12", FieldScriptVMStepActorWalk);
-#else
 int FieldScriptVMStepActorWalk(int arg0) {
     ActorData* pActorData;
     SpriteData* pSpriteData;
@@ -114,8 +70,17 @@ int FieldScriptVMStepActorWalk(int arg0) {
             return 0;
         }
         pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
-        pTailActor = g_FieldScriptVMCurActor;
-        radius = FieldGetVec1Magnitude(pTargetActor->solidRange + pTailActor->solidRange);
+        // RECONSTRUCTED: the test is inferred, not recovered. Retail (USA and Japan alike) schedules this block
+        // as if the whole radius call sat under a test of one low-16 bit of a word of the current actor whose two
+        // outcomes compiled to the same code: the branch is gone, the load-delay nop and the a0/a1 choices it
+        // caused remain. The bytes show neither the bit nor how the arms once differed; 0x2000 is the bit this
+        // function tests at the top. A dead assignment under the test before an unconditional radius line
+        // matches as well. FieldScriptVMStepActorMove (misc7.c) has this case with no test.
+        if (g_FieldScriptVMCurActor->flags & 0x2000) {
+            radius = FieldGetVec1Magnitude(pTargetActor->solidRange + g_FieldScriptVMCurActor->solidRange);
+        } else {
+            radius = FieldGetVec1Magnitude(pTargetActor->solidRange + g_FieldScriptVMCurActor->solidRange);
+        }
         x = CONV_TO_GTE(pTargetActor->position.vx);
         z = CONV_TO_GTE(pTargetActor->position.vz);
         if (SCRIPT_READ_U8_REL(1) == g_PlayerActorIndex) {
@@ -168,7 +133,6 @@ int FieldScriptVMStepActorWalk(int arg0) {
     g_FieldScriptVMCurActor->rotation.vy = rotation;
     return -1;
 }
-#endif
 
 void FieldScriptVMWriteCurCharacterID(void) {
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptVMCurActor->characterId);

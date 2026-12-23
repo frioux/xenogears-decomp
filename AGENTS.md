@@ -595,8 +595,10 @@ arguments after the GTE command and gcc materialises them in the entry block.
   without help and the registers form a pattern the allocator cannot produce but a
   programmer plausibly would (consecutive registers in declaration order). The single
   instance is `WorldMapDrawClouds`. Dead tests, dead stores, always-zero expressions and
-  empty `do { } while (0)` barriers stay parked with their lead recorded
-  (`FieldScriptVMStepActorWalk`). A declaration initialiser beside its neighbours'
+  empty `do { } while (0)` barriers stay parked with their lead recorded. The owner made
+  one further exception for the last park, `FieldScriptVMStepActorWalk`: an `if`/`else`
+  with identical arms under a `// RECONSTRUCTED:` comment, after the scheduler dumps
+  showed a deleted branch at that place and the Japanese build proved identical. A declaration initialiser beside its neighbours'
   (`u_char waited = 0; u_char rebuildWindow = 0;`) is ordinary source, not a dead store.
 - Do not hard-code addresses in C; name the symbol in `symbol_addrs` instead.
 - Do not edit `tools/gcc-*`, `tools/maspsx` (submodule) or `tools/gears/prebuilt`.
