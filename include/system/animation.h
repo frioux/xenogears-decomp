@@ -50,14 +50,11 @@ extern MATRIX g_GfxBaseMatrix;
 extern Image* g_GfxImageList[2];
 extern u_long* g_GfxCurOT;
 
-
-int g_GfxWorkBufferSize;
-s32 g_GfxSpriteTileListHeads; // heads of the two per-context sprite tile lists
-s32 D_80059304;
-void* g_GfxWorkBuffers;
-int g_GfxCurContext;
-void* g_GfxCurWorkBufferEnd;
-void* g_GfxCurWorkBuffer;
-
+// Defined in src/slus_006.64/system/temp2.c.
+extern int g_GfxCurContext;
+extern int g_GfxWorkBufferSize;
+extern void* g_GfxWorkBuffers;
+extern void* g_GfxCurWorkBufferEnd;
+extern void* g_GfxCurWorkBuffer;
 
 #endif

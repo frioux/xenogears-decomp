@@ -320,8 +320,15 @@ void GfxResetWorkLists(void) {
 extern void SpriteAnimFrameListReset(void);
 extern void SpriteAnimFrameListClear(void);
 
-// Defined here so that the compiler places it in .sbss (%gp_rel)
-Image* g_GfxImageList[2];
+// Defined here so that the compiler places them in .sbss (%gp_rel)
+int g_GfxCurContext;
+int g_GfxWorkBufferSize;
+s32 g_GfxSpriteTileListHeads; // the first of the two per-context sprite tile lists
+s32 g_GfxSpriteTileListHead2;
+void* g_GfxWorkBuffers;
+Image* g_GfxImageList[NUM_RENDER_CONTEXTS];
+void* g_GfxCurWorkBufferEnd;
+void* g_GfxCurWorkBuffer;
 
 void GfxAllocateWorkBuffers(int workBufferSize, unsigned int allocFlag) {
     void* pWorkBuffers;
@@ -330,7 +337,7 @@ void GfxAllocateWorkBuffers(int workBufferSize, unsigned int allocFlag) {
     pWorkBuffers = HeapAlloc(workBufferSize * NUM_RENDER_CONTEXTS, allocFlag);
     g_GfxWorkBuffers = pWorkBuffers;
     g_GfxWorkBuffer2 = pWorkBuffers + workBufferSize;
-    D_80059304 = 0;
+    g_GfxSpriteTileListHead2 = 0;
     g_GfxSpriteTileListHeads = 0;
     g_GfxImageList[0] = NULL;
     SpriteAnimFrameListReset();
@@ -391,14 +398,14 @@ typedef struct {
     struct LinkedListEntry* pNext;
 } LinkedListEntry;
 
-// include/system/animation.h already types g_GfxSpriteTileListHeads as a scalar; the real
-// object is the two per-context list heads, so address it through a cast.
+// The two list heads as one array. They are defined singly because GfxAllocateWorkBuffers clears
+// each through %gp_rel, which maspsx does not emit for the second element of an array.
 #define g_GfxSpriteTileLists ((LinkedListEntry**)&g_GfxSpriteTileListHeads)
 
 // g_GfxWorkBuffers and the g_GfxWorkBuffer2 that follows it are the two
 // per-context buffer bases, reached as one array through the symbol's address:
 // indexing the symbol is what makes maspsx emit %hi/%lo rather than %gp_rel.
-// animation.h names them singly (GfxAllocateWorkBuffers sets each), so the
+// They are defined singly (GfxAllocateWorkBuffers sets each), so the
 // pair is read here through a view.
 typedef struct {
     /* 0x0 */ void* pBuffers[NUM_RENDER_CONTEXTS];
