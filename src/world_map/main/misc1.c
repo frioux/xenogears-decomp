@@ -13,15 +13,8 @@
 #include "system/animation.h"
 #include "system/string.h"
 
-// the grid's rotation advances by this much every frame
-#define WORLD_MAP_GRID_ANGLE_STEP 64
-
 // the GTE projection distance the map is drawn and fogged through
 #define WORLD_MAP_PROJECTION_DISTANCE 256
-
-// the two buffers every map draw/disp env covers: one screen each, one frame apart
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
 
 // the four quads the frame projects out of g_WorldMapQuadVertices, and one POLY_FT4 per quad
 #define WORLD_MAP_QUAD_COUNT 4

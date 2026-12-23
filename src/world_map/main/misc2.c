@@ -13,29 +13,15 @@
 #include "system/sound.h"
 #include "system/string.h"
 
-// the map display buffer the menu mode moves to and from the offscreen VRAM position
-// (same defines as misc4.c)
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
 // the menu-mode fade: WorldMapDrawFadeFrames takes a frame count and a per-frame shade
 // step, so the enter fade lifts the shade from 0 to WORLD_MAP_MENU_FADE_FRAMES *
 // WORLD_MAP_MENU_FADE_COLOR_STEP and the exit fade runs from that 0x80 back down; the abr
 // is the one the fade draws the map with (same defines as misc4.c)
 #define WORLD_MAP_MENU_FADE_FRAMES 16
 #define WORLD_MAP_MENU_FADE_COLOR_STEP 8
-#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
-
-// the world map's own files are read through this archive directory (same define as misc4.c)
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 
 // the ordering table the frame is staged through, in prim tags
 #define WORLD_MAP_OT_TAG_COUNT 0x400
-
-// full SPU volume, what the world map's BGM is played at (same define as misc6.c and misc7.c)
-#define SPU_VOL_MAX 0x7F
 
 // the random timers are the SlotBlock the save slot copies whole: this many halfwords
 #define WORLD_MAP_ENCOUNTER_TIMER_COUNT 16

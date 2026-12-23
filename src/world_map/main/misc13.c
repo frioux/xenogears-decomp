@@ -5,18 +5,6 @@
 #include "system/string.h"
 #include "world_map/world_map.h"
 
-// Same sentinel as include/main/game.h's WORLD_MAP_AREA_NONE (this unit does not include
-// game.h); duplicated here so the name is used, not the literal.
-#define WORLD_MAP_AREA_NONE (-1)
-
-// An angle is a 4096-step turn counter, and every sum of angles is wrapped back
-// into it. Owned by include/main/game.h (identical value); this unit does not
-// include it.
-#define WORLD_MAP_ANGLE_MASK 0xFFF
-// The quarter turn WorldMapBuildDirectionFromPositions adds to ratan2's result
-// (which is measured from +x) before rcos/rsin take it.
-#define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
-
 // One 16-byte row of the world map tile-kind table. The kinds are read as s16
 // pairs over the byte row; a s16 member makes gcc re-form the base address.
 typedef struct {

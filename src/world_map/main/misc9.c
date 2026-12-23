@@ -12,26 +12,6 @@
 #include "world_map/world_map.h"
 #include "system/animation.h"
 
-// the map display buffer copied into VRAM when the scene initialises, and the
-// VRAM position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// one row of the sprite set parameter tables: x, y, z then the 11 actor slots
-// WorldMapUpdateSpriteSetPrims copies into the slot
-#define WORLD_MAP_SPRITE_SET_PARAM_COUNT 14
-
-// the sprite set slot's tint channels lerp by a step and bounce inside these
-// limits
-#define WORLD_MAP_TINT_RED_MIN 0x40
-#define WORLD_MAP_TINT_GREEN_MIN 0x80
-#define WORLD_MAP_TINT_CHANNEL_MAX 0xFF
-
 typedef struct {
     /* 0x0 */ s16 xFrac;
     /* 0x2 */ s16 x;
@@ -266,17 +246,6 @@ s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
 // in the 1.12 form it reads)
 #define WORLD_MAP_SPRITE_SET_SCALE 0x800
 
-// an angle is a 4096-step turn counter
-#define WORLD_MAP_ANGLE_FULL_TURN 0x1000
-
-// the quarter turn WorldMapDrawSlotSprites takes off the sprite's facing angle. Owned by
-// misc13.c (identical value); this unit does not include it.
-#define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
-
-// sums of angles are wrapped back into the turn counter. Owned by
-// include/main/game.h (identical value); this unit does not include it.
-#define WORLD_MAP_ANGLE_MASK 0xFFF
-
 // just past half a turn: the bound an angle difference is tested below to tell the
 // half where the actor turns forward from the half where it turns back
 #define WORLD_MAP_ANGLE_HALF_TURN_BOUND 0x801
@@ -288,10 +257,6 @@ s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
 // `>= WORLD_MAP_ACTOR_TURN_STEP`, for a difference that wrapped past the half turn
 // and is therefore negative: below this the slot turns back a step
 #define WORLD_MAP_ANGLE_BACKWARD_TURN_BOUND (-0xFF)
-
-// -1 in either step global means no sprite set / triangle is being resolved. Owned by
-// misc14.c (identical value); this unit does not include it.
-#define WORLD_MAP_STEP_NONE (-1)
 
 // The sprite groups this unit's actor states start and deactivate: every
 // WorldMapDeactivateSpriteGroup / WorldMapInitSpriteGroupSprites argument and every
@@ -1022,13 +987,9 @@ void WorldMapDrawSlotSprites(void) {
 // Tile vertices in g_WorldMapCloudPositions, one path entry each
 #define WORLD_MAP_CLOUD_COUNT 80
 
-// Bit 1 of a primitive code byte: the primitive is drawn semi-transparent
-#define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
-
 // The 5x5 window of grid tiles this frame's tile pass fills, and the row stride of the
 // level's tile-id table
 #define WORLD_MAP_GRID_WINDOW 5
-#define WORLD_MAP_GRID_WIDTH 9
 
 // Halfword offset from the scratchpad base at 0x1F800000 to its clut id table
 #define WORLD_MAP_SPAD_CLUT_ID_OFFSET 0x34
@@ -2002,10 +1963,6 @@ extern s16 g_WorldMapSpriteSetIds[];
 
 #define WORLD_MAP_PRIM_TEMPLATE_COUNT 0x100
 #define WORLD_MAP_PRIM_TEMPLATE_POOL_SIZE (WORLD_MAP_PRIM_TEMPLATE_COUNT * sizeof(POLY_FT4))
-#define WORLD_MAP_PRIM_TAG_LEN 9 // a POLY_FT4's packet length in words past its tag
-
-// A POLY_FT4's primitive code byte.
-#define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
 
 // The tpage word of the sheet the trail prims are textured from, as GetTPage(1, 0, 0x340,
 // 0x100) packs it; the sprite's two ABR bits are added as flags << 5.
@@ -2014,10 +1971,6 @@ extern s16 g_WorldMapSpriteSetIds[];
 // The VRAM page and clut the prim templates sample: an 8-bit page at (0x340, 0x100),
 // the same sheet WORLD_MAP_TRAIL_TPAGE packs and WorldMapSetupPrimTemplates in misc4.c
 // points its prims at.
-#define WORLD_MAP_PRIM_TPAGE_X 0x340
-#define WORLD_MAP_PRIM_TPAGE_Y 0x100
-#define WORLD_MAP_PRIM_CLUT_X 0x100
-#define WORLD_MAP_PRIM_CLUT_Y 0x1FF
 #define WORLD_MAP_SPRITE_COUNT 512
 #define WORLD_MAP_TRAIL_ENTRY_COUNT 256
 
@@ -2032,18 +1985,6 @@ extern s16 g_WorldMapSpriteSetIds[];
 // How far above the scene layer's position the "with height offset" placement puts the
 // slot: 64 world units, in 12.12 fixed point.
 #define WORLD_MAP_ACTOR_POS_HEIGHT_OFFSET 0x40000
-
-// The slot machine states these enter and update handlers hand back, each as the slot's next
-// state: WorldMapUpdateSlots (misc15.c) switches on them, and the level slot tables pair an
-// enter handler with an update handler. State 0 runs the enter handler once, which is the state
-// these handlers leave on the slot while they run; state 1 runs the slot's update handler every
-// frame; state 2 counts stateTimer down and falls back to state 1 (misc15.c's
-// WorldMapSetSlotWaitFrames is what arms it); state 3 does nothing further, which is what the
-// no-op pair WorldMapIdleSlotEnter/Update returns.
-#define WORLD_MAP_SLOT_STATE_ENTER 0
-#define WORLD_MAP_SLOT_STATE_UPDATE 1
-#define WORLD_MAP_SLOT_STATE_WAIT 2
-#define WORLD_MAP_SLOT_STATE_IDLE 3
 
 // Bits of WorldMapSprite.flags, tested by WorldMapEmitSpriteTrailEntries.
 #define WORLD_MAP_SPRITE_FLAG_ACTIVE 0x80 // the slot is in use; cleared once the life timer runs out

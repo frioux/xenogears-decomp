@@ -11,35 +11,6 @@
 // system/memory.h has it return a u_int, which changes the register use of the shutdown code here
 extern void HeapFree(void* pMem);
 
-// the map display buffer copied into VRAM when a mode initialises, and the VRAM
-// position it is copied to (same defines as misc4.c)
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the fade the mode initialisers play before the map is drawn: this many frames of
-// WorldMapDrawFadeFrames, lifting the shade by WORLD_MAP_INIT_FADE_COLOR_STEP each frame
-// (same defines as misc6.c)
-#define WORLD_MAP_INIT_FADE_FRAMES 64
-#define WORLD_MAP_INIT_FADE_COLOR_STEP 4
-
-// the archive directory this overlay's files are read through (same define as misc4.c)
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// ArchiveDataSync reports the reads still queued (libarchive.c); both mode initialisers spin
-// while at least this many are pending.
-#define WORLD_MAP_ARCHIVE_PENDING_BUSY 3
-
-// the grid angle advances by this step every rendered frame (same define as misc1.c)
-#define WORLD_MAP_GRID_ANGLE_STEP 64
-
-// an angle is a 4096-step turn counter, wrapped back into it (same define as misc13.c)
-#define WORLD_MAP_ANGLE_MASK 0xFFF
-
-// half of the 4096-step turn, added to a view rotation to flip its facing
-#define WORLD_MAP_ANGLE_HALF_TURN 0x800
-
 // A scroll step under this snaps the player straight onto the target instead of moving.
 #define WORLD_MAP_STEP_SNAP_MAX 512
 
@@ -55,12 +26,6 @@ extern void HeapFree(void* pMem);
 // how far one frame of a held pad nudge moves that target along 0x28 (x) and 0x2C (y)
 #define WORLD_MAP_SLOT_TARGET_STEP 0x8000
 #define WORLD_MAP_SLOT_TARGET_STEP_Y 0x10000
-
-// The ambient rate the map is drawn with, from libgpu.h's abr table: WorldMapInitializeModeWithLookAround's
-// fade halves the front colour and WorldMapInitializeModeWithCameraFlight's draws it whole. It reaches
-// the tpage twice, as the fade's own abr and as the value left in g_WorldMapTpageAbr.
-#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
-#define WORLD_MAP_TPAGE_ABR_FULL 1
 
 // the sprite group both mode initialisers build once the map is loaded (WorldMapInitSpriteGroupSprites'
 // first argument is a group index, as in misc4.c's WORLD_MAP_SPRITE_GROUP names)

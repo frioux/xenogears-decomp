@@ -16,29 +16,13 @@
 // every walk of the pool in this file stops here.
 #define WORLD_MAP_SLOT_POOL_COUNT 64
 
-// CD read path. Same define as include/system/archive.h, whose header this unit does
-// not include; duplicated so the name is used, not the literal.
-#define CD_SECTOR_SIZE 0x800
 // A chunk starting this many sectors past the expected one is fetched with a fresh
 // Setloc instead of being read through.
 #define WORLD_MAP_CD_SEEK_GAP 19
 
 // A tile cell's file size; g_WorldMapTileCellPointers is indexed by tile id, so it
 // holds WORLD_MAP_TILE_CELL_COUNT entries.
-#define WORLD_MAP_TILE_SECTOR_SIZE 0x710 // same define as world_map/main/misc16.c, no shared header
 #define WORLD_MAP_TILE_CELL_COUNT 0x100
-
-// g_WorldMapGridTileIds is a WORLD_MAP_GRID_WIDTH square grid.
-#define WORLD_MAP_GRID_WIDTH 9
-
-// The states the enter/update handlers of misc4.c and misc9.c hand back as the slot's next
-// state (same defines as those files): state 0 runs the enter handler once, 1 runs the update
-// handler every frame, 2 counts stateTimer down and falls back to 1 (WorldMapSetSlotWaitFrames
-// arms it), 3 does nothing further.
-#define WORLD_MAP_SLOT_STATE_ENTER 0
-#define WORLD_MAP_SLOT_STATE_UPDATE 1
-#define WORLD_MAP_SLOT_STATE_WAIT 2
-#define WORLD_MAP_SLOT_STATE_IDLE 3
 
 // The CD request queues hold sixteen entries; the queue head indexes them and wraps at the end.
 #define WORLD_MAP_LOAD_QUEUE_MASK 0xF

@@ -4,8 +4,6 @@
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
 
-#define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
-#define WORLD_MAP_ANGLE_HALF_TURN 0x800
 // The camera-height ramp of the path modes clamps its per-frame step to these and snaps to
 // the target once the step falls below the arrive value (WorldMapModeUpdateCameraPath state 1).
 #define WORLD_MAP_CAMERA_RAMP_MAX 0x40000

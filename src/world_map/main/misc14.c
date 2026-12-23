@@ -1,10 +1,6 @@
 #include "common.h"
 #include "psyq/pc.h"
 
-// Same sentinel as include/main/game.h's WORLD_MAP_AREA_NONE (this unit does not include
-// game.h); duplicated here so the name is used, not the literal.
-#define WORLD_MAP_AREA_NONE (-1)
-
 #include "system/memory.h"
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
@@ -451,8 +447,6 @@ typedef struct {
 #define WORLD_MAP_STEP_SEARCH 1
 #define WORLD_MAP_STEP_WALK_EDGE 2
 #define WORLD_MAP_STEP_WALK 3
-
-#define WORLD_MAP_STEP_NONE (-1)
 
 // A triangle the step crosses into is adopted when the plane of its normal is
 // within this many units of the height the step is being resolved at.

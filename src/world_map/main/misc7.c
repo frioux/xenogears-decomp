@@ -21,13 +21,8 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 
 // The shade the fade quads are built with and reset to when a fade ends, and the shade
 // their RGB channels ramp up to (the fast fade steps by 4, so it stops one step short).
-#define WORLD_MAP_SHADE_NEUTRAL 0x80
 #define WORLD_MAP_SHADE_MAX 0xFF
 #define WORLD_MAP_SHADE_MAX_STEP4 0xFC
-
-// Bit 1 of a primitive code byte: the primitive is drawn semi-transparent
-// (same define as misc9.c)
-#define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
 
 // the short vector the sprite-group init calls take their position from (12-bit fixed,
 // scaled down by the callers), in the scratchpad
@@ -37,23 +32,6 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 #define WORLD_MAP_SPRITE_GROUP40 40
 #define WORLD_MAP_SPRITE_GROUP41 41
 #define WORLD_MAP_SPRITE_GROUP42 42
-
-// the map display buffer copied into VRAM when a mode initialises, and the VRAM
-// position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// the SPU's maximum volume, which SoundPlayAudioManager takes as its volume
-#define SPU_VOL_MAX 0x7F
-
-// frames SoundSetAudioManagerVolumeWithFade takes to reach silence
-// (same define as misc6.c)
-#define WORLD_MAP_SOUND_FADE_OUT_FRAMES 240
 
 extern DR_MOVE g_WorldMapDrawMovePrims[];
 extern s16 g_WorldMapScriptModeScript[];

@@ -13,26 +13,6 @@
 // system/memory.h has it return a u_int, which changes the register use of the shutdown code here
 extern void HeapFree(void* pMem);
 
-// the map display buffer copied into VRAM when the scene initialises, and the
-// VRAM position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// one row of the sprite set parameter tables: x, y, z then the 11 actor slots
-// WorldMapUpdateSpriteSetPrims copies into the slot
-#define WORLD_MAP_SPRITE_SET_PARAM_COUNT 14
-
-// the sprite set slot's tint channels lerp by a step and bounce inside these
-// limits
-#define WORLD_MAP_TINT_RED_MIN 0x40
-#define WORLD_MAP_TINT_GREEN_MIN 0x80
-#define WORLD_MAP_TINT_CHANNEL_MAX 0xFF
-
 typedef struct {
     /* 0x00 */ VECTOR scale;
     /* 0x10 */ u8 pad10[0x90];

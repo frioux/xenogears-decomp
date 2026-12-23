@@ -10,7 +10,6 @@
 // an angle is a 4096-step turn counter. Owned by misc9.c (identical value); this unit does
 // not include it. WorldMapFindStepDirection walks the whole turn in these steps looking for a
 // facing the slot can step in.
-#define WORLD_MAP_ANGLE_FULL_TURN 0x1000
 #define WORLD_MAP_ANGLE_SEARCH_STEP 0x100
 
 // the two ramp counters (rateA, rateB) (rateA, rateB) by this much per frame and stop at

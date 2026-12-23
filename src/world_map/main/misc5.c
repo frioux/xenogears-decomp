@@ -23,46 +23,10 @@
 #define WORLD_MAP_SPRITE_GROUP17 17
 #define WORLD_MAP_SPRITE_GROUP18 18
 
-// the map display buffer copied into VRAM when a mode initialises, and the VRAM
-// position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the fade the mode initialiser plays before the map is drawn: this many frames of
-// WorldMapDrawFadeFrames, lifting the shade by WORLD_MAP_INIT_FADE_COLOR_STEP each frame
-// (same defines as misc3.c, misc4.c and misc6.c)
-#define WORLD_MAP_INIT_FADE_FRAMES 64
-#define WORLD_MAP_INIT_FADE_COLOR_STEP 4
-
-// the ambient rate the fade and the mode initialiser draw the map with, from libgpu's abr
-// table: abr 2 halves the front colour (same define as misc3.c, misc4.c and misc6.c)
-#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
-
-// the screen centre row this unit's slot handler starts its mode with (same define as misc4.c
-// and misc6.c)
-#define WORLD_MAP_SCREEN_CENTER_Y 0x78
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// the two scene layers each group actor pair scales (4/5 and 6/7)
-#define WORLD_MAP_GROUP_LAYER_COUNT 2
-
-// the 12-bit fixed-point scale both layer updaters clamp to
-#define WORLD_MAP_SCALE_MAX 0x7F00
-
 // the path speed the group 0 actor's per-frame advance is clamped to: it decelerates to the
 // minimum and accelerates back to the maximum, which is also the speed it starts at
 #define WORLD_MAP_GROUP0_PATH_SPEED_MIN 0x80
 #define WORLD_MAP_GROUP0_PATH_SPEED_MAX 0x100
-
-// The state every handler in this unit hands back as its slot's next state: 1 runs the
-// update handler every frame, 3 does nothing further, which is what the finished handlers
-// return (same defines as misc4.c, misc6.c and misc9.c).
-#define WORLD_MAP_SLOT_STATE_UPDATE 1
-#define WORLD_MAP_SLOT_STATE_IDLE 3
 
 s32 WorldMapUpdateActorState(s32 idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;

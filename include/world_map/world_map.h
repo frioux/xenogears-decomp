@@ -18,6 +18,90 @@
 // A slot's enter or update handler: it gets the slot's index and returns the next slotState.
 typedef s32 (*WorldMapSlotHandler)(s32 index);
 
+// Constants shared by the world_map units.
+
+// A turn is 4096 units; sums of angles are wrapped back into it.
+#define WORLD_MAP_ANGLE_FULL_TURN 0x1000
+#define WORLD_MAP_ANGLE_HALF_TURN 0x800
+#define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
+#define WORLD_MAP_ANGLE_MASK 0xFFF
+
+// The values WorldMapUpdateSlots reads in WorldMapSlot.slotState, and a slot handler
+// returns: 0 runs the enter handler, 1 the update handler, 2 counts slotStateTimer down
+// and falls back to 1, 3 does nothing further.
+#define WORLD_MAP_SLOT_STATE_ENTER 0
+#define WORLD_MAP_SLOT_STATE_UPDATE 1
+#define WORLD_MAP_SLOT_STATE_WAIT 2
+#define WORLD_MAP_SLOT_STATE_IDLE 3
+
+// The frame buffer's visible size, and the VRAM position the screen image copied at a
+// mode's initialisation goes to.
+#define WORLD_MAP_SCREEN_WIDTH 320
+#define WORLD_MAP_SCREEN_HEIGHT 216
+#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
+#define WORLD_MAP_SCREEN_VRAM_Y 0x100
+// The screen centre row the slot handlers start their modes with.
+#define WORLD_MAP_SCREEN_CENTER_Y 0x78
+
+// The fade the mode initialisers play before the map is drawn: this many frames of
+// WorldMapDrawFadeFrames, lifting the shade by the step each frame.
+#define WORLD_MAP_INIT_FADE_FRAMES 64
+#define WORLD_MAP_INIT_FADE_COLOR_STEP 4
+
+// libgpu's semi-transparency (abr) rates, as passed to GetTPage and kept in
+// g_WorldMapTpageAbr: the front drawn whole, halved, or subtracted.
+#define WORLD_MAP_TPAGE_ABR_FULL 1
+#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
+#define WORLD_MAP_TPAGE_ABR_SUBTRACTIVE 3
+
+// The archive directory this overlay's files are read through.
+#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
+// The mode initialisers spin while ArchiveDataSync reports at least this many reads queued.
+#define WORLD_MAP_ARCHIVE_PENDING_BUSY 3
+
+// The SPU's maximum volume, which SoundPlayAudioManager takes as its volume.
+#define SPU_VOL_MAX 0x7F
+// Frames SoundSetAudioManagerVolumeWithFade takes to reach silence.
+#define WORLD_MAP_SOUND_FADE_OUT_FRAMES 240
+
+// The row width of the loaded tile grid.
+#define WORLD_MAP_GRID_WIDTH 9
+// The grid angle advances by this step every rendered frame.
+#define WORLD_MAP_GRID_ANGLE_STEP 64
+
+// The sectors one tile cell is read from.
+#define WORLD_MAP_TILE_SECTOR_SIZE 0x710
+
+// GPU primitive codes and the packet length of a POLY_FT4 in words past its tag.
+#define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
+#define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
+#define WORLD_MAP_PRIM_TAG_LEN 9
+// The texture page and CLUT of the sprite primitive templates.
+#define WORLD_MAP_PRIM_TPAGE_X 0x340
+#define WORLD_MAP_PRIM_TPAGE_Y 0x100
+#define WORLD_MAP_PRIM_CLUT_X 0x100
+#define WORLD_MAP_PRIM_CLUT_Y 0x1FF
+
+// A primitive colour channel that draws the texture unshaded.
+#define WORLD_MAP_SHADE_NEUTRAL 0x80
+
+// The channel bounds the model tint ramp is clamped to.
+#define WORLD_MAP_TINT_RED_MIN 0x40
+#define WORLD_MAP_TINT_GREEN_MIN 0x80
+#define WORLD_MAP_TINT_CHANNEL_MAX 0xFF
+
+// The words of one sprite set's parameter record.
+#define WORLD_MAP_SPRITE_SET_PARAM_COUNT 14
+
+// The largest scale the scaled group models grow to.
+#define WORLD_MAP_SCALE_MAX 0x7F00
+#define WORLD_MAP_GROUP_LAYER_COUNT 2
+
+// -1 in g_WorldMapAreaId / g_WorldMapMode4AreaId: no area.
+#define WORLD_MAP_AREA_NONE (-1)
+// -1 in either step global: no sprite set / triangle is being resolved.
+#define WORLD_MAP_STEP_NONE (-1)
+
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 #define WORLD_MAP_SPRITES_PER_GROUP 8
 

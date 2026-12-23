@@ -13,22 +13,6 @@
 #define WORLD_MAP_SPRITE_GROUP9 9
 #define WORLD_MAP_SPRITE_GROUP9_TIMER 60
 
-// the map display buffer copied into VRAM when a mode initialises, and the VRAM
-// position it is copied to
-#define WORLD_MAP_SCREEN_WIDTH 320
-#define WORLD_MAP_SCREEN_HEIGHT 216
-#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
-#define WORLD_MAP_SCREEN_VRAM_Y 0x100
-
-// the archive directory this overlay's files are read through
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
-
-// the two scene layers each group actor pair scales (4/5 and 6/7)
-#define WORLD_MAP_GROUP_LAYER_COUNT 2
-
-// the 12-bit fixed-point scale both layer updaters clamp to
-#define WORLD_MAP_SCALE_MAX 0x7F00
-
 // The slot handler WorldMapAddSlot(WorldMapStartGroupModeSequence, WorldMapUpdateGroupModeSequence)
 // registers: switches on pPlayer->state (65 cases).
 s32 WorldMapUpdateGroupModeSequence(s32 idx) {
