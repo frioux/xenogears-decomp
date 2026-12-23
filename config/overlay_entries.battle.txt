@@ -37,8 +37,8 @@ func_801FC6FC = 0x801FC6FC; // type:func
 func_801FC898 = 0x801FC898; // type:func
 
 // battle_debug
-func_8028022C = 0x8028022C; // type:func
-func_80280A9C = 0x80280A9C; // type:func
+BattleDebugDrawPage = 0x8028022C; // type:func
+BattleDebugUpdate = 0x80280A9C; // type:func
 
 // battle_select
 func_801E0A34 = 0x801E0A34; // type:func

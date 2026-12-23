@@ -31,7 +31,7 @@ extern s32 g_BattleOverlayHeapBlock2;
 extern void func_801E5160(void);
 extern s32 func_801E563C(void);
 extern void BattleEventRunScripts(s32);
-extern void func_8028022C(void);
+extern void BattleDebugDrawPage(void);
 extern u8 *g_BattleActionMessageBank;
 extern void BattleRunSlotTurn(u8);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
@@ -316,7 +316,7 @@ void BattleRunScene(void) {
 
 s32 BattleUpdateFrame(void) {
     if (g_DebuggerState[0] != -1) {
-        func_8028022C();
+        BattleDebugDrawPage();
     }
     BattleRunFrame();
     return 0;
