@@ -30,7 +30,7 @@ extern s32 g_BattleOverlayHeapBlock2;
 
 extern void func_801E5160(void);
 extern s32 func_801E563C(void);
-extern void func_801E879C(s32);
+extern void BattleEventRunScripts(s32);
 extern void func_8028022C(void);
 extern u8 *g_BattleActionMessageBank;
 extern void BattleRunSlotTurn(u8);
@@ -100,7 +100,7 @@ void BattleLoadOverlay(void) {
 
 void BattleSetOverlayArg(u8 overlayArg) {
     if (g_BattleOverlayEnabled != 0) {
-        func_801E879C(overlayArg);
+        BattleEventRunScripts(overlayArg);
     }
 }
 

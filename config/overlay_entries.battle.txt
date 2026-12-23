@@ -19,7 +19,7 @@ func_801E9594 = 0x801E9594; // type:func
 // battle_event
 func_801E5160 = 0x801E5160; // type:func
 func_801E563C = 0x801E563C; // type:func
-func_801E879C = 0x801E879C; // type:func
+BattleEventRunScripts = 0x801E879C; // type:func
 
 // battle_effect_2
 func_801FC53C = 0x801FC53C; // type:func
