@@ -126,7 +126,7 @@ void SoundLoadAndPlaySedsBank(void) {
 
 extern int rand(void);
 
-s32 GameRandomByteRange(u32 min, u32 max) {
+u8 GameRandomByteRange(s32 min, u8 max) {
     u32 minByte;
     u32 maxByte;
     s32 range;
@@ -136,7 +136,7 @@ s32 GameRandomByteRange(u32 min, u32 max) {
     if (minByte == 0xFF) {
         return 0xFF;
     }
-    maxByte = max & 0xFF;
+    maxByte = max;
     if (maxByte == 0) {
         return 0;
     }
