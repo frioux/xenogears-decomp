@@ -2608,7 +2608,7 @@ void GearShopMenuFillDressingRoomStats(MenuDressingRoom* pView, u_char gearId) {
     pView->totalAgility = pGear->agility - pGear->weightPenalty;
     pView->totalEtherAmplification = pGear->etherAmplification;
     pView->unkB5 = pGear->unk9D;
-    pView->unkB6 = pGear->guardReduction;
+    pView->guardReduction = pGear->guardReduction;
 }
 
 void GearShopMenuRecalculateGearStats(MenuDressingRoom* pDressingRoom, u8 gearId) {
@@ -2670,8 +2670,8 @@ void GearShopMenuApplyGearEngine(MenuDressingRoom* shopInfo, u8 gearId) {
     pGear->maxFuel = item->maxFuel;
     pGear->engineOutput = item->powerOutput;
     pGear->unk3D = item->unkD;
-    pGear->unk3E = item->unkE;
-    pGear->attack = item->unkE;
+    pGear->unk3E = item->attack;
+    pGear->attack = item->attack;
 
     if (pGear->maxFuel < fuel) {
         pGear->fuel = pGear->maxFuel;
@@ -2729,11 +2729,11 @@ void GearShopMenuApplyGearAccessories(MenuDressingRoom* dressingRoom, u8 gearId)
         pGear->defenseFromEquipment += pAccessory->defense;
         pGear->etherDefenseFromEquipment += pAccessory->etherDefense;
         pGear->weightFromEquipment += pAccessory->weight;
-        pGear->guardReductionFromEquipment += pAccessory->unk18;
+        pGear->guardReductionFromEquipment += pAccessory->guardReduction;
         pGear->responsivenessFromEquipment += pAccessory->responsiveness;
 
         for(i = 0; i < 4; i++) {
-            pGear->agilityPenaltyOffsets[i] += pAccessory->unk10[i];
+            pGear->agilityPenaltyOffsets[i] += pAccessory->agilityPenaltyOffsets[i];
         }
 
         switch(pAccessory->effectType) {

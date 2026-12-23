@@ -995,7 +995,7 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     pDressingRoom->totalAgility = pGear->agility - pGear->weightPenalty;
     pDressingRoom->totalEtherAmplification = pGear->etherAmplification + pGear->etherAmplificationFromEquipment;
     pDressingRoom->unkB5 = pGear->unk9D;
-    pDressingRoom->unkB6 = pGear->guardReduction;
+    pDressingRoom->guardReduction = pGear->guardReduction;
 }
 void MenuCopyGearEquipmentSlots(MenuDressingRoom* pDressingRoom, u8 gearId) {
     u8 i;
@@ -1109,8 +1109,8 @@ void MenuApplyGearEngine(MenuDressingRoom* pDressingRoom, u8 gearIndex) {
     pGear->maxFuel = pEngine->maxFuel;
     pGear->engineOutput = pEngine->powerOutput;
     pGear->unk3D = pEngine->unkD;
-    pGear->unk3E = pEngine->unkE;
-    pGear->attack = pEngine->unkE;
+    pGear->unk3E = pEngine->attack;
+    pGear->attack = pEngine->attack;
 
     if (pGear->maxFuel < fuel) {
         pGear->fuel = pGear->maxFuel;
