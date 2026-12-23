@@ -22,7 +22,7 @@
 
 extern void ArchiveCdDataSync(int mode);
 
-extern void ModelSetDirectionalLight(int index, FieldLight* pLight);
+extern void ModelSetDirectionalLight(int index, ModelLight* pLight);
 extern void ModelSetLightMatrix(MATRIX* pMatrix);
 
 // Aims the camera and loads the map's three lights and ambient colour from pData.
@@ -39,9 +39,9 @@ void FieldInitCameraAndLights(s16* pData) {
     RotMatrix(&g_Scene.worldRotation, &g_Scene.worldToScreenMatrix);
     MulMatrix2(&g_Scene.viewMatrix, &g_Scene.worldToScreenMatrix);
 
-    g_FieldWorld.lights[0].vx = *pData++;
-    g_FieldWorld.lights[0].vy = *pData++;
-    g_FieldWorld.lights[0].vz = *pData++;
+    g_FieldWorld.lights[0].x = *pData++;
+    g_FieldWorld.lights[0].y = *pData++;
+    g_FieldWorld.lights[0].z = *pData++;
     pData++;
     g_FieldWorld.lights[0].r = (u16)*pData++ << 3;
     g_FieldWorld.lights[0].g = (u16)*pData++ << 3;
@@ -49,9 +49,9 @@ void FieldInitCameraAndLights(s16* pData) {
     pData++;
     ModelSetDirectionalLight(0, &g_FieldWorld.lights[0]);
 
-    g_FieldWorld.lights[1].vx = *pData++;
-    g_FieldWorld.lights[1].vy = *pData++;
-    g_FieldWorld.lights[1].vz = *pData++;
+    g_FieldWorld.lights[1].x = *pData++;
+    g_FieldWorld.lights[1].y = *pData++;
+    g_FieldWorld.lights[1].z = *pData++;
     pData++;
     g_FieldWorld.lights[1].r = (u16)*pData++ << 3;
     g_FieldWorld.lights[1].g = (u16)*pData++ << 3;
@@ -59,9 +59,9 @@ void FieldInitCameraAndLights(s16* pData) {
     pData++;
     ModelSetDirectionalLight(1, &g_FieldWorld.lights[1]);
 
-    g_FieldWorld.lights[2].vx = *pData++;
-    g_FieldWorld.lights[2].vy = *pData++;
-    g_FieldWorld.lights[2].vz = *pData++;
+    g_FieldWorld.lights[2].x = *pData++;
+    g_FieldWorld.lights[2].y = *pData++;
+    g_FieldWorld.lights[2].z = *pData++;
     pData++;
     g_FieldWorld.lights[2].r = (u16)*pData++ << 3;
     g_FieldWorld.lights[2].g = (u16)*pData++ << 3;

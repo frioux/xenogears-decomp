@@ -78,7 +78,7 @@ extern u8* g_BattleStageLightRow;
 extern POLY_G4 g_BattleBackdropQuads[2];
 
 extern s32 BattleClearOrderingTable();
-extern void ModelSetDirectionalLight(s32 index, BattleLight* pPoly);
+extern void ModelSetDirectionalLight(s32 index, ModelLight* pPoly);
 extern void BattleUpdateSpinCamera(s32 isSmooth);
 extern void BattleStartReplay(s32);
 extern void BattleRestoreSavedPositions(void);
@@ -818,21 +818,21 @@ void BattleFadeActorLights(BattleLightGroup* pGroup, BattlingActor* pActor, s32 
         pNode->payload.pLight->g /= 2;
         pNode->payload.pLight->b /= 2;
     }
-    pNode->payload.pLight->dirX = pActor->position.vx;
-    pNode->payload.pLight->dirY = pActor->position.vy;
-    pNode->payload.pLight->dirZ = pActor->position.vz;
-    pNode->payload.pLight->dirX -= pActor->pTarget->position.vx;
-    pNode->payload.pLight->dirY -= pActor->pTarget->position.vy;
-    pNode->payload.pLight->dirZ -= pActor->pTarget->position.vz;
+    pNode->payload.pLight->x = pActor->position.vx;
+    pNode->payload.pLight->y = pActor->position.vy;
+    pNode->payload.pLight->z = pActor->position.vz;
+    pNode->payload.pLight->x -= pActor->pTarget->position.vx;
+    pNode->payload.pLight->y -= pActor->pTarget->position.vy;
+    pNode->payload.pLight->z -= pActor->pTarget->position.vz;
     ModelSetDirectionalLight(lightIndex, pNode->payload.pLight);
     pNode = pGroup->pLightNodes[2];
     pNode->payload.pLight->r = pNode->payload.pLight->g = pNode->payload.pLight->b = 0;
-    pNode->payload.pLight->dirX = pActor->position.vx;
-    pNode->payload.pLight->dirY = pActor->position.vy;
-    pNode->payload.pLight->dirZ = pActor->position.vz;
-    pNode->payload.pLight->dirX -= g_BattleCameraPos.vx;
-    pNode->payload.pLight->dirY -= g_BattleCameraPos.vy;
-    pNode->payload.pLight->dirZ -= g_BattleCameraPos.vz;
+    pNode->payload.pLight->x = pActor->position.vx;
+    pNode->payload.pLight->y = pActor->position.vy;
+    pNode->payload.pLight->z = pActor->position.vz;
+    pNode->payload.pLight->x -= g_BattleCameraPos.vx;
+    pNode->payload.pLight->y -= g_BattleCameraPos.vy;
+    pNode->payload.pLight->z -= g_BattleCameraPos.vz;
     ModelSetDirectionalLight(2, pNode->payload.pLight);
 }
 
@@ -846,7 +846,7 @@ s32 BattleRenderCameraFrame(BattleLightGroup* pGroup) {
     BattleOrderingTablePair* pWork;
     BattleModelNode* pNodeA;
     BattleModelNode* pNodeB;
-    BattleLight* pLight;
+    ModelLight* pLight;
     VECTOR* pCamPos;
 
     pWork = pGroup->pOrderingTables;
@@ -929,7 +929,7 @@ s32 BattleRenderLightGroupFrame(BattleLightGroup* pGroup) {
     s32 padB[4]; // unused: the original's frame carries this slot after the matrix
     BattleModelNode* pNodeA;
     BattleModelNode* pNodeB;
-    BattleLight* pLight;
+    ModelLight* pLight;
 
     pWork = pGroup->pOrderingTables;
     BattleClearOrderingTable(pWork);

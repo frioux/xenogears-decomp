@@ -141,20 +141,6 @@ extern void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleClearSpriteDirectionTransforms(SpriteData* pSpriteData, u8* pArgs);
 
 
-// The distance-wait task of BattleCreateActorDistanceWaitTask, which
-// hangs BattleUpdateDistanceWaitTask on its timer entry: the sprite to watch, the animation it plays
-// while the task waits, the distance measured last frame, the bound that ends the wait
-// and the sprite bytecode the task resumes from.
-typedef struct {
-    /* 0x00 */ WorkListEntry timerEntry;
-    /* 0x1C */ SpriteData* pSpriteData;
-    /* 0x20 */ u8 unk20[0x4];
-    /* 0x24 */ s32 animId;
-    /* 0x28 */ s32 distance;
-    /* 0x2C */ s32 minDistance;
-    /* 0x30 */ void* pSpriteBytecode;
-} BattleDistanceWaitTask; // Size: 0x34
-
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern u_int HeapFree(void* pMem);
 extern s32 g_GfxOTDepthShift;

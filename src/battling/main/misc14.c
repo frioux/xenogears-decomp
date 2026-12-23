@@ -609,13 +609,6 @@ s32 BattleStepPartAnim(BattleAnim *pAnim, s32 frames, s32 blendFrames) {
     }
 }
 
-// A swapped-out execution context: the register file BattleResumeTask restores
-// (word 0x1C $gp, 0x1D $sp, 0x1E $fp, 0x1F $ra) and the stack it runs on.
-typedef struct {
-    /* 0x00 */ u32 regs[0x20];
-    /* 0x80 */ u32 stackBase;
-} BattleTask; // Size: 0x84
-
 BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stackWords) {
     BattleTask *pTask;
     s32 i;

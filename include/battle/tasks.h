@@ -39,6 +39,30 @@ typedef union {
     /* 0x0 */ u8 bytes[4];
 } BattleTrailSegmentCount;
 
+// The distance-wait task of BattleCreateActorDistanceWaitTask, which
+// hangs BattleUpdateDistanceWaitTask on its timer entry: the sprite to watch, the animation it plays
+// while the task waits, the distance measured last frame, the bound that ends the wait
+// and the sprite bytecode the task resumes from.
+typedef struct {
+    /* 0x00 */ WorkListEntry timerEntry;
+    /* 0x1C */ SpriteData* pSpriteData;
+    /* 0x20 */ u8 unk20[0x4];
+    /* 0x24 */ s32 animId;
+    /* 0x28 */ s32 distance;
+    /* 0x2C */ s32 minDistance;
+    /* 0x30 */ void* pSpriteBytecode;
+} BattleDistanceWaitTask; // Size: 0x34
+
+// A packed battle archive buffer: the word at 0 counts the three header words that
+// follow it plus one offset word per chunk, so a directory walk runs count - 3
+// times over the offsets at 0x10. Each offset is relative to the buffer start and
+// the chunk it points at begins with a signature word saying what the chunk holds.
+typedef struct {
+    /* 0x00 */ s32 dirWordCount;
+    /* 0x04 */ u8 unk4[0xC];
+    /* 0x10 */ s32 chunkOffsets[1];
+} BattleSoundArchive;
+
 extern BattleScreenShatter *BattleInitScreenShatter(BattleScreenShatter *pWork);
 extern void BattleUpdateShatter(WorkListEntry *pTask); // of the block in pData
 extern void BattleDrawShatter(WorkListEntry *pTask);

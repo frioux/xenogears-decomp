@@ -19,22 +19,13 @@
 // BattleModelFrame.flags: the part scales of this frame are already applied.
 #define BATTLE_MODEL_FLAG_VERTICES_SCALED 0x8000
 
-// A three-component offset as the timed shake task keeps it: signed, because the
-// offset it eases to can be negative and the step subtracts one from the other.
-typedef struct {
-    /* 0x0 */ s16 vx;
-    /* 0x2 */ s16 vy;
-    /* 0x4 */ s16 vz;
-    /* 0x6 */ s16 pad6;
-} BattleShakeVector; // Size: 0x8
-
 // The scale-easing timer task: a timer work-list entry, then the scale it eases
 // and the countdown driving the ease.
 typedef struct {
     /* 0x00 */ WorkListEntry entry;
-    /* 0x1C */ BattleShakeVector current; // offset the task is at right now
-    /* 0x24 */ BattleShakeVector start; // offset the ease started from
-    /* 0x2C */ BattleShakeVector target; // offset the ease ends at
+    /* 0x1C */ SVECTOR current; // offset the task is at right now
+    /* 0x24 */ SVECTOR start; // offset the ease started from
+    /* 0x2C */ SVECTOR target; // offset the ease ends at
     /* 0x34 */ s32 frame; // frames elapsed
     /* 0x38 */ s32 framesLeft; // frames left in the ease
     /* 0x3C */ s32 halfLength; // half the ease length, the divisor for each step
@@ -1240,7 +1231,7 @@ BattleShakeTask *BattleGetShakeTask(void) {
     return pTask;
 }
 
-void BattleEaseShakeTo(BattleShakeVector *pTarget, s32 frames) {
+void BattleEaseShakeTo(SVECTOR *pTarget, s32 frames) {
     BattleShakeTask *pTask = BattleGetShakeTask();
 
     pTask->target.vx = pTarget->vx;

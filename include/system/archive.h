@@ -65,6 +65,13 @@ typedef struct {
     /* 0x4 */ void* pData;
 } StreamDataQueueEntry;
 
+// A loaded file/archive header: a count followed by that many offsets, each
+// relative to the start of the header.
+typedef struct {
+    /* 0x0 */ u32 count;
+    /* 0x4 */ u32 offsets[1];
+} SystemOffsetTable; // Size: 0x8
+
 // An archive block once ResolveArchiveEntryPointers has turned its offsets into pointers.
 typedef struct {
     /* 0x0 */ u32 count;

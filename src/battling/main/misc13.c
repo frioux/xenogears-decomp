@@ -53,7 +53,7 @@ void BattleSetNodeEntryList(BattleModelNode* pNode, BattleModel* pModel) {
     pNode->state = BATTLE_NODE_MODEL;
 }
 
-void BattleSetNodeLight(BattleModelNode* pNode, BattleLight* pLight) {
+void BattleSetNodeLight(BattleModelNode* pNode, ModelLight* pLight) {
     pNode->payload.pLight = pLight;
     pNode->state = BATTLE_NODE_LIGHT;
 }
@@ -171,14 +171,14 @@ void BattleAttachModelPart(BattleModelPart* pPart, ModelPart* pModelPart) {
     BattleCopyWords(pPart->pPackets[1], pPart->pPackets[0], pPart->pModelPart->modelPacketSize);
     pPart->flags |= 0x2;
 }
-BattleLight* BattleCreateLight(void) {
-    BattleLight* pLight;
+ModelLight* BattleCreateLight(void) {
+    ModelLight* pLight;
 
     HeapSetCurrentContentType(0xB);
-    pLight = HeapAlloc(sizeof(BattleLight), 0);
-    pLight->dirZ = 0x10;
-    pLight->dirY = 0x10;
-    pLight->dirX = 0x10;
+    pLight = HeapAlloc(sizeof(ModelLight), 0);
+    pLight->z = 0x10;
+    pLight->y = 0x10;
+    pLight->x = 0x10;
     pLight->b = 0;
     pLight->g = 0;
     pLight->r = 0;
@@ -231,8 +231,8 @@ BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pTables) {
     BattleModelNode* pNode1;
     BattleModelNode* pNode2;
     BattleModelNode* pNode3;
-    BattleLight* pLight1;
-    BattleLight* pLight2;
+    ModelLight* pLight1;
+    ModelLight* pLight2;
     BattleModelNode* pLightNode1;
     BattleModelNode* pLightNode2;
     BattleModelNode* pLightNode3;

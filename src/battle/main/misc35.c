@@ -24,16 +24,6 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 
-// A packed battle archive buffer: the word at 0 counts the three header words that
-// follow it plus one offset word per chunk, so a directory walk runs count - 3
-// times over the offsets at 0x10. Each offset is relative to the buffer start and
-// the chunk it points at begins with a signature word saying what the chunk holds.
-typedef struct {
-    /* 0x00 */ s32 dirWordCount;
-    /* 0x04 */ u8 unk4[0xC];
-    /* 0x10 */ s32 chunkOffsets[1];
-} SoundArchiveBuffer;
-
 void BattleCalcLookAtRotation(SVECTOR *pFrom, SVECTOR *pTo, u16 *pRot) {
     MATRIX mtx; // unused: reproduces retail's 0x20-byte stack slot
     VECTOR diff;
@@ -236,7 +226,7 @@ void BattleFreeWdsEntry(void) {
     g_BattleWdsEntry = 0;
 }
 
-SoundFile *BattleLoadArchiveChunks(SoundArchiveBuffer *pBuffer) {
+SoundFile *BattleLoadArchiveChunks(BattleSoundArchive *pBuffer) {
     SVEC2 tex;
     SVEC2 clut;
     SoundFile *pSeds;

@@ -5,17 +5,6 @@
 #include "field/actor.h"
 #include "field/camera.h"
 
-// One directional light, as ModelSetDirectionalLight takes it
-typedef struct {
-    /* 0x0  */ s32 vx;
-    /* 0x4  */ s32 vy;
-    /* 0x8  */ s32 vz;
-    /* 0xC  */ s16 r;
-    /* 0xE  */ s16 g;
-    /* 0x10 */ s16 b;
-    /* 0x12 */ s16 pad12;
-} FieldLight; // Size: 0x14
-
 // Walkmesh triangle record of the walkmesh file
 typedef struct {
     /* 0x0 */ s16 v0;
@@ -89,7 +78,7 @@ typedef struct {
     /* 0x104 */ CameraInterpolation camInterpolation;
     /* 0x110 */ FieldScene scene;
     /* 0x244 */ s32 worldScale;
-    /* 0x248 */ FieldLight lights[3];
+    /* 0x248 */ ModelLight lights[3];
     /* 0x284 */ s16 ambientR;
     /* 0x286 */ s16 ambientG;
     /* 0x288 */ s16 ambientB;

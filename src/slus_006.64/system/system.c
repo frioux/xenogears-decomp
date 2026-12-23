@@ -202,13 +202,6 @@ void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y,
     SetDrawMode(&pString->drawMode[1], 0, 0, GetTPage(0, 0, vramX + 0x40, vramY), NULL);
 }
 
-// A loaded file/archive header: a count followed by that many offsets, each
-// relative to the start of the header.
-typedef struct {
-    /* 0x0 */ u32 count;
-    /* 0x4 */ u32 offsets[1];
-} SystemOffsetTable; // Size: 0x8
-
 unsigned int ResolveArchiveEntryPointers(SystemOffsetTable* pTable) {
     u32 i;
     mem_addr base = (mem_addr)pTable;
