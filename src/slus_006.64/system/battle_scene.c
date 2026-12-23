@@ -29,15 +29,15 @@ void GameSetUpDisplayAndChangeState(void) {
 
     if (g_BattleExitState == 1 || g_BattleExitState == 0x40 || g_BattleExitState == 0x21) {
         if (g_BattleExitPlaysMovie != 0) {
-            gameState = 6;
+            gameState = GAME_STATE_MOVIE;
         } else if (g_GameResumeScene == 0) {
             if ((g_GameState.mapNum & 0x7FF) < 0x400) {
-                gameState = 1;
+                gameState = GAME_STATE_FIELD;
             } else {
-                gameState = 3;
+                gameState = GAME_STATE_WORLD_MAP;
             }
         } else {
-            gameState = 2;
+            gameState = GAME_STATE_BATTLE;
         }
         ChangeGameState(gameState);
     } else if (g_BattleExitState == 0x81) {
@@ -46,7 +46,7 @@ void GameSetUpDisplayAndChangeState(void) {
         g_GameState.entryAngle = 0;
         g_GameState.worldMapAreaIndex = 0;
         g_GameState.nextMapFlags = 0;
-        ChangeGameState(1);
+        ChangeGameState(GAME_STATE_FIELD);
     }
 
     if (g_GameResumeScene == 0) {

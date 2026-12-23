@@ -1,9 +1,13 @@
 #include "common.h"
 #include "system/kernel.h"
+#include "main/main.h"
 #include "system/memory.h"
 #include "system/controller.h"
 #include "system/font.h"
 #include "psyq/stdio.h"
+
+// One choice per game state after the kernel menu's own
+#define KERNEL_MENU_CHOICE_COUNT 6
 
 int g_KernelMenuCurChoice = 0;
 
@@ -52,18 +56,18 @@ void KernelMenuUpdate(void) {
         nChoice = g_KernelMenuCurChoice - 1;
         g_KernelMenuCurChoice = nChoice;
         if (nChoice < 0)
-            g_KernelMenuCurChoice = 5;
+            g_KernelMenuCurChoice = KERNEL_MENU_CHOICE_COUNT - 1;
     }
 
     if (g_C1ButtonStatePressRepeat & CTRL_BTN_DOWN) {
         nChoice = g_KernelMenuCurChoice + 1;
         g_KernelMenuCurChoice = nChoice;
-        if (nChoice >= 6)
+        if (nChoice >= KERNEL_MENU_CHOICE_COUNT)
             g_KernelMenuCurChoice = 0;
     }
 
     if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
-        ChangeGameState(g_KernelMenuCurChoice + 1);
+        ChangeGameState(g_KernelMenuCurChoice + GAME_STATE_FIELD);
         g_KernelMenuIsRunning = FALSE;
     }
 

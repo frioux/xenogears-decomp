@@ -105,7 +105,7 @@ void MainLoop(int errorCode) {
     HeapRelocate(pGameState->pHeapStart + 4);
     HeapReset();
     ControllerResetState();
-    ChangeGameState(0);
+    ChangeGameState(GAME_STATE_KERNEL_MENU);
     pGameState->pFnMain();
     MainLoop(0);
 }

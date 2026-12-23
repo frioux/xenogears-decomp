@@ -6,6 +6,7 @@
 #include "system/archive.h"
 #include "system/font.h"
 #include "system/kernel.h"
+#include "main/main.h"
 
 // Debug menu state shared with the menu overlays
 extern char* g_MenuOverlayNames[];  // Per-overlay name tables, one entry per overlay
@@ -264,7 +265,7 @@ void MenuExecute(void) {
         case 2:
         case 6:
             MenuOverlayMain();
-            ChangeGameState(1);
+            ChangeGameState(GAME_STATE_FIELD);
             break;
         case 5:
             GearShopMenuMain();

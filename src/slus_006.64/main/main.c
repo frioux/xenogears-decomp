@@ -11,6 +11,7 @@
 #include "system/sound.h"
 #include "system/model.h"
 #include "main/game.h"
+#include "main/main.h"
 #include "system/graphics.h"
 #include "system/string.h"
 
@@ -97,7 +98,7 @@ void MainSystemInit(void) {
     g_CurGameStateOverlayID = -1;
     g_CurGameStateOverlayBuffer = NULL;
     g_MovieRequest.section = 1;
-    g_MovieRequest.returnGameState = 1;
+    g_MovieRequest.returnGameState = GAME_STATE_FIELD;
     g_MovieRequest.streamMode = 0;
     discNumber = ArchiveGetDiscNumber();
     g_MovieRequest.file = discNumber == 1 ? 0x10 : 0x7;
@@ -110,6 +111,6 @@ void MainSystemInit(void) {
 
     GameShowSplashScreen();
     SystemNop();
-    ChangeGameState(6);
+    ChangeGameState(GAME_STATE_MOVIE);
     MainLoop(0);
 }
