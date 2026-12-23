@@ -11,10 +11,6 @@
 #include "battle/tasks.h"
 #include "battle/script.h"
 
-// x and y of the path position that ends the battle state's walk. The same value
-// misc33's BATTLE_TARGET_POSITION_NONE spells; that define is file-local there.
-#define BATTLE_TARGET_POSITION_NONE 0xFFFF
-
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
 extern s32 g_BattleSpriteAnimDoneCount;
@@ -228,7 +224,7 @@ void BattleLoadPendingImage(void) {
         BattleWaitArchiveSync();
         ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(1), 0);
-        ArchiveReadFileToBuffer(1, pBuffer, 0, 0x80);
+        ArchiveReadFileToBuffer(1, pBuffer, 0, CdlModeSpeed);
         BattleWaitArchiveSync();
         ModelLoadImageList(pBuffer, 0, 0, 0, 0, 0, 0);
         BattleRunFrame();
@@ -279,7 +275,7 @@ void BattleLoadSoundWdsFile(void) {
     BattleWaitArchiveSync();
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
     pWds = HeapAlloc(ArchiveDecodeAlignedSize(5), 0);
-    ArchiveReadFileToBuffer(5, pWds, 0, 0x80);
+    ArchiveReadFileToBuffer(5, pWds, 0, CdlModeSpeed);
     BattleWaitArchiveSync();
     if (SoundFindWdsEntry(pWds->id) == NULL) {
         BattleFreeWdsEntry();

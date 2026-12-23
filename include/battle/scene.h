@@ -187,4 +187,11 @@ extern SoundWDSEntry *g_BattleWdsEntry;
 
 extern s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scaleX, u16 scaleY, u16 angle);
 
+// The display, the first slot after the party and the length of the battle fades.
+#define BATTLE_DISP_WIDTH 320
+#define BATTLE_DISP_HEIGHT 224
+#define BATTLE_FIRST_ACTOR_SLOT 3
+#define BATTLE_FADE_FRAME_COUNT 40
+#define BATTLE_TARGET_POSITION_NONE 0xFFFF
+
 #endif

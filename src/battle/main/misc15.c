@@ -7,20 +7,8 @@
 #include "battle/scene.h"
 #include "battle/script.h"
 
-// The sound the battle menu plays when it refuses an input; battle/main/misc12 holds the same
-// define for the units that do not include include/battle/actor.h either.
-#define BATTLE_SOUND_MENU_DENIED 0x4F
-// Command byte of a command record that holds no command: the fill loop that runs before a
-// command is queued writes it to every record's byte (battle/main/misc13 has the same define).
-#define BATTLE_COMMAND_NONE 0xFF
 // The low bits of a BattleItemEntry's targetFlags that pick the target mode.
 #define BATTLE_COMMAND_TARGET_MODE_MASK 0x7
-// The command id the four-slot menu and the two-slot one queue with a slot's action
-// (BattleQueueCommandF3WithSlotMask and BattleActivateSelectedCommand write the same byte).
-#define BATTLE_COMMAND_ID_MARK_SLOTS_DONE 0xF3
-// The bit of a slot entry's blockFlags that marks the slot as carrying a queued command.
-#define BATTLE_COMMAND_ROW_FLAG_QUEUED 0x800
-#define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 // The digits g_BattleNumberDigits holds, one per: BattleParseNumberToDigits walks them.
 #define BATTLE_NUMBER_DIGIT_COUNT 9
 // The eight cells the four-slot command menu moves its cursor over, and the seven of them that
@@ -285,16 +273,16 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
         BattleStepAnimatedCursorPrim((iv & 1) * 128 + (iv & 1) * 4 + 0x2A, (iv >> 1) * 16 + 0x38, &primIndex, &primCount);
         BattleUpdateFrame();
         switch (g_BattleMenuEvent) {
-        case 5:
+        case BATTLE_MENU_EVENT_CROSS:
             result = 0;
             break;
-        case 4:
+        case BATTLE_MENU_EVENT_CIRCLE:
             if (BattleTrySpendSlotMp(actorSlot, i, j) != 0) {
                 result = 1;
                 g_BattleCommandQueue->commandId = i + j * 2;
             }
             break;
-        case 0:
+        case BATTLE_MENU_EVENT_CURSOR_RIGHT:
             if (j * 2 + i != 0xF) {
                 if (i + 1 == 0xC) {
                     g_BattleCursorScrollState = 1;
@@ -303,7 +291,7 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
                 }
             }
             break;
-        case 2:
+        case BATTLE_MENU_EVENT_CURSOR_LEFT:
             if (j * 2 + i > 0) {
                 if (i == 0 && j != 0) {
                     g_BattleCursorScrollState = 2;
@@ -312,7 +300,7 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
                 }
             }
             break;
-        case 1:
+        case BATTLE_MENU_EVENT_CURSOR_DOWN:
             if (j * 2 + i < 0xE) {
                 if (i + 2 >= 0xC) {
                     g_BattleCursorScrollState = 3;
@@ -321,7 +309,7 @@ u8 BattleRunAbilityMenu(u8 actorSlot) {
                 }
             }
             break;
-        case 3:
+        case BATTLE_MENU_EVENT_CURSOR_UP:
             if (j * 2 + i >= 2) {
                 if (i < 2 && j != 0) {
                     g_BattleCursorScrollState = 4;
@@ -538,10 +526,10 @@ u8 BattleRunItemMenu(u8 actorSlot) {
                                      &primIndex, &primCount);
         BattleUpdateFrame();
         switch (g_BattleMenuEvent) {
-        case 5:
+        case BATTLE_MENU_EVENT_CROSS:
             result = 0;
             break;
-        case 4:
+        case BATTLE_MENU_EVENT_CIRCLE:
             activation = BattleChooseItem(actorSlot, i, j, page);
             switch (activation) {
             case 1:
@@ -555,7 +543,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
                 break;
             }
             break;
-        case 0:
+        case BATTLE_MENU_EVENT_CURSOR_RIGHT:
             if (j * 2 + i != 0x2F) {
                 if (i + 1 == 0x10) {
                     g_BattleCursorScrollState = 1;
@@ -564,7 +552,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
                 }
             }
             break;
-        case 2:
+        case BATTLE_MENU_EVENT_CURSOR_LEFT:
             if (j * 2 + i > 0) {
                 if (i == 0 && j != 0) {
                     g_BattleCursorScrollState = 2;
@@ -573,7 +561,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
                 }
             }
             break;
-        case 1:
+        case BATTLE_MENU_EVENT_CURSOR_DOWN:
             if (j * 2 + i < 0x2E) {
                 if (i + 2 >= 0x10) {
                     g_BattleCursorScrollState = 3;
@@ -582,7 +570,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
                 }
             }
             break;
-        case 3:
+        case BATTLE_MENU_EVENT_CURSOR_UP:
             if (j * 2 + i >= 2) {
                 if (i < 2 && j != 0) {
                     g_BattleCursorScrollState = 4;
@@ -765,7 +753,7 @@ u8 BattleRunComboMenu(u8 actorSlot) {
                                      (cell >> 1) * 16 + 0x64, &primIndex, &primCount);
         BattleUpdateFrame();
         switch (g_BattleMenuEvent) {
-        case 5:
+        case BATTLE_MENU_EVENT_CROSS:
             if (picked != 0) {
                 picked--;
                 remaining += backup[picked];
@@ -776,7 +764,7 @@ u8 BattleRunComboMenu(u8 actorSlot) {
                 result = 2;
             }
             break;
-        case 4:
+        case BATTLE_MENU_EVENT_CIRCLE:
             if (cursor == BATTLE_COMBO_STEP_MAX) {
                 if (g_BattleCommandQueue->queuedActionIds[0] == BATTLE_COMMAND_NONE) {
                     result = 2;
@@ -804,29 +792,29 @@ u8 BattleRunComboMenu(u8 actorSlot) {
                 }
             }
             break;
-        case 0:
+        case BATTLE_MENU_EVENT_CURSOR_RIGHT:
             if (++cursor >= BATTLE_COMBO_CELL_COUNT) {
                 cursor--;
             }
             break;
-        case 1:
+        case BATTLE_MENU_EVENT_CURSOR_DOWN:
             cursor += 2;
             if (cursor >= BATTLE_COMBO_CELL_COUNT) {
                 cursor -= 2;
             }
             break;
-        case 2:
+        case BATTLE_MENU_EVENT_CURSOR_LEFT:
             if (cursor != 0) {
                 cursor--;
             }
             break;
-        case 3:
+        case BATTLE_MENU_EVENT_CURSOR_UP:
             if (cursor >= 2) {
                 cursor -= 2;
             }
             break;
-        case 6:
-        case 7:
+        case BATTLE_MENU_EVENT_SQUARE:
+        case BATTLE_MENU_EVENT_TRIANGLE:
         case 9:
         case 10:
             cursor = BATTLE_COMBO_STEP_MAX;

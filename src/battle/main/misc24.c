@@ -11,6 +11,137 @@
 #include "system/animation.h"
 #include "psyq/rand.h"
 
+// BattleRunActorStepScript's opcodes (BattleStepHeader.opcode).
+#define BATTLE_STEP_OP_SPRITE_ANIM 1
+#define BATTLE_STEP_OP_LIGHT 2
+#define BATTLE_STEP_OP_TRAIL_2D 3
+#define BATTLE_STEP_OP_TRAIL_3D 4
+#define BATTLE_STEP_OP_SOUND 5
+#define BATTLE_STEP_OP_SHOW_RESULTS 6
+#define BATTLE_STEP_OP_SPRITE_VISIBILITY 7
+#define BATTLE_STEP_OP_REACTION 8
+#define BATTLE_STEP_OP_TEXTURE 9
+
+// BattleRunActorScript's opcodes: the low byte of a script word, whose high byte is the argument.
+#define BATTLE_ANIM_OP_END 0x00
+#define BATTLE_ANIM_OP_WAIT_FRAMES 0x01
+#define BATTLE_ANIM_OP_WAIT_TASKS_OR_REQUEST_GEAR_ROW 0x02
+#define BATTLE_ANIM_OP_WAIT_PENDING_COUNTDOWN 0x03
+#define BATTLE_ANIM_OP_LOAD_ACTION_FILE 0x04
+#define BATTLE_ANIM_OP_WAIT_ACTION_FILE 0x05
+#define BATTLE_ANIM_OP_FREE_ACTOR_BUFFER 0x06
+#define BATTLE_ANIM_OP_STOP_TRANSFER 0x07
+#define BATTLE_ANIM_OP_RELEASE_SKELETON_OBJECTS 0x08
+#define BATTLE_ANIM_OP_RELEASE_SKELETON_OBJECTS_BY_TYPE 0x09
+#define BATTLE_ANIM_OP_RELEASE_JOINT_OBJECTS 0x0A
+#define BATTLE_ANIM_OP_RESET_POSE 0x0B
+#define BATTLE_ANIM_OP_CLEAR_OFFSETS 0x0C
+#define BATTLE_ANIM_OP_RELEASE_JOINT_OBJECTS_1 0x0D
+#define BATTLE_ANIM_OP_RELEASE_JOINT_OBJECTS_2 0x0E
+#define BATTLE_ANIM_OP_RELEASE_CAMERA_TWEENS 0x0F
+#define BATTLE_ANIM_OP_APPLY_KEYFRAME 0x10
+#define BATTLE_ANIM_OP_PLAY_KEYFRAMES_KEEP_POSE 0x11
+#define BATTLE_ANIM_OP_PLAY_KEYFRAMES 0x12
+#define BATTLE_ANIM_OP_TWEEN_TO_POSE 0x13
+#define BATTLE_ANIM_OP_START_ANIMATION_ON_SLOTS 0x14
+#define BATTLE_ANIM_OP_SPAWN_ACTOR_FROM_JOINTS 0x15
+#define BATTLE_ANIM_OP_REJOIN_PARENT 0x16
+#define BATTLE_ANIM_OP_FREE_ACTOR 0x17
+#define BATTLE_ANIM_OP_PLAY_STEP_SCRIPT 0x18
+#define BATTLE_ANIM_OP_STOP_STEP_SCRIPT 0x19
+#define BATTLE_ANIM_OP_MOVE_IMAGE 0x1A
+#define BATTLE_ANIM_OP_START_TEXTURE_BLEND 0x1B
+#define BATTLE_ANIM_OP_FREE_TEXTURE_BLEND 0x1C
+#define BATTLE_ANIM_OP_QUEUE_JOINT_TRANSFORM 0x1D
+#define BATTLE_ANIM_OP_SET_SCALED_MATRICES 0x1E
+#define BATTLE_ANIM_OP_SWITCH_ACTOR 0x1F
+#define BATTLE_ANIM_OP_WAIT_JOINTS 0x20
+#define BATTLE_ANIM_OP_WAIT_TAG_JOINTS 0x21
+#define BATTLE_ANIM_OP_WAIT_JOINT_LOOPS 0x22
+#define BATTLE_ANIM_OP_SET_JOINT_VISIBILITY 0x23
+#define BATTLE_ANIM_OP_SET_UPDATE 0x24
+#define BATTLE_ANIM_OP_ATTACH_ACTORS 0x25
+#define BATTLE_ANIM_OP_DETACH_ACTORS 0x26
+#define BATTLE_ANIM_OP_COMPUTE_JOINT_MATRICES 0x27
+#define BATTLE_ANIM_OP_WAIT_APPROACH_NEAR 0x28
+#define BATTLE_ANIM_OP_WAIT_APPROACH_FAR 0x29
+#define BATTLE_ANIM_OP_WAIT_NEAR_TARGET 0x2A
+#define BATTLE_ANIM_OP_WAIT_LEAVE_TARGET 0x2B
+#define BATTLE_ANIM_OP_WAIT_NEAR_POINT 0x2C
+#define BATTLE_ANIM_OP_WAIT_LEAVE_POINT 0x2D
+#define BATTLE_ANIM_OP_SET_ARRIVAL_SCRIPT 0x2E
+#define BATTLE_ANIM_OP_WAIT_TASKS 0x2F
+#define BATTLE_ANIM_OP_CLEAR_OPERAND 0x30
+#define BATTLE_ANIM_OP_LOOP 0x31
+#define BATTLE_ANIM_OP_JUMP 0x32
+#define BATTLE_ANIM_OP_JUMP_IF_STAGE_INDEX 0x33
+#define BATTLE_ANIM_OP_JUMP_IF_NOT_FROM_ARCHIVE 0x34
+#define BATTLE_ANIM_OP_JUMP_RANDOM 0x35
+#define BATTLE_ANIM_OP_SET_WAIT_SCRIPT 0x36
+#define BATTLE_ANIM_OP_SET_GROUND_SCRIPT 0x37
+#define BATTLE_ANIM_OP_TURN_JOINT_TO_TARGET 0x38
+#define BATTLE_ANIM_OP_TURN_JOINT_TO_TARGET_MODE1 0x39
+#define BATTLE_ANIM_OP_WAIT_COMMAND_TASKS 0x3A
+#define BATTLE_ANIM_OP_JUMP_IF_DEAD 0x3B
+#define BATTLE_ANIM_OP_FADE_OUT_SOUND 0x3C
+#define BATTLE_ANIM_OP_RUN_QUEUED_IF_LISTED 0x3D
+#define BATTLE_ANIM_OP_JUMP_IF_RESULTS 0x3E
+#define BATTLE_ANIM_OP_SHOW_RESULTS 0x3F
+#define BATTLE_ANIM_OP_SET_JOINT_ROTATION 0x40
+#define BATTLE_ANIM_OP_ADD_JOINT_ROTATION 0x41
+#define BATTLE_ANIM_OP_FACE_TARGET 0x42
+#define BATTLE_ANIM_OP_FACE_TARGET_LEVEL 0x43
+#define BATTLE_ANIM_OP_SET_ROT_OFFSET 0x44
+#define BATTLE_ANIM_OP_ADD_ROT_OFFSET 0x45
+#define BATTLE_ANIM_OP_SET_ROT_STEP 0x46
+#define BATTLE_ANIM_OP_ADD_ROT_STEP 0x47
+#define BATTLE_ANIM_OP_SET_SKIP_GROUND_SNAP 0x48
+#define BATTLE_ANIM_OP_SET_POSITION 0x49
+#define BATTLE_ANIM_OP_MOVE_TO 0x4A
+#define BATTLE_ANIM_OP_SET_POS_OFFSET 0x4B
+#define BATTLE_ANIM_OP_ADD_POS_OFFSET 0x4C
+#define BATTLE_ANIM_OP_SET_POS_STEP 0x4D
+#define BATTLE_ANIM_OP_ADD_POS_STEP 0x4E
+#define BATTLE_ANIM_OP_SET_APPROACH_SPEED 0x4F
+#define BATTLE_ANIM_OP_SET_TARGET_POINT 0x50
+#define BATTLE_ANIM_OP_SET_TARGET_SLOT 0x51
+#define BATTLE_ANIM_OP_FOLLOW_JOINT 0x52
+#define BATTLE_ANIM_OP_SNAP_TARGET_TO_GROUND 0x53
+#define BATTLE_ANIM_OP_SET_MOVE_DISTANCE 0x54
+#define BATTLE_ANIM_OP_ADD_SCALED_MOVE_DISTANCE 0x55
+#define BATTLE_ANIM_OP_ADD_MOVE_DISTANCE 0x56
+#define BATTLE_ANIM_OP_ADD_RADIUS_TO_MOVE_DISTANCE 0x57
+#define BATTLE_ANIM_OP_FOLLOW_ACTOR 0x58
+#define BATTLE_ANIM_OP_TARGET_STAGE_CAMERA_EYE 0x59
+#define BATTLE_ANIM_OP_TARGET_STAGE_CAMERA_TARGET 0x5A
+#define BATTLE_ANIM_OP_SET_QUEUE_MODE 0x5B
+#define BATTLE_ANIM_OP_JUMP_IF_AT_TARGET 0x5C
+#define BATTLE_ANIM_OP_SET_JOINT_SCALE_PAD 0x5D
+#define BATTLE_ANIM_OP_SET_SCALE 0x5E
+#define BATTLE_ANIM_OP_SET_FLAGS4A 0x5F
+#define BATTLE_ANIM_OP_TARGET_AREA_CENTER 0x60
+#define BATTLE_ANIM_OP_JUMP_IF_ENEMY_GEAR_IN_AREA 0x61
+#define BATTLE_ANIM_OP_SET_JOINT_TRANSFORM 0x62
+#define BATTLE_ANIM_OP_CALL_STEP_SCRIPT 0x63
+#define BATTLE_ANIM_OP_SET_SWING_OFFSET_Y 0x64
+#define BATTLE_ANIM_OP_TWEEN_CAMERA_LOOK_AT 0x65
+#define BATTLE_ANIM_OP_TWEEN_CAMERA_EYE 0x66
+#define BATTLE_ANIM_OP_TWEEN_CAMERA_ORBIT 0x67
+#define BATTLE_ANIM_OP_BEGIN_CAMERA_ORBIT 0x68
+#define BATTLE_ANIM_OP_WAIT_CAMERA_TWEEN 0x69
+#define BATTLE_ANIM_OP_SNAP_CAMERA_TWEEN 0x6A
+#define BATTLE_ANIM_OP_SET_JOINT_ROTATION_ORDER 0x6B
+#define BATTLE_ANIM_OP_WAIT_ARCHIVE 0x6C
+#define BATTLE_ANIM_OP_SET_BUSY 0x6D
+#define BATTLE_ANIM_OP_WAIT_ACTOR_BUSY 0x6E
+#define BATTLE_ANIM_OP_SAVE_ACTOR_MASK 0x6F
+#define BATTLE_ANIM_OP_JUMP_IF_SAME_ACTOR_MASK 0x70
+#define BATTLE_ANIM_OP_QUEUE_STAGE_FILE 0x71
+#define BATTLE_ANIM_OP_WAIT_STAGE_LOAD_QUEUED 0x72
+#define BATTLE_ANIM_OP_REQUEST_STAGE_LOAD 0x73
+#define BATTLE_ANIM_OP_FREE_EXTRA_ACTOR 0x74
+#define BATTLE_ANIM_OP_JUMP_IF_FACING_TARGET 0x75
+
 extern BattleActor *g_BattleActors[];
 extern u16 g_BattleCurrentActorSlot;
 extern void BattleRunActorScript(BattleActor *pActor, BattleBlockPool *pPool, s32 result, s32 frames, s32 steps);
@@ -387,11 +518,11 @@ resume:
         opcode = param;
         arg = param >> 8;
         switch (opcode) {
-        case 0x00:
+        case BATTLE_ANIM_OP_END:
             pScript = pStart;
             isRunning = FALSE;
             break;
-        case 0x01:
+        case BATTLE_ANIM_OP_WAIT_FRAMES:
             if (result != -1) {
                 param = *pScript++;
                 pActor->frameTimer += frames;
@@ -407,7 +538,7 @@ resume:
                 isRunning = FALSE;
             }
             break;
-        case 0x02:
+        case BATTLE_ANIM_OP_WAIT_TASKS_OR_REQUEST_GEAR_ROW:
             if (pActor->isCountdownPending != 0) {
                 if (BattleGetPendingTaskCount() != 0) {
                     pScript = pStart;
@@ -422,7 +553,7 @@ resume:
                 tickState = 1;
             }
             break;
-        case 0x03:
+        case BATTLE_ANIM_OP_WAIT_PENDING_COUNTDOWN:
             if (pActor->isCountdownPending != 0) {
                 if (BattleGetPendingTaskCount() != 0) {
                     pScript = pStart;
@@ -435,7 +566,7 @@ resume:
                 }
             }
             break;
-        case 0x04:
+        case BATTLE_ANIM_OP_LOAD_ACTION_FILE:
             param = *pScript++;
             if (pActor->pBuffer == 0) {
                 s32 archiveIndex;
@@ -450,7 +581,7 @@ resume:
                 ArchiveSetIndex(archiveIndex, archiveRemainder);
             }
             break;
-        case 0x05:
+        case BATTLE_ANIM_OP_WAIT_ACTION_FILE:
             if (pActor->isModelLoading == 0) {
                 if (pActor->pBuffer != 0 && pActor->pActionTableHigh == 0) {
                     if (ArchiveDataSync() == 0) {
@@ -504,23 +635,23 @@ resume:
                 }
             }
             break;
-        case 0x06:
+        case BATTLE_ANIM_OP_FREE_ACTOR_BUFFER:
             BattleFreeActorBuffer(pActor);
             break;
-        case 0x07:
+        case BATTLE_ANIM_OP_STOP_TRANSFER:
             ArchiveStopTransfer(0);
             break;
-        case 0x08:
+        case BATTLE_ANIM_OP_RELEASE_SKELETON_OBJECTS:
             BattleReleaseSkeletonObjects(pPool, pActor->pSprites);
             BattleStopActorStepScript(pActor);
             break;
-        case 0x09:
+        case BATTLE_ANIM_OP_RELEASE_SKELETON_OBJECTS_BY_TYPE:
             BattleReleaseSkeletonObjectsByType(pPool, pActor->pSprites, arg);
             break;
-        case 0x0A:
+        case BATTLE_ANIM_OP_RELEASE_JOINT_OBJECTS:
             BattleReleaseJointObjects(pPool, pActor->pSprites, arg, 7);
             break;
-        case 0x0B: {
+        case BATTLE_ANIM_OP_RESET_POSE: {
             BattleSprite *pSprite = pActor->pSprites;
             s32 count;
             s32 n;
@@ -540,7 +671,7 @@ resume:
             }
             break;
         }
-        case 0x0C:
+        case BATTLE_ANIM_OP_CLEAR_OFFSETS:
             pActor->rotOffset[0] = 0;
             pActor->rotOffset[1] = 0;
             pActor->rotOffset[2] = 0;
@@ -554,24 +685,24 @@ resume:
             pActor->posStep[1] = 0;
             pActor->posStep[2] = 0;
             break;
-        case 0x0D:
+        case BATTLE_ANIM_OP_RELEASE_JOINT_OBJECTS_1:
             BattleReleaseJointObjects(pPool, pActor->pSprites, arg, 1);
             break;
-        case 0x0E:
+        case BATTLE_ANIM_OP_RELEASE_JOINT_OBJECTS_2:
             BattleReleaseJointObjects(pPool, pActor->pSprites, arg, 2);
             break;
-        case 0x0F:
+        case BATTLE_ANIM_OP_RELEASE_CAMERA_TWEENS:
             BattleFollowSlotsWithCamera();
             BattleReleaseCameraTweens(pPool);
             g_BattleCameraTweensActive = 0;
             break;
-        case 0x10: {
+        case BATTLE_ANIM_OP_APPLY_KEYFRAME: {
             LibGearAnimation *pEntry = BattleGetActorActionEntry(pActor, arg, &i);
 
             BattleApplyKeyframeFrame(pActor->pSprites, pEntry);
             break;
         }
-        case 0x11:
+        case BATTLE_ANIM_OP_PLAY_KEYFRAMES_KEEP_POSE:
             pEntry = BattleGetActorActionEntry(pActor, arg, &i);
             param = *pScript++;
             if (i == 0) {
@@ -584,7 +715,7 @@ resume:
                 BattlePlayAnimationScript(pActor, pEntry, flags);
             }
             break;
-        case 0x12:
+        case BATTLE_ANIM_OP_PLAY_KEYFRAMES:
             pEntry = BattleGetActorActionEntry(pActor, arg, &i);
             param = *pScript++;
             if (i == 0) {
@@ -595,7 +726,7 @@ resume:
                 pActor->moveDistance = abs(pEntry->moveDistance * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12);
             }
             break;
-        case 0x13:
+        case BATTLE_ANIM_OP_TWEEN_TO_POSE:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
@@ -606,7 +737,7 @@ resume:
             result = -1;
             BattleStopActorStepScript(pActor);
             break;
-        case 0x14: {
+        case BATTLE_ANIM_OP_START_ANIMATION_ON_SLOTS: {
             u8 sourceId;
 
             param = *pScript++;
@@ -633,7 +764,7 @@ resume:
             }
             break;
         }
-        case 0x15: {
+        case BATTLE_ANIM_OP_SPAWN_ACTOR_FROM_JOINTS: {
             BattleActor *pNew;
             BattleSprite *pNewSprites;
 
@@ -680,7 +811,7 @@ resume:
             }
             break;
         }
-        case 0x16:
+        case BATTLE_ANIM_OP_REJOIN_PARENT:
             BattleTransferJointRenderFlags(pActor->pSprites, g_BattleActors[pActor->linkedActorSlot]->pSprites);
             BattleFreeActor(pActor->actorSlot);
             if (arg != 0xFF) {
@@ -688,19 +819,19 @@ resume:
                                               g_BattleActors[pActor->linkedActorSlot], pPool, arg);
             }
             return;
-        case 0x17:
+        case BATTLE_ANIM_OP_FREE_ACTOR:
             BattleFreeActor(pActor->actorSlot);
             return;
-        case 0x18: {
+        case BATTLE_ANIM_OP_PLAY_STEP_SCRIPT: {
             LibGearAnimation *pEntry = BattleGetActorActionEntry(pActor, arg, &i);
 
             BattlePlayAnimationScript(pActor, pEntry, *pScript++);
             break;
         }
-        case 0x19:
+        case BATTLE_ANIM_OP_STOP_STEP_SCRIPT:
             BattleStopActorStepScript(pActor);
             break;
-        case 0x1A: {
+        case BATTLE_ANIM_OP_MOVE_IMAGE: {
             RECT rect;
             s16 x;
             s16 y;
@@ -725,7 +856,7 @@ resume:
             MoveImage(&rect, x, y);
             break;
         }
-        case 0x1B:
+        case BATTLE_ANIM_OP_START_TEXTURE_BLEND:
             if (arg < pActor->numTextures) {
                 LibGearTextureAnimation *pSource;
                 MATRIX *pRows;
@@ -787,12 +918,12 @@ resume:
                 pScript += 15;
             }
             break;
-        case 0x1C:
+        case BATTLE_ANIM_OP_FREE_TEXTURE_BLEND:
             if (arg < pActor->numTextures) {
                 BattleFreeTextureAnimation(&pActor->pTextures[arg]);
             }
             break;
-        case 0x1D:
+        case BATTLE_ANIM_OP_QUEUE_JOINT_TRANSFORM:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
@@ -802,10 +933,10 @@ resume:
                                              *pScript++);
             result = -1;
             break;
-        case 0x1E:
+        case BATTLE_ANIM_OP_SET_SCALED_MATRICES:
             pActor->useScaledMatrices = arg;
             break;
-        case 0x1F: {
+        case BATTLE_ANIM_OP_SWITCH_ACTOR: {
             BattleActor *pOther = g_BattleActors[(u8)BattleResolveTargetSlot(pSelf, arg, &param)];
 
             if (pOther != NULL) {
@@ -813,9 +944,9 @@ resume:
             }
             break;
         }
-        case 0x20:
+        case BATTLE_ANIM_OP_WAIT_JOINTS:
             if (result != -1) {
-                if (result & 0x100) {
+                if (result & LIBGEAR_JOINT_UPDATE_ADVANCED_ANY) {
                     pScript = pStart;
                     isRunning = FALSE;
                 }
@@ -824,10 +955,10 @@ resume:
                 isRunning = FALSE;
             }
             break;
-        case 0x21:
+        case BATTLE_ANIM_OP_WAIT_TAG_JOINTS:
             pActor->blockTag = arg;
             if (result != -1) {
-                if (result & 1) {
+                if (result & LIBGEAR_JOINT_UPDATE_ADVANCED) {
                     pScript = pStart;
                     isRunning = FALSE;
                 }
@@ -836,11 +967,11 @@ resume:
                 isRunning = FALSE;
             }
             break;
-        case 0x22:
+        case BATTLE_ANIM_OP_WAIT_JOINT_LOOPS:
             if (result != -1) {
                 param = *pScript++;
                 if (arg == 0xFF) {
-                    if (!(result & 0x400)) {
+                    if (!(result & LIBGEAR_JOINT_UPDATE_LOOPED_ANY)) {
                         pScript = pStart;
                         isRunning = FALSE;
                     } else {
@@ -854,7 +985,7 @@ resume:
                     }
                 } else {
                     pActor->blockTag = arg;
-                    if (!(result & 4)) {
+                    if (!(result & LIBGEAR_JOINT_UPDATE_LOOPED)) {
                         pScript = pStart;
                         isRunning = FALSE;
                     } else {
@@ -872,15 +1003,15 @@ resume:
                 isRunning = FALSE;
             }
             break;
-        case 0x23:
+        case BATTLE_ANIM_OP_SET_JOINT_VISIBILITY:
             BattleSetJointVisibility(pActor, &pActor->pSprites[*pScript++], arg);
             break;
-        case 0x24:
+        case BATTLE_ANIM_OP_SET_UPDATE:
             if (pActor != NULL) {
                 pActor->doUpdate = arg & 1;
             }
             break;
-        case 0x25: {
+        case BATTLE_ANIM_OP_ATTACH_ACTORS: {
             MATRIX identity;
             VECTOR delta;
             VECTOR axisX;
@@ -946,7 +1077,7 @@ resume:
             }
             break;
         }
-        case 0x26:
+        case BATTLE_ANIM_OP_DETACH_ACTORS:
             BattleResolveTargetSlot(pActor, arg, &param);
             for (i = 0; i < 13; i++) {
                 if (((param >> i) & 1) && g_BattleActors[i] != NULL) {
@@ -954,15 +1085,15 @@ resume:
                 }
             }
             break;
-        case 0x27:
+        case BATTLE_ANIM_OP_COMPUTE_JOINT_MATRICES:
             if (pActor->useScaledMatrices != 0) {
                 BattleComputeScaledJointMatrices(pActor->pSprites, pActor->scale);
             } else {
                 BattleComputeJointMatrices(pActor->pSprites, pActor->scale);
             }
             break;
-        case 0x28:
-        case 0x29: {
+        case BATTLE_ANIM_OP_WAIT_APPROACH_NEAR:
+        case BATTLE_ANIM_OP_WAIT_APPROACH_FAR: {
             s32 distance = BattleGetActorTargetDistance(pActor);
             s32 hasReached;
             BattleSprite *pSprite;
@@ -984,7 +1115,7 @@ resume:
                 hasReached = TRUE;
             }
             if (hasReached) {
-                if (opcode == 0x28) {
+                if (opcode == BATTLE_ANIM_OP_WAIT_APPROACH_NEAR) {
                     if (distance >= arg) {
                         pScript = pStart;
                         isRunning = FALSE;
@@ -999,26 +1130,26 @@ resume:
             }
             break;
         }
-        case 0x2A:
+        case BATTLE_ANIM_OP_WAIT_NEAR_TARGET:
             if (BattleGetActorTargetDistance(pActor) >= pActor->moveDistance) {
                 pScript = pStart;
                 isRunning = FALSE;
             }
             break;
-        case 0x2B:
+        case BATTLE_ANIM_OP_WAIT_LEAVE_TARGET:
             if (BattleGetActorTargetDistance(pActor) <= pActor->moveDistance) {
                 pScript = pStart;
                 isRunning = FALSE;
             }
             break;
-        case 0x2C:
-        case 0x2D: {
+        case BATTLE_ANIM_OP_WAIT_NEAR_POINT:
+        case BATTLE_ANIM_OP_WAIT_LEAVE_POINT: {
             s32 dx = *pScript++ - pActor->pSprites->pos[0];
             s32 dy = *pScript++ - pActor->pSprites->pos[1];
             s32 dz = *pScript++ - pActor->pSprites->pos[2];
             s32 distance = SquareRoot0(dx * dx + dy * dy + dz * dz);
 
-            if (opcode == 0x2C) {
+            if (opcode == BATTLE_ANIM_OP_WAIT_NEAR_POINT) {
                 if (distance >= pActor->moveDistance) {
                     pScript = pStart;
                     isRunning = FALSE;
@@ -1029,7 +1160,7 @@ resume:
             }
             break;
         }
-        case 0x2E:
+        case BATTLE_ANIM_OP_SET_ARRIVAL_SCRIPT:
             pActor->arrivalDistance = pActor->moveDistance;
             param = *pScript++;
             if (arg != 0) {
@@ -1038,16 +1169,16 @@ resume:
                 pActor->pArrivalScript = 0;
             }
             break;
-        case 0x2F:
+        case BATTLE_ANIM_OP_WAIT_TASKS:
             if (BattleGetPendingTaskCount() != 0) {
                 pScript = pStart;
                 isRunning = FALSE;
             }
             break;
-        case 0x30:
+        case BATTLE_ANIM_OP_CLEAR_OPERAND:
             *pScript++ = 0;
             break;
-        case 0x31: {
+        case BATTLE_ANIM_OP_LOOP: {
             s16 *pLoop;
 
             param = *pScript++;
@@ -1061,29 +1192,29 @@ resume:
             }
             break;
         }
-        case 0x32:
+        case BATTLE_ANIM_OP_JUMP:
             param = *pScript;
             pScript = (s16 *)((s32)pStart + param);
             break;
-        case 0x33:
+        case BATTLE_ANIM_OP_JUMP_IF_STAGE_INDEX:
             param = *pScript++;
             if (g_BattleStageIndex != 0) {
                 pScript = (s16 *)((s32)pStart + param);
             }
             break;
-        case 0x34:
+        case BATTLE_ANIM_OP_JUMP_IF_NOT_FROM_ARCHIVE:
             param = *pScript++;
             if (pActor->isFromArchive == 0) {
                 pScript = (s16 *)((s32)pStart + param);
             }
             break;
-        case 0x35:
+        case BATTLE_ANIM_OP_JUMP_RANDOM:
             param = *pScript++;
             if (rand() >= 0x4000) {
                 pScript = (s16 *)((s32)pStart + param);
             }
             break;
-        case 0x36:
+        case BATTLE_ANIM_OP_SET_WAIT_SCRIPT:
             pActor->waitTimer = 0;
             pActor->waitFrames = *pScript++;
             param = *pScript++;
@@ -1093,7 +1224,7 @@ resume:
                 pActor->pWaitScript = 0;
             }
             break;
-        case 0x37:
+        case BATTLE_ANIM_OP_SET_GROUND_SCRIPT:
             param = *pScript++;
             if (arg != 0) {
                 pActor->pGroundScript = (s32)pStart + param;
@@ -1101,21 +1232,21 @@ resume:
                 pActor->pGroundScript = 0;
             }
             break;
-        case 0x38:
+        case BATTLE_ANIM_OP_TURN_JOINT_TO_TARGET:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
             BattleTurnJointToPoint(pPool, pActor->pSprites, 0, arg, low, high, pActor->targetX,
                                             pActor->targetY, pActor->targetZ);
             break;
-        case 0x39:
+        case BATTLE_ANIM_OP_TURN_JOINT_TO_TARGET_MODE1:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
             BattleTurnJointToPoint(pPool, pActor->pSprites, 1, arg, low, high, pActor->targetX,
                                             pActor->targetY, pActor->targetZ);
             break;
-        case 0x3A:
+        case BATTLE_ANIM_OP_WAIT_COMMAND_TASKS:
             if (BattleGetQueuedCommandCode(2) == 0xFE || pActor->isFromArchive == 0 || pActor->isCountdownPending != 0) {
                 if (BattleGetPendingTaskCount() != 0) {
                     pScript = pStart;
@@ -1123,19 +1254,19 @@ resume:
                 }
             }
             break;
-        case 0x3B:
+        case BATTLE_ANIM_OP_JUMP_IF_DEAD:
             param = *pScript++;
             if ((g_BattleDeadSlotMask >> pActor->actorSlot) & 1) {
                 pScript = (s16 *)((s32)pStart + param);
             }
             break;
-        case 0x3C:
+        case BATTLE_ANIM_OP_FADE_OUT_SOUND:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
             SoundFadeElementVolumeById(low + BattleGetSoundBankId(pActor, arg), 0, high);
             break;
-        case 0x3D:
+        case BATTLE_ANIM_OP_RUN_QUEUED_IF_LISTED:
             param = pActor->commandCount;
             if (param >= 2) {
                 for (i = 1; i < param; i++) {
@@ -1145,18 +1276,18 @@ resume:
                 }
             }
             break;
-        case 0x3E:
+        case BATTLE_ANIM_OP_JUMP_IF_RESULTS:
             low = TRUE;
             for (i = 0; i < 13; i++) {
                 if ((g_BattleCommandActorMask >> i) & 1) {
                     switch (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i]) {
-                    case 0:
-                    case 1:
+                    case BATTLE_SLOT_STATE_HP_DAMAGE:
+                    case BATTLE_SLOT_STATE_MP_DAMAGE:
                         high = 0;
                         break;
-                    case 2:
-                    case 3:
-                    case 5:
+                    case BATTLE_SLOT_STATE_HP_HEAL:
+                    case BATTLE_SLOT_STATE_MP_HEAL:
+                    case BATTLE_SLOT_STATE_GUARDED:
                         high = 5;
                         break;
                     default:
@@ -1176,10 +1307,10 @@ resume:
                 pScript = (s16 *)((s32)pStart + param);
             }
             break;
-        case 0x3F:
+        case BATTLE_ANIM_OP_SHOW_RESULTS:
             BattleShowCommandResultsIfStateExists();
             break;
-        case 0x40: {
+        case BATTLE_ANIM_OP_SET_JOINT_ROTATION: {
             s16 x = *pScript++;
             s16 y = *pScript++;
             s16 z = *pScript++;
@@ -1188,7 +1319,7 @@ resume:
             result = -1;
             break;
         }
-        case 0x41: {
+        case BATTLE_ANIM_OP_ADD_JOINT_ROTATION: {
             s16 x = pActor->pSprites->rot[0] + *pScript++;
             s16 y = pActor->pSprites->rot[1] + *pScript++;
             s16 z = pActor->pSprites->rot[2] + *pScript++;
@@ -1197,8 +1328,8 @@ resume:
             result = -1;
             break;
         }
-        case 0x42:
-        case 0x43: {
+        case BATTLE_ANIM_OP_FACE_TARGET:
+        case BATTLE_ANIM_OP_FACE_TARGET_LEVEL: {
             s32 dx = pActor->targetX - pActor->pSprites->pos[0];
             s32 dy = pActor->targetY - pActor->pSprites->pos[1];
             s32 dz = pActor->targetZ - pActor->pSprites->pos[2];
@@ -1206,7 +1337,7 @@ resume:
             s16 yaw;
             s16 roll;
 
-            if (opcode == 0x43) {
+            if (opcode == BATTLE_ANIM_OP_FACE_TARGET_LEVEL) {
                 pitch = 0;
                 dy = 0;
             } else {
@@ -1220,35 +1351,35 @@ resume:
             }
             break;
         }
-        case 0x44:
+        case BATTLE_ANIM_OP_SET_ROT_OFFSET:
             pActor->rotOffset[0] = *pScript++;
             pActor->rotOffset[1] = *pScript++;
             pActor->rotOffset[2] = *pScript++;
             break;
-        case 0x45:
+        case BATTLE_ANIM_OP_ADD_ROT_OFFSET:
             pActor->rotOffset[0] += *pScript++;
             pActor->rotOffset[1] += *pScript++;
             pActor->rotOffset[2] += *pScript++;
             break;
-        case 0x46:
+        case BATTLE_ANIM_OP_SET_ROT_STEP:
             pActor->rotStep[0] = *pScript++;
             pActor->rotStep[1] = *pScript++;
             pActor->rotStep[2] = *pScript++;
             break;
-        case 0x47:
+        case BATTLE_ANIM_OP_ADD_ROT_STEP:
             pActor->rotStep[0] += *pScript++;
             pActor->rotStep[1] += *pScript++;
             pActor->rotStep[2] += *pScript++;
             break;
-        case 0x48:
+        case BATTLE_ANIM_OP_SET_SKIP_GROUND_SNAP:
             pActor->skipGroundSnap = arg;
             break;
-        case 0x49:
+        case BATTLE_ANIM_OP_SET_POSITION:
             pActor->pSprites->pos[0] = *pScript++;
             pActor->pSprites->pos[1] = *pScript++;
             pActor->pSprites->pos[2] = *pScript++;
             break;
-        case 0x4A:
+        case BATTLE_ANIM_OP_MOVE_TO:
             if (arg == 0xFB) {
                 s32 dx = pActor->pSprites->pos[0] - pActor->targetX;
                 s32 dy = pActor->pSprites->pos[1] - pActor->targetY;
@@ -1265,27 +1396,27 @@ resume:
                 pActor->pSprites->pos[2] = g_BattleStateWork.slots[slot].z;
             }
             break;
-        case 0x4B:
+        case BATTLE_ANIM_OP_SET_POS_OFFSET:
             pActor->posOffset[0] = *pScript++;
             pActor->posOffset[1] = *pScript++;
             pActor->posOffset[2] = *pScript++;
             break;
-        case 0x4C:
+        case BATTLE_ANIM_OP_ADD_POS_OFFSET:
             pActor->posOffset[0] += *pScript++;
             pActor->posOffset[1] += *pScript++;
             pActor->posOffset[2] += *pScript++;
             break;
-        case 0x4D:
+        case BATTLE_ANIM_OP_SET_POS_STEP:
             pActor->posStep[0] = *pScript++;
             pActor->posStep[1] = *pScript++;
             pActor->posStep[2] = *pScript++;
             break;
-        case 0x4E:
+        case BATTLE_ANIM_OP_ADD_POS_STEP:
             pActor->posStep[0] += *pScript++;
             pActor->posStep[1] += *pScript++;
             pActor->posStep[2] += *pScript++;
             break;
-        case 0x4F: {
+        case BATTLE_ANIM_OP_SET_APPROACH_SPEED: {
             s32 dx = pActor->targetX - pActor->pSprites->pos[0];
             s32 dy = pActor->targetY - pActor->pSprites->pos[1];
             s32 dz = pActor->targetZ - pActor->pSprites->pos[2];
@@ -1300,20 +1431,20 @@ resume:
             }
             break;
         }
-        case 0x50:
+        case BATTLE_ANIM_OP_SET_TARGET_POINT:
             pActor->followTargetId = 0;
             pActor->targetX = *pScript++;
             pActor->targetY = *pScript++;
             pActor->targetZ = *pScript++;
             break;
-        case 0x51:
+        case BATTLE_ANIM_OP_SET_TARGET_SLOT:
             pActor->followTargetId = 0;
             opcode = BattleResolveTargetSlot(pActor, arg, &param);
             pActor->targetX = g_BattleStateWork.slots[opcode].x;
             pActor->targetY = g_BattleStateWork.slots[opcode].y;
             pActor->targetZ = g_BattleStateWork.slots[opcode].z;
             break;
-        case 0x52:
+        case BATTLE_ANIM_OP_FOLLOW_JOINT:
             pActor->followTargetId = arg;
             pActor->followJointIndex = *pScript++;
             pActor->targetOffsetX = *pScript++;
@@ -1323,7 +1454,7 @@ resume:
                 BattleUpdateActorFollowTarget(pActor);
             }
             break;
-        case 0x53: {
+        case BATTLE_ANIM_OP_SNAP_TARGET_TO_GROUND: {
             VECTOR pointHit;
             SVECTOR point;
 
@@ -1334,20 +1465,20 @@ resume:
             pActor->targetY = point.vy;
             break;
         }
-        case 0x54:
+        case BATTLE_ANIM_OP_SET_MOVE_DISTANCE:
             pActor->moveDistance = *pScript++ * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12;
             break;
-        case 0x55:
+        case BATTLE_ANIM_OP_ADD_SCALED_MOVE_DISTANCE:
             pActor->moveDistance += *pScript++ * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12;
             break;
-        case 0x56:
+        case BATTLE_ANIM_OP_ADD_MOVE_DISTANCE:
             pActor->moveDistance += *pScript++;
             break;
-        case 0x57:
+        case BATTLE_ANIM_OP_ADD_RADIUS_TO_MOVE_DISTANCE:
             i = (u8)BattleResolveTargetSlot(pActor, arg, &param);
             pActor->moveDistance += BattleGetActorRadius(i);
             break;
-        case 0x58:
+        case BATTLE_ANIM_OP_FOLLOW_ACTOR:
             pActor->followTargetId = arg;
             pActor->followJointIndex = 0;
             pActor->targetOffsetX = 0;
@@ -1357,19 +1488,19 @@ resume:
                 BattleUpdateActorFollowTarget(pActor);
             }
             break;
-        case 0x59:
+        case BATTLE_ANIM_OP_TARGET_STAGE_CAMERA_EYE:
             pActor->followTargetId = 0;
             pActor->targetX = g_BattleStageData->cameras[arg].eye.x;
             pActor->targetY = g_BattleStageData->cameras[arg].eye.y;
             pActor->targetZ = g_BattleStageData->cameras[arg].eye.z;
             break;
-        case 0x5A:
+        case BATTLE_ANIM_OP_TARGET_STAGE_CAMERA_TARGET:
             pActor->followTargetId = 0;
             pActor->targetX = g_BattleStageData->cameras[arg].target.x;
             pActor->targetY = g_BattleStageData->cameras[arg].target.y;
             pActor->targetZ = g_BattleStageData->cameras[arg].target.z;
             break;
-        case 0x5B:
+        case BATTLE_ANIM_OP_SET_QUEUE_MODE:
             param = pActor->commandCount;
             if (arg != 1 || param < 2) {
                 pActor->commandCount = arg;
@@ -1386,41 +1517,41 @@ resume:
                 }
             }
             break;
-        case 0x5C:
+        case BATTLE_ANIM_OP_JUMP_IF_AT_TARGET:
             param = *pScript++;
             if (pActor->targetX == pActor->pSprites->pos[0] && pActor->targetY == pActor->pSprites->pos[1] &&
                 pActor->targetZ == pActor->pSprites->pos[2]) {
                 pScript = (s16 *)((s32)pStart + param);
             }
             break;
-        case 0x5D:
+        case BATTLE_ANIM_OP_SET_JOINT_SCALE_PAD:
             param = *pScript++;
             pActor->pSprites[param].scale.pad = arg;
             break;
-        case 0x5E:
+        case BATTLE_ANIM_OP_SET_SCALE:
             param = *pScript++;
             pActor->scale = param;
             break;
-        case 0x5F:
+        case BATTLE_ANIM_OP_SET_FLAGS4A:
             param = *pScript++;
             pActor->flags4A = param;
             break;
-        case 0x60:
+        case BATTLE_ANIM_OP_TARGET_AREA_CENTER:
             low = g_BattleStateWork.slots[pActor->actorSlot].area;
             pActor->targetX = (g_BattleStageData->areas[low].x0 + g_BattleStageData->areas[low].x1) >> 1;
             pActor->targetY = 0;
             pActor->targetZ = (g_BattleStageData->areas[low].z0 + g_BattleStageData->areas[low].z1) >> 1;
             break;
-        case 0x61:
+        case BATTLE_ANIM_OP_JUMP_IF_ENEMY_GEAR_IN_AREA:
             param = *pScript++;
             if (BattleIsEnemyGearInSlotArea(pActor->actorSlot) != 0) {
                 pScript = (s16 *)((s32)pStart + param);
             }
             break;
-        case 0x62:
+        case BATTLE_ANIM_OP_SET_JOINT_TRANSFORM:
             BattleSetJointTransform(pActor, &pActor->pSprites[*pScript++], arg, *pScript++, *pScript++, *pScript++);
             break;
-        case 0x63:
+        case BATTLE_ANIM_OP_CALL_STEP_SCRIPT:
             param = *pScript++;
             pActor->frame = 0;
             pActor->frameCount = -1;
@@ -1429,11 +1560,11 @@ resume:
             pActor->pScriptCursor = (mem_addr)pScript;
             pScript = (s16 *)((s32)pStart + param);
             break;
-        case 0x64:
+        case BATTLE_ANIM_OP_SET_SWING_OFFSET_Y:
             pActor->swingOffsetY = *pScript++;
             break;
-        case 0x65:
-        case 0x66: {
+        case BATTLE_ANIM_OP_TWEEN_CAMERA_LOOK_AT:
+        case BATTLE_ANIM_OP_TWEEN_CAMERA_EYE: {
             s16 x;
             s16 y;
             s16 z;
@@ -1448,7 +1579,7 @@ resume:
             param = *pScript++;
             low2 = (u8)param;
             high2 = param >> 8;
-            if (opcode == 0x65) {
+            if (opcode == BATTLE_ANIM_OP_TWEEN_CAMERA_LOOK_AT) {
                 x = g_BattleCameraLookAt.vx;
                 y = g_BattleCameraLookAt.vy;
                 z = g_BattleCameraLookAt.vz;
@@ -1491,7 +1622,7 @@ resume:
             BattleSetCameraTween(pPool, opcode - 0x5E, arg + kind, low, x, y, z, dx, pointY, dz, high2);
             break;
         }
-        case 0x67: {
+        case BATTLE_ANIM_OP_TWEEN_CAMERA_ORBIT: {
             s16 delta;
             s16 base;
             s16 start;
@@ -1566,7 +1697,7 @@ resume:
             BattleSetCameraTween(pPool, high, arg + 2, low, start, 0, 0, end, 0, 0, high2);
             break;
         }
-        case 0x68: {
+        case BATTLE_ANIM_OP_BEGIN_CAMERA_ORBIT: {
             s32 dx = g_BattleCameraLookAt.vx - g_BattleCameraEye.vx;
             s32 dz = g_BattleCameraLookAt.vz - g_BattleCameraEye.vz;
 
@@ -1583,7 +1714,7 @@ resume:
             g_BattleCameraTweenLookAtDistance = 0;
             break;
         }
-        case 0x69:
+        case BATTLE_ANIM_OP_WAIT_CAMERA_TWEEN:
             if (g_BattleCameraTweenTag != 0xFF) {
                 if (g_BattleCameraTweenStatus & 1) {
                     pScript = pStart;
@@ -1597,23 +1728,23 @@ resume:
                 isRunning = FALSE;
             }
             break;
-        case 0x6A:
+        case BATTLE_ANIM_OP_SNAP_CAMERA_TWEEN:
             g_BattleCameraTweenSnap = 1;
             break;
-        case 0x6B:
+        case BATTLE_ANIM_OP_SET_JOINT_ROTATION_ORDER:
             param = *pScript++;
             pActor->pSprites[param].rotationOrder = arg;
             break;
-        case 0x6C:
+        case BATTLE_ANIM_OP_WAIT_ARCHIVE:
             if (ArchiveDataSync() != 0) {
                 pScript = pStart;
                 isRunning = FALSE;
             }
             break;
-        case 0x6D:
+        case BATTLE_ANIM_OP_SET_BUSY:
             pActor->isBusy = arg & 1;
             break;
-        case 0x6E: {
+        case BATTLE_ANIM_OP_WAIT_ACTOR_BUSY: {
             u8 slot;
 
             slot = BattleResolveTargetSlot(pActor, arg, &param);
@@ -1624,40 +1755,40 @@ resume:
             }
             break;
         }
-        case 0x6F:
+        case BATTLE_ANIM_OP_SAVE_ACTOR_MASK:
             if (arg != 0) {
                 pActor->savedActorMask = g_BattleCommandActorMask;
             } else {
                 pActor->savedActorMask = -1;
             }
             break;
-        case 0x70:
+        case BATTLE_ANIM_OP_JUMP_IF_SAME_ACTOR_MASK:
             param = *pScript++;
             if (pActor->savedActorMask == g_BattleCommandActorMask) {
                 pScript = (s16 *)((s32)pStart + param);
                 isRunning = FALSE;
             }
             break;
-        case 0x71:
+        case BATTLE_ANIM_OP_QUEUE_STAGE_FILE:
             param = *pScript++;
             if (arg == 0) {
                 g_BattleQueuedStageFileIndex = param;
             }
             break;
-        case 0x72:
+        case BATTLE_ANIM_OP_WAIT_STAGE_LOAD_QUEUED:
             if (g_BattleStageLoadQueued == 0) {
                 pScript = pStart;
             }
             isRunning = FALSE;
             break;
-        case 0x73:
+        case BATTLE_ANIM_OP_REQUEST_STAGE_LOAD:
             isRunning = FALSE;
             BattleRequestStageLoad(g_BattleQueuedStageFileIndex);
             break;
-        case 0x74:
+        case BATTLE_ANIM_OP_FREE_EXTRA_ACTOR:
             BattleTickCountersAndFreeExtraActor();
             return;
-        case 0x75:
+        case BATTLE_ANIM_OP_JUMP_IF_FACING_TARGET:
             param = *pScript++;
             if ((ratan2(pActor->pSprites->pos[0] - pActor->targetX, pActor->pSprites->pos[2] - pActor->targetZ) & 0xFFF) ==
                 (pActor->pSprites->rot[1] & 0xFFF)) {
@@ -1908,7 +2039,7 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
             break;
         }
         switch (pCommand->header.opcode) {
-        case 1: {
+        case BATTLE_STEP_OP_SPRITE_ANIM: {
             s16 slotNumber = 0;
             MATRIX *pMatrix = (MATRIX *)PSX_SCRATCH;
             BattleStepAnimCommand *pAnim = &pCommand->anim;
@@ -1989,7 +2120,7 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
             pActor->pScriptCursor += sizeof(BattleStepAnimCommand);
             break;
         }
-        case 2:
+        case BATTLE_STEP_OP_LIGHT:
             if (pCommand->header.enable != 0) {
                 u32 index = pCommand->light.index;
 
@@ -2016,13 +2147,13 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
                 pActor->pScriptCursor += sizeof(BattleStepHeader);
             }
             break;
-        case 3:
-        case 4: {
+        case BATTLE_STEP_OP_TRAIL_2D:
+        case BATTLE_STEP_OP_TRAIL_3D: {
             BattleStopSpriteTrail(&pActor->pTrails[pCommand->trail.index], quadIndex);
             if (pCommand->trail.enable != 0) {
                 if (pCommand->trail.index < pActor->numTrails) {
                     BattleInitializeTrail(&pActor->pTrails[pCommand->trail.index],
-                                             &g_BattleTrailQuadPool, pCommand->trail.spriteIndex, pCommand->trail.opcode - 3,
+                                             &g_BattleTrailQuadPool, pCommand->trail.spriteIndex, pCommand->trail.opcode - BATTLE_STEP_OP_TRAIL_2D,
                                              pCommand->trail.count, pCommand->trail.lifetime, pCommand->trail.startColor[0],
                                              pCommand->trail.startColor[1], pCommand->trail.startColor[2], pCommand->trail.endColor[0],
                                              pCommand->trail.endColor[1], pCommand->trail.endColor[2], pCommand->trail.start[0],
@@ -2035,7 +2166,7 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
             }
             break;
         }
-        case 5: {
+        case BATTLE_STEP_OP_SOUND: {
             BattleStepSoundCommand *pSound = &pCommand->sound;
             s32 bankId;
             s32 soundOffset;
@@ -2068,15 +2199,15 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
             pActor->pScriptCursor += sizeof(BattleStepSoundCommand);
             break;
         }
-        case 6:
+        case BATTLE_STEP_OP_SHOW_RESULTS:
             BattleShowCommandResultsIfStateExists();
             pActor->pScriptCursor += 4;
             break;
-        case 7:
+        case BATTLE_STEP_OP_SPRITE_VISIBILITY:
             pActor->pSprites[pCommand->header.enable].isVisible = pCommand->header.isVisible & 1;
             pActor->pScriptCursor += sizeof(BattleStepHeader);
             break;
-        case 8: {
+        case BATTLE_STEP_OP_REACTION: {
             BattleStepReactionCommand *pReaction = &pCommand->reaction;
             s32 i;
             s32 action;
@@ -2092,22 +2223,22 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
                         useActorTable = 0;
                     }
                     switch (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i]) {
-                    case 0:
-                    case 1:
+                    case BATTLE_SLOT_STATE_HP_DAMAGE:
+                    case BATTLE_SLOT_STATE_MP_DAMAGE:
                         if (g_BattleActors[i] != NULL && (g_BattleActors[i]->flags4A & 2)) {
                             action = pReaction->alternateHitAction;
                         } else {
                             action = pReaction->hitAction;
                         }
                         break;
-                    case 5:
+                    case BATTLE_SLOT_STATE_GUARDED:
                         action = pReaction->result5Action;
                         break;
-                    case 4:
+                    case BATTLE_SLOT_STATE_MISS:
                         action = pReaction->result4Action;
                         break;
-                    case 2:
-                    case 3:
+                    case BATTLE_SLOT_STATE_HP_HEAL:
+                    case BATTLE_SLOT_STATE_MP_HEAL:
                         action = pReaction->result2Action;
                         break;
                     }
@@ -2128,7 +2259,7 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
             pActor->pScriptCursor += sizeof(BattleStepReactionCommand);
             break;
         }
-        case 9: {
+        case BATTLE_STEP_OP_TEXTURE: {
             LibGearTextureAnimation *pSource;
             MATRIX *pRows;
             s16 (*pInterpolate)(s16, s16, s16);
@@ -2211,23 +2342,23 @@ void BattleUpdateActorFollowTarget(BattleActor *pActor) {
     BattleBlock *pBlock;
 
     slot = 0;
-    if (pActor->followTargetId == 0xFF) {
+    if (pActor->followTargetId == BATTLE_ACTOR_SELECT_FIRST_TARGET) {
         for (slot = 0; slot < 13; slot++) {
             if ((pActor->modelBitMask >> slot) & 1) {
                 break;
             }
         }
     }
-    if (pActor->followTargetId == 0xFE) {
+    if (pActor->followTargetId == BATTLE_ACTOR_SELECT_CURRENT) {
         slot = g_BattleCurrentActorSlot;
     }
-    if (pActor->followTargetId == 0xFD) {
+    if (pActor->followTargetId == BATTLE_ACTOR_SELECT_SELF) {
         slot = pActor->actorSlot;
     }
-    if (pActor->followTargetId == 0xFC) {
+    if (pActor->followTargetId == BATTLE_ACTOR_SELECT_LINKED) {
         slot = pActor->linkedActorSlot;
     }
-    if (pActor->followTargetId == 0xFA) {
+    if (pActor->followTargetId == BATTLE_ACTOR_SELECT_EXTRA) {
         slot = 0x1F;
     }
     if (pActor->followTargetId > 0 && pActor->followTargetId < 0x80) {

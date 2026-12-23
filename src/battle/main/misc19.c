@@ -197,8 +197,8 @@ void BattleBuildGearActionWork(u8 slot) {
     } else {
         pWork->boosterActive = 0;
     }
-    if (*pAttackLevel == 4) {
-        pWork->attackLevel = 4;
+    if (*pAttackLevel == BATTLE_ATTACK_LEVEL_HYPER) {
+        pWork->attackLevel = BATTLE_ATTACK_LEVEL_HYPER;
         if (--g_BattleWorkBlock.slots[slot].state.conditionTimers[7] == 0) {
             pState->activeEffectFlags2 &= 0xBFFF;
             *pAttackLevel = 0;
@@ -271,7 +271,7 @@ void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
     g_GameState.characters[4].extraWeaponIds[row] = itemId;
     g_GameState.gearPartsIds[0x6C + itemId] = pRecord->roundCount;
     g_GameState.characters[4].extraWeaponIds[row] = itemId;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         BattleTableEntry* pBlockSlot = (BattleTableEntry*)(i * 0x170 + (u32)g_BattleCurWorkBlock);
 
         if (pBlockSlot->characterId == 4) {
@@ -301,7 +301,7 @@ void BattleSetSlotGuard(u8 slot) {
         g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags1 &= 0xFE4F;
         g_BattleCurWorkBlock->slots[slot].activeEffectFlags1 &= 0xEFFF;
     }
-    if (g_BattleWorkBlock.actionWork.attackLevel == 4) {
+    if (g_BattleWorkBlock.actionWork.attackLevel == BATTLE_ATTACK_LEVEL_HYPER) {
         g_BattleCurWorkBlock->messageStringId = 0x3D;
     }
 }
@@ -611,7 +611,7 @@ void BattleBoostAmountByAllyHp(u16* pAmount) {
     u16 flags;
     s32 chance;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         BattleTableEntry* pSlot = &((BattleTableEntry*)g_BattleCurWorkBlock)[i];
         BattleSlotState* pState = &pSlot->state;
 
@@ -858,7 +858,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
     }
 }
 void BattleComputeGearHealAmount(void) {
-    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
+    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] =
         (u32)(g_BattleCurrentRow->power * g_BattleCurSlotState->maxHp) / 20;
 }
@@ -944,13 +944,13 @@ u8 BattleGetActorActionConditionMask(u8 slot) {
             mask |= BATTLE_ACTION_CONDITION_LOW_HP;
         }
     }
-    if (*pAttackLevel == 4) {
+    if (*pAttackLevel == BATTLE_ATTACK_LEVEL_HYPER) {
         mask |= 4;
     }
     return mask;
 }
 void BattleStartSlotHyperMode(u8 slot) {
-    g_BattleWorkBlock.slots[slot].state.attackLevel = 4;
+    g_BattleWorkBlock.slots[slot].state.attackLevel = BATTLE_ATTACK_LEVEL_HYPER;
     g_BattleWorkBlock.slots[slot].state.conditionTimers[7] = 3;
     g_GameState.skillRows[0].statusFlags |= 0x4000;
 }

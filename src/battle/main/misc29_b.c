@@ -12,17 +12,6 @@
 #include "battle/script.h"
 #include "battle/tasks.h"
 
-// The battle's display region; the second of the two frame buffers starts one height down.
-#define BATTLE_DISP_WIDTH 320
-#define BATTLE_DISP_HEIGHT 224
-
-// The per-battle actor table is 11 slots; the first three are not part of the
-// group BattleInitFrameRenderState counts.
-#define BATTLE_FIRST_ACTOR_SLOT 3
-
-// The fade this function starts is 40 frames long, and it then waits that many.
-#define BATTLE_FADE_FRAME_COUNT 40
-
 extern u8 g_BattleStageActorArchiveLoadStarted; // raised before BattleLoadStageActorArchive reads the archive, not lowered when it is unloaded; nothing reads it
 
 void BattleClearStageActorArchiveLoadStarted(void) {
@@ -78,7 +67,7 @@ void BattleLoadStageActorArchive(s32 stage) {
     streamIndex = stage * 2 + 0x23;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 0);
     g_BattleStageActorArchive = pBuffer;
-    ArchiveReadFileToBuffer(fileIndex, pBuffer, 0, 0x80);
+    ArchiveReadFileToBuffer(fileIndex, pBuffer, 0, CdlModeSpeed);
     BattleWaitArchiveSync();
     pFile = g_BattleStageActorArchive;
     mode = (*(u16 *)(pFile->chunkOffset + (s32)pFile) >> 12) & 3;
@@ -376,9 +365,9 @@ void BattleRunExitSequence(s32 mode) {
     }
     BattleFreeWdsEntry();
     BattleWaitArchiveSync();
-    ArchiveSetIndex(0x2C, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(5), 1);
-    ArchiveReadFileToBuffer(5, pBuffer, 0, 0x80);
+    ArchiveReadFileToBuffer(5, pBuffer, 0, CdlModeSpeed);
     BattleWaitArchiveSync();
     g_GameWdsEntrySlot3 = SoundLoadWdsFile(pBuffer, 0);
     while (SoundGetPendingSpuCommandType(0) != 0) {
@@ -514,9 +503,9 @@ void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 return
         } else {
             if (g_BattleActorArchiveReady == 0) {
                 BattleWaitArchiveSync();
-                ArchiveSetIndex(0x2C, 0);
+                ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
                 pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(7), 0);
-                ArchiveReadFileToBuffer(7, pBuffer, 0, 0x80);
+                ArchiveReadFileToBuffer(7, pBuffer, 0, CdlModeSpeed);
                 BattleWaitArchiveSync();
                 BattleFreeWdsEntry();
                 g_BattleWdsEntry = SoundLoadWdsFile(pBuffer, 0);

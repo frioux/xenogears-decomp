@@ -13,6 +13,84 @@
 #include "system/sound.h"
 #include "system/sprite.h"
 
+// The event script opcodes, named after their BattleEventOp* handlers.
+#define BATTLE_EVENT_OP_RETURN 0x00
+#define BATTLE_EVENT_OP_JUMP 0x01
+#define BATTLE_EVENT_OP_JUMP_UNLESS 0x02
+#define BATTLE_EVENT_OP_REQUEST 0x03
+#define BATTLE_EVENT_OP_REQUEST_WAIT_START 0x04
+#define BATTLE_EVENT_OP_REQUEST_WAIT_END 0x05
+#define BATTLE_EVENT_OP_SET 0x06
+#define BATTLE_EVENT_OP_SET_TRUE 0x07
+#define BATTLE_EVENT_OP_CLEAR 0x08
+#define BATTLE_EVENT_OP_ADD 0x09
+#define BATTLE_EVENT_OP_SUB 0x0A
+#define BATTLE_EVENT_OP_BIT_SET 0x0B
+#define BATTLE_EVENT_OP_BIT_CLEAR 0x0C
+#define BATTLE_EVENT_OP_INCREMENT 0x0D
+#define BATTLE_EVENT_OP_DECREMENT 0x0E
+#define BATTLE_EVENT_OP_AND 0x0F
+#define BATTLE_EVENT_OP_OR 0x10
+#define BATTLE_EVENT_OP_XOR 0x11
+#define BATTLE_EVENT_OP_SHIFT_LEFT 0x12
+#define BATTLE_EVENT_OP_SHIFT_RIGHT 0x13
+#define BATTLE_EVENT_OP_RANDOM 0x14
+#define BATTLE_EVENT_OP_RANDOM_BELOW 0x15
+#define BATTLE_EVENT_OP_MUL 0x16
+#define BATTLE_EVENT_OP_DIV 0x17
+#define BATTLE_EVENT_OP_SHOW_MESSAGE 0x18
+#define BATTLE_EVENT_OP_SHOW_MESSAGE_AS 0x19
+#define BATTLE_EVENT_OP_SET_TEXT_WINDOW 0x1A
+#define BATTLE_EVENT_OP_SET_SPEAKER 0x1B
+#define BATTLE_EVENT_OP_HIDE_PANELS 0x1C
+#define BATTLE_EVENT_OP_SHOW_PANELS 0x1D
+#define BATTLE_EVENT_OP_FADE_OUT 0x1E
+#define BATTLE_EVENT_OP_FADE_IN 0x1F
+#define BATTLE_EVENT_OP_FORCE_EXIT_CALL 0x20
+#define BATTLE_EVENT_OP_SKIP_EXIT_ANIMATION 0x21
+#define BATTLE_EVENT_OP_STOP_SCRIPTS 0x22
+#define BATTLE_EVENT_OP_RUN_TRACKED_ACTOR_COMMAND 0x23
+#define BATTLE_EVENT_OP_SET_NEXT_ENCOUNTER 0x24
+#define BATTLE_EVENT_OP_REQUEST_DISC_CHANGE 0x25
+#define BATTLE_EVENT_OP_SET_NEXT_MAP 0x26
+#define BATTLE_EVENT_OP_REQUEST_MOVIE 0x27
+#define BATTLE_EVENT_OP_FADE 0x28
+#define BATTLE_EVENT_OP_SHAKE 0x29
+#define BATTLE_EVENT_OP_PLAY_SPRITE_ANIMATION 0x2A
+#define BATTLE_EVENT_OP_WAIT 0x2B
+#define BATTLE_EVENT_OP_SET_RUN_ORDER 0x2C
+#define BATTLE_EVENT_OP_PLAY_MUSIC 0x2D
+#define BATTLE_EVENT_OP_LOAD_MUSIC_MUTED 0x2E
+#define BATTLE_EVENT_OP_FADE_MUSIC_VOLUME 0x2F
+#define BATTLE_EVENT_OP_MUTE_MUSIC 0x30
+#define BATTLE_EVENT_OP_PLAY_SOUND_EFFECT 0x31
+#define BATTLE_EVENT_OP_NOP 0x32
+#define BATTLE_EVENT_OP_STOP_MUSIC 0x33
+#define BATTLE_EVENT_OP_NOP2 0x34
+#define BATTLE_EVENT_OP_LOAD_SPRITE 0x35
+#define BATTLE_EVENT_OP_FREE_SPRITE 0x36
+#define BATTLE_EVENT_OP_END_BATTLE 0x37
+#define BATTLE_EVENT_OP_SET_ACTOR_ANIMATION 0x38
+#define BATTLE_EVENT_OP_PUT_LEADER_IN_GEAR 0x39
+#define BATTLE_EVENT_OP_PLAY_ACTOR_ANIMATION 0x3A
+#define BATTLE_EVENT_OP_REPLAY_ACTOR_ANIMATION 0x3B
+#define BATTLE_EVENT_OP_STOP_ACTOR 0x3C
+#define BATTLE_EVENT_OP_CLEAR_ACTOR_SCRIPT_WAIT 0x3D
+#define BATTLE_EVENT_OP_RUN_ACTOR_TO_POINT 0x3E
+#define BATTLE_EVENT_OP_MOVE_ACTOR_TO_POINT 0x3F
+#define BATTLE_EVENT_OP_FREE_SPRITE_AND_HOLD_CAMERA 0x40
+#define BATTLE_EVENT_OP_SET_SOUND_VOLUME 0x41
+#define BATTLE_EVENT_OP_SETUP_GEAR_PANEL 0x42
+#define BATTLE_EVENT_OP_RELEASE_SPRITE_COLUMN 0x43
+#define BATTLE_EVENT_OP_CLEAR_ACTOR_COUNTDOWNS 0x44
+#define BATTLE_EVENT_OP_ATTACK_ANIMATION 0x45
+#define BATTLE_EVENT_OP_RUN_ACTOR_STAGE_ANIMATION 0x46
+#define BATTLE_EVENT_OP_UNLOAD_ACTOR_ARCHIVE 0x47
+#define BATTLE_EVENT_OP_PLAY_SOUND_EFFECT_FILES 0x48
+#define BATTLE_EVENT_OP_SET_DISC_CHANGE_FADE 0x49
+#define BATTLE_EVENT_OP_START_HYPER_MODE 0x4A
+#define BATTLE_EVENT_OP_SET_AFFINITY_FLAG1 0x4B
+
 s32 BattleEventOpPlayMusic(s32 actor, u8 *pCommand) {
     BattleEventReadArgs(pCommand, 1, 0, 1);
     BattleEventPlayMusic(g_BattlePrimPool->args[0], 0x7F);
@@ -267,233 +345,233 @@ void BattleEventRunScripts(s32 arg) {
                 do {
                     offset = BattleEventSelectLevel(&g_BattlePrimPool->slots[actor]);
                     switch (g_BattlePrimPool->pCode[offset]) {
-                    case 0x00:
+                    case BATTLE_EVENT_OP_RETURN:
                         length = BattleEventOpReturn(actor);
                         budget = 1;
                         break;
-                    case 0x01:
+                    case BATTLE_EVENT_OP_JUMP:
                         length = BattleEventOpJump(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x02:
+                    case BATTLE_EVENT_OP_JUMP_UNLESS:
                         length = BattleEventOpJumpUnless(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x03:
+                    case BATTLE_EVENT_OP_REQUEST:
                         length = BattleEventOpRequest(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x04:
+                    case BATTLE_EVENT_OP_REQUEST_WAIT_START:
                         length = BattleEventOpRequestWaitStart(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x05:
+                    case BATTLE_EVENT_OP_REQUEST_WAIT_END:
                         length = BattleEventOpRequestWaitEnd(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x06:
+                    case BATTLE_EVENT_OP_SET:
                         length = BattleEventOpSet(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x07:
+                    case BATTLE_EVENT_OP_SET_TRUE:
                         length = BattleEventOpSetTrue(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x08:
+                    case BATTLE_EVENT_OP_CLEAR:
                         length = BattleEventOpClear(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x09:
+                    case BATTLE_EVENT_OP_ADD:
                         length = BattleEventOpAdd(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x0A:
+                    case BATTLE_EVENT_OP_SUB:
                         length = BattleEventOpSub(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x0B:
+                    case BATTLE_EVENT_OP_BIT_SET:
                         length = BattleEventOpBitSet(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x0C:
+                    case BATTLE_EVENT_OP_BIT_CLEAR:
                         length = BattleEventOpBitClear(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x0D:
+                    case BATTLE_EVENT_OP_INCREMENT:
                         length = BattleEventOpIncrement(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x0E:
+                    case BATTLE_EVENT_OP_DECREMENT:
                         length = BattleEventOpDecrement(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x0F:
+                    case BATTLE_EVENT_OP_AND:
                         length = BattleEventOpAnd(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x10:
+                    case BATTLE_EVENT_OP_OR:
                         length = BattleEventOpOr(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x11:
+                    case BATTLE_EVENT_OP_XOR:
                         length = BattleEventOpXor(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x12:
+                    case BATTLE_EVENT_OP_SHIFT_LEFT:
                         length = BattleEventOpShiftLeft(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x13:
+                    case BATTLE_EVENT_OP_SHIFT_RIGHT:
                         length = BattleEventOpShiftRight(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x14:
+                    case BATTLE_EVENT_OP_RANDOM:
                         length = BattleEventOpRandom(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x15:
+                    case BATTLE_EVENT_OP_RANDOM_BELOW:
                         length = BattleEventOpRandomBelow(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x16:
+                    case BATTLE_EVENT_OP_MUL:
                         length = BattleEventOpMul(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x17:
+                    case BATTLE_EVENT_OP_DIV:
                         length = BattleEventOpDiv(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x18:
+                    case BATTLE_EVENT_OP_SHOW_MESSAGE:
                         length = BattleEventOpShowMessage(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x19:
+                    case BATTLE_EVENT_OP_SHOW_MESSAGE_AS:
                         length = BattleEventOpShowMessageAs(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x1A:
+                    case BATTLE_EVENT_OP_SET_TEXT_WINDOW:
                         length = BattleEventOpSetTextWindow(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x1B:
+                    case BATTLE_EVENT_OP_SET_SPEAKER:
                         length = BattleEventOpSetSpeaker(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x1C:
+                    case BATTLE_EVENT_OP_HIDE_PANELS:
                         length = BattleEventOpHidePanels(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x1D:
+                    case BATTLE_EVENT_OP_SHOW_PANELS:
                         length = BattleEventOpShowPanels(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x1E:
+                    case BATTLE_EVENT_OP_FADE_OUT:
                         length = BattleEventOpFadeOut(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x1F:
+                    case BATTLE_EVENT_OP_FADE_IN:
                         length = BattleEventOpFadeIn(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x20:
+                    case BATTLE_EVENT_OP_FORCE_EXIT_CALL:
                         length = BattleEventOpForceExitCall(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x21:
+                    case BATTLE_EVENT_OP_SKIP_EXIT_ANIMATION:
                         length = BattleEventOpSkipExitAnimation(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x22:
+                    case BATTLE_EVENT_OP_STOP_SCRIPTS:
                         length = BattleEventOpStopScripts(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x23:
+                    case BATTLE_EVENT_OP_RUN_TRACKED_ACTOR_COMMAND:
                         length = BattleEventOpRunTrackedActorCommand(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x24:
+                    case BATTLE_EVENT_OP_SET_NEXT_ENCOUNTER:
                         length = BattleEventOpSetNextEncounter(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x25:
+                    case BATTLE_EVENT_OP_REQUEST_DISC_CHANGE:
                         length = BattleEventOpRequestDiscChange(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x26:
+                    case BATTLE_EVENT_OP_SET_NEXT_MAP:
                         length = BattleEventOpSetNextMap(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x27:
+                    case BATTLE_EVENT_OP_REQUEST_MOVIE:
                         length = BattleEventOpRequestMovie(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x28:
+                    case BATTLE_EVENT_OP_FADE:
                         length = BattleEventOpFade(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x29:
+                    case BATTLE_EVENT_OP_SHAKE:
                         length = BattleEventOpShake(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x2A:
+                    case BATTLE_EVENT_OP_PLAY_SPRITE_ANIMATION:
                         length = BattleEventOpPlaySpriteAnimation(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x2B:
+                    case BATTLE_EVENT_OP_WAIT:
                         length = BattleEventOpWait(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x2C:
+                    case BATTLE_EVENT_OP_SET_RUN_ORDER:
                         length = BattleEventOpSetRunOrder(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x2D:
+                    case BATTLE_EVENT_OP_PLAY_MUSIC:
                         length = BattleEventOpPlayMusic(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x2E:
+                    case BATTLE_EVENT_OP_LOAD_MUSIC_MUTED:
                         length = BattleEventOpLoadMusicMuted(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x2F:
+                    case BATTLE_EVENT_OP_FADE_MUSIC_VOLUME:
                         length = BattleEventOpFadeMusicVolume(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x30:
+                    case BATTLE_EVENT_OP_MUTE_MUSIC:
                         length = BattleEventOpMuteMusic(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x31:
+                    case BATTLE_EVENT_OP_PLAY_SOUND_EFFECT:
                         length = BattleEventOpPlaySoundEffect(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x32:
+                    case BATTLE_EVENT_OP_NOP:
                         length = BattleEventOpNop(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x33:
+                    case BATTLE_EVENT_OP_STOP_MUSIC:
                         length = BattleEventOpStopMusic(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x34:
+                    case BATTLE_EVENT_OP_NOP2:
                         length = BattleEventOpNop2(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x35:
+                    case BATTLE_EVENT_OP_LOAD_SPRITE:
                         length = BattleEventOpLoadSprite(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x36:
+                    case BATTLE_EVENT_OP_FREE_SPRITE:
                         length = BattleEventOpFreeSprite(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x37:
+                    case BATTLE_EVENT_OP_END_BATTLE:
                         length = BattleEventOpEndBattle(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x38:
+                    case BATTLE_EVENT_OP_SET_ACTOR_ANIMATION:
                         length = BattleEventOpSetActorAnimation(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x39:
+                    case BATTLE_EVENT_OP_PUT_LEADER_IN_GEAR:
                         length = BattleEventOpPutLeaderInGear(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x3A:
+                    case BATTLE_EVENT_OP_PLAY_ACTOR_ANIMATION:
                         length = BattleEventOpPlayActorAnimation(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x3B:
+                    case BATTLE_EVENT_OP_REPLAY_ACTOR_ANIMATION:
                         length = BattleEventOpReplayActorAnimation(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x3C:
+                    case BATTLE_EVENT_OP_STOP_ACTOR:
                         length = BattleEventOpStopActor(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x3D:
+                    case BATTLE_EVENT_OP_CLEAR_ACTOR_SCRIPT_WAIT:
                         length = BattleEventOpClearActorScriptWait(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x3E:
+                    case BATTLE_EVENT_OP_RUN_ACTOR_TO_POINT:
                         length = BattleEventOpRunActorToPoint(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x3F:
+                    case BATTLE_EVENT_OP_MOVE_ACTOR_TO_POINT:
                         length = BattleEventOpMoveActorToPoint(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x40:
+                    case BATTLE_EVENT_OP_FREE_SPRITE_AND_HOLD_CAMERA:
                         length = BattleEventOpFreeSpriteAndHoldCamera(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x41:
+                    case BATTLE_EVENT_OP_SET_SOUND_VOLUME:
                         length = BattleEventOpSetSoundVolume(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x42:
+                    case BATTLE_EVENT_OP_SETUP_GEAR_PANEL:
                         length = BattleEventOpSetupGearPanel(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x43:
+                    case BATTLE_EVENT_OP_RELEASE_SPRITE_COLUMN:
                         length = BattleEventOpReleaseSpriteColumn(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x44:
+                    case BATTLE_EVENT_OP_CLEAR_ACTOR_COUNTDOWNS:
                         length = BattleEventOpClearActorCountdowns(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x45:
+                    case BATTLE_EVENT_OP_ATTACK_ANIMATION:
                         length = BattleEventOpAttackAnimation(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x46:
+                    case BATTLE_EVENT_OP_RUN_ACTOR_STAGE_ANIMATION:
                         length = BattleEventOpRunActorStageAnimation(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x47:
+                    case BATTLE_EVENT_OP_UNLOAD_ACTOR_ARCHIVE:
                         length = BattleEventOpUnloadActorArchive(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x48:
+                    case BATTLE_EVENT_OP_PLAY_SOUND_EFFECT_FILES:
                         length = BattleEventOpPlaySoundEffectFiles(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x49:
+                    case BATTLE_EVENT_OP_SET_DISC_CHANGE_FADE:
                         length = BattleEventOpSetDiscChangeFade(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x4A:
+                    case BATTLE_EVENT_OP_START_HYPER_MODE:
                         length = BattleEventOpStartHyperMode(actor, g_BattlePrimPool->pCode + offset);
                         break;
-                    case 0x4B:
+                    case BATTLE_EVENT_OP_SET_AFFINITY_FLAG1:
                         length = BattleEventOpSetAffinityFlag1(actor, g_BattlePrimPool->pCode + offset);
                         break;
                     }

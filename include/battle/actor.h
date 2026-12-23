@@ -45,6 +45,19 @@
 #define BATTLE_ELEMENT_MASK 0x3F
 // The slotStates byte that means no state at all: what BattleClearAllSlotStates fills.
 #define BATTLE_SLOT_STATE_CLEARED 0xFF
+// What a slot's slotAmounts entry is (BattleWorkBlock.slotStates), and the same codes in a queued
+// command's kinds, which adds the two over-time losses.
+#define BATTLE_SLOT_STATE_HP_DAMAGE 0
+#define BATTLE_SLOT_STATE_MP_DAMAGE 1
+#define BATTLE_SLOT_STATE_HP_HEAL 2
+#define BATTLE_SLOT_STATE_MP_HEAL 3
+#define BATTLE_SLOT_STATE_MISS 4
+#define BATTLE_SLOT_STATE_GUARDED 5
+#define BATTLE_SLOT_STATE_COUNTER 7
+#define BATTLE_SLOT_STATE_HP_OVER_TIME 8
+#define BATTLE_SLOT_STATE_MP_OVER_TIME 9
+#define BATTLE_SLOT_STATE_FUEL_LOSS 10
+#define BATTLE_SLOT_STATE_FUEL_GAIN 11
 // The slotStates entry a slot is left in when its action does not run: the condition roll failed,
 // an effect on the target cancelled it, or its amount source has nothing to apply.
 #define BATTLE_SLOT_STATE_SKIPPED 6
@@ -711,5 +724,26 @@ typedef struct {
     /* 0x2 */ u8 operand2;
     /* 0x3 */ u8 operand3;
 } BattleCommand; // Size: 0x4
+
+// The slots after the party, and no slot.
+#define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
+#define BATTLE_SLOT_NONE 0xFF
+
+// Actor selectors in script arguments (BattleResolveTargetSlot, BattleActor.followTargetId): the first
+// actor of the command's mask, the current actor, the script's own, its linked actor, slot 0x1F and
+// the two slots from 13 up reserved for this actor.
+#define BATTLE_ACTOR_SELECT_FIRST_TARGET 0xFF
+#define BATTLE_ACTOR_SELECT_CURRENT 0xFE
+#define BATTLE_ACTOR_SELECT_SELF 0xFD
+#define BATTLE_ACTOR_SELECT_LINKED 0xFC
+#define BATTLE_ACTOR_SELECT_EXTRA 0xFA
+#define BATTLE_ACTOR_SELECT_CHILD_0 0xF8
+#define BATTLE_ACTOR_SELECT_CHILD_1 0xF7
+
+// The attackLevel of hyper mode (BattleSlotState.attackLevel).
+#define BATTLE_ATTACK_LEVEL_HYPER 4
+
+// BattleStateWork slot actorId of an empty slot.
+#define BATTLE_ACTOR_ID_NONE 0x7F
 
 #endif

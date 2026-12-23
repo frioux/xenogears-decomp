@@ -38,4 +38,8 @@ extern void BattleClearSlotGuard(u8 slot);
 extern s32 BattleComputePeriodicLosses(u8 slot, u32* pAmounts);
 extern void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus);
 
+// Chances, in percent, that an amount is halved.
+#define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT 60
+#define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0 80
+
 #endif

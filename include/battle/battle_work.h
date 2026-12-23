@@ -337,4 +337,18 @@ extern BattlePrimPool *g_BattlePrimPool;
 #define BATTLE_MENU_EVENT_TRIANGLE 7
 #define BATTLE_MENU_EVENT_IDLE 8
 
+// Further g_BattleMenuEvent ids: the debug keys, SELECT and START, no key and leaving the menu.
+#define BATTLE_MENU_EVENT_DEBUG_PAGE 0xB
+#define BATTLE_MENU_EVENT_DEBUG_SLOT 0xC
+#define BATTLE_MENU_EVENT_SELECT 0xD
+#define BATTLE_MENU_EVENT_START 0xE
+#define BATTLE_MENU_EVENT_NONE 0xFE
+#define BATTLE_MENU_EVENT_EXIT 0xFF
+
+// Sizes of the text slot, item description and command cell buffers.
+#define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
+#define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
+#define BATTLE_STATUS_DIGIT_WIDTH 8
+#define BATTLE_COMMAND_CELL_COUNT 48
+
 #endif

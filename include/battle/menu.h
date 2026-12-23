@@ -76,6 +76,14 @@ extern void BattleAdvanceSlotMenuStateGearCommand(u8 actorSlot);
 extern u32 BattleHandleGearAttackInput(u8 actorSlot);
 extern u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot);
 extern u8 BattleBuildTargetCandidateListByArea(u8 actorSlot);
+// The directions a slot menu moves in: BattleFindTargetSlotInDirection's mode, one pulse-triangle
+// indicator byte per direction in BattleRunTargetSlotSelection. The slot menu passes DOWN for a
+// BATTLE_MENU_EVENT_CURSOR_DOWN move, and so on for the other three.
+#define BATTLE_TARGET_DIRECTION_COUNT 4
+#define BATTLE_TARGET_DIRECTION_RIGHT 0
+#define BATTLE_TARGET_DIRECTION_DOWN 1
+#define BATTLE_TARGET_DIRECTION_LEFT 2
+#define BATTLE_TARGET_DIRECTION_UP 3
 extern u8 BattleFindTargetSlotInDirection(u8 fromSlot, u8 direction);
 extern void BattleEnsureTargetSlotInCandidateList(u8 actorSlot);
 extern u8 BattleRunTargetSlotSelection(u16 targetFlags, u8 actorSlot, u8 otherSlotsOnly);
@@ -226,5 +234,11 @@ extern BattleMenuEventHistory g_BattleMenuEventHistory;
 // The digit glyphs, 0 through 9: a row of six-pixel digits uploaded beside the action rows.
 #define BATTLE_DIGIT_IMAGE_COUNT 10
 extern u_long *g_BattleDigitImageBuffers[];
+
+// Menu sound ids for BattlePlaySoundIfEnabled and BattlePlaySoundWithBaseId.
+#define BATTLE_SOUND_MENU_MOVE 0x4C
+#define BATTLE_SOUND_MENU_DECIDE 0x4D
+#define BATTLE_SOUND_MENU_CANCEL 0x4E
+#define BATTLE_SOUND_MENU_DENIED 0x4F
 
 #endif

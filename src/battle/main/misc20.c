@@ -4,11 +4,6 @@
 #include "battle/combat.h"
 #include "battle/menu.h"
 
-// The percent chance BattleResolveGearSlotActionState halves an action's amount instead of adding
-// to it; a target whose characterId is 0 is rolled against the higher one.
-#define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT 60
-#define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0 80
-
 // The percent chance BattleResolveGearSlotActionState takes the target's activeEffectFlags2 bit
 // 0x2000 and the acting slot's activeEffectFlags1 bit 0x1000 off the target.
 #define BATTLE_EFFECT_REMOVE_CHANCE_PERCENT 80
@@ -88,7 +83,7 @@ void BattleRunGearActionRow(void) {
             g_BattleTargetAttackLevel = &pSlot->state.attackLevel;
             BattleSelectRowForTargetOnFoot();
             ((void (*)(void))g_BattleRowOpcodeHandlers[g_BattleCurrentRow->opcode])();
-            if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 0) {
+            if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == BATTLE_SLOT_STATE_HP_DAMAGE) {
                 one = 1;
                 flags = g_BattleCurrentRow->actionFlags;
                 if (!(flags & 0x800)) {
@@ -143,7 +138,7 @@ void BattleResolveGearSlotActionState(void) {
             g_BattleActingSlot->hyperChanceBonus += 3;
         }
     }
-    if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 0) {
+    if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == BATTLE_SLOT_STATE_HP_DAMAGE) {
         if (g_BattleTargetSlotEntry->activeEffectFlags2 & 0x2000) {
             if (rand() % BATTLE_PERCENT_ROLL_RANGE < BATTLE_EFFECT_REMOVE_CHANCE_PERCENT) {
                 g_BattleTargetSlotEntry->activeEffectFlags2 &= 0xDFFF;
@@ -151,12 +146,12 @@ void BattleResolveGearSlotActionState(void) {
             }
         }
     }
-    if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 0xA) {
+    if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == BATTLE_SLOT_STATE_FUEL_LOSS) {
         if (g_BattleCurSlotState->accessoryEffectFlags1 & 0x80) {
             g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = 0;
         }
     }
-    if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 0) {
+    if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == BATTLE_SLOT_STATE_HP_DAMAGE) {
         if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG) {
             if (g_BattleTargetSlotEntry->characterId == 0) {
                 percent = BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0;
@@ -172,13 +167,13 @@ void BattleResolveGearSlotActionState(void) {
             }
         }
         if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & 0x20) {
-            g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = 0;
+            g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
             g_BattleCurWorkBlock->slotAmounts[g_BattleActingSlotIndex] =
                 g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex];
         }
     }
     if (g_BattleTargetSlotEntry->accessoryEffectFlags4 & 0x200) {
-        if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 1) {
+        if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == BATTLE_SLOT_STATE_MP_DAMAGE) {
             g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = 0;
         }
     }
@@ -264,12 +259,12 @@ void BattleComputeGearActionAmount(void) {
             g_BattleTargetSlotEntry->activeEffectFlags2 |= 0x40;
         }
         if ((g_BattleActingSlotState->activeEffectFlags3 | g_BattleActingSlotState->accessoryEffectFlags3) & 0x4000) {
-            g_BattleWorkBlock.slotStates[g_BattleActingSlotIndex] = 3;
+            g_BattleWorkBlock.slotStates[g_BattleActingSlotIndex] = BATTLE_SLOT_STATE_MP_HEAL;
             g_BattleWorkBlock.slotAmounts[g_BattleActingSlotIndex] =
                 (u16)(g_BattleActingSlot->maxMp / 10) * 2;
         }
         if ((g_BattleActingSlotState->activeEffectFlags3 | g_BattleActingSlotState->accessoryEffectFlags3) & 0x1000) {
-            g_BattleWorkBlock.slotStates[g_BattleActingSlotIndex] = 2;
+            g_BattleWorkBlock.slotStates[g_BattleActingSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
             g_BattleWorkBlock.slotAmounts[g_BattleActingSlotIndex] = g_BattleActingSlotState->maxHp / 10 * 2;
         }
     }
@@ -319,10 +314,10 @@ void BattleComputeGearActionAmount(void) {
     }
     switch (command) {
     case 1:
-        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0;
+        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
         break;
     case 2:
-        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 5;
+        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_GUARDED;
         reduction = g_BattleCurSlotState->guardReduction;
         if (reduction >= BATTLE_ACTION_POWER_FULL / 2) {
             reduction = BATTLE_ACTION_POWER_FULL / 2 - 1;
@@ -333,10 +328,10 @@ void BattleComputeGearActionAmount(void) {
         break;
     case 3:
         amount = 0;
-        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 4;
+        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_MISS;
         break;
     case 4:
-        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
+        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
         break;
     }
     if (g_BattleAmountThirdFlag != 0) {
@@ -417,7 +412,7 @@ s32 BattleRollGearHitResult(void) {
     if (g_BattleCurrentRow->actionFlags & 0x1000) {
         return 3;
     }
-    if (g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 0x80) {
+    if (g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
         if ((g_BattleCurSlotState->activeEffectFlags2 | g_BattleCurSlotState->accessoryEffectFlags2) & 0x400) {
             evade += (s16)evade / 2;
         }
@@ -667,11 +662,11 @@ s8 BattleTryApplyGearCondition(u8 useWeapon) {
         }
     }
     if (kind == 0xC) {
-        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0;
+        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
         g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = g_BattleCurSlotState->hp / flags;
     }
     if (kind == 0xD) {
-        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0;
+        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
         g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = g_BattleCurSlotState->hp - 1;
     }
     if (kind == 0xE) {
@@ -701,20 +696,20 @@ void BattleComputeGearAccessoryHealAmount(void) {
     u32 product = pState->accessoryHealTenths * pState->maxHp;
     u32 amount = product / 10;
 
-    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
+    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
 }
 void BattleComputeGearRowHealAmount(void) {
     u32 product = g_BattleCurrentRow->power * g_BattleCurSlotState->maxHp;
     u32 amount = product / BATTLE_ACTION_POWER_FULL;
 
-    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
+    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
 }
 void BattleComputeGearRowEtherHealAmount(void) {
     s32 amount = g_BattleActingSlot->ether * g_BattleCurrentRow->power;
 
-    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
+    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
 }
 void BattleStartTargetHyperMode(void) {
@@ -725,14 +720,14 @@ void BattleComputeFuelLossAmount(void) {
     s32 product = g_BattleCurSlotState->maxFuel * g_BattleCurrentRow->power;
     s32 amount = product / BATTLE_ACTION_POWER_FULL;
 
-    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0xA;
+    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_FUEL_LOSS;
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
 }
 void BattleComputeFuelGainAmount(void) {
     s32 product = g_BattleCurSlotState->maxFuel * g_BattleCurrentRow->power;
     s32 amount = product / BATTLE_ACTION_POWER_FULL;
 
-    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0xB;
+    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_FUEL_GAIN;
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
 }
 void BattleClearGearConditions(void) {

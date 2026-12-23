@@ -28,19 +28,6 @@
 #define BATTLE_VALUE_DIGIT_SPRITE_BASE 0x92
 // Status icon sprite ids are indices into the icon set that starts at this id.
 #define BATTLE_STATUS_ICON_SPRITE_BASE 0xC4
-// The sounds the pause menu plays for a cursor move, a confirmed key and a cancelled one.
-#define BATTLE_SOUND_MENU_MOVE 0x4C
-#define BATTLE_SOUND_MENU_DECIDE 0x4D
-#define BATTLE_SOUND_MENU_CANCEL 0x4E
-// The g_BattleMenuEvent id that says the menu is gone, not a key that was pressed.
-#define BATTLE_MENU_EVENT_EXIT 0xFF
-// The g_BattleMenuEvent ids BattlePollMenuEvent posts for a cursor move and for each of the
-// four face buttons, then for the debugger's page turn and slot reset, select and start.
-// What the poll posts when no key produced one; the menus' own loops wait on it.
-#define BATTLE_MENU_EVENT_DEBUG_PAGE 0xB
-#define BATTLE_MENU_EVENT_DEBUG_SLOT 0xC
-#define BATTLE_MENU_EVENT_SELECT 0xD
-#define BATTLE_MENU_EVENT_START 0xE
 // A slot's stored gauge (BattleSlotMenuStatus.storedGauge) is clamped at it; the debug key in
 // BattlePollMenuEvent sets the first three slots to it.
 #define BATTLE_SLOT_STORED_GAUGE_MAX 28

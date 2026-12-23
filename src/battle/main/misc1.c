@@ -1,4 +1,5 @@
 #include "common.h"
+#include "system/archive.h"
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
 #include "battle/command_queue.h"
@@ -15,9 +16,6 @@
 
 // Digit sprite ids are indices into the glyph set that starts at this id.
 #define BATTLE_DIGIT_SPRITE_BASE 0x67
-
-// Width of one battle text slot's string buffer (0x39 in misc3.c and misc17.c too).
-#define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
 
 // Frames BattleRenderActionMessage keeps drawing after it puts the skip text up.
 #define BATTLE_SKIP_WAIT_FRAMES 3
@@ -83,7 +81,7 @@ void BattleLoadOverlay(void) {
         g_BattleOverlayHeapBlock1 = first;
         second = BattleAllocHeapBlock(first + 0x7FE1B000, 1);
         g_BattleOverlayHeapBlock2 = second;
-        ArchiveReadFileToBuffer(1, (void *)0x801E5000, 0, 0x80);
+        ArchiveReadFileToBuffer(1, (void *)0x801E5000, 0, CdlModeSpeed);
         BattleWaitForArchiveSync();
         BattleEventInit();
     }
@@ -127,17 +125,17 @@ void BattleRunScene(void) {
     s32 i;
 
     nextMode = 1;
-    g_BattleGraphicsWork = (BattleGraphicsWork *)BattleAllocHeapBlock(0xA2B4, 0);
-    g_BattleDisplayState = (BattleWork *)BattleAllocHeapBlock(0x10C, 0);
-    g_BattleCommandQueue = (BattleCommandQueue *)BattleAllocHeapBlock(0x2F8, 0);
-    bzero((u8 *)g_BattleGraphicsWork, 0xA2B4);
-    bzero((u8 *)g_BattleDisplayState, 0x10C);
-    bzero((u8 *)g_BattleCommandQueue, 0x2F8);
+    g_BattleGraphicsWork = (BattleGraphicsWork *)BattleAllocHeapBlock(sizeof(BattleGraphicsWork), 0);
+    g_BattleDisplayState = (BattleWork *)BattleAllocHeapBlock(sizeof(BattleWork), 0);
+    g_BattleCommandQueue = (BattleCommandQueue *)BattleAllocHeapBlock(sizeof(BattleCommandQueue), 0);
+    bzero((u8 *)g_BattleGraphicsWork, sizeof(BattleGraphicsWork));
+    bzero((u8 *)g_BattleDisplayState, sizeof(BattleWork));
+    bzero((u8 *)g_BattleCommandQueue, sizeof(BattleCommandQueue));
 
     pAudioManager = g_SoundAudioManager;
     g_DebugPageIndex = 0;
-    g_BattleLastMenuEvent = 0xFF;
-    g_BattleMenuEventHistory.previous = 0xFF;
+    g_BattleLastMenuEvent = BATTLE_MENU_EVENT_EXIT;
+    g_BattleMenuEventHistory.previous = BATTLE_MENU_EVENT_EXIT;
     g_BattleSoundEnabled = 0;
     g_BattleAudioManager = pAudioManager;
 
@@ -152,10 +150,10 @@ void BattleRunScene(void) {
         }
     }
     if (g_GameEncounterLoadPending != 0) {
-        ArchiveSetIndex(0x10, 2);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         skinBlock1 = BattleAllocHeapBlock(4, 1);
         skinBlock2 = BattleAllocHeapBlock(skinBlock1 + 0x7FE20000, 1);
-        ArchiveReadFileToBuffer(1, (void *)0x801E0000, 0, 0x80);
+        ArchiveReadFileToBuffer(1, (void *)0x801E0000, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         HeapFree((void *)skinBlock1);
         HeapFree((void *)skinBlock2);
@@ -168,8 +166,8 @@ void BattleRunScene(void) {
     }
 
     if (g_DebuggerState[0] != -1) {
-        ArchiveSetIndex(0x10, 2);
-        ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
+        ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
     }
     memmove((u8 *)&g_BattleEncounterRecord, g_GameEncounterRecords + g_GameEncounterIndex * sizeof(BattleEncounterRecord), sizeof(BattleEncounterRecord));
@@ -211,8 +209,8 @@ void BattleRunScene(void) {
     }
     BattlePatchInitialPartyStats();
 
-    for (i = 0; i < 3; i++) {
-        if (g_BattleWorkBlock.characterIds[i] != 0x7F) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
+        if (g_BattleWorkBlock.characterIds[i] != BATTLE_SLOT_CHARACTER_NONE) {
             g_BattlePartyLearnedSkills[i].commandMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].commandMask;
             g_BattlePartyLearnedSkills[i].characterEtherMask = g_GameState.skillRows[g_BattleWorkBlock.characterIds[i]].characterEtherMask;
         }
@@ -284,12 +282,12 @@ void BattleRunScene(void) {
     if (g_BattleSkipExitAnimation != 0) {
         nextMode = 1;
     }
-    ArchiveSetIndex(0x10, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     block1 = BattleAllocHeapBlock(4, 1);
     g_BattleNextModeHeapBlock1 = block1;
     block2 = BattleAllocHeapBlock(block1 + 0x7FE22000, 1);
     g_BattleNextModeHeapBlock2 = block2;
-    ArchiveReadFileToBuffer(4, (void *)0x801DE000, 0, 0x80);
+    ArchiveReadFileToBuffer(4, (void *)0x801DE000, 0, CdlModeSpeed);
     BattleRunExitSequence(nextMode);
     while (g_BattleSceneRunning != 0) {
         BattleUpdateFrame();
@@ -390,7 +388,7 @@ void BattleRenderActionMessage(void) {
 void BattleClearCharRedrawFlags(void) {
     s32 i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_BattleCommandQueue->statRedrawFlags[i] = 0;
     }
 }
@@ -398,7 +396,7 @@ void BattleClearCharRedrawFlags(void) {
 void BattleApplyCharRedrawFlags(void) {
     s32 i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_BattleDisplayState->statRedrawPending[i] = g_BattleCommandQueue->statRedrawFlags[i];
     }
     BattleUpdateFrame();
@@ -423,7 +421,7 @@ void BattleShowActionMessage(void) {
         g_BattleCommandQueue->commandFinished = 0;
         for (i = 0x3B; i != 0; i--) {
             BattleUpdateFrame();
-            if (g_BattleMenuEvent != 8) {
+            if (g_BattleMenuEvent != BATTLE_MENU_EVENT_IDLE) {
                 break;
             }
         }
@@ -512,7 +510,7 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
         BattleShowActionMessage();
         BattleHideAllTextSlots();
         BattleSetOverlayArg(0);
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < BATTLE_OTHER_SLOT_COUNT; i++) {
             if (BattleMaskHasSlotBit(g_BattleWorkBlock.activeSlotMask, (u8)(i + 3)) != 0) {
                 g_BattleSlotScriptFlags[i].targeted = 1;
             }
@@ -522,7 +520,7 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
     BattleApplyCharRedrawFlags();
     BattleRestartRevivedSlotCountdowns();
     g_BattleGraphicsWork->turnMarkerVisible = 0;
-    for (i = 0, offset = 0; i < 0xB; i++, offset += 0x1C) {
+    for (i = 0, offset = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++, offset += 0x1C) {
         g_BattleCommandQueue->slots[i].targetSlot = BattleBuildTargetCandidateListByArea(i);
         g_BattleStateWork.slots[i].sideFlag =
             BattleActorPosXGreaterThan(i, g_BattleCommandQueue->slots[i].targetSlot);
@@ -545,7 +543,7 @@ void BattleRestartRevivedSlotCountdowns(void) {
     s32 i;
 
     if (g_BattleWorkBlock.revivedSlotMask & 7) {
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (BattleMaskHasSlotBit(g_BattleWorkBlock.revivedSlotMask, i) != 0) {
                 g_BattleTurnState.countdownStates[i] = 0;
                 g_BattleTurnState.countdowns[i] = g_BattleTurnState.countdownStarts[i];
@@ -567,7 +565,7 @@ void BattleRunPendingSlotTurns(void) {
     s32 i;
     s32 j;
 
-    for (i = 3; i < 0xB; i++) {
+    for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleMaskHasSlotBit(g_BattlePendingSlotMask, i) != 0) {
             pByte = pBuf;
             pEnd = pByte + 0x100;
@@ -633,7 +631,7 @@ void BattleUpdateLivingSlotMask(void) {
     s32 mask;
 
     g_BattleLivingSlotMask = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleTurnState.slotEnabled[i] == 0) {
             continue;
         }
@@ -646,7 +644,7 @@ void BattleUpdateLivingSlotMask(void) {
             g_BattleLivingSlotMask |= BattleSlotBitMask(i);
         }
     }
-    for (i = 3; i < 0xB; i++) {
+    for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleTurnState.slotEnabled[i] == 0) {
             continue;
         }
@@ -684,13 +682,13 @@ void BattleUpdateLivingSlotMask(void) {
         return;
     }
     mask = g_BattleLivingSlotMask;
-    for (i = 0; i < 0xB; i++) {
+    for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleMaskHasSlotBit(mask, i) != 0 && (g_BattleWorkBlock.slots[i].activeEffectFlags2 & 0x1000) != 0) {
             mask &= BattleSlotBitMaskInverted(i);
         }
     }
     if (mask == 0) {
-        for (i = 0; i < 0xB; i++) {
+        for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
             if (BattleMaskHasSlotBit(g_BattleLivingSlotMask, i) != 0 && (g_BattleWorkBlock.slots[i].activeEffectFlags2 & 0x1000) != 0) {
                 g_BattleWorkBlock.slots[i].activeEffectFlags2 &= 0xEFFF;
                 break;
@@ -913,8 +911,8 @@ void BattleUpdateSlotPanels(void) {
     s32 y = 0x98;
 
     g_BattleDisplayState->scaledPanelPackageCount = 0;
-    for (i = 0; i < 3; i++) {
-        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             switch (g_BattleDisplayState->panelMode[i]) {
             case 0:
                 g_BattleDisplayState->panelPackageCounts[i] = 0;

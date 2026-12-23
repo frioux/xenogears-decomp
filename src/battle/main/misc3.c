@@ -15,10 +15,6 @@
 // POLY_G3 at +0x0 and the fade ramp and flags that follow them at +0xE0.
 #define BATTLE_PULSE_TRIANGLE_POOL_SIZE 0xEC
 
-// Bytes of one slot's text buffer: the size BattleAllocTextBuffer is asked for and
-// the capacity SystemRenderStringEntry renders the slot's string into.
-#define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
-
 // The action-row graphics BattleLoadActionRowGraphics builds: one text buffer per
 // row, each rendered with room for this many characters.
 #define BATTLE_ACTION_ROW_COUNT 11
@@ -528,7 +524,7 @@ void BattleInitTextSlotGraphics(void) {
     g_BattleDisplayState->primFlags[5] = 0;
     BattleInitSlotGraphics(4, 0x20, 0xC8, 0xF4, 0x12, 0, 0);
     g_BattleDisplayState->primFlags[4] = 0;
-    for (i = 0; i < 8; i += 2) {
+    for (i = 0; i < BATTLE_TEXT_SLOT_COUNT; i += 2) {
         pBuf = BattleAllocTextBuffer(BATTLE_TEXT_SLOT_BUFFER_SIZE);
         g_BattleTextSlots[i].pBuf = pBuf;
         g_BattleTextSlots[i + 1].pBuf = pBuf;

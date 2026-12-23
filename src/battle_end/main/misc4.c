@@ -41,13 +41,13 @@ void BattleEndStorePartyVitals(void) {
     u8 unused[8]; // retail's frame holds eight bytes nothing touches
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleWorkBlock.characterIds[i] != 0xFF) {
+        if (g_BattleWorkBlock.characterIds[i] != BATTLE_END_CHARACTER_NONE) {
             entry = &g_LevelUpWork->slots[i];
             character = &g_LevelUpGameState->characters[entry->characterId];
             gear = &g_LevelUpGameState->gears[entry->gearId];
             slotGear = (GameGear *)&entry->state;
 
-            if (entry->characterId == 7 && (g_BattleWorkBlock.slots[i].state.flags & 0x80)) {
+            if (entry->characterId == 7 && (g_BattleWorkBlock.slots[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
                 entry->hp = (entry->state.hp + 1) / 50;
                 if (entry->hp == 0) {
                     entry->hp = 1;
@@ -116,7 +116,7 @@ void BattleEndAwardExperience(void) {
 
     absent = 0;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleWorkBlock.characterIds[i] == 0xFF) {
+        if (g_BattleWorkBlock.characterIds[i] == BATTLE_END_CHARACTER_NONE) {
             absent++;
         } else {
             g_LevelUpCharacter = (GameCharacter *)&g_LevelUpWork->slots[i];
@@ -149,7 +149,7 @@ void BattleEndAwardExperience(void) {
     }
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleWorkBlock.characterIds[i] != 0xFF) {
+        if (g_BattleWorkBlock.characterIds[i] != BATTLE_END_CHARACTER_NONE) {
             g_LevelUpCharacter = &g_LevelUpGameState->characters[g_BattleWorkBlock.characterIds[i]];
             g_LevelUpWork->levelsGained[i].level = g_LevelUpCharacter->level - g_LevelUpPreviousLevels[i][0];
             g_LevelUpWork->levelsGained[i].etherLevel =
