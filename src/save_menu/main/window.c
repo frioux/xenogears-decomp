@@ -13,7 +13,7 @@
 #include "system/memory.h"
 #include "psyq/libetc.h"
 #include "system/kernel.h"
-#include "save_menu/menu.h"
+#include "save_menu/name_entry.h"
 
 // Menu screen size, and the offset SaveMenuSetQuadVertices subtracts to make a vertex relative
 // to the centre of the screen
@@ -26,18 +26,18 @@
 #define MENU_INPUT_START 0xB
 
 // Longest name name entry accepts for a character and for a gear
-#define SAVE_MENU_CHARACTER_NAME_LENGTH 9
-#define SAVE_MENU_GEAR_NAME_LENGTH 10
+#define NAME_ENTRY_CHARACTER_NAME_LENGTH 9
+#define NAME_ENTRY_GEAR_NAME_LENGTH 10
 // The gear whose portrait id in the table is overridden once its character has joined
-#define SAVE_MENU_LATE_GEAR_INDEX 9
-#define SAVE_MENU_LATE_CHARACTER_ID 10
+#define NAME_ENTRY_LATE_GEAR_INDEX 9
+#define NAME_ENTRY_LATE_CHARACTER_ID 10
 
 // The name entry cursor: visible for the first half of each blink period
-#define SAVE_MENU_CURSOR_BLINK_FRAMES 60
-#define SAVE_MENU_CURSOR_VISIBLE_FRAMES 30
-#define SAVE_MENU_CURSOR_X 0x50
-#define SAVE_MENU_CURSOR_Y 0xC6
-#define SAVE_MENU_LETTER_WIDTH 8
+#define NAME_ENTRY_CURSOR_BLINK_FRAMES 60
+#define NAME_ENTRY_CURSOR_VISIBLE_FRAMES 30
+#define NAME_ENTRY_CURSOR_X 0x50
+#define NAME_ENTRY_CURSOR_Y 0xC6
+#define NAME_ENTRY_LETTER_WIDTH 8
 
 // .rodata: `const` matters - a non-const array lands in .data
 const u8 g_StrGameSerial[0x10] = {0x42, 0x49, 0x53, 0x4C, 0x50, 0x53, 0x2D, 0x30,
@@ -109,10 +109,10 @@ void SaveMenuCursorPrimsManager(u_char isInitialization) {
     HeapFree(g_Menu->pCursorPrims);
 }
 
-void SaveMenuNameEntryManager(u_char isInitialization) {
+void SaveMenuNameEntryScreenManager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pUnusedBuffer = HeapAlloc(sizeof(SaveMenuNameEntry), 0);
-        bzero(g_Menu->pUnusedBuffer, sizeof(SaveMenuNameEntry));
+        g_Menu->pUnusedBuffer = HeapAlloc(sizeof(NameEntryScreen), 0);
+        bzero(g_Menu->pUnusedBuffer, sizeof(NameEntryScreen));
         return;
     }
     HeapFree(g_Menu->pUnusedBuffer);
@@ -125,7 +125,7 @@ void SaveMenuNameEntryManager(u_char isInitialization) {
 #define FIELD_TPAGE_X(_i)   ((_i) * 6) + 4
 #define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
 
-#define SAVE_MENU_NAME_TABLE ((SaveMenuNameEntryTable*)g_Menu->pNameEntryTable)
+#define NAME_ENTRY_TABLE ((NameEntryTable*)g_Menu->pNameEntryTable)
 
 void SaveMenuLoadResources(void) {
     TIM_IMAGE tim;
@@ -182,24 +182,24 @@ void SaveMenuLoadResources(void) {
                                &metadata[FIELD_TPAGE_Y(2)]);
 
     g_Menu->pNameEntryTable = LZSSHeapDecompress((void *)pFileHandle[6], 1);
-    if (g_ShopIndex < SAVE_MENU_CHARACTER_ARGUMENT_END) {
-        SAVE_MENU_NAME_ENTRY->maxNameLength = SAVE_MENU_CHARACTER_NAME_LENGTH;
+    if (g_ShopIndex < NAME_ENTRY_CHARACTER_ARGUMENT_END) {
+        NAME_ENTRY->maxLength = NAME_ENTRY_CHARACTER_NAME_LENGTH;
         g_Menu->pManager->currentCharacterIDs[0] = g_ShopIndex;
     } else {
-        SAVE_MENU_NAME_ENTRY->maxNameLength = SAVE_MENU_GEAR_NAME_LENGTH;
-        if (g_ShopIndex - SAVE_MENU_CHARACTER_ARGUMENT_END == SAVE_MENU_LATE_GEAR_INDEX &&
-            (g_GameState.characterFlags & (1 << SAVE_MENU_LATE_CHARACTER_ID))) {
-            g_Menu->pManager->currentCharacterIDs[0] = SAVE_MENU_LATE_CHARACTER_ID;
+        NAME_ENTRY->maxLength = NAME_ENTRY_GEAR_NAME_LENGTH;
+        if (g_ShopIndex - NAME_ENTRY_CHARACTER_ARGUMENT_END == NAME_ENTRY_LATE_GEAR_INDEX &&
+            (g_GameState.characterFlags & (1 << NAME_ENTRY_LATE_CHARACTER_ID))) {
+            g_Menu->pManager->currentCharacterIDs[0] = NAME_ENTRY_LATE_CHARACTER_ID;
             useGearTable = FALSE;
         }
         if (useGearTable) {
             g_Menu->pManager->currentCharacterIDs[0] =
-                (g_ShopIndex - SAVE_MENU_CHARACTER_ARGUMENT_END + SAVE_MENU_NAME_TABLE->gearPortraitIds)[0];
+                (g_ShopIndex - NAME_ENTRY_CHARACTER_ARGUMENT_END + NAME_ENTRY_TABLE->gearPortraitIds)[0];
         }
     }
-    g_Menu->nameIds[0] = (g_ShopIndex + SAVE_MENU_NAME_TABLE->nameIds)[0][0];
-    g_Menu->nameIds[1] = (g_ShopIndex + SAVE_MENU_NAME_TABLE->nameIds)[0][1];
-    g_Menu->nameIds[2] = (g_ShopIndex + SAVE_MENU_NAME_TABLE->nameIds)[0][2];
+    g_Menu->nameEntryIds[0] = (g_ShopIndex + NAME_ENTRY_TABLE->nameIds)[0][0];
+    g_Menu->nameEntryIds[1] = (g_ShopIndex + NAME_ENTRY_TABLE->nameIds)[0][1];
+    g_Menu->nameEntryIds[2] = (g_ShopIndex + NAME_ENTRY_TABLE->nameIds)[0][2];
     HeapFree(g_Menu->pNameEntryTable);
     metadata[FIELD_TPAGE_X(1)] += 0xC;
     pData = LZSSHeapDecompress((void *)pFileHandle[5], 1);
@@ -1414,65 +1414,65 @@ void SaveMenuAddNameEntryPrims(void) {
     int i;
 
     if (g_Menu->pManager->shouldRenderNameEntry) {
-        if (SAVE_MENU_NAME_ENTRY->shouldRenderPortrait) {
+        if (NAME_ENTRY->shouldRenderPortrait) {
             RotTransPers4(
-                &SAVE_MENU_NAME_ENTRY->portraitVertices[0],
-                &SAVE_MENU_NAME_ENTRY->portraitVertices[1],
-                &SAVE_MENU_NAME_ENTRY->portraitVertices[2],
-                &SAVE_MENU_NAME_ENTRY->portraitVertices[3],
-                (long*)&SAVE_MENU_NAME_ENTRY->portraitPolys[SAVE_MENU_NAME_ENTRY->portraitRenderContext].x0,
-                (long*)&SAVE_MENU_NAME_ENTRY->portraitPolys[SAVE_MENU_NAME_ENTRY->portraitRenderContext].x1,
-                (long*)&SAVE_MENU_NAME_ENTRY->portraitPolys[SAVE_MENU_NAME_ENTRY->portraitRenderContext].x2,
-                (long*)&SAVE_MENU_NAME_ENTRY->portraitPolys[SAVE_MENU_NAME_ENTRY->portraitRenderContext].x3,
+                &NAME_ENTRY->portraitVertices[0],
+                &NAME_ENTRY->portraitVertices[1],
+                &NAME_ENTRY->portraitVertices[2],
+                &NAME_ENTRY->portraitVertices[3],
+                (long*)&NAME_ENTRY->portraitPolys[NAME_ENTRY->portraitRenderContext].x0,
+                (long*)&NAME_ENTRY->portraitPolys[NAME_ENTRY->portraitRenderContext].x1,
+                (long*)&NAME_ENTRY->portraitPolys[NAME_ENTRY->portraitRenderContext].x2,
+                (long*)&NAME_ENTRY->portraitPolys[NAME_ENTRY->portraitRenderContext].x3,
                 &interpolated,
                 &flag
             );
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    &SAVE_MENU_NAME_ENTRY->portraitPolys[SAVE_MENU_NAME_ENTRY->portraitRenderContext]);
+                    &NAME_ENTRY->portraitPolys[NAME_ENTRY->portraitRenderContext]);
             RotTransPers4(
-                &SAVE_MENU_NAME_ENTRY->typedNameVertices[0],
-                &SAVE_MENU_NAME_ENTRY->typedNameVertices[1],
-                &SAVE_MENU_NAME_ENTRY->typedNameVertices[2],
-                &SAVE_MENU_NAME_ENTRY->typedNameVertices[3],
-                (long*)&SAVE_MENU_NAME_ENTRY->typedNamePolys[SAVE_MENU_NAME_ENTRY->typedNameRenderContext].x0,
-                (long*)&SAVE_MENU_NAME_ENTRY->typedNamePolys[SAVE_MENU_NAME_ENTRY->typedNameRenderContext].x1,
-                (long*)&SAVE_MENU_NAME_ENTRY->typedNamePolys[SAVE_MENU_NAME_ENTRY->typedNameRenderContext].x2,
-                (long*)&SAVE_MENU_NAME_ENTRY->typedNamePolys[SAVE_MENU_NAME_ENTRY->typedNameRenderContext].x3,
+                &NAME_ENTRY->nameVertices[0],
+                &NAME_ENTRY->nameVertices[1],
+                &NAME_ENTRY->nameVertices[2],
+                &NAME_ENTRY->nameVertices[3],
+                (long*)&NAME_ENTRY->text.lines[NAME_ENTRY_LINE_COUNT][NAME_ENTRY->nameRenderContext].x0,
+                (long*)&NAME_ENTRY->text.lines[NAME_ENTRY_LINE_COUNT][NAME_ENTRY->nameRenderContext].x1,
+                (long*)&NAME_ENTRY->text.lines[NAME_ENTRY_LINE_COUNT][NAME_ENTRY->nameRenderContext].x2,
+                (long*)&NAME_ENTRY->text.lines[NAME_ENTRY_LINE_COUNT][NAME_ENTRY->nameRenderContext].x3,
                 &interpolated,
                 &flag
             );
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    &SAVE_MENU_NAME_ENTRY->typedNamePolys[SAVE_MENU_NAME_ENTRY->typedNameRenderContext]);
+                    &NAME_ENTRY->text.lines[NAME_ENTRY_LINE_COUNT][NAME_ENTRY->nameRenderContext]);
         }
 
-        if (SAVE_MENU_NAME_ENTRY->shouldRender) {
+        if (NAME_ENTRY->shouldRenderGrid) {
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    &SAVE_MENU_NAME_ENTRY->captionPolys[SAVE_MENU_NAME_ENTRY->captionRenderContext]);
+                    &NAME_ENTRY->title0IconPolys[NAME_ENTRY->iconRenderContext]);
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    &SAVE_MENU_NAME_ENTRY->subCaptionPolys[SAVE_MENU_NAME_ENTRY->captionRenderContext]);
-            for (i = 0; i < SAVE_MENU_NAME_ENTRY->markCount; i++) {
+                    &NAME_ENTRY->title3IconPolys[NAME_ENTRY->iconRenderContext]);
+            for (i = 0; i < NAME_ENTRY->finishCellPolyCount; i++) {
                 AddPrim(&g_Menu->pGfxEnv->ot[4],
-                        &SAVE_MENU_NAME_ENTRY->markPolys[i * 2 + SAVE_MENU_NAME_ENTRY->captionRenderContext]);
+                        &NAME_ENTRY->finishCellPolys[i * 2 + NAME_ENTRY->iconRenderContext]);
             }
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    &SAVE_MENU_NAME_ENTRY->frameTopLines[SAVE_MENU_NAME_ENTRY->frameRenderContext]);
+                    &NAME_ENTRY->gridCursorTopLines[NAME_ENTRY->gridCursorRenderContext]);
             AddPrim(&g_Menu->pGfxEnv->ot[4],
-                    &SAVE_MENU_NAME_ENTRY->frameBottomLines[SAVE_MENU_NAME_ENTRY->frameRenderContext]);
+                    &NAME_ENTRY->gridCursorBottomLines[NAME_ENTRY->gridCursorRenderContext]);
 
-            if (++SAVE_MENU_NAME_ENTRY->cursorBlinkTimer > SAVE_MENU_CURSOR_BLINK_FRAMES) {
-                SAVE_MENU_NAME_ENTRY->cursorBlinkTimer = 0;
+            if (++NAME_ENTRY->blinkTimer > NAME_ENTRY_CURSOR_BLINK_FRAMES) {
+                NAME_ENTRY->blinkTimer = 0;
             }
-            if (SAVE_MENU_NAME_ENTRY->cursorBlinkTimer < SAVE_MENU_CURSOR_VISIBLE_FRAMES) {
-                setXY2(&SAVE_MENU_NAME_ENTRY->cursorLines[g_Menu->renderContext],
-                       SAVE_MENU_NAME_ENTRY->cursorColumn * SAVE_MENU_LETTER_WIDTH + SAVE_MENU_CURSOR_X, SAVE_MENU_CURSOR_Y,
-                       SAVE_MENU_NAME_ENTRY->cursorColumn * SAVE_MENU_LETTER_WIDTH + SAVE_MENU_CURSOR_X + SAVE_MENU_LETTER_WIDTH, SAVE_MENU_CURSOR_Y);
+            if (NAME_ENTRY->blinkTimer < NAME_ENTRY_CURSOR_VISIBLE_FRAMES) {
+                setXY2(&NAME_ENTRY->nameCursorLines[g_Menu->renderContext],
+                       NAME_ENTRY->cursorPosition * NAME_ENTRY_LETTER_WIDTH + NAME_ENTRY_CURSOR_X, NAME_ENTRY_CURSOR_Y,
+                       NAME_ENTRY->cursorPosition * NAME_ENTRY_LETTER_WIDTH + NAME_ENTRY_CURSOR_X + NAME_ENTRY_LETTER_WIDTH, NAME_ENTRY_CURSOR_Y);
                 AddPrim(&g_Menu->pGfxEnv->ot[4],
-                        &SAVE_MENU_NAME_ENTRY->cursorLines[g_Menu->renderContext]);
+                        &NAME_ENTRY->nameCursorLines[g_Menu->renderContext]);
             }
 
-            for (i = 0; i < SAVE_MENU_GLYPH_COUNT; i++) {
+            for (i = 0; i < NAME_ENTRY_LINE_COUNT; i++) {
                 AddPrim(&g_Menu->pGfxEnv->ot[4],
-                        &SAVE_MENU_NAME_ENTRY->glyphPolys[i * 2 + SAVE_MENU_NAME_ENTRY->glyphRenderContext]);
+                        &NAME_ENTRY->text.all[i * 2 + NAME_ENTRY->gridRenderContext]);
             }
         }
     }

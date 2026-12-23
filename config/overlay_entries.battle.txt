@@ -41,4 +41,4 @@ func_8028022C = 0x8028022C; // type:func
 func_80280A9C = 0x80280A9C; // type:func
 
 // battle_select
-func_801E0A34 = 0x801E0A34; // type:func
+BattleSelectMain = 0x801E0A34; // type:func

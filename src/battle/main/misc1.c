@@ -77,7 +77,7 @@ extern BattleSlotLimits g_BattlePartyConditionMasks[3];
 
 extern void *bzero(u8 *, s32);
 extern void *memmove(u8 *, u8 *, s32);
-extern void func_801E0A34(void);
+extern void BattleSelectMain(void);
 extern void func_801E252C(void);
 extern void BattleRunNextReadyTurn(void);
 extern void BattleUpdateLivingSlotMask(void);
@@ -169,7 +169,7 @@ void BattleRunScene(void) {
         HeapFree((void *)skinBlock1);
         HeapFree((void *)skinBlock2);
         if (g_GameResumeScene == 0) {
-            func_801E0A34();
+            BattleSelectMain();
         } else {
             g_GameEncounterIndex = g_GameResumeScene - 1;
             g_GameResumeScene = 0;

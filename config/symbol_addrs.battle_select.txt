@@ -1,0 +1,12 @@
+g_BattleSelectRowLabels = 0x801E1D40;
+g_BattleSelectCharacterNames = 0x801E1D50;
+g_BattleSelectNormalGearIds = 0x801E1D80;
+g_BattleSelectAlternateGearIds = 0x801E1D90;
+g_BattleSelectValues = 0x801E1DA0;
+g_BattleSelectCells = 0x801E1DD0;
+g_BattleSelectSoundBank = 0x800D39D8;
+g_BattleFrameBuffers = 0x800C4A20; // g_BattleStateWork.buffers (splat names only the addresses the code refers to)
+g_BattleDrawBuffer = 0x800CCB00; // g_BattleStateWork.pBuffer
+BattleSelectInit = 0x801E0124;
+BattleSelectRunMenu = 0x801E0238;
+BattleSelectMain = 0x801E0A34;

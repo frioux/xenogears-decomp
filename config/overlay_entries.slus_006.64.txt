@@ -1,0 +1,16 @@
+// Functions the main exe calls in the menu overlays it loads at 0x801C5000.
+
+// menu
+MenuOverlayMain = 0x801C62A8; // type:func
+
+// member_change_menu
+MemberChangeMenuMain = 0x801CB0A8; // type:func
+
+// save_menu
+NameEntryMain = 0x801CBDBC; // type:func
+
+// shop_menu
+ShopMenuMain = 0x801CCD28; // type:func
+
+// gear_shop_menu
+GearShopMenuMain = 0x801CE024; // type:func

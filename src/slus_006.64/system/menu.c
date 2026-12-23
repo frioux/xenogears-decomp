@@ -12,15 +12,12 @@ extern char* g_MenuOverlayNames[];  // Per-overlay name tables, one entry per ov
 extern void* g_MenuGearShopHeapAnchorBlock;
 extern void* g_MenuGearShopHeapReserve;
 
-// Menu overlay entry points, loaded at 0x801C5000. func_801C62A8 is MenuOverlayMain in the
-// overlay (symbol_addrs.menu.txt); the spelling stays func_ here because this binary's own
-// disassembly names the call target from ITS symbol_addrs, which cannot also carry an overlay
-// address (the menu config loads both files, so a second entry for 0x801C62A8 duplicates).
-extern void func_801C62A8(void);
-extern void func_801CB0A8(void);
-extern void func_801CBDBC(void);
-extern void func_801CCD28(void);
-extern void func_801CE024(void);
+// Menu overlay entry points, loaded at 0x801C5000 (config/overlay_entries.slus_006.64.txt)
+extern void MenuOverlayMain(void);
+extern void MemberChangeMenuMain(void);
+extern void NameEntryMain(void);
+extern void ShopMenuMain(void);
+extern void GearShopMenuMain(void);
 
 void MenuInitializeGfxEnvironment(GfxEnvironment* pGfxEnv) {
     pGfxEnv->drawEnv.dtd = 1;
@@ -253,24 +250,24 @@ void MenuExecute(void) {
     ArchiveSetIndex(0x10, 0);
     switch (g_MenuOverlayIndex) {
         case 0:
-            func_801C62A8();
+            MenuOverlayMain();
             break;
         case 1:
-            func_801CB0A8();
+            MemberChangeMenuMain();
             break;
         case 3:
-            func_801CBDBC();
+            NameEntryMain();
             break;
         case 4:
-            func_801CCD28();
+            ShopMenuMain();
             break;
         case 2:
         case 6:
-            func_801C62A8();
+            MenuOverlayMain();
             ChangeGameState(1);
             break;
         case 5:
-            func_801CE024();
+            GearShopMenuMain();
             break;
     }
 

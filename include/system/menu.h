@@ -1014,8 +1014,8 @@ typedef struct {
     /* 0x1E14 */ u8 characterIds[MAX_GAME_CHARACTERS]; // Character id per party slot, 0xFF = empty
     /* 0x1E1F */ u8 unk1E1F;
     /* 0x1E20 */ MenuUnusedBuffer* pUnusedBuffer; // the shops allocate, clear and free it; nothing else touches it
-    /* 0x1E24 */ void* pNameEntryTable; // save_menu: SaveMenuNameEntryTable while it is read
-    /* 0x1E28 */ u8 nameIds[3]; // save_menu: the names its name entry screen edits
+    /* 0x1E24 */ void* pNameEntryTable; // save_menu: NameEntryTable while it is read
+    /* 0x1E28 */ u8 nameEntryIds[3]; // g_GameState.strings indices save_menu's name entry screen writes
     /* 0x1E2B */ u8 unk1E2B;
     /* 0x1E2C */ void* pShopEntries;
     /* 0x1E30 */ u_char shopItemIDs[MAX_SHOP_ITEMS];
