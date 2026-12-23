@@ -55,7 +55,7 @@ void BattleCalcLookAtRotation(SVECTOR *pFrom, SVECTOR *pTo, u16 *pRot) {
 typedef void (*BattleVectorCallback)(VECTOR *pFrom, VECTOR *pTo);
 
 extern void BattleEvaluateSplinePoint(s32 group, s32 angle, SVECTOR *pPos, VECTOR *pOut);
-extern s32 g_BattleTrailSegmentCount;
+extern BattleTrailSegmentCount g_BattleTrailSegmentCount;
 
 // Emits the trail segments for a direction-transform task: for each of the five
 // rotation groups it averages the four source positions under the group's eight
@@ -68,7 +68,7 @@ void BattleEmitTrailSegments(s32 partCount, SVECTOR *pVectors, BattleVectorCallb
     s32 i;
     s32 n;
 
-    g_BattleTrailSegmentCount = 0;
+    g_BattleTrailSegmentCount.count = 0;
     if (partCount < 5) {
         if (partCount < 3) {
             if (partCount < 2) {

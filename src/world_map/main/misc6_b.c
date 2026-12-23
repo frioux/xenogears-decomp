@@ -6,12 +6,7 @@
 extern WorldMapSlot *g_WorldMapSlots;
 
 
-typedef struct {
-    /* 0x00 */ u8 pad0[0x14];
-    /* 0x14 */ u16 sedId;
-} SoundSedsBank; // Size: unknown, only +0x14 is read
-
-extern SoundSedsBank *g_MenuSedsFile;
+extern SoundFile *g_MenuSedsFile;
 extern void WorldMapStartSlot(s32, s32);
 extern u32 g_WorldMapRotationMatrixValid;
 extern u32 g_WorldMapScreenCenterY;

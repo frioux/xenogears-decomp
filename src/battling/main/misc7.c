@@ -20,7 +20,6 @@ extern u8* g_BattleAiBehaviorNames[];
 extern u8 g_BattleFrameRateTable[];
 extern s32 g_BattleButtonStatePressRepeat;
 extern s32 g_BattleButtonStateNewlyPressed;
-extern u8* g_BattleSpriteRects;
 extern s32 g_BattleCursorIndex0;
 extern s32 g_BattleCursorIndex1;
 extern s32 g_BattleSlotConfirmFlags;
@@ -30,7 +29,6 @@ extern s32 g_BattleCurrentTextPadIndex;
 extern s32 g_BattleEntryCount;
 extern s32 g_BattleMode;
 extern s32 g_BattleButtonState;
-extern s32** g_BattleEntries;
 extern s32 g_BattleMotionSpeedTable[];
 extern s32 g_BattleMotionSpeedScale;
 extern u8* g_BattleSpriteArchiveBuffer;
@@ -359,7 +357,7 @@ void BattleHandleSelectionInputPad0(void) {
             if (g_C1ButtonStateNewlyPressed & 0x20) {
                 g_BattleSlotConfirmFlags |= 1;
                 BattlePlaySoundEffectById(0x21);
-                BattleLoadSlotEntry(0, *g_BattleEntries[g_BattleCursorIndex0]);
+                BattleLoadSlotEntry(0, g_BattleEntries[g_BattleCursorIndex0]->typeId);
             }
         }
     }
@@ -386,7 +384,7 @@ void BattleHandleSelectionInputPad1(void) {
         if (g_BattleButtonStateNewlyPressed & 0x20) {
             g_BattleSlotConfirmFlags |= 2;
             BattlePlaySoundEffectById(0x21);
-            BattleLoadSlotEntry(1, *g_BattleEntries[g_BattleCursorIndex1]);
+            BattleLoadSlotEntry(1, g_BattleEntries[g_BattleCursorIndex1]->typeId);
         }
     }
 }
@@ -397,8 +395,8 @@ void BattleReloadSlotEntries(void) {
     u32 entry0;
     u32 entry1;
 
-    entry0 = g_BattleEntries[g_BattleCursorIndex0][0];
-    entry1 = g_BattleEntries[g_BattleCursorIndex1][0];
+    entry0 = g_BattleEntries[g_BattleCursorIndex0]->typeId;
+    entry1 = g_BattleEntries[g_BattleCursorIndex1]->typeId;
     switch (entry0) {
     case 4:
     case 7:
@@ -472,7 +470,7 @@ void BattleReloadSlotEntries(void) {
 void BattleLoadSelectionTextures(s32 entry0, s32 entry1) {
     u8* pBuf;
     u8* pPixels1;
-    u8* pRects;
+    BattleFighterPictureRects* pRects;
 
     pBuf = HeapAlloc(0x2000, 0);
     ArchiveReadFileFromCdSector(ArchiveDecodeSector(6) + entry0 * 2, pBuf, 0x1000, 0, 0);
@@ -484,26 +482,26 @@ void BattleLoadSelectionTextures(s32 entry0, s32 entry1) {
     g_BattleSlotConfirmFlags = 3;
     ArchiveCdDataSync(0);
     pPixels1 = pBuf + 0x1000;
-    pRects = g_BattleSpriteRects + entry0 * 0x14;
-    LoadImage((RECT*)pRects, (u_long*)pBuf);
-    LoadImage((RECT*)(pRects + 8), (u_long*)(pBuf + 0x100));
-    pRects = g_BattleSpriteRects + entry1 * 0x14;
-    LoadImage((RECT*)pRects, (u_long*)pPixels1);
-    LoadImage((RECT*)(pRects + 8), (u_long*)(pBuf + 0x1100));
+    pRects = &g_BattleSpriteRects[entry0];
+    LoadImage(&pRects->clut, (u_long*)pBuf);
+    LoadImage(&pRects->image, (u_long*)(pBuf + 0x100));
+    pRects = &g_BattleSpriteRects[entry1];
+    LoadImage(&pRects->clut, (u_long*)pPixels1);
+    LoadImage(&pRects->image, (u_long*)(pBuf + 0x1100));
     HeapDelayedFree(pBuf, 2);
 }
 
 void BattleInitOptionsScreen(s32 mode) {
-    u8* pRects;
+    BattleFighterPictureRects* pRects;
     s32 i;
 
     if (g_BattleSpriteArchiveFreed == 0) {
         ArchiveCdDataSync(0);
         pRects = g_BattleSpriteRects;
         for (i = 0; i < BATTLE_SLOT_BIT_COUNT; i++) {
-            LoadImage((RECT*)pRects, (u_long*)(g_BattleSpriteArchiveBuffer + i * 0x1000));
-            LoadImage((RECT*)(pRects + 8), (u_long*)(g_BattleSpriteArchiveBuffer + i * 0x1000 + 0x100));
-            pRects += 0x14;
+            LoadImage(&pRects->clut, (u_long*)(g_BattleSpriteArchiveBuffer + i * 0x1000));
+            LoadImage(&pRects->image, (u_long*)(g_BattleSpriteArchiveBuffer + i * 0x1000 + 0x100));
+            pRects++;
         }
         HeapFree(g_BattleSpriteArchiveBuffer);
         g_BattleSpriteArchiveFreed = 1;

@@ -93,13 +93,6 @@ extern int ControllerPopState(void);
 extern void GraphicsDrawPauseLetters(int x, int y);
 extern void SoundMuteAllSpuChannels(void);
 extern void SoundEnableAllSpuChannels(void);
-// The two bytes of the menu's event history: `last` is the event the menu had last
-// frame (the shared header's g_BattleLastMenuEvent), `previous` the event before it.
-typedef struct {
-    /* 0x0 */ u8 previous;
-    /* 0x1 */ u8 last;
-} BattleMenuEventHistory; // Size: 0x2
-
 extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern u8 g_DebugPageIndex;
 extern u8 g_BattleDebugFontLoaded;

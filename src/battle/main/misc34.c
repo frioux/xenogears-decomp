@@ -137,7 +137,7 @@ s32 BattleGetPendingTaskCount(void) {
 }
 
 s32 BattleIsNumberSpriteTaskActive(void) {
-    return g_BattleNumberSpriteTaskPtr != 0;
+    return g_BattleNumberSpriteTaskPtr != NULL;
 }
 
 void BattleRequestStageActorAnim(SpriteData *pSprite) {

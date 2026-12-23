@@ -82,7 +82,7 @@ extern u8 g_DebugPageIndex;
 extern u8 D_800C3D44;
 extern u8 g_BattleDiscChangePending;
 extern s32 g_BattleStageDisplayId;
-extern u8 g_BattleMenuEventHistory;
+extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern s32 g_BattleNextModeHeapBlock1;
 extern u8 D_800D2D50;
 extern s32 g_BattleNextModeHeapBlock2;
@@ -173,7 +173,7 @@ void BattleRunScene(void) {
     pAudioManager = g_SoundAudioManager;
     g_DebugPageIndex = 0;
     g_BattleLastMenuEvent = 0xFF;
-    g_BattleMenuEventHistory = 0xFF;
+    g_BattleMenuEventHistory.previous = 0xFF;
     g_BattleSoundEnabled = 0;
     g_BattleAudioManager = pAudioManager;
 

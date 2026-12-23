@@ -12,7 +12,7 @@ extern u8 g_BattleDrawBufferIndex;
 extern u32 g_BattleShadowColor[];
 extern s32 g_BattleBackColorEnabled;
 extern s32 g_BattleTimerStartCount;
-extern u32 g_BattleCurrentOrderingTable;
+extern u_long *g_BattleCurrentOrderingTable;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_ModelRenderTestFlags;
 extern BattleOrderingTablePair *g_BattlePendingDisplayWork;
@@ -42,7 +42,7 @@ void BattleRenderActorModel(BattleModelPart *pPart) {
             gte_SetBackColor(0x40, 0x40, 0x40);
         }
     }
-    ModelRenderPacket(pPart->pModelPart, pPart->pPackets[g_BattleDrawBufferIndex], (u_long *)g_BattleCurrentOrderingTable, pPart->renderMode);
+    ModelRenderPacket(pPart->pModelPart, pPart->pPackets[g_BattleDrawBufferIndex], g_BattleCurrentOrderingTable, pPart->renderMode);
 }
 
 // The colour word BattleSetShadowColor copies in one move; the fourth byte
@@ -156,7 +156,7 @@ void BattleClearOrderingTable(BattleOrderingTablePair *pWork) {
     s32 n = pWork->count;
 
     ClearOTagR(pWork->pOt[g_BattleDrawBufferIndex], n);
-    g_BattleCurrentOrderingTable = (u32)pWork->pOt[g_BattleDrawBufferIndex];
+    g_BattleCurrentOrderingTable = pWork->pOt[g_BattleDrawBufferIndex];
     g_GfxOTDepthShift = pWork->depthShift;
 }
 

@@ -32,6 +32,13 @@ typedef struct {
     /* 0x0003C */ BattleShatterPiece pieces[2][BATTLE_SHATTER_ROWS][BATTLE_SHATTER_COLS]; // [upper left or lower right]
 } BattleScreenShatter; // Size: 0x10F7C
 
+// The trail's segment counter: the depth stagger and the texture column the quad
+// samples are both taken from it, the column from its low byte.
+typedef union {
+    /* 0x0 */ s32 count;
+    /* 0x0 */ u8 bytes[4];
+} BattleTrailSegmentCount;
+
 extern BattleScreenShatter *BattleInitScreenShatter(BattleScreenShatter *pWork);
 extern void BattleUpdateShatter(WorkListEntry *pTask); // of the block in pData
 extern void BattleDrawShatter(WorkListEntry *pTask);

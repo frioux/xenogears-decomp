@@ -20,6 +20,26 @@ typedef struct {
 
 extern BattleGaugeEnv g_BattleDrawEnvPair[2];
 
+// One fighter of the selection screen, indexed by BattlingActor.typeId.
+typedef struct {
+    /* 0x0 */ s32 typeId;
+    /* 0x4 */ u8* pFileName;
+    /* 0x8 */ u8* pName;
+} BattleFighterRecord; // Size: 0xC
+
+extern BattleFighterRecord g_BattleFighterRecords[];
+extern BattleFighterRecord** g_BattleEntries; // the ones the selection offers (BattleBuildFighterList)
+
+// Where a fighter's picture on the selection screen goes in VRAM.
+typedef struct {
+    /* 0x00 */ RECT clut;
+    /* 0x08 */ RECT image;
+    /* 0x10 */ u16 unk10;
+    /* 0x12 */ u16 unk12;
+} BattleFighterPictureRects; // Size: 0x14
+
+extern BattleFighterPictureRects* g_BattleSpriteRects; // one per fighter
+
 // The texture archive after LZSSHeapDecompress and ResolveArchiveEntryPointers: a pointer
 // count, then one pointer to a TIM per texture.
 typedef struct {

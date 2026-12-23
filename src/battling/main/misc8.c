@@ -192,18 +192,18 @@ void BattleResetTextPrimQueue(void) {
     g_BattleTextPrimCount = 0;
 }
 
-extern u8 *g_BattleTextPrimBuffers[];
+extern POLY_FT4 *g_BattleTextPrimBuffers[];
 extern s32 g_BattleScreenCopyRequest;
 extern DR_MOVE g_BattleScreenMovePrims[];
 extern DR_TPAGE g_BattleTextWindowTpagePrims[];
 
 void BattleDrawTextPrims(u8 *pOt) {
     s32 i;
-    u8 *pPrim;
+    POLY_FT4 *pPrim;
     RECT rect;
 
     pPrim = g_BattleTextPrimBuffers[g_BattleDrawBufferIndex];
-    for (i = 0; i < g_BattleTextPrimCount; i++, pPrim += 0x28) {
+    for (i = 0; i < g_BattleTextPrimCount; i++, pPrim++) {
         AddPrim(pOt, pPrim);
     }
     g_BattleTextPrimCount = 0;

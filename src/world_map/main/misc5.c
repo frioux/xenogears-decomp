@@ -65,13 +65,6 @@ extern WorldMapGroup *g_WorldMapGroups;
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
 
-// sound-effect bank header: +0x14 is the sed id sound commands are played from,
-// the same field SoundFile declares at the same offset
-typedef struct {
-    /* 0x00 */ u8 pad0[0x14];
-    /* 0x14 */ u16 sedId;
-} SoundSedsBank; // Size: unknown, only +0x14 is read
-
 // One control point of the track table at g_WorldMapGroup0PathPoints (stride 8): three halfword
 // coordinates that WorldMapInterpolateQuadraticVector reads, plus the -1
 // terminator that ends a track.
@@ -96,7 +89,7 @@ extern void WorldMapBuildViewMatrix(s32 *pPos);
 extern int rand(void);
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
-extern SoundSedsBank *g_MenuSedsFile;
+extern SoundFile *g_MenuSedsFile;
 extern s32 g_WorldMapDecompressedMapData;
 extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;

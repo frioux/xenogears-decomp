@@ -719,10 +719,9 @@ typedef struct {
 
 extern u32 g_BattleOptionFlags;
 extern u8 g_BattleTransitionFlag;
-extern u8 g_BattleExtraEntries[];
+extern BattleFighterRecord g_BattleExtraEntries[];
 extern u8 g_BattleExtraEntryQueued;
 extern s32 g_BattleEntryCount;
-extern u8** g_BattleEntries;
 
 void BattleEnableExtraEntry(void) {
     u32 value;

@@ -16,7 +16,7 @@ extern BattleEffect* g_BattleEffectWork;
 extern s32 g_BattleEffectSpawnTimer;
 extern s32 g_BattleEffectGrid;
 extern s32 g_BattleEffectGridNext;
-extern s32 g_BattleEffectImage;
+extern u_long* g_BattleEffectImage;
 
 extern u8 g_BattleDrawBufferIndex;
 
@@ -405,7 +405,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", BattleEffectRotateVectorByD
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", BattleEffectAddPointPrim);
 
 void BattleEffectClearResourcePointers(void) {
-    g_BattleEffectImage = 0;
+    g_BattleEffectImage = NULL;
     g_BattleEffectGrid = 0;
     g_BattleEffectGridNext = 0;
 }
@@ -416,8 +416,8 @@ void BattleEffectInitResources(void) {
     s16* pCell;
     s16* pNextCell;
 
-    if (g_BattleEffectImage == 0) {
-        g_BattleEffectImage = (s32)HeapAlloc(0x1500, 1);
+    if (g_BattleEffectImage == NULL) {
+        g_BattleEffectImage = HeapAlloc(0x1500, 1);
         g_BattleEffectGrid = (s32)HeapAlloc(0x2BC0, 1);
         g_BattleEffectGridNext = (s32)HeapAlloc(0x2BC0, 1);
     }
@@ -442,11 +442,11 @@ void BattleEffectInitResources(void) {
     LoadImage(&rect, (u_long*)g_BattleEffectClut);
 }
 void BattleEffectFreeResources(void) {
-    if (g_BattleEffectImage != 0) {
-        HeapDelayedFree((u8*)g_BattleEffectImage, 2);
+    if (g_BattleEffectImage != NULL) {
+        HeapDelayedFree(g_BattleEffectImage, 2);
         HeapDelayedFree((u8*)g_BattleEffectGrid, 2);
         HeapDelayedFree((u8*)g_BattleEffectGridNext, 2);
-        g_BattleEffectImage = 0;
+        g_BattleEffectImage = NULL;
         g_BattleEffectGrid = 0;
         g_BattleEffectGridNext = 0;
     }

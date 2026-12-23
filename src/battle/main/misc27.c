@@ -788,13 +788,6 @@ extern u16 g_BattleTrailEdgeY0;
 extern u16 g_BattleTrailEdgeX1;
 extern u16 g_BattleTrailEdgeY1;
 
-// The trail's segment counter: the depth stagger and the texture column the quad
-// samples are both taken from it, the column from its low byte.
-typedef union {
-    /* 0x0 */ s32 count;
-    /* 0x0 */ u8 bytes[4];
-} BattleTrailSegmentCount;
-
 extern BattleTrailSegmentCount g_BattleTrailSegmentCount;
 
 // The trail's per-segment renderer: one LINE_F2 for the segment and one textured POLY_FT4
