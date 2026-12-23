@@ -2,6 +2,7 @@
 #include "psyq/libcd.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "psyq/pc.h"
 #include "system/archive.h"
 #include "system/controller.h"
 #include "movie/movie.h"
@@ -15,10 +16,6 @@
 #define SPU_VOL_MAX 0x7F
 
 extern s32 SoundGetPendingSpuCommandType(u32 flags);
-extern int PCopen(char* name, int flags, int perms);
-extern int PClseek(int fd, int offset, int mode);
-extern int PCread(int fd, char* buff, int len);
-extern int PCclose(int fd);
 
 // .rodata
 extern char g_StrMovieBattle2Smd[];
