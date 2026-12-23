@@ -101,22 +101,22 @@ extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4* pPrims, s16 x, s16 y);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
 void func_801E4160(void);
-void func_801E4870(void);
-void func_801E4AC0(void);
-void func_801E4CD0(void);
-void func_801E4E7C(void);
-void func_801E5014(void);
-void func_801E5384(void);
-void func_801E5924(void);
+void BattleStartLoadEnemies(void);
+void BattleStartInitPartySlots(void);
+void BattleStartFillCommandGrids(void);
+void BattleStartInitTurnOrder(void);
+void BattleStartInitSlotMenus(void);
+void BattleStartLoadParty(void);
+void BattleStartInitGaugePrims(void);
 void func_801E5EE8(void);
-void func_801E5D2C(void);
-void func_801E5E78(void);
-void func_801E6290(void);
-void func_801E62B8(void);
+void BattleStartInitTurnMarker(void);
+void BattleStartRenderDigitStrings(void);
+void BattleStartInitStatusPrims(void);
+void BattleStartInitMarkerAndDigits(void);
 
 // Clears the flags a battle leaves behind and takes each slot's character and
 // gear state from the work block and the save data.
-void func_801E4048(void) {
+void BattleStartResetSlots(void) {
     s32 i;
 
     g_BattleExitPlaysMovie = 0;
@@ -257,7 +257,7 @@ void func_801E4160(void) {
 #endif
 
 // Copies each enemy's record and scripts out of the encounter's enemy file.
-void func_801E4870(void) {
+void BattleStartLoadEnemies(void) {
     u8* pScripts;
     u8* pRecords;
     s32 i;
@@ -305,7 +305,7 @@ void func_801E4870(void) {
 }
 
 // Builds the party's battle stats and marks which slots start in their gears.
-void func_801E4AC0(void) {
+void BattleStartInitPartySlots(void) {
     s32 i;
 
     BattleInitPartyStats();
@@ -350,7 +350,7 @@ void func_801E4AC0(void) {
 
 // Fills the command menu's item cells from the inventory, and the alternate grid
 // with the ammunition.
-void func_801E4CD0(void) {
+void BattleStartFillCommandGrids(void) {
     s32 i;
     u8 count;
 
@@ -397,7 +397,7 @@ void func_801E4CD0(void) {
 
 // Picks the order ready slots are taken in and shifts every countdown so that
 // the first slot is about to act.
-void func_801E4E7C(void) {
+void BattleStartInitTurnOrder(void) {
     u8 taken[BATTLE_ACTOR_SLOT_COUNT];
     s32 i;
     u8 slot;
@@ -435,7 +435,7 @@ void func_801E4E7C(void) {
 }
 
 // Sets up each party slot's command menu, and every slot's first target and facing.
-void func_801E5014(void) {
+void BattleStartInitSlotMenus(void) {
     s32 i;
     u8 j;
     s32 k;
@@ -481,7 +481,7 @@ void func_801E5014(void) {
 
 // Loads the battle's party, their gears, action rows, items and graphics, and
 // starts streaming the encounter's files.
-void func_801E5384(void) {
+void BattleStartLoadParty(void) {
     BattleSetupArchive* pArchive;
     u8* pData;
     u16 members;
@@ -568,33 +568,33 @@ void func_801E5384(void) {
 }
 
 // The overlay's entry point from battle: runs one step of the battle's set-up.
-void func_801E5840(u8 step) {
+void BattleStartRunSetupStep(u8 step) {
     switch (step) {
     case 0:
-        func_801E5384();
+        BattleStartLoadParty();
         break;
     case 1:
-        func_801E4048();
+        BattleStartResetSlots();
         func_801E4160();
-        func_801E4870();
-        func_801E4AC0();
+        BattleStartLoadEnemies();
+        BattleStartInitPartySlots();
         break;
     case 2:
-        func_801E4CD0();
-        func_801E4E7C();
-        func_801E5014();
+        BattleStartFillCommandGrids();
+        BattleStartInitTurnOrder();
+        BattleStartInitSlotMenus();
         g_BattlePulseTrianglePrims = BattleAllocHeapBlock(sizeof(BattlePulseWork), 0);
         bzero(g_BattlePulseTrianglePrims, sizeof(BattlePulseWork));
         break;
     case 3:
-        func_801E6290();
-        func_801E62B8();
+        BattleStartInitStatusPrims();
+        BattleStartInitMarkerAndDigits();
         break;
     }
 }
 
 // Builds the prims of the slots' gauges.
-void func_801E5924(void) {
+void BattleStartInitGaugePrims(void) {
     s32 tp;
     s32 i;
 
@@ -634,7 +634,7 @@ void func_801E5924(void) {
     }
 }
 
-void func_801E5D2C(void) {
+void BattleStartInitTurnMarker(void) {
     RECT texWindow;
     s32 i;
 
@@ -658,7 +658,7 @@ void func_801E5D2C(void) {
 }
 
 // Renders the strings of the ten digits into text buffers.
-void func_801E5E78(void) {
+void BattleStartRenderDigitStrings(void) {
     RECT unused; // retail's frame has 8 bytes nothing reads
     s32 i;
 
@@ -708,12 +708,12 @@ void func_801E5EE8(void) {
 }
 #endif
 
-void func_801E6290(void) {
-    func_801E5924();
+void BattleStartInitStatusPrims(void) {
+    BattleStartInitGaugePrims();
     func_801E5EE8();
 }
 
-void func_801E62B8(void) {
-    func_801E5D2C();
-    func_801E5E78();
+void BattleStartInitMarkerAndDigits(void) {
+    BattleStartInitTurnMarker();
+    BattleStartRenderDigitStrings();
 }

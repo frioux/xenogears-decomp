@@ -38,15 +38,15 @@ extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern void BattleCreateActor(s32 slot, u16 flags, void* pPartBuffer, void* pModelBuffer, s16 textureX,
                               s16 textureY, s16 clutX, s16 clutY, s16* pSpawnPos);
 
-s32 func_801E70E8(ResolvedArchive* pImages);
-void func_801E7EC4(SVECTOR* pVertices, BattleTriangle* pTriangles, s32 count);
-BattleBackdrop* func_801E7914(s16 imageX, s16 imageY, s16 scrollStepX, s16 scrollStepY, s16 texPeriod,
+s32 BattleStartMeasureStageImages(ResolvedArchive* pImages);
+void BattleStartSetGroundMesh(SVECTOR* pVertices, BattleTriangle* pTriangles, s32 count);
+BattleBackdrop* BattleStartCreateBackdrop(s16 imageX, s16 imageY, s16 scrollStepX, s16 scrollStepY, s16 texPeriod,
                               s16 gridStep, s16 heightOffset, s16 clutX, s16 clutY, s16 geomScreen,
                               s16 pitchScale, VECTOR* pShape, CVECTOR* pColors, s16 farScale,
                               s16 nearScale);
 
 // Finds the VRAM rectangle the archive's images cover and returns its area.
-s32 func_801E70E8(ResolvedArchive* pImages) {
+s32 BattleStartMeasureStageImages(ResolvedArchive* pImages) {
     u16* pData;
     s32 count;
     s32 i;
@@ -224,7 +224,7 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
     if (pModel != NULL) {
         HeapUnpinBlock((HeapBlock*)pModel);
         BattleCreateActor(BATTLE_START_STAGE_ACTOR_SLOT, 0xC4, pModel, pModel, 0, 0, 0, 0, NULL);
-        func_801E70E8((ResolvedArchive*)pModel->pImage);
+        BattleStartMeasureStageImages((ResolvedArchive*)pModel->pImage);
         pPlacements = (BattleStartPartPlacement*)pModel->pPlacements;
         pParts = g_BattleStageActor->pSprites;
         g_BattleStageSkeleton = (s32)pParts;
@@ -326,7 +326,7 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
             break;
         case BATTLE_START_LAYER_BACKDROP:
             if (g_BattleBackdropData == NULL) {
-                g_BattleBackdropData = func_801E7914(
+                g_BattleBackdropData = BattleStartCreateBackdrop(
                     pLayer->x, pLayer->y, pSettings->scrollStepX, pSettings->scrollStepY, pLayer->width,
                     pLayer->colorMode, pLayer->height, pLayer->clutX, pLayer->clutY, pSettings->geomScreen,
                     pSettings->pitchScale, &pLayer->placement, pSettings->colors, pLayer->repeats,
@@ -353,7 +353,7 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
         pClearColor[2] = pSettings->colors[0].b;
     }
     if (pVertices != NULL && pTriangles != NULL) {
-        func_801E7EC4(pVertices, pTriangles, *pTriangleCount);
+        BattleStartSetGroundMesh(pVertices, pTriangles, *pTriangleCount);
     }
     for (i = 0; i < 4; i++) {
         g_BattleStageStatPenalties[i] = ((BattleStartStageData*)g_BattleStageData)->settings.statPenalties[i];
@@ -370,7 +370,7 @@ u8 func_801E7210(void** ppData, void* pFileBuffer, BattleStartStageModel* pModel
 
 // Builds the stage's scrolling backdrop: the texture grid and the flat and gradient
 // quads that frame it, in the stage's two colours.
-BattleBackdrop* func_801E7914(s16 imageX, s16 imageY, s16 scrollStepX, s16 scrollStepY, s16 texPeriod,
+BattleBackdrop* BattleStartCreateBackdrop(s16 imageX, s16 imageY, s16 scrollStepX, s16 scrollStepY, s16 texPeriod,
                               s16 gridStep, s16 heightOffset, s16 clutX, s16 clutY, s16 geomScreen,
                               s16 pitchScale, VECTOR* pShape, CVECTOR* pColors, s16 farScale,
                               s16 nearScale) {
@@ -480,7 +480,7 @@ BattleBackdrop* func_801E7914(s16 imageX, s16 imageY, s16 scrollStepX, s16 scrol
 }
 
 // Takes the stage's ground mesh and clears its triangles' visit stamps.
-void func_801E7EC4(SVECTOR* pVertices, BattleTriangle* pTriangles, s32 count) {
+void BattleStartSetGroundMesh(SVECTOR* pVertices, BattleTriangle* pTriangles, s32 count) {
     s32 i;
 
     g_BattleTriangleVertices = pVertices;

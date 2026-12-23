@@ -92,24 +92,24 @@ extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, 
 extern void BattleEnableActorShadows(void);
 
 void func_801E6314(BattleStartEnemyFile* pFile);
-void func_801E6710(BattleStartEnemyFile* pFile);
-void func_801E67A4(s32 slot, s32 bufferIndex, s32 animId);
-void func_801E693C(StreamDataQueueEntry* pQueue);
-void func_801E6A4C(void);
-void func_801E6AC4(void);
-void func_801E6C80(void* pEntry);
-void func_801E6D34(void* pEntry);
-void func_801E6D6C(void* pEntry);
-void func_801E6DC8(void);
-void func_801E6E48(void* pEntry);
-void func_801E6F00(void* pEntry);
-void func_801E6FEC(void* pEntry);
-void func_801E7098(u8* pEnemyFile);
+void BattleStartCreateEnemySprites(BattleStartEnemyFile* pFile);
+void BattleStartCreateSlotSprite(s32 slot, s32 bufferIndex, s32 animId);
+void BattleStartQueuePartyFiles(StreamDataQueueEntry* pQueue);
+void BattleStartQueuePartyGears(void);
+void BattleStartCreatePartySprites(void);
+void BattleStartWaitPartyLanded(void* pEntry);
+void BattleStartWaitActorLoads(void* pEntry);
+void BattleStartWaitSounds(void* pEntry);
+void BattleStartUploadImages(void);
+void BattleStartInitCommonFiles(void* pEntry);
+void BattleStartQueueCommonFiles(void* pEntry);
+void BattleStartCreateEnemies(void* pEntry);
+void BattleStartAllocLoadTask(u8* pEnemyFile);
 
 // Starts the task that loads the battle's actors.
-void func_801E62E0(u8* pEnemyFile) {
+void BattleStartSpawnLoadTask(u8* pEnemyFile) {
     g_TaskHeapAllocFlags = 1;
-    func_801E7098(pEnemyFile);
+    BattleStartAllocLoadTask(pEnemyFile);
     g_TaskHeapAllocFlags = 0;
 }
 
@@ -227,7 +227,7 @@ void func_801E6314(BattleStartEnemyFile* pFile) {
 #endif
 
 // Creates the sprite of every enemy slot that has no model.
-void func_801E6710(BattleStartEnemyFile* pFile) {
+void BattleStartCreateEnemySprites(BattleStartEnemyFile* pFile) {
     s32 i;
     s32 id;
 
@@ -236,14 +236,14 @@ void func_801E6710(BattleStartEnemyFile* pFile) {
         if (id < BATTLE_START_ENEMY_ID_COUNT) {
             id += MAX_PARTY_MEMBERS;
             if (g_BattleStateWork.partyBuffers[id].pBuffer != NULL) {
-                func_801E67A4(i, id, BATTLE_START_ANIM_APPEAR);
+                BattleStartCreateSlotSprite(i, id, BATTLE_START_ANIM_APPEAR);
             }
         }
     }
 }
 
 // Creates a slot's sprite from the animation file of the given buffer and places it.
-void func_801E67A4(s32 slot, s32 bufferIndex, s32 animId) {
+void BattleStartCreateSlotSprite(s32 slot, s32 bufferIndex, s32 animId) {
     AnimTask* pTask;
     SpriteData* pSprite;
     s16 facing;
@@ -269,7 +269,7 @@ void func_801E67A4(s32 slot, s32 bufferIndex, s32 animId) {
 }
 
 // Queues the animation files of the party slots that fight on foot.
-void func_801E693C(StreamDataQueueEntry* pQueue) {
+void BattleStartQueuePartyFiles(StreamDataQueueEntry* pQueue) {
     s32 i;
     s32 count;
     s32 id;
@@ -295,7 +295,7 @@ void func_801E693C(StreamDataQueueEntry* pQueue) {
 }
 
 // Queues the loads of the party slots that start in their gears.
-void func_801E6A4C(void) {
+void BattleStartQueuePartyGears(void) {
     s32 i;
     s32 id;
 
@@ -308,7 +308,7 @@ void func_801E6A4C(void) {
 }
 
 // Creates the sprites of the party slots that fight on foot.
-void func_801E6AC4(void) {
+void BattleStartCreatePartySprites(void) {
     s32 i;
     s32 id;
     SpriteData* pSprite;
@@ -319,7 +319,7 @@ void func_801E6AC4(void) {
             g_BattleStateWork.partyBuffers[i].texY = BATTLE_START_PARTY_TEX_Y;
             g_BattleStateWork.partyBuffers[i].texX = g_BattleStartPartyTextureX + BATTLE_START_PARTY_TEX_X;
             g_BattleStartPartyTextureX += g_BattleStartActorTextureWidths[id];
-            func_801E67A4(i, i, BATTLE_START_ANIM_APPEAR);
+            BattleStartCreateSlotSprite(i, i, BATTLE_START_ANIM_APPEAR);
             pSprite = g_BattleStateWork.slotSprites[i];
             pSprite->pAnimState->stepYOverride = g_BattleStartActorFiles[id].animStateValue;
             HeapFree(pSprite->pBase->pFramesData);
@@ -341,7 +341,7 @@ void func_801E6AC4(void) {
 }
 
 // Ends the load once every party sprite has landed and stood a while.
-void func_801E6C80(void* pEntry) {
+void BattleStartWaitPartyLanded(void* pEntry) {
     BattleStartLoadTask* pTask = (BattleStartLoadTask*)pEntry;
     BattleActorSprite* pSprite;
     s32 i;
@@ -362,25 +362,25 @@ void func_801E6C80(void* pEntry) {
     }
 }
 
-void func_801E6D34(void* pEntry) {
+void BattleStartWaitActorLoads(void* pEntry) {
     BattleStartLoadTask* pTask = (BattleStartLoadTask*)pEntry;
     if (g_BattlePendingActorTaskCount == 0) {
         pTask->waitFrames = BATTLE_START_SETTLE_FRAMES;
-        TimerWorkListSetTaskCallback(pEntry, func_801E6C80);
+        TimerWorkListSetTaskCallback(pEntry, BattleStartWaitPartyLanded);
     }
 }
 
-void func_801E6D6C(void* pEntry) {
+void BattleStartWaitSounds(void* pEntry) {
     BattleStartLoadTask* pTask = (BattleStartLoadTask*)pEntry;
     if (SoundGetPendingSpuCommandType(0) == 0) {
         HeapFree(pTask->pImages);
-        func_801E6A4C();
-        TimerWorkListSetTaskCallback(pEntry, func_801E6D34);
+        BattleStartQueuePartyGears();
+        TimerWorkListSetTaskCallback(pEntry, BattleStartWaitActorLoads);
     }
 }
 
 // Uploads the battle's images, on a stack of its own.
-void func_801E6DC8(void) {
+void BattleStartUploadImages(void) {
     u8* pStack;
 
     pStack = HeapAlloc(0x2000, 1);
@@ -391,14 +391,14 @@ void func_801E6DC8(void) {
     HeapFree(pStack);
 }
 
-void func_801E6E48(void* pEntry) {
+void BattleStartInitCommonFiles(void* pEntry) {
     BattleStartLoadTask* pTask = (BattleStartLoadTask*)pEntry;
     SVEC2 tex;
     SVEC2 clut;
 
     if (ArchiveDataSync() == 0) {
         g_BattleStartImageList = (u32*)pTask->pImages;
-        func_801E6DC8();
+        BattleStartUploadImages();
         tex.x = 0x380;
         tex.y = 0;
         clut.x = 0;
@@ -406,12 +406,12 @@ void func_801E6E48(void* pEntry) {
         SpriteSetupAnimPackage(g_SpriteAnimPackageDirs5, pTask->pAnimPackage, tex, clut, 0);
         SoundAddSedsEntry(pTask->pSounds);
         g_BattleSoundBankMain = pTask->pSounds;
-        TimerWorkListSetTaskCallback(pEntry, func_801E6D6C);
+        TimerWorkListSetTaskCallback(pEntry, BattleStartWaitSounds);
         BattleEnableActorShadows();
     }
 }
 
-void func_801E6F00(void* pEntry) {
+void BattleStartQueueCommonFiles(void* pEntry) {
     BattleStartLoadTask* pTask = (BattleStartLoadTask*)pEntry;
     StreamDataQueueEntry* pQueue;
     s32 busy;
@@ -420,7 +420,7 @@ void func_801E6F00(void* pEntry) {
     ArchiveSetIndex(0x2C, 0);
     if (busy == 0) {
         pQueue = pTask->commonQueue;
-        func_801E6AC4();
+        BattleStartCreatePartySprites();
         pTask->pImages = pQueue[0].pData = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
         pQueue[0].archiveIndex = 1;
         g_BattleSceneResources = pTask->pAnimPackage = pQueue[1].pData =
@@ -431,11 +431,11 @@ void func_801E6F00(void* pEntry) {
         pQueue[3].pData = NULL;
         pQueue[3].archiveIndex = 0;
         ArchiveStartStreamQueue(pQueue, 0, 0);
-        TimerWorkListSetTaskCallback(pEntry, func_801E6E48);
+        TimerWorkListSetTaskCallback(pEntry, BattleStartInitCommonFiles);
     }
 }
 
-void func_801E6FEC(void* pEntry) {
+void BattleStartCreateEnemies(void* pEntry) {
     BattleStartLoadTask* pTask = (BattleStartLoadTask*)pEntry;
     u8* pStack;
 
@@ -443,20 +443,20 @@ void func_801E6FEC(void* pEntry) {
         pStack = HeapAlloc(0x4000, 1);
         SetTempStack(pStack + 0x3FFC);
         func_801E6314((BattleStartEnemyFile*)pTask->pEnemyFile);
-        func_801E6710((BattleStartEnemyFile*)pTask->pEnemyFile);
+        BattleStartCreateEnemySprites((BattleStartEnemyFile*)pTask->pEnemyFile);
         ResetTempStack();
         HeapFree(pStack);
         DrawSync(0);
         HeapFree(pTask->pEnemyFile);
-        TimerWorkListSetTaskCallback(pEntry, func_801E6F00);
-        func_801E693C(pTask->actorQueue);
+        TimerWorkListSetTaskCallback(pEntry, BattleStartQueueCommonFiles);
+        BattleStartQueuePartyFiles(pTask->actorQueue);
     }
 }
 
-void func_801E7098(u8* pEnemyFile) {
+void BattleStartAllocLoadTask(u8* pEnemyFile) {
     BattleStartLoadTask* pTask;
 
     pTask = (BattleStartLoadTask*)TimerWorkListAllocateTask(NULL, sizeof(BattleStartLoadTask) - sizeof(WorkListEntry));
-    TimerWorkListSetTaskCallback(&pTask->entry, func_801E6FEC);
+    TimerWorkListSetTaskCallback(&pTask->entry, BattleStartCreateEnemies);
     pTask->pEnemyFile = pEnemyFile;
 }
