@@ -2,6 +2,7 @@
 #include "system/memory.h"
 #include "system/model.h"
 #include "battling/model.h"
+#include "battling/heap.h"
 
 extern s32 g_BattleSkipEntryFree;
 extern s16 g_BattleTpageX;
@@ -58,7 +59,7 @@ void BattleSetNodeLight(BattleModelNode* pNode, ModelLight* pLight) {
 BattleModel* BattleCreateEntryList(void) {
     BattleModel* pModel;
 
-    HeapSetCurrentContentType(4);
+    HeapSetCurrentContentType(BATTLE_HEAP_ROOT);
     pModel = HeapAlloc(sizeof(BattleModel), 0);
     pModel->scale.vz = 0x1000;
     pModel->scale.vy = 0x1000;
@@ -102,7 +103,7 @@ BattleModelPart* BattleInitModelPart(BattleModelPart* pPart) {
 }
 
 BattleModelPart* BattleCreateModelPart(void) {
-    HeapSetCurrentContentType(1);
+    HeapSetCurrentContentType(BATTLE_HEAP_OBJECT);
     return BattleInitModelPart(HeapAlloc(sizeof(BattleModelPart), 0));
 }
 
@@ -171,7 +172,7 @@ void BattleAttachModelPart(BattleModelPart* pPart, ModelPart* pModelPart) {
 ModelLight* BattleCreateLight(void) {
     ModelLight* pLight;
 
-    HeapSetCurrentContentType(0xB);
+    HeapSetCurrentContentType(BATTLE_HEAP_LIGHT);
     pLight = HeapAlloc(sizeof(ModelLight), 0);
     pLight->z = 0x10;
     pLight->y = 0x10;
@@ -189,9 +190,9 @@ BattleOrderingTablePair* BattleCreateOrderingTablePair(u16 count) {
     BattleOrderingTablePair* pBuffer;
     s32 i;
 
-    HeapSetCurrentContentType(0xC);
+    HeapSetCurrentContentType(BATTLE_HEAP_OTAG);
     pBuffer = HeapAlloc(sizeof(BattleOrderingTablePair), 0);
-    HeapSetCurrentContentType(0xC);
+    HeapSetCurrentContentType(BATTLE_HEAP_OTAG);
     pBuffer->pOt[0] = HeapAlloc(count * 2 * sizeof(u_long), 0);
     pBuffer->pOt[1] = pBuffer->pOt[0] + count;
     pBuffer->flags = 1;
@@ -234,7 +235,7 @@ BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pTables) {
     BattleModelNode* pLightNode2;
     BattleModelNode* pLightNode3;
 
-    HeapSetCurrentContentType(9);
+    HeapSetCurrentContentType(BATTLE_HEAP_SCENE);
     pGroup = HeapAlloc(sizeof(BattleLightGroup), 0);
     pNode0 = &pGroup->nodes[0];
     pNode1 = &pGroup->nodes[1];

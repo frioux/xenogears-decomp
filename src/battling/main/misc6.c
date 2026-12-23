@@ -8,6 +8,7 @@
 #include "battling/actor.h"
 #include "battling/particle.h"
 #include "battling/hud.h"
+#include "battling/text.h"
 
 // GPU primitive code of the 4-vertex textured flat quad this file emits.
 #define BATTLE_FT4_CODE 0x2C
@@ -19,7 +20,6 @@
 #define BATTLE_LINE_QUAD_MAX 100
 
 // Entries of the 0xC-byte sprite-slot table.
-#define BATTLE_SPRITE_SLOT_MAX 540
 
 // Rows and columns of the square sprite-rect table BattleInitSpriteRectTable fills.
 #define BATTLE_SPRITE_RECT_GRID 7
@@ -271,7 +271,7 @@ void BattleDrawLineQuads(u32* pOt) {
 
 void BattleSetSpriteTimer(s32 frames) {
     if (g_BattleSpriteTimer == 0 && frames == 0xA) {
-        BattlePlaySoundEffectById(0x24);
+        BattlePlaySoundEffectById(BATTLE_SOUND_BUZZER);
     }
     g_BattleSpriteTimer = frames;
 }
@@ -298,8 +298,8 @@ void BattleLoadTextTimImages(BattleTextureArchive* pArchive) {
     s32 texX;
     s32 i;
 
-    g_BattleTextPrimBuffers[0] = HeapAlloc(0xFA0, 0);
-    g_BattleTextPrimBuffers[1] = HeapAlloc(0xFA0, 0);
+    g_BattleTextPrimBuffers[0] = HeapAlloc(BATTLE_TEXT_PRIM_MAX * sizeof(POLY_FT4), 0);
+    g_BattleTextPrimBuffers[1] = HeapAlloc(BATTLE_TEXT_PRIM_MAX * sizeof(POLY_FT4), 0);
     for (i = 0; i < BATTLE_TEXT_PRIM_MAX; i++) {
         setlen(&g_BattleTextPrimBuffers[0][i], 0);
         setlen(&g_BattleTextPrimBuffers[1][i], 0);

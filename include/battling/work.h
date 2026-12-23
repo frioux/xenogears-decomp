@@ -30,6 +30,12 @@ typedef union {
     } bytes;
 } BattleWorkFlags;
 
+// BattleWork.state.
+#define BATTLE_AI_STATE_WAIT 0    // stand, and counter or attack
+#define BATTLE_AI_STATE_ATTACK 1  // queue attacks
+#define BATTLE_AI_STATE_RETREAT 2 // move away until actionDistance apart
+#define BATTLE_AI_STATE_ADVANCE 3 // move toward the target
+
 // The state of the routines that play a computer-controlled actor, one per side.
 typedef struct {
     /* 0x00 */ struct BattlingActor* pOwner;
@@ -59,5 +65,11 @@ typedef struct {
     /* 0x30 */ s16 savedHitsTaken;
     /* 0x32 */ u16 pad32;
 } BattleWork; // Size: 0x34
+
+// BattleWorkFlags bits, as masks of the whole word.
+#define BATTLE_WORK_FLAG_ACTION_CHANCE0 0x200
+#define BATTLE_WORK_FLAG_ACTION_CHANCE1 0x400
+#define BATTLE_WORK_FLAG_ACTION_CHANCE2 0x800
+#define BATTLE_WORK_FLAG_GUARD 0x2000 // setFlag2: the COM holds guard
 
 #endif

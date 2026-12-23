@@ -8,20 +8,20 @@
 #include "battling/vblank.h"
 #include "battling/hud.h"
 #include "battling/text.h"
+#include "battling/mode.h"
 #include "system/sound.h"
 #include "system/controller.h"
 #include "main/game.h"
 #include "psyq/libetc.h"
 #include "system/font.h"
+#include "battling/debug.h"
+#include "battling/model.h"
 
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
 #define BATTLE_TEX_DEPTH_4BIT 0
 #define BATTLE_TEX_DEPTH_8BIT 1
 #define BATTLE_TEX_DEPTH_16BIT 2
-
-// g_BattleControlFlags bit 0: set while the player, not the COM, drives both sides.
-#define BATTLE_CONTROL_FLAG_USER 0x1
 
 // The size HeapAlloc gives the 128x128 battle grid the archive decompresses into,
 // and the ordering table BattleCreateOrderingTablePair splits in two.
@@ -329,10 +329,10 @@ void BattleUpdateEffectImage(void) {
 void BattleSetBothSidesCom(void) {
     g_BattleControlFlags &= ~BATTLE_CONTROL_FLAG_USER;
     BattleClearScreen(0);
-    BattleSetScreenMode(5);
+    BattleSetScreenMode(BATTLE_SCREEN_MODE_DEMO);
     g_BattleOptionBytes.player2ComControlled = 1;
     g_BattleOptionBytes.player1ComControlled = 1;
-    g_BattleMode = 6;
+    g_BattleMode = BATTLE_MODE_DEMO;
 }
 
 void BattleSetBothSidesUser(void) {
@@ -387,9 +387,9 @@ void BattleReturnToMainLoop(void) {
 s32 BattleCheckModeOver(void) {
     s32 result = 0;
 
-    if (g_BattleScreenMode == 5 || g_BattleScreenMode == 7) {
+    if (g_BattleScreenMode == BATTLE_SCREEN_MODE_DEMO || g_BattleScreenMode == BATTLE_SCREEN_MODE_TUTORIAL) {
         result = 1;
-    } else if (g_BattleScreenMode == 1 && g_BattleMode == 4 && g_BattleTransitionFlag == 0) {
+    } else if (g_BattleScreenMode == BATTLE_SCREEN_MODE_FIGHT && g_BattleMode == BATTLE_MODE_PRACTICE && g_BattleTransitionFlag == 0) {
         result = 1;
     }
     return result;
@@ -495,7 +495,7 @@ reinit:
     BattleEffectInitResources();
     BattleResetState();
     SystemStringReset(&g_BattleMessageWindow);
-    g_BattleScreenMode = -1;
+    g_BattleScreenMode = BATTLE_SCREEN_MODE_NONE;
     g_BattleIsEventBattle = 0;
     g_BattleStageLightIndex = 0;
     if (g_BattleTransitionFlag == 1) {
@@ -516,24 +516,24 @@ reinit:
     g_BattleStartEntry1 = g_BattlingRequestedStartEntry1;
     g_BattleOptionBytes.player1ComControlled = 0;
     switch (g_BattleRequestedMode) {
-    case 0:
+    case BATTLE_REQUEST_VS_COM:
         g_BattleOptionBytes.player2ComControlled = 1;
-        BattleSetScreenMode(1);
-        g_BattleMode = 1;
+        BattleSetScreenMode(BATTLE_SCREEN_MODE_FIGHT);
+        g_BattleMode = BATTLE_MODE_VS_COM;
         BattleLoadSelectionTextures(g_BattleStartEntry0, g_BattleStartEntry1);
         if (g_BattleStartEntry1 == 5) {
             g_BattleStageLightIndex = 1;
         }
         break;
-    case 1:
+    case BATTLE_REQUEST_PRACTICE:
         g_BattleOptionBytes.player2ComControlled = 1;
-        BattleSetScreenMode(1);
-        g_BattleMode = 4;
+        BattleSetScreenMode(BATTLE_SCREEN_MODE_FIGHT);
+        g_BattleMode = BATTLE_MODE_PRACTICE;
         break;
-    case 2:
+    case BATTLE_REQUEST_TUTORIAL:
         g_BattleOptionBytes.player2ComControlled = 0;
-        BattleSetScreenMode(7);
-        g_BattleMode = 5;
+        BattleSetScreenMode(BATTLE_SCREEN_MODE_TUTORIAL);
+        g_BattleMode = BATTLE_MODE_TUTORIAL;
         BattleInitTutorialMessage();
         break;
     }
@@ -549,10 +549,10 @@ runLoop:
         state = 10;
     }
     while (state != 10) {
-        if ((g_C1ButtonState & ~1) != 0 || (g_C2ButtonState & ~1) != 0) {
+        if ((g_C1ButtonState & ~CTRL_BTN_L2) != 0 || (g_C2ButtonState & ~CTRL_BTN_L2) != 0) {
             idleTimer = BATTLE_IDLE_TIMEOUT;
         }
-        if ((g_C1ButtonState & 1) != 0 && BattleIsDefaultTextList() != 0) {
+        if ((g_C1ButtonState & CTRL_BTN_L2) != 0 && BattleIsDefaultTextList() != 0) {
             holdFrames++;
             if (holdFrames == BATTLE_IDLE_HOLD_COUNT) {
                 idleTimer = 0;
@@ -623,16 +623,16 @@ done:
         SoundSetAudioManagerTempoScaleWithFade(g_BattlingAudioManager, 0x158, 0);
         g_BattleMotionSpeedScale = 0x200;
     }
-    g_BattleResultSide = 2;
+    g_BattleResultSide = BATTLE_RESULT_DRAW;
 
 newRound:
     BattleResetForNextRound();
     g_BattleActor1.position.vx = 0x3E80;
     g_BattleActor1.position.vy = 0;
-    g_BattleActor1.position.vz = 0x3F80;
+    g_BattleActor1.position.vz = BATTLE_SCENE_ORIGIN_OFFSET;
     g_BattleActor0.position.vx = 0x4080;
     g_BattleActor0.position.vy = 0;
-    g_BattleActor0.position.vz = 0x3F80;
+    g_BattleActor0.position.vz = BATTLE_SCENE_ORIGIN_OFFSET;
     for (;;) {
         FontSetColor(0, 0xFF, 0);
         g_BattleFrameWaitCount = 2;
@@ -641,47 +641,47 @@ newRound:
         BattleUpdateEffectTimer();
         SystemStringUpdateAndDraw(&g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
         switch (g_BattleSavedScreenMode) {
-        case 1:
+        case BATTLE_SCREEN_MODE_FIGHT:
             BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);
             SetGeomScreen(0xC0);
-            if (g_BattleScreenMode == 1) {
+            if (g_BattleScreenMode == BATTLE_SCREEN_MODE_FIGHT) {
                 BattleOrbitCameraAroundCombatants(&g_BattleActor1, &g_BattleActor0);
             }
             BattleRenderCameraFrame(pScene);
             break;
-        case 6:
+        case BATTLE_SCREEN_MODE_INIT_SCENE:
             BattleUpdateWinnerStatsScreen(pScene);
             break;
-        case 7:
+        case BATTLE_SCREEN_MODE_TUTORIAL:
             BattleUpdateTutorialScreen();
             SetGeomScreen(0xC0);
             BattleRenderCameraFrame(pScene);
-            if (g_BattleScreenMode == 3) {
+            if (g_BattleScreenMode == BATTLE_SCREEN_MODE_TILE_BLACK) {
                 g_BattleFrameWaitCount = 0;
                 BattleYieldTask();
                 goto case3;
             }
             break;
-        case 4:
+        case BATTLE_SCREEN_MODE_START_REPLAY:
             SetGeomScreen(0x800);
             BattleUpdateReplay(&g_BattleActor1, &g_BattleActor0);
-            if (g_BattleScreenMode != 8) {
+            if (g_BattleScreenMode != BATTLE_SCREEN_MODE_RESTORE_POSITIONS) {
                 BattleUpdateSpinCamera(1);
                 g_BattleFloorOutlineArc = 1;
             }
             BattleRenderCameraFrame(pScene);
             break;
-        case 8:
+        case BATTLE_SCREEN_MODE_RESTORE_POSITIONS:
             SetGeomScreen(0x200);
             BattleUpdateResultScreen(&g_BattleActor1, &g_BattleActor0);
             BattleRenderCameraFrame(pScene);
             break;
-        case 0:
+        case BATTLE_SCREEN_MODE_TEXT_WINDOW:
             BattleUpdateTextWindow();
             BattleClearAndQueueActorPrims(pScene);
             g_BattleFrameWaitCount = 0;
             break;
-        case 5:
+        case BATTLE_SCREEN_MODE_DEMO:
             ControllerMergeStates();
             if (g_C1ButtonStateNewlyPressed != 0) {
                 goto screenRelease;
@@ -692,13 +692,13 @@ newRound:
             BattleRenderLightGroupFrame(pScene);
             break;
         case3:
-        case 3:
+        case BATTLE_SCREEN_MODE_TILE_BLACK:
             if (g_BattleTransitionFlag == 0) {
                 BattleReturnToMainLoop();
             }
             BattleSetScreenTileBlack();
             goto reinit;
-        case 2:
+        case BATTLE_SCREEN_MODE_ROUND_END:
             count = g_BattleOptionBytes.matchCount;
             if (count == 0) {
                 goto romMatchOver;
@@ -713,10 +713,10 @@ newRound:
             if (count != 0) {
                 goto case3;
             }
-            BattleSetScreenMode(6);
+            BattleSetScreenMode(BATTLE_SCREEN_MODE_INIT_SCENE);
             break;
         romMatchOver:
-            BattleSetScreenMode(1);
+            BattleSetScreenMode(BATTLE_SCREEN_MODE_FIGHT);
             goto newRound;
         }
         FontSetPositionsByOffsetClamped(0x9E, 0);

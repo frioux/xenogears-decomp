@@ -23,6 +23,8 @@ extern void BattleCopyPlaneNormal(SVECTOR *pNormal);
 
 // The cross's three axes as the packed colour word of a LINE_F2: code 0x40 in
 // the top byte, then the pure red, green and blue components.
+#define BATTLE_LINE_SLOT_COUNT 100   // the slots of g_BattleLineSlots
+#define BATTLE_TARGET_CROSS_MAX 31   // the crosses BattleAddTargetCross queues
 #define BATTLE_CROSS_LINE_RED 0x400000FF
 #define BATTLE_CROSS_LINE_GREEN 0x4000FF00
 #define BATTLE_CROSS_LINE_BLUE 0x40FF0000
@@ -439,7 +441,7 @@ extern BattlingCrossCenter g_BattleTargetCross0Pos[];
 void BattleAddTargetCross(VECTOR *pPos) {
     s32 count = g_BattleTargetCrossCount;
 
-    if (count < 0x1F) {
+    if (count < BATTLE_TARGET_CROSS_MAX) {
         BattlingCrossCenter *pBase = g_BattleTargetCross0Pos;
         BattlingCrossCenter *p = pBase + count;
         p->pos.vx = pPos->vx;
@@ -510,7 +512,7 @@ void BattleDrawTargetCrosses(u8 *pOt) {
 void *BattleAllocLineSlot(s32 *pStart, s32 *pEnd, s32 colorMask) {
     s32 i;
 
-    for (i = 0; i < 0x64; i++) {
+    for (i = 0; i < BATTLE_LINE_SLOT_COUNT; i++) {
         BattlingSlot *pSlot = &g_BattleLineSlots[i];
 
         if (pSlot->count == 0) {
@@ -552,7 +554,7 @@ void BattleDrawLineSlots(void *pOt) {
     SVECTOR pos[2];
     s32 i;
 
-    for (i = 0; i < 0x64; i++) {
+    for (i = 0; i < BATTLE_LINE_SLOT_COUNT; i++) {
         if (g_BattleLineSlots[i].count != 0) {
             BattlingSlot *pSlot = &g_BattleLineSlots[i];
 
@@ -702,6 +704,9 @@ void BattleClearSlotBit(s32 slot) {
 // Bit of g_GameState.battleOptionFlags that enables the extra entry BattleAppendExtraQueueEntry queues.
 #define BATTLE_OPTION_EXTRA_ENTRY 0x10000
 
+// BattleOptionBits.mode of an option word BattlePackOptionWord has written.
+#define BATTLE_OPTION_WORD_VALID 1
+
 // g_GameState.battleOptionFlags split the way BattleApplyOptionWord decodes it: a 4-bit mode
 // word (which it compares against 1), the two vibration bits, the match count and
 // the difficulty level.
@@ -746,7 +751,7 @@ s32 BattleEnableExtraEntryIfAllSlotBitsSet(void) {
     u32* pFlags;
 
     for (slot = 0; slot < BATTLE_SLOT_BIT_COUNT; slot++) {
-        if (slot != 0x16) {
+        if (slot != BATTLE_EXTRA_FIGHTER) {
             if (BattleTestSlotBit(slot) == 0) {
                 return 0;
             }
@@ -767,7 +772,7 @@ void BattlePackOptionWord(void) {
         return;
     }
     pFlags = (BattleOptionBits*)&g_GameState.battleOptionFlags;
-    pFlags->mode = 1;
+    pFlags->mode = BATTLE_OPTION_WORD_VALID;
     pFlags->player1Vibration = g_BattleOptionBytes.player1Vibration;
     pFlags->player2Vibration = g_BattleOptionBytes.player2Vibration;
     pFlags->matchCount = g_BattleOptionBytes.matchCount;
@@ -786,7 +791,7 @@ void BattleApplyOptionWord(void) {
     pFlags = &g_GameState.battleOptionFlags;
     flags = *pFlags;
     g_BattleExtraEntryQueued = 0;
-    if ((flags & 0xF) == 1) {
+    if ((flags & 0xF) == BATTLE_OPTION_WORD_VALID) {
         g_BattleOptionBytes.player1Vibration = (flags >> 4) & 1;
         g_BattleOptionBytes.player2Vibration = (flags >> 5) & 1;
         g_BattleOptionBytes.matchCount = (flags >> 6) & 0x7F;
@@ -804,7 +809,7 @@ void BattleApplyOptionWord(void) {
         g_BattleOptionBytes.player1Vibration = 0;
         g_BattleOptionBytes.player2Vibration = 0;
         g_BattleOptionBytes.matchCount = 2;
-        g_BattleOptionBytes.difficultyLevel = 0;
+        g_BattleOptionBytes.difficultyLevel = BATTLE_DIFFICULTY_EASY;
         BattlePackOptionWord();
     }
 }

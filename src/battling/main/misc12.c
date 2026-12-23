@@ -11,6 +11,8 @@
 #include "main/game.h"
 #include "psyq/libetc.h"
 #include "system/kernel.h"
+#include "battling/heap.h"
+#include "battling/debug.h"
 
 // The screen size BattleSetScaleMatrix scales a requested size from.
 #define BATTLE_SCREEN_BASE_WIDTH 320
@@ -118,7 +120,7 @@ void BattleInitGraphics(void) {
     g_BattleDrawBufferIndex = 0;
     g_BattleControlFlags = 0;
     g_BattleDebugDrawCallback = 0;
-    g_BattleDebugFlags = 7;
+    g_BattleDebugFlags = BATTLE_DEBUG_POLYGON_COUNT | BATTLE_DEBUG_CPU_GPU_TIME | BATTLE_DEBUG_FRAME_RATE;
     BattleInitSoundSlots();
 }
 
@@ -157,29 +159,29 @@ loop:
     disp = g_BattleDrawSlot->dispEnv;
     GameCheckAndHandleSoftReset();
     TermPrim(g_BattleRootOrderingTable);
-    if ((g_BattleDebugFlags & 0x10) && (g_BattleDebugDrawCallback != 0)) {
+    if ((g_BattleDebugFlags & BATTLE_DEBUG_DRAW_CALLBACK) && (g_BattleDebugDrawCallback != 0)) {
         g_BattleDebugDrawCallback(g_BattleRootOrderingTable);
     }
     FontDrawLetters(g_BattleRootOrderingTable);
     BattleResumeTask(pWork);
     BattleReleaseFinishedSoundSlots();
     HeapTickDelayedFree();
-    if (g_BattleControlFlags & 1) {
+    if (g_BattleControlFlags & BATTLE_CONTROL_FLAG_USER) {
         AddPrim(g_BattleRootOrderingTable, &g_BattleDrawSlot->tile);
     }
     cpuTime = VSync(1);
     frameRate = 60 / (g_PlayTimeVBlanks - prevTick);
     prevTick = g_PlayTimeVBlanks;
-    if (g_BattleDebugFlags & 8) {
+    if (g_BattleDebugFlags & BATTLE_DEBUG_HEAP_DUMP) {
         BattleDebugScrollHeapDump();
     }
-    if (g_BattleDebugFlags & 1) {
+    if (g_BattleDebugFlags & BATTLE_DEBUG_POLYGON_COUNT) {
         FontPrintf("POLYGON:%4d/%4d\n", g_ModelEmittedPacketCount, g_ModelPolyCount);
     }
-    if (g_BattleDebugFlags & 2) {
+    if (g_BattleDebugFlags & BATTLE_DEBUG_CPU_GPU_TIME) {
         FontPrintf("CPU/GPU:%4d/%3d\n", cpuTime, g_BattleGpuTime);
     }
-    if (g_BattleDebugFlags & 4) {
+    if (g_BattleDebugFlags & BATTLE_DEBUG_FRAME_RATE) {
         FontPrintf(g_BattleFrameRateFormat, frameRate);
     }
     FontSetColor(0xFF, 0xFF, 0xFF);
@@ -397,7 +399,7 @@ BattleModelNode* BattleResetObject(BattleModelNode* pObj) {
 BattleModelNode* BattleCreateObject(void) {
     void* pObj;
 
-    HeapSetCurrentContentType(8);
+    HeapSetCurrentContentType(BATTLE_HEAP_ELEM);
     pObj = HeapAlloc(sizeof(BattleModelNode), 0);
     return BattleResetObject(pObj);
 }

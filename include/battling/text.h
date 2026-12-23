@@ -5,7 +5,33 @@
 #include "psyq/libgpu.h"
 #include "system/string.h"
 
+// BattleTextEntry.flags
+#define BATTLE_TEXT_ENTRY_AUTO_CALL 0x1 // pCallback runs every frame the row is selected, without CIRCLE
+#define BATTLE_TEXT_ENTRY_ALIGNED 0x2 // the row is drawn at the offset of the list's widest row
 #define BATTLE_TEXT_ENTRY_DISABLED 0x4 // the cursor steps over the row
+
+// Indices into g_BattleTextLists (BattleSetCurrentTextList, BattleTextList.nextListIndex).
+#define BATTLE_TEXT_LIST_PAUSE 0
+#define BATTLE_TEXT_LIST_MAIN 3
+#define BATTLE_TEXT_LIST_MATCH_OPTIONS 4
+#define BATTLE_TEXT_LIST_PLAYER1 5
+#define BATTLE_TEXT_LIST_PLAYER2 6
+#define BATTLE_TEXT_LIST_PRACTICE_PAUSE 7
+#define BATTLE_TEXT_LIST_COUNT 8
+#define BATTLE_TEXT_LIST_PREVIOUS 0xFF // BattleSetCurrentTextList goes back
+
+// BattleStartTextScreen: which menu opens over the fight; any other value opens none.
+#define BATTLE_TEXT_SCREEN_NONE 0
+#define BATTLE_TEXT_SCREEN_PAUSE 1
+#define BATTLE_TEXT_SCREEN_PRACTICE_PAUSE 2
+
+// Sound ids of the menus (BattlePlaySoundEffectById).
+#define BATTLE_SOUND_CURSOR 0x1E
+#define BATTLE_SOUND_OPEN_MENU 0x1F
+#define BATTLE_SOUND_CHANGE_VALUE 0x20
+#define BATTLE_SOUND_CONFIRM 0x21
+#define BATTLE_SOUND_CANCEL 0x22
+#define BATTLE_SOUND_BUZZER 0x24
 
 // One row of a text list.
 typedef struct {

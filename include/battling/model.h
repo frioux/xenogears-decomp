@@ -200,4 +200,12 @@ extern u_long* g_BattleCurrentOrderingTable;
 
 extern BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stackWords);
 
+// The offset between the map's centre and the field coordinates. Both position
+// tests shift the point by it before asking which side of the centre it is on
+// (battling/misc9.c names the same value BATTLE_SPOKE_RADIUS, misc10 stores it as
+// the scene origin).
+#define BATTLE_SCENE_ORIGIN_OFFSET 0x3F80
+
+#define BATTLE_GRID_STATE_MASK 0x3000000 // the two-bit corner-state field of a grid vertex word
+
 #endif

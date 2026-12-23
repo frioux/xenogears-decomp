@@ -9,19 +9,12 @@
 #define BATTLE_CAMERA_ROTATE_STEP 0x20 // angle one frame turns the camera while a pad direction is held
 #define BATTLE_CLUT_ENTRY_COUNT 0x100 // palette entries the backdrop TIM's CLUT holds
 #define BATTLE_SPRITE_PAIR_COUNT 0x40 // quads in the backdrop sprite pool
-#define BATTLE_GRID_STATE_MASK 0x3000000 // the two-bit corner-state field of a grid vertex word
 #define BATTLE_GRID_SPACING 0x100 // one grid vertex to the next, in position units
 // segments each outline function connects
 #define BATTLE_HEXAGON_SEGMENT_COUNT 6
 #define BATTLE_ARC_SEGMENT_COUNT 3
-// the screen modes BattleSetScreenMode handles, by what each one does
-#define BATTLE_SCREEN_MODE_TILE_BLACK 3
-#define BATTLE_SCREEN_MODE_START_REPLAY 4
-#define BATTLE_SCREEN_MODE_INIT_SCENE 6
-#define BATTLE_SCREEN_MODE_RESTORE_POSITIONS 8
 #define BATTLE_STAGE_LIGHT_ROW_SIZE 17 // bytes of one stage-light row: colour, back colour, far colour, fog, flag
 #define BATTLE_LIGHT_ALPHA_FADE_STEP 24 // light alpha the actor's light loses per frame
-#define BATTLE_ACTOR_STATE_EFFECT_COLOR 0x20 // actor state: its light takes its target's effect colour
 #define BATTLE_CAMERA_DROP_MAX 768 // furthest the camera is pushed below the combatants' midpoint
 // the screen area BattleClearScreen blacks out: the width is the horizontal
 // resolution mode the battle picked, the height covers both draw buffers
@@ -39,6 +32,7 @@
 #include "battling/actor.h"
 #include "battling/hud.h"
 #include "battling/text.h"
+#include "battling/mode.h"
 #include "psyq/stdio.h"
 
 extern s32 g_BattleSavedScreenMode;
@@ -310,8 +304,8 @@ void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius) {
     s32 dist;
     s32 excess;
 
-    offset.vx = pPos->vx + pDelta->vx - 0x3F80;
-    offset.vz = pPos->vz + pDelta->vz - 0x3F80;
+    offset.vx = pPos->vx + pDelta->vx - BATTLE_SCENE_ORIGIN_OFFSET;
+    offset.vz = pPos->vz + pDelta->vz - BATTLE_SCENE_ORIGIN_OFFSET;
     Square0(&offset, &squared);
     if (radius < SquareRoot0(squared.vx + squared.vz)) {
         VectorNormalS(&offset, &direction);
@@ -330,8 +324,8 @@ void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius) {
         offset.vz = 0;
         while (1) {
             ApplyRotMatrixLV(&offset, pDelta);
-            newOffset.vx = pPos->vx + pDelta->vx - 0x3F80;
-            newOffset.vz = pPos->vz + pDelta->vz - 0x3F80;
+            newOffset.vx = pPos->vx + pDelta->vx - BATTLE_SCENE_ORIGIN_OFFSET;
+            newOffset.vz = pPos->vz + pDelta->vz - BATTLE_SCENE_ORIGIN_OFFSET;
             Square0(&newOffset, &squared);
             dist = SquareRoot0(squared.vx + squared.vz);
             if (radius >= dist) {
@@ -854,7 +848,7 @@ s32 BattleRenderCameraFrame(BattleLightGroup* pGroup) {
     if (g_BattleSavedScreenMode == BATTLE_SCREEN_MODE_START_REPLAY) {
         goto checkMode;
     }
-    if (g_BattleMode == 4) {
+    if (g_BattleMode == BATTLE_MODE_PRACTICE) {
         goto drawHud;
     }
     if (g_BattleSavedScreenMode == BATTLE_SCREEN_MODE_RESTORE_POSITIONS) {
@@ -863,7 +857,7 @@ s32 BattleRenderCameraFrame(BattleLightGroup* pGroup) {
     BattleQueueGaugePrims(&g_BattleActor1, &g_BattleActor0);
     goto done;
 checkMode:
-    if (g_BattleMode != 4) {
+    if (g_BattleMode != BATTLE_MODE_PRACTICE) {
         goto done;
     }
 drawHud:

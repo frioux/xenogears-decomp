@@ -6,6 +6,7 @@
 #include "battling/model.h"
 #include "battling/effect.h"
 #include "psyq/rand.h"
+#include "battling/heap.h"
 
 // One 8-byte vertex run of a packet node: four vertex indices into the model's
 // vertex array (BattleAddShadowTriangles/620 scale each by 8). The triangle path reads
@@ -96,7 +97,7 @@ void BattleInitShadowBuffers(BattleShadowBuffers* pBuffers, ModelPart* pModelPar
     pBuffers->pVertices = pModelPart->pVertices;
     pBuffers->pModelPart = pModelPart;
     g_pCurModelPacketNode = (void*)pModelPart->pNodes;
-    HeapSetCurrentContentType(0x13);
+    HeapSetCurrentContentType(BATTLE_HEAP_SHVTEX);
     pShadowVerts = HeapAlloc(pBuffers->vertexCount * sizeof(SVECTOR), 2);
     i = pBuffers->vertexCount;
     pBuffers->pShadowVerts = pShadowVerts;
@@ -104,7 +105,7 @@ void BattleInitShadowBuffers(BattleShadowBuffers* pBuffers, ModelPart* pModelPar
         pShadowVerts->vy = 0;
         pShadowVerts++;
     }
-    HeapSetCurrentContentType(5);
+    HeapSetCurrentContentType(BATTLE_HEAP_SHPRIM);
     triCount = 0;
     quadCount = 0;
     i = pModelPart->nodeCount;
@@ -156,7 +157,7 @@ BattleShadowData* BattleCreateShadowData(BattleModelNode* pSourceNode) {
     s32 state;
     BattleModelNode* pRoot;
 
-    HeapSetCurrentContentType(7);
+    HeapSetCurrentContentType(BATTLE_HEAP_SHADOW);
     pShadow = HeapAlloc(sizeof(BattleShadowData), 2);
     state = pSourceNode->state;
     pRoot = g_BattleShadowSourceRoot;
@@ -184,13 +185,13 @@ BattleModelNode* BattleCreateShadowTree(BattleModelNode* pSourceNode, BattleMode
     ModelPart* pModelPart;
     BattleModelNode* pChild;
 
-    HeapSetCurrentContentType(6);
+    HeapSetCurrentContentType(BATTLE_HEAP_SHROOT);
     pShadowNode = BattleCreateObject();
     pShadow = BattleCreateShadowData(pSourceNode);
     BattleSetNodeShadow(pShadowNode, pShadow);
     if (pShadow->sourceState == BATTLE_NODE_MODEL_PART) {
         pModelPart = pSourceNode->payload.pModelPart->pModelPart;
-        HeapSetCurrentContentType(5);
+        HeapSetCurrentContentType(BATTLE_HEAP_SHPRIM);
         pBuffers = HeapAlloc(sizeof(BattleShadowBuffers), 2);
         pShadow->pBuffers = pBuffers;
         BattleInitShadowBuffers(pBuffers, pModelPart);

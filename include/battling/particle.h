@@ -25,6 +25,9 @@ typedef struct {
     /* 0xA */ s16 vy; // added to y every frame and itself gains 2: gravity
 } BattleParticle; // Size: 0xC
 
+// The particles BattleInitSpriteBuffers allocates, one TILE each.
+#define BATTLE_SPRITE_SLOT_MAX 540
+
 extern BattleSpriteEntry* g_BattleSpriteEntries;
 extern BattleParticle* g_BattleParticleSlots;
 extern TILE* g_BattleSpritePrimBuffers[]; // the debris prims, one array per draw buffer
