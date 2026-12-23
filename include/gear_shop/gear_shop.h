@@ -28,29 +28,6 @@ extern u8  g_GearShopDebugEnabled;
 
 extern int g_GearShopSubmenuTextureIds[]; // MENU_TEX_BALL_CURSOR_8
 extern int g_GearShopSubmenuTextTextureIds[];
-// = {
-//    Buy Submenu
-//                             MENU_TEX_STRING_WEAPONS,
-//    MENU_TEX_BALL_CURSOR_9,  MENU_TEX_STRING_PARTS,
-//    MENU_TEX_BALL_CURSOR_10, MENU_TEX_STRING_FUEL,
-//    MENU_TEX_BALL_CURSOR_11, MENU_TEX_STRING_ENGINE,
-//    MENU_TEX_BALL_CURSOR_8,  MENU_TEX_STRING_PARTS,
-//    MENU_TEX_BALL_CURSOR_9,  MENU_TEX_STRING_WEAPONS,
-//    0xFFFF, 0xFFFF
-//    0xFFFF, 0xFFFF,
-//    ------------------------------------------------
-//    Sell Submenu
-//    MENU_TEX_BALL_CURSOR_8, MENU_TEX_STRING_PARTS,
-//    MENU_TEX_BALL_CURSOR_9, MENU_TEX_STRING_WEAPONS,
-//    0xFFFF, 0xFFFF,
-//    0xFFFF, 0xFFFF,
-//    ------------------------------------------------
-//    Tune up Submenu
-//    MENU_TEX_BALL_CURSOR_8,  MENU_TEX_STRING_ARMOR,
-//    MENU_TEX_BALL_CURSOR_9,  MENU_TEX_STRING_FRAME,
-//    MENU_TEX_BALL_CURSOR_10, MENU_TEX_STRING_ENGINE,
-//    MENU_TEX_BALL_CURSOR_11, MENU_TEX_STRING_FUEL
-//   }
 
 extern u8  g_GearShopMainMenuStringIds[4];
 extern u8  g_GearShopSubmenuStringIds[8];
@@ -60,8 +37,8 @@ extern u32 g_MenuStringIds;
 extern int g_GearShopPointerCursorBoxSlot[];
 extern int g_GearShopPointerCursorBoxX[];
 extern int g_GearShopPointerCursorBoxY[];
-extern u32 g_SelectionCursorX[9]; // = {0x49, 0x48, 0x43, 0x3C, 0x25, 0x24, 0x1F, 0x18, 0x10}
-extern s32 g_SelectionCursorY[9]; // = {0xC9, 0xB5, 0xA2, 0x90, 0xC9, 0xB5, 0xA2, 0x90, 0x80}
+extern u32 g_SelectionCursorX[9];
+extern s32 g_SelectionCursorY[9];
 extern int g_GearShopCharacterPortraitX[];
 extern u16 g_GearShopCharacterBitMasks[];
 extern int g_gearShopGearEquipFlags[];
@@ -121,15 +98,9 @@ extern u_char  g_gearShopCurrentGearId;
 extern u8* g_GearShopGearNameBuffer;
 
 extern s32 g_GearShopMainMenuTextureIds[];
-// = {
-//    MENU_TEX_BALL_CURSOR_1, MENU_TEX_STRING_BUY,
-//    MENU_TEX_BALL_CURSOR_2, MENU_TEX_STRING_SELL,
-//    MENU_TEX_BALL_CURSOR_3, MENU_TEX_STRING_EXIT,
-//    MENU_TEX_BALL_CURSOR_4, MENU_TEX_STRING_TUNE_UP,
-//    }
 extern s8 g_GearShopPurchaseTotalStringIds[4];
 extern s32 g_GearShopMainMenuStringOffsets[];
-extern int g_GearShopMenuStringPadding[8]; // = { 0, 0x18, 0, 0, 0x18, 0xC, 0xC, 0x6 }
+extern int g_GearShopMenuStringPadding[8];
 
 extern u16 g_gearShopCurrentItemQuantityHeld;
 

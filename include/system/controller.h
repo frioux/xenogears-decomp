@@ -121,40 +121,9 @@ extern short D_800595C8;
 
 // Analog => Stick mappings
 extern u_char g_ControllerStickToAnalogX[0x10];
-/*
-u_char g_ControllerStickToAnalogX[0x10] = {
-    0x80, 0x80, 0xFF, 0xFF,
-    0x80, 0x80, 0xFF, 0x80,
-    0x0, 0x0, 0x80, 0x80,
-    0x0, 0x80, 0x80, 0x80
-}
-*/
-
 extern u_char g_ControllerStickToAnalogY[0x10];
-/*
-u_char g_ControllerStickToAnalogY[0x10] = {
-    0x80, 0x0, 0x80, 0x0,
-    0xFF, 0x80, 0xFF, 0x80,
-    0x80, 0x0, 0x80, 0x80,
-    0xFF, 0x80, 0x80, 0x80
-}
-*/
-
 extern u_char g_ControllerButtonMappings[8];
-/*
-u_char g_ControllerButtonMappings[8] = {
-  0x0, 0x1, 0x2, 0x3,
-  0x4, 0x5, 0x6, 0x7
-};
-*/
-
 extern u_short g_ControllerButtonMasks[8];
-/*
-u_short g_ControllerButtonMasks[8] = {
-  CTRL_BTN_CIRCLE, CTRL_BTN_CROSS, CTRL_BTN_TRIANGLE, CTRL_BTN_SQUARE,
-  CTRL_BTN_L1, CTRL_BTN_L2, CTRL_BTN_R1, CTRL_BTN_R2
-};
-*/
 
 extern void ControllerSetControllerFlag(u_char value);
 extern void ControllerSetFrameCallback(int callback);

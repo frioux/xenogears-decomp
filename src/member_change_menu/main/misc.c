@@ -33,34 +33,22 @@ extern u_short g_MemberChangeMenuCharacterBitMasks[];
 extern u_char g_MemberChangeMenuStringIds[];
 
 extern int g_MemberChangeMenuPointerCursorInitX[]; // X positions for cursor?
-// = { 0, 0, 180, 276 }
 extern int g_MemberChangeMenuPointerCursorInitY[]; // Y positions for cursor?
-// = { 0, 0, 200, 200}
 
 
 // First 3 indices = party members
 // Last 6 indices = benched members
 extern int g_MemberChangeMenuCursorPositionsX[];
-// = { 32, 32, 32, 144, 144, 144, 144, 144, 144 }
 extern int g_MemberChangeMenuCursorPositionsY[];
-// = { 38, 94, 150, 22,  54, 86, 118, 150, 182}
 
 // Cursor position indices
 extern s32 g_MemberChangeMenuPointerCursorBoxSlot[];
 
 // Cursor X positions
 extern s32 g_MemberChangeMenuPointerCursorBoxX[];
-// = { 0x20, 0x28, 0x30, 0x38, 0x40, 0x48, 0x50, 0x58,
-//     0x60, 0x68, 0x70, 0x78, 0x80, 0x88, 0x90, 0x140,
-//     0xB0, 0xB8, 0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8,
-//     0xF0, 0xF8, 0x100, 0x108, 0x110, 0x118, 0x120, 0x140 };
 
 // Cursor Y positions
 extern s32 g_MemberChangeMenuPointerCursorBoxY[];
-// = { 0xE, 0x22, 0x36, 0xE, 0x22, 0x36, 0xE, 0x22,
-//     0x36, 0xE, 0x22, 0x36, 0xE, 0x22, 0x36, 0x100,
-//     0xE, 0x22, 0x36, 0xE, 0x22, 0x36, 0xE, 0x22,
-//     0x36, 0xE, 0x22, 0x36, 0xE, 0x22, 0x36, 0x100 };
 
 extern int g_MemberChangeMenuBenchedCharPositionsX[];
 extern int g_MemberChangeMenuCurCharPositionsX[];
@@ -70,8 +58,6 @@ extern int g_MemberChangeMenuCharTexcoordsU[];
 extern int g_MemberChangeMenuCharTexcoordsV[];
 
 extern s32 g_MemberChangeMenuStatLabelGlyphIndexes[];
-// = { 0x15, 0x1F, 0xFFFF, 0x11, 0x19, 0x3E, 0x16, 0x19, 0x3E }
-// = { 'L', 'V',   0xFFFF, 'H',  'P',  '/',  'M'   'P'   '/'  }
 
 
 static inline void MemberChangeMenuSetSystemPalette(void* pPrim, u8 flag) {
