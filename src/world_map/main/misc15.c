@@ -53,26 +53,8 @@
 #define WORLD_MAP_CLUT_IMAGE_SIZE 0x8000
 #define WORLD_MAP_CLUT_TRANSFER_ROW_COUNT (WORLD_MAP_CLUT_COUNT / 2)
 
-typedef struct {
-    /* 0x0 */ s32 sector;
-    /* 0x4 */ u32 size;
-    /* 0x8 */ u8 *dest;
-    /* 0xC */ u8 payload[0x18]; // CD read destination, streamed by WorldMapCdReadyCallback
-} WorldMapCdRequest; // Size: 0x24
-
-// One entry of a request's payload: the cursor walks these 0xC bytes at a time
-// until it reaches the entry whose sector is 0.
-typedef struct {
-    /* 0x0 */ s32 sector;
-    /* 0x4 */ u32 size;
-    /* 0x8 */ u8 *dest;
-} WorldMapCdChunk; // Size: 0xC
-
-extern WorldMapSlot *g_WorldMapSlots;
-extern void *g_WorldMapTileCellPointers[];
 extern u32 g_WorldMapTileCellPointersLast[];
 extern s32 g_WorldMapCdReadRetryTimer;
-extern WorldMapCdRequest *g_WorldMapCdRequestQueue[16];
 extern void WorldMapSubmitTileCellLoads(void);
 
 extern void WorldMapClearSlotPool(void);
@@ -89,10 +71,8 @@ extern void WorldMapCdReadyCallback(s32 mode, u8 *pResult);
 extern s32 g_WorldMapCdSectorBuffer;
 extern s32 D_8009BCD0;
 extern s32 D_8009BCD4;
-extern u8 *g_WorldMapCdSectorRemainder;
 extern u32 ArchiveGetDebugTable(void);
 extern s32 WorldMapStepCdReadState(void);
-extern void WorldMapReadFileEntries(void *p);
 
 s32 WorldMapUpdateLoadQueue(void) {
     s32 result = 0;
@@ -146,8 +126,8 @@ void WorldMapStartCdRead(WorldMapCdRequest *p) {
     lba = p->sector;
     g_WorldMapCdReadState = 1;
     pLoc = &g_WorldMapCdReadLocation;
-    g_WorldMapCdRequestCursor = (u8 *)p;
-    g_WorldMapCdRequestCursor = p->payload;
+    g_WorldMapCdRequestCursor = p;
+    g_WorldMapCdRequestCursor = p + 1;
     size = p->size;
     D_8009BE48 = 0;
     D_8009CCB0 = 0;
@@ -215,7 +195,7 @@ void WorldMapCdReadCallback(s32 mode, u8 *pResult) {
 }
 void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
     CdlLOC *pLoc;
-    WorldMapCdChunk *pChunk;
+    WorldMapCdRequest *pRequest;
     CdlLOC *pSectorLoc;
     s32 sector;
     s32 nextSector;
@@ -237,13 +217,13 @@ void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
                     g_WorldMapCdCurrentSector++;
                     g_WorldMapCdReadDest += CD_SECTOR_SIZE;
                 } else {
-                    pChunk = (WorldMapCdChunk *)g_WorldMapCdRequestCursor;
-                    nextSector = pChunk->sector;
+                    pRequest = g_WorldMapCdRequestCursor;
+                    nextSector = pRequest->sector;
                     g_WorldMapCdCurrentSector = nextSector;
-                    g_WorldMapCdReadSectorsLeft = (pChunk->size + (CD_SECTOR_SIZE - 1)) >> 11;
-                    g_WorldMapCdRequestCursor = (u8 *)(pChunk + 1);
-                    g_WorldMapCdReadBytesLeft = pChunk->size;
-                    g_WorldMapCdReadDest = pChunk->dest;
+                    g_WorldMapCdReadSectorsLeft = (pRequest->size + (CD_SECTOR_SIZE - 1)) >> 11;
+                    g_WorldMapCdRequestCursor = pRequest + 1;
+                    g_WorldMapCdReadBytesLeft = pRequest->size;
+                    g_WorldMapCdReadDest = pRequest->dest;
                     if (nextSector == 0) {
                         g_WorldMapCdReadState = 3;
                         CdReadyCallback(NULL);
@@ -290,14 +270,14 @@ extern SVECTOR D_1F8000A0;
 
 #define WORLD_MAP_ROT_VECTOR ((SVECTOR *)0x1F8000A0)
 
-void WorldMapBuildPathFrame(WorldMapPathFrame *pOut, WorldMapPos *pTarget, s32 height, u16 *pAngles) {
+void WorldMapBuildPathFrame(WorldMapPathFrame *pOut, VECTOR *pTarget, s32 height, u16 *pAngles) {
     MATRIX *pMtx;
     s16 *pScratch;
 
     pScratch = (s16 *)0x1F8000A0;
     pMtx = (MATRIX *)0x1F8000F0;
     pOut->at.vx = 0;
-    pOut->at.vy = pTarget->y >> 12;
+    pOut->at.vy = pTarget->vy >> 12;
     pOut->at.vz = 0;
     D_1F8000A0.vx = pAngles[0];
     WORLD_MAP_ROT_VECTOR->vy = pAngles[1];

@@ -3,7 +3,6 @@
 #include "world_map/world_map.h"
 #include "system/sound.h"
 
-extern WorldMapSlot *g_WorldMapSlots;
 
 
 extern void WorldMapStartSlot(s32, s32);
@@ -19,7 +18,7 @@ int WorldMapUpdateSlotActorScriptState(int index) {
     switch (pActor->state) {
     case 1:
         pActor->stateTimer = pActor->stateTimer - 1;
-        if ((s16)pActor->stateTimer < 0) {
+        if (pActor->stateTimer < 0) {
             pActor->state = g_WorldMapScriptStateIds[pActor->work.sequence.index];
             pActor->stateTimer = g_WorldMapScriptStateFrames[pActor->work.sequence.index];
             pActor->work.sequence.index = pActor->work.sequence.index + 1;
@@ -77,7 +76,7 @@ int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
 
     g_WorldMapRotationMatrixValid = 0;
-    pActor->shakeAmount = 0x1000;
+    pActor->last.shakeAmount = 0x1000;
     g_WorldMapScreenCenterY = 0x78;
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
@@ -108,12 +107,12 @@ int WorldMapUpdateCameraSlot(int index) {
     case 2:
         pActor->state = 2;
         pActor->command = 0;
-        pActor->shakeAmount = 0x8000;
+        pActor->last.shakeAmount = 0x8000;
         break;
     case 3:
         pActor->state = 3;
         pActor->command = 0;
-        pActor->shakeAmount = 0x80000;
+        pActor->last.shakeAmount = 0x80000;
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -154,15 +153,15 @@ int WorldMapUpdateCameraSlot(int index) {
     case 2:
         break;
     case 3:
-        pActor->shakeAmount -= 0x4000;
-        if (pActor->shakeAmount < 0x1000) {
-            pActor->shakeAmount = 0x1000;
+        pActor->last.shakeAmount -= 0x4000;
+        if (pActor->last.shakeAmount < 0x1000) {
+            pActor->last.shakeAmount = 0x1000;
             pActor->state = 0;
         }
         break;
     }
-    nRand = rand() % (pActor->shakeAmount >> 12);
-    nRand -= pActor->shakeAmount >> 13;
+    nRand = rand() % (pActor->last.shakeAmount >> 12);
+    nRand -= pActor->last.shakeAmount >> 13;
     *(s16 *)(0xA2 + pScratch) = (s16)nRand;
     g_WorldMapPathFrame.eye.vy += nRand;
     g_WorldMapPathFrame.at.vy += *(u16 *)(0xA2 + pScratch);

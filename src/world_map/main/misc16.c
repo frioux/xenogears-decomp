@@ -323,7 +323,6 @@ s32 WorldMapClipQuad(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, WorldMapM
     return (s16)(nXZ1 | nXZ0 | nYZ0 | nYZ1) == 0;
 }
 extern s16 g_WorldMapGridCornerTileIndices[];
-extern u8* g_WorldMapTileCellPointers[];
 extern u32 ArchiveGetDebugTable(void);
 extern s32 ArchiveDecodeSector(s32 entryIndex);
 

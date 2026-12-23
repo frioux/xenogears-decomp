@@ -35,55 +35,10 @@ extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern s16 g_WorldMapPlayerAngle;
 extern s32 g_WorldMapRotationMatrixValid;
 
-typedef struct {
-    /* 0x00 */ u8 pad0[0x4];
-    /* 0x04 */ s16 command;
-    /* 0x06 */ s16 targetSlot; // the slot index WorldMapStartSlot is called for
-    /* 0x08 */ u8 pad8[0x10];
-    /* 0x18 */ s32 (*pEnterHandler)(s32); // run once when the slot machine enters it; returns the next state
-    /* 0x1C */ s32 (*pUpdateHandler)(s32); // run every frame; NULL while the slot is free
-    /* 0x20 */ s16 state;
-    /* 0x22 */ s16 stateTimer;
-    /* 0x24 */ u16 hidden; // nonzero: the slot contributes no trail point
-    /* 0x26 */ u8 pad26[0x2];
-    /* 0x28 */ s32 x;
-    /* 0x2C */ s32 y;
-    /* 0x30 */ s32 z;
-    /* 0x34 */ s32 w; // fourth word of the x/y/z vector, copied whole with it
-    /* 0x38 */ u32 dirX;
-    /* 0x3C */ u32 dirY;
-    /* 0x40 */ u32 dirZ;
-    /* 0x44 */ u32 pad44;
-    /* 0x48 */ s16 angle;
-    /* 0x4A */ s16 moveSpeed;
-    /* 0x4C */ void *pSprite;
-    /* 0x50 */ WorldMapSlotWork work;
-    /* 0x78 */ s32 targetAngle;
-    /* 0x7C */ s32 pathIndex;
-} WorldMapPlayer; // Size: 0x80
-
-typedef struct {
-    /* 0x00 */ u16 hidden; // nonzero hides the entry: modes 4/5 set entries 1-3, modes 6/7 clear them
-    /* 0x02 */ u8 pad2[0x6];
-    /* 0x08 */ s32 pos[4];
-    /* 0x18 */ u16 rotX;
-    /* 0x1A */ u16 rotY;
-    /* 0x1C */ u16 rotZ;
-    /* 0x1E */ u8 pad1E[0x2];
-    /* 0x20 */ MATRIX matrix;
-    /* 0x40 */ u8 pad40[0x14];
-} WorldMapRot; // Size: 0x54
-
-typedef struct {
-    /* 0x000 */ WorldMapRot entry[4];
-} WorldMapSource; // Size: 0x150, the entry table at g_WorldMapGroups has stride 0x54
-
-extern WorldMapPlayer *g_WorldMapSlots;
-extern WorldMapSource *g_WorldMapGroups;
 
 extern void WorldMapUpdateL2R2PressEdge(void);
 
-s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapPlayer *pPlayer) {
+s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapSlot *pPlayer) {
     switch (g_WorldMapPad1Held >> 12) {
     case 1:
         pPlayer->angle = g_WorldMapCameraRot.vy;
@@ -111,8 +66,8 @@ s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapPlayer *pPlayer) {
         break;
     }
     if (g_WorldMapPad1Held & 0xF000) {
-        pPlayer->dirX = rcos(pPlayer->angle);
-        pPlayer->dirZ = -rsin(pPlayer->angle);
+        pPlayer->dir.vx = rcos(pPlayer->angle);
+        pPlayer->dir.vz = -rsin(pPlayer->angle);
     }
     if (g_WorldMapPad1NewlyPressed & 0x20) {
         if (g_WorldMapZoneProximity != 0) {
@@ -135,7 +90,7 @@ s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapPlayer *pPlayer) {
     return 0;
 }
 
-s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapPlayer *pPlayer) {
+s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapSlot *pPlayer) {
     switch (g_WorldMapPad1Held >> 12) {
     case 1:
         pPlayer->angle = g_WorldMapCameraRot.vy;
@@ -163,8 +118,8 @@ s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapPlayer *pPlayer) {
         break;
     }
     if (g_WorldMapPad1Held & 0xF000) {
-        pPlayer->dirX = rcos(pPlayer->angle);
-        pPlayer->dirZ = -rsin(pPlayer->angle);
+        pPlayer->dir.vx = rcos(pPlayer->angle);
+        pPlayer->dir.vz = -rsin(pPlayer->angle);
     }
     if (g_WorldMapPad1NewlyPressed & 0x20) {
         if (g_WorldMapZoneProximity != 0) {
@@ -183,7 +138,7 @@ s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapPlayer *pPlayer) {
     return 0;
 }
 
-s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
+s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapSlot *pPlayer) {
     switch (g_WorldMapPad1Held >> 12) {
     case 1:
         pPlayer->angle = g_WorldMapCameraRot.vy;
@@ -211,8 +166,8 @@ s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
         break;
     }
     if (g_WorldMapPad1Held & 0xF000) {
-        pPlayer->dirX = rcos(pPlayer->angle);
-        pPlayer->dirZ = -rsin(pPlayer->angle);
+        pPlayer->dir.vx = rcos(pPlayer->angle);
+        pPlayer->dir.vz = -rsin(pPlayer->angle);
     }
     if (g_WorldMapPad1NewlyPressed & 0x20) {
         if (g_WorldMapAreaId != WORLD_MAP_AREA_NONE) {
@@ -233,7 +188,7 @@ s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
 // Mode 1's per-frame slot update: ramps the slot's yaw (heading, 12 fraction bits, with turnRate as
 // its angular velocity) toward the pad direction, tilts the pitch, and rebuilds
 // the slot's forward vector from both. turnState is the phase: 0 seeds the ramp, 1 runs it.
-s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
+s32 WorldMapUpdateFlightControls(WorldMapSlot *pPlayer) {
     s16 *pRotY;
     s16 *pRotZ;
     s16 nAngle;
@@ -377,10 +332,10 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
         }
     }
     pRotY = &g_WorldMapCameraRot.vy;
-    pPlayer->dirX = rcos(pRotY[0]);
-    pPlayer->dirY = rcos(pPlayer->work.vehicle.pitch >> 12);
-    pPlayer->dirZ = -rsin(pRotY[0]);
-    VectorNormal((VECTOR *)&pPlayer->dirX, (VECTOR *)&pPlayer->dirX);
+    pPlayer->dir.vx = rcos(pRotY[0]);
+    pPlayer->dir.vy = rcos(pPlayer->work.vehicle.pitch >> 12);
+    pPlayer->dir.vz = -rsin(pRotY[0]);
+    VectorNormal(&pPlayer->dir, &pPlayer->dir);
     if (g_WorldMapPad1NewlyPressed & 0x20) {
         if (g_WorldMapAreaId != -1) {
             return 1;
@@ -406,11 +361,11 @@ s32 WorldMapUpdateFlightControls(WorldMapPlayer *pPlayer) {
 
 
 s32 WorldMapModeInitFollowCamera(s32 idx) {
-    WorldMapPlayer *pPlayer;
+    WorldMapSlot *pPlayer;
     s32 nMode;
 
     pPlayer = g_WorldMapSlots + idx;
-    *(VECTOR *)&pPlayer->x = g_WorldMapScrollTarget;
+    pPlayer->pos = g_WorldMapScrollTarget;
     g_WorldMapCameraRot.vy = g_WorldMapPlayerAngle;
     g_WorldMapCameraRot.vz = 0;
     pPlayer->work.follow.targetYaw = g_WorldMapPlayerAngle;
@@ -443,7 +398,7 @@ extern void WorldMapStartSlot(s32, s32);
 #define WORLD_MAP_SCROLL_SNAP_STEP 64
 
 s32 WorldMapUpdateFollowCamera(s32 idx) {
-    WorldMapPlayer *pPlayer;
+    WorldMapSlot *pPlayer;
     WorldMapScrollDelta delta;
     s16 nCommand;
     s16 nRotY;
@@ -601,11 +556,11 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
     case 1:
     case 2:
     case 0x10:
-        if ((pPlayer->x != (s32)g_WorldMapScrollTarget.vx) | (pPlayer->y != g_WorldMapScrollTarget.vy) |
-            (pPlayer->z != g_WorldMapScrollTarget.vz)) {
-            delta.x = (s32)g_WorldMapScrollTarget.vx - pPlayer->x;
-            delta.y = g_WorldMapScrollTarget.vy - pPlayer->y;
-            delta.z = g_WorldMapScrollTarget.vz - pPlayer->z;
+        if ((pPlayer->pos.vx != (s32)g_WorldMapScrollTarget.vx) | (pPlayer->pos.vy != g_WorldMapScrollTarget.vy) |
+            (pPlayer->pos.vz != g_WorldMapScrollTarget.vz)) {
+            delta.x = (s32)g_WorldMapScrollTarget.vx - pPlayer->pos.vx;
+            delta.y = g_WorldMapScrollTarget.vy - pPlayer->pos.vy;
+            delta.z = g_WorldMapScrollTarget.vz - pPlayer->pos.vz;
             WorldMapWrapDelta(&delta);
             delta.stepX = delta.x >> 3;
             delta.stepY = delta.y >> 3;
@@ -614,40 +569,40 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
                 pPlayer->work.follow.isScrolling = 0;
                 g_WorldMapScroll.vx += delta.x;
                 g_WorldMapScroll.vz += delta.z;
-                pPlayer->x = (s32)g_WorldMapScrollTarget.vx;
-                pPlayer->z = g_WorldMapScrollTarget.vz;
+                pPlayer->pos.vx = (s32)g_WorldMapScrollTarget.vx;
+                pPlayer->pos.vz = g_WorldMapScrollTarget.vz;
             } else {
                 pPlayer->work.follow.isScrolling = 1;
-                pPlayer->x += delta.stepX;
-                pPlayer->z += delta.stepZ;
+                pPlayer->pos.vx += delta.stepX;
+                pPlayer->pos.vz += delta.stepZ;
                 g_WorldMapScroll.vx += delta.stepX;
                 g_WorldMapScroll.vz += delta.stepZ;
             }
-            pPlayer->y += delta.stepY;
+            pPlayer->pos.vy += delta.stepY;
         }
         break;
     case 3:
-        if ((pPlayer->x != (s32)g_WorldMapScrollTarget.vx) | (pPlayer->y != g_WorldMapScrollTarget.vy) |
-            (pPlayer->z != g_WorldMapScrollTarget.vz)) {
-            delta.x = (s32)g_WorldMapScrollTarget.vx - pPlayer->x;
-            delta.y = g_WorldMapScrollTarget.vy - pPlayer->y;
-            delta.z = g_WorldMapScrollTarget.vz - pPlayer->z;
+        if ((pPlayer->pos.vx != (s32)g_WorldMapScrollTarget.vx) | (pPlayer->pos.vy != g_WorldMapScrollTarget.vy) |
+            (pPlayer->pos.vz != g_WorldMapScrollTarget.vz)) {
+            delta.x = (s32)g_WorldMapScrollTarget.vx - pPlayer->pos.vx;
+            delta.y = g_WorldMapScrollTarget.vy - pPlayer->pos.vy;
+            delta.z = g_WorldMapScrollTarget.vz - pPlayer->pos.vz;
             WorldMapWrapDelta(&delta);
-            pPlayer->y += delta.y >> 4;
+            pPlayer->pos.vy += delta.y >> 4;
             g_WorldMapScroll.vx += delta.x;
             g_WorldMapScroll.vz += delta.z;
-            pPlayer->x = (s32)g_WorldMapScrollTarget.vx;
-            pPlayer->z = g_WorldMapScrollTarget.vz;
+            pPlayer->pos.vx = (s32)g_WorldMapScrollTarget.vx;
+            pPlayer->pos.vz = g_WorldMapScrollTarget.vz;
         }
         break;
     }
-    WorldMapWrapPosition(&pPlayer->x);
-    g_WorldMapCameraTarget = *(VECTOR *)&pPlayer->x;
+    WorldMapWrapPosition(&pPlayer->pos);
+    g_WorldMapCameraTarget = pPlayer->pos;
     return 1;
 }
 
 s32 WorldMapModeInitCameraPath(s32 idx) {
-    WorldMapPlayer *pPlayer;
+    WorldMapSlot *pPlayer;
     s32 nMode;
 
     pPlayer = g_WorldMapSlots + idx;
@@ -681,7 +636,7 @@ s32 WorldMapModeInitCameraPath(s32 idx) {
 // and yaw toward the current path point and rebuilds the path frame. The two command arms assign
 // `command = 0` before the heights pointer so their tails merge, and the result is a u16.
 s32 WorldMapModeUpdateCameraPath(s32 idx) {
-    WorldMapPlayer *pPlayer;
+    WorldMapSlot *pPlayer;
     s16 *pPath;
     s16 *pRot;
     s32 nPoint;
@@ -880,7 +835,7 @@ s32 WorldMapSelectCameraHeightLevel(s32 nLimit, u16 *pIn, s16 *pOfs) {
 
 
 s32 WorldMapInitScreenCenterY(s32 idx) {
-    WorldMapPlayer *pPlayer;
+    WorldMapSlot *pPlayer;
     s32 nMode;
 
     pPlayer = g_WorldMapSlots + idx;
@@ -897,7 +852,7 @@ s32 WorldMapInitScreenCenterY(s32 idx) {
     return 1;
 }
 s32 WorldMapUpdateScreenCenterY(s32 idx) {
-    WorldMapPlayer *pPlayer;
+    WorldMapSlot *pPlayer;
     s32 nRet;
 
     pPlayer = g_WorldMapSlots + idx;
@@ -939,7 +894,7 @@ extern POLY_G4 g_WorldMapFadePrims[];
 extern DR_TPAGE g_WorldMapFadeTpage;
 
 s32 WorldMapModeInitFadeRect(s32 idx) {
-    WorldMapPlayer *pPlayer;
+    WorldMapSlot *pPlayer;
     POLY_G4 *pG4;
     u_short nTpage;
 
@@ -984,7 +939,7 @@ s32 WorldMapModeInitFadeRect(s32 idx) {
 // once the fade has finished.  The primitives are re-linked into the ordering table
 // every frame because the level is a Gouraud colour.
 s32 WorldMapUpdateScreenFade(s32 idx) {
-    WorldMapPlayer *pPlayer;
+    WorldMapSlot *pPlayer;
     u_short nTpage;
     s32 nRet;
 

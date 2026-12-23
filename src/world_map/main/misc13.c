@@ -32,24 +32,9 @@ typedef struct {
 
 // One tile spans WORLD_MAP_TILE_SIZE world-position units; the same define lives in
 // include/main/game.h, which this unit does not include.
-// WorldMapPos is 12.4 fixed point, so a tile is WORLD_MAP_TILE_SIZE << 12 of those
+// Positions are 12.4 fixed point, so a tile is WORLD_MAP_TILE_SIZE << 12 of those
 // (the 0x800000 the wrap functions add, and the 2047 WorldMapGetTileEntry masks to).
 #define WORLD_MAP_TILE_SIZE 2048
-// A tile cell is four zones of 9x9 sub-cells, each sub-cell a 4-byte record; the zone
-// grid is WORLD_MAP_TILE_ZONE_WIDTH wide, which is the row stride WorldMapGetTileEntry
-// multiplies the sub-cell row by.
-#define WORLD_MAP_TILE_ZONE_COUNT 4
-// The quadrant index WorldMapGetTileEntry builds for WorldMapTileCell.zones: the low bit
-// selects the far half of the tile in x, bit 1 the far half in z.
-#define WORLD_MAP_TILE_ZONE_X_HALF 0x1
-#define WORLD_MAP_TILE_ZONE_Z_HALF 0x2
-#define WORLD_MAP_TILE_ZONE_WIDTH 9
-#define WORLD_MAP_TILE_ZONE_CELLS (WORLD_MAP_TILE_ZONE_WIDTH * WORLD_MAP_TILE_ZONE_WIDTH)
-#define WORLD_MAP_TILE_CELL_RECORD_SIZE 4
-// A tile is WORLD_MAP_TILE_SUBCELLS x WORLD_MAP_TILE_SUBCELLS sub-cells, which is the
-// row length of WorldMapTileCell.values and the reason WorldMapGetTileValue packs the
-// two sub-cell indices into one index as 4-bit fields.
-#define WORLD_MAP_TILE_SUBCELLS 16
 // The shape field of a tile cell value: the low nibble WorldMapGetTileShape
 // returns, which WorldMapGetTileHalfIndex indexes the per-shape tables with.
 #define WORLD_MAP_TILE_SHAPE_MASK 0xF
@@ -79,29 +64,11 @@ typedef struct {
 
 #define WORLD_MAP_TILE_EDGES ((VECTOR*)0x1F800000)
 
-// World map tile cell: the zone grids (0x510 bytes, where WorldMapGetTileValue
-// reads its values at) followed by the sub-cell values.
-typedef struct {
-    /* 0x000 */ u8 zones[WORLD_MAP_TILE_ZONE_COUNT * WORLD_MAP_TILE_ZONE_CELLS * WORLD_MAP_TILE_CELL_RECORD_SIZE];
-    /* 0x510 */ s16 values[WORLD_MAP_TILE_SUBCELLS * WORLD_MAP_TILE_SUBCELLS];
-} WorldMapTileCell; // Size: 0x710
 
-
-// WorldMapMenuSlot.state values, followed by WorldMapUpdateAreaNameString: the slot's
+// WorldMapSlot.state values, followed by WorldMapUpdateAreaNameString: the slot's
 // string holds nothing yet, or it holds the current area's name.
 #define WORLD_MAP_SLOT_STATE_EMPTY 0
 #define WORLD_MAP_SLOT_STATE_NAMED 1
-
-// One slot of the world map slot table g_WorldMapSlots, as the area-name string work
-// reads it. state is 0 while the slot's string holds nothing and 1 once it holds the
-// current area's name, which is areaId; WorldMapUpdateAreaNameString follows both.
-typedef struct {
-    /* 0x00 */ u8 pad0[0x20];
-    /* 0x20 */ s16 state;
-    /* 0x22 */ u8 pad22[0x2E];
-    /* 0x50 */ s32 areaId;
-    /* 0x54 */ u8 pad54[0x2C];
-} WorldMapMenuSlot; // Size: 0x80
 
 // Bit 7 of a zone cell's flags byte: the cell is the "up" corner of its quad, so its
 // height is the one the plane normal and the interpolation are measured from.
@@ -116,18 +83,7 @@ typedef struct {
     /* 0x3 */ u8 groupBits;
 } WorldMapTileZoneCell; // Size: 0x4
 
-// One 0x10-byte row of the per-tile-shape axis table at g_WorldMapTileShapeAxis (the same
-// bytes as g_WorldMapCameraPathHeightsMode7 + 0x28, which another unit reads as a
-// plain s16 array): the x/z direction a position is projected on. g_WorldMapTileDiagonalAxes
-// is two rows of the same shape.
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ u8 pad4[4];
-    /* 0x8 */ s32 z;
-    /* 0xC */ u8 padC[4];
-} WorldMapTileShapeAxis; // Size: 0x10
-
-extern s32 WorldMapGetTileValue(WorldMapPos* p);
+extern s32 WorldMapGetTileValue(VECTOR* p);
 extern long SquareRoot0(long a);
 extern long ratan2(long y, long x);
 extern int rcos(int a);
@@ -137,16 +93,14 @@ extern void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x,
 extern SystemString g_WorldMapAreaNameString;
 extern SystemString g_WorldMapMode4AreaNameString;
 extern WorldMapTileKindRow g_WorldMapTileKindTable[];
-extern WorldMapTileShapeAxis g_WorldMapTileShapeAxis[];
-extern WorldMapTileShapeAxis g_WorldMapTileDiagonalAxes[2];
-extern WorldMapTileCell* g_WorldMapTileCellPointers[];
+extern VECTOR g_WorldMapTileShapeAxis[];
+extern VECTOR g_WorldMapTileDiagonalAxes[2];
 extern s32 g_WorldMapTileShapeHalfAxis[];
 extern s32 g_WorldMapTileShapeHalfAxisZ[];
 extern s32 g_WorldMapTileShapeHalfOrigin[];
 extern s32 g_WorldMapTileShapeHalfOriginZ[];
-extern void WorldMapBuildTilePlaneNormal(WorldMapPos* p, s32 x, s32 z);
-extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos* p0, WorldMapPos* p1, WorldMapPos* p2);
-extern u8* g_WorldMapSlots;
+extern void WorldMapBuildTilePlaneNormal(VECTOR* p, s32 x, s32 z);
+extern s32 WorldMapInterpolatePlaneHeight(VECTOR* p0, VECTOR* p1, VECTOR* p2);
 extern u8* g_WorldMapStringTable;
 extern POLY_FT4 g_WorldMapAreaNamePanelPrim[];
 extern u16 GetTPage(int tp, int abr, int x, int y);
@@ -167,26 +121,26 @@ s32 WorldMapInitAreaNameString(void) {
 }
 
 s32 WorldMapUpdateAreaNameString(s32 index) {
-    WorldMapMenuSlot* pSlot;
+    WorldMapSlot* pSlot;
 
-    pSlot = (WorldMapMenuSlot*)(g_WorldMapSlots + index * sizeof(WorldMapMenuSlot));
+    pSlot = &g_WorldMapSlots[index];
     switch (pSlot->state) {
     case WORLD_MAP_SLOT_STATE_EMPTY:
         if (g_WorldMapAreaId != WORLD_MAP_AREA_NONE) {
             SystemStringResetIfIdle(&g_WorldMapAreaNameString);
             SystemStringPushBuffer(&g_WorldMapAreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapAreaId));
             pSlot->state = WORLD_MAP_SLOT_STATE_NAMED;
-            pSlot->areaId = g_WorldMapAreaId;
+            pSlot->work.areaName.areaId = g_WorldMapAreaId;
         }
         break;
     case WORLD_MAP_SLOT_STATE_NAMED:
         if (g_WorldMapAreaId == WORLD_MAP_AREA_NONE) {
             SystemStringResetIfIdle(&g_WorldMapAreaNameString);
             pSlot->state = WORLD_MAP_SLOT_STATE_EMPTY;
-        } else if (g_WorldMapAreaId != pSlot->areaId) {
+        } else if (g_WorldMapAreaId != pSlot->work.areaName.areaId) {
             SystemStringResetIfIdle(&g_WorldMapAreaNameString);
             SystemStringPushBuffer(&g_WorldMapAreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapAreaId));
-            pSlot->areaId = g_WorldMapAreaId;
+            pSlot->work.areaName.areaId = g_WorldMapAreaId;
         }
         break;
     }
@@ -218,26 +172,26 @@ g_WorldMapAreaNamePanelPrim->clut = GetClut(0x130, 0x1E4);
 // Twin of WorldMapUpdateAreaNameString above, over the Mode 4 area-name string and
 // slot id, plus the addPrim that links the name panel into the ordering table.
 s32 WorldMapUpdateMode4AreaNameString(s32 index) {
-    WorldMapMenuSlot* pSlot;
+    WorldMapSlot* pSlot;
 
-    pSlot = (WorldMapMenuSlot*)(g_WorldMapSlots + index * sizeof(WorldMapMenuSlot));
+    pSlot = &g_WorldMapSlots[index];
     switch (pSlot->state) {
     case WORLD_MAP_SLOT_STATE_EMPTY:
         if (g_WorldMapMode4AreaId != WORLD_MAP_AREA_NONE) {
             SystemStringResetIfIdle(&g_WorldMapMode4AreaNameString);
             SystemStringPushBuffer(&g_WorldMapMode4AreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapMode4AreaId));
             pSlot->state = WORLD_MAP_SLOT_STATE_NAMED;
-            pSlot->areaId = g_WorldMapMode4AreaId;
+            pSlot->work.areaName.areaId = g_WorldMapMode4AreaId;
         }
         break;
     case WORLD_MAP_SLOT_STATE_NAMED:
         if (g_WorldMapMode4AreaId == WORLD_MAP_AREA_NONE) {
             SystemStringResetIfIdle(&g_WorldMapMode4AreaNameString);
             pSlot->state = WORLD_MAP_SLOT_STATE_EMPTY;
-        } else if (g_WorldMapMode4AreaId != pSlot->areaId) {
+        } else if (g_WorldMapMode4AreaId != pSlot->work.areaName.areaId) {
             SystemStringResetIfIdle(&g_WorldMapMode4AreaNameString);
             SystemStringPushBuffer(&g_WorldMapMode4AreaNameString, GetStringEntry(g_WorldMapStringTable, g_WorldMapMode4AreaId));
-            pSlot->areaId = g_WorldMapMode4AreaId;
+            pSlot->work.areaName.areaId = g_WorldMapMode4AreaId;
         }
         break;
     }
@@ -307,66 +261,66 @@ void WorldMapBuildFadedCluts(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
 
 
 
-void WorldMapWrapPosition(WorldMapPos* p) {
-    if (p->x >= g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12)) {
-        p->x -= g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12);
+void WorldMapWrapPosition(VECTOR* p) {
+    if (p->vx >= g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12)) {
+        p->vx -= g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12);
     }
-    if (p->x < 0) {
-        p->x += g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12);
+    if (p->vx < 0) {
+        p->vx += g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12);
     }
-    if (p->z >= g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12)) {
-        p->z -= g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12);
+    if (p->vz >= g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12)) {
+        p->vz -= g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12);
     }
-    if (p->z < 0) {
-        p->z += g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12);
-    }
-}
-
-void WorldMapWrapPositionScaled(WorldMapPos* p) {
-    if (p->x >= g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE) {
-        p->x -= g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE;
-    }
-    if (p->x < 0) {
-        p->x += g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE;
-    }
-    if (p->z >= g_WorldMapTileRows * WORLD_MAP_TILE_SIZE) {
-        p->z -= g_WorldMapTileRows * WORLD_MAP_TILE_SIZE;
-    }
-    if (p->z < 0) {
-        p->z += g_WorldMapTileRows * WORLD_MAP_TILE_SIZE;
+    if (p->vz < 0) {
+        p->vz += g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12);
     }
 }
 
-void WorldMapWrapDelta(WorldMapPos* p) {
-    if (p->x < -(WORLD_MAP_WRAP_DELTA_TILES * (WORLD_MAP_TILE_SIZE << 12))) {
-        p->x += g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12);
-    } else if (p->x > WORLD_MAP_WRAP_DELTA_TILES * (WORLD_MAP_TILE_SIZE << 12)) {
-        p->x -= g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12);
+void WorldMapWrapPositionScaled(VECTOR* p) {
+    if (p->vx >= g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE) {
+        p->vx -= g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE;
     }
-    if (p->z < -(WORLD_MAP_WRAP_DELTA_TILES * (WORLD_MAP_TILE_SIZE << 12))) {
-        p->z += g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12);
-    } else if (p->z > WORLD_MAP_WRAP_DELTA_TILES * (WORLD_MAP_TILE_SIZE << 12)) {
-        p->z -= g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12);
+    if (p->vx < 0) {
+        p->vx += g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE;
     }
-}
-
-void WorldMapWrapDeltaScaled(WorldMapPos* p) {
-    if (p->x < -(WORLD_MAP_WRAP_DELTA_TILES * WORLD_MAP_TILE_SIZE)) {
-        p->x += g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE;
-    } else if (p->x > WORLD_MAP_WRAP_DELTA_TILES * WORLD_MAP_TILE_SIZE) {
-        p->x -= g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE;
+    if (p->vz >= g_WorldMapTileRows * WORLD_MAP_TILE_SIZE) {
+        p->vz -= g_WorldMapTileRows * WORLD_MAP_TILE_SIZE;
     }
-    if (p->z < -(WORLD_MAP_WRAP_DELTA_TILES * WORLD_MAP_TILE_SIZE)) {
-        p->z += g_WorldMapTileRows * WORLD_MAP_TILE_SIZE;
-    } else if (p->z > WORLD_MAP_WRAP_DELTA_TILES * WORLD_MAP_TILE_SIZE) {
-        p->z -= g_WorldMapTileRows * WORLD_MAP_TILE_SIZE;
+    if (p->vz < 0) {
+        p->vz += g_WorldMapTileRows * WORLD_MAP_TILE_SIZE;
     }
 }
 
-s32 WorldMapInterpolatePlaneHeight(WorldMapPos* p0, WorldMapPos* p1, WorldMapPos* p2) {
-    p0->y = (-(p2->x * (p0->x - p1->x)) - p2->z * (p0->z - p1->z)) / p2->y;
-    p0->y += p1->y;
-    return p0->y;
+void WorldMapWrapDelta(VECTOR* p) {
+    if (p->vx < -(WORLD_MAP_WRAP_DELTA_TILES * (WORLD_MAP_TILE_SIZE << 12))) {
+        p->vx += g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12);
+    } else if (p->vx > WORLD_MAP_WRAP_DELTA_TILES * (WORLD_MAP_TILE_SIZE << 12)) {
+        p->vx -= g_WorldMapTileColumns * (WORLD_MAP_TILE_SIZE << 12);
+    }
+    if (p->vz < -(WORLD_MAP_WRAP_DELTA_TILES * (WORLD_MAP_TILE_SIZE << 12))) {
+        p->vz += g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12);
+    } else if (p->vz > WORLD_MAP_WRAP_DELTA_TILES * (WORLD_MAP_TILE_SIZE << 12)) {
+        p->vz -= g_WorldMapTileRows * (WORLD_MAP_TILE_SIZE << 12);
+    }
+}
+
+void WorldMapWrapDeltaScaled(VECTOR* p) {
+    if (p->vx < -(WORLD_MAP_WRAP_DELTA_TILES * WORLD_MAP_TILE_SIZE)) {
+        p->vx += g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE;
+    } else if (p->vx > WORLD_MAP_WRAP_DELTA_TILES * WORLD_MAP_TILE_SIZE) {
+        p->vx -= g_WorldMapTileColumns * WORLD_MAP_TILE_SIZE;
+    }
+    if (p->vz < -(WORLD_MAP_WRAP_DELTA_TILES * WORLD_MAP_TILE_SIZE)) {
+        p->vz += g_WorldMapTileRows * WORLD_MAP_TILE_SIZE;
+    } else if (p->vz > WORLD_MAP_WRAP_DELTA_TILES * WORLD_MAP_TILE_SIZE) {
+        p->vz -= g_WorldMapTileRows * WORLD_MAP_TILE_SIZE;
+    }
+}
+
+s32 WorldMapInterpolatePlaneHeight(VECTOR* p0, VECTOR* p1, VECTOR* p2) {
+    p0->vy = (-(p2->vx * (p0->vx - p1->vx)) - p2->vz * (p0->vz - p1->vz)) / p2->vy;
+    p0->vy += p1->vy;
+    return p0->vy;
 }
 u8* WorldMapGetTileEntry(s32 x, s32 z) {
     s16 idx;
@@ -390,7 +344,7 @@ u8* WorldMapGetTileEntry(s32 x, s32 z) {
            zone * (WORLD_MAP_TILE_ZONE_CELLS * WORLD_MAP_TILE_CELL_RECORD_SIZE) + sub * WORLD_MAP_TILE_CELL_RECORD_SIZE;
 }
 // Tile plane normal from the four zone-cell heights around the cell containing (x, z).
-void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z) {
+void WorldMapBuildTilePlaneNormal(VECTOR* pNormal, s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
     VECTOR* pEdge;
     VECTOR* pScratch;
@@ -407,7 +361,7 @@ void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z) {
     // position is measured against.
     // it is written as a negated term so the compiler emits retail's negu+mult+addu.
     if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
-        sum = x * g_WorldMapTileDiagonalAxes[1].x + (-z) * g_WorldMapTileDiagonalAxes[1].z;
+        sum = x * g_WorldMapTileDiagonalAxes[1].vx + (-z) * g_WorldMapTileDiagonalAxes[1].vz;
         if (sum < 0) {
             *(s32*)0x1F800000 = 0x10;
             *(s32*)0x1F800008 = -0x10;
@@ -424,7 +378,7 @@ void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z) {
             *(s32*)0x1F800014 = pCell[WORLD_MAP_TILE_ZONE_WIDTH + 1].height - pCell[0].height;
         }
     } else {
-        sum = (x - 0x10000) * g_WorldMapTileDiagonalAxes[0].x + (-z) * g_WorldMapTileDiagonalAxes[0].z;
+        sum = (x - 0x10000) * g_WorldMapTileDiagonalAxes[0].vx + (-z) * g_WorldMapTileDiagonalAxes[0].vz;
         if (sum < 0) {
             *(s32*)0x1F800000 = -0x10;
             *(s32*)0x1F800008 = -0x10;
@@ -446,26 +400,26 @@ void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z) {
     VectorNormal(pEdge + 2, (VECTOR*)pNormal);
 }
 s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
-    WorldMapPos a;
-    WorldMapPos b;
-    WorldMapPos c;
+    VECTOR a;
+    VECTOR b;
+    VECTOR c;
     WorldMapTileZoneCell* pCell;
 
     pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(x, z);
-    a.x = (u16)(x / 8);
-    a.z = -(u16)(z / 8);
+    a.vx = (u16)(x / 8);
+    a.vz = -(u16)(z / 8);
     if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
-        b.x = 0;
-        b.z = 0;
-        b.y = pCell->height << 12;
+        b.vx = 0;
+        b.vz = 0;
+        b.vy = pCell->height << 12;
     } else {
-        b.x = 0x10000;
-        b.z = 0;
-        b.y = pCell[1].height << 12;
+        b.vx = 0x10000;
+        b.vz = 0;
+        b.vy = pCell[1].height << 12;
     }
     WorldMapBuildTilePlaneNormal(&c, x, z);
     WorldMapInterpolatePlaneHeight(&a, &b, &c);
-    return a.y << 3;
+    return a.vy << 3;
 }
 
 s32 WorldMapGetWaveHeight(s32 x, s32 z) {
@@ -511,7 +465,7 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     subX = (u16)(x / 8);
     subZ = (u16)(z / 8);
     if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
-        sum = subX * g_WorldMapTileDiagonalAxes[1].x + (-subZ) * g_WorldMapTileDiagonalAxes[1].z;
+        sum = subX * g_WorldMapTileDiagonalAxes[1].vx + (-subZ) * g_WorldMapTileDiagonalAxes[1].vz;
         if (sum < 0) {
             WORLD_MAP_TILE_EDGES[0].vx = 0x80;
             WORLD_MAP_TILE_EDGES[0].vz = -0x80;
@@ -528,7 +482,7 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
             WORLD_MAP_TILE_EDGES[1].vy = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
         }
     } else {
-        sum = (subX - 0x10000) * g_WorldMapTileDiagonalAxes[0].x + (-subZ) * g_WorldMapTileDiagonalAxes[0].z;
+        sum = (subX - 0x10000) * g_WorldMapTileDiagonalAxes[0].vx + (-subZ) * g_WorldMapTileDiagonalAxes[0].vz;
         if (sum < 0) {
             WORLD_MAP_TILE_EDGES[0].vx = -0x80;
             WORLD_MAP_TILE_EDGES[0].vz = -0x80;
@@ -554,7 +508,7 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     } else {
         setVector(&pScratch->edges[2], 0x80, (s16)pScratch->cornerHeight[1].vy, 0);
     }
-    WorldMapInterpolatePlaneHeight((WorldMapPos*)&pScratch->edges[1], (WorldMapPos*)&pScratch->edges[2], (WorldMapPos*)pScratch->edges);
+    WorldMapInterpolatePlaneHeight((VECTOR*)&pScratch->edges[1], (VECTOR*)&pScratch->edges[2], (VECTOR*)pScratch->edges);
     return pScratch->edges[1].vy << 12;
 }
 
@@ -577,21 +531,21 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
 
 
 
-s32 WorldMapGetTileValue(WorldMapPos* p) {
+s32 WorldMapGetTileValue(VECTOR* p) {
     s16 idx;
     s32 sub;
     WorldMapTileCell* pCell;
     s16* pValue;
 
-    idx = ((p->z >> 20) / 8) * g_WorldMapTileColumns + (p->x >> 20) / 8;
+    idx = ((p->vz >> 20) / 8) * g_WorldMapTileColumns + (p->vx >> 20) / 8;
     pCell = g_WorldMapTileCellPointers[idx];
-    sub = (((p->z & ((WORLD_MAP_TILE_SIZE - 1) << 12)) >> 19) << 4) |
-          ((p->x & ((WORLD_MAP_TILE_SIZE - 1) << 12)) >> 19);
+    sub = (((p->vz & ((WORLD_MAP_TILE_SIZE - 1) << 12)) >> 19) << 4) |
+          ((p->vx & ((WORLD_MAP_TILE_SIZE - 1) << 12)) >> 19);
     pValue = pCell->values;
     return pValue[sub];
 }
 
-s32 WorldMapGetTileHalfIndex(WorldMapPos* p) {
+s32 WorldMapGetTileHalfIndex(VECTOR* p) {
     s32 n;
     s32 k;
     s32 dx;
@@ -600,8 +554,8 @@ s32 WorldMapGetTileHalfIndex(WorldMapPos* p) {
 
     n = WorldMapGetTileValue(p);
     k = (n & WORLD_MAP_TILE_SHAPE_MASK) * 4;
-    dx = (u16)(p->x / 8) - g_WorldMapTileShapeHalfOrigin[k];
-    dz = (u16)(p->z / 8) - g_WorldMapTileShapeHalfOriginZ[k];
+    dx = (u16)(p->vx / 8) - g_WorldMapTileShapeHalfOrigin[k];
+    dz = (u16)(p->vz / 8) - g_WorldMapTileShapeHalfOriginZ[k];
     sum = (dx * g_WorldMapTileShapeHalfAxis[k] >> 12) + (dz * g_WorldMapTileShapeHalfAxisZ[k] >> 12);
     if (sum > 0) {
         return ((u32)n >> 4) & 7;
@@ -609,18 +563,18 @@ s32 WorldMapGetTileHalfIndex(WorldMapPos* p) {
     return ((u32)n >> 7) & 7;
 }
 
-s32 WorldMapGetTileShape(WorldMapPos* p) {
+s32 WorldMapGetTileShape(VECTOR* p) {
     return WorldMapGetTileValue(p) & WORLD_MAP_TILE_SHAPE_MASK;
 }
 
-s32 WorldMapGetTileAttrBits10To15(WorldMapPos* p) {
+s32 WorldMapGetTileAttrBits10To15(VECTOR* p) {
     return ((u32)WorldMapGetTileValue(p) << 16) >> 26;
 }
 
-s32 WorldMapGetTileGroup(WorldMapPos* p) {
+s32 WorldMapGetTileGroup(VECTOR* p) {
     WorldMapTileZoneCell* pCell;
 
-    pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(p->x, p->z);
+    pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(p->vx, p->vz);
     return (pCell->groupBits >> 2) & 0xF;
 }
 
@@ -628,35 +582,35 @@ s16 WorldMapGetTileKindValue(s16 row, s16 col) {
     return *(s16*)&g_WorldMapTileKindTable[row].kind[col * 2];
 }
 
-s32 WorldMapGetTileShapeAxisDirection(WorldMapPos* p, WorldMapPos* pPos, WorldMapPos* pOut) {
+s32 WorldMapGetTileShapeAxisDirection(VECTOR* p, VECTOR* pPos, VECTOR* pOut) {
     s16 k;
     s32 sum;
 
     k = WorldMapGetTileShape(p);
-    sum = pPos->x * g_WorldMapTileShapeAxis[k].x + pPos->z * g_WorldMapTileShapeAxis[k].z;
+    sum = pPos->vx * g_WorldMapTileShapeAxis[k].vx + pPos->vz * g_WorldMapTileShapeAxis[k].vz;
     if (sum == 0) {
-        pOut->x = pPos->x;
-        pOut->z = pPos->z;
+        pOut->vx = pPos->vx;
+        pOut->vz = pPos->vz;
         return 0;
     }
     if (sum < 0) {
-        pOut->x = -g_WorldMapTileShapeAxis[k].x;
-        pOut->z = -g_WorldMapTileShapeAxis[k].z;
+        pOut->vx = -g_WorldMapTileShapeAxis[k].vx;
+        pOut->vz = -g_WorldMapTileShapeAxis[k].vz;
     } else {
-        pOut->x = g_WorldMapTileShapeAxis[k].x;
-        pOut->z = g_WorldMapTileShapeAxis[k].z;
+        pOut->vx = g_WorldMapTileShapeAxis[k].vx;
+        pOut->vz = g_WorldMapTileShapeAxis[k].vz;
     }
     return 1;
 }
-s32 WorldMapGetTileDistance(WorldMapPos* p0, WorldMapPos* p1) {
+s32 WorldMapGetTileDistance(VECTOR* p0, VECTOR* p1) {
     s32 dx;
     s32 dz;
     s32 sqx;
     s32 sqz;
 
-    dx = __builtin_abs(p0->x - p1->x);
+    dx = __builtin_abs(p0->vx - p1->vx);
     sqx = (dx >> 12) * (dx >> 12);
-    dz = __builtin_abs(p0->z - p1->z);
+    dz = __builtin_abs(p0->vz - p1->vz);
     sqz = (dz >> 12) * (dz >> 12);
     return SquareRoot0(sqx + sqz);
 }
@@ -666,12 +620,12 @@ s32 WorldMapGetTileDistance(WorldMapPos* p0, WorldMapPos* p1) {
 
 
 
-void WorldMapBuildDirectionFromPositions(WorldMapPos* p0, WorldMapPos* p1, s32* pVector, s16* pAngle) {
+void WorldMapBuildDirectionFromPositions(VECTOR* p0, VECTOR* p1, s32* pVector, s16* pAngle) {
     s32 dx;
     s32 dz;
 
-    dx = p1->x - p0->x;
-    dz = p1->z - p0->z;
+    dx = p1->vx - p0->vx;
+    dz = p1->vz - p0->vz;
     *pAngle = (ratan2(dz, dx) + WORLD_MAP_ANGLE_QUARTER_TURN) & WORLD_MAP_ANGLE_MASK;
     pVector[0] = rcos(*pAngle);
     pVector[2] = -rsin(*pAngle);

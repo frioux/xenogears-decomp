@@ -904,14 +904,6 @@ extern void GfxFreeWorkBuffers(void);
 extern void WorldMapFreeShadowBuffers(void);
 extern void WorldMapFreeLoadQueues(void);
 
-// A WorldMapSlot (world_map.h) of which this unit only reaches the sprite pointer.
-typedef struct {
-    /* 0x00 */ u8 pad0[0x4C];
-    /* 0x4C */ void* pSprite;
-    /* 0x50 */ u8 pad50[0x30];
-} WorldMapSlotActor; // Size: 0x80
-
-extern WorldMapSlotActor* g_WorldMapSlots;
 void WorldMapFreeAreaResources(void) {
     s32 i;
 

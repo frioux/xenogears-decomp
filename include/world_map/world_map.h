@@ -172,7 +172,7 @@ typedef union {
     } color;
     // Scene script slots.
     struct {
-        /* 0x50 */ s32 pc;
+        /* 0x50 */ s16 *pc; // the current command, read in halfwords
         u8 pad54[0x8];
         /* 0x5C */ s32 facing;
     } script;
@@ -196,26 +196,16 @@ typedef union {
         /* 0x58 */ s32 trailDelay;
         /* 0x5C */ s32 drawAngle;
     } party;
+    // The area name strings: the area whose name the string holds.
+    struct {
+        /* 0x50 */ s32 areaId;
+    } areaName;
     // A model shrinking away.
     struct {
         u8 pad50[0xC];
         /* 0x5C */ s32 scale;
     } slotScale;
 } WorldMapSlotWork; // Size: 0x28
-
-// Positions are 12 fraction bits; WorldMapVec is the form copied whole.
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-} WorldMapPos; // Size: 0xC
-
-typedef struct {
-    /* 0x0 */ s32 x;
-    /* 0x4 */ s32 y;
-    /* 0x8 */ s32 z;
-    /* 0xC */ s32 w;
-} WorldMapVec; // Size: 0x10
 
 // The sprite object SpriteAllocFromAnimFile returns (SpriteData in include/field/actor.h).
 // The world map clears bit 2 of the flag word at 0x3C as a whole word, which that header's
@@ -226,6 +216,47 @@ typedef struct {
     /* 0x40 */ u8 pad40[0x6F];
     /* 0xAF */ s8 animId;
 } WorldMapActorSprite; // Size: 0xB0
+
+// The world map keeps WORLD_MAP_LOAD_QUEUE_SIZE lists of up to WORLD_MAP_LOAD_RECORD_COUNT
+// requests, each list ended by an entry whose first word is 0.
+#define WORLD_MAP_LOAD_QUEUE_SIZE 16
+#define WORLD_MAP_LOAD_RECORD_COUNT 88
+
+typedef struct {
+    /* 0x0 */ s32 sector;
+    /* 0x4 */ u32 size;
+    /* 0x8 */ u8 *dest;
+} WorldMapCdRequest; // Size: 0xC
+
+typedef struct {
+    /* 0x0 */ char *pName;
+    /* 0x4 */ s32 offset;
+    /* 0x8 */ s32 size;
+    /* 0xC */ char *pBuffer;
+} WorldMapLoadEntry; // Size: 0x10
+
+// A tile cell is four zones of 9x9 sub-cells, each sub-cell a 4-byte record; the zone
+// grid is WORLD_MAP_TILE_ZONE_WIDTH wide, which is the row stride WorldMapGetTileEntry
+// multiplies the sub-cell row by.
+#define WORLD_MAP_TILE_ZONE_COUNT 4
+// The quadrant index WorldMapGetTileEntry builds for WorldMapTileCell.zones: the low bit
+// selects the far half of the tile in x, bit 1 the far half in z.
+#define WORLD_MAP_TILE_ZONE_X_HALF 0x1
+#define WORLD_MAP_TILE_ZONE_Z_HALF 0x2
+#define WORLD_MAP_TILE_ZONE_WIDTH 9
+#define WORLD_MAP_TILE_ZONE_CELLS (WORLD_MAP_TILE_ZONE_WIDTH * WORLD_MAP_TILE_ZONE_WIDTH)
+#define WORLD_MAP_TILE_CELL_RECORD_SIZE 4
+// A tile is WORLD_MAP_TILE_SUBCELLS x WORLD_MAP_TILE_SUBCELLS sub-cells, which is the
+// row length of WorldMapTileCell.values and the reason WorldMapGetTileValue packs the
+// two sub-cell indices into one index as 4-bit fields.
+#define WORLD_MAP_TILE_SUBCELLS 16
+
+// World map tile cell: the zone grids, where WorldMapGetTileEntry points into, followed by
+// the sub-cell values WorldMapGetTileValue reads.
+typedef struct {
+    /* 0x000 */ u8 zones[WORLD_MAP_TILE_ZONE_COUNT * WORLD_MAP_TILE_ZONE_CELLS * WORLD_MAP_TILE_CELL_RECORD_SIZE];
+    /* 0x510 */ s16 values[WORLD_MAP_TILE_SUBCELLS * WORLD_MAP_TILE_SUBCELLS];
+} WorldMapTileCell; // Size: 0x710
 
 // One of the 64 slots at g_WorldMapSlots. WorldMapUpdateSlots runs the enter handler while
 // slotState is 0 and the update handler while it is 1.
@@ -238,24 +269,29 @@ typedef struct {
     /* 0x18 */ s32 (*pEnterHandler)(s32);
     /* 0x1C */ s32 (*pUpdateHandler)(s32);
     /* 0x20 */ s16 state; // the handlers' own state machine
-    /* 0x22 */ u16 stateTimer;
+    /* 0x22 */ s16 stateTimer;
     /* 0x24 */ s16 hidden; // nonzero: the slot update and draw loops skip the slot's sprite
     /* 0x26 */ u8 pad26[0x2];
-    /* 0x28 */ s32 x;
-    /* 0x2C */ s32 y;
-    /* 0x30 */ s32 z;
-    /* 0x34 */ s32 w; // copied with the position
-    /* 0x38 */ s32 dirX;
-    /* 0x3C */ s32 dirY;
-    /* 0x40 */ s32 dirZ;
-    /* 0x44 */ u8 pad44[0x4];
+    /* 0x28 */ VECTOR pos; // 12 fraction bits
+    /* 0x38 */ VECTOR dir; // the step's direction; the scripted cameras' rotation
     /* 0x48 */ s16 angle;
     /* 0x4A */ s16 moveSpeed;
     /* 0x4C */ WorldMapActorSprite *pSprite;
     /* 0x50 */ WorldMapSlotWork work;
     /* 0x78 */ s32 targetAngle;
-    /* 0x7C */ s32 shakeAmount;
+    /* 0x7C */ union {
+        s32 shakeAmount; // cameras
+        s32 routePoint;  // the vehicle's next point on its scripted route
+    } last;
 } WorldMapSlot; // Size: 0x80
+
+// Where the party leader was: g_WorldMapTrailCursor is the newest of the
+// WORLD_MAP_TRAIL_COUNT entries, and the other members follow behind it.
+typedef struct {
+    /* 0x00 */ VECTOR pos;
+    /* 0x10 */ u16 angle;
+    /* 0x12 */ u16 pad12;
+} WorldMapTrail; // Size: 0x14
 
 // One triangle of a group's mesh: three indices into WorldMapMesh::pVerts.
 typedef struct {
@@ -276,7 +312,7 @@ typedef struct WorldMapGroup {
     /* 0x02 */ s16 partIndex; // index into the model's parts
     /* 0x04 */ u16 flags; // indexes g_WorldMapModelRenderModes
     /* 0x06 */ u8 pad6[0x2];
-    /* 0x08 */ WorldMapVec pos;
+    /* 0x08 */ VECTOR pos;
     /* 0x18 */ SVECTOR rot;
     /* 0x20 */ MATRIX mat;
     /* 0x40 */ ModelPart *pModel;
@@ -293,6 +329,10 @@ typedef struct {
     /* 0x70 */ u_long *pOt;
     /* 0x74 */ POLY_FT3 *pTilePrims;
 } WorldMapGfxEnv; // Size: 0x78
+
+extern WorldMapSlot *g_WorldMapSlots;
+extern WorldMapGroup *g_WorldMapGroups;
+extern WorldMapTrail g_WorldMapTrail[];
 
 extern WorldMapGfxEnv g_WorldMapGfxEnvs[2];
 // The frame being built.
@@ -317,7 +357,7 @@ extern VECTOR g_WorldMapScrollTarget;
 
 // The next chunk of the CD request being read. WorldMapStartCdRead sets it and
 // WorldMapCdReadyCallback, which runs in the CD interrupt, advances it.
-extern u8* volatile g_WorldMapCdRequestCursor;
+extern WorldMapCdRequest *volatile g_WorldMapCdRequestCursor;
 
 // Globals and functions shared by several of the overlay's units.
 extern void WorldMapAddShadow(s16, s32 *);
@@ -366,7 +406,7 @@ extern s16 g_WorldMapGearSpriteTexX[];
 extern s16 g_WorldMapGearSpriteTexY[];
 extern s16 g_WorldMapModelRenderModes[];
 extern s32 g_WorldMapSceneId;
-extern u8 g_WorldMapSceneScript[];
+extern s16 g_WorldMapSceneScript[];
 extern s32 g_WorldMapShadowCount;
 extern s16 g_WorldMapSpriteSetParams1[];
 extern s16 g_WorldMapSpriteSetParams2[];
@@ -459,7 +499,13 @@ extern s16 g_WorldMapCameraPathAnglesMode7[];
 extern s16 g_WorldMapCameraPathHeightsModes1To5[];
 extern s16 g_WorldMapCameraPathHeightsMode7[];
 extern s32 g_WorldMapLoadQueueHead;
-extern void* g_WorldMapFileLoadRequestQueue[16];
+// The lists of requests queued for reading, from the CD or, on a development unit, from files.
+extern WorldMapCdRequest *g_WorldMapCdRequestQueue[WORLD_MAP_LOAD_QUEUE_SIZE];
+extern WorldMapLoadEntry *g_WorldMapFileLoadRequestQueue[WORLD_MAP_LOAD_QUEUE_SIZE];
+extern WorldMapCdRequest *g_WorldMapCdRequestRecords;
+extern WorldMapLoadEntry *g_WorldMapFileLoadRecords;
+// What a request's last sector holds past the request's size is read here.
+extern u8 *g_WorldMapCdSectorRemainder;
 extern s32 g_WorldMapStepSpriteSet;
 extern s32 g_WorldMapStepTriangleIndex;
 extern s32 g_WorldMapCdReadState;
@@ -468,11 +514,13 @@ extern s32 g_WorldMapCdReadErrorCount;
 extern MATRIX g_WorldMapGridMatrix;
 extern u16 g_WorldMapTileClutIds[];
 extern u16 g_WorldMapTpageIds[];
-extern s32 WorldMapAddCdRequest(s32 x, s32 y, s32 z);
-extern s32 WorldMapAddFileLoadRequest(s32 x, s32 y, s32 z, s32 w);
+extern s32 WorldMapAddCdRequest(s32 sector, u32 size, void *dest);
+extern s32 WorldMapAddFileLoadRequest(char *pName, s32 offset, s32 size, void *pBuffer);
+extern void WorldMapReadFileEntries(WorldMapLoadEntry *pEntry);
 extern s32 WorldMapSubmitCdRequests(void);
 extern s32 WorldMapSubmitFileLoads(void);
 extern s16 g_WorldMapGridCellClipResult[];
+extern WorldMapTileCell *g_WorldMapTileCellPointers[];
 extern void WorldMapInitGfxEnv(void);
 extern MATRIX g_WorldMapLightMatrix;
 extern void WorldMapDecompressMapData(void);

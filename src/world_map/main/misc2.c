@@ -10,7 +10,6 @@
 #include "system/sound.h"
 #include "system/string.h"
 
-extern WorldMapSlot *g_WorldMapSlots;
 
 // the map display buffer the menu mode moves to and from the offscreen VRAM position
 // (same defines as misc4.c)
@@ -104,13 +103,12 @@ extern s32 g_WorldMapSavedGearToggleBlocked;
 extern u_char g_FieldGearToggleBlocked;
 
 
-extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
+extern void WorldMapWrapDeltaScaled(VECTOR* p);
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
-extern void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z);
+extern void WorldMapBuildTilePlaneNormal(VECTOR* pNormal, s32 x, s32 z);
 extern void LibGearRenderFrame(MATRIX* pMatrix, s32 arg1, s32* pOT, s32 arg3, s32 arg4);
 
 extern u32 g_WorldMapSaveBlock[];
-extern u8 g_WorldMapTrail[];
 extern s32 g_WorldMapScreenCenterY;
 extern s16 g_WorldMapTrailCursor;
 extern s16 g_WorldMapPlayerAngle;
@@ -169,8 +167,7 @@ typedef struct {
     /* 0x040 */ VECTOR unitZ;
     /* 0x050 */ VECTOR axisZ;
     /* 0x060 */ VECTOR axisX;
-    /* 0x070 */ WorldMapPos pos;
-    /* 0x07C */ u8 pad7C[0x4];
+    /* 0x070 */ VECTOR pos;
     /* 0x080 */ VECTOR scale; // the three corner depths after the projection
     /* 0x090 */ u8 pad90[0x10];
     /* 0x0A0 */ SVECTOR corners[3];
@@ -216,10 +213,10 @@ void WorldMapDrawShadows(void) {
         camX = g_WorldMapCameraTarget.vx;
         camZ = g_WorldMapCameraTarget.vz;
         for (i--; i != -1; i--, pPos++) {
-            pScratch->pos.x = pPos->vx << 12;
-            pScratch->pos.z = pPos->vz << 12;
-            pScratch->pos.y = WorldMapGetTilePlaneHeight(pScratch->pos.x, pScratch->pos.z);
-            WorldMapBuildTilePlaneNormal((WorldMapPos*)&pScratch->normal, pScratch->pos.x, pScratch->pos.z);
+            pScratch->pos.vx = pPos->vx << 12;
+            pScratch->pos.vz = pPos->vz << 12;
+            pScratch->pos.vy = WorldMapGetTilePlaneHeight(pScratch->pos.vx, pScratch->pos.vz);
+            WorldMapBuildTilePlaneNormal((VECTOR*)&pScratch->normal, pScratch->pos.vx, pScratch->pos.vz);
             OuterProduct12(&pScratch->unitZ, &pScratch->normal, &pScratch->axisZ);
             VectorNormal(&pScratch->axisZ, &pScratch->axisX);
             OuterProduct12(&pScratch->normal, &pScratch->axisX, &pScratch->scale);
@@ -250,9 +247,9 @@ void WorldMapDrawShadows(void) {
                     ScaleMatrix(&pScratch->model, &pScratch->scale);
                     break;
             }
-            pScratch->model.t[0] = (pScratch->pos.x - camX) >> 12;
-            pScratch->model.t[2] = (camZ - pScratch->pos.z) >> 12;
-            pScratch->model.t[1] = pScratch->pos.y >> 12;
+            pScratch->model.t[0] = (pScratch->pos.vx - camX) >> 12;
+            pScratch->model.t[2] = (camZ - pScratch->pos.vz) >> 12;
+            pScratch->model.t[1] = pScratch->pos.vy >> 12;
 
             gte_SetRotMatrixRows_gpr(&pScratch->view);
             gte_ldclmv(&pScratch->model);
@@ -658,15 +655,15 @@ void WorldMapSyncGearRideActors(void) {
         ride = g_GameState.gearRide[i];
         if (ride != ((u8*)g_GameState.savedGearRide)[i * 2]) {
             if (ride == 0) {
-                pActors[i + 1].x = pActors[i + 4].x;
-                pActors[i + 1].y = pActors[i + 4].y;
-                pActors[i + 1].z = pActors[i + 4].z;
+                pActors[i + 1].pos.vx = pActors[i + 4].pos.vx;
+                pActors[i + 1].pos.vy = pActors[i + 4].pos.vy;
+                pActors[i + 1].pos.vz = pActors[i + 4].pos.vz;
                 pActors[i + 1].work.party.trailDelay = pActors[i + 4].work.party.trailDelay;
             } else {
                 ((s16*)((u8*)g_GameState.pad1838 + 0x122))[i * 3] = 0x400;
-                pActors[i + 4].x = pActors[i + 1].x;
-                pActors[i + 4].y = pActors[i + 1].y;
-                pActors[i + 4].z = pActors[i + 1].z;
+                pActors[i + 4].pos.vx = pActors[i + 1].pos.vx;
+                pActors[i + 4].pos.vy = pActors[i + 1].pos.vy;
+                pActors[i + 4].pos.vz = pActors[i + 1].pos.vz;
                 pActors[i + 4].hidden = 0;
                 pActors[i + 4].work.party.trailDelay = pActors[i + 1].work.party.trailDelay;
             }
@@ -755,21 +752,21 @@ s32 WorldMapRollEncounter(s32 pPosition, s32 progress) {
 // Draws the gear model at its wrapped position relative to the camera, when it projects
 // in front of it.
 void WorldMapDrawLandmarkGear(void) {
-    WorldMapPos* pDelta;
+    VECTOR* pDelta;
     MATRIX* pLocal;
     SVECTOR* pOrigin;
     s32* pFlag;
     s32* pSz;
 
-    pDelta = (WorldMapPos*)0x1F800000;
-    pDelta->y = 0xA0;
-    pDelta->x = 0x4E0E - (g_WorldMapCameraTarget.vx >> 12);
-    pDelta->z = 0x1B68 - (g_WorldMapCameraTarget.vz >> 12);
+    pDelta = (VECTOR*)0x1F800000;
+    pDelta->vy = 0xA0;
+    pDelta->vx = 0x4E0E - (g_WorldMapCameraTarget.vx >> 12);
+    pDelta->vz = 0x1B68 - (g_WorldMapCameraTarget.vz >> 12);
     WorldMapWrapDeltaScaled(pDelta);
 
-    g_LibGearModels[0]->pSkeleton->translation.x = pDelta->x;
+    g_LibGearModels[0]->pSkeleton->translation.x = pDelta->vx;
     g_LibGearModels[0]->pSkeleton->translation.y = 0;
-    g_LibGearModels[0]->pSkeleton->translation.z = -pDelta->z;
+    g_LibGearModels[0]->pSkeleton->translation.z = -pDelta->vz;
     g_LibGearModels[0]->pSkeleton->rotation.vx = g_LibGearModels[0]->pSkeleton->rotation.vy =
         g_LibGearModels[0]->pSkeleton->rotation.vz = 0;
     *(s16*)&g_LibGearModels[0]->parentModelSlot = -0x100;
@@ -777,9 +774,9 @@ void WorldMapDrawLandmarkGear(void) {
 
     pLocal = (MATRIX*)0x1F8000F0;
     *pLocal = g_WorldMapIdentityMatrix;
-    pLocal->t[0] = pDelta->x;
-    pLocal->t[1] = pDelta->y;
-    pLocal->t[2] = -pDelta->z;
+    pLocal->t[0] = pDelta->vx;
+    pLocal->t[1] = pDelta->vy;
+    pLocal->t[2] = -pDelta->vz;
     CompMatrix(&g_WorldMapViewMatrix, pLocal, (MATRIX*)0x1F800110);
     SetRotMatrix((MATRIX*)0x1F800110);
     SetTransMatrix((MATRIX*)0x1F800110);
