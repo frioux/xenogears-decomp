@@ -6,6 +6,7 @@
 #include "system/debug.h"
 #include "system/sound.h"
 #include "libgear/main.h"
+#include "menu/main_exe.h"
 
 #include "gear_shop/gear_shop.h"
 #include "psyq/libsn.h"
@@ -43,13 +44,6 @@
 // MenuManager.mainMenuChoice value of the option that opens the buy submenu
 #define MENU_MAIN_CHOICE_BUY 2
 
-/*
- * TODO: probably should be in a header for main program stuff since this is not coming from the overlay
- */
-
-extern u8   g_ShopIndex; // probably something like: DEBUGGER_ATTACHED, guards a breakpoint left in the code
-extern s32* g_DebuggerState;
-extern u32* g_MenuResourcesFile; // file handle used to retrieve the overlay's resources
 
 /*
  * this function doesn't seem to get called by anything, possibly dead code?
@@ -1212,7 +1206,7 @@ void GearShopMenuFreeWindow(u_char index) {
     HeapFree(g_Menu->windowParameters[index]);
 }
 
-void GearShopMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 useDefaultMatrix, int zIndex, u_char hasScrollbar) {
+void GearShopMenuInitializeWindow(u_char windowIndex, short x, short y, short width, short height, u_char shouldInitializeHandle, u8 useDefaultMatrix, int zIndex, u_char hasScrollbar) {
     MenuWindowParameters* pWindowParameters;
 
     if (windowIndex >= MENU_PREALLOCATED_WINDOW_COUNT) {
@@ -1896,9 +1890,9 @@ void GearShopMenuRender(void) {
     GearShopMenuRenderBackgroundDim();
 }
 
-void GearShopMenuPlaySoundEffect(s32 soundId) {
+void GearShopMenuPlaySoundEffect(u_char soundEffectId) {
     if (g_Menu->soundEffectsEnabled) {
-        SoundPlaySoundEffectOnLastPair((g_Menu->pSoundFile->sedId << 0x10) | (soundId & 0xFF), soundId);
+        SoundPlaySoundEffectOnLastPair((g_Menu->pSoundFile->sedId << 16) | soundEffectId);
     }
 }
 
