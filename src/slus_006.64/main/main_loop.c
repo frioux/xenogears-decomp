@@ -8,6 +8,7 @@
 #include "psyq/libetc.h"
 #include "psyq/libgpu.h"
 #include "psyq/pc.h"
+#include "system/font.h"
 
 extern unsigned int g_CurGameState;
 extern unsigned int g_CurGameStateOverlayID;

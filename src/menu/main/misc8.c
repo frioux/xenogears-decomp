@@ -7,6 +7,7 @@
 #include "psyq/libcd.h"
 #include "main/game.h"
 #include "menu/main.h"
+#include "system/string.h"
 
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with
@@ -37,11 +38,6 @@ extern s32 g_MenuShoulderButtonIconTexIds[]; // String IDs of the menu scroll ba
 extern s32 g_MenuStatRowLabelOffsetX[]; // X offset of each stat row of the stat table
 extern s32 g_MenuStatRowLabelOffsetY[]; // Y offset of each stat row of the stat table
 extern s32 g_MenuStatRowLabelTexIds[]; // Texture id of each stat row's label, 7 rows per stat group
-extern u8* GetWeaponName(s32 itemId);
-extern u8* GetGearWeaponName(s32 itemId);
-extern u8* GetAccessoryName(s32 itemId);
-extern u8* GetGearAccessoryName(s32 itemId);
-extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 length, s32 mode);
 
 #define MENU_CHARACTER_SLOT_COUNT 3 // party slots the character cursor wraps over
 #define MENU_STAT_VALUE_COUNT 9 // stat values MenuCopyEquipmentToPanel copies out of the dressing room
@@ -87,7 +83,6 @@ void MenuSetWindowBorderShading(s32 mode, u_char index);
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
 void MenuSetPolySemiTransGrey(P_TAG* pTag);
-void ResourceHelperGetTexCoords(MenuResourceDirectory* pDir, u32 index, s32* pDirentCount, s32* pTexPageId, s32* pClutX, s32* pClutY, s32* pTexPageX, s32* pTexPageY);
 
 void MenuSetGearWindowQuads(s32 partySlot, u_char showShoulderButtons, u_char isRiding) {
     u_char selected = (isRiding == 0);
@@ -683,7 +678,6 @@ extern u8 g_MenuSoftResetEnabled;
 void* GetStringEntry(void* pStringData, u32 index);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 void* GetItemName(int entryId);
-s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 len, s32 mode);
 void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 
 void MenuShutdown(void) {

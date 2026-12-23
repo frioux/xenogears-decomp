@@ -37,26 +37,16 @@ extern s16 g_BattleActorStageFileFirst[]; // per actor slot mode: the first fram
 extern s16 g_BattleActorStageFileEnd[]; // and one past its last frame
 
 extern void SpriteSetScale(BattleActorSprite* pSprite, s16 scale);
-extern void SpriteInitFromAnimFileWithClut(BattleActorSprite* pSprite, void* pAnimFile, s16 arg2,
-                                           s16 arg3, s16 arg4, s16 arg5, s16 arg6, s32 arg7);
-extern AnimTask* WorkListsAddTasks(u32 allocSize, void* pData, void* pTimerCallback,
-                                  void* pWorkCallback, void* pOnFreeCallback);
-extern void AnimScriptTick(BattleActorSprite* pSprite);
 extern void SpriteApplyMovementStep(BattleActorSprite* pSprite);
 extern void SpritePlayAnimation(BattleActorSprite* pSprite, s32 animId);
 void BattleActorTickAnimScript(AnimTask* pTask);
 void BattleActorDrawProjected(AnimTask* pTask);
 void BattleFreeActorAnimTask(void* pArg);
 extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 direction);
-extern void SpriteApplyVerticalStep(BattleActorSprite* pSprite);
 extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
 extern void SpriteSetFacing(BattleActorSprite* pSprite, s16 angle);
 extern void BattleFaceActorsTowardEachOther(BattleActorSprite* p0, BattleActorSprite* p1);
 extern void WorkListsRemoveEntriesForData(void* pTask);
-extern void SpriteAnimFrameListRemove(void* pPayload);
-extern void WorkListRemoveTask(void* pTask);
-extern void TimerWorkListRemoveTask(void* pTask);
-extern void SpriteDrawFrame(BattleActorSprite* pSprite, u_long* pOT);
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern u8 g_FlagTimerWorkListAdds;
 extern void BattleRunCommandRow(BattleActorSprite* pSprite);

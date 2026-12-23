@@ -2,6 +2,7 @@
 #define _XENO_MENU_RESOURCES_H
 
 #include "common.h"
+#include "psyq/libgpu.h"
 
 #define MENU_RESOURCE_NONE 0xFFFF
 
@@ -163,5 +164,8 @@ typedef struct {
     /* 0x0C */ u16 clut;
     /* 0x0E */ u8 unkE[0xA];
 } MenuResourceSprite; // Size: 0x18
+
+extern void GfxDrawResourceSprites(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot);
+extern void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index, s32* outDirentCount, s32* outtexPageId, s32* outClutX, s32* outClutY, s32* outTexPageX, s32* outTexPageY);
 
 #endif

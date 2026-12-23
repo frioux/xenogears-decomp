@@ -1203,7 +1203,6 @@ typedef struct {
     /* 0x2C */ u16 moveScale; // SpriteData.motionScale
 } SpriteAnimState; // Size: 0x30
 
-extern void AnimScriptTick(SpriteData* pSpriteData);
 extern void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId);
 
 // flags_0xAC keeps the animation id in its top byte and flags_0xB0 the animation
@@ -1345,7 +1344,6 @@ void SpriteSetupAnimPackage(SpriteAnimPackage* pAnimPackage, SpriteAnimPackageFi
 }
 
 extern s32 SpriteAnimPackageTestFlag8000(void*);
-extern void SpriteSetupAnimPackage(SpriteAnimPackage*, SpriteAnimPackageFileHeader*, SVEC2, SVEC2, u32);
 
 void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPackageFile) {
     SpriteAnimPackage* pAnimPackage;

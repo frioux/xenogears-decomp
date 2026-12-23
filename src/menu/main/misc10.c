@@ -3,6 +3,7 @@
 #include "system/menu.h"
 #include "main/game.h"
 #include "menu/main.h"
+#include "system/string.h"
 
 // Percentage at or above which a dressing-room row gets its stat-value bar drawn.
 #define MENU_STAT_PERCENT_BAR_MIN 50
@@ -43,7 +44,6 @@ extern u8 g_MenuRowDigitTextureIds[];
 
 void MenuLoadStringsFromIds(u8, void*, u8*, void*);
 u32 MenuAndBitMaskMsbFirst(u32, u8);
-u8* GetStringEntryFromBank(s32, s32);
 void MenuSetStringTexturePrims(MenuString*, u8, s32, s32);
 void MenuBuildDressingRoomRowPrims(u8, u8, u8*, u32);
 void MenuApplyGearFrame(MenuDressingRoom*, u8);
@@ -63,7 +63,6 @@ void MenuClearSubMenuChoiceFlags(void);
 void MenuPlaySoundEffect(u8);
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory*, u32, POLY_FT4*, s32, s32, s32, s32);
 void SystemDecodeGlyphCodesN(u16*, u8*, int);
-s32 SystemRenderStringEntry(u8*, void*, s32, s32);
 void MenuSetStringPrimitives(MenuString*, s32, s32, s32);
 s32 MenuStepPartySlot(s32, u8, u8);
 void MenuBuildDressingRoomRows(u8);

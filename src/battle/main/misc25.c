@@ -7,6 +7,7 @@
 #include "battle/combat.h"
 #include "battle/model.h"
 #include "battle/scene.h"
+#include "system/animation.h"
 
 // Bits of a model-part transform command's flags byte: bits 0-2 pick the component,
 // 0x20/0x40 add the node's current component to the start/target, 0x80 recurses.
@@ -268,12 +269,9 @@ typedef struct {
     /* 0x38 */ SpriteData sprite;
 } BattlePartTask;
 
-extern BattlePartTask *AnimTaskSpawnAt(s32 animIndex, void *pAnimFile, void *pOffset, s32 nodeSize);
 extern void SpriteSetDirection(SpriteData *pSprite, s16 direction);
 extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpriteSetScale(SpriteData *pSprite, s16 scale);
-extern BattleWorkCallback WorkListTaskGetTaskCallback(void *pTask);
-extern void TimerWorkListSetTaskCallback(void *pTask, BattleWorkCallback pCallback);
 extern void BattleSpriteFollowJointTask(void *pTask);
 
 void BattleCreateJointTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,

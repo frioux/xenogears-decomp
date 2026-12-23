@@ -9,6 +9,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libapi.h"
 #include "system/sound.h"
+#include "system/model.h"
 
 extern unsigned int g_CurGameStateOverlayID;
 extern void* g_CurGameStateOverlayBuffer;
@@ -24,7 +25,6 @@ extern u_char g_BuiltinArchiveTable[];
 extern u_char g_BuiltinArchiveHeader[];
 
 extern void ControllerUpdate(void);
-extern int SystemGetHeapStart(void);
 extern void SoundGetPendingSpuCommandType(int);
 extern void SystemResetGlobalState(void);
 extern void GameStartEncounterLoad(void);

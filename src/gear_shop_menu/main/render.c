@@ -7,6 +7,7 @@
 #include "util/copyspec.h"
 #include "gear_shop/gear_shop.h"
 #include "libgear/main.h"
+#include "system/string.h"
 
 // Menu resource ids: the first texture of a glyph sequence that is stepped one glyph per frame
 #define MENU_TEX_SPARKLE_GLYPH_0 0x167

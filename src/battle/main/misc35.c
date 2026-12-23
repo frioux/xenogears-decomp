@@ -19,8 +19,6 @@
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
 
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
-extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, SpriteAnimPackageFileHeader *pAnimPackageFile,
-                                   SVEC2 tex, SVEC2 clut, u32 paletteIndex);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // Prototyped on purpose: an implicit memcpy declaration makes cdk cc1 emit the
 // memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.

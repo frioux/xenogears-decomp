@@ -15,6 +15,7 @@
 #include "battle/scene.h"
 #include "battle/script.h"
 #include "battle/tasks.h"
+#include "system/font.h"
 
 // The number sprite BattleSpawnNumberEcho builds: how many frames it lives.
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
@@ -65,8 +66,6 @@ typedef struct {
     /* 0x70 */ MenuResourceSprite parts[8];
 } BattleNumberEcho; // Size: 0x130
 
-extern BattleNumberEcho *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
-                                          void *pWorkCallback, void *pOnFreeCallback);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 
 void BattleStepNumberEcho(BattleNumberEcho *pTask) {
@@ -294,7 +293,6 @@ extern void GameCheckAndHandleSoftReset(void);
 extern void GfxSetRenderContext(s32 index);
 extern void GfxSetBaseMatrix(MATRIX *pMatrix);
 extern void GfxSetCurrentOT(u_long *pOt);
-extern void FontDrawLetters(u_long *pOt);
 extern void func_80280A9C(void);
 extern void SpriteAnimFrameListFlush(void);
 extern void WorkListUpdate(void);

@@ -6,6 +6,7 @@
 #include "psyq/libgpu.h"
 #include "world_map/world_map.h"
 #include "system/archive.h"
+#include "system/animation.h"
 
 #define WORLD_MAP_TILE_PRIM_COUNT 0x800
 #define WORLD_MAP_TILE_PRIM_BUFFER_SIZE (WORLD_MAP_TILE_PRIM_COUNT * sizeof(POLY_FT3))
@@ -475,7 +476,6 @@ void WorldMapSetSlotWaitFrames(s32 index, u16 value) {
     pSlot->slotStateTimer = value;
 }
 
-extern void SpriteDestroy(void *p);
 
 void WorldMapUpdateSlots(void) {
     WorldMapSlot *pSlot;

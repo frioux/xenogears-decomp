@@ -15,6 +15,7 @@
 #include "field/particles.h"
 #include "field/stream.h"
 #include "psyq/inline_c.h"
+#include "system/animation.h"
 
 // Field-archive file ids this unit streams from: the WDS file it hands to SoundLoadWdsFile
 // and the menu SEDS file it stages in g_MenuSedsFile.

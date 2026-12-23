@@ -7,6 +7,7 @@
 #include "psyq/libgpu.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
+#include "system/string.h"
 
 // Owned by include/system/menu.h, which this unit does not include.
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
@@ -116,10 +117,6 @@ void BattleDrawSlotCommandDescription(u8, u8);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 extern u8 *GetStringEntry(u8 *, s32);
-extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
-extern s32 GetStringEntryFromBank(s32, s32);
-extern void *GetStringEntryFromBank34(s32);
-extern u_long *GetStringEntryFromBank12(s32);
 void BattleBuildMenuColumnPackages(u8, u8 *);
 extern void* bzero(u_char* pDst, int size);
 extern u_int HeapFree(void* pMem);
@@ -130,9 +127,6 @@ extern u8 g_BattleActionRowResult; // cleared by BattleRunCurrentActionRow ahead
 void BattleAccumulateDamageTaken(void);
 void BattleRollStripTargetEffects(void);
 void BattleResolveSlotActionState(void);
-extern void *GetStringEntryFromBank14(s32);
-extern void *GetWeaponName(s32);
-extern void *GetStringEntryFromBank30(s32);
 
 // The largest amount the current action may deal; the tail of BattleComputeActionAmount clamps to it.
 

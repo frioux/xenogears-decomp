@@ -97,20 +97,11 @@ extern u_long *g_GfxCurOT;
 extern BattleShakeTask *BattleGetShakeTask(void);
 extern void BattleStepShakeTask(BattleShakeTask *pTask);
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
-extern BattleColorTintFadeTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
-                                          void *pDrawCallback, void *pFreeCallback);
 extern void BattleStepColorTintFade(void *pArg);
 extern void BattleFreeColorTintFade(BattleColorTintFadeTask *pTask);
 extern void BattleApplyColorTintFade(WorkListEntry *pEntry);
 extern RECT g_BattleVramCopyRect;
-extern void WorkListRemoveTask(void *pEntry);
-extern void TimerWorkListRemoveTask(void *pEntry);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
-extern void TimerWorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
-extern void WorkListSetTaskCallback(WorkListEntry *pTask, void *pCallback);
-extern WorkListEntry* TimerWorkListAllocateTask(void* pData, int dataSize);
-extern void TimerWorkListSetTaskCallback();
-extern void WorkListTaskSetOnFreeCallback();
 
 extern DR_TPAGE g_BattleDrawTPage;
 

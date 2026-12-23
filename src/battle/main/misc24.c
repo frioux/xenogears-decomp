@@ -8,6 +8,7 @@
 #include "battle/menu.h"
 #include "battle/model.h"
 #include "battle/scene.h"
+#include "system/animation.h"
 
 extern BattleActor *g_BattleActors[];
 extern u16 g_BattleCurrentActorSlot;

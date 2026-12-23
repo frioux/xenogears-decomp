@@ -109,7 +109,6 @@ extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
 extern s32 g_GfxOTDepthShift;
 
-extern void ModelPartFreeLightData(ModelPart *pModelPart);
 extern int Vsync(int mode);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 WorldMapGetQueuedLoadCount(void);
@@ -151,9 +150,7 @@ extern s32 g_ModelRenderTestFlags;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;
 extern void SpriteSetFacing(void *p, s32 angle);
-extern void SpriteDrawFrame(void *p, u32 *pTbl);
 extern void GfxSetBaseMatrix(MATRIX *p);
-extern void AnimScriptTick(void *p);
 
 void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapModelOut *pOut, WorldMapModel *pModel) {
     if (pActor->state == 0) {

@@ -7,6 +7,7 @@
 #include "battle/command_queue.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
+#include "system/string.h"
 
 // The sound the battle menu plays when it refuses an input: the branch that found
 // nothing to act on. battle/main/misc12 names the same id for the same call.
@@ -55,7 +56,6 @@ extern u_int HeapFree(void* pMem);
 extern s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 extern void* bzero(u_char* pDst, int size);
 extern u8 *GetStringEntry(u8 *, s32);
-extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void BattleLayoutSlotGraphics(s32, u16, u16, u16, u16);
 extern void BattleDrawSpriteQuad(u8, s32, s32, s32, u16);
 extern void BattleBuildTileRow0Prims(u8, s32, s32, u16);

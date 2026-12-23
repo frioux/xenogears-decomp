@@ -12,10 +12,7 @@
 #include "battle/script.h"
 #include "battle/tasks.h"
 
-extern void TimerWorkListSetTaskCallback();
-extern void WorkListSetTaskCallback();
 extern void SpriteLoadGteTransform(SpriteData* pSpriteData);
-extern void AnimScriptTick(void* pSprite);
 extern s32 SpriteScaleValue(void* pSprite, s32 value);
 extern void BattleEmitTrailSegments(); // called without a prototype
 extern void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut);
@@ -25,7 +22,6 @@ extern s16 g_BattleTrailRadius[];
 extern s16 g_BattleTrailSemiTrans[];
 extern s16 g_BattleTrailOtDepth[];
 extern u_long* g_GfxCurOT;
-extern u8* TimerWorkListAllocateTask();
 
 typedef struct {
     /* 0x0 */ u8 r;
@@ -64,8 +60,6 @@ typedef struct {
     /* 0x6 */ u16 rotationZ;
 } BattleJointTransform; // Size: 0x8
 
-extern BattleTrailTask* WorkListsAddTasks(s32 allocSize, void* pData, void* pTimerCallback,
-                                              void* pWorkCallback, void* pOnFreeCallback);
 
 // One SVECTOR per trail corner: the direction-transform table, the corner array and the
 // segment count BattleEmitTrailSegments draws are all this long.

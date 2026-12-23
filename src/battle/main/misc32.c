@@ -9,7 +9,6 @@
 extern void SpriteRefreshFrameColors(void *pObj);
 extern void GfxQueueSpriteTileData(void *pData);
 extern void WorkListsRemoveEntriesForData(void *pTask);
-extern void TimerWorkListRemoveTask(void *pTask);
 // left unprototyped: the ramp passes a third argument the callee (misc31) does not read
 extern void BattleSetSpriteColorFromAngle(); // called with a third argument it does not take
 
@@ -30,7 +29,6 @@ typedef struct {
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern void BattleFreeSpriteColorTask(); // called with an argument it does not take
-extern void *TimerWorkListAllocateTask(void *pData, s32 dataSize);
 
 // Pulses the current slot's sprite colour: retires the task still running for another
 // slot, then makes one for this slot's sprite out of the state block's per-slot sprite and
@@ -248,13 +246,11 @@ typedef struct BattleNumberPopup {
 } BattleNumberPopup; // Size: 0x1B0
 
 extern BattleNumberPopup *g_BattleNumberPopupList;
-extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_t pTimerCallback, WorkListCallback_t pWorkCallback, WorkListCallback_t pOnFreeCallback);
 extern void BattleInitNumberSpriteTask(void);
 extern void BattleDrawEffectSpriteTask(WorkListEntry *pEntry);
 extern void BattleUnlinkAndFreeTask(void *pEntry);
 extern void BattleStepEffectColorFade(BattleNumberPopup *pTask);
 extern void BattleStepEffectPosition(BattleNumberPopup *pTask);
-extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 
 
 // Skips a slot whose row has no command, no command value or no sprite, and hands the
@@ -586,7 +582,6 @@ void BattleStepEffectGreyFade(BattleNumberPopup *pTask) {
     }
 }
 
-extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void BattleStepEffectGreyFade(BattleNumberPopup *pTask);
 
 void BattleStepEffectColorHold(BattleNumberPopup *pTask) {
@@ -614,7 +609,6 @@ void BattleStepEffectPosition(BattleNumberPopup *pTask) {
     }
 }
 extern BattleNumberPopup *g_BattleNumberSpriteTaskPtr;
-extern void WorkListRemoveTask(WorkListEntry *pEntry);
 
 void BattleFreeNumberSpriteTask(BattleNumberPopup *pTask) {
     g_BattleNumberSpriteTaskPtr = NULL;
@@ -653,11 +647,7 @@ typedef struct {
 extern BattleNumberTask g_BattleNumberSpriteTask;
 extern s32 g_BattleNumberSpriteValue;
 
-extern void GfxDrawResourceSprites(u8 *pArchive, u32 index, s32 x, s32 y, u_long *pOt);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
-extern void WorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
-extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback_t callback);
-extern void TimerWorkListAddTask(void *pData, WorkListEntry *pEntry);
 
 // The number sprite's draw callback: draws the sprite body GfxDrawResourceSprites hands out at
 // the centre of the screen, then the same transform block misc33's BattleDrawNumberEcho

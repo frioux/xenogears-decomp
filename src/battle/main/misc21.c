@@ -37,7 +37,6 @@ extern void BattleResetJointObjectPool(BattleBlockPool* pPool);
 extern void BattleInitializeTrailQuads(LibGearTrailPool* pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock);
 extern u32 ModelResolvePointers(void* pModel);
-extern void ModelPartFreeLightData(void* pLightData);
 extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
 extern void ModelAllocatePackets(ModelPart* pPart, void** ppPacket, void** ppPacketCopy);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);

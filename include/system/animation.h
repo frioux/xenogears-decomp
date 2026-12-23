@@ -44,7 +44,6 @@ typedef struct {
 
 extern u8 g_TaskHeapAllocFlags;
 extern void AnimTaskTimerTick();
-extern void AnimTaskFree();
 extern void* g_GfxWorkBuffer2;
 extern MATRIX g_GfxBaseMatrix;
 extern Image* g_GfxImageList[2];
@@ -58,5 +57,31 @@ extern void* g_GfxCurWorkBufferEnd;
 extern void* g_GfxCurWorkBuffer;
 extern s16 g_BattleCatchUpFrames; // set to 0 when g_WorkListCurTimer reaches 0
 extern u32 g_GfxWorkListCapacity;
+
+extern void AnimScriptTick(SpriteData* pSpriteData);
+extern void AnimTaskFree(AnimTask* pAnimTask);
+extern AnimTask* AnimTaskSpawnAt(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize);
+extern void GfxAllocateWorkBuffers(int workBufferSize, unsigned int allocFlag);
+extern void SpriteAnimFrameListRemove(SpriteData* pSpriteData);
+extern void SpriteApplyFrameDirTransforms(SpriteData* pSpriteData, s32 frameIndex, SpriteAnimPackage* pAnimPackage);
+extern void SpriteApplyVerticalStep(SpriteData* pSpriteData);
+extern void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pAnimPackage);
+extern void SpriteDestroy(SpriteData* pSpriteData);
+extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt);
+extern void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, void* depth);
+extern void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, void* depth);
+extern void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask);
+extern void SpriteInitFromAnimFileWithClut(SpriteData* pSpriteData, void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused, s32 pendingClut);
+extern void SpriteSetCoordShift(SpriteData* pSpriteData, u32 shift);
+extern void SpriteSetupAnimPackage(SpriteAnimPackage* pAnimPackage, SpriteAnimPackageFileHeader* pAnimPackageFile, SVEC2 tex, SVEC2 clut, u32 paletteIndex);
+extern void TimerWorkListAddTask(WorkListEntry* pData, void* pEntry);
+extern WorkListEntry* TimerWorkListAllocateTask(void* pData, int dataSize);
+extern void TimerWorkListRemoveTask(WorkListEntry* pTargetEntry);
+extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
+extern void WorkListRemoveTask(WorkListEntry* pTargetEntry);
+extern void WorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
+extern WorkListCallback_t WorkListTaskGetTaskCallback(WorkListEntry* pTask);
+extern void WorkListTaskSetOnFreeCallback(WorkListEntry* pTask, WorkListCallback_t callback);
+extern WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_t pTimerCallback, WorkListCallback_t pWorkCallback, WorkListCallback_t pOnFreeCallback);
 
 #endif

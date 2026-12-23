@@ -7,6 +7,7 @@
 #include "system/archive.h"
 #include "system/menu.h"
 #include "menu/main.h"
+#include "system/string.h"
 
 // The 0x10-byte header of a file sector on the archive CD.
 typedef struct {
@@ -64,7 +65,6 @@ void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkI
 void MenuInitializeIconQuads(void);
 
 extern s32 g_MenuSubMenuChoiceIds[];
-extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 len, s32 mode);
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern void MenuMovePointerCursor(s32 slot, s32 doInit);

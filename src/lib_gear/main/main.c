@@ -4797,12 +4797,9 @@ typedef struct {
 } LibGearJointInfo; // Size: 0x14
 
 // Allocates a work list task plus a LibGearJointTask; returns the task
-extern void* AnimTaskSpawnAt(s32 index, void* pAnimFile, s32 arg2, s32 jointTaskSize);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetFacing(SpriteData* pSpriteData, s16 direction);
 extern void SpriteSetScale(SpriteData* pSpriteData, s16 scale);
-extern WorkListCallback_t WorkListTaskGetTaskCallback(WorkListEntry* pTask);
-extern void TimerWorkListSetTaskCallback(WorkListEntry* pTask, WorkListCallback_t callback);
 extern void LibGearSpriteFollowJointTask(void* pTask);
 
 void LibGearCreateJointTask(void* pAnimFile, s32 animIndex, s32 pOffset, s16 direction, s16 scale, LibGearJointInfo* pInfo, Model* pModel) {

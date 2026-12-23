@@ -503,8 +503,6 @@ extern u32* g_MenuResourcesFile; // Relative offsets into the menu resources arc
 extern void ResolveArchiveEntryPointers(u32* pFile);
 extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 extern void ModelLoadTextureBlock(u8* pData);
-extern void ResourceHelperGetTexCoords(MenuResourceDirectory* pDir, u32 index, s32* pDirentCount, s32* pTexPageId,
-    s32* pClutX, s32* pClutY, s32* pTexPageX, s32* pTexPageY);
 
 void MenuLoadResourceFiles(void) {
     TIM_IMAGE tim;

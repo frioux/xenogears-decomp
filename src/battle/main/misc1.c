@@ -8,6 +8,7 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "system/string.h"
 
 // Digit sprite ids are indices into the glyph set that starts at this id.
 #define BATTLE_DIGIT_SPRITE_BASE 0x67
@@ -36,7 +37,6 @@ extern u8 *g_BattleActionMessageBank;
 extern u8 *GetStringEntry(u8 *, s32);
 extern void BattleRunSlotTurn(u8);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
-extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void BattleScriptRunActorTurn(); // called without a prototype
 extern void BattleResetActorCountdown(void);
 extern void BattleRenderActionMessage(void);

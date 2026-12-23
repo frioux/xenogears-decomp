@@ -18,6 +18,7 @@
 #include "field/script_vm.h"
 #include "field/script_vm.h"
 #include "system/archive.h"
+#include "system/animation.h"
 
 extern void ArchiveCdDataSync(int mode);
 
@@ -94,7 +95,6 @@ extern void GfxSetRenderContext(int context);
 extern void GfxFreeWorkBuffers(void);
 extern void FieldFreeActorData(int actorIndex);
 extern void ModelRestorePartVertices(ModelPoseState* pPose);
-extern void ModelPartFreeLightData(ModelPart* pModelPart);
 extern void GfxLineScrollFree(void* pLineScroll);
 extern void FontFree(void);
 extern void LibGearShutdown(void);
@@ -518,7 +518,6 @@ extern void FieldLoadTIM(u_long* pTimData);
 extern void FieldInitCompassQuad(Quad* pPart, int x, int y, int tex);
 extern void FieldSetMatrix(MATRIX* pOut, int x0, int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8);
 extern void GfxLoadClutsAccelerated(u8* pData, int x, u16 y);
-extern void GfxAllocateWorkBuffers(int workBufferSize, unsigned int allocFlag);
 extern void WorkListsReset(void);
 extern void FieldTextBoxInitialize(void);
 extern void FieldFadeInitialize(void);
@@ -530,7 +529,6 @@ extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void ModelResolvePointers(ModelFileHeader* pModelFile);
 extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
-extern int ModelFileTrimHeapBlock(ModelFileHeader* pModelFile);
 extern ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, s32 allocFlags);
 
 typedef struct {

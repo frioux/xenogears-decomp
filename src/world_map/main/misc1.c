@@ -8,6 +8,7 @@
 #include "system/memory.h"
 #include "world_map/world_map.h"
 #include "system/sound.h"
+#include "system/animation.h"
 
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 
@@ -691,7 +692,6 @@ extern void WorldMapSetPlayerPositionFromPoint(s32 areaIndex);
 extern void WorldMapLoadState(void);
 extern void WorldMapSyncGearRideActors(void);
 extern void WorldMapInitMinimapPrims(void);
-extern void GfxAllocateWorkBuffers(s32 size, s32 flags);
 extern void WorldMapAllocShadowBuffers(void);
 extern s32 WorldMapUpdateLoadQueue(void);
 extern s32 WorldMapGetQueuedLoadCount(void);
@@ -897,7 +897,6 @@ extern u16 g_NextMapFlags[];
 
 extern void SoundSetAudioManagerVolumeWithFade(void* p, s32 arg1, s32 arg2);
 extern void SoundStopAllElements(void);
-extern void SpriteDestroy(void* p);
 extern void WorldMapSaveState(void);
 extern void WorldMapFreeAreaNameString(void);
 extern void WorldMapFreeMode4AreaNameString(void);

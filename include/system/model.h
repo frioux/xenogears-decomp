@@ -145,4 +145,10 @@ typedef struct {
     /* 0x10 */ ModelLodWeight* pLodWeights;
 } ModelPoseState; // Size: 0x14
 
+extern int ModelFileTrimHeapBlock(ModelFileHeader* pModelFile);
+extern void ModelPartFreeLightData(ModelPart* pModelPart);
+extern void ModelSetScreenSize(u32 width, u32 height);
+extern int ModelUnresolvePointers(ModelFileHeader* pModelFile);
+extern void* SystemGetHeapStart(void);
+
 #endif

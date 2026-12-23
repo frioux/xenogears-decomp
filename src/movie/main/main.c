@@ -4,6 +4,7 @@
 #include "psyq/libgpu.h"
 #include "movie/movie.h"
 #include "system/archive.h"
+#include "system/font.h"
 
 extern int Vsync(int mode);
 extern void ArchiveCdDataSync(int mode);
@@ -22,7 +23,6 @@ extern u32 g_ArchiveCdHaltCompleteCount;
 extern u32 g_ArchiveCdHaltErrorCount;
 extern void HeapFree(void* pMem);
 extern void FontPrintf(char* pFormat, ...);
-extern void FontDrawLetters(void* pOt);
 extern void HeapDebugDump(u_int mode, u_int startBlockIdx, int endBlockIdx, u_int flags);
 extern s32 g_MoviePadButtons;
 extern s32 g_MoviePrevPadButtons;

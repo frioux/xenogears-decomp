@@ -16,9 +16,6 @@
 // One row of the pieces.
 typedef BattleShatterPiece BattleShatterRow[BATTLE_SHATTER_COLS];
 
-extern void WorkListSetTaskCallback(void *pEntry, void *pCallback);
-extern void WorkListRemoveTask(void *pEntry);
-extern void TimerWorkListRemoveTask(void *pEntry);
 extern u_int HeapFree(void* pMem);
 extern void GfxQueueSpriteTileData(void *pArg);
 extern void SpritePlayAnimation(SpriteData *pSpriteData, s32 animId);
@@ -33,10 +30,8 @@ extern void SetTransMatrix(MATRIX *m);
 extern long RotTransPers3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, long *sxy0, long *sxy1, long *sxy2, long *p, long *flag);
 extern void AddPrim(void *ot, void *p);
 extern u_long *g_GfxCurOT;
-extern void SpriteDrawModelPartsInBaseMatrix(void *pTask);
 extern long ratan2(long y, long x);
 extern void ModelLoadImageList(void *pImg, s32 arg1, s32 arg2, s32 arg3);
-extern s32 WorkListsAddTasks(s32 allocSize, s32 pData, void *pFn1, void *pFn2, void *pFn3);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleCreateShatterTask(void);
 extern void BattleDrawShatterTask(WorkListEntry *pTask);

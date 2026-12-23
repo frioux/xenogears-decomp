@@ -154,7 +154,6 @@ void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData) {
     SpriteAnimFrameListSetFrame(pSpriteData, frameIndex);
 }
 
-extern void AnimScriptTick(SpriteData* pSpriteData);
 
 // K&R definition: AnimTaskCountedTimerTick below calls it with no arguments, as the original does.
 void AnimTaskTimerTick(pEntry) WorkListEntry* pEntry;
@@ -231,7 +230,6 @@ void SpriteAllocTexPositions(SpriteData* pSpriteData, s32 count, u_int allocFlag
     pSpriteData->pAnimState->pTexPositions[0].x = ((SpriteAnimPackage*)pSpriteData->pVramData)->tex.x;
 }
 
-extern void SpriteAnimFrameListRemove(SpriteData* pSpriteData);
 
 void SpriteDestroy(SpriteData* pSpriteData) {
     switch (pSpriteData->flags_0xA8 & 1) {

@@ -976,8 +976,6 @@ extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, 
 extern void BattleInitializeCloth(LibGearCloth *, u16 *, s32, s32, s16, s16, s16, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
 extern ModelMesh *BattleInitializeMesh(u8 *, ModelMesh *);
-extern s32 ModelFileTrimHeapBlock(void *);
-extern s32 ModelUnresolvePointers(void *);
 
 void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, BattleModelFiles *pModelBuffer, s16 textureX,
                    s16 textureY, s16 clutX, s16 clutY, s16 *pSpawnPos) {

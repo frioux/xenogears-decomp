@@ -4,9 +4,9 @@
 #include "system/menu.h"
 #include "system/memory.h"
 #include "system/archive.h"
+#include "system/font.h"
 
 extern s32* g_DebuggerState; // Debugger state pointer. -1 when no debugger is attached
-extern void FontDrawLetters(void* ot);
 extern void FontPrintf(char* pFormat, ...);
 
 // Debug menu state shared with the menu overlays

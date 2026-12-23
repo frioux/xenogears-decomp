@@ -9,6 +9,7 @@
 #include "battle/scene.h"
 #include "battle/script.h"
 #include "battle/combat.h"
+#include "system/string.h"
 
 // The hp, mp and fuel amounts BattleComputePeriodicLosses fills, in that order
 // (battle/main/misc19.c): BattleApplyPeriodicLosses queues one action per
@@ -60,8 +61,6 @@ extern void BattleRunItemAction(); // called without a prototype
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleDrawAttackNameRow(u8, s32, s32, u8, u32 **, u8);
 extern u8 g_BattleSlotSpriteColumnIds[];
-extern s32 GetStringEntryFromBank(s32, s32);
-extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
 extern void *GetStringEntryFromBank1C(s32, s32);
 extern u8 g_BattleCommandStatusMasks[];

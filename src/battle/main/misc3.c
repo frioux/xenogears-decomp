@@ -7,6 +7,7 @@
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
+#include "system/string.h"
 
 // Size of the pulse-triangle pool BattleInitPulseTrianglePrims clears: the eight
 // POLY_G3 at +0x0 and the fade ramp and flags that follow them at +0xE0.
@@ -61,13 +62,10 @@ extern s32 g_SystemSemiTransMode;
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
-extern s32 GetStringEntryFromBank12(s32);
 extern s32 BattleComputeTurnCountdown(); // called without a prototype, so as returning int
 extern void BattleInitPacketPrimitives(void);
 extern u_int HeapFree(void* pMem);
 extern u8 *GetStringEntry(u8 *, s32);
-extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
-extern void ResourceHelperGetTexCoords(void *, u32, s32 *, s32 *, s32 *, s32 *, s32 *, s32 *);
 extern void* bzero(u_char* pDst, int size);
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 extern u8 g_SystemBackdropColor[];

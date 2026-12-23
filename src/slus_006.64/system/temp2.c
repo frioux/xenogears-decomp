@@ -486,7 +486,6 @@ void SpriteSetTaskHandler(WorkListEntry* pTask, int handlerIndex) {
 extern s32 g_GfxOTDepthShift;
 extern u8 g_BattleActorSpritesSuspended;
 extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);
-extern void SpriteDrawFrame(SpriteData* pSpriteData, void* pArg);
 
 // SpriteData as this unit reads it: the per-context frames-data pair at 0x2C
 // (two scalars in the shared header, because other units assign them singly),

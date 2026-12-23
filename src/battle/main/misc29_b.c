@@ -119,12 +119,8 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern u32 BattleLoadArchiveChunks(void *pBuffer);
 extern s32 SpriteAnimPackageTestFlag8000(void *pFrames);
-extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, void *pAnimPackageFile, SVEC2 tex, SVEC2 clut,
-                                   u32 paletteIndex);
 extern void SpriteSetSpecialAnimFile(void *pSprite, void *pAnimFile);
 extern SpriteData *SpriteSpawnChild(SpriteData *pSprite, u8 *pAnimation, SpriteAnimPackage *pPackage);
-extern void TimerWorkListAddTask(void *pData, WorkListEntry *pEntry);
-extern void TimerWorkListRemoveTask(WorkListEntry *pEntry);
 
 // Swaps the stage's actor animation in: rebuilds the shared animation package from the
 // archive BattleLoadStageActorArchive just loaded, then either starts the animation the current
@@ -444,7 +440,6 @@ extern u8 g_IsBattle;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_ModelRenderTestFlags;
 extern void WorkListsReset(void);
-extern void GfxAllocateWorkBuffers(s32 workBufferSize, s32 allocFlag);
 extern void BattleEmptyHook(void);
 
 void BattleInitStateWorkBuffers(void) {

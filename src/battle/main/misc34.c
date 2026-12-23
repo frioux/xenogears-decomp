@@ -26,9 +26,7 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern void *g_TimerWorkList;
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleStartMoveToTargetPosition(BattleActorSprite *pActor, s32 animId);
-extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
 extern SpriteData *SpriteSpawnChild(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
-extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern u16 g_BattleConditionAnimIds[];
 extern s32 BattleGetActorConditionCode(); // called without a prototype
 extern u16 BattleGetActorStatusEffectBits(); // called without a prototype

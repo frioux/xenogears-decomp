@@ -14,6 +14,7 @@
 #include "field/world.h"
 #include "field/state.h"
 #include "field/panorama.h"
+#include "system/controller.h"
 
 // The field's display window: 10 lines in from the top of the 320x224
 // framebuffer, and narrower than it.
@@ -1043,7 +1044,6 @@ int FieldArchiveTryDataSync(void) {
     return 0;
 }
 
-extern void ControllerSetControllerFlag(int);
 
 void FieldScriptClearControllerFlag(void) {
     if (SCRIPT_READ_U8_REL(1) == 0) {

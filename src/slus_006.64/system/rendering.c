@@ -2,6 +2,7 @@
 #include "system/sprite.h"
 #include "system/memory.h"
 #include "psyq/libgpu.h"
+#include "system/animation.h"
 
 extern void SpriteLoadGteTransform(SpriteData* pSpriteData);
 extern void SpriteDrawFrameQuads(SpriteData* pSpriteData, void* pArg);

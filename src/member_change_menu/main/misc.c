@@ -5,6 +5,7 @@
 #include "system/controller.h"
 #include "system/menu.h"
 #include "main/game.h"
+#include "system/string.h"
 
 // Size of the selection menu's framebuffer rect; UpdateAndRender copies it to the other
 // display buffer one MENU_SCREEN_HEIGHT further down in VRAM.
