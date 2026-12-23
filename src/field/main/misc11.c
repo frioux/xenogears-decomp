@@ -630,7 +630,7 @@ void FieldScriptVMHandlerWaitForFieldRequest(void) {
 
 void FieldScriptVMHandlerRequestMainMenu(void) {
     g_FieldScriptVMStopFlag = 1;
-    g_FieldRequestCode = 0;
+    g_FieldRequestCode = FIELD_REQUEST_SCRIPT_MAIN_MENU;
     g_ShopIndex = g_FieldScriptMainMenuMode;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -638,14 +638,14 @@ void FieldScriptVMHandlerRequestMainMenu(void) {
 
 void FieldScriptVMHandlerRequestDiscChange(void) {
     g_ShopIndex = 1;
-    g_FieldRequestCode = 6;
+    g_FieldRequestCode = FIELD_REQUEST_DISC_CHANGE;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
 void FieldScriptVMHandlerRequestLoadGameMenu(void) {
-    g_FieldRequestCode = 2;
+    g_FieldRequestCode = FIELD_REQUEST_LOAD_GAME_MENU;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -653,7 +653,7 @@ void FieldScriptVMHandlerRequestLoadGameMenu(void) {
 
 void FieldScriptVMHandlerRequestNameEntry(void) {
     g_ShopIndex = FieldScriptVMGetArgument(1);
-    g_FieldRequestCode = 3;
+    g_FieldRequestCode = FIELD_REQUEST_NAME_ENTRY;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -670,7 +670,7 @@ void FieldScriptVMHandlerRequestMemberChangeWithMap(void) {
     FieldScriptMemoryWriteU16(SCRIPT_VAR_NEXT_MAP_FLAGS, entryValue);
     g_GameSceneMapNum = mapNum;
     FieldScriptVMEmptyHook();
-    g_FieldRequestCode = 1;
+    g_FieldRequestCode = FIELD_REQUEST_MEMBER_CHANGE;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
@@ -681,7 +681,7 @@ void FieldScriptVMHandlerRequestMemberChange(void) {
     int value;
 
     value = FieldScriptVMGetArgument(1);
-    g_FieldRequestCode = 1;
+    g_FieldRequestCode = FIELD_REQUEST_MEMBER_CHANGE;
     g_FieldScriptVMStopFlag = 1;
     pActor = g_FieldScriptVMCurActor;
     g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1] = value;
@@ -693,7 +693,7 @@ void FieldScriptVMHandlerRequestMemberChange(void) {
 
 void FieldScriptVMHandlerOpenShop(void) {
     g_ShopIndex = FieldScriptVMGetArgument(1);
-    g_FieldRequestCode = 4;
+    g_FieldRequestCode = FIELD_REQUEST_SHOP;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -701,7 +701,7 @@ void FieldScriptVMHandlerOpenShop(void) {
 
 void FieldScriptVMHandlerRequestGearShop(void) {
     g_ShopIndex = FieldScriptVMGetArgument(1);
-    g_FieldRequestCode = 5;
+    g_FieldRequestCode = FIELD_REQUEST_GEAR_SHOP;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -991,19 +991,19 @@ void FieldScriptVMHandlerStopTimer(void) {
 }
 
 void FieldScriptVMHandlerSetActorModelRotationX(void) {
-    g_FieldScriptVMCurActor->flags12C.fields.extraRotationAxis = 0x1;
+    g_FieldScriptVMCurActor->flags12C.fields.extraRotationAxis = ACTOR_EXTRA_ROTATION_X;
     g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
 void FieldScriptVMHandlerSetActorModelRotationY(void) {
-    g_FieldScriptVMCurActor->flags12C.fields.extraRotationAxis = 0x2;
+    g_FieldScriptVMCurActor->flags12C.fields.extraRotationAxis = ACTOR_EXTRA_ROTATION_Y;
     g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
 void FieldScriptVMHandlerSetActorModelRotationZ(void) {
-    g_FieldScriptVMCurActor->flags12C.fields.extraRotationAxis = 0x3;
+    g_FieldScriptVMCurActor->flags12C.fields.extraRotationAxis = ACTOR_EXTRA_ROTATION_Z;
     g_FieldScriptVMCurActor->extraRotationAngle = FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }

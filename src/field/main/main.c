@@ -442,7 +442,7 @@ void FieldMain(void) {
                 gearToggleHandled == 0) {
                 gearToggleHandled = 1;
                 FieldUpdateGearToggleBlocked();
-                if (g_FieldRequestCode == 0xFF &&
+                if (g_FieldRequestCode == FIELD_REQUEST_CODE_NONE &&
                     !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800) &&
                     g_FieldGearToggleBlocked == 0) {
                     FieldPartyToggleGears();
@@ -455,15 +455,15 @@ void FieldMain(void) {
                 FieldRunStreamedSequence();
                 g_FieldStreamSceneActive = 0;
             }
-            if (g_FieldRequestCode != 0xFF && g_FieldCurRenderContextIndex == 0 &&
+            if (g_FieldRequestCode != FIELD_REQUEST_CODE_NONE && g_FieldCurRenderContextIndex == 0 &&
                 !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800)) {
                 FieldTextBoxFreeAll();
                 FieldRunMenu();
-                g_FieldRequestCode = 0xFF;
+                g_FieldRequestCode = FIELD_REQUEST_CODE_NONE;
             }
             if ((g_FieldP1ButtonsPressRepeat & CTRL_BTN_TRIANGLE) && g_FieldMenuDisabled == 0 &&
-                g_FieldRequestCode == 0xFF && g_FieldPlayerInputEnabled == 1) {
-                g_FieldRequestCode = 0x80;
+                g_FieldRequestCode == FIELD_REQUEST_CODE_NONE && g_FieldPlayerInputEnabled == 1) {
+                g_FieldRequestCode = FIELD_REQUEST_MAIN_MENU;
                 g_ShopIndex = g_FieldScriptMainMenuMode;
             }
         }

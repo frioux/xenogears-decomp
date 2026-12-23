@@ -39,7 +39,7 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
         }
         
         if (!(lowerFlags & 0x1)) {
-            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority != 7) {
+            if (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority != ACTOR_SCRIPT_PRIORITY_UPDATE) {
                 FieldScriptVMHandlerEndScript();
             }
             g_FieldTextBoxes[nTextBoxIndex].status = 0;

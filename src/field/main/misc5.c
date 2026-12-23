@@ -103,12 +103,6 @@
 #define FIELD_MOVIE_OVERLAY_VRAM_WIDTH 0xC0
 #define FIELD_MOVIE_OVERLAY_VRAM_HEIGHT 0x100
 
-// Field modes the streamed sequence runs in: FIELD_MODE_PLAYBACK keeps the
-// stream frames coming, FIELD_MODE_STEP is the one that is stepped by hand
-#define FIELD_MODE_PLAIN 0
-#define FIELD_MODE_PLAYBACK 1
-#define FIELD_MODE_STEP 2
-
 // The 24-bit to 15-bit screen conversion reads the framebuffer in
 // FIELD_IMAGE_STRIP_COUNT strips of FIELD_IMAGE_STRIP_WIDTH 16-bit words each,
 // into a FIELD_IMAGE_24BIT_STRIP_SIZE byte buffer, and writes each strip back as
@@ -248,13 +242,13 @@ void FieldRunScriptFadeEffect(void) {
     int i;
     int nColor;
 
-    if (g_FieldScriptFadeMode == 0) {
+    if (g_FieldScriptFadeMode == FIELD_SCRIPT_FADE_NONE) {
         return;
     }
     FontFree();
     FieldResetPortraitSlots();
     FieldStoreScreenImage();
-    if (g_FieldScriptFadeMode == 1 || g_FieldScriptFadeMode == 4) {
+    if (g_FieldScriptFadeMode == FIELD_SCRIPT_FADE_ZOOM_CAPTURE || g_FieldScriptFadeMode == FIELD_SCRIPT_FADE_SCREEN_TILES) {
         FieldCopyScreenToFadeTexture();
         DrawSync(0);
         FieldClearAndSwapOTag();
@@ -264,7 +258,7 @@ void FieldRunScriptFadeEffect(void) {
 
 dispatch:
     switch (g_FieldScriptFadeMode) {
-    case 4:
+    case FIELD_SCRIPT_FADE_SCREEN_TILES:
         FieldZoomFadeEffectLoadTextures(1, 1);
         FieldInitScreenTiles();
         g_FieldFadedOut = 1;
@@ -280,8 +274,8 @@ dispatch:
         DrawSync(0);
         FieldFreeScreenTiles();
         goto end;
-    case 1:
-    case 2:
+    case FIELD_SCRIPT_FADE_ZOOM_CAPTURE:
+    case FIELD_SCRIPT_FADE_ZOOM:
         FieldZoomFadeEffectLoadTextures(1, 1);
         g_FieldFadedOut = 1;
         FieldFadeIn(g_FieldScriptFadeDuration);
@@ -298,7 +292,7 @@ dispatch:
             }
         }
         goto end;
-    case 3:
+    case FIELD_SCRIPT_FADE_ZOOM_HOLD:
         FieldZoomFadeEffectInitialize(1, 1);
         for (i = 0, nColor = FIELD_SCREEN_VRAM_X; i < FIELD_ZOOM_FADE_TILE_COUNT; i++) {
             FieldSetVRAMTextureSemiTrans(nColor, FIELD_SCREEN_VRAM_Y, SCREEN_HEIGHT);
@@ -321,7 +315,7 @@ dispatch:
     }
 
     while (1) {
-        if (g_FieldScriptFadeMode != 3) {
+        if (g_FieldScriptFadeMode != FIELD_SCRIPT_FADE_ZOOM_HOLD) {
             break;
         }
         FieldUpdateFrame();
@@ -332,7 +326,7 @@ dispatch:
     goto dispatch;
 
 end:
-    g_FieldScriptFadeMode = 0;
+    g_FieldScriptFadeMode = FIELD_SCRIPT_FADE_NONE;
     FieldRestoreScreenImage();
     FieldLoadFont();
 }
@@ -1352,7 +1346,7 @@ void FieldRunStreamedSequence(void) {
         FieldStartMapImageStream();
         FieldFinishMapImageStream();
         g_FieldScriptFadeDuration = FIELD_FADE_DURATION_DEFAULT;
-        g_FieldScriptFadeMode = 1;
+        g_FieldScriptFadeMode = FIELD_SCRIPT_FADE_ZOOM_CAPTURE;
     }
     FieldStopSedsPlayback();
     g_FieldStream.id = FIELD_STREAM_ID_NONE;

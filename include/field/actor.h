@@ -422,5 +422,21 @@ extern int FieldWalkmeshTraceMoveWithFlags(VECTOR* pVec, VECTOR* pPos, ActorData
 #define ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE 0x100000
 // A script slot's priority while it holds no priority
 #define ACTOR_SCRIPT_PRIORITY_NONE 0xF
+// The priorities the field itself starts routines at (the lowest runs first)
+#define ACTOR_SCRIPT_PRIORITY_TALK 3
+#define ACTOR_SCRIPT_PRIORITY_TOUCH 4
+#define ACTOR_SCRIPT_PRIORITY_UPDATE 7
+
+// Entries of an actor's ScriptRoutineTable that the field starts by itself
+#define ACTOR_ROUTINE_INIT 0
+#define ACTOR_ROUTINE_UPDATE 1
+#define ACTOR_ROUTINE_TALK 2
+#define ACTOR_ROUTINE_TOUCH 3
+
+// ActorData::flags12C extraRotationAxis
+#define ACTOR_EXTRA_ROTATION_NONE 0
+#define ACTOR_EXTRA_ROTATION_X 1
+#define ACTOR_EXTRA_ROTATION_Y 2
+#define ACTOR_EXTRA_ROTATION_Z 3
 
 #endif

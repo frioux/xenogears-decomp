@@ -110,8 +110,8 @@ void FieldScriptVMHandlerStopAndRetargetQueuedScripts(void) {
     int i;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
-        if (g_FieldScriptVMCurActor->scripts[i].priority == 7) {
-            g_FieldScriptVMCurActor->scripts[i].currentIP = FieldScriptGetBytecodeOffset(g_FieldCurActorIndex, 1);
+        if (g_FieldScriptVMCurActor->scripts[i].priority == ACTOR_SCRIPT_PRIORITY_UPDATE) {
+            g_FieldScriptVMCurActor->scripts[i].currentIP = FieldScriptGetBytecodeOffset(g_FieldCurActorIndex, ACTOR_ROUTINE_UPDATE);
         }
     }
 
@@ -274,7 +274,7 @@ void FieldScriptRunActorRoutines(void) {
     u_short nInstructionPointer;
     ActorData* pActor;
 
-    if (g_FieldMode == 1) {
+    if (g_FieldMode == FIELD_MODE_PLAYBACK) {
         nActorCount = 1;
     } else {
         nActorCount = g_FieldActiveActorCount;
@@ -318,11 +318,11 @@ void FieldScriptRunActorRoutines(void) {
         }
 
         if (nMinPriority == ACTOR_SCRIPT_PRIORITY_NONE) {
-            nInstructionPointer = FieldScriptGetBytecodeOffset(i, 1);
+            nInstructionPointer = FieldScriptGetBytecodeOffset(i, ACTOR_ROUTINE_UPDATE);
             pActor = g_FieldScriptVMCurActor;
             pActor->scripts[0].currentIP = nInstructionPointer;
             pActor->curScriptIndex = 0;
-            pActor->scripts[0].priority = 7;
+            pActor->scripts[0].priority = ACTOR_SCRIPT_PRIORITY_UPDATE;
         }
 
         nInstructionPointer = g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP;
@@ -378,7 +378,7 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
 
 void FieldScriptRunFirstActorRoutine3(void) {
     g_FieldScriptRoutineRunning = 1;
-    FieldScriptRunFirstActorRoutine(3);
+    FieldScriptRunFirstActorRoutine(ACTOR_ROUTINE_TOUCH);
     FieldPartyApplyGearRideChanges();
     g_FieldScriptRoutineRunning = 0;
 }
@@ -396,7 +396,7 @@ void FieldRestoreActorsOnReturn(void) {
         return;
     }
 
-    FieldScriptRunFirstActorRoutine(2);
+    FieldScriptRunFirstActorRoutine(ACTOR_ROUTINE_TALK);
     FieldPartyRestoreGearFlags();
 
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
@@ -553,16 +553,16 @@ void FieldCreateActorSprites(void) {
             g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
-            offset = FieldScriptGetBytecodeOffset(i, 2);
+            offset = FieldScriptGetBytecodeOffset(i, ACTOR_ROUTINE_TALK);
             g_FieldScriptVMCurActor->scriptInstructionPointer = offset;
-            if (SCRIPT_READ_U8(offset) == 0) {
+            if (SCRIPT_READ_U8(offset) == FIELD_SCRIPT_OPCODE_END_SCRIPT) {
                 g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_TALK_DISABLED;
             }
 
             g_FieldScriptVMCurFieldActor = &g_FieldActors[i];
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
-            g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, 0);
+            g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, ACTOR_ROUTINE_INIT);
         }
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {

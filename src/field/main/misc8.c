@@ -145,7 +145,7 @@ void FieldResetActor(int actorIndex) {
     pActor->flags12C.fields.isDoorMoving = 0;
     pActor->updateAngle = 0x200;
     pActor->solidRange = pActor->width;
-    pActor->flags12C.fields.extraRotationAxis = 0;
+    pActor->flags12C.fields.extraRotationAxis = ACTOR_EXTRA_ROTATION_NONE;
 
     pActor->blue2 = 0x80;
     pActor->green2 = 0x80;
@@ -166,7 +166,7 @@ void FieldResetActor(int actorIndex) {
         pActor->scripts[i].state = 0;
         pActor->scripts[i].isInUse = 0;
         pActor->scripts[i].moveMode = 0;
-        pActor->scripts[i].priority = 0xF;
+        pActor->scripts[i].priority = ACTOR_SCRIPT_PRIORITY_NONE;
         pActor->scripts[i].moveFramesLeft = 0xFFFF;
         pActor->scripts[i].currentIP = 0xFFFF;
         pActor->scripts[i].scriptId = 0xFF;
@@ -1286,7 +1286,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
     int j;
 
     talkFound = 0;
-    priority = 7;
+    priority = ACTOR_SCRIPT_PRIORITY_UPDATE;
     myY = (s16)(pActor->position.vy >> 16);
     headY = myY - pActor->height;
     nearRadius = pActor->solidRange + 8;
@@ -1306,16 +1306,16 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                     if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound && !(pOther->flags & ACTOR_FLAG_TALK_DISABLED)) {
                         if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
                             talkFound = 1;
-                            routine = 2;
-                            priority = 3;
+                            routine = ACTOR_ROUTINE_TALK;
+                            priority = ACTOR_SCRIPT_PRIORITY_TALK;
                             delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                             delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
                             angle = -ratan2(delta.vz, delta.vx);
                             pOther->flags12C.fields.direction = angle >> 9;
                         }
                     } else if (!(pOther->scriptFlags.flags & 0xA20000)) {
-                        routine = 3;
-                        priority = 4;
+                        routine = ACTOR_ROUTINE_TOUCH;
+                        priority = ACTOR_SCRIPT_PRIORITY_TOUCH;
                         delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                         delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
@@ -1341,8 +1341,8 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                             angle = (myRotY - (angle & 0xFFF)) & 0xFFF;
                             if (!(pOther->flags & 0x40000) || (u32)(angle - 0x2BC) >= 0xA89) {
                                 talkFound = 1;
-                                routine = 2;
-                                priority = 3;
+                                routine = ACTOR_ROUTINE_TALK;
+                                priority = ACTOR_SCRIPT_PRIORITY_TALK;
                                 pOther->flags12C.fields.direction = direction;
                                 if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                                     g_FieldDebugShowActorBoxes = 1;
@@ -1350,8 +1350,8 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                             }
                         }
                     } else if (!(pOther->scriptFlags.flags & 0xA20000)) {
-                        routine = 3;
-                        priority = 4;
+                        routine = ACTOR_ROUTINE_TOUCH;
+                        priority = ACTOR_SCRIPT_PRIORITY_TOUCH;
                         delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                         delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
@@ -1387,14 +1387,14 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                             angle = (myRotY - (angle & 0xFFF)) & 0xFFF;
                             if ((u32)(angle - 0x2BC) >= 0xA89 && g_FieldTextBoxInUseMask == 0) {
                                 talkFound = 1;
-                                routine = 2;
-                                priority = 3;
+                                routine = ACTOR_ROUTINE_TALK;
+                                priority = ACTOR_SCRIPT_PRIORITY_TALK;
                                 pOther->flags12C.fields.direction = direction;
                             }
                         }
                     } else if (!(pOther->scriptFlags.flags & 0xA20000) && otherY < radiusSq.vx) {
-                        routine = 3;
-                        priority = 4;
+                        routine = ACTOR_ROUTINE_TOUCH;
+                        priority = ACTOR_SCRIPT_PRIORITY_TOUCH;
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
                         pOther->flags12C.fields.direction = direction;
                     }
@@ -1409,7 +1409,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
             }
             if (j == ACTOR_MAX_NUM_SCRIPTS) {
                 for (j = 0; j < ACTOR_MAX_NUM_SCRIPTS; j++) {
-                    if (pOther->scripts[j].priority == 0xF && !pOther->scripts[j].isInUse) {
+                    if (pOther->scripts[j].priority == ACTOR_SCRIPT_PRIORITY_NONE && !pOther->scripts[j].isInUse) {
                         pOther->scripts[j].currentIP = FieldScriptGetBytecodeOffset(i, routine);
                         pOther->scripts[j].scriptId = routine;
                         pOther->scripts[j].priority = priority;

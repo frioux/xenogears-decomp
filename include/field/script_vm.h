@@ -45,6 +45,21 @@
 // Script variables that are kept in the save (GameState::fieldScriptMemory)
 #define FIELD_SCRIPT_MEMORY_SAVED_COUNT 0x200
 
+// Opcodes (indices into g_FieldScriptVMHandlers) that C code reads or writes
+#define FIELD_SCRIPT_OPCODE_END_SCRIPT 0x0
+// SetActorModelFromPartySlot: a party member's actor runs it once its model file has
+// loaded; its argument is the character id that was just loaded
+#define FIELD_SCRIPT_OPCODE_PARTY_MODEL 0x16
+#define FIELD_SCRIPT_OPCODE_WALK_TO_POSITION 0x4B
+#define FIELD_SCRIPT_OPCODE_JUMP_ACTOR 0x57
+
+// g_FieldScriptFadeMode, the transition FieldRunScriptFadeEffect plays
+#define FIELD_SCRIPT_FADE_NONE 0
+#define FIELD_SCRIPT_FADE_ZOOM_CAPTURE 1 // captures the screen, then as FIELD_SCRIPT_FADE_ZOOM
+#define FIELD_SCRIPT_FADE_ZOOM 2
+#define FIELD_SCRIPT_FADE_ZOOM_HOLD 3 // repeats until the mode changes
+#define FIELD_SCRIPT_FADE_SCREEN_TILES 4
+
 typedef void (*ScriptVMHandler)(void);
 
 // Is Yielding maybe?

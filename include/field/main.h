@@ -350,6 +350,23 @@ extern u16* g_FieldFadedPaletteBuffer;
 
 // g_FieldRequestCode while no field request is pending
 #define FIELD_REQUEST_CODE_NONE 0xFF
+// The pending request: the low bits also pick the menu overlay that serves it. A script
+// asks for the main menu with 0, the player's button adds the FIELD_REQUEST_MAIN_MENU bit
+#define FIELD_REQUEST_SCRIPT_MAIN_MENU 0
+#define FIELD_REQUEST_MEMBER_CHANGE 1
+#define FIELD_REQUEST_LOAD_GAME_MENU 2
+#define FIELD_REQUEST_NAME_ENTRY 3
+#define FIELD_REQUEST_SHOP 4
+#define FIELD_REQUEST_GEAR_SHOP 5
+#define FIELD_REQUEST_DISC_CHANGE 6
+#define FIELD_REQUEST_MAIN_MENU 0x80
+#define FIELD_REQUEST_CODE_MASK 0x7F
+
+// g_FieldMode: how the streamed sequence runs. FIELD_MODE_PLAYBACK keeps the stream
+// frames coming, FIELD_MODE_STEP is the one that is stepped by hand
+#define FIELD_MODE_PLAIN 0
+#define FIELD_MODE_PLAYBACK 1
+#define FIELD_MODE_STEP 2
 // What every slot of g_FieldState.encounterSlots is reset to before the distinct step
 // counts are drawn, so a slot still holding it was never filled
 #define FIELD_ENCOUNTER_SLOT_EMPTY 0xFFFF

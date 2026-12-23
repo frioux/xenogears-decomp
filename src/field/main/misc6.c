@@ -1121,7 +1121,7 @@ void FieldScriptVMHandlerStoreDiscNumber(void) {
 }
 
 void FieldScriptVMHandlerWaitWhileFieldModeSet(void) {
-    if (g_FieldMode == 0) {
+    if (g_FieldMode == FIELD_MODE_PLAIN) {
         g_FieldScriptVMCurActor->scriptInstructionPointer++;
     } else {
         g_FieldScriptVMCurActor->scriptInstructionPointer--;

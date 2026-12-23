@@ -292,7 +292,7 @@ void FieldResetState(void) {
     g_FieldPartyMoveInProgress = 0;
     g_FieldPlayerWalkForced = 0;
     g_FieldScreenShakeMode = 0;
-    g_FieldMode = 0;
+    g_FieldMode = FIELD_MODE_PLAIN;
     g_FieldRenderContextUseOT2 = 0;
     g_FieldSpecialAnimLoadPending = 0;
     g_FieldDistortionBuffersAllocated = 0;
@@ -315,7 +315,7 @@ void FieldResetState(void) {
     g_FieldSoundElementMask = 0;
     D_800B14A4 = 0;
     g_FieldScriptMainMenuMode = 0;
-    g_FieldScriptFadeMode = 0;
+    g_FieldScriptFadeMode = FIELD_SCRIPT_FADE_NONE;
     g_FieldScriptFadeDuration = 0;
     g_FieldFadeDuration = 0x20;
     g_FieldFadeMode = 2;
@@ -340,7 +340,7 @@ void FieldResetState(void) {
     g_FieldStreamStepRequests = 0;
     g_FieldStreamReadyFlag = 0;
     g_FieldScriptRoutineRunning = 0;
-    g_FieldRequestCode = 0xFF;
+    g_FieldRequestCode = FIELD_REQUEST_CODE_NONE;
 
     rotation.vx = 0;
     rotation.vy = 0;
