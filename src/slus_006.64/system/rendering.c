@@ -588,7 +588,6 @@ void SpriteDrawShadow(SpriteData* pSpriteData, u_long* pOt) {
     VECTOR scale;
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
-    s32 count;
     s32 lastDirection;
     u8 visible;
     s32 i;
@@ -622,13 +621,9 @@ void SpriteDrawShadow(SpriteData* pSpriteData, u_long* pOt) {
     SetRotMatrix(&mat);
     SetTransMatrix(&mat);
 
-    count = pSpriteData->quadCount;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     lastDirection = -1;
-    if ((u8*)g_GfxCurWorkBuffer + count * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
-        return;
-    }
-    if (count == 0) {
+    if ((u8*)g_GfxCurWorkBuffer + pSpriteData->quadCount * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
         return;
     }
 

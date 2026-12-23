@@ -95,13 +95,11 @@ void BattleEndSetStatBarValues(u8 from, u8 to, s32 max) {
     g_BattleStatBarGainWidth = 0x1900 * (100 * g_BattleStatBarGain / max) / 10000;
 }
 
-// 92.50%, 28 vs 28 instructions. The only difference is where `sll a0,a0,3` (slot * 8) falls:
-// retail after the `lui/addiu` of &stats, ours before them. Tried: index and pointer spellings,
-// inline `stats[slot]` bytes (loses one instruction), the two tables as one [2][3] array, local
-// copies of the slot, statement orders (several hundred variants).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_end/nonmatchings/main/misc2", BattleEndGetMaxStat);
-#else
+// A slot's row of one of the work block's two stat tables, as an array.
+static inline u8* BattleEndGetSlotStats(BattleStatSnapshot* pTable, s32 slot) {
+    return (u8*)&pTable[slot];
+}
+
 s32 BattleEndGetMaxStat(u8 slot) {
     u8* pStats;
     u8* pNewStats;
@@ -109,8 +107,8 @@ s32 BattleEndGetMaxStat(u8 slot) {
     s32 i;
 
     max = 0;
-    pStats = (u8*)&g_BattleStateWork.work.stats[slot];
-    pNewStats = (u8*)&g_BattleStateWork.work.levelUpStats[slot];
+    pStats = BattleEndGetSlotStats(g_BattleStateWork.work.stats, slot);
+    pNewStats = BattleEndGetSlotStats(g_BattleStateWork.work.levelUpStats, slot);
     for (i = 0; i < BATTLE_END_STAT_ROW_COUNT; i++) {
         if (pStats[i] >= max) {
             max = pStats[i];
@@ -121,7 +119,6 @@ s32 BattleEndGetMaxStat(u8 slot) {
     }
     return max;
 }
-#endif
 
 void BattleEndBuildStatLabels(u8 slot) {
     struct {
@@ -277,8 +274,8 @@ void BattleEndBuildStatRows(u8 slot) {
 
     max = BattleEndGetMaxStat(index);
     for (i = 0; i < BATTLE_END_STAT_ROW_COUNT; i++) {
-        pStats = (u8*)&g_BattleStateWork.work.stats[index];
-        pNewStats = (u8*)&g_BattleStateWork.work.levelUpStats[index];
+        pStats = BattleEndGetSlotStats(g_BattleStateWork.work.stats, index);
+        pNewStats = BattleEndGetSlotStats(g_BattleStateWork.work.levelUpStats, index);
         g_BattleResultsWork->statCounts[i] = 0;
         g_BattleResultsWork->statGainCounts[i] = 0;
         BattleEndSetStatBarValues(pStats[i],

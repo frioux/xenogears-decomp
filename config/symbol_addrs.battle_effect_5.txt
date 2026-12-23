@@ -3,3 +3,4 @@ BattleEffectUpdateSpriteScroll = 0x801FC0EC;
 BattleEffectDrawSpriteScroll = 0x801FC5C4;
 BattleEffectCreateSpriteScroll = 0x801FC6FC;
 BattleEffectDrawSpriteQuads = 0x801FC110;
+BattleEffectGetFrameBounds = 0x801FC000;
