@@ -174,7 +174,8 @@ extern u8 g_BattleLerpDirY;
 extern s32 g_BattleLerpStepsPerFrame;
 extern u16 g_BattleSavedDisabledCommands[];
 extern u8 g_BattleValueDigitSpriteIds[];
-extern u8 g_BattleValueDigits[];
+extern u8 g_BattleNumberDigits[9]; // the glyph ids BattleParseNumberToDigits fills, most significant first
+extern u8 g_BattleValueDigits[]; // its last three
 extern u8 *g_BattleTargetAttackLevel;
 extern u16 g_BattleTargetSlotMask;
 extern u8 g_BattleCommandGridAltIds[];

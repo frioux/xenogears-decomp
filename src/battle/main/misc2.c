@@ -511,7 +511,7 @@ void BattleDrawFrameScreenMode1(void) {
 void BattleDrawFrameScreenMode0(void) {
     g_DebugPageIndex = 0;
     BattleExpandSlotRects();
-    func_801DE594();
+    BattleEndDrawResultPrims();
     BattleAddGaugeBarAndWindowPrims();
 }
 

@@ -2,9 +2,9 @@
 // overlays load: they share addresses, and one's entry point is the middle of another's function.
 
 // battle_end
-func_801DE594 = 0x801DE594; // type:func
-func_801DF270 = 0x801DF270; // type:func
-func_801DF4C0 = 0x801DF4C0; // type:func
+BattleEndDrawResultPrims = 0x801DE594; // type:func
+BattleEndBuildExperienceDigits = 0x801DF270; // type:func
+BattleEndBuildEarnedExperienceDigits = 0x801DF4C0; // type:func
 func_801E252C = 0x801E252C; // type:func
 
 // battle_start
