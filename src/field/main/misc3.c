@@ -469,16 +469,6 @@ extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** 
 extern void ModelInitializePacket(ModelPart* pPart, void* pPacket, s32 packetIndex);
 extern ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, s32 allocFlags);
 
-typedef struct {
-    /* 0x0 */ s32 vx;
-    /* 0x4 */ s32 vy;
-    /* 0x8 */ s32 vz;
-    /* 0xC */ s32 pad;
-} FieldVector3; // Size: 0x10
-
-// FieldLoad copies this onto the stack and never reads the copy
-const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};
-
 // The 0x100-byte block the loader copies into the sprite placement table
 typedef struct {
     /* 0x00 */ u8 spritePlacements[0x100];
@@ -522,9 +512,8 @@ void FieldLoad(void) {
     s32 count;
     s32 i;
     s32 j;
-    FieldVector3 defaultVector;
+    VECTOR defaultVector = {0, -100, 2000, 0}; // never read
 
-    defaultVector = D_8006FAF4;
     FieldResetState();
 
     *(FieldSceneFileHeader*)g_FieldSpritePlacements = *(FieldSceneFileHeader*)g_GameStagedFileBuffer;

@@ -8,7 +8,7 @@
 #include "field/script_vm.h"
 #include "field/game.h"
 
-extern void FieldSetActorAnimation(int pSpriteData, int animationId, FieldActor* pActor);
+extern void FieldSetActorAnimation(SpriteData* pSprite, int animationId, FieldActor* pActor);
 extern void FieldPartyMemberLeaveGear(s32);
 extern void FieldPartyUpdateGearRides(s32);
 
@@ -59,11 +59,11 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].status &= ~0x20;
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~1;
     FieldActorCopyTransform(g_FieldPartyGearActorIndices[partyIndex], g_FieldPartyActorSlots[partyIndex]);
-    ((SpriteData*)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData)->position.x =
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData->position.x =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vx;
-    ((SpriteData*)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData)->position.y =
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData->position.y =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vy;
-    ((SpriteData*)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData)->position.z =
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData->position.z =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vz;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= 0x400;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x300;
@@ -77,10 +77,10 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->defaultAnimationId;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->curAnimationId =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId;
-    FieldSetActorAnimation((int)g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pSpriteData, 6,
+    FieldSetActorAnimation(g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pSpriteData, 6,
                                        &g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]]);
     FieldSetActorAnimation(
-        (int)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData,
+        g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorSlots[partyIndex]]);
     FieldScriptWritePartyMemberPosition(partyIndex);
@@ -94,11 +94,11 @@ void FieldPartyMemberBoardGear(s32 partyIndex) {
     g_FieldActors[g_FieldCurActorIndex].pSpriteData =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData = pSpriteData;
-    ((SpriteData*)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData)->position.x =
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData->position.x =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vx;
-    ((SpriteData*)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData)->position.y =
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData->position.y =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vy;
-    ((SpriteData*)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData)->position.z =
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData->position.z =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vz;
     g_FieldActors[g_FieldCurActorIndex].status |= 0x20;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= 0x200;
@@ -111,11 +111,11 @@ void FieldPartyMemberBoardGear(s32 partyIndex) {
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->curAnimationId =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId;
     FieldSetActorAnimation(
-        (int)g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pSpriteData,
+        g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]]);
     FieldSetActorAnimation(
-        (int)g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData,
+        g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorSlots[partyIndex]]);
     FieldParticleActorStop(g_FieldPartyGearActorIndices[partyIndex], 0);

@@ -15,8 +15,8 @@ typedef struct {
     /* 0x0C */ u16 frameBase;
     /* 0x0E */ u16 totalFrames;
     /* 0x10 */ u16 type;
-    /* 0x12 */ u16 unk12;
-    /* 0x14 */ u16 unk14;
+    /* 0x12 */ u16 imageWidth; // The scripts set the size next to the positions; nothing reads it
+    /* 0x14 */ u16 imageHeight;
     /* 0x16 */ s16 rgb24;
     /* 0x18 */ s16 id;
     /* 0x1A */ s16 loopPlayback;

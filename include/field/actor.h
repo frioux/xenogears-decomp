@@ -15,6 +15,7 @@
 #include "psyq/libgte.h"
 #include "system/model.h"
 #include "system/sprite.h"
+#include "field/main.h"
 
 #define ACTOR_ID_INVALID 0xFF
 
@@ -121,6 +122,17 @@ typedef union {
     } fields;
 } ActorFlags134;
 
+// ActorData::pTargetTrack: 0xC bytes holding the copy of the tracked actor's rotation
+// the deltas below are taken against, then the last measured distance.
+typedef struct {
+    /* 0x0 */ u_short rotationX;
+    /* 0x2 */ u_short rotationY;
+    /* 0x4 */ u_short rotationZ;
+    /* 0x6 */ u_short unk6;
+    /* 0x8 */ s16 distance;
+    /* 0xA */ u_short unkA;
+} FieldActorTargetTrack; // Size: 0xC
+
 // Snapshot of the script arguments, allocated on the heap behind
 // ActorData::pScriptArgs by the indirect-argument handlers.
 typedef struct {
@@ -201,7 +213,7 @@ typedef struct {
     /* 0x10A */ u_short soundId;
     /* 0x10C */ u_char soundVolume;
     /* 0x10D */ u_char soundState; // FIELD_ACTOR_SOUND_STATE_NONE = no proximity sound for this actor
-    /* 0x110 */ void* pTargetTrack; // FieldActorTargetTrack, 0xC bytes on the heap
+    /* 0x110 */ FieldActorTargetTrack* pTargetTrack;
     /* 0x114 */ FieldScriptArgs* pScriptArgs;
     /* 0x118 */ void* pScriptWorkWords; // One u_int work word per model script
     /* 0x11C */ short lockedRotationY; // rotation.vy frozen when movement is disabled
@@ -218,19 +230,6 @@ typedef struct {
     /* 0x134 */ ActorFlags134 flags134;
 } ActorData;
 
-typedef struct {
-    /* 0x0  */ void* pModelData; // 0x24 size, model related data
-    /* 0x4  */ void* pSpriteData; // 0x164 size
-    /* 0x8  */ void* pShadow; // 0x70 size
-    /* 0xC  */ MATRIX transformMatrix;
-    /* 0x2C */ MATRIX childMatrix;
-    /* 0x4C */ ActorData* pActorData;
-    /* 0x50 */ SVEC rotation;
-    /* 0x56 */ short flags;
-    /* 0x58 */ short status;
-    /* 0x5A */ u_short spriteFlags; // Bit 0: a sprite model is attached and must be destroyed first
-} FieldActor;
-
 // FieldActor::pModelData
 typedef struct {
     /* 0x00 */ undefined8 pad0[0x4];
@@ -246,6 +245,19 @@ typedef struct {
     /* 0x20 */ s16 size;
     /* 0x22 */ undefined16 pad22;
 } FieldActorModelData; // Size: 0x24
+
+typedef struct {
+    /* 0x0  */ FieldActorModelData* pModelData;
+    /* 0x4  */ SpriteData* pSpriteData;
+    /* 0x8  */ Quad* pShadow;
+    /* 0xC  */ MATRIX transformMatrix;
+    /* 0x2C */ MATRIX childMatrix;
+    /* 0x4C */ ActorData* pActorData;
+    /* 0x50 */ SVEC rotation;
+    /* 0x56 */ short flags;
+    /* 0x58 */ short status;
+    /* 0x5A */ u_short spriteFlags; // Bit 0: a sprite model is attached and must be destroyed first
+} FieldActor;
 
 typedef struct {
     short L11;

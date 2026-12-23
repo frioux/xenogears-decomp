@@ -3,6 +3,7 @@
 
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "system/sound.h"
 
 #define setRGB(obj, _color) obj.r0 = obj.g0 = obj.b0 = _color
 
@@ -230,7 +231,7 @@ extern MATRIX g_FieldPreviousViewMatrix;
 extern s32 g_FieldRequestCode;
 extern void* g_FieldSavedFramebuffer1;
 extern void* g_FieldSavedFramebuffers[];
-extern s32 g_FieldSavedWdsEntrySlot3;
+extern SoundWDSEntry* g_FieldSavedWdsEntrySlot3;
 extern u8 g_FieldSceneLoaded;
 extern s32 g_FieldScratchpadOffset;
 extern s32 g_FieldScreenImageStored;

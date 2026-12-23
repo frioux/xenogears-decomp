@@ -1846,7 +1846,7 @@ void FieldScriptFadeAudioVolume(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundSetAudioManagerNoteOffsetWithFade(s32, int, int);
+extern void SoundSetAudioManagerNoteOffsetWithFade(AudioManager*, int, int);
 
 void FieldScriptFadeAudioNote(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
@@ -1877,7 +1877,7 @@ void FieldScriptFadeAudioTempoScale(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-extern void SoundSetAudioManagerPanWithFade(int, int, int);
+extern void SoundSetAudioManagerPanWithFade(AudioManager*, int, int);
 
 void FieldScriptFadeAudioPan(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
@@ -1992,7 +1992,7 @@ void FieldScriptSetActorHidden(void) {
 void FieldScriptSetActorScaleUniform(void) {
     unsigned int scale = FieldScriptVMGetArgument(1);
 
-    ((SpriteData*)g_FieldActors[g_FieldCurActorIndex].pSpriteData)->scale = (scale * 3) >> 2;
+    g_FieldActors[g_FieldCurActorIndex].pSpriteData->scale = (scale * 3) >> 2;
     g_FieldScriptVMCurActor->scaleX = scale;
     g_FieldScriptVMCurActor->scaleY = scale;
     g_FieldScriptVMCurActor->scaleZ = scale;
@@ -2005,7 +2005,7 @@ void FieldScriptSetActorScale(void) {
     int scaleY = FieldScriptVMGetArgument(3);
     int scaleZ = FieldScriptVMGetArgument(5);
 
-    ((SpriteData*)g_FieldActors[g_FieldCurActorIndex].pSpriteData)->scale = 0xC00;
+    g_FieldActors[g_FieldCurActorIndex].pSpriteData->scale = 0xC00;
     g_FieldScriptVMCurActor->scaleX = scaleX;
     g_FieldScriptVMCurActor->scaleY = scaleY;
     g_FieldScriptVMCurActor->scaleZ = scaleZ;
@@ -2019,7 +2019,7 @@ void FieldScriptSetPolarVectorScale(void) {
 }
 
 void FieldScriptSetSpriteMotionScale(void) {
-    ((SpriteData*)g_FieldActors[g_FieldCurActorIndex].pSpriteData)->motionScale = FieldScriptVMGetArgument(1) * 2;
+    g_FieldActors[g_FieldCurActorIndex].pSpriteData->motionScale = FieldScriptVMGetArgument(1) * 2;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
@@ -2064,14 +2064,14 @@ void FieldActorCopyPlacement(int dstActorId, int srcActorId) {
     dstActor->curYPos = srcActor->curYPos;
     dstActor->curWalkmeshTriMaterial = srcActor->curWalkmeshTriMaterial;
 
-    ((SpriteData*)g_FieldActors[dstActorId].pSpriteData)->groundY =
-        ((SpriteData*)g_FieldActors[srcActorId].pSpriteData)->groundY;
-    ((SpriteData*)g_FieldActors[dstActorId].pSpriteData)->position.x =
-        ((SpriteData*)g_FieldActors[srcActorId].pSpriteData)->position.x;
-    ((SpriteData*)g_FieldActors[dstActorId].pSpriteData)->position.y =
-        ((SpriteData*)g_FieldActors[srcActorId].pSpriteData)->position.y;
-    ((SpriteData*)g_FieldActors[dstActorId].pSpriteData)->position.z =
-        ((SpriteData*)g_FieldActors[srcActorId].pSpriteData)->position.z;
+    g_FieldActors[dstActorId].pSpriteData->groundY =
+        g_FieldActors[srcActorId].pSpriteData->groundY;
+    g_FieldActors[dstActorId].pSpriteData->position.x =
+        g_FieldActors[srcActorId].pSpriteData->position.x;
+    g_FieldActors[dstActorId].pSpriteData->position.y =
+        g_FieldActors[srcActorId].pSpriteData->position.y;
+    g_FieldActors[dstActorId].pSpriteData->position.z =
+        g_FieldActors[srcActorId].pSpriteData->position.z;
 
     g_FieldActors[dstActorId].transformMatrix.t[0] = g_FieldActors[srcActorId].transformMatrix.t[0];
     g_FieldActors[dstActorId].transformMatrix.t[1] = g_FieldActors[srcActorId].transformMatrix.t[1];
@@ -2523,8 +2523,8 @@ void FieldScriptStartStreamWithSeds(void) {
         g_FieldStream.frameBase = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.totalFrames = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.id = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xB));
-        g_FieldStream.unk12 = 0x140;
-        g_FieldStream.unk14 = 0x100;
+        g_FieldStream.imageWidth = 0x140;
+        g_FieldStream.imageHeight = 0x100;
         g_FieldStreamFlags = 0x40;
         g_FieldStream.imageX2 = 0;
         g_FieldStream.imageY1 = 0;
@@ -2551,8 +2551,8 @@ void FieldScriptStartStream(void) {
         g_FieldStream.startSector = FieldScriptVMGetArgument(3);
         g_FieldStream.totalFrames = FieldScriptVMGetArgument(5);
         value = g_FieldStream.type = FieldScriptVMGetArgument(7);
-        g_FieldStream.unk12 = 0x140;
-        g_FieldStream.unk14 = 0x100;
+        g_FieldStream.imageWidth = 0x140;
+        g_FieldStream.imageHeight = 0x100;
         g_FieldStream.type &= 0xF;
         g_FieldStreamFlags = value & 0xC0;
         g_FieldStream.frameBase = 1;
@@ -2615,8 +2615,8 @@ void FieldScriptStartStepStream(void) {
     pos = FieldScriptVMGetArgument(0xD);
     g_FieldStream.imageY1 = pos;
     g_FieldStream.imageY2 = pos;
-    g_FieldStream.unk12 = FieldScriptVMGetArgument(0xF);
-    g_FieldStream.unk14 = FieldScriptVMGetArgument(0x11);
+    g_FieldStream.imageWidth = FieldScriptVMGetArgument(0xF);
+    g_FieldStream.imageHeight = FieldScriptVMGetArgument(0x11);
     g_FieldStreamFlags = type & 0x40;
     g_FieldStream.id = 0xFF;
     g_FieldMode = 2;

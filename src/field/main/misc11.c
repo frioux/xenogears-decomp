@@ -345,7 +345,7 @@ void FieldScriptVMHandlerSetActorPositionOffsetFromRotation(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldSetActorAnimation(int, int, FieldActor*);
+void FieldSetActorAnimation(SpriteData*, int, FieldActor*);
 
 // A field angle is a 4096-step turn, so a quarter of one points sideways
 #define FIELD_ANGLE_QUARTER_TURN 0x400

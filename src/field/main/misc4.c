@@ -1025,8 +1025,7 @@ void FieldRenderQuadScreenRect(u_long* ot, Quad* pQuad, MATRIX* pMatTransform, i
 
 // Controller stuff
 // --------------------
-extern s32 g_pFieldControllerBuffer1;
-extern s32 g_pFieldControllerBuffer2;
+extern s8* g_pFieldControllerBuffers[2]; // The raw pad reports of the two ports
 
 extern u_short g_FieldMouseSpeedX;
 extern u_short g_FieldMouseSpeedY;
@@ -1038,8 +1037,8 @@ extern int g_FieldMousePositionsX[2];
 extern int g_FieldMousePositionsY[2];
 
 void FieldSetControllerBuffers(void* controllerBuffer1, void* controllerBuffer2) {
-    g_pFieldControllerBuffer1 = controllerBuffer1;
-    g_pFieldControllerBuffer2 = controllerBuffer2;
+    g_pFieldControllerBuffers[0] = controllerBuffer1;
+    g_pFieldControllerBuffers[1] = controllerBuffer2;
 }
 
 void FieldSetMouseLimits(int minX, int maxX, int minY, int maxY) {
@@ -1066,22 +1065,22 @@ int FieldGetMouseState(int controllerIndex, int* pOut) {
 
     FieldUpdateMousePosition(controllerIndex);
     pOut[0] = g_FieldMousePositionsX[controllerIndex] / g_FieldMouseSpeedX;
-    pPad = (s8**)&g_pFieldControllerBuffer1;
+    pPad = g_pFieldControllerBuffers;
     pOut[1] = g_FieldMousePositionsY[controllerIndex] / g_FieldMouseSpeedY;
     pOut[2] = -0x100;
-    pOut[3] = ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][4];
+    pOut[3] = g_pFieldControllerBuffers[controllerIndex][4];
     pOut[4] = pPad[controllerIndex][5];
-    if (!((s8**)&g_pFieldControllerBuffer1)[controllerIndex][0]
-        && ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][1] == FIELD_PAD_TYPE_MOUSE) {
+    if (!g_pFieldControllerBuffers[controllerIndex][0]
+        && g_pFieldControllerBuffers[controllerIndex][1] == FIELD_PAD_TYPE_MOUSE) {
         pOut[2] = ~pPad[controllerIndex][3] & 0xC;
     }
 }
 
 void FieldUpdateMousePosition(int controllerIndex) {
-    if (((s8**)&g_pFieldControllerBuffer1)[controllerIndex][0] == 0
-        && ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][1] == FIELD_PAD_TYPE_MOUSE) {
-        g_FieldMousePositionsX[controllerIndex] += ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][4];
-        g_FieldMousePositionsY[controllerIndex] += ((s8**)&g_pFieldControllerBuffer1)[controllerIndex][5];
+    if (g_pFieldControllerBuffers[controllerIndex][0] == 0
+        && g_pFieldControllerBuffers[controllerIndex][1] == FIELD_PAD_TYPE_MOUSE) {
+        g_FieldMousePositionsX[controllerIndex] += g_pFieldControllerBuffers[controllerIndex][4];
+        g_FieldMousePositionsY[controllerIndex] += g_pFieldControllerBuffers[controllerIndex][5];
         if (g_FieldMousePositionsX[controllerIndex] > g_FieldMouseLimitMaxX) {
             g_FieldMousePositionsX[controllerIndex] = g_FieldMouseLimitMaxX;
         } else if (g_FieldMousePositionsX[controllerIndex] < g_FieldMouseLimitMinX) {

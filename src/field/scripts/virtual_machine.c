@@ -495,7 +495,7 @@ extern void FieldRestoreStateFromSaveBlock(void);
 extern void FieldCreateActorSprite(int actorIndex, int spriteId, void* pAnimFile, int modelKind, int clutIndex, int spriteVariant,
                           int skipAnimTick);
 
-#define SPRITE_TEX_POSITIONS(i) (((SpriteData*)g_FieldActors[i].pSpriteData)->pAnimState->pTexPositions)
+#define SPRITE_TEX_POSITIONS(i) (g_FieldActors[i].pSpriteData->pAnimState->pTexPositions)
 
 // Builds every actor's sprite from the source its script data selected, swaps the party's
 // riders onto their gear's sprites, then (on a fresh entry) runs each actor's script VM.
@@ -785,12 +785,12 @@ void FieldRestoreStateFromSaveBlock(void) {
         g_WorldMapSaveCursor += 0x138;
 
         if (g_FieldActors[i].pActorData->flags134.flags & 0x80) {
-            g_FieldActors[i].pActorData->pTargetTrack = HeapAlloc(0xC, 0);
+            g_FieldActors[i].pActorData->pTargetTrack = HeapAlloc(sizeof(FieldActorTargetTrack), 0);
             memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, 0xC);
             g_WorldMapSaveCursor += 0xC;
         }
         if (g_FieldActors[i].pActorData->flags12C.fields.hasScriptArgs) {
-            g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(0x10, 0);
+            g_FieldActors[i].pActorData->pScriptArgs = HeapAlloc(sizeof(FieldScriptArgs), 0);
             memcpy(g_FieldActors[i].pActorData->pScriptArgs, g_WorldMapSaveCursor, 0x10);
             g_WorldMapSaveCursor += 0x10;
         }

@@ -53,12 +53,12 @@ void FieldScriptVMHandlerEnableDialogActivation(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMHandlerSetScriptFlag16(void) {
+void FieldScriptVMHandlerDisableTouchActivation(void) {
     g_FieldScriptVMCurActor->scriptFlags.fields.isTouchActivationDisabled = 0x1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-void FieldScriptVMHandlerClearScriptFlag16(void) {
+void FieldScriptVMHandlerEnableTouchActivation(void) {
     g_FieldScriptVMCurActor->scriptFlags.fields.isTouchActivationDisabled = 0;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
@@ -979,9 +979,9 @@ void FieldActorCopyTransform(int dstActorIndex, int srcActorIndex) {
     pDst->position.vz = pSrc->position.vz;
     FieldMatrixCopyRotation(&g_FieldActors[dstActorIndex].transformMatrix, &g_FieldActors[srcActorIndex].transformMatrix);
     FieldMatrixCopyTranslation(&g_FieldActors[dstActorIndex].transformMatrix, &g_FieldActors[srcActorIndex].transformMatrix);
-    ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.x = g_FieldActors[srcActorIndex].pActorData->position.vx;
-    ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.y = g_FieldActors[srcActorIndex].pActorData->position.vy;
-    ((SpriteData*)g_FieldActors[dstActorIndex].pSpriteData)->position.z = g_FieldActors[srcActorIndex].pActorData->position.vz;
+    g_FieldActors[dstActorIndex].pSpriteData->position.x = g_FieldActors[srcActorIndex].pActorData->position.vx;
+    g_FieldActors[dstActorIndex].pSpriteData->position.y = g_FieldActors[srcActorIndex].pActorData->position.vy;
+    g_FieldActors[dstActorIndex].pSpriteData->position.z = g_FieldActors[srcActorIndex].pActorData->position.vz;
 }
 
 void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {

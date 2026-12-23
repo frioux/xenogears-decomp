@@ -148,17 +148,10 @@ void FieldScriptVMHandlerOpenTextBoxMode3(void) {
 
 int FieldTextBoxCheckPortraitIdAvailable(int targetId);
 
-// One archive read; the array of these handed to ArchiveStartStreamQueue ends with a zero entry.
-typedef struct {
-    /* 0x0 */ u16 archiveIndex;
-    /* 0x2 */ u16 pad2;
-    /* 0x4 */ void* pBuffer;
-} FieldArchiveRequest; // Size: 0x8
-
 // Where the two TIMs of each portrait go in VRAM, eight shorts per slot:
 // x, y, clutX, clutY of the first and then of the second.
 extern s16 g_FieldPortraitVramPositions[];
-extern FieldArchiveRequest g_FieldPortraitArchiveRequests[];
+extern StreamDataQueueEntry g_FieldPortraitArchiveRequests[];
 extern u8 g_FieldPortraitArchiveEntries[]; // the two archive entry indices of each portrait face
 extern u_long* g_FieldPortraitTimData;
 extern u_long* g_FieldPortraitSecondTimData;
@@ -231,7 +224,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
     g_FieldPortraitArchiveRequests[i].archiveIndex = entryIndex;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
     g_FieldPortraitTimData = pBuffer;
-    g_FieldPortraitArchiveRequests[i].pBuffer = pBuffer;
+    g_FieldPortraitArchiveRequests[i].pData = pBuffer;
 
     i++;
     if (g_FieldPortraitArchiveEntries[faceId * 2 + 1] != g_FieldPortraitArchiveEntries[faceId * 2]) {
@@ -241,12 +234,12 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
         g_FieldPortraitArchiveRequests[i].archiveIndex = entryIndex;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
         g_FieldPortraitSecondTimData = pBuffer;
-        g_FieldPortraitArchiveRequests[i].pBuffer = pBuffer;
+        g_FieldPortraitArchiveRequests[i].pData = pBuffer;
         i = 2;
     }
 
     g_FieldPortraitArchiveRequests[i].archiveIndex = 0;
-    g_FieldPortraitArchiveRequests[i].pBuffer = NULL;
+    g_FieldPortraitArchiveRequests[i].pData = NULL;
     ArchiveStartStreamQueue(g_FieldPortraitArchiveRequests, 0, 0);
     return -1;
 }

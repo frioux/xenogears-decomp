@@ -81,11 +81,11 @@ extern s32 g_GameReusePendingAudioManager;
 extern s32 g_GameWdsBankHeaderReadPending;
 extern s32 g_GameWdsBankLoadState;
 extern s16 g_GameWdsEntryReleased;
-extern s32 g_GameWdsEntrySlot3;
+extern SoundWDSEntry* g_GameWdsEntrySlot3;
 extern s32 g_GameWdsStreamInProgress;
 extern u8 g_SoundEffectBankIndex;
 extern AudioManager* g_SoundPendingAudioManager;
-extern s32 g_SoundWdsEntryFile3;
+extern SoundWDSEntry* g_SoundWdsEntryFile3;
 
 extern void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters, unsigned int flags, int texpageX, int texpageY, int clutX, int clutY, void* pCompressedFontFile);
 

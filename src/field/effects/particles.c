@@ -13,7 +13,7 @@
 
 extern u8 g_FieldParticleDirectionByOctant[8];
 
-static inline SetVector(SVECTOR* pVec, short value) {
+static inline void SetVector(SVECTOR* pVec, short value) {
     pVec->vx = value;
     pVec->vy = value;
     pVec->vz = value;

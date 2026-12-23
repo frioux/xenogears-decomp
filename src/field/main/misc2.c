@@ -728,10 +728,10 @@ void FieldUpdateCameraAndActorFacing(void) {
 
         if (g_FieldDisableActorRender == 0) {
             if (!(pActorData->flags & 0x1000000)) {
-                SpriteSetFacing((SpriteData*)g_FieldActors[i].pSpriteData,
+                SpriteSetFacing(g_FieldActors[i].pSpriteData,
                     (s16)(g_CamInterpolation.curAngleY + g_FieldActors[i].pActorData->rotation.vz));
             } else {
-                SpriteSetDirection((SpriteData*)g_FieldActors[i].pSpriteData, g_FieldActors[i].pActorData->rotation.vz);
+                SpriteSetDirection(g_FieldActors[i].pSpriteData, g_FieldActors[i].pActorData->rotation.vz);
             }
         }
     }
@@ -1190,10 +1190,10 @@ void FieldRenderActors(void) {
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         if ((*(u_int*)&g_FieldActors[i].status & 0x60) == 0x40) {
             if ((g_FieldActors[i].pActorData->flags & 0x600) != 0x200 && !(g_FieldActors[i].pActorData->flags & 0x1000) && !g_FieldActors[i].pActorData->scriptFlags.fields.isDisabled) {
-                AnimScriptTick((SpriteData*)g_FieldActors[i].pSpriteData);
+                AnimScriptTick(g_FieldActors[i].pSpriteData);
             }
         } else if (g_FieldActors[i].pActorData->flags & 0x1000000) {
-            AnimScriptTick((SpriteData*)g_FieldActors[i].pSpriteData);
+            AnimScriptTick(g_FieldActors[i].pSpriteData);
         }
     }
 
@@ -1652,7 +1652,7 @@ void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex) {
         actorMatrix.m[2][1] = opVec.vy;
         actorMatrix.m[2][2] = opVec.vz;
         actorMatrix.t[0] = pActor->transformMatrix.t[0];
-        actorMatrix.t[1] = ((SpriteData*)pActor->pSpriteData)->groundY;
+        actorMatrix.t[1] = pActor->pSpriteData->groundY;
         actorMatrix.t[2] = pActor->transformMatrix.t[2];
 
         gte_SetRotMatrixRows_gpr(&g_Scene.worldToScreenMatrix);
@@ -1688,18 +1688,18 @@ void FieldRenderActorShadows(u_long* pOtBase, s32 renderContextIndex) {
         gte_SetRotMatrixRows_gpr(&screenMatrix);
         gte_SetTransMatrix_gpr(&screenMatrix);
 
-        otz = RotAverage4(&((Quad*)pActor->pShadow)->vertices[0],
-            &((Quad*)pActor->pShadow)->vertices[1],
-            &((Quad*)pActor->pShadow)->vertices[2],
-            &((Quad*)pActor->pShadow)->vertices[3],
-            (long*)&((Quad*)pActor->pShadow)->polys[renderContextIndex].x0,
-            (long*)&((Quad*)pActor->pShadow)->polys[renderContextIndex].x1,
-            (long*)&((Quad*)pActor->pShadow)->polys[renderContextIndex].x2,
-            (long*)&((Quad*)pActor->pShadow)->polys[renderContextIndex].x3, &perspective,
+        otz = RotAverage4(&pActor->pShadow->vertices[0],
+            &pActor->pShadow->vertices[1],
+            &pActor->pShadow->vertices[2],
+            &pActor->pShadow->vertices[3],
+            (long*)&pActor->pShadow->polys[renderContextIndex].x0,
+            (long*)&pActor->pShadow->polys[renderContextIndex].x1,
+            (long*)&pActor->pShadow->polys[renderContextIndex].x2,
+            (long*)&pActor->pShadow->polys[renderContextIndex].x3, &perspective,
             &flag);
         otz >>= g_GfxOTDepthShift;
 
-        addPrim(&pOtBase[otz], &((Quad*)pActor->pShadow)->polys[renderContextIndex]);
+        addPrim(&pOtBase[otz], &pActor->pShadow->polys[renderContextIndex]);
     }
 }
 
@@ -1888,9 +1888,9 @@ void FieldSnapPartyToPlayer(void) {
             continue;
         }
         FieldUpdateActorHeight(i, ((s16*)&g_FieldActors[i].pActorData->position.vy)[1], pActor, pData);
-        pSpriteData->position.x = ((SpriteData*)g_FieldActors[g_PlayerActorIndex].pSpriteData)->position.x;
-        pSpriteData->position.y = ((SpriteData*)g_FieldActors[g_PlayerActorIndex].pSpriteData)->position.y;
-        pSpriteData->position.z = ((SpriteData*)g_FieldActors[g_PlayerActorIndex].pSpriteData)->position.z;
+        pSpriteData->position.x = g_FieldActors[g_PlayerActorIndex].pSpriteData->position.x;
+        pSpriteData->position.y = g_FieldActors[g_PlayerActorIndex].pSpriteData->position.y;
+        pSpriteData->position.z = g_FieldActors[g_PlayerActorIndex].pSpriteData->position.z;
         pActor->transformMatrix.t[0] = g_FieldActors[g_PlayerActorIndex].transformMatrix.t[0];
         pActor->transformMatrix.t[1] = g_FieldActors[g_PlayerActorIndex].transformMatrix.t[1];
         pActor->transformMatrix.t[2] = g_FieldActors[g_PlayerActorIndex].transformMatrix.t[2];

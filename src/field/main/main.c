@@ -126,14 +126,14 @@ void FieldStartObjectModelStream(void) {
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
         g_FieldModelStreamQueue[i * 2 + 1].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BB;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BB), 1);
-        g_FieldActorModelSlotSpriteBuffers[i] = (s32)pBuffer;
+        g_FieldActorModelSlotSpriteBuffers[i] = pBuffer;
         g_FieldModelStreamQueue[i * 2 + 1].pData = pBuffer;
     }
 
     for (i = 0; i < g_FieldActorModelSlotCount; i++) {
         g_FieldModelStreamQueue[i * 2].archiveIndex = g_FieldActorModelSlotArchiveBase[i] + 0x6BA;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[i] + 0x6BA), 0);
-        g_FieldActorModelSlotDataBuffers[i] = (s32)pBuffer;
+        g_FieldActorModelSlotDataBuffers[i] = pBuffer;
         g_FieldModelStreamQueue[i * 2].pData = pBuffer;
     }
 

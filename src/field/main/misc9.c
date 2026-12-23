@@ -596,7 +596,7 @@ extern void* g_FieldTextRenderData;
 extern void* g_FieldTextRenderCursor;
 extern s32 g_FieldTextRenderRow;
 extern s32 g_FieldTextRenderFrameCounter;
-extern s32 g_FieldFontTimBuffer;
+extern u_long* g_FieldFontTimBuffer;
 
 // Load the two archive files this effect needs
 void FieldLoadTextRenderFiles(void) {
@@ -734,7 +734,7 @@ void FieldUploadTextCrawlTextures(void) {
     s32 white;
     int i;
 
-    FieldLoadTIMWithClut((u_long*)g_FieldFontTimBuffer, 0x380, 0x100, 0, 0x1FF, 0, 0);
+    FieldLoadTIMWithClut(g_FieldFontTimBuffer, 0x380, 0x100, 0, 0x1FF, 0, 0);
     DrawSync(0);
     HeapFree(g_FieldFontTimBuffer);
 

@@ -1646,19 +1646,19 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     *pPolyNext = *pPoly;
 }
 
-extern u_long* g_FieldStoredImageBuffer;
-
 typedef struct {
     /* 0x0 */ u_long pixels[0x2000];
 } FieldStoredImage; // Size: 0x8000
 
+extern FieldStoredImage* g_FieldStoredImageBuffer;
+
 void FieldMoveStoredImageToHeap(int nHeapType) {
-    u_long* pImage;
+    FieldStoredImage* pImage;
 
     if (g_FieldScreenImageStored == 1) {
         HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
         pImage = HeapAlloc(sizeof(FieldStoredImage), nHeapType);
-        *(FieldStoredImage*)pImage = *(FieldStoredImage*)g_FieldStoredImageBuffer;
+        *pImage = *g_FieldStoredImageBuffer;
         HeapFree(g_FieldStoredImageBuffer);
         g_FieldStoredImageBuffer = pImage;
     }
@@ -1672,7 +1672,7 @@ void FieldStoreScreenImage(void) {
         HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
         g_FieldStoredImageBuffer = HeapAlloc(sizeof(FieldStoredImage), 0x1);
         setRECT(&g_FieldStoredImageDest, 0x3C0, 0x100, 0x40, 0x100);
-        StoreImage(&g_FieldStoredImageDest, g_FieldStoredImageBuffer);
+        StoreImage(&g_FieldStoredImageDest, g_FieldStoredImageBuffer->pixels);
         DrawSync(0);
     }
 }
@@ -1681,7 +1681,7 @@ void FieldRestoreScreenImage(void) {
     if (g_FieldScreenImageStored != 0) {
         g_FieldScreenImageStored = 0;
         setRECT(&g_FieldStoredImageDest, 0x3C0, 0x100, 0x40, 0x100);
-        LoadImage(&g_FieldStoredImageDest, g_FieldStoredImageBuffer);
+        LoadImage(&g_FieldStoredImageDest, g_FieldStoredImageBuffer->pixels);
         DrawSync(0);
         HeapFree(g_FieldStoredImageBuffer);
     }
