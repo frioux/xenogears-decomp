@@ -3,30 +3,30 @@ battle	data	6
 battling	data	2	
 field	data	10	
 field	locals	1	
-include/battle	unk_fields	24	
-include/battle	unk_unused	117	
+include/battle	unk_fields	21	
+include/battle	unk_unused	119	
 include/battling	unk_fields	29	
 include/battling	unk_unused	18	
 include/battling	unk_types	1	UnkStruct1
 include/field	unk_fields	1	
 include/field	unk_unused	17	
 include/libgear	unk_fields	2	
-include/libgear	unk_unused	8	
-include/main	unk_fields	15	
-include/main	unk_unused	39	
+include/libgear	unk_unused	10	
+include/main	unk_fields	18	
+include/main	unk_unused	40	
 include/menu	unk_fields	3	
-include/menu	unk_unused	12	
-include/system	unk_fields	23	
-include/system	unk_unused	115	
+include/menu	unk_unused	6	
+include/system	unk_fields	22	
+include/system	unk_unused	119	
 include/world_map	unk_unused	1	
-slus_006.64	main_data	16	battle 1, field 1, slus_006.64 14, world_map 1
+slus_006.64	main_data	15	battle 1, field 1, slus_006.64 14
 src/battle	unk_fields	1	
-src/battle	unk_unused	19	
+src/battle	unk_unused	15	
 src/battling	unk_unused	2	
 src/field	unk_unused	1	
-src/lib_gear	unk_unused	5	
-src/menu	unk_unused	5	
+src/lib_gear	unk_unused	3	
+src/menu	unk_unused	4	
 src/movie	unk_unused	4	
 src/slus_006.64	unk_fields	7	
-src/slus_006.64	unk_unused	28	
+src/slus_006.64	unk_unused	25	
 world_map	data	2	
