@@ -524,7 +524,7 @@ void BattleInitTextSlotGraphics(void) {
     g_BattleDisplayState->primFlags[5] = 0;
     BattleInitSlotGraphics(4, 0x20, 0xC8, 0xF4, 0x12, 0, 0);
     g_BattleDisplayState->primFlags[4] = 0;
-    for (i = 0; i < 8; i += 2) {
+    for (i = 0; i < BATTLE_TEXT_SLOT_COUNT; i += 2) {
         pBuf = BattleAllocTextBuffer(BATTLE_TEXT_SLOT_BUFFER_SIZE);
         g_BattleTextSlots[i].pBuf = pBuf;
         g_BattleTextSlots[i + 1].pBuf = pBuf;

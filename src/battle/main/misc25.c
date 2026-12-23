@@ -885,14 +885,14 @@ void BattleRemoveOtherPartyActors(s32 slot) {
     s32 isAnimating;
     BattleActor *pActor;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (i != slot) {
             BattleStartOrQueueAnimation(g_BattleActors[i], g_BattleActors[i], &g_BattleBlockPool, 5);
         }
     }
     do {
         isAnimating = 0;
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             if (i != slot) {
                 pActor = g_BattleActors[i];
                 if (pActor != NULL && (pActor->doUpdate != 0 || pActor->isBusy != 0)) {
@@ -903,7 +903,7 @@ void BattleRemoveOtherPartyActors(s32 slot) {
         BattleRunFrame();
     } while (isAnimating != 0);
     BattleRunFrame();
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (i != slot) {
             BattleFreeActor(i);
         }

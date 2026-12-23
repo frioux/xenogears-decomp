@@ -39,7 +39,7 @@ void BattleAddHudPrimLists(void) {
                               g_BattleDisplayState->panelPrimStart[i]);
     }
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleDisplayState->panelPending[i] != 0) {
             switch (g_BattleGraphicsWork->digitPanels[i].status) {
             case 1:
@@ -61,12 +61,12 @@ void BattleAddHudPrimLists(void) {
                               g_BattleDisplayState->actorSpritePrimStart);
     }
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         BattleAddPrimListToOT((u8 *)g_BattleGraphicsWork->statPrims[i], g_BattleDisplayState->statSpriteCount[i],
                               g_BattleDisplayState->statDigitPrimStart[i]);
     }
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleStateWork.slots[i].actorId != BATTLE_SLOT_CHARACTER_NONE) {
             BattleAddPrimListToOT((u8 *)g_BattleGraphicsWork->slotListPrims[i], 1, g_BattleDisplayState->slotListPrimStart);
             if (g_BattleDisplayState->panelPending[i] != 0) {
@@ -375,7 +375,7 @@ void BattleAddPackagePrimAndString(void) {
 void BattleAddTextSlotPrims(void) {
     s32 i;
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < BATTLE_TEXT_SLOT_COUNT; i++) {
         if (g_BattleTextSlots[i].enabled != 0) {
             if (i == 0) {
                 BattleSetPolyFT4RectH13(&g_BattleTextSlots[i].polys[g_BattleStateWork.bufferIndex],
@@ -444,7 +444,7 @@ void BattleBuildPartyGaugePrims(void) {
 
     BattleBuildSlotGaugePrims();
     g_BattleDisplayState->panelActive[3] = 0;
-    for (slot = 0; slot < 3; slot++) {
+    for (slot = 0; slot < MAX_PARTY_MEMBERS; slot++) {
         flagsOff = slot * BATTLE_SLOT_FLAGS_STRIDE;
         if (g_BattleStateWork.slots[slot].actorId != BATTLE_SLOT_CHARACTER_NONE) {
             if (width[slot] < 0) {

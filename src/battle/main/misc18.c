@@ -885,7 +885,7 @@ void BattleInitPartyStats(void) {
     u8 *pAttackLevel;
     u16 effectFlags;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleWorkBlock.characterIds[i] == BATTLE_SLOT_CHARACTER_NONE) {
             continue;
         }
@@ -1035,12 +1035,12 @@ void BattleInitPartyStats(void) {
         }
     }
     g_BattlePartyMemberCount = 3;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleWorkBlock.characterIds[i] == BATTLE_SLOT_CHARACTER_NONE) {
             g_BattlePartyMemberCount--;
         }
     }
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_BattleCurWorkBlock->characterDamageTaken[i] = 0;
         g_BattleCurWorkBlock->gearDamageTaken[i] = 0;
     }

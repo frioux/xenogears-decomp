@@ -32,7 +32,7 @@ void BattlePickActorSlotOnFootInOtherArea(BattleCommand **ppArgs, u8 row) {
     u16 *pWordRegs = g_BattleSlotRegs[row].wordRegs;
 
     pWordRegs[(*ppArgs)->operand1] = 0;
-    for (; i < 0xB; i++) {
+    for (; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         u8 candidate = i;
 
         if (BattleSlotFlagsC002ClearRecordIdle(candidate, (*ppArgs)->operand2) != 0
@@ -56,7 +56,7 @@ void BattlePickPartySlotByLowestCountdown(BattleCommand **ppArgs, u8 row) {
     s32 bestSlot = 0;
     s32 i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleTurnState.countdowns[i]) {
             best = g_BattleTurnState.countdowns[i];
             bestSlot = i;
@@ -74,7 +74,7 @@ void BattlePickOtherActorSlotByLowestCountdown(BattleCommand **ppArgs, u8 row) {
     s32 i = 3;
     s32 actorSlot = row + 3;
 
-    for (; i < 0xB; i++) {
+    for (; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleTurnState.countdowns[i] && i != actorSlot) {
             best = g_BattleTurnState.countdowns[i];
             bestSlot = i;
@@ -91,7 +91,7 @@ void BattlePickPartySlotByLowestHp(BattleCommand **ppArgs, u8 row) {
     s32 bestSlot = 0;
     s32 i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleWorkBlock.slots[i].hp) {
             best = g_BattleWorkBlock.slots[i].hp;
             bestSlot = i;
@@ -108,7 +108,7 @@ void BattlePickActorSlotByLowestHp(BattleCommand **ppArgs, u8 row) {
     s32 bestSlot = 0;
     s32 i;
 
-    for (i = 3; i < 0xB; i++) {
+    for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && best >= g_BattleWorkBlock.slots[i].hp) {
             best = g_BattleWorkBlock.slots[i].hp;
             bestSlot = i;
@@ -169,7 +169,7 @@ void BattlePickActorSlotInGear(BattleCommand **ppArgs, u8 row) {
     u16 *pWordRegs = g_BattleSlotRegs[row].wordRegs;
 
     pWordRegs[(*ppArgs)->operand1] = 0;
-    for (; i < 0xB; i++, recordOffset += 8) {
+    for (; i < BATTLE_ACTOR_SLOT_COUNT; i++, recordOffset += 8) {
         u8 candidate = i;
 
         if (BattleSlotFlagsC002ClearRecordIdle(candidate, (*ppArgs)->operand2) != 0 && ((u8 *)g_BattleSlotInGear)[recordOffset] != 0) {
@@ -189,7 +189,7 @@ void BattleStorePartySlotInAreaCount(BattleCommand **ppArgs, u8 row) {
     s32 count = 0;
     s32 i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleStateWork.slots[i].area == (*ppArgs)->operand2) {
             count++;
         }
@@ -200,7 +200,7 @@ void BattleStoreActorSlotInAreaCount(BattleCommand **ppArgs, u8 row) {
     s32 count = 0;
     s32 i;
 
-    for (i = 3; i < 0xB; i++) {
+    for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleStateWork.slots[i].area == (*ppArgs)->operand2) {
             count++;
         }
@@ -242,7 +242,7 @@ void BattleStoreActorSlotSameAreaCount(BattleCommand **ppArgs, u8 row) {
     s32 i = 3;
     u16 *pWordRegs = g_BattleSlotRegs[row].wordRegs;
 
-    for (; i < 0xB; i++) {
+    for (; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0) {
             u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppArgs)->operand2]);
 
@@ -282,7 +282,7 @@ void BattlePickSlotByCharacterId(BattleCommand **ppArgs, u8 row) {
     u16 *pWordRegs = g_BattleSlotRegs[row].wordRegs;
 
     pWordRegs[(*ppArgs)->operand1] = 0;
-    for (; i < 0xB; i++, recordOffset += 0x170) {
+    for (; i < BATTLE_ACTOR_SLOT_COUNT; i++, recordOffset += 0x170) {
         u8 candidate = i;
 
         if (BattleSlotFlagsC000ClearRecordIdle(candidate) != 0 && g_BattleSlotCharacterIds[recordOffset] == (*ppArgs)->operand2) {
@@ -310,7 +310,7 @@ void BattlePickActorSlotWithFlag80(BattleCommand **ppArgs, u8 row) {
     u16 *pWordRegs = g_BattleSlotRegs[row].wordRegs;
 
     pWordRegs[(*ppArgs)->operand1] = 0;
-    for (; i < 0xB; i++, recordOffset += 0x1C) {
+    for (; i < BATTLE_ACTOR_SLOT_COUNT; i++, recordOffset += 0x1C) {
         u8 candidate = i;
 
         if (BattleSlotFlagsC002Clear(candidate, (*ppArgs)->operand2) != 0 && (((BattleSlotPlace *)((u8 *)g_BattleStateWork.slots + recordOffset))->flags & 0x80) != 0) {
@@ -354,7 +354,7 @@ void BattleStoreCharSlotFlagsC000ClearCount(BattleCommand **ppArgs, u8 row) {
     s32 count = 0;
     s32 i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if ((g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) == 0) {
             count++;
         }
@@ -365,7 +365,7 @@ void BattleStoreActorSlotFlagsC000ClearCount(BattleCommand **ppArgs, u8 row) {
     s32 count = 0;
     s32 i;
 
-    for (i = 3; i < 0xB; i++) {
+    for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleTurnState.slotEnabled[i] != 0 && (g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) == 0 && g_BattleStateWork.slots[i].flags == 0) {
             count++;
         }
@@ -379,7 +379,7 @@ void BattlePickPartySlotByLowestGearHp(BattleCommand **ppArgs, u8 row) {
     s32 bestSlot = 0;
     s32 i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && g_BattleSlotMenuStatus[i].inGear != 0
             && best >= g_BattleWorkBlock.slots[i].state.hp) {
             best = g_BattleWorkBlock.slots[i].state.hp;
@@ -397,7 +397,7 @@ void BattlePickActorSlotByLowestHpInGear(BattleCommand **ppArgs, u8 row) {
     s32 bestSlot = 0;
     s32 i;
 
-    for (i = 3; i < 0xB; i++) {
+    for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, (*ppArgs)->operand2) != 0 && g_BattleSlotMenuStatus[i].inGear != 0
             && best >= g_BattleWorkBlock.slots[i].hp) {
             best = g_BattleWorkBlock.slots[i].hp;

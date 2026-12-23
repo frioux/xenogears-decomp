@@ -217,7 +217,7 @@ void BattleBuildAbilityMenu(u8 actorSlot) {
         bufOfs = i * sizeof(BattleTextImage);
         pEntry = (BattleTextImage *)((u8 *)bufs + bufOfs);
         pEntry->pImage = pText;
-        bzero(pText, 0x30C);
+        bzero(pText, BATTLE_TEXT_BUFFER_BYTES);
         setRECT(&tileRect, 0x380 + (i % 2) * 0x1E, 0x100 + (i / 2) * 0x10, 0x1B, 0x10);
         BattleLoadImageAndSync(&tileRect, g_BattleTextWorkspace);
         if (learned[i] != 0) {
@@ -511,7 +511,7 @@ void BattleBuildComboMenu(u8 slot, u8 *comboIds, u8 *comboCosts) {
         bufOfs = i * sizeof(u_long *);
         pBuf = (u_long **)((u8 *)bufs + bufOfs);
         *pBuf = pText;
-        bzero(pText, 0x30C);
+        bzero(pText, BATTLE_TEXT_BUFFER_BYTES);
         setRECT(&tileRect, (i % 2) * 0x1E + 0x380, (i / 2) * 16 + 0x100, 0x1B, 0x10);
         BattleLoadImageAndSync(&tileRect, g_BattleTextWorkspace);
         if (i != 7) {
@@ -653,7 +653,7 @@ void BattleDrawSlotCommandList(u8 slot, u8 *commandIds, u16 *costs) {
         bufOfs = i * sizeof(u_long *);
         pBuf = (u_long **)((u8 *)bufs + bufOfs);
         *pBuf = pText;
-        bzero(pText, 0x30C);
+        bzero(pText, BATTLE_TEXT_BUFFER_BYTES);
         setRECT(&tileRect, 0x380, i * 16 + 0x100, 0x1B, 0x10);
         BattleLoadImageAndSync(&tileRect, g_BattleTextWorkspace);
         if (commandIds[i] != 0xFF) {
@@ -832,7 +832,7 @@ void BattleOpenAmmoWindow(u8 slot) {
             bufOfs = i * sizeof(void *);
             pBuf = (void **)((u8 *)bufs + bufOfs);
             *pBuf = pText;
-            bzero(pText, 0x30C);
+            bzero(pText, BATTLE_TEXT_BUFFER_BYTES);
             tileRect.x = 0x380;
 tileRect.y = 0x100 + i * 0x10;
 tileRect.w = 0x1B;

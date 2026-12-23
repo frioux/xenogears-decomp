@@ -85,9 +85,9 @@ void BattleLoadEntry3StringTable(u8 slot) {
 void BattleAllocDrawBuffer(void) {
     u8 *pBuffer;
 
-    pBuffer = (u8 *)BattleAllocHeapBlock(0x5DA4, 0);
+    pBuffer = (u8 *)BattleAllocHeapBlock(sizeof(BattleSpriteColumnWork), 0);
     g_BattleSpriteColumnWork = (BattleSpriteColumnWork *)pBuffer;
-    bzero(pBuffer, 0x5DA4);
+    bzero(pBuffer, sizeof(BattleSpriteColumnWork));
     g_BattleSpriteColumnWork->x = 0xA0;
     g_BattleSpriteColumnWork->y = 0x64;
 }
@@ -374,7 +374,7 @@ void BattleSetActorFlag34(u8 index) {
 
 void BattleRunAutoSlotCommand(u8 slot) {
     u8 action[8];
-    u8 targets[0xB];
+    u8 targets[BATTLE_ACTOR_SLOT_COUNT];
     u8 isDeclined = 1;
     u8 cost;
     s32 i;
@@ -383,7 +383,7 @@ void BattleRunAutoSlotCommand(u8 slot) {
     s32 result;
 
     BattleUpdateFrame();
-    for (i = 0; i < 0xB; i++) {
+    for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         targets[i] = 0xFF;
     }
     g_BattleCommandQueue->menuRunning = 1;
@@ -392,7 +392,7 @@ void BattleRunAutoSlotCommand(u8 slot) {
     BattleRollAutoCommand(slot, action, (u8 *)&g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_CALL_GEAR]);
     if (action[0] == 1 || action[0] == 2) {
         count = 0;
-        for (i = 0; i < 0xB; i++) {
+        for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
             if (BattlePairTargetable(slot, i) != 0) {
                 targets[count++] = i;
             }

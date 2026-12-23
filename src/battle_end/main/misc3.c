@@ -510,7 +510,7 @@ void BattleEndCollectSpoils(void) {
     g_BattleWorkBlock.defeatedEnemyMask = 0;
     gold = 0;
     if (!g_BattleTurnLoopDisabled) {
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < BATTLE_OTHER_SLOT_COUNT; i++) {
             if (g_BattleTurnState.slotEnabled[MAX_PARTY_MEMBERS + i] &&
                 !g_BattleStateWork.slots[MAX_PARTY_MEMBERS + i].flags &&
                 (g_BattleWorkBlock.slots[MAX_PARTY_MEMBERS + i].activeEffectFlags1 & 0x8000) &&

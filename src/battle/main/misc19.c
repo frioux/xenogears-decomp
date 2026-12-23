@@ -271,7 +271,7 @@ void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
     g_GameState.characters[4].extraWeaponIds[row] = itemId;
     g_GameState.gearPartsIds[0x6C + itemId] = pRecord->roundCount;
     g_GameState.characters[4].extraWeaponIds[row] = itemId;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         BattleTableEntry* pBlockSlot = (BattleTableEntry*)(i * 0x170 + (u32)g_BattleCurWorkBlock);
 
         if (pBlockSlot->characterId == 4) {
@@ -611,7 +611,7 @@ void BattleBoostAmountByAllyHp(u16* pAmount) {
     u16 flags;
     s32 chance;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         BattleTableEntry* pSlot = &((BattleTableEntry*)g_BattleCurWorkBlock)[i];
         BattleSlotState* pState = &pSlot->state;
 
