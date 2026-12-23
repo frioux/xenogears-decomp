@@ -570,7 +570,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 pMatrix->m[1][2] = 0;
                 pMatrix->m[2][0] = 0;
                 pMatrix->m[2][2] = *(u16*)&pActor->scale;
-                if (pSprite->scale.pad == 1) {
+                if (pSprite->scale.pad == BATTLE_JOINT_DRAW_UPRIGHT) {
                     pMatrix->m[0][1] = pTransMatrix->m[0][1];
                     pMatrix->m[1][1] = pTransMatrix->m[1][1];
                     pMatrix->m[2][1] = pTransMatrix->m[2][1];

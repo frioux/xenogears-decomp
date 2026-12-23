@@ -659,7 +659,7 @@ void BattleDrawStageModel(ModelMesh *pMesh, BattleSprite *pSkeleton, MATRIX *pMa
                 pMat->m[1][2] = 0;
                 pMat->m[2][0] = 0;
                 pMat->m[2][2] = 0x1000;
-                if ((s16)pSkeleton->scale.pad == 1) {
+                if ((s16)pSkeleton->scale.pad == BATTLE_JOINT_DRAW_UPRIGHT) {
                     pMat->m[0][1] = pMatrix->m[0][1];
                     pMat->m[1][1] = pMatrix->m[1][1];
                     pMat->m[2][1] = pMatrix->m[2][1];

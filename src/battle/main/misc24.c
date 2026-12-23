@@ -116,7 +116,7 @@
 #define BATTLE_ANIM_OP_TARGET_STAGE_CAMERA_TARGET 0x5A
 #define BATTLE_ANIM_OP_SET_QUEUE_MODE 0x5B
 #define BATTLE_ANIM_OP_JUMP_IF_AT_TARGET 0x5C
-#define BATTLE_ANIM_OP_SET_JOINT_SCALE_PAD 0x5D
+#define BATTLE_ANIM_OP_SET_JOINT_DRAW_MODE 0x5D
 #define BATTLE_ANIM_OP_SET_SCALE 0x5E
 #define BATTLE_ANIM_OP_SET_FLAGS4A 0x5F
 #define BATTLE_ANIM_OP_TARGET_AREA_CENTER 0x60
@@ -1542,7 +1542,7 @@ resume:
                 pScript = (s16 *)((s32)pStart + param);
             }
             break;
-        case BATTLE_ANIM_OP_SET_JOINT_SCALE_PAD:
+        case BATTLE_ANIM_OP_SET_JOINT_DRAW_MODE:
             param = *pScript++;
             pActor->pSprites[param].scale.pad = arg;
             break;

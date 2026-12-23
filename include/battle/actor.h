@@ -162,6 +162,10 @@ typedef struct {
 // The g_BattleActors entries a command's 16-bit actor mask is walked over.
 #define BATTLE_MASKED_ACTOR_COUNT 13
 
+// A joint's draw mode (BattleSprite.scale.pad): this one turns it to the viewer but keeps the
+// view's vertical column.
+#define BATTLE_JOINT_DRAW_UPRIGHT 1
+
 // The tween slots BattleReleaseJointObjects frees, as bits of its flags argument.
 #define BATTLE_JOINT_TWEEN_ROTATION 0x1
 #define BATTLE_JOINT_TWEEN_POSITION 0x2
