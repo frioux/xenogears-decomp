@@ -223,6 +223,8 @@ extern void BattleSetPrimGrey80BlendSub(POLY_FT4 *p);
 
 extern void BattleSetPrimGrey80BlendAdd(POLY_FT4 *p);
 extern BattleMenuEventHistory g_BattleMenuEventHistory;
+// The digit glyphs, 0 through 9: a row of six-pixel digits uploaded beside the action rows.
+#define BATTLE_DIGIT_IMAGE_COUNT 10
 extern u_long *g_BattleDigitImageBuffers[];
 
 #endif

@@ -550,7 +550,7 @@ typedef struct {
 // opcode.
 typedef struct {
     /* 0x00 */ u8* pScriptCursor; // the script BattleScriptRunActorTurn walks
-    /* 0x04 */ u8* pUnk4Cursor; // a third script, which no code read so far runs
+    /* 0x04 */ u8* unk4; // a third script, which no code read so far runs
     /* 0x08 */ u8* pScanCursor; // the script BattleScriptRunReaction scans
     /* 0x0C */ u8* pRunCursor; // the script BattleScriptRunTargetedSlotScripts walks (same byte stream as pScriptCursor)
     /* 0x10 */ u32 dwordRegs[4];

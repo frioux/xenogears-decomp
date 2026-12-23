@@ -194,12 +194,12 @@ void SaveMenuLoadResources(void) {
         }
         if (useGearTable) {
             g_Menu->pManager->currentCharacterIDs[0] =
-                (g_ShopIndex - NAME_ENTRY_CHARACTER_ARGUMENT_END + NAME_ENTRY_TABLE->gearPortraitIds)[0];
+                (NAME_ENTRY_TABLE->gearPortraitIds - NAME_ENTRY_CHARACTER_ARGUMENT_END)[g_ShopIndex];
         }
     }
-    g_Menu->nameEntryIds[0] = (g_ShopIndex + NAME_ENTRY_TABLE->nameIds)[0][0];
-    g_Menu->nameEntryIds[1] = (g_ShopIndex + NAME_ENTRY_TABLE->nameIds)[0][1];
-    g_Menu->nameEntryIds[2] = (g_ShopIndex + NAME_ENTRY_TABLE->nameIds)[0][2];
+    g_Menu->nameEntryIds[0] = (NAME_ENTRY_TABLE->nameIds + g_ShopIndex)[0][0];
+    g_Menu->nameEntryIds[1] = (NAME_ENTRY_TABLE->nameIds + g_ShopIndex)[0][1];
+    g_Menu->nameEntryIds[2] = (NAME_ENTRY_TABLE->nameIds + g_ShopIndex)[0][2];
     HeapFree(g_Menu->pNameEntryTable);
     metadata[FIELD_TPAGE_X(1)] += 0xC;
     pData = LZSSHeapDecompress((void *)pFileHandle[5], 1);

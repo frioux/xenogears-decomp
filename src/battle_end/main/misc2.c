@@ -265,19 +265,10 @@ void BattleEndBuildPointGainSprites(u8 slot) {
     BattleEndBuildMaxMpGainDigits(slot);
 }
 
-// 97.79%, 370 vs 369 instructions. The sign-sprite call loads the gain row's offset (0x2080 + i *
-// 0x140) into a spill register and the digit loop loads it again; retail loads it once into s4
-// before the call and uses that for both. Everything else matches. With `slot` used directly
-// instead of `index` the gain block matches, but slot * 8 is then not zero-extended at entry and
-// hoisted as retail does.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_end/nonmatchings/main/misc2", BattleEndBuildStatRows);
-#else
 void BattleEndBuildStatRows(u8 slot) {
     s32 max;
     s32 gainX;
-    s32 gainOffset;
-    s32 x;
+    s32 drawn;
     s32 i;
     s32 j;
     s32 index = slot;
@@ -300,8 +291,7 @@ void BattleEndBuildStatRows(u8 slot) {
         if (g_BattleStatBarGainColor == 2) {
             gainX = g_BattleStatBarWidth + 0x78;
         } else {
-            gainOffset = g_BattleStatBarGainWidth - 0x78;
-            gainX = g_BattleStatBarWidth - gainOffset;
+            gainX = g_BattleStatBarWidth + 0x78 - g_BattleStatBarGainWidth;
         }
         setXY4(&g_BattleResultsWork->statGainBars[i][g_BattleStateWork.bufferIndex], gainX, 0x92 + i * 8,
                gainX + g_BattleStatBarGainWidth, 0x92 + i * 8, gainX, 0x98 + i * 8,
@@ -319,12 +309,12 @@ void BattleEndBuildStatRows(u8 slot) {
             g_BattleResultsWork->statGainCounts[i] = BattleDrawSpritePackage(g_BattleStatBarSignSprite,
                 g_BattleResultsWork->statGainPrims[i], 0xD8, 0x90 + i * 8);
             BattleParseNumberToDigits(g_BattleStatBarGain);
-            for (j = 0, x = 0xE0 << 16; j < 3; j++) {
+            for (j = 0, drawn = 0; j < 3; j++) {
                 if (g_BattleNumberDigits[6 + j] != BATTLE_VALUE_DIGIT_NONE) {
                     g_BattleResultsWork->statGainCounts[i] += BattleDrawSpritePackage(g_BattleNumberDigits[6 + j],
-                        &g_BattleResultsWork->statGainPrims[i][g_BattleResultsWork->statGainCounts[i] * 2], x >> 16,
+                        &g_BattleResultsWork->statGainPrims[i][g_BattleResultsWork->statGainCounts[i] * 2], (28 + drawn) * 8,
                         0x90 + i * 8);
-                    x += 8 << 16;
+                    drawn++;
                 }
             }
             BattleEndTintSprites(g_BattleResultsWork->statGainPrims[i], g_BattleStatBarGainColor - 2,
@@ -333,7 +323,6 @@ void BattleEndBuildStatRows(u8 slot) {
         }
     }
 }
-#endif
 
 void BattleEndPlaySound(u8 soundId) {
     SoundPlaySoundEffectOnFreePair((g_BattleSoundBankMain->sedId << 16) | soundId);

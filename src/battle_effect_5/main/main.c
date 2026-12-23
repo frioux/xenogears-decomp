@@ -21,9 +21,8 @@ void BattleEffectDrawSpriteScroll(WorkListEntry *pTask);
 u8 BattleEffectDrawSpriteQuads(SpriteFrameData *pQuads, s32 count, s32 x, s32 y, SpriteData *pSprite);
 s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBounds *pBounds);
 
-// Parked at 94.1% (ours 58 insns vs retail 59). Residual: retail loads tileY into v0 and copies it
-// (move t0,v0), and shifts quadCount in place; ours reads it straight into t0. Tried: statement
-// order of the four edges, local types, indexed quads.
+// Parked: 59 instructions, as retail, 3 of them different. Retail shifts quadCount in the register it
+// was loaded into, and steps its second quad pointer from tileY where this steps it from width.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle_effect_5/nonmatchings/main/main", func_801FC000);
 #else
@@ -31,10 +30,11 @@ s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBo
     SpriteFrameData *pQuad;
     s32 count;
     s32 i;
-    s32 x;
-    s32 y;
+    s32 left;
+    s32 top;
     s32 right;
     s32 bottom;
+    s32 y;
 
     pBounds->top = 0x400;
     pBounds->bottom = -0x400;
@@ -42,16 +42,17 @@ s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBo
     pBounds->right = -0x400;
     count = pSprite->quadCount;
     pQuad = pSprite->pBase->pCurRenderFramesData;
-    for (i = 0; i != count; i++) {
+    for (i = 0; i != count; i++, pQuad++) {
         y = pQuad->tileY;
+        top = y;
         bottom = y + pQuad->height;
-        x = pQuad->tileX;
-        right = x + pQuad->width;
-        if (x < pBounds->left) {
-            pBounds->left = x;
+        left = pQuad->tileX;
+        right = left + pQuad->width;
+        if (left < pBounds->left) {
+            pBounds->left = left;
         }
-        if (y < pBounds->top) {
-            pBounds->top = y;
+        if (top < pBounds->top) {
+            pBounds->top = top;
         }
         if (pBounds->right < right) {
             pBounds->right = right;
@@ -59,7 +60,6 @@ s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBo
         if (pBounds->bottom < bottom) {
             pBounds->bottom = bottom;
         }
-        pQuad++;
     }
     *pWidth = pBounds->right - pBounds->left;
     *pHeight = pBounds->bottom - pBounds->top;

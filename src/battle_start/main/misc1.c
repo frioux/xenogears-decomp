@@ -13,7 +13,6 @@
 #include "system/archive.h"
 #include "system/memory.h"
 
-#define BATTLE_DIGIT_COUNT 10
 #define BATTLE_DIGIT_TEXT_WIDTH 4
 
 // g_BattleStateWork.slots[].actorId of a slot nobody is in.
@@ -265,7 +264,7 @@ void BattleStartLoadEnemies(void) {
                     &((BattleTableEntry*)pRecords)[g_BattleStateWork.slots[i].actorId], sizeof(BattleTableEntry));
             pScripts = g_BattleEnemyFile + ((u16*)g_BattleEnemyFile)[g_BattleStateWork.slots[i].actorId];
             g_BattleSlotRegs[i - MAX_PARTY_MEMBERS].pScriptCursor = pScripts + ((u16*)pScripts)[0];
-            g_BattleSlotRegs[i - MAX_PARTY_MEMBERS].pUnk4Cursor = pScripts + ((u16*)pScripts)[1];
+            g_BattleSlotRegs[i - MAX_PARTY_MEMBERS].unk4 = pScripts + ((u16*)pScripts)[1];
             if (((u16*)pScripts)[2] != 0xFFFF) {
                 g_BattleSlotRegs[i - MAX_PARTY_MEMBERS].pScanCursor = pScripts + ((u16*)pScripts)[2];
                 g_BattleSlotScriptFlags[i - MAX_PARTY_MEMBERS].hasScanScript = 1;
@@ -635,9 +634,7 @@ void BattleStartInitTurnMarker(void) {
     texWindow.w = 0x100;
     for (i = 0; i < 2; i++) {
         SetPolyF4(&g_BattleGraphicsWork->turnMarkerPolys[i]);
-        (i + g_BattleGraphicsWork->turnMarkerPolys)->r0 = 0xFF;
-        (i + g_BattleGraphicsWork->turnMarkerPolys)->g0 = 0xFF;
-        (i + g_BattleGraphicsWork->turnMarkerPolys)->b0 = 0xFF;
+        setRGB0(&g_BattleGraphicsWork->turnMarkerPolys[i], 0xFF, 0xFF, 0xFF);
         SetSemiTrans(&g_BattleGraphicsWork->turnMarkerPolys[i], 1);
         SetDrawMode(&g_BattleGraphicsWork->turnMarkerModes[i], 0, 0,
                     GetTPage(0, 2, g_BattleGraphicsWork->tiles[0].texPageX, g_BattleGraphicsWork->tiles[0].texPageY),
@@ -653,7 +650,7 @@ void BattleStartRenderDigitStrings(void) {
     RECT unused; // retail's frame has 8 bytes nothing reads
     s32 i;
 
-    for (i = 0; i < BATTLE_DIGIT_COUNT; i++) {
+    for (i = 0; i < BATTLE_DIGIT_IMAGE_COUNT; i++) {
         g_BattleDigitImageBuffers[i] = BattleAllocTextBuffer(BATTLE_DIGIT_TEXT_WIDTH);
         SystemRenderStringEntry(GetStringEntryFromBank12(i), g_BattleDigitImageBuffers[i], 2, 0);
     }

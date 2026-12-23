@@ -83,3 +83,4 @@ g_LevelUpCharacter = 0x801E44EC;
 g_LevelUpExperienceGain = 0x801E44F0;
 g_LevelUpEtherExperienceGain = 0x801E44F4;
 g_LevelUpPreviousLevels = 0x801E44F8;
+BattleEndMain = 0x801E252C;

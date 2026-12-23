@@ -59,8 +59,7 @@ void BattleEffectUpdateRipple(WorkListEntry *pTask) {
     }
 }
 
-// Parked at 96.3% (748 B ours 187 insns vs retail 185): the same code and residual as
-// func_801E8A64 in battle_start misc5 (amplitude and pPoly registers swapped, extra mflo).
+// Parked: the same code and residual as func_801E8A64 in battle_start misc5 (s0 and s1 swapped).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle_effect_6/nonmatchings/main/main", func_801FC11C);
 #else
@@ -76,11 +75,10 @@ void func_801FC11C(WorkListEntry *pTask) {
     s32 otIndex;
     s32 wave;
     s32 shade;
-    s32 i;
     s32 j;
+    s32 i;
     s32 k;
     s32 n;
-    s32 z;
     s32 amplitude;
     SVECTOR *pVertex;
 
@@ -105,10 +103,12 @@ void func_801FC11C(WorkListEntry *pTask) {
                         wave = rcos(pRipple->angle + pPiece->phases[n]) * amplitude;
                     } else {
                         amplitude = pRipple->amplitude;
-                        wave = rsin(pRipple->angle + pPiece->phases[n]) * amplitude;
+                        wave = rsin(pPiece->phases[n]) * amplitude;
                     }
-                    pVertex[n].vz = wave / 0x4000;
-                    shade = pRipple->brightness + (wave / 0x4000 >> 5);
+                    wave /= ONE;
+                    pVertex[n].vz = wave >> 2;
+                    shade = wave >> 7;
+                    shade += pRipple->brightness;
                     if (shade < 0) {
                         shade = 0;
                     }

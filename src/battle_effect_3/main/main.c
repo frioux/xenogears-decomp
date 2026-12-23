@@ -76,9 +76,9 @@ void BattleEffectUpdateShatter(WorkListEntry *pTask) {
 }
 
 // Parked at 98.8% (199 of 199 instructions, gcc-2.7.2-cdk). Residual: the jump table dispatch only:
-// retail loads the table address before shifting the index (lui in the branch delay slot, index
-// into v1); ours shifts first and uses t0 for the address. Tried: code type, switching on the
-// expression.
+// retail loads the table address before shifting the index. Lead: it matches with a variable that is
+// always 0 as the first vertex's index in both RotTransPers calls. Not reproduced by a vertex pointer,
+// pShard->vertices, an sxy array or any case order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle_effect_3/nonmatchings/main/main", func_801FC1A8);
 #else

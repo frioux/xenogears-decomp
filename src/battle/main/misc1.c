@@ -69,7 +69,7 @@ extern u8 g_BattleTurnLoopDisabled;
 extern void *bzero(u8 *, s32);
 extern void *memmove(u8 *, u8 *, s32);
 extern void BattleSelectMain(void);
-extern void func_801E252C(void);
+extern void BattleEndMain(void);
 extern void BattleRunNextReadyTurn(void);
 extern void BattleUpdateLivingSlotMask(void);
 
@@ -300,7 +300,7 @@ void BattleRunScene(void) {
         }
     }
     BattleFadeOutAudioIfOverlayIdle();
-    func_801E252C();
+    BattleEndMain();
     HeapFree((void *)g_BattleNextModeHeapBlock1);
     HeapFree((void *)g_BattleNextModeHeapBlock2);
 }

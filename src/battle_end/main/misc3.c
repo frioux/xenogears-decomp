@@ -110,13 +110,6 @@ void BattleEndDrawHeadings(void) {
 }
 
 // The gold the battle gave, then the party's total.
-// Parked: retail indexes the digits from 0x800C3CDC (g_BattleCameraFramedDistance), not from
-// g_BattleNumberDigits: the digit index is its own register starting at 0x1B then 0x18, beside the
-// loop counter. A struct view at 0x800C3CDC with digits at +0x18, a second index variable (6 lines
-// off, same length) and an s16 x were tried; none emits the 0x18 folded into the index.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_end/nonmatchings/main/misc3", BattleEndDrawGoldDigits);
-#else
 void BattleEndDrawGoldDigits(u32 gold) {
     s32 i;
 
@@ -125,7 +118,7 @@ void BattleEndDrawGoldDigits(u32 gold) {
         if (g_BattleNumberDigits[i + 3] != 0xFF) {
             g_BattleResultsWork->goldGained.count += BattleDrawSpritePackage(
                 g_BattleNumberDigits[i + 3],
-                g_BattleResultsWork->goldGainedPrims[g_BattleResultsWork->goldGained.count], i * 8 + 0xD8, 0x50);
+                g_BattleResultsWork->goldGainedPrims[g_BattleResultsWork->goldGained.count], (i + 0x1B) * 8, 0x50);
         }
     }
     g_BattleResultsWork->goldGained.primStart = g_BattleStateWork.bufferIndex;
@@ -135,12 +128,11 @@ void BattleEndDrawGoldDigits(u32 gold) {
         if (g_BattleNumberDigits[i] != 0xFF) {
             g_BattleResultsWork->goldTotal.count += BattleDrawSpritePackage(
                 g_BattleNumberDigits[i],
-                g_BattleResultsWork->goldTotalPrims[g_BattleResultsWork->goldTotal.count], i * 8 + 0xC0, 0x60);
+                g_BattleResultsWork->goldTotalPrims[g_BattleResultsWork->goldTotal.count], (i + 0x18) * 8, 0x60);
         }
     }
     g_BattleResultsWork->goldTotal.primStart = g_BattleStateWork.bufferIndex;
 }
-#endif
 
 void BattleEndDrawWindowTitles(void) {
     BattleInitSpritePrimPair(g_BattleResultsWork->titlePrims[0], 0, 2);
@@ -244,49 +236,42 @@ void BattleEndGatherDrops(u8 *ids, u8 *counts, u8 *kinds) {
 }
 
 // Draws a line for each distinct drop (its name and number), and adds them to the inventory.
-// Parked: one scheduling difference, the initialisation of the texts cursor lands before the ids
-// cursor instead of after the prim offsets. Indexing texts[count] instead of the cursor is 20 lines
-// off; do not keep the cursor if a form that indexes matches.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_end/nonmatchings/main/misc3", BattleEndDrawDropList);
-#else
 void BattleEndDrawDropList(void) {
     u8 ids[8];
     u8 kinds[8];
     u8 counts[8];
     RECT rect;
     void *texts[8];
+    void **pTexts;
     s32 i;
-    void **text;
     s32 count;
     s32 width;
 
     BattleEndGatherDrops(ids, counts, kinds);
-    for (i = 0, count = 0, text = texts; i < 8; i++) {
+    for (i = 0, count = 0, pTexts = texts; i < 8; i++) {
         if (ids[i] != 0) {
             BattleInitSpritePrimPair(g_BattleResultsWork->dropNamePrims[count], 0, 1);
             BattleInitSpritePrimPair(g_BattleResultsWork->dropCountPrims[count], 0, 2);
-            *text = BattleAllocTextBuffer(0x1B);
+            pTexts[count] = BattleAllocTextBuffer(0x1B);
             switch (kinds[i]) {
                 case DROP_KIND_WEAPON:
-                    width = SystemRenderStringEntry(GetWeaponName(ids[i]), *text, 0x1B, 0);
+                    width = SystemRenderStringEntry(GetWeaponName(ids[i]), pTexts[count], 0x1B, 0);
                     break;
                 case DROP_KIND_ACCESSORY:
-                    width = SystemRenderStringEntry(GetAccessoryName(ids[i]), *text, 0x1B, 0);
+                    width = SystemRenderStringEntry(GetAccessoryName(ids[i]), pTexts[count], 0x1B, 0);
                     break;
                 case DROP_KIND_ITEM:
-                    width = SystemRenderStringEntry(GetItemName(ids[i]), *text, 0x1B, 0);
+                    width = SystemRenderStringEntry(GetItemName(ids[i]), pTexts[count], 0x1B, 0);
                     break;
                 case DROP_KIND_GEAR_WEAPON:
-                    width = SystemRenderStringEntry(GetGearWeaponName(ids[i]), *text, 0x1B, 0);
+                    width = SystemRenderStringEntry(GetGearWeaponName(ids[i]), pTexts[count], 0x1B, 0);
                     break;
                 case DROP_KIND_GEAR_PART:
-                    width = SystemRenderStringEntry(GetGearAccessoryName(ids[i]), *text, 0x1B, 0);
+                    width = SystemRenderStringEntry(GetGearAccessoryName(ids[i]), pTexts[count], 0x1B, 0);
                     break;
             }
             setRECT(&rect, 0x380, 0x100 + count * 13, 0x1E, 0xD);
-            BattleLoadImageAndSync(&rect, *text);
-            text++;
+            BattleLoadImageAndSync(&rect, pTexts[count]);
             BattleSetPolyFT4RectH13(&g_BattleResultsWork->dropNamePrims[count][g_BattleStateWork.bufferIndex], 0x2C,
                                     count * 16 + 0x30, 0, count * 13, width);
             BattleSetPolyFT4RectH13(&g_BattleResultsWork->dropCountPrims[count][g_BattleStateWork.bufferIndex], 0x94,
@@ -302,7 +287,6 @@ void BattleEndDrawDropList(void) {
     g_BattleResultsWork->drop.count = count;
     g_BattleResultsWork->drop.primStart = g_BattleStateWork.bufferIndex;
 }
-#endif
 
 void BattleEndOpenResultsScreen(void) {
     u8 running;
@@ -579,15 +563,9 @@ void BattleEndStoreItemStocks(void) {
 
 // The end of a battle, called by the battle overlay: shows the results, stores them, frees the
 // battle and loads the overlay of the scene that follows.
-// Parked: retail drops the counter of the digit-image loop (compares the i*4 offset with 40); every
-// loop form tried keeps the counter and walks a pointer, one instruction longer. Also tried:
-// do/while, while, an i*2 first loop, a struct element type.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle_end/nonmatchings/main/misc3", func_801E252C);
-#else
-void func_801E252C(void) {
+void BattleEndMain(void) {
     s32 i;
-    s32 j;
+    s32 offset; // into g_BattleDigitImageBuffers
     u8 *exitState;
 
     BattleEndLoadAssets();
@@ -620,8 +598,8 @@ void func_801E252C(void) {
     for (i = 0; i < BATTLE_TEXT_SLOT_COUNT; i += 2) {
         HeapFree(g_BattleTextSlots[i].pBuf);
     }
-    for (j = 0; j < 10; j++) {
-        HeapFree(g_BattleDigitImageBuffers[j]);
+    for (offset = 0; offset < BATTLE_DIGIT_IMAGE_COUNT * 4; offset += 4) {
+        HeapFree(*(u_long **)((u8 *)g_BattleDigitImageBuffers + offset));
     }
     HeapFree(g_BattleItemDescStringTable);
     HeapFree(g_BattlePulseTrianglePrims);
@@ -640,4 +618,3 @@ void func_801E252C(void) {
     }
     BattleFreeBattleResources();
 }
-#endif

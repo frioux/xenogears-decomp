@@ -5,7 +5,7 @@
 BattleEndDrawResultPrims = 0x801DE594; // type:func
 BattleEndBuildExperienceDigits = 0x801DF270; // type:func
 BattleEndBuildEarnedExperienceDigits = 0x801DF4C0; // type:func
-func_801E252C = 0x801E252C; // type:func
+BattleEndMain = 0x801E252C; // type:func
 
 // battle_start
 BattleStartRunSetupStep = 0x801E5840; // type:func

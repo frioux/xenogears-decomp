@@ -154,6 +154,6 @@ extern void BattleEndShowResults(u32 gold);
 extern void BattleEndLoadAssets(void);
 extern void BattleEndCollectSpoils(void);
 extern void BattleEndStoreItemStocks(void);
-extern void func_801E252C(void);
+extern void BattleEndMain(void);
 
 #endif

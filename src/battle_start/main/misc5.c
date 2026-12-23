@@ -59,10 +59,9 @@ void BattleStartUpdateRipple(WorkListEntry *pTask) {
     }
 }
 
-// Parked at 96.3% (748 B ours 187 insns vs retail 185). Residual: retail keeps amplitude in s1 and
-// pPoly in s0 (ours swapped), and reuses the product register for both the /0x4000 and the >>19
-// without an extra mflo. Tried: amplitude local per branch/before the if, shared variables, /32 and
-// >>5 spellings.
+// Parked: 185 instructions, as retail; only s0 and s1 are swapped (retail has pPoly in s0 and the
+// amplitude in s1). The sine mode's angle is the phase alone. Tried: 400 declaration orders, the
+// amplitude as a block local, an inline function's parameter, multiplied in the other order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle_start/nonmatchings/main/misc5", func_801E8A64);
 #else
@@ -78,11 +77,10 @@ void func_801E8A64(WorkListEntry *pTask) {
     s32 otIndex;
     s32 wave;
     s32 shade;
-    s32 i;
     s32 j;
+    s32 i;
     s32 k;
     s32 n;
-    s32 z;
     s32 amplitude;
     SVECTOR *pVertex;
 
@@ -107,10 +105,12 @@ void func_801E8A64(WorkListEntry *pTask) {
                         wave = rcos(pRipple->angle + pPiece->phases[n]) * amplitude;
                     } else {
                         amplitude = pRipple->amplitude;
-                        wave = rsin(pRipple->angle + pPiece->phases[n]) * amplitude;
+                        wave = rsin(pPiece->phases[n]) * amplitude;
                     }
-                    pVertex[n].vz = wave / 0x4000;
-                    shade = pRipple->brightness + (wave / 0x4000 >> 5);
+                    wave /= ONE;
+                    pVertex[n].vz = wave >> 2;
+                    shade = wave >> 7;
+                    shade += pRipple->brightness;
                     if (shade < 0) {
                         shade = 0;
                     }

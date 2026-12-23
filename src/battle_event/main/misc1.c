@@ -31,8 +31,8 @@ void BattleEventInit(void) {
     BattleWaitForArchiveSync();
     ResolveArchiveEntryPointers(pEventFile);
     ResolveArchiveEntryPointers(g_BattleEventSpriteArchive);
-    pData = LZSSHeapDecompress((g_BattleEncounterRecord.eventIndex + pEventFile->events)->pData, 0);
-    g_BattleEventStrings = LZSSHeapDecompress((g_BattleEncounterRecord.eventIndex + pEventFile->events)->pStrings, 0);
+    pData = LZSSHeapDecompress((pEventFile->events + g_BattleEncounterRecord.eventIndex)->pData, 0);
+    g_BattleEventStrings = LZSSHeapDecompress((pEventFile->events + g_BattleEncounterRecord.eventIndex)->pStrings, 0);
     HeapFree(pEventFile);
     g_BattlePrimPool = BattleAllocHeapBlock(sizeof(BattlePrimPool), 0);
     bzero(g_BattlePrimPool, sizeof(BattlePrimPool));
