@@ -29,8 +29,16 @@ typedef struct {
 #define FIELD_DEBUG_PARTICLE_OFFSET_FIELD 22
 #define FIELD_DEBUG_PARTICLE_FIELD_LAST 29
 
+// Pages of the debug text overlay
+#define FIELD_DEBUG_PAGE_COUNT 14
+
+extern s32 D_8028596C;
+extern s32 D_80285970;
+extern s32 D_80285974;
+extern u32 D_80285978;
 extern s32 D_8028597C;
 extern s32 D_80285980;
+extern s32 D_80285984;
 extern s32 D_80285988;
 extern s32 D_8028598C;
 extern s32 D_80285990;
@@ -40,7 +48,8 @@ extern s32 D_8028599C;
 extern s32 D_802859A0;
 extern s16 D_802859A4;
 extern FieldDebugProfileSample D_802859AC[];
-extern u16 D_80285B28[FIELD_DEBUG_FORMATION_COUNT];
+extern s16 D_80285B28[FIELD_DEBUG_FORMATION_COUNT];
 extern FieldDebugBoxEdge D_80285B48[FIELD_DEBUG_BOX_EDGE_COUNT];
+extern s32 D_800ADAFC;
 
 #endif

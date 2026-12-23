@@ -9,11 +9,24 @@
 #include "system/font.h"
 #include "psyq/libetc.h"
 #include "system/controller.h"
+#include "system/memory.h"
+#include "system/sound.h"
+#include "system/model.h"
+#include "main/game.h"
+#include "field/script_vm.h"
+#include "field/effects.h"
+#include "field/camera.h"
+
+extern int g_FrameDeltaTime;
+extern s32 g_FieldProfileRenderedTime;
+extern s32 g_FieldParticleTargetActor;
+extern u_char g_FieldEncounterWeights[];
 
 extern int g_FieldMouseButtons;
 extern int g_FieldMouseDeltaX;
 extern int g_FieldMouseDeltaY;
 
+extern void func_802835E0(void);
 extern void func_80284354(int item, int selected, int editing);
 extern int func_8028439C(int item, int selected, int* pIsSelected);
 extern void func_802846CC(int axis, int field);
@@ -205,7 +218,486 @@ void func_80281B00(char* pName) {
     }
 }
 
-INCLUDE_ASM("asm/field_debug/nonmatchings/main/main", func_80281B90);
+int func_80281B90(u_long* ot) {
+    SoundWDSEntry* pWds;
+    SoundFile* pSeds;
+    u_char* pWeight;
+    int i;
+    int count;
+
+    if (g_FieldSystemMode == SYSTEM_MODE_CD_ROM) {
+        return 0;
+    }
+    for (i = 0; i < g_FieldNumActors; i++) {
+        if ((g_FieldActors[i].status & 0x2000) && g_FieldActors[i].pModelData->pPose == NULL) {
+            FontPrintfThunk("MIME ERROR %d\n", i);
+        }
+    }
+    pWds = g_SoundWdsLinkedList;
+    while (1) {
+        if (pWds == NULL) {
+            break;
+        }
+        pWds = pWds->pNext;
+    }
+    pSeds = g_SoundSedsLinkedList;
+    while (1) {
+        if (pSeds == NULL) {
+            break;
+        }
+        pSeds = pSeds->pNext;
+    }
+    if (D_80285984 >= FIELD_DEBUG_PAGE_COUNT) {
+        D_80285984 = 0;
+    }
+    if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_START) {
+        if (D_800ADAFC & 1) {
+            D_80285984 = 7;
+        } else {
+            D_80285984 = 0;
+        }
+        D_800ADAFC = (D_800ADAFC + 1) | 0x8000;
+    }
+    if ((g_FieldP1ButtonsPressRepeat & CTRL_BTN_START) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS)) {
+        D_80285984++;
+        if (D_80285984 == 8 || D_80285984 == 9) {
+            D_80285984 = 10;
+        }
+        if (D_80285984 == 11 || D_80285984 == 12) {
+            if (D_80285984 == 11) {
+                g_FieldFogEnabled = 1;
+            } else {
+                g_FieldFogEnabled = 0;
+            }
+            FieldUpdateActorRenderModes();
+        }
+        D_8028597C = 0;
+        D_80285980 = 0;
+        if (D_80285984 >= FIELD_DEBUG_PAGE_COUNT) {
+            D_80285984 = 0;
+        }
+    }
+    switch (D_80285984) {
+    case 12:
+        FontPrintfThunk("\nCPU=%04d GPU=%04d\n", g_FieldProfileRenderedTime, g_FrameDeltaTime);
+        FontPrintfThunk("PolyCount %d / %d\n", g_ModelEmittedPacketCount, g_ModelPolyCount);
+        FontPrintfThunk("Pos X%6d Z=%6d Y=%6d\n", g_FieldActors[g_PlayerActorIndex].pActorData->position.vx >> 16,
+            g_FieldActors[g_PlayerActorIndex].pActorData->position.vz >> 16, g_FieldActors[g_PlayerActorIndex].pActorData->position.vy >> 16);
+        goto printFreeSize;
+    case 13:
+        FontPrintfThunk("RGB CALC\n\n");
+        {
+            int step;
+
+            if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
+                if (--D_8028597C < 0) {
+                    D_8028597C = 3;
+                }
+            }
+            if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
+                if (++D_8028597C >= 4) {
+                    D_8028597C = 0;
+                }
+            }
+            step = 0;
+            if (g_FieldMouseButtons == 8) {
+                step = g_FieldMouseDeltaY;
+            }
+            if (D_8028597C == 0) {
+                FontPrintfThunk(">MODE %d\n", ((D_80285978 += step) >> 4) & 3);
+            } else {
+                FontPrintfThunk(" MODE %d\n", (D_80285978 >> 4) & 3);
+            }
+            if (D_8028597C == 1) {
+                FontPrintfThunk(">R %d\n", D_8028596C = (D_8028596C + step) & 0xFF);
+            } else {
+                FontPrintfThunk(" R %d\n", D_8028596C);
+            }
+            if (D_8028597C == 2) {
+                FontPrintfThunk(">G %d\n", D_80285970 = (D_80285970 + step) & 0xFF);
+            } else {
+                FontPrintfThunk(" G %d\n", D_80285970);
+            }
+            if (D_8028597C == 3) {
+                FontPrintfThunk(">B %d\n", D_80285974 = (D_80285974 + step) & 0xFF);
+            } else {
+                FontPrintfThunk(" B %d\n", D_80285974);
+            }
+            FieldFadeSetParameters(1, 1, D_8028596C, D_80285970, D_80285974,
+                (D_80285978 >> 4) & 3);
+        }
+        break;
+    case 11: {
+        int step;
+
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
+            if (--D_8028597C < 0) {
+                D_8028597C = 7;
+            }
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
+            if (++D_8028597C >= 8) {
+                D_8028597C = 0;
+            }
+        }
+        step = 0;
+        if (g_FieldMouseButtons == 8) {
+            step = g_FieldMouseDeltaY;
+        }
+        if (D_8028597C == 0) {
+            FontPrintfThunk(">NearColor R=%d\n", g_FieldFogNearR += step);
+        } else {
+            FontPrintfThunk(" NearColor R=%d\n", g_FieldFogNearR);
+        }
+        if (D_8028597C == 1) {
+            FontPrintfThunk(">          G=%d\n", g_FieldFogNearG += step);
+        } else {
+            FontPrintfThunk("           G=%d\n", g_FieldFogNearG);
+        }
+        if (D_8028597C == 2) {
+            FontPrintfThunk(">          B=%d\n", g_FieldFogNearB += step);
+        } else {
+            FontPrintfThunk("           B=%d\n", g_FieldFogNearB);
+        }
+        if (D_8028597C == 3) {
+            FontPrintfThunk(">FarColor  R=%d\n", g_FieldFogFarR += step);
+        } else {
+            FontPrintfThunk(" FarColor  R=%d\n", g_FieldFogFarR);
+        }
+        if (D_8028597C == 4) {
+            FontPrintfThunk(">          G=%d\n", g_FieldFogFarG += step);
+        } else {
+            FontPrintfThunk("           G=%d\n", g_FieldFogFarG);
+        }
+        if (D_8028597C == 5) {
+            FontPrintfThunk(">          B=%d\n", g_FieldFogFarB += step);
+        } else {
+            FontPrintfThunk("           B=%d\n", g_FieldFogFarB);
+        }
+        if (D_8028597C == 6) {
+            FontPrintfThunk(">Near        %d\n", g_FieldFogNearDistance += step * 10);
+        } else {
+            FontPrintfThunk(" Near        %d\n", g_FieldFogNearDistance);
+        }
+        if (D_8028597C == 7) {
+            FontPrintfThunk(">Far         %d\n", g_FieldFogFarDistance += step * 10);
+        } else {
+            FontPrintfThunk(" Far         %d\n", g_FieldFogFarDistance);
+        }
+        break;
+    }
+    case 1: {
+        int cameraDirection;
+
+        FontPrintfThunk("---------- Player Info -----\n");
+        FontPrintfThunk("Pos X%6d Z%6d Y%6d\n", g_FieldActors[g_PlayerActorIndex].pActorData->position.vx >> 16,
+            g_FieldActors[g_PlayerActorIndex].pActorData->position.vz >> 16, g_FieldActors[g_PlayerActorIndex].pActorData->position.vy >> 16);
+        FontPrintfThunk("Pol=%d Pri=%d ID=%x:%x\n", g_FieldActors[g_PlayerActorIndex].pActorData->walkmeshTriIds[g_FieldActors[g_PlayerActorIndex].pActorData->walkmeshId],
+            g_FieldActors[g_PlayerActorIndex].pActorData->walkmeshId,
+            g_FieldWalkmeshTriangles[g_FieldActors[g_PlayerActorIndex].pActorData->walkmeshId][g_FieldActors[g_PlayerActorIndex].pActorData->walkmeshTriIds[g_FieldActors[g_PlayerActorIndex].pActorData->walkmeshId]].material,
+            g_FieldActors[g_PlayerActorIndex].pActorData->curWalkmeshTriMaterial);
+        FontPrintfThunk("P0=%d P1=%d P2=%d C=%d\n", g_FieldActors[g_PlayerActorIndex].pActorData->walkmeshTriIds[0],
+            g_FieldActors[g_PlayerActorIndex].pActorData->walkmeshTriIds[1], g_FieldActors[g_PlayerActorIndex].pActorData->walkmeshTriIds[2], g_FieldJumpStandStillFrames);
+        FontPrintfThunk("MFflag=%x MFlag2=%x N=%d\n", g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags, g_FieldActors[g_PlayerActorIndex].pActorData->flags,
+            g_FieldActors[g_PlayerActorIndex].pActorData->canInteract);
+        FontPrintfThunk("\n---------- Scene Info ------\n");
+        FontPrintfThunk("SCRZ=%d DIP=%d Scale=%d\n", g_Scene.sceneScrZ, g_Scene.sceneDIP,
+            g_Scene.sceneScale);
+        cameraDirection = (u16)FieldGetCameraDirection();
+        FontPrintfThunk("CamDIR=%d ChrDIR=%d MapNum=%d\n\n", cameraDirection,
+            (u16)FieldGetPlayerActorDirection(), g_GameSceneMapNum & 0x3FFF);
+        FontPrintfThunk("Cam AT   X%6d Z%6d Y%6d\n", g_CameraAt.vx >> 16, g_CameraAt.vz >> 16,
+            g_CameraAt.vy >> 16);
+        FontPrintfThunk("Cam EYE  X%6d Z%6d Y%6d\n", g_CameraEye.vx >> 16, g_CameraEye.vz >> 16,
+            g_CameraEye.vy >> 16);
+        FontPrintfThunk("Cam AT2  X%6d Z%6d Y%6d\n", g_CameraAt2.vx >> 16, g_CameraAt2.vz >> 16,
+            g_CameraAt2.vy >> 16);
+        FontPrintfThunk("Cam EYE2 X%6d Z%6d Y%6d\n", g_CameraEye2.vx >> 16,
+            g_CameraEye2.vz >> 16, g_CameraEye2.vy >> 16);
+        FontPrintfThunk("DollySet=%02x DollyStop=%02x\n", g_Scene.autoRotateDirections,
+            g_Scene.blockedDirections);
+        FontPrintfThunk("Angle=%d\n", g_Scene.sceneAngle.vy);
+        FontPrintfThunk("Length=%d (%d)\n", (int)(g_Scene.sceneScrZ * g_Scene.sceneScale) >> 12,
+            (int)(g_Scene.sceneScrZ * g_Scene.sceneScale * 2) >> 12);
+        FontPrintfThunk("Wave=%02x Music=%02x\n", g_GameLoadedWdsStreamId,
+            g_GameLoadedWdsBankIndex);
+        FontPrintfThunk("Total Aactor =%d\n", g_FieldActiveActorCount);
+        FontPrintfThunk("Total Object =%d\n", g_FieldNumActors);
+        break;
+    }
+    case 2:
+        FontPrintfThunk("---------- Memory Info -----\n");
+        HeapDebugDump(0, D_8028597C, 15, 220);
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
+            D_8028597C += 4;
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
+            D_8028597C -= 4;
+        }
+    printFreeSize:
+        FontPrintfThunk("Free Size=%x\n", HeapGetTotalFreeSize());
+        break;
+    case 3: {
+        int material;
+
+        FontPrintfThunk("---------- Event Info ------\n");
+        FontPrintfThunk("Event  Time=%d:%d\n", FieldScriptVMGetVariableValue(10) >> 8,
+            FieldScriptVMGetVariableValue(10) & 0xFF);
+        FontPrintfThunk("System Time=%d:%d:%d\n", FieldScriptVMGetVariableValue(14),
+            FieldScriptVMGetVariableValue(12) >> 8, FieldScriptVMGetVariableValue(12) & 0xFF);
+        for (i = 0; i < MAX_GAME_CHARACTERS; i++) {
+            FontPrintfThunk("Num=%x HP=%3d MP=%2d\n", i, g_pGameState->characters[i].hp,
+                g_pGameState->characters[i].mp);
+        }
+        FontPrintfThunk("Gold=%d\n", g_pGameState->gold);
+        FontPrintfThunk("SinarioFlag=%d\n", g_FieldScriptMemory[0]);
+        FontPrintfThunk("Party=%d %d %d\n", g_GamePartyMembers[0], g_GamePartyMembers[1],
+            g_GamePartyMembers[2]);
+        count = g_pGameState->characterFlags;
+        FontPrintfThunk("Member ");
+        for (i = 0; i < MAX_GAME_CHARACTERS; i++) {
+            if (count & 1) {
+                FontPrintfThunk("%d ", i);
+            }
+            count >>= 1;
+        }
+        FontPrintfThunk("\n");
+        count = g_pGameState->FrMask;
+        FontPrintfThunk("FrMask ");
+        for (i = 0; i < MAX_GAME_CHARACTERS; i++) {
+            if (!(count & 1)) {
+                FontPrintfThunk("%d ", i);
+            }
+            count >>= 1;
+        }
+        FontPrintfThunk("\n");
+        count = g_pGameState->lockedCharacterFlags;
+        FontPrintfThunk("FrLock ");
+        for (i = 0; i < MAX_GAME_CHARACTERS; i++) {
+            if (count & 1) {
+                FontPrintfThunk("%d ", i);
+            }
+            count >>= 1;
+        }
+        FontPrintfThunk("\n");
+        FontPrintfThunk("GearRide=%d %d %d\n", g_pGameState->gearRide[0],
+            g_pGameState->gearRide[1], g_pGameState->gearRide[2]);
+        FontPrintfThunk("GearNum=");
+        for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
+            if (g_GamePartyMembers[i] == 0xFF) {
+                break;
+            }
+            FontPrintfThunk(" %d", g_pGameState->characters[g_GamePartyMembers[i]].gearId);
+        }
+        FontPrintfThunk("\nTYPE=");
+        for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
+            if (g_GamePartyMembers[i] == 0xFF) {
+                break;
+            }
+            if (g_FieldPartyActorSlots[i] == 0xFF) {
+                break;
+            }
+            switch ((g_FieldActors[g_FieldPartyActorSlots[i]].pActorData->scriptFlags.flags >> 8) & 7) {
+            case 1:
+                FontPrintfThunk("People ");
+                break;
+            case 2:
+                FontPrintfThunk("Robo ");
+                break;
+            case 4:
+                FontPrintfThunk("Play ");
+                break;
+            default:
+                FontPrintfThunk("?%d ",
+                    (g_FieldActors[g_FieldPartyActorSlots[i]].pActorData->scriptFlags.flags >> 8) & 7);
+                break;
+            }
+        }
+        FontPrintfThunk(" ID=");
+        material = g_FieldActors[g_PlayerActorIndex].pActorData->curWalkmeshTriMaterial;
+        if (!(material & 0x80)) {
+            FontPrintfThunk("C");
+        } else {
+            FontPrintfThunk("-");
+        }
+        if (!(material & 0x40)) {
+            FontPrintfThunk("G");
+        } else {
+            FontPrintfThunk("-");
+        }
+        if (!(material & 0x20)) {
+            FontPrintfThunk("P");
+        } else {
+            FontPrintfThunk("-");
+        }
+        break;
+    }
+    case 4:
+        FontPrintfThunk("---------- Event DEBUG -----\n");
+        for (i = D_8028597C, count = 0; i < g_FieldActiveActorCount; i++, count++) {
+            FontPrintfThunk("ActNum=%3d RUN=%04x\n", i,
+                g_FieldActors[i].pActorData->scripts[g_FieldActors[i].pActorData->curScriptIndex].currentIP);
+            FontPrintfThunk("P0=%d P1=%d P2=%d P=%d I=%x:%x\n", g_FieldActors[i].pActorData->walkmeshTriIds[0],
+                g_FieldActors[i].pActorData->walkmeshTriIds[1], g_FieldActors[i].pActorData->walkmeshTriIds[2], g_FieldActors[i].pActorData->walkmeshId,
+                g_FieldWalkmeshTriangles[g_FieldActors[i].pActorData->walkmeshId]
+                                        [g_FieldActors[i].pActorData->walkmeshTriIds[g_FieldActors[i].pActorData->walkmeshId]]
+                                            .material,
+                g_FieldActors[i].pActorData->curWalkmeshTriMaterial);
+            FontPrintfThunk("Pos X%6d Z%6d Y%6d\n", g_FieldActors[i].pActorData->position.vx >> 16,
+                g_FieldActors[i].pActorData->position.vz >> 16, g_FieldActors[i].pActorData->position.vy >> 16);
+            FontPrintfThunk("M1=%x M2=%x", g_FieldActors[i].pActorData->scriptFlags.flags, g_FieldActors[i].pActorData->flags);
+            if (!(g_FieldActors[i].pActorData->flags & 0x4000000)) {
+                FontPrintfThunk("\n\n");
+            } else {
+                FontPrintfThunk(" TALK OFF\n\n");
+            }
+            if (count >= 6) {
+                break;
+            }
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
+            D_8028597C++;
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
+            D_8028597C--;
+        }
+        break;
+    case 5:
+        FontPrintfThunk("---------- CPU Time --------\n");
+        for (i = 0; i < D_802859A4; i++) {
+            FontPrintfThunk("%s = %6d\n", D_802859AC[i].pName, D_802859AC[i].time);
+        }
+        FontPrintfThunk("\nCPU=%6d GPU=%6d\n", g_FieldProfileRenderedTime, g_FrameDeltaTime);
+        FontPrintfThunk("PolyCount %d / %d\n", g_ModelEmittedPacketCount, g_ModelPolyCount);
+        break;
+    case 6:
+        FontPrintfThunk("---------- RAM MAP ---------\n");
+        for (i = D_8028597C, count = 0; i < 0x400; i++, count++) {
+            FontPrintfThunk("ADD %04x:%08x %06d\n", i * 2, FieldScriptVMGetVariableValue(i * 2),
+                FieldScriptVMGetVariableValue(i * 2));
+            if (count >= 16) {
+                break;
+            }
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
+            D_8028597C += 4;
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
+            D_8028597C -= 4;
+        }
+        break;
+    case 7:
+        FontPrintfThunk("---------- PARTICLE -----------\n");
+        if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_SELECT) {
+            FieldParticleActorStop(g_PlayerActorIndex, 1);
+            for (i = 0; i < NUM_PARTICLE_BANKS; i++) {
+                if (g_FieldParticleTargetActor == 0xFF) {
+                    g_FieldDefaultParticleBanks[i].targetActorID = g_PlayerActorIndex;
+                } else {
+                    g_FieldDefaultParticleBanks[i].targetActorID = g_FieldParticleTargetActor;
+                }
+            }
+            FieldInitializeParticleBanks(g_PlayerActorIndex);
+        }
+        func_802835E0();
+        break;
+    case 8:
+        FontPrintfThunk("---------- ITEM -------------\n");
+        for (i = D_8028597C, count = 0; i < MAX_INVENTORY_ITEMS; i += 4, count++) {
+            FontPrintfThunk("%03d=%03d %03d=%03d %03d=%03d %03d=%03d\n",
+                g_pGameState->itemIDs[i], g_pGameState->itemQuantities[i],
+                g_pGameState->itemIDs[i + 1], g_pGameState->itemQuantities[i + 1],
+                g_pGameState->itemIDs[i + 2], g_pGameState->itemQuantities[i + 2],
+                g_pGameState->itemIDs[i + 3], g_pGameState->itemQuantities[i + 3]);
+            if (count >= 16) {
+                break;
+            }
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
+            D_8028597C += 4;
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
+            D_8028597C -= 4;
+        }
+        break;
+    case 9:
+        FontPrintfThunk("---------- ACC --------------\n");
+        for (i = D_8028597C, count = 0; i < MAX_INVENTORY_ACCESSORIES; i += 4, count++) {
+            FontPrintfThunk("%03d=%03d %03d=%03d %03d=%03d %03d=%03d\n",
+                g_pGameState->accessoryIDs[i], g_pGameState->accessoryQuantities[i],
+                g_pGameState->accessoryIDs[i + 1], g_pGameState->accessoryQuantities[i + 1],
+                g_pGameState->accessoryIDs[i + 2], g_pGameState->accessoryQuantities[i + 2],
+                g_pGameState->accessoryIDs[i + 3], g_pGameState->accessoryQuantities[i + 3]);
+            if (count >= 16) {
+                break;
+            }
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
+            D_8028597C += 4;
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
+            D_8028597C -= 4;
+        }
+        break;
+    case 10:
+        FontPrintfThunk("---------- ENCOUNT -------------\n");
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
+            D_8028597C++;
+        }
+        if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
+            D_8028597C--;
+        }
+        pWeight = g_FieldEncounterWeights;
+        for (i = 0; i < FIELD_DEBUG_FORMATION_COUNT; i++) {
+            FontPrintfThunk("%2d %3d %d\n", i, pWeight[i], D_80285B28[i]);
+        }
+        switch (D_8028597C & 3) {
+        case 0:
+            FontPrintfThunk(">TIME   =%d\n", g_FieldState.encounterSlotPeriod);
+            FontPrintfThunk(" ENCOUNT=%d\n", g_FieldState.encounterSlotCount);
+            FontPrintfThunk(" SET");
+            if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L1) {
+                g_FieldState.encounterSlotPeriod++;
+            }
+            if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R1) {
+                g_FieldState.encounterSlotPeriod--;
+            }
+            break;
+        case 1:
+            FontPrintfThunk(" TIME   =%d\n", g_FieldState.encounterSlotPeriod);
+            FontPrintfThunk(">ENCOUNT=%d\n", g_FieldState.encounterSlotCount);
+            FontPrintfThunk(" SET");
+            if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L1) {
+                g_FieldState.encounterSlotCount++;
+            }
+            if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R1) {
+                g_FieldState.encounterSlotCount--;
+            }
+            g_FieldState.encounterSlotCount &= FIELD_ENCOUNTER_SLOT_COUNT - 1;
+            break;
+        case 2:
+            FontPrintfThunk(" TIME   =%d\n", g_FieldState.encounterSlotPeriod);
+            FontPrintfThunk(" ENCOUNT=%d\n", g_FieldState.encounterSlotCount);
+            FontPrintfThunk(">SET");
+            FieldScheduleRandomEncounters();
+            break;
+        }
+        if (D_8028598C != 0) {
+            if (--D_80285990 == 0) {
+                D_8028598C = 0;
+            }
+            FontPrintfThunk("COUNT=%d NUM=%d\n", D_80285994, D_80285998);
+        } else {
+            D_80285990 = 60;
+        }
+        FieldSaveStateToSaveBlock();
+        break;
+    }
+    if (D_8028597C < 0) {
+        D_8028597C = 0;
+    }
+    return D_80285984;
+}
 
 void func_802835E0(void) {
     s32 isSelected;
