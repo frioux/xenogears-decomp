@@ -765,7 +765,6 @@ void BattleActorWalkDownGrid(BattlingActor* pWalker) {
 }
 
 extern s32 g_BattleActorDistance2D;
-extern s32 g_BattlingAudioManager;
 extern void SoundStopAllElements(void);
 extern void BattleActorWalkDownGrid(BattlingActor* p);
 

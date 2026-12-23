@@ -56,9 +56,8 @@ extern s32 g_BattleScreenMode;
 extern s32 g_BattleMode;
 extern u8 g_BattleTransitionFlag;
 extern u8* g_BattleSlotEntryBuffers[];
-extern s32 g_BattleSedsEntryId;
+extern SoundFile* g_BattleSedsFile;
 extern s32 g_BattleAudioManagerEnabled;
-extern s32 g_BattlingAudioManager;
 extern u8 g_BattleRotatedPartModel[];
 extern u8 g_BattleControlFlags;
 extern s32 g_BattleMotionSpeedScale;
@@ -395,7 +394,7 @@ void BattleAllocResourceBuffer(StreamDataQueueEntry* pResource, u_int allocFlags
 }
 
 void BattleReturnToMainLoop(void) {
-    SoundRemoveSedsEntry(g_BattleSedsEntryId);
+    SoundRemoveSedsEntry(g_BattleSedsFile);
     if (g_BattleAudioManagerEnabled != 0) {
         SoundStopAudioManager(g_BattlingAudioManager);
         SoundDestroyAudioManager(g_BattlingAudioManager);
@@ -426,7 +425,7 @@ s32 BattleMain(void) {
     void* pArchive;
     StreamDataQueueEntry* pRes;
     u8* pBuf;
-    u8* pAudioBlock;
+    AudioManager* pAudioBlock;
     s32 state;
     s32 idleTimer;
     s32 holdFrames;
@@ -444,7 +443,7 @@ s32 BattleMain(void) {
     BattleAllocResourceBuffer(&pRes[3], 1);
     BattleAllocResourceBuffer(&pRes[4], 1);
     ArchiveStartStreamQueue(pRes, 0, 0);
-    g_BattleSedsEntryId = g_BattleLoadResources[1].pData;
+    g_BattleSedsFile = g_BattleLoadResources[1].pData;
     pAudioBlock = g_BattleLoadResources[0].pData;
     BattleSetScreenResolution(0x140, 0xDA);
     BattleClearLineSlots();
@@ -462,7 +461,7 @@ s32 BattleMain(void) {
     g_BattleActor1.pObject = NULL;
     BattleFreeScreenBuffer(1);
     ArchiveCdDataSync(0);
-    SoundAddSedsEntry(g_BattleSedsEntryId);
+    SoundAddSedsEntry(g_BattleSedsFile);
     if (g_BattleAudioManagerEnabled == 0) {
         goto sharedAudioManager;
     }
