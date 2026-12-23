@@ -317,4 +317,8 @@ void MenuMain() {
 }
 
 // Model data that lives in .text, used by the battle overlay's slot marker.
-ASM_SOURCE("src/slus_006.64/system/menu", g_BattleSlotMarkerModel);
+// The 3D marker of a battle slot: an untextured model in the Psy-Q TMD format (file header,
+// object header, primitive records with their own colours, vertices, normals). It is data that
+// lies in .text. BattleStartSlotMarker (src/battle/main/misc32.c) reads the object header as a
+// BattleModelFrame and builds the marker's GPU packets; BattleDrawSlotMarker draws them.
+INCLUDE_ASSET(.text, function, g_BattleSlotMarkerModel, "disc/SLUS_006.64", 0xCF6C, 0x170)

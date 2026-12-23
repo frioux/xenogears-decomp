@@ -613,7 +613,9 @@ macro equivalent was never C and is `ASM_SOURCE`.
   banks and sequences, movies, dialogue and menu text, maps, encounter, item and stat
   tables, and the archive table. Such data is extracted from the user's disc at build time
   (splat writes it under `asm/` and `assets/`, both gitignored) or read from the disc at
-  run time. In C it gets a name, a type and an `extern`, never an initialiser, and it is
+  run time. In C it gets a name, a type and an `extern`, never an initialiser (where its
+  place in a unit's `.data` or `.text` is still wanted, an `INCLUDE_ASSET` line beside the
+  `extern` takes the bytes from the extracted binary, `include/include_asm.h`), and it is
   not transcribed into an assembly source, a script, a test or a comment either. What does
   belong in source is what the program is written around: function-pointer and dispatch
   tables, the strings code prints, and constants. When it is unclear which a table is,

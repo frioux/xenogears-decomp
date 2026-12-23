@@ -578,8 +578,10 @@ extern void BattlePlaySoundEffectById(s32 id);
 
 // .data
 
-// The tutorial's script for BattleRunScript, all pages in one stream.
-u8 g_BattleTutorialScript[] = {0}; /* contents come from the disc */
+// The tutorial's script for BattleRunScript: bytecode, all pages in one stream, each closed by
+// zero (end) bytes. An opcode byte is followed by its operands.
+extern u8 g_BattleTutorialScript[];
+INCLUDE_ASSET(.data, object, g_BattleTutorialScript, "disc/battling.bin", 0x21448, 0x124)
 
 // Where each tutorial page starts in g_BattleTutorialScript, by BattleSelectTutorialPage's page.
 u8* g_BattleTutorialScriptEntryPoints[] = {
@@ -847,8 +849,9 @@ void BattleResetEvent(void) {
 
 // .data
 
-// The script BattleStartEvent runs.
-u8 g_BattleEventScript[] = {0}; /* contents come from the disc */
+// The script BattleStartEvent runs, in the same bytecode as the tutorial's.
+extern u8 g_BattleEventScript[];
+INCLUDE_ASSET(.data, object, g_BattleEventScript, "disc/battling.bin", 0x215D4, 0x2C)
 extern u8 g_BattleInputEnabled;
 extern s32 g_BattleEventStep;
 
