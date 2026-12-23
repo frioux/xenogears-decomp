@@ -394,12 +394,8 @@ void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleMode
 
 extern u32 ModelResolvePointers(void *pModel);
 extern BattleModelNode *BattleCreateObject(void);
-extern void BattleAppendListEntry(BattleModelNode *pList, BattleModelNode *pNode);
-extern void BattleSetNodeModelPart(BattleModelNode *pNode, BattleModelPart *pData);
 extern void BattleSetNodeEntryList(BattleModelNode *pNode, BattleModel *pData);
 extern BattleModel *BattleCreateEntryList(void);
-extern BattleModelPart *BattleCreateModelPart(void);
-extern void BattleAttachModelPart(BattleModelPart *pPart, ModelPart *pModelPart);
 extern void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleModelNode *pNode);
 
 BattleModelNode *BattleCreateModelTree(BattleModelBlock *pBlock) {

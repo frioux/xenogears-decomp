@@ -10,6 +10,7 @@
 #include "battling/option.h"
 #include "battling/effect.h"
 #include "battling/text.h"
+#include "battling/hud.h"
 
 /* Entries of the effect context BattleEffectInitContext allocates. */
 #define BATTLE_EFFECT_ENTRY_COUNT 96
@@ -149,18 +150,12 @@ extern BattleEffectTemplate g_BattleEffectTemplateTable[];
 extern void BattleNormalizeVectorToShort(VECTOR *, SVECTOR *);
 extern void BattlePlayActorSoundPair(BattlingActor *, s32, VECTOR *, s32);
 extern s32 g_BattleFrameCounter;
-extern void BattleEffectAddLineSlot(s32, void *, s32, s32);
 extern void BattleEffectSetColor(CVECTOR *);
 extern s32 BattleGetFloorHeightAtPosition(VECTOR *, s32);
-extern s32 BattleVectorLength(VECTOR *);
-extern void BattleQueueLineQuad(VECTOR *, VECTOR *, CVECTOR *);
 extern s32 g_BattleSlotStoreCount;
 extern s32 g_BattleMode;
 extern void BattlePlaySoundEffectById(s32);
 extern s32 g_BattleGaugeHighlightValue;
-extern s32 BattleEffectPackKey(s32, u8, s16, s32);
-extern void BattleEffectAddBeamSlot(s32, void *, void *, s32);
-extern void BattleEffectQueueLineByType(VECTOR *, VECTOR *, s32);
 extern void BattlePlaySoundEffectByIdx(BattlingActor *, s32, VECTOR *, s32);
 extern void BattleResetPartAnim(BattleAnim *);
 extern s32 BattleStepPartAnim(BattleAnim *, s32, s32);
@@ -184,14 +179,11 @@ extern s32 g_BattleAiTargetDistance;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleFacingAngle;
 extern void BattleSetTextCursor(s32, s32);
-extern s32 BattleCheckPositionPastMapCenter(u8 *);
 extern void BattleStartEvent(void);
 extern void BattleSetScreenMode(s32);
 extern void BattleMarkSlotAndQueueIfAllMarked(s32);
 extern s32 BattleGetScreenMode(void);
 extern s32 Sprintf(char *, char *, ...);
-extern s32 BattleVectorDistance(u8 *, u8 *);
-extern s32 BattleVectorDistance2D(u8 *, u8 *);
 extern void FontPrintfThunk(char*, ...);
 extern u8 g_BattleActionEntryIndices[];
 extern u8 g_BattleActionEntryCircleIndices[];
@@ -224,18 +216,8 @@ extern u8 g_BattleFrameSkipCountdown;
 extern u8 g_BattleTransitionFlag;
 extern s32 g_BattleCameraAngleStep;
 extern s32 rand(void);
-extern void BattleClearSpriteTables();
-extern void BattleEffectClearEntrySlots();
-extern void BattleEffectClearSlots();
-extern void BattleClearTextSpriteEntries();
-extern void BattleInitSoundSlots();
 extern void BattleRandomizeCameraPosition(void);
-extern void BattleEffectSetSpawnTimer();
 extern void BattleResetEvent(void);
-extern void BattleSpawnSpriteEntries();
-extern void BattleSpawnParticleSlots();
-extern u32 BattleGetGridCellAtPosition();
-extern void BattleMovePointInsideRadius();
 extern void BattleApplyOptionWord(void);
 extern void BattleEffectCreateWork(void);
 extern VECTOR g_BattleCameraTarget;
@@ -251,7 +233,6 @@ extern u8 g_BattleDefaultActionDrawTrail;
 extern void BattleInitSemiTransQuadPacket(BattlingActor* p);
 extern void BattleInitActorWork(BattlingActor* p);
 extern u8 g_BattleEventStarted;
-extern s32 BattleVectorLength2D(VECTOR*);
 extern s32 ControllerIsStateStackFull(void);
 extern void ControllerResetState(void);
 extern s32 ControllerPopState(void);
@@ -271,7 +252,6 @@ extern s32 g_BattleCameraDebugEnabled;
 extern void BattleStepCameraTargetTowardVector(VECTOR*, s32);
 extern void BattleMoveCameraPosTowardVector(VECTOR*, s32);
 extern char g_StrBattleResultCom2Victory[];
-extern void BattleDrawTextCentered(char*);
 
 void BattleResetMessageQueue(BattlingActor* p);
 s32 BattleUpdateControllerActuator(BattlingActor* p, s32 duration);

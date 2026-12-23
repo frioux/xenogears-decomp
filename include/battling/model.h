@@ -179,4 +179,20 @@ typedef struct {
     /* 0x28B */ u8 pad28B;
 } BattleLightGroup; // Size: 0x28C
 
+extern void BattleAppendListEntry(BattleModelNode* pList, BattleModelNode* pNode);
+extern void BattleAttachModelPart(BattleModelPart* pPart, ModelPart* pModelPart);
+extern s32 BattleClearAndQueueActorPrims(BattleLightGroup* pGroup);
+extern s32 BattleClearLightGroupOrderingTable(BattleLightGroup* pGroup);
+extern BattleModelPart* BattleCreateModelPart(void);
+extern BattleOrderingTablePair* BattleCreateOrderingTablePair(u16 count);
+extern void BattleFreeLightGroup(BattleLightGroup* pGroup);
+extern u32 BattleGetGridCellAtPosition(VECTOR* pPos);
+extern void* BattleLoadArchiveEntry(s32 entryIndex);
+extern void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius);
+extern s32 BattleRenderCameraFrame(BattleLightGroup* pGroup);
+extern s32 BattleRenderLightGroupFrame(BattleLightGroup* pGroup);
+extern void BattleSetClut(s16 x, s16 y);
+extern void BattleSetNodeModelPart(BattleModelNode* pNode, BattleModelPart* pPart);
+extern void BattleSetTpage(s16 x, s16 y);
+
 #endif

@@ -92,4 +92,7 @@ typedef struct {
 extern SVECTOR* g_BattleScratchViewOrigin;
 extern SVECTOR* g_BattleTrailVertScratch;
 
+extern void BattleEffectClearEntrySlots(BattleEffect* pWork);
+extern void BattleEffectSetSpawnTimer(s32 ticks);
+
 #endif

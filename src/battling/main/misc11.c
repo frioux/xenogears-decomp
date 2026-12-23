@@ -36,8 +36,6 @@ typedef struct {
 
 extern BattlingSlot g_BattleLineSlots[];
 
-extern void *BattleAllocLineSlot();
-extern void BattleInitGaugeEnv(void *);
 
 
 extern s32 g_BattleTargetCrossCount;
@@ -81,7 +79,6 @@ extern DR_TPAGE g_BattleHudTpagePrims[4];
 extern u8 g_BattleBarTexV;
 
 extern s32 BattleSetGaugeBarPrimColor(BattlingActor *pActor, POLY_F4 *pPrim);
-extern void BattleQueueGaugeBarPrims(u8 *pOt, void *pBase, s32 value, s32 flag);
 
 void BattleQueueGaugePrims(BattlingActor *pActor0, BattlingActor *pActor1) {
     BattleGaugeEnv *pEnv;

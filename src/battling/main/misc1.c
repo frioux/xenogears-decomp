@@ -42,7 +42,6 @@ void BattleStepCameraTargetTowardVector(VECTOR* pVec, s32 step) {
     g_BattleCameraTarget.vy += BattleRoundDivAwayFromZero(pVec->vy, g_BattleCameraTarget.vy + g_BattleScriptCameraYOffset, step);
 }
 extern VECTOR g_BattleCameraPos;
-extern void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius);
 
 // Moves the camera to within 0x3D00 of the vector: the three step deltas are clamped
 // as one offset before they are added back.
@@ -123,7 +122,6 @@ void BattleUpdateScriptCamera(s32 mode) {
 }
 
 
-extern void BattleClearSpriteTables(void);
 
 // Places the battle state's anchor, the actor at g_BattleActor0 and the camera
 // around the midpoint of the first two, offset by the amount the mode picks.
@@ -234,8 +232,6 @@ extern s32 g_BattleWindowTargetY;
 extern s32 g_BattleWindowPosY;
 extern u8 g_BattleWindowPrimsEnabled;
 extern void BattleResetMessageQueue(BattlingActor* pActor);
-extern void BattleQueueMessage(BattlingActor* pActor, s32 index);
-extern s32 BattleCheckPositionPastMapCenter(VECTOR* pPos);
 extern void BattleRecenterViewPositions(s32 mode);
 extern s32 BattleRunScriptSubcommand(s32 mode);
 
@@ -721,7 +717,6 @@ void BattleUpdateTutorialScreen(void) {
 // is 96.31% at the exact 488 bytes against this spelling's 100.00%.
 extern s32 g_BattleGridNeighbourSteps[];
 extern s32 g_BattleGridNeighbourStepZ[];
-extern u32 BattleGetGridCellAtPosition(VECTOR* pPos);
 
 // Walks the actor's position down the battle grid, one grid cell at a time, as
 // long as a lower neighbour cell exists, then stamps the height it ended on and
@@ -955,7 +950,6 @@ fade:
 void BattleEmptyFunction(void) {
 }
 
-extern BattleOrderingTablePair* BattleCreateOrderingTablePair(s32 count);
 extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pOrderingTables);
 extern BattleModelNode* BattleInitShadowTree(BattleModelNode* pSource);
 extern void BattleActorResetForRound(BattlingActor* p);
@@ -1001,9 +995,7 @@ void BattleInitRenderScene(BattlingActor* pActor) {
 }
 
 extern void BattleYieldTask(void);
-extern void BattleClearTextSpriteEntries(void);
 extern void ModelSetEnvMapUvTransform(s32 a0, s32 a1, s32 a2, s32 a3);
-extern void BattleFreeLightGroup(void* p);
 extern void BattleFreeNodeTree(BattleModelNode* pNode);
 extern void BattleSetScreenResolution(s32 a0, s32 a1);
 extern void BattleSetScreenMode(s32 mode);

@@ -50,7 +50,6 @@ extern s32 g_BattleFrameCounter;
 
 u32 BattleDrawTextGlyph(s32 c);
 u8* BattleGetFontGlyph(s32 c);
-s32 BattleGetTextWidth(u8* pText);
 extern s32 g_BattleTextPrimCount;
 
 void BattlePlaySoundEffectById(s32 soundId);

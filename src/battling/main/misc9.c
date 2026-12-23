@@ -99,16 +99,12 @@ extern void BattleResetTextPrimQueue(void);
 extern void BattleDisableBackColor(void);
 extern void BattleEffectQueuePrims(s32 pOt);
 extern void BattleEffectQueueMatrixPrims(MATRIX* pMatrix, s32 pOt);
-extern void BattleEffectSetMatrix(s32 pOt, MATRIX* pMatrix);
 extern void BattleUpdateNodeTree(BattleModelNode* pNode);
 extern void BattleUpdateSoundSlotPositions(void);
 extern void BattleSetStageFogColors(void);
 extern void BattleClearSpanTables(void);
 extern void BattleRenderShadedSpans(s32 pOt, s32 x, s32 z);
-extern void BattleDrawActorShadow(void* pActor, u_long* pOt, MATRIX* pMatrix);
 extern void BattleDrawFrameHud(BattlingActor* pActor);
-extern void BattleDrawTimedSpritePrims(s32 pOt);
-extern void BattleQueueGaugePrims(void* pA, void* pB);
 extern void AddPrimPolyG4(void* pOt, void* pPrim);
 extern MATRIX g_BattleBaseMatrix;
 
@@ -302,12 +298,12 @@ s16 BattleGetGridHeightAtPosition(SVECTOR* pPos) {
     return g_BattleGridCells[row + col].fields.height;
 }
 
-u32 BattleGetGridCellAtPosition(s32* pPos) {
+u32 BattleGetGridCellAtPosition(VECTOR* pPos) {
     s32 col;
     s32 row;
 
-    col = pPos[0] >> 8;
-    row = pPos[2] >> 8;
+    col = pPos->vx >> 8;
+    row = pPos->vz >> 8;
     return g_BattleGridCells[(row << 7) + col].word;
 }
 
@@ -674,8 +670,6 @@ void BattleRandomizeCameraSpin(void) {
 
 extern s32 g_BattleCameraOrbitAngle;
 extern u8 g_BattleCameraSpinDirection;
-extern s32 BattleVectorDistance(VECTOR* pA, VECTOR* pB);
-extern s32 BattleVectorLength2D(VECTOR* p);
 
 // Mirrors the camera on the combatants' midpoint and orbits it to whichever of
 // the two candidate points on the ring is nearer, moving a fraction of the way

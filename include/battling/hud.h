@@ -39,4 +39,21 @@ typedef struct {
     /* 0x70 */ u_long* pTims[9]; // uploaded and not looked at again
 } BattleTextureArchive; // Size: 0x94
 
+extern void BattleClearSpriteTables(void);
+extern void BattleClearTextSpriteEntries(void);
+extern void BattleDrawLineQuads(u32* pOt);
+extern void BattleDrawParticleSlots(u32* pOt);
+extern void BattleDrawTextCentered(u8* pText);
+extern void BattleDrawTimedSpritePrims(void* pOt);
+extern void BattleEffectAddBeamSlot(s32 side, VECTOR *pStart, VECTOR *pEnd, u32 key);
+extern void BattleEffectAddLineSlot(s32 side, VECTOR *pVec, u32 key, s32 widthIndex);
+extern void BattleEffectClearSlots(void);
+extern s32 BattleEffectPackKey(s32 side, s32 partIndex, s32 vertexIndex, s32 tag);
+extern void BattleEffectQueueLineByType(s32 pA, s32 pB, s32 type);
+extern s32 BattleGetTextWidth(u8* pText);
+extern void BattleInitGaugeEnv(BattleGaugeEnv* pEnv);
+extern void BattleQueueLineQuad(s32* pPos, s32* pPos2, u8* pColor);
+extern void BattleSpawnParticleSlots(VECTOR *pA, VECTOR *pB);
+extern void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count);
+
 #endif

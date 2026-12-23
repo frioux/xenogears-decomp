@@ -23,9 +23,7 @@ typedef struct {
 
 extern s32 BattleActorCanAddGaugePoints(BattlingActor* p, s32 arg1);
 extern void BattleActorTryBackstep(BattlingActor* p);
-extern void BattleQueueMessage(BattlingActor* p, s32 arg1);
 extern u8 g_BattleRubberBandEnabled;
-extern u32 BattleGetGridCellAtPosition(VECTOR* p);
 extern void BattleRollWorkActionFlags(BattleWork* pWork);
 extern s32 BattleRollActorFlag8000(BattlingActor* pActor, s32 arg1);
 extern s32 g_BattleActorDistance2D;
@@ -149,7 +147,9 @@ void BattleQueueMessages4Then3(BattlingActor* pActor) {
     }
     BattleQueueMessage(pActor, 4);
     BattleQueueMessage(pActor, 3);
-}s32 BattleCheckPositionPastMapCenter(VECTOR* pPos) {
+}
+
+s32 BattleCheckPositionPastMapCenter(VECTOR* pPos) {
     VECTOR pos;
 
     pos = *pPos;

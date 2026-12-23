@@ -484,4 +484,19 @@ typedef struct BattlingActor {
 extern BattlingActor g_BattleActor0;
 extern BattlingActor g_BattleActor1;
 
+extern void *BattleAllocLineSlot(s32 *pStart, s32 *pEnd, s32 colorMask);
+extern s32 BattleCheckPositionPastMapCenter(VECTOR* pPos);
+extern void BattleDrawActorShadow(BattlingActor *pActor, u_long *pOt, MATRIX *pMatrix);
+extern void BattleDrawEffectImage(u8* pOt, s32 shadeLevel, s32 drawTile);
+extern void BattleEffectSetMatrix(u8 *pOt, MATRIX *pMatrix);
+extern void BattleInitSoundSlots(void);
+extern void BattleQueueGaugeBarPrims(u8* pOt, POLY_F4* pBase, s32 value, s32 isFlipped);
+extern void BattleQueueGaugePrims(BattlingActor *pActor0, BattlingActor *pActor1);
+extern void BattleQueueMessage(BattlingActor* p, u8 message);
+extern BattleModelBlock *BattleRelocateBlockPointers(BattleModelBlock *pData);
+extern s32 BattleVectorDistance(s32 *pFrom, s32 *pTo);
+extern s32 BattleVectorDistance2D(s32 *pFrom, s32 *pTo);
+extern s32 BattleVectorLength(s32 *pVector);
+extern s32 BattleVectorLength2D(s32 *pVector);
+
 #endif

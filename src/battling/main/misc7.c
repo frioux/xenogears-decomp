@@ -6,6 +6,7 @@
 #include "battling/actor.h"
 #include "battling/option.h"
 #include "battling/text.h"
+#include "battling/hud.h"
 
 // The rows of the two option text lists.
 extern BattleTextEntry g_BattleOptionPages[][2];
@@ -56,7 +57,6 @@ extern s32 g_BattleSlotConfirmLatched;
 extern s32 g_BattleRootOrderingTable;
 
 void BattleSetTextColor(s32 arg);
-void BattleClearTextSpriteEntries(void);
 void BattleStartTextScreen(s32 arg);
 void BattleSetScreenMode(s32 mode);
 void BattleSetTextCursor(s32 a, s32 b);
@@ -69,7 +69,6 @@ void BattleFreeSlotEntry(s32 index);
 s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
 s32 BattleStepOptionValue(s32 value, s32 max, s32 flags);
 void BattleSetCurrentTextList(s32 arg);
-void BattleDrawTextCentered(u8* pText);
 void BattleDrawFighterSelection(void* pOt, s32 arg);
 extern int ControllerGetType(int controllerIndex);
 

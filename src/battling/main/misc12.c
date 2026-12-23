@@ -6,6 +6,7 @@
 #include "system/controller.h"
 #include "battling/vblank.h"
 #include "battling/model.h"
+#include "battling/actor.h"
 
 // The screen size BattleSetScaleMatrix scales a requested size from.
 #define BATTLE_SCREEN_BASE_WIDTH 320
@@ -88,9 +89,6 @@ extern void (*g_BattleDebugDrawCallback)(void*);
 extern u8 g_BattleDrawBufferIndex;
 extern u8 g_BattleControlFlags;
 extern void* FontLoadFont(s32, s32, s32, s32, s32, u32, s32, s32, s32, s32, void*);
-extern void BattleSetTpage(s32, s32);
-extern void BattleSetClut(s32, s32);
-extern void BattleInitSoundSlots(void);
 
 void BattleInitGraphics(void) {
     RECT rect;

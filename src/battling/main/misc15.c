@@ -29,7 +29,6 @@ extern s32 g_BattleShadowNodeCount;
 extern BattleModelNode* g_BattleShadowSourceRoot;
 extern BattleModelNode* BattleCreateShadowTree(BattleModelNode* pSourceNode, BattleModelNode* pParent);
 extern BattleModelNode* BattleCreateObject(void);
-extern void BattleAppendListEntry(BattleModelNode* pList, BattleModelNode* pNode);
 extern void BattleInitShadowBuffers(BattleShadowBuffers* pBlock, ModelPart* pData);
 extern s32 rand(void);
 extern u8 g_BattleDrawBufferIndex;

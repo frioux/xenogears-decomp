@@ -6,6 +6,7 @@
 #include "battling/display.h"
 #include "battling/model.h"
 #include "battling/text.h"
+#include "battling/hud.h"
 
 // the battle tile grid is 128 rows by 128 columns of 4-byte cells
 #define BATTLE_GRID_CELL_COUNT 16384
@@ -31,7 +32,6 @@ extern s32 g_BattleSlotConfirmFlags;
 extern s32 g_BattleEntryCount;
 extern s32 g_BattleSlotConfirmLatched;
 
-extern void BattleClearTextSpriteEntries(void);
 extern void BattleInitTutorialMessage(void);
 extern void BattleLoadSlotEntry(s32 slot, s32 entryId);
 extern void SoundStopAllElements(void);
@@ -60,12 +60,10 @@ extern void BattleDrawTextList(BattleTextList *p);
 extern s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex);
 extern void BattleUpdateOptionTextInput(void);
 extern void BattleDrawVibrationOptions(void);
-extern s32 BattleGetTextWidth(u32 pText);
 extern void BattleSetTextColor(s32 color);
 extern void BattleInitCenteredTextSprites(void);
 extern void *GetStringEntry(void *pStringData, u32 entry);
 extern s32 SystemRenderStringEntry(void *pCur, void *pCharBuffer, s32 mode, s32 flag);
-extern s32 BattleLoadArchiveEntry(s32 entry);
 extern void ArchiveCdDataSync(s32 mode);
 
 void BattleRequestStateAdvance(void) {

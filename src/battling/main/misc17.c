@@ -80,7 +80,6 @@ extern u8 g_BattleSoundTableType1B[];
 extern u8 g_BattleSoundTableDefault[];
 extern u8 g_BattleSoundTableType9[];
 
-extern void BattleQueueMessage(BattlingActor*, s32);
 extern void BattleActorTryBackstep(BattlingActor*, BattleWork*);
 extern void BattleAcquireSoundSlot(u8*, u32, VECTOR*, u32);
 extern s32 BattleStepAngleToward(s32, s16, s16);
@@ -383,9 +382,9 @@ void BattleReleaseFinishedSoundSlots(void) {
     }
     BattleIncrementSoundSlotTimers();
 }
-void BattlePlaySoundEffectById(u8* soundEffect) {
-    if (soundEffect != NULL) {
-        BattleAcquireSoundSlot(soundEffect + BATTLE_SPU_ADDR_BASE, 0, NULL, g_PlayTimeVBlanks);
+void BattlePlaySoundEffectById(s32 soundEffect) {
+    if (soundEffect != 0) {
+        BattleAcquireSoundSlot((u8*)(soundEffect + BATTLE_SPU_ADDR_BASE), 0, NULL, g_PlayTimeVBlanks);
     }
 }
 void BattlePlaySoundEffectByIdx(BattlingActor* pActor, s32 soundEffect, VECTOR* pPosition, s32 positionMode) {
