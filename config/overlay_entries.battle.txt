@@ -34,7 +34,7 @@ func_801FC7B0 = 0x801FC7B0; // type:func
 func_801FC6FC = 0x801FC6FC; // type:func
 
 // battle_effect_6
-func_801FC898 = 0x801FC898; // type:func
+BattleEffectRunRippleOnHeapStack = 0x801FC898; // type:func
 
 // battle_debug
 func_8028022C = 0x8028022C; // type:func

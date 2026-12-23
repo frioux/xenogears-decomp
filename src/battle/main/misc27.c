@@ -86,7 +86,7 @@ extern u8 g_BattleSavedDrawEnvColor[3];
 extern void* g_BattleDebugSprite;
 
 // The script opcode handlers below are called with one argument list, whatever each one's definition takes.
-extern void func_801FC898();
+extern void BattleEffectRunRippleOnHeapStack();
 extern void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptFreeExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptCommandExtraActor(SpriteData* pSpriteData, u8* pArgs);
@@ -262,7 +262,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     }
     case 84:
-        func_801FC898();
+        BattleEffectRunRippleOnHeapStack();
         break;
     case 79:
         pBank = (SoundFile*)pSpriteData->pSedsFile;
