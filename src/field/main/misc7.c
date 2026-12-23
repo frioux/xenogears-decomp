@@ -340,7 +340,7 @@ void FieldScriptVMHandlerSetScreenShakeSteps(void) {
 }
 
 void FieldScriptVMHandlerDebugPrintVariable(void) {
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         int nValue = FieldScriptVMGetVariableValue(FieldScriptVMGetInstructionArgument(1) & 0xFFFF);
 
         FontPrintfThunk("DEB=%xh %d \n", nValue, nValue);

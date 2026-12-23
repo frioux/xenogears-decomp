@@ -190,7 +190,7 @@ void FieldParticlesTickAndRender(void) {
             }
         }
         
-        if (g_FieldSystemMode == 0) {
+        if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
             FieldDebugRecordTime("PARTICLE  ");
         }
     }

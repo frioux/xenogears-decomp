@@ -384,7 +384,7 @@ s32 FieldScriptWalkPlayerToExit(s32 angleOffset, s32 useTarget, s32 targetX, s32
 
             FieldScriptVMSaveSceneState();
             g_FieldMapTransitionGate = 0;
-            FieldScriptMemoryWriteU16(2, entryValue);
+            FieldScriptMemoryWriteU16(SCRIPT_VAR_NEXT_MAP_FLAGS, entryValue);
             g_GameSceneMapNum = mapNum;
         }
         angle = g_FieldScriptVMCurFieldActor->rotation.y + angleOffset - FIELD_ANGLE_QUARTER_TURN;
@@ -488,10 +488,10 @@ void FieldScriptVMHandlerMapTransitionOffset(void) {
 }
 
 void FieldScriptVMSaveSceneState(void) {
-    FieldScriptMemoryWriteU16(4, g_GameSceneMapNum & 0x3FFF);
-    FieldScriptMemoryWriteU16(6, FieldGetPlayerActorDirection() & 0xFFFF);
-    FieldScriptMemoryWriteU16(8, FieldGetCameraDirection() & 0xFFFF);
-    FieldScriptMemoryWriteU16(0x12, (short)(FieldScriptVMGetVariableValue(0x12) + 1));
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, g_GameSceneMapNum & 0x3FFF);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_PLAYER_DIRECTION, FieldGetPlayerActorDirection() & 0xFFFF);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_CAMERA_DIRECTION, FieldGetCameraDirection() & 0xFFFF);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_MAP_CHANGE_COUNT, (short)(FieldScriptVMGetVariableValue(SCRIPT_VAR_MAP_CHANGE_COUNT) + 1));
 }
 
 void FieldScriptVMHandlerChangeGameState(void) {
@@ -560,7 +560,7 @@ void FieldScriptVMHandlerChangeMap(void) {
         mapNum = FieldScriptVMGetArgument(1);
         FieldScriptVMSaveSceneState();
         g_FieldMapTransitionGate = 0;
-        FieldScriptMemoryWriteU16(2, entryValue);
+        FieldScriptMemoryWriteU16(SCRIPT_VAR_NEXT_MAP_FLAGS, entryValue);
         g_GameSceneMapNum = mapNum;
         FieldScriptVMEmptyHook();
     }
@@ -588,7 +588,7 @@ void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
         int value = FieldScriptVMGetArgument(7);
 
         FieldScriptVMSaveSceneState();
-        FieldScriptMemoryWriteU16(2, value);
+        FieldScriptMemoryWriteU16(SCRIPT_VAR_NEXT_MAP_FLAGS, value);
         g_GameSceneMapNum = mapNum;
         g_FieldMapNumChanged = 1;
     }
@@ -667,7 +667,7 @@ void FieldScriptVMHandlerRequestMemberChangeWithMap(void) {
     entryValue = FieldScriptVMGetArgument(3);
     mapNum = FieldScriptVMGetArgument(1);
     FieldScriptVMSaveSceneState();
-    FieldScriptMemoryWriteU16(2, entryValue);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_NEXT_MAP_FLAGS, entryValue);
     g_GameSceneMapNum = mapNum;
     FieldScriptVMEmptyHook();
     g_FieldRequestCode = 1;
@@ -684,9 +684,9 @@ void FieldScriptVMHandlerRequestMemberChange(void) {
     g_FieldRequestCode = 1;
     g_FieldScriptVMStopFlag = 1;
     pActor = g_FieldScriptVMCurActor;
-    g_pGameState->fieldScriptMemory[1] = value;
+    g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1] = value;
     g_pGameState->nextMapFlags = value;
-    g_FieldScriptMemory[1] = value;
+    g_FieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1] = value;
     g_FieldPendingRequestCount++;
     pActor->scriptInstructionPointer += 3;
 }
@@ -973,7 +973,7 @@ void FieldScriptVMHandlerSetTimer(void) {
     g_FieldScriptTimerFrameCounter = 0;
     g_FieldScriptTimerFlags = 0xFF;
     FieldScriptMemoryWriteU16(
-        0xA, 
+        SCRIPT_VAR_EVENT_TIME, 
         ((FieldScriptVMGetArgument(1) << 8) & 0xFF00) | (FieldScriptVMGetArgument(3) & 0xFF)
     );
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;

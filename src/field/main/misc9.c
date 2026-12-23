@@ -4,6 +4,7 @@
 #include "system/memory.h"
 #include "system/math.h"
 #include "field/main.h"
+#include "system/controller.h"
 #include "field/actor.h"
 #include "field/effects.h"
 #include "field/graphics.h"
@@ -433,7 +434,7 @@ void FieldShowAreaMap(void) {
             FieldDrawAreaMapPrims(0x80);
             FieldDisplay();
             FieldPollControllers();
-        } while (!(g_FieldP1ButtonsPressRepeat & 0x100));
+        } while (!(g_FieldP1ButtonsPressRepeat & CTRL_BTN_SELECT));
 
         for (index = 0x10; index > 0; index--) {
             FieldClearAndSwapOTag();

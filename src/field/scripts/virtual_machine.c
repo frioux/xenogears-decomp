@@ -22,20 +22,6 @@
 
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 
-// Script variable addresses this file writes, named for what the stored value is
-#define SCRIPT_VAR_PLAYER_DIRECTION 0x6
-#define SCRIPT_VAR_CAMERA_DIRECTION 0x8
-#define SCRIPT_VAR_PLAYER_POS_X 0x1E
-#define SCRIPT_VAR_PLAYER_POS_Z 0x20
-#define SCRIPT_VAR_PLAYER_POS_Y 0x22
-#define SCRIPT_VAR_SCENE_DIP 0x24
-#define SCRIPT_VAR_MAP_NUM 0x3C
-#define SCRIPT_VAR_PARTY_MEMBER_1 0x3E
-#define SCRIPT_VAR_PARTY_MEMBER_2 0x40
-#define SCRIPT_VAR_PARTY_MEMBER_3 0x42
-#define SCRIPT_VAR_BATTLE_CLOCK 0x44
-#define SCRIPT_VAR_DISC_CHANGE_REQUEST 0x46
-
 // A script slot that holds no script: currentIP/scriptId once the slot is idle or its script ended.
 #define ACTOR_SCRIPT_CURRENT_IP_NONE 0xFFFF
 #define ACTOR_SCRIPT_SCRIPT_ID_NONE 0xFF
@@ -58,7 +44,7 @@ void FieldScriptVMHandlerCallScript(void) {
     }
 
     // Error
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
     }
     g_FieldScriptVMStopFlag = 1;
@@ -74,7 +60,7 @@ void FieldScriptVMHandlerCallScriptShort(void) {
     }
     
     // Error
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
     }
     g_FieldScriptVMStopFlag = 1;
@@ -84,7 +70,7 @@ void FieldScriptVMHandlerCallScriptShort(void) {
 void FieldScriptVMHandlerReturn(void) {
     // Error, invalid stack value
     if (!g_FieldScriptVMCurActor->flags12C.fields.scriptStackDepth) {
-        if (g_FieldSystemMode == 0) {
+        if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
             FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
         }
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority = 0xFF;
@@ -253,7 +239,7 @@ int FieldScriptVMRun(int maxInstructionCount) {
 
     for (nInstructionCount = 0; nInstructionCount < g_FieldScriptMaxInstructionCount; nInstructionCount++) {
         if (nInstructionCount > FIELD_SCRIPT_VM_INSTRUCTION_LIMIT) {
-            if (g_FieldSystemMode == SYSTEM_PC_HARDDRIVE) {
+            if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                 FontPrintfThunk("EVENTLOOP ERROR ACT=%d\n", g_FieldCurActorIndex); // Error printing
             }
             return;
@@ -647,8 +633,8 @@ void FieldScriptSyncMemoryWithGameState(void) {
 
     g_pGameState->mapNum = g_GameSceneMapNum;
     g_pGameState->wdsBankIndex = g_GameRequestedWdsBankIndex;
-    g_pGameState->nextMapFlags = g_pGameState->fieldScriptMemory[1];
-    g_pGameState->entryAngle = g_pGameState->fieldScriptMemory[4] << 9;
+    g_pGameState->nextMapFlags = g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1];
+    g_pGameState->entryAngle = g_pGameState->fieldScriptMemory[SCRIPT_VAR_CAMERA_DIRECTION >> 1] << 9;
     FieldScriptMemoryWriteU16(SCRIPT_VAR_BATTLE_CLOCK, g_BattleClock);
     FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, g_GameDiscChangeRequest);
     FieldScriptMemoryWriteU16(SCRIPT_VAR_PLAYER_DIRECTION, FieldGetPlayerActorDirection() & 0xFFFF);
@@ -657,7 +643,7 @@ void FieldScriptSyncMemoryWithGameState(void) {
     FieldScriptMemoryWriteU16(SCRIPT_VAR_MAP_NUM, g_GameSceneMapNum);
     FieldScriptWritePartyMemberIDs();
 
-    for (i = 0; i < 0x200; i++) {
+    for (i = 0; i < FIELD_SCRIPT_MEMORY_SAVED_COUNT; i++) {
         g_pGameState->fieldScriptMemory[i] = g_FieldScriptMemory[i];
     }
 }
@@ -696,7 +682,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
 
         // Count the script timer up, or down when flag 4 is set; flag 0x80 stops it
         if (!(g_FieldScriptTimerFlags & 0x80)) {
-            nValue = FieldScriptVMGetVariableValue(0xA);
+            nValue = FieldScriptVMGetVariableValue(SCRIPT_VAR_EVENT_TIME);
             nLow = nValue & 0xFF;
             nHigh = (nValue >> 8) & 0xFF;
 
@@ -719,7 +705,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
                 }
             }
 
-            FieldScriptMemoryWriteU16(0xA, (nHigh << 8) | (nLow & 0xFF));
+            FieldScriptMemoryWriteU16(SCRIPT_VAR_EVENT_TIME, (nHigh << 8) | (nLow & 0xFF));
         }
     }
 
@@ -905,7 +891,7 @@ void FieldSaveStateToSaveBlock(void) {
 
     nSaveSize = (s32)g_WorldMapSaveCursor;
     i = (s32)g_WorldMapSaveBlock;
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         nSaveSize -= i;
         FontPrintfThunk("SAVESIZE=%d %x\n", nSaveSize, nSaveSize);
     }

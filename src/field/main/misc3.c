@@ -242,7 +242,7 @@ void FieldResetState(void) {
     SVECTOR rotation;
     int i;
 
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugResetEncounterLog();
     }
 
@@ -414,7 +414,7 @@ void FieldResetState(void) {
 
     for (i = 0; i < 0x200; i++) {
         g_FieldScriptMemory[i] = g_pGameState->fieldScriptMemory[i];
-        g_FieldScriptMemory[i + 0x200] = 0;
+        g_FieldScriptMemory[i + FIELD_SCRIPT_MEMORY_SAVED_COUNT] = 0;
     }
 
     SetGeomScreen(0x200);
@@ -654,7 +654,7 @@ void FieldLoad(void) {
         pSpawn++;
     }
 
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugInitActorBoxes();
     }
     FieldTextBoxInitialize();

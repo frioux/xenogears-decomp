@@ -25,7 +25,7 @@ void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     // Check if there's no visible textbox owned by current actor
     if (FieldTextBoxFindCurrentActorTextBox(&nTextBoxIndex) == -1) {
         g_FieldScriptMaxInstructionCount += 8;
-        FieldScriptMemoryWriteU16(0x14, g_FieldScriptVMCurActor->dialogCursorPosition);
+        FieldScriptMemoryWriteU16(SCRIPT_VAR_DIALOG_CURSOR, g_FieldScriptVMCurActor->dialogCursorPosition);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
         return;
     }

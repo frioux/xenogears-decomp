@@ -293,7 +293,7 @@ void FieldUpdateActors(void) {
         g_FieldActors[i].pActorData->prevPosition.y = CONV_TO_GTE(g_FieldActors[i].pActorData->position.vy);
         g_FieldActors[i].pActorData->prevPosition.z = CONV_TO_GTE(g_FieldActors[i].pActorData->position.vz);
     }
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugRecordTime("EVENT CODE");
     }
     g_FieldActorModelPointerIndex = 0;
@@ -330,12 +330,12 @@ void FieldUpdateActors(void) {
             }
         }
     }
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugRecordTime("MOV CHECK0");
     }
     pFieldActor = &g_FieldActors[g_PlayerActorIndex];
     FieldUpdatePlayerActorContact(g_PlayerActorIndex, pFieldActor, pFieldActor->pActorData);
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugRecordTime("MOV CHECK1");
     }
     for (i = 0; i < g_FieldActiveActorCount; i++) {
@@ -362,7 +362,7 @@ void FieldUpdateActors(void) {
             pActor->scriptFlags.flags &= ~0x800;
         }
     }
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugRecordTime("MOV CHECK2");
     }
     if (g_FieldControl.isPlayerControlLocked == 0) {
@@ -373,7 +373,7 @@ void FieldUpdateActors(void) {
     }
     g_FieldActorUpdateComplete = 1;
     FieldUpdatePartyFollowers();
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugRecordTime("MOV CHECK3");
     }
 }
@@ -684,7 +684,7 @@ int FieldCheckPointInExtentZone(int x, int z, ActorData* pActor, int radius) {
     if (NormalClip(triggerPos4, triggerPos1, actorPosition2D) < 0) {
         return -1;
     }
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugSetActorBox(pActor);
     }
     return 0;
@@ -907,7 +907,7 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
         return;
     }
     animationId = 1;
-    if ((pActor->scriptFlags.flags & 0x4000) && (g_FieldP1ButtonsHeld & 0x40) && g_FieldPlayerInputEnabled == 1) {
+    if ((pActor->scriptFlags.flags & 0x4000) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS) && g_FieldPlayerInputEnabled == 1) {
         animationId = 2;
     }
     if (pActor->scriptFlags.flags & 0x1800) {
@@ -1303,7 +1303,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
             otherY = (s16)(pOther->position.vy >> 16) + pOther->positionOffset.vy;
             if (pOther->flags & 0x180) {
                 if (pOther->flags & 0x100) {
-                    if ((g_FieldP1ButtonsNewlyPressed & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                    if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound && !(pOther->flags & 0x4000000)) {
                         if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
                             talkFound = 1;
                             routine = 2;
@@ -1332,7 +1332,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
             if (pOther->scriptFlags.flags & 0x2000) {
                 if (otherY >= headY && myY >= otherY - pOther->height && i != actorIndex &&
                     FieldCheckPointInExtentZone(myX, myZ, pOther, 0x10) == 0) {
-                    if ((g_FieldP1ButtonsNewlyPressed & 0x20) && !talkFound && !(pOther->flags & 0x4000000)) {
+                    if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound && !(pOther->flags & 0x4000000)) {
                         if (!(pOther->scriptFlags.flags & 0x220000) && g_FieldTextBoxInUseMask == 0) {
                             delta.vx = (s16)(pOther->position.vx >> 16) - myX + pOther->positionOffset.vx;
                             delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
@@ -1344,7 +1344,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                                 routine = 2;
                                 priority = 3;
                                 pOther->flags12C.fields.direction = direction;
-                                if (g_FieldSystemMode == 0) {
+                                if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                                     g_FieldDebugShowActorBoxes = 1;
                                 }
                             }
@@ -1356,7 +1356,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                         delta.vz = (s16)(pOther->position.vz >> 16) - myZ + pOther->positionOffset.vz;
                         direction = -(ratan2(delta.vz, delta.vx) >> 9) & 7;
                         pOther->flags12C.fields.direction = direction;
-                        if (g_FieldSystemMode == 0) {
+                        if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                             g_FieldDebugShowActorBoxes = 1;
                         }
                     }
@@ -1379,7 +1379,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                     otherY = deltaSq.vx + deltaSq.vz;
                     radius.vz = farRadius + pOther->solidRange;
                     Square0(&radius, &radiusSq);
-                    if (otherY < radiusSq.vz && (g_FieldP1ButtonsNewlyPressed & 0x20) && !talkFound &&
+                    if (otherY < radiusSq.vz && (g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound &&
                         !(pOther->flags & 0x4000000)) {
                         if (!(pOther->scriptFlags.flags & 0x220000)) {
                             angle = -ratan2(delta.vz, delta.vx);
@@ -1488,7 +1488,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
                 pOther->flags &= ~0xC00000;
                 continue;
             }
-            if (g_FieldSystemMode == 0) {
+            if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                 FontPrintfThunk("POLYCHECK %d\n", i);
             }
             pOther->flags |= 0x100;
@@ -1518,7 +1518,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
                 }
             }
             if (pActor->curWalkmeshTriMaterial & 0x400000) {
-                if (g_FieldSystemMode == 0) {
+                if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                     FontPrintfThunk("HITOFF\n");
                 }
                 continue;
@@ -1760,7 +1760,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         }
         material = FieldActorGetWalkmeshTriMaterial(pActor);
         if (pActor->scriptFlags.walkmesh.move & (material >> 5)) {
-            if (g_FieldSystemMode == 0) {
+            if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                 FontPrintfThunk("ERROR ID1 ACT=%d\n", actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
@@ -1770,7 +1770,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
             goto finishWalk;
         }
         if (material & 0x800000) {
-            if (g_FieldSystemMode == 0) {
+            if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                 FontPrintfThunk(g_StrFieldErrorId0Format, actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {

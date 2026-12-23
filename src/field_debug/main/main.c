@@ -438,16 +438,16 @@ int FieldDebugDrawPage(u_long* ot) {
         int material;
 
         FontPrintfThunk("---------- Event Info ------\n");
-        FontPrintfThunk("Event  Time=%d:%d\n", FieldScriptVMGetVariableValue(10) >> 8,
-            FieldScriptVMGetVariableValue(10) & 0xFF);
-        FontPrintfThunk("System Time=%d:%d:%d\n", FieldScriptVMGetVariableValue(14),
-            FieldScriptVMGetVariableValue(12) >> 8, FieldScriptVMGetVariableValue(12) & 0xFF);
+        FontPrintfThunk("Event  Time=%d:%d\n", FieldScriptVMGetVariableValue(SCRIPT_VAR_EVENT_TIME) >> 8,
+            FieldScriptVMGetVariableValue(SCRIPT_VAR_EVENT_TIME) & 0xFF);
+        FontPrintfThunk("System Time=%d:%d:%d\n", FieldScriptVMGetVariableValue(SCRIPT_VAR_SYSTEM_TIME_HIGH),
+            FieldScriptVMGetVariableValue(SCRIPT_VAR_SYSTEM_TIME_LOW) >> 8, FieldScriptVMGetVariableValue(SCRIPT_VAR_SYSTEM_TIME_LOW) & 0xFF);
         for (i = 0; i < MAX_GAME_CHARACTERS; i++) {
             FontPrintfThunk("Num=%x HP=%3d MP=%2d\n", i, g_pGameState->characters[i].hp,
                 g_pGameState->characters[i].mp);
         }
         FontPrintfThunk("Gold=%d\n", g_pGameState->gold);
-        FontPrintfThunk("SinarioFlag=%d\n", g_FieldScriptMemory[0]);
+        FontPrintfThunk("SinarioFlag=%d\n", g_FieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG]);
         FontPrintfThunk("Party=%d %d %d\n", g_GamePartyMembers[0], g_GamePartyMembers[1],
             g_GamePartyMembers[2]);
         count = g_pGameState->characterFlags;

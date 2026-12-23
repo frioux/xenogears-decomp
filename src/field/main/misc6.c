@@ -10,6 +10,7 @@
 #include "field/state.h"
 #include "field/text_box.h"
 #include "field/main.h"
+#include "system/controller.h"
 #include "field/camera.h"
 #include "field/stream.h"
 #include "psyq/rand.h"
@@ -638,7 +639,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             }
             if (g_FieldJumpStandStillFrames > FIELD_JUMP_STAND_STILL_FRAMES_MAX) {
                 g_FieldJumpStandStillFrames = FIELD_JUMP_STAND_STILL_FRAMES_MAX;
-                if ((g_FieldP1ButtonsHeld & 0x80)
+                if ((g_FieldP1ButtonsHeld & CTRL_BTN_SQUARE)
                     && !(g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
                     && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE) {
                     goto jump;
@@ -647,7 +648,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             if (g_FieldJumpButtonActionMode != 0) {
                 goto action;
             }
-            if (!(g_FieldP1ButtonsNewlyPressed & 0x80)
+            if (!(g_FieldP1ButtonsNewlyPressed & CTRL_BTN_SQUARE)
                 || (g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
                 || (g_FieldScriptVMCurActor->curWalkmeshTriMaterial & 0x400000)
                 || g_FieldRequestCode != FIELD_REQUEST_CODE_NONE) {
@@ -660,7 +661,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             }
             goto buttons;
         action:
-            if ((g_FieldP1ButtonsNewlyPressed & 0x80) && g_FieldState.jumpButtonCooldownTimer == 0
+            if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_SQUARE) && g_FieldState.jumpButtonCooldownTimer == 0
                 && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
@@ -731,7 +732,7 @@ s32 FieldScriptPlaceActorAtEntrance(s32 entranceIndex) {
         nByte = SCRIPT_READ_U8(nOffset + 6);
         nAngle = ((nByte + 4) & 7) << 9;
         if (nByte == 0xFF) {
-            nAngle = ((FieldScriptVMGetVariableValue(8) + 4) & 7) << 9;
+            nAngle = ((FieldScriptVMGetVariableValue(SCRIPT_VAR_CAMERA_DIRECTION) + 4) & 7) << 9;
         }
         g_Scene.sceneAngle.vy = nAngle;
         g_Scene.sceneAngleYTarget = (s16)nAngle;
@@ -740,7 +741,7 @@ s32 FieldScriptPlaceActorAtEntrance(s32 entranceIndex) {
         nByte = SCRIPT_READ_U8(nOffset + 7);
         nAngle = ((nByte - 2) & 7) << 9 | 0x8000;
         if (nByte == 0xFF) {
-            nAngle = ((FieldScriptVMGetVariableValue(6) - 2) & 7) << 9 | 0x8000;
+            nAngle = ((FieldScriptVMGetVariableValue(SCRIPT_VAR_PLAYER_DIRECTION) - 2) & 7) << 9 | 0x8000;
         }
         g_FieldScriptVMCurActor->rotation.vz = g_FieldScriptVMCurActor->rotation.vy = g_FieldScriptVMCurActor->rotation.vx = nAngle;
         return 0;
@@ -1050,7 +1051,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
         }
         g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
         D_800AFD20 = -0xC0;
-        FieldScriptPlaceActorAtEntrance(FieldScriptVMGetVariableValue(2));
+        FieldScriptPlaceActorAtEntrance(FieldScriptVMGetVariableValue(SCRIPT_VAR_NEXT_MAP_FLAGS));
         FieldActorApplyPositionTransform();
         g_FieldScriptVMCurActor->flags &= ~0x800;
     } else {

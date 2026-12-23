@@ -375,7 +375,7 @@ foundSlot:
     }
     g_FieldBattleGate = 0;
     g_FieldWdsBankReloadPending = 1;
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugRecordEncounter(i);
     }
 }
@@ -388,7 +388,7 @@ void FieldAdvanceGameState(int state) {
         u16 nNextMapFlags;
 
         FieldScriptSyncMemoryWithGameState();
-        nNextMapFlags = g_pGameState->fieldScriptMemory[1];
+        nNextMapFlags = g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1];
         g_GameRequestedWdsBankIndex = g_FieldInitialWdsBankIndex;
         g_pGameState->wdsBankIndex = g_FieldInitialWdsBankIndex;
         g_pGameState->nextMapFlags = nNextMapFlags;
@@ -414,7 +414,7 @@ void FieldAdvanceGameState(int state) {
     case 2: {
         u16 nNextMapFlags;
 
-        nNextMapFlags = g_pGameState->fieldScriptMemory[1];
+        nNextMapFlags = g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1];
         g_pGameState->wdsBankIndex = g_GameRequestedWdsBankIndex;
         g_pGameState->nextMapFlags = nNextMapFlags;
         if (g_FieldSuppressStateChange != 0) {
@@ -621,18 +621,18 @@ void FieldRunMenu(void) {
     if (g_GameDiscChangeRequest == 0) {
         if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == 2) {
             g_FieldScriptMemoryUpdateLocked = 1;
-            FieldScriptMemoryWriteU16(0x46, 0);
-            FieldScriptMemoryWriteU16(4, 4);
+            FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, 0);
+            FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, 4);
             g_GameSceneMapNum = 4;
             g_pGameState->nextMapFlags = 0;
-            g_pGameState->fieldScriptMemory[1] = 0;
+            g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1] = 0;
             g_pGameState->mapNum = 4;
         }
     }
     if (g_GameDiscChangeRequest == 2) {
         g_FieldScriptMemoryUpdateLocked = 1;
-        FieldScriptMemoryWriteU16(0x46, 2);
-        FieldScriptMemoryWriteU16(4, g_pGameState->mapNum & 0x3FFF);
+        FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, 2);
+        FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, g_pGameState->mapNum & 0x3FFF);
         if ((g_pGameState->mapNum & 0x3FFF) < 0x400) {
             g_pGameState->nextMapFlags = g_pGameState->fieldScriptMemory[0x2A];
         }

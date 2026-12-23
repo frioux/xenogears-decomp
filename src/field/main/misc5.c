@@ -1258,7 +1258,7 @@ void FieldRunStreamedSequence(void) {
                 break;
         }
 
-        if (g_FieldSystemMode == 0) {
+        if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
             if (g_FieldMode == FIELD_MODE_STEP) {
                 if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_SQUARE) {
                     break;
