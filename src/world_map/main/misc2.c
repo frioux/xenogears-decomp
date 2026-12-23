@@ -588,17 +588,17 @@ void WorldMapSyncGearRideActors(void) {
         ride = g_GameState.gearRide[i];
         if (ride != ((u8*)g_GameState.savedGearRide)[i * 2]) {
             if (ride == 0) {
-                pActors[i + 1].pos.vx = pActors[i + 4].pos.vx;
-                pActors[i + 1].pos.vy = pActors[i + 4].pos.vy;
-                pActors[i + 1].pos.vz = pActors[i + 4].pos.vz;
-                pActors[i + 1].work.party.trailDelay = pActors[i + 4].work.party.trailDelay;
+                pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vx = pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vx;
+                pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vy = pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vy;
+                pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vz = pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vz;
+                pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].work.party.trailDelay = pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].work.party.trailDelay;
             } else {
                 ((s16*)((u8*)g_GameState.pad1838 + 0x122))[i * 3] = WORLD_MAP_FIRST_MAP_NUM;
-                pActors[i + 4].pos.vx = pActors[i + 1].pos.vx;
-                pActors[i + 4].pos.vy = pActors[i + 1].pos.vy;
-                pActors[i + 4].pos.vz = pActors[i + 1].pos.vz;
-                pActors[i + 4].hidden = 0;
-                pActors[i + 4].work.party.trailDelay = pActors[i + 1].work.party.trailDelay;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vx = pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vx;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vy = pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vy;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].pos.vz = pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].pos.vz;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].hidden = 0;
+                pActors[i + WORLD_MAP_SLOT_GEAR_FIRST].work.party.trailDelay = pActors[i + WORLD_MAP_SLOT_PARTY_FIRST].work.party.trailDelay;
             }
         }
     }

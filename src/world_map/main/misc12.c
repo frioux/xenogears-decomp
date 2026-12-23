@@ -651,17 +651,17 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             WorldMapStartSlot(8, 0xA);
             WorldMapStartSlot(9, 0xA);
             WorldMapStartSlot(0xA, 0xA);
-            WorldMapStartSlot(4, 3);
-            WorldMapStartSlot(1, 3);
+            WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST, 3);
+            WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST, 3);
             g_GameState.gearRide[0] = 1;
             if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
-                WorldMapStartSlot(5, 3);
-                WorldMapStartSlot(2, 3);
+                WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST + 1, 3);
+                WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 1, 3);
                 g_GameState.gearRide[1] = 1;
             }
             if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
-                WorldMapStartSlot(6, 3);
-                WorldMapStartSlot(3, 3);
+                WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST + 2, 3);
+                WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 2, 3);
                 g_GameState.gearRide[2] = 1;
             }
             pPlayer->dir.vz = 0;
@@ -687,17 +687,17 @@ s32 WorldMapUpdateVehicle(s32 idx) {
             pPlayer->pos.vy = pPlayer->work.vehicle.targetY;
             pPlayer->state = 1;
             WorldMapStartSlot(8, 0xA);
-            WorldMapStartSlot(1, 3);
-            WorldMapStartSlot(4, 3);
+            WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST, 3);
+            WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST, 3);
             g_GameState.gearRide[0] = 1;
             if (g_GameState.partyMembers[1] != CHARACTER_ID_NONE) {
-                WorldMapStartSlot(2, 3);
-                WorldMapStartSlot(5, 3);
+                WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 1, 3);
+                WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST + 1, 3);
                 g_GameState.gearRide[1] = 1;
             }
             if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
-                WorldMapStartSlot(3, 3);
-                WorldMapStartSlot(6, 3);
+                WorldMapStartSlot(WORLD_MAP_SLOT_PARTY_FIRST + 2, 3);
+                WorldMapStartSlot(WORLD_MAP_SLOT_GEAR_FIRST + 2, 3);
                 g_GameState.gearRide[2] = 1;
             }
             pPlayer->dir.vz = 0;

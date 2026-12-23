@@ -193,6 +193,25 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_TILE_SIZE 2048
 #define WORLD_MAP_CELL_UNITS 128
 
+// The overlay's texture page in VRAM and the CLUT row its palettes sit in.
+#define WORLD_MAP_TEXTURE_VRAM_X 0x380
+#define WORLD_MAP_TEXTURE_VRAM_Y 0x100
+#define WORLD_MAP_CLUT_VRAM_Y 0x1FE
+
+// The sprites the two sprite primitive buffers hold.
+#define WORLD_MAP_SPRITE_COUNT 512
+
+// The waypoints of the waypoint-following model, and the headings in the ring its
+// followers read.
+#define WORLD_MAP_WAYPOINT_COUNT 8
+#define WORLD_MAP_WAYPOINT_HEADING_COUNT 32
+
+// The party sprites' animations on the world map; the last is what a gear that nobody
+// rides holds.
+#define WORLD_MAP_ANIM_STAND 0
+#define WORLD_MAP_ANIM_WALK 1
+#define WORLD_MAP_GEAR_ANIM_UNRIDDEN 3
+
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 #define WORLD_MAP_SPRITES_PER_GROUP 8
 
@@ -802,8 +821,8 @@ extern s32 g_WorldMapAreaMode;
 extern void WorldMapWaitForQueuedLoads(void);
 extern s32 g_WorldMapAreaIndex;
 // The eight waypoint tiles of the current world map zone, in 1/4096 tile units
-extern u16 g_WorldMapWaypointTileX[8];
-extern u16 g_WorldMapWaypointTileZ[8];
+extern u16 g_WorldMapWaypointTileX[WORLD_MAP_WAYPOINT_COUNT];
+extern u16 g_WorldMapWaypointTileZ[WORLD_MAP_WAYPOINT_COUNT];
 extern void WorldMapEmitSpriteTrailEntries(void);
 extern void WorldMapDrawGridSprites(void);
 extern void WorldMapDrawSpriteSets(void);

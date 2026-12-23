@@ -51,11 +51,6 @@
 #define WORLD_MAP_COMPRESSED_MAP_ARCHIVE_INDEX 0x25
 #define WORLD_MAP_MENU_RESOURCES_ARCHIVE_INDEX 0x26
 
-// where the tile and slot textures live in VRAM: one texture page, and the CLUT row its palettes sit in
-#define WORLD_MAP_TEXTURE_VRAM_X 0x380
-#define WORLD_MAP_TEXTURE_VRAM_Y 0x100
-#define WORLD_MAP_CLUT_VRAM_Y 0x1FE
-
 // the CLUT column of the tile prims' palettes and of the slot prims' palettes
 #define WORLD_MAP_SKY_CLUT_VRAM_X 0x110
 #define WORLD_MAP_SHADOW_CLUT_VRAM_X 0x120
