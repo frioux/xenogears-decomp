@@ -65,10 +65,6 @@ extern void BattleCopyWords(void *, void *, s32);
 extern void BattleDrawGridSpans(s32, s32, s32);
 
 
-typedef union {
-    /* 0x0 */ u32 word;
-    /* 0x0 */ u8 bytes[4];
-} BattlingPacketWord;
 
 extern u16 g_BattleQuadTexPage;
 extern u16 g_BattleQuadClut;
@@ -423,21 +419,9 @@ void BattleDrawActorShadow(BattlingActor *pActor, u_long *pOt, MATRIX *pMatrix) 
     AddPrim(pOt + otIndex, pPacket);
 }
 
-// One flat line of a battle target's cross, colour and code written as the
-// single packed word the tag length and colour live in.
-typedef struct {
-    /* 0x0 */ u8 pad0[0x3];
-    /* 0x3 */ u8 tagLength;
-    /* 0x4 */ BattlingPacketWord color;
-    /* 0x8 */ s16 x0;
-    /* 0xA */ s16 y0;
-    /* 0xC */ s16 x1;
-    /* 0xE */ s16 y1;
-} BattlingCrossLine; // Size: 0x10
-
 // A battle target's cross in one draw buffer: the X, Y and Z axis segments.
 typedef struct {
-    /* 0x00 */ BattlingCrossLine line[3];
+    /* 0x00 */ LINE_F2 line[3];
 } BattlingCrossPrims; // Size: 0x30
 
 // The cross, one set of prims per draw buffer, then the centre it sits on.
@@ -514,12 +498,12 @@ void BattleDrawTargetCrosses(u8 *pOt) {
                    &(g_BattleDrawBufferIndex + pEntry->prims)->line[2].x0,
                    &(g_BattleDrawBufferIndex + pEntry->prims)->line[2].x1);
 
-        (g_BattleDrawBufferIndex + pEntry->prims)->line[0].tagLength = 3;
-        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[0].color.word = BATTLE_CROSS_LINE_RED;
-        (g_BattleDrawBufferIndex + pEntry->prims)->line[1].tagLength = 3;
-        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[1].color.word = BATTLE_CROSS_LINE_GREEN;
-        (g_BattleDrawBufferIndex + pEntry->prims)->line[2].tagLength = 3;
-        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[2].color.word = BATTLE_CROSS_LINE_BLUE;
+        setlen(&(g_BattleDrawBufferIndex + pEntry->prims)->line[0], 3);
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[0].r0 = BATTLE_CROSS_LINE_RED;
+        setlen(&(g_BattleDrawBufferIndex + pEntry->prims)->line[1], 3);
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[1].r0 = BATTLE_CROSS_LINE_GREEN;
+        setlen(&(g_BattleDrawBufferIndex + pEntry->prims)->line[2], 3);
+        *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[2].r0 = BATTLE_CROSS_LINE_BLUE;
 
         AddPrimLineF2(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[0]);
         AddPrimLineF2(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[1]);

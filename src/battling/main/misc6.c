@@ -89,28 +89,19 @@ extern s32** g_BattleEntries;
 extern s32 g_BattleEntryCount;
 
 
-// The first 0x10 bytes are a flat-shaded LINE_F2: the tag word (its low 24 bits
-// are the OT link, so only the length byte is a field of its own), the r/g/b word
-// and the two projected XY words.
+// A line queued in world space, with the prim it is drawn as.
 typedef struct {
-    /* 0x00 */ u8 tagAddr[3];
-    /* 0x03 */ u8 len;
-    /* 0x04 */ u8 r;
-    /* 0x05 */ u8 g;
-    /* 0x06 */ u8 b;
-    /* 0x07 */ u8 code;
-    /* 0x08 */ s32 x;
-    /* 0x0C */ s32 y;
+    /* 0x00 */ LINE_F2 line;
     /* 0x10 */ SVECTOR v0;
     /* 0x18 */ SVECTOR v1;
-} BattleQuad; // Size: 0x20
+} BattleWorldLine; // Size: 0x20
 
 // An 8-byte, byte-aligned chunk: assigning one copies 8 bytes with lwl/lwr.
 typedef struct {
     u8 bytes[8];
 } Bytes8;
 
-extern BattleQuad g_BattleLineQuads[BATTLE_LINE_QUAD_MAX];
+extern BattleWorldLine g_BattleLineQuads[BATTLE_LINE_QUAD_MAX];
 extern s32 g_BattleLineQuadQueueCount;
 extern s32 g_BattleLineQuadDrawCount;
 
@@ -133,15 +124,6 @@ typedef struct {
 extern BattleSprite* g_BattleSpriteRects;
 extern void* g_BattleRootOrderingTable;
 
-// Vertex staged in the GTE scratch block. The components are subtracted as
-// unsigned halves, which is how the original loads them (lhu).
-typedef struct {
-    /* 0x0 */ u16 vx;
-    /* 0x2 */ u16 vy;
-    /* 0x4 */ u16 vz;
-    /* 0x6 */ u16 pad;
-} BattleStageVertex; // Size: 0x8
-
 // GTE scratch block at 0x1F800000: the three g_BattleViewOrigin words every
 // drawer subtracts, the pair BattleDrawLineQuads stages for its RTPT, and the SZ
 // read-back slot BattleDrawParticleSlots reads at 0xB0.
@@ -150,9 +132,9 @@ typedef struct {
     /* 0x04 */ s32 viewY;
     /* 0x08 */ s32 viewZ;
     /* 0x0C */ s32 pad0C;
-    /* 0x10 */ BattleStageVertex vec;
-    /* 0x18 */ BattleStageVertex v0;
-    /* 0x20 */ BattleStageVertex v1;
+    /* 0x10 */ SVECTOR vec;
+    /* 0x18 */ SVECTOR v0;
+    /* 0x20 */ SVECTOR v1;
     /* 0x28 */ u8 pad28[0x88];
     /* 0xB0 */ s32 otz;
 } BattleGteScratch; // Size: 0xB4
@@ -259,19 +241,19 @@ void BattleClearSpriteTables(void) {
 }
 
 void BattleResetLineQuadQueue(void) {
-    BattleQuad* pQuad = g_BattleLineQuads;
+    BattleWorldLine* pQuad = g_BattleLineQuads;
     s32 i;
 
     for (i = 0; i < BATTLE_LINE_QUAD_MAX; i++) {
-        pQuad[i].len = 3;
-        pQuad[i].code = BATTLE_LINE_F2_CODE;
+        setlen(&pQuad[i].line, 3);
+        pQuad[i].line.code = BATTLE_LINE_F2_CODE;
     }
     g_BattleLineQuadQueueCount = 0;
     g_BattleLineQuadDrawCount = 0;
 }
 
 void BattleQueueLineQuad(s32* pPos, s32* pPos2, u8* pColor) {
-    BattleQuad* pQuad;
+    BattleWorldLine* pQuad;
 
     if (g_BattleLineQuadQueueCount < BATTLE_LINE_QUAD_MAX) {
         pQuad = &g_BattleLineQuads[g_BattleLineQuadQueueCount];
@@ -281,16 +263,16 @@ void BattleQueueLineQuad(s32* pPos, s32* pPos2, u8* pColor) {
         pQuad->v1.vx = pPos2[0];
         pQuad->v1.vy = pPos2[1];
         pQuad->v1.vz = pPos2[2];
-        pQuad->r = pColor[0];
-        pQuad->g = pColor[1];
-        pQuad->b = pColor[2];
+        pQuad->line.r0 = pColor[0];
+        pQuad->line.g0 = pColor[1];
+        pQuad->line.b0 = pColor[2];
         g_BattleLineQuadQueueCount++;
     }
 }
 
 void BattleDrawLineQuads(u32* pOt) {
     BattleGteScratch* pScratch;
-    BattleQuad* pQuad;
+    BattleWorldLine* pQuad;
     u32* pLink;
     u32* pTag;
     u32 link;
@@ -317,7 +299,7 @@ void BattleDrawLineQuads(u32* pOt) {
         pScratch->v1.vz -= viewZ;
         gte_ldv01(&pScratch->v0, &pScratch->v1);
         gte_rtpt();
-        gte_stsxy01(&pQuad->x, &pQuad->y);
+        gte_stsxy01(&pQuad->line.x0, &pQuad->line.x1);
         gte_stsz2(&sz);
         pLink = (u32*)(((sz >> 4) << 2) + (u32)pOt);
         link = *pLink;

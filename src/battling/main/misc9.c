@@ -287,25 +287,15 @@ s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights) {
                           g_BattlePlaneNormal.vy;
 }
 
-// A battle-grid position in half-word form, as the cell lookups read it: the
-// high byte of each component is the cell index (BattleGetGridCellAtPosition
-// shifts a 32-bit position the same way).
-typedef struct {
-    /* 0x0 */ u16 vx;
-    /* 0x2 */ u16 vy;
-    /* 0x4 */ u16 vz;
-    /* 0x6 */ u16 pad6;
-} BattleGridPosition; // Size: 0x8
-
-s16 BattleGetGridHeightAtPosition(BattleGridPosition* pPos) {
+s16 BattleGetGridHeightAtPosition(SVECTOR* pPos) {
     s32 tmp[12]; // unused: an aggregate local is what gives the original's 0x30 frame
     s32 shiftedX;
     s32 shiftedZ;
     s32 col;
     s32 row;
 
-    shiftedX = pPos->vx << 16;
-    shiftedZ = pPos->vz << 16;
+    shiftedX = (u16)pPos->vx << 16;
+    shiftedZ = (u16)pPos->vz << 16;
     col = shiftedX >> 24;
     row = (shiftedZ >> 24) << 7;
 

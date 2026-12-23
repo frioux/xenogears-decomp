@@ -23,16 +23,6 @@ extern void ModelSetDirectionalLight(s32 index, void *pLight);
 extern u32 GetGp(void);
 extern void BattleResumeTask(void *pCtx);
 
-typedef struct {
-    /* 0x00 */ u32 tag;
-    /* 0x04 */ u32 color; // the draw-buffer colour word BattleSetShadowPacketColor copies into every entry
-    /* 0x08 */ u8 xy0[4];
-    /* 0x0C */ s16 x1;
-    /* 0x0E */ s16 y1;
-    /* 0x10 */ s16 x2;
-    /* 0x12 */ u16 y2;
-} Misc14Entry; // Size: 0x14
-
 void BattleEnableBackColor(void) {
     g_BattleBackColorEnabled = 1;
 }
@@ -77,11 +67,11 @@ void BattleSetShadowPacketColor(BattleModelNode *pNode) {
     s32 bufferIndex = g_BattleDrawBufferIndex;
     BattleShadowBuffers *pRender = pNode->payload.pShadow->pBuffers;
     s32 count = pRender->polyCount;
-    Misc14Entry *pPacket = pRender->pPackets[bufferIndex];
+    POLY_F3 *pPacket = pRender->pPackets[bufferIndex];
     u32 color = g_BattleShadowColor[bufferIndex];
 
     while (--count != -1) {
-        pPacket->color = color;
+        *(u32 *)&pPacket->r0 = color;
         pPacket++;
     }
 }
