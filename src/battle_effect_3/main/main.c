@@ -108,8 +108,8 @@ void BattleEffectDrawShatter(WorkListEntry *pTask) {
         CompMatrix(&base, &matrix, &matrix);
         SetTransMatrix(&matrix);
         SetRotMatrix(&matrix);
-        code = pPacket->code & 0x1C;
-        if (code & 8) {
+        code = pPacket->code & BATTLE_PRIM_KIND_MASK;
+        if (code & BATTLE_PRIM_QUAD) {
             RotTransPers4(&pShard->vertices[0], &pShard->vertices[1], &pShard->vertices[2], &pShard->vertices[3],
                           (long *)&sxy0, (long *)&sxy1, (long *)&sxy2, (long *)&sxy3, (long *)&p, (long *)&flag);
         } else {
@@ -123,40 +123,40 @@ void BattleEffectDrawShatter(WorkListEntry *pTask) {
             *(s32 *)&((POLY_F3 *)pPrim)->x1 = sxy1;
             *(s32 *)&((POLY_F3 *)pPrim)->x2 = sxy2;
             break;
-        case 8: // F4
+        case BATTLE_PRIM_QUAD: // F4
             *(s32 *)&((POLY_F4 *)pPrim)->x0 = sxy0;
             *(s32 *)&((POLY_F4 *)pPrim)->x1 = sxy1;
             *(s32 *)&((POLY_F4 *)pPrim)->x2 = sxy2;
             *(s32 *)&((POLY_F4 *)pPrim)->x3 = sxy3;
             break;
-        case 4: // FT3
+        case BATTLE_PRIM_TEXTURED: // FT3
             *(s32 *)&((POLY_FT3 *)pPrim)->x0 = sxy0;
             *(s32 *)&((POLY_FT3 *)pPrim)->x1 = sxy1;
             *(s32 *)&((POLY_FT3 *)pPrim)->x2 = sxy2;
             break;
-        case 0x10: // G3
+        case BATTLE_PRIM_GOURAUD: // G3
             *(s32 *)&((POLY_G3 *)pPrim)->x0 = sxy0;
             *(s32 *)&((POLY_G3 *)pPrim)->x1 = sxy1;
             *(s32 *)&((POLY_G3 *)pPrim)->x2 = sxy2;
             break;
-        case 0x14: // GT3
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD: // GT3
             *(s32 *)&((POLY_GT3 *)pPrim)->x0 = sxy0;
             *(s32 *)&((POLY_GT3 *)pPrim)->x1 = sxy1;
             *(s32 *)&((POLY_GT3 *)pPrim)->x2 = sxy2;
             break;
-        case 0xC: // FT4
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD: // FT4
             *(s32 *)&((POLY_FT4 *)pPrim)->x0 = sxy0;
             *(s32 *)&((POLY_FT4 *)pPrim)->x1 = sxy1;
             *(s32 *)&((POLY_FT4 *)pPrim)->x2 = sxy2;
             *(s32 *)&((POLY_FT4 *)pPrim)->x3 = sxy3;
             break;
-        case 0x18: // G4
+        case BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD: // G4
             *(s32 *)&((POLY_G4 *)pPrim)->x0 = sxy0;
             *(s32 *)&((POLY_G4 *)pPrim)->x1 = sxy1;
             *(s32 *)&((POLY_G4 *)pPrim)->x2 = sxy2;
             *(s32 *)&((POLY_G4 *)pPrim)->x3 = sxy3;
             break;
-        case 0x1C: // GT4
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD: // GT4
             *(s32 *)&((POLY_GT4 *)pPrim)->x0 = sxy0;
             *(s32 *)&((POLY_GT4 *)pPrim)->x1 = sxy1;
             *(s32 *)&((POLY_GT4 *)pPrim)->x2 = sxy2;
@@ -215,7 +215,7 @@ void BattleEffectCreateShatter(void *pData, u8 *pPrims, MATRIX *pTransform, s32 
     pPacket = (BattleEffectShatterPacket *)(pModel->primsOffset + (u32)pModel);
     pVertices = (SVECTOR *)(pModel->vertexOffset + (u32)pModel);
     for (i = 0; i != count; i++) {
-        code = pPacket->code & 0x1C;
+        code = pPacket->code & BATTLE_PRIM_KIND_MASK;
         code |= ((pPacket->flags ^ 1) & 1) << 8;
         switch (code) {
         case 0:
@@ -223,86 +223,86 @@ void BattleEffectCreateShatter(void *pData, u8 *pPrims, MATRIX *pTransform, s32 
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[5] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[6] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x10:
+        case BATTLE_PRIM_GOURAUD:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[8] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[9] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[10] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x18:
+        case BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[10] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[12] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner3 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 8:
+        case BATTLE_PRIM_QUAD:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[4] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[5] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[6] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner3 = (SVECTOR *)(((u16 *)pPacket)[7] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 4:
+        case BATTLE_PRIM_TEXTURED:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[10] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[12] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x14:
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[14] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[15] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[16] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0xC:
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[12] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[14] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner3 = (SVECTOR *)(((u16 *)pPacket)[15] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x1C:
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[18] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[19] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[20] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner3 = (SVECTOR *)(((u16 *)pPacket)[21] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x100:
+        case BATTLE_PRIM_NO_COLORS:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[5] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[6] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[7] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x110:
+        case BATTLE_PRIM_GOURAUD | BATTLE_PRIM_NO_COLORS:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[8] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x108:
+        case BATTLE_PRIM_QUAD | BATTLE_PRIM_NO_COLORS:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[5] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[6] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[7] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner3 = (SVECTOR *)(((u16 *)pPacket)[8] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x104:
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_NO_COLORS:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[9] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[10] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x114:
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_NO_COLORS:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[9] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x10C:
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_NO_COLORS:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[12] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner3 = (SVECTOR *)(((u16 *)pPacket)[14] * sizeof(SVECTOR) + (u32)pVertices);
             break;
-        case 0x118:
-        case 0x11C:
+        case BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_NO_COLORS:
+        case BATTLE_PRIM_TEXTURED | BATTLE_PRIM_QUAD | BATTLE_PRIM_GOURAUD | BATTLE_PRIM_NO_COLORS:
             pCorner0 = (SVECTOR *)(((u16 *)pPacket)[11] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner1 = (SVECTOR *)(((u16 *)pPacket)[13] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner2 = (SVECTOR *)(((u16 *)pPacket)[15] * sizeof(SVECTOR) + (u32)pVertices);
             pCorner3 = (SVECTOR *)(((u16 *)pPacket)[17] * sizeof(SVECTOR) + (u32)pVertices);
             break;
         }
-        if (code & 8) {
+        if (code & BATTLE_PRIM_QUAD) {
             center = *pCorner0;
             center.vx += pCorner1->vx;
             center.vy += pCorner1->vy;

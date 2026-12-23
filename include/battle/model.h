@@ -266,4 +266,15 @@ extern s16 g_BattleCameraTweenYaw;
 extern u16 g_BattleHighlightedSlotMask;
 extern u8 *g_BattlePrimCursor;
 
+// What a saved primitive's code byte and colour flag select: bit 2 asks for a
+// texture coordinate per vertex, bit 3 for four vertices instead of three, bit 4
+// for a colour per vertex, and 0x100 marks a record that carries no colours and
+// takes the flat 0x80 instead. Each combination is one of the eight POLY_*
+// packets.
+#define BATTLE_PRIM_KIND_MASK 0x1C
+#define BATTLE_PRIM_TEXTURED 0x004
+#define BATTLE_PRIM_QUAD 0x008
+#define BATTLE_PRIM_GOURAUD 0x010
+#define BATTLE_PRIM_NO_COLORS 0x100
+
 #endif

@@ -3,6 +3,7 @@
 
 #include "psyq/libgpu.h"
 #include "system/sound.h"
+#include "system/menu.h"
 
 // Per-frame battle display state (g_BattleDisplayState): the flags and atlas indices the
 // battle draw units read while building the ordering table. misc1's
@@ -347,7 +348,6 @@ extern BattlePrimPool *g_BattlePrimPool;
 
 // Sizes of the text slot, item description and command cell buffers.
 #define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
-#define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
 #define BATTLE_STATUS_DIGIT_WIDTH 8
 #define BATTLE_COMMAND_CELL_COUNT 48
 

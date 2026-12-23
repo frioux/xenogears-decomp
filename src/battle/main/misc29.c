@@ -82,7 +82,7 @@ BattleScreenShatter *BattleInitScreenShatter(BattleScreenShatter *pWork) {
                     SetShadeTex(pPoly, 0);
                     setRGB0(pPoly, 0xFF, 0xFF, 0xFF);
                     setSemiTrans(pPoly, 0);
-                    pPoly->tpage = GetTPage(2, 1, texX + 0x2C0, 0x100);
+                    pPoly->tpage = GetTPage(2, 1, texX + BATTLE_TRANSITION_VRAM_X, BATTLE_TRANSITION_VRAM_Y);
                     if (half == 0) {
                         setUV3(pPoly, u, v, uNext, v, u, vNext);
                     } else {
@@ -115,17 +115,17 @@ void BattleRunScreenShatterTransition(void) {
     pPixel = pImage;
     rect.x = 0;
     rect.y = 0;
-    rect.w = 0x140;
-    rect.h = 0xE0;
+    rect.w = BATTLE_DISP_WIDTH;
+    rect.h = BATTLE_DISP_HEIGHT;
     StoreImage(&rect, (u_long *)pImage);
     DrawSync(fileIndex);
     for (i = fileIndex; i != 0x14000; i++) {
         *pPixel++ |= 0x8000;
     }
-    rect.x = 0x2C0;
-    rect.y = 0x100;
-    rect.w = 0x140;
-    rect.h = 0xE0;
+    rect.x = BATTLE_TRANSITION_VRAM_X;
+    rect.y = BATTLE_TRANSITION_VRAM_Y;
+    rect.w = BATTLE_DISP_WIDTH;
+    rect.h = BATTLE_DISP_HEIGHT;
     LoadImage(&rect, (u_long *)pImage);
     DrawSync(0);
     HeapFree(pImage);

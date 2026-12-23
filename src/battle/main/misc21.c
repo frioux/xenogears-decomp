@@ -1467,11 +1467,11 @@ s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pF
 void BattleReleaseJointObjects(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
     if (index < pSprites->count) {
         pSprites += index;
-        if (pSprites->pRotTween != NULL && (flags & 1)) {
+        if (pSprites->pRotTween != NULL && (flags & BATTLE_JOINT_TWEEN_ROTATION)) {
             BattleFreeJointObject(pPool, pSprites->pRotTween);
             pSprites->pRotTween = NULL;
         }
-        if (pSprites->pPosTween != NULL && (flags & 2)) {
+        if (pSprites->pPosTween != NULL && (flags & BATTLE_JOINT_TWEEN_POSITION)) {
             BattleFreeJointObject(pPool, pSprites->pPosTween);
             pSprites->pPosTween = NULL;
         }

@@ -81,7 +81,7 @@ void BattleEffectDrawRipple(WorkListEntry *pTask) {
     pRipple = pTask->pData;
     ReadGeomOffset(geomOffset, geomOffset + 1);
     screen = ReadGeomScreen();
-    SetGeomOffset(160, 112);
+    SetGeomOffset(BATTLE_DISP_WIDTH / 2, BATTLE_DISP_HEIGHT / 2);
     SetGeomScreen(512);
     RotMatrix(&pRipple->rotation, &mtx);
     TransMatrix(&mtx, &pRipple->position);
@@ -229,7 +229,7 @@ BattleStartRipple *BattleEffectInitRipple(BattleStartRipple *pRipple) {
                     setRGB1(pPoly, 0x80, 0x80, 0x80);
                     setRGB2(pPoly, 0x80, 0x80, 0x80);
                     setSemiTrans(pPoly, 1);
-                    pPoly->tpage = GetTPage(2, 0, texX + 0x2C0, 0x100);
+                    pPoly->tpage = GetTPage(2, 0, texX + BATTLE_TRANSITION_VRAM_X, BATTLE_TRANSITION_VRAM_Y);
                     if (half == 0) {
                         setUV3(pPoly, u, v, u + BATTLE_SHATTER_TILE_SIZE, v, u, v + BATTLE_SHATTER_TILE_SIZE);
                     } else {
@@ -282,17 +282,17 @@ void BattleEffectRunRippleTransition(void) {
     pPixel = pImage;
     rect.x = 0;
     rect.y = 0;
-    rect.w = 0x140;
-    rect.h = 0xE0;
+    rect.w = BATTLE_DISP_WIDTH;
+    rect.h = BATTLE_DISP_HEIGHT;
     StoreImage(&rect, (u_long *)pImage);
     DrawSync(0);
     for (i = 0; i != 0x14000; i++) {
         *pPixel++ |= 0x8000;
     }
-    rect.x = 0x2C0;
-    rect.y = 0x100;
-    rect.w = 0x140;
-    rect.h = 0xE0;
+    rect.x = BATTLE_TRANSITION_VRAM_X;
+    rect.y = BATTLE_TRANSITION_VRAM_Y;
+    rect.w = BATTLE_DISP_WIDTH;
+    rect.h = BATTLE_DISP_HEIGHT;
     LoadImage(&rect, (u_long *)pImage);
     DrawSync(0);
     HeapFree(pImage);

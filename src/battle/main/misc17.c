@@ -1256,7 +1256,7 @@ void BattleComputeActionAmount(void) {
     // Nested rather than "amountSource >= 0 && amountSource < 2": gcc folds a
     // && range test into a single unsigned compare.
     if (amountSource >= 0) {
-        if (amountSource < 2) {
+        if (amountSource < BATTLE_AMOUNT_SOURCE_ACTOR_MAX_MP) {
             amount = rate * amount / BATTLE_ACTION_POWER_FULL;
         }
     }

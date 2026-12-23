@@ -188,6 +188,13 @@ extern SoundWDSEntry *g_BattleWdsEntry;
 extern s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scaleX, u16 scaleY, u16 angle);
 
 // The display, the first slot after the party and the length of the battle fades.
+// g_BattleCameraMode, as BattleSetCameraMode takes it and BattleUpdateCamera switches on it.
+#define BATTLE_CAMERA_MODE_OFF 0
+#define BATTLE_CAMERA_MODE_FRAME_SLOTS 1
+#define BATTLE_CAMERA_MODE_SCRIPT 2
+#define BATTLE_CAMERA_MODE_SWEEP 3
+#define BATTLE_CAMERA_MODE_HOLD 4 // eases to where it already wants to be
+
 #define BATTLE_DISP_WIDTH 320
 #define BATTLE_DISP_HEIGHT 224
 #define BATTLE_FIRST_ACTOR_SLOT 3

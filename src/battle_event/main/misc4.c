@@ -148,7 +148,7 @@ void BattleEventAimActorAt(s32 slot, u16 targetSlot) {
     pSprite->pTargetEntitySprite = pTarget;
     SpriteSetFacing(pSprite, BattleAngleToSprite((BattleActorSprite *)pSprite, (BattleActorSprite *)pTarget));
     SpriteSetDirection(pSprite, BattleAngleToSprite((BattleActorSprite *)pSprite, (BattleActorSprite *)pTarget));
-    if (slot < 3) {
+    if (slot < MAX_PARTY_MEMBERS) {
         BattleLoadActorArchiveFile((BattleActorSprite *)pSprite);
     }
 }
@@ -185,8 +185,8 @@ AnimTask *BattleEventSpawnProp(SpriteAnimPackageFileHeader *pAnimFile, SVEC *pPo
     SpriteSetScale(pSprite, 0x2000);
     pSprite->motionScale = 0x2000;
     pSprite->animScriptWaitTimer = 0;
-    BattleSetPendingCameraMode(0);
-    BattleSetCameraMode(0);
+    BattleSetPendingCameraMode(BATTLE_CAMERA_MODE_OFF);
+    BattleSetCameraMode(BATTLE_CAMERA_MODE_OFF);
     g_BattleCameraScriptSuppressed = 1;
     return pTask;
 }
@@ -196,13 +196,13 @@ void BattleEventFreeProp(AnimTask *pProp) {
     WorkListRemoveTask(&pProp->task2);
     TimerWorkListRemoveTask((WorkListEntry *)pProp);
     HeapFree(pProp);
-    BattleSetPendingCameraMode(1);
-    BattleSetCameraMode(1);
+    BattleSetPendingCameraMode(BATTLE_CAMERA_MODE_FRAME_SLOTS);
+    BattleSetCameraMode(BATTLE_CAMERA_MODE_FRAME_SLOTS);
     g_BattleCameraScriptSuppressed = 0;
 }
 
 void BattleEventHoldCamera(void) {
-    BattleSetPendingCameraMode(0);
-    BattleSetCameraMode(0);
+    BattleSetPendingCameraMode(BATTLE_CAMERA_MODE_OFF);
+    BattleSetCameraMode(BATTLE_CAMERA_MODE_OFF);
     g_BattleCameraScriptSuppressed = 1;
 }

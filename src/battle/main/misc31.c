@@ -221,7 +221,7 @@ void BattleResetCameraState(void) {
     g_BattleCameraSlotMask = -1;
     g_BattleCameraTaskCount = 0;
     g_BattleCameraSmoothing = 1;
-    BattleSetCameraMode(0);
+    BattleSetCameraMode(BATTLE_CAMERA_MODE_OFF);
 }
 void BattleBuildLookAtMatrix(MATRIX *pMatrix, SVECTOR *pEye, SVECTOR *pTarget, SVECTOR *pUp) {
     VECTOR vTmp;
@@ -300,16 +300,16 @@ void BattleUpdateCamera(void) {
     s32 horizLen;
 
     switch (g_BattleCameraMode) {
-    case 0:
+    case BATTLE_CAMERA_MODE_OFF:
         break;
-    case 1:
+    case BATTLE_CAMERA_MODE_FRAME_SLOTS:
         BattleFrameCameraOnSlots(g_BattleCameraSlotMask);
         break;
-    case 2:
+    case BATTLE_CAMERA_MODE_SCRIPT:
         BattleVectorFromFixed(&g_BattleCamera.wantedEye, &g_BattleCameraScriptEye);
         BattleVectorFromFixed(&g_BattleCamera.wantedLookAt, &g_BattleCameraScriptLookAt);
         break;
-    case 3:
+    case BATTLE_CAMERA_MODE_SWEEP:
         {
             SVECTOR target;
             SVECTOR eye;
@@ -501,7 +501,7 @@ void BattleInitCameraTask(AnimTask *pTask) {
     }
     WorkListTaskSetOnFreeCallback(pTask, BattleFreeCameraTask);
     TimerWorkListSetTaskCallback(pTask, BattleCameraTaskTick);
-    BattleSetCameraMode(2);
+    BattleSetCameraMode(BATTLE_CAMERA_MODE_SCRIPT);
 }
 // case 4 before case 2: this gcc emits switch bodies in source order.
 
@@ -509,10 +509,10 @@ void BattleSetCameraMode(s32 state) {
     g_BattleCameraMode = state;
     g_BattleCameraSmoothing = 1;
     switch (state) {
-    case 4:
+    case BATTLE_CAMERA_MODE_HOLD:
         g_BattleCameraSmoothing = 5;
         break;
-    case 2:
+    case BATTLE_CAMERA_MODE_SCRIPT:
         BattleVectorToFixed(&g_BattleCameraScriptEye, &g_BattleCamera.wantedEye);
         BattleVectorToFixed(&g_BattleCameraScriptLookAt, &g_BattleCamera.wantedLookAt);
         break;
@@ -534,7 +534,7 @@ void BattleSetPendingCameraMode(s32 value) {
 }
 void BattleFocusCameraOnSlots(s32 slotMask) {
     if (g_BattleCameraScriptSuppressed == 0) {
-        BattleSetCameraMode(1);
+        BattleSetCameraMode(BATTLE_CAMERA_MODE_FRAME_SLOTS);
         BattleFrameCameraOnSlots(slotMask);
     }
     g_BattleCameraFocusDistance = g_BattleCameraFramedDistance;
@@ -729,13 +729,13 @@ void BattleFrameCameraOnSlots(u32 actorMask) {
 
 void BattleHoldCamera(void) {
     if (g_BattleCameraScriptSuppressed == 0) {
-        BattleSetCameraMode(4);
+        BattleSetCameraMode(BATTLE_CAMERA_MODE_HOLD);
     }
 }
 
 void BattleFollowSlotsWithCamera(void) {
     if (g_BattleCameraScriptSuppressed == 0) {
-        BattleSetCameraMode(1);
+        BattleSetCameraMode(BATTLE_CAMERA_MODE_FRAME_SLOTS);
     }
 }
 

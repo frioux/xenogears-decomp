@@ -97,20 +97,20 @@ void BattleRollAndClearTargetConditions(void) {
     if (chance < rand() % BATTLE_PERCENT_ROLL_RANGE) {
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_SKIPPED;
     } else {
-        if (g_BattleCurrentRow->conditionKind & 0x80) {
+        if (g_BattleCurrentRow->conditionKind & BATTLE_CONDITION_CLEAR_FLAGS1) {
             g_BattleTargetSlotEntry->activeEffectFlags1 &= 0xC000;
         }
-        if (g_BattleCurrentRow->conditionKind & 0x40) {
+        if (g_BattleCurrentRow->conditionKind & BATTLE_CONDITION_CLEAR_FLAGS2) {
             g_BattleTargetSlotEntry->activeEffectFlags2 = 0;
             g_BattleTargetSlotEntry->disabledCommands &= 0xFFDF;
         }
-        if (g_BattleCurrentRow->conditionKind & 0x20) {
+        if (g_BattleCurrentRow->conditionKind & BATTLE_CONDITION_CLEAR_FLAGS3) {
             g_BattleTargetSlotEntry->activeEffectFlags3 = 0;
         }
-        if (g_BattleCurrentRow->conditionKind & 0x10) {
+        if (g_BattleCurrentRow->conditionKind & BATTLE_CONDITION_CLEAR_FLAGS4) {
             g_BattleTargetSlotEntry->activeEffectFlags4 = 0;
         }
-        if (g_BattleCurrentRow->conditionKind & 0x8) {
+        if (g_BattleCurrentRow->conditionKind & BATTLE_CONDITION_CLEAR_FLAGS7) {
             g_BattleTargetSlotEntry->activeEffectFlags7 = 0;
         }
     }
@@ -121,10 +121,10 @@ void BattleRollDrainAction(void) {
     u16 amount;
 
     switch (g_BattleCurrentRow->chanceSource) {
-    case 0:
+    case BATTLE_CHANCE_SOURCE_ACTOR:
         chance = g_BattleActingSlot->conditionChance;
         break;
-    case 1:
+    case BATTLE_CHANCE_SOURCE_ROW:
         chance = g_BattleCurrentRow->chance;
         break;
     }
@@ -135,36 +135,36 @@ void BattleRollDrainAction(void) {
     }
 
     switch (g_BattleCurrentRow->amountSource) {
-    case 0:
+    case BATTLE_AMOUNT_SOURCE_ACTOR_MAX_HP:
         base = g_BattleActingSlot->maxHp;
         break;
-    case 1:
+    case BATTLE_AMOUNT_SOURCE_TARGET_MAX_HP:
         base = g_BattleTargetSlotEntry->maxHp;
         break;
-    case 2:
+    case BATTLE_AMOUNT_SOURCE_ACTOR_MAX_MP:
         base = g_BattleActingSlot->maxMp;
         break;
-    case 3:
+    case BATTLE_AMOUNT_SOURCE_TARGET_MAX_MP:
         base = g_BattleTargetSlotEntry->maxMp;
         break;
     }
 
     amount = base * g_BattleCurrentRow->power / BATTLE_ACTION_POWER_FULL;
-    if (g_BattleCurrentRow->amountSource == 5) {
+    if (g_BattleCurrentRow->amountSource == BATTLE_AMOUNT_SOURCE_ALL_BUT_1_HP) {
         amount = g_BattleTargetSlotEntry->hp - 1;
     }
 
     switch (g_BattleCurrentRow->amountSource) {
-    case 0:
-    case 1:
-    case 5:
+    case BATTLE_AMOUNT_SOURCE_ACTOR_MAX_HP:
+    case BATTLE_AMOUNT_SOURCE_TARGET_MAX_HP:
+    case BATTLE_AMOUNT_SOURCE_ALL_BUT_1_HP:
         g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
         g_BattleCurWorkBlock->slotAmounts[g_BattleActingSlotIndex] = amount;
         g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
         break;
-    case 2:
-    case 3:
+    case BATTLE_AMOUNT_SOURCE_ACTOR_MAX_MP:
+    case BATTLE_AMOUNT_SOURCE_TARGET_MAX_MP:
         if ((g_BattleTargetSlotEntry->activeEffectFlags4 | g_BattleTargetSlotEntry->accessoryEffectFlags4) & 0x200) {
             g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_SKIPPED;
             return;
@@ -229,7 +229,7 @@ void BattleRollFormulaDamage(void) {
     case 4:
         g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = 1;
         break;
-    case 5:
+    case BATTLE_CONDITION_KIND_FLAGS3:
         g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = g_BattleTargetSlotEntry->hp;
         break;
     case 6:
@@ -246,7 +246,7 @@ void BattleRollFormulaDamage(void) {
             }
         }
         break;
-    case 7:
+    case BATTLE_CONDITION_KIND_FLAGS4:
         if (g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
             g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_SKIPPED;
         } else {
@@ -768,7 +768,7 @@ s8 BattleTryApplySlotCondition(u8 chance, u8 kind, u16 flags) {
     }
 
     switch (kind) {
-    case 0: {
+    case BATTLE_CONDITION_KIND_FLAGS1: {
         u16 mask = flags & 0xFFFD;
 
         if (g_BattleTargetSlotEntry->accessoryEffectFlags1 & mask) {
@@ -779,12 +779,12 @@ s8 BattleTryApplySlotCondition(u8 chance, u8 kind, u16 flags) {
         }
         break;
     }
-    case 2:
+    case BATTLE_CONDITION_KIND_FLAGS2:
         if (g_BattleTargetSlotEntry->accessoryEffectFlags2 & flags) {
             return 0;
         }
         break;
-    case 5:
+    case BATTLE_CONDITION_KIND_FLAGS3:
         if ((g_BattleTargetSlotEntry->activeEffectFlags1 | g_BattleTargetSlotEntry->accessoryEffectFlags1) & 1) {
             return 0;
         }
@@ -792,7 +792,7 @@ s8 BattleTryApplySlotCondition(u8 chance, u8 kind, u16 flags) {
             g_BattleTargetSlotEntry->activeEffectFlags1 &= 0xEFFF;
         }
         break;
-    case 7:
+    case BATTLE_CONDITION_KIND_FLAGS4:
         if ((g_BattleTargetSlotEntry->activeEffectFlags2 | g_BattleTargetSlotEntry->accessoryEffectFlags2) & 1) {
             return 0;
         }
@@ -811,7 +811,7 @@ s8 BattleTryApplySlotCondition(u8 chance, u8 kind, u16 flags) {
             break;
         }
         // falls into case 9 when the flags request neither of the 0x8A pair
-    case 9:
+    case BATTLE_CONDITION_KIND_FLAGS7:
         if (flags & 0xF000) {
             if (g_BattleTargetSlotEntry->accessoryEffectFlags7 & 0xF000) {
                 g_BattleCurWorkBlock->messageStringId = 0x39;
@@ -830,7 +830,7 @@ s8 BattleTryApplySlotCondition(u8 chance, u8 kind, u16 flags) {
     }
 
     switch (kind) {
-    case 0:
+    case BATTLE_CONDITION_KIND_FLAGS1:
         g_BattleTargetSlotEntry->activeEffectFlags1 = (flags | g_BattleTargetSlotEntry->activeEffectFlags1) & 0xFFFD;
         if (flags & 0x2) {
             if (BattleCanMakeSlotItemsOnly()) {
@@ -842,15 +842,15 @@ s8 BattleTryApplySlotCondition(u8 chance, u8 kind, u16 flags) {
             }
         }
         break;
-    case 2:
+    case BATTLE_CONDITION_KIND_FLAGS2:
         g_BattleTargetSlotEntry->activeEffectFlags2 |= flags;
         if (flags & 0x800) {
             g_BattleTargetSlotEntry->disabledCommands |= 0x20;
         }
         break;
-    case 5:
-    case 7:
-    case 9: {
+    case BATTLE_CONDITION_KIND_FLAGS3:
+    case BATTLE_CONDITION_KIND_FLAGS4:
+    case BATTLE_CONDITION_KIND_FLAGS7: {
         // The per-kind condition words are the u16 run at conditionFlags, so
         // conditionFlags[kind] is activeEffectFlags3 for kind 5 and activeEffectFlags4 for kind 7.
         // The two halves of the sum
@@ -1386,14 +1386,14 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
         duration *= 2;
     }
     pEntry = &g_BattleWorkBlock.slots[slot];
-    if (kind == 0) {
+    if (kind == BATTLE_CONDITION_KIND_FLAGS1) {
         if (flag != 0x1000) {
             timerIndex = (flag == 0x2000) ? 0 : BATTLE_CONDITION_TIMER_INDEX_NONE;
         } else {
             timerIndex = 1;
         }
     }
-    if (kind == 2) {
+    if (kind == BATTLE_CONDITION_KIND_FLAGS2) {
         switch (flag) {
         case 0x1000:
             timerIndex = 2;
@@ -1403,7 +1403,7 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
             break;
         }
     }
-    if (kind == 5) {
+    if (kind == BATTLE_CONDITION_KIND_FLAGS3) {
         switch (flag) {
         case 0x8000:
             timerIndex = 4;
@@ -1413,7 +1413,7 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
             break;
         }
     }
-    if (kind == 7) {
+    if (kind == BATTLE_CONDITION_KIND_FLAGS4) {
         switch (flag) {
         case 0x8000:
             timerIndex = 9;
@@ -1426,7 +1426,7 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
             break;
         }
     }
-    if (kind == 9) {
+    if (kind == BATTLE_CONDITION_KIND_FLAGS7) {
         switch (flag) {
         case 0x1000:
         case 0x2000:
@@ -1446,9 +1446,9 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
         return;
     }
     switch (kind) {
-    case 5:
-    case 7:
-    case 9:
+    case BATTLE_CONDITION_KIND_FLAGS3:
+    case BATTLE_CONDITION_KIND_FLAGS4:
+    case BATTLE_CONDITION_KIND_FLAGS7:
         bits = g_BattleTargetSlotEntry->activeEffectFlags4 | g_BattleTargetSlotEntry->accessoryEffectFlags4;
         if (bits & 5) {
             duration *= 2;
@@ -1460,9 +1460,9 @@ void BattleSetSlotConditionTimer(u8 slot, u8 kind, u16 flag, s32 count) {
     }
     if (pEntry->accessoryEffectFlags5 & BATTLE_ACCESSORY_TIMER_DOUBLE_FLAG) {
         switch (kind) {
-        case 5:
-        case 7:
-        case 9:
+        case BATTLE_CONDITION_KIND_FLAGS3:
+        case BATTLE_CONDITION_KIND_FLAGS4:
+        case BATTLE_CONDITION_KIND_FLAGS7:
             duration *= 2;
             break;
         }

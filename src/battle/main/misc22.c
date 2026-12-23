@@ -19,6 +19,22 @@
 
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
+// LibGearTextureAnimation.mode: fade or blend, of VRAM pixels or of colour matrix rows.
+#define BATTLE_TEXANIM_MODE_FADE_PALETTE 0
+#define BATTLE_TEXANIM_MODE_BLEND_PALETTE 1
+#define BATTLE_TEXANIM_MODE_FADE_MATRIX 4
+#define BATTLE_TEXANIM_MODE_BLEND_MATRIX 5
+// Its flags: the low two nibbles say how the source and start buffers are filled, the bits
+// above which buffers to allocate.
+#define BATTLE_TEXANIM_FILL_COPY 1
+#define BATTLE_TEXANIM_FILL_FLAT 2
+#define BATTLE_TEXANIM_RESULT_PIXELS 0x100
+#define BATTLE_TEXANIM_START_PIXELS 0x200
+#define BATTLE_TEXANIM_SOURCE_PIXELS 0x400
+#define BATTLE_TEXANIM_NO_START_MASK 0xFD0F  // fades have no start buffer
+#define BATTLE_TEXANIM_NO_RESULT_MASK 0xFEFF // the matrix modes have no result buffer
+#define BATTLE_TEXANIM_NO_FRAME 0xFFFF
+
 extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
 extern s32 g_BattleStageSkeleton;
@@ -212,7 +228,7 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
     pImage->isDirty = 0;
     pImage->pTarget = pTarget;
     pImage->angle = 0;
-    pImage->prevFrame = 0xFFFF;
+    pImage->prevFrame = BATTLE_TEXANIM_NO_FRAME;
     pImage->angleStep = angleStep;
     pImage->divisor = divisor;
     pImage->offset = offset;
@@ -220,10 +236,10 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
     pImage->pRows = (s16 *)pRows;
 
     if ((mode & 1) == 0) {
-        mask = flags & 0xFD0F;
+        mask = flags & BATTLE_TEXANIM_NO_START_MASK;
     }
     if (mode & 4) {
-        mask &= 0xFEFF;
+        mask &= BATTLE_TEXANIM_NO_RESULT_MASK;
     }
     if ((s16)requestedWidth == 0) {
         w = 0x100;
@@ -233,8 +249,8 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
     }
 
     switch (modeSel) {
-        case 0:
-        case 1:
+        case BATTLE_TEXANIM_MODE_FADE_PALETTE:
+        case BATTLE_TEXANIM_MODE_BLEND_PALETTE:
             half = ((s16)w + 1) / 2;
             w = half * 2;
             pImage->rect.x = x;
@@ -242,17 +258,17 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
             pImage->rect.w = w;
             pImage->rect.h = h;
             pImage->pixelCount = w * h;
-            if (mask & 0x100) {
+            if (mask & BATTLE_TEXANIM_RESULT_PIXELS) {
                 pImage->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
-            if (mask & 0x200) {
+            if (mask & BATTLE_TEXANIM_START_PIXELS) {
                 pImage->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
-            if (mask & 0x400) {
+            if (mask & BATTLE_TEXANIM_SOURCE_PIXELS) {
                 pImage->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
             switch (mask & 0xF) {
-                case 1:
+                case BATTLE_TEXANIM_FILL_COPY:
                     rect.x = x0;
                     rect.y = y0;
                     rect.w = w;
@@ -260,7 +276,7 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
                     StoreImage(&rect, pImage->pPixels);
                     DrawSync(0);
                     break;
-                case 2:
+                case BATTLE_TEXANIM_FILL_FLAT:
                     fill = (((colour0 & 0x3F) << 10) + ((y0 & 0x1F) << 5)) | (x0 & 0x1F);
                     for (row = 0; row < (s16)w * (s16)h; row++) {
                         pImage->pPixels[row] = fill;
@@ -268,7 +284,7 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
                     break;
             }
             switch ((mask >> 4) & 0xF) {
-                case 1:
+                case BATTLE_TEXANIM_FILL_COPY:
                     rect.x = x1;
                     rect.y = y1;
                     rect.w = w;
@@ -276,7 +292,7 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
                     StoreImage(&rect, pImage->pStartPixels);
                     DrawSync(0);
                     break;
-                case 2:
+                case BATTLE_TEXANIM_FILL_FLAT:
                     fill = (((colour1 & 0x3F) << 10) + ((y1 & 0x1F) << 5)) | (x1 & 0x1F);
                     for (row = 0; row < (s16)w * (s16)h; row++) {
                         pImage->pStartPixels[row] = fill;
@@ -284,31 +300,31 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
                     break;
             }
             break;
-        case 4:
-        case 5:
+        case BATTLE_TEXANIM_MODE_FADE_MATRIX:
+        case BATTLE_TEXANIM_MODE_BLEND_MATRIX:
             pImage->rect.x = x;
             pImage->rect.y = y;
             pImage->rect.w = w;
             pImage->rect.h = h;
             pImage->pixelCount = w * h;
-            if (mask & 0x100) {
+            if (mask & BATTLE_TEXANIM_RESULT_PIXELS) {
                 pImage->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
-            if (mask & 0x200) {
+            if (mask & BATTLE_TEXANIM_START_PIXELS) {
                 pImage->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
-            if (mask & 0x400) {
+            if (mask & BATTLE_TEXANIM_SOURCE_PIXELS) {
                 pImage->pPixels = HeapAlloc((s16)w * (s16)h * 2, 0);
             }
             switch (mask & 0xF) {
-                case 1:
+                case BATTLE_TEXANIM_FILL_COPY:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
                             pImage->pPixels[row * (s16)w + col] = pRows[(s16)y0 + row][(s16)x0 + col];
                         }
                     }
                     break;
-                case 2:
+                case BATTLE_TEXANIM_FILL_FLAT:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
                             switch (((s16)y + row) % 3) {
@@ -328,14 +344,14 @@ LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimatio
                     break;
             }
             switch ((mask >> 4) & 0xF) {
-                case 1:
+                case BATTLE_TEXANIM_FILL_COPY:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
                             pImage->pStartPixels[row * (s16)w + col] = pRows[(s16)y1 + row][(s16)x1 + col];
                         }
                     }
                     break;
-                case 2:
+                case BATTLE_TEXANIM_FILL_FLAT:
                     for (row = 0; row < (s16)h; row++) {
                         for (col = 0; col < (s16)w; col++) {
                             switch (((s16)y + row) % 3) {
@@ -391,23 +407,23 @@ s32 BattleUpdateTextureAnimation(LibGearTextureAnimation *pImage, s32 frameStep)
         pImage->prevFrame = frame;
 
         switch (pImage->mode) {
-        case 0:
+        case BATTLE_TEXANIM_MODE_FADE_PALETTE:
             GfxFadePalette(pImage->pixelCount, frame, pImage->pResultPixels, pImage->pPixels);
             if (pImage->pTarget == 0) {
                 LoadImage(&pImage->rect, pImage->pResultPixels);
             }
             break;
-        case 1:
+        case BATTLE_TEXANIM_MODE_BLEND_PALETTE:
             pixelCount = pImage->pixelCount;
             GfxBlendPalette(pixelCount, frame, pImage->pResultPixels, pImage->pStartPixels, pImage->pPixels);
             if (pImage->pTarget == 0) {
                 LoadImage(&pImage->rect, pImage->pResultPixels);
             }
             break;
-        case 4:
+        case BATTLE_TEXANIM_MODE_FADE_MATRIX:
             BattleFadeColorMatrix(pImage, frame);
             break;
-        case 5:
+        case BATTLE_TEXANIM_MODE_BLEND_MATRIX:
             BattleBlendColorMatrix(pImage, frame);
             break;
         }
@@ -443,7 +459,7 @@ s32 BattleUpdateTextureAnimation(LibGearTextureAnimation *pImage, s32 frameStep)
         if (dstRect.w > 0 && dstRect.h > 0) {
             pTarget->isDirty = 1;
             pDstBase = pTarget->pPixels;
-            if (pTarget->mode < 4) {
+            if (pTarget->mode < BATTLE_TEXANIM_MODE_FADE_MATRIX) {
                 pSrcBase = pImage->pResultPixels;
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
@@ -597,7 +613,7 @@ void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 unused, u_long *pOt, s
 void BattleFreeSceneResources(void) {
     s32 i;
 
-    BattleFreeActor(31); // the g_BattleActors slot it frees
+    BattleFreeActor(BATTLE_EXTRA_ACTOR_SLOT);
     g_BattleStageSkeleton = 0;
     i = 0;
     if (g_BattleStageData != 0) {

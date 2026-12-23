@@ -6,6 +6,7 @@
 #include "system/animation.h"
 #include "system/sprite.h"
 #include "system/graphics.h"
+#include "battle/state.h"
 #include "battle_effect/sprite.h"
 
 // Copies of a sprite side by side, drifting with the step it would have moved by.
@@ -207,7 +208,7 @@ void BattleEffectDrawSpriteRow(WorkListEntry *pTask) {
         } else {
             otIndex = pSprite->otDepthOffset;
         }
-        if ((u32)(otIndex - 1) >= 0xFFF) {
+        if ((u32)(otIndex - 1) >= BATTLE_OT_TAG_COUNT - 1) {
             return;
         }
     } else {
@@ -217,7 +218,7 @@ void BattleEffectDrawSpriteRow(WorkListEntry *pTask) {
             pLinked = pLinked->pLinkedSprite;
             otIndex = pLinked->otDepth;
         }
-        if ((u32)(otIndex - 1) >= 0xFFF) {
+        if ((u32)(otIndex - 1) >= BATTLE_OT_TAG_COUNT - 1) {
             return;
         }
         SpriteLoadGteTransform(pSprite);

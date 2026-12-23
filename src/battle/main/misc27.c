@@ -13,6 +13,9 @@
 #include "battle/tasks.h"
 #include "system/memory.h"
 
+// The actor slot the sprite script's extra-actor opcodes load, command and free.
+#define BATTLE_SCRIPT_ACTOR_SLOT 11
+
 extern void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut);
 extern u8 g_BattleTrailTransformIndices[];
 extern u8* g_BattleTrailArgs;
@@ -372,7 +375,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         }
         break;
     case 49:
-        SetGeomOffset(0xA0, 0x70);
+        SetGeomOffset(BATTLE_DISP_WIDTH / 2, BATTLE_DISP_HEIGHT / 2);
         break;
     case 50:
         SetGeomOffset(0xA0, 0xA4);
@@ -1255,7 +1258,7 @@ void BattleScriptFreeExtraActor(SpriteData* pSpriteData, u8* pArgs) {
 
     pBlock = HeapAlloc(0x4000, 1);
     SetTempStack(pBlock + 0x3E00);
-    BattleFreeActor(0xB);
+    BattleFreeActor(BATTLE_SCRIPT_ACTOR_SLOT);
     ResetTempStack();
     HeapFree(pBlock);
 }
@@ -1265,10 +1268,10 @@ void BattleScriptCommandExtraActor(SpriteData* pSpriteData, u8* pArgs) {
     pBlock = HeapAlloc(0x4000, 1);
     SetTempStack(pBlock + 0x3E00);
     if (pArgs[0] == 2) {
-        BattleCreateActorFromArchive(0xB, 0x300, 0x100, 0, 0x1DB);
-        BattleQueueActorCommandOnTempStack(0xB, 1 << SPRITE_SLOT(g_BattleActingSprite), pArgs[0]);
+        BattleCreateActorFromArchive(BATTLE_SCRIPT_ACTOR_SLOT, 0x300, 0x100, 0, 0x1DB);
+        BattleQueueActorCommandOnTempStack(BATTLE_SCRIPT_ACTOR_SLOT, 1 << SPRITE_SLOT(g_BattleActingSprite), pArgs[0]);
     } else {
-        BattleQueueActorCommandOnTempStack(0xB, g_BattleActorSlotMask, pArgs[0]);
+        BattleQueueActorCommandOnTempStack(BATTLE_SCRIPT_ACTOR_SLOT, g_BattleActorSlotMask, pArgs[0]);
     }
     ResetTempStack();
     HeapFree(pBlock);

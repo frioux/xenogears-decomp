@@ -67,6 +67,10 @@ extern char g_BattleDebugHeapDumpPath[];
 extern s32 g_BattleDebugFrameCount; // the camera page drops a marker every 8th
 
 // The camera page sets mode 4 to hand the camera to the pad, 1 to give it back (battle/main/misc31).
+// Frames a held direction waits before it repeats, and a gauge's peak needle stays.
+#define BATTLE_DEBUG_REPEAT_DELAY_FRAMES 8
+#define BATTLE_DEBUG_PEAK_HOLD_FRAMES 80
+
 extern void BattleSetCameraMode(s32 state);
 
 extern void BattleDebugMoveCameraEye(u16 pad);

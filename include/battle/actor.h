@@ -156,6 +156,9 @@ typedef struct {
     /* 0x6 */ u16 capacity;
 } BattleBlockPool; // Size: 0x8
 
+// The g_BattleActors slot past the slots' own that BATTLE_ACTOR_SELECT_EXTRA names.
+#define BATTLE_EXTRA_ACTOR_SLOT 31
+
 // The tween slots BattleReleaseJointObjects frees, as bits of its flags argument.
 #define BATTLE_JOINT_TWEEN_ROTATION 0x1
 #define BATTLE_JOINT_TWEEN_POSITION 0x2
