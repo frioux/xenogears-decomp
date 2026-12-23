@@ -1,4 +1,7 @@
 #include "common.h"
+#include "psyq/memory.h"
+#include "system/controller.h"
+#include "psyq/rand.h"
 #include "main/game.h"
 #include "psyq/libapi.h"
 #include "psyq/libgpu.h"
@@ -42,10 +45,6 @@
 // skin records, and the zone rows of tile counts follow it
 #define WORLD_MAP_TILE_GROUP_SIZE 0x200
 
-extern int Vsync(int mode);
-extern int rand(void);
-extern void SoundStopAllAudioManagers(void);
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 
 typedef struct {
     /* 0x0 */ s16 tile;
@@ -66,8 +65,6 @@ typedef struct {
 } WorldMapAnimEntry; // Size: 0xC
 
 
-extern void ControllerResetState(void);
-extern void ArchiveCdDataSync(s32 arg0);
 extern void* g_WorldMapDecompressBuffer;
 extern u_long* g_WorldMapSavedVramTexture;
 extern u_long* g_WorldMapSavedVramStrip;
@@ -82,7 +79,6 @@ extern u16 g_WorldMapEncounterProgressCutoffs[];
 extern u8 g_GameEncounterRecords[];
 extern u8 g_GameEncounterIndex;
 
-extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 extern s32 g_WorldMapTileAnimEntryCount;
 extern u8 g_WorldMapTileAnimSprites[];
 extern s16 g_WorldMapEncounterTimersLast[1];
@@ -478,7 +474,6 @@ void WorldMapLoadState(void) {
     g_WorldMapScreenCenterY = pSave->fadeLevel;
 }
 
-extern int ArchiveDataSync(void);
 extern void LZSSDecompress(void* pSrc, void* pDst);
 
 void WorldMapEnterMenuMode(void) {
@@ -772,14 +767,6 @@ void WorldMapFlushDrawAndCache(void) {
     ExitCriticalSection();
 }
 
-extern int g_PlayTimeVBlanks;
-extern u_short g_C1ButtonState;
-extern u_short g_C1ButtonStatePressRepeat;
-extern u_short g_C1ButtonStateNewlyPressed;
-extern u_short g_C2ButtonState;
-extern u_short g_C2ButtonStatePressRepeat;
-extern u_short g_C2ButtonStateNewlyPressed;
-extern int ControllerPopState(void);
 extern void GraphicsDrawPauseLetters(int x, int y);
 extern void SoundMuteAllSpuChannels(void);
 extern void SoundEnableAllSpuChannels(void);
@@ -835,7 +822,6 @@ void WorldMapPause(void) {
     g_PlayTimeVBlanks = savedValue;
 }
 
-extern int ControllerGetType(int controllerIndex);
 
 void WorldMapWaitForControllerConnected(void) {
     RECT rect;
@@ -928,6 +914,6 @@ void WorldMapDecompressMapData(void) {
     g_WorldMapFrameAnimSet = (WorldMapAnimSet*)(pBase + pHeader->frameAnimOffset);
 }
 
-int WorldMapInitNop(void) {
+s32 WorldMapInitNop(s32 index) {
     return 1;
 }

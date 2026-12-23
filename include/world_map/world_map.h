@@ -7,6 +7,9 @@
 #include "system/model.h"
 #include "system/sound.h"
 
+// A slot's enter or update handler: it gets the slot's index and returns the next slotState.
+typedef s32 (*WorldMapSlotHandler)(s32 index);
+
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 #define WORLD_MAP_SPRITES_PER_GROUP 8
 
@@ -270,8 +273,8 @@ typedef struct {
     /* 0x04 */ s16 command;
     /* 0x06 */ s16 targetSlot;
     /* 0x08 */ u8 pad8[0x10];
-    /* 0x18 */ s32 (*pEnterHandler)(s32);
-    /* 0x1C */ s32 (*pUpdateHandler)(s32);
+    /* 0x18 */ WorldMapSlotHandler pEnterHandler;
+    /* 0x1C */ WorldMapSlotHandler pUpdateHandler;
     /* 0x20 */ s16 state; // the handlers' own state machine
     /* 0x22 */ s16 stateTimer;
     /* 0x24 */ s16 hidden; // nonzero: the slot update and draw loops skip the slot's sprite
@@ -442,6 +445,26 @@ typedef struct {
 typedef struct {
     /* 0x0 */ s16 ids[81];
 } WorldMapTileIdGrid; // Size: 0xA2
+
+// Functions of the main executable that no shared header declares.
+extern int Vsync(int mode);
+// system/temp1.c defines it without a return value, but every caller here stores one
+extern WorldMapActorSprite* SpriteAllocFromAnimFile(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unused);
+extern void SpritePlayAnimation(WorldMapActorSprite* pSprite, s32 animId);
+extern void SpriteSetScale(WorldMapActorSprite* pSprite, s16 scale);
+extern void ArchiveCdDataSync(int mode);
+extern int ArchiveDataSync(void);
+extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
+extern u32 ArchiveGetDebugTable(void);
+extern int ControllerGetType(int controllerIndex);
+extern int ControllerPopState(void);
+extern void ControllerResetState(void);
+extern void* LZSSHeapDecompress(void* pSrc, int flags);
+extern void SoundFadeElementVolumeById(s32 id, s32 value, s32 frames);
+extern void SoundFreeLoadedWdsAndAudioManager(void);
+extern void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 volume, s32 frames);
+extern void SoundStopAllAudioManagers(void);
+extern void SoundStopAllElements(void);
 
 extern WorldMapSlot *g_WorldMapSlots;
 extern WorldMapGroup *g_WorldMapGroups;
@@ -706,8 +729,8 @@ extern u16 g_WorldMapTextureClutIds[];
 extern s32 WorldMapInitSlotSpriteGroups(s32);
 extern s32 WorldMapUpdateSlotSpriteGroups(s32);
 
-extern int WorldMapModeInitNop(void);
-extern s32 WorldMapUpdateRoamingFrame(void);
+extern s32 WorldMapModeInitNop(s32 index);
+extern s32 WorldMapUpdateRoamingFrame(s32 index);
 extern void WorldMapQueueTwoFileLoads(void);
 extern void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr);
 extern void WorldMapFreeShadowBuffers(void);
@@ -724,8 +747,8 @@ extern void WorldMapFlushDrawAndCache(void);
 extern void WorldMapPause(void);
 extern void WorldMapWaitForControllerConnected(void);
 extern void WorldMapPlayBgmFromBuffer(u8* pSrc, s32 index);
-extern int WorldMapInitNop(void);
-extern s32 WorldMapUpdateFrame(void);
+extern s32 WorldMapInitNop(s32 index);
+extern s32 WorldMapUpdateFrame(s32 index);
 extern s32 WorldMapRunSlotScript(s32 index);
 extern void WorldMapApproachViewRotation(WorldMapSlot* pPlayer, VECTOR* pDelta);
 extern void WorldMapApproachHeight(WorldMapSlot* pPlayer, VECTOR* pDelta);
@@ -735,8 +758,8 @@ extern s32 WorldMapInitCameraPathFlight(s32 index);
 extern s32 WorldMapUpdateCameraPathFlight(s32 index);
 extern s32 WorldMapInitActorAtScrollPosition(s32 index);
 extern s32 WorldMapUpdateActorScrollAndGroupRotations(s32 index);
-extern s32 WorldMapEnterNop(void);
-extern s32 WorldMapUpdateFrameWithoutGridSprites(void);
+extern s32 WorldMapEnterNop(s32 index);
+extern s32 WorldMapUpdateFrameWithoutGridSprites(s32 index);
 extern int WorldMapSetupPrimTemplates(WorldMapGroup *pEntry, POLY_FT4 *pPrim, s32 count);
 extern s32 WorldMapUpdateActorState(s32 idx);
 extern int WorldMapInitShakingCamera(int idx);
@@ -745,7 +768,7 @@ extern int WorldMapSetupGroup4And5ScaledPrims(int idx);
 extern int WorldMapUpdateGroup4And5Scale(int idx);
 extern int WorldMapSetupGroup6And7ScaledPrims(int idx);
 extern int WorldMapUpdateGroup6And7Scale(int idx);
-extern int WorldMapInitSpriteGroup9Timed(void);
+extern s32 WorldMapInitSpriteGroup9Timed(s32 index);
 extern int WorldMapActivateSpriteGroup9Timed(int idx);
 extern int WorldMapInitGroup0Actor(int idx);
 extern s32 WorldMapUpdateGroup0Actor(s32 idx);
@@ -759,7 +782,7 @@ extern s32 WorldMapInitFadeGroups(s32 index);
 extern s32 WorldMapUpdateFadeGroups(s32 index);
 extern s32 WorldMapSetupSpriteSetPrims(s32 slotIndex);
 extern s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex);
-extern s32 WorldMapInitGridReload(void);
+extern s32 WorldMapInitGridReload(s32 index);
 extern s32 WorldMapUpdateGridReload(s32 slotIndex);
 extern void WorldMapSetSpriteSetParent(s32 parentIndex, s32 childIndex);
 extern s32 WorldMapFindSpriteSet(void *pArg, s16 *pOut);
@@ -772,7 +795,7 @@ extern s32 WorldMapUpdateSlotRotationMatrices(s32 index);
 extern s32 WorldMapSetSceneLayerTPages(s32 index);
 extern s32 WorldMapSetWaypointModelParents(s32 index);
 extern s32 WorldMapSetDriftModelParents(void);
-extern s32 WorldMapHideSpriteSetGroups(void);
+extern s32 WorldMapHideSpriteSetGroups(s32 index);
 extern void WorldMapInitSpriteGroupSprites(s32 groupIndex, SVECTOR* pPos, s16* pRot);
 extern void WorldMapDeactivateSpriteGroup(s32 groupIndex);
 extern void WorldMapExpireGroupTrailEntries(s32 groupIndex);
@@ -787,7 +810,7 @@ extern int WorldMapModeInitPartyActor1(int index);
 extern int WorldMapModeInitPartyActor2(int index);
 extern void WorldMapGetGameStatePosition(s32 *pOut);
 extern s32 WorldMapModeInitVehicle(s32 idx);
-extern int WorldMapModeInitSpriteSets2And3(void);
+extern s32 WorldMapModeInitSpriteSets2And3(s32 index);
 extern void WorldMapUpdateL2R2PressEdge(void);
 extern s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapSlot *pPlayer);
 extern s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapSlot *pPlayer);
@@ -795,9 +818,9 @@ extern s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapSlot *pPlayer);
 extern s32 WorldMapUpdateFlightControls(WorldMapSlot *pPlayer);
 extern s32 WorldMapModeInitFadeRect(s32 idx);
 extern s32 WorldMapUpdateScreenFade(s32 idx);
-extern s32 WorldMapInitAreaNameString(void);
+extern s32 WorldMapInitAreaNameString(s32 index);
 extern void WorldMapFreeAreaNameString(void);
-extern s32 WorldMapInitMode4AreaNameString(void);
+extern s32 WorldMapInitMode4AreaNameString(s32 index);
 extern void WorldMapFreeMode4AreaNameString(void);
 extern void WorldMapWrapPosition(VECTOR* p);
 extern void WorldMapWrapDelta(VECTOR* p);
@@ -823,6 +846,8 @@ extern s32 WorldMapUpdateLoadQueue(void);
 extern void WorldMapBuildPathFrame(WorldMapPathFrame *pOut, VECTOR *pTarget, s32 height, u16 *pAngles);
 extern void WorldMapBuildViewMatrix(WorldMapPathFrame *p);
 extern s32 WorldMapStartSlot(s32 index, s32 value);
+extern void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index);
+extern void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler);
 extern void WorldMapUpdateSlots(void);
 
 #endif

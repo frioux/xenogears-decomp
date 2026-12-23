@@ -9,6 +9,10 @@
 #include "system/archive.h"
 #include "system/kernel.h"
 
+// system/memory.h has it return a u_int, which changes the register use of the shutdown code here
+extern void HeapFree(void* pMem);
+extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
+
 
 // The scanline amplitude table is 0xC0 halfword entries, filled by WorldMapUpdateScanlineAmplitudes; the slot's
 // fade level walks between these two bounds.
@@ -95,23 +99,13 @@ typedef struct {
 
 extern DR_MOVE g_WorldMapDrawMovePrims[];
 extern s16 g_WorldMapScriptModeScript[];
-extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 arg1, s32 arg2);
 extern u16 g_WorldMapFadeModeStateIds[];
 extern u16 g_WorldMapFadeModeStateFrames[];
-extern void HeapFree(void *pMem);
-extern void SoundStopAllElements(void);
 extern u8 *g_WorldMapScanlineQuads[];
 extern u8 *g_WorldMapScanlineQuadsSecond;
 extern u16 *g_WorldMapScanlineAmplitudes;
 // mode initialisation
-typedef s32 (*WorldMapSlotFunc)(s32 index);
 
-extern s32 ArchiveDataSync(void);
-extern void ArchiveCdDataSync(s32 arg0);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern s32 Vsync(s32 mode);
-extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
-extern void WorldMapAddSlot(WorldMapSlotFunc pInit, WorldMapSlotFunc pUpdate);
 extern s32 WorldMapStartFadeModeSequence(s32 index);
 extern s32 WorldMapUpdateFadeModeSequence(s32 index);
 extern s32 WorldMapInitCameraTargetSlotAtPlayerPosition(s32 index);
@@ -826,8 +820,8 @@ s32 WorldMapUpdateScanlineAmplitudes(s32 index) {
 // table is driven by a script and five sprite sets of its own.
 void WorldMapInitializeScriptMode(void) {
     RECT rect;
-    WorldMapSlotFunc pSpriteSetInit;
-    WorldMapSlotFunc pSpriteSetUpdate;
+    WorldMapSlotHandler pSpriteSetInit;
+    WorldMapSlotHandler pSpriteSetUpdate;
 
     WorldMapInitGfxEnv();
     rect.x = 0;

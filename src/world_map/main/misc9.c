@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/rand.h"
 #include "psyq/libetc.h"
 #include "psyq/libgpu.h"
 #include "psyq/memory.h"
@@ -1080,7 +1081,6 @@ typedef struct {
 
 extern VECTOR g_WorldMapCloudOffsetsX[];
 extern VECTOR g_WorldMapCloudOffsetsZ[];
-extern int rand(void);
 
 // 0x20 headings of the waypoint-following model, a ring its followers read behind it.
 extern WorldMapPathEntry g_WorldMapWaypointHeadings[];
@@ -2022,9 +2022,6 @@ s32 WorldMapUpdateDriftModelSlot(s32 index) {
 extern u16 g_WorldMapLevelSpriteSetIdsHeightOffset[];
 extern u16 g_WorldMapLevelSpriteSetIds[];
 extern s16 g_WorldMapSpriteSetIds[];
-extern void* SpriteAllocFromAnimFile(void* pArg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
-extern void SpritePlayAnimation(void* pSprite, s32 arg1);
-extern void SpriteSetScale(void* pSprite, s16 scale);
 
 #define WORLD_MAP_PRIM_TEMPLATE_COUNT 0x100
 #define WORLD_MAP_PRIM_TEMPLATE_POOL_SIZE (WORLD_MAP_PRIM_TEMPLATE_COUNT * sizeof(POLY_FT4))
@@ -2181,7 +2178,7 @@ s32 WorldMapPlaceSlotInSpriteSetLayer(s32 slotIndex) {
     return result;
 }
 
-s32 WorldMapHideSpriteSetGroups(void) {
+s32 WorldMapHideSpriteSetGroups(s32 index) {
     s16* pIds;
     s32 id;
 
@@ -2264,11 +2261,11 @@ s32 WorldMapQueueZoneEntryHeight392(s32 slotIndex) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-s32 WorldMapIdleSlotEnter(void) {
+s32 WorldMapIdleSlotEnter(s32 index) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
-s32 WorldMapIdleSlotUpdate(void) {
+s32 WorldMapIdleSlotUpdate(s32 index) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
@@ -2962,8 +2959,6 @@ typedef struct {
 } WorldMapZoneEntry; // Size: 0x18
 
 extern WorldMapZoneEntry g_WorldMapZoneEntries[];
-extern s32 rcos(s32);
-extern s32 rsin(s32);
 
 int WorldMapUpdateLeaderActorSlot(int index) {
     s32 result = WORLD_MAP_SLOT_STATE_UPDATE;

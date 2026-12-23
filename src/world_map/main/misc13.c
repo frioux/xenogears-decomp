@@ -77,10 +77,6 @@ typedef struct {
     /* 0x3 */ u8 groupBits;
 } WorldMapTileZoneCell; // Size: 0x4
 
-extern long SquareRoot0(long a);
-extern long ratan2(long y, long x);
-extern int rcos(int a);
-extern int rsin(int a);
 extern void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y, s16 maxWidth, s16 maxRows);
 
 extern SystemString g_WorldMapAreaNameString;
@@ -93,12 +89,9 @@ extern s32 g_WorldMapTileShapeHalfAxisZ[];
 extern s32 g_WorldMapTileShapeHalfOrigin[];
 extern s32 g_WorldMapTileShapeHalfOriginZ[];
 extern POLY_FT4 g_WorldMapAreaNamePanelPrim[];
-extern u16 GetTPage(int tp, int abr, int x, int y);
-extern u16 GetClut(int x, int y);
-extern void SetSemiTrans(void* p, int abe);
 
 
-s32 WorldMapInitAreaNameString(void) {
+s32 WorldMapInitAreaNameString(s32 index) {
     SystemString* pString;
 
     pString = &g_WorldMapAreaNameString;
@@ -142,7 +135,7 @@ void WorldMapFreeAreaNameString(void) {
     SystemStringFree(&g_WorldMapAreaNameString);
 }
 
-s32 WorldMapInitMode4AreaNameString(void) {
+s32 WorldMapInitMode4AreaNameString(s32 index) {
         g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
     SystemStringInit(&g_WorldMapMode4AreaNameString, 0x3C0, 0x18D, 0xA0, 0x78, 0x20, 4);
     g_WorldMapMode4AreaNameString.glyphsPerStep = 8;

@@ -1,4 +1,6 @@
 #include "common.h"
+#include "psyq/rand.h"
+#include "system/memory.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
@@ -69,14 +71,7 @@
 
 // the two offsets accumulated by the random jitter below: [0] the path frame
 // WorldMapBuildViewMatrix builds the view matrix from, [1] the one WorldMapBuildPathFrame fills
-extern int rand(void);
-extern void HeapFree(void *pMem);
-extern void SoundStopAllElements(void);
 extern void SoundPlaySoundEffectOnReservedPair(s32);
-extern s32 ArchiveDataSync(void);
-extern s32 ArchiveCdDataSync(s32 arg0);
-extern s32 Vsync(s32 arg0);
-extern void WorldMapAddSlot(void *p0, void *p1);
 
 s32 WorldMapUpdateActorState(s32 idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
@@ -444,7 +439,7 @@ int WorldMapUpdateGroup6And7Scale(int idx) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-int WorldMapInitSpriteGroup9Timed(void) {
+s32 WorldMapInitSpriteGroup9Timed(s32 index) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
@@ -644,17 +639,17 @@ void WorldMapInitializeModeWithGroupActors(void) {
         WorldMapUpdateLoadQueue();
         Vsync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
-    WorldMapAddSlot((void *)WorldMapModeInitFadeRect, (void *)WorldMapUpdateScreenFade);
-    WorldMapAddSlot((void *)WorldMapStartGroupModeSequence, (void *)WorldMapUpdateGroupModeSequence);
-    WorldMapAddSlot((void *)WorldMapSnapCameraToPlayer, (void *)WorldMapUpdatePathCamera);
-    WorldMapAddSlot((void *)WorldMapInitGroup4Actor, (void *)WorldMapUpdateGroup4Actor);
-    WorldMapAddSlot((void *)WorldMapInitGroup5Actor, (void *)WorldMapUpdateGroup5Actor);
-    WorldMapAddSlot((void *)WorldMapInitGroup9Actor, (void *)WorldMapUpdateGroup9Actor);
-    WorldMapAddSlot((void *)WorldMapInitGroup10Actor, (void *)WorldMapUpdateGroup10Actor);
-    WorldMapAddSlot((void *)WorldMapInitGroup12Actor, (void *)WorldMapUpdateGroup12Actor);
-    WorldMapAddSlot((void *)WorldMapInitGroup13Actor, (void *)WorldMapUpdateGroup13Actor);
-    WorldMapAddSlot((void *)WorldMapInitGroup16Actor, (void *)WorldMapUpdateGroup16Actor);
-    WorldMapAddSlot((void *)WorldMapEnterNop, (void *)WorldMapUpdateFrameWithoutGridSprites);
+    WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
+    WorldMapAddSlot(WorldMapStartGroupModeSequence, WorldMapUpdateGroupModeSequence);
+    WorldMapAddSlot(WorldMapSnapCameraToPlayer, WorldMapUpdatePathCamera);
+    WorldMapAddSlot(WorldMapInitGroup4Actor, WorldMapUpdateGroup4Actor);
+    WorldMapAddSlot(WorldMapInitGroup5Actor, WorldMapUpdateGroup5Actor);
+    WorldMapAddSlot(WorldMapInitGroup9Actor, WorldMapUpdateGroup9Actor);
+    WorldMapAddSlot(WorldMapInitGroup10Actor, WorldMapUpdateGroup10Actor);
+    WorldMapAddSlot(WorldMapInitGroup12Actor, WorldMapUpdateGroup12Actor);
+    WorldMapAddSlot(WorldMapInitGroup13Actor, WorldMapUpdateGroup13Actor);
+    WorldMapAddSlot(WorldMapInitGroup16Actor, WorldMapUpdateGroup16Actor);
+    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithoutGridSprites);
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();

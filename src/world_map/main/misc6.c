@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/rand.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "system/memory.h"
@@ -154,8 +155,6 @@ extern u16 g_WorldMapGroupInitialScale[];
 extern WorldMapPath g_WorldMapActorScripts[];
 extern u8 g_WorldMapActorScriptFrames[];
 
-extern void SoundSetAudioManagerVolumeWithFade(void *, int, int);
-extern void SoundStopAllElements(void);
 extern u16 g_WorldMapAreaExitModes[];
 // the three effects an area plays together as one sound, i.e. the low half of
 // the id SoundPlaySoundEffectOnFreePair takes, one triple per map area
@@ -166,17 +165,11 @@ typedef struct {
 } WorldMapAreaSfxIds; // Size: 0x6
 
 extern WorldMapAreaSfxIds g_WorldMapAreaSfxIds[];
-extern int ArchiveDataSync(void);
-extern int ArchiveCdDataSync(int);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern s16 g_WorldMapSpawnPositions[];
 extern s16 g_WorldMapSpawnPositionsY[];
 extern s16 g_WorldMapSpawnPositionsZ[];
 extern s16 g_WorldMapAreaSpawnPositions[];
 extern s16 g_WorldMapAreaSpawnPositionsZ[];
-extern int Vsync(int);
-extern int ArchiveDecodeAlignedSize(u32);
-extern void WorldMapAddSlot(void *, void *);
 extern int WorldMapSetActorScriptTables(int);
 extern int WorldMapUpdateSlotStateMachine(int);
 extern int WorldMapInitScrollCameraAtPlayerPosition(int);
@@ -188,7 +181,6 @@ extern int WorldMapUpdateSlotActor(int);
 extern int WorldMapInitGroup9And10Actor(int);
 extern int WorldMapUpdateGroup9And10Actor(int);
 extern int WorldMapInitActorScript(int);
-extern int rand(void);
 
 s32 WorldMapInitGroup12Actor(s32 index) {
     WorldMapGroup *pGroup;

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/memory.h"
 #include "main/game.h"
 #include "system/memory.h"
 #include "psyq/libgte.h"
@@ -71,7 +72,6 @@ extern void WorldMapCdReadyCallback(s32 mode, u8 *pResult);
 extern s32 g_WorldMapCdSectorBuffer;
 extern s32 D_8009BCD0;
 extern s32 D_8009BCD4;
-extern u32 ArchiveGetDebugTable(void);
 extern s32 WorldMapStepCdReadState(void);
 
 s32 WorldMapUpdateLoadQueue(void) {
@@ -404,12 +404,12 @@ void WorldMapClearSlotPool(void) {
     }
 }
 
-void WorldMapSetSlotEnterHandler(s32 (*pHandler)(s32), s32 index) {
+void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index) {
     g_WorldMapSlots[index].slotState = WORLD_MAP_SLOT_STATE_ENTER;
     g_WorldMapSlots[index].pEnterHandler = pHandler;
 }
 
-void WorldMapAddSlot(s32 (*pEnterHandler)(s32), s32 (*pUpdateHandler)(s32)) {
+void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler) {
     s32 i;
 
     for (i = 0; i < WORLD_MAP_SLOT_POOL_COUNT; i++) {
@@ -503,7 +503,6 @@ void WorldMapInitTilePrimBuffers(void) {
     memcpy(g_WorldMapGfxEnvs[1].pTilePrims, g_WorldMapGfxEnvs[0].pTilePrims, WORLD_MAP_TILE_PRIM_BUFFER_SIZE);
 }
 
-extern void *LZSSHeapDecompress(void *pCompressedData, int flags);
 
 extern u16 g_WorldMapTpageIds2[];
 
@@ -615,7 +614,6 @@ void WorldMapFreeTileCells(void) {
     }
 }
 
-extern s32 ArchiveDecodeSector(s32 entryIndex);
 
 void WorldMapSubmitTileCellLoads(void) {
     u32 first;

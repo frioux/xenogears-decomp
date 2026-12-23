@@ -1,4 +1,6 @@
 #include "common.h"
+#include "psyq/rand.h"
+#include "system/memory.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "psyq/memory.h"
@@ -119,27 +121,19 @@
 
 
 
-extern void HeapFree(void *pMem);
-extern void SoundStopAllElements(void);
 // the same halfword seen as a 2-element array: taking &<scalar global> is folded back
 // into a bare memory operand, while the array's decay stays in a register
-extern s32 ArchiveDataSync(void);
-extern void ArchiveCdDataSync(s32);
-extern s32 Vsync(s32);
-extern void WorldMapAddSlot();
 extern s32 WorldMapStartActorScript(s32);
 extern s32 WorldMapInitCutsceneTimeline(s32 index);
 extern s32 WorldMapUpdateCutsceneTimeline(s32 index);
-extern int rand(void);
 extern s32 WorldMapUpdateFallingModel(s32 index);
-extern void SoundFadeElementVolumeById(s32, s32, s32);
 extern void SoundSetElementVolumeById(s32, s32);
 extern s32 WorldMapUpdateGroup14And15Scale(s32);
 extern s32 WorldMapUpdateSpriteGroup9Position(s32);
 extern s32 WorldMapInitFallingModel(s32);
 extern s32 WorldMapSetupGroup14And15Prims(s32);
 extern s32 WorldMapInitSpriteGroup9Position(s32);
-extern s32 WorldMapInitSpriteGroup10Position(void);
+extern s32 WorldMapInitSpriteGroup10Position(s32 index);
 extern s32 WorldMapUpdateSpriteGroup10Position(s32);
 extern s32 WorldMapInitActorRotationMatrix(s32);
 extern s32 WorldMapUpdateActorTerrainHeight(s32);
@@ -408,11 +402,11 @@ s32 WorldMapUpdateActorScrollAndGroupRotations(s32 index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-s32 WorldMapEnterNop(void) {
+s32 WorldMapEnterNop(s32 index) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-s32 WorldMapUpdateFrameWithoutGridSprites(void) {
+s32 WorldMapUpdateFrameWithoutGridSprites(s32 index) {
     VECTOR *pState;
 
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -1058,7 +1052,7 @@ s32 WorldMapUpdateSpriteGroup9Position(s32 index) {
 
 
 
-s32 WorldMapInitSpriteGroup10Position(void) {
+s32 WorldMapInitSpriteGroup10Position(s32 index) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 

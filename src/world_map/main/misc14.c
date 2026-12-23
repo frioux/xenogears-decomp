@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/pc.h"
 
 // Same sentinel as include/main/game.h's WORLD_MAP_AREA_NONE (this unit does not include
 // game.h); duplicated here so the name is used, not the literal.
@@ -8,8 +9,6 @@
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
 
-extern int Vsync(int mode);
-extern u32 ArchiveGetDebugTable(void);
 extern s32 g_WorldMapLoadQueueTail;
 extern s32 g_WorldMapLoadRecordCount;
 extern void WorldMapSortCdRequestsBySector(WorldMapCdRequest* pRecord);
@@ -1084,10 +1083,6 @@ void WorldMapWaitForQueuedLoads(void) {
 }
 
 
-extern int PCopen(char* name, int flags, int perms);
-extern int PClseek(int fd, int offset, int mode);
-extern int PCread(int fd, char* buff, int len);
-extern int PCclose(int fd);
 extern s32 D_8009BE48;
 extern s32 D_8009CCB0;
 

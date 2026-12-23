@@ -1,4 +1,6 @@
 #include "common.h"
+#include "psyq/memory.h"
+#include "psyq/libetc.h"
 #include "main/game.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
@@ -63,7 +65,6 @@
 
 // g_WorldMapAreaId while no map area is loaded
 
-extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 
 extern s32 g_WorldMapTexturePackFileIndex;
@@ -89,8 +90,6 @@ extern u8 g_SoundEffectBankIndex;
 extern u8 g_MenuOverlayIndex;
 extern u8 g_ShopIndex;
 
-extern int ControllerPopState(void);
-extern int ControllerGetType(int controllerIndex);
 extern void MenuMain(void);
 extern void GfxSetRenderContext(int context);
 extern void GfxFlushImageList(void);
@@ -113,13 +112,11 @@ extern s32 g_WorldMapBattleMusicFileIndex;
 extern void* g_WorldMapBattleMusicFileBuffer;
 
 extern void ControllerUpdate(void);
-extern void ControllerResetState(void);
 extern void WorldMapAllocWorkBuffers(void);
 extern void WorldMapSelectMode(void);
 extern void WorldMapSetLevelFileIndices(s32 flags, s32 scriptValue);
 extern void LoadGameStateOverlay(s32 state);
 extern void ChangeGameState(s32 state);
-extern void SoundStopAllAudioManagers(void);
 
 // The overlay's entry point: sets up the hardware and the level the game state asks for,
 // runs the area handlers and the frame loop, then hands over to the next game state.
@@ -399,14 +396,14 @@ void WorldMapMainLoop(void) {
     PutDispEnv(&g_WorldMapGfxEnvs[1].dispEnv);
 }
 
-int WorldMapModeInitNop(void) {
+s32 WorldMapModeInitNop(s32 index) {
     return 1;
 }
 
 
 extern void WorldMapDrawMinimap(void);
 
-s32 WorldMapUpdateRoamingFrame(void) {
+s32 WorldMapUpdateRoamingFrame(s32 index) {
     VECTOR *pState;
     s32 pad[2];
 
@@ -614,12 +611,10 @@ void WorldMapLoadSedsBank(void) {
 
 extern s32 g_WorldMapInitModeIndex;
 extern int g_AnimScriptExtraTicks;
-extern s16 g_SoundControlFlags;
 extern void* g_SoundPendingAudioManager;
 
 // The slot handlers every map installs, and the extra list a level adds (indexed by
 // g_WorldMapLevelIndex). Each table is terminated by a NULL enter handler.
-typedef s32 (*WorldMapSlotHandler)();
 
 typedef struct {
     /* 0x0 */ WorldMapSlotHandler pEnterHandler;
@@ -629,16 +624,9 @@ typedef struct {
 extern WorldMapSlotInitEntry g_WorldMapSlotInitEntries[];
 extern WorldMapSlotInitEntry* g_WorldMapLevelSlotInitEntries[];
 
-extern s32 ArchiveDataSync(void);
-extern void ArchiveCdDataSync(s32);
-extern s32 Vsync(s32);
-extern void SoundFreeLoadedWdsAndAudioManager(void);
-extern void SoundStopAllAudioManagers(void);
 extern void WorldMapSetPlayerPositionFromPoint(s32 areaIndex);
 extern void WorldMapInitMinimapPrims(void);
 extern void WorldMapAllocShadowBuffers(void);
-extern void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index);
-extern void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler);
 
 
 // Sets the area up (textures, map data, sprites, sound) and adds its slot handlers: the
@@ -820,8 +808,6 @@ void WorldMapInitializeRoamingMode(void) {
 }
 
 
-extern void SoundSetAudioManagerVolumeWithFade(void* p, s32 arg1, s32 arg2);
-extern void SoundStopAllElements(void);
 extern void GfxFreeWorkBuffers(void);
 
 void WorldMapFreeAreaResources(void) {
@@ -924,7 +910,6 @@ void WorldMapInitGfxEnv(void) {
     SetFogNearFar(nNear, 0xE80, g_WorldMapProjectionDistance);
 }
 
-extern void SetSemiTrans(void* p, s32 abe);
 
 void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
     POLY_FT4* pFt4s;
@@ -1108,7 +1093,6 @@ typedef union {
     /* 0x0 */ u8 block[1];
 } WorldMapPointTableBlock; // Size: 0x8
 
-extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 
 void WorldMapDecompressMapTables(void) {
     u8* pBase;
@@ -1237,12 +1221,6 @@ typedef struct {
     /* 0x5C */ long tileOtzFlag;
 } WorldMapProjectionScratch; // Size: 0x60, a view of the 0x1F800000 scratchpad
 
-extern long RotTransPers4(SVECTOR* v0, SVECTOR* v1, SVECTOR* v2, SVECTOR* v3, long* p0, long* p1,
-                          long* p2, long* p3, long* xy0, long* xy1);
-extern MATRIX* RotMatrixYXZ(SVECTOR* r, MATRIX* m);
-extern MATRIX* CompMatrix(MATRIX* m0, MATRIX* m1, MATRIX* m2);
-extern void SetRotMatrix(MATRIX* m);
-extern void SetTransMatrix(MATRIX* m);
 
 void WorldMapDrawBackdrop(void) {
     WorldMapProjectionScratch* pScratch;

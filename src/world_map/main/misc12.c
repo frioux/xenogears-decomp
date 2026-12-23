@@ -252,7 +252,6 @@ s32 WorldMapInitActorAtGameStatePosition(s32 idx) {
     g_WorldMapGroups[0].pos = pPlayer->pos;
     return 1;
 }
-extern s32 SoundSetAudioManagerVolumeWithFade(s32, s32, s32);
 extern s16 g_WorldMapVehicleRoute1X[];
 extern s16 g_WorldMapVehicleRoute1Z[];
 extern s16 g_WorldMapVehicleRoute2X[];
@@ -1080,7 +1079,7 @@ s32 WorldMapModeInitActorRotation(s32 idx) {
     return 1;
 }
 
-int WorldMapModeInitSpriteSets2And3(void) {
+s32 WorldMapModeInitSpriteSets2And3(s32 index) {
     WorldMapSetSpriteSetParent(0, 2);
     WorldMapSetSpriteSetParent(0, 3);
     return 1;

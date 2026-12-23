@@ -10,6 +10,9 @@
 #include "system/sound.h"
 #include "system/kernel.h"
 
+// system/memory.h has it return a u_int, which changes the register use of the shutdown code here
+extern void HeapFree(void* pMem);
+
 
 // the map display buffer copied into VRAM when the scene initialises, and the
 // VRAM position it is copied to
@@ -52,13 +55,7 @@ typedef struct {
 // Partial view of the GTE work area in the scratchpad at 0x1F800000.
 
 
-extern int Vsync(int mode);
-extern void HeapFree(void *pMem);
-extern void SoundStopAllElements(void);
 
-extern int ArchiveDataSync(void);
-extern int ArchiveCdDataSync(int);
-extern void WorldMapAddSlot(void *, void *);
 
 void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapModelOut *pOut, WorldMapModel *pModel) {
     if (pActor->state == 0) {
@@ -180,7 +177,7 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
     return 1;
 }
 
-s32 WorldMapInitGridReload(void) {
+s32 WorldMapInitGridReload(s32 index) {
     return 1;
 }
 
@@ -244,11 +241,11 @@ void WorldMapInitializeScene(void) {
         WorldMapUpdateLoadQueue();
         Vsync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
-    WorldMapAddSlot((void *)WorldMapModeInitFadeRect, (void *)WorldMapUpdateScreenFade);
-    WorldMapAddSlot((void *)WorldMapSetSlotSceneScript, (void *)WorldMapRunSlotScript);
-    WorldMapAddSlot((void *)WorldMapInitSceneScriptCamera, (void *)WorldMapUpdateSceneScriptCamera);
-    WorldMapAddSlot((void *)WorldMapInitSlotSpriteGroups, (void *)WorldMapUpdateSlotSpriteGroups);
-    WorldMapAddSlot((void *)WorldMapEnterNop, (void *)WorldMapUpdateFrameWithoutGridSprites);
+    WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
+    WorldMapAddSlot(WorldMapSetSlotSceneScript, WorldMapRunSlotScript);
+    WorldMapAddSlot(WorldMapInitSceneScriptCamera, WorldMapUpdateSceneScriptCamera);
+    WorldMapAddSlot(WorldMapInitSlotSpriteGroups, WorldMapUpdateSlotSpriteGroups);
+    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithoutGridSprites);
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();

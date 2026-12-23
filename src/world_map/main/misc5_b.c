@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/rand.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
@@ -33,7 +34,6 @@
 
 
 
-extern int rand(void);
 
 // partial view of the scratchpad: the position handed to the sprite-group calls
 typedef struct {

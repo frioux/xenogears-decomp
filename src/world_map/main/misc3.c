@@ -7,6 +7,9 @@
 #include "system/archive.h"
 #include "system/kernel.h"
 
+// system/memory.h has it return a u_int, which changes the register use of the shutdown code here
+extern void HeapFree(void* pMem);
+
 // the map display buffer copied into VRAM when a mode initialises, and the VRAM
 // position it is copied to (same defines as misc4.c)
 #define WORLD_MAP_SCREEN_WIDTH 320
@@ -70,13 +73,10 @@
 
 
 
-extern void SoundSetAudioManagerVolumeWithFade(s32* pManager);
-extern void SoundFadeElementVolumeById(s32 arg0, s32 arg1, s32 arg2);
 
 
 
 
-extern void HeapFree(void* pMem);
 
 typedef s32 (*WorldMapScriptHandler)(WorldMapSlot* pSlot, s32 arg1, s16 arg2, s16 arg3);
 extern WorldMapScriptHandler g_WorldMapScriptOpHandlers[];
@@ -89,7 +89,7 @@ typedef struct {
 
 
 
-s32 WorldMapUpdateFrame(void) {
+s32 WorldMapUpdateFrame(s32 index) {
     VECTOR *pState;
 
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -184,8 +184,8 @@ s32 WorldMapScriptOp07ClearGroupEntries(s32 pSlot, s32 groupIndex) {
     return WORLD_MAP_SCRIPT_CMD_STEP;
 }
 
-s32 WorldMapScriptOp08FadeMasterVolume(void) {
-    SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager);
+s32 WorldMapScriptOp08FadeMasterVolume(s32 pSlot, s32 volume, s32 frames) {
+    SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, volume, frames);
     return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
@@ -298,9 +298,6 @@ s32 WorldMapApproachValue(s32 current, s32 target, s32 step) {
     }
     return current;
 }
-extern s32 ArchiveDataSync(void);
-extern s32 ArchiveCdDataSync(s32 arg0);
-extern void WorldMapAddSlot(void* p0, void* p1);
 extern s32 WorldMapInitLookAroundCamera(s32 arg0);
 extern s32 WorldMapUpdateLookAroundCamera(s32 arg0);
 
@@ -347,10 +344,10 @@ void WorldMapInitializeModeWithLookAround(void) {
         WorldMapUpdateLoadQueue();
         Vsync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
-    WorldMapAddSlot((void*)WorldMapModeInitFadeRect, (void*)WorldMapUpdateScreenFade);
-    WorldMapAddSlot((void*)WorldMapInitLookAroundCamera, (void*)WorldMapUpdateLookAroundCamera);
-    WorldMapAddSlot((void*)WorldMapInitSlotAngleStep8, (void*)WorldMapUpdateSlotRotationMatrices);
-    WorldMapAddSlot((void*)WorldMapModeInitNop, (void*)WorldMapUpdateRoamingFrame);
+    WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
+    WorldMapAddSlot(WorldMapInitLookAroundCamera, WorldMapUpdateLookAroundCamera);
+    WorldMapAddSlot(WorldMapInitSlotAngleStep8, WorldMapUpdateSlotRotationMatrices);
+    WorldMapAddSlot(WorldMapModeInitNop, WorldMapUpdateRoamingFrame);
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();
@@ -457,11 +454,11 @@ s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
 
 
 
-s32 WorldMapSlotEnterNop(void) {
+s32 WorldMapSlotEnterNop(s32 index) {
     return 1;
 }
 
-s32 WorldMapUpdateFrameWithoutParticles(void) {
+s32 WorldMapUpdateFrameWithoutParticles(s32 index) {
     VECTOR *pState;
 
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -531,10 +528,10 @@ void WorldMapInitializeModeWithCameraFlight(void) {
         WorldMapUpdateLoadQueue();
         Vsync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
-    WorldMapAddSlot((void*)WorldMapModeInitFadeRect, (void*)WorldMapUpdateScreenFade);
-    WorldMapAddSlot((void*)WorldMapInitCameraPathFlight, (void*)WorldMapUpdateCameraPathFlight);
-    WorldMapAddSlot((void*)WorldMapInitActorAtScrollPosition, (void*)WorldMapUpdateActorScrollAndGroupRotations);
-    WorldMapAddSlot((void*)WorldMapEnterNop, (void*)WorldMapUpdateFrameWithoutGridSprites);
+    WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
+    WorldMapAddSlot(WorldMapInitCameraPathFlight, WorldMapUpdateCameraPathFlight);
+    WorldMapAddSlot(WorldMapInitActorAtScrollPosition, WorldMapUpdateActorScrollAndGroupRotations);
+    WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithoutGridSprites);
     WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();

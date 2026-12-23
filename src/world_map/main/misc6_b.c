@@ -1,11 +1,11 @@
 #include "common.h"
+#include "psyq/rand.h"
 #include "psyq/libgte.h"
 #include "world_map/world_map.h"
 #include "system/sound.h"
 
 
 
-extern int rand(void);
 
 // `case 0:` is explicit because the jump table has a slot for it (65 entries).
 int WorldMapUpdateSlotActorScriptState(int index) {
