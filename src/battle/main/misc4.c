@@ -7,6 +7,25 @@
 #include "battle/script.h"
 #include "system/kernel.h"
 
+// BattleCommandArg.opcode values, named after the handlers that run them.
+#define BATTLE_ARG_OP_END 0x00
+#define BATTLE_ARG_OP_BEGIN_ACTION_AND_PATCH_QUEUE_MASK 0x01
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FD 0x02
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FC 0x03
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FROM_RECORD_BYTE 0x04
+#define BATTLE_ARG_OP_SET_PENDING_ACTOR_MASK 0x05
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F9 0x06
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FB 0x07
+#define BATTLE_ARG_OP_APPLY_COMMAND_BYTE_VAR 0x08
+#define BATTLE_ARG_OP_ADD_COMMAND_BYTE_VAR 0x09
+#define BATTLE_ARG_OP_APPLY_COMMAND_WORD_VAR 0x0A
+#define BATTLE_ARG_OP_ADD_COMMAND_WORD_VAR 0x0B
+#define BATTLE_ARG_OP_QUEUE_COMMAND_FA 0x0C
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F4 0x0D
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F7 0x0E
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F6 0x0F
+#define BATTLE_ARG_OP_QUEUE_COMMAND_F8 0x10
+
 extern u8 g_BattleActionOperands[];
 
 extern void BattleQueueCommandF8(u8 actorSlot);
@@ -200,55 +219,55 @@ void BattleDispatchCommandRecords(u8 actorSlot) {
         }
         BattleClearQueuedCommandAmounts();
         switch (g_BattleCommandArgs[i].opcode) {
-        case 0x0:
+        case BATTLE_ARG_OP_END:
             again = 0;
             break;
-        case 0x1:
+        case BATTLE_ARG_OP_BEGIN_ACTION_AND_PATCH_QUEUE_MASK:
             BattleBeginActionAndPatchQueueMask(actorSlot, i, slot);
             break;
-        case 0x2:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_FD:
             BattleQueueCommandFD(actorSlot, i, slot);
             break;
-        case 0x3:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_FC:
             BattleQueueCommandFC(actorSlot, i, slot);
             break;
-        case 0x4:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_FROM_RECORD_BYTE:
             BattleQueueCommandFromRecordByte(actorSlot, i, slot);
             break;
-        case 0x5:
+        case BATTLE_ARG_OP_SET_PENDING_ACTOR_MASK:
             BattleSetPendingActorMask(actorSlot, i, slot);
             break;
-        case 0x6:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_F9:
             BattleQueueCommandF9(actorSlot, i, slot);
             break;
-        case 0x7:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_FB:
             BattleQueueCommandFB(actorSlot, i, slot);
             break;
-        case 0x8:
+        case BATTLE_ARG_OP_APPLY_COMMAND_BYTE_VAR:
             BattleApplyCommandByteVar(actorSlot, i, slot);
             break;
-        case 0x9:
+        case BATTLE_ARG_OP_ADD_COMMAND_BYTE_VAR:
             BattleAddCommandByteVar(actorSlot, i, slot);
             break;
-        case 0xA:
+        case BATTLE_ARG_OP_APPLY_COMMAND_WORD_VAR:
             BattleApplyCommandWordVar(actorSlot, i, slot);
             break;
-        case 0xB:
+        case BATTLE_ARG_OP_ADD_COMMAND_WORD_VAR:
             BattleAddCommandWordVar(actorSlot, i, slot);
             break;
-        case 0xC:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_FA:
             BattleQueueCommandFA(i, actorSlot);
             break;
-        case 0xD:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_F4:
             BattleQueueCommandF4(actorSlot, i, slot);
             break;
-        case 0xE:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_F7:
             BattleQueueCommandF7(g_BattleCommandArgs[i].value, actorSlot);
             break;
-        case 0xF:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_F6:
             BattleQueueCommandF6(actorSlot, i, slot);
             break;
-        case 0x10:
+        case BATTLE_ARG_OP_QUEUE_COMMAND_F8:
             BattleQueueCommandF8(actorSlot);
             break;
         default:

@@ -453,7 +453,7 @@ void BattleUpdateStateStep(BattleState* pState) {
                 pActor = g_BattleActorList[0];
                 index = SPRITE_SLOT(pActor);
                 if (index < MAX_PARTY_MEMBERS && g_BattleStateWork.slots[index].isGear == 0 &&
-                    g_BattleStateWork.commands[rowIndex = g_BattleCommandRowIndex - 1].kinds[index] == 7) {
+                    g_BattleStateWork.commands[rowIndex = g_BattleCommandRowIndex - 1].kinds[index] == BATTLE_SLOT_STATE_COUNTER) {
                     BattleSetActingSprite(pActor);
                     SpritePlayAnimation(pActor, 0x1B);
                     while (pActor->flags_0xAC.bytes.animId == 0x1B) {

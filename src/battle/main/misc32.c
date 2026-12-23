@@ -218,7 +218,7 @@ void BattleShowSlotCommandResult(s32 slot) {
     void *pSprite;
     s32 kind;
 
-    if (pWork->commands[g_BattleCommandRowIndex - 1].kinds[slot] == 0xFF) {
+    if (pWork->commands[g_BattleCommandRowIndex - 1].kinds[slot] == BATTLE_SLOT_STATE_CLEARED) {
         return;
     }
     if (pWork->commands[g_BattleCommandRowIndex - 1].amounts[slot] == 0xFFFF) {
@@ -243,7 +243,7 @@ void BattleShowCommandResults(void) {
 
     found = 0;
     for (i = 0; i != 11; i++) {
-        if (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i] == 7) {
+        if (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i] == BATTLE_SLOT_STATE_COUNTER) {
             found = 1;
         }
         if (g_BattleStateWork.slotSprites[i] != NULL &&

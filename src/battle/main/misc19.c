@@ -858,7 +858,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
     }
 }
 void BattleComputeGearHealAmount(void) {
-    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
+    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] =
         (u32)(g_BattleCurrentRow->power * g_BattleCurSlotState->maxHp) / 20;
 }

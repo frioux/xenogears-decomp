@@ -72,10 +72,10 @@ void BattleApplyQueuedCommandAmounts(u8 row) {
             continue;
         }
         switch (g_BattleStateWork.commands[row].kinds[i]) {
-        case 0:
-        case 5:
-        case 7:
-        case 8:
+        case BATTLE_SLOT_STATE_HP_DAMAGE:
+        case BATTLE_SLOT_STATE_GUARDED:
+        case BATTLE_SLOT_STATE_COUNTER:
+        case BATTLE_SLOT_STATE_HP_OVER_TIME:
             if (g_BattleStateWork.slots[i].isGear == 0) {
                 if ((s16)g_BattleStateWork.work.slots[i].hp - (s16)g_BattleStateWork.commands[row].amounts[i] > 0) {
                     g_BattleStateWork.work.slots[i].hp -= g_BattleStateWork.commands[row].amounts[i];
@@ -104,7 +104,7 @@ void BattleApplyQueuedCommandAmounts(u8 row) {
             }
             g_BattleCommandQueue->statRedrawFlags[i] = 1;
             break;
-        case 2:
+        case BATTLE_SLOT_STATE_HP_HEAL:
             if (g_BattleStateWork.slots[i].isGear != 0 && g_BattleRestorePilotStats == 0) {
                 if ((g_BattleStateWork.work.slots[i].state.hp += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.work.slots[i].state.maxHp) {
                     g_BattleStateWork.work.slots[i].state.hp = g_BattleStateWork.work.slots[i].state.maxHp;
@@ -116,22 +116,22 @@ void BattleApplyQueuedCommandAmounts(u8 row) {
             }
             g_BattleCommandQueue->statRedrawFlags[i] = 1;
             break;
-        case 1:
-        case 9:
+        case BATTLE_SLOT_STATE_MP_DAMAGE:
+        case BATTLE_SLOT_STATE_MP_OVER_TIME:
             if ((s16)g_BattleStateWork.work.slots[i].mp - (s16)g_BattleStateWork.commands[row].amounts[i] > 0) {
                 g_BattleStateWork.work.slots[i].mp -= g_BattleStateWork.commands[row].amounts[i];
             } else {
                 g_BattleStateWork.work.slots[i].mp = 0;
             }
             break;
-        case 3:
+        case BATTLE_SLOT_STATE_MP_HEAL:
             if (g_BattleStateWork.slots[i].isGear == 0 || g_BattleRestorePilotStats != 0) {
                 if ((g_BattleStateWork.work.slots[i].mp += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.work.slots[i].maxMp) {
                     g_BattleStateWork.work.slots[i].mp = g_BattleStateWork.work.slots[i].maxMp;
                 }
             }
             break;
-        case 10:
+        case BATTLE_SLOT_STATE_FUEL_LOSS:
             if (g_BattleStateWork.work.slots[i].state.fuel - g_BattleStateWork.commands[row].amounts[i] > 0) {
                 g_BattleStateWork.work.slots[i].state.fuel -= g_BattleStateWork.commands[row].amounts[i];
             } else {
@@ -139,7 +139,7 @@ void BattleApplyQueuedCommandAmounts(u8 row) {
             }
             g_BattleCommandQueue->statRedrawFlags[i] = 1;
             break;
-        case 11:
+        case BATTLE_SLOT_STATE_FUEL_GAIN:
             if ((g_BattleStateWork.work.slots[i].state.fuel += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.work.slots[i].state.maxFuel) {
                 g_BattleStateWork.work.slots[i].state.fuel = g_BattleStateWork.work.slots[i].state.maxFuel;
             }

@@ -220,7 +220,7 @@ void BattleStoreActorSlotSameAreaMask(BattleCommand **ppCmd, u8 slot) {
 
 void BattleClearSlotAmountSetState4(u8 slot) {
     g_BattleWorkBlock.slotAmounts[slot + MAX_PARTY_MEMBERS] = 0;
-    g_BattleWorkBlock.slotStates[slot + MAX_PARTY_MEMBERS] = 4;
+    g_BattleWorkBlock.slotStates[slot + MAX_PARTY_MEMBERS] = BATTLE_SLOT_STATE_MISS;
 }
 void BattleDwordRegAdd(BattleCommand **ppCmd, u8 slot) {
     BattleCommand *pCmd = *ppCmd;

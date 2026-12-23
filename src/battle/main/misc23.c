@@ -1515,7 +1515,7 @@ void BattleQueueTrackedActorCommand(u16 actorSlot, u16 actorMask, s32 animId) {
     g_FlagTimerWorkListAdds = 1;
     BattleSetCurrentSpriteAndTarget(actorSlot, BattleFindFirstActorInMask());
     g_BattleCommandRowIndex = 1;
-    g_BattleStateWork.commands[0].kinds[BattleFindFirstActorInMask()] = 0;
+    g_BattleStateWork.commands[0].kinds[BattleFindFirstActorInMask()] = BATTLE_SLOT_STATE_HP_DAMAGE;
     if (g_BattleActors[actorSlot] != NULL) {
         BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], &g_BattleBlockPool, animId);
     }

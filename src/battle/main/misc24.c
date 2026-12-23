@@ -1281,13 +1281,13 @@ resume:
             for (i = 0; i < 13; i++) {
                 if ((g_BattleCommandActorMask >> i) & 1) {
                     switch (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i]) {
-                    case 0:
-                    case 1:
+                    case BATTLE_SLOT_STATE_HP_DAMAGE:
+                    case BATTLE_SLOT_STATE_MP_DAMAGE:
                         high = 0;
                         break;
-                    case 2:
-                    case 3:
-                    case 5:
+                    case BATTLE_SLOT_STATE_HP_HEAL:
+                    case BATTLE_SLOT_STATE_MP_HEAL:
+                    case BATTLE_SLOT_STATE_GUARDED:
                         high = 5;
                         break;
                     default:
@@ -2223,22 +2223,22 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
                         useActorTable = 0;
                     }
                     switch (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i]) {
-                    case 0:
-                    case 1:
+                    case BATTLE_SLOT_STATE_HP_DAMAGE:
+                    case BATTLE_SLOT_STATE_MP_DAMAGE:
                         if (g_BattleActors[i] != NULL && (g_BattleActors[i]->flags4A & 2)) {
                             action = pReaction->alternateHitAction;
                         } else {
                             action = pReaction->hitAction;
                         }
                         break;
-                    case 5:
+                    case BATTLE_SLOT_STATE_GUARDED:
                         action = pReaction->result5Action;
                         break;
-                    case 4:
+                    case BATTLE_SLOT_STATE_MISS:
                         action = pReaction->result4Action;
                         break;
-                    case 2:
-                    case 3:
+                    case BATTLE_SLOT_STATE_HP_HEAL:
+                    case BATTLE_SLOT_STATE_MP_HEAL:
                         action = pReaction->result2Action;
                         break;
                     }

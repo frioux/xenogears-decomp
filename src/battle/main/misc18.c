@@ -158,8 +158,8 @@ void BattleRollDrainAction(void) {
     case 0:
     case 1:
     case 5:
-        g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = 2;
-        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0;
+        g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = BATTLE_SLOT_STATE_HP_HEAL;
+        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
         g_BattleCurWorkBlock->slotAmounts[g_BattleActingSlotIndex] = amount;
         g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
         break;
@@ -169,8 +169,8 @@ void BattleRollDrainAction(void) {
             g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_SKIPPED;
             return;
         }
-        g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = 3;
-        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 1;
+        g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = BATTLE_SLOT_STATE_MP_HEAL;
+        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_MP_DAMAGE;
         g_BattleCurWorkBlock->slotAmounts[g_BattleActingSlotIndex] = amount;
         g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
         break;
@@ -195,7 +195,7 @@ void BattleRollFormulaDamage(void) {
         return;
     }
 
-    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0;
+    g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
 
     switch (g_BattleCurrentRow->amountSource) {
     case 0:
@@ -233,7 +233,7 @@ void BattleRollFormulaDamage(void) {
         g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = g_BattleTargetSlotEntry->hp;
         break;
     case 6:
-        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0;
+        g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = BATTLE_SLOT_STATE_HP_DAMAGE;
         if (g_BattleWorkBlock.slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
             g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = ((BattleSlotState *)g_BattleCurSlotState)->maxHp;
             if (((BattleSlotState *)g_BattleCurSlotState)->maxHp > BATTLE_HP_MAX) {
@@ -449,7 +449,7 @@ void BattleRollCounterAttack(void) {
     // row table at +0x1378, 0x5F0 bytes per slot (inside BattleWorkBlock's
     // unk450, so it is reached by offset)
     g_BattleCurrentRow = (ActionRow *)((u8 *)g_BattleCurWorkBlock + g_BattleActingSlotIndex * BATTLE_ACTOR_ROW_STRIDE + 0x1378);
-    g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = 7;
+    g_BattleCurWorkBlock->slotStates[g_BattleActingSlotIndex] = BATTLE_SLOT_STATE_COUNTER;
     g_BattleCurWorkBlock->slotAmounts[g_BattleActingSlotIndex] = 0;
     g_BattleCurWorkBlock->messageStringId = 0x34;
 }
@@ -1187,14 +1187,14 @@ void BattleApplyItemToSlot(u8 slot, u8 row) {
     if (pAction->flags & 0x8000) {
         s32 amount = pAction->power * amountScale;
         s32 *pAmounts;
-        g_BattleWorkBlock.slotStates[slot] = 2;
+        g_BattleWorkBlock.slotStates[slot] = BATTLE_SLOT_STATE_HP_HEAL;
         pAmounts = pBase->slotAmounts;
         pAmounts[slot] = amount;
         if (pSlot->accessoryEffectFlags3 & 0x80) {
             g_BattleCurWorkBlock->slotAmounts[slot] *= 2;
         }
         if (pSlot->affinityFlags & 0x8000) {
-            g_BattleWorkBlock.slotStates[slot] = 0;
+            g_BattleWorkBlock.slotStates[slot] = BATTLE_SLOT_STATE_HP_DAMAGE;
         }
         amountCount = 1;
     }
