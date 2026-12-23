@@ -39,11 +39,6 @@ extern void* g_BattleSelectSoundBank;
 #define BATTLE_MENU_EVENT_SELECT 0xD
 #define BATTLE_MENU_EVENT_START 0xE
 
-// g_BattleStateWork.buffers and .pBuffer (battle/state.h). This overlay is linked against the
-// members' own addresses, the only ones its code refers to.
-extern BattleFrameBuffer g_BattleFrameBuffers[2];
-extern BattleFrameBuffer* g_BattleDrawBuffer;
-
 // The battle program's, which stays loaded under this overlay.
 extern void BattlePollMenuEvent(s32 unused);
 extern void BattleSetArchive20Entry2(void);

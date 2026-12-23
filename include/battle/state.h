@@ -114,6 +114,14 @@ typedef struct {
 
 extern BattleStateWork g_BattleStateWork;
 
+// Makes the other frame buffer the one being built and empties its ordering table.
+#define BATTLE_FLIP_FRAME_BUFFER()                                                            \
+    g_BattleStateWork.pBuffer = g_BattleStateWork.pBuffer == &g_BattleStateWork.buffers[0] \
+                                     ? &g_BattleStateWork.buffers[1]                         \
+                                     : &g_BattleStateWork.buffers[0];                        \
+    g_BattleStateWork.pOt = g_BattleStateWork.pBuffer->ot;                                  \
+    ClearOTagR(g_BattleStateWork.pBuffer->ot, BATTLE_OT_TAG_COUNT)
+
 // Whose turn it is: the slots that take turns, the order ready slots are picked in and the time each
 // slot has left.
 typedef struct {

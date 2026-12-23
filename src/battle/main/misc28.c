@@ -27,7 +27,7 @@ extern void BattleDrawShatterTask(WorkListEntry *pTask);
 extern void BattleDestroyShatterTask(BattleScreenShatter *pTask);
 extern void func_801FC4C4(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
 extern void SpriteSetDirection(BattleActorSprite *pActor, s16 direction);
-extern void func_801FC53C(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
+extern void BattleEffectCreateWave(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
 void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     s32 pad[3];
     u8 *pData;
@@ -222,7 +222,7 @@ void BattleActorCopyLinkedStep(SpriteData *pSprite, u8 *pArgs) {
     pSprite->step.y = pSrc->step.y;
     pSprite->step.z = pSrc->step.z;
 }
-void BattleScriptCall801FC4C4WithActorState(SpriteData *pSprite, s8 *pArg) {
+void BattleScriptShatterModel(SpriteData *pSprite, s8 *pArg) {
     s32 x2;
     s8 *p;
     s32 x1;
@@ -244,9 +244,9 @@ void BattleScriptCall801FC4C4WithActorState(SpriteData *pSprite, s8 *pArg) {
     pSprite->pBase->pFramesData = NULL;
     pSprite->pBase->pCurRenderFramesData = NULL;
 }
-void BattleScriptCall801FC53CWithScaledBytes(u8 *pArg, s8 *pArgs) {
+void BattleScriptCreateWave(u8 *pArg, s8 *pArgs) {
     pArgs += (pArgs[1] << 8) | (u8)pArgs[0];
-    func_801FC53C(pArg, (u8)pArgs[0] << 4, (u8)pArgs[1], pArgs[2] << 3, (u8)pArgs[3] << 3, pArgs[4] << 3, (u8)pArgs[5]);
+    BattleEffectCreateWave(pArg, (u8)pArgs[0] << 4, (u8)pArgs[1], pArgs[2] << 3, (u8)pArgs[3] << 3, pArgs[4] << 3, (u8)pArgs[5]);
 }
 void BattleStartScreenShatter(SpriteData *pSprite, u8 *pArgs) {
     RECT rect;

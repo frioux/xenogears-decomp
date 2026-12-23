@@ -18,10 +18,10 @@
 void BattleSelectInit(void) {
     int i, j;
 
-    PutDrawEnv(&g_BattleFrameBuffers[0].drawEnv);
-    PutDrawEnv(&g_BattleFrameBuffers[1].drawEnv);
-    PutDispEnv(&g_BattleFrameBuffers[0].dispEnv);
-    PutDispEnv(&g_BattleFrameBuffers[1].dispEnv);
+    PutDrawEnv(&g_BattleStateWork.buffers[0].drawEnv);
+    PutDrawEnv(&g_BattleStateWork.buffers[1].drawEnv);
+    PutDispEnv(&g_BattleStateWork.buffers[0].dispEnv);
+    PutDispEnv(&g_BattleStateWork.buffers[1].dispEnv);
     SetDispMask(1);
 
     g_GameState.partyMembers[0] = 0;
@@ -60,9 +60,9 @@ void BattleSelectRunMenu(void) {
     cursorColumn = 0;
     do {
         BattlePollMenuEvent(0);
-        g_BattleDrawBuffer =
-            g_BattleDrawBuffer == g_BattleFrameBuffers ? &g_BattleFrameBuffers[1] : g_BattleFrameBuffers;
-        ClearOTagR(g_BattleDrawBuffer->ot, BATTLE_OT_TAG_COUNT);
+        g_BattleStateWork.pBuffer =
+            g_BattleStateWork.pBuffer == g_BattleStateWork.buffers ? &g_BattleStateWork.buffers[1] : g_BattleStateWork.buffers;
+        ClearOTagR(g_BattleStateWork.pBuffer->ot, BATTLE_OT_TAG_COUNT);
 
         switch (g_BattleMenuEvent) {
             case BATTLE_MENU_EVENT_START:
@@ -248,12 +248,12 @@ void BattleSelectRunMenu(void) {
         FontPrintf("\n\n     LU       Start  to Battle");
         FontPrintf("\n   LL  LR     Maru   +");
         FontPrintf("\n     LD       Batsu  -");
-        FontDrawLetters(g_BattleDrawBuffer->ot);
+        FontDrawLetters(g_BattleStateWork.pBuffer->ot);
         DrawSync(0);
         Vsync(0);
-        PutDrawEnv(&g_BattleDrawBuffer->drawEnv);
-        PutDispEnv(&g_BattleDrawBuffer->dispEnv);
-        DrawOTag(&g_BattleDrawBuffer->ot[BATTLE_OT_TAG_COUNT - 1]);
+        PutDrawEnv(&g_BattleStateWork.pBuffer->drawEnv);
+        PutDispEnv(&g_BattleStateWork.pBuffer->dispEnv);
+        DrawOTag(&g_BattleStateWork.pBuffer->ot[BATTLE_OT_TAG_COUNT - 1]);
     } while (running);
 }
 

@@ -1,0 +1,11 @@
+
+BattleEffectUpdateRipple = 0x801FC000;
+BattleEffectFreeRipple = 0x801FC400;
+BattleEffectDestroyRippleTask = 0x801FC434;
+BattleEffectAllocRipple = 0x801FC470;
+BattleEffectRunRippleOnHeapStack = 0x801FC898;
+BattleEffectRunRippleTransition = 0x801FC8F4;
+g_BattleEffectRippleUseCosine = 0x801FCE14;
+g_BattleEffectRippleUpperVertices = 0x801FCE18;
+g_BattleEffectRippleLowerVertices = 0x801FCE30;
+g_BattleEffectRippleOT = 0x801FCE48;
