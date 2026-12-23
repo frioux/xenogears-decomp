@@ -1,0 +1,68 @@
+name: Movie Player Overlay
+sha1: ca808fed8ab02a7bd41d297da4bc51b0c0108028
+options:
+  basename: movie_player.bin
+  target_path: disc/movie_player.bin
+  base_path: ../
+  platform: psx
+  compiler: PSYQ
+
+  asm_path: asm/movie_player
+  src_path: src/movie_player
+  build_path: build/
+
+  ld_script_path: linker/movie_player.ld
+
+  find_file_boundaries: False
+  gp_value: 0x80059170
+  global_vram_start: 0x80010000
+
+  o_as_suffix: False
+  use_legacy_include_asm: False
+
+  asm_function_macro: glabel
+  asm_jtbl_label_macro: jlabel
+  asm_data_macro: dlabel
+
+  section_order: [".rodata", ".text", ".data", ".bss"]
+
+  symbol_addrs_path:
+    - config/symbol_addrs.movie_player.txt
+    - config/symbol_addrs.slus_006.64.txt
+  reloc_addrs_path:
+    - config/reloc_addrs.txt
+
+  undefined_funcs_auto_path: linker/undefined_funcs_auto.movie_player.txt
+  undefined_syms_auto_path: linker/undefined_syms_auto.movie_player.txt
+
+  extensions_path: tools/splat_ext
+
+  subalign: 4
+
+  string_encoding: ASCII
+  data_string_encoding: ASCII
+  rodata_string_guesser_level: 2
+  data_string_guesser_level: 2
+  ld_bss_is_noload: true
+segments:
+  - name: movie_player
+    type: code
+    start: 0x0
+    vram: 0x801D3000
+    bss_size: 0x1000
+    align: 4
+    subalign: 4
+    subsegments:
+      # The game's part is main/main. The rest is Psy-Q: `li` is addiu from there on.
+      - [0x0, .rodata, psyq/libpress/libpress]
+      - [0xAC, .rodata, psyq/libcd/stream]
+      - [0xC4, c, main/main]
+      - [0x144C, c, psyq/libpress/libpress]
+      - [0x1C94, asm] # the word before a hand-written function, which reaches it by address
+      - [0x1C98, c, psyq/libpress/vlc]
+      - [0x202C, asm] # the word before a hand-written function, which reaches it by address
+      - [0x2030, c, psyq/libpress/vlc2]
+      - [0x23C0, c, psyq/libspu/EncSPU]
+      - [0x283C, c, psyq/libcd/stream]
+      - [0x38B4, data]
+  - [0x16000]

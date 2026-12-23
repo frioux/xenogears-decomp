@@ -7,7 +7,7 @@ build = 'build'
 
 [compilation]
 binary = "slus_006.64"
-overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end", "save_menu", "battle_start", "battle_event", "battle_effect_0", "battle_effect_2", "battle_effect_3", "battle_effect_4", "battle_effect_5", "battle_effect_6"]
+overlays = ["field", "battling", "world_map", "battle", "menu", "movie", "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear", "battle_end", "save_menu", "battle_start", "battle_event", "battle_effect_0", "battle_effect_2", "battle_effect_3", "battle_effect_4", "battle_effect_5", "battle_effect_6", "movie_player"]
 target = 'mips-linux-gnu'
 
 [[build_preset]]
@@ -31,7 +31,7 @@ build_variables = {
     optimization_flag = "-O3",
     gp_flag = "-G0"
 }
-paths = [ "{binary}/psyq" ]
+paths = [ "{binary}/psyq", "movie_player/psyq" ]
 
 # The old compiler of this game is gcc 2.6.3 (Psy-Q 3.5), not 2.6.0. Every preset that
 # used to name 2.6.0 names 2.6.3, which narrows a reload of a spilled stack argument to
@@ -279,4 +279,4 @@ build_variables = {
     gp_flag = "-G0",
     maspsx_flags = "--expand-div --use-comm-section --run-assembler"
 }
-paths = [ "movie/" ]
+paths = [ "movie/", "movie_player/main/" ]

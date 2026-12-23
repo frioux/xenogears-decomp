@@ -16,6 +16,14 @@ battling/main/misc2	BattleBlurImage	handwritten	add,addi
 battling/main/misc2	BattleCopyWords	handwritten	register-order,t0-scratch
 battling/main/misc2	BattleDrawGridSpans	handwritten	add,negative-sp
 battling/main/misc2	BattleScaleMatrixColumns	handwritten	t-register-in-jr-slot
+movie_player/1C94	D_801D4C94	data	raw-words
+movie_player/202C	D_801D502C	data	raw-words
+movie_player/psyq/libpress/vlc	D_801D5008	padding	nops
+movie_player/psyq/libpress/vlc	DecDCTvlc	sdk	add,addi,at-operand,mfc0,mtc0,sub
+movie_player/psyq/libpress/vlc	DecDCTvlcSize	sdk	addi,register-order
+movie_player/psyq/libpress/vlc2	D_801D539C	padding	nops
+movie_player/psyq/libpress/vlc2	DecDCTvlc2	sdk	add,addi,at-operand,mfc0,mtc0,sub
+movie_player/psyq/libpress/vlc2	DecDCTvlcSize2	sdk	addi,register-order
 slus_006.64/30CF4	SwEnterCriticalSection	handwritten	at-operand,mfc0,mtc0
 slus_006.64/30CF4	SwExitCriticalSection	handwritten	mfc0,mtc0
 slus_006.64/39778	func_80048F78	padding	nops

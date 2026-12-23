@@ -3,6 +3,7 @@ categories:
     name: Psy-Q SDK
     paths:
       - slus_006.64/psyq
+      - movie_player/psyq
   - id: main
     name: Main Executable
     paths:
@@ -87,6 +88,10 @@ categories:
     name: Battle Effect 6 Overlay
     paths:
       - battle_effect_6/
+  - id: movie_player
+    name: Movie Player Overlay
+    paths:
+      - movie_player/
 
 expected_paths:
   asm: expected/asm
