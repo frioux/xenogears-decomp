@@ -4,11 +4,12 @@
 #include "system/menu.h"
 #include "menu/gear_window.h"
 #include "menu/main.h"
+#include "menu/main_exe.h"
+#include "menu/panels.h"
+#include "system/graphics.h"
 
 // gear hp/maxHp are 32-bit, so their window numbers have five digits
 #define MENU_GEAR_HP_DIGIT_COUNT 5
-
-void MenuParseNumberToDigits(u32 number);
 
 void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height);
 void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height);
@@ -46,14 +47,7 @@ extern s32 g_MenuCharacterUnk63DigitsX;
 extern s32 g_MenuCharacterUnk63DigitsY;
 extern u16 g_MenuCharacterPortraitX;
 extern u16 g_MenuCharacterPortraitY;
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
-void MenuInitializePolyFt4(POLY_FT4* pPoly);
 
-void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
-s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
-s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 void MenuSetGearWindowNamePrims(u_char index, u_char isGear);
 void MenuSetCharacterIconPrims(u_char isGear);
 void MenuSetGearWindowHpDigits(u_char index, u_char isGear);
@@ -77,7 +71,6 @@ void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, 
     MenuSetQuadVertices(pWindow->vertsScrollBarEmpty, x, y + 8, 8, height - 8);
 }
 
-void MenuSetPolySemiTransGrey(P_TAG* pTag);
 void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height) {
     MenuWindow* pWindow = g_Menu->windows[index];
     u16 left;
@@ -412,14 +405,6 @@ void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
     g_Menu->pManager->shouldRenderCharacterWindows[index] = 1;
     pWindow->renderContext = g_Menu->renderContext;
 }
-// Gold window prims (g_Menu->pGoldWindow): the nine digit quads, the 'G' glyph quad
-// per render context and the digit count the quads are packed from.
-typedef struct {
-    /* 0x000 */ POLY_FT4 digitPrims[18]; // two per digit, one per render context
-    /* 0x2D0 */ POLY_FT4 glyphPrims[2]; // one per render context, added by MenuAddGoldAndPlayTimePrims
-    /* 0x320 */ s32 digitPrimCount;
-    /* 0x324 */ u_char renderContext;
-} MenuGoldWindow; // Size: 0x328
 #define MENU_GEAR_FUEL_DIGIT_COUNT 4
 
 // x pixels one gear window row takes: the window's width grows by it per row, and a
@@ -437,8 +422,6 @@ typedef struct {
 // g_Menu->playTimeDigitIds and the seconds at slot 5
 #define MENU_PLAY_TIME_MINUTES_INDEX 3
 #define MENU_PLAY_TIME_SECONDS_INDEX 5
-
-#define GOLD_WINDOW ((MenuGoldWindow*)g_Menu->pGoldWindow)
 
 void MenuSetGoldDigits(s32 x, s32 y) {
     s32 i;
@@ -828,12 +811,10 @@ void MenuSetGearWindowWeightDigits(u_char index, u_char isGear) {
     s32 i;
 
     if (isGear == 0) {
-        s32 characterOffset = g_Menu->pManager->currentCharacterIDs[index] * sizeof(GameCharacter);
-
         // tensDigit holds the stat fraction first; retail's register order needs the reuse.
-        tensDigit = *(u8*)((u8*)&g_GameState + 0x2E5 + characterOffset);
-        scaled = ((*(u8*)((u8*)&g_GameState + 0x2E4 + characterOffset) +
-                   *(u8*)((u8*)&g_GameState + 0x2E3 + characterOffset)) *
+        tensDigit = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].weightTenths;
+        scaled = ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].weightBonus +
+                   g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].weightBase) *
                       10 +
                   tensDigit) *
                  22;
@@ -845,9 +826,7 @@ void MenuSetGearWindowWeightDigits(u_char index, u_char isGear) {
         MenuParseNumberToDigits(hundreds);
         x = g_MenuGearWindowWeightX;
     } else {
-        MenuParseNumberToDigits(g_GameState.gears[*(u8*)((u8*)&g_GameState + 0x30C +
-                                                         g_Menu->pManager->currentCharacterIDs[index] *
-                                                             sizeof(GameCharacter))]
+        MenuParseNumberToDigits(g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId]
                                     .weight);
         count = 5;
         digitOffset = 4;

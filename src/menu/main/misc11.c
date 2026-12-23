@@ -3,8 +3,11 @@
 #include "menu/save_slot.h"
 #include "menu/prim_buffer.h"
 #include "menu/main.h"
+#include "menu/panels.h"
+#include "system/graphics.h"
+#include "system/memory.h"
+#include "psyq/libapi.h"
 
-extern u8 g_GearPilotIds[];
 extern u8 MenuGetGearWeightClassExcess(u8 gearId);
 
 void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
@@ -181,24 +184,11 @@ u8 MenuGetGearWeightClassExcess(u8 gearId) {
     return value;
 }
 
-// One 0x28-byte action record of pDressingRoom->pGearBlocks[], as far as this unit
-// reaches (misc9 walks the same records; battle has them as BattleRow).
-typedef struct {
-    /* 0x00 */ u16 flags;
-    /* 0x02 */ u8 unk2[0xF];
-    /* 0x11 */ u8 hpPerEther;
-    /* 0x12 */ u8 unk12;
-    /* 0x13 */ u8 mpCost;
-    /* 0x14 */ u8 unk14[0x10];
-    /* 0x24 */ u16 fuelCost;
-    /* 0x26 */ u8 unk26[0x2];
-} MenuEquipmentSlotRecord; // Size: 0x28
-
 // Sets record 37's fuel cost to 1/45 of the gear's maxHp, rounded down to a multiple of ten.
 void MenuSetGearRepairFuelCost(MenuDressingRoom* pDressingRoom, u8 gearId) {
-    MenuEquipmentSlotRecord* pRecord;
+    MenuActionRow* pRecord;
 
-    pRecord = (MenuEquipmentSlotRecord*)pDressingRoom->pGearBlocks[gearId];
+    pRecord = (MenuActionRow*)pDressingRoom->pGearBlocks[gearId];
     pRecord += 37;
     pRecord->fuelCost = g_GameState.gears[gearId].maxHp / 10 * 2 / 9;
     pRecord->fuelCost = pRecord->fuelCost / 10 * 10;
@@ -243,11 +233,6 @@ void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot) {
     size = sizeof(pSlot->partyInventoryBlock);
     memcpy(pSlot->partyInventoryBlock, g_GameState.unk1920, size);
 }
-
-void MenuApplyGearFrame(MenuDressingRoom*, u8);
-void MenuApplyGearArmor(MenuDressingRoom*, u8);
-void MenuApplyGearEngine(MenuDressingRoom*, u8);
-void MenuApplyGearAccessories(MenuDressingRoom*, u8);
 
 void MenuSaveSlotReadGameState(MenuSaveSlot* pSlot, MenuDressingRoom* pDressingRoom) {
     GameCharacter* pSaveCharacter;
@@ -487,16 +472,6 @@ void MenuInitializeWindowGraphics(u_char windowIndex) {
 #define MENU_GLYPH_SJIS_SINGLE_BYTE_MIN 0x20
 #define MENU_GLYPH_SJIS_DOUBLE_BYTE_MIN 0x80
 
-// Cell position in the menu glyph atlas: 21 cells per row, the row's y in
-// g_MenuGlyphRowYs.
-typedef struct {
-    /* 0x0 */ u16 coord;
-    /* 0x2 */ u16 pad2;
-} MenuGlyphCellPos; // Size: 0x4
-
-void MenuInitializePolyFt4(POLY_FT4* pPoly);
-void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
-
 void MenuInitializeCellQuadPrims(s32 index) {
     MenuCellPrimBlock* pBlock;
     u16* pX;
@@ -568,12 +543,12 @@ void MenuFreeCellPrimBlocks(void) {
         HeapFree(g_Menu->pCellPrimBlocks[i]);
     }
 }
-extern MenuGlyphCellPos g_MenuGlyphColumnXs[0x15];
-extern MenuGlyphCellPos g_MenuGlyphRowYs[2];
+extern s32 g_MenuGlyphColumnXs[0x15];
+extern s32 g_MenuGlyphRowYs[2];
 
 void MenuInitializeGlyphQuadPrims(void) {
-    MenuGlyphCellPos* pCellX;
-    MenuGlyphCellPos* pCellY;
+    s32* pCellX;
+    s32* pCellY;
     s32 row;
     s32 col;
     s32 i;
@@ -585,10 +560,10 @@ void MenuInitializeGlyphQuadPrims(void) {
             row = i / MENU_GLYPH_ATLAS_COLUMN_COUNT;
             col = i % MENU_GLYPH_ATLAS_COLUMN_COUNT;
             setXY4(&g_Menu->pPrimBuffer->glyphQuads[i * 2 + j],
-                   pCellX[col].coord + row * 8, pCellY[row].coord,
-                   pCellX[col].coord + row * 8 + 0xC, pCellY[row].coord,
-                   pCellX[col].coord + row * 8, pCellY[row].coord + 0x10,
-                   pCellX[col].coord + row * 8 + 0xC, pCellY[row].coord + 0x10);
+                   pCellX[col] + row * 8, pCellY[row],
+                   pCellX[col] + row * 8 + 0xC, pCellY[row],
+                   pCellX[col] + row * 8, pCellY[row] + 0x10,
+                   pCellX[col] + row * 8 + 0xC, pCellY[row] + 0x10);
             setUV4(&g_Menu->pPrimBuffer->glyphQuads[i * 2 + j],
                    (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20,
                    (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20,
@@ -601,7 +576,7 @@ void MenuInitializeGlyphQuadPrims(void) {
 }
 
 void MenuInitializeSlotHighlightPrims(void) {
-    u16* pX;
+    s32* pX;
     s32 i;
 
     for (i = 0, pX = g_MenuSlotHighlightX; i < MENU_RENDER_CONTEXT_COUNT; i++) {
@@ -624,8 +599,6 @@ void MenuInitializeSlotHighlightPrims(void) {
 extern s32 g_MenuSlotResourceXs[];
 extern s32 g_MenuSlotResourceYs[];
 extern s32 g_MenuSlotResourceIds[];
-extern u16 g_SystemPalette1;
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
 // Lays out the three party slots' label glyphs, highlight quad and name texture.
 // The (u16)Xs[0] / Ys[0] reads (word arrays, truncated at the call) keep the
@@ -788,8 +761,6 @@ void MenuBuildGlyphTexture(s32 index) {
     HeapFree(pBits);
     HeapFree(pTexture);
 }
-s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
-void MenuSetPlayTimeDigits(u32 value);
 
 extern s32 g_MenuPlayTimeQuadXs[];
 
@@ -830,7 +801,6 @@ void MenuDrawSlotSprite(u8 slot, MenuSaveSlot* pSave) {
 #define MENU_SLOT_STAT_DIGIT_COUNT 3
 // Where those digits start in g_Menu->digits.
 #define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
-void MenuParseNumberToDigits(u32 number);
 
 extern u32 g_MenuSlotDigitX;
 extern u32 g_MenuSlotDigitY;

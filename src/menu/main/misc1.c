@@ -4,61 +4,27 @@
 #include "system/archive.h"
 #include "system/memory.h"
 #include "menu/main.h"
+#include "menu/panels.h"
 #include "system/string.h"
 #include "system/model.h"
+#include "menu/main_exe.h"
 
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601
 
-extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
 extern u_char g_MenuMainTitleStringIds[]; // String IDs of the menu strings
 
-void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
-
 u_char MenuRunSelectedChoice(u_char choiceBase);
-void MenuRenderFrame(void);
-void MenuPlaySoundEffect(u_char soundEffectId);
-void MenuHidePointerCursor(void);
-void MenuClearBytes(s32 count, void* pBuffer);
-void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u_char row,
-    u_char col, u_char mode);
-void MenuSetSelectionMenuPrims(u_char count, u_char selected, s32* pEntries);
-void MenuLoadStringsFromIds(s32 count, void* pStringList, void* pStringIdList, void* pUnused);
-void MenuRevealSelectionMenu(s32 count, void* pEntries);
-extern int ArchiveGetDiscNumber(void);
-void MenuWaitForDiscChange(u_char index);
+// misc3 defines it returning u_char; the caller here tests the whole word.
 s32 MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
-void MenuStartOpenAnimation(void);
-void MenuSetupPointerCursors(s32 mode);
 
-extern s32 g_MenuMainSelectionResourceIds[];
-extern u8 g_MenuMainRowStringIds[];
-extern u8 g_MenuMainRowXOffsets[];
+extern u32 g_MenuMainRowXOffsets[];
 extern s32 g_MenuLoadGameSelectionResourceIds[];
 extern u8 g_MenuLoadGameRowStringIds[];
-extern u8 g_MenuLoadGameRowXOffsets[];
-extern u8 g_MenuSoftResetEnabled;
-void MenuHidePointerCursors(void);
-void MenuCreateMainMenu(void);
-void MenuSetupScreen(void);
-extern void ArchiveCdDataSync(int mode);
+extern u32 g_MenuLoadGameRowXOffsets[];
 
-extern u8 g_MenuCardChangeDetectionEnabled;
-extern u8 g_MenuWindowTextBackPressed;
-extern u8 g_MenuSaveSlotForceDiscOne;
-
-extern u8 g_ShopIndex;
-extern u8 g_GameDiscChangeRequest;
 extern u8 g_MenuSavedMainMenuChoice;
-void MenuTweenCharacterWindows(s32 isCreate, s32 isSubmenuOpening);
 
-void MenuStartCloseAnimation(void);
-void MenuFreeSubMenuPanels(u8 choiceBase);
-void MenuFreeShoulderButtonUi(void);
-u8 MenuRunCharacterDressingRoomLoop(void);
-s32 MenuRunSubMenuChoiceLoop(s32 cancelFails, s32 saveOnce);
-s32 MenuRunSoundModeMenu(void);
-void GameLoadDefaultState(void);
 
 u_char MenuRunSelectedChoice(u_char choiceBase) {
     u_char result;
@@ -295,8 +261,8 @@ void MenuDressingRoomManager(u_char isInitialization) {
 
 void MenuGoldWindowManager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pGoldWindow = HeapAlloc(0x328, 0);
-        bzero(g_Menu->pGoldWindow, 0x328);
+        g_Menu->pGoldWindow = HeapAlloc(sizeof(MenuGoldWindow), 0);
+        bzero(g_Menu->pGoldWindow, sizeof(MenuGoldWindow));
         return;
     }
     HeapFree(g_Menu->pGoldWindow);
@@ -500,9 +466,7 @@ void MenuInitializeCardState(void) {
 #define FIELD_TPAGE_X(_i)   ((_i) * 6) + 4
 #define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
 
-extern u32* g_MenuResourcesFile; // Relative offsets into the menu resources archive
 
-extern void* LZSSHeapDecompress(void* pCompressedData, int flags);
 
 void MenuLoadResourceFiles(void) {
     TIM_IMAGE tim;
@@ -579,8 +543,6 @@ void MenuLoadResourceFiles(void) {
     g_Menu->pSoundFile = g_MenuSedsFile;
     HeapFree(pFileHandle);
 }
-
-u_short MenuAndBitMaskLsbFirst(u_short mask, u_char index);
 
 void MenuBuildAvailableCharacters(void) {
     u32 mask;
@@ -699,8 +661,6 @@ void MenuInitializeWindowBorders(void) {
 #define MENU_SCREEN_WIDTH 320
 #define MENU_SCREEN_HEIGHT 224
 
-extern void MenuSetPolyG4Gradient(POLY_G4* pPoly, u_char r, u_char g, u_char b);
-
 void MenuInitializeCursorPrims(void) {
     RECT rect;
     s32 i;
@@ -764,8 +724,6 @@ typedef struct {
 // back to HeapFree.
 #define MENU_RESOURCE_SET_FREE_BASE 0x10
 
-extern int ArchiveDecodeAlignedSize(int entryIndex);
-extern void ArchiveCdDataSync(int arg0);
 
 // The gear id the character in party slot `slot` rides. Retail re-derives it at
 // every use in the gear-block loops below (it is spent across a

@@ -8,6 +8,7 @@
 #include "gear_shop/gear_shop.h"
 #include "libgear/main.h"
 #include "system/string.h"
+#include "menu/main_exe.h"
 
 // Menu resource ids: the first texture of a glyph sequence that is stepped one glyph per frame
 #define MENU_TEX_SPARKLE_GLYPH_0 0x167
@@ -76,12 +77,11 @@
 extern s32 g_GfxOTDepthShift;
 extern s32 g_MenuGfxEnvOtBuffer0[2];
 
-s32 GearShopMenuGetGearEquipFlags(u8);
-void GearShopMenuComputeTransitionSteps();
-void GearShopMenuUpdateAndRender();
-
-
-u8 GameRandomByteRange(int, u8);
+// main.c defines these three; retail's callers here saw no prototype. The narrow arguments go
+// unmasked, and one GearShopMenuFreePointerCursors call passes a 0 the definition does not take.
+extern void GearShopMenuSetStringPrimitives();
+extern void GearShopMenuSetQuadVertices();
+extern void GearShopMenuFreePointerCursors();
 
 void GearShopMenuShoulderButtonUiInitialize(void) {
     int i;

@@ -3,10 +3,7 @@
 #include "system/menu.h"
 #include "menu/main.h"
 
-extern void MenuRenderTransformedQuads(s32 count, SVECTOR* pVertices, POLY_FT4* pPolys, u_char renderContext);
 extern void MenuAddCharacterPrims(MenuCharacter* pCharacter, s32 flag);
-extern void MenuRenderString(u_char length, void* pPolys, u_char renderContext);
-extern void MenuRenderQuad(SVECTOR* pVertices, POLY_FT4* pPolys, s32 polyIndex, s32 otIndex);
 extern void MenuRenderWindow(s32 menuIndex, u_char hasScrollBar);
 
 extern void MenuRenderWindows(void);
@@ -14,12 +11,6 @@ extern void MenuDelayLoop8(void);
 extern void MenuAddSubMenuStringPrims(void);
 extern void MenuDelayLoop6(void);
 extern void MenuAddSpriteGroupPrims(void);
-extern void MenuAddPointerCursorPrims(void);
-extern void MenuRenderPointerCursors(void);
-extern void MenuAddSelectionMenuPrims(void);
-extern void MenuUpdateWindowAnimations(void);
-extern void MenuAddCharacterWindowPrims(void);
-extern void MenuAddGoldAndPlayTimePrims(void);
 
 void MenuRenderWindow(s32 menuIndex, u_char hasScrollBar) {
     MenuWindow* pWindow;

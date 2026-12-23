@@ -163,6 +163,57 @@ typedef struct {
 
 extern MenuTransitionEffectState g_gearShopTransitionState;
 
+// The gear model library overlay (src/lib_gear), whose header has no prototypes
+void LibGearFreeModel(s32 modelIndex);
+void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 animId);
+void LibGearShutdown(void);
+
+// main.c
+void GearShopMenuSetPolyFT4Rect(POLY_FT4* pPoly, short x, short y, u_char u, u_char v, short width, short height);
+s32 GearShopMenuGetGearEquipFlags(u8 count);
+s32 GearShopMenuGearCanEquip(s32 equipFlags, u8 gearId);
+void GearShopMenuParseNumberToDigits(u_int amount);
+void GearShopMenuUpdateScrollBarHandle(int x, int y, int scrollHandleHeight, int numItems, int scrollOffset);
+void GearShopMenuFreeScrollBarHandle(void);
+void GearShopMenuFreeWindow(u_char index);
+void GearShopMenuRenderTransformedQuads(int count, SVECTOR* pVertices, POLY_FT4* pPolys, int renderContext);
+void GearShopMenuRenderString(int stringLength, POLY_FT4* pPolys, int renderContext);
+void GearShopMenuPlaySoundEffect(u_char soundEffectId);
+void GearShopMenuComputeTransitionSteps(void);
+void GearShopMenuUpdateAndRender(void);
+void GearShopMenuInitializePointerCursors(u8 mode);
+s32 GearShopMenuShowModal(u8 firstLine, s32 secondLine, s32 isConfirmationPrompt);
+void GearShopMenuRenderMenuStringsToVram(s32 count, MenuString *menuString, s8 *pStringIds, s8 *unused);
+void GearShopMenuClearBytes(u8 count, s8* buffer);
+void GearShopMenuSetMenuStringPosition(s32 count, MenuString *pStringList, s32 unused, int* pPaddingOffsets, u8 *pShouldRenderStrings, u8 choice, u8 scrollOffset, u8 useFixedPosition);
+void GearShopMenuRevealSubMenuChoicePrims(u_char offset);
+void GearShopMenuSetSubMenuChoicePrims(u_char offset);
+void GearShopMenuInitializeArrowCursor(u_char index);
+void GearShopMenuUpdateArrowCursor(s32 rowIndex, s32 _unused, u8 disableCursor, u_char cursorIndex);
+void GearShopMenuFreeArrowCursor(u_char cursorIndex);
+void GearShopMenuInitializeWindow(u_char windowIndex, short x, short y, short width, short height, u_char shouldInitializeHandle, u8 useDefaultMatrix, int zIndex, u_char hasScrollbar);
+
+// render.c
+void GearShopMenuShoulderButtonUiInitialize(void);
+void GearShopMenuShoulderButtonUiFree(void);
+void GearShopMenuAddShopPrims(void);
+void GearShopMenuRenderGearModel(void);
+void GearShopMenuRenderGearPanelStrings(void);
+void GearShopMenuUpdateGearPanelAnimations(void);
+void GearShopMenuCreateGearModel(u8 modelIndex, u8 gearId);
+void GearShopMenuChangeCurrentGear(u_char mode);
+s32 GearShopMenuShopModeSubmenu(void);
+void GearShopMenuInitializeGearView(void);
+void GearShopMenuFreeGearView(void);
+void GearShopMenuFillDressingRoomStats(MenuDressingRoom* pView, u_char gearId);
+void GearShopMenuRecalculateGearStats(MenuDressingRoom* pDressingRoom, u8 gearId);
+void GearShopMenuApplyGearFrame(MenuDressingRoom* pDressingRoom, u_char gearIndex);
+void GearShopMenuApplyGearArmor(MenuDressingRoom* menu, u_char gearIndex);
+void GearShopMenuApplyGearEngine(MenuDressingRoom* shopInfo, u8 gearId);
+void GearShopMenuApplyGearAccessories(MenuDressingRoom* dressingRoom, u8 gearId);
+void GearShopMenuApplyGearWeapons(MenuDressingRoom* dressingRoom, u8 gearId);
+s32 GearShopMenuGetGearWeightClassExcess(u8 index);
+
 s32 GearShopMenuRenderBuyItemRows(s32 scrollOffset, s32 funds, u8* pItemAffordable);
 
 #endif

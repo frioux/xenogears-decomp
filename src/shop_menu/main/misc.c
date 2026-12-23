@@ -1,5 +1,4 @@
 #include "common.h"
-
 #include "psyq/libgpu.h"
 #include "system/controller.h"
 #include "system/debug.h"
@@ -10,6 +9,12 @@
 #include "system/archive.h"
 #include "system/string.h"
 #include "system/model.h"
+#include "menu/main_exe.h"
+
+void ShopMenuAddShopPrims(void);
+u_char ShopMenuBuyMenu(void);
+int ShopMenuSellModeMenu(void);
+void ShopMenuClearBuyMenuGraphics(void);
 
 // Confirmation window choices
 #define MENU_CHOICE_NO 0
@@ -86,10 +91,6 @@
 #define MENU_SCREEN_CENTER_X (MENU_SCREEN_WIDTH / 2)
 #define MENU_SCREEN_CENTER_Y (MENU_SCREEN_HEIGHT / 2)
 
-// Debug-related?
-extern s32* g_DebuggerState;
-
-extern u32* g_MenuResourcesFile; // Pointer to the overlay's resources file
 // .rodata: `const` matters - a non-const array lands in .data and leaves the
 // switch jump tables as the only .rodata, which shifts the whole unit.
 const u8 g_StrGameSerial[0x10] = {0x42, 0x49, 0x53, 0x4C, 0x50, 0x53, 0x2D, 0x30,
@@ -112,16 +113,12 @@ extern s32 g_ShopModeSelectionTextureIds[];
 extern s32 g_ShopModeMenuStringIds[];
 extern s32 g_ShopModeMenuStringOffsets[];
 
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
 
 extern u_char g_ShopMenuStringIds[]; // String IDs of the shop menu strings
 extern int g_ShopSubmenuTextureIds[]; // Cursor textures, 4 per submenu
 extern int g_ShopSubmenuTextTextureIds[]; // Text textures, 4 per submenu
 
 extern u_short g_CharacterBitMasks[];
-
-extern s32 g_ShopModeMenuStringIds[];
 
 extern s32 g_GoldAmountTextX;
 extern s32 g_GoldAmountTextY;
@@ -144,9 +141,7 @@ extern int g_PointerCursorInitY[];
 // Argument passed to the menu by the outside.
 // For the shop menu, this is expected to be the index
 // of the shop to load and run.
-extern u8 g_ShopIndex;
 
-extern s32 g_ShopItemCount;
 
 
 extern int g_ShopPointerCursorX[];
@@ -4484,7 +4479,7 @@ void ShopMenuSellModeMenuHandleSelectedOption(void) {
 }
 
 // Items / Weapons / Accessories / Equipment
-int ShopMenuSellModeMenu() {
+int ShopMenuSellModeMenu(void) {
     u_char shouldInitialize;
     u_char isRunning;
 

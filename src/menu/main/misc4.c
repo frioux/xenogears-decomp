@@ -5,33 +5,13 @@
 #include "menu/prim_buffer.h"
 #include "menu/stat_prims.h"
 #include "menu/main.h"
+#include "menu/panels.h"
+#include "system/graphics.h"
+#include "psyq/libapi.h"
 
-extern u8 g_MenuOverlayIndex;
 extern u_char MenuEraseCardSaveFile(void);
-extern void MenuSetupPointerCursors(s32 mode);
-extern void MenuHidePointerCursors(void);
 
-extern void MenuResetSlotSelection(void);
-extern s32 MenuIsSlotUsable(s32 filter);
-extern s32 MenuFindFirstValidSlot(s32 filter);
-extern u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
-extern s32 MenuHandleCardSlotInput(s32 filter);
-extern void MenuCreateWindow2Strings(u_char stringIndex);
-extern void MenuFreeWindow2Strings(void);
-extern void MenuPlaySoundEffect(u_char soundEffectId);
-extern void MenuRenderFrame(void);
-extern s32 g_MenuCardSlotOrder[];
-extern u8 g_MenuCardSaveListStale;
-
-// The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
-// reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
-typedef struct {
-    /* 0x0 */ u32 deviceName;
-    /* 0x4 */ s16 separator;
-} MenuCardPrefix; // Size: 0x6
-
-extern MenuCardPrefix g_MenuCardPathPrefix0;
-extern MenuCardPrefix g_MenuCardPathPrefix1;
+u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
 
 // Reads the save file of the slot MenuResetSlotSelection/MenuFindFirstValidSlot picked
 // off the card and erases it from the card. Returns the "stay in the menu" flag, and
@@ -160,20 +140,13 @@ s32 MenuUpdateSubMenuChoice(u_char saveOnce) {
 
 #define MENU_LABEL_GLYPH_COUNT 9 // glyph ids per character label row (isGear picks the row)
 #define MENU_LABEL_GLYPH_NONE 0xFFFF // g_MenuCharacterLabelGlyphIds entry with no glyph
-#define MENU_EQUIPMENT_PANEL_ROW_COUNT 5 // rows of the equipment panel (g_Menu->pEquipmentPanel)
 #define MENU_CHARACTER_CELL_TIMER_FRAMES 15 // characterCellTimer wraps at this frame count
 #define MENU_CHARACTER_CELL_FRAME_COUNT 6 // frames in one character cell animation cycle
 #define MENU_SELECTION_TINT_DISABLED 0x20 // r0/g0/b0 of a disabled selection menu prim
 #define MENU_SELECTION_TINT_NORMAL 0x80 // r0/g0/b0 of an enabled one
 #define MENU_TEX_BALL_CURSOR_13_ACTIVE 0x122 // MENU_TEX_BALL_CURSOR_13 in its active form, drawn beside the selected memory card
 
-void MenuParseNumberToDigits(u32 number);
-s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern s32 g_MenuCharacterLabelGlyphIds[];
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
-void MenuInitializePolyFt4(POLY_FT4* pPoly);
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 
 // Character info window: the LV/HP/MP label glyphs and the small portrait, then
 // the prim that holds them. isGear picks the glyph/UV row, the prim width and the
@@ -354,22 +327,13 @@ void MenuRenderPointerCursors(void) {
         }
     }
 }
-// Gold window prim block (g_Menu->pGoldWindow), the same layout misc7's
-// MenuSetGoldDigits builds: the nine digit quads, the 'G' glyph quad per render
-// context, then the digit count the quads were packed from.
-typedef struct {
-    /* 0x000 */ POLY_FT4 digitPrims[18]; // Two per digit, one per render context
-    /* 0x2D0 */ POLY_FT4 glyphPrims[2];  // One per render context
-    /* 0x320 */ s32 digitPrimCount;
-    /* 0x324 */ u_char renderContext;
-} MenuGoldWindow; // Size: 0x328
 void MenuAddGoldAndPlayTimePrims(void) {
     if (g_Menu->pManager->goldDigitsActive) {
-        MenuRenderString(((MenuGoldWindow*)g_Menu->pGoldWindow)->digitPrimCount,
-                         ((MenuGoldWindow*)g_Menu->pGoldWindow)->digitPrims,
-                         ((MenuGoldWindow*)g_Menu->pGoldWindow)->renderContext);
+        MenuRenderString(GOLD_WINDOW->digitPrimCount,
+                         GOLD_WINDOW->digitPrims,
+                         GOLD_WINDOW->renderContext);
         AddPrim(&g_Menu->pGfxEnv->ot[4],
-                &((MenuGoldWindow*)g_Menu->pGoldWindow)->glyphPrims[((MenuGoldWindow*)g_Menu->pGoldWindow)->renderContext]);
+                &GOLD_WINDOW->glyphPrims[GOLD_WINDOW->renderContext]);
     }
     if (g_Menu->pManager->playTimeDigitsActive) {
         MenuRenderString(7, g_Menu->pPlayTimeDigits->polys[0], g_Menu->pPlayTimeDigits->renderContext);
@@ -445,41 +409,14 @@ void MenuAddStatTablePrims(void) {
         MenuAddStatBarPrims();
     }
 }
-// Equipment panel block (g_Menu->pEquipmentPanel, 0x2AC bytes, allocated in misc10):
-// five rows of a quad prim per render context plus its four source vertices, then one
-// visibility flag per row.
-typedef struct {
-    /* 0x00 */ POLY_FT4 prims[2]; // One per render context
-    /* 0x50 */ SVECTOR verts[4];
-    /* 0x70 */ RECT vramDest; // rows are MenuStrings (misc8 declares them as such)
-    /* 0x78 */ void* pVramBuffer;
-    /* 0x7C */ u8 palette;
-    /* 0x7D */ u8 renderContext;
-    /* 0x7E */ u8 width;
-    /* 0x7F */ u8 hasVertices;
-} MenuEquipmentPanelRow; // Size: 0x80
-typedef struct {
-    /* 0x000 */ MenuEquipmentPanelRow rows[MENU_EQUIPMENT_PANEL_ROW_COUNT];
-    /* 0x280 */ u16 statValues[9];
-    /* 0x292 */ u8 pad292[0x2];
-    /* 0x294 */ u8 shouldRenderRows[MENU_EQUIPMENT_PANEL_ROW_COUNT];
-    /* 0x299 */ u_char renderContext;
-    /* 0x29A */ u8 pad29A[0x2];
-    /* 0x29C */ u8 weaponIds[MENU_EQUIPMENT_PANEL_ROW_COUNT];
-    /* 0x2A1 */ u8 extraWeaponIds[MENU_EQUIPMENT_PANEL_ROW_COUNT];
-    /* 0x2A6 */ u8 accessoryIds[MENU_EQUIPMENT_PANEL_ROW_COUNT];
-    /* 0x2AB */ u8 pad2AB;
-} MenuEquipmentPanel; // Size: 0x2AC
-
-#define EQUIPMENT_PANEL ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)
 
 void MenuAddEquipmentPanelPrims(void) {
     s32 i;
 
     if (g_Menu->pManager->shouldRenderPanel[1]) {
-        for (i = 0; i < MENU_EQUIPMENT_PANEL_ROW_COUNT; i++) {
+        for (i = 0; i < MENU_EQUIPMENT_ROW_COUNT; i++) {
             if (EQUIPMENT_PANEL->shouldRenderRows[i]) {
-                MenuRenderTransformedQuads(1, EQUIPMENT_PANEL->rows[i].verts, EQUIPMENT_PANEL->rows[i].prims,
+                MenuRenderTransformedQuads(1, EQUIPMENT_PANEL->strings[i].vertices, EQUIPMENT_PANEL->strings[i].polys,
                                            EQUIPMENT_PANEL->renderContext);
             }
         }
@@ -721,41 +658,28 @@ void MenuDrawCardSlotCellLines(void) {
         AddPrim(&g_Menu->pGfxEnv->ot[4], &pBlock->lines[1][g_Menu->renderContext]);
     }
 }
-// Memory card progress bar (g_Menu->pCardProgressBar), allocated in MenuSetCardProgressBarState:
-// the bar quad MenuRenderCardProgressBar draws, one per render context, its two captions and
-// the fill that drives the quad's width.
-typedef struct {
-    /* 0x000 */ POLY_F4 quads[2];          // The bar quad, one per render context
-    /* 0x030 */ POLY_FT4 captionGlyphs[12][2];  // A twelve glyph string, one prim per render context
-    /* 0x3F0 */ POLY_FT4 blinkingGlyphs[2][2];    // A two glyph string
-    /* 0x490 */ u8 pad490[0x320];
-    /* 0x7B0 */ s32 fillWidth;               // Grows by fillStep per frame while filling, wraps past 0x100
-    /* 0x7B4 */ s32 fillStep;
-    /* 0x7B8 */ u_char renderContext;       // Picks this frame's prim out of every pair above
-    /* 0x7B9 */ u8 pad7B9[7];
-} MenuCardProgressBar; // Size: 0x7C0
 void MenuRenderCardProgressBar(void) {
     s32 value;
 
     if (g_Menu->pManager->cardProgressBarState == 0) {
         return;
     }
-    setXY4(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext],
-           0x20, 0x61, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth + 0x20, 0x61,
-           0x20, 0x68, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth + 0x20, 0x68);
+    setXY4(&CARD_PROGRESS_BAR->quads[CARD_PROGRESS_BAR->renderContext],
+           0x20, 0x61, CARD_PROGRESS_BAR->fillWidth + 0x20, 0x61,
+           0x20, 0x68, CARD_PROGRESS_BAR->fillWidth + 0x20, 0x68);
     if (g_Menu->idleFrameCount % 6 >= 4 || g_Menu->pManager->cardProgressBarState == 2) {
-        MenuRenderString(2, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->blinkingGlyphs[0],
-                         ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext);
+        MenuRenderString(2, CARD_PROGRESS_BAR->blinkingGlyphs[0],
+                         CARD_PROGRESS_BAR->renderContext);
     }
-    MenuRenderString(12, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->captionGlyphs[0],
-                     ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext);
+    MenuRenderString(12, CARD_PROGRESS_BAR->captionGlyphs[0],
+                     CARD_PROGRESS_BAR->renderContext);
     AddPrim(&g_Menu->pGfxEnv->ot[4],
-            &((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext]);
+            &CARD_PROGRESS_BAR->quads[CARD_PROGRESS_BAR->renderContext]);
     if (g_Menu->pManager->cardProgressBarState == 1) {
-        value = ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillStep;
-        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth = value;
+        value = CARD_PROGRESS_BAR->fillWidth + CARD_PROGRESS_BAR->fillStep;
+        CARD_PROGRESS_BAR->fillWidth = value;
         if (value >= 0x101) {
-            ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth = 0;
+            CARD_PROGRESS_BAR->fillWidth = 0;
         }
     }
 }

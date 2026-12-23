@@ -8,6 +8,9 @@
 #include "system/menu.h"
 #include "menu/main.h"
 #include "system/string.h"
+#include "system/graphics.h"
+#include "system/memory.h"
+#include "menu/main_exe.h"
 
 // The 0x10-byte header of a file sector on the archive CD.
 typedef struct {
@@ -38,35 +41,14 @@ typedef struct {
 // Where those digits start in g_Menu->digits.
 #define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
 
-extern s32 g_MenuCardSlotTotals[];
 extern MenuSectorHeader g_MenuEmptySectorHeader;
 
-extern u_char g_MenuCdStatus;
-/* The CD status byte read through a pointer stays a real value this way; as a
-   scalar its address is a rematerialisable constant and never a saved register. */
-extern u_char g_MenuCdStatusTable[] __asm__("g_MenuCdStatus");
-extern int Vsync(int mode);
-extern void ArchiveCdDataSync(int mode);
-extern u32 ArchiveGetDebugTable(void);
-extern void ArchiveStopTransfer(int mode);
-extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
+extern u_char g_MenuCdStatus[]; // CdControlB's result bytes, the drive status first
 
-void MenuClearGlyphTexture(void);
-void MenuBuildGlyphTexture(s32 index);
-void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
-extern u16 g_SystemPalette1;
-extern u16 g_SystemPalette2;
-void MenuRenderStringsToVram(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
-void MenuBuildPlayTimePrims(MenuSaveSlot* pSave);
-void MenuDrawSlotSprite(u8 index, MenuSaveSlot* pSave);
-void MenuDrawSlotResourceSprites(u8 index, MenuSaveSlot* pSave);
 void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkIndex);
 void MenuInitializeIconQuads(void);
 
 extern s32 g_MenuSubMenuChoiceIds[];
-extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
-extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
-extern void MenuMovePointerCursor(s32 slot, s32 doInit);
 
 // Draws a party slot's two three-digit stats.
 void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave) {
@@ -407,8 +389,6 @@ void MenuClearBytes(u_char count, u_char* pBuffer) {
         } while ((s32)pBuffer < end);
     }
 }
-extern u32 g_MenuCursorXPositions[]; // Cursor x positions
-extern s32 g_MenuCursorYPositions[]; // Cursor y positions
 extern u32 g_MenuRowQuadMode1Xs[];
 extern u32 g_MenuRowQuadMode1Y[];
 extern u32 g_MenuRowQuadMode2Xs[];
@@ -416,7 +396,6 @@ extern u32 g_MenuRowQuadMode2Ys[];
 extern u32 g_MenuRowQuadMode3Ys[];
 extern u32 g_MenuRowQuadMode6Xs[];
 extern u32 g_MenuRowQuadMode6Ys[];
-void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
 
 void MenuSetRowQuadVertices(s32 count, MenuString* pRows, u8* pStringIds, u32* pXOffsets, u8* pFlags, u_char row,
     u_char col, u_char mode) {
@@ -463,7 +442,6 @@ void MenuSetRowQuadVertices(s32 count, MenuString* pRows, u8* pStringIds, u32* p
     pRows[row].renderContext = g_Menu->renderContext;
     pFlags[row] = 1;
 }
-void MenuRenderFrame(void);
 
 void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
     s32 i;
@@ -597,7 +575,7 @@ void MenuSetSubMenuChoicePrims(u_char selected) {
     MenuMovePointerCursor(g_Menu->subMenuChoice + 7, 1);
     g_Menu->pManager->shouldRenderPointerCursor = 1;
 }
-void MenuLoadCharacterNameTexture(s32 nameId, s32 textureSlot) {
+void MenuLoadCharacterNameTexture(u_char nameId, u_char textureSlot) {
     RECT rect;
     u8* pBuf;
     s32 nameIndex;
@@ -676,7 +654,7 @@ void MenuSetPolySemiTransGrey(P_TAG* pTag) {
     SetShadeTex(pTag, 0);
     setRGB0(pTag, 128, 128, 128);
 }
-void MenuSetPolyFT4Rect(POLY_FT4* pPoly, short x, short y, u_char u, u_char v, s32 width, s32 height) {
+void MenuSetPolyFT4Rect(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height) {
     pPoly->x0 = x;
     pPoly->y0 = y;
     pPoly->y1 = y;
@@ -709,7 +687,7 @@ void MenuPauseCdDrive(void) {
         Vsync(3);
         for (;;) {
             Vsync(3);
-            if (CdControlB(CdlStop, 0, &g_MenuCdStatus) != 0) {
+            if (CdControlB(CdlStop, 0, g_MenuCdStatus) != 0) {
                 break;
             }
         }
@@ -747,7 +725,7 @@ s32 MenuLoadDiscArchive(s32 disc) {
         return result;
     }
     CdIntToPos(0, &pos);
-    pStat = g_MenuCdStatusTable;
+    pStat = g_MenuCdStatus;
     pPoll = pStat;
     do {
         Vsync(3);
@@ -763,15 +741,15 @@ s32 MenuLoadDiscArchive(s32 disc) {
     } while (((*pPoll & 2) == 0) || (ret == 0));
     for (;;) {
         Vsync(3);
-        if (CdControlB(0x13, 0, &g_MenuCdStatus) == 0) {
+        if (CdControlB(0x13, 0, g_MenuCdStatus) == 0) {
             continue;
         }
         do {
             Vsync(3);
-        } while (CdControlB(2, (u_char*)&pos, &g_MenuCdStatus) == 0);
-        pStat = g_MenuCdStatusTable;
+        } while (CdControlB(2, (u_char*)&pos, g_MenuCdStatus) == 0);
+        pStat = g_MenuCdStatus;
         ret = CdControlB(0x15, 0, pStat);
-        if ((*pStat & 1) && (g_MenuCdStatusTable[1] & 0x40) && (ret == 0)) {
+        if ((*pStat & 1) && (g_MenuCdStatus[1] & 0x40) && (ret == 0)) {
             return 2;
         }
         if (ret != 0) {

@@ -1,8 +1,12 @@
 #include "common.h"
+#include "menu/main_exe.h"
 
 #include "system/menu.h"
 #include "psyq/libapi.h"
 #include "menu/main.h"
+#include "menu/panels.h"
+#include "system/controller.h"
+#include "system/memory.h"
 
 // The arrays pCardData indexes as card * MENU_CARD_RECORD_COUNT + record hold 16 records
 // per card, so a flat record index divides by it to get the card it is on.
@@ -16,27 +20,8 @@ extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
 extern u16 g_BattleWordTable[0x10];
 extern u16 g_MenuBattleWordTableShadow[0x10];
-extern int g_PlayTimeVBlanks;
-extern s32 g_MenuCardSlotOrder[];
-extern void MenuSaveSlotReadGameState(MenuSaveSlot*, MenuDressingRoom*);
-extern int MenuCreateWindow2Strings(u_char);
 extern u_char MenuWaitWindowInputOrCardChange(u_char);
-extern int MenuFreeWindow2Strings(void);
 extern int MenuEnumerateCardSaveFiles(u_char);
-extern void MenuRenderFrame(void);
-extern u_char MenuConfirmationWindow(u_char, u_char, u_char);
-extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
-extern s32 g_MenuCardSlotTotals[];
-
-// The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
-// reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
-typedef struct {
-    /* 0x0 */ u32 deviceName;
-    /* 0x4 */ s16 separator;
-} MenuCardPrefix; // Size: 0x6
-
-extern MenuCardPrefix g_MenuCardPathPrefix0;
-extern MenuCardPrefix g_MenuCardPathPrefix1;
 
 /* Enumerate one memory card's save directory into records[]: the per-card index
    range is cleared to MENU_SLOT_NONE, the card's "buXX:" prefix is listed with
@@ -121,11 +106,7 @@ int MenuReadFileChunk(u8* pPath, u8* pBuffer) {
     return 0;
 }
 
-extern void MenuWaitCardOperationFrames(u_char index);
 extern u32 g_MenuSaveTitleTemplate[];
-extern u8 g_MenuCardSaveListStale;
-extern u8 g_MenuCardChangeDetectionEnabled;
-extern u8 g_MenuWindowTextBackPressed;
 
 /* The prefix is a 6-byte block move out of an 8-byte {u32; s16} aggregate (a
    6-byte 4-aligned type cannot be declared in C), so it is a memcpy of 6; a
@@ -187,9 +168,6 @@ void MenuMarkSlotsWithGameSave(int card) {
     }
 }
 
-extern void MenuOpenCardEvents(void);
-extern void Vsync(s32 count);
-extern u8 g_MenuCardCheckInterval;
 
 u_char MenuReadCardSaves(void) {
     char path[0x40];
@@ -792,24 +770,7 @@ void MenuResetSlotSelection(void) {
     }
 }
 
-// The memory card progress bar g_Menu->pCardProgressBar points at: the bar quad and the two
-// captions MenuRenderCardProgressBar draws, then the fill that drives the quad's width.
-// (misc4.c declares the same block locally; it is the same allocation.)
-typedef struct {
-    /* 0x000 */ POLY_F4 quads[2];          // The bar quad, one per render context
-    /* 0x030 */ POLY_FT4 captionGlyphs[12][2];  // A twelve glyph string, one prim per render context
-    /* 0x3F0 */ POLY_FT4 blinkingGlyphs[2][2];    // A two glyph string
-    /* 0x490 */ u8 pad490[0x320];
-    /* 0x7B0 */ s32 fillWidth;        // Grows by fillStep per frame while filling, wraps past 0x100
-    /* 0x7B4 */ s32 fillStep;
-    /* 0x7B8 */ u_char renderContext; // Picks this frame's prim out of every pair above
-    /* 0x7B9 */ u8 pad7B9[3];
-} MenuCardProgressBar; // Size: 0x7BC
 
-extern s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scale);
-
-// pCardProgressBar is a void*, so every access reloads and re-casts it: retail reloads it
-// for each of the three colour bytes, so a pointer local must not be used here.
 // Case 0 frees the bar, 1 builds it and starts it filling, 2 shows it full.
 void MenuSetCardProgressBarState(u_char mode) {
     switch (mode) {
@@ -823,15 +784,15 @@ void MenuSetCardProgressBarState(u_char mode) {
     case MENU_DATA_INITIALIZE:
         g_Menu->pCardProgressBar = HeapAlloc(sizeof(MenuCardProgressBar), 0);
         bzero(g_Menu->pCardProgressBar, sizeof(MenuCardProgressBar));
-        SetPolyF4(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext]);
-        setRGB0(&((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
-        MenuResourceBuildScaledPolys(g_Menu->resources, 0x160, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->captionGlyphs[0],
+        SetPolyF4(&CARD_PROGRESS_BAR->quads[g_Menu->renderContext]);
+        setRGB0(&CARD_PROGRESS_BAR->quads[g_Menu->renderContext], 0xA0, 0xA0, 0);
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x160, CARD_PROGRESS_BAR->captionGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        MenuResourceBuildScaledPolys(g_Menu->resources, 0x161, ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->blinkingGlyphs[0],
+        MenuResourceBuildScaledPolys(g_Menu->resources, 0x161, CARD_PROGRESS_BAR->blinkingGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
-        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext = *(u_char*)&g_Menu->renderContext;
+        CARD_PROGRESS_BAR->renderContext = *(u_char*)&g_Menu->renderContext;
         g_Menu->pManager->cardProgressBarState = 1;
-        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillStep = 8;
+        CARD_PROGRESS_BAR->fillStep = 8;
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE0);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE1);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0x8F);
@@ -840,10 +801,10 @@ void MenuSetCardProgressBarState(u_char mode) {
         if (g_Menu->pManager->cardProgressBarState == 0) {
             break;
         }
-        ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->fillWidth = 0x100;
-        (((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads)->r0 = 0;
-        (((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads)->g0 = 0xA0;
-        (((MenuCardProgressBar*)g_Menu->pCardProgressBar)->renderContext + ((MenuCardProgressBar*)g_Menu->pCardProgressBar)->quads)->b0 = 0;
+        CARD_PROGRESS_BAR->fillWidth = 0x100;
+        (CARD_PROGRESS_BAR->renderContext + CARD_PROGRESS_BAR->quads)->r0 = 0;
+        (CARD_PROGRESS_BAR->renderContext + CARD_PROGRESS_BAR->quads)->g0 = 0xA0;
+        (CARD_PROGRESS_BAR->renderContext + CARD_PROGRESS_BAR->quads)->b0 = 0;
         g_Menu->pManager->cardProgressBarState = 2;
         break;
     }
@@ -1079,11 +1040,6 @@ u_char MenuFindFreeChunkIndex(u_char card, u_char chunkIndex) {
     return chunkIndex;
 }
 
-extern int ArchiveGetDiscNumber(void);
-extern int SystemEncodeGlyphCodes(u8* pInput, u16* pOutput);
-extern u8 g_MenuSaveSlotForceDiscOne;
-
-extern void MenuSaveSlotWriteGameState(MenuSaveSlot* pSlot);
 
 // Fills the save-slot header from the party and writes the game state out. The name
 // strings are reached through a base pointer indexed per iteration: that makes the
