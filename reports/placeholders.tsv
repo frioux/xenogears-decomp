@@ -12,10 +12,9 @@ battle_event	func_stub	66
 battle_select	func_stub	3	
 battle_start	func_stub	51	
 battling	data	2	
-field	data	10	
+field	data	9	
 field	locals	1	
-field_debug	func_stub	29	
-field_debug	data	2	
+field_debug	data	1	
 include/battle	unk_fields	8	
 include/battle	unk_written	9	
 include/battle	unk_unused	119	
@@ -26,6 +25,7 @@ include/battling	unk_unused	18
 include/battling	unk_types	1	UnkStruct1
 include/field	unk_written	1	
 include/field	unk_unused	17	
+include/field_debug	unk_unused	1	
 include/libgear	unk_written	2	
 include/libgear	unk_unused	10	
 include/main	unk_fields	7	
