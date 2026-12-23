@@ -44,14 +44,21 @@ typedef struct LevelUpTable {
 // An enemy slot's drops, at BattleSlotState.unkAC: the second is rolled when the first is missed.
 typedef struct {
     /* 0x0 */ u8 chances[2]; // percent
-    /* 0x2 */ u8 kinds[2];
-    /* 0x4 */ u8 itemIds[2];
+    /* 0x2 */ u8 itemIds[2];
+    /* 0x4 */ u8 kinds[2]; // DROP_KIND_*
 } BattleEnemyDrops;
 
 // The equipped-accessory bits of GameCharacter.accessoryEffectFlags5 read after a battle.
 #define ACCESSORY5_EXPERIENCE_BOOST 0x2000
 #define ACCESSORY5_ETHER_EXPERIENCE_BOOST 0x1000
 #define ACCESSORY5_RARE_DROP 0x800
+
+// Which of the inventory's lists a dropped item goes into (BattleWorkBlock.droppedItemKinds).
+#define DROP_KIND_WEAPON 0
+#define DROP_KIND_ACCESSORY 1
+#define DROP_KIND_ITEM 2
+#define DROP_KIND_GEAR_WEAPON 3
+#define DROP_KIND_GEAR_PART 4
 
 extern GameState *g_LevelUpGameState;
 extern BattleWorkBlock *g_LevelUpWork;

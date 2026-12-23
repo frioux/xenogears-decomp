@@ -627,10 +627,10 @@ typedef struct {
         /* 0x0 */ u16 hp;
         /* 0x2 */ u16 mp;
     } maxPoints[MAX_PARTY_MEMBERS]; // before the equipment's share, as stats
-    // What the overlay that ends a battle (battle_end) found: the item each defeated enemy slot
-    // dropped and its DROP_KIND_*, then what each party slot learned (one-based row, 0 for none).
-    /* 0x100C */ u8 droppedItemIds[8];
-    /* 0x1014 */ u8 droppedItemKinds[8];
+    // What the overlay that ends a battle (battle_end) found: the DROP_KIND_* and item each
+    // defeated enemy slot dropped, then what each party slot learned (one-based, 0 for none).
+    /* 0x100C */ u8 droppedItemKinds[8];
+    /* 0x1014 */ u8 droppedItemIds[8]; // 0 for none
     /* 0x101C */ u8 learnedCommands[MAX_PARTY_MEMBERS];
     /* 0x101F */ u8 learnedEthers[MAX_PARTY_MEMBERS];
     /* 0x1022 */ struct {

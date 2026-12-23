@@ -621,16 +621,16 @@ void BattleEndRollItemDrops(void) {
 
     firstEnemyBit = 1;
     for (i = 0; i < 8; i++) {
-        g_LevelUpWork->droppedItemKinds[i] = 0;
+        g_LevelUpWork->droppedItemIds[i] = 0;
         if (g_LevelUpWork->defeatedEnemyMask & (firstEnemyBit << i)) {
             entry = &g_LevelUpWork->slots[MAX_PARTY_MEMBERS + i];
             g_LevelUpCharacter = (GameCharacter *)entry;
             if (rand() % 100 < ((BattleEnemyDrops *)entry->state.unkAC)->chances[0] || rare == 1) {
-                g_LevelUpWork->droppedItemIds[i] = ((BattleEnemyDrops *)entry->state.unkAC)->itemIds[0];
                 g_LevelUpWork->droppedItemKinds[i] = ((BattleEnemyDrops *)entry->state.unkAC)->kinds[0];
+                g_LevelUpWork->droppedItemIds[i] = ((BattleEnemyDrops *)entry->state.unkAC)->itemIds[0];
             } else if (rand() % 100 < ((BattleEnemyDrops *)entry->state.unkAC)->chances[1]) {
-                g_LevelUpWork->droppedItemIds[i] = ((BattleEnemyDrops *)entry->state.unkAC)->itemIds[1];
                 g_LevelUpWork->droppedItemKinds[i] = ((BattleEnemyDrops *)entry->state.unkAC)->kinds[1];
+                g_LevelUpWork->droppedItemIds[i] = ((BattleEnemyDrops *)entry->state.unkAC)->itemIds[1];
             }
         }
     }
