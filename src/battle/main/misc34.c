@@ -11,10 +11,6 @@
 #include "battle/tasks.h"
 #include "battle/script.h"
 
-// x and y of the path position that ends the battle state's walk. The same value
-// misc33's BATTLE_TARGET_POSITION_NONE spells; that define is file-local there.
-#define BATTLE_TARGET_POSITION_NONE 0xFFFF
-
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
 extern s32 g_BattleSpriteAnimDoneCount;

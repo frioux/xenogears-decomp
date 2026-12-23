@@ -1,4 +1,5 @@
 #include "common.h"
+#include "system/archive.h"
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
 #include "battle/command_queue.h"
@@ -15,9 +16,6 @@
 
 // Digit sprite ids are indices into the glyph set that starts at this id.
 #define BATTLE_DIGIT_SPRITE_BASE 0x67
-
-// Width of one battle text slot's string buffer (0x39 in misc3.c and misc17.c too).
-#define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
 
 // Frames BattleRenderActionMessage keeps drawing after it puts the skip text up.
 #define BATTLE_SKIP_WAIT_FRAMES 3
@@ -152,7 +150,7 @@ void BattleRunScene(void) {
         }
     }
     if (g_GameEncounterLoadPending != 0) {
-        ArchiveSetIndex(0x10, 2);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         skinBlock1 = BattleAllocHeapBlock(4, 1);
         skinBlock2 = BattleAllocHeapBlock(skinBlock1 + 0x7FE20000, 1);
         ArchiveReadFileToBuffer(1, (void *)0x801E0000, 0, 0x80);
@@ -168,7 +166,7 @@ void BattleRunScene(void) {
     }
 
     if (g_DebuggerState[0] != -1) {
-        ArchiveSetIndex(0x10, 2);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
         ArchiveCdDataSync(0);
     }
@@ -284,7 +282,7 @@ void BattleRunScene(void) {
     if (g_BattleSkipExitAnimation != 0) {
         nextMode = 1;
     }
-    ArchiveSetIndex(0x10, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     block1 = BattleAllocHeapBlock(4, 1);
     g_BattleNextModeHeapBlock1 = block1;
     block2 = BattleAllocHeapBlock(block1 + 0x7FE22000, 1);

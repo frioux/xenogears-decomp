@@ -34,11 +34,6 @@ extern s32 g_BattleSelectValues[BATTLE_SELECT_ROW_COUNT][BATTLE_SELECT_COLUMN_CO
 extern u8 g_BattleSelectCells[BATTLE_SELECT_ROW_COUNT][BATTLE_SELECT_COLUMN_COUNT]; // 0: the cursor skips it
 extern void* g_BattleSelectSoundBank;
 
-// g_BattleMenuEvent ids for the two keys without a BATTLE_MENU_EVENT_* in battle's headers
-// (battle/main/misc14 posts them).
-#define BATTLE_MENU_EVENT_SELECT 0xD
-#define BATTLE_MENU_EVENT_START 0xE
-
 // The battle program's, which stays loaded under this overlay.
 extern void BattlePollMenuEvent(s32 unused);
 extern void BattleSetArchive20Entry2(void);

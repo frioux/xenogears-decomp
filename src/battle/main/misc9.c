@@ -10,10 +10,6 @@
 #define BATTLE_SLOT_TEST_IN_GEAR 1
 #define BATTLE_SLOT_TEST_ON_FOOT 2
 
-// Capacity of the candidate buffer the pick handlers below fill with slot indexes: one byte
-// per non-party actor slot, which is what the loops that start at MAX_PARTY_MEMBERS walk.
-#define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
-
 void BattlePickPartySlotByWordVarBits(BattleCommand **ppCmd, u8 slot) {
     u8 candidates[BATTLE_OTHER_SLOT_COUNT];
     s32 i = 0;

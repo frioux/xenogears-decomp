@@ -27,14 +27,10 @@
 #define BATTLE_OVERRIDE_ALLY_CHARACTER 10
 // The gear those allies are given.
 #define BATTLE_OVERRIDE_ALLY_GEAR 0x11
-// GameState.gearId of a character without a gear.
-#define BATTLE_GEAR_ID_NONE 0xFF
 // VRAM row of the battle sprites' palette.
 #define BATTLE_PALETTE_Y 0x1F0
 // The first sprite id the party's textures are loaded as.
 #define BATTLE_PARTY_SPRITE_FIRST 0x61
-// The command menu's cells.
-#define BATTLE_COMMAND_CELL_COUNT 0x30
 // Item ids past this are not put on the command menu.
 #define BATTLE_COMMAND_ITEM_ID_MAX 0x30
 #define BATTLE_ITEM_QUANTITY_MAX 99
@@ -443,7 +439,7 @@ void BattleStartInitSlotMenus(void) {
             g_BattleCommandQueue->slots[i].commandDisabled[j] =
                 g_BattleStateWork.work.slots[i].disabledCommands & g_BattleCommandBitMasks[j];
         }
-        if (g_BattleStateWork.work.slots[i].gearId == BATTLE_GEAR_ID_NONE ||
+        if (g_BattleStateWork.work.slots[i].gearId == GEAR_ID_NONE ||
             (g_BattleEncounterRecord.flags & BATTLE_ENCOUNTER_NO_GEAR_CALL)) {
             g_BattleCommandQueue->slots[i].commandDisabled[7] = g_BattleCommandBitMasks[7];
             g_BattleStateWork.work.slots[i].disabledCommands |= g_BattleCommandBitMasks[7];
@@ -502,7 +498,7 @@ void BattleStartLoadParty(void) {
                 g_BattleStateWork.work.slots[i].gearId = BATTLE_OVERRIDE_ALLY_GEAR;
             }
             gearId = g_BattleStateWork.work.slots[i].gearId;
-            if (gearId == BATTLE_GEAR_ID_NONE) {
+            if (gearId == GEAR_ID_NONE) {
                 gearId = 0;
             }
             memmove(&g_BattleStateWork.work.slots[i].state, &g_GameState.gears[gearId], sizeof(GameGear));

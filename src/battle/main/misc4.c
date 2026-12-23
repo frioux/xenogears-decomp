@@ -7,13 +7,6 @@
 #include "battle/script.h"
 #include "system/kernel.h"
 
-// The command byte of a queue record that holds no command: the clear loops below fill the
-// whole record table with it (the same name battle/main/misc13 uses for the byte).
-#define BATTLE_COMMAND_NONE 0xFF
-// The non-party actor slots: slot numbers MAX_PARTY_MEMBERS through BATTLE_ACTOR_SLOT_COUNT - 1,
-// which are the ones the slot register file is indexed from 0 for.
-#define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
-
 extern u8 g_BattleActionOperands[];
 
 extern void BattleQueueCommandF8(u8 actorSlot);

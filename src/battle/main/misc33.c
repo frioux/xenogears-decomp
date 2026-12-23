@@ -1,4 +1,5 @@
 #include "common.h"
+#include "system/archive.h"
 #include "system/memory.h"
 #include "psyq/libgte.h"
 #include "field/actor.h"
@@ -559,8 +560,6 @@ void BattleSetStateStep(s32 step) {
     g_BattleState->stateStep = step;
 }
 
-#define BATTLE_TARGET_POSITION_NONE 0xFFFF
-
 
 // The last state of an actor's walk along the path-position list: while the list has a
 // point left it copies that point into the sprite and faces it, and once the list is
@@ -617,7 +616,7 @@ void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
     void *pBuffer;
 
     BattleUnloadActorArchive();
-    ArchiveSetIndex(0x2C, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 1);
     entry = *(s32 *)pSprite->pAnimState;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entry), 1);
     ArchiveReadFileToBuffer(entry, pBuffer, 0, 0x80);

@@ -9,16 +9,6 @@
 #include "battle/script.h"
 #include "battle/tasks.h"
 
-// The row command codes BattleApplyCommandRowSetup dispatches; each arm there is the whole of
-// what its command does.
-#define BATTLE_COMMAND_ID_MARK_SLOTS_DONE 0xF3 // ORs the row's slot mask into g_BattleActorSlotDoneMask
-#define BATTLE_COMMAND_ID_ROW_ANIM 0xF4 // plays the row's animation while its stage file loads
-#define BATTLE_COMMAND_ID_ROW_ANIM_QUEUE 0xF5 // the same, and queues the pending command to run after
-#define BATTLE_COMMAND_ID_FOCUS_CAMERA 0xF6 // hands the row's slot mask to BattleFocusCameraOnSlots
-#define BATTLE_COMMAND_ID_ROW_WAIT_TIMER 0xF7 // arms g_BattleCommandRowWaitTimer from the row
-#define BATTLE_COMMAND_ID_HIDE_TEXT 0xF8 // BattleHideTextSlot with the row's argument
-#define BATTLE_COMMAND_ID_SHOW_TEXT 0xFA // BattleShowTextSlot with the row's argument
-
 extern u16 g_BattleCommandRowWaitTimer;
 extern u8 g_BattleCommandQueuedAfterStageAnim;
 

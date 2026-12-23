@@ -7,20 +7,8 @@
 #include "battle/scene.h"
 #include "battle/script.h"
 
-// The sound the battle menu plays when it refuses an input; battle/main/misc12 holds the same
-// define for the units that do not include include/battle/actor.h either.
-#define BATTLE_SOUND_MENU_DENIED 0x4F
-// Command byte of a command record that holds no command: the fill loop that runs before a
-// command is queued writes it to every record's byte (battle/main/misc13 has the same define).
-#define BATTLE_COMMAND_NONE 0xFF
 // The low bits of a BattleItemEntry's targetFlags that pick the target mode.
 #define BATTLE_COMMAND_TARGET_MODE_MASK 0x7
-// The command id the four-slot menu and the two-slot one queue with a slot's action
-// (BattleQueueCommandF3WithSlotMask and BattleActivateSelectedCommand write the same byte).
-#define BATTLE_COMMAND_ID_MARK_SLOTS_DONE 0xF3
-// The bit of a slot entry's blockFlags that marks the slot as carrying a queued command.
-#define BATTLE_COMMAND_ROW_FLAG_QUEUED 0x800
-#define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 // The digits g_BattleNumberDigits holds, one per: BattleParseNumberToDigits walks them.
 #define BATTLE_NUMBER_DIGIT_COUNT 9
 // The eight cells the four-slot command menu moves its cursor over, and the seven of them that

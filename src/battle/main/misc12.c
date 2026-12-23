@@ -6,23 +6,13 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 
-// The sound played when the battle menu refuses an input (battle/main/misc11 and
-// misc16 call it with the same id; kept here because this unit does not include actor.h).
-#define BATTLE_SOUND_MENU_DENIED 0x4F
-
 // The two slot groups the target search walks: the party's slots 0-2 and the other
 // actors' slots 3-10, entered from whichever group the acting slot is not in.
 #define BATTLE_PARTY_SLOT_COUNT 3
-// The other group's slots, BATTLE_PARTY_SLOT_COUNT through BATTLE_ACTOR_SLOT_COUNT - 1:
-// the count each target search walks once the party group is done.
-#define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - BATTLE_PARTY_SLOT_COUNT)
 // Every slot's bit: the eligibility mask BattleSelectTargetCandidates uses when the target may
 // come from both groups, where the other two cases narrow it to one group.
 #define BATTLE_SLOT_MASK_ALL 0xFFFF
 
-// The slot id that means "no slot": an empty candidate list entry, a slot that
-// targets nothing.
-#define BATTLE_SLOT_NONE 0xFF
 // The kind BattleClearSlotTotals and BattleClearQueuedCommandAmounts store for a slot
 // with no amount; BattleRecordCommandAmounts's switch never matches it.
 #define BATTLE_SLOT_TOTAL_KIND_NONE 0xFF
@@ -47,9 +37,6 @@
 // Where BattleFindTargetSlotInDirection starts its search: no candidate has been accepted yet, so
 // the first one to pass the direction test wins it.
 #define BATTLE_TARGET_DISTANCE_NONE 0xFFFFFF
-// No event at all: the value g_BattleMenuEvent never holds. BattleRunTargetSlotSelection
-// starts its "the event changed" check from it so the first frame draws the indicators.
-#define BATTLE_MENU_EVENT_NONE 0xFE
 
 extern u8 g_BattleTargetCandidates[];
 extern u8 g_BattleTargetCandidateCount;
@@ -630,19 +617,19 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
         switch (g_BattleMenuEvent) {
         case 0:
             g_BattleCommandQueue->targetSlot = BattleFindTargetSlotInDirection(g_BattleCommandQueue->targetSlot, 0);
-            BattlePlaySoundWithBaseId(0x4C);
+            BattlePlaySoundWithBaseId(BATTLE_SOUND_MENU_MOVE);
             break;
         case 1:
             g_BattleCommandQueue->targetSlot = BattleFindTargetSlotInDirection(g_BattleCommandQueue->targetSlot, 1);
-            BattlePlaySoundWithBaseId(0x4C);
+            BattlePlaySoundWithBaseId(BATTLE_SOUND_MENU_MOVE);
             break;
         case 2:
             g_BattleCommandQueue->targetSlot = BattleFindTargetSlotInDirection(g_BattleCommandQueue->targetSlot, 2);
-            BattlePlaySoundWithBaseId(0x4C);
+            BattlePlaySoundWithBaseId(BATTLE_SOUND_MENU_MOVE);
             break;
         case 3:
             g_BattleCommandQueue->targetSlot = BattleFindTargetSlotInDirection(g_BattleCommandQueue->targetSlot, 3);
-            BattlePlaySoundWithBaseId(0x4C);
+            BattlePlaySoundWithBaseId(BATTLE_SOUND_MENU_MOVE);
             break;
         }
     }
@@ -700,7 +687,7 @@ u32 BattleHandleGearAttackInput(u8 actorSlot) {
             }
         }
         if (ok != 0) {
-            BattlePlaySoundWithBaseId(0x4D);
+            BattlePlaySoundWithBaseId(BATTLE_SOUND_MENU_DECIDE);
             g_BattleTaskListBusy = 1;
             BattleAppendCommandRecord(actorSlot);
             if (g_BattleCommandQueue->commandKeyLength != 0) {

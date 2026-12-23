@@ -1,4 +1,5 @@
 #include "common.h"
+#include "system/archive.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "main/game.h"
@@ -32,7 +33,7 @@ void BattleEventDrawPortrait(u8 portrait, s32 flags, s32 x, s32 y, s32 width) {
 
     mirrored = flags & BATTLE_EVENT_TEXT_MIRRORED;
     file = g_BattleEventPortraitFiles[portrait * 2 + mirrored] + BATTLE_EVENT_PORTRAIT_FIRST_FILE;
-    ArchiveSetIndex(4, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     pFile = BattleAllocHeapBlock(ArchiveDecodeAlignedSize(file), 1);
     ArchiveReadFileToBuffer(file, pFile, 0, 0x80);
     BattleWaitForArchiveSync();

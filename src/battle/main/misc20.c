@@ -4,11 +4,6 @@
 #include "battle/combat.h"
 #include "battle/menu.h"
 
-// The percent chance BattleResolveGearSlotActionState halves an action's amount instead of adding
-// to it; a target whose characterId is 0 is rolled against the higher one.
-#define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT 60
-#define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0 80
-
 // The percent chance BattleResolveGearSlotActionState takes the target's activeEffectFlags2 bit
 // 0x2000 and the acting slot's activeEffectFlags1 bit 0x1000 off the target.
 #define BATTLE_EFFECT_REMOVE_CHANCE_PERCENT 80

@@ -712,4 +712,8 @@ typedef struct {
     /* 0x3 */ u8 operand3;
 } BattleCommand; // Size: 0x4
 
+// The slots after the party, and no slot.
+#define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
+#define BATTLE_SLOT_NONE 0xFF
+
 #endif

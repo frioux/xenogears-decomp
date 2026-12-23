@@ -483,7 +483,7 @@ void BattleEndLoadAssets(void) {
     BattleUpdateFrame();
     HeapFree(g_BattleSpriteArchive);
 
-    ArchiveSetIndex(0x10, 2);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
     archive = BattleAllocHeapBlock(ArchiveDecodeAlignedSize(2), 1);
     ArchiveReadFileToBuffer(2, (u8 *)archive, 0, 0x80);
     BattleWaitForArchiveSync();

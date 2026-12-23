@@ -19,16 +19,6 @@
 // The queue's command key: BattleClearCommandKey clears these bytes and
 // BattleCheckCommandKeyStatusBit compares them against a command row's.
 #define BATTLE_COMMAND_KEY_LENGTH 7
-// Command byte of a slot that holds no command: BattleClearCommandKey and
-// BattleResetCommandRecords store it, BattleCheckActorCommandAvailable refuses to
-// index through it (queued commands are 0xF4-0xFD, see battle/main/misc4.c).
-#define BATTLE_COMMAND_NONE 0xFF
-// Command id that goes with a slot's action: BattleAdvanceCommandStep writes it into
-// the command record beside the slot mask.
-#define BATTLE_COMMAND_ID_MARK_SLOTS_DONE 0xF3
-// Bit of a slot entry's blockFlags that marks the slot's
-// command as already queued; BattleAdvanceCommandStep only records its command when set.
-#define BATTLE_COMMAND_ROW_FLAG_QUEUED 0x800
 // The command slot rows BattleCheckCommandKeyStatusBit walks (g_BattleCommandSlotRows):
 // one per key a queued command can match, the found-row ladder below counting down
 // from the last of them.
@@ -49,10 +39,6 @@
 // (BattleLeaveSlotArea is called for the rest).
 #define BATTLE_ACTIVE_SLOT_COUNT 11
 #define BATTLE_CHAR_SLOT_COUNT 3
-// The digit sprite ids BattleDrawGearAttackChoiceRow blits as a slot's value, and the id that means
-// "this digit is blank".
-#define BATTLE_VALUE_DIGIT_COUNT 4
-#define BATTLE_VALUE_DIGIT_NONE 0xFF
 
 extern u8 *g_BattleCommandSlotRows[];
 extern u8 *g_BattleCommandStatusBytes[];

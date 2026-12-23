@@ -6,10 +6,6 @@
 #include "battle/menu.h"
 #include "battle/script.h"
 
-// The non-party actor slots: slot numbers MAX_PARTY_MEMBERS through BATTLE_ACTOR_SLOT_COUNT - 1,
-// which are the ones the slot register file is indexed from 0 for.
-#define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
-
 // The one script opcode BattleExecScriptOpcode has no handler for: it only marks the script, which
 // BattleScriptRunReaction (misc4.c) scans for.
 #define BATTLE_SCRIPT_OPCODE_MARKER 0x62

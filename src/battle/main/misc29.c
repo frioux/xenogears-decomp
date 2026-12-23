@@ -8,17 +8,6 @@
 #include "battle/tasks.h"
 #include "battle/scene.h"
 
-// The battle's display region; the second of the two frame buffers starts one height down.
-#define BATTLE_DISP_WIDTH 320
-#define BATTLE_DISP_HEIGHT 224
-
-// The per-battle actor table is 11 slots; the first three are not part of the
-// group BattleInitFrameRenderState counts.
-#define BATTLE_FIRST_ACTOR_SLOT 3
-
-// The fade this function starts is 40 frames long, and it then waits that many.
-#define BATTLE_FADE_FRAME_COUNT 40
-
 void BattleAllocScreenShatter(void) {
     BattleScreenShatter *pWork = HeapAlloc(sizeof(BattleScreenShatter), 1);
 

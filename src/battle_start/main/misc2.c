@@ -267,7 +267,7 @@ void BattleStartQueuePartyFiles(StreamDataQueueEntry* pQueue) {
     s32 fileIndex;
     u8* pData;
 
-    ArchiveSetIndex(0x2C, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 1);
     for (i = 0, count = 0; i != MAX_PARTY_MEMBERS; i++) {
         id = g_BattleStateWork.slots[i].actorId;
         if (id < BATTLE_START_PARTY_ID_COUNT && g_BattleStateWork.slots[i].isGear == 0) {
@@ -408,7 +408,7 @@ void BattleStartQueueCommonFiles(void* pEntry) {
     s32 busy;
 
     busy = ArchiveDataSync();
-    ArchiveSetIndex(0x2C, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
     if (busy == 0) {
         pQueue = pTask->commonQueue;
         BattleStartCreatePartySprites();

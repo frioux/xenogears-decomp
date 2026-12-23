@@ -11,18 +11,6 @@
 #include "system/graphics.h"
 #include "system/memory.h"
 
-// Owned by include/system/menu.h, which this unit does not include.
-#define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
-
-// Bytes of one slot's text buffer: the size BattleAllocTextBuffer is asked for and the
-// capacity SystemRenderStringEntry renders the string into. battle/main/misc3 names the
-// same size for the same buffers.
-#define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
-
-// The width of one digit glyph: the loop below steps the glyph's x by it, the glyph is drawn
-// this wide, and its atlas x is the digit times it.
-#define BATTLE_STATUS_DIGIT_WIDTH 8
-
 // The cap BattleResolveSlotActionState holds a slot's exactKillCount at: when the next action
 // would take the counter past it, the increment is undone.
 #define BATTLE_EXACT_KILL_COUNT_MAX 65000
@@ -64,13 +52,6 @@
 // accessoryEffectFlags4 bit zeroes it instead.
 #define BATTLE_ACCESSORY_AMOUNT_DOUBLE_FLAG 0x80
 #define BATTLE_ACCESSORY_AMOUNT_NULL_FLAG 0x200
-
-// The percent chance BattleResolveSlotActionState halves an action's amount instead of
-// adding half of it, when the target's accessoryEffectFlags5 has BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG;
-// a target whose characterId is 0 is rolled against the higher one. battle/main/misc20 names
-// the same pair for the same roll.
-#define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT 60
-#define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0 80
 
 // The percent chance being hit stops the target acting on its own (BATTLE_EFFECT2_AUTO_COMMAND).
 #define BATTLE_AUTO_COMMAND_CLEAR_CHANCE_PERCENT 70

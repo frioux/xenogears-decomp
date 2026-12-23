@@ -11,10 +11,6 @@
 #include "system/graphics.h"
 #include "system/memory.h"
 
-// The sound the battle menu plays when it refuses an input: the branch that found
-// nothing to act on. battle/main/misc12 names the same id for the same call.
-#define BATTLE_SOUND_MENU_DENIED 0x4F
-
 // The sprite packages BattleDrawSpriteQuad appends to a slot's draw block, one per
 // corner of the quad, each drawn with its own code.
 #define BATTLE_SPRITE_PACKAGE_COUNT 4
@@ -68,20 +64,12 @@ extern s32 MenuResourceBuildMirroredPolys(void *, s32, void *, s32, s16, s16, s3
 // makes gcc share the slot's index arithmetic with the row table's and drops retail's registers.
 extern u8 g_BattleSlotGearIds[];
 
-// Owned by include/system/menu.h, which this unit does not include.
-#define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
-
 // The text buffers BattleAllocTextBuffer hands out for one name string: the shared
 // menu cell's (the same size is passed as the render length), and a command row's.
 #define BATTLE_MENU_NAME_BUFFER_SIZE 57
 #define BATTLE_COMMAND_ROW_NAME_BUFFER_SIZE 27
 
-// The width of one digit glyph: its atlas x is the digit times it, and it is drawn this
-// wide. battle/main/misc17 names the same glyph for the status digits.
-#define BATTLE_STATUS_DIGIT_WIDTH 8
-
 // Cells of the battle command grid, and the rows of item names the menu draws.
-#define BATTLE_COMMAND_CELL_COUNT 48
 #define BATTLE_COMMAND_ROW_COUNT 32
 // The grid holds the two rows of a cell BATTLE_COMMAND_CELL_ROW_STEP cells apart.
 #define BATTLE_COMMAND_CELL_ROW_STEP 16

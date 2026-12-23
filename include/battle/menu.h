@@ -227,4 +227,10 @@ extern BattleMenuEventHistory g_BattleMenuEventHistory;
 #define BATTLE_DIGIT_IMAGE_COUNT 10
 extern u_long *g_BattleDigitImageBuffers[];
 
+// Menu sound ids for BattlePlaySoundIfEnabled and BattlePlaySoundWithBaseId.
+#define BATTLE_SOUND_MENU_MOVE 0x4C
+#define BATTLE_SOUND_MENU_DECIDE 0x4D
+#define BATTLE_SOUND_MENU_CANCEL 0x4E
+#define BATTLE_SOUND_MENU_DENIED 0x4F
+
 #endif
