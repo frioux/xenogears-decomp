@@ -124,7 +124,7 @@ void SpriteApplyMovementStep(SpriteData* pSpriteData) {
 }
 
 // non-prototype on purpose: the second argument is a frame index, not in the header's prototype
-extern void SpriteAnimFrameListSetFrame();
+extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
 
 void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData) {
     u16* pAnimFlags;
@@ -243,22 +243,15 @@ void SpriteDestroy(SpriteData* pSpriteData) {
 }
 
 typedef struct {
-    /* 0x0 */ s16 xStart;
-    /* 0x2 */ s16 yStart;
-    /* 0x4 */ s16 xEnd;
-    /* 0x6 */ s16 yEnd;
-} SLineEnds;
-
-typedef struct {
     /* 0x0 */ s32 x;
     /* 0x4 */ s32 y;
 } SDelta;
 
-s32 SpriteComputeAngleFromPoints(SLineEnds line) {
+s16 SpriteComputeAngleFromPoints(DVECTOR from, DVECTOR to) {
     SDelta deltas[2];
 
-    deltas[0].x = line.xStart - line.xEnd;
-    deltas[1].x = line.yStart - line.yEnd;
+    deltas[0].x = from.vx - to.vx;
+    deltas[1].x = from.vy - to.vy;
     return -ratan2(deltas[1].x, deltas[0].x) & 0xFFF;
 }
 

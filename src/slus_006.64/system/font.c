@@ -312,7 +312,7 @@ void FontSetColor(int red, int green, int blue) {
         g_Font->primitiveCode |= 1;
 }
 
-void FontLoadClut(short color, short clearColor) {
+void FontLoadClut(short color, u_short clearColor) {
     short* pClutData;
     int i;
     int j;

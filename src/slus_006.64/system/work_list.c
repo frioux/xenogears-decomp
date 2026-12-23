@@ -409,7 +409,7 @@ void SpriteClearDirTransforms(SpriteData* pSpriteData);
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, u16 animFrame) {
+void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 animFrame) {
     SpriteData* pOldHead;
     SpriteData* pCurSpriteData;
 

@@ -7,7 +7,7 @@
 
 GfxQuadBanks* GfxPanoramaCreate(s32 vramX, s32 vramY, s32 imageWidth, s32 imageHeight, s32 clutX,
                     s32 clutY, s32 colorMode, s32 repeatsPerTurn, VECTOR* pPlacement, u8* pColors,
-                    u16 floorScale, u16 shrinkDistance, u16 shrinkStart) {
+                    s16 floorScale, s16 shrinkDistance, s16 shrinkStart) {
     DRAWENV env;
     GfxQuadBanks* pPanorama;
     s32 i;
@@ -272,7 +272,7 @@ void HeapFreeIfNotNull(void* pData) {
 }
 
 LineScroll* GfxLineScrollInitialize(LineScroll* pLineScroll, 
-    u16 x, u16 y, u16 modulus, s16 width, s16 numLines, u16 destX, u16 destY, s8* pSpeeds
+    s16 x, s16 y, s16 modulus, s16 width, s16 numLines, s16 destX, s16 destY, s8* pSpeeds
 ) {
     u_short* pWork;
     int i;

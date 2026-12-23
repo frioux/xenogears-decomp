@@ -1134,7 +1134,7 @@ void SpriteSetCoordShift(SpriteData* pSpriteData, u32 shift) {
 Matches on GCC 2.7.2-970404, ASPSX 2.67
 Co-Authored-By: Mc-muffin <Mc-muffin@users.noreply.github.com>
 */
-u_char AnimScriptStackPopU8(SpriteData* pSpriteData) {
+s32 AnimScriptStackPopU8(SpriteData* pSpriteData) {
     u_char nStackValue;
 
     nStackValue = pSpriteData->stack[(s8)pSpriteData->stackIndex];
@@ -1251,7 +1251,7 @@ void SpriteSaveAnimState(SpriteData* pSpriteData, SpriteAnimState* pState) {
     pState->scale = (u16)pSpriteData->scale;
 }
 
-void SpriteSetNextAnimId(SpriteData* pSpriteData, u8 animId) {
+void SpriteSetNextAnimId(SpriteData* pSpriteData, u16 animId) {
     pSpriteData->flags_0xB0.bytes[0] = animId;
 }
 

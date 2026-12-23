@@ -323,12 +323,12 @@ typedef struct {
     /* 0x6 */ DialogDimensions dimensions[1];
 } DialogDataHeader; // Size: 0x8
 
-u8 DialogGetWidth(DialogDataHeader* pDialogData, int dialogIndex) {
+int DialogGetWidth(DialogDataHeader* pDialogData, int dialogIndex) {
     DialogDimensions* pDimensions = &pDialogData->dimensions[pDialogData->dimensionOffset] + dialogIndex;
     return pDimensions->width;
 }
 
-u8 DialogGetHeight(DialogDataHeader* pDialogData, int dialogIndex) {
+int DialogGetHeight(DialogDataHeader* pDialogData, int dialogIndex) {
     DialogDimensions* pDimensions = &pDialogData->dimensions[pDialogData->dimensionOffset] + dialogIndex;
     return pDimensions->height;
 }
@@ -943,7 +943,7 @@ void SystemStringSetColor(SystemString* pString, u8 red, u8 green, u8 blue) {
     }
 }
 
-void SystemStringSetHighlightRow(SystemString* pString, u8 row) {
+void SystemStringSetHighlightRow(SystemString* pString, s32 row) {
     pString->highlightRow = row;
 }
 

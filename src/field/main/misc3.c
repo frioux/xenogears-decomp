@@ -461,8 +461,7 @@ extern s32 g_GameStagedFileIndex;
 extern u8 g_GameEncounterRecords[];
 
 extern void func_802812A4(void);
-// Called with its three u16 parameters as sign-extended shorts, so its unit had no full prototype
-extern GfxQuadBanks* GfxPanoramaCreate();
+extern GfxQuadBanks* GfxPanoramaCreate(s32 vramX, s32 vramY, s32 imageWidth, s32 imageHeight, s32 clutX, s32 clutY, s32 colorMode, s32 repeatsPerTurn, VECTOR* pPlacement, u8* pColors, s16 floorScale, s16 shrinkDistance, s16 shrinkStart);
 extern void GfxLoadClutsAccelerated(u8* pData, int x, u16 y);
 extern void WorkListsReset(void);
 extern void ModelAllocatePackets(ModelPart* pModelPart, void** pPacket1, void** pPacket2);

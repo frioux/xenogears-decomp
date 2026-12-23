@@ -383,18 +383,18 @@ void SpriteDrawFrame(SpriteData* pSpriteData, void* pOt) {
     }
 }
 
-void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, void* depth) {
+void SpriteDrawFrameKeepTop(SpriteData* pSpriteData, void* pOt, s32 clipY) {
     SpriteLoadGteTransform(pSpriteData);
-    SpriteDrawFrameQuadsTop(pSpriteData, pOt, depth);
+    SpriteDrawFrameQuadsTop(pSpriteData, pOt, clipY);
 
     if (pSpriteData->hasShadow) {
         SpriteDrawShadow(pSpriteData, pOt);
     }
 }
 
-void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, void* depth) {
+void SpriteDrawFrameKeepBottom(SpriteData* pSpriteData, void* pOt, s32 clipY) {
     SpriteLoadGteTransform(pSpriteData);
-    SpriteDrawFrameQuadsBottom(pSpriteData, pOt, depth);
+    SpriteDrawFrameQuadsBottom(pSpriteData, pOt, clipY);
 
     if (pSpriteData->hasShadow) {
         SpriteDrawShadow(pSpriteData, pOt);

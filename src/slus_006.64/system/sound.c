@@ -2165,7 +2165,7 @@ void SoundSetAudioManagerVolumeWithFade(AudioManager* pManager, s32 volume, s32 
     }
 }
 
-void SoundSetAudioManagerNoteOffsetWithFade(AudioManager* pManager, s16 noteOffset, s32 frames) {
+void SoundSetAudioManagerNoteOffsetWithFade(AudioManager* pManager, s32 noteOffset, s32 frames) {
     s32 delta;
 
     pManager->noteInterpolator.targetValue = noteOffset << 8;
@@ -2183,7 +2183,7 @@ void SoundSetAudioManagerNoteOffsetWithFade(AudioManager* pManager, s16 noteOffs
     }
 }
 
-void SoundSetAudioManagerPanWithFade(AudioManager* pManager, s16 pan, s32 frames) {
+void SoundSetAudioManagerPanWithFade(AudioManager* pManager, s32 pan, s32 frames) {
     s32 delta;
 
     pManager->panInterpolator.targetValue = pan << 8;

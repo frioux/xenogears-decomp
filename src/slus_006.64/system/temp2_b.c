@@ -72,7 +72,7 @@ void GfxDrawResourceSprites(MenuResourceDirectory* dir, u32 index, s32 x, s32 y,
 
 // Converts the sprites of one dirent into out[]; returns the sprite count.
 s32 ResourceHelperGetSpriteList(MenuResourceDirectory* dir, u32 index, MenuResourceSprite* out,
-                  u16 x, u16 y) {
+                  s16 x, s16 y) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
     u32 count;
