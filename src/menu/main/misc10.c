@@ -11,16 +11,12 @@
 
 // Limits MenuComputeCharacterStats puts on the dressing room's stat values.
 #define MENU_STAT_MAX 250
-#define MENU_STAT_PERCENT_MAX 99 // hit and evade
 #define MENU_STAT_AGILITY_MAX 20
 #define MENU_STAT_AGILITY_CAPPED 16 // what agility above the maximum is set to
 
 // Digit slots in one row's g_MenuRowDigitTextureIds entry; MENU_DIGIT_NONE means
 // the slot is empty.
 #define MENU_DRESSING_ROOM_DIGIT_COUNT 5
-
-// Glyph code drawn where a digit is absent.
-#define MENU_GLYPH_BLANK 0xC3
 
 // Glyph code of the digit 0; a digit's glyph code is the digit value plus this.
 #define MENU_GLYPH_DIGIT_BASE 0x10

@@ -794,13 +794,6 @@ void MenuDrawSlotSprite(u8 slot, MenuSaveSlot* pSave) {
                   g_MenuSlotSpriteX[slot], g_MenuSlotSpriteY[slot], 0x1000);
 }
 
-// Digits MenuDrawSlotResourceSprites draws of each of the two slot stats it
-// formats: MenuParseNumberToDigits leaves the value in the tail of
-// g_Menu->digits, any leading digit marked MENU_DIGIT_NONE.
-#define MENU_SLOT_STAT_DIGIT_COUNT 3
-// Where those digits start in g_Menu->digits.
-#define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
-
 extern u32 g_MenuSlotDigitX;
 extern u32 g_MenuSlotDigitY;
 

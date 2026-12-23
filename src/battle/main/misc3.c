@@ -541,12 +541,12 @@ void BattleInitTextSlotGraphics(void) {
 // Where the six ResourceHelperGetTexCoords out-parameters of one texture sit in
 // a metadata row: the row is six s32 and each texture uses one whole row.
 #define BATTLE_TEX_METADATA_FIELDS 6
-#define BATTLE_TEX_COUNT(_i)  ((_i) * BATTLE_TEX_METADATA_FIELDS) + 0
-#define BATTLE_TEX_PAGE(_i)   ((_i) * BATTLE_TEX_METADATA_FIELDS) + 1
-#define BATTLE_TEX_CLUT_X(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 2
-#define BATTLE_TEX_CLUT_Y(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 3
-#define BATTLE_TEX_PAGE_X(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 4
-#define BATTLE_TEX_PAGE_Y(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 5
+#define BATTLE_TEX_COUNT(_i)  (((_i) * BATTLE_TEX_METADATA_FIELDS) + 0)
+#define BATTLE_TEX_PAGE(_i)   (((_i) * BATTLE_TEX_METADATA_FIELDS) + 1)
+#define BATTLE_TEX_CLUT_X(_i) (((_i) * BATTLE_TEX_METADATA_FIELDS) + 2)
+#define BATTLE_TEX_CLUT_Y(_i) (((_i) * BATTLE_TEX_METADATA_FIELDS) + 3)
+#define BATTLE_TEX_PAGE_X(_i) (((_i) * BATTLE_TEX_METADATA_FIELDS) + 4)
+#define BATTLE_TEX_PAGE_Y(_i) (((_i) * BATTLE_TEX_METADATA_FIELDS) + 5)
 // Bytes of one party member's sprite TIM block in the archive pTimData points at.
 #define BATTLE_CHAR_TIM_BYTES 0x460
 // An empty party slot in the work block's characterIds.

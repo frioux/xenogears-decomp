@@ -15,16 +15,6 @@
 #include "system/kernel.h"
 #include "name_entry/name_entry.h"
 
-// Menu screen size, and the offset NameEntrySetQuadVertices subtracts to make a vertex relative
-// to the centre of the screen
-#define MENU_SCREEN_WIDTH 320
-#define MENU_SCREEN_HEIGHT 224
-#define MENU_SCREEN_CENTER_X (MENU_SCREEN_WIDTH / 2)
-#define MENU_SCREEN_CENTER_Y (MENU_SCREEN_HEIGHT / 2)
-
-// Controller START: the menu input id group in include/system/menu.h stops at SELECT
-#define MENU_INPUT_START 0xB
-
 // Longest name name entry accepts for a character and for a gear
 #define NAME_ENTRY_CHARACTER_NAME_LENGTH 9
 #define NAME_ENTRY_GEAR_NAME_LENGTH 10
@@ -117,13 +107,6 @@ void NameEntryScreenManager(u_char isInitialization) {
     }
     HeapFree(g_Menu->pUnusedBuffer);
 }
-
-#define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
-#define FIELD_TEX_PAGE(_i)  ((_i) * 6) + 1
-#define FIELD_CLUT_X(_i)    ((_i) * 6) + 2
-#define FIELD_CLUT_Y(_i)    ((_i) * 6) + 3
-#define FIELD_TPAGE_X(_i)   ((_i) * 6) + 4
-#define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
 
 #define NAME_ENTRY_TABLE ((NameEntryTable*)g_Menu->pNameEntryTable)
 
@@ -1673,7 +1656,7 @@ void NameEntryUpdateAndRender(void) {
     NameEntryRender();
     renderContext = g_Menu->renderContext == 0;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);

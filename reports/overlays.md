@@ -2,8 +2,7 @@
 
 Disc 1 holds **14 distinct code files** besides the eleven binaries the project started from: 8
 overlays and 6 small effect overlays that share one address, together **152,580 bytes of code in
-415 functions**. All are now built, with no C yet, which puts the completion figure at **88.98%**
-(1,453,116 of 1,633,048 bytes, 4,395 of 5,014 functions) where the eleven alone are at 98.15%.
+415 functions**. All are built and matched: each function is C or assembly source.
 Of `movie_player`'s 53 functions 44 (9,320 bytes) are Psy-Q library code or its data words.
 
 Disc 2 has no code that disc 1 lacks; see [Disc 2](#disc-2).
@@ -38,15 +37,15 @@ any padding, at the given load address. Internal calls are the file's own `jal`s
 
 | overlay | load site | callers that land | internal calls that land |
 |---|---|---|---|
-| `battle_end` | `BattleRunScene`, `battle/main/misc1.c:301`, literal address | battle: 0x801DE594, 0x801DF270, 0x801DF4C0, 0x801E252C | 59 of 59 |
-| `name_entry` | `system/menu.c:249`, file `g_MenuOverlayIndex + 5` | main exe: `NameEntryMain` (menu index 3) | 67 of 67 |
-| `battle_start` | `SoundLoadAndPlaySedsBank`, `system/temp3_b.c`, stream queue entry 2 | battle: 0x801E5840, 62E0, 7210, 8588, 893C, 91E8, 9594 | 38 of 38 |
-| `battle_event` | `BattleLoadOverlay`, `battle/main/misc1.c:95`, literal address | battle: 0x801E5160, 0x801E563C, 0x801E879C | 100 of 100 |
-| `movie_player` | `MovieMain` (`movie/main/main.c:88`) and `FieldRunStreamedSequence` (`field/main/misc5.c:1187`, file 0xA9), into a heap block | movie: 0x801D3538, 37CC, 3F7C, 4318, 43B0; field: the same but 4318 | 32 of 33 |
+| `battle_end` | `BattleRunScene`, `battle/main/misc1.c:301`, literal address | battle: 0x801DE594, 0x801DF270, 0x801DF4C0, 0x801E252C | `XenoBattle` |
+| `name_entry` | `system/menu.c:249`, file `g_MenuOverlayIndex + 5` | main exe: `NameEntryMain` (menu index 3) | `XenoMenu260` |
+| `battle_start` | `SoundLoadAndPlaySedsBank`, `system/temp3_b.c`, stream queue entry 2 | battle: 0x801E5840, 62E0, 7210, 8588, 893C, 91E8, 9594 | `XenoBattle` (`misc1`, `misc3`), `XenoBattleTail` (`misc2`, `misc4`, `misc5`) |
+| `battle_event` | `BattleLoadOverlay`, `battle/main/misc1.c:95`, literal address | battle: 0x801E5160, 0x801E563C, 0x801E879C | `XenoBattle` (`misc1`-`misc3`), `XenoBattleTail` (`misc4`) |
+| `movie_player` | `MovieMain` (`movie/main/main.c:88`) and `FieldRunStreamedSequence` (`field/main/misc5.c:1187`, file 0xA9), into a heap block | movie: 0x801D3538, 37CC, 3F7C, 4318, 43B0; field: the same but 4318 | `XenoMovie` (`main/`); `PSY-Q` and `PSY-Q-Stream` for the library code |
 | `battle_effect_N` | `BattleReloadStageFile`, `battle/main/misc33.c:381`, file `id + 2` | one battle function per id, see below | 10 of 10 |
-| `field_debug` | `field/main/main.c:247`, only when `g_FieldSystemMode == SYSTEM_MODE_PC_HDD` | field: all ten `func_8028xxxx` | 13 of 13 |
-| `battle_debug` | `battle/main/misc1.c:181`, only when `g_DebuggerState[0] != -1` | battle: 0x8028022C, 0x80280A9C | 10 of 10 |
-| `battle_select` | `battle/main/misc1.c:167`, only when `g_GameEncounterLoadPending != 0` | battle: 0x801E0A34 | 2 of 2 |
+| `field_debug` | `field/main/main.c:247`, only when `g_FieldSystemMode == SYSTEM_MODE_PC_HDD` | field: all ten `func_8028xxxx` | `XenoField` |
+| `battle_debug` | `battle/main/misc1.c:181`, only when `g_DebuggerState[0] != -1` | battle: 0x8028022C, 0x80280A9C | `XenoBattle` (`misc1`), `XenoBattleTail` (`misc2`) |
+| `battle_select` | `battle/main/misc1.c:167`, only when `g_GameEncounterLoadPending != 0` | battle: 0x801E0A34 | `XenoBattle` |
 
 All `jal`s from the battle overlays into `battle.bin` land too: 19 of 19 (`battle_end`),
 22 of 22 (`battle_start`), 41 of 41 (`battle_event`), 4 of 4, 1 of 1 and 3 of 3.
@@ -102,16 +101,16 @@ and with `addiu` in the ones that pass `--dont-expand-li` (`XenoWorldMap`, `Xeno
 and in parts of the main exe. Division has `break` checks only under `--expand-div`. None of the fourteen uses
 `gp`. gcc 2.6.3 and 2.7.2 were not told apart by these marks; `try_flags.sh` has to do that.
 
-| overlay | marks | functions identical to known ones (immediates masked) | start with |
+| overlay | marks | functions identical to known ones (immediates masked) | preset (`gears.toml`) |
 |---|---|---|---|
 | `battle_end` | `ori`, bare `div` | `MenuSetStatBarQuadColors`, `MenuSetStatBarValues`, both 2.6.3 | `XenoBattle` |
 | `name_entry` | `ori` | 54 of 68 (17,648 of 28,256 bytes), from `menu`, `shop_menu`, `member_change_menu`, all 2.6.3 | `XenoMenu260` |
-| `battle_start` | runs: `ori` to 0x801E62E0, `addiu` to 0x801E70E8, `ori` to 0x801E7F4C, `addiu` to the end | `BattleDrawShatterTask`, `BattleDrawSyncAndFree`, `WorkListsDeleteTasks`, all cdk | `XenoBattle` and `XenoBattleTail`, four units at least |
-| `battle_event` | `ori`, then `addiu` from 0x801E9430 | none | `XenoBattle`, tail `XenoBattleTail` |
+| `battle_start` | runs: `ori` to 0x801E62E0, `addiu` to 0x801E70E8, `ori` to 0x801E7F4C, `addiu` to the end | `BattleDrawShatterTask`, `BattleDrawSyncAndFree`, `WorkListsDeleteTasks`, all cdk | `XenoBattle` (`misc1`, `misc3`), `XenoBattleTail` (`misc2`, `misc4`, `misc5`) |
+| `battle_event` | `ori`, then `addiu` from 0x801E9430 | none | `XenoBattle` (`misc1`-`misc3`), `XenoBattleTail` (`misc4`) |
 | `battle_effect_*` | `addiu`, bare `div` | id 6 shares three with cdk units and a 740-byte one with `battle_start` | `XenoBattleTail` |
-| `movie_player` | `ori` to 0x801D444C, then `addiu` | none | `XenoMovie` for the first 5,000 bytes; the other 9,320 are Psy-Q code |
+| `movie_player` | `ori` to 0x801D444C, then `addiu` | none | `XenoMovie` (`main/`); `PSY-Q` and `PSY-Q-Stream` for the library code |
 | `field_debug` | `ori` | `ModelLoadImageList` | `XenoField` |
-| `battle_debug` | `ori`, then `addiu` from 0x80280844 | none | `XenoBattle`, then `XenoBattleTail` |
+| `battle_debug` | `ori`, then `addiu` from 0x80280844 | none | `XenoBattle` (`misc1`), `XenoBattleTail` (`misc2`) |
 | `battle_select` | `ori` | none | `XenoBattle` |
 
 In `movie_player`, `DecDCTvlcSize` (0x801D4C98) and `DecDCTvlcSize2` (0x801D5030) are hand-written: each keeps a word in the text

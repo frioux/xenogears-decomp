@@ -902,12 +902,12 @@ void WorldMapWaitForLoadSlotFree(void) {
 
     if ((first == 0) | (second == 0xFFFFFFFF)) {
         while (g_WorldMapCdRequestQueue[g_WorldMapLoadQueueTail] != NULL) {
-            Vsync(0);
+            VSync(0);
             WorldMapUpdateLoadQueue();
         }
     } else {
         while (g_WorldMapFileLoadRequestQueue[g_WorldMapLoadQueueTail] != NULL) {
-            Vsync(0);
+            VSync(0);
             WorldMapUpdateLoadQueue();
         }
     }
@@ -1038,7 +1038,7 @@ s32 WorldMapGetQueuedLoadCount(void) {
 
 void WorldMapWaitForQueuedLoads(void) {
     do {
-        Vsync(0);
+        VSync(0);
         WorldMapUpdateLoadQueue();
     } while (WorldMapGetQueuedLoadCount() != 0);
 }

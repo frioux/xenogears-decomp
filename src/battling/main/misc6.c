@@ -18,10 +18,8 @@
 // Line quads g_BattleLineQuads holds: the queue BattleQueueLineQuad fills and stops at.
 #define BATTLE_LINE_QUAD_MAX 100
 
-// Entries of the 0xC-byte sprite-slot table and of the 0xA-byte sprite-entry table
-// (same define as battling/main/misc5.c).
+// Entries of the 0xC-byte sprite-slot table.
 #define BATTLE_SPRITE_SLOT_MAX 540
-#define BATTLE_SPRITE_ENTRY_MAX 255
 
 // Rows and columns of the square sprite-rect table BattleInitSpriteRectTable fills.
 #define BATTLE_SPRITE_RECT_GRID 7

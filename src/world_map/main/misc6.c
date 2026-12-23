@@ -310,7 +310,7 @@ void WorldMapInitializeModeWithSlotActors(void) {
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
-        Vsync(0);
+        VSync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
     while (g_SoundControlFlags & SOUND_CTL_FLAG_TRANSFER_BUSY) {
     }
@@ -1316,7 +1316,7 @@ void WorldMapInitializeModeWithActors(void) {
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
-        Vsync(0);
+        VSync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
     WorldMapAddSlot(WorldMapInitActorScript, WorldMapUpdateSlotActorScriptState);

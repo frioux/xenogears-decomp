@@ -41,4 +41,7 @@ extern s32 g_FieldStreamStepRequests;
 
 extern StreamDataQueueEntry g_FieldModelStreamQueue[];
 
+// FieldStream::id while no stream is playing (u_short, so the id never reaches 0xFF)
+#define FIELD_STREAM_ID_NONE 0xFF
+
 #endif

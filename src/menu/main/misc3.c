@@ -198,7 +198,7 @@ u_char MenuReadCardSaves(void) {
             g_Menu->pCardData->previousCardSlotCounts[0] = g_Menu->pCardData->previousCardSlotCounts[1] = MENU_SLOT_NONE;
             MenuRenderFrame();
             for (frames = 0x3B; frames != 0; frames--) {
-                Vsync(0);
+                VSync(0);
             }
             waited = 1;
         }
@@ -1464,7 +1464,7 @@ u_char MenuCopyCardSaveFile(void) {
                     MenuCreateWindow2Strings(createTextId);
                     if (g_Menu->pCardData->cardStatus[otherCard] == 0) {
                         for (i = 0xB3; i != 0; i--) {
-                            Vsync(0);
+                            VSync(0);
                         }
                         ok = 0;
                         repeat = 0;

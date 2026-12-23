@@ -21,7 +21,7 @@ typedef struct {
 
 // A named CPU time reading of one part of the field frame
 typedef struct {
-    /* 0x0 */ s32 time; // Vsync(1) ticks since the previous sample
+    /* 0x0 */ s32 time; // VSync(1) ticks since the previous sample
     /* 0x4 */ const char* pName;
     /* 0x8 */ s32 unk8;
 } FieldDebugProfileSample; // Size: 0xC

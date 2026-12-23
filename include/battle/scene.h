@@ -54,9 +54,9 @@ typedef struct {
     /* 0x14 */ SVECTOR rotation; // the direction from the eye to the look-at point
     /* 0x1C */ s32 distance; // between the eye and the look-at point
     /* 0x20 */ MATRIX viewMatrix;
-    /* 0x40 */ s32 updateEnd; // Vsync(1) once the frame's work is queued
+    /* 0x40 */ s32 updateEnd; // VSync(1) once the frame's work is queued
     /* 0x44 */ s32 drawEnd; // and again after DrawSync
-    /* 0x48 */ s32 startVsync; // Vsync(-1) when the frame began
+    /* 0x48 */ s32 startVsync; // VSync(-1) when the frame began
 } BattleCamera; // Size: 0x4C
 
 extern BattleCamera g_BattleCamera;

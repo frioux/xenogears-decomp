@@ -16,13 +16,6 @@ extern s16 g_FieldCameraDirectionDelta[];
 
 #define FIELD_WALK_STUCK_FRAME_LIMIT 65
 
-// FieldScene.flags: the two interpolations started below, beside
-// FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
-#define FIELD_SCENE_INTERPOLATING_SCALE 0x1
-#define FIELD_SCENE_INTERPOLATING_DIP 0x8
-
-// Frames the camera takes to snap when a script asks for a zero-length interpolation
-#define FIELD_CAMERA_SNAP_FRAME_COUNT 2
 // Frames FieldScriptRestoreCameraState gives each of its three interpolations
 #define FIELD_CAMERA_RESTORE_FRAME_COUNT 32
 

@@ -7,6 +7,7 @@
 #include "battling/option.h"
 #include "battling/text.h"
 #include "battling/hud.h"
+#include "psyq/stdio.h"
 
 // The rows of the two option text lists.
 extern BattleTextEntry g_BattleOptionPages[][2];
@@ -127,13 +128,13 @@ void BattleDrawOptionRows0To4(BattleTextList* pList) {
     BattleSetRowTextColor(pList, 0);
     BattleDrawTextRight((u8*)BattleGetDifficultyText());
     BattleSetRowTextColor(pList, 1);
-    Sprintf(buf, g_StrIntFormat, g_BattleOptionBytes.motionSpeedLevel + 1);
+    sprintf(buf, g_StrIntFormat, g_BattleOptionBytes.motionSpeedLevel + 1);
     value = g_BattleMotionSpeedTable[g_BattleOptionBytes.motionSpeedLevel];
     g_BattleMotionSpeedScale = value;
     g_BattleOptionBytes.motionSpeedScale = value;
     BattleDrawTextRight(buf);
     BattleSetRowTextColor(pList, 2);
-    Sprintf(buf, g_StrFpsFormat, g_BattleFrameRateTable[g_BattleOptionBytes.frameRateLevel]);
+    sprintf(buf, g_StrFpsFormat, g_BattleFrameRateTable[g_BattleOptionBytes.frameRateLevel]);
     BattleDrawTextRight(buf);
     BattleSetRowTextColor(pList, 3);
     pText = g_StrUser1;
@@ -160,7 +161,7 @@ void BattleDrawOptionRows0To2(BattleTextList* pList) {
     BattleDrawTextRight(g_BattleAiBehaviorNames[g_BattleOptionBytes.aiBehaviorLevel]);
     BattleSetTextSpriteEntry(g_BattleOptionBytes.aiBehaviorLevel + 0x15, 1);
     BattleSetRowTextColor(pList, 2);
-    Sprintf(buf, g_StrFpsFormat, g_BattleFrameRateTable[g_BattleOptionBytes.frameRateLevel]);
+    sprintf(buf, g_StrFpsFormat, g_BattleFrameRateTable[g_BattleOptionBytes.frameRateLevel]);
     BattleDrawTextRight(buf);
     BattleSetTextColor(0);
 }
@@ -227,7 +228,7 @@ void BattleDrawOptionRows4To6(BattleTextList* pList) {
     BattleSetRowTextColor(pList, 4);
     flag = g_BattleOptionBytes.matchCount;
     if (flag != 0) {
-        Sprintf(buf, g_StrIntFormat, flag);
+        sprintf(buf, g_StrIntFormat, flag);
         pText = buf;
     } else {
         pText = g_StrNumberPlaceholder;

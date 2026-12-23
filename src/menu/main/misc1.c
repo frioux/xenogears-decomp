@@ -456,15 +456,6 @@ void MenuInitializeCardState(void) {
     HeapFree(pBuffer);
 }
 
-#define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
-#define FIELD_TEX_PAGE(_i)  ((_i) * 6) + 1
-#define FIELD_CLUT_X(_i)    ((_i) * 6) + 2
-#define FIELD_CLUT_Y(_i)    ((_i) * 6) + 3
-#define FIELD_TPAGE_X(_i)   ((_i) * 6) + 4
-#define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
-
-
-
 void MenuLoadResourceFiles(void) {
     TIM_IMAGE tim;
     s32 metadata[18];
@@ -654,9 +645,6 @@ void MenuInitializeWindowBorders(void) {
         &g_Menu->texPageX3, &g_Menu->texPageY3
     );
 }
-// Screen size in pixels; the dim effect quad covers the whole framebuffer.
-#define MENU_SCREEN_WIDTH 320
-#define MENU_SCREEN_HEIGHT 224
 
 void MenuInitializeCursorPrims(void) {
     RECT rect;

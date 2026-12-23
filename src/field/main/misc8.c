@@ -41,9 +41,6 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 #define FIELD_SOUND_SLOT_COUNT 3
 #define FIELD_SOUND_SLOT_EMPTY 0xFFFF
 
-// FieldStream::id while no stream is playing (u_short, so the id never reaches 0xFF).
-#define FIELD_STREAM_ID_NONE 0xFF
-
 // frameOffset of the entry that terminates g_FieldSedsEntries.
 #define FIELD_SEDS_TABLE_END 0xFFFF
 

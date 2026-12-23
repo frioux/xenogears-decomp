@@ -2,6 +2,7 @@
 #include "psyq/libapi.h"
 #include "psyq/libcd.h"
 #include "psyq/stdio.h"
+#include "psyq/libetc.h"
 
 // Words of a StHEADER
 #define ST_HEADER_WORDS 8
@@ -30,7 +31,6 @@
 
 // The registers of DMA channel 0; the other channels follow
 #define DMA_CHANNELS ((volatile StDmaChannel*)0x1F801080)
-#define DMA_CHCR_BUSY 0x1000000
 #define DMA_CHANNEL_CDROM 3
 #define DMA_CHCR_CDROM 0x11000000
 #define DMA_CHCR_CDROM_CHOPPING 0x11400100

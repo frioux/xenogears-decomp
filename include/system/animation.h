@@ -157,4 +157,15 @@ extern SVECTOR g_SpriteQuadCorners[4];
 extern WorkListEntry* g_TimerWorkList;
 extern s32 g_WorkListCurTimer;
 
+// flags_0xA8 packs the frame counter (bits 11..16) and the script index (bits 22..27);
+// both are read and written whole, so they live in masks rather than bitfields.
+#define ANIM_SCRIPT_FRAME_COUNTER_MASK 0xFFFE07FF
+#define ANIM_SCRIPT_FRAME_COUNTER_SHIFT 11
+#define ANIM_SCRIPT_SCRIPT_INDEX_MASK 0xF03FFFFF
+#define ANIM_SCRIPT_SCRIPT_INDEX_SHIFT 22
+#define ANIM_SCRIPT_COUNTER_MASK 0x3F
+#define ANIM_SCRIPT_COUNTER(word, shift) (((u32)(word) >> (shift)) & ANIM_SCRIPT_COUNTER_MASK)
+// The transform's flip bit mirrors the two animation flip bits: set when they differ.
+#define ANIM_SCRIPT_FLIP_BIT 8
+
 #endif

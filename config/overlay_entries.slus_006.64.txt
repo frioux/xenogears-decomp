@@ -1,4 +1,13 @@
-// Functions the main exe calls in the menu overlays it loads at 0x801C5000.
+// Functions the main exe calls in the overlays it loads.
+
+// battle
+BattleDrawModelPrims = 0x800B1F6C; // type:func
+BattleShadeModelPrims = 0x800B2AEC; // type:func
+BattleActorUpdateGroundHeightAndTriangle = 0x800BA8F4; // type:func
+BattleInitCameraTask = 0x800BC158; // type:func
+BattleRunAnimScript = 0x800C11CC; // type:func
+
+// The menu overlays, all loaded at 0x801C5000.
 
 // menu
 MenuOverlayMain = 0x801C62A8; // type:func

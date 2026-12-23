@@ -80,7 +80,7 @@ void MovieMain(void) {
     ArchiveSetIndex(0x18, 0);
     SoundSetCdVolumeWithFade(0, 0);
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     SetDispMask(0);
     pTop = HeapAlloc(4, 1);
     pReserved = HeapAlloc(((u32)pTop & 0xFFFFFF) + 0xFFE2CFF8, 1);
@@ -127,7 +127,7 @@ void MovieMain(void) {
     PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
     PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
     if (g_MovieArchiveDebugTable != 0) {
-        Vsync(2);
+        VSync(2);
         g_MoviePadButtons = ControllerGetButtonState(0);
     } else {
         g_MoviePadButtons = 0;
@@ -376,7 +376,7 @@ void MovieMain(void) {
         MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 0x13, 0xB, 0x11E,
                             0xC8);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
         PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);

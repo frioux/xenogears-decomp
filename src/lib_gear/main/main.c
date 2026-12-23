@@ -3194,6 +3194,9 @@ s32 LibGearSetupKeyframeObjectsKeepPose(LibGearJointObjectPool* pList, ModelJoin
 // The model animation script interpreter: resumes the script whose condition was met, then
 // runs opcodes until one has to wait. A cut-down copy of battle's BattleRunActorScript; opcodes that
 // only make sense there are kept as empty cases.
+// in the field overlay, which is resident beside this library
+extern void FieldNoOp2(void);
+
 void LibGearRunModelScript(Model* pModel, LibGearJointObjectPool* pPool, s32 result, s32 frames, s32 steps) {
     VECTOR moved;
     SVECTOR offset;
@@ -4086,7 +4089,7 @@ resume:
     }
     pModel->pScript = (u32)pScript;
     if (tickState != 0) {
-        func_800796F4();
+        FieldNoOp2();
     }
 }
 

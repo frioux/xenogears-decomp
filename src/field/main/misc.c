@@ -31,10 +31,6 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 #define FIELD_SCREEN_DISPLAY_WIDTH 256
 #define FIELD_SCREEN_DISPLAY_HEIGHT 216
 
-// What every slot of g_FieldState.encounterSlots is reset to before the distinct
-// step counts are drawn, so a slot still holding it was never filled.
-#define FIELD_ENCOUNTER_SLOT_EMPTY 0xFFFF
-
 // g_GameSceneMapNum's top two bits: the map runs with the party in its gears, so a
 // party member's gear skin is loaded instead of its character skin.
 #define FIELD_MAP_GEAR_SKINS_MASK 0xC000
@@ -110,7 +106,7 @@ void FieldScriptSetScreenMode(void) {
             rect.h = 0x200;
             ClearImage(&rect, 0, 0, 0);
             DrawSync(0);
-            Vsync(0);
+            VSync(0);
             SetDefDrawEnv(g_FieldRenderContexts[0].drawEnvs, 0, 0, 0x280, SCREEN_HEIGHT);
             SetDefDrawEnv(g_FieldRenderContexts[1].drawEnvs, 0, 0x100, 0x280, SCREEN_HEIGHT);
             SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, 0x100, 0x280, SCREEN_HEIGHT);
@@ -992,7 +988,7 @@ void FieldScriptNoOpHandler8(void) {}
 
 void FieldWaitForArchiveSync(void) {
     while (FieldArchiveTryDataSync()) {
-        Vsync(0);
+        VSync(0);
     }
 }
 

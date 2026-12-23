@@ -39,6 +39,7 @@
 #include "battling/actor.h"
 #include "battling/hud.h"
 #include "battling/text.h"
+#include "psyq/stdio.h"
 
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleCameraAngle;
@@ -777,7 +778,7 @@ void BattleDrawElapsedTime(void) {
 
     frames = g_BattleElapsedFrames;
     minuteFrames = frames % BATTLE_TIMER_FRAMES_PER_MINUTE;
-    Sprintf(buf, "%02d'%02d''%02d", frames / BATTLE_TIMER_FRAMES_PER_MINUTE,
+    sprintf(buf, "%02d'%02d''%02d", frames / BATTLE_TIMER_FRAMES_PER_MINUTE,
             minuteFrames / BATTLE_TIMER_FRAMES_PER_SECOND,
             (frames % BATTLE_TIMER_FRAMES_PER_SECOND) * BATTLE_TIMER_HUNDREDTHS_MAX / BATTLE_TIMER_FRAMES_PER_SECOND);
     BattleDrawTextLeft(buf);

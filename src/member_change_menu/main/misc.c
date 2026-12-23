@@ -15,15 +15,6 @@
 // Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
 extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
-// Size of the selection menu's framebuffer rect; UpdateAndRender copies it to the other
-// display buffer one MENU_SCREEN_HEIGHT further down in VRAM.
-#define MENU_SCREEN_WIDTH 320
-#define MENU_SCREEN_HEIGHT 224
-// mainMenuPrevChoice while no option has been selected yet
-// Pixels a window grows by per frame while its opening tween runs
-#define MENU_WINDOW_OPEN_STEP 0x20
-// START is the one input id the MENU_INPUT_* group in system/menu.h has no name for
-#define MENU_INPUT_START 0xB
 // g_MenuResourcesFile archive entries, in the order LoadResources decompresses them
 #define MENU_RES_ICON_TIM 1
 #define MENU_RES_TEXTURES 2
@@ -1546,7 +1537,7 @@ void MemberChangeMenuUpdateAndRender(void) {
     MemberChangeMenuRender();
     renderContext = g_Menu->renderContext == 0;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);

@@ -5,17 +5,10 @@
 #include "psyq/abs.h"
 #include "system/model.h"
 #include "system/graphics.h"
+#include "battle/model.h"
 
 typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 
-// flags_0xA8 packs the frame counter (bits 11..16) and the script index (bits
-// 22..27); both are read and written whole, so they live in masks.
-#define ANIM_SCRIPT_FRAME_COUNTER_MASK 0xFFFE07FF
-#define ANIM_SCRIPT_FRAME_COUNTER_SHIFT 11
-#define ANIM_SCRIPT_SCRIPT_INDEX_MASK 0xF03FFFFF
-#define ANIM_SCRIPT_SCRIPT_INDEX_SHIFT 22
-#define ANIM_SCRIPT_COUNTER_MASK 0x3F
-#define ANIM_SCRIPT_COUNTER(word, shift) (((u32)(word) >> (shift)) & ANIM_SCRIPT_COUNTER_MASK)
 // Bits 28-29 of flags_0xA8 are SpriteBitsView.animScriptState; 0x10000000 sets it to 1.
 #define ANIM_SCRIPT_MODE_MASK 0xCFFFFFFF
 #define ANIM_SCRIPT_MODE_SET 0x10000000
@@ -25,7 +18,6 @@ typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 #define ANIM_SCRIPT_SPEED_MASK 0xFFF
 #define ANIM_SCRIPT_SPEED_SCALE 256
 #define ANIM_SCRIPT_ANIM_ID_DEFAULT 0x3F
-#define ANIM_SCRIPT_FLIP_BIT 8
 // The 0xBE frame/offset word: bits 11-14 hold a frame count minus one, bits 0-8 a
 // frame offset, bit 6 the flip the frame carries and bit 10 whether to set it.
 #define ANIM_SCRIPT_FRAME_COUNT_SHIFT 11
@@ -39,7 +31,7 @@ typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 #define SCRIPT_JUMP_SHORT_AT(p) (((s16)((p)[2] << 8)) | (p)[1])
 
 // battle's BattleRunAnimScript
-extern void func_800C11CC(SpriteData* pSpriteData);
+extern void BattleRunAnimScript(SpriteData* pSpriteData);
 
 // Sprite-script interpreter: a goto dispatch loop over the opcode byte, one arm per
 // opcode. Ported from the BattleRunAnimScript park in src/battle/main/misc35.c (the battle
@@ -59,7 +51,7 @@ void SpriteAnimScriptRun(SpriteData* pSpriteData) {
     s32 stepY;
 
     if (g_IsBattle) {
-        func_800C11CC(pSpriteData);
+        BattleRunAnimScript(pSpriteData);
         return;
     }
 dispatch:
@@ -700,9 +692,6 @@ void SpriteDrawModelParts(WorkListEntry* pTask) {
     }
 }
 
-// battle's BattleDrawModelPrims
-extern void func_800B1F6C(void* pDirTransforms, void* pFramesData, u_long* pOT,
-                          int flags, s32 arg4, s32 arg5);
 extern MATRIX g_GfxColorMatrix;
 extern MATRIX g_GfxLightSourceMatrix;
 
@@ -773,16 +762,16 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
         if (pSpriteData->drawnAtBack) {
             oldShift = g_GfxOTDepthShift;
             g_GfxOTDepthShift = 0x10;
-            func_800B1F6C(pSpriteData->pBase->pDirTransforms,
-                          g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, 0xFEC,
-                          pSpriteData->blendMode);
+            BattleDrawModelPrims((BattleModelFrame*)pSpriteData->pBase->pDirTransforms,
+                                 (u8*)g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
+                                 g_GfxCurOT, 0, 0xFEC,
+                                 pSpriteData->blendMode);
             g_GfxOTDepthShift = oldShift;
         } else {
-            func_800B1F6C(pSpriteData->pBase->pDirTransforms,
-                          g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, pSpriteData->otDepthOffset,
-                          pSpriteData->blendMode);
+            BattleDrawModelPrims((BattleModelFrame*)pSpriteData->pBase->pDirTransforms,
+                                 (u8*)g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
+                                 g_GfxCurOT, 0, pSpriteData->otDepthOffset,
+                                 pSpriteData->blendMode);
         }
         if (pSpriteData->centersGeomOffset) {
             SetGeomOffset(geomOffsetX, geomOffsetY);
@@ -791,7 +780,7 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
 }
 
 // Draws the sprite through the matrix g_GfxBaseMatrix composed with its own, then
-// hands the model parts to func_800B1F6C.
+// hands the model parts to BattleDrawModelPrims.
 void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
     MATRIX matrix;
     VECTOR vecResult;
@@ -814,16 +803,16 @@ void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
         if (pSpriteData->drawnAtBack) {
             oldShift = g_GfxOTDepthShift;
             g_GfxOTDepthShift = 0x10;
-            func_800B1F6C(pSpriteData->pBase->pDirTransforms,
-                          g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, 0xFEC,
-                          pSpriteData->blendMode);
+            BattleDrawModelPrims((BattleModelFrame*)pSpriteData->pBase->pDirTransforms,
+                                 (u8*)g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
+                                 g_GfxCurOT, 0, 0xFEC,
+                                 pSpriteData->blendMode);
             g_GfxOTDepthShift = oldShift;
         } else {
-            func_800B1F6C(pSpriteData->pBase->pDirTransforms,
-                          g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
-                          g_GfxCurOT, 0, pSpriteData->otDepthOffset,
-                          pSpriteData->blendMode);
+            BattleDrawModelPrims((BattleModelFrame*)pSpriteData->pBase->pDirTransforms,
+                                 (u8*)g_SpriteFramesData(pSpriteData->pBase)[g_GfxCurContext],
+                                 g_GfxCurOT, 0, pSpriteData->otDepthOffset,
+                                 pSpriteData->blendMode);
         }
     }
 }

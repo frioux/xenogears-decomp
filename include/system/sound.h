@@ -3,8 +3,7 @@
 
 #include "psyq/libspu.h"
 #include "psyq/libcd.h"
-
-#define NUM_VOICES 24
+#include "psyq/libspu_regs.h"
 
 #define NUM_NOTES_PER_OCTAVE 12
 
@@ -56,7 +55,7 @@ typedef struct {
 #define SOUND_WDS_ALLOCATE_AT_ADDRESS 0
 #define SOUND_WDS_ALLOCATE_AUTOMATIC -1
 
-#define FILE_SIGNATURE(a, b, c, d) (d<<24)+(c<<16)+(b<<8)+a
+#define FILE_SIGNATURE(a, b, c, d) (((d)<<24)+((c)<<16)+((b)<<8)+(a))
 
 typedef void (*SoundCommandCallback_t)(void);
 

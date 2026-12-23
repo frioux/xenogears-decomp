@@ -131,7 +131,7 @@ void MenuUpdateAndRender(void) {
         }
     }
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     DrawOTag(&g_Menu->pGfxEnv->ot[0xF]);
@@ -303,7 +303,7 @@ void MenuMain() {
         g_Menu->gfxEnvs[1].drawEnv.isbg = 1;
     }
     MenuInitializeCamera();
-    Vsync(0);
+    VSync(0);
     PutDrawEnv(&g_Menu->gfxEnvs[0].drawEnv);
     PutDrawEnv(&g_Menu->gfxEnvs[1].drawEnv);
     PutDispEnv(&g_Menu->gfxEnvs[0].dispEnv);

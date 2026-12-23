@@ -6,8 +6,6 @@
 #include "system/string.h"
 #include "system/graphics.h"
 
-// Pixels a window grows by per frame while its opening tween runs
-#define MENU_WINDOW_OPEN_STEP 0x20
 // MenuLoadCharacterNameTexture id of a gear's name: its gearId plus this
 #define MENU_GEAR_NAME_TEXTURE_OFFSET 0xB
 // Transition sounds, played as the menu animation starts; system/menu.h's MENU_SOUND_*

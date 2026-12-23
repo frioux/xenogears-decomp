@@ -17,16 +17,16 @@
 #define PARTICLE_RANGE_MODE_CIRCLE 0x2
 
 #define PARTICLE_FLAG_RANDROT(flags) (flags & 0x1)
-#define PARTICLE_FLAG_SORT(flags) (flags >> 1) & 3
-#define PARTICLE_FLAG_TYPE(flags) (flags >> 4) & 3
-#define PARTICLE_FLAG_RANGE_MODE(flags) (flags >> 6) & 3
+#define PARTICLE_FLAG_SORT(flags) ((flags >> 1) & 3)
+#define PARTICLE_FLAG_TYPE(flags) ((flags >> 4) & 3)
+#define PARTICLE_FLAG_RANGE_MODE(flags) ((flags >> 6) & 3)
 
 // The PSX semi-transparency rate (ABR):
 // 0: 0.5*Bk + 0.5*Fw
 // 1: 1.0*Bk + 1.0*Fw
 // 2: 1.0*Bk - 1.0*Fw
 // 3: 1.0*Bk + 0.25*Fw
-#define PARTICLE_FLAG_COLOR_MODE(flags) (flags >> 8) & 3
+#define PARTICLE_FLAG_COLOR_MODE(flags) ((flags >> 8) & 3)
 
 // Shape of a particle quad: its half extents and centre, and its texture rectangle per corner
 typedef struct {

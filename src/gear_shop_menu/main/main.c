@@ -20,13 +20,8 @@ extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index
 
 // Options of the Tune up / Buy / Sell / Exit menu, i.e. the range mainMenuChoice runs over
 #define MENU_GEAR_SHOP_MAIN_MENU_COUNT 4
-// mainMenuPrevChoice while no option has been selected yet
-// Pixels a window grows by per frame while its opening tween runs
-#define MENU_WINDOW_OPEN_STEP 0x20
 // Frames a modal dialog that is not a yes/no prompt waits for a keypress (1 second)
 #define MENU_MODAL_TIMEOUT_FRAMES 60
-// Available characters needed before the shoulder button UI is shown
-#define MENU_SHOULDER_BUTTON_MIN_CHARACTERS 2
 // Cursor shade width while a submenu option is being chosen, MENU_CURSOR_SHADE_WIDTH otherwise
 #define MENU_SUBMENU_CURSOR_SHADE_WIDTH 0x4C
 // Character flag bits the gear shop lists characters from; one bit per character id
@@ -37,18 +32,6 @@ extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index
 #define MENU_SUBMENU_TEXTURE_STRIDE 8
 // g_Menu->windows[] slot of the modal confirmation dialog
 #define MENU_CONFIRMATION_WINDOW_INDEX 4
-// Menu screen size, and the offset GearShopMenuSetQuadVertices subtracts to make a vertex
-// relative to the centre of the screen
-#define MENU_SCREEN_WIDTH 320
-#define MENU_SCREEN_HEIGHT 224
-#define MENU_SCREEN_CENTER_X (MENU_SCREEN_WIDTH / 2)
-#define MENU_SCREEN_CENTER_Y (MENU_SCREEN_HEIGHT / 2)
-// MenuManager.finalPriceRenderState values
-#define MENU_FINAL_PRICE_OFF 0
-#define MENU_FINAL_PRICE_DRAWN 1
-#define MENU_FINAL_PRICE_BUILT 2
-// MenuManager.mainMenuChoice value of the option that opens the buy submenu
-#define MENU_MAIN_CHOICE_BUY 2
 
 
 /*
@@ -219,13 +202,6 @@ void GearShopMenuGearStatusPanelManager(u_char isInitialization) {
     }
     HeapFree(g_Menu->pGearStatusPanel);
 }
-
-#define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
-#define FIELD_TEX_PAGE(_i)  ((_i) * 6) + 1
-#define FIELD_CLUT_X(_i)    ((_i) * 6) + 2
-#define FIELD_CLUT_Y(_i)    ((_i) * 6) + 3
-#define FIELD_TPAGE_X(_i)   ((_i) * 6) + 4
-#define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
 
 void GearShopMenuLoadResources(void) {
     TIM_IMAGE tim;
@@ -2265,7 +2241,7 @@ void GearShopMenuUpdateAndRender(void) {
     GearShopMenuRenderDebugValues();
     GearShopMenuRender();
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
 
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);

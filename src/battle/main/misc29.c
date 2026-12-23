@@ -173,7 +173,7 @@ void BattleRunScreenShatterTransition(void) {
         BattleDrawShatter(&pWork->timerEntry);
         ResetTempStack();
         DrawSync(0);
-        Vsync(2);
+        VSync(2);
         g_BattleStateWork.buffers[g_BattleStateWork.bufferIndex].drawEnv.r0 = SpriteColorAddClamp(
             g_BattleStateWork.buffers[g_BattleStateWork.bufferIndex].drawEnv.r0, -0xC);
         g_BattleStateWork.buffers[g_BattleStateWork.bufferIndex].drawEnv.g0 = SpriteColorAddClamp(

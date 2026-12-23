@@ -42,7 +42,7 @@ extern VECTOR g_BattleMatrixAxisX;
 
 // DrawSync callback: the time the GPU finished drawing, in horizontal blanks since the last vblank.
 void BattleRecordGpuTime(void) {
-    g_BattleGpuTime = Vsync(1);
+    g_BattleGpuTime = VSync(1);
 }
 
 void BattleDebugScrollHeapDump(void) {
@@ -167,7 +167,7 @@ loop:
     if (g_BattleControlFlags & 1) {
         AddPrim(g_BattleRootOrderingTable, &g_BattleDrawSlot->tile);
     }
-    cpuTime = Vsync(1);
+    cpuTime = VSync(1);
     frameRate = 60 / (g_PlayTimeVBlanks - prevTick);
     prevTick = g_PlayTimeVBlanks;
     if (g_BattleDebugFlags & 8) {
@@ -184,7 +184,7 @@ loop:
     }
     FontSetColor(0xFF, 0xFF, 0xFF);
     BattleCompactOrderingTable(g_BattleFrameWaitCount);
-    Vsync(g_BattleFrameWaitCount);
+    VSync(g_BattleFrameWaitCount);
     BattleCaptureTimerCount();
     DrawSync(0);
     PutDispEnv(&disp);

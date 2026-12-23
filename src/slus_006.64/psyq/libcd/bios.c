@@ -116,7 +116,7 @@ extern char g_CdUnknownIntrFormat; // "(%d)\n"
 extern int g_CdStateAddresses;
 
 // TODO: Get defs from .h file instead of extern.
-extern int Vsync(int mode);
+extern int VSync(int mode);
 extern int CheckCallback();
 
 /**
@@ -153,13 +153,13 @@ static void callback() {
 }
 
 static void set_alarm(char* name) {
-    ((Alarm_t*)&Alarm)->deadlineVBlank = Vsync(-1) + 0x3C0;
+    ((Alarm_t*)&Alarm)->deadlineVBlank = VSync(-1) + 0x3C0;
     ((Alarm_t*)&Alarm)->pollCount = 0;
     ((Alarm_t*)&Alarm)->name = name;
 }
 
 static int get_alarm() {
-    if (((Alarm_t*)&Alarm)->deadlineVBlank < Vsync(-1) ||
+    if (((Alarm_t*)&Alarm)->deadlineVBlank < VSync(-1) ||
         ((Alarm_t*)&Alarm)->pollCount++ > 0x3C0000) {
         puts((char*)&CD_str0);
         printf((char*)&CD_str1, ((Alarm_t*)&Alarm)->name, CD_comstr[CD_com],

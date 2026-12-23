@@ -195,7 +195,7 @@ void MovieDebugSectorViewer(void) {
         MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 7,
                             0x13, 0x272, 0xA2);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
         PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
@@ -347,7 +347,7 @@ void MovieFatCheck(void) {
         MovieUpdateDarkPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 8, 0x14, 0x130, 0xC0);
         MovieUpdateGlowPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[1], 7, 0x13, 0x132, 0xC2);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
         PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);

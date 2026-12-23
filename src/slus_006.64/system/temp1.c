@@ -2,6 +2,7 @@
 #include "system/menu.h"
 #include "system/animation.h"
 #include "system/graphics.h"
+#include "battle/script.h"
 
 // Sprite / Animation functions
 
@@ -9,75 +10,9 @@
 s32 g_SpritePendingClut;
 s32 g_AnimTimerTickCount;
 
-extern void func_800BA8F4(SpriteData* pSpriteData);
-
-// Best attempt 97.50% (384 bytes / 96 insns, retail's exact .size and count). TWO CORRECTIONS to the
-//    notes below. (a) The old "94 insns / 376 / original 380" reading was wrong: objdiff's byte figure
-//    is OUR symbol size and retail's .size here is 384 (96 insns), so every 380-byte body was one
-//    instruction SHORT and could never link - do not chase the 97.97% that the storless shape scores.
-//    (b) The old park's call `BattleActorUpdateGroundHeightAndTriangle()` is an undefined symbol in the
-//    slus link; the real name at 0x800BA8F4 for this binary is `func_800BA8F4(SpriteData*)`, and just
-//    spelling it that way is worth 96.25 -> 97.97 on the (unlinkable) 95-insn shape.
-//    NEW LEVER, this round's find: an empty-statement barrier `do { } while (0);` placed immediately
-//    after `pSpriteData->step.y = speed;` PINS the store before the `bgez`. Without it dbr steals the
-//    store into the branch's delay slot (one instruction fewer, 380 bytes, 97.97% and unlinkable);
-//    with it the store stays, the slot keeps retail's nop and the function is retail's exact 384 bytes.
-//    Residual after the barrier, 12 differing rows, both allocator/sched2 and not statement order:
-//    (1) cc1 shifts into a fresh register (`sra a1,v1,8`) where retail shifts the mult result in place
-//    (`sra v1,v1,8`), which also makes the compare `slt v0,a1,v0` against retail's `slt v1,v1,v0`.
-//    (2) the gravity load `lw v0,28(s0)` is scheduled after the store; retail has it as the first
-//    instruction of the .L80022BE8 block (before `sra`).
-//    Measured this round, all with the barrier, none better: a separate `bounce` local for the quotient
-//    97.29 / 384 (quotient v0, gravity a0); the embedded form `step.y = speed = <div>` byte-identical
-//    to the plain form; moving `gravity = pSpriteData->gravity;` above the store makes the barrier lose
-//    its effect entirely (back to the stolen slot, 380 bytes). lever c-a-nosched-probe says sched2 is
-//    the mover here; the barrier is the one lever that moved it.
-// Round 606 re-measured 97.50% (384 bytes / 96 insns, retail's exact .size and count). Residual is
-//    ONE register tie, 12 rows, and it is a two-sided constraint: retail needs the sign-correction
-//    `addiu v1,v1,255` IN PLACE (dividend dies) AND the following `sra v1,v1,8` to land in that same
-//    v1. Measured this round, all with the do{}while(0) barrier that pins the store before the bgez:
-//    - single expression assigned to `speed` (hard-tied to a1 by the earlier `lw a1,16(s0)`):
-//      97.50 / 384, correction in place, sra destination a1.
-//    - single expression assigned to a FRESH `bounce` local then stored: 97.29 / 384, correction in
-//      place but destination v0 (`sra v0,v1,8`), gravity then a0.
-//    - two statements `bounce = product; bounce = bounce / 256;`: 96.04 / 388 (97 insns), destination
-//      correct (`sra v1,v0,8`) but gcc copies the dividend first (`move v0,v1; addiu v0,v1,255`).
-//    - dropping the `speed` local so the compare re-reads step.y: 93.07 / 392 (98 insns).
-//    Conclusion: gcc 2.7.2-cdk will not put the division result in the dying dividend register when the
-//    source names a variable for it; every spelling that fixes the destination costs the in-place
-//    correction (`move`) and every spelling that keeps the correction in place picks a fresh
-//    destination. CLOSED the next round - see the 99.90 note below, which shows both halves of that
-//    conclusion were wrong (the dividend has to be the local, and a volatile store beats the barrier).
-// Best attempt 99.90% (384 bytes / 96 insns = retail's exact .size and count). TWO LEVERS CLOSED IT
-//    this round; the older notes above are kept only because their dead ends are recorded there.
-//    (1) THE DIVIDEND HAS TO BE THE LOCAL. The old "no spelling fixes the destination" conclusion was
-//    wrong: a fresh local holding only the quotient always lands in a free register ($v0), because the
-//    `lw v1,16(s0)` is then an anonymous temp. Writing `bounce = pSpriteData->step.y;` and then
-//    `bounce = -bounce * mask / 256;` makes the division stay IN PLACE in $v1 as retail has it
-//    (`sra v1,v1,8`), which is what the whole 12-row residual was.
-//    (2) A VOLATILE STORE CAST REPLACES THE BARRIER AND BUYS THE LOAD HOIST.
-//    `*(volatile s32*)&pSpriteData->step.y = bounce;` pins the store out of the `bgez` delay slot
-//    exactly as the `do { } while (0);` barrier did, AND (unlike the barrier) lets sched2 hoist the
-//    gravity load above the `sra` (`lw v0,28(s0)` / `sra` / `sw` in retail's order). 97.81 -> 99.90.
-//    Residual, 2 rows, ONE register tie: retail's compare result lands in the dying FIRST operand
-//    (`slt v1,v1,v0` / `beqz v1`), ours in the dying second (`slt v0,v1,v0` / `beqz v0`). Measured
-//    dead on this body: the two sign corrections as ternaries (byte-identical), `gravity > bounce`
-//    (byte-identical), permuter 4 min -j 2 (base=70 best=70 from the 97.81 body). Also measured dead:
-//    loading gravity before the store, with or without a barrier between the two, makes reorg steal
-//    the store into the bgez delay slot (95 insns / 380 bytes, unlinkable).
-// Redo lane re-measure: still 99.90% (384 bytes / 96 insns = retail's exact .size and count), 4 differing
-//    lines = the single `slt` tie (retail `slt v1,v1,v0` / `beqz v1`, ours `slt v0,v1,v0` / `beqz v0`).
-//    Measured dead this round on this exact body: `__builtin_abs(bounce)` / `__builtin_abs(gravity)` for the
-//    two corrections (BYTE-IDENTICAL - so lever a-one-statement-abs-takes-the-first-operands-register, which
-//    buys the first operands's register for a `subu`, does NOT transfer to a compare pseudo); the compare's
-//    result stored in an `s32 stop;` local then tested (byte-identical); 3-minute permuter -j 2 (base=10
-//    best=10, 1319 iterations). Preset screen says the tie is not a compiler version: 2.6.0 95.47,
-//    2.7.2 (non-cdk) 99.90, cdk -G0 99.90, cdk -O3 99.90 - all at 384 bytes.
-//    Read this as the local_alloc tie class (levers: a-two-use-sum-does-not-tie, b-swapping-a-compare-...) and
-//    park it: the remaining difference is which of two equally-dying inputs the compare result reuses.
 void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
     if (!pSpriteData->ignoresGround) {
-        func_800BA8F4(pSpriteData);
+        BattleActorUpdateGroundHeightAndTriangle((BattleActorSprite*)pSpriteData);
         if (pSpriteData->step.y > 0 && (s32)pSpriteData->gravity > 0) {
             if (((s16*)&pSpriteData->position)[3] != pSpriteData->groundY) {
                 pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
@@ -881,7 +816,8 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
     SpriteSetFacing(pSpriteData, pSpriteData->facingAngle);
 }
 
-extern void func_800BC158(AnimTask* pAnimTask);
+// in the battle overlay
+extern void BattleInitCameraTask(AnimTask* pAnimTask);
 
 void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
     WorkListEntry* pTimerTask = &pAnimTask->task1;
@@ -894,14 +830,14 @@ void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
     case 12:
         pSpriteData->curSpriteFrame = 1;
         animType = pSpriteData->animType = pSpriteData->animType - 2;
-        func_800BC158(pAnimTask);
+        BattleInitCameraTask(pAnimTask);
         pSpriteData->position.x = g_BattleCameraScriptEye.x;
         pSpriteData->position.y = g_BattleCameraScriptEye.y;
         pSpriteData->position.z = g_BattleCameraScriptEye.z;
         break;
     case 10:
         pSpriteData->curSpriteFrame = 0;
-        func_800BC158(pAnimTask);
+        BattleInitCameraTask(pAnimTask);
         pSpriteData->position.x = g_BattleCameraScriptEye.x;
         pSpriteData->position.y = g_BattleCameraScriptEye.y;
         pSpriteData->position.z = g_BattleCameraScriptEye.z;
@@ -909,14 +845,14 @@ void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
     case 13:
         pSpriteData->curSpriteFrame = 1;
         animType = pSpriteData->animType = pSpriteData->animType - 2;
-        func_800BC158(pAnimTask);
+        BattleInitCameraTask(pAnimTask);
         pSpriteData->position.x = g_BattleCameraScriptEye.x;
         pSpriteData->position.y = g_BattleCameraScriptEye.y;
         pSpriteData->position.z = g_BattleCameraScriptEye.z;
         break;
     case 11:
         pSpriteData->curSpriteFrame = 0;
-        func_800BC158(pAnimTask);
+        BattleInitCameraTask(pAnimTask);
         pSpriteData->position.x = g_BattleCameraScriptLookAt.x;
         pSpriteData->position.y = g_BattleCameraScriptLookAt.y;
         pSpriteData->position.z = g_BattleCameraScriptLookAt.z;

@@ -400,7 +400,7 @@ u_int ModelPacketInitPolyF3(UntexturedPrimitive* pPrim, short* pIndices, u_int f
                 &g_pCurModelVertices[pIndices[2]], 
                 (SVECTOR*)(g_pCurModelLightData += sizeof(P_CODE))
             );
-            NormalLightCol((SVECTOR*)g_pCurModelLightData, 
+            NormalColorCol((SVECTOR*)g_pCurModelLightData, 
                            (CVECTOR*)pPrim, 
                            (CVECTOR*)&pPoly->r0);
             g_pCurModelLightData += sizeof(SVECTOR);
@@ -413,13 +413,13 @@ u_int ModelPacketInitPolyF3(UntexturedPrimitive* pPrim, short* pIndices, u_int f
                 &g_pCurModelVertices[pIndices[2]],
                 &vecNormal
             );
-            NormalLightCol(&vecNormal, (CVECTOR*)pPrim, (CVECTOR*)&pPoly->r0);
+            NormalColorCol(&vecNormal, (CVECTOR*)pPrim, (CVECTOR*)&pPoly->r0);
             pPoly->code = pPrim->code;
         }
     } else if ((flags & 4)) {
         // Here, the P_CODE is expected to be set beforehand?
         g_pCurModelLightData += sizeof(P_CODE);
-        NormalLightCol((SVECTOR*)g_pCurModelLightData, (CVECTOR*)pPrim, (CVECTOR*)&pPoly->r0);
+        NormalColorCol((SVECTOR*)g_pCurModelLightData, (CVECTOR*)pPrim, (CVECTOR*)&pPoly->r0);
         g_pCurModelLightData += sizeof(SVECTOR);
         pPoly->code = pPrim->code;
     } else {
@@ -457,7 +457,7 @@ u_int ModelPacketInitPolyF4(UntexturedPrimitive* pPrim, short* pIndices, u_int f
                 &g_pCurModelVertices[pIndices[2]], 
                 (SVECTOR*)(g_pCurModelLightData += 4)
             );
-            NormalLightCol(
+            NormalColorCol(
                 (SVECTOR*)g_pCurModelLightData, 
                 (CVECTOR*)pPrim, 
                 (CVECTOR*)&pPoly->r0
@@ -471,12 +471,12 @@ u_int ModelPacketInitPolyF4(UntexturedPrimitive* pPrim, short* pIndices, u_int f
                 &g_pCurModelVertices[pIndices[2]], 
                 &vecNormal
             );
-            NormalLightCol(&vecNormal, (CVECTOR*)pPrim, (CVECTOR*)&pPoly->r0);
+            NormalColorCol(&vecNormal, (CVECTOR*)pPrim, (CVECTOR*)&pPoly->r0);
             pPoly->code = pPrim->code;
         }
     } else if (flags & 4) {
         g_pCurModelLightData += sizeof(P_CODE);
-        NormalLightCol(
+        NormalColorCol(
             (SVECTOR*)g_pCurModelLightData, 
             (CVECTOR*)pPrim, 
             (CVECTOR*)&pPoly->r0
@@ -529,7 +529,7 @@ u_int ModelPacketInitPolyG4(UntexturedPrimitive* pPrim, short* pIndices, u_int f
         &pPoly->r1,
         &pPoly->r2
     );
-    NormalLightCol(
+    NormalColorCol(
         &g_pCurModelNormals[pIndices[3]], 
         (CVECTOR*)&pPrim->r,
         &pPoly->r3
@@ -586,7 +586,7 @@ u_int ModelPacketInitPolyG4_2(UntexturedPrimitive* pPrim, short* pIndices, u_int
         &pPoly->r1,
         &pPoly->r2
     );
-    NormalLightCol(
+    NormalColorCol(
         &g_pCurModelNormals[pIndices[3]], 
         (CVECTOR*)&pPrim->r,
         &pPoly->r3

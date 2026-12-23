@@ -26,3 +26,20 @@ tools/m2c/
 *.bak
 *.bak[0-9]
 *.bak[0-9][0-9]
+.ninja_lock
+
+# scratch written at the repo root by hand-run diffs and mistyped redirections
+/.tmp*
+/.streams*
+/_dump/
+/dlg/
+/left.txt
+/right.txt
+/o.mine
+/o.orig
+/dump*.sh
+/=*
+/-*
+/ip
+/scriptInstructionPointer
+/_rxx*

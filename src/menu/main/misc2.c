@@ -11,10 +11,6 @@
 #include "psyq/libsn.h"
 #include "menu/main.h"
 
-// Size of the selection menu's framebuffer rect; MenuRenderFrame copies it to the other
-// display buffer one MENU_SCREEN_HEIGHT further down in VRAM.
-#define MENU_SCREEN_WIDTH 320
-#define MENU_SCREEN_HEIGHT 224
 // MENU_SCREEN_VRAM_X/Y (where the rect's image sits in VRAM) are in system/menu.h
 // MENU_CURSOR_SHADE_WIDTH (the shaded rectangle behind the cursor) is in system/menu.h
 // Frames a card operation is given to settle, counted in frames or in vsyncs.
@@ -88,7 +84,7 @@ void MenuRenderFrame(void) {
     MenuAddScreenPrims();
     renderContext = g_Menu->renderContext == 0;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);
@@ -487,7 +483,7 @@ void MenuWaitCardOperationVsyncs(u8 index) {
 
     if (g_Menu->pCardData->cardErrorCodes[index] != -2) {
         for (i = MENU_CARD_OPERATION_WAIT_FRAMES; i != 0; i--) {
-            Vsync(0);
+            VSync(0);
         }
     }
 }

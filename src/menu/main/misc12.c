@@ -34,13 +34,6 @@ typedef struct {
 #define MENU_SELECTED_RESOURCE_OFFSET 0xD
 // Scratch buffer one rendered character name image is built in before LoadImage
 
-// Digits MenuBuildSlotHpDigits draws of each of the two slot stats it formats:
-// MenuParseNumberToDigits leaves the value in the tail of g_Menu->digits, any
-// leading digit marked MENU_DIGIT_NONE.
-#define MENU_SLOT_STAT_DIGIT_COUNT 3
-// Where those digits start in g_Menu->digits.
-#define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
-
 extern MenuSectorHeader g_MenuEmptySectorHeader;
 
 extern u_char g_MenuCdStatus[]; // CdControlB's result bytes, the drive status first
@@ -670,9 +663,9 @@ void MenuPauseCdDrive(void) {
         ArchiveCdDataSync(0);
         ArchiveCdSetMode(0);
         ArchiveCdDataSync(0);
-        Vsync(3);
+        VSync(3);
         for (;;) {
-            Vsync(3);
+            VSync(3);
             if (CdControlB(CdlStop, 0, g_MenuCdStatus) != 0) {
                 break;
             }
@@ -714,24 +707,24 @@ s32 MenuLoadDiscArchive(s32 disc) {
     pStat = g_MenuCdStatus;
     pPoll = pStat;
     do {
-        Vsync(3);
+        VSync(3);
         CdControlB(1, 0, pPoll);
     } while ((*pPoll & 0x10) == 0);
     do {
-        Vsync(3);
+        VSync(3);
         CdControlB(1, 0, pPoll);
     } while ((*pPoll & 0x10) != 0);
     do {
-        Vsync(3);
+        VSync(3);
         ret = CdControlB(1, 0, pPoll);
     } while (((*pPoll & 2) == 0) || (ret == 0));
     for (;;) {
-        Vsync(3);
+        VSync(3);
         if (CdControlB(0x13, 0, g_MenuCdStatus) == 0) {
             continue;
         }
         do {
-            Vsync(3);
+            VSync(3);
         } while (CdControlB(2, (u_char*)&pos, g_MenuCdStatus) == 0);
         pStat = g_MenuCdStatus;
         ret = CdControlB(0x15, 0, pStat);
@@ -744,8 +737,8 @@ s32 MenuLoadDiscArchive(s32 disc) {
     }
     ArchiveCdSetMode(0xA0);
     ArchiveCdDataSync(0);
-    Vsync(3);
-    Vsync(3);
+    VSync(3);
+    VSync(3);
     ArchiveReadFileFromCdSector(0x17, &header, 0x10, 0, 0);
     ArchiveCdDataSync(0);
     if (header.tag == 0x4E45585F) {

@@ -28,8 +28,6 @@
 #define FIELD_CAMERA_MOVEMENT_AT_SPEED 2
 #define FIELD_CAMERA_MOVEMENT_EYE_SPEED 3
 
-#define FIELD_CAMERA_MODE_DOLLY 2 // g_FieldCameraMode: the dolly camera
-#define FIELD_CAMERA_SNAP_FRAME_COUNT 2 // frames the camera snaps for
 // The at/eye step distance an interpolation mode starts with
 #define FIELD_CAMERA_STEP_DISTANCE_DEFAULT 12
 

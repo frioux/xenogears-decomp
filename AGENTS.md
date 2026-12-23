@@ -7,6 +7,8 @@ once, then follow the loop in **Contribution loop**.
 The goal is a **matching** decompilation of Xenogears (US, `SLUS_006.64`) and its
 overlays: C that the original compilers turn into byte-identical output. Progress
 is measured by `objdiff` and published at <https://frioux.github.io/xenogears-decomp/>.
+Matching is complete: every function is C or, where the original was assembly too,
+assembly source. The open work is in section 8.
 
 ## 1. What is in the repo
 
@@ -106,33 +108,23 @@ Every `make build|check|objdiff-config|report` starts with a clean, so `asm/`,
 
 ## 3. Contribution loop
 
+Every edit keeps every output byte-identical. This loop is how a function stays
+matching while you rename, retype or rewrite it.
+
 ### 3.1 Pick a target
 
-```sh
-python3 tools/scripts/select_target.py --binary field --max-insns 60 --named-only
-python3 tools/scripts/select_target.py --file misc3            # everything left in one unit
-python3 tools/scripts/select_target.py --json                  # for programmatic selection
-```
-
-Good targets, in order: functions that already have a semantic name, functions
-whose data references are already named, small functions in a unit that is nearly
-complete (finishing a unit is worth more than one function elsewhere), and
-functions called by code you just matched. Poor targets: tiny functions whose
-globals are all `D_8xxxxxxx`, and Psy-Q SDK (`src/slus_006.64/psyq`) functions,
-where matching usually depends on finding the right library version rather than
-on writing C.
-
-The `C?` column marks parked stubs (below). Those are often one small change from
-matching; `reports/parks.tsv` says how close each one is.
+The open work is listed in section 8; `reports/placeholders.tsv` counts the names
+still owed per binary and header directory.
 
 ### 3.2 Read the target
 
-The assembly is `asm/<bin>/nonmatchings/<unit>/<Func>.s` after any build. Also
+The assembly is `asm/<bin>/matchings/<unit>/<Func>.s` after `make objdiff-config`
+(`nonmatchings/` for a stub or park). Also
 read: the surrounding C in the unit (types already recovered, helpers already
 matched), `config/symbol_addrs.<bin>.txt` for every symbol the function touches,
 and the headers under `include/` for the structs involved. Callers and callees
 tell you parameter types; search for the function name across `src/`, and run
-`python3 tools/scripts/ghidra_info.py <Func>` for the ones that are still assembly:
+`python3 tools/scripts/ghidra_info.py <Func>`:
 it gives the argument count, the constants each caller passes, and the struct
 offsets the function touches. Known limits: BIOS/syscall stubs report wrong
 argument counts, accesses through a pointer held in a local show as `other`, and
@@ -140,10 +132,9 @@ calls from the main exe into an overlay or between overlays are not recorded.
 
 ### 3.3 Write the C
 
-Replace the `INCLUDE_ASM("...", Func);` line with a definition, in place. Functions
-in a unit must stay in address order. Follow **Conventions** below. Resist pasting
-a decompiler's output unchanged: write what the original programmer plausibly
-wrote, then adjust for the compiler.
+Edit the definition in place. Functions in a unit must stay in address order. Follow
+**Conventions** below. Resist pasting a decompiler's output unchanged: write what the
+original programmer plausibly wrote, then adjust for the compiler.
 
 ### 3.4 Diff
 
@@ -443,7 +434,8 @@ gate after un-parking is `make check`.
 | Preset | gcc | Flags that differ | Applies to |
 |---|---|---|---|
 | Default | 2.7.2-psx | `-O2 -G8`, maspsx `--use-comm-section` | everything not listed below |
-| PSY-Q | 2.7.2-psx | `-O3 -G0`, maspsx `--aspsx-version=2.56 --expand-div` | `slus_006.64/psyq/`, `movie_player/psyq/`* |
+| PSY-Q | 2.7.2-psx | `-O3 -G0`, maspsx `--aspsx-version=2.56 --expand-div` | `slus_006.64/psyq/`, `movie_player/psyq/` |
+| PSY-Q-Stream | 2.7.2-psx | `-O2 -G0`, maspsx `--aspsx-version=2.56 --expand-div` | `movie_player/psyq/libcd/stream` |
 | XenoLibrary | 2.6.3-psx | Default flags | `system/sound`, `system/temp3_b`, `system/battle_scene`, `shop_menu/main/misc`, `member_change_menu/main/misc`, `gear_shop_menu/main/{main,render}` |
 | XenoArchive | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `graphics/line_scroll`, `system/libarchive`, `system/archive` |
 | XenoGraphics | 2.7.2-cdk-psx | maspsx `--aspsx-version=2.67` | `system/{work_list,rendering,animation_scripts,graphics,temp1,temp2,temp2_b}` |
@@ -451,15 +443,13 @@ gate after un-parking is `make check`.
 | XenoLibraryDiv | 2.6.3-psx | maspsx `--expand-div` | `lib_gear/main/main` |
 | XenoWorldMap | 2.7.2-psx | `-G0`, maspsx `--dont-expand-li --expand-div` | `world_map/` |
 | XenoBattling | 2.7.2-psx | `-G0` | `battling/` |
-| XenoBattle | 2.6.3-psx | `-G0` | `battle/main/misc1` .. `misc20`, `battle_end/`, `battle_start/main/misc{1,3}`, `battle_event/main/misc{1,2,3}`, `battle_debug/main/misc1`*, `battle_select/` |
+| XenoBattle | 2.6.3-psx | `-G0` | `battle/main/misc1` .. `misc20`, `battle_end/`, `battle_start/main/misc{1,3}`, `battle_event/main/misc{1,2,3}`, `battle_debug/main/misc1`, `battle_select/` |
 | XenoBattleDiv | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `battle/main/misc21` .. `misc25` |
-| XenoBattleTail | 2.7.2-cdk-psx | `-G0`, maspsx `--dont-expand-li` | `battle/main/misc26` .. `misc35`, `battle_start/main/misc{2,4,5}`, `battle_event/main/misc4`, `battle_effect_*/`, `battle_debug/main/misc2`* |
+| XenoBattleTail | 2.7.2-cdk-psx | `-G0`, maspsx `--dont-expand-li` | `battle/main/misc26` .. `misc35`, `battle_start/main/misc{2,4,5}`, `battle_event/main/misc4`, `battle_effect_*/`, `battle_debug/main/misc2` |
 | XenoMenu260 | 2.6.3-psx | `-G0` | `menu/`, `name_entry/` |
-| XenoField | 2.7.2-psx | `-G0` | `field/`, `field_debug/`* |
-| XenoMovie | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `movie/`, `movie_player/main/`* |
+| XenoField | 2.7.2-psx | `-G0` | `field/`, `field_debug/` |
+| XenoMovie | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `movie/`, `movie_player/main/` |
 
-\* No C has been matched there yet. The `li` spelling and the division trap are read from the
-bytes, the gcc version is a guess: settle it with `try_flags.sh` on the unit's first few functions.
 A path key matches anywhere in the unit's path, so `menu/main/misc1.` would also claim
 a `shop_menu/main/misc1.`: check a new key for that.
 
@@ -569,10 +559,10 @@ the "return-value coalescing" wall: gcc then copies `a1`/`a2` into `$v0` at the 
 as `"=r"` outputs re-opens the wall. `gte_stlvnl` is deliberately left without the
 `$2` clobber because `lib_gear`'s matched code depends on that shape.
 
-Still out of reach: stubs whose `.s` is hand-written `mtc2`/`mfc2`/`addi` with no
-macro equivalent (most of `system/model`, several `system/temp2` GPF bodies), and the whole
-`NormalColor*3`/`ColorDpq*` family, where retail lazily loads incoming stack
-arguments after the GTE command and gcc materialises them in the entry block.
+Where retail loads incoming stack arguments after the GTE command (the
+`NormalColor*3` family), the `*_stack` store forms reproduce it; gcc otherwise
+materialises them in the entry block. Hand-written `mtc2`/`mfc2`/`addi` with no
+macro equivalent was never C and is `ASM_SOURCE`.
 
 ## 6. Hard rules
 
@@ -639,12 +629,13 @@ Context is the scarce resource, so split work by **unit**, not by function:
 two agents editing the same `.c` file will conflict. A workable pattern for an
 orchestrator:
 
-1. Run `make objdiff-config` once, then `select_target.py --json` and group the
-   candidates by `file`.
-2. Give each worker one unit and the exact list of stubs to attempt, with the
-   relevant symbol file and headers named. Workers edit only that unit, its header
-   and `symbol_addrs`, and verify each function with `diff_func.sh`. They do not
-   run `make build`/`check`/`objdiff-config` (those wipe shared state).
+1. Run `make objdiff-config` once, then group the open work by file
+   (`reports/placeholders.tsv` shows where the names are owed).
+2. Give each worker one unit and the exact list of functions, names or types to work
+   on, with the relevant symbol file and headers named. Workers edit only that unit,
+   its header and `symbol_addrs`, and verify each changed function with
+   `diff_func.sh`. They do not run `make build`/`check`/`objdiff-config` (those wipe
+   shared state).
 3. The orchestrator integrates, runs `make check`, resolves any data layout
    fallout, commits, and publishes progress.
 
@@ -677,9 +668,9 @@ Give workers the facts, not the hypothesis: the `.s` file, the current C, the
 preset for that unit, and the conventions above. Ask them to report exactly which
 functions matched, which did not and why, and every symbol they named.
 
-Cheap models do well on small, named functions in nearly finished units and on
-symbol recovery. Reserve expensive models for units that are stuck across many
-functions, which usually means a wrong struct layout or wrong preset.
+Cheap models do well on symbol recovery and other narrow, checkable edits. Reserve
+expensive models for work that spans many units, such as a struct layout that units
+disagree about.
 
 **Models.** Workers run on `lunaroute/deepseek-4.1-flash-background` (the
 `-background` lunaroute model), except the two foreground lanes that every script
@@ -693,11 +684,19 @@ writes anything. Pass `model` explicitly only to override this.
 
 ## 8. Where the work is
 
-`python3 tools/rounds/next_round.py --stats` prints the live pool: stubs and bytes by class,
-and what the planner excludes and why. No `INCLUDE_ASM` stub is left: every function is C
-or, for the ones `config/not_c.tsv` lists, assembly source (`ASM_SOURCE`).
+Matching is complete: no `INCLUDE_ASM` stub and no park is left. Every function is C
+or, for the ones `config/not_c.tsv` lists, assembly source (`ASM_SOURCE`). The open
+work is:
 
-Beyond matching: recover names for `func_`/`D_` symbols in matched units.
+- **Names and constants**: `func_`/`D_` symbols, `unk` fields and raw numbers that the
+  code can now explain (`reports/placeholders.tsv`; `tools/rounds/name-brief.js`,
+  `field-brief.js` and `const-brief.js`).
+- **Types that agree across units**: one declaration per object and per function, in
+  the header that owns it, instead of per-unit views and local `extern`s.
+- **Data and bss into C**: the data segments splat still emits under `asm/`.
+- **A relocatable (shiftable) build**: no hard-coded addresses, so that code and data
+  can grow or move.
+- **A disc writer**: putting the built binaries back into a bootable image.
 
 ## 9. Adding an overlay
 

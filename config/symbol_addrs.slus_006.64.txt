@@ -401,7 +401,7 @@ strcat = 0x8003FA78;
 strcmp = 0x8003FB20;
 strcpy = 0x8003FB84;
 strlen = 0x8003FBC8;
-Sprintf = 0x8003FBF8;
+sprintf = 0x8003FBF8;
 
 // PSY-Q Kernel / libapi
 FlushCache = 0x80040454;
@@ -634,7 +634,7 @@ NormalColor = 0x8004A19C;
 NormalColor3 = 0x8004A1B8;
 NormalColorDpq = 0x8004A1F4;
 NormalColorDpq3 = 0x8004A218;
-NormalLightCol = 0x8004A260;
+NormalColorCol = 0x8004A260;
 NormalColorCol3 = 0x8004A280;
 ColorDpq = 0x8004A2C4;
 ColorCol = 0x8004A2EC;
@@ -672,7 +672,7 @@ RotMatrixZ = 0x8004B18C;
 ratan2 = 0x8004B32C;
 
 // PSY-Q Interrupts (libetc)
-Vsync = 0x8004B54C;
+VSync = 0x8004B54C;
 v_wait = 0x8004B694;
 ChangeClearRCnt = 0x8004B730;
 ResetCallback = 0x8004B740;

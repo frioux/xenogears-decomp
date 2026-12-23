@@ -80,7 +80,7 @@ void MainLoop(int errorCode) {
     DrawSyncCallback(NULL);
     ControllerSetFrameCallback(0);
     DrawSync(0);
-    Vsync(2);
+    VSync(2);
     HeapRelocate(pGameState->pHeapStart + 0x800);
     HeapResetUser();
     
@@ -93,10 +93,10 @@ void MainLoop(int errorCode) {
         LZSSDecompress(pOverlayData, g_MainGameStateOverlayBuffer);
         
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         EnterCriticalSection();
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         FlushCache();
         ExitCriticalSection();
     }
@@ -187,17 +187,17 @@ void GameShowSplashScreen(void) {
     for (i = 0; i < 0x80; i += 8) {
         setRGB0(&sprite, i, i, i);
         DrawPrim(&sprite);
-        Vsync(0);
+        VSync(0);
     }
 
     for (i = 0x6D; i != -1; i--) {
-        Vsync(0);
+        VSync(0);
     }
 
     for (i = 0x80; i >= 0; i -= 8) {
         setRGB0(&sprite, i, i, i);
         DrawPrim(&sprite);
-        Vsync(0);
+        VSync(0);
     }
     
     HeapFree(pImage);
@@ -294,7 +294,7 @@ void GameHandleError(unsigned int errorCode, unsigned int sourceAddress) {
             }
         }
         
-        Vsync(0);
+        VSync(0);
         nFrame += 1;
     goto loop;
 }

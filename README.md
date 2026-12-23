@@ -4,9 +4,12 @@
 [Progress]: https://frioux.github.io/xenogears-decomp/badge.svg
 [progress site]: https://frioux.github.io/xenogears-decomp/
 
-An in-progress matching decompilation of Xenogears for the PlayStation. The
-project targets the US release (SLUS 006.64) and its code overlays, with the
-intention to target other releases later.
+A matching decompilation of Xenogears for the PlayStation. The project targets
+the US release (SLUS 006.64) and its code overlays, with the intention to target
+other releases later. Matching is complete: every function is C or, where the
+original was assembly too, assembly source. The open work is names and constants,
+types that agree across units, moving data and bss into C, a relocatable
+(shiftable) build, and a disc writer.
 
 Progress is tracked per binary, unit and function at
 <https://frioux.github.io/xenogears-decomp/>.
@@ -17,13 +20,15 @@ Progress is tracked per binary, unit and function at
 
 Read [AGENTS.md](AGENTS.md). It is the runbook for both people and LLM agents:
 environment, the build modes, the match-diff-verify loop, conventions, compiler
-presets, and where the remaining work is. Agent-assisted contributions are
+presets, and where the open work is. Agent-assisted contributions are
 welcome and expected; the bar is the same for everyone: `make check` passes and
 the C looks like something the original developers wrote.
 
 ## Quick start
 
-You need a disc 1 image of Xenogears (USA) as a raw `.bin` (`MODE2/2352`).
+You need a disc 1 image of Xenogears (USA) as a raw `.bin` (`MODE2/2352`). The
+clone directory must be named `xenogears-decomp`: `gears`
+(`tools/gears/src/file_system.rs`) locates the project by that name.
 
 ```sh
 git clone --recursive https://github.com/frioux/xenogears-decomp

@@ -23,7 +23,7 @@ enum {
     BATTLE_DEBUG_CONTROL_COUNT
 };
 
-// The task BattleDebugSpawnTimeGauges adds: the frame's update and draw times, as Vsync(1)
+// The task BattleDebugSpawnTimeGauges adds: the frame's update and draw times, as VSync(1)
 // counts, and their recent peaks.
 typedef struct {
     /* 0x00 */ WorkListEntry timerEntry;

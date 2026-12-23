@@ -50,9 +50,9 @@
 #define MENU_TEX_BALL_CURSOR_11 0x113
 #define MENU_TEX_BALL_CURSOR_12 0x114
 #define MENU_TEX_BALL_CURSOR_13 0x115
-#define MENU_TEX_BALL_CURSOR_1_ACTIVE 0x109 + 0xD
-#define MENU_TEX_BALL_CURSOR_2_ACTIVE 0x10A + 0xD
-#define MENU_TEX_BALL_CURSOR_3_ACTIVE 0x10B + 0xD
+#define MENU_TEX_BALL_CURSOR_1_ACTIVE (0x109 + 0xD)
+#define MENU_TEX_BALL_CURSOR_2_ACTIVE (0x10A + 0xD)
+#define MENU_TEX_BALL_CURSOR_3_ACTIVE (0x10B + 0xD)
 // ... 0x121
 
 #define MENU_TEX_STRING_FILE 0x130
@@ -169,5 +169,8 @@ extern void GfxDrawResourceSprites(MenuResourceDirectory* dir, u32 index, s32 x,
 extern void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index, s32* outDirentCount, s32* outtexPageId, s32* outClutX, s32* outClutY, s32* outTexPageX, s32* outTexPageY);
 
 extern s32 ResourceHelperGetSpriteList(MenuResourceDirectory* dir, u32 index, MenuResourceSprite* out, s16 x, s16 y);
+
+// Menu resource id of the 'E' drawn over the portrait of a character that can equip the item
+#define MENU_TEX_EQUIP_MARK 0xE
 
 #endif

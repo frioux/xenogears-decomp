@@ -30,7 +30,7 @@ void FieldSetClipDimensions(int x, int y, int w, int h) {
 void FieldInitializeRenderContexts(void) {
     g_AnimScriptExtraTicks = 1;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     InitGeom();
     SetGeomOffset(0xA0, 0x70);
     SetDefDrawEnv(&g_FieldRenderContexts[0].drawEnvs[0], 0, 0, 0x140, 0xE0);
@@ -51,7 +51,7 @@ void FieldInitializeRenderContexts(void) {
     g_FieldRenderContexts[0].drawEnvs[0].dtd = 1;
     g_FieldRenderContexts[1].drawEnvs[0].dtd = 1;
     
-    Vsync(0);
+    VSync(0);
     PutDispEnv(&g_FieldRenderContexts[1].dispEnv);
     PutDrawEnv(&g_FieldRenderContexts[1].drawEnvs[0]);
     ModelSetScreenSize(0x140, 0xF0);

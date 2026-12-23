@@ -151,12 +151,12 @@ s32 WorldMapUpdateGridReload(s32 slotIndex) {
     if (pActor->command == 1) {
         pActor->command = 0;
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         WorldMapFreeTileCells();
         WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
         do {
             WorldMapUpdateLoadQueue();
-            Vsync(0);
+            VSync(0);
         } while (WorldMapGetQueuedLoadCount() > 0);
     }
     return 1;
@@ -203,7 +203,7 @@ void WorldMapInitializeScene(void) {
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
-        Vsync(0);
+        VSync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
     WorldMapAddSlot(WorldMapSetSlotSceneScript, WorldMapRunSlotScript);

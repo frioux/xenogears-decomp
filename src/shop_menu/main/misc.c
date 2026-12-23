@@ -22,10 +22,6 @@ u_char ShopMenuBuyMenu(void);
 int ShopMenuSellModeMenu(void);
 void ShopMenuClearBuyMenuGraphics(void);
 
-// Confirmation window choices
-#define MENU_CHOICE_NO 0
-#define MENU_CHOICE_YES 1
-
 // Shop mode choices
 #define MENU_CHOICE_EXIT 0x0
 #define MENU_CHOICE_SELL 0x1
@@ -40,25 +36,14 @@ void ShopMenuClearBuyMenuGraphics(void);
 #define MENU_STAT_CHANGE_INCREASE 0x0
 #define MENU_STAT_CHANGE_DECREASE 0x1
 
-#define SHOP_DATA_INITIALIZE 0x0
-#define SHOP_DATA_FREE 0x10
-
-// Selection modes
-#define MENU_AUTO_ADVANCE 0
-#define MENU_MANUAL_CHOICE 0xFF
-
 // ShopMenuSellEquipmentMenu exit codes
 #define MENU_SELL_EQUIPMENT_CANCEL 0x0
 #define MENU_SELL_EQUIPMENT_CONFIRM 0x1
 #define MENU_SELL_EQUIPMENT_CONTINUE 0x2
 
-// Controller START: the menu input id group in include/system/menu.h stops at SELECT
-#define MENU_INPUT_START 0xB
-
 // Limits ShopMenuComputeCharacterStats puts on the dressing room's stat values: a stat
 // is drawn in at most three digits, a percentage stat in two.
 #define MENU_STAT_THREE_DIGIT_MAX 999
-#define MENU_STAT_PERCENT_MAX 99
 
 // Options of the buy / sell / exit menu
 #define MENU_SHOP_MODE_COUNT 3
@@ -79,23 +64,8 @@ void ShopMenuClearBuyMenuGraphics(void);
 // Bytes one shop's entry block occupies in g_Menu->pShopEntries
 #define MENU_SHOP_ENTRY_SIZE 0x5C
 
-// Font glyph codes SystemDecodeGlyphCodesN turns into texture tiles: '0'..'9' start at
-// 0x10 and a digit cell that holds no digit is drawn as the blank glyph.
-#define MENU_GLYPH_DIGIT_0 0x10
-#define MENU_GLYPH_BLANK 0xC3
-
-// Menu resource id of the 'E' drawn over the portrait of a character that can equip the item
-#define MENU_TEX_EQUIP_MARK 0xE
-
 // MenuShopItem.displayFlags: the item is left out of the sell list
 #define MENU_SHOP_ITEM_FLAG_HIDDEN_FROM_SELL 0x10
-
-// Menu screen size, and the offset ShopMenuSetQuadVertices subtracts to make a vertex relative
-// to the centre of the screen
-#define MENU_SCREEN_WIDTH 320
-#define MENU_SCREEN_HEIGHT 224
-#define MENU_SCREEN_CENTER_X (MENU_SCREEN_WIDTH / 2)
-#define MENU_SCREEN_CENTER_Y (MENU_SCREEN_HEIGHT / 2)
 
 // .rodata: `const` matters - a non-const array lands in .data and leaves the
 // switch jump tables as the only .rodata, which shifts the whole unit.
@@ -291,13 +261,6 @@ void ShopMenuShopManager(u_char isInitialization) {
     }
     HeapFree(g_Menu->pShop);
 }
-
-#define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
-#define FIELD_TEX_PAGE(_i)  ((_i) * 6) + 1
-#define FIELD_CLUT_X(_i)    ((_i) * 6) + 2
-#define FIELD_CLUT_Y(_i)    ((_i) * 6) + 3
-#define FIELD_TPAGE_X(_i)   ((_i) * 6) + 4
-#define FIELD_TPAGE_Y(_i)   ((_i) * 6) + 5
 
 // objdiff 100% but the link still differs: converting this function moved the
 // unit's .rodata - the 16-byte "BISLPS-00800" blob it reads (g_StrGameSerial) used
@@ -2124,7 +2087,7 @@ void ShopMenuUpdateAndRender(void) {
     ShopMenuRender();
     renderContext = g_Menu->renderContext == 0;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);

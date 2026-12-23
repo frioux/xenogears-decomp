@@ -3,6 +3,7 @@
 #include "system/memory.h"
 #include "system/controller.h"
 #include "system/font.h"
+#include "psyq/stdio.h"
 
 int g_KernelMenuCurChoice = 0;
 
@@ -67,7 +68,7 @@ void KernelMenuUpdate(void) {
     }
 
     // Version?
-    Sprintf(&sBuffer, "%02d:%02d:%02d", g_PlayTimeHours, g_PlayTimeMinutes, (s32) g_PlayTimeSeconds);
+    sprintf(&sBuffer, "%02d:%02d:%02d", g_PlayTimeHours, g_PlayTimeMinutes, (s32) g_PlayTimeSeconds);
 
     FontPrintf(" XENOGEARS Kernel MENU\n  %s %s MODE\n\n", &sBuffer, g_DebugTable ? "PC HDD" : "CD EMU");
     FontPrintf("    Field\n    Battle\n    Worldmap\n    Battling\n    Menu\n    Movie\n\n");
@@ -95,7 +96,7 @@ void KernelMenuMain(void) {
         KernelMenuUpdate();
         AddPrim(pOtag, &g_KernelMenuCurRenderEnvironment->cursor);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         PutDrawEnv(&g_KernelMenuCurRenderEnvironment->drawEnv);
         PutDispEnv(&g_KernelMenuCurRenderEnvironment->dispEnv);
         DrawOTag(pOtag);

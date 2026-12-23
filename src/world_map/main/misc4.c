@@ -405,7 +405,7 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
-        Vsync(0);
+        VSync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
     WorldMapAddSlot(WorldMapInitCutsceneTimeline, WorldMapUpdateCutsceneTimeline);
@@ -1032,7 +1032,7 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
-        Vsync(0);
+        VSync(0);
     } while (WorldMapGetQueuedLoadCount() > 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, WorldMapUpdateScreenFade);
     WorldMapAddSlot(WorldMapStartActorScript, WorldMapUpdateActorState);

@@ -78,7 +78,8 @@ extern SpriteData* g_BattleActorList[];
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
-extern void func_800B2AEC(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
+// in the battle overlay
+extern void BattleShadeModelPrims(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
 
 // The sprite's position in whole units.
 #define SET_VEC_TO_SPRITE(pVec, pSprite)         \
@@ -776,8 +777,8 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         }
         if (pSpriteData->animType == 0xF && pSpriteData->pBase->pDirTransforms != NULL &&
             !pSpriteData->isLit) {
-            func_800B2AEC(((SpriteModelBase*)pSpriteData->pBase)->pModelPart, pSpriteData->pBase->pFramesData,
-                          pSpriteData->pBase->pCurRenderFramesData, pModel->red, pModel->green, pModel->blue);
+            BattleShadeModelPrims(((SpriteModelBase*)pSpriteData->pBase)->pModelPart, pSpriteData->pBase->pFramesData,
+                                  pSpriteData->pBase->pCurRenderFramesData, pModel->red, pModel->green, pModel->blue);
         }
         break;
     }
@@ -1431,17 +1432,6 @@ void SpriteSetFacing(SpriteData* pSpriteData, s16 angle) {
 
 
 
-
-// flags_0xA8's frame counter (bits 11..16) and script index (bits 22..27) are read and
-// written whole, so both live in masks rather than bitfields.
-#define ANIM_SCRIPT_FRAME_COUNTER_MASK 0xFFFE07FF
-#define ANIM_SCRIPT_FRAME_COUNTER_SHIFT 11
-#define ANIM_SCRIPT_SCRIPT_INDEX_MASK 0xF03FFFFF
-#define ANIM_SCRIPT_SCRIPT_INDEX_SHIFT 22
-#define ANIM_SCRIPT_COUNTER_MASK 0x3F
-#define ANIM_SCRIPT_COUNTER(word, shift) (((u32)(word) >> (shift)) & ANIM_SCRIPT_COUNTER_MASK)
-// The transform's flip bit mirrors the two animation flip bits: set when they differ.
-#define ANIM_SCRIPT_FLIP_BIT 8
 
 // Control opcodes of the animation bytecode, each named from what its arm below does.
 #define ANIM_SCRIPT_CMD_SET_FRAME 0xBE        // sets curSpriteFrame and the flip bits

@@ -556,12 +556,12 @@ s32 MenuRunSoundModeMenu(void) {
 
 void MenuOpenCardEvents(void) {
     MenuCloseCardEvents();
-    Vsync(0);
+    VSync(0);
     InitCARD(1);
     StartCARD();
     _bu_init();
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     EnterCriticalSection();
     g_Menu->pCardData->cardEvents[0] = OpenEvent(SwCARD, EvSpIOE, EvMdNOINTR, NULL);
     g_Menu->pCardData->cardEvents[1] = OpenEvent(SwCARD, EvSpERROR, EvMdNOINTR, NULL);
@@ -587,7 +587,7 @@ s32 MenuBeginCardOperation(void) {
     MenuRenderFrame();
     MenuOpenCardEvents();
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     EnterCriticalSection();
     g_MenuSavedCdSyncCallback = CdSyncCallback(0);
     g_MenuSavedCdReadyCallback = CdReadyCallback(0);
@@ -633,7 +633,7 @@ void MenuShutdown(void) {
     g_MenuCardSlotTotals[1] = 0;
     g_MenuCardSlotTotals[0] = 0;
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     EnterCriticalSection();
     CdSyncCallback(g_MenuSavedCdSyncCallback);
     CdReadyCallback(g_MenuSavedCdReadyCallback);

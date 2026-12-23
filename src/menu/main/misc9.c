@@ -409,7 +409,6 @@ void MenuFreeAbilityPanel(u_char panelKind) {
 // Glyph codes SystemDecodeGlyphCodesN turns into texture tiles: '0'..'9' start at
 // 0x10 and a suppressed (leading) digit is drawn as the blank glyph.
 #define MENU_GLYPH_DIGIT_ZERO 0x10
-#define MENU_GLYPH_BLANK 0xC3
 
 void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
     u8 digitCodes[0x10];

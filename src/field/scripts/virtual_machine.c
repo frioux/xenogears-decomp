@@ -36,10 +36,6 @@ extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 #define SCRIPT_VAR_BATTLE_CLOCK 0x44
 #define SCRIPT_VAR_DISC_CHANGE_REQUEST 0x46
 
-// ActorData::flags bit 20: the actor is excluded from the routine pass entirely.
-#define ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE 0x100000
-// A script slot's priority when it holds no priority yet.
-#define ACTOR_SCRIPT_PRIORITY_NONE 0xF
 // A script slot that holds no script: currentIP/scriptId once the slot is idle or its script ended.
 #define ACTOR_SCRIPT_CURRENT_IP_NONE 0xFFFF
 #define ACTOR_SCRIPT_SCRIPT_ID_NONE 0xFF

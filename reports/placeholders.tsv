@@ -3,6 +3,7 @@ battle	data_written	4
 battling	data_written	2	
 field	data	2	
 field	data_written	6	
+field	locals	1	
 field_debug	data_written	1	
 include/battle	unk_fields	7	
 include/battle	unk_written	10	

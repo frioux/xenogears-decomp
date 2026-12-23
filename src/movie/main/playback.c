@@ -107,10 +107,10 @@ void MovieResetPlaybackAndClearScreen(void) {
         g_MovieDebugDrawBuffers[1].dispEnv.isrgb24 = 1;
     }
     MoviePlayStream();
-    Vsync(0);
+    VSync(0);
     ClearImage(&rect, 0, 0, 0);
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     g_MovieStreamSlots[0].isbg = 1;
     g_MovieStreamSlots[1].isbg = 1;
     if (g_MovieStreamRgb24 != 0) {
@@ -180,10 +180,10 @@ s32 MoviePlayStream(void) {
         g_MovieRequest.returnGameState = 0;
         return;
     }
-    Vsync(0);
+    VSync(0);
     ClearImage(&locals.clearRect, 0, 0, 0);
     DrawSync(0);
-    Vsync(0);
+    VSync(0);
     g_MovieDrawBufferIndex = 0;
     g_MoviePrevDrawBufferIndex = 0;
     MoviePlayerShutdown();
@@ -218,9 +218,9 @@ s32 MoviePlayStream(void) {
                 pStartStamp = g_MovieFrameStamps;
                 nCounter = 1;
                 do {
-                    startTime = Vsync(1);
+                    startTime = VSync(1);
                     MoviePlayerUpdate();
-                    endTime = Vsync(1);
+                    endTime = VSync(1);
                     if (nCounter < 0x20) {
                         *pStartStamp = startTime;
                         *pEndStamp = endTime;
@@ -235,7 +235,7 @@ s32 MoviePlayStream(void) {
         stepTenths += 0x1E;
         MovieFadeAudioOnPadPress();
         GameCheckAndHandleSoftReset();
-        Vsync(0);
+        VSync(0);
         PutDispEnv(&g_MovieDebugDrawBuffers[g_MoviePrevDrawBufferIndex].dispEnv);
         g_MoviePrevDrawBufferIndex = g_MovieDrawBufferIndex;
         if (g_MovieStopCountdown == 1) {
@@ -248,14 +248,14 @@ s32 MoviePlayStream(void) {
     MoviePlayerStop();
     if (g_MoviePrevDrawBufferIndex == 0) {
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         locals.moveRect.x = 0;
         locals.moveRect.y = 0xF0;
         locals.moveRect.w = 0x1E0;
         locals.moveRect.h = 0xF0;
         MoveImage(&locals.moveRect, 0, 0);
         DrawSync(0);
-        Vsync(0);
+        VSync(0);
         PutDispEnv(&g_MovieDebugDrawBuffers[1].dispEnv);
     }
     return 0;

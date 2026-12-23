@@ -6,6 +6,7 @@
 #include "psyq/libsn.h"
 #include "psyq/pc.h"
 #include "system/kernel.h"
+#include "psyq/stdio.h"
 
 int ControllerGetButtonState(int controllerIndex) {
     ControllerBuffer* pController;
@@ -343,7 +344,7 @@ int GfxDumpVramToPpm(RECT* pRect, char* pPath) {
     // in the original (a bare lui), which is why they are not symbol references.
     StoreImage(pRect, (u_long*)0x80600000);
     DrawSync(0);
-    Sprintf(buffer, "P6\r%d %d\r255\r", pRect->w, pRect->h);
+    sprintf(buffer, "P6\r%d %d\r255\r", pRect->w, pRect->h);
 
     count = pRect->w * pRect->h;
     pSrc = (Pixel16*)0x80600000;

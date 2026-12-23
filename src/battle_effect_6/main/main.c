@@ -328,7 +328,7 @@ void BattleEffectRunRippleTransition(void) {
         g_BattleStateWork.bufferIndex = 1 - g_BattleStateWork.bufferIndex;
         g_BattleEffectRippleOT = g_BattleStateWork.pOt;
         DrawSync(0);
-        Vsync(2);
+        VSync(2);
         BattleEffectUpdateRipple(&pRipple->timerEntry);
         BattleEffectDrawRipple(&pRipple->timerEntry);
         PutDispEnv(&g_BattleStateWork.pBuffer->dispEnv);
@@ -336,10 +336,10 @@ void BattleEffectRunRippleTransition(void) {
         DrawOTag(&g_BattleStateWork.pBuffer->ot[BATTLE_OT_TAG_COUNT - 1]);
     }
     DrawSync(0);
-    Vsync(2);
+    VSync(2);
     ClearOTagR(g_BattleStateWork.pOt, BATTLE_OT_TAG_COUNT);
     DrawSync(0);
-    Vsync(2);
+    VSync(2);
     rect.w = 0x40;
     rect.h = 0x100;
     rect.x = g_BattleActorSlotTexturePos[1].x;
@@ -359,7 +359,7 @@ void BattleEffectRunRippleTransition(void) {
     rect.h = 0x1C0;
     ClearImage(&rect, 0, 0, 0);
     DrawSync(0);
-    Vsync(2);
+    VSync(2);
     pPoly = (POLY_F4 *)g_GfxCurWorkBuffer;
     g_GfxCurWorkBuffer = (void *)(pPoly + 1);
     SetPolyF4(pPoly);

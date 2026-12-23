@@ -8,11 +8,6 @@
 #include "system/sound.h"
 #include "name_entry/name_entry.h"
 
-#define MENU_SCREEN_WIDTH 320
-#define MENU_SCREEN_HEIGHT 224
-// Controller START: the menu input id group in include/system/menu.h stops at SELECT
-#define MENU_INPUT_START 0xB
-
 void NameEntryCreateModalStrings(u_char stringIndex) {
     MenuString* pString;
     int i;
