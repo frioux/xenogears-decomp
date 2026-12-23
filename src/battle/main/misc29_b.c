@@ -285,7 +285,7 @@ void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
 
     BattleFreeWdsEntry();
     BattleWaitArchiveSync();
-    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_RESOURCES, 1);
 
     // the table needs its own pointer local; spelling every site as g_BattleSoundEffectArchiveEntries[i] moves a register.
     pTable = g_BattleSoundEffectArchiveEntries;
@@ -365,7 +365,7 @@ void BattleRunExitSequence(s32 mode) {
     }
     BattleFreeWdsEntry();
     BattleWaitArchiveSync();
-    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_RESOURCES, 0);
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(5), 1);
     ArchiveReadFileToBuffer(5, pBuffer, 0, CdlModeSpeed);
     BattleWaitArchiveSync();
@@ -503,7 +503,7 @@ void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 return
         } else {
             if (g_BattleActorArchiveReady == 0) {
                 BattleWaitArchiveSync();
-                ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
+                ArchiveSetIndex(ARCHIVE_DIR_BATTLE_RESOURCES, 0);
                 pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(7), 0);
                 ArchiveReadFileToBuffer(7, pBuffer, 0, CdlModeSpeed);
                 BattleWaitArchiveSync();

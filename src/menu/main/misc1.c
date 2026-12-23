@@ -429,7 +429,7 @@ void MenuInitializeCardState(void) {
     }
     lineCount = g_GameState.fieldScriptMemory[0];
     i = 0;
-    ArchiveSetIndex(0x10, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 1);
     pFile = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
     ArchiveReadFileToBuffer(1, pFile, 0, 0x80);
     ArchiveCdDataSync(0);
@@ -452,7 +452,7 @@ void MenuInitializeCardState(void) {
     pInfo = g_Menu->pCardData;
     pInfo->saveTitleSuffix[0x1F] = 0;
     pInfo->saveTitleSuffix[0x1E] = 0;
-    ArchiveSetIndex(0x10, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     HeapFree(pBuffer);
 }
 
@@ -520,12 +520,12 @@ void MenuLoadResourceFiles(void) {
     DrawSync(0);
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
-        ArchiveSetIndex(0x10, 2);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5), 0);
         g_MenuSedsFile = pSoundFile;
         ArchiveReadFileToBuffer(5, pSoundFile, 0, 0x80);
         ArchiveCdDataSync(0);
-        ArchiveSetIndex(0x10, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
     }
     g_Menu->pSoundFile = g_MenuSedsFile;

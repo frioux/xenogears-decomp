@@ -17,7 +17,7 @@ void GameSetUpDisplayAndChangeState(void) {
 
     g_DebugPageIndex = 1;
     ArchiveCdDataSync(0);
-    ArchiveSetIndex(0xC, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 0);
 
     if (*g_DebuggerState != -1) {
         FontSetExternalBuffer((void*)0x80200000);

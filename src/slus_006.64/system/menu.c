@@ -221,7 +221,7 @@ void MenuExecute(void) {
         SetDispMask(1);
     }
 
-    ArchiveSetIndex(0x10, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     if (g_MenuDebugEnabled) {
         g_GameState.gold = 0x3B9AC9FF;
         HeapChangeCurrentUser(HEAP_USER_HIG, NULL);
@@ -230,14 +230,14 @@ void MenuExecute(void) {
         ArchiveReadFileToBuffer(1, pResources, 0, 0x80);
         ArchiveCdDataSync(0);
         if (g_MenuOverlayIndex == 5) {
-            ArchiveSetIndex(4, 0);
+            ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
             pDebugData = HeapAlloc(4, 1);
             g_MenuGearShopHeapAnchorBlock = pDebugData;
             // Reserve the rest of the heap, up to the top of memory
             g_MenuGearShopHeapReserve = HeapAlloc((u32)pDebugData - 0x801DC000, 1);
             ArchiveReadFileToBuffer(0x6B9, (void*)0x801DC000, 0, 0x80);
             ArchiveCdDataSync(0);
-            ArchiveSetIndex(0x10, 0);
+            ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
             g_MenuGfxEnvOtBuffer0[0] = HeapAlloc(0x4000, 0);
             g_MenuGfxEnvOtBuffer0[1] = HeapAlloc(0x4000, 0);
         }
@@ -248,7 +248,7 @@ void MenuExecute(void) {
         ArchiveCdDataSync(0);
     }
 
-    ArchiveSetIndex(0x10, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     switch (g_MenuOverlayIndex) {
         case 0:
             MenuOverlayMain();

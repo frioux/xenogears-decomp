@@ -51,7 +51,7 @@ void MainSystemInit(void) {
     SpuInit();
     ArchiveInit(g_BuiltinArchiveTable, g_BuiltinArchiveHeader, g_DebugTable);
     SoundInitialize(0);
-    ArchiveSetIndex(0, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_CORE, 1);
     pWdsFile2 = HeapAlloc(ArchiveDecodeSize(2), 0);
     pWdsFile3 = HeapAlloc(ArchiveDecodeSize(3), 0);
     pWdsFile4 = HeapAlloc(ArchiveDecodeSize(4), 0);

@@ -92,7 +92,7 @@ void SoundLoadAndPlaySedsBank(void) {
     void* pEndAddress;
 
     HeapChangeCurrentUser(HEAP_USER_HIG, 0);
-    ArchiveSetIndex(0xC, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 0);
 
     g_SoundStreamReserveStart = HeapAlloc(4, 1);
     g_SoundStreamReserveBlock = HeapAlloc((u32)g_SoundStreamReserveStart - 0x801E4000, 1);
