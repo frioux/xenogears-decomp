@@ -6,7 +6,7 @@ MenuOverlayMain = 0x801C62A8; // type:func
 // member_change_menu
 MemberChangeMenuMain = 0x801CB0A8; // type:func
 
-// save_menu
+// name_entry
 NameEntryMain = 0x801CBDBC; // type:func
 
 // shop_menu

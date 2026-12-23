@@ -1,6 +1,6 @@
 // Private to the overlay that lets the player name a character or gear.
-#ifndef SAVE_MENU_NAME_ENTRY_H
-#define SAVE_MENU_NAME_ENTRY_H
+#ifndef NAME_ENTRY_NAME_ENTRY_H
+#define NAME_ENTRY_NAME_ENTRY_H
 
 #include "system/menu.h"
 
@@ -75,32 +75,32 @@ typedef struct {
 extern u8 g_NameEntryGlyphGrid[NAME_ENTRY_LINE_COUNT * NAME_ENTRY_GROUP_COLUMNS];
 
 // main/window
-void SaveMenuInitialize(void);
-void SaveMenuCardDataManager(u_char isInitialization);
-void SaveMenuManagerManager(u_char isInitialization);
-void SaveMenuSelectionMenuManager(u_char isInitialization);
-void SaveMenuSubMenuPrimsManager(u_char isInitialization);
-void SaveMenuDressingRoomManager(u_char isInitialization);
-void SaveMenuCursorPrimsManager(u_char isInitialization);
-void SaveMenuNameEntryScreenManager(u_char isInitialization);
-void SaveMenuResetRenderContext(void);
-void SaveMenuSetStringPrimitives(MenuString* pString, int index, s32 texVOffset, u32 attributes);
-void SaveMenuInitializeMenuStrings(void);
-void SaveMenuInitializeWindowBorders(void);
-void SaveMenuHidePointerCursor(void);
-void SaveMenuInitializeCursorPrims(void);
-void SaveMenuSetQuadVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height);
-void SaveMenuSetPolySemiTransGrey(P_TAG* pPrim);
-void SaveMenuSetWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char useDefaultMatrix, int zIndex, u_char hasScrollBar);
-void SaveMenuFreeWindow(u_char index);
-void SaveMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 useDefaultMatrix, int zIndex, u_char hasScrollBar);
-void SaveMenuPlaySoundEffect(u_char soundEffectId);
-void SaveMenuPollInput(void);
-void SaveMenuUpdateAndRender(void);
-void SaveMenuInitializePointerCursors(u_char mode);
-void SaveMenuFreePointerCursors(void);
-void SaveMenuStartOpenAnimation(void);
-void SaveMenuStartCloseMenuTransition(void);
+void NameEntryInitialize(void);
+void NameEntryCardDataManager(u_char isInitialization);
+void NameEntryManagerManager(u_char isInitialization);
+void NameEntrySelectionMenuManager(u_char isInitialization);
+void NameEntrySubMenuPrimsManager(u_char isInitialization);
+void NameEntryDressingRoomManager(u_char isInitialization);
+void NameEntryCursorPrimsManager(u_char isInitialization);
+void NameEntryScreenManager(u_char isInitialization);
+void NameEntryResetRenderContext(void);
+void NameEntrySetStringPrimitives(MenuString* pString, int index, s32 texVOffset, u32 attributes);
+void NameEntryInitializeMenuStrings(void);
+void NameEntryInitializeWindowBorders(void);
+void NameEntryHidePointerCursor(void);
+void NameEntryInitializeCursorPrims(void);
+void NameEntrySetQuadVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height);
+void NameEntrySetPolySemiTransGrey(P_TAG* pPrim);
+void NameEntrySetWindow(u_char index, u_short x, u_short y, u_short width, u_short height, u_char useDefaultMatrix, int zIndex, u_char hasScrollBar);
+void NameEntryFreeWindow(u_char index);
+void NameEntryInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 useDefaultMatrix, int zIndex, u_char hasScrollBar);
+void NameEntryPlaySoundEffect(u_char soundEffectId);
+void NameEntryPollInput(void);
+void NameEntryUpdateAndRender(void);
+void NameEntryInitializePointerCursors(u_char mode);
+void NameEntryFreePointerCursors(void);
+void NameEntryStartOpenAnimation(void);
+void NameEntryStartCloseMenuTransition(void);
 
 // main/save
 void NameEntryCreateModalStrings(u_char stringIndex);

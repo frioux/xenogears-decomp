@@ -65,7 +65,7 @@ overlays:
 #  - name: dir_0x10_file_0x7.bin
 #    file_id: 0x07
 #    directory_id: 0x10
-  - name: save_menu.bin
+  - name: name_entry.bin
     file_id: 0x08
     directory_id: 0x10
   - name: shop_menu.bin

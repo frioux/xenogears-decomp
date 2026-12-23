@@ -17,7 +17,7 @@ table (`ArchiveSetIndex(a, b)` is directory `a + b`) and the 1-based file in it.
 | name | dir/file | abs | load address | file bytes | code bytes | functions | what it is |
 |---|---|---|---|---|---|---|---|
 | `battle_end` | 0x10/0x4 | 2596 | 0x801DE000 | 25,856 | 25,720 | 61 | end of a battle: results, experience, level-up |
-| `save_menu` | 0x10/0x8 | 2600 | 0x801C5000 | 28,980 | 28,256 | 68 | menu overlay 3, memory card save/load |
+| `name_entry` | 0x10/0x8 | 2600 | 0x801C5000 | 28,980 | 28,256 | 68 | menu overlay 3, the character and gear name entry screen |
 | `battle_start` | 0xC/0x4 | 2615 | 0x801E4000 | 22,208 | 21,876 | 51 | battle scene set-up and opening transitions |
 | `battle_event` | 0x20/0x1 | 3087 | 0x801E5000 | 19,516 | 18,940 | 105 | optional in-battle overlay (`g_BattleOverlayEnabled`) |
 | `movie_player` | 0x18/0x1 | 19 | 0x801D3000 | 88,604 | 14,320 | 53 | stream player plus MDEC/CD streaming library |
@@ -39,7 +39,7 @@ any padding, at the given load address. Internal calls are the file's own `jal`s
 | overlay | load site | callers that land | internal calls that land |
 |---|---|---|---|
 | `battle_end` | `BattleRunScene`, `battle/main/misc1.c:301`, literal address | battle: 0x801DE594, 0x801DF270, 0x801DF4C0, 0x801E252C | 59 of 59 |
-| `save_menu` | `system/menu.c:249`, file `g_MenuOverlayIndex + 5` | main exe: `func_801CBDBC` (menu index 3) | 67 of 67 |
+| `name_entry` | `system/menu.c:249`, file `g_MenuOverlayIndex + 5` | main exe: `NameEntryMain` (menu index 3) | 67 of 67 |
 | `battle_start` | `SoundLoadAndPlaySedsBank`, `system/temp3_b.c`, stream queue entry 2 | battle: 0x801E5840, 62E0, 7210, 8588, 893C, 91E8, 9594 | 38 of 38 |
 | `battle_event` | `BattleLoadOverlay`, `battle/main/misc1.c:95`, literal address | battle: 0x801E5160, 0x801E563C, 0x801E879C | 100 of 100 |
 | `movie_player` | `MovieMain` (`movie/main/main.c:88`) and `FieldRunStreamedSequence` (`field/main/misc5.c:1187`, file 0xA9), into a heap block | movie: 0x801D3538, 37CC, 3F7C, 4318, 43B0; field: the same but 4318 | 32 of 33 |
@@ -56,7 +56,8 @@ What each one is comes from these facts:
 
 - `battle_end` calls `GetWeaponName`, `GetItemName`, `GetGearAccessoryName`,
   `BattleParseNumberToDigits`, `GamePartyReloadSkinsFromFieldArchive`.
-- `save_menu` has the string `BISLPS-00800` (a memory card file name) and uses `g_Menu` 365 times.
+- `name_entry` draws a glyph grid and writes the edited name into `g_GameState.strings`. Its string
+  `BISLPS-00800` (a memory card file name) is also in `shop_menu`, which shares most of the window code.
 - `battle_start` is entered by `SoundLoadAndPlaySedsBank`'s callers in `misc29_b.c`, which choose
   between four of its functions as transitions; it creates actors and loads the stage. Its
   address range overlaps `battle_event`, so the two are never resident together.
@@ -104,7 +105,7 @@ and in parts of the main exe. Division has `break` checks only under `--expand-d
 | overlay | marks | functions identical to known ones (immediates masked) | start with |
 |---|---|---|---|
 | `battle_end` | `ori`, bare `div` | `MenuSetStatBarQuadColors`, `MenuSetStatBarValues`, both 2.6.3 | `XenoBattle` |
-| `save_menu` | `ori` | 54 of 68 (17,648 of 28,256 bytes), from `menu`, `shop_menu`, `member_change_menu`, all 2.6.3 | `XenoMenu260` |
+| `name_entry` | `ori` | 54 of 68 (17,648 of 28,256 bytes), from `menu`, `shop_menu`, `member_change_menu`, all 2.6.3 | `XenoMenu260` |
 | `battle_start` | runs: `ori` to 0x801E62E0, `addiu` to 0x801E70E8, `ori` to 0x801E7F4C, `addiu` to the end | `BattleDrawShatterTask`, `BattleDrawSyncAndFree`, `WorkListsDeleteTasks`, all cdk | `XenoBattle` and `XenoBattleTail`, four units at least |
 | `battle_event` | `ori`, then `addiu` from 0x801E9430 | none | `XenoBattle`, tail `XenoBattleTail` |
 | `battle_effect_*` | `addiu`, bare `div` | id 6 shares three with cdk units and a 740-byte one with `battle_start` | `XenoBattleTail` |
@@ -119,15 +120,14 @@ only the prologues were looked at, not every function.
 
 ## How they are wired
 
-All fourteen are built, checked by `make check` and counted in the progress report, with every
-function an `INCLUDE_ASM` stub. `AGENTS.md` section 9 describes how host symbols are shared.
+All fourteen are built, checked by `make check` and counted in the progress report. `AGENTS.md` section 9 describes how host symbols are shared.
 
 | binary | units (file offset) | symbol tables it loads besides its own and the main exe's |
 |---|---|---|
 | `battle_end` | `main/misc1` (0x48), `misc2` (0x1710), `misc3` (0x2A4C), `misc4` (0x4794) | `battle` |
-| `save_menu` | `main/window` (0x40), `main/save` (0x4FC0) | |
+| `name_entry` | `main/window` (0x40), `main/save` (0x4FC0) | |
 | `battle_start` | `main/misc1` (0x48), `misc2` (0x22E0), `misc3` (0x30E8), `misc4` (0x3F4C), `misc5` (0x4964) | `battle` |
-| `battle_event` | `main/misc1` (0x160), `misc2` (0x1750), `misc3` (0x2E14), `misc4` (0x4430) | `battle` |
+| `battle_event` | `main/misc1` (0x160), `misc2` (0x1750), `misc3` (0x2E14), `misc4` (0x43E8) | `battle` |
 | `battle_effect_N` | `main/main` | `battle` |
 | `movie_player` | `main/main` (0xC4), then `psyq/`: `libpress/libpress` (0x144C), `libpress/vlc` (0x1C98), `libpress/vlc2` (0x2030), `libspu/EncSPU` (0x23C0), `libcd/stream` (0x283C) | |
 | `battle_select` | `main/main` (0x124) | `battle` |
@@ -138,10 +138,10 @@ Which cuts are original object boundaries:
 
 - `battle_start`, all four: the `li` spelling changes at the first three, and the jump tables at
   0x20 and 0x34 cannot be in one object (cc1 aligns each to 8 within its object).
-- `battle_event` 0x4430 and `battle_debug` 0x844: the `li` spelling changes there.
+- `battle_event` 0x43E8 and `battle_debug` 0x844: the `li` spelling changes there.
 - `battle_end`: one boundary lies between 0x29F4 and 0x4794, because `.data` and `.bss` each hold
   the early globals before the late ones. The other cuts are for convenience.
-- `save_menu` 0x4FC0 and the other two in `battle_event` are for convenience: move them if a
+- `name_entry` 0x4FC0 and the other two in `battle_event` are for convenience: move them if a
   unit's strings or tables will not fall into place.
 
 Every unit owns its jump tables, so a C `switch` links. Psy-Q functions whose behaviour is that of

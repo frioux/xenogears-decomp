@@ -14,7 +14,7 @@ is measured by `objdiff` and published at <https://frioux.github.io/xenogears-de
 |---|---|
 | `config/*.yaml` | splat configs, one per binary: where each C unit sits in the binary |
 | `config/symbol_addrs.<bin>.txt` | symbol names and addresses, one file per binary |
-| `config/overlay_entries.<bin>.txt` | functions `<bin>` calls in the overlays it loads (`battle`, `field`, `movie`); see section 9 |
+| `config/overlay_entries.<bin>.txt` | functions `<bin>` calls in the overlays it loads (`battle`, `field`, `movie`, `slus_006.64`); see section 9 |
 | `src/<bin>/...` | C source, one directory per binary |
 | `include/` | headers. `common.h` is included first by every unit |
 | `asm/` (generated) | splat output. `asm/<bin>/nonmatchings/<unit>/<Func>.s` is the target for each unmatched function |
@@ -29,10 +29,10 @@ is measured by `objdiff` and published at <https://frioux.github.io/xenogears-de
 
 Binaries built and checked, 25 in all (`config/checksum.sha` is the list the tools read):
 `slus_006.64`, `field`, `battling`, `world_map`, `battle`, `menu`, `movie`,
-`member_change_menu`, `shop_menu`, `gear_shop_menu`, `lib_gear`, `battle_end`, `save_menu`,
+`member_change_menu`, `shop_menu`, `gear_shop_menu`, `lib_gear`, `battle_end`, `name_entry`,
 `battle_start`, `battle_event`, `battle_effect_0` and `_2` to `_6`, `movie_player`,
-`battle_select`, `field_debug`, `battle_debug`. The last fourteen are wired but still all
-`INCLUDE_ASM`; `reports/overlays.md` says what each one is, where it is on the disc and who
+`battle_select`, `field_debug`, `battle_debug`. `movie_player`, `field_debug` and
+`battle_debug` are wired but still all `INCLUDE_ASM`; `reports/overlays.md` says what each one is, where it is on the disc and who
 calls it.
 
 ## 2. Environment
@@ -437,17 +437,17 @@ gate after un-parking is `make check`.
 | XenoLibraryDiv | 2.6.3-psx | maspsx `--expand-div` | `lib_gear/main/main` |
 | XenoWorldMap | 2.7.2-psx | `-G0`, maspsx `--dont-expand-li --expand-div` | `world_map/` |
 | XenoBattling | 2.7.2-psx | `-G0` | `battling/` |
-| XenoBattle | 2.6.3-psx | `-G0` | `battle/main/misc1` .. `misc20`, `battle_end/`*, `battle_start/main/misc{1,3}`*, `battle_event/main/misc{1,2,3}`*, `battle_debug/main/misc1`*, `battle_select/`* |
+| XenoBattle | 2.6.3-psx | `-G0` | `battle/main/misc1` .. `misc20`, `battle_end/`, `battle_start/main/misc{1,3}`, `battle_event/main/misc{1,2,3}`, `battle_debug/main/misc1`*, `battle_select/` |
 | XenoBattleDiv | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `battle/main/misc21` .. `misc25` |
-| XenoBattleTail | 2.7.2-cdk-psx | `-G0`, maspsx `--dont-expand-li` | `battle/main/misc26` .. `misc35`, `battle_start/main/misc{2,4,5}`*, `battle_event/main/misc4`*, `battle_effect_*/`*, `battle_debug/main/misc2`* |
-| XenoMenu260 | 2.6.3-psx | `-G0` | `menu/`, `save_menu/`* |
+| XenoBattleTail | 2.7.2-cdk-psx | `-G0`, maspsx `--dont-expand-li` | `battle/main/misc26` .. `misc35`, `battle_start/main/misc{2,4,5}`, `battle_event/main/misc4`, `battle_effect_*/`, `battle_debug/main/misc2`* |
+| XenoMenu260 | 2.6.3-psx | `-G0` | `menu/`, `name_entry/` |
 | XenoField | 2.7.2-psx | `-G0` | `field/`, `field_debug/`* |
 | XenoMovie | 2.6.3-psx | `-G0`, maspsx `--expand-div` | `movie/`, `movie_player/main/`* |
 
 \* No C has been matched there yet. The `li` spelling and the division trap are read from the
 bytes, the gcc version is a guess: settle it with `try_flags.sh` on the unit's first few functions.
 A path key matches anywhere in the unit's path, so `menu/main/misc1.` would also claim
-`save_menu/main/misc1.`; that is why `save_menu`'s units have names.
+a `shop_menu/main/misc1.`: check a new key for that.
 
 Common `cc1` flags: `-mips1 -mcpu=3000 -funsigned-char -fpeephole -ffunction-cse
 -fpcc-struct-return -fcommon -fverbose-asm -msoft-float -mgas -fgnu-linker`.
@@ -671,25 +671,22 @@ and what the planner excludes and why. `INCLUDE_ASM` stubs by area in December 2
 
 | Area | Stubs | of which not C (`config/not_c.tsv`) |
 |---|---|---|
-| `src/battle_event` | 105 | 0 |
 | `src/slus_006.64/psyq` | 83 | 83 |
-| `src/save_menu` | 68 | 0 |
-| `src/battle_end` | 61 | 0 |
-| `src/battle_start` | 51 | 0 |
 | `src/slus_006.64/system` | 43 | 42 |
 | `src/movie_player/psyq` | 40 | 4 |
 | `src/field_debug` | 29 | 0 |
-| `src/battle_effect_*` | 29 | 0 |
 | `src/battle_debug` | 16 | 0 |
 | `src/battling` | 13 | 13 |
 | `src/movie_player/main` | 9 | 0 |
-| `src/battle_select` | 3 | 0 |
+| `src/battle_effect_*` | 6 | 0 |
+| `src/battle_start` | 6 | 0 |
 | `src/world_map` | 2 | 2 |
+| `src/battle_end` | 1 | 0 |
+| `src/battle_event` | 1 | 0 |
 | `src/field` | 1 | 0 |
 
-The other binaries have none. Most of `save_menu/main/window` is a copy of functions already
-decompiled in the other menus: `tools/scripts/twin_for.py <Func> --bin save_menu` names each
-one's twin. Beyond matching: recover names for `func_`/`D_` symbols in matched units.
+The other binaries have none, and those of the last battle overlays are all parked with a body.
+Beyond matching: recover names for `func_`/`D_` symbols in matched units.
 
 ## 9. Adding an overlay
 
