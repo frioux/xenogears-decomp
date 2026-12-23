@@ -1,20 +1,9 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/battle_work.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/script.h"
-
-// One slot of the per-slot operator register block at g_BattleSlotRegs (stride 0x40):
-// the same arguments in 32-, 16- and 8-bit form. g_BattleSlotRows, g_BattleSlotWordRegs and
-// g_BattleSlotByteRegs are its +0x10, +0x20 and +0x30 arrays; the handlers below read the
-// operand indexes from the slot's current instruction (BattleCommand) and apply
-// the operation to that slot's registers.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x10];
-    /* 0x10 */ u32 dwordRegs[4];
-    /* 0x20 */ u16 wordRegs[8];
-    /* 0x30 */ u8 byteRegs[0x10];
-} BattleOpRegs; // Size: 0x40
 
 // The occupancy a slot must have for BattleStorePartySlotLiveMask to set its bit; any other
 // operand byte sets the bit for every slot.
@@ -25,15 +14,7 @@ typedef struct {
 // per non-party actor slot, which is what the loops that start at MAX_PARTY_MEMBERS walk.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 
-// The word array BattleWriteWorkBufferWord addresses inside the block
-// g_BattlePrimPool points at (misc1.c writes word 0 of it).
-#define BATTLE_WORK_BUFFER_OFFSET 0x394
-
-extern BattleOpRegs g_BattleSlotRegs[];
-extern u32 g_BattleNonPartySlotAmounts[];
-extern u8 *g_BattlePrimPool;
 extern u8 *g_BattleSlotParamTable;
-extern BattleTableEntry g_BattleSlotDisabledCommands[];
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 
 void BattlePickPartySlotByWordVarBits(BattleCommand **ppCmd, u8 slot) {
@@ -147,7 +128,7 @@ void BattlePickPartySlotByWordVarBitsInGearIncludingEffect20(BattleCommand **ppC
 void BattleSetActorSlotFlagsAndArea(BattleCommand **ppCmd, s32 slot) {
     s32 actorSlot = (slot & 0xFF) + MAX_PARTY_MEMBERS;
 
-    g_BattleSlotRecords[actorSlot].flags = (*ppCmd)->operand1;
+    g_BattleStateWork.slots[actorSlot].flags = (*ppCmd)->operand1;
     if ((*ppCmd)->operand1 & 0x80) {
         BattleMoveSlotToTargetArea((u8)(slot + MAX_PARTY_MEMBERS), (u8)(slot + MAX_PARTY_MEMBERS));
     } else {
@@ -218,8 +199,8 @@ void BattleStorePartySlotSameAreaMask(BattleCommand **ppCmd, u8 slot) {
 
     for (i = MAX_PARTY_MEMBERS - 1; i >= 0; i--) {
         if (BattleSlotFlagsC000ClearRecordIdle(i)) {
-            if (g_BattleSlotRecords[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
-                == g_BattleSlotRecords[i].area) {
+            if (g_BattleStateWork.slots[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
+                == g_BattleStateWork.slots[i].area) {
                 mask |= 1;
             }
         }
@@ -234,8 +215,8 @@ void BattleStoreActorSlotSameAreaMask(BattleCommand **ppCmd, u8 slot) {
 
     for (i = BATTLE_ACTOR_SLOT_COUNT - 1; i >= MAX_PARTY_MEMBERS; i--) {
         if (BattleSlotFlagsC000ClearRecordIdle(i)) {
-            if (g_BattleSlotRecords[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
-                == g_BattleSlotRecords[i].area) {
+            if (g_BattleStateWork.slots[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
+                == g_BattleStateWork.slots[i].area) {
                 mask |= 1;
             }
         }
@@ -245,8 +226,8 @@ void BattleStoreActorSlotSameAreaMask(BattleCommand **ppCmd, u8 slot) {
 }
 
 void BattleClearSlotAmountSetState4(u8 slot) {
-    g_BattleNonPartySlotAmounts[slot] = 0;
-    g_BattleNonPartySlotStates[slot] = 4;
+    g_BattleWorkBlock.slotAmounts[slot + MAX_PARTY_MEMBERS] = 0;
+    g_BattleWorkBlock.slotStates[slot + MAX_PARTY_MEMBERS] = 4;
 }
 void BattleDwordRegAdd(BattleCommand **ppCmd, u8 slot) {
     BattleCommand *pCmd = *ppCmd;
@@ -273,7 +254,7 @@ void BattleDwordRegDivImm(BattleCommand **ppCmd, u8 slot) {
 void BattleWriteWorkBufferWord(BattleCommand **ppCmd) {
     BattleCommand *pCmd = *ppCmd;
 
-    ((u16 *)(g_BattlePrimPool + BATTLE_WORK_BUFFER_OFFSET))[pCmd->operand1] = pCmd->operand2;
+    g_BattlePrimPool->workWords[pCmd->operand1] = pCmd->operand2;
 }
 void BattleSetPartyCommandDisabled(BattleCommand **ppCmd) {
     u8 set = (*ppCmd)->operand2 != 0;
@@ -281,9 +262,9 @@ void BattleSetPartyCommandDisabled(BattleCommand **ppCmd) {
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (set) {
-            g_BattleSlotDisabledCommands[i].flags |= BattleStatusBitMask((*ppCmd)->operand1 + 7);
+            g_BattleWorkBlock.slots[i].disabledCommands |= BattleStatusBitMask((*ppCmd)->operand1 + 7);
         } else {
-            g_BattleSlotDisabledCommands[i].flags &= ~BattleStatusBitMask((*ppCmd)->operand1 + 7);
+            g_BattleWorkBlock.slots[i].disabledCommands &= ~BattleStatusBitMask((*ppCmd)->operand1 + 7);
         }
     }
 }

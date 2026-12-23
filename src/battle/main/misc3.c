@@ -2,6 +2,8 @@
 #include "psyq/libgpu.h"
 #include "battle/battle_work.h"
 #include "battle/actor.h"
+#include "battle/script.h"
+#include "battle/command_queue.h"
 #include "battle/state.h"
 #include "battle/menu.h"
 
@@ -33,41 +35,9 @@
 #define BATTLE_PRIM_TPAGE_BLEND_ADD 0x20
 #define BATTLE_PRIM_TPAGE_BLEND_SUB 0x40
 
-// What g_BattleSlotCountdownStarts holds for a slot whose flag is clear:
+// What g_BattleTurnState.countdownStarts holds for a slot whose flag is clear:
 // BattleResetSlotCountdowns writes it to both of the slot's values.
 #define BATTLE_SLOT_COUNTDOWN_NONE 0xFF
-
-// The pulse-triangle pool g_BattlePulseTrianglePrims points at: the eight POLY_G3
-// triangles this unit's BattleInitPulseTrianglePrims builds, then the ramp and the
-// flags the pulse reads (src/battle/main/misc2.c carries the same view).
-typedef struct {
-    /* 0x00 */ POLY_G3 prims[8];
-    /* 0xE0 */ s32 fade;     // ramp word: seeded to 0xFF here, stepped by 4 in misc2
-    /* 0xE4 */ u8 firstPrim; // index of the first triangle drawn this frame
-    /* 0xE5 */ u8 fading;    // 1 while fading down, 0 while fading up
-    /* 0xE6 */ u8 enabled[4];
-    /* 0xEA */ u8 padEA[2];
-} BattlePulseWork; // Size: 0xEC
-
-// One 0x60-byte row of the screen slot table at g_BattleTextSlotRects: the VRAM rect
-// the slot's text texture is loaded into, the buffer it is rendered into and the width
-// that came out of the render (src/battle/main/misc5.c carries the same view).
-typedef struct {
-    /* 0x00 */ RECT rect;
-    /* 0x08 */ u_long *pBuf;
-    /* 0x0C */ u8 unkC[2];
-    /* 0x0E */ u8 textWidth;
-    /* 0x0F */ u8 unkF[0x51];
-} BattleScreenSlot; // Size: 0x60
-
-// One 8-byte record of the tile table at g_BattleCommandArgValues, which callers index
-// by command: BattleCommitQueuedCommand reads its two bytes as the 16-bit tile it stores in the
-// command record's param.
-typedef struct {
-    /* 0x00 */ u8 valueLo;
-    /* 0x01 */ u8 valueHi;
-    /* 0x02 */ u8 unk2[6];
-} BattleCommandTile; // Size: 0x8
 
 // One row of a battle sub-image: 198 halfwords of texels, uploaded as a 198x1
 // RECT because StoreImage takes its size from the rect.
@@ -85,33 +55,9 @@ typedef struct {
 // texel rects take its low six bits, doubled to a halfword offset.
 #define BATTLE_TEX_PAGE_COORD_MASK 0x3F
 
-// The tile records (BattleTileTexture) as the display state's rect table takes
-// them: the page coordinates it copies out are 16-bit values, the low halfword
-// of the record's s32 coordinate fields.
-typedef struct {
-    /* 0x00 */ s32 direntCount;
-    /* 0x04 */ s32 tp;
-    /* 0x08 */ s32 clutX;
-    /* 0x0C */ u16 clutY;
-    /* 0x0E */ u16 padE;
-    /* 0x10 */ u16 texPageX;
-    /* 0x12 */ u16 pad12;
-    /* 0x14 */ u16 texPageY;
-    /* 0x16 */ u16 pad16;
-} BattleTilePageCoords; // Size: 0x18
-
-extern u8 *g_BattlePulseTrianglePrims;
-extern s32 g_BattlePrimStartIndex[];
 extern u8 g_BattleAllySpriteOverride;
 extern u8 *g_BattleSpriteArchive;
-extern BattleGraphicsWork *g_BattleGraphicsWork;
-extern u8 *g_BattleCommandQueue;
-extern BattleWork *g_BattleDisplayState;
-extern BattleCommandTile g_BattleCommandArgValues[];
 extern s32 g_SystemSemiTransMode;
-extern u16 g_BattleSlotCountdownStarts[];
-extern u8 g_BattleCommandArgMessageIds[];
-extern BattleScreenSlot g_BattleTextSlotRects[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
@@ -384,52 +330,52 @@ void BattleInitPulseTrianglePrims(void) {
             SetPolyG3((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims));
             switch (i) {
             case 0:
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x0 = 0xC0;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y0 = 0x70;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x1 = 0xB0;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y1 = 0x78;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x2 = 0xB0;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y2 = 0x68;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x0 = 0xC0;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y0 = 0x70;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x1 = 0xB0;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y1 = 0x78;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x2 = 0xB0;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y2 = 0x68;
                 break;
             case 1:
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x0 = 0xA0;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y0 = 0x90;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x1 = 0x98;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y1 = 0x80;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x2 = 0xA8;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y2 = 0x80;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x0 = 0xA0;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y0 = 0x90;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x1 = 0x98;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y1 = 0x80;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x2 = 0xA8;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y2 = 0x80;
                 break;
             case 2:
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x0 = 0x80;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y0 = 0x70;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x1 = 0x90;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y1 = 0x68;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x2 = 0x90;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y2 = 0x78;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x0 = 0x80;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y0 = 0x70;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x1 = 0x90;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y1 = 0x68;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x2 = 0x90;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y2 = 0x78;
                 break;
             case 3:
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x0 = 0xA0;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y0 = 0x50;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x1 = 0x98;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y1 = 0x60;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x2 = 0xA8;
-                ((POLY_G3 *)(g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y2 = 0x60;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x0 = 0xA0;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y0 = 0x50;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x1 = 0x98;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y1 = 0x60;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->x2 = 0xA8;
+                ((POLY_G3 *)((u8 *)g_BattlePulseTrianglePrims + (i * 2 + j) * sizeof(POLY_G3)))->y2 = 0x60;
                 break;
             }
-            ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 4] = 0xFF;
-            ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 5] = 0;
-            ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 6] = 0;
-            ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 0xC] = 0x40;
-            ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 0xD] = 0;
-            ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 0xE] = 0;
-            ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 0x14] = 0x40;
-            ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 0x15] = 0;
-            ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 0x16] = 0;
+            ((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims))->r0 = 0xFF;
+            ((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims))->g0 = 0;
+            ((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims))->b0 = 0;
+            ((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims))->r1 = 0x40;
+            ((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims))->g1 = 0;
+            ((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims))->b1 = 0;
+            ((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims))->r2 = 0x40;
+            ((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims))->g2 = 0;
+            ((POLY_G3 *)((i * 2 + j) * sizeof(POLY_G3) + (mem_addr)g_BattlePulseTrianglePrims))->b2 = 0;
         }
     }
-    ((BattlePulseWork *)g_BattlePulseTrianglePrims)->fade = 0xFF;
-    ((BattlePulseWork *)g_BattlePulseTrianglePrims)->fading = 1;
-    ((BattlePulseWork *)g_BattlePulseTrianglePrims)->firstPrim = g_BattlePrimStartIndex[0];
+    g_BattlePulseTrianglePrims->fade.value = 0xFF;
+    g_BattlePulseTrianglePrims->fading = 1;
+    g_BattlePulseTrianglePrims->firstPrim = g_BattleStateWork.bufferIndex;
     g_BattleDisplayState->pulseTriangleActive = 1;
 }
 
@@ -444,7 +390,7 @@ void BattleHidePulseTriangles(void) {
 void BattleInitTileTextures(void) {
     BattleGraphicsWork *pGfx;
     RECT *pRects;
-    BattleTilePageCoords *pPageCoords;
+    BattleTileTexture *pPageCoords;
     u8 *pImage0;
     u8 *pImage1;
     u8 *pImage2;
@@ -470,7 +416,7 @@ void BattleInitTileTextures(void) {
     pGfx->uploadRect[3].x = 1;
     pGfx->uploadRect[3].h = 1;
     pGfx->uploadRect[3].w = BATTLE_SUB_IMAGE_ROW_HALFWORDS;
-    pPageCoords = (BattleTilePageCoords *)pGfx->tiles;
+    pPageCoords = pGfx->tiles;
     pGfx->uploadRect[0].y = pPageCoords[0].clutY - 1;
     pGfx->uploadRect[1].y = pPageCoords[0].clutY;
     pGfx->uploadRect[2].y = pPageCoords[0].clutY - 2;
@@ -513,7 +459,7 @@ void BattleInitTileTextures(void) {
 
     // the rect table the draw modes below take their texture window from: the
     // whole page, then the five texel rects
-    pPageCoords = (BattleTilePageCoords *)g_BattleGraphicsWork->tiles;
+    pPageCoords = g_BattleGraphicsWork->tiles;
     pRects = g_BattleDisplayState->texWindowRects;
     pRects[0].x = pRects[0].y = 0;
     pRects[0].h = BATTLE_TEX_PAGE_SIZE;
@@ -522,25 +468,25 @@ void BattleInitTileTextures(void) {
     g_BattleGraphicsWork->tiles[2].texPageX = 0x3C8;
     g_BattleGraphicsWork->tiles[1].texPageY = 0x34;
     g_BattleGraphicsWork->tiles[2].texPageY = 0x34;
-    pRects[1].x = (pPageCoords[0].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[1].x = ((u16)pPageCoords[0].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
     pRects[1].y = pPageCoords[0].texPageY;
     pRects[1].w = BATTLE_TEX_PAGE_SIZE;
     pRects[1].h = BATTLE_TEX_PAGE_SIZE;
     // written in the RECT's field order, not in retail's emitted order: sched2 moves
     // each y store behind the two constant stores itself
-    pRects[2].x = (pPageCoords[1].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[2].x = ((u16)pPageCoords[1].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
     pRects[2].y = pPageCoords[1].texPageY;
     pRects[2].w = 8;
     pRects[2].h = 0x10;
-    pRects[3].x = (pPageCoords[2].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[3].x = ((u16)pPageCoords[2].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
     pRects[3].y = pPageCoords[2].texPageY;
     pRects[3].w = 8;
     pRects[3].h = 0x10;
-    pRects[4].x = (pPageCoords[3].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
+    pRects[4].x = ((u16)pPageCoords[3].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
     pRects[4].y = pPageCoords[3].texPageY;
     pRects[4].w = 0x10;
     pRects[4].h = 8;
-    pRects[5].x = (pPageCoords[4].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
+    pRects[5].x = ((u16)pPageCoords[4].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
     pRects[5].y = pPageCoords[4].texPageY;
     pRects[5].w = 0x10;
     pRects[5].h = 8;
@@ -567,73 +513,44 @@ void BattleInitTileTextures(void) {
                 g_BattleDisplayState->texWindowRects);
 }
 
-/* Two POLY_FT4 packets plus the head of the next g_BattleTextSlotRects row:
-   what BattleInitTextSlotPrims walks. Callers hand it a row's polys at +0x10 (0x50 back
-   into the row above), so its palette/enabled land on the NEXT row's +0xC/+0xD
-   bytes (misc5.c's BattleScreenSlot view names them). */
-typedef struct {
-    /* 0x00 */ POLY_FT4 prims[2];
-    /* 0x50 */ u8 unk50[0xC];
-    /* 0x5C */ u8 palette;
-    /* 0x5D */ u8 enabled;
-} BattleSlotPrimBlock; // Size: 0x5E
-
-void BattleInitTextSlotPrims(BattleSlotPrimBlock *pInfo, s32 slot) {
+void BattleInitTextSlotPrims(BattleTextSlot *pInfo, s32 slot) {
     s32 i;
 
     for (i = 0; i < 2; i++) {
-        SetPolyFT4(&pInfo->prims[i]);
-        setRGB0(&pInfo->prims[i], 0x80, 0x80, 0x80);
-        SetSemiTrans(&pInfo->prims[i], 0);
-        SetShadeTex(&pInfo->prims[i], 1);
+        SetPolyFT4(&pInfo->polys[i]);
+        setRGB0(&pInfo->polys[i], 0x80, 0x80, 0x80);
+        SetSemiTrans(&pInfo->polys[i], 0);
+        SetShadeTex(&pInfo->polys[i], 1);
         pInfo->palette = slot & 1;
-        pInfo->prims[i].clut = pInfo->palette ? g_SystemPalette2 : g_SystemPalette1;
-        pInfo->prims[i].tpage = GetTPage(0, 0, BATTLE_TEXT_TEX_PAGE_X, (slot / 2) * BATTLE_TEXT_ROW_HEIGHT);
+        pInfo->polys[i].clut = pInfo->palette ? g_SystemPalette2 : g_SystemPalette1;
+        pInfo->polys[i].tpage = GetTPage(0, 0, BATTLE_TEXT_TEX_PAGE_X, (slot / 2) * BATTLE_TEXT_ROW_HEIGHT);
     }
     pInfo->enabled = 0;
 }
 
-/* Matched at 100.00% (372 bytes / 93 insns) only with the byte-offset spelling
-   below: name the two offset givs (tools/rounds/levers.md,
-   g-a-named-offset-local-pins-the-giv) - offPrev = i * sizeof(BattleScreenSlot)
-   is slot i (0xC0 per pass) and pins the giv cse otherwise re-folds onto its
-   sibling as symbol+0x60, off = (i + 1) * sizeof(BattleScreenSlot) is slot i+1,
-   used by the buffer stores and by the RECT copy destination. The typed form
-   (BattleScreenSlot *pSlot/pNext with ->rect/->pBuf) is structural, not a
-   register tie: retail keeps one base register plus an offset giv where the
-   typed access folds the destination into a small immediate, 82.41% / 84 insns;
-   the pure struct-array index form is 73.85% / 78 insns.
-   What the addresses say: the slot table is 0x60-byte rows of
-   {RECT, pBuf, palette, enabled, textWidth, pad, POLY_FT4 polys[2]} (misc5.c's
-   view), this loop runs over the even slots: it gives even slot i the rect and
-   copies it to slot i + 1, puts the new buffer in slot i + 1, and hands
-   BattleInitTextSlotPrims slot i's quads at 0x50 before row i and slot i + 1's at row i. */
+// The slots come in pairs that share a texture row and a buffer: slot i gets the rect and the buffer
+// and slot i + 1 copies both.
 void BattleInitTextSlotGraphics(void) {
     RECT *pRect;
     u8 *pBuf;
     s32 i;
-    s32 off;
-    s32 offPrev;
 
     BattleInitSlotGraphics(5, 8, 0x2A, 0x70, 0x12, 0, 0);
-    ((u8 *)g_BattleDisplayState)[0xB5] = 0;
+    g_BattleDisplayState->primFlags[5] = 0;
     BattleInitSlotGraphics(4, 0x20, 0xC8, 0xF4, 0x12, 0, 0);
-    ((u8 *)g_BattleDisplayState)[0xB4] = 0;
+    g_BattleDisplayState->primFlags[4] = 0;
     for (i = 0; i < 8; i += 2) {
         pBuf = BattleAllocTextBuffer(BATTLE_TEXT_SLOT_BUFFER_SIZE);
-        offPrev = i * sizeof(BattleScreenSlot);
-        off = (i + 1) * sizeof(BattleScreenSlot);
-        *(u8 **)(g_BattleTextSlotBuffers - sizeof(BattleScreenSlot) + off) = pBuf;
-        *(u8 **)(g_BattleTextSlotBuffers + off) = pBuf;
-        pRect = (RECT *)((u8 *)g_BattleTextSlotRects + offPrev);
+        g_BattleTextSlots[i].pBuf = pBuf;
+        g_BattleTextSlots[i + 1].pBuf = pBuf;
+        pRect = &g_BattleTextSlots[i].rect;
         pRect->x = BATTLE_TEXT_TEX_PAGE_X;
         pRect->y = (i / 2) * BATTLE_TEXT_ROW_HEIGHT;
         pRect->w = 0x3C;
         pRect->h = BATTLE_TEXT_ROW_HEIGHT;
-        *(RECT *)((u8 *)g_BattleTextSlotRects + off) = *pRect;
-        // slot i's quads sit 0x50 before its row, slot i + 1's at the row's +0x10
-        BattleInitTextSlotPrims((BattleSlotPrimBlock *)((u8 *)g_BattleTextSlotRects + offPrev - 0x50), i);
-        BattleInitTextSlotPrims((BattleSlotPrimBlock *)((u8 *)g_BattleTextSlotRects + offPrev + 0x10), i + 1);
+        g_BattleTextSlots[i + 1].rect = *pRect;
+        BattleInitTextSlotPrims(&g_BattleTextSlots[i], i);
+        BattleInitTextSlotPrims(&g_BattleTextSlots[i + 1], i + 1);
     }
 }
 // Where the six ResourceHelperGetTexCoords out-parameters of one texture sit in
@@ -647,7 +564,7 @@ void BattleInitTextSlotGraphics(void) {
 #define BATTLE_TEX_PAGE_Y(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 5
 // Bytes of one party member's sprite TIM block in the archive pTimData points at.
 #define BATTLE_CHAR_TIM_BYTES 0x460
-// An empty party slot in g_BattleActorCharIds.
+// An empty party slot in the work block's characterIds.
 #define BATTLE_CHAR_ID_EMPTY 0x7F
 // The character sprite every party member but the first is drawn with while
 // g_BattleAllySpriteOverride (the character override) is set.
@@ -665,8 +582,8 @@ void BattleLoadPartyMemberTextures(u8 *pTimData, u8 firstSpriteId) {
 
     texPageXOffset = 0;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleActorCharIds[i] != BATTLE_CHAR_ID_EMPTY) {
-            charId = g_BattleActorCharIds[i];
+        if (g_BattleWorkBlock.characterIds[i] != BATTLE_CHAR_ID_EMPTY) {
+            charId = g_BattleWorkBlock.characterIds[i];
             if (g_BattleAllySpriteOverride != 0 && i > 0 && i < MAX_PARTY_MEMBERS) {
                 charId = BATTLE_OVERRIDE_CHAR_ID;
             }
@@ -699,13 +616,12 @@ void BattleResetSlotCountdowns(u8 *pOutFlags) {
     i = 0;
     emptyValue = BATTLE_SLOT_COUNTDOWN_NONE;
     pFlags = pOutFlags;
-    // g_BattleSlotCountdownStarts is three banks of one u16 per slot
-    pBase = g_BattleSlotCountdownStarts;
+    pBase = g_BattleTurnState.countdownStarts;
     pToggle = pBase + BATTLE_ACTOR_SLOT_COUNT * 2;
     pValue = pBase;
     pCountdown = pValue + BATTLE_ACTOR_SLOT_COUNT;
     do {
-        if (g_BattleSlotEnabledFlags[i] != 0) {
+        if (g_BattleTurnState.slotEnabled[i] != 0) {
             u16 value = BattleComputeTurnCountdown(i, 0);
 
             *pCountdown = value;
@@ -714,7 +630,7 @@ void BattleResetSlotCountdowns(u8 *pOutFlags) {
             *pCountdown = emptyValue;
             *pValue = emptyValue;
         }
-        g_BattleActorCountdownState[i] = 0;
+        g_BattleTurnState.countdownStates[i] = 0;
         *pToggle = 0;
         *pFlags++ = 0;
         pToggle++;
@@ -724,43 +640,43 @@ void BattleResetSlotCountdowns(u8 *pOutFlags) {
     } while (i < BATTLE_ACTOR_SLOT_COUNT);
 }
 void BattleCommitQueuedCommand(u8 actorSlotId, u8 argIndex) {
-    u8 *pQueue;
+    BattleCommandQueue *pQueue;
     u16 param;
 
-    param = (g_BattleCommandArgValues[argIndex].valueHi << 8) | g_BattleCommandArgValues[argIndex].valueLo;
-    g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].actorSlot = actorSlotId;
+    param = (g_BattleCommandArgs[argIndex].valueHigh << 8) | g_BattleCommandArgs[argIndex].value;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlotId;
     pQueue = g_BattleCommandQueue;
-    g_BattleCommandRecords[pQueue[0x2DA]].param = param;
-    pQueue[0x2DA]++;
+    g_BattleStateWork.commands[pQueue->count].param = param;
+    pQueue->count++;
 }
 // A slot is only taken while g_BattleTextSlotCount is below this, the number of
 // rows the buffer has room for.
 #define BATTLE_TEXT_SLOT_MAX 9
 
 void BattleQueueCommandFA(u8 argIndex, u8 actorSlotId) {
-    u8 *pQueue;
+    BattleCommandQueue *pQueue;
 
     if (g_BattleTextSlotCount < BATTLE_TEXT_SLOT_MAX) {
-        g_BattleTextSlotRects[g_BattleTextSlotCount].textWidth =
-            SystemRenderStringEntry(GetStringEntry(g_BattleTextStringBank, g_BattleCommandArgMessageIds[argIndex * 8]),
-                                    g_BattleTextSlotRects[g_BattleTextSlotCount].pBuf,
+        g_BattleTextSlots[g_BattleTextSlotCount].textWidth =
+            SystemRenderStringEntry(GetStringEntry(g_BattleTextStringBank, g_BattleCommandArgs[argIndex].messageStringId),
+                                    g_BattleTextSlots[g_BattleTextSlotCount].pBuf,
                                     BATTLE_TEXT_SLOT_BUFFER_SIZE,
                                     g_BattleTextSlotCount & 1);
-        BattleLoadImageAndSync(&g_BattleTextSlotRects[g_BattleTextSlotCount].rect,
-                               g_BattleTextSlotRects[g_BattleTextSlotCount].pBuf);
-        g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].actorSlot = actorSlotId;
-        g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].command = 0xFA;
+        BattleLoadImageAndSync(&g_BattleTextSlots[g_BattleTextSlotCount].rect,
+                               g_BattleTextSlots[g_BattleTextSlotCount].pBuf);
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlotId;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFA;
         pQueue = g_BattleCommandQueue;
-        g_BattleCommandRecords[pQueue[0x2DA]].param = g_BattleTextSlotCount++;
-        pQueue[0x2DA]++;
+        g_BattleStateWork.commands[pQueue->count].param = g_BattleTextSlotCount++;
+        pQueue->count++;
     }
 }
 void BattleQueueCommandF7(u8 param, u8 actorSlotId) {
-    u8 *pQueue;
+    BattleCommandQueue *pQueue;
 
-    g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].actorSlot = actorSlotId;
-    g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].command = 0xF7;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlotId;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF7;
     pQueue = g_BattleCommandQueue;
-    g_BattleCommandRecords[pQueue[0x2DA]].param = param;
-    pQueue[0x2DA]++;
+    g_BattleStateWork.commands[pQueue->count].param = param;
+    pQueue->count++;
 }

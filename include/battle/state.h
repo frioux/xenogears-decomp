@@ -65,44 +65,6 @@ typedef struct {
     /* 0x70 */ u_long ot[BATTLE_OT_TAG_COUNT];
 } BattleFrameBuffer; // Size: 0x4070
 
-// The same queued commands seen from their slot masks (g_BattleCommandRecords, +0x16 into
-// the first command).
-typedef struct {
-    /* 0x00 */ u16 slotMask;
-    /* 0x02 */ u8 unk2[0xB];
-    /* 0x0D */ u8 actorSlot;
-    /* 0x0E */ u8 unkE[0x16];
-    /* 0x24 */ u16 param;
-    /* 0x26 */ u8 unk26[0xB];
-    /* 0x31 */ u8 command;
-    /* 0x32 */ u8 unk32[0x16];
-} BattleCommandRecord; // Size: 0x48
-
-// The slot entries (BattleTableEntry, include/battle/actor.h) seen from +0x4C, where the
-// symbol g_BattleSlotEntriesBase starts them.
-typedef struct {
-    /* 0x0 */ u16 active;
-    /* 0x2 */ u16 accessory; // the same bits as granted by a worn accessory
-} BattleSlotEffectFlags; // Size: 0x4
-
-typedef struct {
-    /* 0x000 */ u16 hp;
-    /* 0x002 */ u16 maxHp;
-    /* 0x004 */ u16 mp;
-    /* 0x006 */ u16 maxMp;
-    /* 0x008 */ u8 unk8[2];
-    /* 0x00A */ u8 tag;              // BattleTableEntry.characterId
-    /* 0x00B */ u8 unkB[0x23];
-    /* 0x02E */ u16 disabledCommands; // g_BattleSlotDisabledCommands is this word's own base
-    /* 0x030 */ BattleSlotEffectFlags activeEffects[5];
-    /* 0x044 */ u8 unk44[0x10];
-    /* 0x054 */ u8 gearId;          // the gear the slot's character has equipped
-    /* 0x055 */ u8 unk55[0x63];
-    /* 0x0B8 */ u32 scaledHp;       // the state block's hp
-    /* 0x0BC */ u32 scaledMaxHp;
-    /* 0x0C0 */ u8 unkC0[0xB0];
-} BattleSlotStatEntry; // Size: 0x170
-
 typedef struct {
     /* 0x0 */ void *pBuffer; // freed when the party member's slot is released
     /* 0x4 */ u8 unk4[8];
@@ -112,7 +74,7 @@ typedef struct {
     /* 0x0 */ u16 current;
     /* 0x2 */ u16 pressed;
     /* 0x4 */ u16 released;
-    /* 0x6 */ u16 vsyncCount; // g_BattleFrameStartVsync
+    /* 0x6 */ u16 vsyncCount; // g_BattleCamera.startVsync
 } BattlePadFrame; // Size: 0x8
 
 typedef struct {
@@ -129,13 +91,13 @@ typedef struct {
     /* 0x0A79 */ u8 unkA79[0xF7];
     /* 0x0B70 */ BattleFrameBuffer buffers[2];
     /* 0x8C50 */ BattleFrameBuffer *pBuffer; // the buffer being built
-    /* 0x8C54 */ u_long *pOt;                // its ordering table (g_BattleCurOT)
+    /* 0x8C54 */ u_long *pOt;                // its ordering table
     // The pad state of the two controllers (battle/main/misc33 BattleUpdatePadState).
     /* 0x8C58 */ u16 padCurrent[2];
     /* 0x8C5C */ u16 padPressed[2];
     /* 0x8C60 */ u16 padReleased[2];
     /* 0x8C64 */ BattlePadFrame padHistory[4]; // controller 0, newest first
-    /* 0x8C84 */ s32 bufferIndex;            // which buffer: also g_BattlePrimStartIndex
+    /* 0x8C84 */ s32 bufferIndex;            // which buffer is being built, and so which half of every double-buffered prim list
     /* 0x8C88 */ u8 unk8C88[4];
     /* 0x8C8C */ SpriteData *slotSprites[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x8CB8 */ void *slotTasks[BATTLE_ACTOR_SLOT_COUNT]; // the work-list entry of each slot's sprite task
@@ -146,11 +108,25 @@ typedef struct {
     /* 0x8DA9 */ u8 unk8DA9[3];
     /* 0x8DAC */ s32 waitFrames; // the frame wait BattleRunFrame keeps
     /* 0x8DB0 */ u8 unk8DB0[0x88];
-    /* 0x8E38 */ BattleTableEntry entries[BATTLE_ACTOR_SLOT_COUNT]; // g_BattleWorkBlock
+    /* 0x8E38 */ BattleWorkBlock work; // g_BattleWorkBlock
 } BattleStateWork;
 
 extern BattleStateWork g_BattleStateWork;
-extern BattleSlotPlace g_BattleSlotRecords[];
-extern BattleCommandRecord g_BattleCommandRecords[];
+
+// Whose turn it is: the slots that take turns, the order ready slots are picked in and the time each
+// slot has left.
+typedef struct {
+    /* 0x00 */ u8 slotEnabled[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x0B */ u8 scanCursor; // next entry of scanOrder to consider
+    /* 0x0C */ u8 scanOrder[BATTLE_ACTOR_SLOT_COUNT]; // slot ids
+    /* 0x17 */ u8 unk17;
+    /* 0x18 */ u8 countdownStates[BATTLE_ACTOR_SLOT_COUNT]; // 0 counting down, 1 ready to act, 0xFF stopped
+    /* 0x23 */ u8 unk23;
+    /* 0x24 */ s16 countdownStarts[BATTLE_ACTOR_SLOT_COUNT]; // what countdowns was last set to
+    /* 0x3A */ s16 countdowns[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x50 */ u16 countdownToggles[BATTLE_ACTOR_SLOT_COUNT]; // flips each step while the slot is slowed to half speed
+} BattleTurnState; // Size: 0x66
+
+extern BattleTurnState g_BattleTurnState;
 
 #endif

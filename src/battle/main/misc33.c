@@ -12,6 +12,7 @@
 #include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/model.h"
+#include "system/animation.h"
 #include "battle/scene.h"
 
 // The number sprite BattleSpawnNumberEcho builds: how many frames it lives.
@@ -20,81 +21,6 @@
 #define BATTLE_SPRITE_FADE_COLOR_STEP (-4)
 // One bit per actor slot in the slot mask, matching the 11-entry per-slot tables.
 
-// One battle sprite: the transform steps at 0x40..0x48 that BattleStepNumberEcho
-// advances, the clip colour at 0x68..0x6A, the model parts at 0x74/0x7C and the
-// direction/target pair at 0xA0..0xA4 that BattleAngleToTarget measures. Every
-// function in this unit drives one of these.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x2];
-    /* 0x02 */ s16 x; // the point BattleAngleToSprite/SpriteComputeAngleFromPoints measures from
-    /* 0x04 */ u8 unk4[0x6];
-    /* 0x0A */ s16 z;
-    /* 0x0C */ void (*pCallback)(); // called with this record when countdown reaches 0
-    /* 0x10 */ u8 unk10[0x2C];
-    /* 0x3C */ u16 rotZ; // z angle RotMatrix is given; rotZStep is added to it every frame
-    /* 0x3E */ u8 unk3E[0x2];
-    /* 0x40 */ s32 scaleX; // the vector BattleDrawNumberEcho passes to ScaleMatrix
-    /* 0x44 */ s32 scaleY;
-    /* 0x48 */ s32 scaleZ;
-    /* 0x4C */ u8 unk4C[0x14];
-    /* 0x60 */ s32 countdown; // decremented every frame; the callback fires on the frame it hits 0
-    /* 0x64 */ u16 rotZStep;
-    /* 0x66 */ u8 unk66[0x2];
-    /* 0x68 */ u8 colorR; // clip colour, clamped by SpriteColorAddClamp as the record fades out
-    /* 0x69 */ u8 colorG;
-    /* 0x6A */ u8 colorB;
-    /* 0x6B */ u8 unk6B[0x9];
-    /* 0x74 */ void *pTargetSprite; // the sprite this one is pointed at
-    /* 0x78 */ u8 unk78[0x4];
-    /* 0x7C */ s32 *pArchiveEntryIndex; // the entry id BattleLoadActorArchiveFile loads
-    /* 0x80 */ u8 unk80[0x20];
-    /* 0xA0 */ u16 targetX; // the point BattleAngleToTarget measures from x/z
-    /* 0xA2 */ u16 targetY; // the target's vertical: BattleSetActorTargetFromPathPosition zeroes it for a ground target, so the 2D angle ignores it
-    /* 0xA4 */ u16 targetZ;
-    /* 0xA6 */ u8 unkA6[0x2];
-    /* 0xA8 */ u32 flags_0xA8; // the flag word SpriteData (include/field/actor.h) and every battle unit spell flags_0xA8; this unit shifts out its top two bits as the sprite's animation direction
-    // BattleCollectRowActorsAndLinkTarget reads byte 3 as a signed byte (\`lb 0xAF\`), so the 0xAC word and
-    // the 0xAF byte are one storage read at two widths.
-    /* 0xAC */ union {
-        /* 0xAC */ u32 word;
-        /* 0xAC */ u8 bytes[0x4];
-        /* 0xAC */ s_char sbytes[0x4];
-    } flags;
-    /* 0xB0 */ s8 animId; // animation id SpritePlayAnimation is handed
-} BattleActorSprite; // Size: 0xB4
-
-typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
-    /* 0x04 */ BattleActorSprite *pCurSprite;
-    /* 0x08 */ void (*pUpdate)(); // the state machine's body; the frame loop calls through it
-    /* 0x0C */ u8 unkC[0x10];
-    /* 0x1C */ s32 stateStep;
-    /* 0x20 */ s32 initialActorIndex; // saved at battle start; the init hands it to BattleSetCurrentActorSprite again
-    /* 0x24 */ s32 actorIndex;
-    /* 0x28 */ u32 partKey;
-    /* 0x2C */ s32 pathIndex; // cursor into the target-position list at g_BattleStateWork + 0xA3C
-    /* 0x30 */ s32 unk30;
-    /* 0x34 */ s32 pendingRowRuns; // gear command rows requested and not run yet
-    /* 0x38 */ u8 unk38[0x8];
-    /* 0x40 */ s32 savedActorSlot; // the slot BattleLoadActorSlotAnimation reloads when the battle ends
-    /* 0x44 */ s32 targetDistance; // measured by BattleStartMoveToTargetPosition
-    /* 0x48 */ u8 actionDone; // set when the current step's action has finished; state 4 waits on it
-    /* 0x49 */ u8 pendingStep; // stateStep copied by BattlePostStateStep, run once and cleared
-    /* 0x4A */ u8 actorActionQueued; // set when the row's command started an actor action, cleared by the next dispatch
-    /* 0x4B */ u8 pad4B;
-    /* 0x4C */ BattleActorSprite *pTargetSprite; // the actor BattleActorSnapToTargetAndFace is aimed at
-} BattleState; // Size: 0x50
-
-extern BattleState *g_BattleState;
-
-// A 0x48-byte row of the per-battle actor table that g_BattleStateWork + 0x108 starts;
-// misc25 indexes the same rows as g_BattleActorCommandIds[g_BattleCommandRowIndex - 1].
-typedef struct {
-    /* 0x00 */ u8 unk0[0x2F];
-    /* 0x2F */ u8 messageStringId; // 0xF7: queued but not dispatched yet, 0xFF: end of the queue (misc24 BattleGetQueuedCommandCode)
-    /* 0x30 */ u8 unk30[0x16];
-    /* 0x46 */ u16 slotMask;
-} BattleActorRow; // Size: 0x48
 
 extern BattleActorSprite *g_BattleActorList[];
 extern u8 *g_BattleSpriteArchive;
@@ -115,27 +41,13 @@ extern void SpriteSetDirection(BattleActorSprite *p, s16 direction);
 extern void SpriteSetFacing(SpriteData* pSpriteData, s32 animId);
 extern void SpritePlayAnimation(BattleActorSprite *p, s32 animId);
 
-// One 0x18-byte part of a battle sprite: the record ResourceHelperGetSpriteList
-// converts a menu dirent into, with its width/height at 0x6/0x7.
-typedef struct {
-    /* 0x00 */ u16 x;
-    /* 0x02 */ u16 y;
-    /* 0x04 */ u8 u;
-    /* 0x05 */ u8 v;
-    /* 0x06 */ u8 width;
-    /* 0x07 */ u8 height;
-    /* 0x08 */ u8 unk8[0x2];
-    /* 0x0A */ u16 texPage; // the texture page BattleDrawSpritePartQuad copies into the primitive's tpage
-    /* 0x0C */ u16 clutID; // and the clut id it copies into the primitive's clut
-    /* 0x0E */ u8 unkE[0xA];
-} BattleSpritePart; // Size: 0x18
-
 // What WorkListsAddTasks allocates for the fade-out task (0x130 bytes) and what
 // BattleDrawNumberEcho draws: a rotation at 0x38, the scale steps at 0x40 that
 // BattleStepNumberEcho advances, the clip colour at 0x68, and the part list at
 // 0x70 whose count is at 0x6C.
 typedef struct {
-    /* 0x00 */ u8 unk0[0x38];
+    /* 0x00 */ WorkListEntry timerEntry;
+    /* 0x1C */ WorkListEntry workEntry;
     /* 0x38 */ SVECTOR rot;
     /* 0x40 */ VECTOR scale;
     /* 0x50 */ u8 unk50[0x10];
@@ -155,46 +67,27 @@ typedef struct {
     /* 0x70 */ BattleSpritePart parts[8];
 } BattleNumberEcho; // Size: 0x130
 
-// The work-list entry the frame loop passes to each callback: +4 is the data block
-// WorkListsAddTasks allocated for the task.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
-    /* 0x04 */ BattleNumberEcho *pBody;
-} BattleNumberEchoTask; // Size: 0x8
-
 extern BattleNumberEcho *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
                                           void *pWorkCallback, void *pOnFreeCallback);
-extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, BattleSpritePart *pOut, s16 x, s16 y);
-extern void BattleSpawnNumberPopup(BattleActorSprite *p, s32 value, s32 kind);
 extern void BattleRemoveSedsEntries(s32);
 extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 
-void BattleStepNumberEcho(BattleActorSprite *pTask) {
-    pTask->rotZ = pTask->rotZ + pTask->rotZStep;
-    pTask->scaleX += 0x330;
-    pTask->scaleY += 0x330;
-    pTask->scaleZ += 0x330;
-    pTask->colorR = SpriteColorAddClamp(pTask->colorR, BATTLE_SPRITE_FADE_COLOR_STEP);
-    pTask->colorG = SpriteColorAddClamp(pTask->colorG, BATTLE_SPRITE_FADE_COLOR_STEP);
-    pTask->colorB = SpriteColorAddClamp(pTask->colorB, BATTLE_SPRITE_FADE_COLOR_STEP);
+void BattleStepNumberEcho(BattleNumberEcho *pTask) {
+    pTask->rot.vz = pTask->rot.vz + pTask->rotZStep;
+    pTask->scale.vx += 0x330;
+    pTask->scale.vy += 0x330;
+    pTask->scale.vz += 0x330;
+    pTask->color.channels.red = SpriteColorAddClamp(pTask->color.channels.red, BATTLE_SPRITE_FADE_COLOR_STEP);
+    pTask->color.channels.green = SpriteColorAddClamp(pTask->color.channels.green, BATTLE_SPRITE_FADE_COLOR_STEP);
+    pTask->color.channels.blue = SpriteColorAddClamp(pTask->color.channels.blue, BATTLE_SPRITE_FADE_COLOR_STEP);
     if (--pTask->countdown == 0) {
-        pTask->pCallback(pTask);
+        pTask->timerEntry.onFreeCallback(pTask);
     }
 }
-// The GTE geom-output block g_BattleGeomMatrix doubles as a matrix: CompMatrix writes
-// into it and its t[2] word is the geom screen offset (misc32 reads the same
-// 0x1C word as D_800C377C).
-typedef struct {
-    /* 0x00 */ u8 unk0[0x1C];
-    /* 0x1C */ s32 geomScreen;
-} BattleGeomMatrix; // Size: 0x20
 
-extern BattleGeomMatrix g_BattleGeomMatrix;
-extern void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color);
-
-void BattleDrawNumberEcho(BattleNumberEchoTask *pTask) {
+void BattleDrawNumberEcho(WorkListEntry *pTask) {
     BattleNumberEcho *pBody;
     BattleSpritePart *pPart;
     MATRIX mtx;
@@ -207,12 +100,12 @@ void BattleDrawNumberEcho(BattleNumberEchoTask *pTask) {
     s32 i;
     s32 j;
 
-    pBody = pTask->pBody;
+    pBody = pTask->pData;
     ReadGeomOffset(&ofx, &ofy);
     sxy.vx = (0xA0 - ofx) * 2;
     sxy.vy = (0x46 - ofy) * 2;
     sxy.vz = ReadGeomScreen();
-    g_BattleGeomMatrix.geomScreen = ReadGeomScreen();
+    g_BattleGeomMatrix.t[2] = ReadGeomScreen();
     SpriteCopySVec(&vec, (SVEC *)&pBody->rot);
     scale.vx = pBody->scale.vx;
     scale.vy = pBody->scale.vy;
@@ -220,7 +113,7 @@ void BattleDrawNumberEcho(BattleNumberEchoTask *pTask) {
     for (i = 0; i != 6; i++) {
         RotMatrix((SVECTOR *)&vec, &mtx);
         TransMatrix(&mtx, &sxy);
-        CompMatrix((MATRIX *)&g_BattleGeomMatrix, &mtx, &mtx);
+        CompMatrix(&g_BattleGeomMatrix, &mtx, &mtx);
         ScaleMatrix(&mtx, &scale);
         SetRotMatrix(&mtx);
         SetTransMatrix(&mtx);
@@ -312,7 +205,7 @@ void BattleShowActorAmounts(s32 index, s32 amount0, s32 amount1, s32 amount2) {
     pSprite = (BattleActorSprite *)pWork->slotSprites[index];
     g_BattleHudNumberSuppressed = 1;
     if (pSprite != NULL) {
-        savedAnimId = pSprite->flags.sbytes[3];
+        savedAnimId = pSprite->flags_0xAC.bytes.animId;
         SpritePlayAnimation(pSprite, 0xA);
         pState = g_BattleState;
         g_BattleState = (BattleState *)1;
@@ -329,8 +222,8 @@ void BattleShowActorAmounts(s32 index, s32 amount0, s32 amount1, s32 amount2) {
         while (BattleGetPendingTaskCount() != 0) {
             BattleRunFrame();
         }
-        if (pSprite->flags.sbytes[3] == 0xA) {
-            while (pSprite->flags.sbytes[3] == 0xA) {
+        if (pSprite->flags_0xAC.bytes.animId == 0xA) {
+            while (pSprite->flags_0xAC.bytes.animId == 0xA) {
                 BattleRunFrame();
             }
         }
@@ -396,16 +289,6 @@ s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base) {
     pBuf[0] = count + 1;
     return count + 1;
 }
-// g_BattleCamera as the frame loop uses it: words BattleRunFrame does not touch, the base
-// matrix the frame draws with, and the frame's vsync readings.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x20];
-    /* 0x20 */ MATRIX base;
-    /* 0x40 */ s32 updateEnd; // Vsync(1) once the frame's work is queued
-    /* 0x44 */ s32 drawEnd; // and again after DrawSync
-    /* 0x48 */ s32 startVsync; // Vsync(-1) when the frame began
-} BattleFrameTiming; // Size: 0x4C
-extern BattleFrameTiming g_BattleCamera;
 extern s32 g_BattleFrameDepth;
 extern s32 g_DebugTable;
 extern u8 g_BattleLightMatrix[];
@@ -454,12 +337,12 @@ void BattleRunFrame(void) {
     GfxSetRenderContext(pWork->bufferIndex);
     BattleUpdateCamera();
     BattleUpdateViewAndDrawScene();
-    GfxSetBaseMatrix(&g_BattleCamera.base);
+    GfxSetBaseMatrix(&g_BattleCamera.viewMatrix);
     GfxSetCurrentOT(pWork->pOt);
     if (g_DebugTable != -1) {
         FontDrawLetters(pWork->pOt);
     }
-    BattleUpdateAndDrawActors(&g_BattleCamera.base, g_BattleLightMatrix, g_GfxCurOT, pWork->bufferIndex);
+    BattleUpdateAndDrawActors(&g_BattleCamera.viewMatrix, g_BattleLightMatrix, g_GfxCurOT, pWork->bufferIndex);
     SetTempStack(SCRATCH_STACK_TOP);
     SpriteAnimFrameListFlush();
     WorkListUpdate();
@@ -544,7 +427,6 @@ void BattleReloadStageFile(void) {
     g_BattleStageFileLoadDone = 1;
 }
 extern int ControllerGetButtonState(int controllerIndex);
-extern u16 g_BattleFrameStartVsync;
 
 extern u16 g_BattleCatchUpFrames;
 extern int Vsync(s32 mode);
@@ -589,7 +471,7 @@ void BattleUpdatePadState(void) {
     pWork->padHistory[0].current = pWork->padCurrent[0];
     pWork->padHistory[0].pressed = pWork->padPressed[0];
     pWork->padHistory[0].released = pWork->padReleased[0];
-    pWork->padHistory[0].vsyncCount = g_BattleFrameStartVsync;
+    pWork->padHistory[0].vsyncCount = g_BattleCamera.startVsync;
 }
 
 void BattleResetStateGlobals(void) {
@@ -651,7 +533,7 @@ s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget) {
         if ((mask & 1) != 0) {
             pSprite = (BattleActorSprite *)pWork->slotSprites[i];
             if (pSprite != NULL) {
-                pSprite->pTargetSprite = (void *)pTarget;
+                pSprite->pTargetEntitySprite = (void *)pTarget;
                 pOut[count] = pSprite;
                 count++;
             }
@@ -670,13 +552,13 @@ s16 BattleAngleToSprite(BattleActorSprite *pFrom, BattleActorSprite *pTo) {
     s32 toX;
     s32 toZ;
 
-    fromX = pFrom->x;
+    fromX = pFrom->position.parts.xWhole;
     vec0.vx = fromX;
-    fromZ = pFrom->z;
+    fromZ = pFrom->position.parts.zWhole;
     vec0.vy = fromZ;
-    toX = pTo->x;
+    toX = pTo->position.parts.xWhole;
     vec1.vx = toX;
-    toZ = pTo->z;
+    toZ = pTo->position.parts.zWhole;
     vec1.vy = toZ;
     return SpriteComputeAngleFromPoints(vec1, vec0);
 }
@@ -688,13 +570,13 @@ s16 BattleAngleToTarget(BattleActorSprite *pSprite) {
     s32 toX;
     s32 toZ;
 
-    fromX = pSprite->x;
+    fromX = pSprite->position.parts.xWhole;
     vec0.vx = fromX;
-    fromZ = pSprite->z;
+    fromZ = pSprite->position.parts.zWhole;
     vec0.vy = fromZ;
-    toX = pSprite->targetX;
+    toX = (u16)pSprite->targetPosition.x;
     vec1.vx = toX;
-    toZ = pSprite->targetZ;
+    toZ = (u16)pSprite->targetPosition.z;
     vec1.vy = toZ;
     return SpriteComputeAngleFromPoints(vec1, vec0);
 }
@@ -731,16 +613,16 @@ void BattleSetActorTargetFromPathPosition(BattleActorSprite *pSprite) {
 
     if (g_BattleStateWork.path[g_BattleState->pathIndex].x == BATTLE_TARGET_POSITION_NONE &&
         g_BattleStateWork.path[g_BattleState->pathIndex].z == BATTLE_TARGET_POSITION_NONE) {
-        posX = pSprite->x;
-        posZ = pSprite->z;
-        pSprite->targetY = 0;
-        pSprite->targetX = posX;
-        pSprite->targetZ = posZ;
-        BattleStepActorAlongPath(pSprite, pSprite->pTargetSprite);
+        posX = pSprite->position.parts.xWhole;
+        posZ = pSprite->position.parts.zWhole;
+        pSprite->targetPosition.y = 0;
+        pSprite->targetPosition.x = posX;
+        pSprite->targetPosition.z = posZ;
+        BattleStepActorAlongPath(pSprite, pSprite->pTargetEntitySprite);
     } else {
-        pSprite->targetX = g_BattleStateWork.path[g_BattleState->pathIndex].x;
-        pSprite->targetZ = g_BattleStateWork.path[g_BattleState->pathIndex].z;
-        pSprite->targetY = 0;
+        pSprite->targetPosition.x = g_BattleStateWork.path[g_BattleState->pathIndex].x;
+        pSprite->targetPosition.z = g_BattleStateWork.path[g_BattleState->pathIndex].z;
+        pSprite->targetPosition.y = 0;
         animId = 2;
         if (g_BattleStateWork.path[g_BattleState->pathIndex].isLast != 0) {
             animId = 3;
@@ -757,13 +639,13 @@ void BattleStartMoveToTargetPosition(BattleActorSprite *pSprite, s32 animId) {
     s32 toX;
     s32 toZ;
 
-    fromX = pSprite->x;
+    fromX = pSprite->position.parts.xWhole;
     vec0.vx = fromX;
-    fromZ = pSprite->z;
+    fromZ = pSprite->position.parts.zWhole;
     vec0.vy = fromZ;
-    toX = pSprite->targetX;
+    toX = (u16)pSprite->targetPosition.x;
     vec1.vx = toX;
-    toZ = pSprite->targetZ;
+    toZ = (u16)pSprite->targetPosition.z;
     vec1.vy = toZ;
     g_BattleState->targetDistance = BattleComputeVectorDistance2D(vec0, vec1);
     SpriteSetDirection(pSprite, BattleAngleToTarget(pSprite));
@@ -777,7 +659,7 @@ void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
 
     BattleUnloadActorArchive();
     ArchiveSetIndex(0x2C, 1);
-    entry = *pSprite->pArchiveEntryIndex;
+    entry = *(s32 *)pSprite->pAnimState;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entry), 1);
     ArchiveReadFileToBuffer(entry, pBuffer, 0, 0x80);
     g_BattleActorArchiveBuffer = pBuffer;
@@ -811,13 +693,13 @@ void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *pSprite) {
         g_BattleActorList[0] = pSprite;
     }
     pTarget = g_BattleActorList[0];
-    pSprite->pTargetSprite = pTarget;
-    pTarget->pTargetSprite = pSprite;
+    pSprite->pTargetEntitySprite = pTarget;
+    pTarget->pTargetEntitySprite = pSprite;
     slot = SPRITE_SLOT(pTarget);
     g_BattleState->pTargetSprite = g_BattleActorList[0];
     g_BattleState->partKey = slot;
-    SpriteSetFacing(pSprite, BattleAngleToSprite(pSprite, pSprite->pTargetSprite));
-    if (pTarget->flags.sbytes[3] != 0x15) {
-        SpriteSetFacing(pTarget, BattleAngleToSprite(pSprite->pTargetSprite, pSprite));
+    SpriteSetFacing(pSprite, BattleAngleToSprite(pSprite, pSprite->pTargetEntitySprite));
+    if (pTarget->flags_0xAC.bytes.animId != 0x15) {
+        SpriteSetFacing(pTarget, BattleAngleToSprite(pSprite->pTargetEntitySprite, pSprite));
     }
 }

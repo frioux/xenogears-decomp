@@ -1,17 +1,11 @@
 #include "common.h"
+#include "battle/actor.h"
+#include "battle/battle_work.h"
+#include "battle/state.h"
 #include "main/game.h"
 #include "battle/menu.h"
 #include "battle/script.h"
 
-// The battle actor slots: g_BattleSlotRecordFlags holds a 0x1C-byte record per slot, and the loops here walk
-// the non-party ones. Same value as include/battle/actor.h's BATTLE_ACTOR_SLOT_COUNT; duplicated
-// here because this unit does not include that header.
-// owned by include/battle/actor.h; this unit carries its own externs and cannot include it
-#define BATTLE_ACTOR_SLOT_STRIDE 0x1C
-
-#define BATTLE_ACTOR_SLOT_COUNT 11
-// Bytes per slot record in g_BattleSlotRecordFlags: the stride of the byte-indexed walk and of the one flag
-// byte read through it.
 // The non-party actor slots: slot numbers MAX_PARTY_MEMBERS through BATTLE_ACTOR_SLOT_COUNT - 1,
 // which are the ones the slot register file is indexed from 0 for.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
@@ -20,33 +14,6 @@
 // BattleScriptRunReaction (misc4.c) scans for.
 #define BATTLE_SCRIPT_OPCODE_MARKER 0x62
 
-// The per-slot battle register file (g_BattleSlotRegs[slot]): the dword, word and
-// byte registers the script's comparison ops test against, indexed by the
-// operand byte that follows the opcode.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ u32 dwordRegs[4];
-    /* 0x20 */ u16 wordRegs[8];
-    /* 0x30 */ u8 byteRegs[0x10];
-} BattleSlotRegs; // Size: 0x40
-
-// A 0x170-byte battle table entry; only the flag word at +0 is read here.
-typedef struct {
-    /* 0x000 */ u16 flags;
-    /* 0x002 */ u8 unk02[0x16E];
-} BattleTableEntry; // Size: 0x170
-
-// One area's occupancy record; only its user count is read here.
-typedef struct {
-    /* 0x0 */ u8 users;
-    /* 0x1 */ u8 unk1[3];
-} BattleStatusEntry; // Size: 0x4
-
-extern u8 g_BattleSlotRecordFlags[];
-extern BattleTableEntry g_BattleSlotEntries[];
-extern u8 *g_BattleDisplayState;
-extern BattleStatusEntry g_BattleAreaOccupancy[];
-extern BattleSlotRegs g_BattleSlotRegs[];
 
 s32 BattleWordRegLeImm(u8 **ppCommand, u8 slot) {
     u8 *pCommand = *ppCommand;
@@ -143,7 +110,7 @@ s32 BattleDwordRegLeReg(u8 **ppCommand, u8 slot) {
 s32 BattleTableEntryFlag8000(u8 **ppCommand) {
     u8 *pCommand = *ppCommand;
 
-    return g_BattleSlotEntries[pCommand[1]].flags >> 15;
+    return g_BattleWorkBlock.slots[pCommand[1]].activeEffectFlags1 >> 15;
 }
 s32 BattleAreaHasNoUsers(u8 **ppCommand) {
     u8 *pCommand = *ppCommand;
@@ -160,7 +127,7 @@ s32 BattleOtherSlotsAllFlag80(void) {
 
     for (; i < BATTLE_OTHER_SLOT_COUNT; i++) {
         if ((g_BattleLivingSlotMask >> 5) != 0) {
-            if ((g_BattleSlotRecordFlags[flagOffset] & 0x80) == 0) {
+            if ((((BattleSlotPlace *)((u8 *)g_BattleStateWork.slots + flagOffset))->flags & 0x80) == 0) {
                 result = 0;
                 break;
             }
@@ -173,15 +140,13 @@ s32 BattleOtherSlotsAllFlag80(void) {
 s32 BattleActorSlotHasFlag80(u8 actorIndex) {
     s32 slot = actorIndex + MAX_PARTY_MEMBERS;
 
-    return g_BattleSlotRecordFlags[slot * BATTLE_ACTOR_SLOT_STRIDE] >> 7;
+    return g_BattleStateWork.slots[slot].flags >> 7;
 }
 // The per-opcode handlers BattleExecScriptOpcode dispatches to. They live in misc4..misc9.c
 // and in the still-unmatched stubs of this overlay; the grid-write ones take the
 // byte grid pArgs (0x100 bytes of 8-byte rows) as their second argument.
-extern u8 g_BattleCommandArgs[];
 
-// The definitions (misc4-9) take the script position as BattleCommand ** or BattleSlotArgs **, types
-// local to those units; the opcode table here holds them all as u8 **.
+// The definitions (misc4-9) take the script position as BattleCommand **; the opcode table here holds them all as u8 **.
 extern void BattleByteRegAddClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegAddImmClamp(u8 **ppCommand, u8 slot);
 extern void BattleByteRegAnd(u8 **ppCommand, u8 slot);
@@ -298,7 +263,7 @@ extern s32 BattleByteRegLeImm(u8 **ppCommand, u8 slot);
 
 s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, u8 row) {
     u8 *pCommand = *ppCommand;
-    u8 *pArgs = g_BattleCommandArgs;
+    u8 *pArgs = (u8 *)g_BattleCommandArgs;
 
     switch (pCommand[0]) {
     case 0x01:
@@ -755,9 +720,9 @@ s32 BattleScriptEvalCondition(u8 **pCursor, u8 slot) {
 }
 
 void BattleReleaseEffectSlotIfChar4(u8 slot) {
-    if (g_BattleActorCharIds[slot] == 4 && g_BattleDisplayState[0x8E] != 0) {
+    if (g_BattleWorkBlock.characterIds[slot] == 4 && g_BattleDisplayState->effectSlotActive != 0) {
         BattleFreeSlotBuffers(0);
         BattleFreePacketPrimitives();
-        g_BattleDisplayState[0x8E] = 0;
+        g_BattleDisplayState->effectSlotActive = 0;
     }
 }

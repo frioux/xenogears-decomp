@@ -21,129 +21,6 @@
 // The g_BattleLights entries BattleDrawActor builds the actor's view rows from.
 #define BATTLE_PART_SLOT_COUNT 2
 
-typedef struct {
-    /* 0x0 */ BattleBlock* pBlocks;
-    /* 0x4 */ u16 usedCount;
-    /* 0x6 */ u16 capacity;
-} BattleBlockPool; // Size: 0x8
-
-typedef struct {
-    /* 0x0 */ LibGearTrailQuad* pBlocks;
-    /* 0x4 */ s16 count;
-    /* 0x6 */ u16 curIndex;
-} BattleTrailQuadPool; // Size: 0x8
-
-typedef struct {
-    /* 0x0 */ ModelPart** pParts;
-    /* 0x4 */ u32 count;
-} BattleModelPartList; // Size: 0x8
-
-typedef struct {
-    /* 0x0 */ u16 partIndex;
-    /* 0x2 */ u16 parentIndex;
-} BattleSkeletonEntry; // Size: 0x4
-
-typedef struct {
-    /* 0x00 */ u8 unk00[0x4];
-    /* 0x04 */ u16 flags;
-    /* 0x06 */ u16 type; // 0: the frames are interpolated, else applied as they are
-    /* 0x08 */ u8 unk08[0x4];
-    /* 0x0C */ u16 numRotFrames;
-    /* 0x0E */ u16 numTransFrames;
-    /* 0x10 */ u8 unk10[0x8];
-} BattleAnimData; // Size: 0x18
-
-// One light of the battle scene: its position and strength.
-typedef struct {
-    /* 0x00 */ u16 x;
-    /* 0x02 */ u16 y;
-    /* 0x04 */ u16 z;
-    /* 0x06 */ s16 strength;
-    /* 0x08 */ u8 unk08[0xC];
-} BattleLight; // Size: 0x14
-
-// One 0x7C slot of the sprite vertices BattleAllocTrailQuad hands out: four
-// corner coordinates, the interpolation step and the two primitives.
-typedef struct {
-    /* 0x00 */ u16 x0;
-    /* 0x02 */ u16 y0;
-    /* 0x04 */ u16 z0;
-    /* 0x06 */ u16 pad06;
-    /* 0x08 */ u16 x1;
-    /* 0x0A */ u16 y1;
-    /* 0x0C */ u16 z1;
-    /* 0x0E */ s16 is3D; // 0 = the four corners are screen coordinates, 1 = they were projected
-    /* 0x10 */ u16 x2;
-    /* 0x12 */ u16 y2;
-    /* 0x14 */ u16 z2;
-    /* 0x16 */ s16 age; // the step the slot is at; 0 = just allocated
-    /* 0x18 */ u16 x3;
-    /* 0x1A */ u16 y3;
-    /* 0x1C */ u16 z3;
-    /* 0x1E */ s16 lifetime;
-    /* 0x20 */ u16 red;
-    /* 0x22 */ u16 green;
-    /* 0x24 */ u16 blue;
-    /* 0x26 */ s16 redDelta;
-    /* 0x28 */ s16 greenDelta;
-    /* 0x2A */ s16 blueDelta;
-    /* 0x2C */ POLY_FT4 polys[2];
-} BattleTrailQuad; // Size: 0x7C
-
-// One queued sprite tween, stride 0x70 of BattleActor.pTrails: the two model
-// positions to interpolate between (start/end), the per-step coordinate history
-// the projection writes, and the colour ramp.
-typedef struct {
-    /* 0x00 */ s16 spriteIndex; // index into pActor->pSprites; negative = idle record
-    /* 0x02 */ u8 project3D; // non-zero = start/end are projected to 3D, otherwise to screen
-    /* 0x03 */ u8 semiTrans;
-    /* 0x04 */ void* pPool; // passed to BattleAllocTrailQuad
-    /* 0x08 */ BattleTrailQuad* pQuad; // the slot BattleAllocTrailQuad handed out
-    /* 0x0C */ SVECTOR start;
-    /* 0x14 */ SVECTOR end;
-    /* 0x1C */ DVECTOR projectedStart[8]; // where `start` projects at each of the eight step slots
-    /* 0x3C */ DVECTOR projectedEnd[8];   // where `end` projects at each of the eight step slots
-    /* 0x5C */ s16 slot; // which of the eight step slots this record is on
-    /* 0x5E */ s16 age; // advanced per frame, runs to stepCount
-    /* 0x60 */ s16 numFrames;
-    /* 0x62 */ u16 lifetime;
-    /* 0x64 */ u16 red;
-    /* 0x66 */ u16 green;
-    /* 0x68 */ u16 blue;
-    /* 0x6A */ s16 redDelta;
-    /* 0x6C */ s16 greenDelta;
-    /* 0x6E */ s16 blueDelta;
-} BattleTrail; // Size: 0x70
-
-// One 0x10-byte point of a model list entry: the source position and where its
-// projection lands in the packet beside it.
-typedef struct {
-    /* 0x0 */ u16 vx;
-    /* 0x2 */ u16 vy;
-    /* 0x4 */ u16 vz;
-    /* 0x6 */ s16 spriteIndex; // which sprite's matrix projects this point
-    /* 0x8 */ u16 x;
-    /* 0xA */ u16 y;
-    /* 0xC */ u16 z;
-    /* 0xE */ u16 pad0E;
-} BattleClothSphere; // Size: 0x10
-
-// One 0x24-byte entry of BattleActor.pCloths.
-typedef struct {
-    /* 0x00 */ s16 spriteIndex; // negative = idle entry
-    /* 0x02 */ u8 unk02[0x2];
-    /* 0x04 */ s16 numVectors;
-    /* 0x06 */ u8 unk06[0x4];
-    /* 0x0A */ s16 numSpheres;
-    /* 0x0C */ u8 unk0C[0x2];
-    /* 0x0E */ u8 unk0E[0x2];
-    /* 0x10 */ u8 unk10[0x4];
-    /* 0x14 */ SVECTOR* pVectors;
-    /* 0x18 */ BattleClothSphere* pSpheres;
-    /* 0x1C */ void** pPoints;
-    /* 0x20 */ u8 unk20[0x4];
-} BattleCloth; // Size: 0x24
-
 // The three MATRIX slots the battle renderer stages its GTE work in, at the
 // start of the PSX scratchpad: the working matrix, the composed rotation and
 // the composed light/translation matrix.
@@ -157,7 +34,7 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern u_int HeapFree(void* pMem);
 extern void HeapChangeCurrentUser(u_int userTag, char** pContentTypes);
 extern void BattleResetJointObjectPool(BattleBlockPool* pPool);
-extern void BattleInitializeTrailQuads(BattleTrailQuadPool* pPool);
+extern void BattleInitializeTrailQuads(LibGearTrailPool* pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock);
 extern u32 ModelResolvePointers(void* pModel);
 extern void ModelPartFreeLightData(void* pLightData);
@@ -168,20 +45,18 @@ extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 extern void ModelPacketSetBaseClut(s16 x, s16 y);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleUpdateTextureAnimation(void* pRecord, s32 frameStep);
-extern void BattleUpdateAndDrawCloth(void* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 bufferIndex, s32 scale,
+extern void BattleUpdateAndDrawCloth(LibGearCloth* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 bufferIndex, s32 scale,
                           s16 groundY);
-extern s32 BattleAllocTrailQuad(void* pPool, s16 semiTrans);
-extern BattleLight g_BattleLights[];
 extern s32 g_GfxOTDepthShift;
 
-BattleModelPartList* BattleInitializeMesh(u8* pModel, BattleModelPartList* pList) {
+ModelMesh* BattleInitializeMesh(u8* pModel, ModelMesh* pList) {
     u32 count;
     u32 i;
 
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     count = ModelResolvePointers(pModel);
     pList->pParts = HeapAlloc(count * 4, 0);
-    pList->count = count;
+    pList->numParts = count;
     if (pList->pParts != NULL) {
         for (i = 0; i < count; i++) {
             pList->pParts[i] = (ModelPart*)(pModel + (0x10 + i * 0x38));
@@ -189,13 +64,13 @@ BattleModelPartList* BattleInitializeMesh(u8* pModel, BattleModelPartList* pList
     }
     return pList;
 }
-BattleSprite* BattleInitializeSkeleton(BattleModelPartList* pMesh, BattleSkeletonEntry* pEntries, s32 packetIndex,
+BattleSprite* BattleInitializeSkeleton(ModelMesh* pMesh, ModelJointEntry* pEntries, s32 packetIndex,
                             s32 hasTexture, s16 texX, s16 texY, s16 clutX, s16 clutY) {
     int i;
     int numSprites;
     u16 partIndex;
     u16 parentIndex;
-    BattleSkeletonEntry* pEntry;
+    ModelJointEntry* pEntry;
     BattleSprite* pSprites;
     BattleSprite* pSprite;
 
@@ -204,7 +79,7 @@ BattleSprite* BattleInitializeSkeleton(BattleModelPartList* pMesh, BattleSkeleto
     pEntry = pEntries;
     partIndex = pEntry->partIndex;
     numSprites = 0;
-    while (partIndex < pMesh->count || partIndex == BATTLE_JOINT_INDEX_NONE) {
+    while (partIndex < pMesh->numParts || partIndex == BATTLE_JOINT_INDEX_NONE) {
         pEntry++;
         partIndex = pEntry->partIndex;
         numSprites++;
@@ -251,7 +126,7 @@ BattleSprite* BattleInitializeSkeleton(BattleModelPartList* pMesh, BattleSkeleto
     pSprites[0].pPosTween = NULL;
     pSprites[0].pScaleTween = NULL;
 
-    while (partIndex < pMesh->count || partIndex == BATTLE_JOINT_INDEX_NONE) {
+    while (partIndex < pMesh->numParts || partIndex == BATTLE_JOINT_INDEX_NONE) {
         if (parentIndex == BATTLE_JOINT_INDEX_NONE) {
             pSprite->pParent = NULL;
         } else {
@@ -474,7 +349,7 @@ s32 BattleComputeScaledJointMatrices(BattleSprite* pSprites, s32 scale) {
 }
 void BattleNoOp(void) {
 }
-void BattleRenderModel(BattleModelPartList* pMesh, BattleSprite* pSkeleton, MATRIX* pViewMatrix,
+void BattleRenderModel(ModelMesh* pMesh, BattleSprite* pSkeleton, MATRIX* pViewMatrix,
                    MATRIX* pLightMatrix, s32 renderMode, s32 otAddress, s32 packetIndex) {
     BattleScratchMatrices* pScratch = (BattleScratchMatrices*)PSX_SCRATCH;
     MATRIX* pRotMatrix = &pScratch->rot;
@@ -524,11 +399,11 @@ void BattleFreeModelSkeleton(BattleSprite* pSprites) {
         HeapFree(pSprites);
     }
 }
-void BattleFreeModelMesh(BattleModelPartList* pList, s32 freeLight) {
+void BattleFreeModelMesh(ModelMesh* pList, s32 freeLight) {
     u32 i;
 
     if (pList != NULL) {
-        for (i = 0; i < pList->count; i++) {
+        for (i = 0; i < pList->numParts; i++) {
             if (pList->pParts != NULL && pList->pParts[i] != NULL && freeLight != 0) {
                 ModelPartFreeLightData(pList->pParts[i]);
             }
@@ -562,7 +437,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
     s32 i;
     s32 j;
     s32 k;
-    BattleModelPartList* pMesh;
+    ModelMesh* pMesh;
     BattleSprite* pSprite;
     BattleSprite* pSprites;
     LibGearTextureAnimation* pTexture;
@@ -572,8 +447,8 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
     MATRIX* pTransMatrix = &pScratch->trans;
     s32 scale;
     MATRIX* pMatrix = &pScratch->work;
-    BattleCloth* pCloth;
-    BattleClothSphere* pPoint;
+    LibGearCloth* pCloth;
+    LibGearClothSphere* pSphere;
     BattleTrail* pTrail;
     SVECTOR vec;
     s32 macStart[4];
@@ -725,36 +600,36 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
         s32 macPoint[4];
         SVECTOR tweenVec;
 
-        pCloth = (BattleCloth*)pActor->pCloths;
+        pCloth = pActor->pCloths;
         for (i = 0; i < pActor->numCloths; pCloth++, i++) {
-            if (pCloth->spriteIndex < 0) {
+            if (pCloth->jointIndex < 0) {
                 continue;
             }
             tweenVec.vx = -g_BattleClothSwayStrength * rsin(pSprites->rot[1] + 0x400) / 0x1000;
             tweenVec.vz = g_BattleClothSwayStrength * rcos(pSprites->rot[1] + 0x400) / 0x1000;
             tweenVec.vy = pActor->swingOffsetY;
-            CompMatrix(&pSprites->localTransform, &pSprites[pCloth->spriteIndex].globalTransform, pMatrix);
+            CompMatrix(&pSprites->localTransform, &pSprites[pCloth->jointIndex].globalTransform, pMatrix);
             SetRotMatrix(pMatrix);
             SetTransMatrix(pMatrix);
             for (j = 0; j < pCloth->numVectors; j++) {
                 gte_ldv0(&pCloth->pVectors[j]);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(macPoint);
-                ((u16*)((void**)pCloth->pPoints)[j])[2] = (u16)macPoint[0];
-                ((u16*)((void**)pCloth->pPoints)[j])[3] = (u16)macPoint[1];
-                ((u16*)((void**)pCloth->pPoints)[j])[4] = (u16)macPoint[2];
+                pCloth->pPoints[j]->x = macPoint[0];
+                pCloth->pPoints[j]->y = macPoint[1];
+                pCloth->pPoints[j]->z = macPoint[2];
             }
-            pPoint = pCloth->pSpheres;
-            for (j = 0; j < pCloth->numSpheres; j++, pPoint++) {
-                CompMatrix(&pSprites->localTransform, &pSprites[pPoint->spriteIndex].globalTransform, pMatrix);
+            pSphere = pCloth->pSpheres;
+            for (j = 0; j < pCloth->numSpheres; j++, pSphere++) {
+                CompMatrix(&pSprites->localTransform, &pSprites[pSphere->vector.pad].globalTransform, pMatrix);
                 SetRotMatrix(pMatrix);
                 SetTransMatrix(pMatrix);
-                gte_ldv0((SVECTOR*)&pPoint->vx);
+                gte_ldv0(&pSphere->vector);
                 gte_mvmva(1, 0, 0, 0, 0);
                 gte_stlvnl(macPoint);
-                pPoint->x = (u16)macPoint[0];
-                pPoint->y = (u16)macPoint[1];
-                pPoint->z = (u16)macPoint[2];
+                pSphere->x = macPoint[0];
+                pSphere->y = macPoint[1];
+                pSphere->z = macPoint[2];
             }
             BattleUpdateAndDrawCloth(pCloth, &tweenVec, pViewMatrix, pOt, quadIndex, scale16, pActor->groundY);
         }
@@ -763,12 +638,12 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
     for (i = 0; i < pActor->numTextures; i++, pTexture++) {
         BattleUpdateTextureAnimation(pTexture, texParam);
     }
-    pTrail = (BattleTrail*)pActor->pTrails;
+    pTrail = pActor->pTrails;
     for (i = 0; i < pActor->numTrails; i++) {
-        if (pTrail->spriteIndex >= 0) {
+        if (pTrail->jointIndex >= 0) {
             pTrail->slot = (pTrail->slot - 1) & 7;
-            if (pTrail->project3D == 0) {
-                CompMatrix(pTransMatrix, &pSprites[pTrail->spriteIndex].globalTransform, pMatrix);
+            if (pTrail->is3D == 0) {
+                CompMatrix(pTransMatrix, &pSprites[pTrail->jointIndex].globalTransform, pMatrix);
                 SetRotMatrix(pMatrix);
                 SetTransMatrix(pMatrix);
                 gte_ldv0(&pTrail->start);
@@ -788,7 +663,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 }
             allocate:
                 pTrail->age = 1;
-                pTrail->pQuad = (BattleTrailQuad*)BattleAllocTrailQuad(pTrail->pPool, pTrail->semiTrans);
+                pTrail->pQuad = (LibGearTrailQuad*)BattleAllocTrailQuad(pTrail->pQuadPool, pTrail->isSemiTrans);
                 pTrail->pQuad->is3D = 0;
                 pTrail->pQuad->age = 0;
                 pTrail->pQuad->lifetime = pTrail->lifetime;
@@ -811,7 +686,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 pTrail->pQuad->x3 = (pTrail->slot + pTrail->projectedEnd)->vx;
                 pTrail->pQuad->y3 = (pTrail->slot + pTrail->projectedEnd)->vy;
             } else {
-            CompMatrix(&pSprites->localTransform, &pSprites[pTrail->spriteIndex].globalTransform, pMatrix);
+            CompMatrix(&pSprites->localTransform, &pSprites[pTrail->jointIndex].globalTransform, pMatrix);
             SetRotMatrix(pMatrix);
             SetTransMatrix(pMatrix);
             {
@@ -836,7 +711,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 }
             allocate3D:
                 pTrail->age = 1;
-                pTrail->pQuad = (BattleTrailQuad*)BattleAllocTrailQuad(pTrail->pPool, pTrail->semiTrans);
+                pTrail->pQuad = (LibGearTrailQuad*)BattleAllocTrailQuad(pTrail->pQuadPool, pTrail->isSemiTrans);
                 pTrail->pQuad->is3D = 1;
                 pTrail->pQuad->age = 0;
                 pTrail->pQuad->lifetime = pTrail->lifetime;
@@ -923,28 +798,12 @@ typedef struct {
     /* 0x12 */ s16 endFrame;
 } JointObject; // Size: 0x14
 
-// A JointObject read as an interpolation, its fields named without the union
-typedef struct {
-    /* 0x0  */ u8 inUse;
-    /* 0x1  */ u8 loops;
-    /* 0x2  */ u8 opcode;
-    /* 0x3  */ u8 type;
-    /* 0x4  */ s16 startX;
-    /* 0x6  */ s16 startY;
-    /* 0x8  */ s16 startZ;
-    /* 0xA  */ s16 targetX;
-    /* 0xC  */ s16 targetY;
-    /* 0xE  */ s16 targetZ;
-    /* 0x10 */ s16 curFrame;
-    /* 0x12 */ s16 endFrame;
-} JointObjectTween; // Size: 0x14
-
 // Steps every joint's queued rotation, translation and scale object by one frame. Returns the
 // LIBGEAR_JOINT_UPDATE_* bits: the low byte for objects of type objectType, the next for any.
 s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
     JointObject* pObject;
-    JointObjectTween* pTween; // pObject seen as an interpolation
+    BattleBlock* pTween; // pObject seen as an interpolation
     u32 i;
     u32 numChildren;
     s16 frame;
@@ -1059,7 +918,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                 break;
 
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 frame = pTween->curFrame + 1;
                 pSkeleton->rotation.vx = pTween->startX +
                     (pTween->targetX * frame) / pTween->endFrame;
@@ -1074,7 +933,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                 s16 dy;
                 s16 dz;
 
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 dx = (pTween->targetX - pSkeleton->rotation.vx) / pTween->endFrame;
                 dy = (pTween->targetY - pSkeleton->rotation.vy) / pTween->endFrame;
                 dz = (pTween->targetZ - pSkeleton->rotation.vz) / pTween->endFrame;
@@ -1093,7 +952,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
             }
 
             case LIBGEAR_JOINT_OBJECT_ACCUMULATE:
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 pTween->startX += pTween->targetX;
                 pSkeleton->rotation.vx += pTween->startX;
                 pTween->startY += pTween->targetY;
@@ -1104,7 +963,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
 
             case LIBGEAR_JOINT_OPCODE_MOVE_BASE:
             case LIBGEAR_JOINT_OPCODE_MOVE_BASE + 1:
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 moveX = pTween->targetX - pSkeleton->translation.x;
                 moveY = pTween->targetY - pSkeleton->translation.y;
                 moveZ = pTween->targetZ - pSkeleton->translation.z;
@@ -1282,7 +1141,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                 break;
 
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 frame = pTween->curFrame + 1;
                 pSkeleton->translation.x = pTween->startX +
                     (pTween->targetX * frame) / pTween->endFrame;
@@ -1297,7 +1156,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                 s16 dy;
                 s16 dz;
 
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 dx = (pTween->targetX - pSkeleton->translation.x) / pTween->endFrame;
                 dy = (pTween->targetY - pSkeleton->translation.y) / pTween->endFrame;
                 dz = (pTween->targetZ - pSkeleton->translation.z) / pTween->endFrame;
@@ -1316,7 +1175,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
             }
 
             case LIBGEAR_JOINT_OBJECT_ACCUMULATE:
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 pTween->startX += pTween->targetX;
                 pSkeleton->translation.x += pTween->startX;
                 pTween->startY += pTween->targetY;
@@ -1368,7 +1227,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
             command = pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK;
             switch (command) {
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 frame = pTween->curFrame + 1;
                 pSkeleton->scale.vx = pTween->startX +
                     (pTween->targetX * frame) / pTween->endFrame;
@@ -1383,7 +1242,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
                 s16 dy;
                 s16 dz;
 
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 dx = (pTween->targetX - pTween->startX) /
                     pTween->endFrame;
                 dy = (pTween->targetY - pTween->startY) /
@@ -1408,7 +1267,7 @@ s32 BattleUpdateJointObjects(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 
             }
 
             case LIBGEAR_JOINT_OBJECT_ACCUMULATE:
-                pTween = (JointObjectTween*)pObject;
+                pTween = (BattleBlock*)pObject;
                 pTween->startX += pTween->targetX;
                 pSkeleton->scale.vx += pTween->startX;
                 pTween->startY += pTween->targetY;
@@ -1473,9 +1332,9 @@ s32 BattleApplyKeyframeFrame(BattleSprite* pSprites, s16* pFrame) {
     s32 y;
     s32 z;
     s32 stride;
-    BattleAnimData* pHeader;
+    KeyframeBlock* pHeader;
 
-    pHeader = (BattleAnimData*)pFrame;
+    pHeader = (KeyframeBlock*)pFrame;
     numA = 0;
     numB = 0;
     i = (s16)pHeader->type;
@@ -1483,7 +1342,7 @@ s32 BattleApplyKeyframeFrame(BattleSprite* pSprites, s16* pFrame) {
     countA = pHeader->numRotFrames;
     countB = pHeader->numTransFrames;
     animFlags = pHeader->flags;
-    pFrame += sizeof(BattleAnimData) / sizeof(*pFrame);
+    pFrame += sizeof(KeyframeBlock) / sizeof(*pFrame);
     if (skipFirst) {
         stride = countA + 1;
         pFrame += stride * 3;
@@ -1550,12 +1409,12 @@ s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pF
     numA = 0;
     numB = 0;
     blockFlags &= 1;
-    countA = ((BattleAnimData*)pFrame)->numRotFrames;
-    i = (s16)((BattleAnimData*)pFrame)->type;
+    countA = ((KeyframeBlock*)pFrame)->numRotFrames;
+    i = (s16)((KeyframeBlock*)pFrame)->type;
     skipFirst = i == 0;
-    countB = ((BattleAnimData*)pFrame)->numTransFrames;
+    countB = ((KeyframeBlock*)pFrame)->numTransFrames;
     absolute &= 1;
-    animFlags = ((BattleAnimData*)pFrame)->flags;
+    animFlags = ((KeyframeBlock*)pFrame)->flags;
     pFrame += 12;
     if (skipFirst) {
         pFrame += (countA + 1) * 3;
@@ -1700,7 +1559,7 @@ BattleBlockPool* BattleInitializeJointObjectPool(BattleBlockPool* pPool, s32 cou
 void BattleFreeJointObjectPool(BattleBlockPool* pPool) {
     BattleBlock* pBlocks = pPool->pBlocks;
 
-    pPool->usedCount = 0;
+    pPool->freeIndex = 0;
     if (pBlocks != NULL) {
         HeapFree(pBlocks);
     }
@@ -1712,7 +1571,7 @@ void BattleResetJointObjectPool(BattleBlockPool* pPool) {
 
     if (pPool->pBlocks != NULL) {
         pBlock = pPool->pBlocks;
-        pPool->usedCount = 0;
+        pPool->freeIndex = 0;
         for (i = 0; i < pPool->capacity; i++) {
             pBlock->inUse = 0;
             pBlock++;
@@ -1722,13 +1581,13 @@ void BattleResetJointObjectPool(BattleBlockPool* pPool) {
 BattleBlock* BattleAllocJointObject(BattleBlockPool* pPool) {
     BattleBlock* pBlock;
 
-    if (pPool->usedCount < pPool->capacity) {
-        pBlock = &pPool->pBlocks[pPool->usedCount];
+    if (pPool->freeIndex < pPool->capacity) {
+        pBlock = &pPool->pBlocks[pPool->freeIndex];
         if (pBlock->inUse == 0) {
-            pPool->usedCount++;
-            while (pPool->usedCount < pPool->capacity &&
-                   pPool->pBlocks[pPool->usedCount].inUse != 0) {
-                pPool->usedCount++;
+            pPool->freeIndex++;
+            while (pPool->freeIndex < pPool->capacity &&
+                   pPool->pBlocks[pPool->freeIndex].inUse != 0) {
+                pPool->freeIndex++;
             }
             return pBlock;
         }
@@ -1742,8 +1601,8 @@ s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock) {
         return -1;
     }
     index = (u32)((u8*)pBlock - (u8*)pPool->pBlocks) / sizeof(BattleBlock);
-    if (index < pPool->usedCount) {
-        pPool->usedCount = index;
+    if (index < pPool->freeIndex) {
+        pPool->freeIndex = index;
     }
     pBlock->inUse = 0;
     return index;
@@ -2044,34 +1903,34 @@ void BattleReleaseSkeletonObjectsByType(BattleBlockPool* pPool, BattleSprite* pS
         }
     }
 }
-BattleTrailQuadPool* BattleInitializeTrailPool(BattleTrailQuadPool* pPool, s32 count) {
+LibGearTrailPool* BattleInitializeTrailPool(LibGearTrailPool* pPool, s32 count) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
-    pPool->count = count;
+    pPool->capacity = count;
     pPool->curIndex = 0;
-    pPool->pBlocks = HeapAlloc((count + 1) * sizeof(LibGearTrailQuad), 0);
-    if (pPool->pBlocks != NULL) {
+    pPool->pQuads = HeapAlloc((count + 1) * sizeof(LibGearTrailQuad), 0);
+    if (pPool->pQuads != NULL) {
         BattleInitializeTrailQuads(pPool);
         return pPool;
     }
     return NULL;
 }
-void BattleFreeTrailPool(BattleBlockPool* pPool) {
-    BattleBlock* pBlocks = pPool->pBlocks;
+void BattleFreeTrailPool(LibGearTrailPool* pPool) {
+    LibGearTrailQuad* pQuads = pPool->pQuads;
 
-    pPool->usedCount = 0;
     pPool->capacity = 0;
-    if (pBlocks != NULL) {
-        HeapFree(pBlocks);
+    pPool->curIndex = 0;
+    if (pQuads != NULL) {
+        HeapFree(pQuads);
     }
-    pPool->pBlocks = NULL;
+    pPool->pQuads = NULL;
 }
-void BattleInitializeTrailQuads(BattleTrailQuadPool* pPool) {
+void BattleInitializeTrailQuads(LibGearTrailPool* pPool) {
     int i;
     int j;
     LibGearTrailQuad* pVertex;
 
-    pVertex = pPool->pBlocks;
-    for (i = 0; i < pPool->count + 1; i++) {
+    pVertex = pPool->pQuads;
+    for (i = 0; i < pPool->capacity + 1; i++) {
         pVertex->age = -1;
         pVertex->lifetime = 0;
 

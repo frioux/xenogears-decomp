@@ -5,9 +5,96 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "field/actor.h"
+#include "system/sound.h"
+#include "battle/actor.h"
 
 // The battle scene: sprite actors, camera, frame loop, effects (misc26-35).
 // Declarations two or more units agree on; a unit whose own declaration differs keeps it.
+
+// What the frame loop runs an actor's action with (g_BattleState; NULL while no action runs).
+typedef struct BattleState {
+    /* 0x00 */ u8 unk0[0x4];
+    /* 0x04 */ BattleActorSprite *pCurSprite;
+    /* 0x08 */ void (*pUpdate)(struct BattleState *pState); // the state machine's body; the frame loop calls through it
+    /* 0x0C */ u8 unkC[0x10];
+    /* 0x1C */ s32 stateStep; // the step pUpdate is on
+    /* 0x20 */ s32 initialActorIndex; // saved at battle start; the init hands it to BattleSetCurrentActorSprite again
+    /* 0x24 */ s32 actorIndex; // the slot pCurSprite stands in
+    /* 0x28 */ u32 partKey; // the target's actor slot (SPRITE_SLOT)
+    /* 0x2C */ s32 pathIndex; // cursor into g_BattleStateWork.path
+    /* 0x30 */ s32 unk30;
+    /* 0x34 */ s32 pendingRowRuns; // gear command rows requested and not run yet
+    /* 0x38 */ u8 unk38[0x8];
+    /* 0x40 */ s32 savedActorSlot; // the slot BattleLoadActorSlotAnimation reloads when the battle ends
+    /* 0x44 */ s32 targetDistance; // measured by BattleStartMoveToTargetPosition; a moving step ends once it grows
+    /* 0x48 */ u8 actionDone; // set when the current step's action has finished; state 4 waits on it
+    /* 0x49 */ u8 pendingStep; // stateStep copied by BattlePostStateStep, run once and cleared
+    /* 0x4A */ u8 actorActionQueued; // set when the row's command started an actor action, cleared by the next dispatch
+    /* 0x4B */ u8 pad4B;
+    /* 0x4C */ BattleActorSprite *pTargetSprite; // the actor BattleActorSnapToTargetAndFace is aimed at
+} BattleState; // Size: 0x50
+
+extern BattleState *g_BattleState;
+
+// The VRAM positions of the three actor slots' texture areas; a loaded slot's sprite takes one.
+typedef struct {
+    /* 0x0 */ s16 x;
+    /* 0x2 */ s16 y;
+} BattleActorSlotPos; // Size: 0x4
+
+extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
+
+// The camera's wanted position, which g_BattleCameraEye and g_BattleCameraLookAt are eased towards,
+// and what the frame is drawn with.
+typedef struct {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ SVECTOR wantedEye;
+    /* 0x0C */ SVECTOR wantedLookAt;
+    /* 0x14 */ SVECTOR rotation; // the direction from the eye to the look-at point
+    /* 0x1C */ s32 distance; // between the eye and the look-at point
+    /* 0x20 */ MATRIX viewMatrix;
+    /* 0x40 */ s32 updateEnd; // Vsync(1) once the frame's work is queued
+    /* 0x44 */ s32 drawEnd; // and again after DrawSync
+    /* 0x48 */ s32 startVsync; // Vsync(-1) when the frame began
+} BattleCamera; // Size: 0x4C
+
+extern BattleCamera g_BattleCamera;
+extern SVECTOR g_BattleCameraEye;
+extern SVECTOR g_BattleCameraLookAt;
+extern SVECTOR g_BattleCameraShakeOffset; // added to the view matrix\'s translation
+
+static inline void BattleCopyVector(SVECTOR *pDst, SVECTOR *pSrc) {
+    pDst->vx = pSrc->vx;
+    pDst->vy = pSrc->vy;
+    pDst->vz = pSrc->vz;
+}
+
+// The SEDS files of the battle's own sound effects: banks 0 and 3 of the step scripts.
+extern SoundFile *g_BattleSoundBankMain;
+extern SoundFile *g_BattleSoundBankSecondary;
+
+// One 0x18-byte part of a sprite the number effects draw: ResourceHelperGetSpriteList converts a
+// menu dirent into it, and BattleDrawSpritePartQuad projects the four corners (x,y) + (width,height).
+typedef struct {
+    /* 0x00 */ u16 x;
+    /* 0x02 */ u16 y;
+    /* 0x04 */ u8 u;
+    /* 0x05 */ u8 v;
+    /* 0x06 */ u8 width;
+    /* 0x07 */ u8 height;
+    /* 0x08 */ u8 unk8[0x2];
+    /* 0x0A */ u16 texPage; // copied into the primitive's tpage
+    /* 0x0C */ u16 clutID; // and into its clut
+    /* 0x0E */ u8 unkE[0xA];
+} BattleSpritePart; // Size: 0x18
+
+extern s32 ResourceHelperGetSpriteList(u8 *pDir, u32 index, BattleSpritePart *pOut, s16 x, s16 y);
+extern void BattleDrawSpritePartQuad(BattleSpritePart *pPart, u32 color);
+
+// The matrix the number effects draw with: its t[2] is set to the geom screen distance.
+extern MATRIX g_BattleGeomMatrix;
+
+extern void BattleSpawnNumberPopup(BattleActorSprite *pSprite, s32 value, s32 kind);
 
 extern u8 *BattleGetFrame(u8 *pBase, s32 index);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
@@ -107,7 +194,6 @@ extern u8 g_BattleAllActorTasksDone;
 extern u_long *g_BattleSavedGfxOT;
 extern s32 *g_BattleAudioManager;
 extern u16 g_BattleDeathPlayedSlotMask;
-extern MATRIX g_BattleViewMatrix;
 extern u8 g_BattleSedsLoaded;
 extern s32 g_BattleNumberColorMode;
 extern u8 g_BattleScreenFadeBlocked; // set while a fade is already being driven outside the battle

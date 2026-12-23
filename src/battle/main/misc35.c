@@ -306,12 +306,7 @@ void BattleRemoveSedsEntries(s32 *pBuffer) {
 
 extern u8 g_AnimScriptCommandLengths[]; // per-opcode instruction length, indexed by the opcode byte
 extern SpriteData *g_BattleActingSprite;
-extern s32 g_BattleActorList[];
 extern s32 g_WorkListCurTimer;
-extern SVECTOR g_BattleCameraEye;
-extern SVECTOR g_BattleCameraLookAt;
-extern SVEC g_BattleCameraRotation;
-extern u16 g_BattleCameraDistance;
 extern s16 g_BattleCameraFocusDistance;
 extern IVEC3 g_BattleCameraScriptEye;
 extern IVEC3 g_BattleCameraScriptLookAt;
@@ -466,16 +461,19 @@ dispatch:
                 g_BattleCameraLookAt.vz = pSpriteData->position.z >> 16;
             }
             break;
-        case 0x99:
-            pSpriteData->pBase->rotation.x = g_BattleCameraRotation.x;
-            pSpriteData->pBase->rotation.y = g_BattleCameraRotation.y;
-            pSpriteData->pBase->rotation.z = g_BattleCameraRotation.z;
+        case 0x99: {
+            SVECTOR *pRotation = &g_BattleCamera.rotation;
+
+            pSpriteData->pBase->rotation.x = pRotation->vx;
+            pSpriteData->pBase->rotation.y = pRotation->vy;
+            pSpriteData->pBase->rotation.z = pRotation->vz;
             break;
+        }
         case 0x9A: {
             SpriteDataI1 *pBase;
 
             pBase = pSpriteData->pBase;
-            vec.vx = g_BattleCameraDistance;
+            vec.vx = g_BattleCamera.distance;
             vec.vy = 0;
             vec.vz = 0;
             RotMatrix((SVECTOR *)&pBase->rotation, &mtx);
@@ -493,13 +491,13 @@ dispatch:
             break;
         }
         case 0x9B:
-            pSpriteData->scale = (g_BattleCameraFocusDistance << 12) / *(s32 *)&g_BattleCameraDistance;
+            pSpriteData->scale = (g_BattleCameraFocusDistance << 12) / g_BattleCamera.distance;
             break;
         case 0x9C:
             vec.vx = (g_BattleCameraFocusDistance << 12) / pSpriteData->scale;
             vec.vy = 0;
             vec.vz = 0;
-            RotMatrix((SVECTOR *)&g_BattleCameraRotation, &mtx);
+            RotMatrix(&g_BattleCamera.rotation, &mtx);
             ApplyMatrix(&mtx, &vec, &out);
             if (pSpriteData->animType == BATTLE_ANIM_GROUP_A) {
                 pSpriteData->position.x = g_BattleCameraScriptLookAt.x - (out.vx << 16);
@@ -524,11 +522,11 @@ dispatch:
             if (SCRIPT_BITS(pSpriteData)->mirrored == 0) {
                 offset = -offset;
             }
-            targetX = ((BattleSpriteState *)pTarget)->position.xWhole;
-            ((BattleSpriteState *)pSpriteData)->targetPosition.x = targetX + offset;
-            targetZ = ((BattleSpriteState *)pTarget)->position.zWhole;
-            ((BattleSpriteState *)pSpriteData)->targetPosition.y = 0;
-            ((BattleSpriteState *)pSpriteData)->targetPosition.z = targetZ;
+            targetX = ((BattleActorSprite *)pTarget)->position.parts.xWhole;
+            ((BattleActorSprite *)pSpriteData)->targetPosition.x = targetX + offset;
+            targetZ = ((BattleActorSprite *)pTarget)->position.parts.zWhole;
+            ((BattleActorSprite *)pSpriteData)->targetPosition.y = 0;
+            ((BattleActorSprite *)pSpriteData)->targetPosition.z = targetZ;
             BattleActorUpdateFallMotion(pSpriteData);
             break;
         }
@@ -537,7 +535,7 @@ dispatch:
             DVECTOR self;
             DVECTOR target;
 
-            if (((BattleSpriteState *)pSpriteData)->position.yWhole < pSpriteData->groundY) {
+            if (((BattleActorSprite *)pSpriteData)->position.parts.yWhole < pSpriteData->groundY) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
@@ -749,13 +747,13 @@ dispatch:
             }
             goto dispatch;
         case 0x86:
-            if (((BattleSpriteState *)pSpriteData)->step.y < 0) {
+            if (((BattleActorSprite *)pSpriteData)->step.y < 0) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
             break;
         case 0x87:
-            if (((BattleSpriteState *)pSpriteData)->position.yWhole < pSpriteData->groundY) {
+            if (((BattleActorSprite *)pSpriteData)->position.parts.yWhole < pSpriteData->groundY) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
@@ -794,9 +792,9 @@ dispatch:
             if (pSpriteData->pCallback != NULL) {
                 ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
-            stepY = ((BattleSpriteState *)pSpriteData)->step.y;
+            stepY = ((BattleActorSprite *)pSpriteData)->step.y;
             SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xAC.bytes[3]);
-            ((BattleSpriteState *)pSpriteData)->step.y = stepY;
+            ((BattleActorSprite *)pSpriteData)->step.y = stepY;
             pSpriteData->animScriptWaitTimer = 0;
             BattleRunAnimScript(pSpriteData);
             return;

@@ -5,6 +5,7 @@
 #include "battle/sprite.h"
 #include "battle/state.h"
 #include "battle/model.h"
+#include "system/animation.h"
 #include "battle/scene.h"
 #include "battle/script.h"
 
@@ -18,147 +19,14 @@
 #define BATTLE_COMMAND_ID_HIDE_TEXT 0xF8 // BattleHideTextSlot with the row's argument
 #define BATTLE_COMMAND_ID_SHOW_TEXT 0xFA // BattleShowTextSlot with the row's argument
 
-// Battle state pointed to by g_BattleState. Only the fields this unit touches are recovered.
-typedef struct {
-    /* 0x00 */ u8 pad00[0x4];
-    /* 0x04 */ SpriteData* pCurSprite;
-    /* 0x08 */ u8 pad08[0x14];
-    /* 0x1C */ u8 stateStep; // state step, copied to 0x49 when the step changes
-    /* 0x1D */ u8 pad1D[0x3];
-    /* 0x20 */ u32 initialActorIndex; // actor index BattleSetCurrentActorSprite is handed at init
-    /* 0x24 */ s32 actorIndex; // index of the acting slot's sprite in the 0x8C8C table
-    /* 0x28 */ u8 pad28[0xC];
-    /* 0x34 */ u32 pendingRowRuns; // gear command rows requested and not run yet
-    /* 0x38 */ u8 pad38[0xC];
-    /* 0x44 */ s32 targetDistance; // measured by the state loop; a step acts only while it grows
-    /* 0x48 */ u8 actionDone; // set when the current step's action has finished; the frame loop then runs pendingStep
-    /* 0x49 */ u8 pendingStep; // step the state loop dispatches once, then clears
-    /* 0x4A */ u8 actorActionQueued; // set when the row's command started an actor action, cleared by the next dispatch
-    /* 0x4B */ u8 pad4B;
-    /* 0x4C */ struct BattleActorSprite* pTargetSprite; // the actor the moving steps drive
-} BattleState;
-
-extern BattleState* g_BattleState;
 extern u16 g_BattleCommandRowWaitTimer;
 extern u16 g_BattleActorAnimationIndex;
 extern u8 g_BattleCommandQueuedAfterStageAnim;
 
-// The camera: the wanted eye and look-at, and the current ones they are copied to.
-extern u16 g_BattleCameraWantedEye[];
-extern u16 g_BattleCameraEye[];
-extern u16 g_BattleCameraLookAt[];
 extern s32 g_GfxOTDepthShift;
 extern u_long* g_GfxCurOT;
 
-// WorkListEntry/AnimTask of include/system/animation.h; overlay units cannot include
-// that header (it holds tentative definitions of main-exe globals), so the layout is
-// repeated. Its bitfields at 0x10/0x14 are whole words to this unit.
-typedef struct {
-    /* 0x00 */ void* pOwner;
-    /* 0x04 */ struct BattleActorSprite* pSpriteData; // the task's own spriteData in every entry this unit builds
-    /* 0x08 */ void* onTriggerCallback;
-    /* 0x0C */ void* onFreeCallback;
-    /* 0x10 */ u32 taskId;
-    /* 0x14 */ u32 ownerTaskId;
-    /* 0x18 */ struct WorkListEntry* pNext;
-} WorkListEntry; // Size: 0x1C
-
-typedef struct {
-    /* 0x00 */ WorkListEntry task1;
-    /* 0x1C */ WorkListEntry task2;
-    /* 0x38 */ SpriteData spriteData;
-} AnimTask; // Size: 0x19C
-
-// A battle actor's 16.16 position, read as whole words by the code that moves
-// the actor and as integer halfwords by the code that projects it.
-typedef union {
-    /* 0x0 */ IVEC3 value;
-    /* 0x0 */ BattleFixed16Vector parts;
-} BattleActorPosition; // Size: 0xC
-
-// The 0xAC flag word: its low two bits are the model slot index and its top
-// byte is the animation id the callers compare against 0x15/0x16.
-typedef union {
-    /* 0x0 */ u32 flags;
-    struct {
-        /* 0x0 */ u8 unk0;
-        /* 0x1 */ u8 unk1;
-        /* 0x2 */ u8 unk2;
-        /* 0x3 */ s8 animId;
-    } bytes;
-} BattleActorFlagWord; // Size: 0x4
-
-// Battle-side view of a battle actor's SpriteData (include/field/actor.h).
-// BattleSpriteState in include/battle/actor.h stops at 0xA8 and leaves +0x78 and
-// +0x84 unnamed, which this unit reads, so the whole view lives here.
-typedef struct BattleActorSprite {
-    /* 0x00 */ BattleActorPosition position;
-    /* 0x0C */ IVEC3 step;
-    /* 0x18 */ s32 moveSpeed;
-    /* 0x1C */ u32 gravity;
-    /* 0x20 */ SpriteDataI1* pBase;
-    /* 0x24 */ void* pVramData; // the SpriteAnimPackage whose pFrames the animation test reads
-    /* 0x28 */ u8 unk28[0x6];
-    /* 0x2E */ s16 otDepth;
-    /* 0x30 */ s16 otDepthOffset; // added to otDepth
-    /* 0x32 */ s16 direction;
-    /* 0x34 */ u8 unk34[0x8];
-    /* 0x3C */ u32 flags; // 0x4: transform matrix dirty
-    /* 0x40 */ u8 unk40[0x8];
-    /* 0x48 */ s32 pDefaultAnimFile; // only tested against 0, to advance to step 7 when a command starts
-    /* 0x4C */ u8 unk4C[0x4];
-    /* 0x50 */ u32 pSedsFile; // the SEDS bank BattleLoadActorArchiveChunks hands this sprite
-    /* 0x54 */ u8 unk54[0x10];
-    /* 0x64 */ void* pSpriteBytecode;
-    /* 0x68 */ void* pCallback; // the slot SpriteSetCallback stores into
-    /* 0x6C */ void* pAnimTask; // the AnimTask that owns the sprite
-    /* 0x70 */ u8 unk70[0x4];
-    /* 0x74 */ struct BattleActorSprite* pTargetEntitySprite;
-    /* 0x78 */ u32 groundTriangleIndex; // the stage triangle it stands on
-    /* 0x7C */ SpriteDataI3* pAnimState; // the sprite's animation state record
-    /* 0x80 */ s16 facingAngle;
-    /* 0x82 */ s16 motionScale; // 4.12 factor of its step speeds
-    /* 0x84 */ s16 groundY;
-    /* 0x86 */ u8 unk86[0x2];
-    /* 0x88 */ u8 unk88[0x16];
-    /* 0x9E */ s16 animScriptWaitTimer;
-    /* 0xA0 */ SVEC targetPosition;
-    /* 0xA6 */ u8 unkA6[0x2];
-    /* 0xA8 */ u32 flags_0xA8;
-    /* 0xAC */ BattleActorFlagWord flags_0xAC;
-    /* 0xB0 */ s8 animId;
-    /* 0xB1 */ u8 unkB1[0x3];
-} BattleActorSprite; // Size: 0xB4
-
-// The model position a per-slot record points at, copied into the actor's own
-// position by BattleActorSyncPositionFromModel.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x5C];
-    /* 0x5C */ s32 x;
-    /* 0x60 */ s32 y;
-    /* 0x64 */ s32 z;
-} BattleModelPosition; // Size: 0x68
-
-typedef struct {
-    /* 0x0 */ u8 unk0[0x4];
-    /* 0x4 */ BattleModelPosition* pModelPosition;
-} BattleSlotRecord; // Size: 0x8
-
-// The texture coordinate pair a sprite animation state carries at +0xE; retail
-// copies both halves with one unaligned word move.
-typedef struct {
-    /* 0x0 */ s16 texX;
-    /* 0x2 */ s16 texY;
-} SpriteTexCoordPair; // Size: 0x4
-
-// What BattleStateWork.slotTasks points at: an object whose +0xC entry retail calls with
-// the object itself while the slot is being released, right before the work lists drop it.
-typedef struct BattleSlotResource {
-    /* 0x00 */ u8 unk0[0xC];
-    /* 0x0C */ void (*pOnFree)(struct BattleSlotResource* pSelf);
-} BattleSlotResource; // Size: 0x10
-
-extern BattleSlotRecord* g_BattleActors[];
+extern BattleActor* g_BattleActors[];
 
 // Retail's call sites hand this the sprite; the callback body ignores it.
 void BattlePostStateStep(); // BattleRunCommandRow passes it an argument it does not take
@@ -210,10 +78,10 @@ void BattlePrepareCommandRow(void) {
     u16 mask;
     s32 x;
     s32 z;
-    u16* pStates;
+    SVECTOR* pLookAt;
 
     BattleSetCurrentActorSprite(g_BattleStateWork.commands[g_BattleCommandRowIndex].actorSlot);
-    pSprite = (BattleActorSprite*)g_BattleState->pCurSprite;
+    pSprite = g_BattleState->pCurSprite;
     BattleCollectRowActorsAndLinkTarget(pSprite);
     if (g_BattleStateWork.queuedCommandsRunning != 0) {
         pTarget = pSprite->pTargetEntitySprite;
@@ -240,13 +108,8 @@ void BattlePrepareCommandRow(void) {
         pSprite->targetPosition.y = 0;
         pSprite->targetPosition.z = z;
         BattleFrameCameraOnSlots(mask);
-        g_BattleCameraEye[0] = g_BattleCameraWantedEye[0];
-        g_BattleCameraEye[1] = g_BattleCameraWantedEye[1];
-        g_BattleCameraEye[2] = g_BattleCameraWantedEye[2];
-        pStates = g_BattleCameraWantedEye + 4;
-        g_BattleCameraLookAt[0] = pStates[0];
-        g_BattleCameraLookAt[1] = pStates[1];
-        g_BattleCameraLookAt[2] = pStates[2];
+        BattleCopyVector(&g_BattleCameraEye, &g_BattleCamera.wantedEye);
+        BattleCopyVector(&g_BattleCameraLookAt, &g_BattleCamera.wantedLookAt);
         BattleFaceActorsTowardEachOther(pSprite, pTarget);
     }
     BattleLoadPendingImage();
@@ -422,8 +285,8 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             index = g_BattleStateWork.commands[g_BattleCommandRowIndex].param;
             pSlotSprite = g_BattleStateWork.slotSprites[index];
             pSprite->pVramData = pSlotSprite->pVramData;
-            *(SpriteTexCoordPair*)&pSprite->pAnimState->texX =
-                *(SpriteTexCoordPair*)&((SpriteDataI3*)pSlotSprite->pAnimState)->texX;
+            *(SVEC2*)&pSprite->pAnimState->texX =
+                *(SVEC2*)&((SpriteDataI3*)pSlotSprite->pAnimState)->texX;
             pSprite->flags |= 0x40000000;
             HeapFree(pSprite->pBase->pFramesData);
             pBlock = HeapAlloc(HeapGetNextBlockHeader(pSlotSprite->pBase->pFramesData), 0);
@@ -504,7 +367,7 @@ void BattleActorSnapToTargetAndFace(BattleActorSprite* pSprite, BattleActorSprit
 
 void BattleRunGearCommandRow(void) {
     BattleActorSprite* pSprite;
-    SpriteData* pCurSprite;
+    BattleActorSprite* pCurSprite;
     s32 index;
     u8 code;
     s32 param;
@@ -517,7 +380,7 @@ void BattleRunGearCommandRow(void) {
     index = g_BattleStateWork.commands[g_BattleCommandRowIndex].actorSlot;
     BattleSetCurrentActorSprite(index);
     pCurSprite = g_BattleState->pCurSprite;
-    BattleCollectRowActorsAndLinkTarget((BattleActorSprite*)pCurSprite);
+    BattleCollectRowActorsAndLinkTarget(pCurSprite);
     index = g_BattleState->actorIndex;
     pSprite = (BattleActorSprite*)g_BattleStateWork.slotSprites[index];
     code = g_BattleStateWork.commands[g_BattleCommandRowIndex].command;
@@ -579,7 +442,7 @@ void BattleRunGearCommandRow(void) {
 }
 
 extern s32 g_BattleStateStepRunning;
-extern BattleActorSprite* g_BattleActorList;
+extern BattleActorSprite* g_BattleActorList[];
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void BattleStepActorAlongPath(BattleActorSprite* pActor, BattleActorSprite* pTarget);
 
@@ -597,7 +460,7 @@ void BattleUpdateStateStep(BattleState* pState) {
         return;
     }
     g_BattleStateStepRunning = 1;
-    pSprite = (BattleActorSprite*)pState->pCurSprite;
+    pSprite = pState->pCurSprite;
     g_BattleState = pState;
     pTarget = pState->pTargetSprite;
     if (g_BattleStageActorAnimPending != 0) {
@@ -630,7 +493,7 @@ void BattleUpdateStateStep(BattleState* pState) {
             case 4: {
                 s32 index;
 
-                pActor = g_BattleActorList;
+                pActor = g_BattleActorList[0];
                 index = SPRITE_SLOT(pActor);
                 if (index < MAX_PARTY_MEMBERS && g_BattleStateWork.slots[index].isGear == 0 &&
                     g_BattleStateWork.commands[rowIndex = g_BattleCommandRowIndex - 1].kinds[index] == 7) {
@@ -662,7 +525,7 @@ void BattleUpdateStateStep(BattleState* pState) {
         }
         g_BattleState->pendingStep = 0;
     }
-    switch (*(s32*)&g_BattleState->stateStep) {
+    switch (g_BattleState->stateStep) {
         case 7:
             if (g_NumFlaggedTimerWorkListEntries == BattleIsNumberSpriteTaskActive()) {
                 BattleSetStateStep(4);
@@ -861,8 +724,8 @@ AnimTask* BattleCreateAnimTask(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, 
     pTask = WorkListsAddTasks(sizeof(AnimTask), NULL, BattleActorTickAnimScript,
                               BattleActorDrawProjected, BattleFreeActorAnimTask);
     pSprite = (BattleActorSprite*)&pTask->spriteData;
-    pTask->task1.pSpriteData = pSprite;
-    pTask->task2.pSpriteData = pSprite;
+    pTask->task1.pData = pSprite;
+    pTask->task2.pData = pSprite;
     pTask->task2.pOwner = NULL;
     SpriteInitFromAnimFileWithClut(pSprite, pAnimFile, clutX, clutY, texX, texY, unk5, clut);
     pSprite->pAnimTask = pTask;
@@ -895,15 +758,15 @@ void BattleActorDrawProjected(AnimTask* pTask) {
     if (g_BattleActorSpritesSuspended != 0) {
         return;
     }
-    pSprite = pTask->task1.pSpriteData;
+    pSprite = pTask->task1.pData;
     coord = pSprite->position.parts.xWhole;
     vec.vx = coord;
     coord = pSprite->position.parts.yWhole;
     vec.vy = coord;
     coord = pSprite->position.parts.zWhole;
     vec.vz = coord;
-    SetRotMatrix(&g_BattleViewMatrix);
-    SetTransMatrix(&g_BattleViewMatrix);
+    SetRotMatrix(&g_BattleCamera.viewMatrix);
+    SetTransMatrix(&g_BattleCamera.viewMatrix);
     otz = (RotTransPers(&vec, &out.sxy, (u_long*)&out.sxy, &out.flag) >> g_GfxOTDepthShift) +
           pSprite->otDepthOffset;
     if (out.flag & 0x8000) {
@@ -933,7 +796,7 @@ void BattleFreeActorAnimTask(void* pArg) {
 }
 
 void BattleActorTickAnimScript(AnimTask* pTask) {
-    BattleActorSprite* pSprite = pTask->task1.pSpriteData;
+    BattleActorSprite* pSprite = pTask->task1.pData;
 
     if (g_BattleActorSpritesSuspended == 0) {
         AnimScriptTick(pSprite);
@@ -962,8 +825,8 @@ void BattleSpriteProjectToScreen(s32 index, s16* pScreenX, s16* pScreenY, s16* p
     vz = pSprite->position.parts.zWhole;
     vec.vz = vz;
     PushMatrix();
-    SetRotMatrix(&g_BattleViewMatrix);
-    SetTransMatrix(&g_BattleViewMatrix);
+    SetRotMatrix(&g_BattleCamera.viewMatrix);
+    SetTransMatrix(&g_BattleCamera.viewMatrix);
     *pDepth = RotTransPers(&vec, (long*)sxy, &flag, &flag) >> 4;
     *pScreenX = sxy[0];
     *pScreenY = sxy[1];
@@ -974,14 +837,14 @@ void BattleSpriteProjectToScreen(s32 index, s16* pScreenX, s16* pScreenY, s16* p
 }
 void BattleReleaseActorSlot(s32 index) {
     BattleStateWork* pWork = &g_BattleStateWork;
-    BattleSlotResource* pResource;
+    WorkListEntry* pTask;
     void* pBuffer;
 
-    pResource = pWork->slotTasks[index];
-    if (pResource == NULL) {
+    pTask = pWork->slotTasks[index];
+    if (pTask == NULL) {
         return;
     }
-    BattleFindAnimationTask(pResource, 0, 2);
+    BattleFindAnimationTask(pTask, 0, 2);
     if (index < MAX_PARTY_MEMBERS) {
         pBuffer = pWork->partyBuffers[index].pBuffer;
         if (pBuffer != NULL) {
@@ -989,8 +852,8 @@ void BattleReleaseActorSlot(s32 index) {
         }
         pWork->partyBuffers[index].pBuffer = NULL;
     }
-    pResource->pOnFree(pResource);
-    WorkListsRemoveEntriesForData(pResource);
+    pTask->onFreeCallback(pTask);
+    WorkListsRemoveEntriesForData(pTask);
     g_BattleStateWork.slotSprites[index] = NULL;
     g_BattleStateWork.slotTasks[index] = NULL;
 }
@@ -1044,7 +907,7 @@ void BattleFreeModelPartySprites(s32 keepSlot) {
     BattleStateWork* pWork;
     s32 i;
     SpriteData* pSprite;
-    BattleSlotResource* pResource;
+    WorkListEntry* pTask;
 
     i = 0;
     do {
@@ -1052,8 +915,8 @@ void BattleFreeModelPartySprites(s32 keepSlot) {
         if (i != keepSlot) {
             pSprite = pWork->slotSprites[i];
             if (pSprite != NULL && pSprite->pDefaultAnimFile == NULL) {
-                pResource = pSprite->pAnimTask;
-                pResource->pOnFree(pResource);
+                pTask = pSprite->pAnimTask;
+                pTask->onFreeCallback(pTask);
                 pWork->slotSprites[i] = NULL;
                 pWork->slotTasks[i] = NULL;
             }
@@ -1065,14 +928,14 @@ void BattleFreeModelPartySprites(s32 keepSlot) {
 
 void BattleActorSyncPositionFromModel(AnimTask* pTask) {
     BattleActorSprite* pSprite;
-    BattleSlotRecord* pRecord;
+    BattleActor* pActor;
     s32 index;
     u32 unused[2]; // unused: reproduces retail's 0x28 frame
 
-    pSprite = pTask->task1.pSpriteData;
+    pSprite = pTask->task1.pData;
     index = SPRITE_SLOT(pSprite);
-    pRecord = g_BattleActors[index];
-    if (pRecord == NULL) {
+    pActor = g_BattleActors[index];
+    if (pActor == NULL) {
         return;
     }
     if (pSprite->animScriptWaitTimer == 0) {
@@ -1086,8 +949,8 @@ void BattleActorSyncPositionFromModel(AnimTask* pTask) {
             SpriteApplyMovementStep(pSprite);
         }
     }
-    pSprite->position.value.x = pRecord->pModelPosition->x << 16;
-    pSprite->position.value.y = pRecord->pModelPosition->y << 16;
-    pSprite->position.value.z = pRecord->pModelPosition->z << 16;
+    pSprite->position.value.x = pActor->pSprites->pos[0] << 16;
+    pSprite->position.value.y = pActor->pSprites->pos[1] << 16;
+    pSprite->position.value.z = pActor->pSprites->pos[2] << 16;
 }
 

@@ -5,6 +5,7 @@
 #include "system/temp_stack.h"
 #include "battle/sprite.h"
 #include "battle/model.h"
+#include "system/animation.h"
 #include "battle/scene.h"
 
 // A timer work-list entry is stepped twice per frame, so an ease handed a frame
@@ -18,32 +19,6 @@
 #define BATTLE_FADE_QUAD_WORK_SIZE 80
 // BattleModelFrame.flags: the part scales of this frame are already applied.
 #define BATTLE_MODEL_FLAG_VERTICES_SCALED 0x8000
-
-// WorkListEntry of include/system/animation.h; an overlay unit cannot include
-// that header (it holds tentative definitions of main-exe globals), so the
-// layout is repeated here.
-typedef struct WorkListEntry {
-    /* 0x00 */ void *pOwner;
-    /* 0x04 */ void *pData;
-    /* 0x08 */ void (*onTriggerCallback)(void *pTask);
-    /* 0x0C */ void (*onFreeCallback)(void *pTask);
-    /* 0x10 */ u32 taskId;
-    /* 0x14 */ u32 ownerTaskId;
-    /* 0x18 */ struct WorkListEntry *pNext;
-} WorkListEntry; // Size: 0x1C
-
-// One frame of a battle model, as BattleGetFrame hands it out: a header of
-// self-relative (offset, count) pairs into the same allocation, then the flags
-// word that records whether the part scales are already applied.
-typedef struct {
-    /* 0x00 */ s32 vertexOffset; // byte offset of the vertex array, from here
-    /* 0x04 */ s32 partCount;
-    /* 0x08 */ s32 normalsOffset; // byte offset of the part normal table, from here
-    /* 0x0C */ u32 unkC;
-    /* 0x10 */ s32 primsOffset; // byte offset of the primitive packet array
-    /* 0x14 */ s32 primCount;
-    /* 0x18 */ u32 flags; // BATTLE_MODEL_FLAG_VERTICES_SCALED once the scales are applied
-} BattleModelFrame; // Size: 0x1C
 
 // A three-component offset as the timed shake task keeps it: signed, because the
 // offset it eases to can be negative and the step subtracts one from the other.
@@ -115,14 +90,9 @@ extern BattleScreenFadeTask g_BattleOwnedScreenFadeTask;
 extern BattleScreenFadeTask g_BattleStaticScreenFadeTask;
 extern BattleScreenFadeTask *g_BattleOwnedScreenFade; // the owned one, once it is set up
 // the camera shake offset, its sign flipped every two frames
-extern s16 g_BattleCameraShakeOffset;
-extern s16 g_BattleCameraShakeOffsetY;
-extern s16 g_BattleCameraShakeOffsetZ;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
 
-extern u8 *g_GfxCurWorkBuffer;
-extern u8 *g_GfxCurWorkBufferEnd;
 extern u_long *g_GfxCurOT;
 
 extern BattleShakeTask *BattleGetShakeTask(void);
@@ -133,12 +103,6 @@ extern BattleColorTintFadeTask *WorkListsAddTasks(s32 allocSize, void *pData, vo
 extern void BattleStepColorTintFade(void *pArg);
 extern void BattleFreeColorTintFade(BattleColorTintFadeTask *pTask);
 extern void BattleApplyColorTintFade(WorkListEntry *pEntry);
-// VRAM positions of the three actor-slot spawn areas.
-typedef struct {
-    s16 x;
-    s16 y;
-} BattleActorSlotPos;
-extern BattleActorSlotPos g_BattleActorSlotTexturePos[3];
 extern RECT g_BattleVramCopyRect;
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
@@ -183,42 +147,30 @@ typedef struct {
     /* 0x24 */ u16 index[4]; // part indices BattleDrawModelPrims transforms
 } BattleModelPrim; // Size: 0x2C
 
-// Current frame published to the rest of the battle code.
-typedef struct {
-    /* 0x0 */ mem_addr parts;
-    /* 0x4 */ mem_addr partCount;
-    /* 0x8 */ mem_addr normals;
-    /* 0xC */ mem_addr unkC;
-    /* 0x10 */ mem_addr prims;
-    /* 0x14 */ s32 primCount;
-    /* 0x18 */ s32 flags;
-} BattleFrame; // Size: 0x1C
-
 typedef struct {
     /* 0x0 */ u32 unk0;
     /* 0x4 */ u32 flags;
     /* 0x8 */ u32 unk8;
-    /* 0xC */ BattleFrame frames[1];
+    /* 0xC */ BattleModelFrame frames[1];
 } BattleFrameTable;
 
-extern BattleFrame g_BattleCurrentModelFrame[];
 
 s32 BattleResolveFramePointers(u8 *pData, s32 index) {
     BattleFrameTable *pTable;
-    BattleFrame *pSrc;
-    BattleFrame *pDst;
+    BattleModelFrame *pSrc;
+    BattleModelFrame *pDst;
 
     pTable = (BattleFrameTable *)pData;
     pSrc = &pTable->frames[index];
     pDst = g_BattleCurrentModelFrame;
     *pDst = *pSrc;
     if ((pTable->flags & 1) == 0) {
-        pDst->parts = pDst->parts + (mem_addr)pSrc;
-        pDst->normals = pDst->normals + (mem_addr)pSrc;
-        pDst->prims = pDst->prims + (mem_addr)pSrc;
+        pDst->vertexOffset = pDst->vertexOffset + (mem_addr)pSrc;
+        pDst->normalsOffset = pDst->normalsOffset + (mem_addr)pSrc;
+        pDst->primsOffset = pDst->primsOffset + (mem_addr)pSrc;
     }
     g_BattlePrimCount = 0;
-    g_BattlePrimCursor = (u8 *)pDst->prims;
+    g_BattlePrimCursor = (u8 *)pDst->primsOffset;
     return pSrc->primCount;
 }
 
@@ -1251,19 +1203,19 @@ void BattleStepShakeTask(BattleShakeTask *pTask) {
     }
     pTask->frame++;
     if (pTask->frame & 2) {
-        g_BattleCameraShakeOffset = -pTask->current.vx;
+        g_BattleCameraShakeOffset.vx = -pTask->current.vx;
     } else {
-        g_BattleCameraShakeOffset = pTask->current.vx;
+        g_BattleCameraShakeOffset.vx = pTask->current.vx;
     }
     if (pTask->frame & 2) {
-        g_BattleCameraShakeOffsetY = -pTask->current.vy;
+        g_BattleCameraShakeOffset.vy = -pTask->current.vy;
     } else {
-        g_BattleCameraShakeOffsetY = pTask->current.vy;
+        g_BattleCameraShakeOffset.vy = pTask->current.vy;
     }
     if (pTask->frame & 2) {
-        g_BattleCameraShakeOffsetZ = -pTask->current.vz;
+        g_BattleCameraShakeOffset.vz = -pTask->current.vz;
     } else {
-        g_BattleCameraShakeOffsetZ = pTask->current.vz;
+        g_BattleCameraShakeOffset.vz = pTask->current.vz;
     }
     if (pTask->current.vx == 0 && pTask->current.vy == 0 && pTask->current.vz == 0 && pTask->framesLeft == 0) {
         pTask->entry.onFreeCallback(pTask);
@@ -1418,7 +1370,7 @@ created:
     TimerWorkListAddTask(NULL, &pTask->timerEntry);
     pDraw = &pTask->drawEntry;
     WorkListAddTask(&pTask->timerEntry, pDraw);
-    pTask->timerEntry.ownerTaskId &= 0x7FFFFFFF; // clears the flagged bit the work list just set
+    pTask->timerEntry.isCounted = 0;
     if (g_FlagTimerWorkListAdds != 0) {
         g_NumFlaggedTimerWorkListEntries--;
     }

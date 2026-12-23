@@ -180,35 +180,18 @@ extern u8 g_BattleTargetSlot;
 extern u8 g_BattleSlotNameStringIds[];
 extern u8 g_BattleDisplayMode;
 extern u8 g_BattleTextSlotCount;
-extern u8 g_BattleSlotActorIds[];
-extern u8 g_BattleCommandCodes[];
-extern u8 g_BattleCommandSlotIds[];
 extern u16 g_BattleDeadSlotMask;
 extern u8 g_BattlePulseSlot;
 extern u8 g_BattleQueuedCommandsRunning;
 extern u8 g_BattleTaskListBusy;
 extern u8 g_BattleFrameDrawSuppressed;
-extern u8 *g_BattleCurOT[];
 extern u8 g_BattleSceneRunning;
-extern u16 g_BattleSlotActiveEffectFlags3[];
-extern u16 g_BattleSlotAccessoryEffectFlags3[];
 extern u8 g_BattleSlotGearIds[];
-extern u8 g_BattleCharacterActionRows[];
-extern u8 g_BattleCharacterRowCosts[]; // the cost byte, +0x13 of each row of g_BattleCharacterActionRows
-extern u8 g_BattleGearActionRows[];
-extern u8 g_BattleGearRowCosts[];
 extern u8 g_BattleSlotStates[];
-extern u16 g_BattleActionParam;
-extern u8 g_BattleActionMessageId; // g_BattleCommandCellUses follows it
-extern u8 g_BattleCommandCellUses[];
-extern u8 g_BattleCommandGridIds[];
-extern u8 g_BattleActorCharIds[];
 extern u8 g_BattleSlotTotalKinds[];
 extern u16 g_BattleSlotTotals[];
 extern u_long *g_BattleTextWorkspace;
 extern u8 g_BattleForcedTurnSlot;
-extern u8 g_BattleSlotEnabledFlags[];
-extern u8 g_BattleActorCountdownState[];
 extern u8 g_BattleActionRowIconSprites[];
 extern u8 g_BattleActionRowIconAltPalettes[]; // four bytes a row
 extern u8 g_BattleActionRowIconUs[];
@@ -219,8 +202,6 @@ extern s32 g_BattleCursorScrollY;
 extern u8 g_BattleSlotInGear[]; // g_BattleSlotMenuStatus[0].inGear, for code that steps a byte offset
 extern u8 g_BattleSoundEnabled;
 extern void *g_BattleSlotStringTable;
-extern u8 g_BattlePrimBuffer[];
-extern u8 g_BattleTextSlotBuffers[]; // g_BattleTextSlotRects' text buffers, one pointer every 0x60 bytes
 extern u8 g_BattleCursorScrollState;
 extern u16 g_BattleLivingSlotMask;
 extern u16 g_BattlePendingSlotMask;

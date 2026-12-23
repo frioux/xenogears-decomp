@@ -8,6 +8,7 @@
 #include "system/temp_stack.h"
 #include "battle/menu.h"
 #include "battle/model.h"
+#include "system/animation.h"
 #include "battle/scene.h"
 
 extern void TimerWorkListSetTaskCallback();
@@ -22,8 +23,6 @@ extern u8* g_BattleTrailArgs;
 extern s16 g_BattleTrailRadius[];
 extern s16 g_BattleTrailSemiTrans[];
 extern s16 g_BattleTrailOtDepth[];
-extern u8* g_GfxCurWorkBuffer;
-extern u8* g_GfxCurWorkBufferEnd;
 extern u_long* g_GfxCurOT;
 extern u8* TimerWorkListAllocateTask();
 
@@ -35,19 +34,6 @@ typedef struct {
     /* 0x4 */ u8 blendMode;
     /* 0x5 */ u8 end;
 } BattleScriptOp;
-
-// WorkListEntry of include/system/animation.h; an overlay unit cannot include that header
-// (it holds tentative definitions of main-exe globals), so the layout is repeated. pData is
-// what the entry's callback works on: the block the entry was allocated in, or a SpriteData.
-typedef struct WorkListEntry {
-    /* 0x00 */ void* pOwner;
-    /* 0x04 */ void* pData;
-    /* 0x08 */ void* onTriggerCallback;
-    /* 0x0C */ void (*onFreeCallback)(void*);
-    /* 0x10 */ u32 taskId;
-    /* 0x14 */ u32 ownerTaskId;
-    /* 0x18 */ struct WorkListEntry* pNext;
-} WorkListEntry; // Size: 0x1C
 
 // The 0xB8-byte block WorkListsAddTasks allocates for the direction-transform task: the
 // timer and work entries, then the task's own fields.
@@ -80,26 +66,6 @@ typedef struct {
 extern BattleTrailTask* WorkListsAddTasks(s32 allocSize, void* pData, void* pTimerCallback,
                                               void* pWorkCallback, void* pOnFreeCallback);
 
-// The animation frame the battle anim script keeps.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x4];
-    /* 0x04 */ s16 eyeX;
-    /* 0x06 */ s16 eyeY;
-    /* 0x08 */ s16 eyeZ;
-    /* 0x0A */ u8 unkA[0x2];
-    /* 0x0C */ s16 lookAtX;
-    /* 0x0E */ s16 lookAtY;
-    /* 0x10 */ s16 lookAtZ;
-    /* 0x12 */ u8 unk12[0xE];
-} BattleCameraWanted;
-
-// A battle sound-effect bank: the id the script's sound opcodes play from is the
-// 0x14 halfword, which the effect id packs into the high half of the argument.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x14];
-    /* 0x14 */ u16 bankId;
-} BattleSoundBank;
-
 // One SVECTOR per trail corner: the direction-transform table, the corner array and the
 // segment count BattleEmitTrailSegments draws are all this long.
 #define BATTLE_TRAIL_SEGMENTS 5
@@ -121,7 +87,7 @@ typedef struct {
 
 // The 0x3C flag word is read and written whole here, which the shared header's
 // bitfield spelling cannot express.
-#define BATTLE_SCRIPT_FLAGS(pSpriteData) (((BattleSpriteState*)(pSpriteData))->flags)
+#define BATTLE_SCRIPT_FLAGS(pSpriteData) (((BattleActorSprite*)(pSpriteData))->flags)
 
 extern u8 D_800C3564;
 // The sprite the battle script is currently animating; only its slot index is read.
@@ -130,10 +96,6 @@ extern u8 g_BattleSavedDrawEnvIsbg;
 extern u8 g_BattleSavedDrawEnvColor[3];
 extern u16 g_BattleSlotSoundPlayedMask;
 extern u16 g_BattleCameraFocusDistance;
-extern BattleSoundBank* g_BattleSoundBankMain;
-extern SVECTOR g_BattleCameraEye;
-extern SVECTOR g_BattleCameraLookAt;
-extern BattleCameraWanted g_BattleCamera;
 extern s16 g_BattleActorDelayCounter;
 extern s16 g_BattleDelayCounter;
 extern u16 g_BattleActorSlotMask;
@@ -229,21 +191,6 @@ extern u_int HeapFree(void* pMem);
 extern s32 g_GfxOTDepthShift;
 extern MATRIX g_GfxBaseMatrix;
 
-// What SpriteData.pAnimTask points at (AnimTask in include/system/animation.h):
-// the timer entry the motion callbacks hang on and, at 0x1C, the entry the sprite
-// draw pass hangs its callback on.
-typedef struct {
-    /* 0x00 */ WorkListEntry timerEntry;
-    /* 0x1C */ WorkListEntry drawEntry;
-} BattleSpriteTask; // Size: 0x38
-
-// The sprite's colour as the line primitives copy it: red, green, blue and the
-// primitive code as one word, which the shared SpriteData header's four u8
-// fields cannot express. system/temp2 keeps the same view.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x28];
-    /* 0x28 */ u32 color;
-} BattleSpriteColorWord; // Size: 0x2C
 // The identity matrix a sprite carrying its own transform set draws its line
 // through; the other choice is the shared g_GfxBaseMatrix.
 extern MATRIX g_BattleSpriteOwnMatrix;
@@ -254,7 +201,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     SpriteDataI1* pBase;
     WorkListEntry* pWork;
     SpriteDirectionTransform* pTransform;
-    BattleSoundBank* pBank;
+    SoundFile* pBank;
     VECTOR vecA;
     VECTOR vecB;
     s16 scale;
@@ -316,7 +263,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pAnimSprite = pSpriteData->pTargetEntitySprite;
         pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
-        posX = ((BattleSpriteState*)pAnimSprite)->position.xWhole;
+        posX = ((BattleActorSprite*)pAnimSprite)->position.parts.xWhole;
         pWork = &g_BattleStateWork;
         gravityStep = pWork->slots[SPRITE_SLOT(pAnimSprite)].x;
         if (posX == gravityStep) {
@@ -326,9 +273,9 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         } else if (posX < gravityStep) {
             value = -value;
         }
-        targetX = ((BattleSpriteState*)pAnimSprite)->position.xWhole + value;
+        targetX = ((BattleActorSprite*)pAnimSprite)->position.parts.xWhole + value;
         pSpriteData->targetX = targetX;
-        targetZ = ((BattleSpriteState*)pAnimSprite)->position.zWhole;
+        targetZ = ((BattleActorSprite*)pAnimSprite)->position.parts.zWhole;
         pSpriteData->targetZ = targetZ;
         pSpriteData->targetY = 0;
         BattleActorUpdateFallMotion(pSpriteData);
@@ -371,7 +318,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             }
             if (((g_BattleSlotSoundPlayedMask >> SPRITE_SLOT(pSpriteData)) & 1) == 0) {
                 g_BattleSlotSoundPlayedMask |= 1 << SPRITE_SLOT(pSpriteData);
-                SoundPlaySoundEffectOnFreePair((value + 0x52) | (g_BattleSoundBankMain->bankId << 16));
+                SoundPlaySoundEffectOnFreePair((value + 0x52) | (g_BattleSoundBankMain->sedId << 16));
             }
         }
         break;
@@ -380,26 +327,26 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         func_801FC898();
         break;
     case 79:
-        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
+        pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
-            SoundPlaySoundEffectOnLastPair(pArgs[0] | (pBank->bankId << 16));
+            SoundPlaySoundEffectOnLastPair(pArgs[0] | (pBank->sedId << 16));
         }
         break;
     case 82:
-        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
+        pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
-            SoundPlaySoundEffectOnPair(pArgs[0] | (pBank->bankId << 16), pArgs[1]);
+            SoundPlaySoundEffectOnPair(pArgs[0] | (pBank->sedId << 16), pArgs[1]);
         }
         break;
     case 77:
-        pBank = (BattleSoundBank*)pSpriteData->pSedsFile;
+        pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
-            SoundStopElementsById(pArgs[0] | (pBank->bankId << 16));
+            SoundStopElementsById(pArgs[0] | (pBank->sedId << 16));
         }
         break;
     case 78:
         if (g_BattleSoundBankMain != NULL) {
-            SoundStopElementsById(pArgs[0] | (g_BattleSoundBankMain->bankId << 16));
+            SoundStopElementsById(pArgs[0] | (g_BattleSoundBankMain->sedId << 16));
         }
         break;
     case 76:
@@ -410,13 +357,13 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 103:
         pSpriteData->animScriptWaitTimer++;
-        vecA.vx = g_BattleCamera.eyeX - g_BattleCameraEye.vx;
-        vecA.vy = g_BattleCamera.eyeY - g_BattleCameraEye.vy;
-        vecA.vz = g_BattleCamera.eyeZ - g_BattleCameraEye.vz;
+        vecA.vx = g_BattleCamera.wantedEye.vx - g_BattleCameraEye.vx;
+        vecA.vy = g_BattleCamera.wantedEye.vy - g_BattleCameraEye.vy;
+        vecA.vz = g_BattleCamera.wantedEye.vz - g_BattleCameraEye.vz;
         Square0(&vecA, &vecA);
-        vecB.vx = g_BattleCamera.lookAtX - g_BattleCameraLookAt.vx;
-        vecB.vy = g_BattleCamera.lookAtY - g_BattleCameraLookAt.vy;
-        vecB.vz = g_BattleCamera.lookAtZ - g_BattleCameraLookAt.vz;
+        vecB.vx = g_BattleCamera.wantedLookAt.vx - g_BattleCameraLookAt.vx;
+        vecB.vy = g_BattleCamera.wantedLookAt.vy - g_BattleCameraLookAt.vy;
+        vecB.vz = g_BattleCamera.wantedLookAt.vz - g_BattleCameraLookAt.vz;
         Square0(&vecB, &vecB);
         if (SquareRoot0(vecA.vx + vecA.vy + vecA.vz) < 4) {
             if (SquareRoot0(vecB.vx + vecB.vy + vecB.vz) < 4) {
@@ -1060,13 +1007,13 @@ void BattleCreateTrailTask(SpriteData* pSpriteData, u8* pArgs) {
     BattleReadTrailPoints(pSpriteData, pTask->targetPos);
 }
 long BattleSpriteDistanceToTarget(SpriteData* pSpriteData) {
-    BattleSpriteState* pSprite = (BattleSpriteState*)pSpriteData;
+    BattleActorSprite* pSprite = (BattleActorSprite*)pSpriteData;
     VECTOR delta;
     VECTOR squared;
 
-    delta.vx = pSprite->targetPosition.x - pSprite->position.xWhole;
-    delta.vy = pSprite->targetPosition.y - pSprite->position.yWhole;
-    delta.vz = pSprite->targetPosition.z - pSprite->position.zWhole;
+    delta.vx = pSprite->targetPosition.x - pSprite->position.parts.xWhole;
+    delta.vy = pSprite->targetPosition.y - pSprite->position.parts.yWhole;
+    delta.vz = pSprite->targetPosition.z - pSprite->position.parts.zWhole;
     Square0(&delta, &squared);
     return SquareRoot0(squared.vx + squared.vz + squared.vy);
 }
@@ -1210,11 +1157,11 @@ void BattleUpdateSpritePolarMotionTask(WorkListEntry* pWork) {
     }
 }
 void BattleStartSpritePolarMotionTask(SpriteData* pSpriteData) {
-    BattleSpriteTask* pTask;
+    AnimTask* pTask;
 
     pSpriteData->curSpriteFrame = 1;
     pTask = pSpriteData->pAnimTask;
-    TimerWorkListSetTaskCallback(&pTask->timerEntry, BattleUpdateSpritePolarMotionTask);
+    TimerWorkListSetTaskCallback(&pTask->task1, BattleUpdateSpritePolarMotionTask);
 }
 
 // The pBuf variable is load-bearing: it must stay live past the pLine assignment,
@@ -1246,11 +1193,11 @@ void BattleDrawActorLinePrim(WorkListEntry* pWork) {
         return;
     }
     pLine = (LINE_F2*)pBuf;
-    ofs = ((BattleSpriteState*)pSpriteData)->position.xWhole;
+    ofs = ((BattleActorSprite*)pSpriteData)->position.parts.xWhole;
     vec.vx = ofs;
-    ofs = ((BattleSpriteState*)pSpriteData)->position.yWhole;
+    ofs = ((BattleActorSprite*)pSpriteData)->position.parts.yWhole;
     vec.vy = ofs;
-    ofs = ((BattleSpriteState*)pSpriteData)->position.zWhole;
+    ofs = ((BattleActorSprite*)pSpriteData)->position.parts.zWhole;
     vec.vz = ofs;
     g_GfxCurWorkBuffer = pBuf + 0x10;
     if (pSpriteData->ignoresBaseMatrix) {
@@ -1268,7 +1215,7 @@ void BattleDrawActorLinePrim(WorkListEntry* pWork) {
     vec.vz -= pSpriteData->step.z >> shift;
     RotTransPers(&vec, (s32*)&pLine->x1, &flag, &flag);
     setlen(pLine, 3);
-    *(u32*)&pLine->r0 = ((BattleSpriteColorWord*)pSpriteData)->color;
+    *(u32*)&pLine->r0 = *(u32*)&pSpriteData->red;
     AddPrim(&g_GfxCurOT[otz], pLine);
     pTpage = (DR_TPAGE*)g_GfxCurWorkBuffer;
     if ((u8*)(pTpage + 1) >= g_GfxCurWorkBufferEnd) {
@@ -1285,11 +1232,11 @@ void BattleDrawActorLinePrim(WorkListEntry* pWork) {
     AddPrim(&g_GfxCurOT[otz], pTpage);
 }
 void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs) {
-    BattleSpriteTask* pTask;
+    AnimTask* pTask;
 
     pSpriteData->curSpriteFrame = 1;
     pTask = pSpriteData->pAnimTask;
-    WorkListSetTaskCallback(&pTask->drawEntry, BattleDrawActorLinePrim);
+    WorkListSetTaskCallback(&pTask->task2, BattleDrawActorLinePrim);
     pSpriteData->prim = 0x40;
 }
 void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
@@ -1314,11 +1261,11 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
     if ((u8*)(pLine + 1) >= g_GfxCurWorkBufferEnd) {
         return;
     }
-    coord = ((BattleSpriteState*)pSpriteData)->position.xWhole;
+    coord = ((BattleActorSprite*)pSpriteData)->position.parts.xWhole;
     vec.vx = coord;
-    coord = ((BattleSpriteState*)pSpriteData)->position.yWhole;
+    coord = ((BattleActorSprite*)pSpriteData)->position.parts.yWhole;
     vec.vy = coord;
-    coord = ((BattleSpriteState*)pSpriteData)->position.zWhole;
+    coord = ((BattleActorSprite*)pSpriteData)->position.parts.zWhole;
     vec.vz = coord;
     g_GfxCurWorkBuffer = (u8*)(pLine + 1);
     SetRotMatrix(&g_GfxBaseMatrix);
@@ -1328,21 +1275,21 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
     // Retail refills the same vertex from the sprite before overwriting it with
     // the linked sprite's, dead stores included. The first read keeps its own
     // local because retail still holds the projected depth in $v0 there.
-    ofs = ((BattleSpriteState*)pSpriteData)->position.xWhole;
+    ofs = ((BattleActorSprite*)pSpriteData)->position.parts.xWhole;
     vec.vx = ofs;
-    coord = ((BattleSpriteState*)pSpriteData)->position.yWhole;
+    coord = ((BattleActorSprite*)pSpriteData)->position.parts.yWhole;
     vec.vy = coord;
-    coord = ((BattleSpriteState*)pSpriteData)->position.zWhole;
+    coord = ((BattleActorSprite*)pSpriteData)->position.parts.zWhole;
     vec.vz = coord;
-    coord = ((BattleSpriteState*)pLinked)->position.xWhole;
+    coord = ((BattleActorSprite*)pLinked)->position.parts.xWhole;
     vec.vx = coord;
-    coord = ((BattleSpriteState*)pLinked)->position.yWhole;
+    coord = ((BattleActorSprite*)pLinked)->position.parts.yWhole;
     vec.vy = coord;
-    coord = ((BattleSpriteState*)pLinked)->position.zWhole;
+    coord = ((BattleActorSprite*)pLinked)->position.parts.zWhole;
     vec.vz = coord;
     RotTransPers(&vec, (s32*)&pLine->x1, &interp, &interp);
     setlen(pLine, 3);
-    *(u32*)&pLine->r0 = ((BattleSpriteColorWord*)pSpriteData)->color;
+    *(u32*)&pLine->r0 = *(u32*)&pSpriteData->red;
     AddPrim(&g_GfxCurOT[otz], pLine);
     pTpage = (DR_TPAGE*)g_GfxCurWorkBuffer;
     if ((u8*)(pTpage + 1) >= g_GfxCurWorkBufferEnd) {
@@ -1357,11 +1304,11 @@ void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
     AddPrim(&g_GfxCurOT[otz], pTpage);
 }
 void BattleSetLinkedSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs) {
-    BattleSpriteTask* pTask;
+    AnimTask* pTask;
 
     pSpriteData->curSpriteFrame = 1;
     pTask = pSpriteData->pAnimTask;
-    WorkListSetTaskCallback(&pTask->drawEntry, BattleDrawLinkedActorLinePrim);
+    WorkListSetTaskCallback(&pTask->task2, BattleDrawLinkedActorLinePrim);
     pSpriteData->prim = 0x40;
 }
 void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs) {
