@@ -18,9 +18,9 @@ typedef struct {
 } Result_t;
 
 typedef struct {
-    int unk0;
-    int unk4;
-    char* unk8;
+    int deadlineVBlank;
+    int pollCount;
+    char* name;
 } Alarm_t;
 
 extern u32 CD_nopen;
@@ -153,16 +153,16 @@ static void callback() {
 }
 
 static void set_alarm(char* name) {
-    ((Alarm_t*)&Alarm)->unk0 = Vsync(-1) + 0x3C0;
-    ((Alarm_t*)&Alarm)->unk4 = 0;
-    ((Alarm_t*)&Alarm)->unk8 = name;
+    ((Alarm_t*)&Alarm)->deadlineVBlank = Vsync(-1) + 0x3C0;
+    ((Alarm_t*)&Alarm)->pollCount = 0;
+    ((Alarm_t*)&Alarm)->name = name;
 }
 
 static int get_alarm() {
-    if (((Alarm_t*)&Alarm)->unk0 < Vsync(-1) ||
-        ((Alarm_t*)&Alarm)->unk4++ > 0x3C0000) {
+    if (((Alarm_t*)&Alarm)->deadlineVBlank < Vsync(-1) ||
+        ((Alarm_t*)&Alarm)->pollCount++ > 0x3C0000) {
         puts((char*)&CD_str0);
-        printf((char*)&CD_str1, ((Alarm_t*)&Alarm)->unk8, CD_comstr[CD_com],
+        printf((char*)&CD_str1, ((Alarm_t*)&Alarm)->name, CD_comstr[CD_com],
                CD_intstr[Intr.sync], CD_intstr[Intr.ready]);
         CD_flush();
         return -1;

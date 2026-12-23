@@ -25,7 +25,7 @@ typedef struct {
     CdlCB cbready;
     CdlCB cbdata;
     int block_mode; // Read mode: 0 = blocking, 1 = non-blocking.
-    u_char* unk34;
+    u_char* result;
     int unk38;
 } ReadAttr_t;
 
@@ -54,7 +54,7 @@ void cb_data(void);
 
 void cb_read(u_char status, u_char res[2]) {
     u_long tmp_buf[3];
-    ReadAttr.unk34 = res;
+    ReadAttr.result = res;
     if (status == CdlDataReady) {
         if (ReadAttr.status > 0) {
             // For 2048-byte user-data sectors (Mode 2 Form 1), read last 12
@@ -139,7 +139,7 @@ void cb_data(void) {
     CdControlF(CdlPause, 0);
 
     if (CD_cbread != NULL) {
-        CD_cbread(2, ReadAttr.unk34);
+        CD_cbread(2, ReadAttr.result);
     }
 }
 

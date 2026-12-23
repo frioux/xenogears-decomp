@@ -23,7 +23,7 @@ typedef struct {
     /* 0x0 */ u8 type;
     /* 0x1 */ u8 pad1[5];
     /* 0x6 */ u16 blockCount;
-    /* 0x8 */ u16 unk8;
+    /* 0x8 */ u16 frameNumber;
 } ArchiveDebugSectorHeader;
 
 // Archive header table, read from sector ARCHIVE_HEADER_SECTOR in ArchiveInit: one
@@ -670,7 +670,7 @@ s32 ArchiveGetStreamBlock(s32* ppData, s32* ppBlock) {
                 pBlock = (ArchiveDebugSectorHeader*)(g_ArchiveDebugStreamSector = i * CD_SECTOR_SIZE + g_ArchiveStreamWritePointer);
                 PCread(g_ArchiveDebugFileHandle, pBlock, ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
                 g_ArchiveDebugStreamBlockCount = pBlock->blockCount;
-                g_ArchiveDebugStreamFrameNumber = pBlock->unk8;
+                g_ArchiveDebugStreamFrameNumber = pBlock->frameNumber;
 
                 if (pSection[2] < g_ArchiveDebugStreamBlockCount) {
                     if (g_ArchiveCdMode[0] & 8) {
