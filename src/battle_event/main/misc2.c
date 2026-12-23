@@ -245,7 +245,7 @@ s32 BattleEventOpStopScripts(s32 actor, u8* pCommand) {
 s32 BattleEventOpEndBattle(s32 actor, u8* pCommand) {
     g_BattleTurnLoopDisabled = 1;
     g_BattlePrimPool->scriptsDisabled = 1;
-    g_BattleExitState = 1;
+    g_BattleExitState = BATTLE_EXIT_WON;
     return 1;
 }
 

@@ -5,6 +5,7 @@
 #include "psyq/libgpu.h"
 #include "system/sprite.h"
 #include "system/graphics.h"
+#include "battle/state.h"
 
 // A sprite drawn in rows four lines high, each moved along x by a wave.
 typedef struct {
@@ -77,7 +78,7 @@ void BattleEffectDrawWave(WorkListEntry *pTask) {
         } else {
             otIndex = pSprite->otDepthOffset;
         }
-        if ((u32)(otIndex - 1) >= 0xFFF) {
+        if ((u32)(otIndex - 1) >= BATTLE_OT_TAG_COUNT - 1) {
             return;
         }
     } else {
@@ -87,7 +88,7 @@ void BattleEffectDrawWave(WorkListEntry *pTask) {
             pLinked = pLinked->pLinkedSprite;
             otIndex = pLinked->otDepth;
         }
-        if ((u32)(otIndex - 1) >= 0xFFF) {
+        if ((u32)(otIndex - 1) >= BATTLE_OT_TAG_COUNT - 1) {
             return;
         }
         SpriteLoadGteTransform(pSprite);
@@ -145,7 +146,7 @@ void BattleEffectDrawWave(WorkListEntry *pTask) {
         pPrim->u3 = u + width;
         pPrim->v3 = pQuad->texY + pQuad->height + row + 4;
         offset = nextOffset;
-        if (!(flag & 0x8000) && otIndex < 0x1000) {
+        if (!(flag & 0x8000) && otIndex < BATTLE_OT_TAG_COUNT) {
             AddPrim(&g_GfxCurOT[otIndex], pPrim);
         }
         angle += rowAngle >> 8;

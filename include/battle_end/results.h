@@ -25,6 +25,15 @@
 #define BATTLE_END_ICON_LEARNED 14
 
 // Appends one sprite package to a list of double-buffered prims.
+// A stat bar at 100%: 64 pixels, in hundredths.
+#define BATTLE_END_STAT_BAR_WIDTH_X100 6400
+// BattleEndInitStatBarPolys modes for the part of a bar a level gained or lost, and the
+// sign sprites that go with them.
+#define BATTLE_END_BAR_COLOR_GAIN 2
+#define BATTLE_END_BAR_COLOR_LOSS 3
+#define BATTLE_END_SPRITE_GAIN_SIGN 0xE3
+#define BATTLE_END_SPRITE_LOSS_SIGN 0xE5
+
 #define DRAW_PACKAGE(pBlock, prims, list, sprite, x, y) \
     (pBlock)->list.count += BattleDrawSpritePackage(sprite, &(pBlock)->prims[(pBlock)->list.count * 2], x, y)
 

@@ -39,6 +39,34 @@ extern s32 BattleComputePeriodicLosses(u8 slot, u32* pAmounts);
 extern void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus);
 
 // Chances, in percent, that an amount is halved.
+// BattleRollHitResult's outcome, which BattleApplyElementAffinity may turn into a heal.
+#define BATTLE_HIT_RESULT_HIT 1
+#define BATTLE_HIT_RESULT_GUARDED 2
+#define BATTLE_HIT_RESULT_MISS 3
+#define BATTLE_HIT_RESULT_HEAL 4
+#define BATTLE_HIT_RESULT_COUNTER 5
+// ActionRow.chanceSource: whose chance the condition is rolled with.
+#define BATTLE_CHANCE_SOURCE_ACTOR 0
+#define BATTLE_CHANCE_SOURCE_ROW 1
+// ActionRow.amountSource for a drain: what the amount is a share of.
+#define BATTLE_AMOUNT_SOURCE_ACTOR_MAX_HP 0
+#define BATTLE_AMOUNT_SOURCE_TARGET_MAX_HP 1
+#define BATTLE_AMOUNT_SOURCE_ACTOR_MAX_MP 2
+#define BATTLE_AMOUNT_SOURCE_TARGET_MAX_MP 3
+#define BATTLE_AMOUNT_SOURCE_ALL_BUT_1_HP 5 // all of the target's HP but one point
+// The condition kind of BattleTryApplySlotCondition: which activeEffectFlags word the flags join.
+#define BATTLE_CONDITION_KIND_FLAGS1 0
+#define BATTLE_CONDITION_KIND_FLAGS2 2
+#define BATTLE_CONDITION_KIND_FLAGS3 5
+#define BATTLE_CONDITION_KIND_FLAGS4 7
+#define BATTLE_CONDITION_KIND_FLAGS7 9
+// An item or cure row's conditionKind bits: which of those words it clears.
+#define BATTLE_CONDITION_CLEAR_FLAGS1 0x80
+#define BATTLE_CONDITION_CLEAR_FLAGS2 0x40
+#define BATTLE_CONDITION_CLEAR_FLAGS3 0x20
+#define BATTLE_CONDITION_CLEAR_FLAGS4 0x10
+#define BATTLE_CONDITION_CLEAR_FLAGS7 0x8
+
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT 60
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0 80
 

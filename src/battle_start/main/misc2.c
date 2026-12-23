@@ -179,14 +179,14 @@ void BattleStartLoadEnemyActors(BattleStartEnemyFile* pFile) {
                 if (actorIds[i] < BATTLE_START_ENEMY_ID_COUNT && actorIds[i] == enemy) {
                     actor = i;
                     if (actor != 0) {
-                        mode = shares >= 2 ? 2 : 0;
+                        mode = shares >= 2 ? BATTLE_CREATE_KEEP_MODEL_BUFFER : 0;
                         if (model != 0) {
-                            mode = 7;
+                            mode = BATTLE_CREATE_SHARED_MODEL | BATTLE_CREATE_KEEP_MODEL_BUFFER | BATTLE_CREATE_RESOLVED_PARTS;
                             if (shares == model + 1) {
-                                mode = 5;
+                                mode = BATTLE_CREATE_SHARED_MODEL | BATTLE_CREATE_RESOLVED_PARTS;
                             }
                         }
-                        mode |= 0x80;
+                        mode |= BATTLE_CREATE_NO_MODEL_SOURCE;
                         BattleCreateActor(actor, mode, (void*)(pEntry->fileOffset + dataBase),
                                           (void*)(pEntry->textureOffset + (s32)pFile), texX - 0x40, 0x100, 0,
                                           actor - (model - 0x1C0), NULL);

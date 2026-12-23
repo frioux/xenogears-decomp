@@ -1,4 +1,5 @@
 #include "common.h"
+#include "battle/command_queue.h"
 #include "battle/actor.h"
 #include "main/game.h"
 #include "battle/combat.h"
@@ -794,7 +795,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
         mask = 1;
     } else {
         if (rand() % BATTLE_PERCENT_ROLL_RANGE < 10 && !(pSlot->disabledCommands & 0x100) && *pStatus == 0) {
-            *pInfo = 4;
+            *pInfo = BATTLE_AUTO_ACTION_CALL_GEAR;
             return;
         }
         switch (pSlot->characterId) {
@@ -832,7 +833,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
             break;
         }
         if (rand() % BATTLE_PERCENT_ROLL_RANGE < 25 && !(pSlot->disabledCommands & 0x20)) {
-            *pInfo = 2;
+            *pInfo = BATTLE_AUTO_ACTION_ABILITY;
             bit = rand() % count;
             if (g_GameState.skillRows[pSlot->characterId].characterEtherMask & ((0x8000 >> bit) & mask)) {
                 pInfo[1] = bit;

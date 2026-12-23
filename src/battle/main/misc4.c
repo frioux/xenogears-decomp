@@ -7,24 +7,8 @@
 #include "battle/script.h"
 #include "system/kernel.h"
 
-// BattleCommandArg.opcode values, named after the handlers that run them.
-#define BATTLE_ARG_OP_END 0x00
-#define BATTLE_ARG_OP_BEGIN_ACTION_AND_PATCH_QUEUE_MASK 0x01
-#define BATTLE_ARG_OP_QUEUE_COMMAND_FD 0x02
-#define BATTLE_ARG_OP_QUEUE_COMMAND_FC 0x03
-#define BATTLE_ARG_OP_QUEUE_COMMAND_FROM_RECORD_BYTE 0x04
-#define BATTLE_ARG_OP_SET_PENDING_ACTOR_MASK 0x05
-#define BATTLE_ARG_OP_QUEUE_COMMAND_F9 0x06
-#define BATTLE_ARG_OP_QUEUE_COMMAND_FB 0x07
-#define BATTLE_ARG_OP_APPLY_COMMAND_BYTE_VAR 0x08
-#define BATTLE_ARG_OP_ADD_COMMAND_BYTE_VAR 0x09
-#define BATTLE_ARG_OP_APPLY_COMMAND_WORD_VAR 0x0A
-#define BATTLE_ARG_OP_ADD_COMMAND_WORD_VAR 0x0B
-#define BATTLE_ARG_OP_QUEUE_COMMAND_FA 0x0C
-#define BATTLE_ARG_OP_QUEUE_COMMAND_F4 0x0D
-#define BATTLE_ARG_OP_QUEUE_COMMAND_F7 0x0E
-#define BATTLE_ARG_OP_QUEUE_COMMAND_F6 0x0F
-#define BATTLE_ARG_OP_QUEUE_COMMAND_F8 0x10
+// The row wait that follows a message a command argument shows.
+#define BATTLE_ARG_MESSAGE_FRAMES 30
 
 extern u8 g_BattleActionOperands[];
 
@@ -39,7 +23,7 @@ extern void BattleQueueCommandFB(u8 actorSlot, u8 argIndex, u8 targetSlot);
 void BattleQueueCommandF8(u8 actorSlot) {
     if (g_BattleTextSlotCount != 0) {
         g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
-        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF8;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_HIDE_TEXT;
         g_BattleStateWork.commands[g_BattleCommandQueue->count].param = g_BattleTextSlotCount - 1;
         g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
     }
@@ -47,7 +31,7 @@ void BattleQueueCommandF8(u8 actorSlot) {
 void BattleQueueArgMessage(u8 argIndex, u8 actorSlot) {
     if (g_BattleCommandArgs[argIndex].messageStringId != 0) {
         BattleQueueCommandFA(argIndex, actorSlot);
-        BattleQueueCommandF7(0x1E, actorSlot);
+        BattleQueueCommandF7(BATTLE_ARG_MESSAGE_FRAMES, actorSlot);
         BattleQueueCommandF8(actorSlot);
     }
 }
@@ -102,7 +86,7 @@ void BattleSetPendingActorMask(u8 actorSlot, u8 argIndex, u8 targetSlot) {
 }
 
 void BattleQueueCommandF9(u8 actorSlot, u8 argIndex, u8 targetSlot) {
-    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF9;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_REMOVE_SLOT;
     BattleCommitQueuedCommand(actorSlot, argIndex);
     g_BattleTurnState.countdownStates[actorSlot] = 0xFF;
     g_BattleSlotScriptFlags[actorSlot - MAX_PARTY_MEMBERS].removed = 1;
@@ -134,7 +118,7 @@ void BattleQueueCommandFB(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     g_BattleSlotScriptFlags[actorSlot - MAX_PARTY_MEMBERS].hasRunScript = g_BattleSlotScriptFlags[slot - MAX_PARTY_MEMBERS].hasRunScript;
     memmove(&g_BattleWorkBlock.slots[actorSlot], &g_BattleWorkBlock.slots[slot], sizeof(BattleTableEntry));
     g_BattleStateWork.commands[g_BattleCommandQueue->count].param = slot;
-    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFB;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_COPY_SLOT;
     g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
     g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
 }
@@ -160,11 +144,11 @@ void BattleAddCommandWordVar(u8 actorSlot, u8 argIndex, u8 targetSlot) {
 }
 void BattleQueueCommandF4(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     BattleQueueArgMessage(argIndex, actorSlot);
-    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF4;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_ROW_ANIM;
     BattleCommitQueuedCommand(actorSlot, argIndex);
 }
 void BattleQueueCommandF6(u8 actorSlot, u8 argIndex, u8 targetSlot) {
-    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF6;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_FOCUS_CAMERA;
     g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask = g_BattleCommandArgs[argIndex].slotMask;
     BattleCommitQueuedCommand(actorSlot, argIndex);
 }
@@ -377,7 +361,7 @@ s32 BattleScriptRunReaction(u8 actorSlot) {
             goto done;
         }
     }
-    g_BattleCommandArgs[0].opcode = 0;
+    g_BattleCommandArgs[0].opcode = BATTLE_ARG_OP_END;
     if (g_BattleSlotScriptFlags[slot].hasScanScript != 0) {
         pCursor = g_BattleSlotRegs[slot].pScanCursor;
         p = g_BattleCommandArgs;
@@ -401,7 +385,7 @@ s32 BattleScriptRunReaction(u8 actorSlot) {
             }
         }
     }
-    if (g_BattleCommandArgs[0].opcode != 0) {
+    if (g_BattleCommandArgs[0].opcode != BATTLE_ARG_OP_END) {
         BattleDispatchCommandRecords(slot + MAX_PARTY_MEMBERS);
     }
 done:

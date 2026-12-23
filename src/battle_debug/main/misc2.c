@@ -137,9 +137,9 @@ void BattleDebugUpdate(void) {
     if (BATTLE_DEBUG_PAD_PRESSED & CTRL_BTN_SELECT) {
         g_BattleDebugShowCamera = 1 - g_BattleDebugShowCamera;
         if (!g_BattleDebugShowCamera) {
-            BattleSetCameraMode(1);
+            BattleSetCameraMode(BATTLE_CAMERA_MODE_FRAME_SLOTS);
         } else {
-            BattleSetCameraMode(4);
+            BattleSetCameraMode(BATTLE_CAMERA_MODE_HOLD);
         }
     }
     if (g_BattleDebugShowCamera) {
@@ -248,16 +248,16 @@ void BattleDebugDrawHeapPage(void) {
     }
     FontPrintf("\t\t\tdebug heap\n");
     if (BATTLE_DEBUG_PAD_CURRENT & (CTRL_BTN_UP | CTRL_BTN_DOWN)) {
-        if (++g_BattleDebugHeapRepeatFrames > 8) {
-            g_BattleDebugHeapRepeatFrames = 8;
+        if (++g_BattleDebugHeapRepeatFrames > BATTLE_DEBUG_REPEAT_DELAY_FRAMES) {
+            g_BattleDebugHeapRepeatFrames = BATTLE_DEBUG_REPEAT_DELAY_FRAMES;
         }
     } else {
         g_BattleDebugHeapRepeatFrames = 0;
     }
-    if ((BATTLE_DEBUG_PAD_CURRENT & CTRL_BTN_UP) && g_BattleDebugHeapRepeatFrames >= 8) {
+    if ((BATTLE_DEBUG_PAD_CURRENT & CTRL_BTN_UP) && g_BattleDebugHeapRepeatFrames >= BATTLE_DEBUG_REPEAT_DELAY_FRAMES) {
         scroll--;
     }
-    if ((BATTLE_DEBUG_PAD_CURRENT & CTRL_BTN_DOWN) && g_BattleDebugHeapRepeatFrames >= 8) {
+    if ((BATTLE_DEBUG_PAD_CURRENT & CTRL_BTN_DOWN) && g_BattleDebugHeapRepeatFrames >= BATTLE_DEBUG_REPEAT_DELAY_FRAMES) {
         scroll++;
     }
     if (BATTLE_DEBUG_PAD_PRESSED & CTRL_BTN_UP) {
@@ -286,14 +286,14 @@ void BattleDebugUpdateTimeGauges(WorkListEntry* pTask) {
     }
     if (pGauges->updateTime > pGauges->updatePeak) {
         pGauges->updatePeak = pGauges->updateTime;
-        pGauges->updatePeakFrames = 80;
+        pGauges->updatePeakFrames = BATTLE_DEBUG_PEAK_HOLD_FRAMES;
     }
     if (--pGauges->drawPeakFrames == 0) {
         pGauges->drawPeak = 0;
     }
     if (pGauges->drawTime > pGauges->drawPeak) {
         pGauges->drawPeak = pGauges->drawTime;
-        pGauges->drawPeakFrames = 80;
+        pGauges->drawPeakFrames = BATTLE_DEBUG_PEAK_HOLD_FRAMES;
     }
 }
 

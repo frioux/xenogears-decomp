@@ -253,9 +253,9 @@ void BattleStartScreenShatter(SpriteData *pSprite, u8 *pArgs) {
 
     rect.x = 0;
     rect.y = 0;
-    rect.w = 0x140;
-    rect.h = 0xE0;
-    MoveImage(&rect, 0x2C0, 0x100);
+    rect.w = BATTLE_DISP_WIDTH;
+    rect.h = BATTLE_DISP_HEIGHT;
+    MoveImage(&rect, BATTLE_TRANSITION_VRAM_X, BATTLE_TRANSITION_VRAM_Y);
     BattleCreateShatterTask();
 }
 void BattleSetRotationZFromVelocity(SpriteData *pSprite, u8 *pArgs) {
@@ -406,7 +406,7 @@ void BattleDrawShatter(WorkListEntry *pTask) {
     pTable = pTask->pData;
     ReadGeomOffset(geomOffset, geomOffset + 1);
     screen = ReadGeomScreen();
-    SetGeomOffset(160, 112);
+    SetGeomOffset(BATTLE_DISP_WIDTH / 2, BATTLE_DISP_HEIGHT / 2);
     SetGeomScreen(512);
     for (i = 0; i != 2; i++) {
         for (j = 0; j != BATTLE_SHATTER_ROWS; j++) {

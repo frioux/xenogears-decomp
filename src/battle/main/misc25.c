@@ -71,7 +71,7 @@ s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, u16 *pOut) {
     } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_LINKED) {
         id = pActor->linkedActorSlot;
     } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_EXTRA) {
-        id = 0x1F;
+        id = BATTLE_EXTRA_ACTOR_SLOT;
     } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_CHILD_0) {
         id = pActor->actorSlot * 2 + 0xD;
     } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_CHILD_1) {

@@ -471,7 +471,7 @@ void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 return
     void *pBuffer;
     s32 step;
 
-    BattleSetPendingCameraMode(0);
+    BattleSetPendingCameraMode(BATTLE_CAMERA_MODE_OFF);
     if (g_BattleState != NULL) {
         while (1) {
             pollhost();
@@ -609,7 +609,7 @@ void BattleTearDownState(void) {
     }
     BattleWaitForActorAnimations();
     BattleUnloadActorArchive();
-    BattleSetPendingCameraMode(1);
+    BattleSetPendingCameraMode(BATTLE_CAMERA_MODE_FRAME_SLOTS);
     BattleFreeNumberSpriteTaskIfActive();
     BattleLoadPendingImage();
     BattleReloadGearActorSlots();

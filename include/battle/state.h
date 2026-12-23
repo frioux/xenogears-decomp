@@ -14,6 +14,11 @@
 #define BATTLE_DEBUG_TABLE (*(s32 *)0x80010000)
 
 // Ordering-table tags per frame buffer.
+// g_BattleExitState: zero while the battle runs.
+#define BATTLE_EXIT_WON 1          // no enemy is left
+#define BATTLE_EXIT_ESCAPED 0x40   // a bit: the party ran, and there are no results
+#define BATTLE_EXIT_LOST 0x81      // no party member is left
+
 #define BATTLE_OT_TAG_COUNT 0x1000
 // The queued command records, and the points of the movement path.
 #define BATTLE_COMMAND_RECORD_COUNT 32

@@ -236,6 +236,14 @@ extern BattleMenuEventHistory g_BattleMenuEventHistory;
 extern u_long *g_BattleDigitImageBuffers[];
 
 // Menu sound ids for BattlePlaySoundIfEnabled and BattlePlaySoundWithBaseId.
+// g_BattleCursorScrollState: the list is scrolling a row to follow the cursor. The wraps move
+// the cursor to the other column as well.
+#define BATTLE_CURSOR_SCROLL_NONE 0
+#define BATTLE_CURSOR_SCROLL_NEXT_WRAP 1
+#define BATTLE_CURSOR_SCROLL_PREV_WRAP 2
+#define BATTLE_CURSOR_SCROLL_DOWN 3
+#define BATTLE_CURSOR_SCROLL_UP 4
+
 #define BATTLE_SOUND_MENU_MOVE 0x4C
 #define BATTLE_SOUND_MENU_DECIDE 0x4D
 #define BATTLE_SOUND_MENU_CANCEL 0x4E

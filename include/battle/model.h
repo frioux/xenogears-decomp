@@ -266,4 +266,22 @@ extern s16 g_BattleCameraTweenYaw;
 extern u16 g_BattleHighlightedSlotMask;
 extern u8 *g_BattlePrimCursor;
 
+// BattleCreateActor flags.
+#define BATTLE_CREATE_SHARED_MODEL 0x1     // the model and its textures are already loaded
+#define BATTLE_CREATE_KEEP_MODEL_BUFFER 0x2 // no trimmed copy of the model file is made
+#define BATTLE_CREATE_RESOLVED_PARTS 0x4   // the part file's offsets are already pointers
+#define BATTLE_CREATE_SCENERY 0x40         // the stage: no actor script or skeleton textures
+#define BATTLE_CREATE_NO_MODEL_SOURCE 0x80
+
+// What a saved primitive's code byte and colour flag select: bit 2 asks for a
+// texture coordinate per vertex, bit 3 for four vertices instead of three, bit 4
+// for a colour per vertex, and 0x100 marks a record that carries no colours and
+// takes the flat 0x80 instead. Each combination is one of the eight POLY_*
+// packets.
+#define BATTLE_PRIM_KIND_MASK 0x1C
+#define BATTLE_PRIM_TEXTURED 0x004
+#define BATTLE_PRIM_QUAD 0x008
+#define BATTLE_PRIM_GOURAUD 0x010
+#define BATTLE_PRIM_NO_COLORS 0x100
+
 #endif

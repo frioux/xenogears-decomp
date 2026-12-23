@@ -570,7 +570,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMat
                 pMatrix->m[1][2] = 0;
                 pMatrix->m[2][0] = 0;
                 pMatrix->m[2][2] = *(u16*)&pActor->scale;
-                if (pSprite->scale.pad == 1) {
+                if (pSprite->scale.pad == BATTLE_JOINT_DRAW_UPRIGHT) {
                     pMatrix->m[0][1] = pTransMatrix->m[0][1];
                     pMatrix->m[1][1] = pTransMatrix->m[1][1];
                     pMatrix->m[2][1] = pTransMatrix->m[2][1];
@@ -1361,7 +1361,7 @@ s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pF
     pSprite = pSprites;
     for (i = 0; i < numSprites; i++) {
         pSprite++;
-        if (!(animFlags & 1) && numA < countA) {
+        if (!(animFlags & BATTLE_KEYFRAME_NO_ROTATION) && numA < countA) {
             x = *pFrame++;
             y = *pFrame++;
             z = *pFrame++;
@@ -1369,7 +1369,7 @@ s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pF
             if (pSprite->rot[0] != x || pSprite->rot[1] != y || pSprite->rot[2] != z) {
                 if (pSprite->pRotTween != NULL) {
                     pBlock = pSprite->pRotTween;
-                    if (pBlock->tag == 0xFF) {
+                    if (pBlock->tag == BATTLE_BLOCK_TAG_NONE) {
                         goto rotDone;
                     }
                 } else {
@@ -1411,12 +1411,12 @@ s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pF
             }
         }
         pStaleBlock = pSprite->pRotTween;
-        if (pStaleBlock != NULL && pStaleBlock->tag != 0xFF) {
+        if (pStaleBlock != NULL && pStaleBlock->tag != BATTLE_BLOCK_TAG_NONE) {
             BattleFreeJointObject(pPool, pStaleBlock);
             pSprite->pRotTween = NULL;
         }
     rotDone:
-        if (!(animFlags & 2) && numB < countB) {
+        if (!(animFlags & BATTLE_KEYFRAME_NO_TRANSLATION) && numB < countB) {
             x = *pFrame++;
             y = *pFrame++;
             z = *pFrame++;
@@ -1424,7 +1424,7 @@ s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pF
             if (pSprite->pos[0] != x || pSprite->pos[1] != y || pSprite->pos[2] != z) {
                 if (pSprite->pPosTween != NULL) {
                     pBlock = pSprite->pPosTween;
-                    if (pBlock->tag == 0xFF) {
+                    if (pBlock->tag == BATTLE_BLOCK_TAG_NONE) {
                         goto posDone;
                     }
                 } else {
@@ -1455,7 +1455,7 @@ s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pF
             }
         }
         pStaleBlock = pSprite->pPosTween;
-        if (pStaleBlock != NULL && pStaleBlock->tag != 0xFF) {
+        if (pStaleBlock != NULL && pStaleBlock->tag != BATTLE_BLOCK_TAG_NONE) {
             BattleFreeJointObject(pPool, pStaleBlock);
             pSprite->pPosTween = NULL;
         }
@@ -1467,15 +1467,15 @@ s32 BattleSetupPoseTween(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pF
 void BattleReleaseJointObjects(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
     if (index < pSprites->count) {
         pSprites += index;
-        if (pSprites->pRotTween != NULL && (flags & 1)) {
+        if (pSprites->pRotTween != NULL && (flags & BATTLE_JOINT_TWEEN_ROTATION)) {
             BattleFreeJointObject(pPool, pSprites->pRotTween);
             pSprites->pRotTween = NULL;
         }
-        if (pSprites->pPosTween != NULL && (flags & 2)) {
+        if (pSprites->pPosTween != NULL && (flags & BATTLE_JOINT_TWEEN_POSITION)) {
             BattleFreeJointObject(pPool, pSprites->pPosTween);
             pSprites->pPosTween = NULL;
         }
-        if (pSprites->pScaleTween != NULL && (flags & 4)) {
+        if (pSprites->pScaleTween != NULL && (flags & BATTLE_JOINT_TWEEN_SCALE)) {
             BattleFreeJointObject(pPool, pSprites->pScaleTween);
             pSprites->pScaleTween = NULL;
         }
@@ -1579,19 +1579,19 @@ s32 BattleSetupKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprite* pSp
     animFlags = ((KeyframeBlock*)pFrame)->flags;
     pFrame += sizeof(KeyframeBlock) / sizeof(*pFrame);
     pTable = (u8*)pFrame + (countA + 1) * 6;
-    if (!(animFlags & 1)) {
+    if (!(animFlags & BATTLE_KEYFRAME_NO_ROTATION)) {
         pTable += countA * 6;
     }
-    if (!(animFlags & 2)) {
+    if (!(animFlags & BATTLE_KEYFRAME_NO_TRANSLATION)) {
         pTable += countB * 6;
     }
     for (i = 0; i < limit; i++) {
         pBytes = (u8*)pFrame + 4;
-        if (pFrame[0] != 0xFFFF) {
+        if (pFrame[0] != BATTLE_KEYFRAME_INDEX_NONE) {
             pLoaded = pSprites->pRotTween;
             if (pLoaded != NULL) {
                 pBlock = pLoaded;
-                if (pBlock->tag == 0xFF) {
+                if (pBlock->tag == BATTLE_BLOCK_TAG_NONE) {
                     goto next1;
                 }
             } else {
@@ -1611,18 +1611,18 @@ s32 BattleSetupKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprite* pSp
             }
         } else {
             pFreed = pSprites->pRotTween;
-            if (pFreed != NULL && i != 0 && pFreed->tag != 0xFF) {
+            if (pFreed != NULL && i != 0 && pFreed->tag != BATTLE_BLOCK_TAG_NONE) {
                 BattleFreeJointObject(pPool, pFreed);
                 pSprites->pRotTween = NULL;
             }
         }
     next1:
         pFrame++;
-        if (pFrame[0] != 0xFFFF) {
+        if (pFrame[0] != BATTLE_KEYFRAME_INDEX_NONE) {
             pLoaded = pSprites->pPosTween;
             if (pLoaded != NULL) {
                 pBlock = pLoaded;
-                if (pBlock->tag == 0xFF) {
+                if (pBlock->tag == BATTLE_BLOCK_TAG_NONE) {
                     goto next2;
                 }
             } else {
@@ -1642,7 +1642,7 @@ s32 BattleSetupKeyframeObjectsKeepPose(BattleBlockPool* pPool, BattleSprite* pSp
             }
         } else {
             pFreed = pSprites->pPosTween;
-            if (pFreed != NULL && i != 0 && pFreed->tag != 0xFF) {
+            if (pFreed != NULL && i != 0 && pFreed->tag != BATTLE_BLOCK_TAG_NONE) {
                 BattleFreeJointObject(pPool, pFreed);
                 pSprites->pPosTween = NULL;
             }

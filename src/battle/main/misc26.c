@@ -4,6 +4,7 @@
 #include "psyq/inline_c.h"
 #include "system/temp_stack.h"
 #include "battle/model.h"
+#include "battle/tasks.h"
 #include "system/animation.h"
 #include "battle/scene.h"
 #include "system/memory.h"
@@ -178,16 +179,6 @@ void BattleAdvancePrimitiveCursor(void) {
     g_BattlePrimCursor = pCmd + (size + 1) * 4;
 }
 
-// What a saved primitive's code byte and colour flag select: bit 2 asks for a
-// texture coordinate per vertex, bit 3 for four vertices instead of three, bit 4
-// for a colour per vertex, and 0x100 marks a record that carries no colours and
-// takes the flat 0x80 instead. Each combination is one of the eight POLY_*
-// packets.
-#define BATTLE_PRIM_KIND_MASK 0x1C
-#define BATTLE_PRIM_TEXTURED 0x004
-#define BATTLE_PRIM_QUAD 0x008
-#define BATTLE_PRIM_GOURAUD 0x010
-#define BATTLE_PRIM_NO_COLORS 0x100
 #define BATTLE_PRIM_NO_COLORS_RGB 0x80 // the colour the vertices of a record without colours take
 #define BATTLE_TPAGE_ABR_MASK 0xFF9F // clears the semi-transparency bits of a tpage
 
@@ -1389,14 +1380,14 @@ void BattleStepColorTintFade(void *pArg) {
     timer = pTask->timer;
     if (timer != 0) {
         remaining = timer - 1;
-        weight = remaining * 0x20 / pTask->length;
+        weight = remaining * BATTLE_COLOR_TINT_WEIGHT_FULL / pTask->length;
         pTask->timer = remaining;
         end = pTask->end;
         delta = (end - pTask->start);
         // one statement per step: folding the multiply, the divide and the
         // subtraction together puts each result in a fresh register
         delta = delta * weight;
-        delta = delta / 0x20;
+        delta = delta / BATTLE_COLOR_TINT_WEIGHT_FULL;
         delta = end - delta;
         pTask->current = delta;
     } else if (pTask->current == 0) {
@@ -1419,7 +1410,7 @@ void BattleApplyColorTintFade(WorkListEntry *pEntry) {
 
     if (pTask->applied != pTask->current) {
         pTask->applied = pTask->current;
-        BattleSetColorTint(0, pTask->blendMode, 0x20 - pTask->current,
+        BattleSetColorTint(0, pTask->blendMode, BATTLE_COLOR_TINT_WEIGHT_FULL - pTask->current,
                       pTask->r, pTask->g, pTask->b);
     }
 }

@@ -11,9 +11,18 @@
 #include "system/memory.h"
 #include "battle/menu.h"
 #include "battle/model.h"
+#include "battle/tasks.h"
 #include "system/archive.h"
 #include "battle/scene.h"
 #include "system/animation.h"
+
+// The tint parameters' modes: how much of a texel's own colour (or its grey) is added to the
+// tint, or none of it.
+#define BATTLE_TINT_MODE_ADD 0
+#define BATTLE_TINT_MODE_ADD_HALF 1
+#define BATTLE_TINT_MODE_ADD_QUARTER 2
+#define BATTLE_TINT_MODE_ADD_GREY 3
+#define BATTLE_TINT_MODE_FLAT 4
 
 extern u8 *g_BattleClearColorA;
 extern u8 *g_BattleClearColorB;
@@ -362,28 +371,28 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
     b = g_BattleColorTintParams[index].blue * 8;
     if (g_BattleColorTintParams[index].isActive != 0) {
         switch (g_BattleColorTintParams[index].mode) {
-        case 0:
+        case BATTLE_TINT_MODE_ADD:
             r += pSrc[0];
             g += pSrc[1];
             b += pSrc[2];
             break;
-        case 1:
+        case BATTLE_TINT_MODE_ADD_HALF:
             r += pSrc[0] >> 1;
             g += pSrc[1] >> 1;
             b += pSrc[2] >> 1;
             break;
-        case 2:
+        case BATTLE_TINT_MODE_ADD_QUARTER:
             r += pSrc[0] >> 2;
             g += pSrc[1] >> 2;
             b += pSrc[2] >> 2;
             break;
-        case 3:
+        case BATTLE_TINT_MODE_ADD_GREY:
             average = (pSrc[0] + pSrc[1] + pSrc[2]) / 3;
             r += average;
             g += average;
             b += average;
             break;
-        case 4:
+        case BATTLE_TINT_MODE_FLAT:
             r = 0;
             g = 0;
             b = 0;
@@ -391,9 +400,9 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
         }
     }
     weight = g_BattleColorTintParams[index].weight;
-    r += (pSrc[0] - r) * weight / 32;
-    g += (pSrc[1] - g) * weight / 32;
-    b += (pSrc[2] - b) * weight / 32;
+    r += (pSrc[0] - r) * weight / BATTLE_COLOR_TINT_WEIGHT_FULL;
+    g += (pSrc[1] - g) * weight / BATTLE_COLOR_TINT_WEIGHT_FULL;
+    b += (pSrc[2] - b) * weight / BATTLE_COLOR_TINT_WEIGHT_FULL;
     if (r >= 0x100) {
         pSrc[0] = 0xFF;
     } else if (r < 0) {
@@ -439,15 +448,15 @@ void BattleApplyStageColorTints(void) {
             continue;
         }
         switch (g_BattleColorTintParams[i].mode) {
-        case 0:
-        case 1:
-        case 2:
-        case 3:
+        case BATTLE_TINT_MODE_ADD:
+        case BATTLE_TINT_MODE_ADD_HALF:
+        case BATTLE_TINT_MODE_ADD_QUARTER:
+        case BATTLE_TINT_MODE_ADD_GREY:
             GfxShadeColorsTowards(g_BattleStageImageWidth * g_BattleStageImageHeight, g_BattleImage.pStartPixels, g_BattleImage.pStartPixels,
                           g_BattleImage.pStartPixels, g_BattleColorTintParams[i].red, g_BattleColorTintParams[i].green,
                           g_BattleColorTintParams[i].blue, g_BattleColorTintParams[i].mode, g_BattleColorTintParams[i].weight);
             break;
-        case 4:
+        case BATTLE_TINT_MODE_FLAT:
             GfxFadePalette(g_BattleStageImageWidth * g_BattleStageImageHeight, g_BattleColorTintParams[i].weight, g_BattleImage.pStartPixels,
                           g_BattleImage.pPixels);
             break;
@@ -998,13 +1007,13 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
         return;
     }
     pActor = HeapAlloc(0x11C, 0);
-    if ((flags & 0x1) == 0) {
+    if ((flags & BATTLE_CREATE_SHARED_MODEL) == 0) {
         ResolveArchiveEntryPointers((u32 *)pModelBuffer);
         ResolveArchiveEntryPointers((u32 *)pModelBuffer->ppBlocks);
     }
     pActor->hasSedsEntry1 = 0;
     pActor->hasSedsEntry2 = 0;
-    if ((flags & 0x4) == 0) {
+    if ((flags & BATTLE_CREATE_RESOLVED_PARTS) == 0) {
         ResolveArchiveEntryPointers((u32 *)pPartBuffer);
         ResolveArchiveEntryPointers((u32 *)pPartBuffer->pSoundBank);
         ppParts = pPartBuffer->ppParts;
@@ -1033,9 +1042,9 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     if (pActor->flags4A & 0x200) {
         ModelSetEnvMapUvTransform(2, 2, 0x40, 0x40);
     }
-    if ((flags & 0x1) == 0) {
+    if ((flags & BATTLE_CREATE_SHARED_MODEL) == 0) {
         i = 0;
-        if ((flags & 0x40) == 0) {
+        if ((flags & BATTLE_CREATE_SCENERY) == 0) {
             i = 1;
             if (pActor->flags4A & 0x4) {
                 i = 0;
@@ -1052,7 +1061,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
         BattleInitializeMesh(g_BattleModelFileBuffer, &g_BattleMeshSlots[g_BattleMeshSlotIndex]);
     }
     pActor->pMesh = &g_BattleMeshSlots[g_BattleMeshSlotIndex];
-    if ((flags & 0x40) == 0) {
+    if ((flags & BATTLE_CREATE_SCENERY) == 0) {
         if (pActor->flags4A & 0x4) {
             pActor->pSprites = BattleInitializeSkeleton(pActor->pMesh, pFileEnd, 2, 0, 0, 0, 0, 0);
         } else {
@@ -1066,7 +1075,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
         pActor->pSprites->pos[1] = pSpawnPos[1];
         pActor->pSprites->pos[2] = pSpawnPos[2];
     }
-    if ((flags & 0x1) == 0) {
+    if ((flags & BATTLE_CREATE_SHARED_MODEL) == 0) {
         pActor->textureOffsetX = textureX;
         pActor->textureOffsetY = textureY;
         pActor->blendOffsetX = clutX;
@@ -1074,7 +1083,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     } else {
         pActor->textureOffsetX = -1;
     }
-    if ((flags & 0x4) == 0 && (flags & 0x80) == 0) {
+    if ((flags & BATTLE_CREATE_RESOLVED_PARTS) == 0 && (flags & BATTLE_CREATE_NO_MODEL_SOURCE) == 0) {
         pActor->pModelSource = (mem_addr)pPartBuffer;
     } else {
         pActor->pModelSource = NULL;
@@ -1096,7 +1105,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
         pActor->polys[i].u3 = 0xFE;
         pActor->polys[i].v3 = 0xFE;
     }
-    if ((flags & 0x40) == 0) {
+    if ((flags & BATTLE_CREATE_SCENERY) == 0) {
         pActor->scale = (((BattleModelHeader *)pData)->scale * g_BattleStageData->modelScale) >> 12;
     } else {
         pActor->scale = ((BattleModelHeader *)pData)->scale;
@@ -1148,14 +1157,14 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     } else {
         pActor->doUpdate = 1;
     }
-    if ((flags & 0x40) == 0) {
+    if ((flags & BATTLE_CREATE_SCENERY) == 0) {
         ppParts = pPartBuffer->ppParts;
         pActor->pSoundBank1 = pPartBuffer->pSoundBank;
         BattleResetActorScriptState(pActor, &g_BattleBlockPool, &ppParts[2], ppParts[1]);
         BattleStartOrQueueAnimation(pActor, pActor, &g_BattleBlockPool, 0);
         BattleSnapActorToGround(pActor);
     }
-    if ((flags & 0x2) == 0) {
+    if ((flags & BATTLE_CREATE_KEEP_MODEL_BUFFER) == 0) {
         ModelFileTrimHeapBlock(g_BattleModelFileBuffer);
         ModelUnresolvePointers(g_BattleModelFileBuffer);
         pData = (u16 *)HeapGetNextBlockHeader((HeapBlock *)g_BattleModelFileBuffer);
@@ -1287,9 +1296,10 @@ void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16
             pBuf = HeapAlloc(size, 0);
             memcpy(pBuf, pData->pBlockStart, size);
             for (i = 0; i < count; i++) {
-                flags = (i == 0) ? 2 : 7;
+                flags = (i == 0) ? BATTLE_CREATE_KEEP_MODEL_BUFFER
+                                 : BATTLE_CREATE_SHARED_MODEL | BATTLE_CREATE_KEEP_MODEL_BUFFER | BATTLE_CREATE_RESOLVED_PARTS;
                 if (i == count - 1) {
-                    flags -= 2;
+                    flags -= BATTLE_CREATE_KEEP_MODEL_BUFFER;
                 }
                 part = i + 0xD; // two part slots per actor, from slot 13 up
                 slot = actorSlot * 2 + part;

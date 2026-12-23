@@ -25,12 +25,12 @@ void BattleEndInitStatBarPolys(POLY_G4* pPolys, u8 mode) {
         rgb[1] = 0xFF;
         rgb[2] = 0x80;
         break;
-    case 2:
+    case BATTLE_END_BAR_COLOR_GAIN:
         rgb[0] = 0xFF;
         rgb[1] = 0;
         rgb[2] = 0;
         break;
-    case 3:
+    case BATTLE_END_BAR_COLOR_LOSS:
         rgb[0] = 0;
         rgb[1] = 0;
         rgb[2] = 0xFF;
@@ -83,16 +83,16 @@ void BattleEndSetStatBarValues(u8 from, u8 to, s32 max) {
     g_BattleStatBarTo = to;
     gain = to - from;
     g_BattleStatBarGain = gain;
-    g_BattleStatBarWidth = 0x1900 * (100 * from / max) / 10000;
+    g_BattleStatBarWidth = BATTLE_END_STAT_BAR_WIDTH_X100 * (100 * from / max) / 10000;
     if (gain >= 0) {
-        g_BattleStatBarGainColor = 2;
-        g_BattleStatBarSignSprite = 0xE3;
+        g_BattleStatBarGainColor = BATTLE_END_BAR_COLOR_GAIN;
+        g_BattleStatBarSignSprite = BATTLE_END_SPRITE_GAIN_SIGN;
     } else {
-        g_BattleStatBarGainColor = 3;
-        g_BattleStatBarSignSprite = 0xE5;
+        g_BattleStatBarGainColor = BATTLE_END_BAR_COLOR_LOSS;
+        g_BattleStatBarSignSprite = BATTLE_END_SPRITE_LOSS_SIGN;
         g_BattleStatBarGain = from - to;
     }
-    g_BattleStatBarGainWidth = 0x1900 * (100 * g_BattleStatBarGain / max) / 10000;
+    g_BattleStatBarGainWidth = BATTLE_END_STAT_BAR_WIDTH_X100 * (100 * g_BattleStatBarGain / max) / 10000;
 }
 
 // A slot's row of one of the work block's two stat tables, as an array.
@@ -198,9 +198,9 @@ void BattleEndBuildMaxHpGainDigits(u8 slot) {
     oldMax = g_BattleStateWork.work.maxPoints[slot].hp;
     newMax = g_GameState.characters[g_BattleStateWork.work.characterIds[slot]].maxHp;
     gain = newMax - oldMax;
-    sprite = 0xE3;
+    sprite = BATTLE_END_SPRITE_GAIN_SIGN;
     if (gain < 0) {
-        sprite = 0xE5;
+        sprite = BATTLE_END_SPRITE_LOSS_SIGN;
         gain = oldMax - newMax;
     }
     if (gain != 0) {
@@ -232,9 +232,9 @@ void BattleEndBuildMaxMpGainDigits(u8 slot) {
     oldMax = g_BattleStateWork.work.maxPoints[slot].mp;
     newMax = g_GameState.characters[g_BattleStateWork.work.characterIds[slot]].maxMp;
     gain = newMax - oldMax;
-    sprite = 0xE3;
+    sprite = BATTLE_END_SPRITE_GAIN_SIGN;
     if (gain < 0) {
-        sprite = 0xE5;
+        sprite = BATTLE_END_SPRITE_LOSS_SIGN;
         gain = oldMax - newMax;
     }
     if (gain != 0) {
@@ -285,7 +285,7 @@ void BattleEndBuildStatRows(u8 slot) {
         setXY4(&g_BattleResultsWork->statBars[i][g_BattleStateWork.bufferIndex], 0x78, 0x92 + i * 8,
                g_BattleStatBarWidth + 0x78, 0x92 + i * 8, 0x78, 0x98 + i * 8, g_BattleStatBarWidth + 0x78,
                0x98 + i * 8);
-        if (g_BattleStatBarGainColor == 2) {
+        if (g_BattleStatBarGainColor == BATTLE_END_BAR_COLOR_GAIN) {
             gainX = g_BattleStatBarWidth + 0x78;
         } else {
             gainX = g_BattleStatBarWidth + 0x78 - g_BattleStatBarGainWidth;
@@ -314,7 +314,7 @@ void BattleEndBuildStatRows(u8 slot) {
                     drawn++;
                 }
             }
-            BattleEndTintSprites(g_BattleResultsWork->statGainPrims[i], g_BattleStatBarGainColor - 2,
+            BattleEndTintSprites(g_BattleResultsWork->statGainPrims[i], g_BattleStatBarGainColor - BATTLE_END_BAR_COLOR_GAIN,
                           g_BattleResultsWork->statGainCounts[i], g_BattleStateWork.bufferIndex);
             g_BattleResultsWork->statGainPrimStarts[i] = g_BattleStateWork.bufferIndex;
         }

@@ -213,7 +213,7 @@ u8 BattleStartLoadStage(void** ppData, void* pFileBuffer, BattleStartStageModel*
     g_BattleImage.isLoaded = 0;
     if (pModel != NULL) {
         HeapUnpinBlock((HeapBlock*)pModel);
-        BattleCreateActor(BATTLE_START_STAGE_ACTOR_SLOT, 0xC4, pModel, pModel, 0, 0, 0, 0, NULL);
+        BattleCreateActor(BATTLE_START_STAGE_ACTOR_SLOT, BATTLE_CREATE_RESOLVED_PARTS | BATTLE_CREATE_SCENERY | BATTLE_CREATE_NO_MODEL_SOURCE, pModel, pModel, 0, 0, 0, 0, NULL);
         BattleStartMeasureStageImages((ResolvedArchive*)pModel->pImage);
         pPlacements = (BattleStartPartPlacement*)pModel->pPlacements;
         pParts = g_BattleStageActor->pSprites;

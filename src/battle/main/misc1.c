@@ -100,7 +100,7 @@ void BattleFadeOutAudioIfOverlayIdle(void) {
     if (g_BattleOverlayEnabled != 0) {
         result = BattleEventShutdown();
     }
-    if (result == 0 && g_BattleExitState == 0x81) {
+    if (result == 0 && g_BattleExitState == BATTLE_EXIT_LOST) {
         SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0, 0xF0);
     }
 }
@@ -293,7 +293,7 @@ void BattleRunScene(void) {
         BattleUpdateFrame();
     }
     if (g_BattleOverlayEnabled == 0) {
-        if ((g_BattleExitState & 0x40) == 0 && (g_BattleEncounterRecord.flags & BATTLE_ENCOUNTER_NO_RESULTS) == 0) {
+        if ((g_BattleExitState & BATTLE_EXIT_ESCAPED) == 0 && (g_BattleEncounterRecord.flags & BATTLE_ENCOUNTER_NO_RESULTS) == 0) {
             BattleStartScreenFade(0x40, 2, 0x40, 0x40, 0x40);
         }
     }
@@ -573,9 +573,9 @@ void BattleRunPendingSlotTurns(void) {
                 *pByte++ = 0;
             } while (pByte < pEnd);
             for (j = 0; j < BATTLE_COMMAND_RECORD_COUNT; j++) {
-                g_BattleStateWork.commands[j].command = 0xFF;
+                g_BattleStateWork.commands[j].command = BATTLE_COMMAND_NONE;
             }
-            g_BattleCommandArgs[0].opcode = 4;
+            g_BattleCommandArgs[0].opcode = BATTLE_ARG_OP_QUEUE_COMMAND_FROM_RECORD_BYTE;
             g_BattleCommandArgValues = 0x17;
             BattleRestoreSlotHpAndClearEffects(i);
             BattleRunSlotTurn(1);
@@ -672,11 +672,11 @@ void BattleUpdateLivingSlotMask(void) {
             }
         }
     }
-    if ((g_BattleLivingSlotMask & 0x7F8) == 0) {
-        g_BattleExitState_bytes[0] = 1;
+    if ((g_BattleLivingSlotMask & BATTLE_OTHER_SLOT_MASK) == 0) {
+        g_BattleExitState_bytes[0] = BATTLE_EXIT_WON;
     }
-    if ((g_BattleLivingSlotMask & 0x7) == 0) {
-        g_BattleExitState_bytes[0] = 0x81;
+    if ((g_BattleLivingSlotMask & BATTLE_PARTY_SLOT_MASK) == 0) {
+        g_BattleExitState_bytes[0] = BATTLE_EXIT_LOST;
     }
     if (g_BattleExitState != 0) {
         return;

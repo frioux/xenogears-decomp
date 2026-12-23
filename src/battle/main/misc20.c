@@ -298,7 +298,7 @@ void BattleComputeGearActionAmount(void) {
     }
     amountSource = g_BattleCurrentRow->amountSource;
     if (amountSource >= 0) {
-        if (amountSource < 2) {
+        if (amountSource < BATTLE_AMOUNT_SOURCE_ACTOR_MAX_MP) {
             amount = rate * amount / BATTLE_ACTION_POWER_FULL;
         }
     }

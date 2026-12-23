@@ -12,6 +12,11 @@
 // Blocks the battle hangs on the work lists: each starts with its timer entry.
 
 // The screen shatter tiles a 320x224 picture with 16x16 squares, two triangles each.
+// The weight of a whole colour tint.
+#define BATTLE_COLOR_TINT_WEIGHT_FULL 32
+// Where in VRAM the opening transitions put the picture they cut up.
+#define BATTLE_TRANSITION_VRAM_X 0x2C0
+#define BATTLE_TRANSITION_VRAM_Y 0x100
 #define BATTLE_SHATTER_TILE_SIZE 16
 #define BATTLE_SHATTER_ROWS 14
 #define BATTLE_SHATTER_COLS 20
