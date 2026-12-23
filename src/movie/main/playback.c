@@ -68,7 +68,6 @@ extern s32 g_MovieFieldStepMode;
 
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 
-extern void func_801D4318(void);
 extern s32 g_MovieStreamStepPaused;
 
 typedef struct {
@@ -187,20 +186,20 @@ s32 MoviePlayStream(void) {
     Vsync(0);
     g_MovieDrawBufferIndex = 0;
     g_MoviePrevDrawBufferIndex = 0;
-    func_801D43B0();
+    MoviePlayerShutdown();
     if (g_MovieDrawHeight > 0) {
         g_MovieVerticalOffset = (0xF0 - g_MovieDrawHeight) / 2;
     } else {
         g_MovieVerticalOffset = 0;
     }
-    func_801D3538(0x140, 0xF0, 0x80, 0x10, 0x20, 0x800, g_MovieStreamRgb24);
+    MoviePlayerInit(0x140, 0xF0, 0x80, 0x10, 0x20, 0x800, g_MovieStreamRgb24);
     g_MovieFieldStepMode = 0;
     if (g_MovieLoopPlayback != 0) {
-        func_801D37CC(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
+        MoviePlayerStart(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
             *(u16*)&g_MovieStreamChannel, mode, 1, 0, *(u16*)&g_MovieVerticalOffset, 0,
             (u16)(*(u16*)&g_MovieVerticalOffset + 0xF0), *(s16*)&g_MovieDrawHeight, MovieRequestFrame);
     } else {
-        func_801D37CC(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
+        MoviePlayerStart(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
             *(u16*)&g_MovieStreamChannel, mode, 0, 0, *(u16*)&g_MovieVerticalOffset, 0,
             (u16)(*(u16*)&g_MovieVerticalOffset + 0xF0), *(s16*)&g_MovieDrawHeight, MovieRequestFrame);
     }
@@ -220,7 +219,7 @@ s32 MoviePlayStream(void) {
                 nCounter = 1;
                 do {
                     startTime = Vsync(1);
-                    func_801D3F7C();
+                    MoviePlayerUpdate();
                     endTime = Vsync(1);
                     if (nCounter < 0x20) {
                         *pStartStamp = startTime;
@@ -246,7 +245,7 @@ s32 MoviePlayStream(void) {
             g_MovieStopCountdown -= 1;
         }
     }
-    func_801D4318();
+    MoviePlayerStop();
     if (g_MoviePrevDrawBufferIndex == 0) {
         DrawSync(0);
         Vsync(0);

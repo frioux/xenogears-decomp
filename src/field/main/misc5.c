@@ -869,7 +869,7 @@ void FieldInitializeStreamPlayer(void) {
     } else {
         g_MovieFieldStepMode = 0;
     }
-    func_801D3538(SCREEN_WIDTH, SCREEN_HEIGHT, 0x80, 0x10, 0x20, 0x800, g_FieldStream.rgb24);
+    MoviePlayerInit(SCREEN_WIDTH, SCREEN_HEIGHT, 0x80, 0x10, 0x20, 0x800, g_FieldStream.rgb24);
     g_FieldStreamPlayerInitialized = 0;
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
 }
@@ -906,7 +906,7 @@ void FieldPlayStreamedSequence(void) {
         if (g_FieldStream.id != FIELD_STREAM_ID_NONE || (g_FieldStreamFlags & 0x40)) {
             nMode = 3;
         }
-        func_801D37CC(g_FieldStream.fileIndex + 2, g_FieldStream.startSector, g_FieldStream.frameBase, g_FieldStream.totalFrames, 1, nMode,
+        MoviePlayerStart(g_FieldStream.fileIndex + 2, g_FieldStream.startSector, g_FieldStream.frameBase, g_FieldStream.totalFrames, 1, nMode,
             g_FieldStream.loopPlayback, g_FieldStream.imageX1, g_FieldStream.imageY1, g_FieldStream.imageX2, g_FieldStream.imageY2, SCREEN_HEIGHT, FieldSelectStreamRenderContext);
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     }
@@ -919,7 +919,7 @@ void FieldStepStreamPlayback(int nFrames) {
     GameCheckAndHandleSoftReset();
     if (g_FieldStreamPlayerInitialized == 0) {
         for (i = 0; i < nFrames; i++) {
-            func_801D3F7C();
+            MoviePlayerUpdate();
             FieldAdvanceSedsSequence();
         }
     }
@@ -1303,7 +1303,7 @@ void FieldRunStreamedSequence(void) {
 
     Vsync(0);
     DrawSync(0);
-    func_801D43B0();
+    MoviePlayerShutdown();
     FieldRenderSyncAndFlush();
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
