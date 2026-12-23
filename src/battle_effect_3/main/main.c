@@ -167,7 +167,7 @@ void func_801FC1A8(WorkListEntry *pTask) {
 }
 #endif
 
-// Parked at 96.9% (596 of 596 instructions, gcc-2.7.2-cdk). Residual: saved registers are permuted
+// Parked at 99.2% (596 of 596 instructions, gcc-2.7.2-cdk). Residual: saved registers are permuted
 // (retail keeps the model in s0, the transform in s2, the task in s4, the frame count in s1; ours
 // s4, s1, s2, s0) and a few spin registers. Tried: count/pointer copies, declaration and statement
 // order.
