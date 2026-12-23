@@ -192,16 +192,28 @@ typedef struct {
 // Records of the prim pool's head table (g_BattlePrimPool): the pause menu counts one timer
 // down per record, and BattleSetActorFlag34 raises the flag at +0x34 of the record it is given.
 #define BATTLE_PRIM_POOL_SLOT_COUNT 16
+// How many scripts the event overlay can stack on one actor.
+#define BATTLE_EVENT_LEVEL_COUNT 8
+// The record is one event actor of the battle_event overlay's script VM, which runs the script of
+// the highest level in use.
 typedef struct {
-    /* 0x00 */ u16 pc[8]; // the event overlay's script thread: a code offset per priority level
-    /* 0x10 */ u8 unk10[0x10];
-    /* 0x20 */ u8 level; // the pc[] entry the thread is running
-    /* 0x21 */ u8 unk21[0x5];
+    /* 0x00 */ u16 scriptOffsets[BATTLE_EVENT_LEVEL_COUNT]; // per level: the next opcode, from the event's code
+    /* 0x10 */ u8 priorities[BATTLE_EVENT_LEVEL_COUNT]; // per level: the priority it was requested at, 0xFF when free
+    /* 0x18 */ u8 scripts[BATTLE_EVENT_LEVEL_COUNT]; // per level: the script of the actor's that runs on it
+    /* 0x20 */ u8 level; // the running level
+    /* 0x21 */ u8 script; // and its script
+    /* 0x22 */ u8 orderMode; // what the run-order opcode was last given
+    /* 0x23 */ u8 waitScript; // the script requested of another actor that this one waits for
+    /* 0x24 */ u8 speaker; // what BattleEventShowMessage is given for the actor's lines
+    /* 0x25 */ u8 unk25;
     /* 0x26 */ s16 timer; // counts down to 0 while timerActive
     /* 0x28 */ u8 timerActive;
-    /* 0x29 */ u8 unk29[0xB];
-    /* 0x34 */ u8 unk34; // set to 1 by BattleSetActorFlag34 for its slot
-    /* 0x35 */ u8 unk35[0x3];
+    /* 0x29 */ u8 unk29[0x3];
+    /* 0x2C */ void* pSpriteData; // the decompressed sprite package of pSprite
+    /* 0x30 */ void* pSprite;
+    /* 0x34 */ u8 commandState; // of the slot's tracked command: the event overlay sets 2 when it queues one, BattleSetActorFlag34 sets 1 when it is done
+    /* 0x35 */ u8 spriteLoaded;
+    /* 0x36 */ u8 unk36[0x2];
 } BattlePrimPoolSlot; // Size: 0x38
 
 // One line of battle text: its two quads, one per frame buffer, and the string they show. Slot 0 is
@@ -283,24 +295,26 @@ extern BattlePulseWork *g_BattlePulseTrianglePrims;
 // (g_BattlePrimPool): prims holds the two POLY_FT4 primIndex selects between.
 typedef struct {
     /* 0x000 */ BattlePrimPoolSlot slots[BATTLE_PRIM_POOL_SLOT_COUNT];
-    // The fields from here that the battle does not touch belong to the event overlay (battle_event).
-    /* 0x380 */ u16 operands[8]; // the current event instruction's decoded operands
-    /* 0x390 */ u8 *pEventCode; // the event script's instructions, indexed by a thread's pc
+    /* 0x380 */ u16 args[8]; // the operands of the event opcode being run
+    /* 0x390 */ u8* pCode; // the event's script bytes
     /* 0x394 */ u16 workWords[0x200]; // the battle VM's word array, indexed by the script's operand; word 0 and words 0x10 to 0x12 also tell the overlay the battle's outcome (0xFF) and which party slots are down
-    /* 0x794 */ u8 threadOrder[BATTLE_PRIM_POOL_SLOT_COUNT]; // the order the event script threads run in
+    /* 0x794 */ u8 runOrder[BATTLE_PRIM_POOL_SLOT_COUNT]; // the event actors in the order their scripts run
     /* 0x7A4 */ POLY_FT4 prims[2];
     /* 0x7F4 */ u8 primIndex;
-    /* 0x7F5 */ u8 unk7F5[0xB];
-    /* 0x800 */ u8 unk800; // cleared before the disc change overlay runs
-    /* 0x801 */ u8 eventExitCountdown; // once set, counts script passes down; reaching 1 ends the event run
-    /* 0x802 */ u8 unk802[0x2];
+    /* 0x7F5 */ u8 unk7F5;
+    /* 0x7F6 */ u16 textWindow[5]; // the event message window: x, y, columns, rows and flags
+    /* 0x800 */ u8 scriptsDisabled; // the event overlay runs no script while set; cleared before the disc change overlay runs
+    /* 0x801 */ u8 exitCountdown; // once set, counts script passes down; reaching 1 ends the run
+    /* 0x802 */ u8 textOpen; // the message window is up
+    /* 0x803 */ u8 unk803;
     /* 0x804 */ u8 actorBusy[BATTLE_PRIM_POOL_SLOT_COUNT]; // per actor slot: set while an event moves it, cleared when its animation ends
-    /* 0x814 */ u8 unk814[0x4];
-    /* 0x818 */ SoundFile *pEventSoundBank; // SEDS file of the event's own sound effects
-    /* 0x81C */ u8 unk81C[0x2];
-    /* 0x81E */ u8 eventMusicVolume;
-    /* 0x81F */ u8 eventMusicLoaded; // set while the event has its own music loaded
-    /* 0x820 */ u8 unk820[0x8];
+    /* 0x814 */ u8* pMusicFile;
+    /* 0x818 */ SoundFile* pSoundFile; // the event's sound effect bank
+    /* 0x81C */ s16 musicId;
+    /* 0x81E */ u8 musicVolume;
+    /* 0x81F */ u8 musicLoaded;
+    /* 0x820 */ u8 soundLoaded;
+    /* 0x821 */ u8 unk821[0x7];
 } BattlePrimPool; // Size: 0x828
 
 extern BattlePrimPool *g_BattlePrimPool;

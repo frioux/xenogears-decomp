@@ -12,6 +12,11 @@
 #include "system/memory.h"
 #include "system/sprite.h"
 
+void BattleEventActorAnimDone(SpriteData *pSprite) {
+    g_BattlePrimPool->actorBusy[SPRITE_SLOT(pSprite)] = 0;
+    SpriteSetCallback(pSprite, 0);
+}
+
 void BattleEventPlayActorAnimation(s32 slot, s32 animId) {
     SpriteData *pSprite;
 
