@@ -8,8 +8,6 @@
 #include "battling/model.h"
 
 
-// Half of the 4096-step angle space; the effect work's view rotation is flipped with it.
-#define BATTLE_ANGLE_HALF_TURN 0x800 // same define as battle/misc3.c and battle/misc17.c; battle actor.h is not includable here
 // Palette entries g_BattleEffectClut holds.
 #define BATTLE_EFFECT_CLUT_ENTRY_COUNT 0x100
 

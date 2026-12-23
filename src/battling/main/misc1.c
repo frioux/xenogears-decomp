@@ -220,7 +220,7 @@ void BattleStartScript(s32 script) {
 
 extern s32 g_BattleFacingAngle;
 
-s32 BattleActorSteerTowardMapCenter(BattleActor* pActor) {
+s32 BattleActorSteerTowardMapCenter(BattlingActor* pActor) {
     VECTOR fromCenter;
     s32 angle;
 
@@ -239,7 +239,7 @@ s32 BattleActorSteerTowardMapCenter(BattleActor* pActor) {
 }
 
 extern BattleTextWindow g_BattleMessageWindow;
-extern BattleActor* g_pBattleScriptActor;
+extern BattlingActor* g_pBattleScriptActor;
 extern s16 g_BattleScriptGaugePoints;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleScriptCameraMode;
@@ -251,8 +251,8 @@ extern s32 g_BattleWindowPosX;
 extern s32 g_BattleWindowTargetY;
 extern s32 g_BattleWindowPosY;
 extern u8 g_BattleWindowPrimsEnabled;
-extern void BattleResetMessageQueue(BattleActor* pActor);
-extern void BattleQueueMessage(BattleActor* pActor, s32 index);
+extern void BattleResetMessageQueue(BattlingActor* pActor);
+extern void BattleQueueMessage(BattlingActor* pActor, s32 index);
 extern s32 BattleCheckPositionPastMapCenter(VECTOR* pPos);
 extern s32 SystemStringGetStopCode(void* pString);
 extern void SystemStringClearStateFlags(void* pString);
@@ -274,7 +274,7 @@ extern s32 BattleRunScriptSubcommand(s32 mode);
 // The battle script interpreter: runs commands until one has to wait for a later frame.
 // No value is returned, but the return type has to be int.
 int BattleRunScript(void) {
-    BattleActor* pActor;
+    BattlingActor* pActor;
     s32 stopCode;
 
     pActor = g_pBattleScriptActor;
@@ -663,7 +663,7 @@ extern void SystemStringSetColor(void* pString, s32 red, s32 green, s32 blue);
 extern void SystemStringSetHighlightRow(void* pString, s32 lineOffset);
 extern void SystemStringReset(void* pString);
 extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
-extern void BattleUpdateFight(BattleActor* pActor1, BattleActor* pActor0);
+extern void BattleUpdateFight(BattlingActor* pActor1, BattlingActor* pActor0);
 
 // The tutorial text has this many lines; the pad scrolls the window's first line.
 #define BATTLE_TUTORIAL_LINE_COUNT 8
@@ -761,8 +761,8 @@ extern u32 BattleGetGridCellAtPosition(VECTOR* pPos);
    the height and cell type it ended on. pActor and pStepZ are the two copies
    retail keeps of a pointer it also needs outside the loop.
 */
-void BattleActorWalkDownGrid(BattleActor* pWalker) {
-    BattleActor* pActor;
+void BattleActorWalkDownGrid(BattlingActor* pWalker) {
+    BattlingActor* pActor;
     s32* pStepZ;
     VECTOR neighbourPos;
     s32 lowestIndex;
@@ -803,7 +803,7 @@ extern s32 g_BattleActorDistance2D;
 extern s32 g_BattlingAudioManager;
 extern void SoundStopAudioManager(s32 arg);
 extern void SoundStopAllElements(void);
-extern void BattleActorWalkDownGrid(BattleActor* p);
+extern void BattleActorWalkDownGrid(BattlingActor* p);
 
 #define BATTLE_CAMERA_POS_Y_MIN (-1536)
 
@@ -899,7 +899,7 @@ extern void BattleUpdateScriptCamera(s32 mode);
    screen and keeps the tutorial message text in step. */
 
 void BattleUpdateEvent(void) {
-    BattleActor* pActor;
+    BattlingActor* pActor;
     BattleTextWindow* pMsg;
     BattleModelNode* pOrigin;
     VECTOR vec;
@@ -990,9 +990,9 @@ void BattleEmptyFunction(void) {
 extern BattleOrderingTablePair* BattleCreateOrderingTablePair(s32 count);
 extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pOrderingTables);
 extern BattleModelNode* BattleInitShadowTree(BattleModelNode* pSource);
-extern void BattleActorResetForRound(BattleActor* p);
+extern void BattleActorResetForRound(BattlingActor* p);
 extern s16 g_BattleDebugFlags;
-extern BattleActor* g_BattleRenderActor;
+extern BattlingActor* g_BattleRenderActor;
 extern VECTOR g_BattleViewOrigin;
 extern u8 g_BattleRenderToggleCount;
 extern s32 g_BattleRenderAngleX;
@@ -1004,7 +1004,7 @@ extern s16 g_BattleRenderAngleY;
 extern BattleLightGroup* g_BattleLightGroup;
 extern BattleModelNode* g_BattleNodeTree;
 
-void BattleInitRenderScene(BattleActor* pActor) {
+void BattleInitRenderScene(BattlingActor* pActor) {
     BattleActorScript* pScript;
     BattleLightGroup* pLightGroup;
     BattleModelNode* pModelNode;
@@ -1087,7 +1087,7 @@ extern void BattleDrawElapsedTime(void);
 extern void BattleDrawTextPrims(u8* pOt);
 extern void BattleClearOrderingTable(void* pWork);
 extern void BattleAttachActorPrims(void* pWork);
-extern void BattleActorInitModelState(BattleActor* p, u8 unk4C);
+extern void BattleActorInitModelState(BattlingActor* p, u8 unk4C);
 extern void BattleUpdateNodeTree(void* pNode);
 extern void BattleDrawShadowTree(void* pNode);
 
@@ -1099,7 +1099,7 @@ void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene) {
     MATRIX mtx;
     MATRIX unused2;
     char text[0x40];
-    BattleActor* pActor;
+    BattlingActor* pActor;
     BattleModelNode* pNode;
     BattleModel* pModel;
     SVECTOR* pRot;

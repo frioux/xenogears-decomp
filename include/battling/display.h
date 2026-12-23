@@ -5,6 +5,8 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 
+#define BATTLE_SCREEN_WIDTH 320
+
 // One of the two draw buffers BattleRunMainLoop swaps: the draw and display environments, the
 // root ordering table every other table of the frame is linked into, and the prims whose
 // contents only depend on the buffer.

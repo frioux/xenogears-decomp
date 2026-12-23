@@ -20,12 +20,6 @@
 #define SPU_VOL_MAX 0x7F
 #define SPU_PAN_MAX 0x7F
 #define SPU_PAN_CENTER 0x40
-// Half turn of the 12-bit angle space the actor's facing offset starts at.
-#define BATTLE_ANGLE_HALF_TURN 0x800 // same define as battle/misc3.c and battle/misc4.c; battle actor.h is not includable here
-// Denominator of a 0..255 gauge fraction (src/battling/main/misc2.c's BATTLE_GAUGE_FRACTION_SCALE).
-#define BATTLE_GAUGE_FRACTION_SCALE 255 // same define as battle/misc2.c; battle actor.h is not includable here
-// The framebuffer the effect image and the projected sound sprites are measured against.
-#define BATTLE_SCREEN_WIDTH 320
 // Where the effect image sits in VRAM: LoadImage uploads the rect there and the
 // prim's tpage names the same page.
 #define BATTLE_EFFECT_IMAGE_VRAM_X 0x140
@@ -100,15 +94,15 @@ extern u8 g_BattleSoundTableType1B[];
 extern u8 g_BattleSoundTableDefault[];
 extern u8 g_BattleSoundTableType9[];
 
-extern void BattleQueueMessage(BattleActor*, s32);
-extern void BattleActorTryBackstep(BattleActor*, BattleWork*);
+extern void BattleQueueMessage(BattlingActor*, s32);
+extern void BattleActorTryBackstep(BattlingActor*, BattleWork*);
 extern void BattleAcquireSoundSlot(u8*, u32, VECTOR*, u32);
 extern s32 BattleStepAngleToward(s32, s16, s16);
 extern void SoundStopAllElements(void);
 extern u32 SoundGetActiveElementMask(u32);
 extern void SoundStopElementsByIndex(u8);
-extern void BattleQueueRandomMessages(BattleActor*, BattleWork*, s32);
-extern void BattleDispatchWorkState(BattleActor*);
+extern void BattleQueueRandomMessages(BattlingActor*, BattleWork*, s32);
+extern void BattleDispatchWorkState(BattlingActor*);
 extern void SoundPlaySoundEffectOnPairWithLevels(s32, s32, s32, s32);
 extern void BattleEffectCopyBuffers(void);
 extern void SoundSetElementPanByIndex(s32, s32);
@@ -270,7 +264,7 @@ void BattleIncrementSoundSlotTimers(void) {
         g_BattleSoundSlot3Timer++;
     }
 }
-u8* BattleSetActorSoundTable(BattleActor* pActor) {
+u8* BattleSetActorSoundTable(BattlingActor* pActor) {
     u8* pTable;
 
     switch (pActor->typeId) {
@@ -408,13 +402,13 @@ void BattlePlaySoundEffectById(u8* soundEffect) {
         BattleAcquireSoundSlot(soundEffect + BATTLE_SPU_ADDR_BASE, 0, NULL, g_PlayTimeVBlanks);
     }
 }
-void BattlePlaySoundEffectByIdx(BattleActor* pActor, s32 soundEffect, VECTOR* pPosition, s32 positionMode) {
+void BattlePlaySoundEffectByIdx(BattlingActor* pActor, s32 soundEffect, VECTOR* pPosition, s32 positionMode) {
     if (soundEffect != 0) {
         BattleAcquireSoundSlot((u8*)(soundEffect + BATTLE_SPU_ADDR_BASE), positionMode, pPosition,
                       (soundEffect & 0x7F) | ((pActor->flags >> 20) & 0x80));
     }
 }
-void BattlePlayActorSoundPair(BattleActor* pActor, s32 sound, VECTOR* pPosition, s32 positionMode) {
+void BattlePlayActorSoundPair(BattlingActor* pActor, s32 sound, VECTOR* pPosition, s32 positionMode) {
     s32 soundId;
 
     if (sound == 0) {
@@ -452,7 +446,7 @@ void BattleStopSoundSlotsByFlags(u8 key) {
 
 // Stops the two sound elements of the actor's sound idx. The table holds two element ids per
 // sound. The int return type, with no value returned, is what keeps v0 live at the exit.
-s32 BattleActorStopSound(BattleActor* pActor, s32 sound) {
+s32 BattleActorStopSound(BattlingActor* pActor, s32 sound) {
     u8 soundId;
 
     soundId = pActor->pSoundTable[sound];
@@ -480,7 +474,7 @@ s32 BattleActorStopSound(BattleActor* pActor, s32 sound) {
 
 
 
-void BattleUpdateActorApproach(BattleActor* pActor, s16 targetAngle, s16 maxDistance) {
+void BattleUpdateActorApproach(BattlingActor* pActor, s16 targetAngle, s16 maxDistance) {
     s32 pad[4];
     s32 step;
     s32 backStep;
@@ -511,19 +505,19 @@ void BattleUpdateActorApproach(BattleActor* pActor, s16 targetAngle, s16 maxDist
     pActor->targetAngle = BattleStepAngleToward(pActor->targetAngle, targetAngle, 0x40);
     pActor->facingOffset = 0;
 }
-void BattleCheckStateAndSetDelay60(BattleActor* pActor, BattleWork* pWork) {
+void BattleCheckStateAndSetDelay60(BattlingActor* pActor, BattleWork* pWork) {
     BattleActorTryBackstep(pActor, pWork);
     pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
-void BattleQueueRandomMessagesAndDelay(BattleActor* pActor, BattleWork* pWork, s32 longDelay) {
+void BattleQueueRandomMessagesAndDelay(BattlingActor* pActor, BattleWork* pWork, s32 longDelay) {
     BattleQueueRandomMessages(pActor, pWork, longDelay);
     pWork->delay = longDelay ? BATTLE_ACTION_DELAY_SHORT : BATTLE_ACTION_DELAY_MIN;
 }
-void BattleQueueMessage3AndDelay60(BattleActor* pActor, BattleWork* pWork) {
+void BattleQueueMessage3AndDelay60(BattlingActor* pActor, BattleWork* pWork) {
     BattleQueueMessage(pActor, 3);
     pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
-void BattleToggleActionFlag2000(BattleActor* pActor, BattleWork* pWork) {
+void BattleToggleActionFlag2000(BattlingActor* pActor, BattleWork* pWork) {
     u32 flags;
 
     flags = pWork->flags.flags;
@@ -537,16 +531,16 @@ void BattleToggleActionFlag2000(BattleActor* pActor, BattleWork* pWork) {
         pWork->delay = BATTLE_ACTION_DELAY_SHORT;
     }
 }
-void BattleQueueMessages4Then3Delay60(BattleActor* pActor, BattleWork* pWork) {
+void BattleQueueMessages4Then3Delay60(BattlingActor* pActor, BattleWork* pWork) {
     BattleQueueMessage(pActor, 4);
     BattleQueueMessage(pActor, 3);
     pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
-void BattleQueueMessage4AndDelay60(BattleActor* pActor, BattleWork* pWork) {
+void BattleQueueMessage4AndDelay60(BattlingActor* pActor, BattleWork* pWork) {
     BattleQueueMessage(pActor, 4);
     pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
-void BattleSetRandomFacingAround800(BattleActor* pActor, BattleWork* pWork) {
+void BattleSetRandomFacingAround800(BattlingActor* pActor, BattleWork* pWork) {
     u16 delay;
 
     if (g_BattleActorDistance2D >= 0x801) {
@@ -563,7 +557,7 @@ void BattleSetRandomFacingAround800(BattleActor* pActor, BattleWork* pWork) {
     pWork->maxDistance = 0xFF;
     pWork->delay = delay;
 }
-void BattleSetRandomFacingAround0(BattleActor* pActor, BattleWork* pWork) {
+void BattleSetRandomFacingAround0(BattlingActor* pActor, BattleWork* pWork) {
     u16 delay;
 
     if (g_BattleActorDistance2D < 0x100) {
@@ -580,11 +574,11 @@ void BattleSetRandomFacingAround0(BattleActor* pActor, BattleWork* pWork) {
     pWork->maxDistance = 0xFF;
     pWork->delay = delay;
 }
-void BattleDispatchWorkStateAtDifficulty(BattleActor* pActor, BattleWork* pWork, u8 difficulty) {
+void BattleDispatchWorkStateAtDifficulty(BattlingActor* pActor, BattleWork* pWork, u8 difficulty) {
     pWork->difficulty = difficulty;
     BattleDispatchWorkState(pActor);
 }
-void BattleRunActorStateHandler(BattleActor* pActor) {
+void BattleRunActorStateHandler(BattlingActor* pActor) {
     BattleWork* pWork = pActor->pWork;
     s32 level;
 
@@ -665,6 +659,6 @@ void BattleRunActorStateHandler(BattleActor* pActor) {
     }
     BattleUpdateActorApproach(pActor, pWork->targetAngle, pWork->maxDistance);
 }
-s32 BattleIsGaugeAboveFraction(BattleActor* pActor, s32 fraction) {
+s32 BattleIsGaugeAboveFraction(BattlingActor* pActor, s32 fraction) {
     return (pActor->gaugeMax * fraction) / BATTLE_GAUGE_FRACTION_SCALE < pActor->gaugeValue;
 }

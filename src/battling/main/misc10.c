@@ -30,12 +30,6 @@
 // src/battling/main/misc12.c's BattleInitGraphics selects too;
 // include/system/archive.h's ARCHIVE_DIR_* list stops at 0x2C.
 
-// Quarter and three-quarter turn of the 12-bit angle rcos/rsin work in, the space
-// src/battling/main/misc2.c names (BATTLE_ANGLE_QUARTER_TURN,
-// BATTLE_ANGLE_HALF_TURN).
-#define BATTLE_ANGLE_QUARTER_TURN 0x400
-#define BATTLE_ANGLE_THREE_QUARTER_TURN 0xC00
-
 // The fill lengths, in bar pixels, at which the gauge bar's first segment
 // (barPrim[0]) and its tapered second segment (barPrim[1] at pBase+0x18) are full.
 #define BATTLE_GAUGE_BAR_SEGMENT1_END 56
@@ -95,7 +89,7 @@ extern void BattleAttachModelPart(void* pA, void* pB);
 extern void BattleAppendListEntry(void* pList, void* pNode);
 extern void* BattleLoadArchiveEntry(s32 arg);
 extern void BattleAttachActorPrims(void* pData);
-extern s32 BattleCheckActorBelowBreakThreshold(BattleActor* pActor, s32 checkGaugeLimit);
+extern s32 BattleCheckActorBelowBreakThreshold(BattlingActor* pActor, s32 checkGaugeLimit);
 void BattleAddSharedPrim(void);
 
 
@@ -192,10 +186,10 @@ extern void BattleUpdateTextWindow(void);
 extern void ControllerMergeStates(void);
 extern void BattleYieldTask(void);
 extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
-extern void BattleUpdateFight(BattleActor* pActor1, BattleActor* pActor0);
-extern void BattleOrbitCameraAroundCombatants(BattleActor* pActor1, BattleActor* pActor0);
-extern void BattleUpdateReplay(BattleActor* pActor1, BattleActor* pActor0);
-extern void BattleUpdateResultScreen(BattleActor* pActor1, BattleActor* pActor0);
+extern void BattleUpdateFight(BattlingActor* pActor1, BattlingActor* pActor0);
+extern void BattleOrbitCameraAroundCombatants(BattlingActor* pActor1, BattlingActor* pActor0);
+extern void BattleUpdateReplay(BattlingActor* pActor1, BattlingActor* pActor0);
+extern void BattleUpdateResultScreen(BattlingActor* pActor1, BattlingActor* pActor0);
 extern void BattleRenderCameraFrame(BattleLightGroup* pScene);
 extern void BattleRenderLightGroupFrame(BattleLightGroup* pScene);
 extern void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene);
@@ -210,13 +204,13 @@ extern void BattleSetScreenTileGrey(void);
 extern void BattleClearAndQueueActorPrims(BattleLightGroup* pScene);
 extern char BattleResetForNextRound(void);
 extern void BattleEffectUploadClut(CVECTOR* pColor0, CVECTOR* pColor1);
-extern void BattleInitActor(BattleActor* pActor, BattleModelBlock* pData, s32 side);
+extern void BattleInitActor(BattlingActor* pActor, BattleModelBlock* pData, s32 side);
 
 extern void BattleSetTpageAndClut(s16 x, s16 y, s16 clutX, s16 clutY);
 extern void BattleClearTpageAndClut(void);
 extern void* BattleRelocateBlockPointers(void* pData);
 extern BattleModelNode* BattleCreateModelTree(BattleModelBlock* pBlock);
-extern u8* BattleSetActorSoundTable(BattleActor* pActor);
+extern u8* BattleSetActorSoundTable(BattlingActor* pActor);
 
 s32 BattleQueueActorPrims(BattleLightGroup* pGroup) {
     BattleOrderingTablePair* pWork = pGroup->pOrderingTables;
@@ -259,7 +253,7 @@ void BattleUpdateEffectTimer(void) {
     }
 }
 
-void BattleActorCreateRotatedPart(BattleActor* pActor) {
+void BattleActorCreateRotatedPart(BattlingActor* pActor) {
     BattleModelNode* pParent;
     BattleModelNode* pNode;
     BattleModelPart* pModelPart;
@@ -275,7 +269,7 @@ void BattleActorCreateRotatedPart(BattleActor* pActor) {
     pNode->rotation.vz = BATTLE_ANGLE_QUARTER_TURN;
 }
 
-void BattleInitActor(BattleActor* pActor, BattleModelBlock* pData, s32 side) {
+void BattleInitActor(BattlingActor* pActor, BattleModelBlock* pData, s32 side) {
     RECT rect;
     BattleActorScript* pScript;
     BattleActionSlot* pActions;
@@ -1189,7 +1183,7 @@ void BattleQueueGaugeBarPrims(u8* pOt, POLY_F4* pBase, s32 value, s32 isFlipped)
     AddPrim(pOt, &pBase[2]);
 }
 
-s32 BattleSetGaugeBarPrimColor(BattleActor* pActor, POLY_F4* pPrim) {
+s32 BattleSetGaugeBarPrimColor(BattlingActor* pActor, POLY_F4* pPrim) {
     u32 color;
 
     if (BattleCheckActorBelowBreakThreshold(pActor, 0) != 0) {

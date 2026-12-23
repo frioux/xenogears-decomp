@@ -29,8 +29,6 @@
 // The actor slots the u16 slot mask walks one bit apiece (BattleCollectMaskedSlotActors;
 // the per-slot byte tables in misc12/misc32 hold this many entries).
 #define BATTLE_ACTOR_SLOT_COUNT 11
-// BattleTestSlotBit range: the 49 slot bits BattleEnableExtraEntryIfAllSlotBitsSet walks
-#define BATTLE_SLOT_BIT_COUNT 49
 // byte stride of one slot record in the g_BattleSlotRecordFlags/8 tables
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
 // activeSlotMask holds one bit per actor slot, low bit first: the low MAX_PARTY_MEMBERS bits are

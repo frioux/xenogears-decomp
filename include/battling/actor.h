@@ -42,6 +42,9 @@
 // position, shifted in every frame by BattleActorUpdateGroundMovement.
 #define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 
+// Denominator of a 0..255 gauge fraction.
+#define BATTLE_GAUGE_FRACTION_SCALE 255
+
 typedef struct {
     u32 actionStarted : 1;
     u32 guardInput : 1;
@@ -107,7 +110,7 @@ typedef struct {
 } BattlePartTiming; // Size: 0x2
 
 // The head of the script block of an actor's model block. One s16 script offset per model index
-// follows it (BattleActor.pModelScriptOffsets).
+// follows it (BattlingActor.pModelScriptOffsets).
 typedef struct {
     /* 0x00 */ u8 basePartIndex;
     /* 0x01 */ u8 partIndex0;
@@ -216,7 +219,7 @@ typedef struct {
     /* 0x50 */ BattleActionSlot* pActionEntry;
 } BattleHitSlot; // Size: 0x54
 
-// One frame of an actor as a replay plays it back: BattleActor.pState and pNextState point at the
+// One frame of an actor as a replay plays it back: BattlingActor.pState and pNextState point at the
 // two records g_BattleStateSlotIndex selects.
 typedef struct {
     /* 0x0 */ s16 x;
@@ -244,7 +247,7 @@ typedef struct {
     /* 0xC */ s16 unkC;
 } UnkStruct1; // Size: 0xE
 
-// What the battle knows of each fighter type besides its action row, indexed by BattleActor.typeId.
+// What the battle knows of each fighter type besides its action row, indexed by BattlingActor.typeId.
 typedef struct {
     /* 0x0 */ char* pName;
     /* 0x4 */ s32 unk4;
@@ -253,7 +256,7 @@ typedef struct {
 
 extern BattleResultRecord g_BattleResultRecords[];
 
-typedef struct BattleActor {
+typedef struct BattlingActor {
     /* 0x0000 */ VECTOR position;
     // The three VECTOR triples below carry the Psy-Q VECTOR's unused fourth word at
     // 0x1C/0x2C/0x3C: nothing in any binary accesses those, so they are pad.
@@ -339,7 +342,7 @@ typedef struct BattleActor {
     /* 0x00CE */ s16 facingOffset;
     /* 0x00D0 */ u32 flags;
     /* 0x00D4 */ u32 stateFlags;
-    /* 0x00D8 */ struct BattleActor* pTarget;
+    /* 0x00D8 */ struct BattlingActor* pTarget;
     /* 0x00DC */ u8 padDC[0xC];
     /* 0x00E8 */ s32 stateTimer;
     /* 0x00EC */ u8 padEC[0x4];
@@ -476,9 +479,9 @@ typedef struct BattleActor {
     // Bumped by BattleActorResolveHits for every frame in which a hit lands on the actor;
     // the round reset clears it (BattleWork.savedHitsTaken is compared with it).
     /* 0x1668 */ s16 hitsTaken;
-} BattleActor; // Size: 0x166C
+} BattlingActor; // Size: 0x166C
 
-extern BattleActor g_BattleActor0;
-extern BattleActor g_BattleActor1;
+extern BattlingActor g_BattleActor0;
+extern BattlingActor g_BattleActor1;
 
 #endif

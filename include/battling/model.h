@@ -6,6 +6,11 @@
 #include "system/model.h"
 #include "battling/display.h"
 
+// Parts of a turn in the 12-bit angles rcos, rsin and ratan2 work in.
+#define BATTLE_ANGLE_QUARTER_TURN 0x400
+#define BATTLE_ANGLE_HALF_TURN 0x800
+#define BATTLE_ANGLE_THREE_QUARTER_TURN 0xC00
+
 // BattleModelPart.flags bit 0: neither the part nor its shadow is drawn.
 #define BATTLE_MODEL_PART_HIDDEN 0x1
 // BattleModelPart.flags bit 4: r, g, b replace the default back colour.

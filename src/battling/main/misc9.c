@@ -3,7 +3,6 @@
 #define BATTLE_SPOKE_ANGLE_STEP 0x10 // angle increment per spoke, 4096-step turn
 #define BATTLE_SPOKE_RADIUS 0x3F80 // ring radius, also the offset subtracted from the view origin
 #define BATTLE_OT_DEPTH_MAX 0x1C00 // depth limit before the prim is queued
-#define BATTLE_ANGLE_QUARTER_TURN 0x400 // a quarter turn in the 4096-step angle space
 #define BATTLE_CAMERA_LERP_FRAMES 100 // frames the camera lerp restarts with
 #define BATTLE_CAMERA_ROTATE_STEP 0x20 // angle one frame turns the camera while a pad direction is held
 #define BATTLE_CLUT_ENTRY_COUNT 0x100 // palette entries the backdrop TIM's CLUT holds
@@ -24,7 +23,6 @@
 #define BATTLE_CAMERA_DROP_MAX 768 // furthest the camera is pushed below the combatants' midpoint
 // the screen area BattleClearScreen blacks out: the width is the horizontal
 // resolution mode the battle picked, the height covers both draw buffers
-#define BATTLE_SCREEN_WIDTH 320
 #define BATTLE_SCREEN_WIDTH_DOUBLED 640
 #define BATTLE_SCREEN_CLEAR_HEIGHT 480
 #define BATTLE_TIMER_FRAMES_PER_SECOND 30
@@ -85,7 +83,7 @@ extern void ModelSetDirectionalLight(s32 index, BattleLight* pPoly);
 extern void BattleUpdateSpinCamera(s32 isSmooth);
 extern void BattleStartReplay(s32);
 extern void BattleRestoreSavedPositions(void);
-extern void BattleInitRenderScene(BattleActor* pActor);
+extern void BattleInitRenderScene(BattlingActor* pActor);
 extern void BattleSetScreenTileBlack(void);
 extern void BattleDrawTextPrims(void* p);
 extern void BattleAttachActorPrims(void* p);
@@ -117,7 +115,7 @@ extern void BattleSetStageFogColors(void);
 extern void BattleClearSpanTables(void);
 extern void BattleRenderShadedSpans(s32 pOt, s32 x, s32 z);
 extern void BattleDrawActorShadow(void* pActor, u_long* pOt, MATRIX* pMatrix);
-extern void BattleDrawFrameHud(BattleActor* pActor);
+extern void BattleDrawFrameHud(BattlingActor* pActor);
 extern void BattleDrawTimedSpritePrims(s32 pOt);
 extern void BattleQueueGaugePrims(void* pA, void* pB);
 extern void AddPrimPolyG4(void* pOt, void* pPrim);
@@ -624,8 +622,8 @@ void BattleUpdateSpinCamera(s32 isSmooth) {
     VECTOR pos;
     VECTOR delta;
     VECTOR focus;
-    BattleActor* pFocusActor;
-    BattleActor* pOtherActor;
+    BattlingActor* pFocusActor;
+    BattlingActor* pOtherActor;
     s32 temp; // the angles, the scale and the floor height share it
     SVECTOR padEnd[3];
 
@@ -825,7 +823,7 @@ void BattleDrawElapsedTime(void) {
     BattleDrawTextLeft(buf);
 }
 
-void BattleFadeActorLights(BattleLightGroup* pGroup, BattleActor* pActor, s32 lightIndex) {
+void BattleFadeActorLights(BattleLightGroup* pGroup, BattlingActor* pActor, s32 lightIndex) {
     BattleModelNode* pNode;
     u8 alpha;
     u8 faded;

@@ -84,10 +84,10 @@ extern POLY_FT4 g_BattleGaugeBarPacket1[];
 extern DR_TPAGE g_BattleHudTpagePrims[4];
 extern u8 g_BattleBarTexV;
 
-extern s32 BattleSetGaugeBarPrimColor(BattleActor *pActor, POLY_F4 *pPrim);
+extern s32 BattleSetGaugeBarPrimColor(BattlingActor *pActor, POLY_F4 *pPrim);
 extern void BattleQueueGaugeBarPrims(u8 *pOt, void *pBase, s32 value, s32 flag);
 
-void BattleQueueGaugePrims(BattleActor *pActor0, BattleActor *pActor1) {
+void BattleQueueGaugePrims(BattlingActor *pActor0, BattlingActor *pActor1) {
     BattleGaugeEnv *pEnv;
     POLY_FT4 *pBarQuad;
     s32 i;
@@ -327,7 +327,7 @@ void BattlingLoadTextureArchive(BattleTextureArchive *pArchive) {
     }
 }
 
-void BattleInitSemiTransQuadPacket(BattleActor *pActor) {
+void BattleInitSemiTransQuadPacket(BattlingActor *pActor) {
     POLY_FT4 *p = pActor->quadPackets;
 
     *(u32 *)&p->r0 = 0x2C101010;
@@ -345,7 +345,7 @@ void BattleInitSemiTransQuadPacket(BattleActor *pActor) {
 // The ground shadow under one actor: a square on the plane under the pair of
 // world points the actor stands on, squashed flat by a rotation matrix whose Y
 // row is that plane's normal and added to the ordering table at its depth.
-void BattleDrawActorShadow(BattleActor *pActor, u_long *pOt, MATRIX *pMatrix) {
+void BattleDrawActorShadow(BattlingActor *pActor, u_long *pOt, MATRIX *pMatrix) {
     SVECTOR quad[4];
     VECTOR center;
     VECTOR unusedCenter; // retail's frame has a slot here that nothing stores into
