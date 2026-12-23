@@ -1,6 +1,8 @@
 #include "common.h"
 
 #include "psyq/libgte.h"
+#include "psyq/libgpu.h"
+#include "psyq/memory.h"
 #include "system/animation.h"
 #include "system/sprite.h"
 #include "system/graphics.h"
@@ -16,7 +18,7 @@ typedef struct {
 
 void BattleEffectDrawSpriteRow(WorkListEntry *pTask);
 s32 func_801FC000(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, BattleEffectBounds *pBounds);
-void func_801FC168(SpriteFrameData *pQuads, s32 count, s32 x, s32 y, s32 otIndex, SpriteData *pSprite);
+void BattleEffectDrawSpriteQuads(SpriteFrameData *pQuads, s32 count, s32 x, s32 y, s32 otIndex, SpriteData *pSprite);
 
 // Parked at 94.1% (ours 58 insns vs retail 59). Residual: retail loads tileY into v0 and copies it
 // (move t0,v0), and shifts quadCount in place; ours reads it straight into t0. Tried: statement
@@ -78,7 +80,87 @@ void BattleEffectUpdateSpriteRow(WorkListEntry *pTask) {
     pSprite->position.z -= pSprite->step.z;
 }
 
-INCLUDE_ASM("asm/battle_effect_4/nonmatchings/main/main", func_801FC168);
+void BattleEffectDrawSpriteQuads(SpriteFrameData *pQuads, s32 count, s32 x, s32 y, s32 otIndex, SpriteData *pSprite) {
+    SVECTOR corners[4];
+    s32 sxy;
+    s32 flag;
+    POLY_FT4 *pPrim;
+    s32 i;
+    s16 left;
+    s16 top;
+    u8 width;
+    u8 height;
+    s16 u;
+    s16 v;
+    s16 uvWidth;
+    s16 uvHeight;
+
+    memset(corners, 0, sizeof(corners));
+    if ((POLY_FT4 *)g_GfxCurWorkBuffer + count >= (POLY_FT4 *)g_GfxCurWorkBufferEnd) {
+        return;
+    }
+    for (i = 0; i != count; i++) {
+        pPrim = g_GfxCurWorkBuffer;
+        g_GfxCurWorkBuffer = pPrim + 1;
+        setlen(pPrim, 9);
+        *(u32 *)&pPrim->r0 = pQuads->colorAndCode;
+        pPrim->tpage = pQuads->texPage;
+        pPrim->clut = pQuads->clutID;
+
+        width = pQuads->width;
+        height = pQuads->height;
+        left = pQuads->tileX;
+        top = pQuads->tileY;
+        if (!pQuads->swapX) {
+            corners[0].vx = left;
+            corners[1].vx = width + left;
+            corners[2].vx = width + left;
+            corners[3].vx = left;
+        } else {
+            corners[0].vx = width + left;
+            corners[1].vx = left;
+            corners[2].vx = left;
+            corners[3].vx = width + left;
+        }
+        if (!pQuads->swapY) {
+            corners[0].vy = top;
+            corners[1].vy = top;
+            corners[2].vy = height + top;
+            corners[3].vy = height + top;
+        } else {
+            corners[0].vy = height + top;
+            corners[1].vy = height + top;
+            corners[2].vy = top;
+            corners[3].vy = top;
+        }
+        corners[0].vx += x;
+        corners[1].vx += x;
+        corners[2].vx += x;
+        corners[3].vx += x;
+        corners[0].vy += y;
+        corners[1].vy += y;
+        corners[2].vy += y;
+        corners[3].vy += y;
+        corners[0].vx <<= pSprite->coordShift;
+        corners[1].vx <<= pSprite->coordShift;
+        corners[2].vx <<= pSprite->coordShift;
+        corners[3].vx <<= pSprite->coordShift;
+        corners[0].vy <<= pSprite->coordShift;
+        corners[1].vy <<= pSprite->coordShift;
+        corners[2].vy <<= pSprite->coordShift;
+        corners[3].vy <<= pSprite->coordShift;
+        RotAverage4(&corners[0], &corners[1], &corners[2], &corners[3], (long *)&pPrim->x0, (long *)&pPrim->x1,
+                    (long *)&pPrim->x3, (long *)&pPrim->x2, (long *)&sxy, (long *)&flag);
+
+        u = pQuads->texX;
+        v = pQuads->texY;
+        uvWidth = pQuads->width - 1;
+        uvHeight = pQuads->height - 1;
+        setUV4(pPrim, u, v, u + uvWidth, v, u, v + uvHeight, u + uvWidth, v + uvHeight);
+        addPrim(&g_GfxCurOT[otIndex], pPrim);
+        pQuads++;
+    }
+}
 
 void BattleEffectDrawSpriteRow(WorkListEntry *pTask) {
     SVECTOR corner;
@@ -153,7 +235,7 @@ void BattleEffectDrawSpriteRow(WorkListEntry *pTask) {
         if (screen.vx > 0x140) {
             break;
         }
-        func_801FC168(pQuads, count, x, y, otIndex, pSprite);
+        BattleEffectDrawSpriteQuads(pQuads, count, x, y, otIndex, pSprite);
         x += width;
     }
     corner.vy = bounds.top;
@@ -165,7 +247,7 @@ void BattleEffectDrawSpriteRow(WorkListEntry *pTask) {
         if (screen.vx < 0) {
             break;
         }
-        func_801FC168(pQuads, count, x, y, otIndex, pSprite);
+        BattleEffectDrawSpriteQuads(pQuads, count, x, y, otIndex, pSprite);
         x -= width;
     }
 }
