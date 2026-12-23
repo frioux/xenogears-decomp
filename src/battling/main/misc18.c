@@ -124,7 +124,7 @@ void BattleRollWorkActionFlags(BattleWork* pWork) {
     pWork->flags.bits.actionChance1Roll = (rand() & 0xFF) < pWork->actionChance1;
     pWork->flags.bits.attackRoll = rand() & 1;
     pWork->flags.bits.actionChance2Roll = (rand() & 0xFF) < pWork->actionChance2;
-    pWork->flags.bits.unk2C_8 = ((rand() & 0xFF) < pWork->actionChance0) && ((rand() % 10) < 3);
+    pWork->flags.bits.reducedActionChance0Roll = ((rand() & 0xFF) < pWork->actionChance0) && ((rand() % 10) < 3);
     pWork->flags.bits.random = rand();
     pWork->savedHitsTaken = pWork->pOwner->hitsTaken;
 }

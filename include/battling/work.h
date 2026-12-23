@@ -7,7 +7,9 @@ typedef union {
     /* 0x0 */ u32 flags;
     /* 0x0 */ struct {
         /* 0x0 */ u32 random : 8;
-        /* 0x0 */ u32 unk2C_8 : 1;
+        // A second rand() 0xFF roll against actionChance0 that then passes only 3 times in 10
+        // (BattleRollWorkActionFlags); nothing tests it.
+        /* 0x0 */ u32 reducedActionChance0Roll : 1;
         // The outcome of the rand() 0xFF roll BattleRollWorkActionFlags takes against each
         // of the work's action chances.
         /* 0x0 */ u32 actionChance0Roll : 1;
