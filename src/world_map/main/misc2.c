@@ -92,7 +92,6 @@ typedef struct {
     /* 0x6 */ u16 pad6;
 } Vector16; // Size: 0x8
 
-extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern void ControllerResetState(void);
 extern void ArchiveCdDataSync(s32 arg0);
 extern void* g_MenuResourcesFile;
@@ -103,9 +102,6 @@ extern s32 g_WorldMapSavedGearToggleBlocked;
 extern u_char g_FieldGearToggleBlocked;
 
 
-extern void WorldMapWrapDeltaScaled(VECTOR* p);
-extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
-extern void WorldMapBuildTilePlaneNormal(VECTOR* pNormal, s32 x, s32 z);
 extern void LibGearRenderFrame(MATRIX* pMatrix, s32 arg1, s32* pOT, s32 arg3, s32 arg4);
 
 extern u32 g_WorldMapSaveBlock[];
@@ -113,8 +109,6 @@ extern s32 g_WorldMapScreenCenterY;
 extern s16 g_WorldMapTrailCursor;
 extern s16 g_WorldMapPlayerAngle;
 
-extern s32 WorldMapGetTileGroup(s32 arg0);
-extern s32 WorldMapGetTileHalfIndex(s32 arg0);
 extern s16 g_WorldMapTileGroupHalf4Remap[];
 extern u16 g_WorldMapEncounterProgressCutoffs[];
 extern u8* g_WorldMapTileGroupData[];
@@ -513,7 +507,6 @@ void WorldMapLoadState(void) {
 }
 
 extern s16 g_NextMapRotationY;
-extern void WorldMapQueueTwoFileLoads(void);
 extern int ArchiveDataSync(void);
 extern void LZSSDecompress(void* pSrc, void* pDst);
 

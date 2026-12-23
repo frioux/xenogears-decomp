@@ -69,12 +69,8 @@
 
 
 
-extern void WorldMapDeactivateSpriteGroup(s32 arg0);
-extern void WorldMapExpireGroupTrailEntries(s32 arg0);
-extern void WorldMapStartSlot(s32 arg0, s32 arg1);
 
 extern void SoundSetAudioManagerVolumeWithFade(s32* pManager);
-extern void WorldMapInitSpriteGroupSprites(s32 arg0, void* arg1, s32 arg2);
 extern void SoundFadeElementVolumeById(s32 arg0, s32 arg1, s32 arg2);
 
 
@@ -86,22 +82,10 @@ extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
 
 
-extern void WorldMapBuildViewMatrix(s32* p);
 extern void HeapFree(void* pMem);
 
 typedef s32 (*WorldMapScriptHandler)(WorldMapSlot* pSlot, s32 arg1, s16 arg2, s16 arg3);
 extern WorldMapScriptHandler g_WorldMapScriptOpHandlers[];
-
-// Scroll delta buffer: the wrapped xyz offset at 0x00 and its 1/8 step at 0x10.
-typedef struct {
-    /* 0x00 */ s32 x;
-    /* 0x04 */ s32 y;
-    /* 0x08 */ s32 z;
-    /* 0x0C */ s32 pad0C;
-    /* 0x10 */ s32 stepX;
-    /* 0x14 */ s32 stepY;
-    /* 0x18 */ s32 stepZ;
-} WorldMapScrollDelta; // Size: 0x1C
 
 // Eight bytes moved unaligned (lwl/lwr): WorldMapInitLookAroundCamera and WorldMapUpdateLookAroundCamera
 // swap the path frame's eye and at through the scratchpad with it.
@@ -110,8 +94,6 @@ typedef struct {
 } WorldMapBytes8; // Size: 0x8
 
 
-extern void WorldMapWrapDelta(WorldMapScrollDelta* pDelta);
-extern void WorldMapBuildPathFrame(s16* pOut, s32* pSrc, s32 nHeight, u16* pAngles);
 extern s32 g_WorldMapScreenCenterY;
 
 s32 WorldMapUpdateFrame(void) {
@@ -230,34 +212,34 @@ s32 WorldMapScriptOp11SetScreenFade(s32 pSlot, s32 abr, s32 fadeStep) {
     return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
-void WorldMapApproachViewRotation(WorldMapSlot* pPlayer, WorldMapScrollDelta* pDelta) {
+void WorldMapApproachViewRotation(WorldMapSlot* pPlayer, VECTOR* pDelta) {
     s16 rotX;
     s16 rotY;
     s16 rotZ;
 
     if ((pPlayer->dir.vx != pPlayer->work.scriptCamera.targetRotX) | (pPlayer->dir.vy != pPlayer->work.scriptCamera.targetRotY) |
         (pPlayer->dir.vz != pPlayer->work.scriptCamera.targetRotZ)) {
-        pDelta->x = pPlayer->work.scriptCamera.targetRotX - pPlayer->dir.vx;
-        pDelta->y = pPlayer->work.scriptCamera.targetRotY - pPlayer->dir.vy;
-        pDelta->z = pPlayer->work.scriptCamera.targetRotZ - pPlayer->dir.vz;
+        pDelta[0].vx = pPlayer->work.scriptCamera.targetRotX - pPlayer->dir.vx;
+        pDelta[0].vy = pPlayer->work.scriptCamera.targetRotY - pPlayer->dir.vy;
+        pDelta[0].vz = pPlayer->work.scriptCamera.targetRotZ - pPlayer->dir.vz;
         WorldMapWrapDelta(pDelta);
-        pDelta->stepX = pDelta->x >> 3;
-        pDelta->stepY = pDelta->y >> 3;
-        pDelta->stepZ = pDelta->z >> 3;
-        if ((pDelta->stepX < 0 ? -pDelta->stepX : pDelta->stepX) < WORLD_MAP_VIEW_STEP_SNAP_MAX) {
+        pDelta[1].vx = pDelta[0].vx >> 3;
+        pDelta[1].vy = pDelta[0].vy >> 3;
+        pDelta[1].vz = pDelta[0].vz >> 3;
+        if (abs(pDelta[1].vx) < WORLD_MAP_VIEW_STEP_SNAP_MAX) {
             pPlayer->dir.vx = pPlayer->work.scriptCamera.targetRotX;
         } else {
-            pPlayer->dir.vx += pDelta->stepX;
+            pPlayer->dir.vx += pDelta[1].vx;
         }
-        if ((pDelta->stepY < 0 ? -pDelta->stepY : pDelta->stepY) < WORLD_MAP_VIEW_STEP_SNAP_MAX) {
+        if (abs(pDelta[1].vy) < WORLD_MAP_VIEW_STEP_SNAP_MAX) {
             pPlayer->dir.vy = pPlayer->work.scriptCamera.targetRotY;
         } else {
-            pPlayer->dir.vy += pDelta->stepY;
+            pPlayer->dir.vy += pDelta[1].vy;
         }
-        if ((pDelta->stepZ < 0 ? -pDelta->stepZ : pDelta->stepZ) < WORLD_MAP_VIEW_STEP_SNAP_MAX) {
+        if (abs(pDelta[1].vz) < WORLD_MAP_VIEW_STEP_SNAP_MAX) {
             pPlayer->dir.vz = pPlayer->work.scriptCamera.targetRotZ;
         } else {
-            pPlayer->dir.vz += pDelta->stepZ;
+            pPlayer->dir.vz += pDelta[1].vz;
         }
     }
     g_WorldMapCameraRot.vx = pPlayer->dir.vx >> 12;
@@ -267,47 +249,47 @@ void WorldMapApproachViewRotation(WorldMapSlot* pPlayer, WorldMapScrollDelta* pD
 }
 
 
-void WorldMapApproachHeight(WorldMapSlot* pPlayer) {
+void WorldMapApproachHeight(WorldMapSlot* pPlayer, VECTOR* pDelta) {
     s32 cur = pPlayer->work.scriptCamera.cameraHeight;
     s32 idx;
 
     if (cur != g_WorldMapCameraHeight) {
         idx = (cur - g_WorldMapCameraHeight) >> 3;
-        if ((idx < 0 ? -idx : idx) < WORLD_MAP_VIEW_STEP_SNAP_MAX) {
+        if (abs(idx) < WORLD_MAP_VIEW_STEP_SNAP_MAX) {
             g_WorldMapCameraHeight = cur;
         } else {
             g_WorldMapCameraHeight = g_WorldMapCameraHeight + idx;
         }
     }
 }
-void WorldMapApproachScrollTarget(WorldMapSlot* pPlayer, WorldMapScrollDelta* pDelta) {
+void WorldMapApproachScrollTarget(WorldMapSlot* pPlayer, VECTOR* pDelta) {
     if ((pPlayer->pos.vx != g_WorldMapScrollTarget.vx) | (pPlayer->pos.vy != g_WorldMapScrollTarget.vy) |
         (pPlayer->pos.vz != g_WorldMapScrollTarget.vz)) {
-        pDelta->x = g_WorldMapScrollTarget.vx - pPlayer->pos.vx;
-        pDelta->y = g_WorldMapScrollTarget.vy - pPlayer->pos.vy;
-        pDelta->z = g_WorldMapScrollTarget.vz - pPlayer->pos.vz;
+        pDelta[0].vx = g_WorldMapScrollTarget.vx - pPlayer->pos.vx;
+        pDelta[0].vy = g_WorldMapScrollTarget.vy - pPlayer->pos.vy;
+        pDelta[0].vz = g_WorldMapScrollTarget.vz - pPlayer->pos.vz;
         WorldMapWrapDelta(pDelta);
-        pDelta->stepX = pDelta->x >> 3;
-        pDelta->stepY = pDelta->y >> 3;
-        pDelta->stepZ = pDelta->z >> 3;
-        if ((pDelta->stepX < 0 ? -pDelta->stepX : pDelta->stepX) < WORLD_MAP_STEP_SNAP_MAX) {
-            g_WorldMapScroll.vx += pDelta->x;
+        pDelta[1].vx = pDelta[0].vx >> 3;
+        pDelta[1].vy = pDelta[0].vy >> 3;
+        pDelta[1].vz = pDelta[0].vz >> 3;
+        if (abs(pDelta[1].vx) < WORLD_MAP_STEP_SNAP_MAX) {
+            g_WorldMapScroll.vx += pDelta[0].vx;
             pPlayer->pos.vx = g_WorldMapScrollTarget.vx;
         } else {
-            g_WorldMapScroll.vx += pDelta->stepX;
-            pPlayer->pos.vx += pDelta->stepX;
+            g_WorldMapScroll.vx += pDelta[1].vx;
+            pPlayer->pos.vx += pDelta[1].vx;
         }
-        if ((pDelta->stepY < 0 ? -pDelta->stepY : pDelta->stepY) < WORLD_MAP_STEP_SNAP_MAX) {
+        if (abs(pDelta[1].vy) < WORLD_MAP_STEP_SNAP_MAX) {
             pPlayer->pos.vy = g_WorldMapScrollTarget.vy;
         } else {
-            pPlayer->pos.vy += pDelta->stepY;
+            pPlayer->pos.vy += pDelta[1].vy;
         }
-        if ((pDelta->stepZ < 0 ? -pDelta->stepZ : pDelta->stepZ) < WORLD_MAP_STEP_SNAP_MAX) {
-            g_WorldMapScroll.vz += pDelta->z;
+        if (abs(pDelta[1].vz) < WORLD_MAP_STEP_SNAP_MAX) {
+            g_WorldMapScroll.vz += pDelta[0].vz;
             pPlayer->pos.vz = g_WorldMapScrollTarget.vz;
         } else {
-            g_WorldMapScroll.vz += pDelta->stepZ;
-            pPlayer->pos.vz += pDelta->stepZ;
+            g_WorldMapScroll.vz += pDelta[1].vz;
+            pPlayer->pos.vz += pDelta[1].vz;
         }
     }
     g_WorldMapCameraTarget = pPlayer->pos;
@@ -323,24 +305,9 @@ s32 WorldMapApproachValue(s32 current, s32 target, s32 step) {
     }
     return current;
 }
-extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
 extern void WorldMapAddSlot(void* p0, void* p1);
-extern void WorldMapModeInitFadeRect(void);
-extern void WorldMapUpdateScreenFade(void);
-extern void WorldMapInitSlotAngleStep8(void);
-extern void WorldMapUpdateSlotRotationMatrices(void);
-extern void WorldMapModeInitNop(void);
-extern void WorldMapUpdateRoamingFrame(void);
-extern void WorldMapEnterNop(void);
-extern void WorldMapUpdateFrameWithoutGridSprites(void);
-extern void WorldMapInitActorAtScrollPosition(void);
-extern void WorldMapUpdateActorScrollAndGroupRotations(void);
-extern void WorldMapInitCameraPathFlight(void);
-extern void WorldMapUpdateCameraPathFlight(void);
-extern void WorldMapUpdateLoadQueue(void);
-extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 WorldMapInitLookAroundCamera(s32 arg0);
 extern s32 WorldMapUpdateLookAroundCamera(s32 arg0);
 

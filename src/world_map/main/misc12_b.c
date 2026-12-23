@@ -24,19 +24,13 @@ typedef struct {
 } WorldMapRect; // Size: 0x10
 
 
-extern s32 WorldMapResolveStep(s32 *pPos, s32 *pRot, s32 *pOut, s32 nSpeed, s32 nMode);
-extern void WorldMapSetSpriteSetParent(int, int);
 extern u16 D_1F8000A8;
-extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
-extern void WorldMapWrapPosition(void *p);
 extern WorldMapRect *g_WorldMapAreaRect;
 extern s32 g_WorldMapScreenCenterY;
-extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern s16 g_WorldMapPlayerAngle;
 extern s32 g_WorldMapRotationMatrixValid;
 
 
-extern void WorldMapUpdateL2R2PressEdge(void);
 
 s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapSlot *pPlayer) {
     switch (g_WorldMapPad1Held >> 12) {
@@ -380,26 +374,12 @@ s32 WorldMapModeInitFollowCamera(s32 idx) {
 }
 
 
-// The scroll delta buffer WorldMapWrapDelta takes: the wrapped xyz offset at 0x00 and
-// its 1/8 step at 0x10 (the type src/world_map/main/misc3.c uses for the same callee).
-typedef struct {
-    /* 0x00 */ s32 x;
-    /* 0x04 */ s32 y;
-    /* 0x08 */ s32 z;
-    /* 0x0C */ s32 pad0C;
-    /* 0x10 */ s32 stepX;
-    /* 0x14 */ s32 stepY;
-    /* 0x18 */ s32 stepZ;
-} WorldMapScrollDelta; // Size: 0x1C
-
-extern void WorldMapWrapDelta(WorldMapScrollDelta *pDelta);
-extern void WorldMapStartSlot(s32, s32);
 
 #define WORLD_MAP_SCROLL_SNAP_STEP 64
 
 s32 WorldMapUpdateFollowCamera(s32 idx) {
     WorldMapSlot *pPlayer;
-    WorldMapScrollDelta delta;
+    VECTOR delta[2];
     s16 nCommand;
     s16 nRotY;
     s32 nDelta;
@@ -558,39 +538,39 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
     case 0x10:
         if ((pPlayer->pos.vx != (s32)g_WorldMapScrollTarget.vx) | (pPlayer->pos.vy != g_WorldMapScrollTarget.vy) |
             (pPlayer->pos.vz != g_WorldMapScrollTarget.vz)) {
-            delta.x = (s32)g_WorldMapScrollTarget.vx - pPlayer->pos.vx;
-            delta.y = g_WorldMapScrollTarget.vy - pPlayer->pos.vy;
-            delta.z = g_WorldMapScrollTarget.vz - pPlayer->pos.vz;
-            WorldMapWrapDelta(&delta);
-            delta.stepX = delta.x >> 3;
-            delta.stepY = delta.y >> 3;
-            delta.stepZ = delta.z >> 3;
-            if ((__builtin_abs(delta.stepX) < WORLD_MAP_SCROLL_SNAP_STEP) & (__builtin_abs(delta.stepZ) < WORLD_MAP_SCROLL_SNAP_STEP)) {
+            delta[0].vx = (s32)g_WorldMapScrollTarget.vx - pPlayer->pos.vx;
+            delta[0].vy = g_WorldMapScrollTarget.vy - pPlayer->pos.vy;
+            delta[0].vz = g_WorldMapScrollTarget.vz - pPlayer->pos.vz;
+            WorldMapWrapDelta(delta);
+            delta[1].vx = delta[0].vx >> 3;
+            delta[1].vy = delta[0].vy >> 3;
+            delta[1].vz = delta[0].vz >> 3;
+            if ((__builtin_abs(delta[1].vx) < WORLD_MAP_SCROLL_SNAP_STEP) & (__builtin_abs(delta[1].vz) < WORLD_MAP_SCROLL_SNAP_STEP)) {
                 pPlayer->work.follow.isScrolling = 0;
-                g_WorldMapScroll.vx += delta.x;
-                g_WorldMapScroll.vz += delta.z;
+                g_WorldMapScroll.vx += delta[0].vx;
+                g_WorldMapScroll.vz += delta[0].vz;
                 pPlayer->pos.vx = (s32)g_WorldMapScrollTarget.vx;
                 pPlayer->pos.vz = g_WorldMapScrollTarget.vz;
             } else {
                 pPlayer->work.follow.isScrolling = 1;
-                pPlayer->pos.vx += delta.stepX;
-                pPlayer->pos.vz += delta.stepZ;
-                g_WorldMapScroll.vx += delta.stepX;
-                g_WorldMapScroll.vz += delta.stepZ;
+                pPlayer->pos.vx += delta[1].vx;
+                pPlayer->pos.vz += delta[1].vz;
+                g_WorldMapScroll.vx += delta[1].vx;
+                g_WorldMapScroll.vz += delta[1].vz;
             }
-            pPlayer->pos.vy += delta.stepY;
+            pPlayer->pos.vy += delta[1].vy;
         }
         break;
     case 3:
         if ((pPlayer->pos.vx != (s32)g_WorldMapScrollTarget.vx) | (pPlayer->pos.vy != g_WorldMapScrollTarget.vy) |
             (pPlayer->pos.vz != g_WorldMapScrollTarget.vz)) {
-            delta.x = (s32)g_WorldMapScrollTarget.vx - pPlayer->pos.vx;
-            delta.y = g_WorldMapScrollTarget.vy - pPlayer->pos.vy;
-            delta.z = g_WorldMapScrollTarget.vz - pPlayer->pos.vz;
-            WorldMapWrapDelta(&delta);
-            pPlayer->pos.vy += delta.y >> 4;
-            g_WorldMapScroll.vx += delta.x;
-            g_WorldMapScroll.vz += delta.z;
+            delta[0].vx = (s32)g_WorldMapScrollTarget.vx - pPlayer->pos.vx;
+            delta[0].vy = g_WorldMapScrollTarget.vy - pPlayer->pos.vy;
+            delta[0].vz = g_WorldMapScrollTarget.vz - pPlayer->pos.vz;
+            WorldMapWrapDelta(delta);
+            pPlayer->pos.vy += delta[0].vy >> 4;
+            g_WorldMapScroll.vx += delta[0].vx;
+            g_WorldMapScroll.vz += delta[0].vz;
             pPlayer->pos.vx = (s32)g_WorldMapScrollTarget.vx;
             pPlayer->pos.vz = g_WorldMapScrollTarget.vz;
         }

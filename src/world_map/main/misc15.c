@@ -426,7 +426,7 @@ void WorldMapAddSlot(s32 (*pEnterHandler)(s32), s32 (*pUpdateHandler)(s32)) {
     }
 }
 
-s32 WorldMapStartSlot(s32 index, s16 value) {
+s32 WorldMapStartSlot(s32 index, s32 value) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
 
     if (pSlot->command != 0) {

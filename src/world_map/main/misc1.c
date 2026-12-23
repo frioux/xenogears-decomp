@@ -67,7 +67,6 @@
 
 extern int ArchiveDecodeAlignedSize(unsigned int entryIndex);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
-extern void WorldMapGetGameStatePosition(void* pVector);
 
 extern void* g_MenuResourcesFile;
 extern void* g_WorldMapDecompressedMapData;
@@ -120,17 +119,6 @@ extern u8 g_ShopIndex;
 
 extern int ControllerPopState(void);
 extern int ControllerGetType(int controllerIndex);
-extern s16 WorldMapGetTileHalfIndex(void* p);
-extern s32 WorldMapRollEncounter(void* p, s32 arg1);
-extern s32 WorldMapUpdateLoadQueue(void);
-extern void WorldMapUpdateSlots(void);
-extern void WorldMapEnterMenuMode(void);
-extern void WorldMapExitMenuMode(void);
-extern void WorldMapFlushDrawAndCache(void);
-extern void WorldMapPause(void);
-extern void WorldMapWaitForControllerConnected(void);
-extern void WorldMapUpdateTileAnimEntries(void);
-extern void WorldMapUpdateFrameAnimEntries(void);
 extern void MenuMain(void);
 extern void GfxSetRenderContext(int context);
 extern void GfxFlushImageList(void);
@@ -156,11 +144,9 @@ extern void* g_WorldMapBattleMusicFileBuffer;
 
 extern void ControllerUpdate(void);
 extern void ControllerResetState(void);
-extern void WorldMapInitLoadQueues(void);
 extern void WorldMapAllocWorkBuffers(void);
 extern void WorldMapSelectMode(void);
 extern void WorldMapSetLevelFileIndices(s32 flags, s32 scriptValue);
-extern s32 WorldMapFindAreaOfModeAtPosition(void* pPosition, s32 index, s32 mode);
 extern void LoadGameStateOverlay(s32 state);
 extern void ChangeGameState(s32 state);
 extern void SoundStopAllAudioManagers(void);
@@ -450,9 +436,6 @@ int WorldMapModeInitNop(void) {
 extern s32 g_WorldMapRotationMatrixValid;
 extern s16 g_WorldMapGridWrapFlags;
 
-extern void WorldMapBuildViewMatrix(s32* p);
-extern void WorldMapDrawSlotSprites(void);
-extern void WorldMapDrawShadows(void);
 extern void WorldMapDrawMinimap(void);
 
 s32 WorldMapUpdateRoamingFrame(void) {
@@ -682,38 +665,17 @@ typedef struct {
 extern WorldMapSlotInitEntry g_WorldMapSlotInitEntries[];
 extern WorldMapSlotInitEntry* g_WorldMapLevelSlotInitEntries[];
 
-extern void WorldMapQueueThreeFileLoads(void);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32);
 extern s32 Vsync(s32);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void SoundStopAllAudioManagers(void);
 extern void WorldMapSetPlayerPositionFromPoint(s32 areaIndex);
-extern void WorldMapLoadState(void);
-extern void WorldMapSyncGearRideActors(void);
 extern void WorldMapInitMinimapPrims(void);
 extern void WorldMapAllocShadowBuffers(void);
-extern s32 WorldMapUpdateLoadQueue(void);
-extern s32 WorldMapGetQueuedLoadCount(void);
-extern void WorldMapInitSpriteGroupSprites(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index);
 extern void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler);
 
-extern s32 WorldMapModeInitFadeRect();
-extern s32 WorldMapInitPartyActorSlotSprite();
-extern s32 WorldMapModeInitCharacterSprite1();
-extern s32 WorldMapModeInitCharacterSprite2();
-extern s32 WorldMapModeInitPartyActor0();
-extern s32 WorldMapModeInitPartyActor1();
-extern s32 WorldMapModeInitPartyActor2();
-extern s32 WorldMapModeInitVehicle();
-extern s32 WorldMapModeInitSpriteSets2And3();
-extern s32 WorldMapInitAreaNameString();
-extern s32 WorldMapInitMode4AreaNameString();
-extern s32 WorldMapSetWaypointModelParents();
-extern s32 WorldMapSetDriftModelParents();
-extern s32 WorldMapSetSceneLayerTPages();
-extern s32 WorldMapHideSpriteSetGroups();
 
 // Sets the area up (textures, map data, sprites, sound) and adds its slot handlers: the
 // area's own set on entering, or new enter handlers when coming back from another mode.
@@ -897,12 +859,7 @@ extern u16 g_NextMapFlags[];
 
 extern void SoundSetAudioManagerVolumeWithFade(void* p, s32 arg1, s32 arg2);
 extern void SoundStopAllElements(void);
-extern void WorldMapSaveState(void);
-extern void WorldMapFreeAreaNameString(void);
-extern void WorldMapFreeMode4AreaNameString(void);
 extern void GfxFreeWorkBuffers(void);
-extern void WorldMapFreeShadowBuffers(void);
-extern void WorldMapFreeLoadQueues(void);
 
 void WorldMapFreeAreaResources(void) {
     s32 i;

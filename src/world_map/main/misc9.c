@@ -109,8 +109,6 @@ extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
 extern s32 g_GfxOTDepthShift;
 extern int Vsync(int mode);
-extern void WorldMapUpdateLoadQueue(void);
-extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 WorldMapFindTrianglesAtPosition(VECTOR *pPos, s32 setIndex);
 extern void WorldMapBuildSpritePrims(WorldMapGroup *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
 extern s32 g_WorldMapRotationMatrixValid;
@@ -120,25 +118,9 @@ extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
 extern void SoundStopAllElements(void);
-extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
 extern int ArchiveCdDataSync(int);
 extern void WorldMapAddSlot(void *, void *);
-extern void WorldMapModeInitFadeRect(void);
-extern void WorldMapUpdateScreenFade(void);
-extern void WorldMapRunSlotScript(void);
-extern void WorldMapEnterNop(void);
-extern void WorldMapUpdateFrameWithoutGridSprites(void);
-extern s32 WorldMapInterpolatePlaneHeight(VECTOR *p0, VECTOR *p1, VECTOR *p2);
-extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
-extern void WorldMapApproachViewRotation(WorldMapSlot *pActor, void *pScratch);
-extern void WorldMapApproachHeight(WorldMapSlot *pActor, void *pScratch);
-extern void WorldMapApproachScrollTarget(WorldMapSlot *pActor, void *pScratch);
-extern void WorldMapDeactivateSpriteGroup(s32 arg0);
-extern s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2);
-extern void WorldMapInitSpriteGroupSprites(s32 arg0, SVECTOR *pPos, s16 *pRot);
-extern void WorldMapWrapDelta(void *pDelta);
-extern void WorldMapWrapDeltaScaled(VECTOR *pDelta);
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;
@@ -1132,8 +1114,6 @@ extern u16 g_WorldMapRollSecondLayerIds[];
 extern s16 g_WorldMapSpritePrimWriteIndex;
 extern u_char* g_WorldMapCloudSteps;
 extern s16 g_WorldMapGridTileIds[];
-void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1);
-s32 WorldMapSetSceneLayerTPages(s32 arg0);
 void WorldMapEmitGridSprites(u8* pSrc, s32 count, u32 arg2, u8* pPrim);
 
 typedef struct {
@@ -1155,9 +1135,6 @@ extern int rand(void);
 
 // 0x20 headings of the waypoint-following model, a ring its followers read behind it.
 extern WorldMapPathEntry g_WorldMapWaypointHeadings[];
-extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
-s32 WorldMapSetWaypointModelParents(s32 index);
-extern s32 WorldMapGetTileDistance(VECTOR* p0, VECTOR* p1);
 void WorldMapSetLayerTPages(WorldMapGroup* pLayer, u8* pSrc, s32 count, s32 abr);
 
 void WorldMapRelocateMapEntryOffsets(void) {
@@ -1889,7 +1866,6 @@ s32 WorldMapSetWaypointModelParents(s32 index) {
     return 1;
 }
 
-void WorldMapWrapPosition(VECTOR* p);
 
 s32 WorldMapUpdateWaypointSlot(s32 index) {
     WorldMapSlot* pSlot;
@@ -2100,7 +2076,6 @@ extern s16 g_WorldMapSpriteSetIds[];
 extern void* SpriteAllocFromAnimFile(void* pArg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
 extern void SpritePlayAnimation(void* pSprite, s32 arg1);
 extern void SpriteSetScale(void* pSprite, s16 scale);
-extern void WorldMapUpdateTrailEntries(void);
 
 #define WORLD_MAP_PRIM_TEMPLATE_COUNT 0x100
 #define WORLD_MAP_PRIM_TEMPLATE_POOL_SIZE (WORLD_MAP_PRIM_TEMPLATE_COUNT * sizeof(POLY_FT4))
@@ -3070,18 +3045,6 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 slotIndex) {
 #define WORLD_MAP_ZONE_PROXIMITY_LEVEL_COUNT 3
 
 typedef struct {
-    /* 0x000 */ undefined32 pad000[40]; // 0x000..0x09F
-    /* 0x0A0 */ s16 x;
-    /* 0x0A2 */ s16 y;
-    /* 0x0A4 */ s16 z;
-    /* 0x0A6 */ undefined16 pad0A6;
-    /* 0x0A8 */ s16 rotX;
-    /* 0x0AA */ s16 rotY;
-    /* 0x0AC */ s16 rotZ;
-    /* 0x0AE */ undefined16 pad0AE;
-} WorldMapScreenPos; // Size: 0xB0
-
-typedef struct {
     /* 0x00 */ s16 id;
     /* 0x02 */ undefined16 pad02;
     /* 0x04 */ s32 x;
@@ -3094,20 +3057,8 @@ typedef struct {
 
 extern WorldMapZoneEntry g_WorldMapZoneEntries[];
 extern s32 WorldMapInitPartyActorSlot(WorldMapSlot *, s32);
-extern void WorldMapGetGameStatePosition(void *);
-extern s16 WorldMapGetTileHalfIndex(void *);
 extern s32 rcos(s32);
 extern s32 rsin(s32);
-extern void WorldMapBuildDirectionFromPositions(VECTOR *, VECTOR *, s32 *, s16 *);
-extern s32 WorldMapStartSlot(s32, s32);
-extern s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapSlot *);
-extern s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapSlot *);
-extern s16 WorldMapGetTileKindValue(s16, s16);
-extern s32 WorldMapResolveStep(s32 *, s32 *, s32 *, s32, s32);
-extern s32 WorldMapSelectAreaAtPosition(VECTOR *, s32);
-extern void WorldMapFindZoneAtPosition(VECTOR *, s32, s32, u8 *, u8 *);
-extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapSlot *, WorldMapScreenPos *);
-extern int WorldMapMoveActorTowardTarget(WorldMapSlot *);
 
 int WorldMapUpdateLeaderActorSlot(int index) {
     s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
@@ -3830,13 +3781,13 @@ void WorldMapFindZoneAtPosition(VECTOR *pPos, s32 radius, s32 height, u8 *pProxi
 
 void WorldMapUpdateSpriteGroupFromActor(s32 groupIndex, WorldMapSlot *pActor, WorldMapScreenPos *pPos) {
     if (WorldMapGetTileHalfIndex(&pActor->pos) == 3) {
-        pPos->x = pActor->pos.vx >> 12;
-        pPos->y = pActor->pos.vy >> 12;
-        pPos->z = pActor->pos.vz >> 12;
-        pPos->rotZ = 0;
-        pPos->rotX = 0;
-        pPos->rotY = pActor->work.party.drawAngle;
-        WorldMapInitSpriteGroupSprites(groupIndex, &pPos->x, &pPos->rotX);
+        pPos->pos.vx = pActor->pos.vx >> 12;
+        pPos->pos.vy = pActor->pos.vy >> 12;
+        pPos->pos.vz = pActor->pos.vz >> 12;
+        pPos->rot.vz = 0;
+        pPos->rot.vx = 0;
+        pPos->rot.vy = pActor->work.party.drawAngle;
+        WorldMapInitSpriteGroupSprites(groupIndex, &pPos->pos, &pPos->rot);
     } else {
         WorldMapDeactivateSpriteGroup(groupIndex);
     }

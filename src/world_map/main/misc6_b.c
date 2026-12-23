@@ -5,11 +5,9 @@
 
 
 
-extern void WorldMapStartSlot(s32, s32);
 extern u32 g_WorldMapRotationMatrixValid;
 extern u32 g_WorldMapScreenCenterY;
 extern int rand(void);
-extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 
 // `case 0:` is explicit because the jump table has a slot for it (65 entries).
 int WorldMapUpdateSlotActorScriptState(int index) {

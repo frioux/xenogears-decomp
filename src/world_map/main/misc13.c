@@ -83,7 +83,6 @@ typedef struct {
     /* 0x3 */ u8 groupBits;
 } WorldMapTileZoneCell; // Size: 0x4
 
-extern s32 WorldMapGetTileValue(VECTOR* p);
 extern long SquareRoot0(long a);
 extern long ratan2(long y, long x);
 extern int rcos(int a);
@@ -99,8 +98,6 @@ extern s32 g_WorldMapTileShapeHalfAxis[];
 extern s32 g_WorldMapTileShapeHalfAxisZ[];
 extern s32 g_WorldMapTileShapeHalfOrigin[];
 extern s32 g_WorldMapTileShapeHalfOriginZ[];
-extern void WorldMapBuildTilePlaneNormal(VECTOR* p, s32 x, s32 z);
-extern s32 WorldMapInterpolatePlaneHeight(VECTOR* p0, VECTOR* p1, VECTOR* p2);
 extern u8* g_WorldMapStringTable;
 extern POLY_FT4 g_WorldMapAreaNamePanelPrim[];
 extern u16 GetTPage(int tp, int abr, int x, int y);
@@ -545,7 +542,7 @@ s32 WorldMapGetTileValue(VECTOR* p) {
     return pValue[sub];
 }
 
-s32 WorldMapGetTileHalfIndex(VECTOR* p) {
+s16 WorldMapGetTileHalfIndex(VECTOR* p) {
     s32 n;
     s32 k;
     s32 dx;

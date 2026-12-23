@@ -130,10 +130,6 @@ typedef struct {
 extern u16 g_WorldMapSlotStateIds;
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
-extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
-extern int WorldMapSetupPrimTemplates(WorldMapGroup *, POLY_FT4 *, s32);
-extern void WorldMapWrapPosition(void *);
-extern s32 WorldMapGetWaveHeight(s32, s32);
 
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
@@ -144,38 +140,18 @@ extern s32 g_WorldMapExitFlag;
 // the same halfword seen as a 2-element array: taking &<scalar global> is folded back
 // into a bare memory operand, while the array's decay stays in a register
 extern s16 g_WorldMapGridWrapFlags;
-extern void WorldMapBuildViewMatrix(void *p);
-extern void WorldMapDeactivateSpriteGroup(s32 arg0);
-extern void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1);
-extern void WorldMapDrawFadeFrames(s32, s32, s32, s32);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32);
-extern s32 WorldMapGetQueuedLoadCount(void);
-extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32);
 extern void WorldMapAddSlot();
 extern s32 WorldMapStartActorScript(s32);
-extern void WorldMapUpdateActorState(void);
-extern void WorldMapUpdateShakingCamera(void);
-extern void WorldMapUpdateGroup4And5Scale(void);
-extern void WorldMapUpdateGroup6And7Scale(void);
-extern void WorldMapUpdateGroup0Actor(void);
-extern s32 WorldMapInitShakingCamera(s32);
-extern s32 WorldMapSetupGroup4And5ScaledPrims(s32);
-extern s32 WorldMapSetupGroup6And7ScaledPrims(s32);
-extern s32 WorldMapInitSpriteGroup9Timed(s32);
-extern s32 WorldMapInitGroup0Actor(s32);
-extern s32 WorldMapActivateSpriteGroup9Timed(s32);
 extern s32 WorldMapInitCutsceneTimeline(s32 index);
 extern s32 WorldMapUpdateCutsceneTimeline(s32 index);
-extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern int rand(void);
 extern s32 WorldMapUpdateFallingModel(s32 index);
 extern WorldMapPathPoint g_WorldMapCameraPathPoints[];
-extern void WorldMapStartSlot(s32, s32);
 extern void SoundFadeElementVolumeById(s32, s32, s32);
 extern void SoundSetElementVolumeById(s32, s32);
-extern s32 WorldMapGetTileDistance(s32 *, s32 *);
 extern s32 WorldMapUpdateGroup14And15Scale(s32);
 extern s32 WorldMapUpdateSpriteGroup9Position(s32);
 extern s32 WorldMapInitFallingModel(s32);
@@ -185,8 +161,6 @@ extern s32 WorldMapInitSpriteGroup10Position(void);
 extern s32 WorldMapUpdateSpriteGroup10Position(s32);
 extern s32 WorldMapInitActorRotationMatrix(s32);
 extern s32 WorldMapUpdateActorTerrainHeight(s32);
-extern void WorldMapModeInitFadeRect(void);
-extern void WorldMapUpdateScreenFade(void);
 
 void WorldMapExitToMap10E(void) {
     u16 v;

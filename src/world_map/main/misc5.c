@@ -82,9 +82,6 @@ extern WorldMapTrackPoint g_WorldMapGroup0PathPoints[];
 // the two offsets accumulated by the random jitter below: [0] the path frame
 // WorldMapBuildViewMatrix builds the view matrix from, [1] the one WorldMapBuildPathFrame fills
 extern WorldMapTrackPoint g_WorldMapCameraPathPoints[];
-extern void WorldMapWrapDelta(void *pVec);
-extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
-extern void WorldMapBuildViewMatrix(s32 *pPos);
 extern int rand(void);
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
@@ -92,27 +89,13 @@ extern s32 g_WorldMapDecompressedMapData;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
-extern void WorldMapSetSpriteSetParent(int, int);
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
-extern void WorldMapWrapPosition(void *p);
-extern s32 WorldMapGetWaveHeight(s32, s32);
-extern void WorldMapDeactivateSpriteGroup(s32);
-extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
-extern void WorldMapStartSlot(s32, s32);
 extern void SoundPlaySoundEffectOnReservedPair(s32);
-extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
-extern s32 WorldMapGetQueuedLoadCount(void);
-extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32 arg0);
 extern void WorldMapAddSlot(void *p0, void *p1);
-extern void WorldMapModeInitFadeRect(void);
-extern void WorldMapUpdateScreenFade(void);
-extern void WorldMapEnterNop(void);
-extern void WorldMapUpdateFrameWithoutGridSprites(void);
-extern int WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
 
 s32 WorldMapUpdateActorState(s32 idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;

@@ -26,14 +26,9 @@
 #define WORLD_MAP_ROT_RAMP_STATE_FALL 2
 #define WORLD_MAP_ROT_RAMP_STATE_RAISED 3
 
-extern s32 WorldMapResolveStep(s32 *pPos, s32 *pRot, s32 *pOut, s32 nSpeed, s32 nMode);
-extern void WorldMapSetSpriteSetParent(int, int);
 extern u16 D_1F8000A8;
-extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
-extern void WorldMapWrapPosition(void *p);
 extern void *g_WorldMapAreaRect;
 extern s32 g_WorldMapScreenCenterY;
-extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern s16 g_WorldMapPlayerAngle;
 extern s32 g_WorldMapRotationMatrixValid;
 
@@ -262,19 +257,7 @@ s32 WorldMapInitActorAtGameStatePosition(s32 idx) {
     g_WorldMapGroups[0].pos = pPlayer->pos;
     return 1;
 }
-extern void WorldMapInitSpriteGroupSprites(s32, void *, void *);
-extern void WorldMapDeactivateSpriteGroup(s32);
-extern s16 WorldMapGetTileHalfIndex(void *);
-extern s16 WorldMapGetTileKindValue(s16, s16);
-extern s32 WorldMapFindStepDirection(s32 *, s32 *, s32);
-extern void WorldMapFindZoneAtPosition(void *, s32, s32, u8 *, u8 *);
-extern s32 WorldMapSelectAreaAtPosition(void *, s32);
-extern s32 WorldMapMoveActorTowardTarget(WorldMapSlot *pPlayer);
-extern void WorldMapBuildDirectionFromPositions(s32 *, s32 *, u32 *, s16 *);
-extern void WorldMapPlayBgmFromBuffer(s32, s32);
 extern s32 SoundSetAudioManagerVolumeWithFade(s32, s32, s32);
-extern s32 WorldMapGetWaveHeight(s32, s32);
-extern s32 WorldMapResolveFlightStep(s32 *, u32 *, s32 *, s32, s32);
 extern s32 g_WorldMapSoundBankBuffer;
 extern s32 g_WorldMapMode7SoundBankBuffer;
 extern s16 g_NextMapFlags;
@@ -285,8 +268,6 @@ extern s16 g_WorldMapVehicleRoute1Z[];
 extern s16 g_WorldMapVehicleRoute2X[];
 extern s16 g_WorldMapVehicleRoute2Z[];
 
-extern s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapSlot *pPlayer);
-extern s32 WorldMapUpdateFlightControls(WorldMapSlot *pPlayer);
 
 typedef struct {
     /* 0x00 */ VECTOR pos;

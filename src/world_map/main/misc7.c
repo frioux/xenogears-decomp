@@ -94,19 +94,15 @@ typedef struct {
 
 
 extern DR_MOVE g_WorldMapDrawMovePrims[];
-extern void WorldMapInitPolyFt4Prims(WorldMapGroup *pEntry, POLY_FT4 *pPrim, s32 count, s32 abr);
 extern s16 g_WorldMapScriptModeScript[];
-extern void WorldMapStartSlot(s32 arg0, s32 arg1);
 extern void SoundSetAudioManagerVolumeWithFade(s32 *pManager, s32 arg1, s32 arg2);
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s16 D_1F8000A0[];
-extern void WorldMapInitSpriteGroupSprites(s32, s16 *, s32);
 extern u16 g_WorldMapFadeModeStateIds[];
 extern u16 g_WorldMapFadeModeStateFrames[];
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapScreenCenterY;
-extern int WorldMapSetupPrimTemplates(WorldMapGroup *pEntry, POLY_FT4 *pPrim, s32 count);
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
@@ -116,24 +112,18 @@ extern void SoundStopAllElements(void);
 extern u8 *g_WorldMapScanlineQuads[];
 extern u8 *g_WorldMapScanlineQuadsSecond;
 extern u16 *g_WorldMapScanlineAmplitudes;
-extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 // mode initialisation
 typedef s32 (*WorldMapSlotFunc)(s32 index);
 
-extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
 extern void ArchiveCdDataSync(s32 arg0);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void *g_GameCurLoadedWDS;
-extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32 mode);
-extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void *g_WorldMapSoundBankBuffer;
 extern u8 g_SoundBankLoadBuffer[];
 extern void WorldMapAddSlot(WorldMapSlotFunc pInit, WorldMapSlotFunc pUpdate);
-extern s32 WorldMapModeInitFadeRect(s32 index);
-extern s32 WorldMapUpdateScreenFade(s32 index);
 extern s32 WorldMapStartFadeModeSequence(s32 index);
 extern s32 WorldMapUpdateFadeModeSequence(s32 index);
 extern s32 WorldMapInitCameraTargetSlotAtPlayerPosition(s32 index);
@@ -146,24 +136,10 @@ extern s32 WorldMapInitScanlineNoise(s32 index);
 extern s32 WorldMapDrawScanlineNoise(s32 index);
 extern s32 WorldMapInitScanlineAmplitude(s32 index);
 extern s32 WorldMapUpdateScanlineAmplitudes(s32 index);
-extern s32 WorldMapEnterNop(s32 index);
-extern s32 WorldMapUpdateFrameWithoutGridSprites(s32 index);
 extern s32 WorldMapSetSlotScriptTable(s32 index);
-extern s32 WorldMapRunSlotScript(s32 index);
 extern s32 WorldMapInitScriptCamera(s32 index);
 extern s32 WorldMapUpdateScriptCamera(s32 index);
 // the camera easing helpers (misc3.c) and the wrap check they feed their deltas to
-extern s32 WorldMapApproachValue(s32 value, s32 target, s32 step);
-extern void WorldMapApproachViewRotation(WorldMapSlot *pSlot, s32 *pScratch);
-extern void WorldMapApproachHeight(WorldMapSlot *pSlot, s32 *pScratch);
-extern void WorldMapApproachScrollTarget(WorldMapSlot *pSlot, s32 *pScratch);
-extern void WorldMapWrapPosition(s32 *pPos);
-extern s32 WorldMapSetupSpriteSetPrims(s32 index);
-extern s32 WorldMapUpdateSpriteSetPrims(s32 index);
-extern s32 WorldMapInitGridReload(s32 index);
-extern s32 WorldMapUpdateGridReload(s32 index);
-extern s32 WorldMapInitNop(s32 index);
-extern s32 WorldMapUpdateFrame(s32 index);
 
 s32 WorldMapInitSlotAtScrollPosition(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];

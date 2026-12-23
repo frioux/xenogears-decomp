@@ -26,11 +26,6 @@ extern s32 g_WorldMapLoadRecordCount;
 extern WorldMapRect** g_WorldMapRects;
 extern void* g_WorldMapAreaRect;
 extern void WorldMapSortCdRequestsBySector(WorldMapCdRequest* pRecord);
-extern void WorldMapSortFileLoadsByOffset(WorldMapLoadEntry* pRecord);
-extern void WorldMapUpdateLoadQueue(void);
-extern void WorldMapWrapPosition(void* p);
-extern s32 WorldMapGetTileHalfIndex(void* p);
-extern s16 WorldMapGetTileKindValue(s16 row, s16 col);
 
 // Scratchpad probe at 0x1F800000: the near/far pair at 0x20/0x30 is projected
 // in place and the winning one is copied down to 0x00. v.vx/v.vz is a scratch
@@ -383,10 +378,8 @@ if (pProbe->cell[1].vx < pProbe->cell[0].vx) { edges = WORLD_MAP_EDGE_X_NEG; } e
 
 
 
-extern s32 WorldMapGetTileShapeAxisDirection(VECTOR* p0, VECTOR* p1, VECTOR* p2);
-extern s32 WorldMapFindBlockedCellEdge(VECTOR* pPos, VECTOR* pDir, s32 scale, s16 kind);
 
-s32 WorldMapResolveStepAgainstTerrain(void* p0, VECTOR* p1, VECTOR* p2, s32 mode, s16 kind) {
+s32 WorldMapResolveStepAgainstTerrain(void* p0, VECTOR* p1, VECTOR* p2, s32 mode, s32 kind) {
     s32 ret;
     s32 state = 0;
     s32 result;
@@ -508,14 +501,9 @@ typedef struct {
 #define WORLD_MAP_CLIP_EDGE02 5
 #define WORLD_MAP_CLIP_EDGE12 6
 
-extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
-extern s32 WorldMapFindSpriteSet(void* pPos, s16* pSet);
-extern s32 WorldMapGetTriangleClipCode(VECTOR* pPos, VECTOR* pRef, s32 setIndex, s32 triIndex);
-extern s32 WorldMapCheckTriangleEdgeSide(VECTOR* pPos, s32 yOffset, u16 setIndex, u16 triIndex);
 
 // The callee was defined in a TU that took its kind as a raw word: an unprototyped
 // declaration makes each call copy the s32 rather than narrow it to the s16.
-extern s32 WorldMapResolveStepAgainstTerrain();
 
 // Moves pBase along pDelta by scale and settles pOut on the walkable triangle mesh under it, or
 // on the terrain where there is none. Returns 0 when the step is blocked; pOut is then the
@@ -843,11 +831,8 @@ s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, 
 
 
 
-extern void WorldMapProjectTriangleNormal(VECTOR* pPos, VECTOR* pOut, VECTOR* pNormal, u16 setIndex,
-                                          u16 triIndex);
 
 // Unprototyped, so kind is passed on as the raw word.
-extern s32 WorldMapResolveStepAgainstTerrain();
 // The third probe call reaches `probe` through the scratch pointer: no saved
 // register is left for it, so the base is rebuilt at the use.
 s32 WorldMapResolveFlightStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, s32 kind) {

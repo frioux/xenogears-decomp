@@ -5,18 +5,6 @@
 
 
 typedef struct {
-    /* 0x000 */ undefined32 pad000[40]; // 0x000..0x09F
-    /* 0x0A0 */ s16 x;
-    /* 0x0A2 */ s16 y;
-    /* 0x0A4 */ s16 z;
-    /* 0x0A6 */ undefined16 pad0A6;
-    /* 0x0A8 */ s16 rotX;
-    /* 0x0AA */ s16 rotY;
-    /* 0x0AC */ s16 rotZ;
-    /* 0x0AE */ undefined16 pad0AE;
-} WorldMapScreenPos; // Size: 0xB0
-
-typedef struct {
     /* 0x00 */ s16 id;
     /* 0x02 */ undefined16 pad02;
     /* 0x04 */ s32 x;
@@ -28,31 +16,13 @@ typedef struct {
 } WorldMapZoneEntry; // Size: 0x18
 
 extern WorldMapZoneEntry g_WorldMapZoneEntries[];
-extern void WorldMapWrapDeltaScaled(VECTOR *);
-extern s32 WorldMapInitPartyActorSlot(WorldMapSlot *, s32);
-extern void WorldMapInitSpriteGroupSprites(s32, void *, void *);
-extern void WorldMapGetGameStatePosition(void *);
-extern void WorldMapDeactivateSpriteGroup(s32);
-extern s16 WorldMapGetTileHalfIndex(void *);
-extern s32 WorldMapGetTilePlaneHeight(s32, s32);
 extern WorldMapActorSprite *SpriteAllocFromAnimFile(void *, s16, s16, s16, s16, s16);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetScale(void *, s16);
-extern void WorldMapWrapPosition(void *);
 extern s32 rcos(s32);
 extern s32 rsin(s32);
-extern void WorldMapBuildDirectionFromPositions(VECTOR *, VECTOR *, s32 *, s16 *);
-extern s32 WorldMapStartSlot(s32, s32);
 extern u16 g_WorldMapPlayerAngle;
 extern s16 g_WorldMapTrailCursor;
-extern s32 WorldMapUpdateSlotTurnAndAreaEntry(WorldMapSlot *);
-extern s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapSlot *);
-extern s16 WorldMapGetTileKindValue(s16, s16);
-extern s32 WorldMapResolveStep(s32 *, s32 *, s32 *, s32, s32);
-extern s32 WorldMapSelectAreaAtPosition(VECTOR *, s32);
-extern void WorldMapFindZoneAtPosition(VECTOR *, s32, s32, u8 *, u8 *);
-extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapSlot *, WorldMapScreenPos *);
-extern int WorldMapMoveActorTowardTarget(WorldMapSlot *);
 
 s32 WorldMapInitPartyActorSlot(WorldMapSlot *pActor, s32 index) {
     s32 kind = g_GameState.partyMembers[index] != CHARACTER_ID_NONE;
