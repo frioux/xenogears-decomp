@@ -246,13 +246,23 @@ void StSetMask(u_long mask, u_long start, u_long end) {
 }
 
 // Parked: 99.34%, 602 of 604 instructions. The one difference: retail stores both status halfwords
-// and reads status[1] back (`sh; sh; lhu; nop`), where cc1 forwards the stored value.
-// Lead: MATCH with `volatile u_short status[4];`, and also with three scalars, `volatile u_short
-// dummy, status, status2;`. StDmaExecute below proves that this author declares volatile locals (its
-// `dummy` is stored and never read), but nothing shows these to be such, so they are not used.
-// Ruled out: a struct, a pointer, a copy loop, the other store order, a bitfield or short view (all
-// forwarded or longer). Reading the pair as one u_long does reload, but the second `sh` then has no
-// dependency on the load and moves into the branch delay slot (1 instruction off).
+// and reads status[1] back (`sh 0x22; sh 0x24; lhu 0x22; nop`, all sp-relative), where cc1 forwards
+// the stored value.
+// Lead: MATCH with `volatile u_short status[4];` (or [3]), and with three scalars, `volatile u_short
+// dummy, status, status2;`. Two scalars, or only status volatile, do not match. The same author's
+// volatile locals: `dummy` in StDmaExecute below, and in libcd/bios.c getintr's `nReg`, which has
+// this very shape (`sb; lbu; nop; beqz` on the stack). Not used here pending the owner's decision.
+// Two passes stand in the way of a plain local: cse forwards the store, and when it is made to
+// reload, the scheduler, which sees that sp+0x24 and sp+0x22 do not overlap, still moves the second
+// `sh` below the `lhu`. Ruled out, all without volatile:
+// - static or global storage (retail's stores are on the stack);
+// - an inline helper that fills the buffer, returns or tests the status (forwarded); one that
+//   takes or returns a struct copies it (longer); a real call is not in retail;
+// - u_long storage, union, StHEADER, pointer, index, copy loop, bitfield and short views (forwarded,
+//   or the wrong load width or address);
+// - `(*(u_long*)status >> 16) & 4` reloads with `lhu`, but in every statement order, through
+//   temporaries, a union or an inline helper, the second `sh` lands in the branch delay slot or
+//   between the loads. Only a `do { } while (0)` around the stores holds it back (MATCH, a probe).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/movie_player/nonmatchings/psyq/libcd/stream", StCdInterrupt);
 #else
