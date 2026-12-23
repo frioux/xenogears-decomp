@@ -23,7 +23,6 @@ extern void* g_ArchiveCurStreamFile; // Current stream file struct
 extern s32 g_ArchiveSectorHeaderLastWord;
 extern u32 g_ArchiveCurEntryIndex;
 extern s16 g_ArchiveDebugStreamSectionCount;
-extern s32 g_ArchiveReadRetryCount;
 extern void ArchiveCdReadyReadFile(u_char status);
 extern void ArchiveCdReadyReadStreamFile(u_char status);
 extern void ArchiveCdReadyReadImageStream(u_char status);

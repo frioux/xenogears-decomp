@@ -152,5 +152,9 @@ extern int ArchiveSetIndex(int directoryIndex, int entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 channel, u32 flags);
 
 extern unsigned int ResolveArchiveEntryPointers(SystemOffsetTable* pTable);
+extern void* g_SystemStreamedFileBuffer;
+extern void* g_SystemStreamedSecondFileBuffer;
+extern s32* g_SystemStreamedFileData;
+extern s32 g_ArchiveReadRetryCount;
 
 #endif

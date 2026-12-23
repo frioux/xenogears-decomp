@@ -65,7 +65,6 @@ extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
 // header of its own.
 extern s32 *g_SoundStreamReserveStart;
 extern s32 *g_SoundStreamReserveBlock;
-extern s32 *g_SystemStreamedFileData;
 extern u8 g_SoundBankLoadBuffer[];
 extern u8 g_GameResumeScene;
 extern u8 g_GameEncounterIndex;

@@ -64,9 +64,6 @@ void GameLoadDefaultState(void) {
 }
 
 extern u8 g_SystemStreamedFileIndex;
-extern s32 g_SystemStreamedFileBuffer;
-extern s32 g_SystemStreamedSecondFileBuffer;
-extern s32 g_SystemStreamedFileData;
 
 
 void ArchiveLoadStreamedFilePair(void) {

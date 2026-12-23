@@ -4,6 +4,7 @@
 #include "world_map/world_map.h"
 #include "system/sound.h"
 #include "system/archive.h"
+#include "system/kernel.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 extern WorldMapGroup *g_WorldMapGroups;
@@ -90,7 +91,6 @@ extern int rand(void);
 extern s32 g_WorldMapScreenCenterY;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;

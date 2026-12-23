@@ -21,15 +21,12 @@ extern s32 g_ModelBaseClut;
 extern void* g_pCurModelLightData;
 extern void* g_pCurModelPacket;
 extern SVECTOR* g_pCurModelNormals;
-extern SVECTOR* g_pCurModelVertices;
 
 extern u8* g_pCurModelPrimData;
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;
 extern s32 g_GfxOTDepthShift;
-extern u32* g_pCurModelOt;
-extern ModelPacketNode* g_pCurModelPacketNode;
 
 typedef int (*ModelPrimInitFn_t)(void* pPrim, short* pIndices, int flags);
 

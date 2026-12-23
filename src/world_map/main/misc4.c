@@ -6,6 +6,7 @@
 #include "world_map/world_map.h"
 #include "system/sound.h"
 #include "system/archive.h"
+#include "system/kernel.h"
 
 // the map display buffer copied into VRAM when a mode initialises, and the VRAM
 // position it is copied to
@@ -197,7 +198,6 @@ extern s32 WorldMapGetWaveHeight(s32, s32);
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
 extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;

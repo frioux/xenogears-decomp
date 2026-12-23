@@ -8,6 +8,7 @@
 #include "world_map/world_map.h"
 #include "system/archive.h"
 #include "system/sound.h"
+#include "system/kernel.h"
 
 extern WorldMapGroup *g_WorldMapGroups;
 extern WorldMapSlot *g_WorldMapSlots;
@@ -119,7 +120,6 @@ extern s32 g_WorldMapScreenCenterY;
 extern void HeapFree(void *pMem);
 extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
 extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;

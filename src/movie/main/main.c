@@ -17,7 +17,6 @@ extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 extern MovieDrawBuffer* g_MovieDebugDrawBuffer;
 extern s32 g_MovieDebugBufferParity;
 extern s32 g_ArchiveCdLessMemoryCount;
-extern u_int g_ArchiveReadRetryCount;
 extern s32 g_ArchiveCdReadRetryExhaustedCount;
 extern u32 g_ArchiveCdHaltCompleteCount;
 extern u32 g_ArchiveCdHaltErrorCount;

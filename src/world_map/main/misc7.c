@@ -7,6 +7,7 @@
 #include "system/sound.h"
 #include "world_map/world_map.h"
 #include "system/archive.h"
+#include "system/kernel.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 
@@ -127,7 +128,6 @@ extern u16 g_WorldMapFadeModeStateFrames[];
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapScreenCenterY;
 extern int WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count);
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;

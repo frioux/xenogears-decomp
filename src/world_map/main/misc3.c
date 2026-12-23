@@ -5,6 +5,7 @@
 #include "system/sound.h"
 #include "world_map/world_map.h"
 #include "system/archive.h"
+#include "system/kernel.h"
 
 // the map display buffer copied into VRAM when a mode initialises, and the VRAM
 // position it is copied to (same defines as misc4.c)
@@ -92,7 +93,6 @@ extern WorldMapScriptSlot* g_WorldMapSlots;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s16 g_WorldMapGridWrapFlags;
 extern s32 g_WorldMapDecompressedMapData;
-extern s16 g_NextMapId;
 extern s16 g_NextMapRotationY;
 extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;

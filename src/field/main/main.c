@@ -20,6 +20,7 @@
 #include "field/stream.h"
 #include "field/stream.h"
 #include "system/sound.h"
+#include "system/kernel.h"
 
 extern int g_FrameDeltaTime;
 
@@ -256,7 +257,6 @@ extern s32 g_GamePartyMemberSkins[3];
 extern s32 g_GameWdsBankHeaderReadPending;
 extern s32 g_GameWdsStreamInProgress;
 extern s32 g_FieldFadeUpdateMode;
-extern u16 g_NextMapId;
 extern u16 g_NextMapFlags;
 extern u16 g_NextMapRotationY;
 extern u16 g_GamePendingWdsBankIndex;

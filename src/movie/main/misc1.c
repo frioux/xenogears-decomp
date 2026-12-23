@@ -83,7 +83,6 @@ extern u32* g_MovieDebugCounters;
 extern s32 g_MovieDebugCounterTotal;
 extern s32 g_ArchiveCdLessMemoryCount;
 extern s32 g_ArchiveStreamSectionPositionErrors;
-extern u_int g_ArchiveReadRetryCount;
 extern u_int g_ArchiveCdDriveState;
 extern s32 g_ArchiveFilePositionErrorCount;
 extern s32 g_ArchiveStreamPositionErrors;

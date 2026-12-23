@@ -33,10 +33,7 @@ extern void BattleInitShadowBuffers(BattleShadowBuffers* pBlock, ModelPart* pDat
 extern s32 rand(void);
 extern u8 g_BattleDrawBufferIndex;
 extern void* g_pCurModelPacket;
-extern void* g_pCurModelVertices;
-extern void* g_pCurModelOt;
 extern s32 g_ModelPolyCount;
-extern void* g_pCurModelPacketNode;
 extern void BattleSubmitShadowPackets(ModelPart* pData, void* pPacket, void* pUnk, void* pVertices);
 extern void BattleAddShadowQuads(VertexIndexSet* pVerts, s16 n);
 extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);

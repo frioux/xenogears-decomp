@@ -188,9 +188,6 @@ extern void func_801E9594(void);
 extern void func_801E893C(void);
 extern u8 func_801E7210(void *pData, void *pFileBuffer, void *pStreamBuffer, void *pTileSource,
                         void *pTileSourceTail, void *pColorSources);
-extern s32 g_SystemStreamedFileData;
-extern void *g_SystemStreamedSecondFileBuffer;
-extern void *g_SystemStreamedFileBuffer;
 extern u8 g_BattleLightMatrix[];
 extern u8 g_BattleDrawEnvColor[];
 

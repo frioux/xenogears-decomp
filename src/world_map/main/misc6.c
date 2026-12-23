@@ -6,6 +6,7 @@
 #include "world_map/world_map.h"
 #include "system/sound.h"
 #include "system/archive.h"
+#include "system/kernel.h"
 
 extern WorldMapSlot *g_WorldMapSlots;
 extern WorldMapGroup *g_WorldMapGroups;
@@ -165,7 +166,6 @@ extern int WorldMapGetWaveHeight(int, int);
 extern void SoundSetAudioManagerVolumeWithFade(void *, int, int);
 extern void SoundStopAllElements(void);
 extern u8 *g_WorldMapDecompressedMapData;
-extern u16 g_NextMapId;
 extern u16 g_NextMapRotationY;
 extern u16 g_NextMapFlags;
 extern u32 g_WorldMapExitFlag;
