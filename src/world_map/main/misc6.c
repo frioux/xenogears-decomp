@@ -411,11 +411,11 @@ void WorldMapExitToMap1A1(void) {
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     nIndex = g_WorldMapAreaIndex;
-    g_NextMapId = 0x1A1;
+    g_GameState.mapNum = 0x1A1;
     exitMode = g_WorldMapAreaExitModes[nIndex];
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = (u16)g_WorldMapCameraRot.vy;
-    g_NextMapFlags[0] = exitMode;
+    g_GameState.entryAngle = (u16)g_WorldMapCameraRot.vy;
+    g_GameState.nextMapFlags = exitMode;
 }
 
 int WorldMapSetActorScriptTables(int index) {
@@ -1403,10 +1403,10 @@ void WorldMapExitToMap84(void) {
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     exitMode = (u16)g_WorldMapCameraRot.vy;
-    g_NextMapId = 0x84;
-    g_NextMapFlags[0] = 2;
+    g_GameState.mapNum = 0x84;
+    g_GameState.nextMapFlags = 2;
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = exitMode;
+    g_GameState.entryAngle = exitMode;
 }
 
 int WorldMapInitActorScript(int index) {

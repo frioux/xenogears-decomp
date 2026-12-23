@@ -806,7 +806,7 @@ extern u32 g_MenuSlotDigitY;
 
 #define SLOT_PRIMS (g_Menu->pPrimBuffer->slots[slot])
 
-// Draws a party slot's level; the second stat (unk19) is parsed but none of its digits are drawn.
+// Draws a party slot's level; the ether level is parsed but none of its digits are drawn.
 void MenuDrawSlotResourceSprites(u8 slot, MenuSaveSlot* pSave) {
     s32 i;
 
@@ -821,6 +821,6 @@ void MenuDrawSlotResourceSprites(u8 slot, MenuSaveSlot* pSave) {
                 g_MenuSlotDigitY, 0x1000);
         }
     }
-    MenuParseNumberToDigits(pSave->unk19[slot]);
+    MenuParseNumberToDigits(pSave->etherLevel[slot]);
     SLOT_PRIMS.statCount1 = 0;
 }

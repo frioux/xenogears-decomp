@@ -42,7 +42,7 @@ void GameLoadDefaultState(void) {
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(3), 1);
     ArchiveReadFileToBuffer(3, pBuffer, 0, 0x80);
     ArchiveCdDataSync(0);
-    memmove(&g_GameState, pBuffer, 0x2358);
+    memmove(&g_GameState, pBuffer, sizeof(g_GameState));
     HeapFree(pBuffer);
 
     for (i = 0; i < 31; i++) {

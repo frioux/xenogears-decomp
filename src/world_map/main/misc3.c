@@ -365,10 +365,10 @@ s32 WorldMapExitToMap11(void) {
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     v = *(u16*)&g_WorldMapCameraRot.vy;
-    g_NextMapId = 0x11;
-    g_NextMapFlags[0] = 7;
+    g_GameState.mapNum = 0x11;
+    g_GameState.nextMapFlags = 7;
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = v;
+    g_GameState.entryAngle = v;
     return 1;
 }
 s32 WorldMapInitLookAroundCamera(s32 slotIndex) {

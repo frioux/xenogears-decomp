@@ -12,11 +12,11 @@ typedef struct {
     /* 0x0050 */ POLY_FT4 namePrims[2];
     /* 0x00A0 */ POLY_FT4 iconPrims[33 * 2];
     /* 0x0AF0 */ POLY_FT4 levelPrims[3 * 2];
-    /* 0x0BE0 */ POLY_FT4 unk63Prims[3 * 2]; // GameCharacter.unk63
-    /* 0x0CD0 */ POLY_FT4 wideNumberPrims[8 * 2]; // GameCharacter.unk3C
-    /* 0x0F50 */ POLY_FT4 wideNumber2Prims[8 * 2]; // GameCharacter.unk40
-    /* 0x11D0 */ POLY_FT4 wideNumber3Prims[7 * 2]; // GameCharacter.unk44
-    /* 0x1400 */ POLY_FT4 wideNumber4Prims[7 * 2]; // GameCharacter.unk48
+    /* 0x0BE0 */ POLY_FT4 etherLevelPrims[3 * 2]; // GameCharacter.etherLevel
+    /* 0x0CD0 */ POLY_FT4 experiencePrims[8 * 2]; // GameCharacter.experience
+    /* 0x0F50 */ POLY_FT4 etherExperiencePrims[8 * 2]; // GameCharacter.etherExperience
+    /* 0x11D0 */ POLY_FT4 experienceToNextLevelPrims[7 * 2]; // GameCharacter.experienceToNextLevel
+    /* 0x1400 */ POLY_FT4 etherExperienceToNextLevelPrims[7 * 2]; // GameCharacter.etherExperienceToNextLevel
     /* 0x1630 */ POLY_FT4 hpPrims[5 * 2];
     /* 0x17C0 */ POLY_FT4 maxHpPrims[5 * 2];
     /* 0x1950 */ POLY_FT4 mpPrims[5 * 2]; // mp, or a gear's fuel
@@ -27,11 +27,11 @@ typedef struct {
     /* 0x1EC0 */ SVECTOR nameVerts[4];
     /* 0x1EE0 */ SVECTOR iconVerts[33][4];
     /* 0x2300 */ SVECTOR levelVerts[3][4];
-    /* 0x2360 */ SVECTOR unk63Verts[3][4];
-    /* 0x23C0 */ SVECTOR wideNumberVerts[8][4];
-    /* 0x24C0 */ SVECTOR wideNumber2Verts[8][4];
-    /* 0x25C0 */ SVECTOR wideNumber3Verts[7][4];
-    /* 0x26A0 */ SVECTOR wideNumber4Verts[7][4];
+    /* 0x2360 */ SVECTOR etherLevelVerts[3][4];
+    /* 0x23C0 */ SVECTOR experienceVerts[8][4];
+    /* 0x24C0 */ SVECTOR etherExperienceVerts[8][4];
+    /* 0x25C0 */ SVECTOR experienceToNextLevelVerts[7][4];
+    /* 0x26A0 */ SVECTOR etherExperienceToNextLevelVerts[7][4];
     /* 0x2780 */ SVECTOR hpVerts[5][4];
     /* 0x2820 */ SVECTOR maxHpVerts[5][4];
     /* 0x28C0 */ SVECTOR mpVerts[5][4];
@@ -40,11 +40,11 @@ typedef struct {
     /* 0x2AA0 */ SVECTOR shoulderButtonVerts[2][4];
     /* 0x2AE0 */ u_char renderContext;
     /* 0x2AE1 */ u8 levelPrimCount;
-    /* 0x2AE2 */ u8 unk63PrimCount;
-    /* 0x2AE3 */ u8 wideNumberPrimCount;
-    /* 0x2AE4 */ u8 wideNumber2PrimCount;
-    /* 0x2AE5 */ u8 wideNumber3PrimCount;
-    /* 0x2AE6 */ u8 wideNumber4PrimCount;
+    /* 0x2AE2 */ u8 etherLevelPrimCount;
+    /* 0x2AE3 */ u8 experiencePrimCount;
+    /* 0x2AE4 */ u8 etherExperiencePrimCount;
+    /* 0x2AE5 */ u8 experienceToNextLevelPrimCount;
+    /* 0x2AE6 */ u8 etherExperienceToNextLevelPrimCount;
     /* 0x2AE7 */ u8 hpPrimCount;
     /* 0x2AE8 */ u8 maxHpPrimCount;
     /* 0x2AE9 */ u8 mpPrimCount;

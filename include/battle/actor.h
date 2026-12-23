@@ -436,7 +436,10 @@ typedef struct {
     /* 0xA8 */ u32 unkA8;
     /* 0xAC */ u8 unkAC[3][2]; // three halfwords, their low bytes set by one op and their high bytes by another
     /* 0xB2 */ u16 unkB2;
-    /* 0xB4 */ u8 unkB4[0x2];
+    // How the overlay that ends a battle splits what it earned between the character's two
+    // experience counts: each gets its share out of the sum of both. BattleInitPartyStats sets 5 and 5.
+    /* 0xB4 */ u8 experienceShare;
+    /* 0xB5 */ u8 etherExperienceShare;
     /* 0xB6 */ u8 flags; // bit 0x80 selects the gear-side status words (activeEffectFlags2) over the actor's (activeEffectFlags4)
     /* 0xB7 */ u8 conditionTimers[0x15]; // one countdown byte per armed condition flag bit; the flag clears when its timer runs out
 } BattleSlotState; // Size: 0xCC
@@ -469,13 +472,10 @@ typedef struct {
     /* 0x036 */ u16 affinityFlags; // element affinity: 0x8000 swaps damage and healing
     /* 0x038 */ u16 element; // the slot's own element mask in the low 6 bits, as the row's element: bit 0x40 raises the affinity multiplier from 15 to 18
     /* 0x03A */ u16 exactKillCount; // actions that dealt exactly the hp the target had left; stops at 65000
-    // The four words GameCharacter keeps at these offsets (include/main/game.h): the two wide
-    // numbers the gear window draws and the two a jump-table case of BattleApplyItemToSlot
-    // stores 1 into. misc18 copies the first two into the work block as whole words.
-    /* 0x03C */ u32 unk3C;
-    /* 0x040 */ u32 unk40;
-    /* 0x044 */ s32 unk44;
-    /* 0x048 */ s32 unk48;
+    /* 0x03C */ u32 experience; // these four as in GameCharacter
+    /* 0x040 */ u32 etherExperience;
+    /* 0x044 */ s32 experienceToNextLevel;
+    /* 0x048 */ s32 etherExperienceToNextLevel;
     /* 0x04C */ u16 hp;
     /* 0x04E */ u16 maxHp;
     /* 0x050 */ u16 mp;
@@ -495,7 +495,7 @@ typedef struct {
     /* 0x060 */ u8 conditionChance; // what chanceSource 0 reads: rolled against rand() % 100 in place of the row's own chance
     /* 0x061 */ u8 unk61; // the script's byte variable 14
     /* 0x062 */ u8 level; // hyper mode needs 50
-    /* 0x063 */ u8 unk63;
+    /* 0x063 */ u8 etherLevel;
     /* 0x064 */ u8 scriptVars[4]; // the script's byte variables 15 to 18, which nothing else uses
     /* 0x068 */ u8 unk68[0x2];
     /* 0x06A */ u8 weaponId[5]; // as in GameCharacter, with the fields up to 0x79
@@ -618,15 +618,20 @@ typedef struct {
 // the battle, and the work of the action being run.
 typedef struct {
     /* 0x0000 */ BattleTableEntry slots[BATTLE_ACTOR_SLOT_COUNT];
-    // Two counters per party slot, started from the character's unk3C and unk40: the screen after the
-    // battle (BattleUpdateFrameScreenMode0) raises each by one a frame while its countdown runs.
-    /* 0x0FD0 */ s32 counters[MAX_PARTY_MEMBERS][2];
-    /* 0x0FE8 */ s32 countdowns[MAX_PARTY_MEMBERS][2];
+    // Per party slot, experience then ether experience: what the screen after the battle shows, and
+    // what the battle earned. BattleUpdateFrameScreenMode0 moves one point a frame from the second
+    // into the first.
+    /* 0x0FD0 */ s32 shownExperience[MAX_PARTY_MEMBERS][2];
+    /* 0x0FE8 */ s32 earnedExperience[MAX_PARTY_MEMBERS][2];
     /* 0x1000 */ struct {
         /* 0x0 */ u16 hp;
         /* 0x2 */ u16 mp;
     } maxPoints[MAX_PARTY_MEMBERS]; // before the equipment's share, as stats
-    /* 0x100C */ u8 unk100C[0x1C];
+    /* 0x100C */ u8 unk100C[0x16];
+    /* 0x1022 */ struct {
+        /* 0x0 */ u8 level;
+        /* 0x1 */ u8 etherLevel;
+    } levelsGained[MAX_PARTY_MEMBERS]; // written by the overlay that ends a battle
     /* 0x1028 */ BattleStatSnapshot stats[MAX_PARTY_MEMBERS];
     /* 0x1040 */ u8 unk1040[0x18];
     /* 0x1058 */ ActionRow actorRows[MAX_PARTY_MEMBERS][0x26];
@@ -640,7 +645,7 @@ typedef struct {
     /* 0x5F54 */ s32 characterDamageTaken[3]; // per party slot, over the battle, while on foot; nothing reads either total
     /* 0x5F60 */ s32 gearDamageTaken[3]; // and in a gear
     /* 0x5F6C */ s32 slotAmounts[BATTLE_SLOT_COUNT]; // the amount the current action deals to each slot; its state code is slotStates
-    /* 0x5F9C */ u8 unk5F9C[4];
+    /* 0x5F9C */ s32 experience; // the battle's, before it is split between the party's characters
     // What slotAmounts[slot] is: 0 hp damage, 1 mp damage, 2 hp healing, 3 mp healing, 4 a miss, 5 guarded
     // hp damage, 6 nothing happened, 7 hp damage of a counterattack, 10 fuel loss, 11 fuel gain, 0xFF not a
     // target. A queued command's kinds are the same codes, plus 8 and 9 for hp and mp lost over time.
@@ -653,7 +658,7 @@ typedef struct {
     /* 0x5FB8 */ u8 unk5FB8[0x4];
     // The five bytes from here on are g_BattleActionOperands: a targeted slot's script gets them in
     // its byte registers 9 to 13.
-    /* 0x5FBC */ u8 unk5FBC;
+    /* 0x5FBC */ u8 kindFlags; // the row's
     /* 0x5FBD */ u8 unk5FBD;
     /* 0x5FBE */ u8 element; // the current action's element: the row's byte, with its low 6 bits filled from the affinity nibble when the row left them clear
     /* 0x5FBF */ u8 unk5FBF;

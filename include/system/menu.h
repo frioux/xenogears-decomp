@@ -8,7 +8,7 @@
 #define MENU_HP_DIGIT_COUNT 3
 #define MENU_MP_DIGIT_COUNT 2
 #define MENU_LEVEL_DIGIT_COUNT 3
-#define MENU_WIDE_NUMBER_DIGIT_COUNT 7
+#define MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_COUNT 7
 // String IDs per row panel of the item list (g_Menu->itemRowStrings).
 #define MENU_ITEM_ROW_STRING_COUNT 8
 // MenuLoadResourceSet's resource table: entry kind + MENU_PANEL_FREE_OFFSET unloads what that kind loaded.
@@ -594,7 +594,7 @@ typedef struct {
     /* 0x460 */ POLY_FT4 polysPortraitSmall[2];
     /* 0x4B0 */ POLY_FT4 polysName[2];
     /* 0x500 */ POLY_FT4 polysLevelString[6];
-    /* 0x5F0 */ POLY_FT4 polysUnk63Digits[6]; // digits of GameCharacter.unk63
+    /* 0x5F0 */ POLY_FT4 polysEtherLevelDigits[6]; // digits of GameCharacter.etherLevel
     /* 0x6E0 */ POLY_FT4 polysHpString[6];
     /* 0x7D0 */ u8 unk7D0[0xA0];
     /* 0x870 */ POLY_FT4 polysMaxHpString[6];
@@ -604,7 +604,7 @@ typedef struct {
     /* 0xAF0 */ POLY_FT4 polysMaxMpString[4];
     /* 0xB90 */ u8 unkB90[0x50];
     /* 0xBE0 */ u_char levelStringLength;
-    /* 0xBE1 */ u8 unk63DigitsPrimCount;
+    /* 0xBE1 */ u8 etherLevelDigitsPrimCount;
     /* 0xBE2 */ u_char hpStringLength;
     /* 0xBE3 */ u_char maxHpStringLength;
     /* 0xBE4 */ u_char mpStringLength;
@@ -624,22 +624,22 @@ typedef struct {
     /* 0x00A0 */ POLY_FT4 polysIcons[0x28];
     /* 0x06E0 */ u8 unk6E0[0x230];
     /* 0x0910 */ POLY_FT4 polysLevel[6];
-    /* 0x0A00 */ POLY_FT4 polysUnk63Digits[6]; // Digits of GameCharacter.unk63, see MenuSetCharacterLevelDigits
+    /* 0x0A00 */ POLY_FT4 polysEtherLevelDigits[6]; // Digits of GameCharacter.etherLevel, see MenuSetCharacterLevelDigits
     /* 0x0AF0 */ POLY_FT4 polysHp[6];
     /* 0x0BE0 */ POLY_FT4 polysMaxHp[6];
     /* 0x0CD0 */ POLY_FT4 polysMp[4];
     /* 0x0D70 */ POLY_FT4 polysMaxMp[4];
-    /* 0x0E10 */ POLY_FT4 polysWideNumber[14];
-    /* 0x1040 */ POLY_FT4 polysWideNumber2[14];
+    /* 0x0E10 */ POLY_FT4 polysExperienceToNextLevel[14];
+    /* 0x1040 */ POLY_FT4 polysEtherExperienceToNextLevel[14];
     /* 0x1270 */ u_char renderContext;
     /* 0x1271 */ u_char levelPrimCount;
-    /* 0x1272 */ u_char unk63DigitsPrimCount;
+    /* 0x1272 */ u_char etherLevelDigitsPrimCount;
     /* 0x1273 */ u_char hpPrimCount;
     /* 0x1274 */ u_char maxHpPrimCount;
     /* 0x1275 */ u_char mpPrimCount;
     /* 0x1276 */ u_char maxMpPrimCount;
-    /* 0x1277 */ u_char wideNumberPrimCount;
-    /* 0x1278 */ u_char wideNumber2PrimCount;
+    /* 0x1277 */ u_char experienceToNextLevelPrimCount;
+    /* 0x1278 */ u_char etherExperienceToNextLevelPrimCount;
     /* 0x1279 */ u_char iconsPrimCount;
     /* 0x127A */ u8 _pad127A[0x2];
 } MenuCharacterWindow; // Size: 0x127C

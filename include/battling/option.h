@@ -22,7 +22,7 @@ typedef struct {
 
 extern BattleOptionBytes g_BattleOptionBytes;
 
-// The bits of g_BattleSlotBits, one per entry of the battle select screen: BattleInitOptionsScreen
+// The bits of g_GameState.battleSlotBits, one per entry of the battle select screen: BattleInitOptionsScreen
 // uploads as many entry images, and BattleEnableExtraEntryIfAllSlotBitsSet tests every bit.
 #define BATTLE_SLOT_BIT_COUNT 49
 

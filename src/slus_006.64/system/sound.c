@@ -1543,27 +1543,27 @@ SoundSpuMemoryBlock* SoundSpuMemoryFindBlock(int targetAddress) {
     }
 }
 
-AudioManager* SoundCreateAndPlayAudioManager(SoundFile* pFile, s32 volume, s32 frames) {
+AudioManager* SoundCreateAndPlayAudioManager(void* pFile, s32 volume, s32 frames) {
     AudioManager* pManager = SoundCreateAudioManagerOnHeap(pFile);
 
     SoundPlayAudioManager(pManager, volume, frames);
     return pManager;
 }
 
-AudioManager* SoundCreateAudioManagerOnHeap(AudioManager* pManager) {
-    AudioManager* pSource = pManager;
+AudioManager* SoundCreateAudioManagerOnHeap(void* pFile) {
+    SoundSeqHeader* pSeq = pFile;
     AudioManager* pNew;
     s16 status;
     s32 size;
 
-    status = (s16)SoundUnkDebug0(pManager);
+    status = (s16)SoundUnkDebug0(pFile);
     if (status != 0) {
         SoundHandleError(status);
         return NULL;
     }
 
-    size = SoundCalculateAudioManagerSize(pManager->elementCount);
-    if (pManager->percussionCount != 0) {
+    size = SoundCalculateAudioManagerSize(pSeq->elementCount);
+    if (pSeq->percussionCount != 0) {
         size += SOUND_PERCUSSION_TABLE_SIZE;
     }
 
@@ -1573,9 +1573,9 @@ AudioManager* SoundCreateAudioManagerOnHeap(AudioManager* pManager) {
         return NULL;
     }
 
-    pNew->pSeqHeader = (s32)pSource;
-    if (pSource->percussionCount != 0) {
-        SoundCopyPercussionTable(pNew, pSource);
+    pNew->pSeqHeader = pSeq;
+    if (pSeq->percussionCount != 0) {
+        SoundCopyPercussionTable(pNew, pSeq);
     }
     SoundLoadAudioManagerSequenceHeader(pNew);
     SoundInitSequenceElements(pNew);
@@ -1585,25 +1585,25 @@ AudioManager* SoundCreateAudioManagerOnHeap(AudioManager* pManager) {
     return pNew;
 }
 
-AudioManager* SoundCreateAudioManagerInPlace(AudioManager* pManager, AudioManager* pNew) {
+AudioManager* SoundCreateAudioManagerInPlace(SoundSeqHeader* pSeq, AudioManager* pNew) {
     s16 status;
     s32 size;
 
-    status = (s16)SoundUnkDebug0(pManager);
+    status = (s16)SoundUnkDebug0(pSeq);
     if (status != 0) {
         SoundHandleError(status);
         return NULL;
     }
 
-    size = SoundCalculateAudioManagerSize(pManager->elementCount);
-    if (pManager->percussionCount != 0) {
+    size = SoundCalculateAudioManagerSize(pSeq->elementCount);
+    if (pSeq->percussionCount != 0) {
         size += SOUND_PERCUSSION_TABLE_SIZE;
     }
     SoundHeapClearBlockMemory(pNew, size);
 
-    pNew->pSeqHeader = (s32)pManager;
-    if (pManager->percussionCount != 0) {
-        SoundCopyPercussionTable(pNew, pManager);
+    pNew->pSeqHeader = pSeq;
+    if (pSeq->percussionCount != 0) {
+        SoundCopyPercussionTable(pNew, pSeq);
     }
     SoundLoadAudioManagerSequenceHeader(pNew);
     SoundInitSequenceElements(pNew);
@@ -2291,23 +2291,8 @@ u16* SoundGetLowestActiveElementCounter(AudioManager* pManager) {
     return pResult;
 }
 
-// Header of an in-memory sequence file, reached through AudioManager::pSeqHeader.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x10];
-    /* 0x10 */ u16 elementSoundId;
-    /* 0x12 */ u16 unk12;
-    /* 0x14 */ u8 elementCount;
-    /* 0x15 */ u8 unk15;
-    /* 0x16 */ u16 sndId;
-    /* 0x18 */ u16 unk18;
-    /* 0x1A */ u8 reverbType;
-    /* 0x1B */ u8 reverbDepth;
-    /* 0x1C */ u8 reverbDelay;
-    /* 0x1D */ u8 reverbFeedback;
-    /* 0x1E */ u16 unk1E;
-} SoundSeqHeader; // Size: 0x20
-
-s32 SoundGetAudioManagerSeqOffsetPointer(AudioManager* pManager) {
+// The name of the sequence a manager plays ("battle2", "lahan"), or 0; nothing calls it.
+s32 SoundGetAudioManagerSequenceName(AudioManager* pManager) {
     AudioManager* pCurrent = g_SoundAudioManagerListHead;
     s32 result;
 
@@ -2318,9 +2303,9 @@ s32 SoundGetAudioManagerSeqOffsetPointer(AudioManager* pManager) {
     }
 
     if (pCurrent != NULL) {
-        SoundSeqHeader* pSeq = (SoundSeqHeader*)pCurrent->pSeqHeader;
+        SoundSeqHeader* pSeq = pCurrent->pSeqHeader;
 
-        result = pSeq->unk1E + (s32)pSeq;
+        result = pSeq->nameOffset + (s32)pSeq;
     } else {
         result = 0;
     }
@@ -2489,21 +2474,17 @@ typedef struct {
     /* 0x3 */ u8 pan;
 } SoundPercussionTone; // Size: 0x4
 
-void SoundCopyPercussionTable(AudioManager* pManager, AudioManager* pSrc) {
+void SoundCopyPercussionTable(AudioManager* pManager, SoundSeqHeader* pSeq) {
     u32* pTable;
     u32* pSlot;
     SoundPercussionEntry* pEntry;
-    u16 mapOffset;
     u32 cnt;
 
     // the percussion map is the tail of the manager's heap block
-    pTable = (u32*)((u8*)pManager + SoundCalculateAudioManagerSize(pSrc->elementCount));
+    pTable = (u32*)((u8*)pManager + SoundCalculateAudioManagerSize(pSeq->elementCount));
     pManager->pPercussionData = (s32)pTable;
-    // only the low 16 bits of unk_0x20 are the map's byte offset; the same field is a
-    // 32-bit tick counter in SoundTimerInterruptHandler, so the width lives in this local
-    mapOffset = pSrc->unk_0x20;
-    pEntry = (SoundPercussionEntry*)((u8*)pSrc + mapOffset);
-    cnt = pSrc->percussionCount;
+    pEntry = (SoundPercussionEntry*)((u8*)pSeq + pSeq->percussionOffset);
+    cnt = pSeq->percussionCount;
 
     do {
         u32 value = pEntry->value[0] | (pEntry->value[1] << 8) | (pEntry->value[2] << 16) | (pEntry->value[3] << 24);
@@ -2555,7 +2536,7 @@ void SoundFreeAudioManager(AudioManager* pManager) {
 }
 
 void SoundLoadAudioManagerSequenceHeader(AudioManager* pManager) {
-    SoundSeqHeader* pSeq = (SoundSeqHeader*)pManager->pSeqHeader;
+    SoundSeqHeader* pSeq = pManager->pSeqHeader;
     s16 status;
 
     status = (s16)SoundUnkDebug0(pManager->pSeqHeader);
@@ -2613,7 +2594,7 @@ void SoundInitializeAudioManager(AudioManager* manager) {
     manager->tickRate = 0x6600;
     manager->playTime = 0;
     manager->playTicks = 0;
-    manager->unk_0x20 = 0;
+    manager->timerTicks = 0;
     manager->activeElementMask = 0;
     manager->noteInterpolator.currentValue = 0;
     manager->panInterpolator.currentValue = 0;
@@ -2647,8 +2628,8 @@ void SoundInitSequenceElements(AudioManager* pManager) {
     i = 0;
     voice = -1;
     aliveBits = 0;
-    pSeq = (SoundSeqHeader*)pManager->pSeqHeader;
-    pScriptOffset = (u16*)((u8*)pSeq + 0x22);
+    pSeq = pManager->pSeqHeader;
+    pScriptOffset = pSeq->scriptOffsets;
     pWds = SoundFindWdsEntry(pManager->sndId);
     if (pWds == NULL) {
         pWds = g_SoundWdsLinkedList;
@@ -3149,7 +3130,7 @@ s32 SoundTimerInterruptHandler(void) {
             SoundSetStatusFlagsOnActiveElements(SOUND_STATUS_VOLUME_CHANGE, pManager);
         }
 
-        pManager->unk_0x20++;
+        pManager->timerTicks++;
         pManager->playTime += (s16)(pManager->tempoScaleInterpolator.currentValue >> 16);
 
         pManager->tickAccumulator -= pManager->tickRate;

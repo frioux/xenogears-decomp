@@ -663,10 +663,10 @@ void WorldMapExitToMap111(void) {
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     v = g_WorldMapCameraRot.vy;
-    g_NextMapId = 0x111;
-    g_NextMapFlags[0] = 2;
+    g_GameState.mapNum = 0x111;
+    g_GameState.nextMapFlags = 2;
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = v;
+    g_GameState.entryAngle = v;
 }
 
 int WorldMapStartGroupModeSequence(int idx) {

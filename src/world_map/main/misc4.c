@@ -154,10 +154,10 @@ void WorldMapExitToMap10E(void) {
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     v = *(u16 *)&g_WorldMapCameraRot.vy;
-    g_NextMapId = 0x10E;
-    g_NextMapFlags[0] = 0;
+    g_GameState.mapNum = 0x10E;
+    g_GameState.nextMapFlags = 0;
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = v;
+    g_GameState.entryAngle = v;
 }
 s32 WorldMapInitCameraPathFlight(s32 index) {
     WorldMapSlot *p;
@@ -499,10 +499,10 @@ void WorldMapExitToMap110(void) {
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     v = *(u16 *)&g_WorldMapCameraRot.vy;
-    g_NextMapId = 0x110;
-    g_NextMapFlags[0] = 0;
+    g_GameState.mapNum = 0x110;
+    g_GameState.nextMapFlags = 0;
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = v;
+    g_GameState.entryAngle = v;
 }
 
 s32 WorldMapInitCutsceneTimeline(s32 index) {
@@ -1126,10 +1126,10 @@ void WorldMapExitToMap11A(void) {
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     v = *(u16 *)&g_WorldMapCameraRot.vy;
-    g_NextMapId = 0x11A;
-    g_NextMapFlags[0] = 0;
+    g_GameState.mapNum = 0x11A;
+    g_GameState.nextMapFlags = 0;
     g_WorldMapExitFlag = 1;
-    g_NextMapRotationY = v;
+    g_GameState.entryAngle = v;
 }
 s32 WorldMapStartActorScript(s32 index) {
     WorldMapSlot *p;

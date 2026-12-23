@@ -59,7 +59,7 @@ typedef struct {
     /* 0x2 */ u8 chance;
     /* 0x3 */ u8 conditionKind;
     /* 0x4 */ u8 attack;
-    /* 0x5 */ u8 unk5;
+    /* 0x5 */ u8 unk5; // 0 in the new game state and written by nothing
     /* 0x6 */ u8 weaponId; // the weapon this record holds: BattleIsAmmoForEquippedWeapon matches ammo to character 4's guns by it
     /* 0x7 */ u8 unk7;
 } CharacterWeaponData; // Size: 0x8
@@ -88,17 +88,14 @@ typedef struct {
     // BattleTableEntry.exactKillCount (actions that dealt exactly the hp the target had
     // left), copied back into the character record after the battle by BattleStoreSlotResults.
     /* 0x3A */ u16 exactKillCount;
-    // The gear window's two wide numbers, drawn by MenuSetGearWindowWideNumberPrims
-    // (src/menu/main/misc7.c); no function here assigns them, so they only change
-    // with the save record.
-    /* 0x3C */ s32 unk3C;
-    /* 0x40 */ s32 unk40;
-    // Two 32-bit numbers the menu window draws wide (up to 8 digits) with
-    // MenuParseNumberToDigits, in both the character and the gear window. BattleApplyItemToSlot
-    // is the only function in the program that writes them: one case of its jump table
-    // stores 1 into both.
-    /* 0x44 */ s32 unk44;
-    /* 0x48 */ s32 unk48;
+    // The overlay that ends a battle (archive directory 0x10, file 4, loaded at 0x801DE000 by
+    // BattleRunScene; not decompiled) adds what the battle earned to the first two and takes it off
+    // the other two. When one of those runs out it raises level or etherLevel and refills it from
+    // the experience table. One item effect of BattleApplyItemToSlot sets both to 1.
+    /* 0x3C */ s32 experience;
+    /* 0x40 */ s32 etherExperience;
+    /* 0x44 */ s32 experienceToNextLevel;
+    /* 0x48 */ s32 etherExperienceToNextLevel;
     /* 0x4C */ u_short hp;
     /* 0x4E */ u_short maxHp;
     /* 0x50 */ u_short mp;
@@ -111,7 +108,7 @@ typedef struct {
     // (BattleTableEntry.characterId); 4 is the character with two weapon slots,
     // see MenuApplyEquippedItemBonuses.
     /* 0x56 */ u8 characterId;
-    /* 0x57 */ u8 unk57;
+    /* 0x57 */ u8 unk57; // 10 for every character in the new game state
     /* 0x58 */ u_char attack;
     /* 0x59 */ u_char defense;
     /* 0x5A */ u_char agility;
@@ -124,8 +121,8 @@ typedef struct {
     // padding (BattleTableEntry); nothing here reads or writes either.
     /* 0x60 */ u8 conditionChance;
     /* 0x61 */ u8 pad61;
-    /* 0x62 */ u_char level;
-    /* 0x63 */ undefined8 unk63; // drawn as a 3-digit number beside the level digits into the same g_Menu->digits[6..8] slots (green in the member change menu), see MenuSetCharacterLevelDigits; nothing in the program writes it
+    /* 0x62 */ u_char level; // a new one raises maxHp, attack, defense, hitPercentage and evadePercentage
+    /* 0x63 */ undefined8 etherLevel; // a new one raises maxMp, ether and etherDefense
     // No code in the program reads or writes these six bytes; the battle copy of this
     // record pads them too (BattleTableEntry.pad64).
     /* 0x64 */ u8 pad64[0x6];
@@ -259,7 +256,7 @@ typedef struct {
     /* 0x9b */ u8 unk9B;
     // Both are copied into the dressing room's unkB5/guardReduction stat bytes. unk9D is loaded
     // from the gear frame (GearFrame.unk16) by both ApplyGearFrame functions; nothing in
-    // the menus writes guardReduction.
+    // the menus writes guardReduction. The game's frames all hold 0 there.
     /* 0x9c */ u8 guardReduction;
     /* 0x9d */ u8 unk9D;
     /* 0x9e */ u8 etherAmplification;
@@ -355,8 +352,7 @@ typedef struct {
     /* 0x1858 */ undefined8 unk1858[0xC8];
     /* 0x1920 */ undefined8 unk1920[0x4];
     /* 0x1924 */ u_int gold;
-    // Nothing reads these eight bytes. The one access to them in the C, `*(s16*)&g_pGameState->unk1928[0xA]`
-    // (field/main/misc11.c), indexes past the end of it and is really fieldScriptMemory[1].
+    // No code in the program reads or writes these eight bytes.
     /* 0x1928 */ undefined8 unk1928[0x8];
     /* 0x1930 */ u16 fieldScriptMemory[0x200]; // saved copy of g_FieldScriptMemory, see FieldScriptSyncMemoryWithGameState
     /* 0x1D30 */ undefined16 characterFlags;
@@ -386,9 +382,9 @@ typedef struct {
     // Rounds left of each ammo, indexed by item id less AMMO_ITEM_ID_FIRST
     /* 0x22B8 */ u8 weaponAmmo[NUM_AMMO_ITEMS];
     /* 0x22E8 */ u8 gearWeaponAmmo[NUM_AMMO_ITEMS];
-    // One bit per character id that is in the party: FieldScriptSetPartyMemberFlag sets or
-    // clears the bit of the character a script names.
-    /* 0x2318 */ u16 partyMemberFlags;
+    // One bit per character id the member change menu refuses to swap: FieldScriptSetCharacterLocked
+    // sets or clears the bit of the character a script names.
+    /* 0x2318 */ u16 lockedCharacterFlags;
     /* 0x231A */ u16 mapNum;
     // The 12-bit angle a pending map entry uses, set with mapNum by
     // FieldScriptVMHandlerChangeToWorldMap: an 8-step direction << 9, or the
@@ -399,13 +395,17 @@ typedef struct {
     // FieldScriptSyncMemoryWithGameState and FieldAdvanceGameState also copy
     // fieldScriptMemory[1] into nextMapFlags.
     /* 0x231E */ undefined16 worldMapAreaIndex;
-    // The flags word of the pending map entry, set with mapNum and entryAngle: this address is the
-    // extern g_NextMapFlags the world map's map-change requests store their flags in
-    // (src/world_map/main/misc3.c, misc4.c, misc7.c).
+    // The flags word of the pending map entry, set with mapNum and entryAngle.
     /* 0x2320 */ u16 nextMapFlags;
     /* 0x2322 */ u16 wdsBankIndex;
-    /* 0x2324 */
-} GameState; // size: unknown
+    /* 0x2324 */ u16 battleWordTable[0x10]; // g_BattleWordTable while it sits in a save file, see MenuApplySaveSlot
+    // The battling minigame's saved settings: one bit per entry of its select screen, then
+    // the packed option word (BattleApplyOptionWord, src/battling/main/misc11.c).
+    /* 0x2344 */ u8 battleSlotBits[8];
+    /* 0x234C */ u32 battleOptionFlags;
+    // Saved with the rest, touched by no other code.
+    /* 0x2350 */ undefined8 unk2350[0x8];
+} GameState; // size: 0x2358
 
 extern GameState g_GameState;
 extern GameState* g_pGameState;
@@ -496,8 +496,6 @@ extern u_char g_MovieRequestFile;
 extern u_char g_MovieRequestSection[];
 extern u_char g_MovieRequestStreamMode;
 extern u_char g_MovieReturnGameState;
-extern u16 g_NextMapFlags[]; // an array: WorldMapFreeAreaResources keeps its address in a register
-extern u16 g_NextMapRotationY;
 extern void* g_PartyDataBuffers[];
 extern void* g_PartyStreamDataPointers[];
 extern u8 g_ShopIndex;

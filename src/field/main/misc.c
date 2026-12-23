@@ -517,14 +517,14 @@ void FieldScriptSetCharacterGear(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
 
-void FieldScriptSetPartyMemberFlag(void) {
+void FieldScriptSetCharacterLocked(void) {
     int partyId = FieldPartySlotToCharacter(FieldScriptVMGetArgument(2));
 
     if (partyId != CHARACTER_ID_NONE) {
         if (SCRIPT_READ_U8_REL(1) == 0) {
-            g_pGameState->partyMemberFlags |= 1 << partyId;
+            g_pGameState->lockedCharacterFlags |= 1 << partyId;
         } else {
-            g_pGameState->partyMemberFlags &= ~(1 << partyId);
+            g_pGameState->lockedCharacterFlags &= ~(1 << partyId);
         }
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;

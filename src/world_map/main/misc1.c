@@ -797,7 +797,7 @@ void WorldMapFreeAreaResources(void) {
     }
     if (g_WorldMapAreaMode == 1) {
         WorldMapSaveState();
-        g_NextMapFlags[0] |= 0x8000;
+        g_GameState.nextMapFlags |= 0x8000;
     }
     WorldMapFreeAreaNameString();
     WorldMapFreeMode4AreaNameString();

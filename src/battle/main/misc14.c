@@ -779,21 +779,21 @@ void BattleUpdateFrameScreenMode0(u8 unused) {
     offset = 0;
     do {
         if ((*pSlot)->firstCounterDone == 0) {
-            if (*(s32*)((u8 *)&g_BattleWorkBlock.countdowns[0][0] + offset) == 0) {
+            if (*(s32*)((u8 *)&g_BattleWorkBlock.earnedExperience[0][0] + offset) == 0) {
                 (*pSlot)->firstCounterDone = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
-                *(s32*)(pCounters + 0x9E20) = *(s32*)((u8 *)&g_BattleWorkBlock.countdowns[0][0] + offset) - 1;
-                *(s32*)(pCounters + 0x9E08) = *(s32*)((u8 *)&g_BattleWorkBlock.counters[0][0] + offset) + 1;
+                *(s32*)(pCounters + 0x9E20) = *(s32*)((u8 *)&g_BattleWorkBlock.earnedExperience[0][0] + offset) - 1;
+                *(s32*)(pCounters + 0x9E08) = *(s32*)((u8 *)&g_BattleWorkBlock.shownExperience[0][0] + offset) + 1;
             }
         }
         if ((*pSlot)->secondCounterDone == 0) {
-            if (*(s32*)((u8 *)&g_BattleWorkBlock.countdowns[0][1] + offset) == 0) {
+            if (*(s32*)((u8 *)&g_BattleWorkBlock.earnedExperience[0][1] + offset) == 0) {
                 (*pSlot)->secondCounterDone = done;
             } else {
                 pCounters = (u8 *)(offset + (s32)pWork);
-                *(s32*)(pCounters + 0x9E24) = *(s32*)((u8 *)&g_BattleWorkBlock.countdowns[0][1] + offset) - 1;
-                *(s32*)(pCounters + 0x9E0C) = *(s32*)((u8 *)&g_BattleWorkBlock.counters[0][1] + offset) + 1;
+                *(s32*)(pCounters + 0x9E24) = *(s32*)((u8 *)&g_BattleWorkBlock.earnedExperience[0][1] + offset) - 1;
+                *(s32*)(pCounters + 0x9E0C) = *(s32*)((u8 *)&g_BattleWorkBlock.shownExperience[0][1] + offset) + 1;
             }
         }
         active &= (*pSlot)->firstCounterDone;

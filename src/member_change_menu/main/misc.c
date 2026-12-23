@@ -39,7 +39,6 @@ extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index
 
 // Bit masks
 extern u_short g_MemberChangeMenuCharacterBitMasks[];
-extern u_short g_MemberChangeMenuLockedCharacterFlags;
 extern u_char g_MemberChangeMenuStringIds[];
 
 extern int g_MemberChangeMenuPointerCursorInitX[]; // X positions for cursor?
@@ -1755,14 +1754,14 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
         }
     }
 
-    MemberChangeMenuParseNumberToDigits(g_GameState.characters[characterIndex].unk63);
-    pCharacter->unk63DigitsPrimCount = 0;
+    MemberChangeMenuParseNumberToDigits(g_GameState.characters[characterIndex].etherLevel);
+    pCharacter->etherLevelDigitsPrimCount = 0;
     for (i = 0, j = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
         if (digit != MENU_DIGIT_NONE) {
-            pCharacter->unk63DigitsPrimCount += MenuResourceBuildScaledPolys(
+            pCharacter->etherLevelDigitsPrimCount += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
-                &pCharacter->polysUnk63Digits[pCharacter->unk63DigitsPrimCount * 2], g_Menu->renderContext,
+                &pCharacter->polysEtherLevelDigits[pCharacter->etherLevelDigitsPrimCount * 2], g_Menu->renderContext,
                 pPositionsX[11] + j * MENU_DIGIT_SPACING,
                 pPositionsY[11] + verticalSpacing * localIndex,
                 0x1000
@@ -1771,9 +1770,9 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
         }
     }
 
-    for (i = 0; i < pCharacter->unk63DigitsPrimCount; i++) {
-        SetShadeTex(&pCharacter->polysUnk63Digits[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0);
-        setRGB0(&pCharacter->polysUnk63Digits[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0, 128, 0);
+    for (i = 0; i < pCharacter->etherLevelDigitsPrimCount; i++) {
+        SetShadeTex(&pCharacter->polysEtherLevelDigits[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0);
+        setRGB0(&pCharacter->polysEtherLevelDigits[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0, 128, 0);
     }
 }
 
@@ -2010,13 +2009,13 @@ u_char MemberChangeMenuSwapCharacters(u_char isBenchedWindowActive, s32 curCharI
 
     if (g_Menu->pManager->currentCharacterIDs[srcIndex] == CHARACTER_ID_NONE) {
         canSwapSrc = FALSE;
-    } else if (MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->pManager->currentCharacterIDs[srcIndex])) {
+    } else if (MemberChangeMenuIsCharacterFlagSet(g_GameState.lockedCharacterFlags, g_Menu->pManager->currentCharacterIDs[srcIndex])) {
         canSwapSrc = FALSE;
     }
 
     if (g_Menu->characterIds[dstIndex] == CHARACTER_ID_NONE) {
         canSwapDst = FALSE;
-    } else if (MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->characterIds[dstIndex])) {
+    } else if (MemberChangeMenuIsCharacterFlagSet(g_GameState.lockedCharacterFlags, g_Menu->characterIds[dstIndex])) {
         canSwapDst = FALSE;
     }
 

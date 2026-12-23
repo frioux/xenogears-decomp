@@ -218,7 +218,6 @@ s32 FieldIsWdsReloadBlocked(void) {
     return 0;
 }
 
-extern u16 g_GamePendingWdsBankIndex;
 
 extern void func_802811EC(void);
 extern void GraphicsDrawPauseLetters(s16 x, s16 y);
@@ -274,14 +273,14 @@ void FieldMain(void) {
     }
     FieldInitializeControllers();
     g_pGameState = &g_GameState;
-    g_GameSceneMapNum = g_NextMapId;
-    g_GameState.fieldScriptMemory[1] = g_NextMapFlags[0];
-    g_GameState.fieldScriptMemory[4] = g_NextMapRotationY >> 9;
+    g_GameSceneMapNum = g_GameState.mapNum;
+    g_GameState.fieldScriptMemory[1] = g_GameState.nextMapFlags;
+    g_GameState.fieldScriptMemory[4] = g_GameState.entryAngle >> 9;
     if (g_FieldScreenSetupDone == 0) {
         g_GameDiscChangeRequest = 0;
         g_GameRequestedWdsBankIndex = 0xFF;
     } else {
-        g_GameRequestedWdsBankIndex = g_GamePendingWdsBankIndex;
+        g_GameRequestedWdsBankIndex = g_GameState.wdsBankIndex;
     }
     if (g_FieldSystemMode == SYSTEM_MODE_CD_ROM) {
         g_pGameState->fieldScriptMemory[0x28] = 1;

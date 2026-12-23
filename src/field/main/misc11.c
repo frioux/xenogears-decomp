@@ -331,7 +331,6 @@ void FieldScriptVMHandlerAndWalkmeshMaterialByte(void) {
 }
 
 // Write-only copy of the next-map flags
-extern s16 g_FieldScriptEntryValue;
 
 void FieldScriptVMHandlerSetActorPositionOffsetFromRotation(void) {
     g_FieldScriptVMCurActor->positionOffset.vx = ((u_int)rsin(g_FieldScriptVMCurFieldActor->rotation.y) * 9) >> 10;
@@ -685,9 +684,9 @@ void FieldScriptVMHandlerRequestMemberChange(void) {
     g_FieldRequestCode = 1;
     g_FieldScriptVMStopFlag = 1;
     pActor = g_FieldScriptVMCurActor;
-    *(s16*)&g_pGameState->unk1928[0xA] = value;
+    g_pGameState->fieldScriptMemory[1] = value;
     g_pGameState->nextMapFlags = value;
-    g_FieldScriptEntryValue = value;
+    g_FieldScriptMemory[1] = value;
     g_FieldPendingRequestCount++;
     pActor->scriptInstructionPointer += 3;
 }

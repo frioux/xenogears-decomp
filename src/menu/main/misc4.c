@@ -209,8 +209,8 @@ void MenuBuildCharacterLevelDigits(MenuCharacter* pCharacter, u_char characterIn
                 0x1000);
         }
     }
-    MenuParseNumberToDigits(g_GameState.characters[characterIndex].unk63);
-    pCharacter->unk63DigitsPrimCount = 0;
+    MenuParseNumberToDigits(g_GameState.characters[characterIndex].etherLevel);
+    pCharacter->etherLevelDigitsPrimCount = 0;
 }
 
 void MenuBuildCharacterHpMpDigits(MenuCharacter* pCharacter, u_char characterIndex, u_char localIndex, s32 positionsX, s32 positionsY, u_char isGear) {
@@ -354,7 +354,7 @@ void MenuAddCharacterWindowPrims(void) {
             MenuRenderString(pWindow->maxHpPrimCount, pWindow->polysMaxHp, pWindow->renderContext);
             MenuRenderString(pWindow->mpPrimCount, pWindow->polysMp, pWindow->renderContext);
             MenuRenderString(pWindow->maxMpPrimCount, pWindow->polysMaxMp, pWindow->renderContext);
-            MenuRenderString(pWindow->wideNumberPrimCount, pWindow->polysWideNumber, pWindow->renderContext);
+            MenuRenderString(pWindow->experienceToNextLevelPrimCount, pWindow->polysExperienceToNextLevel, pWindow->renderContext);
             MenuRenderString(pWindow->levelPrimCount, pWindow->polysLevel, pWindow->renderContext);
         }
     }
@@ -370,8 +370,8 @@ void MenuAddGearWindowPrims(void) {
         MenuRenderTransformedQuads(GEAR_PRIMS->mpPrimCount, GEAR_PRIMS->mpVerts[0], GEAR_PRIMS->mpPrims, GEAR_PRIMS->renderContext);
         MenuRenderTransformedQuads(GEAR_PRIMS->maxMpPrimCount, GEAR_PRIMS->maxMpVerts[0], GEAR_PRIMS->maxMpPrims, GEAR_PRIMS->renderContext);
         MenuRenderTransformedQuads(GEAR_PRIMS->levelPrimCount, GEAR_PRIMS->levelVerts[0], GEAR_PRIMS->levelPrims, GEAR_PRIMS->renderContext);
-        MenuRenderTransformedQuads(GEAR_PRIMS->wideNumberPrimCount, GEAR_PRIMS->wideNumberVerts[0], GEAR_PRIMS->wideNumberPrims, GEAR_PRIMS->renderContext);
-        MenuRenderTransformedQuads(GEAR_PRIMS->wideNumber3PrimCount, GEAR_PRIMS->wideNumber3Verts[0], GEAR_PRIMS->wideNumber3Prims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->experiencePrimCount, GEAR_PRIMS->experienceVerts[0], GEAR_PRIMS->experiencePrims, GEAR_PRIMS->renderContext);
+        MenuRenderTransformedQuads(GEAR_PRIMS->experienceToNextLevelPrimCount, GEAR_PRIMS->experienceToNextLevelVerts[0], GEAR_PRIMS->experienceToNextLevelPrims, GEAR_PRIMS->renderContext);
         MenuRenderTransformedQuads(GEAR_PRIMS->digitPrimCount, GEAR_PRIMS->digitVerts[0], GEAR_PRIMS->digitPrims, GEAR_PRIMS->renderContext);
     }
 }
