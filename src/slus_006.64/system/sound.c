@@ -118,9 +118,13 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_VOICE_FLAG_ALL                (SOUND_VOICE_FLAG_VOLUME | SOUND_VOICE_FLAG_PITCH | SOUND_VOICE_FLAG_ATTACK | SOUND_VOICE_FLAG_DECAY | SOUND_VOICE_FLAG_SUSTAIN | SOUND_VOICE_FLAG_RELEASE | SOUND_VOICE_FLAG_SUSTAIN_LEVEL)
 // AudioEnvelope.flags bits
 #define SOUND_ENVELOPE_FLAG_ENABLED         0x1
+#define SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE 0x2     // an enabled envelope starts over with each note
 #define SOUND_ENVELOPE_FLAG_HALF_RATE       0x4     // the reloaded count doubles, the envelope steps every other tick
 #define SOUND_ENVELOPE_FLAG_DESCENDING      0x8     // the step handlers negate delta while this is set
 #define SOUND_ENVELOPE_RAMP_SCALE           0x400   // rampStep at full speed, and the rampLevel the step is scaled below
+// The mode byte of the envelope commands
+#define SOUND_ENVELOPE_MODE_WAVE_MASK       0xF
+#define SOUND_ENVELOPE_MODE_NO_RESTART      0x10
 #define SOUND_EFFECT_ELEMENT_COUNT          16      // elements of the sound-effect manager SoundInitialize creates
 #define SOUND_EFFECT_ELEMENT_PAIR_COUNT     2       // elements one sound-effect pair spans, what g_SoundEffectElementPairCount reports
 #define SOUND_EFFECT_ELEMENT_PAIR_STRIDE    8       // the two elements of a pair sit this far apart in the table, so bit 3 picks the half
@@ -3407,7 +3411,7 @@ void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count)
                     pEnvelope = pElement->envelopes;
                     for (i = NUM_VOICE_ENVELOPES; i != 0; i--) {
                         envelopeFlags = pEnvelope->flags;
-                        if ((envelopeFlags & 3) == 3) {
+                        if ((envelopeFlags & (SOUND_ENVELOPE_FLAG_ENABLED | SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE)) == (SOUND_ENVELOPE_FLAG_ENABLED | SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE)) {
                             pEnvelope->value = 0;
                             pEnvelope->count = 1;
                             pEnvelope->delayCount = pEnvelope->delayReload;
@@ -3992,17 +3996,17 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
                 depth = depth * depth;
             }
             rate = rate + ((s16)rate * (s16)rate) / 64;
-            pAudioElements->envelopes[0].delta = SoundCalculateEnvelopeDelta(depth << 14, rate, 3);
-            pAudioElements->envelopes[0].reload = rate;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].delta = SoundCalculateEnvelopeDelta(depth << 14, rate, SOUND_ENVELOPE_WAVE_TRIANGLE_HALF_RATE);
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].reload = rate;
             delay = pScript[2] << 2;
-            pAudioElements->envelopes[0].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
-            pAudioElements->envelopes[0].pStepHandler = (undefined32)SoundEnvelopeStepTriangleHalfRate;
-            pAudioElements->envelopes[0].handlerIndex = 3;
-            pAudioElements->envelopes[0].flags = 3;
-            pAudioElements->envelopes[0].target = 0;
-            pAudioElements->envelopes[0].delayReload = delay;
-            pAudioElements->activeEnvelopeMask |= 0x1;
-            SoundResetEnvelope(&pAudioElements->envelopes[0]);
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].pStepHandler = (undefined32)SoundEnvelopeStepTriangleHalfRate;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].handlerIndex = SOUND_ENVELOPE_WAVE_TRIANGLE_HALF_RATE;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].flags = SOUND_ENVELOPE_FLAG_ENABLED | SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].target = SOUND_ENVELOPE_TARGET_PITCH;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].delayReload = delay;
+            pAudioElements->activeEnvelopeMask |= (1 << SOUND_ENVELOPE_TARGET_PITCH);
+            SoundResetEnvelope(&pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH]);
         }
     }
 
@@ -4027,20 +4031,20 @@ u8* SoundScriptSetEnvelope0(u8* pScript, AudioManager* pAudioManager, AudioEleme
             }
             depth <<= 14;
             rate += ((s16)rate * (s16)rate) / 64;
-            rateMask = mode & 0x10;
-            index = mode & 0xF;
+            rateMask = mode & SOUND_ENVELOPE_MODE_NO_RESTART;
+            index = mode & SOUND_ENVELOPE_MODE_WAVE_MASK;
             mode = index;
-            flags = (rateMask == 0) * 2;
-            pEnvelope = &pAudioElements->envelopes[0];
+            flags = (rateMask == 0) * SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
+            pEnvelope = &pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH];
             pEnvelope->delta = SoundCalculateEnvelopeDelta(depth, (s16)rate, index);
             pEnvelope->reload = rate;
             pEnvelope->rampStep = SOUND_ENVELOPE_RAMP_SCALE;
             pEnvelope->delayReload = 0;
             pEnvelope->pStepHandler = g_SoundEnvelopeStepHandlers[mode];
             pEnvelope->handlerIndex = mode;
-            pEnvelope->target = 0;
+            pEnvelope->target = SOUND_ENVELOPE_TARGET_PITCH;
             pEnvelope->flags = flags + 1;
-            pAudioElements->activeEnvelopeMask |= 0x1;
+            pAudioElements->activeEnvelopeMask |= (1 << SOUND_ENVELOPE_TARGET_PITCH);
             SoundResetEnvelope(pEnvelope);
         }
     }
@@ -4056,22 +4060,22 @@ u8* SoundScriptSetEnvelope0Rate(u8* pScript, AudioManager* pAudioManager, AudioE
     if (divisor) {
         divisor *= 4;
         step = SOUND_ENVELOPE_RAMP_SCALE / divisor;
-        pAudioElements->envelopes[0].rampStep = step;
-        pAudioElements->envelopes[0].rampLevel = step;
+        pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].rampStep = step;
+        pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].rampLevel = step;
     }
 
     return pScript;
 }
 
 u8* SoundScriptEnableEnvelope0(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->activeEnvelopeMask |= 0x1;
-    pAudioElements->envelopes[0].flags |= SOUND_ENVELOPE_FLAG_ENABLED;
+    pAudioElements->activeEnvelopeMask |= (1 << SOUND_ENVELOPE_TARGET_PITCH);
+    pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].flags |= SOUND_ENVELOPE_FLAG_ENABLED;
     return pScript;
 }
 
 u8* SoundScriptDisableEnvelope0(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->activeEnvelopeMask &= ~0x1;
-    pAudioElements->envelopes[0].flags &= ~SOUND_ENVELOPE_FLAG_ENABLED;
+    pAudioElements->activeEnvelopeMask &= ~(1 << SOUND_ENVELOPE_TARGET_PITCH);
+    pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].flags &= ~SOUND_ENVELOPE_FLAG_ENABLED;
     return pScript;
 }
 
@@ -4130,17 +4134,17 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
     if (note != 0) {
         if (velocity != 0) {
             velocity = velocity + ((s16)velocity * (s16)velocity) / 64;
-            pAudioElements->envelopes[1].delta = SoundCalculateEnvelopeDelta(note << 24, (s16)velocity, 2);
-            pAudioElements->envelopes[1].reload = velocity;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].delta = SoundCalculateEnvelopeDelta(note << 24, (s16)velocity, SOUND_ENVELOPE_WAVE_TRIANGLE);
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].reload = velocity;
             delayReload = pScript[2] << 2;
-            pAudioElements->envelopes[1].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
-            pAudioElements->envelopes[1].pStepHandler = (undefined32)SoundEnvelopeStepTriangle;
-            pAudioElements->envelopes[1].handlerIndex = 2;
-            pAudioElements->envelopes[1].target = 1;
-            pAudioElements->envelopes[1].flags = 3;
-            pAudioElements->envelopes[1].delayReload = delayReload;
-            pAudioElements->activeEnvelopeMask |= 0x2;
-            SoundResetEnvelope(&pAudioElements->envelopes[1]);
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].pStepHandler = (undefined32)SoundEnvelopeStepTriangle;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].handlerIndex = SOUND_ENVELOPE_WAVE_TRIANGLE;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].target = SOUND_ENVELOPE_TARGET_VOLUME;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].flags = SOUND_ENVELOPE_FLAG_ENABLED | SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].delayReload = delayReload;
+            pAudioElements->activeEnvelopeMask |= (1 << SOUND_ENVELOPE_TARGET_VOLUME);
+            SoundResetEnvelope(&pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME]);
         }
     }
 
@@ -4161,20 +4165,20 @@ u8* SoundScriptSetEnvelope1(u8* pScript, AudioManager* pAudioManager, AudioEleme
         if (rate != 0) {
             depth <<= 24;
             rate += (rate * rate) / 64;
-            rateMask = mode & 0x10;
-            index = mode & 0xF;
+            rateMask = mode & SOUND_ENVELOPE_MODE_NO_RESTART;
+            index = mode & SOUND_ENVELOPE_MODE_WAVE_MASK;
             mode = index;
-            flags = (rateMask == 0) * 2;
-            pEnvelope = &pAudioElements->envelopes[1];
+            flags = (rateMask == 0) * SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
+            pEnvelope = &pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME];
             pEnvelope->delta = SoundCalculateEnvelopeDelta(depth, (s16)rate, index);
             pEnvelope->reload = rate;
             pEnvelope->rampStep = SOUND_ENVELOPE_RAMP_SCALE;
             pEnvelope->delayReload = 0;
             pEnvelope->pStepHandler = g_SoundEnvelopeStepHandlers[mode];
             pEnvelope->handlerIndex = mode;
-            pEnvelope->target = 1;
+            pEnvelope->target = SOUND_ENVELOPE_TARGET_VOLUME;
             pEnvelope->flags = flags + 1;
-            pAudioElements->activeEnvelopeMask |= 0x2;
+            pAudioElements->activeEnvelopeMask |= (1 << SOUND_ENVELOPE_TARGET_VOLUME);
             SoundResetEnvelope(pEnvelope);
         }
     }
@@ -4190,22 +4194,22 @@ u8* SoundScriptSetEnvelope1Rate(u8* pScript, AudioManager* pAudioManager, AudioE
     if (divisor) {
         divisor *= 4;
         step = SOUND_ENVELOPE_RAMP_SCALE / divisor;
-        pAudioElements->envelopes[1].rampStep = step;
-        pAudioElements->envelopes[1].rampLevel = step;
+        pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].rampStep = step;
+        pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].rampLevel = step;
     }
 
     return pScript;
 }
 
 u8* SoundScriptEnableEnvelope1(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->activeEnvelopeMask |= 0x2;
-    pAudioElements->envelopes[1].flags |= SOUND_ENVELOPE_FLAG_ENABLED;
+    pAudioElements->activeEnvelopeMask |= (1 << SOUND_ENVELOPE_TARGET_VOLUME);
+    pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].flags |= SOUND_ENVELOPE_FLAG_ENABLED;
     return pScript;
 }
 
 u8* SoundScriptDisableEnvelope1(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->activeEnvelopeMask &= ~0x2;
-    pAudioElements->envelopes[1].flags &= ~SOUND_ENVELOPE_FLAG_ENABLED;
+    pAudioElements->activeEnvelopeMask &= ~(1 << SOUND_ENVELOPE_TARGET_VOLUME);
+    pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].flags &= ~SOUND_ENVELOPE_FLAG_ENABLED;
     return pScript;
 }
 
@@ -4256,8 +4260,8 @@ u8* SoundScriptSetEnvelope2Rate(u8* pScript, AudioManager* pAudioManager, AudioE
     if (divisor) {
         divisor *= 4;
         step = SOUND_ENVELOPE_RAMP_SCALE / divisor;
-        pAudioElements->envelopes[2].rampStep = step;
-        pAudioElements->envelopes[2].rampLevel = step;
+        pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].rampStep = step;
+        pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].rampLevel = step;
     }
 
     return pScript;
@@ -4271,17 +4275,17 @@ u8* SoundScriptSetTriangleEnvelope2(u8* pScript, AudioManager* pAudioManager, Au
     if (note != 0) {
         if (velocity != 0) {
             velocity = velocity + ((s16)velocity * (s16)velocity) / 64;
-            pAudioElements->envelopes[2].delta = SoundCalculateEnvelopeDelta(note << 24, (s16)velocity, 3);
-            pAudioElements->envelopes[2].reload = velocity;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].delta = SoundCalculateEnvelopeDelta(note << 24, (s16)velocity, SOUND_ENVELOPE_WAVE_TRIANGLE_HALF_RATE);
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].reload = velocity;
             unk16 = pScript[2] << 2;
-            pAudioElements->envelopes[2].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
-            pAudioElements->envelopes[2].pStepHandler = (undefined32)SoundEnvelopeStepTriangleHalfRate;
-            pAudioElements->envelopes[2].handlerIndex = 3;
-            pAudioElements->envelopes[2].target = 2;
-            pAudioElements->envelopes[2].flags = 3;
-            pAudioElements->envelopes[2].delayReload = unk16;
-            pAudioElements->activeEnvelopeMask |= 0x4;
-            SoundResetEnvelope(&pAudioElements->envelopes[2]);
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].pStepHandler = (undefined32)SoundEnvelopeStepTriangleHalfRate;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].handlerIndex = SOUND_ENVELOPE_WAVE_TRIANGLE_HALF_RATE;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].target = SOUND_ENVELOPE_TARGET_PAN;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].flags = SOUND_ENVELOPE_FLAG_ENABLED | SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].delayReload = unk16;
+            pAudioElements->activeEnvelopeMask |= (1 << SOUND_ENVELOPE_TARGET_PAN);
+            SoundResetEnvelope(&pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN]);
         }
     }
 
@@ -4301,20 +4305,20 @@ u8* SoundScriptSetEnvelope2(u8* pScript, AudioManager* pAudioManager, AudioEleme
         if (rate != 0) {
             depth <<= 24;
             rate += (rate * rate) / 64;
-            rateMask = mode & 0x10;
-            index = mode & 0xF;
+            rateMask = mode & SOUND_ENVELOPE_MODE_NO_RESTART;
+            index = mode & SOUND_ENVELOPE_MODE_WAVE_MASK;
             mode = index;
-            flags = (rateMask == 0) * 2;
-            pEnvelope = &pAudioElements->envelopes[2];
+            flags = (rateMask == 0) * SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
+            pEnvelope = &pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN];
             pEnvelope->delta = SoundCalculateEnvelopeDelta(depth, (s16)rate, index);
             pEnvelope->reload = rate;
             pEnvelope->rampStep = SOUND_ENVELOPE_RAMP_SCALE;
             pEnvelope->delayReload = 0;
             pEnvelope->pStepHandler = g_SoundEnvelopeStepHandlers[mode];
             pEnvelope->handlerIndex = mode;
-            pEnvelope->target = 2;
+            pEnvelope->target = SOUND_ENVELOPE_TARGET_PAN;
             pEnvelope->flags = flags + 1;
-            pAudioElements->activeEnvelopeMask |= 0x4;
+            pAudioElements->activeEnvelopeMask |= (1 << SOUND_ENVELOPE_TARGET_PAN);
             SoundResetEnvelope(pEnvelope);
         }
     }
@@ -4323,14 +4327,14 @@ u8* SoundScriptSetEnvelope2(u8* pScript, AudioManager* pAudioManager, AudioEleme
 }
 
 u8* SoundScriptEnableEnvelope2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->activeEnvelopeMask |= 0x4;
-    pAudioElements->envelopes[2].flags |= SOUND_ENVELOPE_FLAG_ENABLED;
+    pAudioElements->activeEnvelopeMask |= (1 << SOUND_ENVELOPE_TARGET_PAN);
+    pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].flags |= SOUND_ENVELOPE_FLAG_ENABLED;
     return pScript;
 }
 
 u8* SoundScriptDisableEnvelope2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->activeEnvelopeMask &= ~0x4;
-    pAudioElements->envelopes[2].flags &= ~SOUND_ENVELOPE_FLAG_ENABLED;
+    pAudioElements->activeEnvelopeMask &= ~(1 << SOUND_ENVELOPE_TARGET_PAN);
+    pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].flags &= ~SOUND_ENVELOPE_FLAG_ENABLED;
     return pScript;
 }
 
@@ -4342,11 +4346,11 @@ u8* SoundScriptSelectEnvelope(u8* pScript, AudioManager* pAudioManager, AudioEle
     pAudioElements->envelopeIndex = pScript[0];
     pEnvelope = &pAudioElements->envelopes[pAudioElements->envelopeIndex];
     value = pScript[1];
-    pEnvelope->handlerIndex = value & 0xF;
+    pEnvelope->handlerIndex = value & SOUND_ENVELOPE_MODE_WAVE_MASK;
     pEnvelope->pStepHandler = g_SoundEnvelopeStepHandlers[pEnvelope->handlerIndex];
 
-    if ((value & 0x10) == 0) {
-        pEnvelope->flags = 2;
+    if ((value & SOUND_ENVELOPE_MODE_NO_RESTART) == 0) {
+        pEnvelope->flags = SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
     } else {
         pEnvelope->flags = 0;
     }
@@ -4376,11 +4380,11 @@ u8* SoundScriptSetCurrentEnvelopeDelta(u8* pScript, AudioManager* pAudioManager,
 s32 SoundCalculateEnvelopeDelta(s32 value, s16 divisor, s16 mode) {
     if (value != 0 && divisor != 0) {
         switch (mode) {
-            case 2:
-            case 3:
+            case SOUND_ENVELOPE_WAVE_TRIANGLE:
+            case SOUND_ENVELOPE_WAVE_TRIANGLE_HALF_RATE:
                 value /= divisor;
                 break;
-            case 4:
+            case SOUND_ENVELOPE_WAVE_SAWTOOTH:
                 if (divisor != 1) {
                     value /= divisor - 1;
                 }
@@ -4418,7 +4422,7 @@ u8* SoundScriptRestartEnvelope(u8* pScript, AudioManager* pAudioManager, AudioEl
 
     pScript++;
     SoundResetEnvelope(pEnvelope);
-    pEnvelope->flags |= 0x1;
+    pEnvelope->flags |= SOUND_ENVELOPE_FLAG_ENABLED;
     pAudioElements->activeEnvelopeMask |= 1 << index;
     return pScript;
 }
@@ -4788,7 +4792,7 @@ void SoundApplyPendingKeyOff(void) {
         i = 0;
         do {
             if (flags & (1 << i)) {
-                pVoice->adsr[1] = (pVoice->adsr[1] & 0xFFC0) | 6;
+                pVoice->adsr[1] = (pVoice->adsr[1] & 0xFFC0) | SOUND_QUICK_RELEASE_RATE;
             }
             i++;
             pVoice++;
@@ -4975,15 +4979,15 @@ void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pEleme
                             }
                             value >>= 16;
                             switch (pEnvelope->target) {
-                            case 0:
+                            case SOUND_ENVELOPE_TARGET_PITCH:
                                 pElements->noteOffset += value;
                                 statusFlags |= SOUND_STATUS_PLAYING_NTOE;
                                 break;
-                            case 1:
+                            case SOUND_ENVELOPE_TARGET_VOLUME:
                                 pElements->volumeOffset += value;
                                 statusFlags |= SOUND_STATUS_VOLUME_CHANGE;
                                 break;
-                            case 2:
+                            case SOUND_ENVELOPE_TARGET_PAN:
                                 pElements->panOffset += value;
                                 statusFlags |= SOUND_STATUS_VOLUME_CHANGE;
                                 break;

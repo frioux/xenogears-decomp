@@ -185,12 +185,24 @@ typedef struct {
     /* 0x16 */ u16 delayReload;
     /* 0x18 */ u16 rampLevel;
     /* 0x1A */ u16 rampStep;
-    /* 0x1C */ u8 target; // 0 = pitch, 1 = volume, 2 = pan
+    /* 0x1C */ u8 target; // SOUND_ENVELOPE_TARGET_*
     /* 0x1D */ u8 handlerIndex;
     /* 0x1E */ u16 flags;
 } AudioEnvelope; // Size: 0x20
 
 #define NUM_VOICE_ENVELOPES 4
+
+// AudioEnvelope.target. The script's pitch, volume and pan envelope commands own the
+// element's envelope slot of the same number.
+#define SOUND_ENVELOPE_TARGET_PITCH 0
+#define SOUND_ENVELOPE_TARGET_VOLUME 1
+#define SOUND_ENVELOPE_TARGET_PAN 2
+// AudioEnvelope.handlerIndex, the wave of g_SoundEnvelopeStepHandlers
+#define SOUND_ENVELOPE_WAVE_PULSE 0
+#define SOUND_ENVELOPE_WAVE_SQUARE 1
+#define SOUND_ENVELOPE_WAVE_TRIANGLE 2
+#define SOUND_ENVELOPE_WAVE_TRIANGLE_HALF_RATE 3
+#define SOUND_ENVELOPE_WAVE_SAWTOOTH 4
 
 // Per-voice linear ramp state: current step, frames remaining, final target.
 typedef struct {
