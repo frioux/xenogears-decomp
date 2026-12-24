@@ -531,7 +531,7 @@ void WorldMapDrawSpriteSets(void) {
     *(s32 *)0x1F800018 = scale;
     *(s32 *)0x1F800014 = scale;
     *(s32 *)0x1F800010 = scale;
-    g_ModelRenderTestFlags = 3;
+    g_ModelRenderTestFlags = MODEL_CULL_CORNERS | MODEL_CULL_EDGE_MIDPOINTS;
     g_ModelPolyCount = 0;
     g_ModelEmittedPacketCount = 0;
     *(s16 *)0x1F8000A4 = 0;
