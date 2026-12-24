@@ -638,7 +638,7 @@ void ShopMenuLoadShopItemsData(u_char mode) {
 
     if (mode < SHOP_DATA_FREE) {
         pArchive = HeapAlloc(ArchiveDecodeAlignedSize(2), 1);
-        ArchiveReadFileToBuffer(2, pArchive, 0, 0x80);
+        ArchiveReadFileToBuffer(2, pArchive, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ResolveArchiveEntryPointers(pArchive);
     }

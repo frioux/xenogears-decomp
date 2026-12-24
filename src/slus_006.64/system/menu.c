@@ -227,7 +227,7 @@ void MenuExecute(void) {
         HeapChangeCurrentUser(HEAP_USER_HIG, NULL);
         pResources = HeapAlloc(ArchiveDecodeAlignedSize(1), 0);
         g_MenuResourcesFile = pResources;
-        ArchiveReadFileToBuffer(1, pResources, 0, 0x80);
+        ArchiveReadFileToBuffer(1, pResources, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         if (g_MenuOverlayIndex == 5) {
             ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
@@ -235,7 +235,7 @@ void MenuExecute(void) {
             g_MenuGearShopHeapAnchorBlock = pDebugData;
             // Reserve the rest of the heap, up to the top of memory
             g_MenuGearShopHeapReserve = HeapAlloc((u32)pDebugData - 0x801DC000, 1);
-            ArchiveReadFileToBuffer(0x6B9, (void*)0x801DC000, 0, 0x80);
+            ArchiveReadFileToBuffer(0x6B9, (void*)0x801DC000, 0, CdlModeSpeed);
             ArchiveCdDataSync(0);
             ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
             g_MenuGfxEnvOtBuffer0[0] = HeapAlloc(0x4000, 0);
@@ -244,7 +244,7 @@ void MenuExecute(void) {
         // Reserve the rest of the heap, up to where the menu overlay is loaded
         pBlockReserve = HeapAlloc(4, 1);
         pOverlayReserve = HeapAlloc((u32)pBlockReserve - 0x801C5000, 1);
-        ArchiveReadFileToBuffer(g_MenuOverlayIndex + 5, (void*)0x801C5000, 0, 0x80);
+        ArchiveReadFileToBuffer(g_MenuOverlayIndex + 5, (void*)0x801C5000, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
     }
 

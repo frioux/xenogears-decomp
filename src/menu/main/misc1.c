@@ -431,7 +431,7 @@ void MenuInitializeCardState(void) {
     i = 0;
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 1);
     pFile = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
-    ArchiveReadFileToBuffer(1, pFile, 0, 0x80);
+    ArchiveReadFileToBuffer(1, pFile, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
     pBuffer = pFile;
     for (; lineCount != 0; lineCount--) {
@@ -523,7 +523,7 @@ void MenuLoadResourceFiles(void) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5), 0);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(5, pSoundFile, 0, 0x80);
+        ArchiveReadFileToBuffer(5, pSoundFile, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -722,7 +722,7 @@ void MenuLoadResourceSet(u8 index) {
     if (index < MENU_RESOURCE_SET_FREE_BASE) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         pTable = HeapAlloc(ArchiveDecodeAlignedSize(MENU_RESOURCE_TABLE_ENTRY), 1);
-        ArchiveReadFileToBuffer(MENU_RESOURCE_TABLE_ENTRY, pTable, 0, 0x80);
+        ArchiveReadFileToBuffer(MENU_RESOURCE_TABLE_ENTRY, pTable, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ResolveArchiveEntryPointers((u32*)pTable);
     }

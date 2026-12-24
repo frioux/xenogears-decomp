@@ -40,7 +40,7 @@ void GameLoadDefaultState(void) {
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     HeapChangeCurrentUser(HEAP_USER_HIG, 0);
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(3), 1);
-    ArchiveReadFileToBuffer(3, pBuffer, 0, 0x80);
+    ArchiveReadFileToBuffer(3, pBuffer, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
     memmove(&g_GameState, pBuffer, sizeof(g_GameState));
     HeapFree(pBuffer);
@@ -108,7 +108,7 @@ void SoundLoadAndPlaySedsBank(void) {
     g_SoundSedsStreamQueue[3].archiveIndex = 0;
     g_SoundSedsStreamQueue[3].pData = NULL;
     g_SoundSedsStreamQueue[0].pData = g_SoundSedsBank;
-    ArchiveStartStreamQueue(g_SoundSedsStreamQueue, 0, 0x80);
+    ArchiveStartStreamQueue(g_SoundSedsStreamQueue, 0, CdlModeSpeed);
 
     while (ArchiveDataSync() == 3) {}
 

@@ -503,11 +503,11 @@ void GearShopMenuLoadGearModelFiles(u_char gearId, u8 modelIndex) {
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
 
     g_Menu->pGearModelArchiveData[modelIndex]->pModelSource = HeapAlloc(ArchiveDecodeAlignedSize(g_GearShopGearModelFileIds[gearId]), 0);
-    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId], g_Menu->pGearModelArchiveData[modelIndex]->pModelSource, 0, 0x80);
+    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId], g_Menu->pGearModelArchiveData[modelIndex]->pModelSource, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
 
     g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive = HeapAlloc(ArchiveDecodeAlignedSize(g_GearShopGearModelFileIds[gearId] + 1), 0);
-    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId] + 1, g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive, 0, 0x80);
+    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId] + 1, g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
 
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);

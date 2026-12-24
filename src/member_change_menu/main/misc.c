@@ -198,7 +198,7 @@ void MemberChangeMenuLoadResources(void) {
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0x2);
         g_MenuSedsFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_SEDS_ENTRY), 0);
-        ArchiveReadFileToBuffer(MENU_ARCHIVE_SEDS_ENTRY, g_MenuSedsFile, 0, 0x80);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_SEDS_ENTRY, g_MenuSedsFile, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0x0);
         SoundAddSedsEntry(g_MenuSedsFile);

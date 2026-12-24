@@ -708,34 +708,34 @@ s32 MenuLoadDiscArchive(s32 disc) {
     pPoll = pStat;
     do {
         VSync(3);
-        CdControlB(1, 0, pPoll);
-    } while ((*pPoll & 0x10) == 0);
+        CdControlB(CdlNop, 0, pPoll);
+    } while ((*pPoll & CdlStatShellOpen) == 0);
     do {
         VSync(3);
-        CdControlB(1, 0, pPoll);
-    } while ((*pPoll & 0x10) != 0);
+        CdControlB(CdlNop, 0, pPoll);
+    } while ((*pPoll & CdlStatShellOpen) != 0);
     do {
         VSync(3);
-        ret = CdControlB(1, 0, pPoll);
-    } while (((*pPoll & 2) == 0) || (ret == 0));
+        ret = CdControlB(CdlNop, 0, pPoll);
+    } while (((*pPoll & CdlStatStandby) == 0) || (ret == 0));
     for (;;) {
         VSync(3);
-        if (CdControlB(0x13, 0, g_MenuCdStatus) == 0) {
+        if (CdControlB(CdlGetTN, 0, g_MenuCdStatus) == 0) {
             continue;
         }
         do {
             VSync(3);
-        } while (CdControlB(2, (u_char*)&pos, g_MenuCdStatus) == 0);
+        } while (CdControlB(CdlSetloc, (u_char*)&pos, g_MenuCdStatus) == 0);
         pStat = g_MenuCdStatus;
-        ret = CdControlB(0x15, 0, pStat);
-        if ((*pStat & 1) && (g_MenuCdStatus[1] & 0x40) && (ret == 0)) {
+        ret = CdControlB(CdlSeekL, 0, pStat);
+        if ((*pStat & CdlStatError) && (g_MenuCdStatus[1] & 0x40) && (ret == 0)) {
             return 2;
         }
         if (ret != 0) {
             break;
         }
     }
-    ArchiveCdSetMode(0xA0);
+    ArchiveCdSetMode(CdlModeSpeed | CdlModeSize1);
     ArchiveCdDataSync(0);
     VSync(3);
     VSync(3);
