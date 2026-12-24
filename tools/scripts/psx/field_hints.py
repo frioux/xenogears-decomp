@@ -379,6 +379,15 @@ class World:
             return Trigger(kind, m.num, actor, None, False, reason, caveats, depth)
         return Trigger(kind, m.num, actor, known[-1], len(positions) > 1, None, caveats, depth)
 
+    def on_entry(self, m, num, pc, flag):
+        """Does map m's loading run the instruction while the flag is `flag`, whatever the
+        player has done?"""
+        if num != m.num or flag is None:
+            return False
+        return any(key[1] == 0 and all(c[0] == 'flag' and flag_holds(c, flag)
+                                       for c in self.conditions(m, key, pc))
+                   for key in m.owners[pc])
+
     def happened(self, num, pc, flag):
         """Has the instruction at pc run by the time the flag is `flag`: the same run of a
         routine also writes the flag a value no greater?"""
@@ -477,7 +486,8 @@ class World:
             if len(many) > MAX_WRITERS:
                 caveats += ('tests a variable many scripts set',)
                 continue
-            if self._everywhere and usable and all(self.happened(n, p, flag) for n, p in usable):
+            if self._everywhere and usable and (all(self.happened(n, p, flag) for n, p in usable)
+                                                or any(self.on_entry(m, n, p, flag) for n, p in usable)):
                 continue  # set on the way here
             earlier = []
             for n, p in usable:

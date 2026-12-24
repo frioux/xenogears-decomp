@@ -248,6 +248,16 @@ class Hints(unittest.TestCase):
         self.assertTrue(field_hints.passes(8, 8, 6, 1))
         self.assertFalse(field_hints.passes(7, 8, 6, 1))
 
+    def test_variable_the_map_sets_on_loading_asks_nothing(self):
+        # actor 1's init sets var 0x400; its update writes the flag once that is set, which
+        # actor 2's talk would do too
+        code = b'\x00' + b'\x36' + word(0x400) + b'\x00' \
+            + b'\x02' + word(0x400) + word(1) + b'\x40' + word(17) + set_flag(5) + b'\x00' \
+            + place(3, 4) + b'\x00' + b'\x36' + word(0x400) + b'\x00'
+        m = actors_map(code, {}, {0: 1, 1: 5}, {0: 18, 2: 25})
+        [t] = self.triggers(m, 13)
+        self.assertEqual((t.kind, t.actor, t.then), ('automatic', 1, ()))
+
     def test_build(self):
         # map 1 leaves for map 2 through a zone; map 2's actor raises the flag when talked to
         leave = actors_map(b'\x00' + b'\xcb\x00' + word(10) + b'\x98' + word(0x8002) + word(0x8000) + b'\x00',
