@@ -266,7 +266,8 @@ depicted as, with its own confidence and basis); `voice_cast.py` describes the f
 An entry's `distinct_from` names voices it must not share. Its `portrait` records what
 the dialog portraits (`voice_portraits.py extract`) show of the speaker. A line the
 annotations give to the wrong speaker is corrected in `overrides.json` under
-`segments`, then `merge`. A character with two forms
+`segments`, then `merge`; the new speaker may be one only the cast sheet names, such as
+another self the game labels alike. A character with two forms
 (Emeralda) has a second entry with `form_of`, and `forms.json` beside the sheet marks
 each of their lines `child`, `grown` or `either`; `either` lines are voiced in both.
 To pick the voice of an `either` line at run time, the game would have to read which

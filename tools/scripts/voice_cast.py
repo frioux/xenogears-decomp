@@ -39,7 +39,8 @@ AGES = ('child', 'teen', 'young-adult', 'adult', 'middle-aged', 'elderly', 'agel
 CONFIDENCE = ('high', 'medium', 'low')
 ETHNICITIES = ('East Asian', 'South Asian', 'Southeast Asian', 'Middle Eastern', 'Black', 'Latino/Hispanic',
                'white/European', 'mixed or ambiguous', 'ambiguous (anime-default)', 'n/a', 'unclear')
-ETHNICITY_BASES = ('portrait/design', 'name', 'cultural styling', 'general knowledge of the game', 'nation default')
+ETHNICITY_BASES = ('portrait/design', 'name', 'cultural styling', 'general knowledge of the game', 'nation default',
+                   'official profile', 'fan wiki')
 ETHNICITY_FIELDS = ('ethnicity', 'ethnicity_conf', 'ethnicity_basis')
 FORMS = ('child', 'grown', 'either')
 PORTRAIT_FIELDS = ('faces', 'seen', 'gender_seen', 'age_seen', 'ethnicity_seen', 'conf')

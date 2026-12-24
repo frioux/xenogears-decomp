@@ -96,6 +96,8 @@ class Cast(unittest.TestCase):
         report = vc.coverage(self.directory)
         self.assertRegex(report, r'by ethnicity:(\n  .*)*\n  unclear +1 speakers +14 characters')
         self.assertRegex(report, r'by ethnicity_conf:(\n  .*)*\n  \(unset\) +4 speakers')
+        made['Ann'].update(ethnicity_basis='official profile, fan wiki')
+        self.assertEqual(vc.check(self.directory, made), [])
         made['Ann'].update(ethnicity='elf', ethnicity_basis='a hunch')
         made['Marlow'] = entry('Marlow', ethnicity='n/a')
         found = '\n'.join(vc.check(self.directory, made))

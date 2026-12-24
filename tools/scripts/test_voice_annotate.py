@@ -161,6 +161,12 @@ class Merge(unittest.TestCase):
         va.write_json(os.path.join(self.directory, 'overrides.json'), {'segments': {'f6.0.0': 'Nobody'}})
         with self.assertRaisesRegex(ValueError, 'f6.0.0'):
             self.annotate(*rows)
+        va.write_json(os.path.join(self.directory, 'cast.json'), {'Nobody': {}, 'Ann@5': {}})
+        self.assertEqual(self.annotate(*rows), {})
+        self.assertEqual(va.read_jsonl(os.path.join(self.directory, 'script.jsonl'))[-1]['speaker'], 'Nobody')
+        va.write_json(os.path.join(self.directory, 'overrides.json'), {'segments': {'f6.0.0': 'Ann@5'}})
+        with self.assertRaisesRegex(ValueError, 'f6.0.0'):
+            self.annotate(*rows)
 
     def test_bad_annotations_fail_their_packet(self):
         failures = self.annotate(

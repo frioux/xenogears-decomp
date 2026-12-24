@@ -18,7 +18,8 @@ and all of it is game data: manifest.jsonl (voice_script.py's), and what this wr
   review.tsv          the speaker labels that were merged or distrusted, to look over
   overrides.json      yours, optional: {"labels": {"a label": "Name" or false},
                       "segments": {"f1.2.0": "Name"}}. labels acts on prepare;
-                      segments names the speaker of single lines, on merge
+                      segments names the speaker of single lines, on merge:
+                      a canonical name, or one that has its own cast.json entry
   packets/NNN.jsonl   scenes to annotate, about PACKET_CHARS of text each
   annotations/NNN.jsonl  one annotation per packet line that has an "id"
   script.jsonl        every segment to voice with its speaker and delivery
@@ -488,6 +489,15 @@ def canonical_speakers(directory):
         return {s['name'] for s in json.load(fh)['speakers']}
 
 
+def cast_speakers(directory):
+    """The names cast.json has an entry for that can speak lines of their own: a way to
+    give some of a speaker's lines to another self the game does not name apart."""
+    if not os.path.exists(os.path.join(directory, 'cast.json')):
+        return set()
+    return {name for name, entry in voice_cast.load_sheet(directory).items()
+            if '@' not in name and 'form_of' not in entry and not name.startswith(voice_cast.NPC)}
+
+
 def packet_numbers(directory):
     return sorted(int(n[:-6]) for n in os.listdir(os.path.join(directory, 'packets'))
                   if re.fullmatch(r'\d+\.jsonl', n))
@@ -545,8 +555,8 @@ def merge(directory, numbers=()):
     forms = voice_cast.load_forms(directory)
     overrides = load_overrides(directory, 'segments')
     ids = {s['id'] for s in index['segments']}
-    wrong = sorted(k for k, name in overrides.items()
-                   if k not in ids or not (name in canon or name in ('narration', 'unknown')))
+    named = canon | cast_speakers(directory) | {'narration', 'unknown'}
+    wrong = sorted(k for k, name in overrides.items() if k not in ids or name not in named)
     if wrong:
         raise ValueError(f'overrides.json: unknown segment or speaker: {", ".join(wrong)}')
     script = []
