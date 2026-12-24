@@ -43,3 +43,6 @@ tools/m2c/
 /ip
 /scriptInstructionPointer
 /_rxx*
+
+# the original layout, recorded by `make shiftable`
+shift_layout.tsv

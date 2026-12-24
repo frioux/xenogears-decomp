@@ -91,7 +91,7 @@ docker:
 # BUILD_TIMEOUT bounds the run: a step has been seen to hang at 0% CPU under
 # Rosetta (splat split, for hours), and a deadline turns that into a failure.
 BUILD_TIMEOUT ?= 1800
-build objdiff-config report parks: docker
+build objdiff-config report parks shiftable shiftable-check shift-test: docker
 	docker run --rm $(DOCKER_TTY) --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && timeout $(BUILD_TIMEOUT) make $@'
 # Open a shell in the build container with the repo mounted, for running ninja /
 # objdiff / objdump by hand.
@@ -118,6 +118,24 @@ objdiff-config:
 	mv build/asm $(EXPECTED_DIR)/asm; \
 	$(PYTHON) $(OBJDIFF_DIR)/objdiff_generate.py $(OBJDIFF_DIR)/config.yaml
 
+# The shiftable build: the matching build's objects relinked into build/shift/out so
+# that code and data may change size. tools/scripts/shiftable.py says how; build/out is
+# left as the matching link made it. Run it once on unmodified sources before modding
+# (it records the original layout in shift_layout.tsv).
+shiftable:
+	$(MAKE) build
+	$(PYTHON) tools/scripts/shiftable.py
+
+# With unmodified sources the two builds must be identical, which this requires.
+shiftable-check:
+	$(MAKE) build
+	$(PYTHON) tools/scripts/shiftable.py --verify
+
+# Insert padding, relink, and report every address that did not follow (build/shift/).
+shift-test:
+	$(MAKE) build
+	$(PYTHON) tools/scripts/shift_test.py
+
 # check first: verified.py may only credit live C in binaries whose checksum passed
 report: check objdiff-config
 	@$(OBJDIFF) report generate > $(BUILD_DIR)/progress.json
@@ -138,6 +156,7 @@ placeholders:
 
 check: clean build
 	@$(SHA256SUM) --check $(CONFIG_DIR)/checksum.sha
+	@$(PYTHON) tools/scripts/memory_map.py
 	@$(PYTHON) tools/scripts/not_c.py --check
 	@$(PYTHON) tools/scripts/lint_sources.py -q
 
@@ -194,5 +213,5 @@ disc:
 
 ### Settings
 .SECONDARY:
-.PHONY: all clean default extract disc docker shell build check objdiff-config report parks probes placeholders snapshot progress progress-publish
+.PHONY: all clean default extract disc docker shell build check objdiff-config report parks shiftable shiftable-check shift-test probes placeholders snapshot progress progress-publish
 SHELL = /bin/bash -e -o pipefail
