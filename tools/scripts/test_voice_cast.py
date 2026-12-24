@@ -86,6 +86,22 @@ class Cast(unittest.TestCase):
         self.assertIn('cast sheet: 5 speakers', report)
         self.assertIn('conflicting casting hints: 1\n  npc:guard', report)
 
+    def test_ethnicity(self):
+        made = sheet()
+        made['Ann'].update(ethnicity='unclear', ethnicity_conf='low',
+                           ethnicity_basis='name, general knowledge of the game')
+        self.assertEqual(vc.check(self.directory, made), [])
+        self.write('cast.json', json.dumps(made))
+        report = vc.coverage(self.directory)
+        self.assertRegex(report, r'by ethnicity:(\n  .*)*\n  unclear +1 speakers +14 characters')
+        self.assertRegex(report, r'by ethnicity_conf:(\n  .*)*\n  \(unset\) +4 speakers')
+        made['Ann'].update(ethnicity='elf', ethnicity_basis='a hunch')
+        made['Marlow'] = entry('Marlow', ethnicity='n/a')
+        found = '\n'.join(vc.check(self.directory, made))
+        for part in ('Ann: ethnicity is not', 'Ann: ethnicity_basis', 'Marlow: ethnicity_conf',
+                     'Marlow: ethnicity_basis'):
+            self.assertIn(part, found)
+
     def test_a_bad_sheet(self):
         bad = sheet()
         del bad['Marlow'], bad['Captain@9']

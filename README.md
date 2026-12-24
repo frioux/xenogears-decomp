@@ -261,7 +261,8 @@ python3 tools/scripts/voice_annotate.py cast      # lines per speaker, cast shee
 ```
 
 Before any audio, every speaker gets an entry in `cast.json` (gender, age, in-world kind
-and origin, a casting note, confidence); `voice_cast.py` describes the format.
+and origin, a casting note, confidence, and optionally the ethnicity the character is
+depicted as, with its own confidence and basis); `voice_cast.py` describes the format.
 
 ```sh
 python3 tools/scripts/voice_annotate.py cast-prepare  # packets to cast each speaker from

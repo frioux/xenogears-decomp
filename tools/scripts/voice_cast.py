@@ -8,9 +8,14 @@ Used through voice_annotate.py (cast-prepare, cast-check, cast-pools, cast).
                        A name that covers several people has "split": true and an entry
                        "name@map" (name@b<event> in a battle) for every place it speaks.
                        npc entries need no voice or basis, and carry the pool they share.
+                       Optionally, all three or none: ethnicity, the real-world race or
+                       ethnicity the character is depicted or coded as, to help assign a
+                       voice (it says nothing about accent); ethnicity_conf; and
+                       ethnicity_basis, a comma separated list of what it rests on.
   cast/pools.json      the voice pools, and the pool voice of every npc actor of a map
 
-kind and origin are the game's own species and nations, nothing from outside it.
+kind and origin are the game's own species and nations, nothing from outside it; only
+the ethnicity fields look outside.
 """
 
 import collections
@@ -21,7 +26,11 @@ import re
 GENDERS = ('male', 'female', 'nonbinary-or-unclear', 'n/a')
 AGES = ('child', 'teen', 'young-adult', 'adult', 'middle-aged', 'elderly', 'ageless/unclear')
 CONFIDENCE = ('high', 'medium', 'low')
-FIELDS = ('gender', 'age', 'kind', 'origin', 'voice', 'conf', 'basis', 'same_as', 'split', 'pool')
+ETHNICITIES = ('East Asian', 'South Asian', 'Southeast Asian', 'Middle Eastern', 'Black', 'Latino/Hispanic',
+               'white/European', 'mixed or ambiguous', 'ambiguous (anime-default)', 'n/a', 'unclear')
+ETHNICITY_BASES = ('portrait/design', 'name', 'cultural styling', 'general knowledge of the game', 'nation default')
+ETHNICITY_FIELDS = ('ethnicity', 'ethnicity_conf', 'ethnicity_basis')
+FIELDS = ('gender', 'age', 'kind', 'origin', 'voice', 'conf', 'basis', 'same_as', 'split', 'pool') + ETHNICITY_FIELDS
 NPC = 'npc:'
 SAMPLES = 40
 MENTIONS = 15
@@ -170,6 +179,13 @@ def _entry_problems(key, entry, sheet):
             found.append(f'{field} is missing')
     if isinstance(entry.get('basis'), str) and '"' in entry['basis']:
         found.append('basis quotes the script')
+    if any(field in entry for field in ETHNICITY_FIELDS):
+        for field, allowed in (('ethnicity', ETHNICITIES), ('ethnicity_conf', CONFIDENCE)):
+            if entry.get(field) not in allowed:
+                found.append(f'{field} is not one of {", ".join(allowed)}')
+        value = entry.get('ethnicity_basis')
+        if not isinstance(value, str) or not set(value.split(', ')) <= set(ETHNICITY_BASES):
+            found.append(f'ethnicity_basis is not made of {", ".join(ETHNICITY_BASES)}')
     if 'same_as' in entry:
         other = entry['same_as']
         if other == key or other not in sheet or 'same_as' in sheet[other]:
@@ -225,11 +241,13 @@ def coverage(directory):
     for row in rows:
         characters[entry_key(sheet, row)] += len(row['text'])
     out = [f'cast sheet: {len(characters)} speakers, {sum(characters.values())} characters']
-    for field, allowed in (('gender', GENDERS), ('age', AGES), ('conf', CONFIDENCE)):
+    for field, allowed in (('gender', GENDERS), ('age', AGES), ('conf', CONFIDENCE),
+                           ('ethnicity', ETHNICITIES + (None,)), ('ethnicity_conf', CONFIDENCE + (None,))):
         out.append(f'by {field}:')
         for value in allowed:
-            keys = [k for k in characters if sheet[k][field] == value]
-            out.append(f'  {value:22} {len(keys):5} speakers {sum(characters[k] for k in keys):8} characters')
+            keys = [k for k in characters if sheet[k].get(field) == value]
+            out.append(f'  {value or "(unset)":25} {len(keys):5} speakers '
+                       f'{sum(characters[k] for k in keys):8} characters')
     unresolved = sorted(k for k in characters
                         if k == 'unknown' or sheet[k]['gender'] == 'nonbinary-or-unclear'
                         or sheet[k]['age'] == 'ageless/unclear')
