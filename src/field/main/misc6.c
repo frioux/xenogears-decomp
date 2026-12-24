@@ -639,7 +639,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
             }
         }
         nInputFree = -(nTextBoxIndex == FIELD_TEXTBOX_COUNT);
-        if (nInputFree == -1 && g_FieldControl.isPlayerControlLocked == 0) {
+        if (nInputFree == -1 && g_FieldControl.isPlayerControlLocked == FIELD_CONTROL_UNLOCKED) {
             if ((g_FieldP1ButtonsHeld >> 12) != 0) {
                 FieldUpdateRandomEncounter();
             }

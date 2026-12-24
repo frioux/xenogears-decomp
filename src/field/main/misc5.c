@@ -381,7 +381,7 @@ void FieldRunMapTransition(void) {
         FieldFinishMapImageStream();
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
-        if (g_GameWdsBankLoadState == -1) {
+        if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
         FieldFadeIn(g_FieldFadeDuration);
@@ -407,7 +407,7 @@ void FieldRunMapTransition(void) {
         FieldFinishMapImageStream();
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
-        if (g_GameWdsBankLoadState == -1) {
+        if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
         FieldFadeIn(g_FieldFadeDuration);
@@ -431,7 +431,7 @@ void FieldRunMapTransition(void) {
         FieldFinishMapImageStream();
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
-        if (g_GameWdsBankLoadState == -1) {
+        if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
         FieldStartFadeFromWhite(g_FieldFadeDuration);
@@ -461,7 +461,7 @@ void FieldRunMapTransition(void) {
         g_FieldTransitionActive = 1;
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
-        if (g_GameWdsBankLoadState == -1) {
+        if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
         FieldFadeIn(g_FieldFadeDuration);
@@ -496,7 +496,7 @@ void FieldRunMapTransition(void) {
         FieldFinishMapImageStream();
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
-        if (g_GameWdsBankLoadState == -1) {
+        if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
         for (i = 0; i < 4; i++) {
@@ -526,7 +526,7 @@ void FieldRunMapTransition(void) {
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
         MoveImage(&rect, SCREEN_WIDTH, 0xFF);
-        if (g_GameWdsBankLoadState == -1) {
+        if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
         for (i = 0; i < 4; i++) {

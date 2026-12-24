@@ -249,7 +249,7 @@ int FieldScriptVMRun(int maxInstructionCount) {
         }
 
         // Various exit checks
-        if ((g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 ||  g_FieldWorldMapGate == 0 ||  g_FieldMapTransitionGate == 0))) {
+        if ((g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == FIELD_GATE_OPEN ||  g_FieldWorldMapGate == FIELD_GATE_OPEN ||  g_FieldMapTransitionGate == FIELD_GATE_OPEN))) {
             return;
         }
 
@@ -287,7 +287,7 @@ void FieldScriptRunActorRoutines(void) {
             continue;
         }
 
-        if (g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldMapTransitionGate == 0)) {
+        if (g_FieldEntryRoutineFinished != 0 && (g_FieldScriptBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldMapTransitionGate == FIELD_GATE_OPEN)) {
             return;
         }
 

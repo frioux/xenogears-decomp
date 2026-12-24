@@ -304,7 +304,7 @@ void FieldScriptWriteBattleResultCode(void) {
 }
 
 void FieldScriptStartBattling(void) {
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
         g_FieldScriptVMStopFlag = 1;
     } else {
@@ -316,7 +316,7 @@ void FieldScriptStartBattling(void) {
         g_BattleRequestedMatchCount = FieldScriptVMGetArgument(9);
         g_BattleRequestedDifficultyLevel = FieldScriptVMGetArgument(0xB);
         g_FieldTransitionBusyFlag = 1;
-        g_FieldBattlingGate = 0;
+        g_FieldBattlingGate = FIELD_GATE_OPEN;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 13;
     }
 }
@@ -494,7 +494,7 @@ void FieldScriptStoreOrRestoreScreenImage(void) {
 }
 
 void FieldScriptWaitForWdsBankLoad(void) {
-    if (g_GameWdsBankLoadState == -1) {
+    if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -2498,7 +2498,7 @@ void FieldScriptWaitForStreamReady(void) {
 }
 
 void FieldScriptStartStreamWithSeds(void) {
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
@@ -2527,7 +2527,7 @@ void FieldScriptStartStreamWithSeds(void) {
 void FieldScriptStartStream(void) {
     int value;
 
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
@@ -2742,7 +2742,7 @@ void FieldScriptPlaySoundOnPair3WithLevels(void) {
 }
 
 void FieldScriptLoadWdsBankMuted(void) {
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         g_GameAudioFadeInPending = 0;
@@ -2751,7 +2751,7 @@ void FieldScriptLoadWdsBankMuted(void) {
 }
 
 void FieldScriptLoadWdsBank(void) {
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         g_GameAudioFadeInPending = -1;
@@ -2767,22 +2767,22 @@ void FieldScriptRequestWdsBank(void) {
         FieldFreePendingAudioManager();
         if (characterId != g_GameRequestedWdsBankIndex) {
             SoundFreeLoadedWdsAndAudioManager();
-            g_GameWdsBankLoadState = -1;
+            g_GameWdsBankLoadState = FIELD_WDS_LOAD_PENDING;
         }
         g_GameRequestedWdsBankIndex = characterId;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
         return;
     }
-    if (FieldArchiveTryDataSync() != 0 || g_FieldBattleGate == 0) {
+    if (FieldArchiveTryDataSync() != 0 || g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
     stopValue = TRUE;
-    if (g_GameWdsStreamInProgress != stopValue && g_GameWdsBankLoadState != -1) {
+    if (g_GameWdsStreamInProgress != stopValue && g_GameWdsBankLoadState != FIELD_WDS_LOAD_PENDING) {
         if (characterId != g_GameRequestedWdsBankIndex) {
             SoundFreeLoadedWdsAndAudioManager();
             g_GameRequestedWdsBankIndex = characterId;
-            g_GameWdsBankLoadState = -1;
+            g_GameWdsBankLoadState = FIELD_WDS_LOAD_PENDING;
             FieldStartWdsBankLoad(characterId, 0);
         }
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
