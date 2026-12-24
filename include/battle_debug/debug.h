@@ -47,7 +47,6 @@ typedef struct {
 } BattleDebugLitBase; // Size: 0x54
 
 // The sprite the animation script opcode 68 picked (battle/main/misc27), NULL for none.
-extern SpriteData* g_BattleDebugSprite;
 
 // The overlay's own .data.
 extern s32 g_BattleDebugShowHeap;

@@ -154,7 +154,6 @@
 #define BATTLE_TWEEN_ORIGIN_COMMAND_ACTOR 0xF9
 
 extern BattleActor *g_BattleActors[];
-extern u16 g_BattleCurrentActorSlot;
 extern void BattleRunActorScript(BattleActor *pActor, BattleBlockPool *pPool, s32 result, s32 frames, s32 steps);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *quadIndex);

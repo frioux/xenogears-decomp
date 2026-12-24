@@ -15,7 +15,6 @@
 #include "battle_event/event.h"
 #include "system/memory.h"
 
-extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
 extern s32 g_BattleSpriteAnimDoneCount;
 

@@ -68,7 +68,6 @@ extern s32 g_MoviePlayerEntryIndex;
 extern s32 g_MoviePlayerFadeInPending;
 extern s32 g_MoviePlayerFadeOutPending;
 extern u16 g_MoviePlayerSliceWidth;
-extern s32 g_StCdIntrFlag;
 extern s32 g_MoviePlayerSkippedFrameCount;
 extern s32 g_MoviePlayerNextUploadEnabled;
 extern s32 g_MoviePlayerPrevReadFrame;

@@ -17,7 +17,6 @@
 
 extern u8 g_TaskHeapAllocFlags;
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
-extern void* g_BattleSceneResources;
 
 // Party actor ids have a sprite of their own.
 #define BATTLE_START_PARTY_ID_COUNT 0x11
@@ -75,7 +74,6 @@ extern BattleStartActorFile g_BattleStartActorFiles[];
 extern u8 g_BattleStartActorTextureWidths[];
 extern u16 g_BattleStartPartyTextureX;
 extern u32* g_BattleStartImageList;
-extern u8* g_BattleEnemyData;
 
 extern void BattleCreateActor(s32 slot, u16 flags, void* pPartBuffer, void* pModelBuffer, s16 textureX,
                               s16 textureY, s16 clutX, s16 clutY, s16* pSpawnPos);
@@ -412,7 +410,7 @@ void BattleStartQueueCommonFiles(void* pEntry) {
         BattleStartCreatePartySprites();
         pTask->pImages = pQueue[0].pData = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
         pQueue[0].archiveIndex = 1;
-        g_BattleSceneResources = pTask->pAnimPackage = pQueue[1].pData =
+        g_BattleSceneResources.pPackage = pTask->pAnimPackage = pQueue[1].pData =
             HeapAlloc(ArchiveDecodeAlignedSize(2), 0);
         pQueue[1].archiveIndex = 2;
         pTask->pSounds = pQueue[2].pData = HeapAlloc(ArchiveDecodeAlignedSize(3), 0);

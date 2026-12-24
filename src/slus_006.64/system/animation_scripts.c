@@ -8,6 +8,7 @@
 #include "battle/state.h"
 #include "system/graphics.h"
 #include "psyq/rand.h"
+#include "battle/actor.h"
 
 extern u8 g_GfxPauseLettersCompressed[];
 // What SpriteUploadScriptImages uploads and where; SpriteAnimScriptExecCommand sets them.
@@ -75,7 +76,6 @@ typedef struct {
     /* 0x1 */ u8 y;
 } SpriteOffset;
 
-extern SpriteData* g_BattleActorList[];
 
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
@@ -504,7 +504,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
                 s32 count;
 
                 SpriteSetIVec3(&out, 0, 0, 0);
-                for (count = 0; (pOther = g_BattleActorList[count]) != NULL; count++) {
+                for (count = 0; (pOther = (SpriteData*)g_BattleActorList[count]) != NULL; count++) {
                     out.vx += pOther->position.x;
                     out.vy += pOther->position.y;
                     out.vz += pOther->position.z;
@@ -536,7 +536,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
                 s32 count;
 
                 SpriteSetIVec3(&out, 0, 0, 0);
-                for (count = 0; (pOther = g_BattleActorList[count]) != NULL; count++) {
+                for (count = 0; (pOther = (SpriteData*)g_BattleActorList[count]) != NULL; count++) {
                     out.vx += pOther->position.x;
                     out.vy += pOther->position.y;
                     out.vz += pOther->position.z;

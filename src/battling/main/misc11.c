@@ -1,3 +1,4 @@
+#define CONTROLLER_VBLANKS_VOLATILE
 #include "common.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
@@ -10,6 +11,7 @@
 #include "main/game.h"
 #include "system/math.h"
 #include "system/memory.h"
+#include "system/model.h"
 
 extern u8 *g_BattleSpanTableMax;
 extern u8 *g_BattleSpanTableMin;
@@ -42,7 +44,6 @@ extern BattlingSlot g_BattleLineSlots[];
 
 
 extern s32 g_BattleTargetCrossCount;
-extern u32 g_NearColor;
 extern u8 g_BattleSpanLowerBound[];
 extern u8 g_BattleSpanUpperBound[];
 /* The battle span render params block BattleRenderShadedSpans copies to

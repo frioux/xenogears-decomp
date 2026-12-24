@@ -332,8 +332,6 @@ void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
     HeapFree(pBuffer1);
 }
 
-extern void *g_BattleSceneResources;
-extern void *g_BattleEnemyData;
 
 void BattleRunExitSequence(s32 mode) {
     SpriteData *pFadeSprite;
@@ -406,7 +404,7 @@ void BattleFreeBattleResources(void) {
     DrawSync(0);
     BattleFreeAllActors();
     BattleFreeSceneResources();
-    HeapFree(g_BattleSceneResources);
+    HeapFree(g_BattleSceneResources.pPackage);
 }
 
 

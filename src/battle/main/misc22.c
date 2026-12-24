@@ -533,7 +533,6 @@ void BattleBlendColorMatrix(LibGearTextureAnimation *pImage, s16 scale) {
         }
     }
 }
-extern u8 g_BattleSlotMaxHpCopy[];
 
 void BattleTransformLights(BattleActor **ppActors) {
     u16 *pZ;
@@ -576,7 +575,7 @@ void BattleTransformLights(BattleActor **ppActors) {
         pY += 10;
         pX += 10;
         k++;
-    } while ((s32)pZ < (s32)g_BattleSlotMaxHpCopy);
+    } while ((s32)pZ < (s32)&g_BattleLights[BATTLE_LIGHT_COUNT].z);
 }
 // Draws the battle scene: advances the texture animations, rebuilds the colour
 // tint on the scratchpad stack, then draws the stage parts and ground layers.

@@ -115,8 +115,6 @@ extern s16 g_BattleResultHeadingYs[];
 
 extern u8 g_BattleTurnLoopDisabled;
 extern u8 g_BattleOverlayEnabled;
-extern void *g_BattleOverlayHeapBlock1;
-extern void *g_BattleOverlayHeapBlock2;
 extern u8 g_BattleExitPlaysMovie;
 extern u8 g_BattleAllySpriteOverride;
 

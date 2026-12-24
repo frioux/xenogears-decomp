@@ -1,3 +1,4 @@
+#define CONTROLLER_VBLANKS_VOLATILE
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"

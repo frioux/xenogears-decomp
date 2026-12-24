@@ -200,7 +200,6 @@ typedef struct {
 extern u8 D_800C3564;
 extern u8 g_BattleSavedDrawEnvIsbg;
 extern u8 g_BattleSavedDrawEnvColor[3];
-extern void* g_BattleDebugSprite;
 
 // The script opcode handlers below are called with one argument list, whatever each one's definition takes.
 extern void BattleEffectRunRippleOnHeapStack();

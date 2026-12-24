@@ -2,6 +2,7 @@
 #include "system/memory.h"
 #include "system/archive.h"
 #include "psyq/memory.h"
+#include "battle/model.h"
 
 typedef s32 (*ArchiveCompareFn)(u8* pA, u8* pB);
 
@@ -41,7 +42,6 @@ extern u16 g_ArchiveFilePairQueueSecondIndex;
 extern u8* g_ArchiveStreamHeader;
 extern u16 g_ArchiveFilePairQueueEndIndex;
 extern void* g_ArchiveFilePairQueueEndData;
-extern void* g_BattleStageData;
 
 /* The bare block below is load-bearing: written as `do { ... } while (0)` gcc
    swaps $s1/$s2 between nSecondSize and pSecond (99.68%, same instruction stream). */
@@ -88,7 +88,7 @@ int ArchiveStartStreamedFilePair(int nIndex, int nBaseIndex, void** pOut1, void*
         *pOut1 = pSecond;
         *pOut2 = NULL;
         *pOut3 = g_ArchiveStreamHeader + 4;
-        g_BattleStageData = g_ArchiveStreamHeader + 4;
+        g_BattleStageData = (BattleStageData*)(g_ArchiveStreamHeader + 4);
     }
     ArchiveSetIndex(nSectionIndex, nEntryIndex);
     return nResult;

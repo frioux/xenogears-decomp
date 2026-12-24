@@ -21,7 +21,6 @@
 #define BATTLE_ICON_BLINK_ON_FRAMES 15
 #define BATTLE_ICON_BLINK_PERIOD 21
 
-extern s32 g_BattleRenderString;
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
 // state.fuel is the slot's current value, state.maxFuel the value it is filled to
 // the same table family seen from its other fields: the entry's +0x50 word and the

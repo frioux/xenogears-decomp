@@ -27,7 +27,6 @@
 
 extern u8 *g_BattleClearColorA;
 extern u8 *g_BattleClearColorB;
-extern u16 g_BattleCurrentActorSlot;
 extern BattleActor *g_BattleActors[];
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.

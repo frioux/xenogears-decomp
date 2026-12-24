@@ -3,6 +3,7 @@
 #include "psyq/libcd.h"
 #include "psyq/stdio.h"
 #include "psyq/libetc.h"
+#include "movie/player.h"
 
 extern void StCdInterrupt(void);
 extern void StClearRing(void);
@@ -97,7 +98,6 @@ extern u_long g_StStartPending;
 extern u_long* g_StEmuAddr;
 extern u_long g_StEmuIndex;
 extern long g_StLastStatus;
-extern long g_StCdIntrFlag;
 
 void StDataReadyCallback(void);
 void StDataCallback(void);

@@ -81,6 +81,8 @@ typedef struct {
     /* 0x12 */ s16 jointIndex;
 } BattleLight; // Size: 0x14
 
+#define BATTLE_LIGHT_COUNT 2
+
 extern BattleLight g_BattleLights[];
 extern ModelMesh g_BattleMeshSlots[]; // a slot is free while its pParts is NULL
 

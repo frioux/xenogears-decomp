@@ -4,6 +4,8 @@
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
 #include "system/memory_map.h"
+#include "system/string.h"
+#include "system/animation.h"
 
 // The battle state block at g_BattleStateWork (0x800C3EB0). Many of its members also have
 // symbols of their own, named in the comments; the original reaches them through this one
@@ -211,5 +213,24 @@ typedef struct {
 #define BATTLE_ENCOUNTER_NO_COMMAND_8 0x80  // and command 8
 
 extern BattleEncounterRecord g_BattleEncounterRecord;
+
+// The actor slot the script opcodes and camera act for.
+extern u16 g_BattleCurrentActorSlot;
+// The sprite the battle debug overlay prints and lets the pad edit.
+extern SpriteData *g_BattleDebugSprite;
+// The encounter's actor files, without their header.
+extern u8 *g_BattleEnemyData;
+// Held while the event overlay is loaded; battle_end frees them.
+extern void *g_BattleOverlayHeapBlock1;
+extern void *g_BattleOverlayHeapBlock2;
+extern SystemString *g_BattleRenderString;
+
+// The scene resource block's pointer and, after it, the sprite ids of the max hp digits.
+typedef struct {
+    /* 0x0 */ void *pPackage;
+    /* 0x4 */ u8 digitSpriteIds[4];
+} BattleSceneResources; // Size: 0x8
+
+extern BattleSceneResources g_BattleSceneResources;
 
 #endif

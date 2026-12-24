@@ -22,7 +22,6 @@
 #define BATTLE_BLOCK_SLOT_COUNT 9
 
 
-extern u8 g_BattleCurrentActorSlot;
 extern BattleBlock *g_BattleCameraTweens[];
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
@@ -67,7 +66,7 @@ s32 BattleResolveTargetSlot(BattleActor *pActor, u32 id, u16 *pOut) {
     if ((id & 0xFF) == BATTLE_ACTOR_SELECT_FIRST_TARGET) {
         id = BattleFindFirstActorInMask();
     } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_CURRENT) {
-        id = g_BattleCurrentActorSlot;
+        id = (u8)g_BattleCurrentActorSlot;
     } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_SELF || (id & 0xFF) == 0xF9) {
         id = pActor->actorSlot;
     } else if ((id & 0xFF) == BATTLE_ACTOR_SELECT_LINKED) {

@@ -789,4 +789,6 @@ typedef struct {
 // BattleStateWork slot actorId of an empty slot.
 #define BATTLE_ACTOR_ID_NONE 0x7F
 
+extern BattleActorSprite *g_BattleActorList[];
+
 #endif

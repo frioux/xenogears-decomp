@@ -119,7 +119,6 @@ enum {
 extern BattleEventData* g_BattleEventData;
 extern void* g_BattleEventStrings;
 extern SystemOffsetTable* g_BattleEventSpriteArchive;
-extern SystemString* g_BattleRenderString;
 extern u16 g_BattleEventTextDefaults[BATTLE_EVENT_TEXT_FIELD_COUNT];
 extern s32 g_BattleEventTextCursorFrame;
 extern s32 g_BattleEventTextPixelX;
@@ -140,7 +139,6 @@ extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
 extern s16 BattleAngleToTarget(BattleActorSprite *pSprite);
 extern s16 BattleAngleToSprite(BattleActorSprite *pFrom, BattleActorSprite *pTo);
 extern void SpriteSetDirection(SpriteData *pSprite, s16 direction);
-extern BattleActorSprite *g_BattleActorList[];
 extern BattleActor *g_BattleActors[];
 
 // An opcode handler takes the event actor running it and the opcode's address, and returns how far

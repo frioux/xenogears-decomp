@@ -31,4 +31,6 @@ extern void StSetRing(u_long* ringAddr, u_long ringSize);
 extern void StSetStream(u_long mode, u_long start_frame, u_long end_frame, void (*func1)(), void (*func2)());
 extern void StUnSetRing(void);
 
+extern s32 g_StCdIntrFlag;
+
 #endif

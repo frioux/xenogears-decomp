@@ -33,7 +33,6 @@
 // The temporary stack a queued actor command runs on.
 #define BATTLE_ACTOR_COMMAND_STACK_SIZE 0x1000
 
-extern BattleActorSprite *g_BattleActorList[];
 extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
 extern s32 D_800C3E20;
 extern u8 g_BattleHexDigitTable[];

@@ -35,6 +35,7 @@
 #include "battling/text.h"
 #include "battling/mode.h"
 #include "psyq/stdio.h"
+#include "system/model.h"
 
 extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleCameraAngle;
@@ -345,7 +346,6 @@ extern s32 g_BattleBackColorA;
 extern s32 g_BattleBackColorG;
 extern s32 g_BattleBackColorB;
 extern u8 g_BattleFogColors; // g_BattleBackdropQuads[0].r0; retail's object names this byte itself
-extern u32 g_NearColor;
 
 void BattleSetStageFogColors(void) {
     u8* p;

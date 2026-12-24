@@ -118,6 +118,7 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 // g_WorldMapSlots: its capacity, and the fixed slots of the roaming mode: the party on
 // foot from the first, their gears from the fourth, then the vehicle.
 #define WORLD_MAP_SLOT_COUNT 64
+#define WORLD_MAP_ENCOUNTER_TIMER_COUNT 16
 #define WORLD_MAP_SLOT_PARTY_FIRST 1
 #define WORLD_MAP_SLOT_GEAR_FIRST 4
 #define WORLD_MAP_SLOT_VEHICLE 7
@@ -1069,5 +1070,42 @@ extern s32 WorldMapStartSlot(s32 index, s32 value);
 extern void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index);
 extern void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler);
 extern void WorldMapUpdateSlots(void);
+
+// The arrays the save copies whole.
+typedef struct {
+    /* 0x0 */ WorldMapSlot slots[WORLD_MAP_SLOT_COUNT];
+} WorldMapSlotBlock; // Size: 0x2000
+
+typedef struct {
+    /* 0x0 */ s16 timers[WORLD_MAP_ENCOUNTER_TIMER_COUNT];
+} WorldMapEncounterTimerBlock; // Size: 0x20
+
+typedef struct {
+    /* 0x0 */ WorldMapTrail entries[WORLD_MAP_TRAIL_COUNT];
+} WorldMapTrailBlock; // Size: 0x280
+
+// The world-map save slot at g_WorldMapSaveBlock: the actor block followed by the small
+// world-map globals. Each field is the save slot's copy of the world-map global of the
+// same name (WorldMapSaveState writes it, WorldMapLoadState restores it); the save
+// writes cameraRot and gridOrigin as two words each.
+typedef struct {
+    /* 0x0000 */ WorldMapSlotBlock actors;
+    /* 0x2000 */ VECTOR scrollTarget;
+    /* 0x2010 */ s32 playerAngle;
+    /* 0x2014 */ s32 randomTimerPeriod;
+    /* 0x2018 */ s32 randomTimerCount;
+    /* 0x201C */ s32 randomTimerCountdown;
+    /* 0x2020 */ WorldMapEncounterTimerBlock randomTimers;
+    /* 0x2040 */ WorldMapTrailBlock trail;
+    /* 0x22C0 */ s32 trailCursor;
+    /* 0x22C4 */ SVECTOR cameraRot;
+    /* 0x22CC */ s32 cameraHeight;
+    /* 0x22D0 */ s32 fadeLevel;
+    /* 0x22D4 */ VECTOR scroll;
+    /* 0x22E4 */ SVECTOR gridOrigin;
+    /* 0x22EC */ VECTOR cameraTarget;
+} WorldMapSaveData; // Size: 0x22FC
+
+extern WorldMapSaveData g_WorldMapSaveBlock;
 
 #endif

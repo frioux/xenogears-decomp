@@ -1,3 +1,4 @@
+#define CONTROLLER_VBLANKS_VOLATILE
 #include "common.h"
 #include "system/memory.h"
 #include "system/archive.h"

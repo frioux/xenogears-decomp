@@ -35,8 +35,6 @@ extern u8 g_BattleOverlayEnabled;
 // The same byte again as an array: its decay is a real address value, so cc1 keeps
 // one `la` for the mode test and the write-back instead of a symbol access each.
 extern u8 g_BattleExitState_bytes[] __asm__("g_BattleExitState");
-extern s32 g_BattleOverlayHeapBlock1;
-extern s32 g_BattleOverlayHeapBlock2;
 
 extern void BattleEventInit(void);
 extern s32 BattleEventShutdown(void);
@@ -52,9 +50,6 @@ extern void BattleRestartRevivedSlotCountdowns(void);
 extern u8 g_BattleLastMenuActorSlot;
 extern u8 g_BattleStatDigitSpriteIds[];
 extern u8 g_BattleSlotDigitSpriteIds[];
-// The scene resource block pointer's word is followed by the scene's three
-// optional digit sprite ids (0xFF when unused).
-extern u8 g_BattleSceneResources[];
 extern u16 g_BattleSlotDigitXOffsets[];
 extern u16 g_BattleStatDigitXOffsets[];
 extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
@@ -83,14 +78,14 @@ extern void BattleRunNextReadyTurn(void);
 extern void BattleUpdateLivingSlotMask(void);
 
 void BattleLoadOverlay(void) {
-    s32 first;
-    s32 second;
+    void *first;
+    void *second;
 
     if (g_BattleOverlayEnabled != 0) {
         BattleSetArchive20Entry0();
         first = BattleAllocHeapBlock(4, 1);
         g_BattleOverlayHeapBlock1 = first;
-        second = BattleAllocHeapBlock(first - BATTLE_EVENT_LOAD_ADDR, 1);
+        second = BattleAllocHeapBlock((s32)first - BATTLE_EVENT_LOAD_ADDR, 1);
         g_BattleOverlayHeapBlock2 = second;
         ArchiveReadFileToBuffer(1, (void *)BATTLE_EVENT_LOAD_ADDR, 0, CdlModeSpeed);
         BattleWaitForArchiveSync();
@@ -756,9 +751,9 @@ void BattleRenderSlotHpAndMaxHpDigits(s32 slot, u8 shadeMode) {
         0x10);
     // Unused scene sprite entries do not consume an x offset.
     for (i = 4, xIndex = 4; i < 7; i++) {
-        if (g_BattleSceneResources[i] != BATTLE_VALUE_DIGIT_NONE) {
+        if (g_BattleSceneResources.digitSpriteIds[i - 4] != BATTLE_VALUE_DIGIT_NONE) {
             g_BattleDisplayState->statSpriteCount[slot] += BattleDrawSpritePackage(
-                g_BattleSceneResources[i] + BATTLE_DIGIT_SPRITE_BASE,
+                g_BattleSceneResources.digitSpriteIds[i - 4] + BATTLE_DIGIT_SPRITE_BASE,
                 (s32)&g_BattleGraphicsWork->statPrims[slot][g_BattleDisplayState->statSpriteCount[slot] * 2],
                 (s16)(g_BattleSlotDigitXOffsets[slot * 24 + xIndex] + g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot]),
                 0x10);
@@ -848,11 +843,11 @@ s32 BattleBuildSlotHpDigits(s32 slot, u8 inGear) {
 
     maxHpDigit0 = (s16)g_BattleSlotMaxHpDigitRemainder / 100;
     g_BattleSlotMaxHpDigitRemainder = g_BattleSlotMaxHpDigitRemainder - maxHpDigit0 * 100;
-    g_BattleSceneResources[4] = maxHpDigit0;
+    g_BattleSceneResources.digitSpriteIds[0] = maxHpDigit0;
     maxHpDigit1 = (s16)g_BattleSlotMaxHpDigitRemainder / 10;
     g_BattleSlotMaxHpDigitRemainder = g_BattleSlotMaxHpDigitRemainder - maxHpDigit1 * 10;
-    g_BattleSceneResources[5] = maxHpDigit1;
-    g_BattleSceneResources[6] = *(u8 *)&g_BattleSlotMaxHpDigitRemainder;
+    g_BattleSceneResources.digitSpriteIds[1] = maxHpDigit1;
+    g_BattleSceneResources.digitSpriteIds[2] = *(u8 *)&g_BattleSlotMaxHpDigitRemainder;
 
     scaledDigit0 = g_BattleSlotGearHpDigitRemainder / 10000;
     g_BattleSlotGearHpDigitRemainder = g_BattleSlotGearHpDigitRemainder - scaledDigit0 * 10000;
@@ -876,10 +871,10 @@ s32 BattleBuildSlotHpDigits(s32 slot, u8 inGear) {
         g_BattleSlotDigitSpriteIds[i] = BATTLE_VALUE_DIGIT_NONE;
     }
     for (i = 0; i < 2; i++) {
-        if (g_BattleSceneResources[4 + i] != 0) {
+        if (g_BattleSceneResources.digitSpriteIds[i] != 0) {
             break;
         }
-        g_BattleSceneResources[4 + i] = BATTLE_VALUE_DIGIT_NONE;
+        g_BattleSceneResources.digitSpriteIds[i] = BATTLE_VALUE_DIGIT_NONE;
     }
     for (i = 0; i < 4; i++) {
         if (g_BattleStatDigitSpriteIds[i] != 0) {

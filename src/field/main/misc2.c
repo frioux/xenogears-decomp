@@ -26,6 +26,7 @@
 #include "field/graphics.h"
 #include "psyq/rand.h"
 #include "system/memory_map.h"
+#include "system/model.h"
 
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
@@ -1381,7 +1382,6 @@ void FieldSetSpriteColorRGB(SpriteData* pSpriteData, u_char* pColor) {
     }
 }
 
-extern CVECTOR g_NearColor;
 
 // Draws every field actor's sprite, or places its gear model.
 void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
@@ -1503,7 +1503,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
                 }
             }
             if (g_FieldFogDisabled == 0 && g_FieldFogEnabled != 0) {
-                gte_ldrgb(&g_NearColor);
+                gte_ldrgb((CVECTOR*)&g_NearColor);
                 gte_dpcs();
                 gte_strgb(&color);
                 SpriteSetColor(g_FieldActors[i].pSpriteData, color.r, color.g, color.b);

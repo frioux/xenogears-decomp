@@ -1,30 +1,11 @@
 #include "common.h"
 #include "psyq/libgpu.h"
+#include "system/gpu_driver.h"
 
 extern u_long GpuGetInfo(u_long value);
 extern void GpuSendLinkedListByDma(u_long value);
 
-// GPU driver vtable, selected by the video mode (see libgpu.c)
-typedef struct {
-    /* 0x00 */ char *version;
-    /* 0x04 */ void (*pFnAddQueue)();
-    /* 0x08 */ int (*pFnAddQueueWithArg)(u_long madr, void *p, int n, u_long param);
-    /* 0x0C */ u_long pFnClearImage;
-    /* 0x10 */ void (*pFnWriteGp1)(u_long value);
-    /* 0x14 */ void (*pFnSendWords)(void *p, int n);
-    /* 0x18 */ u_long pFnSendLinkedList;
-    /* 0x1C */ u_long pFnStoreImage;
-    /* 0x20 */ u_long pFnLoadImage;
-    /* 0x24 */ void (*pFnExecQueue)();
-    /* 0x28 */ u_long (*pFnGetOpcodeShadow)(int mode);
-    /* 0x2C */ void (*pFnSendOrderedTable)(u_long *ot, int n);
-    /* 0x30 */ void (*pFnGetInfo)();
-    /* 0x34 */ void (*pFnResetGraph)(int mode);
-    /* 0x38 */ u_int (*pFnReadStatus)();
-    /* 0x3C */ int (*pFnDrawSync)(int mode);
-} GpuSysFuncs; // Size: 0x40
 
-extern GpuSysFuncs *g_GpuSysFuncs;
 extern u_char g_GraphType;
 extern s16 g_GpuScreenWidth;
 extern s16 g_GpuScreenHeight;
@@ -32,13 +13,13 @@ extern u_char g_GraphReverse;
 
 extern volatile u_long *g_GpuGp0Port; // GP0: commands written here, GPUREAD read here
 extern volatile u_long *g_GpuGp1Port; // GP1: status read here, GP1 commands written here
-extern u_long *g_GpuDma2Madr;
+extern volatile u_long *g_GpuDma2Madr;
 extern u_long *g_GpuDma2Bcr;
 extern volatile u_long *g_GpuDma2Chcr;
 extern u_long *g_GpuDma6Madr;
 extern u_long *g_GpuDma6Bcr;
 extern volatile u_long *g_GpuDma6Chcr;
-extern u_long *g_GpuDmaDpcr;
+extern volatile u_long *g_GpuDmaDpcr;
 
 extern u_char g_GpuOpcodeShadow[]; // one byte per GP0 command
 

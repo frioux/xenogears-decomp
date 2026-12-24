@@ -20,7 +20,7 @@ extern char g_CdNoneText; // "none"
 /**
  * State
  */
-extern unsigned char CD_status;
+extern int CD_status;
 extern unsigned char CD_mode;
 extern unsigned char CD_com;
 extern CdlLOC CD_pos;
@@ -38,7 +38,7 @@ extern int setloc[];
 
 
 int CdStatus(void) {
-    return CD_status;
+    return (unsigned char)CD_status;
 }
 
 int CdMode(void) {

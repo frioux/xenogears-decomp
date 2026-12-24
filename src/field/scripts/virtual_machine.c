@@ -19,6 +19,7 @@
 #include "system/font.h"
 #include "system/kernel.h"
 #include "psyq/memory.h"
+#include "world_map/world_map.h"
 
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 
@@ -712,7 +713,6 @@ void FieldScriptUpdateMemoryEachFrame(void) {
     FieldScriptMemoryWriteU16(SCRIPT_VAR_PLAYER_POS_Y, ((s16*)&g_FieldActors[g_PlayerActorIndex].pActorData->position)[3]);
 }
 
-extern u8 g_WorldMapSaveBlock[];
 extern u8* g_WorldMapSaveCursor;
 extern s32 g_SavedGearRide[3];
 
@@ -725,8 +725,8 @@ void FieldRestoreStateFromSaveBlock(void) {
     FieldActor* pFieldActor;
     int nStatus;
 
-    g_WorldMapSaveCursor = g_WorldMapSaveBlock;
-    g_FieldNumActors = g_WorldMapSaveBlock[0];
+    g_WorldMapSaveCursor = (u8*)&g_WorldMapSaveBlock;
+    g_FieldNumActors = *(u8*)&g_WorldMapSaveBlock;
     g_WorldMapSaveCursor += 4;
     memcpy(&g_FieldPanorama, g_WorldMapSaveCursor, sizeof(FieldPanorama));
 
@@ -781,7 +781,7 @@ void FieldRestoreActorAnimStates(void) {
     u8* pData;
     ActorData* pActorData;
 
-    g_WorldMapSaveCursor = g_WorldMapSaveBlock;
+    g_WorldMapSaveCursor = (u8*)&g_WorldMapSaveBlock;
     g_FieldNumActors = g_WorldMapSaveCursor[0];
     g_WorldMapSaveCursor += 0x3C;
     memcpy((u8*)&g_Scene + 0xC4, g_WorldMapSaveCursor, 0x74);
@@ -832,8 +832,8 @@ void FieldSaveStateToSaveBlock(void) {
     s32 nSaveSize;
     int i;
 
-    g_WorldMapSaveCursor = g_WorldMapSaveBlock;
-    g_WorldMapSaveBlock[0] = g_FieldNumActors;
+    g_WorldMapSaveCursor = (u8*)&g_WorldMapSaveBlock;
+    *(u8*)&g_WorldMapSaveBlock = g_FieldNumActors;
     g_WorldMapSaveCursor += 4;
     memcpy(g_WorldMapSaveCursor, &g_FieldPanorama, sizeof(FieldPanorama));
 
@@ -885,7 +885,7 @@ void FieldSaveStateToSaveBlock(void) {
     }
 
     nSaveSize = (s32)g_WorldMapSaveCursor;
-    i = (s32)g_WorldMapSaveBlock;
+    i = (s32)&g_WorldMapSaveBlock;
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         nSaveSize -= i;
         FontPrintfThunk("SAVESIZE=%d %x\n", nSaveSize, nSaveSize);

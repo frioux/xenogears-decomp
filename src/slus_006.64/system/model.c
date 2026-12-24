@@ -28,9 +28,6 @@
 #define MODEL_IMAGE_REPLACE_ORIGIN 1 // the argument plus the second position
 #define MODEL_IMAGE_ADD_TO_ORIGIN 2
 
-extern u8 g_NearColor;
-extern u8 g_NearColorG;
-extern u8 g_NearColorB;
 extern u32 g_ModelClipRight;
 extern u32 g_ModelClipBottom;
 extern u8 g_HeapStart;
@@ -182,9 +179,9 @@ int ModelPartTrimHeapBlock(ModelPart* pModelPart) {
 }
 
 void SetNearColor(u_char r, u_char g, u_char b) {
-    g_NearColor = r;
-    g_NearColorG = g;
-    g_NearColorB = b;
+    ((CVECTOR*)&g_NearColor)->r = r;
+    ((CVECTOR*)&g_NearColor)->g = g;
+    ((CVECTOR*)&g_NearColor)->b = b;
 }
 
 // Render a model part's packet.

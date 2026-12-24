@@ -99,8 +99,13 @@ extern int g_C2PrevButtonState;
 extern int g_C1FramesSinceNewPress;
 extern int g_C2FramesSinceNewPress;
 
-// Timer interrupt count
+// Timer interrupt count. battling's code was built with it volatile (battling/vblank.h) and the
+// rest does not match so: its units define CONTROLLER_VBLANKS_VOLATILE before any include.
+#ifdef CONTROLLER_VBLANKS_VOLATILE
+extern volatile int g_PlayTimeVBlanks;
+#else
 extern int g_PlayTimeVBlanks;
+#endif
 
 extern u_char g_ControllerType;
 

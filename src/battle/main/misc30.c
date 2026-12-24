@@ -402,7 +402,6 @@ void BattleRunGearCommandRow(void) {
 }
 
 extern s32 g_BattleStateStepRunning;
-extern BattleActorSprite* g_BattleActorList[];
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 
 void BattleUpdateStateStep(BattleState* pState) {

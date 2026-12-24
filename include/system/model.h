@@ -206,4 +206,8 @@ extern void ModelPacketSetBaseClut(int x, int y);
 extern void ModelPacketSetBaseTexPage(int x, int y);
 extern void ModelPacketSetTexPageOverride(u_short tpage);
 
+// The colour the depth-cued primitives fade from.
+// A CVECTOR: r, g and b are set one by one, and battling writes the word, the GPU code byte with it.
+extern u32 g_NearColor;
+
 #endif

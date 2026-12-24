@@ -74,7 +74,7 @@ extern volatile u16* _spu;
 /**
  * Strings
  */
-extern int CD_comstr[];
+extern char* CD_comstr[];
 //  char* CD_comstr[32] = {"CdlSync",    "CdlNop",
 //      "CdlSync",    "CdlNop",
 //      "CdlSetloc",  "CdlPlay",
