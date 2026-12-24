@@ -195,6 +195,8 @@ extern s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* pDir, u32 index,
 #define BATTLE_CAMERA_MODE_SWEEP 3
 #define BATTLE_CAMERA_MODE_HOLD 4 // eases to where it already wants to be
 
+// The size of each of the two GPU work buffers a battle draws with.
+#define BATTLE_GFX_WORK_BUFFER_SIZE 0x5000
 #define BATTLE_DISP_WIDTH 320
 #define BATTLE_DISP_HEIGHT 224
 // The GTE screen offset the battle's own view projects around.

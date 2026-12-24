@@ -421,7 +421,7 @@ void BattleInitStateWorkBuffers(void) {
     BattleResetNumberSpriteTaskGlobals();
     WorkListsReset();
     BattleResetCameraState();
-    GfxAllocateWorkBuffers(0x5000, 0);
+    GfxAllocateWorkBuffers(BATTLE_GFX_WORK_BUFFER_SIZE, 0);
     BattleClearHighlightedSlotMask();
     BattleClearStageActorArchiveLoadStarted();
     BattleEmptyHook();

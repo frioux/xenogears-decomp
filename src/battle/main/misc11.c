@@ -369,7 +369,7 @@ void BattleFinishCommandAndFreeMenuAssets(void) {
 }
 
 void BattleSetActorFlag34(u8 index) {
-    g_BattlePrimPool->slots[index].commandState = 1;
+    g_BattlePrimPool->slots[index].commandState = BATTLE_SLOT_COMMAND_DONE;
 }
 
 void BattleRunAutoSlotCommand(u8 slot) {

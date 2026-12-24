@@ -216,6 +216,11 @@ typedef struct {
 #define BATTLE_EVENT_LEVEL_COUNT 8
 // The record is one event actor of the battle_event overlay's script VM, which runs the script of
 // the highest level in use.
+// BattlePrimPoolSlot.commandState: the event overlay queues the command, BattleSetActorFlag34 marks it done.
+#define BATTLE_SLOT_COMMAND_IDLE 0
+#define BATTLE_SLOT_COMMAND_DONE 1
+#define BATTLE_SLOT_COMMAND_QUEUED 2
+
 typedef struct {
     /* 0x00 */ u16 scriptOffsets[BATTLE_EVENT_LEVEL_COUNT]; // per level: the next opcode, from the event's code
     /* 0x10 */ u8 priorities[BATTLE_EVENT_LEVEL_COUNT]; // per level: the priority it was requested at, 0xFF when free
@@ -231,7 +236,7 @@ typedef struct {
     /* 0x29 */ u8 unk29[0x3];
     /* 0x2C */ void* pSpriteData; // the decompressed sprite package of pSprite
     /* 0x30 */ void* pSprite;
-    /* 0x34 */ u8 commandState; // of the slot's tracked command: the event overlay sets 2 when it queues one, BattleSetActorFlag34 sets 1 when it is done
+    /* 0x34 */ u8 commandState; // BATTLE_SLOT_COMMAND_* of the slot's tracked command
     /* 0x35 */ u8 spriteLoaded;
     /* 0x36 */ u8 unk36[0x2];
 } BattlePrimPoolSlot; // Size: 0x38

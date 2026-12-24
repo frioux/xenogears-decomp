@@ -24,6 +24,19 @@
 #define BATTLE_EVENT_LEVEL_FREE 0xFF
 // scripts[] and waitScript with no script.
 #define BATTLE_EVENT_SCRIPT_NONE 0xFF
+// scriptOffsets[] of a level with no script on it.
+#define BATTLE_EVENT_OFFSET_NONE 0xFFFF
+// A request's last operand: the script in the low bits, its priority above them.
+#define BATTLE_EVENT_REQUEST_SCRIPT_MASK 0x1F
+#define BATTLE_EVENT_REQUEST_PRIORITY_SHIFT 5
+// speaker when no character is speaking.
+#define BATTLE_EVENT_SPEAKER_NONE 0xFF
+// orderMode that moves the actor to the front of runOrder[].
+#define BATTLE_EVENT_ORDER_FIRST 0xFE
+// The most commands one actor runs before the next has its turn.
+#define BATTLE_EVENT_COMMANDS_PER_TURN 4
+// The volume music starts at when the script does not mute it.
+#define BATTLE_EVENT_MUSIC_VOLUME 0x7F
 
 #define BATTLE_EVENT_ACTOR_SCRIPT_COUNT 8
 
@@ -72,6 +85,16 @@ enum {
 // Portraits are drawn this many pixels square, inside the message window's left edge
 // (or, mirrored, its right edge).
 #define BATTLE_EVENT_PORTRAIT_SIZE 0x40
+// Where a loaded portrait's CLUT row and pixels go in VRAM.
+#define BATTLE_EVENT_PORTRAIT_CLUT_Y 0x1D0
+#define BATTLE_EVENT_PORTRAIT_VRAM_X 0x3C0
+#define BATTLE_EVENT_PORTRAIT_VRAM_Y 0x100
+
+// The most rows of text a message window has room for.
+#define BATTLE_EVENT_TEXT_MAX_ROWS 4
+// The message cursor's animation: sprite packages FIRST_SPRITE + frame, counting down from the last.
+#define BATTLE_EVENT_CURSOR_FIRST_SPRITE 0xE0
+#define BATTLE_EVENT_CURSOR_LAST_FRAME 4
 
 // Message window flags.
 #define BATTLE_EVENT_TEXT_MIRRORED 0x1    // the portrait is mirrored and on the right

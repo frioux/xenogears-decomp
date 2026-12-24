@@ -16,6 +16,9 @@
 
 // The rows of the stat page, one per BattleStatSnapshot stat.
 #define BATTLE_END_STAT_ROW_COUNT 7
+// The experience page: one band of this height per party slot, each with these many label sprites.
+#define BATTLE_END_PARTY_ROW_HEIGHT 32
+#define BATTLE_END_ROW_LABEL_COUNT 18
 #define BATTLE_END_HEADING_COUNT 7
 #define BATTLE_END_DROP_COUNT 8
 

@@ -41,9 +41,9 @@ void BattleEventDrawPortrait(u8 portrait, s32 flags, s32 x, s32 y, s32 width) {
     OpenTIM((u_long*)pFile);
     ReadTIM(&tim);
     tim.crect->x = 0;
-    tim.crect->y = 0x1D0;
-    tim.prect->x = 0x3C0;
-    tim.prect->y = 0x100;
+    tim.crect->y = BATTLE_EVENT_PORTRAIT_CLUT_Y;
+    tim.prect->x = BATTLE_EVENT_PORTRAIT_VRAM_X;
+    tim.prect->y = BATTLE_EVENT_PORTRAIT_VRAM_Y;
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
     DrawSync(0);
@@ -82,29 +82,29 @@ u8 BattleEventShowMessage(u16 stringId, u8 speaker, u16 flags) {
         flags = g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_FLAGS];
     }
     if (!g_BattlePrimPool->textOpen) {
-        g_BattleEventTextCursorFrame = 4;
+        g_BattleEventTextCursorFrame = BATTLE_EVENT_CURSOR_LAST_FRAME;
         if (g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_Y] == BATTLE_EVENT_TEXT_POSITION_DEFAULT) {
             y = 0x10;
             if (flags & BATTLE_EVENT_TEXT_BOTTOM) {
                 y = 0x8C;
             }
         }
-        if (g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_ROWS] >= 5) {
-            height = 4;
+        if (g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_ROWS] > BATTLE_EVENT_TEXT_MAX_ROWS) {
+            height = BATTLE_EVENT_TEXT_MAX_ROWS;
         } else {
             height = g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_ROWS];
         }
         height = height * 13 + 0x14;
         if (g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_X] == BATTLE_EVENT_TEXT_POSITION_DEFAULT) {
-            x = 0xA0 - (width >> 1);
+            x = BATTLE_DISP_WIDTH / 2 - (width >> 1);
         }
         if (!(flags & BATTLE_EVENT_TEXT_NO_WINDOW)) {
-            if (!(flags & BATTLE_EVENT_TEXT_NO_PORTRAIT) && speaker != 0xFF) {
+            if (!(flags & BATTLE_EVENT_TEXT_NO_PORTRAIT) && speaker != BATTLE_EVENT_SPEAKER_NONE) {
                 width += BATTLE_EVENT_PORTRAIT_SIZE;
                 hasPortrait = 1;
             }
             if (g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_X] == BATTLE_EVENT_TEXT_POSITION_DEFAULT) {
-                x = 0xA0 - (width >> 1);
+                x = BATTLE_DISP_WIDTH / 2 - (width >> 1);
             }
             if (!hasPortrait) {
                 BattleInitSlotGraphics(0, x, y, width, height, !(flags & BATTLE_EVENT_TEXT_NO_EXPAND), 1);
@@ -256,15 +256,15 @@ s32 BattleEventOpRunTrackedActorCommand(s32 actor, u8* pCommand) {
     BattleEventReadArgs(pCommand, 3, 0, 1);
     result = 0;
     switch (g_BattlePrimPool->slots[g_BattlePrimPool->args[0] - BATTLE_EVENT_ACTOR_PARTY_SLOT].commandState) {
-    case 0:
-        g_BattlePrimPool->slots[g_BattlePrimPool->args[0] - BATTLE_EVENT_ACTOR_PARTY_SLOT].commandState = 2;
+    case BATTLE_SLOT_COMMAND_IDLE:
+        g_BattlePrimPool->slots[g_BattlePrimPool->args[0] - BATTLE_EVENT_ACTOR_PARTY_SLOT].commandState = BATTLE_SLOT_COMMAND_QUEUED;
         BattleQueueTrackedActorCommand(g_BattlePrimPool->args[0] - BATTLE_EVENT_ACTOR_PARTY_SLOT,
                                        BattleSlotBitMask(g_BattlePrimPool->args[1] + BATTLE_EVENT_PARTY_ACTOR_BASE), g_BattlePrimPool->args[2]);
         break;
-    case 1:
+    case BATTLE_SLOT_COMMAND_DONE:
         BattleFreeActorArchiveAndSoundSeds();
         BattleLoadSoundWdsFile();
-        g_BattlePrimPool->slots[g_BattlePrimPool->args[0] - BATTLE_EVENT_ACTOR_PARTY_SLOT].commandState = 0;
+        g_BattlePrimPool->slots[g_BattlePrimPool->args[0] - BATTLE_EVENT_ACTOR_PARTY_SLOT].commandState = BATTLE_SLOT_COMMAND_IDLE;
         result = 7;
         break;
     }
@@ -407,7 +407,7 @@ s32 BattleEventOpSetRunOrder(s32 actor, u8* pCommand) {
     s32 count;
 
     g_BattlePrimPool->slots[actor].orderMode = pCommand[1];
-    if (pCommand[1] == 0xFE) {
+    if (pCommand[1] == BATTLE_EVENT_ORDER_FIRST) {
         for (i = 0; i < BATTLE_PRIM_POOL_SLOT_COUNT; i++) {
             order[i] = g_BattlePrimPool->runOrder[i];
         }

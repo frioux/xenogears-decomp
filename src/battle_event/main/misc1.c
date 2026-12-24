@@ -46,7 +46,7 @@ void BattleEventInit(void) {
     }
     for (i = 0; i < g_BattleEventData->actorCount; i++) {
         for (j = 0; j < BATTLE_EVENT_LEVEL_COUNT; j++) {
-            g_BattlePrimPool->slots[i].scriptOffsets[j] = 0xFFFF;
+            g_BattlePrimPool->slots[i].scriptOffsets[j] = BATTLE_EVENT_OFFSET_NONE;
             g_BattlePrimPool->slots[i].priorities[j] = BATTLE_EVENT_LEVEL_FREE;
             g_BattlePrimPool->slots[i].scripts[j] = BATTLE_EVENT_SCRIPT_NONE;
         }
@@ -57,7 +57,7 @@ void BattleEventInit(void) {
         g_BattlePrimPool->slots[i].scripts[0] = 0;
         g_BattlePrimPool->slots[i].level = 0;
         g_BattlePrimPool->slots[i].waitScript = BATTLE_EVENT_SCRIPT_NONE;
-        g_BattlePrimPool->slots[i].speaker = 0xFF;
+        g_BattlePrimPool->slots[i].speaker = BATTLE_EVENT_SPEAKER_NONE;
     }
     g_BattlePrimPool->unk7F5 = 4;
     for (i = 0; i < BATTLE_EVENT_TEXT_FIELD_COUNT; i++) {
@@ -68,8 +68,8 @@ void BattleEventInit(void) {
         setRGB0(&g_BattlePrimPool->prims[i], 0x80, 0x80, 0x80);
         SetSemiTrans(&g_BattlePrimPool->prims[i], 0);
         SetShadeTex(&g_BattlePrimPool->prims[i], 1);
-        g_BattlePrimPool->prims[i].clut = GetClut(0, 0x1D0);
-        g_BattlePrimPool->prims[i].tpage = GetTPage(1, 0, 0x3C0, 0x100);
+        g_BattlePrimPool->prims[i].clut = GetClut(0, BATTLE_EVENT_PORTRAIT_CLUT_Y);
+        g_BattlePrimPool->prims[i].tpage = GetTPage(1, 0, BATTLE_EVENT_PORTRAIT_VRAM_X, BATTLE_EVENT_PORTRAIT_VRAM_Y);
     }
     g_BattleDisplayState->slotTimersActive = 1;
     g_BattleDisplayState->battleMenuOpen = 0;
@@ -237,7 +237,7 @@ u8 BattleEventActorSlot(u8 actorId) {
             }
         }
     } else {
-        slot = id - 0xD;
+        slot = id - BATTLE_EVENT_PARTY_ACTOR_BASE;
     }
     return slot;
 }
@@ -247,10 +247,10 @@ void BattleEventDrawTextCursor(s16 x, s16 y) {
     s32 y1;
 
     if (--g_BattleEventTextCursorFrame < 0) {
-        g_BattleEventTextCursorFrame = 4;
+        g_BattleEventTextCursorFrame = BATTLE_EVENT_CURSOR_LAST_FRAME;
     }
     g_BattleDisplayState->cursorPackageCount =
-        BattleDrawSpritePackage(g_BattleEventTextCursorFrame + 0xE0, g_BattleGraphicsWork->cursorPrims, x, y);
+        BattleDrawSpritePackage(g_BattleEventTextCursorFrame + BATTLE_EVENT_CURSOR_FIRST_SPRITE, g_BattleGraphicsWork->cursorPrims, x, y);
     x1 = g_BattleGraphicsWork->cursorPrims[g_BattleStateWork.bufferIndex].x1;
     y1 = g_BattleGraphicsWork->cursorPrims[g_BattleStateWork.bufferIndex].y1;
     g_BattleGraphicsWork->cursorPrims[g_BattleStateWork.bufferIndex].x1 = g_BattleGraphicsWork->cursorPrims[g_BattleStateWork.bufferIndex].x2;
@@ -264,7 +264,7 @@ void BattleEventDrawTextCursor(s16 x, s16 y) {
 s32 BattleEventOpReturn(s32 actor) {
     g_BattlePrimPool->slots[actor].scripts[g_BattlePrimPool->slots[actor].level] = BATTLE_EVENT_SCRIPT_NONE;
     g_BattlePrimPool->slots[actor].priorities[g_BattlePrimPool->slots[actor].level] = BATTLE_EVENT_LEVEL_FREE;
-    g_BattlePrimPool->slots[actor].scriptOffsets[g_BattlePrimPool->slots[actor].level] = 0xFFFF;
+    g_BattlePrimPool->slots[actor].scriptOffsets[g_BattlePrimPool->slots[actor].level] = BATTLE_EVENT_OFFSET_NONE;
     g_BattlePrimPool->slots[actor].scripts[0] = 1;
     g_BattlePrimPool->slots[actor].level = 0;
     g_BattlePrimPool->slots[actor].priorities[0] = 7;
@@ -293,8 +293,8 @@ s32 BattleEventOpRequest(s32 actor, u8* pCommand) {
 
     level = BattleEventFindFreeLevel(&g_BattlePrimPool->slots[pCommand[1]]);
     if (level != BATTLE_EVENT_LEVEL_COUNT) {
-        g_BattlePrimPool->slots[actor].waitScript = pCommand[2] & 0x1F;
-        g_BattlePrimPool->slots[pCommand[1]].priorities[level] = pCommand[2] >> 5;
+        g_BattlePrimPool->slots[actor].waitScript = pCommand[2] & BATTLE_EVENT_REQUEST_SCRIPT_MASK;
+        g_BattlePrimPool->slots[pCommand[1]].priorities[level] = pCommand[2] >> BATTLE_EVENT_REQUEST_PRIORITY_SHIFT;
         g_BattlePrimPool->slots[pCommand[1]].scriptOffsets[level] = (&g_BattleEventData->actors[pCommand[1]])->scriptOffsets[g_BattlePrimPool->slots[actor].waitScript];
         g_BattlePrimPool->slots[pCommand[1]].scripts[level] = g_BattlePrimPool->slots[actor].waitScript;
         result = 3;
@@ -305,7 +305,7 @@ s32 BattleEventOpRequest(s32 actor, u8* pCommand) {
 s32 BattleEventOpRequestWaitStart(s32 actor, u8* pCommand) {
     s32 result = 0;
 
-    if (g_BattlePrimPool->slots[actor].waitScript != (pCommand[2] & 0x1F)) {
+    if (g_BattlePrimPool->slots[actor].waitScript != (pCommand[2] & BATTLE_EVENT_REQUEST_SCRIPT_MASK)) {
         BattleEventOpRequest(actor, pCommand);
     } else if (g_BattlePrimPool->slots[actor].waitScript == g_BattlePrimPool->slots[pCommand[1]].script) {
         g_BattlePrimPool->slots[actor].waitScript = BATTLE_EVENT_SCRIPT_NONE;
@@ -319,7 +319,7 @@ s32 BattleEventOpRequestWaitEnd(s32 actor, u8* pCommand) {
     s32 i;
     u8 done = 1;
 
-    if (g_BattlePrimPool->slots[actor].waitScript != (pCommand[2] & 0x1F)) {
+    if (g_BattlePrimPool->slots[actor].waitScript != (pCommand[2] & BATTLE_EVENT_REQUEST_SCRIPT_MASK)) {
         BattleEventOpRequest(actor, pCommand);
     } else {
         for (i = 0; i < BATTLE_EVENT_LEVEL_COUNT; i++) {

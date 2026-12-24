@@ -101,14 +101,14 @@ void BattleDebugDrawPage(void) {
         FontSetPositionsByOffset(0, 0x20);
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             FontPrintf("\nWork#%d:", i);
-            for (j = 0; j < 7; j++) {
+            for (j = 0; j < BATTLE_ROW_USE_COUNT_ROWS; j++) {
                 FontPrintf(" %d", g_BattleStateWork.work.slots[i].rowUseCounts[j]);
             }
         }
         FontPrintf("\n");
         for (i = 0; i < MAX_GAME_CHARACTERS; i++) {
             FontPrintf(g_BattleDebugCharLine, i);
-            for (j = 0; j < 7; j++) {
+            for (j = 0; j < BATTLE_ROW_USE_COUNT_ROWS; j++) {
                 FontPrintf(" %d", g_GameState.characters[i].rowUseCounts[j]);
             }
         }
