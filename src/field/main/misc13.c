@@ -21,7 +21,7 @@ void FieldPartyApplyGearRideChanges(void) {
             g_FieldPartyGearRideSnapshot[i] = 1;
         }
     }
-    FieldPartyUpdateGearRides(0);
+    FieldPartyUpdateGearRides(FALSE);
 }
 
 void FieldPartyToggleGears(void) {
@@ -41,7 +41,7 @@ void FieldPartyToggleGears(void) {
             }
         }
     }
-    FieldPartyUpdateGearRides(1);
+    FieldPartyUpdateGearRides(TRUE);
 }
 
 void FieldPartyMemberLeaveGear(s32 partyIndex) {
@@ -66,8 +66,8 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vz;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PLAYER;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_ROBOT);
-    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
-    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
+    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_JUMPING | 0x1000);
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_JUMPING | 0x1000);
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->rotation.vz =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->rotation.vz;
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->rotation.vy =
@@ -83,7 +83,7 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorSlots[partyIndex]]);
     FieldScriptWritePartyMemberPosition(partyIndex);
-    FieldParticleActorStop(g_FieldPartyGearActorIndices[partyIndex], 0);
+    FieldParticleActorStop(g_FieldPartyGearActorIndices[partyIndex], PARTICLE_STOP_EMITTING);
 }
 
 void FieldPartyMemberBoardGear(s32 partyIndex) {
@@ -103,8 +103,8 @@ void FieldPartyMemberBoardGear(s32 partyIndex) {
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_ROBOT;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_PLAYER);
     g_pGameState->gearRide[partyIndex] = 1;
-    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
-    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
+    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_JUMPING | 0x1000);
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_JUMPING | 0x1000);
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->curAnimationId =
         g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->defaultAnimationId;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->curAnimationId =
@@ -117,7 +117,7 @@ void FieldPartyMemberBoardGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pSpriteData,
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->defaultAnimationId,
         &g_FieldActors[g_FieldPartyActorSlots[partyIndex]]);
-    FieldParticleActorStop(g_FieldPartyGearActorIndices[partyIndex], 0);
+    FieldParticleActorStop(g_FieldPartyGearActorIndices[partyIndex], PARTICLE_STOP_EMITTING);
     FieldScriptWritePartyMemberPosition(partyIndex);
 }
 
@@ -142,13 +142,13 @@ void FieldPartyUpdateGearRides(s32 toggleRide) {
             if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID && g_FieldPartyGearRideSnapshot[i] == 1) {
                 g_FieldCurActorIndex = g_FieldPartyGearActorIndices[i];
                 if (g_pGameState->gearRide[i] == 0) {
-                    if (toggleRide != 0) {
+                    if (toggleRide != FALSE) {
                         FieldPartyMemberBoardGear(i);
                     } else {
                         FieldPartyMemberLeaveGear(i);
                     }
                 } else {
-                    if (toggleRide == 0) {
+                    if (toggleRide == FALSE) {
                         FieldPartyMemberBoardGear(i);
                     } else {
                         FieldPartyMemberLeaveGear(i);

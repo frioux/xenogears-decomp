@@ -10,6 +10,7 @@
 #include "system/string.h"
 #include "system/memory.h"
 #include "psyq/libetc.h"
+#include "system/sound.h"
 
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with
@@ -39,6 +40,16 @@ extern s32 g_MenuStatRowLabelOffsetY[]; // Y offset of each stat row of the stat
 extern s32 g_MenuStatRowLabelTexIds[]; // Texture id of each stat row's label, 7 rows per stat group
 
 #define MENU_CHARACTER_SLOT_COUNT 3 // party slots the character cursor wraps over
+// MenuSetStatBarQuadColors' mode: a stat's value bar, or the delta bar of a rise or a fall
+#define MENU_STAT_BAR_VALUE 0
+#define MENU_STAT_BAR_GAIN 2
+#define MENU_STAT_BAR_LOSS 3
+// MenuSetStatBarTileColors' mode: the digits of a rise, of a fall, or of every other row
+#define MENU_STAT_TILE_GAIN 0
+#define MENU_STAT_TILE_LOSS 1
+#define MENU_STAT_TILE_ROW 2
+// Rows of the item panel
+#define MENU_ITEM_PANEL_ROW_COUNT 16
 
 void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup);
 
@@ -107,7 +118,7 @@ void MenuSetStatBarQuadColors(POLY_G4* pPolys, u_char mode) {
     s32 i;
 
     switch (mode) {
-    case 0:
+    case MENU_STAT_BAR_VALUE:
         rgb[0] = 0xFF;
         rgb[1] = 0x80;
         rgb[2] = 0x80;
@@ -117,12 +128,12 @@ void MenuSetStatBarQuadColors(POLY_G4* pPolys, u_char mode) {
         rgb[1] = 0xFF;
         rgb[2] = 0x80;
         break;
-    case 2:
+    case MENU_STAT_BAR_GAIN:
         rgb[0] = 0xFF;
         rgb[1] = 0;
         rgb[2] = 0;
         break;
-    case 3:
+    case MENU_STAT_BAR_LOSS:
         rgb[0] = 0;
         rgb[1] = 0;
         rgb[2] = 0xFF;
@@ -152,15 +163,15 @@ void MenuSetStatBarTileColors(POLY_FT4* pPolys, u_char mode, u_char count, u_cha
 
     rgb[1] = 0x40;
     switch (mode) {
-    case 0:
+    case MENU_STAT_TILE_GAIN:
         rgb[0] = 0x80;
         rgb[2] = 0x40;
         break;
-    case 1:
+    case MENU_STAT_TILE_LOSS:
         rgb[0] = 0x40;
         rgb[2] = 0x80;
         break;
-    case 2:
+    case MENU_STAT_TILE_ROW:
         rgb[0] = 0x40;
         rgb[2] = 0x40;
         break;
@@ -182,10 +193,10 @@ void MenuSetStatBarValues(u_short value, u_short savedValue, s32 maxValue) {
     g_MenuStatBarDelta = diff;
     g_MenuStatBarValueWidth = MENU_STAT_BAR_WIDTH_MAX * (100 * value / maxValue) / 10000;
     if (diff >= 0) {
-        g_MenuStatBarDeltaColorMode = 2;
+        g_MenuStatBarDeltaColorMode = MENU_STAT_BAR_GAIN;
         g_MenuStatBarDeltaSignTexId = MENU_TEX_PLUS;
     } else {
-        g_MenuStatBarDeltaColorMode = 3;
+        g_MenuStatBarDeltaColorMode = MENU_STAT_BAR_LOSS;
         g_MenuStatBarDeltaSignTexId = MENU_TEX_MINUS;
         g_MenuStatBarDelta = value - savedValue;
     }
@@ -237,7 +248,7 @@ void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char s
         STAT_PRIMS->valueCount[i] = 0;
         STAT_PRIMS->deltaCount[i] = 0;
         MenuSetStatBarValues(pStat[i], pSaved[i], max[0]);
-        MenuSetStatBarQuadColors(STAT_PRIMS->valueColors[i], 0);
+        MenuSetStatBarQuadColors(STAT_PRIMS->valueColors[i], MENU_STAT_BAR_VALUE);
         MenuSetQuadVertices(STAT_PRIMS->valueBar[i],
                             g_MenuStatBarX + x,
                             y + g_MenuStatBarY + i * MENU_DIGIT_SPACING,
@@ -264,13 +275,13 @@ void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char s
                                     STAT_PRIMS->valuePrims[i][j * 2 + g_Menu->renderContext].y0);
         }
         if (i & 1) {
-            MenuSetStatBarTileColors(STAT_PRIMS->valuePrims[i], 2, STAT_PRIMS->valueCount[i],
+            MenuSetStatBarTileColors(STAT_PRIMS->valuePrims[i], MENU_STAT_TILE_ROW, STAT_PRIMS->valueCount[i],
                                      g_Menu->renderContext);
         }
         STAT_PRIMS->valueContext[i] = g_Menu->renderContext;
         if (showDelta != 0) {
             MenuSetStatBarQuadColors(STAT_PRIMS->deltaColors[i], g_MenuStatBarDeltaColorMode);
-            if (g_MenuStatBarDeltaColorMode == 2) {
+            if (g_MenuStatBarDeltaColorMode == MENU_STAT_BAR_GAIN) {
                 quadX = g_MenuStatBarX + x + g_MenuStatBarValueWidth;
             } else {
                 quadX = g_MenuStatBarX + x + g_MenuStatBarValueWidth - g_MenuStatBarDeltaWidth;
@@ -305,7 +316,7 @@ void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char s
                                         STAT_PRIMS->deltaPrims[i][j * 2 + g_Menu->renderContext].y3 -
                                             STAT_PRIMS->deltaPrims[i][j * 2 + g_Menu->renderContext].y0);
                 }
-                MenuSetStatBarTileColors(STAT_PRIMS->deltaPrims[i], g_MenuStatBarDeltaColorMode - 2,
+                MenuSetStatBarTileColors(STAT_PRIMS->deltaPrims[i], g_MenuStatBarDeltaColorMode - MENU_STAT_BAR_GAIN,
                                          STAT_PRIMS->deltaCount[i], g_Menu->renderContext);
                 STAT_PRIMS->deltaContext[i] = g_Menu->renderContext;
                 STAT_PRIMS->deltaDrawn = 1;
@@ -369,7 +380,7 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
         pExtraIds = g_Menu->pEquipmentPanel->extraWeaponIds;
         pAccessoryIds = g_Menu->pEquipmentPanel->accessoryIds;
     }
-    pHeap = HeapAlloc(0x3F6, 0);
+    pHeap = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
     for (i = 0; i < rowCount; i++) {
         switch (i) {
         case 0:
@@ -429,7 +440,7 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
         if (i == MENU_EQUIPMENT_ROW_COUNT - 1 && isGear == 0) {
             g_Menu->pEquipmentPanel->strings[i].polys[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
             g_Menu->pEquipmentPanel->strings[i].polys[g_Menu->renderContext].clut =
-                ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
+                ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId + MENU_GEAR_NAME_TEXTURE_OFFSET) & 1) ? g_SystemPalette2 : g_SystemPalette1;
             setUV4(&g_Menu->pEquipmentPanel->strings[i].polys[g_Menu->renderContext],
                    g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot], g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot],
                    g_MenuGearNameTextureX[partySlot] * 4, g_MenuGearNameTextureY[partySlot] + FONT_LETTER_HEIGHT, g_MenuGearNameTextureX[partySlot] * 4 + 0x60, g_MenuGearNameTextureY[partySlot] + FONT_LETTER_HEIGHT);
@@ -441,7 +452,7 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
         g_Menu->pEquipmentPanel->shouldRenderRows[i] = 1;
     }
     g_Menu->pEquipmentPanel->renderContext = g_Menu->renderContext;
-    g_Menu->pManager->shouldRenderPanel[1] = 1;
+    g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIPMENT] = 1;
     HeapFree(pHeap);
 }
 
@@ -450,7 +461,7 @@ void MenuBuildEquipmentRows(u_char partySlot, u_char layout, u_char fromPanel, u
 // (currentCharacterIDs) or a live gear screen (isGearScreenActive).
 s32 MenuStepPartySlot(s32 slot, u_char direction, u_char gearScreen) {
     switch (direction) {
-    case 0:
+    case MENU_STEP_NEXT:
         while (1) {
             if (++slot >= MENU_CHARACTER_SLOT_COUNT) {
                 slot = 0;
@@ -464,7 +475,7 @@ s32 MenuStepPartySlot(s32 slot, u_char direction, u_char gearScreen) {
             }
         }
         break;
-    case 1:
+    case MENU_STEP_PREV:
         while (1) {
             if (--slot < 0) {
                 slot = MENU_CHARACTER_SLOT_COUNT - 1;
@@ -495,13 +506,13 @@ s32 MenuRunSoundModeMenu(void) {
             MenuRevealSubMenuChoicePrims(0);
             g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             switch (SoundGetVolumeMode()) {
-            case 0:
+            case SOUND_VOLUME_MODE_MONO:
                 choice = 0;
                 break;
-            case 1:
+            case SOUND_VOLUME_MODE_STEREO:
                 choice = 2;
                 break;
-            case 2:
+            case SOUND_VOLUME_MODE_INVERT_PHASE:
                 choice = 1;
                 break;
             }
@@ -537,13 +548,13 @@ s32 MenuRunSoundModeMenu(void) {
     if (accepted != 0) {
         switch (g_Menu->subMenuChoice) {
         case 0:
-            choice = 0;
+            choice = SOUND_VOLUME_MODE_MONO;
             break;
         case 1:
-            choice = 2;
+            choice = SOUND_VOLUME_MODE_INVERT_PHASE;
             break;
         case 2:
-            choice = 1;
+            choice = SOUND_VOLUME_MODE_STEREO;
             break;
         }
         SoundSetVolumeMode(choice);
@@ -580,7 +591,7 @@ s32 MenuBeginCardOperation(void) {
 
     MenuCreateWindow2Strings(0x20);
     g_Menu->pManager->window2StringsActive = 1;
-    while (g_Menu->transitionEffectState != 0) {
+    while (g_Menu->transitionEffectState != MENU_ANIMATION_DONE) {
         MenuRenderFrame();
     }
     g_Menu->pCardData->unk4FE7 = 1;
@@ -598,7 +609,7 @@ s32 MenuBeginCardOperation(void) {
     pMenu->previousCardStatus[0] = MENU_SLOT_NONE;
     g_Menu->pCardData->cardEnumerated[0] = 0;
     g_Menu->pCardData->cardEnumerated[1] = 0;
-    g_Menu->pCardData->cardPollMode = 2;
+    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_ENUMERATE;
     g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
     MenuRenderFrame();
     MenuRenderFrame();
@@ -662,11 +673,11 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
     result = 1;
     stringSet = 0;
     g_MenuSoftResetEnabled = 0;
-    g_Menu->subMenuChoice = 2;
+    g_Menu->subMenuChoice = MENU_CARD_CHOICE_SAVE_LOAD;
     if (g_MenuOverlayIndex == MENU_OVERLAY_MAIN && g_ShopIndex == 0) {
         g_Menu->subMenuChoice = result;
     }
-    g_Menu->subMenuPrevChoice = 0xFF;
+    g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
     MenuLoadCardChoiceStrings();
     MenuRenderFrame();
     while (active != 0) {
@@ -701,7 +712,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
                 }
                 break;
             }
-            g_Menu->pManager->isPanelActive[5] = 1;
+            g_Menu->pManager->isPanelActive[MENU_ACTIVE_PANEL_CARD_SLOTS] = 1;
         }
         if (g_MenuCardSaveListStale != 0) {
             MenuCreateWindow2Strings(0x20);
@@ -731,7 +742,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
             MenuHidePointerCursor();
             MenuClearBytes(MENU_CHOICE_STRING_COUNT, g_Menu->pManager->shouldRenderChoiceStrings);
             active = MenuUpdateSubMenuChoice(saveOnce);
-            g_Menu->subMenuPrevChoice = 0xFF;
+            g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             MenuLoadCardChoiceStrings();
             if (g_MenuOverlayIndex == MENU_OVERLAY_LOAD_GAME) {
                 break;
@@ -760,7 +771,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
     if (g_Menu->pCardData->cardStatus[0] == 0 && g_Menu->pCardData->cardStatus[1] == 0 && g_MenuOverlayIndex != MENU_OVERLAY_MAIN) {
         result = 0;
     }
-    g_Menu->pManager->isPanelActive[5] = 0;
+    g_Menu->pManager->isPanelActive[MENU_ACTIVE_PANEL_CARD_SLOTS] = 0;
     g_Menu->pManager->savePreviewBuilt = 0;
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
@@ -806,20 +817,20 @@ void MenuBuildItemRows(s32 topRow) {
     s32 y;
     s32 i;
 
-    pWorkspace = HeapAlloc(0x3F6, 0);
+    pWorkspace = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
     digitCodes[1] = 0;
     digitCodes[3] = 0;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_ITEM_PANEL_ROW_COUNT; i++) {
         if (g_GameState.itemIDs[topRow * 2 + i] != 0) {
             if (g_GameState.itemQuantities[topRow * 2 + i] != 0) {
-                if (g_GameState.itemQuantities[topRow * 2 + i] >= 0x64) {
-                    g_GameState.itemQuantities[topRow * 2 + i] = 0x63;
+                if (g_GameState.itemQuantities[topRow * 2 + i] >= MAX_ITEM_QUANTITY + 1) {
+                    g_GameState.itemQuantities[topRow * 2 + i] = MAX_ITEM_QUANTITY;
                 }
                 g_Menu->pItemRows->itemNameStrings[i].width =
                     SystemRenderStringEntry(GetItemName(g_GameState.itemIDs[topRow * 2 + i]), pWorkspace, 0x24, 0);
                 tens = g_GameState.itemQuantities[topRow * 2 + i] / 10;
-                digitCodes[0] = tens != 0 ? tens + 0x10 : 0xC3;
-                digitCodes[2] = g_GameState.itemQuantities[topRow * 2 + i] % 10 + 0x10;
+                digitCodes[0] = tens != 0 ? tens + MENU_GLYPH_DIGIT_0 : MENU_GLYPH_BLANK;
+                digitCodes[2] = g_GameState.itemQuantities[topRow * 2 + i] % 10 + MENU_GLYPH_DIGIT_0;
                 SystemDecodeGlyphCodesN((u16*)digitCodes, text, 2);
                 g_Menu->pItemRows->itemQuantityStrings[i].width =
                     SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
@@ -830,10 +841,10 @@ void MenuBuildItemRows(s32 topRow) {
                 LoadImage(&rect, (u_long*)pWorkspace);
                 DrawSync(0);
                 displayFlags = g_Menu->pDressingRoom->pItemsData[g_GameState.itemIDs[topRow * 2 + i]].displayFlags;
-                if ((displayFlags & 0x20) && (g_ShopIndex == 0)) {
+                if ((displayFlags & MENU_ITEM_DISPLAY_UNSHADED_IN_SHOP) && (g_ShopIndex == 0)) {
                     itemShade = 0;
                 } else {
-                    itemShade = displayFlags & 0x80;
+                    itemShade = displayFlags & MENU_ITEM_DISPLAY_SHADED;
                 }
                 MenuSetStringPrimitives(&g_Menu->pItemRows->itemNameStrings[i], i, 0x80, itemShade | 1);
                 MenuSetStringPrimitives(&g_Menu->pItemRows->itemQuantityStrings[i], i, 0x80, itemShade | 2);
@@ -1029,7 +1040,7 @@ void MenuSetAllPrimsShadingMode(u_char shadingMode) {
     MenuSetWindowBorderShading(4, shadingMode);
     pPoly = &g_Menu->pScrollHandle->polys[g_Menu->pScrollHandle->renderContext];
     MenuSetPrimShadingMode(pPoly, shadingMode);
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_ITEM_PANEL_ROW_COUNT; i++) {
         pRows = g_Menu->pItemRows->itemNameStrings;
         pRow = &pRows[i];
         if (g_Menu->pItemRows->itemNameStrings[i].polys[pRow->renderContext].r0 != MENU_SELECTION_TINT_DISABLED) {
@@ -1038,7 +1049,7 @@ void MenuSetAllPrimsShadingMode(u_char shadingMode) {
             MenuSetPrimShadingMode(&g_Menu->pItemRows->itemQuantityStrings[i].polys[rc], shadingMode);
         }
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_MAX_NUM_ARROW_CURSORS; i++) {
         pPoly = &g_Menu->arrowCursors[i]->polys[g_Menu->arrowCursors[i]->renderContext];
         MenuSetPrimShadingMode(pPoly, shadingMode);
     }
@@ -1048,7 +1059,7 @@ void MenuSetAllPrimsShadingMode(u_char shadingMode) {
     MenuSetPrimShadingMode(pPoly, shadingMode);
     pPoly = &g_Menu->pItemRows->primGroupStrings[2].polys[g_Menu->pItemRows->primGroupStrings[2].renderContext];
     MenuSetPrimShadingMode(pPoly, shadingMode);
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < MENU_ITEM_ROW_STRING_COUNT; i++) {
         pPoly = &g_Menu->itemRowStrings[i].polys[g_Menu->itemRowStrings[i].renderContext];
         MenuSetPrimShadingMode(pPoly, shadingMode);
     }
@@ -1074,7 +1085,7 @@ void MenuBuildPartyCharacterPrims(s32 panelKind) {
     }
     // Retail keeps the gear-position flag in the parameter's own variable: the
     // 0/1 store reuses its register, and a separate local lands in $v0.
-    if ((u_char)panelKind != 2) {
+    if ((u_char)panelKind != MENU_ABILITY_LIST_GEAR_FUEL) {
         panelKind = 0;
         pPositionsX = g_MenuCharacterLabelXPositions;
         pPositionsY = g_MenuCharacterLabelYPositions;

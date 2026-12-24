@@ -173,10 +173,15 @@ s32 GearShopMenuRenderBuyItemRows(s32 scrollOffset, s32 funds, u8* pItemAffordab
 
 // Available characters needed before the shoulder button UI is shown
 #define MENU_SHOULDER_BUTTON_MIN_CHARACTERS 2
-// MenuManager.finalPriceRenderState values
-#define MENU_FINAL_PRICE_OFF 0
-#define MENU_FINAL_PRICE_DRAWN 1
-#define MENU_FINAL_PRICE_BUILT 2
+// MenuManager.isPanelActive[] indices of the panels the gear shop builds
+#define MENU_GEAR_SHOP_PANEL_MODEL 0
+#define MENU_GEAR_SHOP_PANEL_GOLD 1
+#define MENU_GEAR_SHOP_PANEL_EFFECTS 2
+#define MENU_GEAR_SHOP_PANEL_STATS 3
+// What the tune-up screen's refuel-and-repair prompt will do
+#define GEAR_SHOP_SERVICE_NONE 0
+#define GEAR_SHOP_SERVICE_REFUEL 1
+#define GEAR_SHOP_SERVICE_REPAIR 2
 // MenuManager.mainMenuChoice values in shop mode: the option that opens each submenu
 #define MENU_MAIN_CHOICE_SELL 1
 #define MENU_MAIN_CHOICE_BUY 2

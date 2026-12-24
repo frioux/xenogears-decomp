@@ -1,11 +1,6 @@
 g_MainGameStateOverlayBuffer = 0x80018084;
 g_CurGameState = 0x80018088;
 g_MainGameStates = 0x8001808C;
-CD_str0 = 0x80018E28;
-CD_str1 = 0x80018E38;
-CD_str2 = 0x80018EC4;
-CD_str3 = 0x80018ECC;
-CD_str4 = 0x80018EDC;
 start = 0x80019524;
 ClearMemory = 0x80019560;
 printf = 0x80019964;
@@ -1124,7 +1119,7 @@ LoadTPage = 0x8004376C;
 LoadClut = 0x80043858;
 LoadClut2 = 0x800438C0;
 
-// named from the Psy-Q 4.0 library objects (see reports/TRACKER.md)
+// named from the Psy-Q 4.0 library objects 
 MatrixNormal = 0x80048E94;
 _SN_read = 0x8004C458;
 
@@ -1907,20 +1902,11 @@ g_PadIntrEntryVerifier = 0x8005A208; // size:0x4
 g_PadIntrEntryUnused = 0x8005A20C; // size:0x4
 g_CdInitFailedText = 0x80018CCC;
 g_CdNoneText = 0x80018CE4;
-g_CdDiskErrorText = 0x80018E54;
-g_CdErrorCodeFormat = 0x80018E60;
-g_CdUnknownIntrText = 0x80018E7C;
-g_CdUnknownIntrFormat = 0x80018E90;
-g_CdSyncAlarmName = 0x80018EB0;
-g_CdReadyAlarmName = 0x80018EB8;
-g_CdInitText = 0x80018F18;
-g_CdInitAddressFormat = 0x80018F24;
-g_CdDatasyncAlarmName = 0x80018F30;
 g_CdReadSectorErrorText = 0x80018F44;
 g_CdReadShellOpenText = 0x80018F5C;
 g_CdReadRetryText = 0x80018F74;
 g_CdCommandHasCompletion = 0x80056570;
-g_CdStateAddresses = 0x8005678C;
+g_CdStateAddresses = 0x8005678C; // size:0x18
 g_GpuResetGraphInitFormat = 0x8001908C;
 g_GpuResetGraphFormat = 0x800190AC;
 g_GpuSetGraphReverseFormat = 0x800190C0;
@@ -1950,8 +1936,6 @@ g_GpuTerminatorPrim = 0x8005698C;
 g_GpuLastQueuedCall = 0x800569C4;
 g_RatanTable = 0x80057030;
 g_VsyncTimeoutText = 0x800193C4;
-g_IntrUnexpectedFormat = 0x80019408;
-g_IntrTimeoutFormat = 0x80019424;
 g_DmaBusErrorFormat = 0x80019440;
 g_DmaMadrFormat = 0x8001945C;
 g_IntrInHandler = 0x800578A6; // defined:True

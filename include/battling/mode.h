@@ -32,19 +32,4 @@
 #define BATTLE_RESULT_PLAYER2_WIN 1
 #define BATTLE_RESULT_DRAW 2
 
-// g_BattleResultCode (main/game.h), which the field script reads. Bit 7: the player lost, and
-// the rest says what BattleSetResultCode saw first.
-#define BATTLE_RESULT_CODE_WIN 1
-#define BATTLE_RESULT_CODE_WIN_HIGH_GAUGE 2
-#define BATTLE_RESULT_CODE_WIN_LOW_GAUGE 3
-#define BATTLE_RESULT_CODE_TUTORIAL_END 0x7F
-#define BATTLE_RESULT_CODE_LOSS 0x81 // none of the others
-#define BATTLE_RESULT_CODE_LOSS_NO_SHOT 0x82
-#define BATTLE_RESULT_CODE_LOSS_SHOT_SPENT 0x83
-#define BATTLE_RESULT_CODE_LOSS_DASH_SPENT 0x84
-#define BATTLE_RESULT_CODE_LOSS_BOTH_SPENT 0x85
-#define BATTLE_RESULT_CODE_LOSS_FOE_HIGH_GAUGE 0x86
-#define BATTLE_RESULT_CODE_LOSS_FOE_LOW_GAUGE 0x87
-#define BATTLE_RESULT_CODE_LOSS_NO_ATTACK 0x88
-
 #endif

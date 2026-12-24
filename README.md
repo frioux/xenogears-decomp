@@ -8,8 +8,9 @@ A matching decompilation of Xenogears for the PlayStation. The project targets
 the US release (SLUS 006.64) and its code overlays, with the intention to target
 other releases later. Matching is complete: every function is C or, where the
 original was assembly too, assembly source. The open work is names and constants,
-types that agree across units, moving data and bss into C, a relocatable
-(shiftable) build, and a disc writer.
+types that agree across units, moving data and bss into C, and making modified
+builds work: a relocatable (shiftable) build and a disc writer exist, but no
+modified game is known to boot yet.
 
 Progress is tracked per binary, unit and function at
 <https://frioux.github.io/xenogears-decomp/>.
@@ -19,7 +20,7 @@ Progress is tracked per binary, unit and function at
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md). It is the runbook for both people and LLM agents:
-environment, the build modes, the match-diff-verify loop, conventions, compiler
+environment, the build modes, the edit-diff-verify loop, conventions, compiler
 presets, and where the open work is. Agent-assisted contributions are
 welcome and expected; the bar is the same for everyone: `make check` passes and
 the C looks like something the original developers wrote.
@@ -46,6 +47,25 @@ Apple Silicon use a Rosetta-enabled VM, for example `colima start --vz-rosetta`;
 plain qemu emulation is unreliable for the assembler. You also need `cargo` to
 build the `gears` metabuild tool natively, and Python 3.10+ with
 `requirements.txt` installed for the host-side scripts.
+
+The repository holds no game assets and no disc contents: data is read from your own
+disc at build time. So CI cannot build the game; it runs `make lint` and `make test`,
+which need no disc. `make help` lists the targets.
+
+## Modified builds
+
+[AGENTS.md](AGENTS.md) section 2 ("Modifiable builds") has the details.
+
+| command | what it does |
+|---|---|
+| `make shiftable` | relinks into `build/shift/out` so code and data may change size; run it once on unmodified sources first |
+| `make shiftable-check` | requires the shiftable build of unmodified sources to equal the matching build |
+| `make shift-test` | inserts padding and reports the references that did not follow |
+| `make disc` | writes a disc image holding `build/out` |
+| `tools/scripts/boot_test.py <image.cue>` | boots an image in PCSX-Redux (`$PCSX_REDUX` or `~/Applications`) |
+
+A shifted build is not yet known to boot, and the boot test only reaches the opening
+movie.
 
 ## Writing a disc image
 
@@ -89,6 +109,51 @@ addresses; a CPU exception, the game's error screen, a stage not reached or a ba
 reported by the emulator fails the run. `tools/scripts/boot_test.py` can be run by itself on any
 image, and `--keep DIR` saves RAM dumps, screenshots and the emulator's log (all game data: keep
 them under `build/`, never commit them). Nothing has been run on hardware.
+
+## Portable C for the hand-written routines
+
+Some game routines were written in assembly by the original developers
+(`config/not_c.tsv`, class `handwritten`), mostly drawing loops on the GTE. `portable/`
+holds a C equivalent of each one that can be expressed in C, for builds that target
+something other than the PlayStation. It is outside `src/`, so the matching build never
+sees it and the assembly stays the source of truth there.
+
+The tree mirrors `src/`: `portable/<binary>/<unit>/<Routine>.c`, with routines that share
+their code in one file. The sources use the game's headers from `include/`. A build for
+another target:
+
+- compiles `portable/**/*.c` except `portable/test/`, with
+  `-include portable/include/psyq/sys/types.h -I portable/include -I include
+  -DSKIP_ASM -DM2CTX -funsigned-char -fno-strict-aliasing -fno-builtin`;
+- defines what `portable/include/portable/port.h` declares (the scratchpad, and the
+  24-bit address of an object for ordering table links) and the game's globals;
+- fills its own `g_ModelPacketTypes` with the `ModelDraw*` functions.
+
+They assume a little-endian host and keep the PlayStation's data layouts. GTE
+operations go to the software GTE in `portable/gte/`, which the rest of a port can use in
+place of `libgte`'s inline assembly. Where the assembly left values in GTE registers that
+no caller reads, the C does not reproduce them; each file says so.
+
+Not written, because C cannot express them. A port supplies these itself:
+
+| routine | what a port needs instead |
+|---|---|
+| `BattleResumeTask`, `BattleYieldTask` | coroutines: "run this task until it yields" and "yield from the current task", over the `BattleTask`s that `BattleCreateTask` makes (entry point, argument, own stack) |
+| `start`, `ResetStackPointer` | the host's own start-up (zeroed globals) and a way back to the top of the main loop with an empty stack (`longjmp`, or a loop that the caller returns to) |
+| `FontPrintfThunk` | a `#define` or a variadic wrapper around `FontPrintf` |
+| `BattleEffectAddPointPrim` | nothing: no caller, and it cannot have worked (it uses a stack address as a pointer and leaks stack) |
+
+`make portable-test` (part of `make test`) runs `portable/test/run.py`, which after a
+matching build runs each retail routine under a small MIPS interpreter and the C compiled
+for the host, over generated inputs, and compares all of RAM, the scratchpad, globals and
+return values; it reports the retail instructions the inputs never reached. Without
+`build/out` it says so and passes. The interpreter's GTE is the software GTE, which
+`portable/test/gte_redux.py` checks register by register against PCSX-Redux's (run it
+after changing `gte.c`).
+
+To add a routine: write the file, add its globals to `portable/test/support.c`, add a
+case generator in `portable/test/tests/`, and aim for every instruction to be reached.
+Then break the C on purpose once (a `<` to `<=`) to see that the test notices.
 
 ## Progress page
 

@@ -137,6 +137,10 @@ typedef struct {
     u_short controllerBtnMask;
 } FieldControl;
 
+// FieldControl::isPlayerControlLocked
+#define FIELD_CONTROL_LOCKED (-1)
+#define FIELD_CONTROL_UNLOCKED 0
+
 
 extern ZoomFadeEffect g_FieldZoomFadeEffect;
 
@@ -340,7 +344,7 @@ extern u16 g_FieldP2ButtonsNewlyPressed;
 extern u16 g_FieldP2ButtonsPressRepeat;
 // Read by the menu and the shop as their mode when a script opens them
 extern u16 g_FieldScriptMainMenuMode;
-extern s32 g_FieldFadeUpdateMode; // Fades advance only while this is 2, the one value FieldMain stores
+extern s32 g_FieldFadeUpdateMode; // Fades advance only while FIELD_FADE_UPDATE_ENABLED, the one value FieldMain stores
 extern s32 g_FieldProfileStartTime; // A VSync(1) sample
 extern u16 g_FieldCompassClut[]; // CLUT copied once per direction into g_FieldCompassDirectionCluts
 extern Quad g_FieldCompassQuads[]; // The compass plate (0x0-0xF), its four markers, the needle (0x14), then the shadows
@@ -375,15 +379,52 @@ extern u16* g_FieldFadedPaletteBuffer;
 #define FIELD_SECOND_BUFFER_Y 0x100
 // g_GameRequestedWdsBankIndex while no bank is asked for
 #define FIELD_WDS_BANK_NONE 0xFF
-// The pending request: the low bits also pick the menu overlay that serves it. A script
-// asks for the main menu with 0, the player's button adds the FIELD_REQUEST_MAIN_MENU bit
-#define FIELD_REQUEST_SCRIPT_MAIN_MENU 0
-#define FIELD_REQUEST_MEMBER_CHANGE 1
-#define FIELD_REQUEST_LOAD_GAME_MENU 2
-#define FIELD_REQUEST_NAME_ENTRY 3
-#define FIELD_REQUEST_SHOP 4
-#define FIELD_REQUEST_GEAR_SHOP 5
-#define FIELD_REQUEST_DISC_CHANGE 6
+// g_FieldButtonPollMask: every button, and all but the four directions
+#define FIELD_BUTTON_POLL_ALL 0xFFFF
+#define FIELD_BUTTON_POLL_NO_DIRECTIONS 0xFFF
+// VRAM position of the copy of the screen the field fades and draws images over
+#define FIELD_SCREEN_VRAM_X 0x2C0
+#define FIELD_SCREEN_VRAM_Y 0x100
+#define FIELD_SCREEN_CENTER_X (SCREEN_WIDTH / 2)
+#define FIELD_SCREEN_CENTER_Y (SCREEN_HEIGHT / 2)
+// g_GameSceneMapNum: the map's number, the bits below the gear skin ones, and the two
+// bits that run the map with the party in its gears
+#define FIELD_MAP_NUM_MASK 0xFFF
+#define FIELD_MAP_NUM_BITS 0x3FFF
+#define FIELD_MAP_GEAR_SKINS_MASK 0xC000
+// Field archive entry a party member's skin file sits at, above its skin id, and the
+// g_GamePartyMemberSkins value of a member with none
+#define FIELD_PARTY_SKIN_ARCHIVE_OFFSET 5
+#define FIELD_PARTY_SKIN_NONE 0xFF
+// Sound levels: full volume and the middle of the pan range
+#define FIELD_SOUND_VOLUME_MAX 127
+#define FIELD_SOUND_PAN_CENTER 64
+// Entries of the leader's trail the followers walk
+#define FIELD_PARTY_TRAIL_LENGTH 32
+// One of the eight facing directions
+#define FIELD_ANGLE_DIRECTION_STEP 0x200
+// Width of the double-width screen modes
+#define FIELD_SCREEN_HIRES_WIDTH 640
+// Entries of RenderContext::ot3
+#define FIELD_OT3_SIZE 8
+// What FieldMain leaves the field for, FieldAdvanceGameState's argument
+#define FIELD_EXIT_BATTLE 0
+#define FIELD_EXIT_WORLD_MAP 1
+#define FIELD_EXIT_BATTLING 2
+#define FIELD_EXIT_NEXT_GAME_STATE 3
+// g_FieldFadeMode: how FieldRunMapTransition leaves one map and shows the next
+#define FIELD_TRANSITION_ZOOM 0              // zoom out to black
+#define FIELD_TRANSITION_WHITE 1             // zoom through white
+#define FIELD_TRANSITION_ZOOM_LOADING 2      // zooms while the map image loads
+#define FIELD_TRANSITION_ZOOM_AFTER_LOAD 3   // holds the old screen over the new map
+#define FIELD_TRANSITION_ZOOM_LOADING_HELD 4 // as ZOOM_LOADING, screen already copied
+#define FIELD_TRANSITION_COPY_AFTER_LOAD 5   // as ZOOM_AFTER_LOAD, from a second copy
+#define FIELD_TRANSITION_BLACK 6             // plain fade out and in
+// Each of r0/g0/b0 of a textured primitive drawn untinted
+#define FIELD_COLOR_NEUTRAL 0x80
+// The pending request: the low bits are the MENU_OVERLAY_* (system/menu.h) that serves
+// it. A script asks for the main menu with MENU_OVERLAY_MAIN, the player's button with
+// the FIELD_REQUEST_MAIN_MENU bit
 #define FIELD_REQUEST_MAIN_MENU 0x80
 #define FIELD_REQUEST_CODE_MASK 0x7F
 
@@ -404,5 +445,24 @@ extern u16* g_FieldFadedPaletteBuffer;
 // g_FieldZoomFadeScale is ramped by the step per frame up to the maximum (0x1000 is 1:1)
 #define FIELD_ZOOM_FADE_SCALE_MAX 0x22C0
 #define FIELD_ZOOM_FADE_SCALE_STEP 0x20
+// The Field*Gate flags and g_FieldGameStateChangeRequest: OPEN while that exit from the
+// field (or that map change) is pending
+#define FIELD_GATE_OPEN 0
+#define FIELD_GATE_CLOSED (-1)
+// g_GameWdsBankLoadState: a wave bank is still loading, or none is
+#define FIELD_WDS_LOAD_PENDING (-1)
+#define FIELD_WDS_LOAD_IDLE 0
+// g_GameStagedFileTag while no staged file is held
+#define FIELD_STAGED_FILE_TAG_NONE (-1)
+// g_FieldFadeUpdateMode: the value the fades advance in
+#define FIELD_FADE_UPDATE_ENABLED 2
+// The field archive holds this many entries per map
+#define FIELD_ARCHIVE_ENTRIES_PER_MAP 2
+// VRAM layout of the gear models' textures and CLUTs: slot N's page sits this far left
+// of the first one and its CLUT this many rows below the first
+#define FIELD_MODEL_TEXTURE_X 0x240
+#define FIELD_MODEL_TEXTURE_Y 0x100
+#define FIELD_MODEL_TEXTURE_WIDTH 0x40
+#define FIELD_MODEL_CLUT_Y 0xFC
 
 #endif

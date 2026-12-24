@@ -17,8 +17,48 @@
 #define FIELD_DIALOG_FLAG_NO_PORTRAIT 0x2
 #define FIELD_DIALOG_FLAG_NO_GROW 0x100 // the window does not grow open
 #define FIELD_DIALOG_FLAG_PORTRAIT_RIGHT 0x400
+#define FIELD_DIALOG_FLAG_ON_TOP 0x800 // drawn over the other boxes
+// The bits that choose the portrait's side; neither leaves it to the actor's facing
+#define FIELD_DIALOG_FACE_SIDE_MASK 0xC
+#define FIELD_DIALOG_FACE_SIDE_RIGHT 0x4
+
+// visibility of a FieldTextBox, its cursor and its continue arrow
+#define FIELD_TEXT_BOX_VISIBLE 0
+#define FIELD_TEXT_BOX_HIDDEN (-1)
+// FieldTextBox::status; CLOSE asks FieldTextBoxUpdate to free the box
+#define FIELD_TEXT_BOX_STATUS_CLOSE 0
+#define FIELD_TEXT_BOX_STATUS_OPEN (-1)
+// FieldTextBox::order of the box that takes input
+#define FIELD_TEXT_BOX_ORDER_TOP 0
+// The height above an actor's origin its box is laid out from
+#define FIELD_TEXT_BOX_ACTOR_HEIGHT (-64)
+// g_FieldTextBoxOpenFrames at each frame delay the script can set
+#define FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_0 8
+#define FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_1 6
+#define FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_2 4
 
 #define FIELD_PORTRAIT_SIZE 0x40
+
+// The instruction's mode: a box laid out by the actor, centred on the screen, or at the
+// fixed screen position; the actor and fixed modes take the script's layout
+#define FIELD_TEXT_BOX_MODE_ACTOR 0
+#define FIELD_TEXT_BOX_MODE_CENTERED 2
+#define FIELD_TEXT_BOX_MODE_FIXED 3
+
+// Window layout. A character cell is 4 x 14 pixels, the window keeps an 8 pixel border
+// on every side and x is its centre; then the size of a box with a portrait or of a
+// full-width message, the width added for the portrait, and how near the screen edges
+// it may go
+#define FIELD_TEXT_BOX_CHAR_WIDTH 4
+#define FIELD_TEXT_BOX_LINE_HEIGHT 14
+#define FIELD_TEXT_BOX_BORDER_WIDTH 8
+#define FIELD_TEXT_BOX_CENTER_X 160
+#define FIELD_TEXT_BOX_PORTRAIT_LINES 4
+#define FIELD_TEXT_BOX_MESSAGE_WIDTH 72
+#define FIELD_TEXT_BOX_PORTRAIT_WIDTH 17
+#define FIELD_TEXT_BOX_MIN_X 12
+#define FIELD_TEXT_BOX_MIN_Y 16
+#define FIELD_TEXT_BOX_BOTTOM_Y 148
 
 typedef struct {
     short visibility;

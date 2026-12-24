@@ -5,6 +5,8 @@
 #include "menu/main.h"
 #include "system/string.h"
 #include "system/memory.h"
+#include "menu/gear_window.h"
+#include "menu/stat_prims.h"
 
 // Where using an item stops raising a character's numbers
 #define MENU_ITEM_EFFECT_HP 0x8000 // MenuShopItem.effectFlags: restores HP
@@ -25,8 +27,40 @@
 // the slot is empty.
 #define MENU_DRESSING_ROOM_DIGIT_COUNT 5
 
-// Glyph code of the digit 0; a digit's glyph code is the digit value plus this.
-#define MENU_GLYPH_DIGIT_BASE 0x10
+// MenuShopItem.effectFlags beside the HP and MP ones
+#define MENU_ITEM_EFFECT_STATS 0x4    // raises the stats its statFlags name
+#define MENU_ITEM_EFFECT_WEIGHT 0x2   // changes weightBonus
+#define MENU_ITEM_EFFECT_SPECIAL 0x1  // amount picks a MENU_ITEM_SPECIAL_*
+#define MENU_ITEM_SPECIAL_FILL_INVENTORY 1
+#define MENU_ITEM_SPECIAL_RESET_SKILLS 2
+// MenuShopItem.statFlags
+#define MENU_ITEM_STAT_ATTACK 0x8000
+#define MENU_ITEM_STAT_DEFENSE 0x4000
+#define MENU_ITEM_STAT_ETHER 0x2000
+#define MENU_ITEM_STAT_ETHER_DEFENSE 0x1000
+#define MENU_ITEM_STAT_MAX_HP 0x800
+#define MENU_ITEM_STAT_MAX_MP 0x400
+#define MENU_ITEM_STAT_WEIGHT_GAIN 0x8000 // of a weight item: add, not subtract
+
+// MenuBuildDressingRoomRowPrims' mode: what a command panel row shows
+#define MENU_COMMAND_ROW_HIDDEN 0
+#define MENU_COMMAND_ROW_LEARNED 1  // its digits
+#define MENU_COMMAND_ROW_LEARNING 2 // a progress bar and percentage
+// Commands from this index on are learned only with GAME_PROGRESS_HYPER_MODE
+#define MENU_COMMAND_HYPER_FIRST 7
+
+// The sub-menu choices of the gear screen and of the character dressing room
+#define MENU_GEAR_CHOICE_EQUIP 0
+#define MENU_GEAR_CHOICE_ABILITY 1
+#define MENU_GEAR_CHOICE_FUEL_ABILITY 2
+#define MENU_GEAR_CHOICE_RIDE 3
+#define MENU_CHARACTER_CHOICE_EQUIP 0
+#define MENU_CHARACTER_CHOICE_ABILITY 1
+#define MENU_CHARACTER_CHOICE_COMMAND 2
+// Strings in each set of g_MenuGearChoiceStringIdSets
+#define MENU_GEAR_CHOICE_STRING_COUNT 6
+// The gear Chu-Chu rides, its stats derived from the character's
+#define MENU_GEAR_ID_CHUCHU 7
 
 // MenuShopAccessory.statFlags bits, tested through the halfword at 0xC so that the
 // effectAmount byte sits in the same load: one bit per stat the accessory's
@@ -45,8 +79,8 @@ void MenuBuildDressingRoomRowPrims(u8, u8, u8*, u32);
 void MenuBuildDressingRoomRows(u8);
 
 int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation) {
-    g_Menu->pStatPrims = HeapAlloc(0x32F4, 0);
-    bzero(g_Menu->pStatPrims, 0x32F4);
+    g_Menu->pStatPrims = HeapAlloc(sizeof(MenuStatPrims), 0);
+    bzero(g_Menu->pStatPrims, sizeof(MenuStatPrims));
     g_Menu->pEquipmentPanel = HeapAlloc(sizeof(MenuEquipmentPanel), 0);
     bzero(g_Menu->pEquipmentPanel, sizeof(MenuEquipmentPanel));
     MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIPMENT);
@@ -63,12 +97,12 @@ void MenuInitializeCommandPanel(void) {
        register, which is where retail keeps it. */
     int count;
 
-    g_Menu->pCommandPanel = HeapAlloc(0x25C0, 0);
-    bzero(g_Menu->pCommandPanel, 0x25C0);
+    g_Menu->pCommandPanel = HeapAlloc(sizeof(MenuDressingRoomRowBlock), 0);
+    bzero(g_Menu->pCommandPanel, sizeof(MenuDressingRoomRowBlock));
     MenuLoadResourceSet(MENU_RESOURCE_SET_COMMAND);
     MenuLoadStringsFromIds(2, g_Menu->commandHeadingStrings, g_MenuCommandHeadingStringIds, g_Menu->pManager->shouldRenderCommandHeadingStrings);
     MenuSetRowQuadVertices(2, g_Menu->commandHeadingStrings, g_MenuCommandHeadingStringIds, g_MenuPanelRowXOffsets, g_Menu->pManager->shouldRenderCommandHeadingStrings, 0, 0, 4);
-    MenuInitializeWindow(2, 0x44, 0xA, 0xE4, 0xC4, 0, 1, 4, 0);
+    MenuInitializeWindow(2, 0x44, 0xA, 0xE4, 0xC4, 0, 1, MENU_OT_CONTENT, 0);
     g_Menu->pManager->playTimeDigitsActive = 0;
     g_Menu->pManager->shouldRenderWindow[1] = 0;
     pManager = g_Menu->pManager;
@@ -96,7 +130,7 @@ void MenuInitializeCommandPanel(void) {
 }
 void MenuFreeCommandPanel(void) {
     MenuFreeShoulderButtonUi();
-    g_Menu->pManager->shouldRenderPanel[3] = 0;
+    g_Menu->pManager->shouldRenderPanel[MENU_PANEL_COMMAND] = 0;
     MenuFreeWindow(2);
     MenuRenderFrame();
     MenuClearBytes(2, &g_Menu->pManager->shouldRenderPanel[4]);
@@ -116,7 +150,7 @@ u32 MenuGetCommandLearnPercent(u8 slot, u8 index) {
     MenuCommandLearnTable* pTable;
 
     total = 0;
-    if (index >= 7 && (g_GameState.progressFlags & GAME_PROGRESS_HYPER_MODE) == 0) {
+    if (index >= MENU_COMMAND_HYPER_FIRST && (g_GameState.progressFlags & GAME_PROGRESS_HYPER_MODE) == 0) {
         return 0;
     }
     i = 0;
@@ -160,7 +194,7 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
     digitCodes[3] = 0;
     digitCodes[1] = 0;
     switch (mode) {
-    case 1:
+    case MENU_COMMAND_ROW_LEARNED:
         for (i = 0; i < MENU_DRESSING_ROOM_DIGIT_COUNT; i++) {
             texId = g_MenuRowDigitTextureIds[slot * MENU_DRESSING_ROOM_DIGIT_COUNT + i];
             if (texId != MENU_DIGIT_NONE) {
@@ -173,17 +207,17 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
         }
         g_Menu->pCommandPanel->rowRenderContext[slot] = g_Menu->renderContext;
         break;
-    case 2:
+    case MENU_COMMAND_ROW_LEARNING:
         if (value / 100 != 0) {
-            digitCodes[0] = 0x11;
+            digitCodes[0] = MENU_GLYPH_DIGIT_0 + 1;
             value -= 100;
         } else {
             digitCodes[0] = MENU_GLYPH_BLANK;
         }
         tens = value / 10;
         if (tens != 0 || digitCodes[0] != 0) {
-            digitCodes[2] = tens + MENU_GLYPH_DIGIT_BASE;
-            digitCodes[4] = value % 10 + MENU_GLYPH_DIGIT_BASE;
+            digitCodes[2] = tens + MENU_GLYPH_DIGIT_0;
+            digitCodes[4] = value % 10 + MENU_GLYPH_DIGIT_0;
         } else {
             digitCodes[2] = MENU_GLYPH_BLANK;
             digitCodes[4] = MENU_GLYPH_BLANK;
@@ -251,16 +285,16 @@ void MenuBuildDressingRoomRows(u8 slot) {
             g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[slot]].commandMask, row);
         if (hit != 0) {
             draw = 1;
-            mode = 1;
+            mode = MENU_COMMAND_ROW_LEARNED;
             found = 1;
         } else {
             percent = MenuGetCommandLearnPercent(slot, row);
             if (percent >= MENU_STAT_PERCENT_BAR_MIN) {
                 draw = 1;
-                mode = 2;
+                mode = MENU_COMMAND_ROW_LEARNING;
             } else {
                 draw = 0;
-                mode = 0;
+                mode = MENU_COMMAND_ROW_HIDDEN;
             }
             /* After the inner if/else so that `found` only becomes live once `row`
                is dead: retail reuses $s0 for both. */
@@ -270,8 +304,8 @@ void MenuBuildDressingRoomRows(u8 slot) {
             g_Menu->pCommandPanel->slotStrings[i].width =
                 SystemRenderStringEntry(GetStringEntryFromBank(g_Menu->pManager->currentCharacterIDs[slot], i),
                     pWorkspace, 0x24, 0);
-            if (i < 7 && found != 0) {
-                code[0] = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[slot]][i + 7].comboCost + MENU_GLYPH_DIGIT_BASE;
+            if (i < MENU_COMMAND_HYPER_FIRST && found != 0) {
+                code[0] = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[slot]][i + 7].comboCost + MENU_GLYPH_DIGIT_0;
             } else {
                 code[0] = 0xF;
             }
@@ -304,7 +338,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
     }
     HeapFree(pWorkspace);
     MenuSetStringTexturePrims(&g_Menu->pCommandPanel->nameString, slot, 0, 2);
-    g_Menu->pManager->shouldRenderPanel[3] = 1;
+    g_Menu->pManager->shouldRenderPanel[MENU_PANEL_COMMAND] = 1;
 }
 
 u8 MenuRunCommandPanelLoop(u8 slot) {
@@ -330,12 +364,12 @@ u8 MenuRunCommandPanelLoop(u8 slot) {
             break;
         case MENU_INPUT_NEXT:
             do {
-                slot = MenuStepPartySlot(slot, 0, 0);
+                slot = MenuStepPartySlot(slot, MENU_STEP_NEXT, 0);
             } while ((u8)(g_Menu->pManager->currentCharacterIDs[slot] - CHARACTER_ID_CHUCHU) < 2);
             break;
         case MENU_INPUT_PREV:
             do {
-                slot = MenuStepPartySlot(slot, 1, 0);
+                slot = MenuStepPartySlot(slot, MENU_STEP_PREV, 0);
             } while ((u8)(g_Menu->pManager->currentCharacterIDs[slot] - CHARACTER_ID_CHUCHU) < 2);
             break;
         }
@@ -347,10 +381,10 @@ u8 MenuRunCommandPanelLoop(u8 slot) {
 u8 MenuInitializeGearScreenBuffers(void) {
     u32 i;
 
-    g_Menu->pGearWindowPrims = HeapAlloc(0x2AF0, 0);
-    bzero(g_Menu->pGearWindowPrims, 0x2AF0);
-    g_Menu->pStatPrims = HeapAlloc(0x32F4, 0);
-    bzero(g_Menu->pStatPrims, 0x32F4);
+    g_Menu->pGearWindowPrims = HeapAlloc(sizeof(MenuGearWindowPrims), 0);
+    bzero(g_Menu->pGearWindowPrims, sizeof(MenuGearWindowPrims));
+    g_Menu->pStatPrims = HeapAlloc(sizeof(MenuStatPrims), 0);
+    bzero(g_Menu->pStatPrims, sizeof(MenuStatPrims));
     g_Menu->pEquipmentPanel = HeapAlloc(sizeof(MenuEquipmentPanel), 0);
     bzero(g_Menu->pEquipmentPanel, sizeof(MenuEquipmentPanel));
     MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIPMENT);
@@ -365,7 +399,7 @@ u8 MenuInitializeGearScreenBuffers(void) {
     return i;
 }
 void MenuLoadGearChoiceStrings(u8 stringSet) {
-    MenuLoadStringsFromIds(6, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + stringSet, g_Menu->pManager->shouldRenderGearChoiceStrings);
+    MenuLoadStringsFromIds(MENU_GEAR_CHOICE_STRING_COUNT, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + stringSet, g_Menu->pManager->shouldRenderGearChoiceStrings);
 }
 void MenuFreeGearScreenBuffers(void) {
     HeapFree(g_Menu->pGearWindowPrims);
@@ -383,11 +417,11 @@ u8 MenuRunGearScreen(void) {
     s32 slot;
 
     active = 1;
-    slot = MenuStepPartySlot(slot, 0, 1);
+    slot = MenuStepPartySlot(slot, MENU_STEP_NEXT, 1);
     lastSlot = 0xF3;
     firstDraw = 1;
     g_Menu->subMenuChoice = 0;
-    g_Menu->subMenuPrevChoice = 0xFF;
+    g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
     slot = MenuInitializeGearScreenBuffers();
     while (active != 0) {
         MenuRenderFrame();
@@ -395,10 +429,10 @@ u8 MenuRunGearScreen(void) {
             MenuUpdateDressingRoomTotals(slot);
             MenuDrawGearScreen(slot, 1);
             lastSlot = slot;
-            stringSet = (g_GameState.gearRide[slot] != 0) ? 6 : 0;
+            stringSet = (g_GameState.gearRide[slot] != 0) ? MENU_GEAR_CHOICE_STRING_COUNT : 0;
             MenuLoadGearChoiceStrings(stringSet);
-            MenuSetRowQuadVertices(6, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, g_Menu->pManager->shouldRenderGearChoiceStrings, 4, 7, 6);
-            MenuSetRowQuadVertices(6, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets, g_Menu->pManager->shouldRenderGearChoiceStrings, 5, 7, 6);
+            MenuSetRowQuadVertices(MENU_GEAR_CHOICE_STRING_COUNT, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + MENU_GEAR_CHOICE_STRING_COUNT, g_MenuGearChoiceRowXOffsets, g_Menu->pManager->shouldRenderGearChoiceStrings, 4, 7, 6);
+            MenuSetRowQuadVertices(MENU_GEAR_CHOICE_STRING_COUNT, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + MENU_GEAR_CHOICE_STRING_COUNT, g_MenuGearChoiceRowXOffsets, g_Menu->pManager->shouldRenderGearChoiceStrings, 5, 7, 6);
             g_Menu->gearChoiceStrings[4].hasVertices = 1;
             g_Menu->gearChoiceStrings[5].hasVertices = 1;
             if (firstDraw != 0) {
@@ -409,7 +443,7 @@ u8 MenuRunGearScreen(void) {
             }
         }
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
-            MenuSetRowQuadVertices(4, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + 6, g_MenuGearChoiceRowXOffsets + stringSet, g_Menu->pManager->shouldRenderGearChoiceStrings, g_Menu->subMenuChoice, 7, 0);
+            MenuSetRowQuadVertices(4, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + MENU_GEAR_CHOICE_STRING_COUNT, g_MenuGearChoiceRowXOffsets + stringSet, g_Menu->pManager->shouldRenderGearChoiceStrings, g_Menu->subMenuChoice, 7, 0);
             MenuSetSubMenuChoicePrims(0);
             g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
         }
@@ -419,11 +453,11 @@ u8 MenuRunGearScreen(void) {
             MenuClearBytes(4, g_Menu->pManager->shouldRenderGearChoiceStrings);
             g_Menu->pManager->shouldRenderGearWindow = 0;
             g_Menu->pManager->shouldRenderStatTable = 0;
-            g_Menu->pManager->shouldRenderPanel[1] = 0;
+            g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIPMENT] = 0;
             g_Menu->pManager->shouldRenderGearChoiceStrings[4] = 0;
             g_Menu->pManager->shouldRenderGearChoiceStrings[5] = 0;
             switch (g_Menu->subMenuChoice) {
-            case 0:
+            case MENU_GEAR_CHOICE_EQUIP:
                 if (g_Menu->pManager->currentCharacterIDs[slot] != CHARACTER_ID_CHUCHU) {
                     g_Menu->pManager->shouldRenderSubmenuStrings = 0;
                     MenuRunEquipScreen(slot, 0, 1);
@@ -436,31 +470,31 @@ u8 MenuRunGearScreen(void) {
                 }
                 lastSlot = 0xFF;
                 break;
-            case 1:
+            case MENU_GEAR_CHOICE_ABILITY:
                 if (g_Menu->pManager->currentCharacterIDs[slot] != CHARACTER_ID_CHUCHU) {
-                    MenuRunAbilityScreen(slot, 0, 1);
-                    MenuFreeAbilityPanel(1);
+                    MenuRunAbilityScreen(slot, 0, MENU_ABILITY_LIST_GEAR);
+                    MenuFreeAbilityPanel(MENU_ABILITY_LIST_GEAR);
                 } else {
                     MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 }
                 lastSlot = 0xFF;
                 break;
-            case 2:
+            case MENU_GEAR_CHOICE_FUEL_ABILITY:
                 if (g_Menu->pManager->currentCharacterIDs[slot] != CHARACTER_ID_CHUCHU) {
-                    MenuRunAbilityScreen(slot, 0, 2);
-                    MenuFreeAbilityPanel(2);
+                    MenuRunAbilityScreen(slot, 0, MENU_ABILITY_LIST_GEAR_FUEL);
+                    MenuFreeAbilityPanel(MENU_ABILITY_LIST_GEAR_FUEL);
                 } else {
                     MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 }
                 lastSlot = 0xFF;
                 break;
-            case 3:
+            case MENU_GEAR_CHOICE_RIDE:
                 if (g_FieldGearToggleBlocked == 0) {
                     if (g_GameState.gearRide[slot] != 0) {
                         g_GameState.gearRide[slot] = 0;
                         stringSet = 0;
-                    } else if (g_GameState.characters[g_Menu->pManager->currentCharacterIDs[slot]].gearId != 0xFF) {
-                        stringSet = 6;
+                    } else if (g_GameState.characters[g_Menu->pManager->currentCharacterIDs[slot]].gearId != GEAR_ID_NONE) {
+                        stringSet = MENU_GEAR_CHOICE_STRING_COUNT;
                         g_GameState.gearRide[slot] = 1;
                     }
                     MenuSetGearWindowQuads(slot, 1, g_GameState.gearRide[slot]);
@@ -472,13 +506,13 @@ u8 MenuRunGearScreen(void) {
             }
             g_Menu->pManager->shouldRenderGearChoiceStrings[4] = 1;
             g_Menu->pManager->shouldRenderGearChoiceStrings[5] = 1;
-            MenuLoadStringsFromIds(6, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + stringSet, g_Menu->pManager->shouldRenderGearChoiceStrings);
+            MenuLoadStringsFromIds(MENU_GEAR_CHOICE_STRING_COUNT, g_Menu->gearChoiceStrings, g_MenuGearChoiceStringIdSets + stringSet, g_Menu->pManager->shouldRenderGearChoiceStrings);
             g_Menu->pManager->shouldRenderGearWindow = 1;
             g_Menu->pManager->shouldRenderStatTable = 1;
-            g_Menu->pManager->shouldRenderPanel[1] = 1;
-            MenuMovePointerCursor(g_Menu->subMenuChoice + 7, 1);
+            g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIPMENT] = 1;
+            MenuMovePointerCursor(g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST, 1);
             g_Menu->pManager->shouldRenderPointerCursor = 1;
-            g_Menu->subMenuPrevChoice = 0xFF;
+            g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             MenuCreateShoulderButtonUi(0, 1);
             break;
         case MENU_INPUT_BACK:
@@ -497,16 +531,16 @@ u8 MenuRunGearScreen(void) {
             }
             break;
         case MENU_INPUT_NEXT:
-            slot = MenuStepPartySlot(slot, 0, 1);
-            g_Menu->subMenuPrevChoice = 0xFF;
+            slot = MenuStepPartySlot(slot, MENU_STEP_NEXT, 1);
+            g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             break;
         case MENU_INPUT_PREV:
-            slot = MenuStepPartySlot(slot, 1, 1);
-            g_Menu->subMenuPrevChoice = 0xFF;
+            slot = MenuStepPartySlot(slot, MENU_STEP_PREV, 1);
+            g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             break;
         }
     }
-    MenuClearBytes(6, g_Menu->pManager->shouldRenderGearChoiceStrings);
+    MenuClearBytes(MENU_GEAR_CHOICE_STRING_COUNT, g_Menu->pManager->shouldRenderGearChoiceStrings);
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
     return 1;
@@ -514,10 +548,10 @@ u8 MenuRunGearScreen(void) {
 
 void MenuInitializeCharacterScreenBuffers(void) {
     MenuLoadSubMenuChoiceStrings(1);
-    g_Menu->pGearWindowPrims = HeapAlloc(0x2AF0, 0);
-    bzero(g_Menu->pGearWindowPrims, 0x2AF0);
-    g_Menu->pStatPrims = HeapAlloc(0x32F4, 0);
-    bzero(g_Menu->pStatPrims, 0x32F4);
+    g_Menu->pGearWindowPrims = HeapAlloc(sizeof(MenuGearWindowPrims), 0);
+    bzero(g_Menu->pGearWindowPrims, sizeof(MenuGearWindowPrims));
+    g_Menu->pStatPrims = HeapAlloc(sizeof(MenuStatPrims), 0);
+    bzero(g_Menu->pStatPrims, sizeof(MenuStatPrims));
     g_Menu->pEquipmentPanel = HeapAlloc(sizeof(MenuEquipmentPanel), 0);
     bzero(g_Menu->pEquipmentPanel, sizeof(MenuEquipmentPanel));
     MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIPMENT);
@@ -541,7 +575,7 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
     lastSlot = 0xF3;
     firstDraw = 1;
     slot = g_Menu->characterSlot;
-    g_Menu->subMenuChoice = 2;
+    g_Menu->subMenuChoice = MENU_CHARACTER_CHOICE_COMMAND;
     g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
     MenuInitializeCharacterScreenBuffers();
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
@@ -576,9 +610,9 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
             MenuClearSubMenuChoiceFlags();
             g_Menu->pManager->shouldRenderGearWindow = 0;
             g_Menu->pManager->shouldRenderStatTable = 0;
-            g_Menu->pManager->shouldRenderPanel[1] = 0;
+            g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIPMENT] = 0;
             switch (g_Menu->subMenuChoice) {
-            case 0:
+            case MENU_CHARACTER_CHOICE_EQUIP:
                 lastSlot = slot;
                 g_Menu->pManager->shouldRenderSubmenuStrings = 0;
                 MenuRunEquipScreen(lastSlot, 0, 0);
@@ -588,20 +622,20 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
                 g_Menu->pManager->shouldRenderSubmenuStrings = 1;
                 lastSlot = 0xFF;
                 break;
-            case 1:
-                MenuRunAbilityScreen(slot, 0, 0);
-                MenuFreeAbilityPanel(0);
+            case MENU_CHARACTER_CHOICE_ABILITY:
+                MenuRunAbilityScreen(slot, 0, MENU_ABILITY_LIST_CHARACTER);
+                MenuFreeAbilityPanel(MENU_ABILITY_LIST_CHARACTER);
                 lastSlot = 0xFF;
                 break;
-            case 2:
+            case MENU_CHARACTER_CHOICE_COMMAND:
                 MenuRunCommandPanelLoop(slot);
                 break;
             }
             MenuLoadSubMenuChoiceStrings(1);
             g_Menu->pManager->shouldRenderGearWindow = 1;
             g_Menu->pManager->shouldRenderStatTable = 1;
-            g_Menu->pManager->shouldRenderPanel[1] = 1;
-            MenuMovePointerCursor(g_Menu->subMenuChoice + 7, 1);
+            g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIPMENT] = 1;
+            MenuMovePointerCursor(g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST, 1);
             g_Menu->pManager->shouldRenderPointerCursor = 1;
             g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             MenuCreateShoulderButtonUi(0, 0);
@@ -622,10 +656,10 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
             }
             break;
         case MENU_INPUT_NEXT:
-            slot = MenuStepPartySlot(slot, 0, 0);
+            slot = MenuStepPartySlot(slot, MENU_STEP_NEXT, 0);
             break;
         case MENU_INPUT_PREV:
-            slot = MenuStepPartySlot(slot, 1, 0);
+            slot = MenuStepPartySlot(slot, MENU_STEP_PREV, 0);
             break;
         }
     }
@@ -648,11 +682,11 @@ void MenuFreeSubMenuPanels(u8 choiceBase) {
     case 2:
         g_Menu->pManager->shouldRenderGearWindow = 0;
         g_Menu->pManager->shouldRenderStatTable = 0;
-        g_Menu->pManager->shouldRenderPanel[1] = 0;
+        g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIPMENT] = 0;
         MenuFreeGearScreenBuffers();
         break;
     case 3:
-        MenuFreeAbilityPanel(0);
+        MenuFreeAbilityPanel(MENU_ABILITY_LIST_CHARACTER);
         break;
     case 4:
         MenuFreeItemPanel();
@@ -664,7 +698,7 @@ void MenuFreeSubMenuPanels(u8 choiceBase) {
     case 6:
         g_Menu->pManager->shouldRenderGearWindow = 0;
         g_Menu->pManager->shouldRenderStatTable = 0;
-        g_Menu->pManager->shouldRenderPanel[1] = 0;
+        g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIPMENT] = 0;
         MenuClearSubMenuChoiceFlags();
         MenuFreeCharacterScreenBuffers();
         break;
@@ -707,23 +741,23 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
     if (pChar->mp > pChar->maxMp) {
         pChar->mp = pChar->maxMp;
     }
-    if (pItem->effectFlags & 4) {
-        if (pItem->statFlags & 0x8000) {
+    if (pItem->effectFlags & MENU_ITEM_EFFECT_STATS) {
+        if (pItem->statFlags & MENU_ITEM_STAT_ATTACK) {
             pChar->attack += pItem->amount;
         }
-        if (pItem->statFlags & 0x4000) {
+        if (pItem->statFlags & MENU_ITEM_STAT_DEFENSE) {
             pChar->defense += pItem->amount;
         }
-        if (pItem->statFlags & 0x2000) {
+        if (pItem->statFlags & MENU_ITEM_STAT_ETHER) {
             pChar->ether += pItem->amount;
         }
-        if (pItem->statFlags & 0x1000) {
+        if (pItem->statFlags & MENU_ITEM_STAT_ETHER_DEFENSE) {
             pChar->etherDefense += pItem->amount;
         }
-        if (pItem->statFlags & 0x800) {
+        if (pItem->statFlags & MENU_ITEM_STAT_MAX_HP) {
             pChar->maxHp += pItem->amount;
         }
-        if (pItem->statFlags & 0x400) {
+        if (pItem->statFlags & MENU_ITEM_STAT_MAX_MP) {
             pChar->maxMp += pItem->amount;
         }
         if (pChar->attack > MENU_CHARACTER_BASE_MAX) {
@@ -745,8 +779,8 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
             pChar->maxMp = MENU_CHARACTER_MP_MAX;
         }
     }
-    if (pItem->effectFlags & 2) {
-        if (pItem->statFlags & 0x8000) {
+    if (pItem->effectFlags & MENU_ITEM_EFFECT_WEIGHT) {
+        if (pItem->statFlags & MENU_ITEM_STAT_WEIGHT_GAIN) {
             pChar->weightBonus += (u8)pItem->statFlags;
             if (pChar->weightBonus > MENU_CHARACTER_BASE_MAX) {
                 pChar->weightBonus = MENU_CHARACTER_BASE_MAX;
@@ -757,12 +791,12 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
             pChar->weightBonus -= (u8)pItem->statFlags;
         }
     }
-    if (pItem->effectFlags & 1) {
+    if (pItem->effectFlags & MENU_ITEM_EFFECT_SPECIAL) {
         switch (pItem->amount) {
-        case 1:
+        case MENU_ITEM_SPECIAL_FILL_INVENTORY:
             MenuFillInventoryTables();
             break;
-        case 2:
+        case MENU_ITEM_SPECIAL_RESET_SKILLS:
             MenuResetConditionMasks();
             break;
         }
@@ -917,7 +951,7 @@ void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex)
         pChar->weaponData[3].chance = pWeapon->chance;
         pChar->weaponData[3].conditionKind = pWeapon->conditionKind;
     }
-    if (pChar->weaponData[0].conditionKind == 0x64) {
+    if (pChar->weaponData[0].conditionKind == MENU_WEAPON_CONDITION_EQUIP_FLAGS) {
         pChar->accessoryEffectFlags7 |= pChar->weaponData[0].flags;
     }
 }
@@ -969,13 +1003,13 @@ void MenuFillDressingRoomGearStats(MenuDressingRoom* pDressingRoom, u8 gearIndex
     if (g_GameState.progressFlags & GAME_PROGRESS_EMERADA2_COPIED) {
         g_GearPilotIds[9] = CHARACTER_ID_EMERADA2;
     }
-    if (gearIndex == 7) {
-        g_GameState.gears[7].hp = g_GameState.characters[CHARACTER_ID_CHUCHU].hp * 50;
-        g_GameState.gears[7].maxHp = g_GameState.characters[CHARACTER_ID_CHUCHU].maxHp * 50;
-        g_GameState.gears[7].engineOutput = g_GameState.characters[CHARACTER_ID_CHUCHU].attack + g_GameState.characters[CHARACTER_ID_CHUCHU].attackFromEquipment;
-        g_GameState.gears[7].baseDefense = (g_GameState.characters[CHARACTER_ID_CHUCHU].defense + g_GameState.characters[CHARACTER_ID_CHUCHU].defenseFromEquipment) * 12;
-        g_GameState.gears[7].baseEtherDefense = (g_GameState.characters[CHARACTER_ID_CHUCHU].etherDefense + g_GameState.characters[CHARACTER_ID_CHUCHU].etherDefenseFromEquipment) * 6;
-        g_GameState.gears[7].agility = g_GameState.characters[CHARACTER_ID_CHUCHU].agility + g_GameState.characters[CHARACTER_ID_CHUCHU].agilityFromEquipment;
+    if (gearIndex == MENU_GEAR_ID_CHUCHU) {
+        g_GameState.gears[MENU_GEAR_ID_CHUCHU].hp = g_GameState.characters[CHARACTER_ID_CHUCHU].hp * 50;
+        g_GameState.gears[MENU_GEAR_ID_CHUCHU].maxHp = g_GameState.characters[CHARACTER_ID_CHUCHU].maxHp * 50;
+        g_GameState.gears[MENU_GEAR_ID_CHUCHU].engineOutput = g_GameState.characters[CHARACTER_ID_CHUCHU].attack + g_GameState.characters[CHARACTER_ID_CHUCHU].attackFromEquipment;
+        g_GameState.gears[MENU_GEAR_ID_CHUCHU].baseDefense = (g_GameState.characters[CHARACTER_ID_CHUCHU].defense + g_GameState.characters[CHARACTER_ID_CHUCHU].defenseFromEquipment) * 12;
+        g_GameState.gears[MENU_GEAR_ID_CHUCHU].baseEtherDefense = (g_GameState.characters[CHARACTER_ID_CHUCHU].etherDefense + g_GameState.characters[CHARACTER_ID_CHUCHU].etherDefenseFromEquipment) * 6;
+        g_GameState.gears[MENU_GEAR_ID_CHUCHU].agility = g_GameState.characters[CHARACTER_ID_CHUCHU].agility + g_GameState.characters[CHARACTER_ID_CHUCHU].agilityFromEquipment;
     }
     pGear = &g_GameState.gears[gearIndex];
     pilotId = g_GearPilotIds[gearIndex];

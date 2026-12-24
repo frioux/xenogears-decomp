@@ -19,6 +19,21 @@ u32 D_80059344;
 // .rodata
 HeapDelayedFreeBlock g_HeapDelayedFreeBlocksHead;
 
+// .data
+// The names HeapDebugDumpBlock prints: of a block's user (HEAP_USER_*) and, for the
+// types every user shares, of its content (HEAP_CONTENT_*).
+char* g_HeapUserNames[HEAP_NUM_USER_NAMES] = {
+    "....", "END ", "HIG ", "KAZM", "MASA", "MIYA",
+    "SUGI", "SUZU", "YOSI", "SIMA", "????", "TEST",
+};
+
+char* g_HeapContentTypeNames[HEAP_NUM_DEFAULT_CONTENT_NAMES] = {
+    "", "FREE AREA", "fake malloc", "fake calloc", "MDL Data",
+    "MDL Packet", "MDL Light", "CD CHACE", "MES IMAGE", "MES WORK",
+    "MES CUE", "MIMe Work", "MIMe Vertex", "MIMe Normal", "SYMBOL DATA",
+    "SOUND", "MES FONT", "MES SYSDATA", "LsFONT", "DelayFree",
+};
+
 
 void* HeapGetNextBlockHeader(HeapBlock* pHeapBlock) {
     return (HeapBlock*)(pHeapBlock[-1].pNext - (mem_addr)pHeapBlock) - 1;
@@ -375,7 +390,7 @@ u_int HeapFree(void* pMem) {
 
     pBlock = ((HeapBlock*)pMem);
     if (pBlock[-1].isPinned == 0) {
-        pBlock[-1].contentTag = 0x21;
+        pBlock[-1].contentTag = HEAP_CONTENT_FREE;
         pBlock[-1].userTag = 0x0;
         pBlock[-1].sourceAddress = 0;
         g_HeapNeedsConsolidation = 1;
@@ -409,7 +424,7 @@ void HeapFreeAllBlocks(void) {
     while (pCurBlock->userTag != HEAP_USER_END) {
         pMem = pCurBlock;
         pCurBlock = (HeapBlock*)pCurBlock->pNext - 1;
-        HeapFree(pMem + 8);
+        HeapFree(pMem + sizeof(HeapBlock));
     }
 }
 
@@ -421,8 +436,8 @@ void HeapForceFreeAllBlocks(void) {
     while (pCurBlock->userTag != HEAP_USER_END) {
         pMem = pCurBlock;
         pCurBlock = (HeapBlock*)pCurBlock->pNext - 1;
-        HeapUnpinBlock(pMem + 8);
-        HeapFree(pMem + 8);
+        HeapUnpinBlock(pMem + sizeof(HeapBlock));
+        HeapFree(pMem + sizeof(HeapBlock));
     }
 }
 
@@ -545,7 +560,7 @@ void HeapDebugDumpBlock(HeapBlock* pBlockHeader, void* pBlockMem, u_int blockSiz
         HeapPrintf("%6x ", blockSize);
     }
     if (debugFlags & HEAP_DEBUG_PRINT_USER) {
-        HeapPrintf("%s ", *(&g_HeapUserNames + pBlockHeader->userTag));
+        HeapPrintf("%s ", g_HeapUserNames[pBlockHeader->userTag]);
     }
     if (debugFlags & HEAP_DEBUG_PRINT_GETADD) {
         HeapPrintf("%06x ", (pBlockHeader->sourceAddress * 4));
@@ -557,7 +572,7 @@ void HeapDebugDumpBlock(HeapBlock* pBlockHeader, void* pBlockMem, u_int blockSiz
         
         HeapPrintf("%s", sFunctionName);
         if (debugFlags & HEAP_DEBUG_PRINT_CONTENTS) {
-            if (pBlockHeader->contentTag & 0x1F) {
+            if (pBlockHeader->contentTag & (HEAP_DEFAULT_CONTENT_TYPES - 1)) {
                 HeapPrintf(" / ");
             }
         }
@@ -565,7 +580,7 @@ void HeapDebugDumpBlock(HeapBlock* pBlockHeader, void* pBlockMem, u_int blockSiz
     
     if (debugFlags & HEAP_DEBUG_PRINT_CONTENTS) {
         nContentFlag = pBlockHeader->contentTag;
-        nContentType = nContentFlag & 0x1F;
+        nContentType = nContentFlag & (HEAP_DEFAULT_CONTENT_TYPES - 1);
         if (nContentType != HEAP_CONTENT_NULL) {
             if (nContentFlag & HEAP_DEFAULT_CONTENT_TYPES) {
                 sContentType = g_HeapContentTypeNames[nContentType];

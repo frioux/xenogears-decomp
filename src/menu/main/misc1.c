@@ -403,13 +403,13 @@ void MenuOverlayMain(void) {
             MenuNormalMenuMain();
             break;
         case MENU_OVERLAY_LOAD_GAME:
-            g_GameDiscChangeRequest = 0;
+            g_GameDiscChangeRequest = GAME_DISC_CHANGE_NONE;
             MenuLoadGameMain();
             g_Menu->pManager->shouldRenderSelectionMenu = 0;
             g_Menu->pManager->shouldRenderPointerCursor = 0;
             g_Menu->pManager->unk3 = 0;
             switch (g_GameDiscChangeRequest) {
-                case 0:
+                case GAME_DISC_CHANGE_NONE:
                     MenuWaitForDiscChange(0);
                     break;
                 case 2:
@@ -483,7 +483,7 @@ void MenuLoadResourceFiles(void) {
 
     pFileHandle = g_MenuResourcesFile;
     ResolveArchiveEntryPointers(pFileHandle);
-    pData = LZSSHeapDecompress((void*)pFileHandle[1], 1);
+    pData = LZSSHeapDecompress((void*)pFileHandle[MENU_RES_ICON_TIM], 1);
     OpenTIM((u_long*)pData);
     ReadTIM(&g_Menu->pCardData->tim);
     // The game code the save file header is stamped with, for disc one and disc two.
@@ -499,11 +499,11 @@ void MenuLoadResourceFiles(void) {
     memmove(g_Menu->pCardData->saveIconImage, g_Menu->pCardData->tim.paddr,
         sizeof(g_Menu->pCardData->saveIconImage));
     HeapFree(pData);
-    pData = LZSSHeapDecompress((void*)pFileHandle[2], 1);
+    pData = LZSSHeapDecompress((void*)pFileHandle[MENU_RES_TEXTURES], 1);
     ModelLoadTextureBlock(pData);
     HeapFree(pData);
-    g_Menu->resources = LZSSHeapDecompress((void*)pFileHandle[3], 0);
-    g_Menu->pStringBank = LZSSHeapDecompress((void*)pFileHandle[4], 0);
+    g_Menu->resources = LZSSHeapDecompress((void*)pFileHandle[MENU_RES_TEXTURE_TABLE], 0);
+    g_Menu->pStringBank = LZSSHeapDecompress((void*)pFileHandle[MENU_RES_STRING_BANK], 0);
     ResourceHelperGetTexCoords(g_Menu->resources, MENU_TEX_STRING_DEFENSE,
         &metadata[FIELD_TEX_COUNT(0)], &metadata[FIELD_TEX_PAGE(0)],
         &metadata[FIELD_CLUT_X(0)], &metadata[FIELD_CLUT_Y(0)],
@@ -626,7 +626,7 @@ void MenuLoadTextPalette(void) {
 
 void MenuInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
-    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
+    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(MENU_TITLE_STRING_IMAGE_BUFFER_SIZE, 0);
     MenuRenderStringsToVram(g_Menu->titleStrings, g_MenuMainTitleStringIds, 0, 4);
     MenuLoadTextPalette();
 }

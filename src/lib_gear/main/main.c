@@ -38,6 +38,25 @@
 // Model::parentModelSlot value meaning the model inherits no parent transform
 #define LIBGEAR_MODEL_SLOT_NONE 0xFF
 
+// LibGearCreateModel's flags
+#define LIBGEAR_CREATE_SHARED_MESH 0x1   // the archive is already resolved, and its mesh and images loaded
+#define LIBGEAR_CREATE_KEEP_MODEL_FILE 0x2 // leave the model file as it is, untrimmed
+#define LIBGEAR_CREATE_NO_SOUND 0x4      // no ModelSource to resolve: no seds entry and none kept
+#define LIBGEAR_CREATE_NO_ANIMATION 0x40 // no textures relocated and no script started
+#define LIBGEAR_CREATE_DROP_SOURCE 0x80  // do not keep the ModelSource
+
+// ModelResource.flags
+#define LIBGEAR_RESOURCE_KEEP_TEXTURE_COORDS 0x4 // skeleton built without moving its texture and CLUT
+#define LIBGEAR_RESOURCE_ENV_MAP 0x200
+
+// Texture animation flags: the pixel buffers LibGearInitializeTextureAnimation allocates
+#define LIBGEAR_TEXTURE_ALLOC_RESULT 0x100
+#define LIBGEAR_TEXTURE_ALLOC_START 0x200
+#define LIBGEAR_TEXTURE_ALLOC_PIXELS 0x400
+
+// Model.depthShade of the nearest model; it falls with distance
+#define LIBGEAR_DEPTH_SHADE_MAX 0x6B
+
 // LibGearReleaseJointObjects flags: which queued object to release
 #define LIBGEAR_JOINT_RELEASE_ROTATION 0x1
 #define LIBGEAR_JOINT_RELEASE_TRANSLATION 0x2
@@ -700,7 +719,7 @@ void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* p
         if (otz >= 0x2D9) {
             otz = 0x2D8;
         }
-        pModel->depthShade = 0x6B - otz / 8;
+        pModel->depthShade = LIBGEAR_DEPTH_SHADE_MAX - otz / 8;
     }
 
     MulMatrix0(pLightMatrix, &pSkeleton->globalTransform, pLightScratch);
@@ -1568,7 +1587,7 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
                 if (pObject != NULL) {
                     pObject->inUse = 1;
                     pObject->loops = loops;
-                    pObject->opcode = absolute + 3;
+                    pObject->opcode = absolute + LIBGEAR_JOINT_OPCODE_INTERPOLATE;
                     pObject->objectType = objectType;
 
                     pObject->startX = pJoint->rotation.vx;
@@ -1634,7 +1653,7 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
                 if (pObject != NULL) {
                     pObject->inUse = 1;
                     pObject->loops = loops;
-                    pObject->opcode = absolute + 3;
+                    pObject->opcode = absolute + LIBGEAR_JOINT_OPCODE_INTERPOLATE;
                     pObject->objectType = objectType;
 
                     pObject->startX = pJoint->translation.x;
@@ -2377,13 +2396,13 @@ LibGearTextureAnimation* LibGearInitializeTextureAnimation(LibGearTextureAnimati
             pTexture->rect.w = w;
             pTexture->rect.h = h;
             pTexture->pixelCount = w * h;
-            if (mask & 0x100) {
+            if (mask & LIBGEAR_TEXTURE_ALLOC_RESULT) {
                 pTexture->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, HEAP_CONTENT_NULL);
             }
-            if (mask & 0x200) {
+            if (mask & LIBGEAR_TEXTURE_ALLOC_START) {
                 pTexture->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, HEAP_CONTENT_NULL);
             }
-            if (mask & 0x400) {
+            if (mask & LIBGEAR_TEXTURE_ALLOC_PIXELS) {
                 pTexture->pPixels = HeapAlloc((s16)w * (s16)h * 2, HEAP_CONTENT_NULL);
             }
             switch (mask & 0xF) {
@@ -2426,13 +2445,13 @@ LibGearTextureAnimation* LibGearInitializeTextureAnimation(LibGearTextureAnimati
             pTexture->rect.w = w;
             pTexture->rect.h = h;
             pTexture->pixelCount = w * h;
-            if (mask & 0x100) {
+            if (mask & LIBGEAR_TEXTURE_ALLOC_RESULT) {
                 pTexture->pResultPixels = HeapAlloc((s16)w * (s16)h * 2, HEAP_CONTENT_NULL);
             }
-            if (mask & 0x200) {
+            if (mask & LIBGEAR_TEXTURE_ALLOC_START) {
                 pTexture->pStartPixels = HeapAlloc((s16)w * (s16)h * 2, HEAP_CONTENT_NULL);
             }
-            if (mask & 0x400) {
+            if (mask & LIBGEAR_TEXTURE_ALLOC_PIXELS) {
                 pTexture->pPixels = HeapAlloc((s16)w * (s16)h * 2, HEAP_CONTENT_NULL);
             }
             switch (mask & 0xF) {
@@ -3123,8 +3142,8 @@ void LibGearResetModelScriptState(Model* pModel, s32 pPool, u32 pScriptTable, u3
     pModel->isBusy = 0;
     pModel->animationBitMask = -1;
     pModel->objectType = 0xFFFF;
-    pModel->parentModelSlot = 0xFF;
-    pModel->depthShade = 0x6B;
+    pModel->parentModelSlot = LIBGEAR_MODEL_SLOT_NONE;
+    pModel->depthShade = LIBGEAR_DEPTH_SHADE_MAX;
     pModel->rotOffset[0] = 0;
     pModel->rotOffset[1] = 0;
     pModel->rotOffset[2] = 0;
@@ -4514,7 +4533,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                             }
                         }
                         LibGearInitializeTextureAnimation(&pModel->pTextures[pCmd->index], pTarget, pCmd->args.texture.mode & 0x7F,
-                                      pCmd->args.texture.flags | 0x700, pColorMatrix, x0, y0, 0, x1, y1, colour1, x0, y0,
+                                      pCmd->args.texture.flags | (LIBGEAR_TEXTURE_ALLOC_RESULT | LIBGEAR_TEXTURE_ALLOC_START | LIBGEAR_TEXTURE_ALLOC_PIXELS), pColorMatrix, x0, y0, 0, x1, y1, colour1, x0, y0,
                                       pCmd->args.texture.width, pCmd->args.texture.height, pCmd->args.texture.angleStep, pCmd->args.texture.divisor, pCmd->args.texture.offset,
                                       pInterpolate);
                     }
@@ -4628,7 +4647,7 @@ void LibGearUpdateModelTarget(Model* pModel) {
 
     pObject = pModel->pSkeleton->pRotationObject;
     if (pObject != NULL) {
-        if ((u32)(pObject->opcode - 7) < 2) {
+        if ((u32)(pObject->opcode - LIBGEAR_JOINT_OPCODE_MOVE_BASE) < 2) {
             pObject->targetX = targetPos[0];
             pObject->targetY = targetPos[1];
             pObject->targetZ = targetPos[2];
@@ -5129,7 +5148,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
 
     pModel = HeapAlloc(sizeof(Model), 0x0);
 
-    if (!(flags & 1)) {
+    if (!(flags & LIBGEAR_CREATE_SHARED_MESH)) {
         ResolveArchiveEntryPointers(pArchive);
         ResolveArchiveEntryPointers(pArchive->pWadTable);
     }
@@ -5137,7 +5156,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
     pModel->hasSedsEntry = 0;
     pModel->hasSedsEntry2 = 0;
 
-    if (!(flags & 4)) {
+    if (!(flags & LIBGEAR_CREATE_NO_SOUND)) {
         ResolveArchiveEntryPointers(pSource);
         ResolveArchiveEntryPointers(pSource->pSoundBank);
         pAnimTables = pSource->pAnimTables;
@@ -5166,16 +5185,16 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
     pModel->defaultAnimation = ((ModelResource*)pCur)->defaultAnimation;
     resourceFlags = ((ModelResource*)pCur)->flags;
     pModel->flags = resourceFlags;
-    if (resourceFlags & 0x200) {
+    if (resourceFlags & LIBGEAR_RESOURCE_ENV_MAP) {
         ModelSetEnvMapUvTransform(2, 2, 0x40, 0x40);
     }
 
-    if (!(flags & 1)) {
-        if (flags & 0x40) {
+    if (!(flags & LIBGEAR_CREATE_SHARED_MESH)) {
+        if (flags & LIBGEAR_CREATE_NO_ANIMATION) {
             i = 0;
         } else {
             i = 1;
-            if (pModel->flags & 0x4) {
+            if (pModel->flags & LIBGEAR_RESOURCE_KEEP_TEXTURE_COORDS) {
                 i = 0;
             }
         }
@@ -5197,8 +5216,8 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
 
     pModel->pMesh = &g_LibGearMeshes[g_LibGearMeshSlot];
 
-    if (!(flags & 0x40)) {
-        if (pModel->flags & 0x4) {
+    if (!(flags & LIBGEAR_CREATE_NO_ANIMATION)) {
+        if (pModel->flags & LIBGEAR_RESOURCE_KEEP_TEXTURE_COORDS) {
             pModel->pSkeleton = LibGearInitializeSkeleton(pModel->pMesh, pJointEntries, 2, 0, 0, 0, 0, 0);
         } else {
             pModel->pSkeleton = LibGearInitializeSkeleton(pModel->pMesh, pJointEntries, 2, 1, (s16)texX, (s16)texY, (s16)clutX, (s16)clutY);
@@ -5213,7 +5232,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
         pModel->pSkeleton->translation.z = pPosition->vz;
     }
 
-    if (!(flags & 1)) {
+    if (!(flags & LIBGEAR_CREATE_SHARED_MESH)) {
         pModel->textureOffsetX = texX;
         pModel->textureOffsetY = texY;
         pModel->clutOffsetX = clutX;
@@ -5222,7 +5241,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
         pModel->textureOffsetX = -1;
     }
 
-    if (!(flags & 4) && !(flags & 0x80)) {
+    if (!(flags & LIBGEAR_CREATE_NO_SOUND) && !(flags & LIBGEAR_CREATE_DROP_SOURCE)) {
         pModel->pModelSource = pSource;
     } else {
         pModel->pModelSource = NULL;
@@ -5314,7 +5333,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
     pModel->unk22[0] = 0;
     pModel->doUpdate = 1;
 
-    if (!(flags & 0x40)) {
+    if (!(flags & LIBGEAR_CREATE_NO_ANIMATION)) {
         pPool = (s32)&g_LibGearJointObjectPool;
         pAnimTables = pSource->pAnimTables;
         pModel->pSoundBank1 = pSource->pSoundBank;
@@ -5322,7 +5341,7 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
         LibGearStartOrQueueAnimation(pModel, pModel, pPool, 0);
     }
 
-    if (!(flags & 2)) {
+    if (!(flags & LIBGEAR_CREATE_KEEP_MODEL_FILE)) {
         ModelFileTrimHeapBlock(g_LibGearModelFile);
         ModelUnresolvePointers(g_LibGearModelFile);
         size = (s32)HeapGetNextBlockHeader((HeapBlock*)g_LibGearModelFile);

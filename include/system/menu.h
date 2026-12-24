@@ -64,7 +64,8 @@
 #include "main/action_row.h"
 
 
-// Shop resources archive indices
+// Shop resources archive indices: words of the loaded archive, whose word 0 is the
+// entry count (entry n is at n + 1)
 #define SHOP_RES_ITEM_DATA 1
 #define SHOP_RES_WEAPON_DATA 2
 #define SHOP_RES_ACCESSORY_DATA 3
@@ -72,9 +73,9 @@
 #define SHOP_RES_GEAR_ARMOR_DATA 18
 #define SHOP_RES_GEAR_ENGINE_DATA 19
 #define SHOP_RES_GEAR_ACCESORY_DATA 20
-#define SHOP_RES_WEAPON_DESC 39
-#define SHOP_RES_ACCESORY_DESC 40
-#define SHOP_RES_ITEM_DESC 41
+#define SHOP_RES_WEAPON_DESC 40
+#define SHOP_RES_ACCESORY_DESC 41
+#define SHOP_RES_ITEM_DESC 42
 #define SHOP_RES_GEAR_WEAPON_DATA 43
 #define SHOP_RES_GEAR_ARMOR_NAMES 45
 #define SHOP_RES_GEAR_FRAME_NAMES 46
@@ -1070,6 +1071,29 @@ extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered 
 #define MENU_ARCHIVE_DEBUG_SEDS 5 // the sound effects, when the menu runs under the debugger
 // Bytes of each character's portrait TIM in the menu resources
 #define MENU_CHARACTER_TIM_SIZE 0xB20
+// Entries of the resource archive an overlay loads, in the pointer table it decompresses from
+#define MENU_RES_ICON_TIM 1
+#define MENU_RES_TEXTURES 2
+#define MENU_RES_TEXTURE_TABLE 3
+#define MENU_RES_STRING_BANK 4
+// Bytes of the image buffer of the title strings and of a modal window's strings
+#define MENU_TITLE_STRING_IMAGE_BUFFER_SIZE 0x38E
+#define MENU_MODAL_STRING_IMAGE_BUFFER_SIZE 0x5CA
+// The shops' confirmation window, and the frames a modal message stays up
+#define MENU_CONFIRMATION_WINDOW_INDEX 4
+#define MENU_MODAL_TIMEOUT_FRAMES 60
+// Width of the shade behind the cursor in a shop's submenu
+#define MENU_SUBMENU_CURSOR_SHADE_WIDTH 0x4C
+// MenuManager.finalPriceRenderState values
+#define MENU_FINAL_PRICE_OFF 0
+#define MENU_FINAL_PRICE_DRAWN 1
+#define MENU_FINAL_PRICE_BUILT 2
+// Character portraits a shop can show
+#define MENU_SHOP_PORTRAIT_COUNT 9
+// Bit of a string's attribute byte: drawn solid, else semi-transparent; the rest is its palette
+#define MENU_STRING_ATTR_SOLID 0x80
+// Weapon conditionKind that turns the record's low bits into equipment flags
+#define MENU_WEAPON_CONDITION_EQUIP_FLAGS 100
 // r0/g0/b0 of a disabled and an enabled selection menu prim
 #define MENU_SELECTION_TINT_DISABLED 0x20
 #define MENU_SELECTION_TINT_NORMAL 0x80
@@ -1122,6 +1146,30 @@ extern u8 g_MenuSavedMainMenuChoice;
 #define MENU_SLOT_STAT_DIGIT_COUNT 3
 // Where those digits start in g_Menu->digits
 #define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
+
+// Where each right-aligned number of those widths starts in g_Menu->digits
+#define MENU_HP_DIGIT_START (MENU_MAX_DIGITS - MENU_HP_DIGIT_COUNT)
+#define MENU_MP_DIGIT_START (MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT)
+#define MENU_LEVEL_DIGIT_START (MENU_MAX_DIGITS - MENU_LEVEL_DIGIT_COUNT)
+#define MENU_GEAR_HP_DIGIT_START (MENU_MAX_DIGITS - MENU_GEAR_HP_DIGIT_COUNT)
+#define MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START (MENU_MAX_DIGITS - MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_COUNT)
+
+// MenuManager.shouldRenderPanel[] indices
+#define MENU_PANEL_ABILITY 0
+#define MENU_PANEL_EQUIPMENT 1
+#define MENU_PANEL_EQUIP_LIST 2
+#define MENU_PANEL_COMMAND 3
+// MenuManager.isPanelActive[] indices of the panels the menu overlay builds on demand
+#define MENU_ACTIVE_PANEL_SHOULDER_BUTTONS 4
+#define MENU_ACTIVE_PANEL_CARD_SLOTS 5
+// MenuManager.cardProgressBarState
+#define MENU_CARD_PROGRESS_OFF 0
+#define MENU_CARD_PROGRESS_FILLING 1
+#define MENU_CARD_PROGRESS_FULL 2
+// The icon display flag of a card save header: how many icon frames it has
+#define MENU_CARD_ICON_ONE_FRAME 0x11
+#define MENU_CARD_ICON_TWO_FRAMES 0x12
+#define MENU_CARD_ICON_THREE_FRAMES 0x13
 
 // The six values a texture metadata table holds per texture
 #define FIELD_TEX_COUNT(_i) (((_i) * 6) + 0)

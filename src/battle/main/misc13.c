@@ -39,9 +39,23 @@
 // (BattleLeaveSlotArea is called for the rest).
 #define BATTLE_ACTIVE_SLOT_COUNT 11
 #define BATTLE_CHAR_SLOT_COUNT 3
+#define BATTLE_COMMAND_CHARACTER_COUNT 16
 
 extern u8 *g_BattleCommandSlotRows[];
-extern u8 *g_BattleCommandStatusBytes[];
+extern u8 g_BattleSharedCommandStatusBytes[];
+
+// .data
+// Per character id; every one has the same bytes.
+u8 *g_BattleCommandStatusBytes[BATTLE_COMMAND_CHARACTER_COUNT] = {
+    g_BattleSharedCommandStatusBytes, g_BattleSharedCommandStatusBytes,
+    g_BattleSharedCommandStatusBytes, g_BattleSharedCommandStatusBytes,
+    g_BattleSharedCommandStatusBytes, g_BattleSharedCommandStatusBytes,
+    g_BattleSharedCommandStatusBytes, g_BattleSharedCommandStatusBytes,
+    g_BattleSharedCommandStatusBytes, g_BattleSharedCommandStatusBytes,
+    g_BattleSharedCommandStatusBytes, g_BattleSharedCommandStatusBytes,
+    g_BattleSharedCommandStatusBytes, g_BattleSharedCommandStatusBytes,
+    g_BattleSharedCommandStatusBytes, g_BattleSharedCommandStatusBytes,
+};
 
 extern void BattleApplyQueuedCommandAmounts(u8);
 extern void BattleRunItemAction(); // called without a prototype

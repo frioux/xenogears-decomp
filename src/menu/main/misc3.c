@@ -776,8 +776,8 @@ void MenuResetSlotSelection(void) {
 void MenuSetCardProgressBarState(u_char mode) {
     switch (mode) {
     case MENU_DATA_FREE:
-        if (g_Menu->pManager->cardProgressBarState != 0) {
-            g_Menu->pManager->cardProgressBarState = 0;
+        if (g_Menu->pManager->cardProgressBarState != MENU_CARD_PROGRESS_OFF) {
+            g_Menu->pManager->cardProgressBarState = MENU_CARD_PROGRESS_OFF;
             MenuRenderFrame();
             HeapFree(g_Menu->pCardProgressBar);
         }
@@ -792,21 +792,21 @@ void MenuSetCardProgressBarState(u_char mode) {
         MenuResourceBuildScaledPolys(g_Menu->resources, 0x161, g_Menu->pCardProgressBar->blinkingGlyphs[0],
                       g_Menu->renderContext, 0xA0, 0x64, 0x1000);
         g_Menu->pCardProgressBar->renderContext = *(u_char*)&g_Menu->renderContext;
-        g_Menu->pManager->cardProgressBarState = 1;
+        g_Menu->pManager->cardProgressBarState = MENU_CARD_PROGRESS_FILLING;
         g_Menu->pCardProgressBar->fillStep = 8;
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE0);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0xE1);
         SoundPlaySoundEffectOnFreePair((g_Menu->pSoundFile->sedId << 16) | 0x8F);
         break;
     case 2: // panel built, stop its scroll
-        if (g_Menu->pManager->cardProgressBarState == 0) {
+        if (g_Menu->pManager->cardProgressBarState == MENU_CARD_PROGRESS_OFF) {
             break;
         }
         g_Menu->pCardProgressBar->fillWidth = 0x100;
         (g_Menu->pCardProgressBar->renderContext + g_Menu->pCardProgressBar->quads)->r0 = 0;
         (g_Menu->pCardProgressBar->renderContext + g_Menu->pCardProgressBar->quads)->g0 = 0xA0;
         (g_Menu->pCardProgressBar->renderContext + g_Menu->pCardProgressBar->quads)->b0 = 0;
-        g_Menu->pManager->cardProgressBarState = 2;
+        g_Menu->pManager->cardProgressBarState = MENU_CARD_PROGRESS_FULL;
         break;
     }
 }

@@ -33,10 +33,8 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // g_GameSceneMapNum's top two bits: the map runs with the party in its gears, so a
 // party member's gear skin is loaded instead of its character skin.
-#define FIELD_MAP_GEAR_SKINS_MASK 0xC000
 
 // Field archive entry a party member's skin file sits at, above its skin id.
-#define FIELD_PARTY_SKIN_ARCHIVE_OFFSET 5
 
 // Field archive entry an actor's special animation file sits at, above its animation id.
 #define FIELD_SPECIAL_ANIM_ARCHIVE_OFFSET 0x77A
@@ -61,6 +59,20 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // FieldActorsBeyondDistance reports false once its two actors' 2D distance reaches this.
 #define FIELD_ACTOR_DISTANCE_THRESHOLD 0x10
+
+// A script image's CLUT row: its argument counts from this VRAM y, and the sentinel asks
+// for no CLUT
+#define FIELD_IMAGE_CLUT_BASE_Y 232
+#define FIELD_IMAGE_CLUT_ROW_NONE 0xFF
+
+// The g_GameWdsEntries slot whose saved entry is put back once a script bank is loaded
+#define FIELD_WDS_SAVED_SLOT_INDEX 3
+
+// Model primitive group codes with this bit are quads
+#define FIELD_MODEL_PRIM_QUAD 0x8
+
+// Lines of a stream frame
+#define FIELD_STREAM_IMAGE_HEIGHT 256
 
 // The bits of the script byte that pick which of an actor's two color triples a
 // color handler writes: bit 1 red/green/blue, bit 2 red2/green2/blue2.
@@ -95,17 +107,17 @@ void FieldScriptSetScreenMode(void) {
     RECT rect;
     switch (FieldScriptVMGetArgument(1)) {
         case 0:
-            rect.w = 0x500;
+            rect.w = 1280;
             rect.x = 0;
             rect.y = 0;
-            rect.h = 0x200;
+            rect.h = 512;
             ClearImage(&rect, 0, 0, 0);
             DrawSync(0);
             VSync(0);
-            SetDefDrawEnv(g_FieldRenderContexts[0].drawEnvs, 0, 0, 0x280, SCREEN_HEIGHT);
-            SetDefDrawEnv(g_FieldRenderContexts[1].drawEnvs, 0, 0x100, 0x280, SCREEN_HEIGHT);
-            SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, 0x100, 0x280, SCREEN_HEIGHT);
-            SetDefDispEnv(&g_FieldRenderContexts[1].dispEnv, 0, 0, 0x280, SCREEN_HEIGHT);
+            SetDefDrawEnv(g_FieldRenderContexts[0].drawEnvs, 0, 0, FIELD_SCREEN_HIRES_WIDTH, SCREEN_HEIGHT);
+            SetDefDrawEnv(g_FieldRenderContexts[1].drawEnvs, 0, FIELD_SECOND_BUFFER_Y, FIELD_SCREEN_HIRES_WIDTH, SCREEN_HEIGHT);
+            SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, FIELD_SECOND_BUFFER_Y, FIELD_SCREEN_HIRES_WIDTH, SCREEN_HEIGHT);
+            SetDefDispEnv(&g_FieldRenderContexts[1].dispEnv, 0, 0, FIELD_SCREEN_HIRES_WIDTH, SCREEN_HEIGHT);
             FieldSetScreenDimensions();
             break;
         case 1:
@@ -144,7 +156,7 @@ void FieldScriptHandleSpriteOperations(void) {
                 FieldScriptVMGetArgument(6), // Y
                 FieldScriptVMGetArgument(8)  // Sprite type
             );
-            g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
+            g_FieldScriptVMCurActor->scriptInstructionPointer += 10;
             return;
         case 3:
             // Set Sprite Color
@@ -154,7 +166,7 @@ void FieldScriptHandleSpriteOperations(void) {
                 FieldScriptVMGetArgument(6), // Green
                 FieldScriptVMGetArgument(8)  // Blue
             );
-            g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
+            g_FieldScriptVMCurActor->scriptInstructionPointer += 10;
             return;
     }
 }
@@ -178,14 +190,14 @@ void FieldScriptRunPaletteFade(void) {
     case 0: {
         s32 y;
 
-        g_FieldScriptMaxInstructionCount += 0x20;
+        g_FieldScriptMaxInstructionCount += 32;
         y = FieldScriptVMGetArgument(2);
         level = FieldScriptVMGetArgument(4);
         g_FieldSourcePaletteBuffer = HeapAlloc(level << 9, 0);
         g_FieldFadedPaletteBuffer = HeapAlloc(level << 9, 0);
         g_FieldFadedPaletteRect.x = 0;
         g_FieldFadedPaletteRect.y = y;
-        g_FieldFadedPaletteRect.w = 0x100;
+        g_FieldFadedPaletteRect.w = 256;
         g_FieldFadedPaletteRect.h = level;
         StoreImage(&g_FieldFadedPaletteRect, (u_long*)g_FieldSourcePaletteBuffer);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
@@ -193,11 +205,11 @@ void FieldScriptRunPaletteFade(void) {
         break;
     }
     case 1: {
-        g_FieldScriptMaxInstructionCount += 0x20;
+        g_FieldScriptMaxInstructionCount += 32;
         row = FieldScriptVMGetArgument(2);
         level = FieldScriptVMGetArgument(4);
-        GfxFadePalette(0x100, level, g_FieldFadedPaletteBuffer + row * 0x100,
-                      g_FieldSourcePaletteBuffer + row * 0x100);
+        GfxFadePalette(256, level, g_FieldFadedPaletteBuffer + row * 256,
+                      g_FieldSourcePaletteBuffer + row * 256);
         g_FieldScreenRestorePending = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
         break;
@@ -248,7 +260,7 @@ void FieldScriptWriteScaledU16Pair(void) {
         value2
     );
     
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0x11;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 17;
 }
 
 void FieldScriptNoOp3(void) {
@@ -292,7 +304,7 @@ void FieldScriptWriteBattleResultCode(void) {
 }
 
 void FieldScriptStartBattling(void) {
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
         g_FieldScriptVMStopFlag = 1;
     } else {
@@ -304,8 +316,8 @@ void FieldScriptStartBattling(void) {
         g_BattleRequestedMatchCount = FieldScriptVMGetArgument(9);
         g_BattleRequestedDifficultyLevel = FieldScriptVMGetArgument(0xB);
         g_FieldTransitionBusyFlag = 1;
-        g_FieldBattlingGate = 0;
-        g_FieldScriptVMCurActor->scriptInstructionPointer += 0xD;
+        g_FieldBattlingGate = FIELD_GATE_OPEN;
+        g_FieldScriptVMCurActor->scriptInstructionPointer += 13;
     }
 }
 
@@ -369,7 +381,7 @@ void FieldScriptSetWorldMapScriptPosition(void) {
     value = FieldScriptArgument4(7, SCRIPT_READ_U8(pActor->scriptInstructionPointer + 9));
     pActor = g_FieldScriptVMCurActor;
     g_pGameState->scriptAngle = value;
-    pActor->scriptInstructionPointer += 0xA;
+    pActor->scriptInstructionPointer += 10;
 }
 
 void FieldScriptWriteWorldMapState(void) {
@@ -416,7 +428,7 @@ void FieldScriptSetPlayerActor(void) {
         g_PlayerActorIndex = actorIndex;
         g_FieldPlayerActorIndex16 = actorIndex;
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            g_FieldActors[i].pActorData->scriptFlags.flags &= ~0x01004000;
+            g_FieldActors[i].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_PLAYER_ACTOR | 0x1000000);
         }
         g_FieldActors[actorIndex].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_PLAYER_ACTOR;
     }
@@ -459,7 +471,7 @@ void FieldScriptTransformPointByGearModelMatrix(void) {
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(6), result.vx);
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(7), result.vy);
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(8), result.vz);
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0x12;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 18;
 }
 
 void FieldScriptRestoreAllGearHpAndFuel(void) {
@@ -482,7 +494,7 @@ void FieldScriptStoreOrRestoreScreenImage(void) {
 }
 
 void FieldScriptWaitForWdsBankLoad(void) {
-    if (g_GameWdsBankLoadState == -1) {
+    if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -714,7 +726,7 @@ void FieldScriptSetParticleBankDirections(int index) {
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].directions[index + 3].x = FieldScriptArgument7(0xD, SCRIPT_READ_U8_REL(0x11));
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].directions[index + 3].z = FieldScriptArgument8(0xF, SCRIPT_READ_U8_REL(0x11));
     g_FieldScriptMaxInstructionCount += 4;
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0x12;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 18;
 }
 
 void FieldScriptInitializeParticleBank(void) {
@@ -740,7 +752,7 @@ void FieldScriptSetParticleBankPosition(void) {
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].epos.vy = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xD));
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].epos.vz = FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0xD));
     g_FieldScriptMaxInstructionCount += 4;
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xE;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 14;
 }
 
 void FieldScriptSetParticleBankPhysics(void) {
@@ -751,7 +763,7 @@ void FieldScriptSetParticleBankPhysics(void) {
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].srange = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xD));
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].erange = FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0xD));
     g_FieldScriptMaxInstructionCount += 4;
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xE;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 14;
 }
 
 void FieldScriptSetParticleBankParameters(void) {
@@ -767,7 +779,7 @@ void FieldScriptSetParticleBankParameters(void) {
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].modelIndex = g_FieldParticleScript.modelIndex;
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].jointIndex = g_FieldParticleScript.jointIndex;
     g_FieldScriptMaxInstructionCount += 4;
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xB;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 11;
 }
 
 void FieldScriptSetParticleBankScale(void) {
@@ -778,7 +790,7 @@ void FieldScriptSetParticleBankScale(void) {
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].scaleDelta.vy = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0x9));
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].scaleDelta.vz = 0;
     g_FieldScriptMaxInstructionCount += 4;
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 10;
 }
 
 void FieldScriptSetParticleBankColor(void) {
@@ -789,7 +801,7 @@ void FieldScriptSetParticleBankColor(void) {
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].colorDelta.g = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xD));
     g_FieldDefaultParticleBanks[g_FieldParticleScript.bankIndex].colorDelta.b = FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0xD));
     g_FieldScriptMaxInstructionCount += 4;
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xE;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 14;
 }
 
 void FieldScriptParticlesInitialize(void) {
@@ -834,7 +846,7 @@ void FieldScriptSetDistanceLightColor(void) {
     g_FieldDistanceLightColorTo[index].vy = FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0x11));
     g_FieldDistanceLightColorTo[index].vz = FieldScriptArgument7(0xD, SCRIPT_READ_U8_REL(0x11));
     g_FieldDistanceLightRadius[index] = FieldScriptArgument8(0xF, SCRIPT_READ_U8_REL(0x11));
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0x12;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 18;
 }
 
 void FieldScriptSetDistanceLightPosition(void) {
@@ -850,7 +862,7 @@ void FieldScriptSetDistanceLightPosition(void) {
     } else {
         g_FieldDistanceLightActorIds[index] = -1;
     }
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xB;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 11;
 }
 
 void FieldScriptSetSoundProximitySource(void) {
@@ -883,7 +895,7 @@ void FieldScriptSetPanoramaImage(void) {
     g_FieldPanorama.config.clutY = FieldScriptVMGetInstructionArgument(9);
     g_FieldPanorama.config.colorMode = FieldScriptVMGetInstructionArgument(0xB);
     g_FieldPanorama.config.repeatsPerTurn = FieldScriptVMGetInstructionArgument(0xD);
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xF;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 15;
 }
 
 void FieldScriptSetPanoramaHorizon(void) {
@@ -906,7 +918,7 @@ void FieldScriptSetPanoramaColors(void) {
     g_FieldPanorama.params.gradientScale = FieldScriptVMGetArgument(0x13);
     g_FieldPanorama.params.zoomStepDistance = FieldScriptVMGetArgument(0x15);
     g_FieldPanorama.params.zoomStartDistance = FieldScriptVMGetArgument(0x17);
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0x19;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 25;
     g_FieldPanorama.isEnabled = 1;
 }
 
@@ -950,21 +962,21 @@ void FieldScriptScreenImageHandler(void) {
         archiveIndex = imageId + FIELD_MAP_IMAGE_FIRST_FILE;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex), 0);
         g_FieldScreenImageBuffer = pBuffer;
-        ArchiveReadFileToBuffer(archiveIndex, pBuffer, 0, 0x80);
+        ArchiveReadFileToBuffer(archiveIndex, pBuffer, 0, CdlModeSpeed);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
     } else if (command == 1) {
         value = FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
-        clutY = value + 0xE8;
-        if (value == 0xFF) {
+        clutY = value + FIELD_IMAGE_CLUT_BASE_Y;
+        if (value == FIELD_IMAGE_CLUT_ROW_NONE) {
             clutY = -1;
         }
         x = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
         y = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
-        if (y >= 0x100 && x >= 0x2C0) {
+        if (y >= FIELD_SCREEN_VRAM_Y && x >= FIELD_SCREEN_VRAM_X) {
             FieldStoreScreenImage();
         }
         FieldLoadTIMWithClut(g_FieldScreenImageBuffer, x, y, 0, clutY, 0, 0);
-        g_FieldScriptVMCurActor->scriptInstructionPointer += 0xB;
+        g_FieldScriptVMCurActor->scriptInstructionPointer += 11;
     } else {
         HeapFree(g_FieldScreenImageBuffer);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
@@ -1103,7 +1115,7 @@ void FieldScriptSetInvertedAnimationId(void) {
 
 void FieldScriptSetInvertedAnimationIdAndClearFlag(void) {
     FieldScriptSetInvertedAnimationId();
-    g_FieldScriptVMCurActor->flags &= 0xFFFEFFFF;
+    g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_ANIMATION_ENDED;
 }
 
 void FieldScriptLoadSpecialAnimFile(void) {
@@ -1143,7 +1155,7 @@ void FieldScriptLoadWdsSoundFile(void) {
             g_GameWdsEntries[g_FieldWdsLoadSlotIndex] = SoundLoadWdsFile(g_FieldWdsLoadBuffer, 0);
             SoundGetPendingSpuCommandType(SOUND_CTL_FLAG_TRANSFER_BUSY);
             HeapFree(g_FieldWdsLoadBuffer);
-            if (g_FieldWdsLoadSlotIndex == 3) {
+            if (g_FieldWdsLoadSlotIndex == FIELD_WDS_SAVED_SLOT_INDEX) {
                 g_GameWdsEntrySlot3 = g_FieldSavedWdsEntrySlot3;
             }
             g_FieldScriptVMStopFlag = 1;
@@ -1231,7 +1243,7 @@ void FieldScriptSetLightDirection(void) {
     g_FieldState.lightMatrix.m[index][0] = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
     g_FieldState.lightMatrix.m[index][1] = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
     g_FieldState.lightMatrix.m[index][2] = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 10;
 }
 
 void FieldScriptSetLightColor(void) {
@@ -1240,7 +1252,7 @@ void FieldScriptSetLightColor(void) {
     g_FieldLightColorMatrix.m[0][index] = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
     g_FieldLightColorMatrix.m[1][index] = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
     g_FieldLightColorMatrix.m[2][index] = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(9));
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xA;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 10;
 }
 
 void FieldScriptSetBackgroundColor(void) {
@@ -1277,12 +1289,12 @@ void FieldScriptSetFadeParameters(void) {
         FieldScriptVMGetArgument(7),
         FieldScriptVMGetArgument(1)
     );
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xB;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 11;
 }
 
 void FieldScriptInitializeDistortion(void) {
     FieldDistortionInitialize(0);
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xF;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 15;
 }
 
 void FieldScriptHandleDistortion(void) {
@@ -1361,7 +1373,7 @@ void FieldScriptScrollModelTextureUVs(void) {
             continue;
         }
         pData++;
-        if (!(w & 8)) {
+        if (!(w & FIELD_MODEL_PRIM_QUAD)) {
             pPoly3 = (POLY_FT3*)pCur;
             pPrevPoly3 = (POLY_FT3*)pPrev;
             for (j = 0; j < n; j++) {
@@ -1473,7 +1485,7 @@ void FieldScriptRunPartyModelRoutine(int characterId) {
                     g_FieldScriptVMScriptEndFlag = 0;
                     offset = FieldScriptGetBytecodeOffset(i, ACTOR_ROUTINE_INIT);
                     FieldActorCopyPlacement(i, g_PlayerActorIndex);
-                    FieldScriptVMRun(0xFFFF);
+                    FieldScriptVMRun(FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE);
                     FieldSnapPartyToPlayer();
                     g_pGameState->characterFlags |= 1 << g_FieldPartyModelLoadCharacter;
                     if ((g_GameSceneMapNum & FIELD_MAP_GEAR_SKINS_MASK) != 0) {
@@ -1485,7 +1497,7 @@ void FieldScriptRunPartyModelRoutine(int characterId) {
                         g_FieldCurActorIndex = g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex];
                         g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(g_FieldPartyGearActorIndices[g_FieldPartyModelLoadPartyIndex], ACTOR_ROUTINE_INIT);
                         g_FieldScriptVMScriptEndFlag = 0;
-                        FieldScriptVMRun(0xFFFF);
+                        FieldScriptVMRun(FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE);
                     }
                     break;
                 }
@@ -1587,12 +1599,12 @@ void FieldPartyShiftSlotDown(int partyIndex) {
     g_FieldPartyActorSlots[partyIndex] = g_FieldPartyActorSlots[partyIndex + 1];
 
     pActor = g_FieldActors[actorIndex].pActorData;
-    if (!(pActor->spriteSource & 0x80)) {
+    if (!(pActor->spriteSource & FIELD_SPRITE_SOURCE_MAP)) {
         FieldCreateActorSprite(actorIndex, partyIndex, g_PartyDataBuffers[partyIndex], 1, 0, partyIndex, 1);
     } else {
         pSpriteDataBlob = g_FieldSpriteData;
         FieldCreateActorSprite(actorIndex, pActor->spriteId,
-                      (void*)(pSpriteDataBlob->offsets[pActor->spriteSource & 0x7F] + (s32)pSpriteDataBlob),
+                      (void*)(pSpriteDataBlob->offsets[pActor->spriteSource & FIELD_SPRITE_SOURCE_INDEX_MASK] + (s32)pSpriteDataBlob),
                       pActor->flags130.fields.modelKind, pActor->flags134.fields.clutIndex,
                       g_FieldActors[actorIndex].pActorData->spriteSource,
                       g_FieldActors[actorIndex].pActorData->flags134.fields.skipAnimTick);
@@ -1949,7 +1961,7 @@ void FieldScriptSetRotationVectorPair(void) {
     g_FieldRotationVectorPair[1].x = FieldScriptVMGetInstructionArgument(7);
     g_FieldRotationVectorPair[1].z = FieldScriptVMGetInstructionArgument(9);
     g_FieldRotationVectorPair[1].y = FieldScriptVMGetInstructionArgument(0xB);
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xD;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 13;
 }
 
 void FieldScriptSetActorHidden(void) {
@@ -1977,7 +1989,7 @@ void FieldScriptSetActorScale(void) {
     int scaleY = FieldScriptVMGetArgument(3);
     int scaleZ = FieldScriptVMGetArgument(5);
 
-    g_FieldActors[g_FieldCurActorIndex].pSpriteData->scale = 0xC00;
+    g_FieldActors[g_FieldCurActorIndex].pSpriteData->scale = FIELD_ACTOR_SPRITE_SCALE_ONE;
     g_FieldScriptVMCurActor->scaleX = scaleX;
     g_FieldScriptVMCurActor->scaleY = scaleY;
     g_FieldScriptVMCurActor->scaleZ = scaleZ;
@@ -2022,7 +2034,7 @@ void FieldActorCopyPlacement(int dstActorId, int srcActorId) {
     srcActor = g_FieldActors[srcActorId].pActorData;
     dstActor = g_FieldActors[dstActorId].pActorData;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < FIELD_WALKMESH_SET_COUNT; i++) {
         dstActor->walkmeshTriIds[i] = srcActor->walkmeshTriIds[i];
     }
     dstActor->walkmeshId = srcActor->walkmeshId;
@@ -2140,7 +2152,7 @@ void FieldScriptPatchJumpInstruction(int value1, int value2) {
     SCRIPT_READ_U8_REL(0x11) = 0xFF;
     SCRIPT_READ_U8_REL(0x12) = 0xFF;
     SCRIPT_READ_U8_REL(0x13) = 0x80;
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0xC;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 12;
 }
 
 void FieldScriptClearParentActor(void) {
@@ -2455,13 +2467,13 @@ void FieldScriptSetActorMovementFlag(void) {
             if (g_FieldScriptVMCurActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_ROTATION_LOCKED) {
                 g_FieldScriptVMCurActor->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_ROTATION_LOCKED;
             }
-            if (g_FieldScriptVMCurActor->flags & 0x80000) {
+            if (g_FieldScriptVMCurActor->flags & ACTOR_FLAG_KEEP_SPRITE_DIRECTION) {
                 SpriteData* pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
 
                 pSpriteData->moveSpeed = 0;
                 pSpriteData->step.z = 0;
                 pSpriteData->step.x = 0;
-                g_FieldScriptVMCurActor->flags &= ~0x80000;
+                g_FieldScriptVMCurActor->flags &= ~ACTOR_FLAG_KEEP_SPRITE_DIRECTION;
             }
             break;
         case 1:
@@ -2469,7 +2481,7 @@ void FieldScriptSetActorMovementFlag(void) {
             g_FieldScriptVMCurActor->lockedRotationY = *(u_short*)&g_FieldScriptVMCurActor->rotation.vy;
             break;
         case 2:
-            g_FieldScriptVMCurActor->flags |= 0x80000;
+            g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_KEEP_SPRITE_DIRECTION;
             break;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
@@ -2486,7 +2498,7 @@ void FieldScriptWaitForStreamReady(void) {
 }
 
 void FieldScriptStartStreamWithSeds(void) {
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
@@ -2495,13 +2507,13 @@ void FieldScriptStartStreamWithSeds(void) {
         g_FieldStream.frameBase = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.totalFrames = FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.id = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xB));
-        g_FieldStream.imageWidth = 0x140;
-        g_FieldStream.imageHeight = 0x100;
+        g_FieldStream.imageWidth = SCREEN_WIDTH;
+        g_FieldStream.imageHeight = FIELD_STREAM_IMAGE_HEIGHT;
         g_FieldStreamFlags = FIELD_STREAM_FLAG_NO_XA;
         g_FieldStream.imageX2 = 0;
         g_FieldStream.imageY1 = 0;
         g_FieldStream.imageX1 = 0;
-        g_FieldStream.imageY2 = 0x100;
+        g_FieldStream.imageY2 = FIELD_SECOND_BUFFER_Y;
         g_FieldStream.loopPlayback = 0;
         g_FieldStream.rgb24 = 1;
         g_FieldStream.type &= FIELD_STREAM_TYPE_MASK;
@@ -2515,7 +2527,7 @@ void FieldScriptStartStreamWithSeds(void) {
 void FieldScriptStartStream(void) {
     int value;
 
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
     } else {
@@ -2523,17 +2535,17 @@ void FieldScriptStartStream(void) {
         g_FieldStream.startSector = FieldScriptVMGetArgument(3);
         g_FieldStream.totalFrames = FieldScriptVMGetArgument(5);
         value = g_FieldStream.type = FieldScriptVMGetArgument(7);
-        g_FieldStream.imageWidth = 0x140;
-        g_FieldStream.imageHeight = 0x100;
+        g_FieldStream.imageWidth = SCREEN_WIDTH;
+        g_FieldStream.imageHeight = FIELD_STREAM_IMAGE_HEIGHT;
         g_FieldStream.type &= FIELD_STREAM_TYPE_MASK;
         g_FieldStreamFlags = value & (FIELD_STREAM_FLAG_SKIPPABLE | FIELD_STREAM_FLAG_NO_XA);
         g_FieldStream.frameBase = 1;
         switch (g_FieldStream.type) {
             case FIELD_STREAM_TYPE_SCENE:
-                g_FieldStream.imageX1 = 0x140;
+                g_FieldStream.imageX1 = SCREEN_WIDTH;
                 g_FieldStream.imageY1 = 0;
-                g_FieldStream.imageX2 = 0x140;
-                g_FieldStream.imageY2 = 0x100;
+                g_FieldStream.imageX2 = SCREEN_WIDTH;
+                g_FieldStream.imageY2 = FIELD_SECOND_BUFFER_Y;
                 g_FieldMode = FIELD_MODE_PLAYBACK;
                 g_FieldStream.rgb24 = 0;
                 break;
@@ -2541,7 +2553,7 @@ void FieldScriptStartStream(void) {
                 g_FieldStream.imageX2 = 0;
                 g_FieldStream.imageY1 = 0;
                 g_FieldStream.imageX1 = 0;
-                g_FieldStream.imageY2 = 0x100;
+                g_FieldStream.imageY2 = FIELD_SECOND_BUFFER_Y;
                 g_FieldMode = FIELD_MODE_PLAIN;
                 g_FieldStream.rgb24 = 0;
                 break;
@@ -2549,7 +2561,7 @@ void FieldScriptStartStream(void) {
                 g_FieldStream.imageX2 = 0;
                 g_FieldStream.imageY1 = 0;
                 g_FieldStream.imageX1 = 0;
-                g_FieldStream.imageY2 = 0x100;
+                g_FieldStream.imageY2 = FIELD_SECOND_BUFFER_Y;
                 g_FieldMode = FIELD_MODE_PLAIN;
                 g_FieldStream.rgb24 = 1;
                 break;
@@ -2597,7 +2609,7 @@ void FieldScriptStartStepStream(void) {
     pIp = &g_FieldScriptVMCurActor->scriptInstructionPointer;
     ip = *pIp;
     g_FieldStreamSceneActive = 1;
-    *pIp = ip + 0x13;
+    *pIp = ip + 19;
 }
 
 void FieldScriptStartFade1(void) {
@@ -2730,7 +2742,7 @@ void FieldScriptPlaySoundOnPair3WithLevels(void) {
 }
 
 void FieldScriptLoadWdsBankMuted(void) {
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         g_GameAudioFadeInPending = 0;
@@ -2739,7 +2751,7 @@ void FieldScriptLoadWdsBankMuted(void) {
 }
 
 void FieldScriptLoadWdsBank(void) {
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         g_GameAudioFadeInPending = -1;
@@ -2755,22 +2767,22 @@ void FieldScriptRequestWdsBank(void) {
         FieldFreePendingAudioManager();
         if (characterId != g_GameRequestedWdsBankIndex) {
             SoundFreeLoadedWdsAndAudioManager();
-            g_GameWdsBankLoadState = -1;
+            g_GameWdsBankLoadState = FIELD_WDS_LOAD_PENDING;
         }
         g_GameRequestedWdsBankIndex = characterId;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
         return;
     }
-    if (FieldArchiveTryDataSync() != 0 || g_FieldBattleGate == 0) {
+    if (FieldArchiveTryDataSync() != 0 || g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
     stopValue = TRUE;
-    if (g_GameWdsStreamInProgress != stopValue && g_GameWdsBankLoadState != -1) {
+    if (g_GameWdsStreamInProgress != stopValue && g_GameWdsBankLoadState != FIELD_WDS_LOAD_PENDING) {
         if (characterId != g_GameRequestedWdsBankIndex) {
             SoundFreeLoadedWdsAndAudioManager();
             g_GameRequestedWdsBankIndex = characterId;
-            g_GameWdsBankLoadState = -1;
+            g_GameWdsBankLoadState = FIELD_WDS_LOAD_PENDING;
             FieldStartWdsBankLoad(characterId, 0);
         }
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;

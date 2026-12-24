@@ -1,5 +1,7 @@
 # Levers: measured C idioms and blockers
 
+These date from matching; some name helper scripts and lane classes that are gone.
+
 Each lever is one measured finding about how this repo's compilers (gcc 2.6.0 / 2.7.2 with cc1 + maspsx) turn C into the retail bytes. Read them through `python3 tools/scripts/lever.py <keyword>...` (AND of keywords over heading, keywords and text; falls back to OR ranked by hits), `--index` for headings with counts and ids, `--symptoms` for the symptom table.
 
 To add a lever: append a block under the heading that matches what the diff shows, in this exact shape, after you have MEASURED it (a closed match or a probe, with the round, unit and function):
@@ -24,7 +26,7 @@ Screen spellings in bulk: `tools/scripts/variants.py <unit> <Func> <dir>` scores
 - Between bitfield writes to two words, statement order decides forward vs reload; cast to the view at each use.
 - Hand-kept offsets, `goto` loops, pointer locals for fixed globals, extra temporaries -> delete the cleverness:
   a `for` over a typed struct array, index the symbol directly; gcc derives retail's saved pointers itself.
-- A function that looks like one already matched (overlays share code) -> `twin_for.py --bin <bin> <Func>`; port it.
+- A function that looks like one already matched (overlays share code) -> port the matched one.
 - A `lw a1` before a call that nothing seems to use -> the callee takes more arguments: check its real definition.
 - An unexplained `lw; sw` of a word parameter -> an EARLIER parameter is `s16`. `lhu` in one place and `lw` in
   another on one global -> it is `s32`, passed to a `u16` parameter.

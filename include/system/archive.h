@@ -56,6 +56,12 @@
 #define ARCHIVE_CD_DRIVE_ERR_ADPCM 0x5
 #define ARCHIVE_CD_DRIVE_ERR_RESET_MODE 0x6
 
+// ArchiveStartImageStream's place modes: an image goes where its block says, offset from the
+// position given (any other mode: as the file says)
+#define ARCHIVE_IMAGE_PLACE_AT_POSITION 1 // the position replaces the block's own
+#define ARCHIVE_IMAGE_PLACE_OFFSET 2      // the position is added to the block's own
+// Words of the header read off the front of each data sector
+#define ARCHIVE_SECTOR_HEADER_WORDS 3
 #define ARCHIVE_STREAM_FILE_NOT_LOADED 0x0
 #define ARCHIVE_STREAM_FILE_READY 0x3
 

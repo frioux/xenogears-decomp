@@ -90,8 +90,7 @@ segments:
       - [0x90EC, .rodata, system/libarchive]
       - [0x90F4, .rodata, system/archive]
       - [0x9180, .rodata, system/model]
-      - [0x9198, rodata]
-      - [0x9258, .rodata, system/memory]
+      - [0x9198, .rodata, system/memory]
       - [0x927C, .rodata, system/system]
       - [0x92BC, .rodata, system/controller]
       - [0x9330, .rodata, system/font]
@@ -99,12 +98,12 @@ segments:
       - [0x93F0, rodata]
       - [0x9418, .rodata, psyq/libc_sprintf] # the 45-word jtbl is sprintf's
       - [0x94CC, rodata]
-      - [0x969C, .rodata, psyq/libcd/bios]
-      - [0x96B0, rodata]
+      - [0x94EC, .rodata, psyq/libcd/bios]
+      - [0x973C, rodata]
       - [0x9788, .rodata, psyq/libgpu]
       - [0x9858, rodata]
-      #- [0x9BD4, .rodata, psyq/libetc]
-      #- [0x9C08, rodata]
+      - [0x9BD4, .rodata, psyq/libetc/intr]
+      - [0x9C40, rodata]
       - [0x9C6C, .rodata, psyq/libspu/Spu]
       - [0x9CB4, .rodata, psyq/libspu/SpuSetIRQ]
       - [0x9CE4, .rodata, psyq/libspu/SpuSetCommonAttr]
@@ -280,10 +279,20 @@ segments:
       - [0x3FAD8, .data, system/kernel_menu]
       - [0x3FAF4, .data, system/temp3]
       - [0x3FB88, data]
+      - [0x40650, .data, system/model] # g_ModelPacketTypes
+      - [0x408F8, data]
+      - [0x40910, .data, system/memory] # g_HeapUserNames, g_HeapContentTypeNames
+      - [0x40990, data]
+      - [0x40E24, .data, system/sound] # script and envelope step handler tables
+      - [0x410E4, data]
+      - [0x46CD0, .data, psyq/libcd/bios] # CD_comstr .. g_CdStateAddresses
+      - [0x46FA4, data]
+      - [0x4910C, .data, psyq/libetc/intr] # g_InterruptControl
+      - [0x4912C, data]
       - [0x49970, sdata] # $gp points here
       #- [0x480A4, .sdata, psyq/libetc]
       #- [0x49140, sdata]
-      - [0x49A48, .sdata, system/memory]
+      - [0x499CC, .sdata, system/memory]
       - [0x49AB8, .sdata, system/heap_debug]
       - [0x49ABC, sdata]
       - { vram: 0x800592C0, type: sbss }

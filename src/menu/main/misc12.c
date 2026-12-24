@@ -34,6 +34,19 @@ typedef struct {
 #define MENU_SELECTED_RESOURCE_OFFSET 0xD
 // Scratch buffer one rendered character name image is built in before LoadImage
 
+// The sectors of a game disc MenuLoadDiscArchive reads, the tag its id sector carries and
+// the sizes of what it loads
+#define MENU_DISC_ID_SECTOR 0x17
+#define MENU_ARCHIVE_TABLE_SECTOR 0x18
+#define MENU_ARCHIVE_HEADER_SECTOR 0x28
+#define MENU_DISC_ID_TAG 0x4E45585F
+#define MENU_ARCHIVE_TABLE_SIZE 0x8000
+#define MENU_ARCHIVE_HEADER_SIZE 0x7A
+#define MENU_ARCHIVE_DEBUG_TABLE_SIZE 0x40000
+// MenuLoadDiscArchive's failures (0 is loaded)
+#define MENU_DISC_NOT_GAME 2
+#define MENU_DISC_WRONG 3
+
 extern MenuSectorHeader g_MenuEmptySectorHeader;
 
 extern u_char g_MenuCdStatus[]; // CdControlB's result bytes, the drive status first
@@ -57,7 +70,7 @@ void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave) {
             g_Menu->pPrimBuffer->slots[index].statCount2 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 g_Menu->pPrimBuffer->slots[index].statGlyphs2[g_Menu->pPrimBuffer->slots[index].statCount2],
-                g_Menu->renderContext, g_MenuSlotHpDigitX + index * 0x50 + i * 8, g_MenuSlotHpDigitY, 0x1000);
+                g_Menu->renderContext, g_MenuSlotHpDigitX + index * 0x50 + i * MENU_DIGIT_SPACING, g_MenuSlotHpDigitY, 0x1000);
         }
     }
     n = 0;
@@ -71,7 +84,7 @@ void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave) {
             g_Menu->pPrimBuffer->slots[index].statCount3 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 g_Menu->pPrimBuffer->slots[index].statGlyphs3[g_Menu->pPrimBuffer->slots[index].statCount3],
-                g_Menu->renderContext, g_MenuSlotMaxHpDigitX + index * 0x50 + n * 8, g_MenuSlotMaxHpDigitY, 0x1000);
+                g_Menu->renderContext, g_MenuSlotMaxHpDigitX + index * 0x50 + n * MENU_DIGIT_SPACING, g_MenuSlotMaxHpDigitY, 0x1000);
             n++;
         }
     }
@@ -91,7 +104,7 @@ void MenuBuildSlotMpDigits(u8 index, MenuSaveSlot* pSave) {
             g_Menu->pPrimBuffer->slots[index].statCount4 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 g_Menu->pPrimBuffer->slots[index].statGlyphs4[g_Menu->pPrimBuffer->slots[index].statCount4],
-                g_Menu->renderContext, g_MenuSlotMpDigitX + index * 0x50 + i * 8, g_MenuSlotMpDigitY, 0x1000);
+                g_Menu->renderContext, g_MenuSlotMpDigitX + index * 0x50 + i * MENU_DIGIT_SPACING, g_MenuSlotMpDigitY, 0x1000);
         }
     }
     n = 0;
@@ -105,7 +118,7 @@ void MenuBuildSlotMpDigits(u8 index, MenuSaveSlot* pSave) {
             g_Menu->pPrimBuffer->slots[index].statCount5 += MenuResourceBuildScaledPolys(
                 g_Menu->resources, digit,
                 g_Menu->pPrimBuffer->slots[index].statGlyphs5[g_Menu->pPrimBuffer->slots[index].statCount5],
-                g_Menu->renderContext, g_MenuSlotMaxMpDigitX + index * 0x50 + n * 8, g_MenuSlotMaxMpDigitY, 0x1000);
+                g_Menu->renderContext, g_MenuSlotMaxMpDigitX + index * 0x50 + n * MENU_DIGIT_SPACING, g_MenuSlotMaxMpDigitY, 0x1000);
             n++;
         }
     }
@@ -223,10 +236,11 @@ void MenuLoadSlotIcon(s32 index) {
     g_MenuSlotIconRect[0].w = 4;
     g_MenuSlotIconRect[0].h = 0x10;
     g_MenuSlotIconClutRect[0].x = index * 0x10;
-    g_MenuSlotIconClutRect[0].y = index / 0x10 + 0x1C1;
+    g_MenuSlotIconClutRect[0].y = index / 0x10 + MENU_CARD_ICON_CLUT_Y;
     g_MenuSlotIconClutRect[0].w = 0x10;
     g_MenuSlotIconClutRect[0].h = 1;
-    memmove(g_MenuSlotIconClut, g_Menu->pCardData->chunks[index].iconPalette, 0x20);
+    memmove(g_MenuSlotIconClut, g_Menu->pCardData->chunks[index].iconPalette,
+            sizeof(g_Menu->pCardData->chunks[index].iconPalette));
     LoadImage(g_MenuSlotIconClutRect, (u_long*)g_MenuSlotIconClut);
     DrawSync(0);
     for (i = 0; i < MENU_CARD_ICON_FRAME_COUNT; i++) {
@@ -235,7 +249,7 @@ void MenuLoadSlotIcon(s32 index) {
         DrawSync(0);
     }
     switch (g_Menu->pCardData->chunks[index].iconDisplayFlag) {
-        case 0x11:
+        case MENU_CARD_ICON_ONE_FRAME:
             g_Menu->pCardData->records[index].iconFrameV[0] = SLOT_ICON_V(0);
             g_Menu->pCardData->records[index].iconFrameV[1] = SLOT_ICON_V(0);
             g_Menu->pCardData->records[index].iconFrameV[2] = SLOT_ICON_V(0);
@@ -244,7 +258,7 @@ void MenuLoadSlotIcon(s32 index) {
             shouldClear = 0;
             g_Menu->pCardData->records[index].iconFrameV[5] = SLOT_ICON_V(0);
             break;
-        case 0x12:
+        case MENU_CARD_ICON_TWO_FRAMES:
             g_Menu->pCardData->records[index].iconFrameV[0] = SLOT_ICON_V(0);
             g_Menu->pCardData->records[index].iconFrameV[1] = SLOT_ICON_V(1);
             g_Menu->pCardData->records[index].iconFrameV[2] = SLOT_ICON_V(0);
@@ -253,7 +267,7 @@ void MenuLoadSlotIcon(s32 index) {
             shouldClear = 0;
             g_Menu->pCardData->records[index].iconFrameV[5] = SLOT_ICON_V(1);
             break;
-        case 0x13:
+        case MENU_CARD_ICON_THREE_FRAMES:
             g_Menu->pCardData->records[index].iconFrameV[0] = SLOT_ICON_V(0);
             g_Menu->pCardData->records[index].iconFrameV[1] = SLOT_ICON_V(1);
             g_Menu->pCardData->records[index].iconFrameV[2] = SLOT_ICON_V(2);
@@ -263,7 +277,7 @@ void MenuLoadSlotIcon(s32 index) {
             g_Menu->pCardData->records[index].iconFrameV[5] = SLOT_ICON_V(2);
             break;
     }
-    g_MenuCardSlotTotals[index / 0x10] += g_Menu->pCardData->chunks[index].blockCount;
+    g_MenuCardSlotTotals[index / MENU_CARD_RECORD_COUNT] += g_Menu->pCardData->chunks[index].blockCount;
     if (shouldClear) {
         g_Menu->pCardData->records[index].hasIcon = 0;
     }
@@ -470,7 +484,7 @@ void MenuRevealSubMenuChoicePrims(u_char selected) {
         g_Menu->pSubmenuPrims->polys0PrimCount = 0;
         g_Menu->subMenuNumChoices = 0;
         for (i = 0; i < n; i++) {
-            if (pEntries[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != 0xFFFF) {
+            if (pEntries[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != MENU_RESOURCE_NONE) {
                 g_Menu->pSubmenuPrims->polys0PrimCount = MenuResourceBuildScaledPolys(g_Menu->resources,
                     pEntries[(selected + g_Menu->mainMenuChoice) * 8 + i * 2],
                     &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2],
@@ -488,7 +502,7 @@ void MenuRevealSubMenuChoicePrims(u_char selected) {
         }
         g_Menu->pSubmenuPrims->polys500PrimCount = 0;
         for (i = 0; i < n; i++) {
-            if (pEntries[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != 0xFFFF) {
+            if (pEntries[(selected + g_Menu->mainMenuChoice) * 8 + i * 2] != MENU_RESOURCE_NONE) {
                 pText = pEntries + 1;
                 g_Menu->pSubmenuPrims->polys500PrimCount = MenuResourceBuildScaledPolys(g_Menu->resources,
                     pText[(selected + g_Menu->mainMenuChoice) * 8 + i * 2],
@@ -551,7 +565,7 @@ void MenuSetSubMenuChoicePrims(u_char selected) {
     }
     g_Menu->pSubmenuPrims->polys0RenderCtx = g_Menu->renderContext;
     g_Menu->pSubmenuPrims->polys500RenderCtx = g_Menu->renderContext;
-    MenuMovePointerCursor(g_Menu->subMenuChoice + 7, 1);
+    MenuMovePointerCursor(g_Menu->subMenuChoice + MENU_CURSOR_SUBMENU_FIRST, 1);
     g_Menu->pManager->shouldRenderPointerCursor = 1;
 }
 void MenuLoadCharacterNameTexture(u_char nameId, u_char textureSlot) {
@@ -693,13 +707,13 @@ s32 MenuLoadDiscArchive(s32 disc) {
     if (ArchiveGetDebugTable() != 0) {
         result = 0;
         if (disc == 1) {
-            MenuReadPcFile(g_MenuPcDisc1ArchiveTablePath, (char*)g_ArchiveTable, 0x8000);
-            MenuReadPcFile(g_MenuPcDisc1ArchiveHeaderPath, (char*)g_ArchiveHeader, 0x7A);
-            MenuReadPcFile(g_MenuPcDisc1ArchiveDebugTablePath, (char*)g_ArchiveDebugTable, 0x40000);
+            MenuReadPcFile(g_MenuPcDisc1ArchiveTablePath, (char*)g_ArchiveTable, MENU_ARCHIVE_TABLE_SIZE);
+            MenuReadPcFile(g_MenuPcDisc1ArchiveHeaderPath, (char*)g_ArchiveHeader, MENU_ARCHIVE_HEADER_SIZE);
+            MenuReadPcFile(g_MenuPcDisc1ArchiveDebugTablePath, (char*)g_ArchiveDebugTable, MENU_ARCHIVE_DEBUG_TABLE_SIZE);
         } else {
-            MenuReadPcFile(g_MenuPcDisc2ArchiveTablePath, (char*)g_ArchiveTable, 0x8000);
-            MenuReadPcFile(g_MenuPcDisc2ArchiveHeaderPath, (char*)g_ArchiveHeader, 0x7A);
-            MenuReadPcFile(g_MenuPcDisc2ArchiveDebugTablePath, (char*)g_ArchiveDebugTable, 0x40000);
+            MenuReadPcFile(g_MenuPcDisc2ArchiveTablePath, (char*)g_ArchiveTable, MENU_ARCHIVE_TABLE_SIZE);
+            MenuReadPcFile(g_MenuPcDisc2ArchiveHeaderPath, (char*)g_ArchiveHeader, MENU_ARCHIVE_HEADER_SIZE);
+            MenuReadPcFile(g_MenuPcDisc2ArchiveDebugTablePath, (char*)g_ArchiveDebugTable, MENU_ARCHIVE_DEBUG_TABLE_SIZE);
         }
         return result;
     }
@@ -729,7 +743,7 @@ s32 MenuLoadDiscArchive(s32 disc) {
         pStat = g_MenuCdStatus;
         ret = CdControlB(CdlSeekL, 0, pStat);
         if ((*pStat & CdlStatError) && (g_MenuCdStatus[1] & 0x40) && (ret == 0)) {
-            return 2;
+            return MENU_DISC_NOT_GAME;
         }
         if (ret != 0) {
             break;
@@ -739,20 +753,20 @@ s32 MenuLoadDiscArchive(s32 disc) {
     ArchiveCdDataSync(0);
     VSync(3);
     VSync(3);
-    ArchiveReadFileFromCdSector(0x17, &header, 0x10, 0, 0);
+    ArchiveReadFileFromCdSector(MENU_DISC_ID_SECTOR, &header, sizeof(header), 0, 0);
     ArchiveCdDataSync(0);
-    if (header.tag == 0x4E45585F) {
-        if (((u8*)&header)[3] == disc + 0x30) {
-            ArchiveReadFileFromCdSector(0x18, (void*)g_ArchiveTable, 0x8000, 0, 0);
+    if (header.tag == MENU_DISC_ID_TAG) {
+        if (((u8*)&header)[3] == disc + '0') {
+            ArchiveReadFileFromCdSector(MENU_ARCHIVE_TABLE_SECTOR, (void*)g_ArchiveTable, MENU_ARCHIVE_TABLE_SIZE, 0, 0);
             result = 0;
             ArchiveCdDataSync(0);
-            ArchiveReadFileFromCdSector(0x28, (void*)g_ArchiveHeader, 0x7A, 0, 0);
+            ArchiveReadFileFromCdSector(MENU_ARCHIVE_HEADER_SECTOR, (void*)g_ArchiveHeader, MENU_ARCHIVE_HEADER_SIZE, 0, 0);
             ArchiveCdDataSync(0);
         } else {
-            result = 3;
+            result = MENU_DISC_WRONG;
         }
     } else {
-        result = 2;
+        result = MENU_DISC_NOT_GAME;
     }
     return result;
 }

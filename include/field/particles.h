@@ -25,7 +25,13 @@
 #define PARTICLE_TYPE_CHILD_MATRIX 2 // the target actor's childMatrix
 #define PARTICLE_TYPE_SCALED_ACTOR 3 // the actor's position, scaled with the actor
 
+// FieldParticleActorStop's mode: the particles already out live on; any other value
+// expires them too
+#define PARTICLE_STOP_EMITTING 0
+
 // A bank ewait that never runs out
+// ParticleBank::worldScale of an unscaled bank
+#define FIELD_PARTICLE_SCALE_ONE 0x1000
 #define PARTICLE_EWAIT_FOREVER 0x7FFF
 // Directions a bank offsets its particles by, one per octant of the camera angle
 #define PARTICLE_BANK_DIRECTION_COUNT 8

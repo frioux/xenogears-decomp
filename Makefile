@@ -222,6 +222,50 @@ boot-test:
 	$(PYTHON) tools/scripts/build_disc.py $(if $(DISC),"$(DISC)") --built $(BOOT_BUILT) -o $(BUILD_DIR)/disc/boot-test.bin
 	$(PYTHON) tools/scripts/boot_test.py $(BUILD_DIR)/disc/boot-test.cue --elfs $(BOOT_BUILT) $(if $(BOOT),--mode $(BOOT))
 
+# The checks that need no disc, and so run in CI (.github/workflows/checks.yaml).
+lint:
+	$(PYTHON) tools/scripts/lint_repo.py
+	$(PYTHON) tools/scripts/lint_sources.py -q
+	$(PYTHON) tools/scripts/probes.py --check
+
+# Differential tests of portable/ against the retail routines. They need the built
+# binaries (build/out) and say so and pass when there are none.
+portable-test:
+	$(PYTHON) portable/test/run.py
+
+# maspsx with this repo's patches and gears (needs cargo) need no disc.
+test: portable-test
+	tools/scripts/patch_maspsx.sh
+	cd tools/maspsx && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest
+	cd tools/gears && cargo test --locked
+
+help:
+	@printf '  %-20s %s\n' \
+		build "matching build of all 25 binaries (also the default)" \
+		check "clean build, then checksums, memory map, not_c and source lint" \
+		portable-test "portable/ C against the retail assembly (after a build)" \
+		extract "DISC=<disc 1 .bin>: binaries from the disc into disc/" \
+		objdiff-config "report-mode build and objdiff.json, for diff_func.sh" \
+		report "check, then build/progress.json" \
+		parks "score parked bodies into reports/parks.tsv" \
+		probes "rewrite reports/probes.tsv" \
+		placeholders "rewrite reports/placeholders.tsv" \
+		shiftable "relink so that code and data may change size" \
+		shiftable-check "shiftable build of unmodified sources equals the matching one" \
+		shift-test "insert padding and report what did not follow" \
+		disc "[DISC=<original .bin>]: disc image holding build/out" \
+		boot-test "[DISC=...] [PAD=<bin>=<bytes>]: boot the shiftable build in PCSX-Redux" \
+		lint "repository checks that need no disc" \
+		test "maspsx and gears tests" \
+		progress "render the progress site into build/progress-site" \
+		progress-publish "render it and push to gh-pages" \
+		snapshot "copy the report to reports/progress.json" \
+		shell "shell in the build container (not on linux/x86_64)" \
+		clean "remove generated files" \
+		help "this list"
+
+.PHONY: lint test portable-test help boot-test
+
 ### Settings
 .SECONDARY:
 .PHONY: all clean default extract disc docker shell build check objdiff-config report parks shiftable shiftable-check shift-test boot-test probes placeholders snapshot progress progress-publish

@@ -266,9 +266,9 @@ void MenuSetCharacterHpDigits(u_char index, u_char characterId, s32 x, s32 y) {
     MenuParseNumberToDigits(g_GameState.characters[characterId].hp);
     pWindow->hpPrimCount = 0;
     for (i = 0; i < MENU_HP_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_HP_DIGIT_START + i] != MENU_DIGIT_NONE) {
             pWindow->hpPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[6 + i],
+                g_Menu->resources, g_Menu->digits[MENU_HP_DIGIT_START + i],
                 &pWindow->polysHp[pWindow->hpPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterHpDigitsX + i * MENU_DIGIT_SPACING,
                 y + g_MenuCharacterHpDigitsY, 0x1000);
@@ -279,7 +279,7 @@ void MenuSetCharacterHpDigits(u_char index, u_char characterId, s32 x, s32 y) {
     pWindow->maxHpPrimCount = 0;
     n = 0;
     for (; i < MENU_HP_DIGIT_COUNT; ) {
-        u8 digit = g_Menu->digits[6 + i++];
+        u8 digit = g_Menu->digits[MENU_HP_DIGIT_START + i++];
 
         if (digit != MENU_DIGIT_NONE) {
             pWindow->maxHpPrimCount += MenuResourceBuildScaledPolys(
@@ -299,9 +299,9 @@ void MenuSetCharacterMpDigits(u_char index, u_char characterId, s32 x, s32 y) {
     MenuParseNumberToDigits(g_GameState.characters[characterId].mp);
     pWindow->mpPrimCount = 0;
     for (i = 0; i < MENU_MP_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[7 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_MP_DIGIT_START + i] != MENU_DIGIT_NONE) {
             pWindow->mpPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[7 + i],
+                g_Menu->resources, g_Menu->digits[MENU_MP_DIGIT_START + i],
                 &pWindow->polysMp[pWindow->mpPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterMpDigitsX + i * MENU_DIGIT_SPACING,
                 y + g_MenuCharacterMpDigitsY, 0x1000);
@@ -312,7 +312,7 @@ void MenuSetCharacterMpDigits(u_char index, u_char characterId, s32 x, s32 y) {
     pWindow->maxMpPrimCount = 0;
     n = 0;
     for (; i < MENU_MP_DIGIT_COUNT; ) {
-        u8 digit = g_Menu->digits[7 + i++];
+        u8 digit = g_Menu->digits[MENU_MP_DIGIT_START + i++];
 
         if (digit != MENU_DIGIT_NONE) {
             pWindow->maxMpPrimCount += MenuResourceBuildScaledPolys(
@@ -331,9 +331,9 @@ void MenuSetCharacterExperienceToNextLevelDigits(u_char index, u_char characterI
     MenuParseNumberToDigits(g_GameState.characters[characterId].experienceToNextLevel);
     pWindow->experienceToNextLevelPrimCount = 0;
     for (i = 0; i < MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[2 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START + i] != MENU_DIGIT_NONE) {
             pWindow->experienceToNextLevelPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[2 + i],
+                g_Menu->resources, g_Menu->digits[MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START + i],
                 &pWindow->polysExperienceToNextLevel[pWindow->experienceToNextLevelPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterExperienceToNextLevelDigitsX + i * MENU_DIGIT_SPACING,
                 y + g_MenuCharacterExperienceToNextLevelDigitsY, 0x1000);
@@ -342,9 +342,9 @@ void MenuSetCharacterExperienceToNextLevelDigits(u_char index, u_char characterI
     MenuParseNumberToDigits(g_GameState.characters[characterId].etherExperienceToNextLevel);
     pWindow->etherExperienceToNextLevelPrimCount = 0;
     for (i = 0; i < MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[2 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START + i] != MENU_DIGIT_NONE) {
             pWindow->etherExperienceToNextLevelPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[2 + i],
+                g_Menu->resources, g_Menu->digits[MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START + i],
                 &pWindow->polysEtherExperienceToNextLevel[pWindow->etherExperienceToNextLevelPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterEtherExperienceToNextLevelDigitsX + i * MENU_DIGIT_SPACING,
                 y + g_MenuCharacterEtherExperienceToNextLevelDigitsY, 0x1000);
@@ -358,9 +358,9 @@ void MenuSetCharacterLevelDigits(u_char index, u_char characterId, s32 x, s32 y)
     MenuParseNumberToDigits(g_GameState.characters[characterId].level);
     pWindow->levelPrimCount = 0;
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_LEVEL_DIGIT_START + i] != MENU_DIGIT_NONE) {
             pWindow->levelPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[6 + i],
+                g_Menu->resources, g_Menu->digits[MENU_LEVEL_DIGIT_START + i],
                 &pWindow->polysLevel[pWindow->levelPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterNumberOrigins + i * MENU_DIGIT_SPACING, y + g_MenuCharacterLevelDigitsY,
                 0x1000);
@@ -369,9 +369,9 @@ void MenuSetCharacterLevelDigits(u_char index, u_char characterId, s32 x, s32 y)
     MenuParseNumberToDigits(g_GameState.characters[characterId].etherLevel);
     pWindow->etherLevelDigitsPrimCount = 0;
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_LEVEL_DIGIT_START + i] != MENU_DIGIT_NONE) {
             pWindow->etherLevelDigitsPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[6 + i],
+                g_Menu->resources, g_Menu->digits[MENU_LEVEL_DIGIT_START + i],
                 &pWindow->polysEtherLevelDigits[pWindow->etherLevelDigitsPrimCount * 2],
                 g_Menu->renderContext, x + g_MenuCharacterEtherLevelDigitsX + i * MENU_DIGIT_SPACING, y + g_MenuCharacterEtherLevelDigitsY,
                 0x1000);
@@ -407,6 +407,12 @@ void MenuSetCharacterWindowContents(u_char index, u_char characterId) {
 // x pixels one gear window row takes: the window's width grows by it per row, and a
 // row's number, name and portrait start that much further left than the row before
 #define MENU_GEAR_ROW_WIDTH 24
+
+// digit slots of the experience number and of the two weight numbers
+#define MENU_EXPERIENCE_DIGIT_COUNT (MENU_MAX_DIGITS - 1)
+#define MENU_EXPERIENCE_DIGIT_START (MENU_MAX_DIGITS - MENU_EXPERIENCE_DIGIT_COUNT)
+#define MENU_WEIGHT_DIGIT_COUNT 3
+#define MENU_GEAR_WEIGHT_DIGIT_COUNT 5
 
 // the icon texture id tables hold one entry per slot of the character's icon strip
 #define MENU_ICON_TEXTURE_COUNT 24
@@ -474,7 +480,7 @@ void MenuSetGearWindowNamePrims(u_char index, u_char isGear) {
     if (isGear == 0) {
         GEAR_PRIMS->namePrims[g_Menu->renderContext].clut = (g_Menu->pManager->currentCharacterIDs[index] & 1) ? g_SystemPalette2 : g_SystemPalette1;
     } else {
-        GEAR_PRIMS->namePrims[g_Menu->renderContext].clut = ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
+        GEAR_PRIMS->namePrims[g_Menu->renderContext].clut = ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId + MENU_GEAR_NAME_TEXTURE_OFFSET) & 1) ? g_SystemPalette2 : g_SystemPalette1;
     }
     width = MENU_GEAR_ROW_WIDTH * isGear + 0x48;
     texX = g_MenuNameTextureX[3 * isGear + index];
@@ -659,9 +665,9 @@ void MenuSetGearWindowLevelDigits(u_char index, u_char isGear) {
     MenuParseNumberToDigits(g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].level);
     GEAR_PRIMS->levelPrimCount = 0;
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_LEVEL_DIGIT_START + i] != MENU_DIGIT_NONE) {
             GEAR_PRIMS->levelPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[6 + i],
+                g_Menu->resources, g_Menu->digits[MENU_LEVEL_DIGIT_START + i],
                 &GEAR_PRIMS->levelPrims[GEAR_PRIMS->levelPrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowLevelX + i * MENU_DIGIT_SPACING - isGear * MENU_GEAR_ROW_WIDTH, g_MenuGearWindowLevelY, 0x1000);
         }
@@ -678,9 +684,9 @@ void MenuSetGearWindowLevelDigits(u_char index, u_char isGear) {
     MenuParseNumberToDigits(g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].etherLevel);
     GEAR_PRIMS->etherLevelPrimCount = 0;
     for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[6 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_LEVEL_DIGIT_START + i] != MENU_DIGIT_NONE) {
             GEAR_PRIMS->etherLevelPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[6 + i],
+                g_Menu->resources, g_Menu->digits[MENU_LEVEL_DIGIT_START + i],
                 &GEAR_PRIMS->etherLevelPrims[GEAR_PRIMS->etherLevelPrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowEtherLevelX + i * MENU_DIGIT_SPACING - isGear * MENU_GEAR_ROW_WIDTH, g_MenuGearWindowEtherLevelY, 0x1000);
         }
@@ -713,10 +719,10 @@ void MenuSetGearWindowExperiencePrims(u_char index, u_char isGear) {
     MenuParseNumberToDigits(g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].experience);
     offset = isGear * MENU_GEAR_ROW_WIDTH;
     GEAR_PRIMS->experiencePrimCount = 0;
-    for (i = 0; i < MENU_MAX_DIGITS - 1; i++) {
-        if (g_Menu->digits[1 + i] != MENU_DIGIT_NONE) {
+    for (i = 0; i < MENU_EXPERIENCE_DIGIT_COUNT; i++) {
+        if (g_Menu->digits[MENU_EXPERIENCE_DIGIT_START + i] != MENU_DIGIT_NONE) {
             GEAR_PRIMS->experiencePrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[1 + i],
+                g_Menu->resources, g_Menu->digits[MENU_EXPERIENCE_DIGIT_START + i],
                 &GEAR_PRIMS->experiencePrims[GEAR_PRIMS->experiencePrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowExperienceX + i * MENU_DIGIT_SPACING - offset, g_MenuGearWindowExperienceY, 0x1000);
         }
@@ -733,10 +739,10 @@ void MenuSetGearWindowExperiencePrims(u_char index, u_char isGear) {
     MenuParseNumberToDigits(g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].etherExperience);
     offset = isGear * MENU_GEAR_ROW_WIDTH;
     GEAR_PRIMS->etherExperiencePrimCount = 0;
-    for (i = 0; i < MENU_MAX_DIGITS - 1; i++) {
-        if (g_Menu->digits[1 + i] != MENU_DIGIT_NONE) {
+    for (i = 0; i < MENU_EXPERIENCE_DIGIT_COUNT; i++) {
+        if (g_Menu->digits[MENU_EXPERIENCE_DIGIT_START + i] != MENU_DIGIT_NONE) {
             GEAR_PRIMS->etherExperiencePrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[1 + i],
+                g_Menu->resources, g_Menu->digits[MENU_EXPERIENCE_DIGIT_START + i],
                 &GEAR_PRIMS->etherExperiencePrims[GEAR_PRIMS->etherExperiencePrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowEtherExperienceX + i * MENU_DIGIT_SPACING - offset, g_MenuGearWindowEtherExperienceY, 0x1000);
         }
@@ -758,9 +764,9 @@ void MenuSetGearWindowExperienceToNextLevelPrims(u_char index, u_char isGear) {
     offset = isGear * MENU_GEAR_ROW_WIDTH;
     GEAR_PRIMS->experienceToNextLevelPrimCount = 0;
     for (i = 0; i < MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[2 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START + i] != MENU_DIGIT_NONE) {
             GEAR_PRIMS->experienceToNextLevelPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[2 + i],
+                g_Menu->resources, g_Menu->digits[MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START + i],
                 &GEAR_PRIMS->experienceToNextLevelPrims[GEAR_PRIMS->experienceToNextLevelPrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowExperienceToNextLevelX + i * MENU_DIGIT_SPACING - offset, g_MenuGearWindowExperienceToNextLevelY, 0x1000);
         }
@@ -778,9 +784,9 @@ void MenuSetGearWindowExperienceToNextLevelPrims(u_char index, u_char isGear) {
     offset = isGear * MENU_GEAR_ROW_WIDTH;
     GEAR_PRIMS->etherExperienceToNextLevelPrimCount = 0;
     for (i = 0; i < MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[2 + i] != MENU_DIGIT_NONE) {
+        if (g_Menu->digits[MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START + i] != MENU_DIGIT_NONE) {
             GEAR_PRIMS->etherExperienceToNextLevelPrimCount += MenuResourceBuildScaledPolys(
-                g_Menu->resources, g_Menu->digits[2 + i],
+                g_Menu->resources, g_Menu->digits[MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START + i],
                 &GEAR_PRIMS->etherExperienceToNextLevelPrims[GEAR_PRIMS->etherExperienceToNextLevelPrimCount * 2], g_Menu->renderContext,
                 g_MenuGearWindowEtherExperienceToNextLevelX + i * MENU_DIGIT_SPACING - offset, g_MenuGearWindowEtherExperienceToNextLevelY, 0x1000);
         }
@@ -817,16 +823,16 @@ void MenuSetGearWindowWeightDigits(u_char index, u_char isGear) {
                  22;
         hundreds = scaled / 100;
         remainder = scaled - hundreds * 100;
-        count = 3;
-        digitOffset = 6;
+        count = MENU_WEIGHT_DIGIT_COUNT;
+        digitOffset = MENU_MAX_DIGITS - MENU_WEIGHT_DIGIT_COUNT;
         tensDigit = remainder / 10;
         MenuParseNumberToDigits(hundreds);
         x = g_MenuGearWindowWeightX;
     } else {
         MenuParseNumberToDigits(g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId]
                                     .weight);
-        count = 5;
-        digitOffset = 4;
+        count = MENU_GEAR_WEIGHT_DIGIT_COUNT;
+        digitOffset = MENU_MAX_DIGITS - MENU_GEAR_WEIGHT_DIGIT_COUNT;
         x = g_MenuGearWindowWeightX + 8;
     }
     GEAR_PRIMS->digitPrimCount = 0;

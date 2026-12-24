@@ -173,9 +173,12 @@ typedef struct {
 
 #define NUM_SOUND_LOOPS 4
 
+struct AudioEnvelope;
+typedef s32 (*SoundEnvelopeStepHandler)(struct AudioEnvelope* pEnvelope);
+
 // Per-voice modulation state: a stepped value driven by one of the step handlers.
-typedef struct {
-    /* 0x0  */ undefined32 pStepHandler; // g_SoundEnvelopeStepHandlers entry, called with this envelope
+typedef struct AudioEnvelope {
+    /* 0x0  */ SoundEnvelopeStepHandler pStepHandler; // g_SoundEnvelopeStepHandlers entry, called with this envelope
     /* 0x4  */ s32 value;
     /* 0x8  */ undefined32 stepDelta; // signed delta the step handlers add to value
     /* 0xC  */ s32 delta;
@@ -185,12 +188,24 @@ typedef struct {
     /* 0x16 */ u16 delayReload;
     /* 0x18 */ u16 rampLevel;
     /* 0x1A */ u16 rampStep;
-    /* 0x1C */ u8 target; // 0 = pitch, 1 = volume, 2 = pan
+    /* 0x1C */ u8 target; // SOUND_ENVELOPE_TARGET_*
     /* 0x1D */ u8 handlerIndex;
     /* 0x1E */ u16 flags;
 } AudioEnvelope; // Size: 0x20
 
 #define NUM_VOICE_ENVELOPES 4
+
+// AudioEnvelope.target. The script's pitch, volume and pan envelope commands own the
+// element's envelope slot of the same number.
+#define SOUND_ENVELOPE_TARGET_PITCH 0
+#define SOUND_ENVELOPE_TARGET_VOLUME 1
+#define SOUND_ENVELOPE_TARGET_PAN 2
+// AudioEnvelope.handlerIndex, the wave of g_SoundEnvelopeStepHandlers
+#define SOUND_ENVELOPE_WAVE_PULSE 0
+#define SOUND_ENVELOPE_WAVE_SQUARE 1
+#define SOUND_ENVELOPE_WAVE_TRIANGLE 2
+#define SOUND_ENVELOPE_WAVE_TRIANGLE_HALF_RATE 3
+#define SOUND_ENVELOPE_WAVE_SAWTOOTH 4
 
 // Per-voice linear ramp state: current step, frames remaining, final target.
 typedef struct {
@@ -375,7 +390,7 @@ extern s32 g_SoundUploadBytesRemaining;
 extern u_long g_SoundTimerEvent; // Event Descriptor
 
 extern SoundFile* g_SoundSedsLinkedList;
-extern s32 g_SoundEnvelopeStepHandlers[]; // AudioEnvelope step handler table
+extern SoundEnvelopeStepHandler g_SoundEnvelopeStepHandlers[]; // AudioEnvelope step handler table
 extern SoundWDSEntry* g_SoundWdsLinkedList;
 
 extern int g_SoundWdsCurSpuAddress;
@@ -450,6 +465,11 @@ extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void SoundSetElementPanByIndex(s32 elementIndex, s32 value);
 extern void SoundSetElementVolumeById(s32 id, s32 value);
 extern void SoundSetElementVolumeByIndex(s32 elementIndex, s32 value);
+// SoundSetVolumeMode's argument
+#define SOUND_VOLUME_MODE_MONO              0
+#define SOUND_VOLUME_MODE_STEREO            1
+#define SOUND_VOLUME_MODE_INVERT_PHASE      2
+#define SOUND_VOLUME_MODE_INVERT_SWAPPED    3
 extern void SoundSetVolumeMode(s32 mode);
 extern void SoundStopAllAudioManagers(void);
 extern void SoundStopAllElements(void);

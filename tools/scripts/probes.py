@@ -7,8 +7,7 @@
 Only live code counts: comments and parked bodies (`#ifndef NON_MATCHING` ...
 `#else`) are skipped. Macros defined in a .c file are expanded where they are
 used; macros from include/ are not looked at, and include/ is read only for its volatile
-declarations. The planner
-(tools/rounds/next_round.py) offers the listed functions as its `probe` class.
+declarations.
 
 Kinds (AGENTS.md section 6); only what can be told mechanically, so a dead store
 or a dead conditional assignment is not found:

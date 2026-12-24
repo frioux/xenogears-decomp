@@ -2,6 +2,7 @@
 #include "main/game.h"
 #include "system/math.h"
 #include "field/main.h"
+#include "system/menu.h"
 #include "field/camera.h"
 #include "field/actor.h"
 #include "field/world.h"
@@ -20,6 +21,9 @@
 
 // Number of steps a stepping actor rotation takes; curDoorStep counts them
 #define FIELD_DOOR_STEP_COUNT 31
+#define FIELD_DOOR_SOUND 8
+// The sound pair the door sound plays on
+#define FIELD_DOOR_SOUND_PAIR 3
 
 // Angle each of those steps moves the actor's Y rotation by
 #define FIELD_DOOR_STEP_ANGLE 0x20
@@ -45,6 +49,23 @@
 // the unsigned range test is (coordinate - MARGIN) < screen extent - 2 * MARGIN + 1
 #define FIELD_SCREEN_EDGE_MARGIN 33
 
+// How far in front of the script actor a map exit's walk target lies, and the turn the
+// offset map transition adds to the facing
+#define FIELD_EXIT_WALK_DISTANCE 40
+#define FIELD_EXIT_OFFSET_ANGLE 0x3E0
+
+// FieldScriptVMHandlerRotateActor's operation byte
+#define FIELD_SCRIPT_ROTATE_ADD_X 0
+#define FIELD_SCRIPT_ROTATE_SUB_X 1
+#define FIELD_SCRIPT_ROTATE_ADD_Y 2
+#define FIELD_SCRIPT_ROTATE_SUB_Y 3
+#define FIELD_SCRIPT_ROTATE_ADD_Z 4
+#define FIELD_SCRIPT_ROTATE_SUB_Z 5
+// FieldScriptVMHandlerSetCurrentActorRotation's axis byte
+#define FIELD_SCRIPT_AXIS_X 0
+#define FIELD_SCRIPT_AXIS_Y 1
+#define FIELD_SCRIPT_AXIS_Z 2
+
 // An inventory itemId carries the kind of table it indexes in its high byte
 #define FIELD_INVENTORY_KIND_ITEM 0
 #define FIELD_INVENTORY_KIND_WEAPON 1
@@ -61,7 +82,7 @@ void FieldScriptVMHandlerSetFog(void) {
     g_FieldFogFarB = FieldScriptVMGetArgument(0xB);
     g_FieldFogNearDistance = FieldScriptVMGetArgument(0xD);
     g_FieldFogFarDistance = FieldScriptVMGetArgument(0xF);
-    g_FieldFogEnabled = 1;
+    g_FieldFogEnabled = TRUE;
     FieldUpdateActorRenderModes();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0x11;
 }
@@ -120,14 +141,14 @@ void FieldScriptVMHandlerDrawImage(void) {
             FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0xD)),
             FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xD)),
             FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0xD)),
-            0, 0, 1);
+            0, 0, TRUE);
     } else {
         FieldMoveOrClearImageRect(x, y,
             FieldScriptArgument3(5, SCRIPT_READ_U8_REL(0xD)),
             FieldScriptArgument4(7, SCRIPT_READ_U8_REL(0xD)),
             FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xD)),
             FieldScriptArgument6(0xB, SCRIPT_READ_U8_REL(0xD)),
-            0);
+            FALSE);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 0xE;
 }
@@ -136,7 +157,7 @@ void FieldScriptVMHandlerSetActorSpriteClip(void) {
     int value;
 
     value = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5));
-    g_FieldScriptVMCurActor->flags134.flags = (g_FieldScriptVMCurActor->flags134.flags & 0xFFFFFF9F) | ((value & 3) << 5);
+    g_FieldScriptVMCurActor->flags134.flags = (g_FieldScriptVMCurActor->flags134.flags & ~FIELD_ACTOR_CLIP_MODE_MASK) | ((value & 3) << 5);
     g_FieldScriptVMCurActor->spriteClipY = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5));
     g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
 }
@@ -148,7 +169,7 @@ void FieldScriptVMHandlerSetActorSpriteClipByIndex(void) {
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         pActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
         value = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(6));
-        pActor->flags134.flags = (pActor->flags134.flags & 0xFFFFFF9F) | ((value & 3) << 5);
+        pActor->flags134.flags = (pActor->flags134.flags & ~FIELD_ACTOR_CLIP_MODE_MASK) | ((value & 3) << 5);
         pActor->spriteClipY = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(6));
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
@@ -290,13 +311,13 @@ void FieldScriptVMHandlerSetFrameDelayAndTextScale(void) {
     g_FieldFrameDelay = arg;
     switch (arg) {
         case 0:
-            g_FieldTextBoxOpenFrames = 8;
+            g_FieldTextBoxOpenFrames = FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_0;
             break;
         case 1:
-            g_FieldTextBoxOpenFrames = 6;
+            g_FieldTextBoxOpenFrames = FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_1;
             break;
         case 2:
-            g_FieldTextBoxOpenFrames = 4;
+            g_FieldTextBoxOpenFrames = FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_2;
             break;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -365,31 +386,31 @@ s32 FieldScriptWalkPlayerToExit(s32 angleOffset, s32 useTarget, s32 targetX, s32
     s32 curX;
     s32 curZ;
 
-    g_FieldControl.isPlayerControlLocked = -1;
+    g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_LOCKED;
     pActorData = g_FieldActors[g_PlayerActorIndex].pActorData;
     pSpriteData = g_FieldActors[g_PlayerActorIndex].pSpriteData;
-    pActorData->flags |= 0x38;
+    pActorData->flags |= ACTOR_FLAG_NO_MATERIALS_MASK;
     pSpriteData->moveSpeed = 0x80000;
     radius = FieldGetVec1Magnitude(pSpriteData->moveSpeed >> 16) * 2;
     curX = ((s16*)&pActorData->position.vx)[1];
     curZ = ((s16*)&pActorData->position.vz)[1];
 
     if (useTarget == 0) {
-        if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0) {
+        if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN) {
             g_FieldScriptVMStopFlag = 1;
         }
-        if (g_FieldMapTransitionGate != 0) {
+        if (g_FieldMapTransitionGate != FIELD_GATE_OPEN) {
             s32 entryValue = FieldScriptVMGetArgument(4);
             s32 mapNum = FieldScriptVMGetArgument(2);
 
             FieldScriptVMSaveSceneState();
-            g_FieldMapTransitionGate = 0;
+            g_FieldMapTransitionGate = FIELD_GATE_OPEN;
             FieldScriptMemoryWriteU16(SCRIPT_VAR_NEXT_MAP_FLAGS, entryValue);
             g_GameSceneMapNum = mapNum;
         }
         angle = g_FieldScriptVMCurFieldActor->rotation.y + angleOffset - FIELD_ANGLE_QUARTER_TURN;
-        x = g_FieldScriptVMCurActor->positionOffset.vx + ((s16*)&g_FieldScriptVMCurActor->position.vx)[1] + ((rsin(angle) * 40) >> 12);
-        z = g_FieldScriptVMCurActor->positionOffset.vz + ((s16*)&g_FieldScriptVMCurActor->position.vz)[1] + (-(rcos(angle) * 40) >> 12);
+        x = g_FieldScriptVMCurActor->positionOffset.vx + ((s16*)&g_FieldScriptVMCurActor->position.vx)[1] + ((rsin(angle) * FIELD_EXIT_WALK_DISTANCE) >> 12);
+        z = g_FieldScriptVMCurActor->positionOffset.vz + ((s16*)&g_FieldScriptVMCurActor->position.vz)[1] + (-(rcos(angle) * FIELD_EXIT_WALK_DISTANCE) >> 12);
     } else {
         x = targetX;
         z = targetZ;
@@ -409,14 +430,14 @@ arrived:
     pActorData->rotation.vx = rotation;
     pActorData->rotation.vy = rotation;
     pSpriteData->moveSpeed = 0;
-    pActorData->curAnimationId = 0;
-    FieldSetActorAnimation(pSpriteData, 0, &g_FieldActors[g_PlayerActorIndex]);
+    pActorData->curAnimationId = FIELD_ANIMATION_STAND;
+    FieldSetActorAnimation(pSpriteData, FIELD_ANIMATION_STAND, &g_FieldActors[g_PlayerActorIndex]);
     g_FieldScriptVMStopFlag = 1;
-    pActorData->scripts[pActorData->curScriptIndex].moveFramesLeft = 0xFFFF;
-    pActorData->scripts[pActorData->curScriptIndex].moveMode = 0;
+    pActorData->scripts[pActorData->curScriptIndex].moveFramesLeft = FIELD_MOVE_FRAMES_UNSET;
+    pActorData->scripts[pActorData->curScriptIndex].moveMode = FIELD_MOVE_MODE_POSITION;
     pActorData->scriptFlags.flags &= ~0x200000;
     if (useTarget == 1) {
-        pActorData->flags &= ~0x38;
+        pActorData->flags &= ~ACTOR_FLAG_NO_MATERIALS_MASK;
     }
     pActorData->stuckFrameCount = 0;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
@@ -448,7 +469,7 @@ void FieldScriptVMHandlerWalkPlayerToPosition(void) {
     int targetX;
     int targetZ;
 
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
         return;
@@ -470,7 +491,7 @@ void FieldScriptVMHandlerWalkPlayerToPosition(void) {
 }
 
 void FieldScriptVMHandlerMapTransition(void) {
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         FieldPlayerSetMapTransitionFlag();
@@ -479,25 +500,25 @@ void FieldScriptVMHandlerMapTransition(void) {
 }
 
 void FieldScriptVMHandlerMapTransitionOffset(void) {
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         FieldPlayerSetMapTransitionFlag();
-        FieldScriptWalkPlayerToExit(0x3E0, 0, 0, 0);
+        FieldScriptWalkPlayerToExit(FIELD_EXIT_OFFSET_ANGLE, 0, 0, 0);
     }
 }
 
 void FieldScriptVMSaveSceneState(void) {
-    FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, g_GameSceneMapNum & 0x3FFF);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, g_GameSceneMapNum & FIELD_MAP_NUM_BITS);
     FieldScriptMemoryWriteU16(SCRIPT_VAR_PLAYER_DIRECTION, FieldGetPlayerActorDirection() & 0xFFFF);
     FieldScriptMemoryWriteU16(SCRIPT_VAR_CAMERA_DIRECTION, FieldGetCameraDirection() & 0xFFFF);
     FieldScriptMemoryWriteU16(SCRIPT_VAR_MAP_CHANGE_COUNT, (short)(FieldScriptVMGetVariableValue(SCRIPT_VAR_MAP_CHANGE_COUNT) + 1));
 }
 
 void FieldScriptVMHandlerChangeGameState(void) {
-    if (g_FieldGameStateChangeRequest != 0) {
-        g_FieldControl.isPlayerControlLocked = -1;
-        g_FieldGameStateChangeRequest = 0;
+    if (g_FieldGameStateChangeRequest != FIELD_GATE_OPEN) {
+        g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_LOCKED;
+        g_FieldGameStateChangeRequest = FIELD_GATE_OPEN;
         g_FieldNextGameState = FieldScriptVMGetArgument(1);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -506,14 +527,14 @@ void FieldScriptVMHandlerChangeGameState(void) {
 void FieldScriptVMHandlerChangeToWorldMap(void) {
     int value;
 
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
 
     FieldScriptUpdateMemoryEachFrame();
-    g_FieldControl.isPlayerControlLocked = -1;
-    g_FieldWorldMapGate = 0;
+    g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_LOCKED;
+    g_FieldWorldMapGate = FIELD_GATE_OPEN;
     g_pGameState->mapNum = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(9));
     g_pGameState->worldMapAreaIndex = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(9));
     value = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(9));
@@ -533,7 +554,7 @@ void FieldScriptVMEmptyHook(void) {
 }
 
 void FieldScriptVMHandlerChangeMapWithFade(void) {
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
@@ -549,17 +570,17 @@ void FieldScriptVMHandlerChangeMap(void) {
     int entryValue;
     int mapNum;
 
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0 || g_FieldStreamSceneActive != 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING || g_FieldSpecialAnimLoadPending != 0 || g_FieldStreamSceneActive != 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
 
-    g_FieldControl.isPlayerControlLocked = -1;
-    if (g_FieldMapTransitionGate != 0) {
+    g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_LOCKED;
+    if (g_FieldMapTransitionGate != FIELD_GATE_OPEN) {
         entryValue = FieldScriptVMGetArgument(3);
         mapNum = FieldScriptVMGetArgument(1);
         FieldScriptVMSaveSceneState();
-        g_FieldMapTransitionGate = 0;
+        g_FieldMapTransitionGate = FIELD_GATE_OPEN;
         FieldScriptMemoryWriteU16(SCRIPT_VAR_NEXT_MAP_FLAGS, entryValue);
         g_GameSceneMapNum = mapNum;
         FieldScriptVMEmptyHook();
@@ -571,7 +592,7 @@ void FieldScriptVMHandlerChangeMap(void) {
 void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
     int mapNum;
 
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldMapTransitionGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldMapTransitionGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
         return;
@@ -580,8 +601,8 @@ void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
     g_SoundEffectBankIndex = g_FieldScriptSoundEffectBank;
     g_GameEncounterIndex = FieldScriptVMGetArgument(1);
     g_GameEncounterLoadPending = 0;
-    g_FieldBattleGate = 0;
-    g_FieldScriptBattleGate = 0;
+    g_FieldBattleGate = FIELD_GATE_OPEN;
+    g_FieldScriptBattleGate = FIELD_GATE_OPEN;
     g_FieldTransitionBusyFlag = 1;
     mapNum = FieldScriptVMGetArgument(5);
     if (mapNum != FIELD_MAP_NUM_NONE) {
@@ -597,7 +618,7 @@ void FieldScriptVMHandlerStartBattleWithResumeMap(void) {
 }
 
 void FieldScriptVMHandlerStartBattle(void) {
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldMapTransitionGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1 || g_FieldSpecialAnimLoadPending != 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN || g_FieldMapTransitionGate == FIELD_GATE_OPEN || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING || g_FieldSpecialAnimLoadPending != 0) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
@@ -605,8 +626,8 @@ void FieldScriptVMHandlerStartBattle(void) {
     g_SoundEffectBankIndex = g_FieldScriptSoundEffectBank;
     g_GameEncounterIndex = FieldScriptVMGetArgument(1);
     g_GameEncounterLoadPending = 0;
-    g_FieldBattleGate = 0;
-    g_FieldScriptBattleGate = 0;
+    g_FieldBattleGate = FIELD_GATE_OPEN;
+    g_FieldScriptBattleGate = FIELD_GATE_OPEN;
     g_FieldTransitionBusyFlag = 1;
     g_FieldScriptVMStopFlag = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -630,7 +651,7 @@ void FieldScriptVMHandlerWaitForFieldRequest(void) {
 
 void FieldScriptVMHandlerRequestMainMenu(void) {
     g_FieldScriptVMStopFlag = 1;
-    g_FieldRequestCode = FIELD_REQUEST_SCRIPT_MAIN_MENU;
+    g_FieldRequestCode = MENU_OVERLAY_MAIN;
     g_ShopIndex = g_FieldScriptMainMenuMode;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -638,14 +659,14 @@ void FieldScriptVMHandlerRequestMainMenu(void) {
 
 void FieldScriptVMHandlerRequestDiscChange(void) {
     g_ShopIndex = 1;
-    g_FieldRequestCode = FIELD_REQUEST_DISC_CHANGE;
+    g_FieldRequestCode = MENU_OVERLAY_DISC_CHANGE;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
 void FieldScriptVMHandlerRequestLoadGameMenu(void) {
-    g_FieldRequestCode = FIELD_REQUEST_LOAD_GAME_MENU;
+    g_FieldRequestCode = MENU_OVERLAY_LOAD_GAME;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
@@ -653,7 +674,7 @@ void FieldScriptVMHandlerRequestLoadGameMenu(void) {
 
 void FieldScriptVMHandlerRequestNameEntry(void) {
     g_ShopIndex = FieldScriptVMGetArgument(1);
-    g_FieldRequestCode = FIELD_REQUEST_NAME_ENTRY;
+    g_FieldRequestCode = MENU_OVERLAY_NAME_ENTRY;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -663,14 +684,14 @@ void FieldScriptVMHandlerRequestMemberChangeWithMap(void) {
     int entryValue;
     int mapNum;
 
-    g_FieldControl.isPlayerControlLocked = -1;
+    g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_LOCKED;
     entryValue = FieldScriptVMGetArgument(3);
     mapNum = FieldScriptVMGetArgument(1);
     FieldScriptVMSaveSceneState();
     FieldScriptMemoryWriteU16(SCRIPT_VAR_NEXT_MAP_FLAGS, entryValue);
     g_GameSceneMapNum = mapNum;
     FieldScriptVMEmptyHook();
-    g_FieldRequestCode = FIELD_REQUEST_MEMBER_CHANGE;
+    g_FieldRequestCode = MENU_OVERLAY_MEMBER_CHANGE;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
@@ -681,7 +702,7 @@ void FieldScriptVMHandlerRequestMemberChange(void) {
     int value;
 
     value = FieldScriptVMGetArgument(1);
-    g_FieldRequestCode = FIELD_REQUEST_MEMBER_CHANGE;
+    g_FieldRequestCode = MENU_OVERLAY_MEMBER_CHANGE;
     g_FieldScriptVMStopFlag = 1;
     pActor = g_FieldScriptVMCurActor;
     g_pGameState->fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1] = value;
@@ -693,7 +714,7 @@ void FieldScriptVMHandlerRequestMemberChange(void) {
 
 void FieldScriptVMHandlerOpenShop(void) {
     g_ShopIndex = FieldScriptVMGetArgument(1);
-    g_FieldRequestCode = FIELD_REQUEST_SHOP;
+    g_FieldRequestCode = MENU_OVERLAY_SHOP;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -701,7 +722,7 @@ void FieldScriptVMHandlerOpenShop(void) {
 
 void FieldScriptVMHandlerRequestGearShop(void) {
     g_ShopIndex = FieldScriptVMGetArgument(1);
-    g_FieldRequestCode = FIELD_REQUEST_GEAR_SHOP;
+    g_FieldRequestCode = MENU_OVERLAY_GEAR_SHOP;
     g_FieldScriptVMStopFlag = 1;
     g_FieldPendingRequestCount++;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -712,7 +733,7 @@ void FieldScriptVMHandlerRequestGearShop(void) {
 // These are likely part of a struct
 
 void FieldScriptVMUnlockCameraRotation(void) {
-    g_Scene.flags &= 0x7FFF;
+    g_Scene.flags &= 0xFFFF & ~FIELD_SCENE_ROTATION_LOCKED_FLAG;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
@@ -722,19 +743,19 @@ void FieldScriptVMLockCameraRotation(void) {
 }
 
 void FieldScriptVMUnlockPlayerUi(void) {
-    g_FieldControl.isPlayerControlLocked = 0;
-    g_FieldMenuDisabled = 0;
-    g_FieldCompassDisabled = 0;
-    g_Scene.flags &= 0x3FFF;
+    g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_UNLOCKED;
+    g_FieldMenuDisabled = FALSE;
+    g_FieldCompassDisabled = FALSE;
+    g_Scene.flags &= 0xFFFF & ~FIELD_SCENE_CAMERA_LOCK_FLAGS;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMLockPlayerUi(void) {
-    g_FieldControl.isPlayerControlLocked = -1;
-    g_FieldMenuDisabled = 1;
-    g_FieldCompassDisabled = 1;
+    g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_LOCKED;
+    g_FieldMenuDisabled = TRUE;
+    g_FieldCompassDisabled = TRUE;
     g_Scene.flags |= FIELD_SCENE_CAMERA_LOCK_FLAGS;
-    if ((g_FieldBattleGate == 0) || (g_FieldWorldMapGate == 0)) {
+    if ((g_FieldBattleGate == FIELD_GATE_OPEN) || (g_FieldWorldMapGate == FIELD_GATE_OPEN)) {
         g_FieldScriptVMStopFlag = 1; // Stop script VM execution?
         g_FieldScriptVMCurActor->scriptInstructionPointer--;
         return;
@@ -743,36 +764,36 @@ void FieldScriptVMLockPlayerUi(void) {
 }
 
 void FieldScriptVMEnableMenu(void) {
-    g_FieldMenuDisabled = 0x0;
+    g_FieldMenuDisabled = FALSE;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMDisableMenu(void) {
-    g_FieldMenuDisabled = 0x1;
+    g_FieldMenuDisabled = TRUE;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptEnableCompass(void) {
-    g_FieldCompassDisabled = 0x0;
+    g_FieldCompassDisabled = FALSE;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptDisableCompass(void) {
-    g_FieldCompassDisabled = 0x1;
+    g_FieldCompassDisabled = TRUE;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMHandlerUnlockPlayerControl(void) {
-    g_FieldControl.isPlayerControlLocked = 0;
+    g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_UNLOCKED;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMHandlerLockPlayerControl(void) {
-    if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN || g_FieldWorldMapGate == FIELD_GATE_OPEN) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
-    g_FieldControl.isPlayerControlLocked = -1;
+    g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_LOCKED;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 // End of player control locks
@@ -826,9 +847,9 @@ void FieldScriptVMHandlerCopyScriptShort(void) {
 void FieldScriptVMHandlerStepActorRotationOn(void) {
     if (!g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen) {
         if (!(g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving)) {
-            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 1;
+            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = TRUE;
             g_FieldScriptVMCurActor->curDoorStep = 0;
-            FieldPlaySoundOnPair(8, 3);
+            FieldPlaySoundOnPair(FIELD_DOOR_SOUND, FIELD_DOOR_SOUND_PAIR);
         } else {
             g_FieldScriptVMCurActor->curDoorStep++;
             if (g_FieldScriptVMCurActor->curDoorStep < FIELD_DOOR_STEP_COUNT) {
@@ -838,8 +859,8 @@ void FieldScriptVMHandlerStepActorRotationOn(void) {
                     g_FieldActors[g_FieldCurActorIndex].rotation.y -= FIELD_DOOR_STEP_ANGLE;
                 }
             } else {
-                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = 0x1;
-                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0;
+                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = TRUE;
+                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = FALSE;
                 g_FieldScriptVMCurActor->curDoorStep = 0;
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             }
@@ -854,9 +875,9 @@ void FieldScriptVMHandlerStepActorRotationOn(void) {
 void FieldScriptVMHandlerStepActorRotationOff(void) {
     if (g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen) {
         if (!(g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving)) {
-            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 1;
+            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = TRUE;
             g_FieldScriptVMCurActor->curDoorStep = 0;
-            FieldPlaySoundOnPair(8, 3);
+            FieldPlaySoundOnPair(FIELD_DOOR_SOUND, FIELD_DOOR_SOUND_PAIR);
         } else {
             g_FieldScriptVMCurActor->curDoorStep++;
             if (g_FieldScriptVMCurActor->curDoorStep < FIELD_DOOR_STEP_COUNT) {
@@ -866,8 +887,8 @@ void FieldScriptVMHandlerStepActorRotationOff(void) {
                     g_FieldActors[g_FieldCurActorIndex].rotation.y += FIELD_DOOR_STEP_ANGLE;
                 }
             } else {
-                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = 0;
-                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0;
+                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = FALSE;
+                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = FALSE;
                 g_FieldScriptVMCurActor->curDoorStep = 0;
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
             }
@@ -885,9 +906,9 @@ void FieldScriptVMHandlerStepActorMoveOn() {
 
     if (!g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen) {
         if (!g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving) {
-            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0x1;
+            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = TRUE;
             g_FieldScriptVMCurActor->curDoorStep = 0;
-            FieldPlaySoundOnPair(8, 3);
+            FieldPlaySoundOnPair(FIELD_DOOR_SOUND, FIELD_DOOR_SOUND_PAIR);
             g_FieldScriptVMCurActor->moveStep.vx = g_FieldScriptVMCurActor->position.vx;
             g_FieldScriptVMCurActor->moveStep.vy = g_FieldScriptVMCurActor->position.vy;
             g_FieldScriptVMCurActor->moveStep.vz = g_FieldScriptVMCurActor->position.vz;
@@ -913,8 +934,8 @@ void FieldScriptVMHandlerStepActorMoveOn() {
                         break;
                 }
             } else {
-                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = 1;
-                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0;
+                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = TRUE;
+                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = FALSE;
                 g_FieldScriptVMCurActor->curDoorStep = 0;   
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
             }
@@ -932,9 +953,9 @@ void FieldScriptVMHandlerStepActorMoveOff(void) {
     
     if (g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen) {
         if (!g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving) {
-            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0x1;
+            g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = TRUE;
             g_FieldScriptVMCurActor->curDoorStep = 0x0;
-            FieldPlaySoundOnPair(8, 3);
+            FieldPlaySoundOnPair(FIELD_DOOR_SOUND, FIELD_DOOR_SOUND_PAIR);
         } else {
             g_FieldScriptVMCurActor->curDoorStep++;
             if (g_FieldScriptVMCurActor->curDoorStep < FieldScriptVMGetArgument(3)) {
@@ -957,8 +978,8 @@ void FieldScriptVMHandlerStepActorMoveOff(void) {
                         break;
                 }
             } else {
-                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = 0x0;
-                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = 0x0;
+                g_FieldScriptVMCurActor->scriptFlags.fields.isDoorOpen = FALSE;
+                g_FieldScriptVMCurActor->flags12C.fields.isDoorMoving = FALSE;
                 g_FieldScriptVMCurActor->curDoorStep = 0;
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
             }
@@ -971,7 +992,7 @@ void FieldScriptVMHandlerStepActorMoveOff(void) {
 
 void FieldScriptVMHandlerSetTimer(void) {
     g_FieldScriptTimerFrameCounter = 0;
-    g_FieldScriptTimerFlags = 0xFF;
+    g_FieldScriptTimerFlags = FIELD_SCRIPT_TIMER_DISABLED;
     FieldScriptMemoryWriteU16(
         SCRIPT_VAR_EVENT_TIME, 
         ((FieldScriptVMGetArgument(1) << 8) & 0xFF00) | (FieldScriptVMGetArgument(3) & 0xFF)
@@ -986,7 +1007,7 @@ void FieldScriptVMHandlerSetTimerFlags(void) {
 
 void FieldScriptVMHandlerStopTimer(void) {
     g_FieldScriptTimerFrameCounter = 0;
-    g_FieldScriptTimerFlags = 0xFF;
+    g_FieldScriptTimerFlags = FIELD_SCRIPT_TIMER_DISABLED;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
@@ -1014,22 +1035,22 @@ void FieldScriptVMHandlerRotateActor(void) {
         FieldActor* pActor = &g_FieldActors[FieldScriptVMGetActorIndex(2)];
 
         switch (SCRIPT_READ_U8_REL(1)) {
-            case 0:
+            case FIELD_SCRIPT_ROTATE_ADD_X:
                 pActor->rotation.x += FieldScriptVMGetArgument(3);
                 break;
-            case 1:
+            case FIELD_SCRIPT_ROTATE_SUB_X:
                 pActor->rotation.x -= FieldScriptVMGetArgument(3);
                 break;
-            case 2:
+            case FIELD_SCRIPT_ROTATE_ADD_Y:
                 pActor->rotation.y += FieldScriptVMGetArgument(3);
                 break;
-            case 3:
+            case FIELD_SCRIPT_ROTATE_SUB_Y:
                 pActor->rotation.y -= FieldScriptVMGetArgument(3);
                 break;
-            case 4:
+            case FIELD_SCRIPT_ROTATE_ADD_Z:
                 pActor->rotation.z += FieldScriptVMGetArgument(3);
                 break;
-            case 5:
+            case FIELD_SCRIPT_ROTATE_SUB_Z:
                 pActor->rotation.z -= FieldScriptVMGetArgument(3);
                 break;
         }
@@ -1041,13 +1062,13 @@ void FieldScriptVMHandlerRotateActor(void) {
 // Set X, Y or Z rotaiton of Actor g_FieldCurActorIndex
 void FieldScriptVMHandlerSetCurrentActorRotation(void) {
     switch (SCRIPT_READ_U8_REL(3)) { 
-        case 0:
+        case FIELD_SCRIPT_AXIS_X:
             g_FieldActors[g_FieldCurActorIndex].rotation.x = FieldScriptVMGetArgument(1);
             break;
-        case 1:
+        case FIELD_SCRIPT_AXIS_Y:
             g_FieldActors[g_FieldCurActorIndex].rotation.y = FieldScriptVMGetArgument(1);
             break;
-        case 2:
+        case FIELD_SCRIPT_AXIS_Z:
             g_FieldActors[g_FieldCurActorIndex].rotation.z = FieldScriptVMGetArgument(1);
             break;
     }
