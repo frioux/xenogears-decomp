@@ -19,6 +19,13 @@
 #include "psyq/libapi.h"
 
 // Sprite slots in the g_FieldSpriteSlots list (the dimensions of SpriteList)
+// SCRIPT_VAR_AREA_MAP_PIECE_FLAGS: the bit of each area map piece
+#define FIELD_AREA_MAP_PIECE_FLAG(index) (0x8 << (index))
+// MAP_SPRITE entry of a map without one
+#define FIELD_MAP_SPRITE_NONE 0xFFFF
+// Byte of the text crawl that ends a row
+#define FIELD_TEXT_CRAWL_LINE_END 0xD
+
 #define FIELD_SPRITE_SLOT_COUNT 33
 // Screen overlay polygons and screen strip columns built by the init functions below
 #define FIELD_OVERLAY_POLY_COUNT 3
@@ -138,7 +145,7 @@ void FieldInitSpriteList(void) {
         pSprite2 = &g_FieldSpriteSlots->sprites[i][1];
         
         SetSprt(pSprite);
-        setRGB0(pSprite, 0x80, 0x80, 0x80);
+        setRGB0(pSprite, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
         if (i == 0) {
             setUV0(pSprite, 0xE0, 0x70);
             setWH(pSprite, 0x10, 0x10);
@@ -146,7 +153,7 @@ void FieldInitSpriteList(void) {
             setUV0(pSprite, 0xE0, 0x60);
             setWH(pSprite, 8, 8);
         }
-        setXY0(pSprite, 0xA0, 0x70);
+        setXY0(pSprite, FIELD_SCREEN_CENTER_X, FIELD_SCREEN_CENTER_Y);
         pSprite->clut = GetClut(0x100, 0xF7);
         *pSprite2 = *pSprite;
     };
@@ -201,8 +208,8 @@ void FieldInitAreaMapPrims(void) {
         pSprite = &g_FieldAreaMapSprites->sprites[i][0];
         pSprite2 = pSprite + 1;
         SetSprt(pSprite);
-        setRGB0(pSprite, 0x80, 0x80, 0x80);
-        setXY0(pSprite, 0xA0, 0x70);
+        setRGB0(pSprite, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
+        setXY0(pSprite, FIELD_SCREEN_CENTER_X, FIELD_SCREEN_CENTER_Y);
         if (i == 0) {
             setUV0(pSprite, 0xE0, 0x70);
             setWH(pSprite, 0x10, 0x10);
@@ -228,7 +235,7 @@ void FieldInitAreaMapPrims(void) {
         setRECT(&g_FieldAreaMapPolys->rects[i][1], 0x0, 0x0, 0xFF, 0xFF);
         SetDrawMode(&g_FieldAreaMapPolys->drModes[i][0], 0, 0, GetTPage(1, 0, 0x300 + (i * 0x40), 0x100), &g_FieldAreaMapPolys->rects[i][0]);
         SetDrawMode(&g_FieldAreaMapPolys->drModes[i][1], 0, 0, GetTPage(1, 0, 0x300 + (i * 0x40), 0x100), &g_FieldAreaMapPolys->rects[i][1]);
-        setRGB0(pPoly, 0x80, 0x80, 0x80);
+        setRGB0(pPoly, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
         SetSemiTrans(pPoly, 0x1);
         setUV4(pPoly, 0x0, 0x0, 0x80, 0x0, 0x0, 0xDF, 0x80, 0xDF);
         pPoly->tpage = GetTPage(1, 0, 0x300 + (i * 0x40), 0x100);
@@ -288,27 +295,27 @@ void FieldDrawAreaMapPrims(int color) {
 s32 FieldCheckAreaMapPieceFlag(s32 index) {
     switch (index) {
         case 0:
-            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x8) {
+            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & FIELD_AREA_MAP_PIECE_FLAG(0)) {
                 return 0;
             }
             break;
         case 1:
-            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x10) {
+            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & FIELD_AREA_MAP_PIECE_FLAG(1)) {
                 return 0;
             }
             break;
         case 2:
-            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x20) {
+            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & FIELD_AREA_MAP_PIECE_FLAG(2)) {
                 return 0;
             }
             break;
         case 3:
-            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x40) {
+            if (g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & FIELD_AREA_MAP_PIECE_FLAG(3)) {
                 return 0;
             }
             break;
         case 4:
-            if (!(g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & 0x80)) {
+            if (!(g_pGameState->fieldScriptMemory[SCRIPT_VAR_AREA_MAP_PIECE_FLAGS >> 1] & FIELD_AREA_MAP_PIECE_FLAG(4))) {
                 return 0;
             }
             break;
@@ -338,7 +345,7 @@ void FieldLoadAreaMapPieces(void) {
     s32 j;
 
     pFile = HeapAlloc(ArchiveDecodeAlignedSize(AREA_MAP_PIECE_SHEET_FILE), 0);
-    ArchiveReadFileToBuffer(AREA_MAP_PIECE_SHEET_FILE, pFile, 0, 0x80);
+    ArchiveReadFileToBuffer(AREA_MAP_PIECE_SHEET_FILE, pFile, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
     pImage = HeapAlloc(0xF20, 0);
     OpenTIM(pFile);
@@ -390,9 +397,9 @@ void FieldShowAreaMap(void) {
     s32 archiveIndex;
     s32 index;
 
-    mapNum = g_GameSceneMapNum & 0x3FFF;
+    mapNum = g_GameSceneMapNum & FIELD_MAP_NUM_BITS;
     for (index = 0;; index++) {
-        if (MAP_SPRITE(index, MAP_NUM) == 0xFFFF) {
+        if (MAP_SPRITE(index, MAP_NUM) == FIELD_MAP_SPRITE_NONE) {
             return;
         }
         if (mapNum == MAP_SPRITE(index, MAP_NUM)) {
@@ -418,7 +425,7 @@ void FieldShowAreaMap(void) {
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
         pFile = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex + FIELD_MAP_IMAGE_FIRST_FILE), 0);
-        ArchiveReadFileToBuffer(archiveIndex + FIELD_MAP_IMAGE_FIRST_FILE, pFile, 0, 0x80);
+        ArchiveReadFileToBuffer(archiveIndex + FIELD_MAP_IMAGE_FIRST_FILE, pFile, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         FieldLoadTIMWithClut((u_long*)pFile, 0x300, 0x100, 0, 0xF6, 0, 0);
         HeapFree(pFile);
@@ -471,7 +478,7 @@ void FieldInitScreenStripSprites(void) {
         SetDrawMode(&g_FieldScreenStripSprites.drModes[i][0], 0, 0, GetTPage(1, 0, 0x280 + (i * 0x40), 0), &rect);
         SetDrawMode(&g_FieldScreenStripSprites.drModes[i][1], 0, 0, GetTPage(1, 0, 0x280 + (i * 0x40), 0), &rect);
         SetSprt(&g_FieldScreenStripSprites.sprites[i][0]);
-        setRGB0(&g_FieldScreenStripSprites.sprites[i][0], 0x80, 0x80, 0x80);
+        setRGB0(&g_FieldScreenStripSprites.sprites[i][0], FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
         setXY0(&g_FieldScreenStripSprites.sprites[i][0], i * 0x80, 0x0);
         setUV0(&g_FieldScreenStripSprites.sprites[i][0], 0x0, 0x0);
         setWH(&g_FieldScreenStripSprites.sprites[i][0], 0x80, SCREEN_HEIGHT);
@@ -562,7 +569,7 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
     } else {
         line = 0;
         while (line < FIELD_TEXT_ROW_CHAR_COUNT) {
-            if (text[index] == 0xD) {
+            if (text[index] == FIELD_TEXT_CRAWL_LINE_END) {
                 index++;
                 break;
             }
@@ -608,10 +615,10 @@ void FieldLoadTextRenderFiles(void) {
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     g_FieldTextRenderBytesRemaining = ArchiveDecodeSize(FIELD_TEXT_CRAWL_TEXT_FILE);
     g_FieldTextRenderData = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_TEXT_CRAWL_TEXT_FILE), 1);
-    ArchiveReadFileToBuffer(FIELD_TEXT_CRAWL_TEXT_FILE, g_FieldTextRenderData, 0, 0x80);
+    ArchiveReadFileToBuffer(FIELD_TEXT_CRAWL_TEXT_FILE, g_FieldTextRenderData, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
     g_FieldFontTimBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_TEXT_CRAWL_FONT_FILE), 1);
-    ArchiveReadFileToBuffer(FIELD_TEXT_CRAWL_FONT_FILE, g_FieldFontTimBuffer, 0, 0x80);
+    ArchiveReadFileToBuffer(FIELD_TEXT_CRAWL_FONT_FILE, g_FieldFontTimBuffer, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
 }
 
@@ -681,7 +688,7 @@ void FieldInitTextCrawlPrims(void) {
         pRow = &g_FieldTextRenderPrimBlocks[i];
         pSprite = &pRow->sprites[0][0];
         SetSprt(pSprite);
-        setRGB0(pSprite, 0x80, 0x80, 0x80);
+        setRGB0(pSprite, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
         SetSemiTrans(pSprite, 0);
         pSprite->clut = GetClut(0, 0x1FF);
         setUV0(pSprite, 0, i << 4);

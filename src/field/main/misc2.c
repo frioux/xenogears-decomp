@@ -28,8 +28,6 @@
 
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
-// One of the eight movement directions in 4096-step angle units (4096 / 8)
-#define FIELD_ANGLE_DIRECTION_STEP 0x200
 // Every bit of autoRotateDirections / blockedDirections
 #define FIELD_DIRECTION_MASK_ALL 0xFF
 // sceneAngleStep that turns one direction step in FIELD_SCENE_ANGLE_FRAME_COUNT frames

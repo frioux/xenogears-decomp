@@ -397,6 +397,10 @@ extern u16* g_FieldFadedPaletteBuffer;
 #define FIELD_SOUND_PAN_CENTER 64
 // Entries of the leader's trail the followers walk
 #define FIELD_PARTY_TRAIL_LENGTH 32
+// One of the eight facing directions
+#define FIELD_ANGLE_DIRECTION_STEP 0x200
+// Width of the double-width screen modes
+#define FIELD_SCREEN_HIRES_WIDTH 640
 // Entries of RenderContext::ot3
 #define FIELD_OT3_SIZE 8
 // What FieldMain leaves the field for, FieldAdvanceGameState's argument

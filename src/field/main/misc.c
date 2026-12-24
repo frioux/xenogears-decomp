@@ -60,9 +60,6 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 // FieldActorsBeyondDistance reports false once its two actors' 2D distance reaches this.
 #define FIELD_ACTOR_DISTANCE_THRESHOLD 0x10
 
-// Draw width of the script's high resolution screen mode
-#define FIELD_SCREEN_HIRES_WIDTH 640
-
 // A script image's CLUT row: its argument counts from this VRAM y, and the sentinel asks
 // for no CLUT
 #define FIELD_IMAGE_CLUT_BASE_Y 232
