@@ -240,7 +240,7 @@ void BattleInitDispEnvAndDrawEnv(void) {
     u8 *pBase;
     BattleStateWork *pEnv;
 
-    SetGeomOffset(0xA0, 0xA4);
+    SetGeomOffset(BATTLE_GEOM_OFFSET_X, BATTLE_GEOM_OFFSET_Y);
     pBase = (u8 *)&g_BattleStateWork.buffers[0].dispEnv;
     SetDefDispEnv((DISPENV *)pBase, 0, BATTLE_DISP_HEIGHT, BATTLE_DISP_WIDTH, BATTLE_DISP_HEIGHT);
     SetDefDispEnv((DISPENV *)(pBase + 0x4070), 0, 0, BATTLE_DISP_WIDTH, BATTLE_DISP_HEIGHT);

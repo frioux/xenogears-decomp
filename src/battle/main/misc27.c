@@ -12,9 +12,142 @@
 #include "battle/script.h"
 #include "battle/tasks.h"
 #include "system/memory.h"
+#include "main/game.h"
 
 // The actor slot the sprite script's extra-actor opcodes load, command and free.
 #define BATTLE_SCRIPT_ACTOR_SLOT 11
+
+// The opcodes BattleRunSpriteScriptOp runs, the operand of the script's 0xC3/0xE8/0xEC/0xF9.
+// 95 and 96 set D_800C3564, which nothing reads.
+enum {
+    BATTLE_SPRITE_OP_CREATE_TRAIL = 1,
+    BATTLE_SPRITE_OP_REMOVE_TRAIL = 2,
+    BATTLE_SPRITE_OP_START_SPRITE_FOLLOW = 3,
+    BATTLE_SPRITE_OP_STOP_SPRITE_FOLLOWS = 4,
+    BATTLE_SPRITE_OP_DRAW_STEP_LINE = 5,
+    BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_ACTING = 6,
+    BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_TARGET = 7,
+    BATTLE_SPRITE_OP_CLEAR_DIR_TRANSFORMS = 8,
+    BATTLE_SPRITE_OP_REVERSE_DIRECTION = 9,
+    BATTLE_SPRITE_OP_ROTATE_Z_FROM_STEP = 10,
+    BATTLE_SPRITE_OP_ROTATE_X_FROM_STEP = 11,
+    BATTLE_SPRITE_OP_ROTATE_FROM_STEP = 12,
+    BATTLE_SPRITE_OP_TURN_STEP_Z = 13,
+    BATTLE_SPRITE_OP_SET_DIRECTION = 14,
+    BATTLE_SPRITE_OP_RESET_FLIPS_AND_DIRECTION = 15,
+    BATTLE_SPRITE_OP_MOVE_TO_CAMERA_LOOK_AT = 16,
+    BATTLE_SPRITE_OP_SUSPEND_ACTOR_SPRITES = 17,
+    BATTLE_SPRITE_OP_BLACK_OUT_STAGE = 18,
+    BATTLE_SPRITE_OP_RESUME_ACTOR_SPRITES = 19,
+    BATTLE_SPRITE_OP_RESTORE_STAGE = 20,
+    BATTLE_SPRITE_OP_IGNORE_BASE_MATRIX = 21,
+    BATTLE_SPRITE_OP_DRAW_AT_BACK = 22,
+    BATTLE_SPRITE_OP_SCALE_STEP = 23,
+    BATTLE_SPRITE_OP_START_SCREEN_SHATTER = 24,
+    BATTLE_SPRITE_OP_CREATE_WAVE = 25,
+    BATTLE_SPRITE_OP_REMOVE_TASKS = 26,
+    BATTLE_SPRITE_OP_COPY_LINKED_STEP = 27,
+    BATTLE_SPRITE_OP_STEP_TOWARD_TARGET = 28,
+    BATTLE_SPRITE_OP_SHATTER_MODEL = 29,
+    BATTLE_SPRITE_OP_DRAW_LINE_TO_LINKED = 30,
+    BATTLE_SPRITE_OP_STOP_AT_GROUND = 31,
+    BATTLE_SPRITE_OP_START_POLAR_MOTION = 32,
+    BATTLE_SPRITE_OP_SET_STEP_Z = 33,
+    BATTLE_SPRITE_OP_ADD_STEP_Z = 34,
+    BATTLE_SPRITE_OP_FACE_TARGET = 35,
+    BATTLE_SPRITE_OP_CREATE_SPRITE_ROW = 36,
+    BATTLE_SPRITE_OP_CREATE_SPRITE_SCROLL = 37,
+    BATTLE_SPRITE_OP_PLAY_SLOT_ANIMATION = 38,
+    BATTLE_SPRITE_OP_OFFSET_FRAME_CLUTS = 39,
+    BATTLE_SPRITE_OP_SET_STEP_X = 40,
+    BATTLE_SPRITE_OP_ADD_STEP_X = 41,
+    BATTLE_SPRITE_OP_SET_STEP_Y = 42,
+    BATTLE_SPRITE_OP_ADD_STEP_Y = 43,
+    BATTLE_SPRITE_OP_DRAW_MODEL_PARTS = 44,
+    BATTLE_SPRITE_OP_SET_POSITION = 45,
+    BATTLE_SPRITE_OP_SET_TARGET_POSITION = 46,
+    BATTLE_SPRITE_OP_REQUEST_STAGE_ACTOR_ANIM = 47,
+    BATTLE_SPRITE_OP_SET_OFFSET_FROM_PART = 48,
+    BATTLE_SPRITE_OP_CENTER_GEOM_OFFSET = 49,
+    BATTLE_SPRITE_OP_RESTORE_GEOM_OFFSET = 50,
+    BATTLE_SPRITE_OP_PLAY_ANIMATION = 51,
+    BATTLE_SPRITE_OP_SET_GRAVITY = 52,
+    BATTLE_SPRITE_OP_OFFSET_OT_BY_PLANE = 53,
+    BATTLE_SPRITE_OP_CLEAR_OFFSET_OT_BY_PLANE = 54,
+    BATTLE_SPRITE_OP_REQUEST_IMAGE_LOAD = 55,
+    BATTLE_SPRITE_OP_UPLOAD_TEXTURES = 56,
+    BATTLE_SPRITE_OP_NOP = 57,
+    BATTLE_SPRITE_OP_START_COLOR_TINT = 58,
+    BATTLE_SPRITE_OP_USE_LINKED_OT_DEPTH = 59,
+    BATTLE_SPRITE_OP_CLEAR_USE_LINKED_OT_DEPTH = 60,
+    BATTLE_SPRITE_OP_COPY_FRAME_TEXTURE = 61,
+    BATTLE_SPRITE_OP_NEXT_TARGET = 62,
+    BATTLE_SPRITE_OP_IGNORE_GROUND = 63,
+    BATTLE_SPRITE_OP_STEER_TOWARD_TARGET = 64,
+    BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_ACTING_AND_TARGET = 65,
+    BATTLE_SPRITE_OP_DISOWN_WORK_LIST_ENTRIES = 66,
+    BATTLE_SPRITE_OP_CENTER_SPRITE_GEOM_OFFSET = 67,
+    BATTLE_SPRITE_OP_SET_DEBUG_SPRITE = 68,
+    BATTLE_SPRITE_OP_CLEAR_DEBUG_SPRITE = 69,
+    BATTLE_SPRITE_OP_LOAD_EXTRA_ACTOR_FILES = 70,
+    BATTLE_SPRITE_OP_COMMAND_EXTRA_ACTOR = 71,
+    BATTLE_SPRITE_OP_SCALE_BEFORE_ROTATION = 72,
+    BATTLE_SPRITE_OP_ADD_ROTATION_X = 73,
+    BATTLE_SPRITE_OP_ADD_ROTATION_Y = 74,
+    BATTLE_SPRITE_OP_ADD_ROTATION_Z = 75,
+    BATTLE_SPRITE_OP_SET_LIT = 76,
+    BATTLE_SPRITE_OP_STOP_SPRITE_SOUND = 77,
+    BATTLE_SPRITE_OP_STOP_BATTLE_SOUND = 78,
+    BATTLE_SPRITE_OP_PLAY_SPRITE_SOUND_ON_LAST_PAIR = 79,
+    BATTLE_SPRITE_OP_WAIT_EXTRA_ACTOR_TICK = 80,
+    BATTLE_SPRITE_OP_FREE_EXTRA_ACTOR = 81,
+    BATTLE_SPRITE_OP_PLAY_SPRITE_SOUND_ON_PAIR = 82,
+    BATTLE_SPRITE_OP_RESET_FLIPS = 83,
+    BATTLE_SPRITE_OP_RUN_RIPPLE_TRANSITION = 84,
+    BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_ACTING_AND_ACTORS = 85,
+    BATTLE_SPRITE_OP_PLAY_SLOT_SOUND_ONCE = 86,
+    BATTLE_SPRITE_OP_ENABLE_ACTOR_DRAW = 87,
+    BATTLE_SPRITE_OP_DISABLE_ACTOR_DRAW = 88,
+    BATTLE_SPRITE_OP_UNBLOCK_SCREEN_FADE = 89,
+    BATTLE_SPRITE_OP_BLOCK_SCREEN_FADE = 90,
+    BATTLE_SPRITE_OP_SET_BASE_VECTOR_44 = 91,
+    BATTLE_SPRITE_OP_SET_BASE_VECTOR_4C = 92,
+    BATTLE_SPRITE_OP_ADD_BASE_VECTOR_44 = 93,
+    BATTLE_SPRITE_OP_ADD_BASE_VECTOR_4C = 94,
+    BATTLE_SPRITE_OP_JUMP_BESIDE_TARGET = 97,
+    BATTLE_SPRITE_OP_SHOW_COMMAND_RESULT = 98,
+    BATTLE_SPRITE_OP_SCALE_TO_CAMERA_DISTANCE = 99,
+    BATTLE_SPRITE_OP_SCALE_TO_CAMERA_DISTANCE_WITH_CHILDREN = 100,
+    BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_ACTORS = 101,
+    BATTLE_SPRITE_OP_CAMERA_IGNORE_GEAR_HEIGHT = 102,
+    BATTLE_SPRITE_OP_WAIT_CAMERA_SETTLED = 103,
+    BATTLE_SPRITE_OP_SELECT_ANIM_FILE_BY_ANIM_ID = 104,
+    BATTLE_SPRITE_OP_RELOAD_ANIM_FILE = 105,
+    BATTLE_SPRITE_OP_FADE_OUT_AND_STOP_DRAWING = 106,
+    BATTLE_SPRITE_OP_COPY_TEXTURE_PAGES_TO_ACTOR_SLOTS = 107,
+};
+
+// Masks of the BATTLE_SCRIPT_FLAGS word, named after SpriteData's bitfields at 0x3C.
+#define BATTLE_SCRIPT_FLAG_FLIP_X 0x8
+#define BATTLE_SCRIPT_FLAG_FLIP_Y 0x10
+#define BATTLE_SCRIPT_FLAG_IGNORES_BASE_MATRIX 0x1000000
+#define BATTLE_SCRIPT_FLAG_DRAWN_AT_BACK 0x2000000
+#define BATTLE_SCRIPT_FLAG_IGNORES_GROUND 0x4000000
+#define BATTLE_SCRIPT_FLAG_OFFSETS_OT_BY_PLANE 0x8000000
+#define BATTLE_SCRIPT_FLAG_TRANSFORM_DIRTY 0x10000000
+#define BATTLE_SCRIPT_FLAG_USES_LINKED_OT_DEPTH 0x20000000
+#define BATTLE_SCRIPT_FLAG_CENTERS_GEOM_OFFSET 0x80000000
+// The same for flags_0xAC and flags_0xB0 (SpriteBitsView).
+#define BATTLE_SCRIPT_FLAG_AC_MIRRORED 0x4
+#define BATTLE_SCRIPT_FLAG_AC_FRAME_FLIPPED 0x8
+#define BATTLE_SCRIPT_FLAG_AC_OWNS_WORK_ENTRIES 0x20
+#define BATTLE_SCRIPT_FLAG_B0_CHILDREN_INHERIT_SCALE 0x200
+#define BATTLE_SCRIPT_FLAG_B0_SPECIAL_ANIM_FILE 0x400
+
+// The camera distance past which a sprite is drawn scaled up to it.
+#define BATTLE_SPRITE_EXTRA_SCALE_MIN_DISTANCE 512
+// How near its wanted eye and look-at points the camera counts as settled.
+#define BATTLE_SPRITE_CAMERA_SETTLED_DISTANCE 4
 
 extern void BattleReadTrailPoints(SpriteData* pSpriteData, SVECTOR* pOut);
 extern u8 g_BattleTrailTransformIndices[];
@@ -154,48 +287,48 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     s32 i;
 
     switch (mode) {
-    case 107:
+    case BATTLE_SPRITE_OP_COPY_TEXTURE_PAGES_TO_ACTOR_SLOTS:
         BattleCopyTexturePagesToActorSlotAreas();
         break;
-    case 106:
+    case BATTLE_SPRITE_OP_FADE_OUT_AND_STOP_DRAWING:
         g_BattleFrameDrawSuppressed = 1;
         g_BattleAudioFadeStarted = 0;
-        SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0, 0x78);
+        SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0, 120);
         break;
-    case 105:
+    case BATTLE_SPRITE_OP_RELOAD_ANIM_FILE:
         if (((u32)pSpriteData->flags_0xB0.flags >> 10) & 1) {
             SpriteSetAnimFile(pSpriteData, pSpriteData->pSpecialAnimFile);
-            pSpriteData->flags_0xB0.flags |= 0x400;
+            pSpriteData->flags_0xB0.flags |= BATTLE_SCRIPT_FLAG_B0_SPECIAL_ANIM_FILE;
         } else {
             SpriteSetAnimFile(pSpriteData, pSpriteData->pDefaultAnimFile);
-            pSpriteData->flags_0xB0.flags &= ~0x400;
+            pSpriteData->flags_0xB0.flags &= ~BATTLE_SCRIPT_FLAG_B0_SPECIAL_ANIM_FILE;
         }
         break;
-    case 104:
+    case BATTLE_SPRITE_OP_SELECT_ANIM_FILE_BY_ANIM_ID:
         if ((s8)pSpriteData->flags_0xAC.bytes[3] < 0) {
             SpriteSetAnimFile(pSpriteData, pSpriteData->pSpecialAnimFile);
-            pSpriteData->flags_0xB0.flags |= 0x400;
+            pSpriteData->flags_0xB0.flags |= BATTLE_SCRIPT_FLAG_B0_SPECIAL_ANIM_FILE;
         } else {
             SpriteSetAnimFile(pSpriteData, pSpriteData->pDefaultAnimFile);
-            pSpriteData->flags_0xB0.flags &= ~0x400;
+            pSpriteData->flags_0xB0.flags &= ~BATTLE_SCRIPT_FLAG_B0_SPECIAL_ANIM_FILE;
         }
         break;
-    case 102:
+    case BATTLE_SPRITE_OP_CAMERA_IGNORE_GEAR_HEIGHT:
         g_BattleCameraIgnoresGearHeight = 1;
         break;
-    case 100:
-        pSpriteData->flags_0xB0.flags |= 0x200;
-    case 99:
-        if ((s16)g_BattleCameraFocusDistance > 0x200) {
+    case BATTLE_SPRITE_OP_SCALE_TO_CAMERA_DISTANCE_WITH_CHILDREN:
+        pSpriteData->flags_0xB0.flags |= BATTLE_SCRIPT_FLAG_B0_CHILDREN_INHERIT_SCALE;
+    case BATTLE_SPRITE_OP_SCALE_TO_CAMERA_DISTANCE:
+        if ((s16)g_BattleCameraFocusDistance > BATTLE_SPRITE_EXTRA_SCALE_MIN_DISTANCE) {
             pSpriteData->extraScale = g_BattleCameraFocusDistance;
             pSpriteData->coordShift = 3;
-            BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x10000000;
+            BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_TRANSFORM_DIRTY;
         }
         break;
-    case 98:
+    case BATTLE_SPRITE_OP_SHOW_COMMAND_RESULT:
         BattleShowSlotCommandResult(SPRITE_SLOT(pSpriteData));
         break;
-    case 97: {
+    case BATTLE_SPRITE_OP_JUMP_BESIDE_TARGET: {
         BattleStateWork* pWork;
         SpriteData* pAnimSprite;
         s32 posX;
@@ -228,19 +361,19 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 96:
         D_800C3564 = SPRITE_SLOT(pSpriteData) + 2;
         break;
-    case 89:
+    case BATTLE_SPRITE_OP_UNBLOCK_SCREEN_FADE:
         g_BattleScreenFadeBlocked = 0;
         break;
-    case 90:
+    case BATTLE_SPRITE_OP_BLOCK_SCREEN_FADE:
         g_BattleScreenFadeBlocked = 1;
         break;
-    case 87:
+    case BATTLE_SPRITE_OP_ENABLE_ACTOR_DRAW:
         BattleSetActorDrawEnabled(1);
         break;
-    case 88:
+    case BATTLE_SPRITE_OP_DISABLE_ACTOR_DRAW:
         BattleSetActorDrawEnabled(0);
         break;
-    case 86: {
+    case BATTLE_SPRITE_OP_PLAY_SLOT_SOUND_ONCE: {
         BattleStateWork* pWork;
         s32 slotIndex;
 
@@ -248,13 +381,13 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             slotIndex = SPRITE_SLOT(pSpriteData);
             pWork = &g_BattleStateWork;
             value = pWork->slots[slotIndex].actorId;
-            if (value == 9) {
-                value = 2;
+            if (value == CHARACTER_ID_SHITAN2) {
+                value = CHARACTER_ID_SHITAN;
             }
-            if (value == 0xA) {
-                value = 6;
+            if (value == CHARACTER_ID_EMERADA2) {
+                value = CHARACTER_ID_EMERADA;
             }
-            if (value == 8) {
+            if (value == CHARACTER_ID_MARIA) {
                 value = 0xF;
             }
             if (((g_BattleSlotSoundPlayedMask >> SPRITE_SLOT(pSpriteData)) & 1) == 0) {
@@ -264,39 +397,39 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         }
         break;
     }
-    case 84:
+    case BATTLE_SPRITE_OP_RUN_RIPPLE_TRANSITION:
         BattleEffectRunRippleOnHeapStack();
         break;
-    case 79:
+    case BATTLE_SPRITE_OP_PLAY_SPRITE_SOUND_ON_LAST_PAIR:
         pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
             SoundPlaySoundEffectOnLastPair(pArgs[0] | (pBank->sedId << 16));
         }
         break;
-    case 82:
+    case BATTLE_SPRITE_OP_PLAY_SPRITE_SOUND_ON_PAIR:
         pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
             SoundPlaySoundEffectOnPair(pArgs[0] | (pBank->sedId << 16), pArgs[1]);
         }
         break;
-    case 77:
+    case BATTLE_SPRITE_OP_STOP_SPRITE_SOUND:
         pBank = (SoundFile*)pSpriteData->pSedsFile;
         if (pBank != NULL) {
             SoundStopElementsById(pArgs[0] | (pBank->sedId << 16));
         }
         break;
-    case 78:
+    case BATTLE_SPRITE_OP_STOP_BATTLE_SOUND:
         if (g_BattleSoundBankMain != NULL) {
             SoundStopElementsById(pArgs[0] | (g_BattleSoundBankMain->sedId << 16));
         }
         break;
-    case 76:
+    case BATTLE_SPRITE_OP_SET_LIT:
         pSpriteData->isLit = 1;
         break;
-    case 72:
+    case BATTLE_SPRITE_OP_SCALE_BEFORE_ROTATION:
         pSpriteData->scalesBeforeRotation = 1;
         break;
-    case 103:
+    case BATTLE_SPRITE_OP_WAIT_CAMERA_SETTLED:
         pSpriteData->animScriptWaitTimer++;
         vecA.vx = g_BattleCamera.wantedEye.vx - g_BattleCameraEye.vx;
         vecA.vy = g_BattleCamera.wantedEye.vy - g_BattleCameraEye.vy;
@@ -306,14 +439,14 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         vecB.vy = g_BattleCamera.wantedLookAt.vy - g_BattleCameraLookAt.vy;
         vecB.vz = g_BattleCamera.wantedLookAt.vz - g_BattleCameraLookAt.vz;
         Square0(&vecB, &vecB);
-        if (SquareRoot0(vecA.vx + vecA.vy + vecA.vz) < 4) {
-            if (SquareRoot0(vecB.vx + vecB.vy + vecB.vz) < 4) {
+        if (SquareRoot0(vecA.vx + vecA.vy + vecA.vz) < BATTLE_SPRITE_CAMERA_SETTLED_DISTANCE) {
+            if (SquareRoot0(vecB.vx + vecB.vy + vecB.vz) < BATTLE_SPRITE_CAMERA_SETTLED_DISTANCE) {
                 break;
             }
         }
         pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode - 2;
         break;
-    case 80:
+    case BATTLE_SPRITE_OP_WAIT_EXTRA_ACTOR_TICK:
         pSpriteData->animScriptWaitTimer++;
         if (g_BattleActorDelayCounter != 0) {
             g_BattleActorDelayCounter--;
@@ -321,66 +454,66 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         }
         pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode - 2;
         break;
-    case 70:
+    case BATTLE_SPRITE_OP_LOAD_EXTRA_ACTOR_FILES:
         BattleScriptLoadExtraActorFiles(pSpriteData, pArgs);
         g_BattleDelayCounter = 0;
         break;
-    case 81:
+    case BATTLE_SPRITE_OP_FREE_EXTRA_ACTOR:
         BattleScriptFreeExtraActor(pSpriteData, pArgs);
         break;
-    case 71:
+    case BATTLE_SPRITE_OP_COMMAND_EXTRA_ACTOR:
         BattleScriptCommandExtraActor(pSpriteData, pArgs);
         break;
-    case 68:
+    case BATTLE_SPRITE_OP_SET_DEBUG_SPRITE:
         if (BATTLE_DEBUG_TABLE != -1) {
             g_BattleDebugSprite = pSpriteData;
         }
         break;
-    case 69:
+    case BATTLE_SPRITE_OP_CLEAR_DEBUG_SPRITE:
         if (BATTLE_DEBUG_TABLE != -1) {
             g_BattleDebugSprite = NULL;
         }
         break;
-    case 67:
-        BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x80000000;
+    case BATTLE_SPRITE_OP_CENTER_SPRITE_GEOM_OFFSET:
+        BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_CENTERS_GEOM_OFFSET;
         break;
-    case 62:
+    case BATTLE_SPRITE_OP_NEXT_TARGET:
         BattleAdvanceToNextTarget(pSpriteData);
         break;
-    case 61:
+    case BATTLE_SPRITE_OP_COPY_FRAME_TEXTURE:
         BattleScriptCopyFrameTexture(pSpriteData);
         break;
-    case 58:
+    case BATTLE_SPRITE_OP_START_COLOR_TINT:
         BattleScriptStartColorTint(pSpriteData, pArgs);
         break;
-    case 66:
-        pSpriteData->flags_0xAC.flags &= ~0x20;
+    case BATTLE_SPRITE_OP_DISOWN_WORK_LIST_ENTRIES:
+        pSpriteData->flags_0xAC.flags &= ~BATTLE_SCRIPT_FLAG_AC_OWNS_WORK_ENTRIES;
         break;
-    case 56:
+    case BATTLE_SPRITE_OP_UPLOAD_TEXTURES:
         BattleScriptUploadTextures(pSpriteData, pArgs);
         break;
-    case 55:
+    case BATTLE_SPRITE_OP_REQUEST_IMAGE_LOAD:
         g_BattleImageLoadPending = 1;
         break;
-    case 52:
+    case BATTLE_SPRITE_OP_SET_GRAVITY:
         stepSpeed = (s8)pArgs[0] * 2;
         gravityStep = stepSpeed * pSpriteData->motionScale / 0x1000;
         gravityStep <<= 5;
         pSpriteData->gravity = gravityStep;
         pSpriteData->gravity = gravityStep * ((g_AnimScriptExtraTicks + 1) * (g_AnimScriptExtraTicks + 1));
         break;
-    case 51:
+    case BATTLE_SPRITE_OP_PLAY_ANIMATION:
         if (pSpriteData->pDefaultAnimFile != NULL) {
             SpritePlayAnimation(pSpriteData, pArgs[0]);
         }
         break;
-    case 49:
+    case BATTLE_SPRITE_OP_CENTER_GEOM_OFFSET:
         SetGeomOffset(BATTLE_DISP_WIDTH / 2, BATTLE_DISP_HEIGHT / 2);
         break;
-    case 50:
-        SetGeomOffset(0xA0, 0xA4);
+    case BATTLE_SPRITE_OP_RESTORE_GEOM_OFFSET:
+        SetGeomOffset(BATTLE_GEOM_OFFSET_X, BATTLE_GEOM_OFFSET_Y);
         break;
-    case 48:
+    case BATTLE_SPRITE_OP_SET_OFFSET_FROM_PART:
         pBase = pSpriteData->pBase;
         if (pBase != NULL) {
             if (pSpriteData->type == 1) {
@@ -393,119 +526,119 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             }
         }
         break;
-    case 47:
+    case BATTLE_SPRITE_OP_REQUEST_STAGE_ACTOR_ANIM:
         BattleRequestStageActorAnim(pSpriteData);
         break;
-    case 44:
+    case BATTLE_SPRITE_OP_DRAW_MODEL_PARTS:
         BattleSetSpriteModelPartsDraw(pSpriteData, pArgs);
         break;
-    case 39:
+    case BATTLE_SPRITE_OP_OFFSET_FRAME_CLUTS:
         BattleScriptOffsetFrameCluts(pSpriteData, pArgs);
         break;
-    case 38:
+    case BATTLE_SPRITE_OP_PLAY_SLOT_ANIMATION:
         BattleScriptPlaySpriteAnimation(pSpriteData, pArgs);
         break;
-    case 40:
+    case BATTLE_SPRITE_OP_SET_STEP_X:
         stepSpeed = (s8)pArgs[0] * 0x10;
         pSpriteData->step.x = stepSpeed * pSpriteData->motionScale / 0x1000 << 8;
         break;
-    case 41:
+    case BATTLE_SPRITE_OP_ADD_STEP_X:
         stepSpeed = (s8)pArgs[0] * 0x10;
         pSpriteData->step.x += stepSpeed * pSpriteData->motionScale / 0x1000 << 8;
         break;
-    case 33:
+    case BATTLE_SPRITE_OP_SET_STEP_Z:
         stepSpeed = (s8)pArgs[0] * 0x10;
         pSpriteData->step.z = stepSpeed * pSpriteData->motionScale / 0x1000 << 12;
         break;
-    case 34:
+    case BATTLE_SPRITE_OP_ADD_STEP_Z:
         stepSpeed = (s8)pArgs[0] * 0x10;
         pSpriteData->step.z += stepSpeed * pSpriteData->motionScale / 0x1000 << 8;
         break;
-    case 42:
+    case BATTLE_SPRITE_OP_SET_STEP_Y:
         stepSpeed = (s8)pArgs[0] * 0x10;
         pSpriteData->step.y = stepSpeed * pSpriteData->motionScale / 0x1000 << 12;
         break;
-    case 43:
+    case BATTLE_SPRITE_OP_ADD_STEP_Y:
         stepSpeed = (s8)pArgs[0] * 0x10;
         pSpriteData->step.y += stepSpeed * pSpriteData->motionScale / 0x1000 << 8;
         break;
-    case 31:
-        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~0x4000000;
+    case BATTLE_SPRITE_OP_STOP_AT_GROUND:
+        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~BATTLE_SCRIPT_FLAG_IGNORES_GROUND;
         BattleActorUpdateGroundHeightAndTriangle(pSpriteData);
         break;
-    case 63:
-        BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x4000000;
+    case BATTLE_SPRITE_OP_IGNORE_GROUND:
+        BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_IGNORES_GROUND;
         break;
-    case 59:
-        BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x20000000;
+    case BATTLE_SPRITE_OP_USE_LINKED_OT_DEPTH:
+        BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_USES_LINKED_OT_DEPTH;
         break;
-    case 60:
-        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~0x20000000;
+    case BATTLE_SPRITE_OP_CLEAR_USE_LINKED_OT_DEPTH:
+        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~BATTLE_SCRIPT_FLAG_USES_LINKED_OT_DEPTH;
         break;
-    case 53:
-        BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x8000000;
+    case BATTLE_SPRITE_OP_OFFSET_OT_BY_PLANE:
+        BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_OFFSETS_OT_BY_PLANE;
         break;
-    case 54:
-        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~0x8000000;
+    case BATTLE_SPRITE_OP_CLEAR_OFFSET_OT_BY_PLANE:
+        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~BATTLE_SCRIPT_FLAG_OFFSETS_OT_BY_PLANE;
         break;
-    case 35:
+    case BATTLE_SPRITE_OP_FACE_TARGET:
         BattleActorFaceTarget(pSpriteData, pArgs);
         break;
-    case 64:
+    case BATTLE_SPRITE_OP_STEER_TOWARD_TARGET:
         BattleSteerActorStepTowardTarget(pSpriteData, pArgs);
         break;
-    case 28:
+    case BATTLE_SPRITE_OP_STEP_TOWARD_TARGET:
         BattleActorSetStepTowardTarget(pSpriteData, pArgs);
         break;
-    case 27:
+    case BATTLE_SPRITE_OP_COPY_LINKED_STEP:
         BattleActorCopyLinkedStep(pSpriteData, pArgs);
         break;
-    case 26:
+    case BATTLE_SPRITE_OP_REMOVE_TASKS:
         WorkListsRemoveEntriesForData(pSpriteData->pAnimTask);
         break;
-    case 45:
+    case BATTLE_SPRITE_OP_SET_POSITION:
         BattleScriptLoadFixed3(pSpriteData, pArgs);
         break;
-    case 46:
+    case BATTLE_SPRITE_OP_SET_TARGET_POSITION:
         BattleReadScriptHalfwords3(&pSpriteData->targetX, pArgs);
         break;
-    case 91:
+    case BATTLE_SPRITE_OP_SET_BASE_VECTOR_44:
         BattleReadScriptHalfwords3((s16*)((u8*)pSpriteData->pBase + 0x44), pArgs);
         break;
-    case 92:
+    case BATTLE_SPRITE_OP_SET_BASE_VECTOR_4C:
         BattleReadScriptHalfwords3((s16*)((u8*)pSpriteData->pBase + 0x4C), pArgs);
         break;
-    case 93:
+    case BATTLE_SPRITE_OP_ADD_BASE_VECTOR_44:
         BattleScriptAddHalfwords3((s16*)((u8*)pSpriteData->pBase + 0x44), pArgs);
         break;
-    case 94:
+    case BATTLE_SPRITE_OP_ADD_BASE_VECTOR_4C:
         BattleScriptAddHalfwords3((s16*)((u8*)pSpriteData->pBase + 0x4C), pArgs);
         break;
-    case 29:
+    case BATTLE_SPRITE_OP_SHATTER_MODEL:
         BattleScriptShatterModel(pSpriteData, pArgs);
         break;
-    case 25:
+    case BATTLE_SPRITE_OP_CREATE_WAVE:
         BattleScriptCreateWave(pSpriteData, pArgs);
         break;
-    case 24:
+    case BATTLE_SPRITE_OP_START_SCREEN_SHATTER:
         BattleStartScreenShatter(pSpriteData, pArgs);
         break;
-    case 23:
+    case BATTLE_SPRITE_OP_SCALE_STEP:
         scale = (s8)pArgs[0] * 4;
         pSpriteData->step.x = pSpriteData->step.x * scale / 0x100;
         pSpriteData->step.y = pSpriteData->step.y * scale / 0x100;
         pSpriteData->step.z = pSpriteData->step.z * scale / 0x100;
         break;
-    case 22:
-        BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x2000000;
+    case BATTLE_SPRITE_OP_DRAW_AT_BACK:
+        BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_DRAWN_AT_BACK;
         break;
-    case 21:
-        BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x1000000;
+    case BATTLE_SPRITE_OP_IGNORE_BASE_MATRIX:
+        BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_IGNORES_BASE_MATRIX;
         break;
-    case 17:
+    case BATTLE_SPRITE_OP_SUSPEND_ACTOR_SPRITES:
         g_BattleActorSpritesSuspended = 1;
         break;
-    case 18:
+    case BATTLE_SPRITE_OP_BLACK_OUT_STAGE:
         g_BattleStageDrawSuppressed = 1;
         g_BattleSavedDrawEnvIsbg = g_BattleStateWork.buffers[0].drawEnv.isbg;
         g_BattleSavedDrawEnvColor[0] = g_BattleStateWork.buffers[0].drawEnv.r0;
@@ -520,10 +653,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         g_BattleStateWork.buffers[0].drawEnv.b0 = 0;
         g_BattleStateWork.buffers[1].drawEnv.b0 = 0;
         break;
-    case 19:
+    case BATTLE_SPRITE_OP_RESUME_ACTOR_SPRITES:
         g_BattleActorSpritesSuspended = 0;
         break;
-    case 20:
+    case BATTLE_SPRITE_OP_RESTORE_STAGE:
         g_BattleStageDrawSuppressed = 0;
         g_BattleStateWork.buffers[1].drawEnv.isbg = g_BattleSavedDrawEnvIsbg;
         g_BattleStateWork.buffers[0].drawEnv.isbg = g_BattleSavedDrawEnvIsbg;
@@ -534,121 +667,121 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         g_BattleStateWork.buffers[0].drawEnv.b0 = g_BattleSavedDrawEnvColor[2];
         g_BattleStateWork.buffers[1].drawEnv.b0 = g_BattleSavedDrawEnvColor[2];
         break;
-    case 16:
+    case BATTLE_SPRITE_OP_MOVE_TO_CAMERA_LOOK_AT:
         pSpriteData->position.x = g_BattleCameraLookAt.vx << 16;
         pSpriteData->position.y = g_BattleCameraLookAt.vy << 16;
         pSpriteData->position.z = g_BattleCameraLookAt.vz << 16;
         break;
-    case 83:
-        pSpriteData->flags_0xAC.flags &= ~0x8;
-        pSpriteData->flags_0xAC.flags &= ~0x4;
-        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~0x8;
-        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~0x10;
+    case BATTLE_SPRITE_OP_RESET_FLIPS:
+        pSpriteData->flags_0xAC.flags &= ~BATTLE_SCRIPT_FLAG_AC_FRAME_FLIPPED;
+        pSpriteData->flags_0xAC.flags &= ~BATTLE_SCRIPT_FLAG_AC_MIRRORED;
+        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~BATTLE_SCRIPT_FLAG_FLIP_X;
+        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~BATTLE_SCRIPT_FLAG_FLIP_Y;
         break;
-    case 15:
-        pSpriteData->flags_0xAC.flags &= ~0x8;
-        pSpriteData->flags_0xAC.flags &= ~0x4;
-        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~0x8;
-        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~0x10;
+    case BATTLE_SPRITE_OP_RESET_FLIPS_AND_DIRECTION:
+        pSpriteData->flags_0xAC.flags &= ~BATTLE_SCRIPT_FLAG_AC_FRAME_FLIPPED;
+        pSpriteData->flags_0xAC.flags &= ~BATTLE_SCRIPT_FLAG_AC_MIRRORED;
+        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~BATTLE_SCRIPT_FLAG_FLIP_X;
+        BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~BATTLE_SCRIPT_FLAG_FLIP_Y;
         SpriteSetDirection(pSpriteData, 0);
         break;
-    case 14:
+    case BATTLE_SPRITE_OP_SET_DIRECTION:
         SpriteSetDirection(pSpriteData, (s8)pArgs[0] << 4);
         break;
-    case 13:
+    case BATTLE_SPRITE_OP_TURN_STEP_Z:
         BattleActorRotateStepZ(pSpriteData, pArgs);
         break;
-    case 10:
+    case BATTLE_SPRITE_OP_ROTATE_Z_FROM_STEP:
         BattleSetRotationZFromVelocity(pSpriteData, pArgs);
         break;
-    case 11:
+    case BATTLE_SPRITE_OP_ROTATE_X_FROM_STEP:
         BattleSetRotationXFromVelocity(pSpriteData, pArgs);
         break;
-    case 73:
+    case BATTLE_SPRITE_OP_ADD_ROTATION_X:
         pBase = pSpriteData->pBase;
         if (pBase != NULL) {
             pBase->rotation.x = pBase->rotation.x + (s8)pArgs[0];
-            BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x10000000;
+            BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_TRANSFORM_DIRTY;
         }
         break;
-    case 74:
+    case BATTLE_SPRITE_OP_ADD_ROTATION_Y:
         pBase = pSpriteData->pBase;
         if (pBase != NULL) {
             pBase->rotation.y = pBase->rotation.y + (s8)pArgs[0];
-            BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x10000000;
+            BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_TRANSFORM_DIRTY;
         }
         break;
-    case 75:
+    case BATTLE_SPRITE_OP_ADD_ROTATION_Z:
         pBase = pSpriteData->pBase;
         if (pBase != NULL) {
             pBase->rotation.z = pBase->rotation.z + (s8)pArgs[0];
-            BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x10000000;
+            BATTLE_SCRIPT_FLAGS(pSpriteData) |= BATTLE_SCRIPT_FLAG_TRANSFORM_DIRTY;
         }
         break;
-    case 12:
+    case BATTLE_SPRITE_OP_ROTATE_FROM_STEP:
         BattleSetRotationFromVelocity(pSpriteData, pArgs);
         break;
-    case 9:
+    case BATTLE_SPRITE_OP_REVERSE_DIRECTION:
         pSpriteData->direction += 0x800;
         pSpriteData->step.x = -pSpriteData->step.x;
         pSpriteData->step.y = -pSpriteData->step.y;
         pSpriteData->step.z = -pSpriteData->step.z;
         break;
-    case 1:
+    case BATTLE_SPRITE_OP_CREATE_TRAIL:
         SpriteEnsureDirTransforms(pSpriteData);
         BattleCreateTrailTask(pSpriteData, AnimScriptResolveVariablePointer(pSpriteData, pArgs));
         break;
-    case 36:
+    case BATTLE_SPRITE_OP_CREATE_SPRITE_ROW:
         BattleEffectCreateSpriteRow(pSpriteData, pArgs);
         break;
-    case 37:
+    case BATTLE_SPRITE_OP_CREATE_SPRITE_SCROLL:
         BattleEffectCreateSpriteScroll(pSpriteData, pArgs);
         break;
-    case 2:
+    case BATTLE_SPRITE_OP_REMOVE_TRAIL:
         pWork = TimerWorkListFindEntryForDataAndCallback(pSpriteData->pAnimTask, BattleUpdateTrailTask);
         if (pWork != NULL) {
             pWork->onFreeCallback(pWork);
         }
         break;
-    case 3:
+    case BATTLE_SPRITE_OP_START_SPRITE_FOLLOW:
         BattleCreateSpriteFollowTask(pSpriteData, pArgs);
         break;
-    case 4:
+    case BATTLE_SPRITE_OP_STOP_SPRITE_FOLLOWS:
         while ((pWork = TimerWorkListFindEntryByCallback(BattleUpdateSpriteFollowTask)) != NULL) {
             pWork->onFreeCallback(pWork);
         }
         break;
-    case 30:
+    case BATTLE_SPRITE_OP_DRAW_LINE_TO_LINKED:
         BattleSetLinkedSpriteLineDraw(pSpriteData, pArgs);
         break;
-    case 32:
+    case BATTLE_SPRITE_OP_START_POLAR_MOTION:
         BattleStartSpritePolarMotionTask(pSpriteData);
         break;
-    case 5:
+    case BATTLE_SPRITE_OP_DRAW_STEP_LINE:
         BattleSetSpriteLineDraw(pSpriteData, pArgs);
         break;
-    case 6:
+    case BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_ACTING:
         BattleFocusCameraOnSlots(1 << SPRITE_SLOT(g_BattleActingSprite));
         break;
-    case 85:
+    case BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_ACTING_AND_ACTORS:
         BattleFocusCameraOnSlots((1 << SPRITE_SLOT(g_BattleActingSprite)) | g_BattleActorSlotMask);
         break;
-    case 7:
+    case BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_TARGET:
         BattleFocusCameraOnSlots(1 << SPRITE_SLOT(pSpriteData->pTargetEntitySprite));
         break;
-    case 101:
+    case BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_ACTORS:
         BattleFocusCameraOnSlots(g_BattleActorSlotMask);
         break;
-    case 65:
+    case BATTLE_SPRITE_OP_FOCUS_CAMERA_ON_ACTING_AND_TARGET:
         pAnimSprite = g_BattleActingSprite;
         BattleFocusCameraOnSlots((1 << SPRITE_SLOT(pSpriteData->pTargetEntitySprite)) |
                             (1 << SPRITE_SLOT(pAnimSprite)));
         break;
-    case 8:
+    case BATTLE_SPRITE_OP_CLEAR_DIR_TRANSFORMS:
         pSpriteData->skipsDroppedFrameTransforms = 1;
         BattleClearSpriteDirectionTransforms(pSpriteData, pArgs);
         break;
-    case 57:
+    case BATTLE_SPRITE_OP_NOP:
         break;
     }
 }

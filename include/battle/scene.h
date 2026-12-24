@@ -197,6 +197,9 @@ extern s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* pDir, u32 index,
 
 #define BATTLE_DISP_WIDTH 320
 #define BATTLE_DISP_HEIGHT 224
+// The GTE screen offset the battle's own view projects around.
+#define BATTLE_GEOM_OFFSET_X 160
+#define BATTLE_GEOM_OFFSET_Y 164
 #define BATTLE_FIRST_ACTOR_SLOT 3
 #define BATTLE_FADE_FRAME_COUNT 40
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
