@@ -97,8 +97,8 @@ void GearShopMenuAddShopPrims(void) {
     if (g_Menu->pManager->shouldRenderShop) {
         for(i = 0; i < 9; i++) {
             if (g_Menu->pShop->shouldRenderPortraitHighlight[i]) {
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->pShop->linesPortraitHighlight1[(i*2) + g_Menu->renderContext]);
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->pShop->linesPortraitHighlight2[(i*2) + g_Menu->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pShop->linesPortraitHighlight1[(i*2) + g_Menu->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pShop->linesPortraitHighlight2[(i*2) + g_Menu->renderContext]);
             }
         }
 
@@ -128,7 +128,7 @@ void GearShopMenuAddShopPrims(void) {
         }
 
         if (g_Menu->pShop->shouldRenderPrices != 0) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->pShop->lines3BF0[g_Menu->renderContext]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pShop->lines3BF0[g_Menu->renderContext]);
             GearShopMenuRenderString(g_Menu->pShop->goldBeforeStrLen, g_Menu->pShop->polysGoldBefore, g_Menu->pShop->goldBeforeRenderCtx);
             GearShopMenuRenderString(g_Menu->pShop->totalPriceStrLen, g_Menu->pShop->polysTotalPrice, g_Menu->pShop->totalPriceRenderCtx);
             GearShopMenuRenderString(g_Menu->pShop->goldAfterStrLen, g_Menu->pShop->polysGoldAfter, g_Menu->pShop->goldAfterRenderCtx);
@@ -1314,7 +1314,7 @@ void GearShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQ
                     g_Menu->pManager->scrollHandleActive = 0;
                     continueProcessing = FALSE;
                     g_Menu->pManager->shouldRenderArrowCursor[0] = 0;
-                    GearShopMenuInitializePointerCursors(0);
+                    GearShopMenuInitializePointerCursors(MENU_CURSORS_FOLLOW);
                     GearShopMenuBuildFinalPriceGraphics(cartTotal, 0);
                     if(GearShopMenuShowModal(MENU_STRING_CONFIRM_SELL, MENU_STRING_NONE, TRUE)) {
 
@@ -2178,7 +2178,7 @@ s32 GearShopMenuPurchaseDialog(u8 isBuyMenu, u8 disableQuantitySelection) {
                     } else {
                         GearShopMenuBuildFinalPriceGraphics(cartTotal, 0);
                     }
-                    GearShopMenuInitializePointerCursors(0);
+                    GearShopMenuInitializePointerCursors(MENU_CURSORS_FOLLOW);
                     if (GearShopMenuShowModal(purchaseConfirmStringId1, purchaseConfirmStringId2, TRUE) != MENU_CHOICE_NO) {
                         if (disableQuantitySelection) {
                             g_Menu->pShop->curItemQuantities[scrollOffset + rowIndex] = 1;
@@ -2320,7 +2320,7 @@ void GearShopMenuTuneUpFuel(void) {
         GearShopMenuBuildFinalPriceGraphics(fuelCost, 1);
     }
     GearShopMenuUpdateAndRender();
-    GearShopMenuInitializePointerCursors(0);
+    GearShopMenuInitializePointerCursors(MENU_CURSORS_FOLLOW);
     if (GearShopMenuShowModal(promptStringId, MENU_STRING_NONE, isConfirmationPrompt) != 0) {
         g_Menu->pManager->finalPriceRenderState = MENU_FINAL_PRICE_OFF;
         switch (serviceKind) {

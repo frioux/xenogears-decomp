@@ -124,6 +124,29 @@ s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT
 // The load-game screen's narrower shade behind the cursor (MENU_CURSOR_SHADE_WIDTH elsewhere)
 #define MENU_CURSOR_SHADE_WIDTH_LOAD 0x4C
 
+// Which slots MenuIsSlotUsable and the slot cursor accept
+#define MENU_SLOT_FILTER_OCCUPIED 0  // a slot holding a file
+#define MENU_SLOT_FILTER_GAME_SAVE 1 // a slot holding a save of this game
+#define MENU_SLOT_FILTER_CARD 2      // any slot of a present card
+// MenuHandleCardSlotInput's result when a button ended the selection
+#define MENU_SLOT_INPUT_CONFIRM 1
+#define MENU_SLOT_INPUT_BACK 2
+// MenuCardData.cardPollMode, what MenuRunCardSlotOperations does with a card not listed yet
+#define MENU_CARD_POLL_OFF 0
+#define MENU_CARD_POLL_DETECT 1    // list it, and a file found ends MENU_CARD_OPERATION_NO_CARD
+#define MENU_CARD_POLL_ENUMERATE 2 // list it
+// MenuCardData.cardErrorCodes, from g_MenuCardEventErrorCodes
+#define MENU_CARD_ERROR_NO_CARD (-1)
+#define MENU_CARD_ERROR_UNFORMATTED (-2) // the game offers to format the card
+// The card submenu's choices (g_Menu->subMenuChoice)
+#define MENU_CARD_CHOICE_ERASE 0
+#define MENU_CARD_CHOICE_COPY 1
+#define MENU_CARD_CHOICE_SAVE_LOAD 2
+// The "bu00:"/"bu10:" prefix of a card path with its NUL
+#define MENU_CARD_PATH_PREFIX_LENGTH 6
+// What a save or load moves per read or write; the file's first one is the card header
+#define MENU_CARD_SAVE_BLOCK_SIZE 0x100
+
 // misc1.c
 void MenuInitializeCardState(void);
 void MenuBuildAvailableCharacters(void);

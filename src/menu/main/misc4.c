@@ -38,8 +38,8 @@ u_char MenuEraseCardSaveFile(void) {
             }
             g_Menu->pCursors->shouldRender[0] = 1;
         }
-        if (!MenuIsSlotUsable(0)) {
-            slot = MenuFindFirstValidSlot(0);
+        if (!MenuIsSlotUsable(MENU_SLOT_FILTER_OCCUPIED)) {
+            slot = MenuFindFirstValidSlot(MENU_SLOT_FILTER_OCCUPIED);
             g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pCursors->shouldRender[0] = 0;
@@ -49,19 +49,19 @@ u_char MenuEraseCardSaveFile(void) {
             }
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        switch (MenuHandleCardSlotInput(0)) {
-            case 1:
+        switch (MenuHandleCardSlotInput(MENU_SLOT_FILTER_OCCUPIED)) {
+            case MENU_SLOT_INPUT_CONFIRM:
                 g_Menu->pCursors->shouldUpdatePosition[0] = 0;
-                g_Menu->pCardData->cardPollMode = 0;
+                g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_OFF;
                 if (MenuConfirmationWindow(0x56, 0x59, 1) != 0) {
                     MenuCreateWindow2Strings(0x50);
                     g_Menu->pManager->shouldRenderCursors = 0;
                     g_Menu->pManager->savePreviewBuilt = 0;
                     g_Menu->pCardData->previousSelectedSlot = MENU_SLOT_NONE;
                     if (g_Menu->pCardData->selectedSlot < MENU_CARD_SLOT_COUNT) {
-                        memcpy(path, &g_MenuCardPathPrefix0, 6);
+                        memcpy(path, &g_MenuCardPathPrefix0, MENU_CARD_PATH_PREFIX_LENGTH);
                     } else {
-                        memcpy(path, &g_MenuCardPathPrefix1, 6);
+                        memcpy(path, &g_MenuCardPathPrefix1, MENU_CARD_PATH_PREFIX_LENGTH);
                     }
                     recordIndex = g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]];
                     strcat(path, g_Menu->pCardData->records[recordIndex].ids);
@@ -71,11 +71,11 @@ u_char MenuEraseCardSaveFile(void) {
                     MenuPlaySoundEffect(MENU_SOUND_CARD_DONE);
                     g_Menu->soundEffectsEnabled = 0;
                     MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
-                    g_Menu->pCardData->cardPollMode = 2;
+                    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_ENUMERATE;
                     while (g_Menu->cardCheckTimer != 1) {
                         MenuRenderFrame();
                     }
-                    for (i = 0; i < 0x20; i++) {
+                    for (i = 0; i < MENU_CARD_COUNT * MENU_CARD_RECORD_COUNT; i++) {
                         g_Menu->pCardData->slotRecordIndexes[i] = MENU_SLOT_NONE;
                         g_Menu->pCardData->slotHasGameSave[i] = 0;
                         g_Menu->pCardData->records[i].hasIcon = 0;
@@ -89,12 +89,12 @@ u_char MenuEraseCardSaveFile(void) {
                 g_Menu->pCursors->shouldUpdatePosition[0] = 1;
                 // Falls through: the cursor update above is the last thing the card
                 // erase arm does before the selection loop is left.
-            case 2:
+            case MENU_SLOT_INPUT_BACK:
                 repeat = 0;
                 break;
         }
     } while (repeat);
-    g_Menu->pCardData->cardPollMode = 1;
+    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_DETECT;
     g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
     g_Menu->soundEffectsEnabled = 1;
     return result;
@@ -107,19 +107,19 @@ s32 MenuUpdateSubMenuChoice(u_char saveOnce) {
     g_Menu->pManager->shouldRenderCursors = 0;
     choice = g_Menu->subMenuChoice;
     switch (choice) {
-        case 0:
+        case MENU_CARD_CHOICE_ERASE:
             g_Menu->cardOperation = MENU_CARD_OPERATION_ERASE;
             if (MenuEraseCardSaveFile()) {
                 result = 0;
             }
             break;
-        case 1:
+        case MENU_CARD_CHOICE_COPY:
             g_Menu->cardOperation = MENU_CARD_OPERATION_COPY;
             if (MenuCopyCardSaveFile()) {
                 result = 0;
             }
             break;
-        case 2:
+        case MENU_CARD_CHOICE_SAVE_LOAD:
             if (g_MenuOverlayIndex != choice) {
                 g_Menu->cardOperation = MENU_CARD_OPERATION_SAVE;
                 if (MenuSaveGameToCard(saveOnce)) {
@@ -141,8 +141,6 @@ s32 MenuUpdateSubMenuChoice(u_char saveOnce) {
 #define MENU_LABEL_GLYPH_NONE 0xFFFF // g_MenuCharacterLabelGlyphIds entry with no glyph
 #define MENU_CHARACTER_CELL_TIMER_FRAMES 15 // characterCellTimer wraps at this frame count
 #define MENU_CHARACTER_CELL_FRAME_COUNT 6 // frames in one character cell animation cycle
-#define MENU_SELECTION_TINT_DISABLED 0x20 // r0/g0/b0 of a disabled selection menu prim
-#define MENU_SELECTION_TINT_NORMAL 0x80 // r0/g0/b0 of an enabled one
 #define MENU_TEX_BALL_CURSOR_13_ACTIVE 0x122 // MENU_TEX_BALL_CURSOR_13 in its active form, drawn beside the selected memory card
 
 extern s32 g_MenuCharacterLabelGlyphIds[];
@@ -296,21 +294,21 @@ void MenuRenderTransformedQuads(s32 count, SVECTOR* pVertices, POLY_FT4* pPolys,
                       &pVertices[4 * i + 3], (long*)&pPolys[2 * i + renderContext].x0,
                       (long*)&pPolys[2 * i + renderContext].x1, (long*)&pPolys[2 * i + renderContext].x2,
                       (long*)&pPolys[2 * i + renderContext].x3, &interpolated, &flag);
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pPolys[2 * i + renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pPolys[2 * i + renderContext]);
     }
 }
 void MenuRenderString(int length, POLY_FT4* pPolys, int renderContext) {
     s32 i;
 
     for (i = 0; i < length; i++) {
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pPolys[2 * i + renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pPolys[2 * i + renderContext]);
     }
 }
 void MenuAddPointerCursorPrims(void) {
-    AddPrim(&g_Menu->pGfxEnv->ot[4],
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
             &g_Menu->pCursorPrims->drModes1[g_Menu->pCursorPrims->drawModeRenderContext]);
     if (g_Menu->pManager->shouldRenderPointerCursor) {
-        AddPrim(&g_Menu->pGfxEnv->ot[4],
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->pCursorPrims->polysPointerCursor[g_Menu->pCursorPrims->cursorRenderContext]);
     }
 }
@@ -320,7 +318,7 @@ void MenuRenderPointerCursors(void) {
     if (g_Menu->pManager->shouldRenderCursors) {
         for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
             if (g_Menu->pCursors->shouldRender[i]) {
-                AddPrim(&g_Menu->pGfxEnv->ot[4],
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                         &g_Menu->pCursors->polysCursor[2 * i + g_Menu->pCursors->renderContexts[i]]);
             }
         }
@@ -331,7 +329,7 @@ void MenuAddGoldAndPlayTimePrims(void) {
         MenuRenderString(g_Menu->pGoldWindow->digitPrimCount,
                          g_Menu->pGoldWindow->digitPrims,
                          g_Menu->pGoldWindow->renderContext);
-        AddPrim(&g_Menu->pGfxEnv->ot[4],
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->pGoldWindow->glyphPrims[g_Menu->pGoldWindow->renderContext]);
     }
     if (g_Menu->pManager->playTimeDigitsActive) {
@@ -346,8 +344,8 @@ void MenuAddCharacterWindowPrims(void) {
     for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
         pWindow = g_Menu->characterWindows[i];
         if (g_Menu->pManager->shouldRenderCharacterWindows[i]) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &pWindow->polysPortrait[pWindow->renderContext]);
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pWindow->polysPortrait[pWindow->renderContext]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &pWindow->polysName[pWindow->renderContext]);
             MenuRenderString(pWindow->iconsPrimCount, pWindow->polysIcons, pWindow->renderContext);
             MenuRenderString(pWindow->hpPrimCount, pWindow->polysHp, pWindow->renderContext);
@@ -387,7 +385,7 @@ void MenuAddStatBarPrims(void) {
                               (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x0, (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x1,
                               (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x2, (long*)&STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]].x3,
                               &interpolated, &flag);
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &STAT_PRIMS->deltaColors[i][STAT_PRIMS->deltaBarContext[i]]);
                 MenuRenderTransformedQuads(STAT_PRIMS->deltaCount[i], STAT_PRIMS->deltaVerts[i][0], STAT_PRIMS->deltaPrims[i],
                                            STAT_PRIMS->deltaContext[i]);
             }
@@ -395,7 +393,7 @@ void MenuAddStatBarPrims(void) {
                           (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x0, (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x1,
                           (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x2, (long*)&STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]].x3,
                           &interpolated, &flag);
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &STAT_PRIMS->valueColors[i][STAT_PRIMS->valueBarContext[i]]);
             MenuRenderTransformedQuads(STAT_PRIMS->valueCount[i], STAT_PRIMS->valueVerts[i][0], STAT_PRIMS->valuePrims[i],
                                        STAT_PRIMS->valueContext[i]);
         }
@@ -502,8 +500,8 @@ void MenuAddCardSlotCellPrims(void) {
                       (long*)&pBlock->shades[g_Menu->renderContext].x0, (long*)&pBlock->shades[g_Menu->renderContext].x1,
                       (long*)&pBlock->shades[g_Menu->renderContext].x2, (long*)&pBlock->shades[g_Menu->renderContext].x3,
                       &interpolated, &flag);
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pBlock->shades[g_Menu->renderContext]);
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pBlock->drawModes[g_Menu->renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pBlock->shades[g_Menu->renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pBlock->drawModes[g_Menu->renderContext]);
     }
 }
 
@@ -577,11 +575,11 @@ void MenuRenderCardSlotPrims(void) {
                 j = 0;
                 if (count > 0) {
                     do {
-                        AddPrim(&g_Menu->pGfxEnv->ot[4],
+                        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                                 &g_Menu->pCardData->cardPrims[i].glyphs[2 * j + g_Menu->renderContext]);
                     } while (++j < count);
                 }
-                AddPrim(&g_Menu->pGfxEnv->ot[4],
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                         &g_Menu->pCardData->cardPrims[i].cursors[g_Menu->renderContext]);
             }
         }
@@ -626,12 +624,12 @@ void MenuDrawCardSlotCellLines(void) {
                       (long*)&pBlock->lines[0][g_Menu->renderContext].x0,
                       (long*)&pBlock->lines[0][g_Menu->renderContext].x1,
                       (long*)&pBlock->lines[0][g_Menu->renderContext].x2, &interpolated, &flag);
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pBlock->lines[0][g_Menu->renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pBlock->lines[0][g_Menu->renderContext]);
         RotTransPers3(&pBlock->lineVerts[1][0], &pBlock->lineVerts[1][2], &pBlock->lineVerts[1][3],
                       (long*)&pBlock->lines[1][g_Menu->renderContext].x0,
                       (long*)&pBlock->lines[1][g_Menu->renderContext].x1,
                       (long*)&pBlock->lines[1][g_Menu->renderContext].x2, &interpolated, &flag);
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pBlock->lines[1][g_Menu->renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pBlock->lines[1][g_Menu->renderContext]);
     }
 }
 void MenuRenderCardProgressBar(void) {
@@ -649,7 +647,7 @@ void MenuRenderCardProgressBar(void) {
     }
     MenuRenderString(12, g_Menu->pCardProgressBar->captionGlyphs[0],
                      g_Menu->pCardProgressBar->renderContext);
-    AddPrim(&g_Menu->pGfxEnv->ot[4],
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
             &g_Menu->pCardProgressBar->quads[g_Menu->pCardProgressBar->renderContext]);
     if (g_Menu->pManager->cardProgressBarState == 1) {
         value = g_Menu->pCardProgressBar->fillWidth + g_Menu->pCardProgressBar->fillStep;
@@ -705,7 +703,7 @@ void MenuAddSavePreviewPrims(void) {
         g_Menu->pPrimBuffer->slotHighlightQuads[g_Menu->renderContext].clut =
             GetClut(g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] * 16,
                     g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]] / 16 + 0x1C1);
-        AddPrim(&g_Menu->pGfxEnv->ot[4],
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->pPrimBuffer->slotHighlightQuads[g_Menu->renderContext]);
     } else {
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
@@ -731,10 +729,10 @@ void MenuAddSavePreviewPrims(void) {
                 MenuRenderString(g_Menu->pPrimBuffer->slots[i].statCount5,
                                  g_Menu->pPrimBuffer->slots[i].statGlyphs5[0],
                                  g_Menu->pPrimBuffer->slots[i].renderContext);
-                AddPrim(&g_Menu->pGfxEnv->ot[4],
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                         &g_Menu->pPrimBuffer->slots[i].portrait[
                             g_Menu->pPrimBuffer->slots[0].renderContext]);
-                AddPrim(&g_Menu->pGfxEnv->ot[4],
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                         &g_Menu->pPrimBuffer->slots[i].highlight[
                             g_Menu->pPrimBuffer->slots[i].highlightRenderContext]);
             }
@@ -746,7 +744,7 @@ void MenuAddSavePreviewPrims(void) {
         MenuRenderString(MENU_ICON_COUNT, g_Menu->pPrimBuffer->iconQuads,
                          g_Menu->pPrimBuffer->slots[0].renderContext);
     }
-    AddPrim(&g_Menu->pGfxEnv->ot[4],
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
             &g_Menu->pPrimBuffer->slotHighlightShades[g_Menu->renderContext]);
 }
 void MenuRenderQuad(SVECTOR* pVertices, POLY_FT4* pPolys, s32 polyIndex, s32 otIndex) {

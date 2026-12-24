@@ -28,6 +28,87 @@
 #define LIBGEAR_JOINT_RELEASE_TRANSLATION 0x2
 #define LIBGEAR_JOINT_RELEASE_SCALE 0x4
 
+// Commands of the model script (Model::pScript): the low byte of each word, the high byte its
+// argument. The values the interpreter passes over or does nothing for have no name.
+#define LIBGEAR_OP_END 0x00 // stop here and stay
+#define LIBGEAR_OP_WAIT_FRAMES 0x01
+#define LIBGEAR_OP_RELEASE_OBJECTS 0x08 // and stop the animation commands
+#define LIBGEAR_OP_RELEASE_JOINT 0x0A
+#define LIBGEAR_OP_RESET_POSE 0x0B // every joint below the root
+#define LIBGEAR_OP_CLEAR_OFFSETS 0x0C // the rotation and position offsets and steps
+#define LIBGEAR_OP_RELEASE_JOINT_ROTATION 0x0D
+#define LIBGEAR_OP_RELEASE_JOINT_TRANSLATION 0x0E
+#define LIBGEAR_OP_APPLY_KEYFRAME 0x10
+#define LIBGEAR_OP_PLAY_ANIMATION 0x11
+#define LIBGEAR_OP_TWEEN_TO_POSE 0x13
+#define LIBGEAR_OP_ANIMATE_MODELS 0x14
+#define LIBGEAR_OP_SPLIT_MODEL 0x15 // a joint subtree becomes its own model
+#define LIBGEAR_OP_REJOIN_MODEL 0x16 // the split model gives the joints back and is freed
+#define LIBGEAR_OP_FREE_MODEL 0x17
+#define LIBGEAR_OP_PLAY_COMMANDS 0x18 // start an animation's command list
+#define LIBGEAR_OP_STOP_COMMANDS 0x19
+#define LIBGEAR_OP_MOVE_IMAGE 0x1A
+#define LIBGEAR_OP_QUEUE_JOINT_TRANSFORM 0x1D
+#define LIBGEAR_OP_SET_SCALED_MATRICES 0x1E
+#define LIBGEAR_OP_SELECT_MODEL 0x1F // the following commands act on it
+#define LIBGEAR_OP_WAIT_JOINTS_ANY 0x20 // while any joint object advances
+#define LIBGEAR_OP_WAIT_JOINTS 0x21 // while joint objects of this type advance
+#define LIBGEAR_OP_WAIT_LOOPS 0x22
+#define LIBGEAR_OP_SET_JOINT_VISIBILITY 0x23
+#define LIBGEAR_OP_SET_UPDATE 0x24
+#define LIBGEAR_OP_ATTACH_MODELS 0x25
+#define LIBGEAR_OP_DETACH_MODELS 0x26
+#define LIBGEAR_OP_COMPUTE_MATRICES 0x27
+#define LIBGEAR_OP_WAIT_JOINT_FRAME_NEAR 0x28 // and fewer than arg steps from the target
+#define LIBGEAR_OP_WAIT_JOINT_FRAME_FAR 0x29 // and at least arg steps from the target
+#define LIBGEAR_OP_WAIT_UNTIL_NEAR 0x2A // the target is closer than moveDistance
+#define LIBGEAR_OP_WAIT_UNTIL_FAR 0x2B // the target is farther than moveDistance
+#define LIBGEAR_OP_SET_ARRIVAL_SCRIPT 0x2E
+#define LIBGEAR_OP_RESET_LOOP_COUNT 0x30
+#define LIBGEAR_OP_LOOP 0x31
+#define LIBGEAR_OP_JUMP 0x32
+#define LIBGEAR_OP_JUMP_RANDOM 0x35 // half the time
+#define LIBGEAR_OP_SET_WAIT_SCRIPT 0x36 // run another script after a delay
+#define LIBGEAR_OP_SET_GROUND_SCRIPT 0x37
+#define LIBGEAR_OP_TURN_JOINT_TO_TARGET 0x38
+#define LIBGEAR_OP_TURN_JOINT_TO_TARGET_YAW 0x39
+#define LIBGEAR_OP_FADE_OUT_SOUND 0x3C
+#define LIBGEAR_OP_RUN_QUEUED_IF_QUEUED 0x3D // run the queue if it holds this animation
+#define LIBGEAR_OP_ROTATE 0x40
+#define LIBGEAR_OP_ROTATE_BY 0x41
+#define LIBGEAR_OP_FACE_TARGET 0x42
+#define LIBGEAR_OP_FACE_TARGET_YAW 0x43
+#define LIBGEAR_OP_SET_ROTATION_OFFSET 0x44
+#define LIBGEAR_OP_ADD_ROTATION_OFFSET 0x45
+#define LIBGEAR_OP_SET_ROTATION_STEP 0x46
+#define LIBGEAR_OP_ADD_ROTATION_STEP 0x47
+#define LIBGEAR_OP_SET_SKIP_GROUND_SNAP 0x48
+#define LIBGEAR_OP_SET_POSITION 0x49
+#define LIBGEAR_OP_KEEP_DISTANCE 0x4A // place at moveDistance from the target
+#define LIBGEAR_OP_SET_POSITION_OFFSET 0x4B
+#define LIBGEAR_OP_ADD_POSITION_OFFSET 0x4C
+#define LIBGEAR_OP_SET_POSITION_STEP 0x4D
+#define LIBGEAR_OP_ADD_POSITION_STEP 0x4E
+#define LIBGEAR_OP_APPROACH_TARGET 0x4F // arrive after arg frames
+#define LIBGEAR_OP_SET_TARGET 0x50
+#define LIBGEAR_OP_SET_MOVE_DISTANCE 0x54
+#define LIBGEAR_OP_ADD_MOVE_DISTANCE 0x55
+#define LIBGEAR_OP_ADD_MOVE_DISTANCE_UNSCALED 0x56
+#define LIBGEAR_OP_ADD_MODEL_RADIUS 0x57 // to moveDistance
+#define LIBGEAR_OP_SET_COMMAND_QUEUE 0x5B
+#define LIBGEAR_OP_JUMP_IF_AT_TARGET 0x5C
+#define LIBGEAR_OP_SET_SCALE 0x5E
+#define LIBGEAR_OP_SET_FLAGS 0x5F
+#define LIBGEAR_OP_SET_JOINT_TRANSFORM 0x62
+#define LIBGEAR_OP_PLAY_INLINE_COMMANDS 0x63 // a command list inside the script
+#define LIBGEAR_OP_SET_SWING_OFFSET_Y 0x64
+#define LIBGEAR_OP_SET_JOINT_ROTATION_ORDER 0x6B
+#define LIBGEAR_OP_WAIT_ARCHIVE 0x6C // while the disc read is running
+#define LIBGEAR_OP_SET_BUSY 0x6D
+#define LIBGEAR_OP_WAIT_BUSY 0x6E // while the other model's isBusy equals the operand
+#define LIBGEAR_OP_SET_ANIMATION_BIT_MASK 0x6F
+#define LIBGEAR_OP_JUMP_IF_BIT_MASK 0x70
+
 // KeyframeBlock::flags: the channel this block carries no keyframes for
 #define LIBGEAR_KEYFRAME_NO_ROTATION 0x1
 #define LIBGEAR_KEYFRAME_NO_TRANSLATION 0x2
@@ -3283,11 +3364,11 @@ resume:
         opcode = param;
         arg = param >> 8;
         switch (opcode) {
-        case 0x00:
+        case LIBGEAR_OP_END:
             pScript = pStart;
             isRunning = FALSE;
             break;
-        case 0x01:
+        case LIBGEAR_OP_WAIT_FRAMES:
             if (result != -1) {
                 param = *pScript++;
                 pModel->frameTimer += frames;
@@ -3314,16 +3395,17 @@ resume:
         case 0x06:
         case 0x07:
             break;
-        case 0x08:
+        case LIBGEAR_OP_RELEASE_OBJECTS:
             LibGearReleaseSkeletonObjects(pPool, pModel->pSkeleton);
             LibGearStopAnimationScript(pModel);
             break;
         case 0x09:
             break;
-        case 0x0A:
-            LibGearReleaseJointObjects(pPool, pModel->pSkeleton, arg, 7);
+        case LIBGEAR_OP_RELEASE_JOINT:
+            LibGearReleaseJointObjects(pPool, pModel->pSkeleton, arg,
+                                       LIBGEAR_JOINT_RELEASE_ROTATION | LIBGEAR_JOINT_RELEASE_TRANSLATION | LIBGEAR_JOINT_RELEASE_SCALE);
             break;
-        case 0x0B: {
+        case LIBGEAR_OP_RESET_POSE: {
             ModelJoint* pJoint = pModel->pSkeleton;
             s32 count;
             s32 n;
@@ -3343,7 +3425,7 @@ resume:
             }
             break;
         }
-        case 0x0C:
+        case LIBGEAR_OP_CLEAR_OFFSETS:
             pModel->rotOffset[0] = 0;
             pModel->rotOffset[1] = 0;
             pModel->rotOffset[2] = 0;
@@ -3357,21 +3439,21 @@ resume:
             pModel->posStep[1] = 0;
             pModel->posStep[2] = 0;
             break;
-        case 0x0D:
-            LibGearReleaseJointObjects(pPool, pModel->pSkeleton, arg, 1);
+        case LIBGEAR_OP_RELEASE_JOINT_ROTATION:
+            LibGearReleaseJointObjects(pPool, pModel->pSkeleton, arg, LIBGEAR_JOINT_RELEASE_ROTATION);
             break;
-        case 0x0E:
-            LibGearReleaseJointObjects(pPool, pModel->pSkeleton, arg, 2);
+        case LIBGEAR_OP_RELEASE_JOINT_TRANSLATION:
+            LibGearReleaseJointObjects(pPool, pModel->pSkeleton, arg, LIBGEAR_JOINT_RELEASE_TRANSLATION);
             break;
         case 0x0F:
             break;
-        case 0x10: {
+        case LIBGEAR_OP_APPLY_KEYFRAME: {
             LibGearAnimation* pEntry = LibGearGetAnimationEntry(pModel, arg, &i);
 
             LibGearApplyKeyframeFrame(pModel->pSkeleton, pEntry);
             break;
         }
-        case 0x11:
+        case LIBGEAR_OP_PLAY_ANIMATION:
             pEntry = LibGearGetAnimationEntry(pModel, arg, &i);
             param = *pScript++;
             if (i == 0) {
@@ -3385,7 +3467,7 @@ resume:
             break;
         case 0x12:
             break;
-        case 0x13:
+        case LIBGEAR_OP_TWEEN_TO_POSE:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
@@ -3401,7 +3483,7 @@ resume:
             result = -1;
             LibGearStopAnimationScript(pModel);
             break;
-        case 0x14: {
+        case LIBGEAR_OP_ANIMATE_MODELS: {
             u8 sourceId;
 
             param = *pScript++;
@@ -3428,7 +3510,7 @@ resume:
             }
             break;
         }
-        case 0x15: {
+        case LIBGEAR_OP_SPLIT_MODEL: {
             Model* pNew;
             ModelJoint* pNewSkeleton;
 
@@ -3475,7 +3557,7 @@ resume:
             }
             break;
         }
-        case 0x16:
+        case LIBGEAR_OP_REJOIN_MODEL:
             LibGearTransferJointRenderFlags(pModel->pSkeleton, g_LibGearModels[pModel->linkedModelSlot]->pSkeleton);
             LibGearFreeModel(pModel->modelSlot);
             if (arg != 0xFF) {
@@ -3483,19 +3565,19 @@ resume:
                                     g_LibGearModels[pModel->linkedModelSlot], pPool, arg);
             }
             return;
-        case 0x17:
+        case LIBGEAR_OP_FREE_MODEL:
             LibGearFreeModel(pModel->modelSlot);
             return;
-        case 0x18: {
+        case LIBGEAR_OP_PLAY_COMMANDS: {
             LibGearAnimation* pEntry = LibGearGetAnimationEntry(pModel, arg, &i);
 
             LibGearPlayAnimationScript(pModel, pEntry, *pScript++);
             break;
         }
-        case 0x19:
+        case LIBGEAR_OP_STOP_COMMANDS:
             LibGearStopAnimationScript(pModel);
             break;
-        case 0x1A: {
+        case LIBGEAR_OP_MOVE_IMAGE: {
             RECT rect;
             s16 x;
             s16 y;
@@ -3523,7 +3605,7 @@ resume:
         case 0x1B:
         case 0x1C:
             break;
-        case 0x1D:
+        case LIBGEAR_OP_QUEUE_JOINT_TRANSFORM:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
@@ -3533,10 +3615,10 @@ resume:
                                               *pScript++);
             result = -1;
             break;
-        case 0x1E:
+        case LIBGEAR_OP_SET_SCALED_MATRICES:
             pModel->useScaledMatrices = arg;
             break;
-        case 0x1F: {
+        case LIBGEAR_OP_SELECT_MODEL: {
             Model* pOther = g_LibGearModels[(u8)LibGearResolveModelSlot(pSelf, arg, &param)];
 
             if (pOther != NULL) {
@@ -3544,7 +3626,7 @@ resume:
             }
             break;
         }
-        case 0x20:
+        case LIBGEAR_OP_WAIT_JOINTS_ANY:
             if (result != -1) {
                 if (result & LIBGEAR_JOINT_UPDATE_ADVANCED_ANY) {
                     pScript = pStart;
@@ -3555,7 +3637,7 @@ resume:
                 isRunning = FALSE;
             }
             break;
-        case 0x21:
+        case LIBGEAR_OP_WAIT_JOINTS:
             pModel->objectType = arg;
             if (result != -1) {
                 if (result & LIBGEAR_JOINT_UPDATE_ADVANCED) {
@@ -3567,7 +3649,7 @@ resume:
                 isRunning = FALSE;
             }
             break;
-        case 0x22:
+        case LIBGEAR_OP_WAIT_LOOPS:
             if (result != -1) {
                 param = *pScript++;
                 if (arg == 0xFF) {
@@ -3603,15 +3685,15 @@ resume:
                 isRunning = FALSE;
             }
             break;
-        case 0x23:
+        case LIBGEAR_OP_SET_JOINT_VISIBILITY:
             LibGearSetJointVisibility(pModel, &pModel->pSkeleton[*pScript++], arg);
             break;
-        case 0x24:
+        case LIBGEAR_OP_SET_UPDATE:
             if (pModel != NULL) {
                 pModel->doUpdate = arg & 1;
             }
             break;
-        case 0x25: {
+        case LIBGEAR_OP_ATTACH_MODELS: {
             VECTOR delta;
             MATRIX identity;
             VECTOR axisX;
@@ -3677,7 +3759,7 @@ resume:
             }
             break;
         }
-        case 0x26:
+        case LIBGEAR_OP_DETACH_MODELS:
             LibGearResolveModelSlot(pModel, arg, &param);
             for (i = 0; i < 8; i++) {
                 // No braces: their block note alone makes loop.c hoist the 0xFF out of the main loop
@@ -3685,15 +3767,15 @@ resume:
                     g_LibGearModels[i]->parentModelSlot = LIBGEAR_MODEL_SLOT_NONE;
             }
             break;
-        case 0x27:
+        case LIBGEAR_OP_COMPUTE_MATRICES:
             if (pModel->useScaledMatrices != 0) {
                 LibGearComputeScaledJointMatrices(pModel->pSkeleton, pModel->scale);
             } else {
                 LibGearComputeJointMatrices(pModel->pSkeleton, pModel->scale);
             }
             break;
-        case 0x28:
-        case 0x29: {
+        case LIBGEAR_OP_WAIT_JOINT_FRAME_NEAR:
+        case LIBGEAR_OP_WAIT_JOINT_FRAME_FAR: {
             s32 distance = LibGearGetModelDistance(pModel);
             s32 hasReached;
             ModelJoint* pJoint;
@@ -3714,7 +3796,7 @@ resume:
                 hasReached = TRUE;
             }
             if (hasReached) {
-                if (opcode == 0x28) {
+                if (opcode == LIBGEAR_OP_WAIT_JOINT_FRAME_NEAR) {
                     if (distance >= arg) {
                         pScript = pStart;
                         isRunning = FALSE;
@@ -3729,13 +3811,13 @@ resume:
             }
             break;
         }
-        case 0x2A:
+        case LIBGEAR_OP_WAIT_UNTIL_NEAR:
             if (LibGearGetModelDistance(pModel) >= pModel->moveDistance) {
                 pScript = pStart;
                 isRunning = FALSE;
             }
             break;
-        case 0x2B:
+        case LIBGEAR_OP_WAIT_UNTIL_FAR:
             if (LibGearGetModelDistance(pModel) <= pModel->moveDistance) {
                 pScript = pStart;
                 isRunning = FALSE;
@@ -3744,7 +3826,7 @@ resume:
         case 0x2C:
         case 0x2D:
             break;
-        case 0x2E:
+        case LIBGEAR_OP_SET_ARRIVAL_SCRIPT:
             pModel->arrivalDistance = pModel->moveDistance;
             param = *pScript++;
             if (arg != 0) {
@@ -3755,10 +3837,10 @@ resume:
             break;
         case 0x2F:
             break;
-        case 0x30:
+        case LIBGEAR_OP_RESET_LOOP_COUNT:
             *pScript++ = 0;
             break;
-        case 0x31: {
+        case LIBGEAR_OP_LOOP: {
             s16* pLoop;
 
             param = *pScript++;
@@ -3772,17 +3854,17 @@ resume:
             }
             break;
         }
-        case 0x32:
+        case LIBGEAR_OP_JUMP:
             param = *pScript;
             pScript = (s16*)((s32)pStart + param);
             break;
-        case 0x35:
+        case LIBGEAR_OP_JUMP_RANDOM:
             param = *pScript++;
             if (rand() >= 0x4000) {
                 pScript = (s16*)((s32)pStart + param);
             }
             break;
-        case 0x36:
+        case LIBGEAR_OP_SET_WAIT_SCRIPT:
             pModel->waitTimer = 0;
             pModel->waitFrames = *pScript++;
             param = *pScript++;
@@ -3792,7 +3874,7 @@ resume:
                 pModel->pWaitScript = 0;
             }
             break;
-        case 0x37:
+        case LIBGEAR_OP_SET_GROUND_SCRIPT:
             param = *pScript++;
             if (arg != 0) {
                 pModel->pGroundScript = (s32)pStart + param;
@@ -3800,14 +3882,14 @@ resume:
                 pModel->pGroundScript = 0;
             }
             break;
-        case 0x38:
+        case LIBGEAR_OP_TURN_JOINT_TO_TARGET:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
             LibGearTurnJointToPoint(pPool, pModel->pSkeleton, 0, arg, low, high, pModel->targetX,
                                     pModel->targetY, pModel->targetZ);
             break;
-        case 0x39:
+        case LIBGEAR_OP_TURN_JOINT_TO_TARGET_YAW:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
@@ -3821,13 +3903,13 @@ resume:
         case 0x3B:
             param = *pScript++;
             break;
-        case 0x3C:
+        case LIBGEAR_OP_FADE_OUT_SOUND:
             param = *pScript++;
             low = (u8)param;
             high = param >> 8;
             SoundFadeElementVolumeById(low + LibGearGetSoundBankId(pModel, arg), 0, high);
             break;
-        case 0x3D:
+        case LIBGEAR_OP_RUN_QUEUED_IF_QUEUED:
             param = pModel->commandCount;
             if (param >= 2) {
                 for (i = 1; i < param; i++) {
@@ -3840,7 +3922,7 @@ resume:
         case 0x3E:
         case 0x3F:
             break;
-        case 0x40: {
+        case LIBGEAR_OP_ROTATE: {
             s16 x = *pScript++;
             s16 y = *pScript++;
             s16 z = *pScript++;
@@ -3849,7 +3931,7 @@ resume:
             result = -1;
             break;
         }
-        case 0x41: {
+        case LIBGEAR_OP_ROTATE_BY: {
             s16 x = pModel->pSkeleton->rotation.vx + *pScript++;
             s16 y = pModel->pSkeleton->rotation.vy + *pScript++;
             s16 z = pModel->pSkeleton->rotation.vz + *pScript++;
@@ -3858,8 +3940,8 @@ resume:
             result = -1;
             break;
         }
-        case 0x42:
-        case 0x43: {
+        case LIBGEAR_OP_FACE_TARGET:
+        case LIBGEAR_OP_FACE_TARGET_YAW: {
             s32 dx = pModel->targetX - pModel->pSkeleton->translation.x;
             s32 dy = pModel->targetY - pModel->pSkeleton->translation.y;
             s32 dz = pModel->targetZ - pModel->pSkeleton->translation.z;
@@ -3867,7 +3949,7 @@ resume:
             s16 yaw;
             s16 roll;
 
-            if (opcode == 0x43) {
+            if (opcode == LIBGEAR_OP_FACE_TARGET_YAW) {
                 pitch = 0;
                 dy = 0;
             } else {
@@ -3881,35 +3963,35 @@ resume:
             }
             break;
         }
-        case 0x44:
+        case LIBGEAR_OP_SET_ROTATION_OFFSET:
             pModel->rotOffset[0] = *pScript++;
             pModel->rotOffset[1] = *pScript++;
             pModel->rotOffset[2] = *pScript++;
             break;
-        case 0x45:
+        case LIBGEAR_OP_ADD_ROTATION_OFFSET:
             pModel->rotOffset[0] += *pScript++;
             pModel->rotOffset[1] += *pScript++;
             pModel->rotOffset[2] += *pScript++;
             break;
-        case 0x46:
+        case LIBGEAR_OP_SET_ROTATION_STEP:
             pModel->rotStep[0] = *pScript++;
             pModel->rotStep[1] = *pScript++;
             pModel->rotStep[2] = *pScript++;
             break;
-        case 0x47:
+        case LIBGEAR_OP_ADD_ROTATION_STEP:
             pModel->rotStep[0] += *pScript++;
             pModel->rotStep[1] += *pScript++;
             pModel->rotStep[2] += *pScript++;
             break;
-        case 0x48:
+        case LIBGEAR_OP_SET_SKIP_GROUND_SNAP:
             pModel->skipGroundSnap = arg;
             break;
-        case 0x49:
+        case LIBGEAR_OP_SET_POSITION:
             pModel->pSkeleton->translation.x = *pScript++;
             pModel->pSkeleton->translation.y = *pScript++;
             pModel->pSkeleton->translation.z = *pScript++;
             break;
-        case 0x4A:
+        case LIBGEAR_OP_KEEP_DISTANCE:
             if (arg == 0xFB) {
                 s32 dx = pModel->pSkeleton->translation.x - pModel->targetX;
                 s32 dy = pModel->pSkeleton->translation.y - pModel->targetY;
@@ -3921,27 +4003,27 @@ resume:
                 pModel->pSkeleton->translation.z = pModel->targetZ + dz * pModel->moveDistance / distance;
             }
             break;
-        case 0x4B:
+        case LIBGEAR_OP_SET_POSITION_OFFSET:
             pModel->posOffset[0] = *pScript++;
             pModel->posOffset[1] = *pScript++;
             pModel->posOffset[2] = *pScript++;
             break;
-        case 0x4C:
+        case LIBGEAR_OP_ADD_POSITION_OFFSET:
             pModel->posOffset[0] += *pScript++;
             pModel->posOffset[1] += *pScript++;
             pModel->posOffset[2] += *pScript++;
             break;
-        case 0x4D:
+        case LIBGEAR_OP_SET_POSITION_STEP:
             pModel->posStep[0] = *pScript++;
             pModel->posStep[1] = *pScript++;
             pModel->posStep[2] = *pScript++;
             break;
-        case 0x4E:
+        case LIBGEAR_OP_ADD_POSITION_STEP:
             pModel->posStep[0] += *pScript++;
             pModel->posStep[1] += *pScript++;
             pModel->posStep[2] += *pScript++;
             break;
-        case 0x4F: {
+        case LIBGEAR_OP_APPROACH_TARGET: {
             s32 dx = pModel->targetX - pModel->pSkeleton->translation.x;
             s32 dy = pModel->targetY - pModel->pSkeleton->translation.y;
             s32 dz = pModel->targetZ - pModel->pSkeleton->translation.z;
@@ -3956,7 +4038,7 @@ resume:
             }
             break;
         }
-        case 0x50:
+        case LIBGEAR_OP_SET_TARGET:
             pModel->targetModelSlot = 0;
             pModel->targetX = *pScript++;
             pModel->targetY = *pScript++;
@@ -3966,16 +4048,16 @@ resume:
         case 0x52:
         case 0x53:
             break;
-        case 0x54:
+        case LIBGEAR_OP_SET_MOVE_DISTANCE:
             pModel->moveDistance = *pScript++ * (pModel->scale * pModel->pSkeleton->scale.vz >> 12) >> 12;
             break;
-        case 0x55:
+        case LIBGEAR_OP_ADD_MOVE_DISTANCE:
             pModel->moveDistance += *pScript++ * (pModel->scale * pModel->pSkeleton->scale.vz >> 12) >> 12;
             break;
-        case 0x56:
+        case LIBGEAR_OP_ADD_MOVE_DISTANCE_UNSCALED:
             pModel->moveDistance += *pScript++;
             break;
-        case 0x57:
+        case LIBGEAR_OP_ADD_MODEL_RADIUS:
             i = (u8)LibGearResolveModelSlot(pModel, arg, &param);
             pModel->moveDistance += LibGearGetModelRadius(i);
             break;
@@ -3983,7 +4065,7 @@ resume:
         case 0x59:
         case 0x5A:
             break;
-        case 0x5B:
+        case LIBGEAR_OP_SET_COMMAND_QUEUE:
             param = pModel->commandCount;
             if (arg != 1 || param < 2) {
                 pModel->commandCount = arg;
@@ -4000,7 +4082,7 @@ resume:
                 }
             }
             break;
-        case 0x5C:
+        case LIBGEAR_OP_JUMP_IF_AT_TARGET:
             param = *pScript++;
             if (pModel->targetX == pModel->pSkeleton->translation.x && pModel->targetY == pModel->pSkeleton->translation.y &&
                 pModel->targetZ == pModel->pSkeleton->translation.z) {
@@ -4011,21 +4093,21 @@ resume:
             param = *pScript++;
             pModel->pSkeleton[param].scale.pad = arg;
             break;
-        case 0x5E:
+        case LIBGEAR_OP_SET_SCALE:
             param = *pScript++;
             pModel->scale = param;
             break;
-        case 0x5F:
+        case LIBGEAR_OP_SET_FLAGS:
             param = *pScript++;
             pModel->flags = param;
             break;
         case 0x60:
         case 0x61:
             break;
-        case 0x62:
+        case LIBGEAR_OP_SET_JOINT_TRANSFORM:
             LibGearSetJointTransform(pModel, &pModel->pSkeleton[*pScript++], arg, *pScript++, *pScript++, *pScript++);
             break;
-        case 0x63:
+        case LIBGEAR_OP_PLAY_INLINE_COMMANDS:
             param = *pScript++;
             pModel->frame = 0;
             pModel->frameCount = -1;
@@ -4034,7 +4116,7 @@ resume:
             pModel->pScriptCursor = (u8*)pScript;
             pScript = (s16*)((s32)pStart + param);
             break;
-        case 0x64:
+        case LIBGEAR_OP_SET_SWING_OFFSET_Y:
             pModel->swingOffsetY = *pScript++;
             break;
         case 0x65:
@@ -4044,20 +4126,20 @@ resume:
         case 0x69:
         case 0x6A:
             break;
-        case 0x6B:
+        case LIBGEAR_OP_SET_JOINT_ROTATION_ORDER:
             param = *pScript++;
             pModel->pSkeleton[param].useRotOrderYXZ = arg;
             break;
-        case 0x6C:
+        case LIBGEAR_OP_WAIT_ARCHIVE:
             if (ArchiveDataSync() != 0) {
                 pScript = pStart;
                 isRunning = FALSE;
             }
             break;
-        case 0x6D:
+        case LIBGEAR_OP_SET_BUSY:
             pModel->isBusy = arg & 1;
             break;
-        case 0x6E: {
+        case LIBGEAR_OP_WAIT_BUSY: {
             u8 slot = LibGearResolveModelSlot(pModel, arg, &param);
 
             param = *pScript++;
@@ -4067,14 +4149,14 @@ resume:
             }
             break;
         }
-        case 0x6F:
+        case LIBGEAR_OP_SET_ANIMATION_BIT_MASK:
             if (arg != 0) {
                 pModel->animationBitMask = g_LibGearModelBitMask;
             } else {
                 pModel->animationBitMask = -1;
             }
             break;
-        case 0x70:
+        case LIBGEAR_OP_JUMP_IF_BIT_MASK:
             param = *pScript++;
             if (pModel->animationBitMask == g_LibGearModelBitMask) {
                 pScript = (s16*)((s32)pStart + param);

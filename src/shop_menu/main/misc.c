@@ -269,15 +269,15 @@ void ShopMenuLoadResources(void) {
     pData = LZSSHeapDecompress((void *)pFileHandle[1], 1);
     OpenTIM((void *)pData);
     ReadTIM(&g_Menu->pCardData->tim);
-    memcpy(&g_Menu->pCardData->gameSerialCode, g_StrGameSerial, 0xD);
-    g_Menu->pCardData->saveFileMagic[0] = 0x53;
-    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    memcpy(&g_Menu->pCardData->gameSerialCode, g_StrGameSerial, sizeof(g_Menu->pCardData->gameSerialCode));
+    g_Menu->pCardData->saveFileMagic[0] = 'S';
+    g_Menu->pCardData->saveFileMagic[1] = 'C';
     g_Menu->pCardData->saveIconDisplayFlag = 0x11;
     g_Menu->pCardData->saveBlockCount = 1;
-    bzero(g_Menu->pCardData->saveTitle, 0x5C);
+    bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
 
-    memmove(g_Menu->pCardData->saveIconPalette, (u8* ) g_Menu->pCardData->tim.caddr, 0x20);
-    memmove(g_Menu->pCardData->saveIconImage, (u8* ) g_Menu->pCardData->tim.paddr, 0x80);
+    memmove(g_Menu->pCardData->saveIconPalette, (u8* ) g_Menu->pCardData->tim.caddr, sizeof(g_Menu->pCardData->saveIconPalette));
+    memmove(g_Menu->pCardData->saveIconImage, (u8* ) g_Menu->pCardData->tim.paddr, sizeof(g_Menu->pCardData->saveIconImage));
     HeapFree(pData);
     pData = LZSSHeapDecompress((void *)pFileHandle[2], 1);
     ModelLoadTextureBlock(pData);
@@ -312,7 +312,7 @@ void ShopMenuLoadResources(void) {
 
     for(i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if(g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
-            OpenTIM((void *)&pData[(g_Menu->pManager->currentCharacterIDs[i] * 0xB20)]);
+            OpenTIM((void *)&pData[(g_Menu->pManager->currentCharacterIDs[i] * MENU_CHARACTER_TIM_SIZE)]);
             ReadTIM(&tim);
             tim.crect->x = metadata[FIELD_CLUT_X(i)];
             tim.crect->y = metadata[FIELD_CLUT_Y(i)];
@@ -327,9 +327,9 @@ void ShopMenuLoadResources(void) {
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
-        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5U), 0U);
+        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_DEBUG_SEDS), 0U);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(5, (s32) pSoundFile, 0U, 0x80U);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, (s32) pSoundFile, 0U, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -626,8 +626,8 @@ void ShopMenuLoadShopItemsData(u_char mode) {
     u_int* pArchive;
 
     if (mode < SHOP_DATA_FREE) {
-        pArchive = HeapAlloc(ArchiveDecodeAlignedSize(2), 1);
-        ArchiveReadFileToBuffer(2, pArchive, 0, CdlModeSpeed);
+        pArchive = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_SHOP_DATA), 1);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_SHOP_DATA, pArchive, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ResolveArchiveEntryPointers(pArchive);
     }
@@ -1262,18 +1262,18 @@ void ShopMenuUpdateWindowAnimations(void) {
 
             flag = 0;
 
-            if ((pWindowInfo->curWidth + 32) >= pWindowInfo->width) {
+            if ((pWindowInfo->curWidth + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->width) {
                 pWindowInfo->curWidth = pWindowInfo->width;
                 flag += 1;
             } else {
-                pWindowInfo->curWidth += 32;
+                pWindowInfo->curWidth += MENU_WINDOW_OPEN_STEP;
             }
 
-            if ((pWindowInfo->curHeight + 32) >= pWindowInfo->height) {
+            if ((pWindowInfo->curHeight + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->height) {
                 pWindowInfo->curHeight = pWindowInfo->height;
                 flag += 1;
             } else {
-                pWindowInfo->curHeight += 32;
+                pWindowInfo->curHeight += MENU_WINDOW_OPEN_STEP;
             }
 
             if (flag == 2) {
@@ -1314,7 +1314,7 @@ void ShopMenuRenderTransformedQuads(int numPolygons, SVECTOR* pVertices, POLY_FT
             &flag
         );
 
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pPolys[i*2 + renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pPolys[i*2 + renderContext]);
     }
 }
 
@@ -1323,7 +1323,7 @@ void ShopMenuRenderString(int stringLength, POLY_FT4* pPolys, int renderContext)
 
     for (i = 0; i < stringLength; i++) {
         AddPrim(
-            &g_Menu->pGfxEnv->ot[4],
+            &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
             &pPolys[i * 2 + renderContext]
         );
     }
@@ -1337,13 +1337,13 @@ void ShopMenuAddScrollBarHandlePrims(void) {
 
 void ShopMenuAddPointerCursorPrims(void) {
     AddPrim(
-        &g_Menu->pGfxEnv->ot[4],
+        &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
         &g_Menu->pCursorPrims->drModes1[g_Menu->pCursorPrims->drawModeRenderContext]
     );
 
     if (g_Menu->pManager->shouldRenderPointerCursor) {
         AddPrim(
-            &g_Menu->pGfxEnv->ot[4],
+            &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
             &g_Menu->pCursorPrims->polysPointerCursor[g_Menu->pCursorPrims->cursorRenderContext]
         );
     }
@@ -1694,7 +1694,7 @@ void ShopMenuRenderPointerCursors(void) {
                 }
 
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->pCursors->polysCursor[i * 2 + g_Menu->pCursors->renderContexts[i]]
                 );
             }
@@ -1708,7 +1708,7 @@ void ShopMenuAddTitleStringPrims(void) {
     for (i = 0; i < 4; i++) {
         if (g_Menu->pManager->shouldRenderTitleStrings[i]) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->titleStrings[i].polys[g_Menu->titleStrings[i].renderContext]
             );
         }
@@ -1721,7 +1721,7 @@ void ShopMenuAddOptionStringPrims(void) {
     for (i = 0; i < 8; i++) {
         if (g_Menu->pManager->shouldRenderStrings[i]) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->optionStrings[i].polys[g_Menu->optionStrings[i].renderContext]
             );
         }
@@ -1749,12 +1749,12 @@ void ShopMenuAddSubMenuChoiceStringPrims(void) {
                     &flag
                 );
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->subMenuChoiceStrings[i].polys[g_Menu->subMenuChoiceStrings[i].renderContext]
                 );
             } else {
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->subMenuChoiceStrings[i].polys[g_Menu->subMenuChoiceStrings[i].renderContext]
                 );
             }
@@ -1792,9 +1792,9 @@ void ShopMenuAddModalStringPrims(void) {
                     &interpolated,
                     &flag
                 );
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &pString->polys[pString->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pString->polys[pString->renderContext]);
             } else {
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &pString->polys[pString->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pString->polys[pString->renderContext]);
             }
 
         }
@@ -1803,8 +1803,8 @@ void ShopMenuAddModalStringPrims(void) {
 
 // Draw the black dimming effect
 void ShopMenuAddDimEffectPrims(void) {
-    AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
-    AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_DIM], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_DIM], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
 }
 
 void ShopMenuAddStringGroupPrims(void) {
@@ -1827,14 +1827,14 @@ void ShopMenuAddSelectionMenuPrims(void) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 1);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                     g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= 0x20;
-                    setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 32, 32, 32);
+                    setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED);
                 }
 
                 for (i = 0; i < g_Menu->pSelectionMenu->numCursors; i++) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 1);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                     g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= 0x20;
-                    setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 32, 32, 32);
+                    setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED);
                 }
 
             // Render the seleciton menu as active
@@ -1843,14 +1843,14 @@ void ShopMenuAddSelectionMenuPrims(void) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                     g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= 0x20;
-                    setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 128, 128, 128);
+                    setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL);
                 }
 
                 for (i = 0; i < g_Menu->pSelectionMenu->numCursors; i++) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                     g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= 0x20;
-                    setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 128, 128, 128);
+                    setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL);
                 }
             }
 
@@ -2089,12 +2089,12 @@ void ShopMenuInitializePointerCursors(u_char mode) {
     bzero(g_Menu->pCursors, sizeof(MenuPointerCursors));
 
     switch (mode) {
-        case 0:
+        case MENU_CURSORS_FOLLOW:
             g_Menu->pManager->shouldRenderCursors = TRUE;
             g_Menu->pCursors->shouldUpdatePosition[0] = TRUE;
             g_Menu->pCursors->shouldUpdatePosition[1] = TRUE;
             /* fallthrough */
-        case 2:
+        case MENU_CURSORS_HIDDEN:
             for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
                 MenuResourceBuildScaledPolys(
                     g_Menu->resources, MENU_TEX_POINTER_CURSOR,
@@ -2105,7 +2105,7 @@ void ShopMenuInitializePointerCursors(u_char mode) {
                 g_Menu->pCursors->renderContexts[i] = g_Menu->renderContext;
             }
             return;
-        case 3:
+        case MENU_CURSORS_SINGLE:
             MenuResourceBuildScaledPolys(
                 g_Menu->resources, MENU_TEX_POINTER_CURSOR,
                 &g_Menu->pCursors->polysCursor[0], g_Menu->renderContext,
@@ -2115,7 +2115,7 @@ void ShopMenuInitializePointerCursors(u_char mode) {
             g_Menu->pCursors->renderContexts[0] = g_Menu->renderContext;
             g_Menu->pManager->shouldRenderCursors = TRUE;
             return;
-        case 1:
+        case MENU_CURSORS_NONE:
             return;
     }
 }
@@ -2737,8 +2737,8 @@ void ShopMenuAddShopPrims(void) {
     if (g_Menu->pManager->shouldRenderShop) {
         for (i = 0; i < 9; i++) {
             if (g_Menu->pShop->shouldRenderPortraitHighlight[i]) {
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->pShop->linesPortraitHighlight1[(i * 2) + g_Menu->renderContext]);
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->pShop->linesPortraitHighlight2[(i * 2) + g_Menu->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pShop->linesPortraitHighlight1[(i * 2) + g_Menu->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pShop->linesPortraitHighlight2[(i * 2) + g_Menu->renderContext]);
             }
         }
 
@@ -2765,7 +2765,7 @@ void ShopMenuAddShopPrims(void) {
         }
 
         if (g_Menu->pShop->shouldRenderPrices) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->pShop->lines3BF0[g_Menu->renderContext]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pShop->lines3BF0[g_Menu->renderContext]);
             ShopMenuRenderString(g_Menu->pShop->goldBeforeStrLen, g_Menu->pShop->polysGoldBefore, g_Menu->pShop->goldBeforeRenderCtx);
             ShopMenuRenderString(g_Menu->pShop->totalPriceStrLen, g_Menu->pShop->polysTotalPrice, g_Menu->pShop->totalPriceRenderCtx);
             ShopMenuRenderString(g_Menu->pShop->goldAfterStrLen, g_Menu->pShop->polysGoldAfter, g_Menu->pShop->goldAfterRenderCtx);
@@ -3647,7 +3647,7 @@ u_char ShopMenuBuyMenu(void) {
                     g_Menu->pManager->shouldRenderArrowCursor[0] = FALSE;
                     isRunning = FALSE;
                     g_Menu->pManager->shouldRenderStrings[0] = FALSE;
-                    ShopMenuInitializePointerCursors(0);
+                    ShopMenuInitializePointerCursors(MENU_CURSORS_FOLLOW);
                     ShopMenuSetFinalPriceGraphics(totalPrice);
                     if (ShopMenuConfirmationWindow(0x8F, MENU_STRING_NONE, 1) != MENU_CHOICE_NO) {
                         ShopMenuHandleBoughtItems(newGoldAmount);
@@ -3678,7 +3678,7 @@ u_char ShopMenuBuyMenu(void) {
                     g_Menu->pManager->shouldRenderWindow[5] = FALSE;
                     g_Menu->pManager->scrollHandleActive = FALSE;
                     g_Menu->pManager->shouldRenderArrowCursor[0] = FALSE;
-                    ShopMenuInitializePointerCursors(0);
+                    ShopMenuInitializePointerCursors(MENU_CURSORS_FOLLOW);
                     if (ShopMenuConfirmationWindow(MENU_STRING_CANCEL_ALL_PURCHASES, MENU_STRING_NONE, 1) == MENU_CHOICE_NO) {
                         isRunning = TRUE;
                         g_Menu->pManager->shouldRenderWindow[2] = TRUE;
@@ -4158,7 +4158,7 @@ void ShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys,
                     g_Menu->pManager->scrollHandleActive = FALSE;
                     continueProcessing = FALSE;
                     g_Menu->pManager->shouldRenderArrowCursor[0] = FALSE;
-                    ShopMenuInitializePointerCursors(0);
+                    ShopMenuInitializePointerCursors(MENU_CURSORS_FOLLOW);
                     ShopMenuSetFinalPriceGraphics(cartTotal);
                     if (ShopMenuConfirmationWindow(MENU_STRING_CONFIRM_SELL, MENU_STRING_NONE, 1) != MENU_CHOICE_NO) {
                         ShopMenuHandleSoldItems(projectedBalance, pItemIds, pItemSellQtys, listLength, pInventoryItemIds, pInventoryQtys, pItemTypes, flag1, flag2);
@@ -4185,7 +4185,7 @@ void ShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys,
                     g_Menu->pManager->shouldRenderWindow[3] = FALSE;
                     g_Menu->pManager->scrollHandleActive = FALSE;
                     g_Menu->pManager->shouldRenderArrowCursor[0] = FALSE;
-                    ShopMenuInitializePointerCursors(0);
+                    ShopMenuInitializePointerCursors(MENU_CURSORS_FOLLOW);
                     if (ShopMenuConfirmationWindow(0x92, MENU_STRING_NONE, 1) == MENU_CHOICE_NO) {
                         continueProcessing = TRUE;
                         g_Menu->pManager->shouldRenderWindow[2] = TRUE;

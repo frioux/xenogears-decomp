@@ -100,7 +100,7 @@ void NameEntryFree(void) {
 }
 
 void NameEntryBuildPrims(void) {
-    u16 codes[5];
+    u16 codes[NAME_ENTRY_GROUP_GLYPHS];
     u8 text[16];
     RECT rect;
     void* pVramBuffer;
@@ -118,10 +118,10 @@ void NameEntryBuildPrims(void) {
     }
 
     for (i = 0; i < NAME_ENTRY_LINE_COUNT; i++) {
-        for (j = 0; j < 5; j++) {
+        for (j = 0; j < NAME_ENTRY_GROUP_GLYPHS; j++) {
             codes[j] = g_NameEntryGlyphGrid[i * NAME_ENTRY_GROUP_COLUMNS + j];
         }
-        SystemDecodeGlyphCodesN(codes, text, 5);
+        SystemDecodeGlyphCodesN(codes, text, NAME_ENTRY_GROUP_GLYPHS);
         bzero(pVramBuffer, 0x2BE);
         SystemRenderStringEntry(text, pVramBuffer, 0x18, 0);
         rect.x = (i % 2) * 32 + 0x180;
@@ -135,10 +135,10 @@ void NameEntryBuildPrims(void) {
             (i % 2) * 128,        (i / 2) * FONT_LETTER_HEIGHT + FONT_LETTER_HEIGHT,
             (i % 2) * 128 + 60,   (i / 2) * FONT_LETTER_HEIGHT + FONT_LETTER_HEIGHT);
         setXY4(&NAME_ENTRY->text.all[i * 2 + g_Menu->renderContext],
-            (i / 9) * 48 + 0x44,  (i % 9) * 16 + 0x2E,
-            (i / 9) * 48 + 0x80,  (i % 9) * 16 + 0x2E,
-            (i / 9) * 48 + 0x44,  (i % 9) * 16 + 0x3B,
-            (i / 9) * 48 + 0x80,  (i % 9) * 16 + 0x3B);
+            (i / NAME_ENTRY_GROUP_ROWS) * 48 + 0x44,  (i % NAME_ENTRY_GROUP_ROWS) * 16 + 0x2E,
+            (i / NAME_ENTRY_GROUP_ROWS) * 48 + 0x80,  (i % NAME_ENTRY_GROUP_ROWS) * 16 + 0x2E,
+            (i / NAME_ENTRY_GROUP_ROWS) * 48 + 0x44,  (i % NAME_ENTRY_GROUP_ROWS) * 16 + 0x3B,
+            (i / NAME_ENTRY_GROUP_ROWS) * 48 + 0x80,  (i % NAME_ENTRY_GROUP_ROWS) * 16 + 0x3B);
         DrawSync(0);
     }
     HeapFree(pVramBuffer);
@@ -231,8 +231,8 @@ void NameEntryLoadName(u8* pCodes, u8* pText) {
         pText[i] = pName[i];
         pText[i + 1] = ((u8*)&g_GameState.strings[g_ShopIndex])[i + 1];
     }
-    pCodes[0x12] = NAME_ENTRY_GLYPH_END;
-    pCodes[0x13] = 0;
+    pCodes[NAME_ENTRY_CODES_SIZE - 2] = NAME_ENTRY_GLYPH_END;
+    pCodes[NAME_ENTRY_CODES_SIZE - 1] = 0;
 }
 
 u8 NameEntryGetNameLength(u8* pCodes) {
@@ -285,7 +285,7 @@ void NameEntryRun(void) {
     NAME_ENTRY->shouldRenderGrid = 1;
     g_Menu->pManager->shouldRenderTitleStrings[0] = 1;
     g_Menu->pManager->shouldRenderTitleStrings[3] = 1;
-    NameEntryInitializePointerCursors(1);
+    NameEntryInitializePointerCursors(MENU_CURSORS_NONE);
     g_Menu->pManager->shouldRenderCursors = 1;
 
     while (running) {

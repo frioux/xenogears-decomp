@@ -45,6 +45,14 @@
 // Render contexts every menu prim block holds a copy of each prim for; the copy
 // drawn is the one g_Menu->renderContext selects.
 #define MENU_RENDER_CONTEXT_COUNT 2
+// g_PlayTimeVBlanks units
+#define MENU_VBLANKS_PER_SECOND 60
+#define MENU_VBLANKS_PER_MINUTE (MENU_VBLANKS_PER_SECOND * 60)
+#define MENU_VBLANKS_PER_HOUR (MENU_VBLANKS_PER_MINUTE * 60)
+// Ordering table entries: windows choose their own, everything on the screen is added at
+// MENU_OT_CONTENT and the dimming polygon behind the content at MENU_OT_DIM
+#define MENU_OT_CONTENT 4
+#define MENU_OT_DIM 8
 
 #include "psyq/libgpu.h"
 #include "system/menu_resources.h"
@@ -1057,6 +1065,19 @@ extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered 
 #define MENU_OVERLAY_COUNT 7
 // File of ARCHIVE_DIR_MENUS holding the menus' shared resources
 #define MENU_ARCHIVE_RESOURCES 1
+// Files of the menus directory the overlays load themselves
+#define MENU_ARCHIVE_SHOP_DATA 2
+#define MENU_ARCHIVE_DEBUG_SEDS 5 // the sound effects, when the menu runs under the debugger
+// Bytes of each character's portrait TIM in the menu resources
+#define MENU_CHARACTER_TIM_SIZE 0xB20
+// r0/g0/b0 of a disabled and an enabled selection menu prim
+#define MENU_SELECTION_TINT_DISABLED 0x20
+#define MENU_SELECTION_TINT_NORMAL 0x80
+// The InitializePointerCursors modes
+#define MENU_CURSORS_FOLLOW 0 // every cursor, shown and moving to its position
+#define MENU_CURSORS_NONE 1   // allocated only
+#define MENU_CURSORS_HIDDEN 2 // every cursor built, not shown
+#define MENU_CURSORS_SINGLE 3 // one cursor, shown
 extern void* g_MenuResourcesFile;
 extern u8 g_MenuSavedMainMenuChoice;
 

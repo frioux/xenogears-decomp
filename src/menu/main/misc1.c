@@ -489,8 +489,8 @@ void MenuLoadResourceFiles(void) {
     // The game code the save file header is stamped with, for disc one and disc two.
     memcpy(g_Menu->pCardData->gameSerialCode, "BASLUS-00664", sizeof(g_Menu->pCardData->gameSerialCode));
     memcpy(g_Menu->pCardData->discTwoGameSerialCode, "BASLUS-01160", sizeof(g_Menu->pCardData->gameSerialCode));
-    g_Menu->pCardData->saveFileMagic[0] = 0x53;
-    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    g_Menu->pCardData->saveFileMagic[0] = 'S';
+    g_Menu->pCardData->saveFileMagic[1] = 'C';
     g_Menu->pCardData->saveIconDisplayFlag = 0x11;
     g_Menu->pCardData->saveBlockCount = 1;
     bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
@@ -524,7 +524,7 @@ void MenuLoadResourceFiles(void) {
     pData = LZSSHeapDecompress((void*)pFileHandle[5], 1);
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
-            OpenTIM((u_long*)&pData[g_Menu->pManager->currentCharacterIDs[i] * 0xB20]);
+            OpenTIM((u_long*)&pData[g_Menu->pManager->currentCharacterIDs[i] * MENU_CHARACTER_TIM_SIZE]);
             ReadTIM(&tim);
             tim.crect->x = metadata[FIELD_CLUT_X(i)];
             tim.crect->y = metadata[FIELD_CLUT_Y(i)];
@@ -538,9 +538,9 @@ void MenuLoadResourceFiles(void) {
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
-        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5), 0);
+        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_DEBUG_SEDS), 0);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(5, pSoundFile, 0, CdlModeSpeed);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, pSoundFile, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);

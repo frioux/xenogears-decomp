@@ -125,15 +125,15 @@ void NameEntryLoadResources(void) {
     pData = LZSSHeapDecompress((void *)pFileHandle[1], 1);
     OpenTIM((void *)pData);
     ReadTIM(&g_Menu->pCardData->tim);
-    memcpy(&g_Menu->pCardData->gameSerialCode, g_StrGameSerial, 0xD);
-    g_Menu->pCardData->saveFileMagic[0] = 0x53;
-    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    memcpy(&g_Menu->pCardData->gameSerialCode, g_StrGameSerial, sizeof(g_Menu->pCardData->gameSerialCode));
+    g_Menu->pCardData->saveFileMagic[0] = 'S';
+    g_Menu->pCardData->saveFileMagic[1] = 'C';
     g_Menu->pCardData->saveIconDisplayFlag = 0x11;
     g_Menu->pCardData->saveBlockCount = 1;
-    bzero(g_Menu->pCardData->saveTitle, 0x5C);
+    bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
 
-    memmove(g_Menu->pCardData->saveIconPalette, (u8* ) g_Menu->pCardData->tim.caddr, 0x20);
-    memmove(g_Menu->pCardData->saveIconImage, (u8* ) g_Menu->pCardData->tim.paddr, 0x80);
+    memmove(g_Menu->pCardData->saveIconPalette, (u8* ) g_Menu->pCardData->tim.caddr, sizeof(g_Menu->pCardData->saveIconPalette));
+    memmove(g_Menu->pCardData->saveIconImage, (u8* ) g_Menu->pCardData->tim.paddr, sizeof(g_Menu->pCardData->saveIconImage));
     HeapFree(pData);
     pData = LZSSHeapDecompress((void *)pFileHandle[2], 1);
     ModelLoadTextureBlock(pData);
@@ -188,7 +188,7 @@ void NameEntryLoadResources(void) {
 
     for(i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if(g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
-            OpenTIM((void *)&pData[(g_Menu->pManager->currentCharacterIDs[i] * 0xB20)]);
+            OpenTIM((void *)&pData[(g_Menu->pManager->currentCharacterIDs[i] * MENU_CHARACTER_TIM_SIZE)]);
             ReadTIM(&tim);
             tim.crect->x = metadata[FIELD_CLUT_X(i)];
             tim.crect->y = metadata[FIELD_CLUT_Y(i)];
@@ -203,9 +203,9 @@ void NameEntryLoadResources(void) {
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
-        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5U), 0U);
+        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_DEBUG_SEDS), 0U);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(5, (s32) pSoundFile, 0U, 0x80U);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, (s32) pSoundFile, 0U, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -893,18 +893,18 @@ void NameEntryUpdateWindowAnimations(void) {
 
             flag = 0;
 
-            if ((pWindowInfo->curWidth + 32) >= pWindowInfo->width) {
+            if ((pWindowInfo->curWidth + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->width) {
                 pWindowInfo->curWidth = pWindowInfo->width;
                 flag += 1;
             } else {
-                pWindowInfo->curWidth += 32;
+                pWindowInfo->curWidth += MENU_WINDOW_OPEN_STEP;
             }
 
-            if ((pWindowInfo->curHeight + 32) >= pWindowInfo->height) {
+            if ((pWindowInfo->curHeight + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->height) {
                 pWindowInfo->curHeight = pWindowInfo->height;
                 flag += 1;
             } else {
-                pWindowInfo->curHeight += 32;
+                pWindowInfo->curHeight += MENU_WINDOW_OPEN_STEP;
             }
 
             if (flag == 2) {
@@ -1270,7 +1270,7 @@ void NameEntryRenderPointerCursors(void) {
                 }
 
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->pCursors->polysCursor[i * 2 + g_Menu->pCursors->renderContexts[i]]
                 );
             }
@@ -1284,7 +1284,7 @@ void NameEntryAddTitleStringPrims(void) {
     for (i = 0; i < 4; i++) {
         if (g_Menu->pManager->shouldRenderTitleStrings[i]) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->titleStrings[i].polys[g_Menu->titleStrings[i].renderContext]
             );
         }
@@ -1297,7 +1297,7 @@ void NameEntryAddOptionStringPrims(void) {
     for (i = 0; i < 8; i++) {
         if (g_Menu->pManager->shouldRenderStrings[i]) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->optionStrings[i].polys[g_Menu->optionStrings[i].renderContext]
             );
         }
@@ -1325,12 +1325,12 @@ void NameEntryAddSubMenuChoiceStringPrims(void) {
                     &flag
                 );
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->subMenuChoiceStrings[i].polys[g_Menu->subMenuChoiceStrings[i].renderContext]
                 );
             } else {
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->subMenuChoiceStrings[i].polys[g_Menu->subMenuChoiceStrings[i].renderContext]
                 );
             }
@@ -1345,7 +1345,7 @@ void NameEntryAddChoiceStringPrims(void) {
     for (i = 0; i < 6; i++) {
         if (g_Menu->pManager->shouldRenderChoiceStrings[i]) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->choiceStrings[i].polys[g_Menu->choiceStrings[i].renderContext]
             );
         }
@@ -1375,9 +1375,9 @@ void NameEntryAddModalStringPrims(void) {
                     &interpolated,
                     &flag
                 );
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &pString->polys[pString->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pString->polys[pString->renderContext]);
             } else {
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &pString->polys[pString->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pString->polys[pString->renderContext]);
             }
 
         }
@@ -1386,8 +1386,8 @@ void NameEntryAddModalStringPrims(void) {
 
 // Draw the black dimming effect
 void NameEntryAddDimEffectPrims(void) {
-    AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
-    AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_DIM], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_DIM], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
 }
 
 void NameEntryAddScreenPrims(void) {
@@ -1409,7 +1409,7 @@ void NameEntryAddScreenPrims(void) {
                 &interpolated,
                 &flag
             );
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &NAME_ENTRY->portraitPolys[NAME_ENTRY->portraitRenderContext]);
             RotTransPers4(
                 &NAME_ENTRY->nameVertices[0],
@@ -1423,22 +1423,22 @@ void NameEntryAddScreenPrims(void) {
                 &interpolated,
                 &flag
             );
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &NAME_ENTRY->text.lines[NAME_ENTRY_LINE_COUNT][NAME_ENTRY->nameRenderContext]);
         }
 
         if (NAME_ENTRY->shouldRenderGrid) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &NAME_ENTRY->title0IconPolys[NAME_ENTRY->iconRenderContext]);
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &NAME_ENTRY->title3IconPolys[NAME_ENTRY->iconRenderContext]);
             for (i = 0; i < NAME_ENTRY->finishCellPolyCount; i++) {
-                AddPrim(&g_Menu->pGfxEnv->ot[4],
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                         &NAME_ENTRY->finishCellPolys[i * 2 + NAME_ENTRY->iconRenderContext]);
             }
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &NAME_ENTRY->gridCursorTopLines[NAME_ENTRY->gridCursorRenderContext]);
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &NAME_ENTRY->gridCursorBottomLines[NAME_ENTRY->gridCursorRenderContext]);
 
             if (++NAME_ENTRY->blinkTimer > NAME_ENTRY_CURSOR_BLINK_FRAMES) {
@@ -1448,12 +1448,12 @@ void NameEntryAddScreenPrims(void) {
                 setXY2(&NAME_ENTRY->nameCursorLines[g_Menu->renderContext],
                        NAME_ENTRY->cursorPosition * NAME_ENTRY_LETTER_WIDTH + NAME_ENTRY_CURSOR_X, NAME_ENTRY_CURSOR_Y,
                        NAME_ENTRY->cursorPosition * NAME_ENTRY_LETTER_WIDTH + NAME_ENTRY_CURSOR_X + NAME_ENTRY_LETTER_WIDTH, NAME_ENTRY_CURSOR_Y);
-                AddPrim(&g_Menu->pGfxEnv->ot[4],
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                         &NAME_ENTRY->nameCursorLines[g_Menu->renderContext]);
             }
 
             for (i = 0; i < NAME_ENTRY_LINE_COUNT; i++) {
-                AddPrim(&g_Menu->pGfxEnv->ot[4],
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                         &NAME_ENTRY->text.all[i * 2 + NAME_ENTRY->gridRenderContext]);
             }
         }
@@ -1669,12 +1669,12 @@ void NameEntryInitializePointerCursors(u_char mode) {
     bzero(g_Menu->pCursors, sizeof(MenuPointerCursors));
 
     switch (mode) {
-        case 0:
+        case MENU_CURSORS_FOLLOW:
             g_Menu->pManager->shouldRenderCursors = TRUE;
             g_Menu->pCursors->shouldUpdatePosition[0] = TRUE;
             g_Menu->pCursors->shouldUpdatePosition[1] = TRUE;
             /* fallthrough */
-        case 2:
+        case MENU_CURSORS_HIDDEN:
             for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
                 MenuResourceBuildScaledPolys(
                     g_Menu->resources, MENU_TEX_POINTER_CURSOR,
@@ -1685,7 +1685,7 @@ void NameEntryInitializePointerCursors(u_char mode) {
                 g_Menu->pCursors->renderContexts[i] = g_Menu->renderContext;
             }
             return;
-        case 3:
+        case MENU_CURSORS_SINGLE:
             MenuResourceBuildScaledPolys(
                 g_Menu->resources, MENU_TEX_POINTER_CURSOR,
                 &g_Menu->pCursors->polysCursor[0], g_Menu->renderContext,
@@ -1695,7 +1695,7 @@ void NameEntryInitializePointerCursors(u_char mode) {
             g_Menu->pCursors->renderContexts[0] = g_Menu->renderContext;
             g_Menu->pManager->shouldRenderCursors = TRUE;
             return;
-        case 1:
+        case MENU_CURSORS_NONE:
             return;
     }
 }
