@@ -1163,7 +1163,7 @@ setIndex1C:
             }
             if (g_FieldSuppressStateChange != 1) {
                 g_FieldWdsLoadEntryIndex = (flags & FIELD_WDS_BANK_INDEX_MASK) + FIELD_WDS_BATTLE_BANK_ARCHIVE_OFFSET;
-                ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 1);
+                ArchiveSetIndex(ARCHIVE_DIR_BATTLE_RESOURCES, 1);
                 goto readFile;
             }
             g_FieldWdsLoadEntryIndex = 4;

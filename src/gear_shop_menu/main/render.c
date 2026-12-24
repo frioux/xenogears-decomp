@@ -503,11 +503,11 @@ void GearShopMenuLoadGearModelFiles(u_char gearId, u8 modelIndex) {
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
 
     g_Menu->pGearModelArchiveData[modelIndex]->pModelSource = HeapAlloc(ArchiveDecodeAlignedSize(g_GearShopGearModelFileIds[gearId]), 0);
-    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId], g_Menu->pGearModelArchiveData[modelIndex]->pModelSource, 0, 0x80);
+    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId], g_Menu->pGearModelArchiveData[modelIndex]->pModelSource, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
 
     g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive = HeapAlloc(ArchiveDecodeAlignedSize(g_GearShopGearModelFileIds[gearId] + 1), 0);
-    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId] + 1, g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive, 0, 0x80);
+    ArchiveReadFileToBuffer(g_GearShopGearModelFileIds[gearId] + 1, g_Menu->pGearModelArchiveData[modelIndex]->pModelArchive, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
 
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
@@ -1160,7 +1160,7 @@ void GearShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTyp
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->shouldRenderItemRows[i] = 1;
             if (pItemSellQtys[scrollOffset + i]) {
-                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, 0xE5, g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
+                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_MINUS, g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
                 tensDigit = pItemSellQtys[scrollOffset + i] / 10;
                 if (tensDigit) {
                     g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, tensDigit, &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2], g_Menu->renderContext, 0xBC, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
@@ -2552,7 +2552,7 @@ void GearShopMenuFillDressingRoomStats(MenuDressingRoom* pView, u_char gearId) {
     u_short ether;
     int etherModifier;
 
-    if(g_GameState.progressFlags & 0x1000) {
+    if(g_GameState.progressFlags & GAME_PROGRESS_EMERADA2_COPIED) {
         g_GearShopGearPilotIds[9] = 0xA;
     }
 

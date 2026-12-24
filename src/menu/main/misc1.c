@@ -101,7 +101,7 @@ void MenuNormalMenuMain(void) {
                 isHandled = 1;
                 if (g_Menu->mainMenuChoice == 2 && g_Menu->gearCharacterCount == 0) {
                     isHandled = 0;
-                    MenuPlaySoundEffect(4);
+                    MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 }
                 if (isHandled) {
                     g_Menu->pSelectionMenu->isDisabled = 1;
@@ -396,7 +396,7 @@ void MenuOverlayMain(void) {
                     MenuWaitForDiscChange(0);
                     break;
                 case 2:
-                    MenuWaitForDiscChange(g_GameState.fieldScriptMemory[0x52]);
+                    MenuWaitForDiscChange(g_GameState.fieldScriptMemory[GAME_SCRIPT_VAR_DISC_NUMBER]);
                     break;
             }
             break;
@@ -429,9 +429,9 @@ void MenuInitializeCardState(void) {
     }
     lineCount = g_GameState.fieldScriptMemory[0];
     i = 0;
-    ArchiveSetIndex(0x10, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 1);
     pFile = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
-    ArchiveReadFileToBuffer(1, pFile, 0, 0x80);
+    ArchiveReadFileToBuffer(1, pFile, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
     pBuffer = pFile;
     for (; lineCount != 0; lineCount--) {
@@ -452,7 +452,7 @@ void MenuInitializeCardState(void) {
     pInfo = g_Menu->pCardData;
     pInfo->saveTitleSuffix[0x1F] = 0;
     pInfo->saveTitleSuffix[0x1E] = 0;
-    ArchiveSetIndex(0x10, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     HeapFree(pBuffer);
 }
 
@@ -520,12 +520,12 @@ void MenuLoadResourceFiles(void) {
     DrawSync(0);
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
-        ArchiveSetIndex(0x10, 2);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5), 0);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(5, pSoundFile, 0, 0x80);
+        ArchiveReadFileToBuffer(5, pSoundFile, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
-        ArchiveSetIndex(0x10, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
     }
     g_Menu->pSoundFile = g_MenuSedsFile;
@@ -548,7 +548,7 @@ void MenuBuildAvailableCharacters(void) {
     g_Menu->unk335 = 0;
     g_Menu->availableCharacterCount = 0;
     mask = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if (MenuAndBitMaskLsbFirst(mask, i) != 0) {
             g_Menu->availableCharacters[i] = 1;
         } else {
@@ -722,7 +722,7 @@ void MenuLoadResourceSet(u8 index) {
     if (index < MENU_RESOURCE_SET_FREE_BASE) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         pTable = HeapAlloc(ArchiveDecodeAlignedSize(MENU_RESOURCE_TABLE_ENTRY), 1);
-        ArchiveReadFileToBuffer(MENU_RESOURCE_TABLE_ENTRY, pTable, 0, 0x80);
+        ArchiveReadFileToBuffer(MENU_RESOURCE_TABLE_ENTRY, pTable, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ResolveArchiveEntryPointers((u32*)pTable);
     }

@@ -105,7 +105,7 @@ void MainLoop(int errorCode) {
     HeapRelocate(pGameState->pHeapStart + 4);
     HeapReset();
     ControllerResetState();
-    ChangeGameState(0);
+    ChangeGameState(GAME_STATE_KERNEL_MENU);
     pGameState->pFnMain();
     MainLoop(0);
 }
@@ -287,7 +287,7 @@ void GameHandleError(unsigned int errorCode, unsigned int sourceAddress) {
                 FontPrintf("Failure Size %d (%xh) byte \n", allocSize, allocSize);
             }
             
-            if (errorCode == 0x85) {
+            if (errorCode == ERR_HEAP_FREE_NOT_BLOCK) {
                 HeapGetAllocInformation(&allocSourceAddress, &allocSize);
                 FontPrintf("Program From %08x\n", allocSourceAddress);
                 FontPrintf("Failure Pointer %p\n", allocSize);

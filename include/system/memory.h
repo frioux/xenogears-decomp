@@ -61,6 +61,7 @@ extern u_int strlen(char* pString);
 // Error flags
 #define ERR_HEAP_OUT_OF_MEMORY 0x82
 #define ERR_HEAP_FREE_NULL 0x83
+#define ERR_HEAP_FREE_NOT_BLOCK 0x85 // "LsFreeMem:This ptr isn't MCB"
 
 // Debug flags
 #define HEAP_DEBUG_PRINT_NO 0x1

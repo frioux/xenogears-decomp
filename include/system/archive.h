@@ -3,12 +3,24 @@
 
 #include "psyq/libcd.h"
 
+// Directory bases for ArchiveSetIndex(base, sub): the files read after it come
+// from header directory base + sub.
 #define ARCHIVE_DIR_CORE 0x0
 #define ARCHIVE_DIR_FIELD 0x4
+// battle code and sounds (0), encounter files (1), stage actor archives and effect overlays (2)
+#define ARCHIVE_DIR_BATTLE 0xC
 #define ARCHIVE_DIR_MENUS 0x10
 #define ARCHIVE_DIR_MOVIES 0x18
 #define ARCHIVE_DIR_FIELD_WDS 0x1C
-#define ARCHIVE_DIR_BATTLE_SOUND 0x2C
+// the scripted battle event overlay and its files (0), its music (2), the battle's
+// string tables and the events' encounter records (3)
+#define ARCHIVE_DIR_BATTLE_EVENT 0x20
+#define ARCHIVE_DIR_WORLD_MAP 0x24
+// the files of the actors in a battle: character pairs (0), gears (1), actions (2)
+#define ARCHIVE_DIR_BATTLE_ACTORS 0x28
+// images, animation package and sound banks shared by a battle (0), and the
+// per-actor archives and effect sound banks (1)
+#define ARCHIVE_DIR_BATTLE_RESOURCES 0x2C
 #define ARCHIVE_DIR_BATTLE_ENTRIES 0x30
 
 #define CD_SECTOR_SIZE 0x800

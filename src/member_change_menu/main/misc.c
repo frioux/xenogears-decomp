@@ -184,7 +184,7 @@ void MemberChangeMenuLoadResources(void) {
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0x2);
         g_MenuSedsFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_SEDS_ENTRY), 0);
-        ArchiveReadFileToBuffer(MENU_ARCHIVE_SEDS_ENTRY, g_MenuSedsFile, 0, 0x80);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_SEDS_ENTRY, g_MenuSedsFile, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0x0);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -207,7 +207,7 @@ void MemberChangeMenuInitialize(void) {
 
     // Check flags to see which characters are available and not
     flags = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if (MemberChangeMenuIsCharacterFlagSet(flags, i)) {
             g_Menu->availableCharacters[i] = TRUE;
         } else {

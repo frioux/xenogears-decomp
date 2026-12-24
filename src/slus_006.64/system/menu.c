@@ -6,6 +6,7 @@
 #include "system/archive.h"
 #include "system/font.h"
 #include "system/kernel.h"
+#include "main/main.h"
 
 // Debug menu state shared with the menu overlays
 extern char* g_MenuOverlayNames[];  // Per-overlay name tables, one entry per overlay
@@ -220,34 +221,34 @@ void MenuExecute(void) {
         SetDispMask(1);
     }
 
-    ArchiveSetIndex(0x10, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     if (g_MenuDebugEnabled) {
         g_GameState.gold = 0x3B9AC9FF;
         HeapChangeCurrentUser(HEAP_USER_HIG, NULL);
         pResources = HeapAlloc(ArchiveDecodeAlignedSize(1), 0);
         g_MenuResourcesFile = pResources;
-        ArchiveReadFileToBuffer(1, pResources, 0, 0x80);
+        ArchiveReadFileToBuffer(1, pResources, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         if (g_MenuOverlayIndex == 5) {
-            ArchiveSetIndex(4, 0);
+            ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
             pDebugData = HeapAlloc(4, 1);
             g_MenuGearShopHeapAnchorBlock = pDebugData;
             // Reserve the rest of the heap, up to the top of memory
             g_MenuGearShopHeapReserve = HeapAlloc((u32)pDebugData - 0x801DC000, 1);
-            ArchiveReadFileToBuffer(0x6B9, (void*)0x801DC000, 0, 0x80);
+            ArchiveReadFileToBuffer(0x6B9, (void*)0x801DC000, 0, CdlModeSpeed);
             ArchiveCdDataSync(0);
-            ArchiveSetIndex(0x10, 0);
+            ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
             g_MenuGfxEnvOtBuffer0[0] = HeapAlloc(0x4000, 0);
             g_MenuGfxEnvOtBuffer0[1] = HeapAlloc(0x4000, 0);
         }
         // Reserve the rest of the heap, up to where the menu overlay is loaded
         pBlockReserve = HeapAlloc(4, 1);
         pOverlayReserve = HeapAlloc((u32)pBlockReserve - 0x801C5000, 1);
-        ArchiveReadFileToBuffer(g_MenuOverlayIndex + 5, (void*)0x801C5000, 0, 0x80);
+        ArchiveReadFileToBuffer(g_MenuOverlayIndex + 5, (void*)0x801C5000, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
     }
 
-    ArchiveSetIndex(0x10, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     switch (g_MenuOverlayIndex) {
         case 0:
             MenuOverlayMain();
@@ -264,7 +265,7 @@ void MenuExecute(void) {
         case 2:
         case 6:
             MenuOverlayMain();
-            ChangeGameState(1);
+            ChangeGameState(GAME_STATE_FIELD);
             break;
         case 5:
             GearShopMenuMain();

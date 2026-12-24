@@ -8,6 +8,7 @@
 #include "menu/main.h"
 #include "system/controller.h"
 #include "system/memory.h"
+#include "psyq/sys/fcntl.h"
 
 // The arrays pCardData indexes as card * MENU_CARD_RECORD_COUNT + record hold 16 records
 // per card, so a flat record index divides by it to get the card it is on.
@@ -16,6 +17,8 @@
 #define MENU_CHUNK_INDEX_NONE 0xFF
 // The frame budget MenuWaitWindowInputOrCardChange spends waiting for a memory card status byte to change.
 #define MENU_CARD_CHANGE_WAIT_FRAMES 180
+// What MenuCopyCardSaveFile moves at a time: the header block, then one block per turn.
+#define MENU_CARD_COPY_BLOCK_SIZE 0x200
 
 extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
@@ -93,7 +96,7 @@ void MenuRunCardSlotOperations(void) {
 int MenuReadFileChunk(u8* pPath, u8* pBuffer) {
     int fd;
 
-    fd = open(pPath, 3);
+    fd = open(pPath, FREAD | FWRITE);
     if (fd == -1) {
         return -1;
     }
@@ -913,7 +916,7 @@ u_char MenuLoadGameFromCard(void) {
                 g_Menu->soundEffectsEnabled = 0;
                 noFd = -1;
                 do {
-                    fd = open(path, 1);
+                    fd = open(path, FREAD);
                     if (fd == noFd) {
                         fd = 0;
                         MenuWaitCardOperationFrames(card);
@@ -968,7 +971,7 @@ u_char MenuLoadGameFromCard(void) {
                 if (fd != 0) {
                     repeat = 0;
                     g_Menu->soundEffectsEnabled = 1;
-                    MenuPlaySoundEffect(0x34);
+                    MenuPlaySoundEffect(MENU_SOUND_CARD_DONE);
                     g_Menu->soundEffectsEnabled = 0;
                     MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {
@@ -1089,7 +1092,7 @@ void MenuBuildSaveData(MenuSaveSlot* pSlot, s32 unused, u8 index) {
     } else {
         discNumber = 1;
     }
-    g_GameState.fieldScriptMemory[0x52] = discNumber;
+    g_GameState.fieldScriptMemory[GAME_SCRIPT_VAR_DISC_NUMBER] = discNumber;
     MenuSaveSlotWriteGameState(pSlot);
     MenuDecodeGameStateStrings();
 }
@@ -1221,7 +1224,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             g_Menu->soundEffectsEnabled = 0;
             erase(path);
             while (1) {
-                fd = open(path, (g_Menu->pCardData->saveBlockCount << 16) | 0x200);
+                fd = open(path, (g_Menu->pCardData->saveBlockCount << 16) | FCREAT);
                 if (fd == -1) {
                     fd = 0;
                     MenuWaitCardOperationFrames(card);
@@ -1242,7 +1245,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             }
             retry = 3;
             while (1) {
-                fd = open(path, 2);
+                fd = open(path, FWRITE);
                 if (fd == -1) {
                     fd = 0;
                     MenuWaitCardOperationFrames(card);
@@ -1347,7 +1350,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             MenuSetCardProgressBarState(2);
             if (fd != 0) {
                 g_Menu->soundEffectsEnabled = 1;
-                MenuPlaySoundEffect(0x34);
+                MenuPlaySoundEffect(MENU_SOUND_CARD_DONE);
                 g_Menu->soundEffectsEnabled = 0;
                 MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
             } else {
@@ -1388,8 +1391,8 @@ u_char MenuCopyCardSaveFile(void) {
     char ownPath[0x40];
     char tempPath[0x40];
     MenuCardPrefix ownPrefix;
-    u8 block[0x200];
-    u8 headerBlock[0x200];
+    u8 block[MENU_CARD_COPY_BLOCK_SIZE];
+    u8 headerBlock[MENU_CARD_COPY_BLOCK_SIZE];
     s32 ownCard[2];
     s32 otherCard;
     u_char ready;
@@ -1540,7 +1543,7 @@ u_char MenuCopyCardSaveFile(void) {
                     strcat(otherPath, g_Menu->pCardData->records[recordIndex].ids);
                     strcat(pTempName, g_MenuCardTempFileName);
                     while (1) {
-                        fd = open(ownPath, 1);
+                        fd = open(ownPath, FREAD);
                         if (fd == -1) {
                             fd = 0;
                             MenuWaitCardOperationFrames(ownCard[0]);
@@ -1557,7 +1560,7 @@ u_char MenuCopyCardSaveFile(void) {
                         fileFd = fd;
                         retry = 3;
                         while (1) {
-                            if (read(fd, headerBlock, 0x200) == -1) {
+                            if (read(fd, headerBlock, MENU_CARD_COPY_BLOCK_SIZE) == -1) {
                                 fd = 0;
                                 MenuWaitCardOperationFrames(ownCard[0]);
                             }
@@ -1573,7 +1576,7 @@ u_char MenuCopyCardSaveFile(void) {
                         erase(tempPath);
                         retry = 1;
                         while (1) {
-                            destFd = open(tempPath, (headerBlock[3] << 16) | 0x200);
+                            destFd = open(tempPath, (headerBlock[3] << 16) | FCREAT);
                             if (destFd == -1) {
                                 fd = 0;
                                 chunkMissing = 1;
@@ -1591,7 +1594,7 @@ u_char MenuCopyCardSaveFile(void) {
                         if (fd != 0) {
                             retry = 3;
                             while (1) {
-                                destFd = open(tempPath, 2);
+                                destFd = open(tempPath, FWRITE);
                                 if (destFd == -1) {
                                     fd = 0;
                                     MenuWaitCardOperationFrames(otherCard);
@@ -1618,7 +1621,7 @@ u_char MenuCopyCardSaveFile(void) {
                             }
                             retry = 3;
                             while (1) {
-                                if (write(destFd, headerBlock, 0x200) == -1) {
+                                if (write(destFd, headerBlock, MENU_CARD_COPY_BLOCK_SIZE) == -1) {
                                     fd = 0;
                                     MenuWaitCardOperationFrames(otherCard);
                                 }
@@ -1634,7 +1637,7 @@ u_char MenuCopyCardSaveFile(void) {
                                     break;
                                 }
                             }
-                            offset = 0x200;
+                            offset = MENU_CARD_COPY_BLOCK_SIZE;
                             i = 0;
                             MenuSetCardProgressBarState(1);
                             while (1) {
@@ -1642,7 +1645,7 @@ u_char MenuCopyCardSaveFile(void) {
                                 if (!i) {
                                     retry = 3;
                                     while (1) {
-                                        if (read(fd, block, 0x200) != 0x200) {
+                                        if (read(fd, block, MENU_CARD_COPY_BLOCK_SIZE) != MENU_CARD_COPY_BLOCK_SIZE) {
                                             fd = 0;
                                             MenuWaitCardOperationFrames(ownCard[0]);
                                         }
@@ -1661,7 +1664,7 @@ u_char MenuCopyCardSaveFile(void) {
                                 } else {
                                     retry = 3;
                                     while (1) {
-                                        if (write(destFd, block, 0x200) != 0x200) {
+                                        if (write(destFd, block, MENU_CARD_COPY_BLOCK_SIZE) != MENU_CARD_COPY_BLOCK_SIZE) {
                                             fd = 0;
                                             MenuWaitCardOperationFrames(otherCard);
                                         }
@@ -1677,7 +1680,7 @@ u_char MenuCopyCardSaveFile(void) {
                                         goto copyFailed;
                                     }
                                     i = 0;
-                                    offset += 0x200;
+                                    offset += MENU_CARD_COPY_BLOCK_SIZE;
                                     if (offset >= (headerBlock[3] << 13)) {
                                         break;
                                     }
@@ -1698,7 +1701,7 @@ u_char MenuCopyCardSaveFile(void) {
                 MenuFreeWindow2Strings();
                 if (fd != 0) {
                     g_Menu->soundEffectsEnabled = 1;
-                    MenuPlaySoundEffect(0x34);
+                    MenuPlaySoundEffect(MENU_SOUND_CARD_DONE);
                     g_Menu->soundEffectsEnabled = 0;
                     MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {

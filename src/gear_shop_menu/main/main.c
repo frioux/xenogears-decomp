@@ -301,7 +301,7 @@ void GearShopMenuInitialize(void) {
     flags = g_GameState.characterFlags & g_GameState.FrMask & MENU_GEAR_SHOP_CHARACTER_FLAG_MASK;
 
     // Filter availableCharacters by if gearId != 0xff
-    for(i = 0; i < 16; i++) {
+    for(i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if( GearShopMenuIsCharacterFlagSet(flags, i) > 0 && g_GameState.characters[i].gearId != GEAR_ID_NONE ) {
             g_Menu->availableCharacters[i] = TRUE;
         } else {
@@ -550,7 +550,7 @@ void GearShopMenuShopDataManager(u8 mode) {
 
     if (mode < SHOP_DATA_FREE) {
         pArchive = HeapAlloc(ArchiveDecodeAlignedSize(2), 1);
-        ArchiveReadFileToBuffer(2, pArchive, 0, 0x80);
+        ArchiveReadFileToBuffer(2, pArchive, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ResolveArchiveEntryPointers(pArchive);
     }

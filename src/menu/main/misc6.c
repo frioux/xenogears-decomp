@@ -10,8 +10,6 @@
 #define MENU_GEAR_NAME_TEXTURE_OFFSET 0xB
 // Transition sounds, played as the menu animation starts; system/menu.h's MENU_SOUND_*
 // group is the input feedback sounds
-#define MENU_SOUND_MENU_OPEN 0x5B
-#define MENU_SOUND_MENU_CLOSE 0x5C
 #define MENU_SOUND_CHARACTER_WINDOWS_OPEN 0x5D
 #define MENU_SOUND_MAIN_MENU_OPEN 0x5E
 
@@ -79,11 +77,11 @@ void MenuUpdateTransitionEffect(void) {
 }
 void MenuStartOpenAnimation(void) {
     g_Menu->transitionEffectState = MENU_OPEN_ANIMATION_START;
-    MenuPlaySoundEffect(MENU_SOUND_MENU_OPEN);
+    MenuPlaySoundEffect(MENU_SOUND_SCREEN_OPEN);
 }
 void MenuStartCloseAnimation(void) {
     g_Menu->transitionEffectState = MENU_CLOSE_ANIMATION_START;
-    MenuPlaySoundEffect(MENU_SOUND_MENU_CLOSE);
+    MenuPlaySoundEffect(MENU_SOUND_SCREEN_CLOSE);
 }
 void MenuMovePointerCursor(s32 slot, u8 doInit) {
     MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_MenuCursorXPositions[slot], g_MenuCursorYPositions[slot], 0x1000);

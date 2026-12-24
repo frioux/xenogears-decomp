@@ -616,7 +616,7 @@ void BattleLoadActorArchiveFile(BattleActorSprite *pSprite) {
     void *pBuffer;
 
     BattleUnloadActorArchive();
-    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_RESOURCES, 1);
     entry = *(s32 *)pSprite->pAnimState;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entry), 1);
     ArchiveReadFileToBuffer(entry, pBuffer, 0, CdlModeSpeed);

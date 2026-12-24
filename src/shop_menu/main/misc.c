@@ -52,7 +52,6 @@ void ShopMenuClearBuyMenuGraphics(void);
 #define MENU_EXTRA_WEAPON_ID_START 50
 
 // Billy is character 4: the only one whose attack is the sum of his four guns
-#define MENU_CHARACTER_ID_BILLY 4
 
 // Sound effect played when a purchase or a sale is applied
 
@@ -327,12 +326,12 @@ void ShopMenuLoadResources(void) {
     DrawSync(0);
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
-        ArchiveSetIndex(0x10, 2);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5U), 0U);
         g_MenuSedsFile = pSoundFile;
         ArchiveReadFileToBuffer(5, (s32) pSoundFile, 0U, 0x80U);
         ArchiveCdDataSync(0);
-        ArchiveSetIndex(0x10, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
     }
     g_Menu->pSoundFile = g_MenuSedsFile;
@@ -352,7 +351,7 @@ void ShopMenuInitialize(void) {
     g_Menu->unk335 = 0;
 
     flags = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if ((u_short)ShopMenuIsCharacterFlagSet(flags, (u_char)i)) {
             g_Menu->availableCharacters[i] = TRUE;
         } else {
@@ -628,7 +627,7 @@ void ShopMenuLoadShopItemsData(u_char mode) {
 
     if (mode < SHOP_DATA_FREE) {
         pArchive = HeapAlloc(ArchiveDecodeAlignedSize(2), 1);
-        ArchiveReadFileToBuffer(2, pArchive, 0, 0x80);
+        ArchiveReadFileToBuffer(2, pArchive, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ResolveArchiveEntryPointers(pArchive);
     }
@@ -2129,7 +2128,7 @@ void ShopMenuFreePointerCursors(void) {
 
 void ShopMenuStartOpenAnimation(void) {
     g_Menu->transitionEffectState = MENU_OPEN_ANIMATION_START;
-    ShopMenuPlaySoundEffect(0x5B);
+    ShopMenuPlaySoundEffect(MENU_SOUND_SCREEN_OPEN);
 }
 
 void ShopMenuStartCloseMenuTransition(void) {
@@ -2687,7 +2686,7 @@ void ShopMenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 character
 
     pCharacter = &g_GameState.characters[characterIndex];
 
-    if (pCharacter->characterId == MENU_CHARACTER_ID_BILLY) {
+    if (pCharacter->characterId == CHARACTER_ID_BILLY) {
         pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + pCharacter->weaponData[3].attack;
     } else {
         pDressingRoom->statValues[0] = pCharacter->weaponData[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
@@ -2934,7 +2933,7 @@ u_short ShopMenuGetCharacterEquippedItemFlags(u_char itemID, u_char itemType) {
 
     if (itemID) {
         if (itemType != ITEM_TYPE_ITEM) {
-            for (i = 0; i < 0x10; i++) {
+            for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
                 isItemEquipped = FALSE;
 
                 if (g_Menu->availableCharacters[i]) {
@@ -3129,8 +3128,8 @@ void ShopMenuComputeStatChange(s32* pDelta, s8* pIsImprovement, u8 itemId, u8 it
     switch (itemType) {
         case ITEM_TYPE_WEAPON:
             // Billy carries four guns, so both his current and his preview value are sums
-            characterIndex = MENU_CHARACTER_ID_BILLY;
-            if (characterId != MENU_CHARACTER_ID_BILLY) {
+            characterIndex = CHARACTER_ID_BILLY;
+            if (characterId != CHARACTER_ID_BILLY) {
                 pCurWeapon = &g_Menu->pDressingRoom->pWeaponsData[g_GameState.characters[characterId].weaponId[0]];
                 newValue[0] = pCurWeapon->attack + g_GameState.characters[characterId].attack;
                 pCurWeapon = &g_Menu->pDressingRoom->pWeaponsData[itemId];
@@ -3358,7 +3357,7 @@ s32 ShopMenuUpdateBuyItemDescriptionGraphics(s32 itemIndex, s32 scrollOffset, u8
     g_Menu->pShop->equipMarkPrimCount = 0;
 
     x = 0x49;
-    for (i = 0, j = 0; i < 0x10; i++) {
+    for (i = 0, j = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if (!g_Menu->availableCharacters[i]) {
             continue;
         }
@@ -3857,7 +3856,7 @@ s32 ShopMenuUpdateItemDescription(u_char itemId, u_char itemType) {
     }
 
     g_Menu->pShop->equipMarkPrimCount = 0;
-    for (k = 0, j = 0; k < 0x10; k++) {
+    for (k = 0, j = 0; k < MENU_AVAILABLE_CHARACTER_COUNT; k++) {
         if (g_Menu->availableCharacters[k] != 0) {
             if (ShopMenuIsCharacterFlagSet(equipFlags, k)) {
                 g_Menu->pShop->shouldRenderPortraitHighlight[j] = 1;
@@ -3962,7 +3961,7 @@ void ShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, 
             g_Menu->pShop->shouldRenderItemRows[i] = 1;
 
             if (pItemSellQtys[scrollOffset + i]) {
-                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, 0xE5,
+                g_Menu->pShop->inventoryPrimCounts[i] += MenuResourceBuildScaledPolys(g_Menu->resources, MENU_TEX_MINUS,
                     g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i,
                     0x1000);
 

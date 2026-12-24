@@ -20,7 +20,6 @@
 #define NAME_ENTRY_GEAR_NAME_LENGTH 10
 // The gear whose portrait id in the table is overridden once its character has joined
 #define NAME_ENTRY_LATE_GEAR_INDEX 9
-#define NAME_ENTRY_LATE_CHARACTER_ID 10
 
 // The name entry cursor: visible for the first half of each blink period
 #define NAME_ENTRY_CURSOR_BLINK_FRAMES 60
@@ -171,8 +170,8 @@ void NameEntryLoadResources(void) {
     } else {
         NAME_ENTRY->maxLength = NAME_ENTRY_GEAR_NAME_LENGTH;
         if (g_ShopIndex - NAME_ENTRY_CHARACTER_ARGUMENT_END == NAME_ENTRY_LATE_GEAR_INDEX &&
-            (g_GameState.characterFlags & (1 << NAME_ENTRY_LATE_CHARACTER_ID))) {
-            g_Menu->pManager->currentCharacterIDs[0] = NAME_ENTRY_LATE_CHARACTER_ID;
+            (g_GameState.characterFlags & (1 << CHARACTER_ID_EMERADA2))) {
+            g_Menu->pManager->currentCharacterIDs[0] = CHARACTER_ID_EMERADA2;
             useGearTable = FALSE;
         }
         if (useGearTable) {
@@ -203,12 +202,12 @@ void NameEntryLoadResources(void) {
     DrawSync(0);
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
-        ArchiveSetIndex(0x10, 2);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5U), 0U);
         g_MenuSedsFile = pSoundFile;
         ArchiveReadFileToBuffer(5, (s32) pSoundFile, 0U, 0x80U);
         ArchiveCdDataSync(0);
-        ArchiveSetIndex(0x10, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
     }
     g_Menu->pSoundFile = g_MenuSedsFile;
@@ -227,7 +226,7 @@ void NameEntryInitialize(void) {
     g_Menu->unk335 = 0;
 
     flags = (g_GameState.characterFlags & g_GameState.FrMask) & MENU_CHARACTER_FLAG_MASK;
-    for (i = 0; i < 0x10; i++) {
+    for (i = 0; i < MENU_AVAILABLE_CHARACTER_COUNT; i++) {
         if ((u_short)NameEntryIsCharacterFlagSet(flags, (u_char)i)) {
             g_Menu->availableCharacters[i] = TRUE;
         } else {
@@ -1709,10 +1708,10 @@ void NameEntryFreePointerCursors(void) {
 
 void NameEntryStartOpenAnimation(void) {
     g_Menu->transitionEffectState = MENU_OPEN_ANIMATION_START;
-    NameEntryPlaySoundEffect(0x5B);
+    NameEntryPlaySoundEffect(MENU_SOUND_SCREEN_OPEN);
 }
 
 void NameEntryStartCloseMenuTransition(void) {
     g_Menu->transitionEffectState = MENU_CLOSE_ANIMATION_START;
-    NameEntryPlaySoundEffect(0x5C);
+    NameEntryPlaySoundEffect(MENU_SOUND_SCREEN_CLOSE);
 }

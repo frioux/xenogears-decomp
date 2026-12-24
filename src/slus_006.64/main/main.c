@@ -11,6 +11,7 @@
 #include "system/sound.h"
 #include "system/model.h"
 #include "main/game.h"
+#include "main/main.h"
 #include "system/graphics.h"
 #include "system/string.h"
 
@@ -50,7 +51,7 @@ void MainSystemInit(void) {
     SpuInit();
     ArchiveInit(g_BuiltinArchiveTable, g_BuiltinArchiveHeader, g_DebugTable);
     SoundInitialize(0);
-    ArchiveSetIndex(0, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_CORE, 1);
     pWdsFile2 = HeapAlloc(ArchiveDecodeSize(2), 0);
     pWdsFile3 = HeapAlloc(ArchiveDecodeSize(3), 0);
     pWdsFile4 = HeapAlloc(ArchiveDecodeSize(4), 0);
@@ -71,14 +72,14 @@ void MainSystemInit(void) {
     pArchiveData = HeapAlloc(ArchiveDecodeSize(6), 0);
     ArchiveReadFileToBuffer(6, pArchiveData, 0, 0);
     ArchiveCdDataSync(0);
-    HeapSetCurrentContentType(0x30);
+    HeapSetCurrentContentType(HEAP_CONTENT_MES_FONT);
     SystemInitializeFont(LZSSHeapDecompress(pArchiveData, 1));
     HeapFree(pArchiveData);
 
     pArchiveData = HeapAlloc(ArchiveDecodeSize(7), 0);
     ArchiveReadFileToBuffer(7, pArchiveData, 0, 0);
     ArchiveCdDataSync(0);
-    HeapSetCurrentContentType(0x31);
+    HeapSetCurrentContentType(HEAP_CONTENT_MES_SYSDATA);
     SystemInitializeData(LZSSHeapDecompress(pArchiveData, 1));
     HeapFree(pArchiveData);
     HeapSetCurrentUser(prevHeapUser);
@@ -97,19 +98,19 @@ void MainSystemInit(void) {
     g_CurGameStateOverlayID = -1;
     g_CurGameStateOverlayBuffer = NULL;
     g_MovieRequest.section = 1;
-    g_MovieRequest.returnGameState = 1;
+    g_MovieRequest.returnGameState = GAME_STATE_FIELD;
     g_MovieRequest.streamMode = 0;
     discNumber = ArchiveGetDiscNumber();
     g_MovieRequest.file = discNumber == 1 ? 0x10 : 0x7;
 
     if (ControllerGetType(0) != 0) {
-        while (g_C1ButtonState == 0x90C) {
+        while (g_C1ButtonState == (CTRL_BTN_START | CTRL_BTN_SELECT | CTRL_BTN_R1 | CTRL_BTN_L1)) {
             ControllerPopState();
         }
     }
 
     GameShowSplashScreen();
     SystemNop();
-    ChangeGameState(6);
+    ChangeGameState(GAME_STATE_MOVIE);
     MainLoop(0);
 }

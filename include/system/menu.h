@@ -109,6 +109,8 @@
 #define MENU_MAX_DIGITS 0x9
 // Pixels between one digit's quad and the next, in a menu digit row.
 #define MENU_DIGIT_SPACING 8
+// Entries of g_Menu->availableCharacters, one per character flag bit
+#define MENU_AVAILABLE_CHARACTER_COUNT 16
 
 // Max items to display in the shop at a time
 #define SHOP_MAX_ITEMS_IN_VIEW 8
@@ -145,6 +147,10 @@
 #define MENU_SOUND_CURSOR   1
 #define MENU_SOUND_CANCEL   3
 #define MENU_SOUND_TRANSACTION_COMPLETE 0xD1 // purchase/sale applied (shop_menu, gear_shop_menu)
+#define MENU_SOUND_CARD_DONE 0x34 // a memory card erase, copy or save went through
+#define MENU_SOUND_ITEM_USED 0x37 // an item was used on a character
+#define MENU_SOUND_SCREEN_OPEN 0x5B // the menu, name entry and shop opening
+#define MENU_SOUND_SCREEN_CLOSE 0x5C
 
 /*
  * end menu resources
@@ -913,7 +919,7 @@ typedef struct {
     /* 0x2E8  */ undefined32 unk2E8;
     /* 0x2EC  */ s32 playTimeDigitIds[7]; // Texture ids of the play time digits
     /* 0x308  */ int renderContext;
-    /* 0x30C  */ u_char availableCharacters[0x10];
+    /* 0x30C  */ u_char availableCharacters[MENU_AVAILABLE_CHARACTER_COUNT];
     /* 0x31C  */ u_char digits[0x9]; // Buffer for numbers parsed into a string
     /* 0x325  */ u_char input;
     /* 0x326  */ u8 cardCheckTimer; // Frames until the card slots are polled again
