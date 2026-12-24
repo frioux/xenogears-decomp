@@ -167,7 +167,8 @@ extern void BattleEffectSpawnEntries(BattleEffect *, MATRIX *, s32);
 extern void BattleEffectUpdateEntries(BattleEffect *, u8 *, MATRIX *);
 
 // .data
-BattleEffectTemplate g_BattleEffectTemplateTable[] = {0}; /* contents come from the disc */
+extern BattleEffectTemplate g_BattleEffectTemplateTable[];
+INCLUDE_ASSET(.data, object, g_BattleEffectTemplateTable, "disc/battling.bin", 0x21604, 0x38)
 
 extern void BattleNormalizeVectorToShort(VECTOR *, SVECTOR *);
 extern void BattlePlayActorSoundPair(BattlingActor *, s32, VECTOR *, s32);
@@ -728,10 +729,12 @@ void BattleActorProcessScriptAttack(BattlingActor *pActor, BattleScriptEntry *pE
 char* g_BattleGaugeHighlightValue = "ETHER";
 
 // The mode and following part of each model part animation, by modelIndex.
-BattlePartMode g_BattlePartModeTable[] = {0}; /* contents come from the disc */
+extern BattlePartMode g_BattlePartModeTable[];
+INCLUDE_ASSET(.data, object, g_BattlePartModeTable, "disc/battling.bin", 0x21640, 0x48)
 
 // For each action index, the action index triangle leads to and then the one circle does.
-u8 g_BattleActionEntryIndices[] = {0}; /* contents come from the disc */
+extern u8 g_BattleActionEntryIndices[];
+INCLUDE_ASSET(.data, object, g_BattleActionEntryIndices, "disc/battling.bin", 0x21688, 0x1E)
 
 /* Runs the part's script timeline over count frames from frame. i holds the
    part index, then the script offset, then the list index: separate locals

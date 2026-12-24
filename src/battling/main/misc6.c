@@ -836,7 +836,7 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
 //   Proved earlier and still true: the second call of each cursor block passes shade =
 //   (abs(step) << 6) / 0x24 (NOT the 0x24 - abs form of the first call); the offset table must be
 //   indexed at the use (g_BattleCursorArrowOffsets[sign].indexDeltaN); g_BattleCursorArrowOffsets is two 8-byte s16 quads
-//   {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no
+//   indexed by `g_BattleCursorNStep >= 0`; the function takes no
 //   parameters; the six decay blocks, the 3rd/4th calls and the HUD tail are exact.
 
 

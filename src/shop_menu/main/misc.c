@@ -80,11 +80,6 @@ extern u16 g_SelectedItemQuantityHeld;
 
 
 extern s32 g_ShopModeSelectionTextureIds[];
-// = {
-//    MENU_TEX_BALL_CURSOR_1, MENU_TEX_STRING_BUY,
-//    MENU_TEX_BALL_CURSOR_2, MENU_TEX_STRING_SELL,
-//    MENU_TEX_BALL_CURSOR_3, MENU_TEX_STRING_EXIT
-//    }
 
 extern s32 g_ShopModeMenuStringIds[];
 extern s32 g_ShopModeMenuStringOffsets[];
@@ -125,14 +120,8 @@ extern int g_ShopPointerCursorY[];
 
 // Explanations stuff
 extern u_char g_BuyMenuExplanationTextureIds[]; // Buy menu explanation textures
-// = { MENU_TEX_QUANTITY_EXPLANATION,
-//     MENU_TEX_STRING_ATTACK,
-//     MENU_TEX_STRING_DEFENSE,
-//     MENU_TEX_MINUS
-//    }
 
 extern u_char g_SellMenuExplanationTextureIds[]; // Sell menu explanation textures
-// = { MENU_TEX_QUANTITY_EXPLANATION, MENU_TEX_PLUS }
 
 extern int g_BuyMenuExplanationX[]; // Buy menu explanation graphics X positions
 extern int g_SellMenuExplanationX[]; // Sell menu explanation graphics X positions
