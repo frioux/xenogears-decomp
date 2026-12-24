@@ -214,11 +214,13 @@ disc:
 # Write a disc image from the shiftable build and boot it in PCSX-Redux, on the host
 # (tools/scripts/boot_test.py). PAD=slus_006.64=0x1000 (bytes ahead of that binary's code;
 # several may be given) boots a build in which everything behind the padding has moved.
+# BOOT=field plays from power-on into the first field map; BOOT=full also visits the other
+# game states from there, forced. The default stops at the opening movie.
 BOOT_BUILT = $(BUILD_DIR)/shift/$(if $(PAD),padded/,)out
 boot-test:
 	$(MAKE) $(if $(PAD),shiftable,shiftable-check) PAD="$(PAD)"
 	$(PYTHON) tools/scripts/build_disc.py $(if $(DISC),"$(DISC)") --built $(BOOT_BUILT) -o $(BUILD_DIR)/disc/boot-test.bin
-	$(PYTHON) tools/scripts/boot_test.py $(BUILD_DIR)/disc/boot-test.cue --elfs $(BOOT_BUILT)
+	$(PYTHON) tools/scripts/boot_test.py $(BUILD_DIR)/disc/boot-test.cue --elfs $(BOOT_BUILT) $(if $(BOOT),--mode $(BOOT))
 
 ### Settings
 .SECONDARY:
