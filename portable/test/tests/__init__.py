@@ -26,4 +26,4 @@ def test(name, variants, functions=None, overlay=None):
     TESTS.append(Test(name, variants, functions or [name], overlay))
 
 
-from . import model  # noqa: E402,F401
+from . import battling, memory, model, world_map  # noqa: E402,F401

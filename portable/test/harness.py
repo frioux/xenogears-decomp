@@ -38,7 +38,8 @@ def build_library():
                "-include", str(PORTABLE / "include" / "psyq" / "sys" / "types.h"),
                "-I", str(PORTABLE / "include"), "-I", str(ROOT / "include"), "-DSKIP_ASM", "-DM2CTX",
                "-o", str(library), *map(str, sources)]
-    subprocess.run(command, check=True)
+    if subprocess.run(command).returncode:
+        sys.exit("portable/ does not compile")
     lib = ctypes.CDLL(str(library))
     for name in ("GteReadData", "GteReadControl"):
         getattr(lib, name).restype = ctypes.c_uint32
@@ -68,14 +69,29 @@ class Image:
         return (ROOT / "build" / "out" / "SLUS_006.64.elf").exists()
 
 
+def is_address(value):
+    return 0x80000000 <= value < 0x80000000 + RAM_SIZE or 0x1F800000 <= value < 0x1F800000 + SCRATCH_SIZE
+
+
 class Mismatch(Exception):
     pass
 
 
-# How a global is written into both sides.
-def _ctype(kind):
-    return {"u8": ctypes.c_uint8, "u16": ctypes.c_uint16, "s32": ctypes.c_int32, "u32": ctypes.c_uint32,
-            "ptr": ctypes.c_void_p}[kind]
+# A global of a case: (kind, value). Its bytes in PlayStation memory are compared with the
+# C variable, which lives outside the RAM image.
+SIZES = {"u8": 1, "s16": 2, "s32": 4, "u32": 4, "ptr": 4, "ptr2": 8, "vector": 16}
+_CTYPES = {"u8": ctypes.c_uint8, "s16": ctypes.c_int16, "s32": ctypes.c_int32, "u32": ctypes.c_uint32,
+           "ptr": ctypes.c_void_p, "ptr2": ctypes.c_void_p * 2, "vector": ctypes.c_long * 4}
+
+
+def _values(kind, value):
+    """The words (or halfword, byte) of a global as PlayStation memory holds them."""
+    return list(value) if kind in ("ptr2", "vector") else [value]
+
+
+def _guest_bytes(kind, value):
+    size = SIZES[kind] // len(_values(kind, value))
+    return b"".join((v & ((1 << size * 8) - 1)).to_bytes(size, "little") for v in _values(kind, value))
 
 
 class Case:
@@ -114,7 +130,7 @@ class Harness:
         self.executed = set()
 
     def host(self, guest):
-        """The host address of a guest one; ints that are no address pass unchanged."""
+        """The host address of a guest one; anything in the scratchpad's range is taken for it."""
         if 0x1F800000 <= guest < 0x1F800000 + SCRATCH_SIZE:
             return self.scratch_base + guest - 0x1F800000
         return self.ram_base + (guest & 0x1FFFFF)
@@ -130,8 +146,8 @@ class Harness:
         """Runs both and raises Mismatch if they differ.
 
         entry: guest address or symbol. args: the routine's arguments, guest values.
-        c_args: ctypes arguments for the C function (default: built from args, those in
-        the guest's RAM or scratchpad becoming host pointers). result: None, "ptr" or a
+        c_args: ctypes arguments for the C function (default: built from args, those that
+        are addresses in the guest's RAM or scratchpad becoming host pointers). result: None, "ptr" or a
         mask for the returned value. compare_gte: ("data"|"control", register) pairs the
         routine leaves behind as results.
         """
@@ -139,10 +155,16 @@ class Harness:
         entry = symbols[entry] if isinstance(entry, str) else entry
         for name, (kind, value) in case.globals.items():
             address = symbols[name] & 0x1FFFFF
-            size = {"u8": 1, "u16": 2}.get(kind, 4)
-            case.ram[address:address + size] = (value & ((1 << size * 8) - 1)).to_bytes(size, "little")
-            holder = _ctype(kind).in_dll(self.lib, name)
-            holder.value = self.host(value) if kind == "ptr" else value
+            case.ram[address:address + SIZES[kind]] = _guest_bytes(kind, value)
+            holder = _CTYPES[kind].in_dll(self.lib, name)
+            if kind == "ptr":
+                holder.value = self.host(value)
+            elif kind == "ptr2":
+                holder[:] = [self.host(v) for v in value]
+            elif kind == "vector":
+                holder[:] = value
+            else:
+                holder.value = value
 
         ctypes.memmove(self.host_ram, bytes(case.ram), RAM_SIZE)
         ctypes.memmove(self.host_scratch, bytes(case.scratch), SCRATCH_SIZE)
@@ -159,7 +181,7 @@ class Harness:
         function = getattr(self.lib, c_name)
         function.restype = ctypes.c_void_p if result == "ptr" else ctypes.c_uint32
         if c_args is None:
-            c_args = [ctypes.c_void_p(self.host(a)) if a >= 0x1F800000 else ctypes.c_int32(a) for a in args]
+            c_args = [ctypes.c_void_p(self.host(a)) if is_address(a) else ctypes.c_int32(a) for a in args]
         c_result = function(*c_args)
 
         if result == "ptr":
@@ -182,16 +204,18 @@ class Harness:
     def _compare_globals(self, case, cpu):
         for name, (kind, _) in case.globals.items():
             address = case.image.symbols[name]
-            size = {"u8": 1, "u16": 2}.get(kind, 4)
-            retail = cpu.load(address, size)
-            value = _ctype(kind).in_dll(self.lib, name).value
-            if kind == "ptr":
-                # the assembly may leave a pointer in KUSEG
-                retail = self.host(retail)
-            else:
-                value &= (1 << size * 8) - 1
-            if retail != value:
-                raise Mismatch(f"{name}: retail {retail:#x}, C {value:#x}")
+            holder = _CTYPES[kind].in_dll(self.lib, name)
+            values = list(holder) if kind in ("ptr2", "vector") else [holder.value]
+            size = SIZES[kind] // len(values)
+            for i, value in enumerate(values):
+                retail = cpu.load(address + i * size, size)
+                if kind in ("ptr", "ptr2"):
+                    # the assembly may leave a pointer in KUSEG
+                    retail = self.host(retail)
+                else:
+                    value &= (1 << size * 8) - 1
+                if retail != (value or 0):
+                    raise Mismatch(f"{name}: retail {retail:#x}, C {value or 0:#x}")
 
     def _compare_memory(self, case, cpu):
         c_ram = bytearray(self.host_ram)
@@ -199,8 +223,7 @@ class Harness:
         # globals live outside RAM on the C side, and the retail stack is its own
         for name, (kind, _) in case.globals.items():
             offset = case.image.symbols[name] & 0x1FFFFF
-            size = {"u8": 1, "u16": 2}.get(kind, 4)
-            c_ram[offset:offset + size] = retail[offset:offset + size]
+            c_ram[offset:offset + SIZES[kind]] = retail[offset:offset + SIZES[kind]]
         low, high = (STACK - STACK_DEPTH) & 0x1FFFFF, (STACK + 0x40) & 0x1FFFFF
         c_ram[low:high] = retail[low:high]
         if c_ram != retail:

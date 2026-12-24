@@ -7,7 +7,7 @@
 #define FLAG_MAC_POSITIVE(i) (1u << (31 - (i)))  // MAC1-3: bits 30-28
 #define FLAG_MAC_NEGATIVE(i) (1u << (28 - (i)))  // MAC1-3: bits 27-25
 #define FLAG_IR(i) (1u << (25 - (i)))            // IR1-3: bits 24-22
-#define FLAG_COLOR(i) (1u << (21 - (i)))         // R, G, B: bits 21-19
+#define FLAG_COLOR(i) (1u << (22 - (i)))         // MAC1-3 to R, G, B: bits 21-19
 #define FLAG_SZ (1u << 18)
 #define FLAG_DIVIDE (1u << 17)
 #define FLAG_MAC0_POSITIVE (1u << 16)

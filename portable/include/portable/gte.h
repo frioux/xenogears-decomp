@@ -45,6 +45,7 @@ enum {
 #define GTE_CMD_DPCS 0x0780010
 #define GTE_CMD_GPF12 0x198003D  // GPF with the 12-bit shift
 #define GTE_CMD_MVMVA_RT_V0 0x0486012  // (rotation * V0) >> 12, no translation
+#define GTE_CMD_MVMVA_RT_V0_TR 0x0480012  // (translation * 0x1000 + rotation * V0) >> 12
 #define GTE_CMD_MVMVA_RT_IR 0x049E012  // (rotation * IR) >> 12, no translation
 
 u32 GteReadData(int reg);

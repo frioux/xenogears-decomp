@@ -24,3 +24,27 @@ u32 g_ModelClipBottom;
 u8 g_NearColor;
 u8 g_NearColorG;
 u8 g_NearColorB;
+
+#include "portable/battling.h"
+#include "portable/world_map.h"
+#include "system/memory.h"
+
+// HeapAlloc is the game's; the tests give it the answer retail's stub gave.
+void* g_TestHeapResult;
+
+void* HeapAlloc(u_int allocSize, u_int allocFlags) {
+    return g_TestHeapResult;
+}
+
+s32 g_BattlingMainTaskIndex;
+VECTOR g_BattleShadowPlaneNormal;
+u8 g_BattleDrawBufferIndex;
+u8* g_BattleSpanPrimPools[2];
+BattleGridCell* g_BattleGridCells;
+u32 g_BattleMainStackPointer;
+u32 g_BattleCurrentTask;
+VECTOR g_WorldMapCameraTarget;
+s32 g_WorldMapTileColumns;
+s32 g_WorldMapTileRows;
+s16 g_WorldMapSpritePrimWriteIndex;
+s32 g_WorldMapTerrainPrimCount;

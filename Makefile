@@ -226,8 +226,13 @@ lint:
 	$(PYTHON) tools/scripts/lint_sources.py -q
 	$(PYTHON) tools/scripts/probes.py --check
 
-# Tests that need no disc: maspsx with this repo's patches, and gears (needs cargo).
-test:
+# Differential tests of portable/ against the retail routines. They need the built
+# binaries (build/out) and say so and pass when there are none.
+portable-test:
+	$(PYTHON) portable/test/run.py
+
+# maspsx with this repo's patches and gears (needs cargo) need no disc.
+test: portable-test
 	tools/scripts/patch_maspsx.sh
 	cd tools/maspsx && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest
 	cd tools/gears && cargo test --locked
@@ -236,6 +241,7 @@ help:
 	@printf '  %-20s %s\n' \
 		build "matching build of all 25 binaries (also the default)" \
 		check "clean build, then checksums, memory map, not_c and source lint" \
+		portable-test "portable/ C against the retail assembly (after a build)" \
 		extract "DISC=<disc 1 .bin>: binaries from the disc into disc/" \
 		objdiff-config "report-mode build and objdiff.json, for diff_func.sh" \
 		report "check, then build/progress.json" \
@@ -256,7 +262,7 @@ help:
 		clean "remove generated files" \
 		help "this list"
 
-.PHONY: lint test help boot-test
+.PHONY: lint test portable-test help boot-test
 
 ### Settings
 .SECONDARY:
