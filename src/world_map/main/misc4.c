@@ -401,7 +401,7 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_MenuSedsFile);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
@@ -1028,7 +1028,7 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_MenuSedsFile);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();

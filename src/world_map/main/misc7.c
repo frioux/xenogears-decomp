@@ -198,7 +198,7 @@ void WorldMapInitializeFadeMode(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
@@ -772,7 +772,7 @@ void WorldMapInitializeScriptMode(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();

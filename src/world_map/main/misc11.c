@@ -429,7 +429,7 @@ int WorldMapUpdateLeaderGearActorSlot(int index) {
         break;
     }
 
-    if ((pActor->state != 2) && ((g_WorldMapMode == WORLD_MAP_MODE_GEARS) || (g_GameState.partyMembers[0] != 7))) {
+    if ((pActor->state != 2) && ((g_WorldMapMode == WORLD_MAP_MODE_GEARS) || (g_GameState.partyMembers[0] != CHARACTER_ID_CHUCHU))) {
         WorldMapAddShadow(1, &pActor->pos);
     }
     g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(0)] = pActor->pos.vx >> 12;
@@ -615,7 +615,7 @@ int WorldMapUpdateGearActorSlot(int index) {
         }
         break;
     case 24:
-        if (g_GameState.partyMembers[index - WORLD_MAP_SLOT_GEAR_FIRST] == 7) {
+        if (g_GameState.partyMembers[index - WORLD_MAP_SLOT_GEAR_FIRST] == CHARACTER_ID_CHUCHU) {
             pActor->stateTimer = 1;
             pActor->state = 0x1A;
         } else {
@@ -684,7 +684,7 @@ int WorldMapUpdateGearActorSlot(int index) {
         break;
     }
     if (pActor->state != 2 &&
-        (g_WorldMapMode == WORLD_MAP_MODE_GEARS || g_GameState.partyMembers[index - WORLD_MAP_SLOT_GEAR_FIRST] != 7)) {
+        (g_WorldMapMode == WORLD_MAP_MODE_GEARS || g_GameState.partyMembers[index - WORLD_MAP_SLOT_GEAR_FIRST] != CHARACTER_ID_CHUCHU)) {
         WorldMapAddShadow(1, &pActor->pos);
     }
     slot = index - WORLD_MAP_SLOT_GEAR_FIRST;

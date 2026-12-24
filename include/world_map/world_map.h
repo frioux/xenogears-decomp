@@ -4,6 +4,7 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "psyq/libspu_regs.h"
 #include "system/model.h"
 #include "system/sprite.h"
 #include "system/sound.h"
@@ -24,7 +25,6 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_ANGLE_FULL_TURN 0x1000
 #define WORLD_MAP_ANGLE_HALF_TURN 0x800
 #define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
-#define WORLD_MAP_ANGLE_MASK 0xFFF
 
 // The values WorldMapUpdateSlots reads in WorldMapSlot.slotState, and a slot handler
 // returns: 0 runs the enter handler, 1 the update handler, 2 counts slotStateTimer down
@@ -54,13 +54,9 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
 #define WORLD_MAP_TPAGE_ABR_SUBTRACTIVE 3
 
-// The archive directory this overlay's files are read through.
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 // The mode initialisers spin while ArchiveDataSync reports at least this many reads queued.
 #define WORLD_MAP_ARCHIVE_PENDING_BUSY 3
 
-// The SPU's maximum volume, which SoundPlayAudioManager takes as its volume.
-#define SPU_VOL_MAX 0x7F
 // Frames SoundSetAudioManagerVolumeWithFade takes to reach silence.
 #define WORLD_MAP_SOUND_FADE_OUT_FRAMES 240
 
@@ -97,25 +93,8 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_SCALE_MAX 0x7F00
 #define WORLD_MAP_GROUP_LAYER_COUNT 2
 
-// -1 in g_WorldMapAreaId / g_WorldMapMode4AreaId: no area.
-#define WORLD_MAP_AREA_NONE (-1)
 // -1 in either step global: no sprite set / triangle is being resolved.
 #define WORLD_MAP_STEP_NONE (-1)
-
-// g_GameState.mapNum: the low bits are the map number, and the world's maps start here.
-#define WORLD_MAP_MAP_NUM_MASK 0x3FFF
-#define WORLD_MAP_FIRST_MAP_NUM 0x400
-
-// g_GameState.nextMapFlags: the scene id, and the bit set when a battle interrupted the
-// map so that it resumes from its saved state.
-#define WORLD_MAP_ENTRY_SCENE_MASK 0x7FFF
-#define WORLD_MAP_ENTRY_RESUME 0x8000
-
-// g_GameState.worldMapState: with the vehicle bit the low bits name the vehicle; the
-// script position bit places the player at the position a script latched.
-#define WORLD_MAP_STATE_VEHICLE 0x4000
-#define WORLD_MAP_STATE_AT_SCRIPT_POS 0x2000
-#define WORLD_MAP_STATE_VEHICLE_MASK 0x1FFF
 
 // g_WorldMapMode: on foot, riding the gears; 4 and up are vehicles.
 #define WORLD_MAP_MODE_ON_FOOT 1
@@ -129,15 +108,6 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 
 // WorldMapRect.mode: an area entered by walking into it, without a button press.
 #define WORLD_MAP_AREA_RECT_MODE_AUTO_ENTER 1
-
-// Field script variables (g_GameState.fieldScriptMemory indices) the world map uses:
-// the map number left from, a (map number, x, z) triple per party slot, and one bit per
-// minimap marker (two halfwords).
-#define WORLD_MAP_VAR_MAP_NUM 2
-#define WORLD_MAP_VAR_PARTY_MAP(slot) (0x15 + (slot) * 3)
-#define WORLD_MAP_VAR_PARTY_X(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 1)
-#define WORLD_MAP_VAR_PARTY_Z(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 2)
-#define WORLD_MAP_VAR_MINIMAP_MARKERS 0xFE
 
 // g_WorldMapSlots: its capacity, and the fixed slots of the roaming mode: the party on
 // foot from the first, their gears from the fourth, then the vehicle.
@@ -189,8 +159,7 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_ZONE_PROXIMITY_INSIDE 2
 #define WORLD_MAP_ZONE_PROXIMITY_LEVEL_COUNT 3
 
-// The side of a terrain tile, in map units, and of one of its sub-cells.
-#define WORLD_MAP_TILE_SIZE 2048
+// The side of one of a terrain tile's sub-cells, in map units.
 #define WORLD_MAP_CELL_UNITS 128
 
 // The overlay's texture page in VRAM and the CLUT row its palettes sit in.

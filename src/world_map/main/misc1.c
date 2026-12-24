@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/main.h"
 #include "psyq/memory.h"
 #include "psyq/libetc.h"
 #include "main/game.h"
@@ -133,23 +134,23 @@ void WorldMapMain(void) {
         g_GameState.worldMapPosX = 0x7580;
         g_GameState.worldMapPosZ = 0x2C00;
         g_GameState.worldMapPlayerRotation = 0;
-        g_GameState.partyMembers[0] = 0;
-        g_GameState.partyMembers[1] = 0xA;
-        g_GameState.partyMembers[2] = 5;
+        g_GameState.partyMembers[0] = CHARACTER_ID_FEI;
+        g_GameState.partyMembers[1] = CHARACTER_ID_EMERADA2;
+        g_GameState.partyMembers[2] = CHARACTER_ID_LICO;
         g_GameState.gearRide[0] = 0;
         g_GameState.gearRide[1] = 0;
         g_GameState.gearRide[2] = 0;
-        g_GameState.characters[0].gearId = 0xF;
-        g_GameState.characters[1].gearId = 2;
-        g_GameState.characters[2].gearId = 3;
-        g_GameState.characters[3].gearId = 4;
-        g_GameState.characters[4].gearId = 5;
-        g_GameState.characters[5].gearId = 6;
-        g_GameState.characters[6].gearId = 9;
-        g_GameState.characters[7].gearId = 7;
-        g_GameState.characters[8].gearId = 8;
-        g_GameState.characters[9].gearId = 3;
-        g_GameState.characters[10].gearId = 9;
+        g_GameState.characters[CHARACTER_ID_FEI].gearId = 0xF;
+        g_GameState.characters[CHARACTER_ID_ELLY].gearId = 2;
+        g_GameState.characters[CHARACTER_ID_SHITAN].gearId = 3;
+        g_GameState.characters[CHARACTER_ID_BALTHO].gearId = 4;
+        g_GameState.characters[CHARACTER_ID_BILLY].gearId = 5;
+        g_GameState.characters[CHARACTER_ID_LICO].gearId = 6;
+        g_GameState.characters[CHARACTER_ID_EMERADA].gearId = 9;
+        g_GameState.characters[CHARACTER_ID_CHUCHU].gearId = 7;
+        g_GameState.characters[CHARACTER_ID_MARIA].gearId = 8;
+        g_GameState.characters[CHARACTER_ID_SHITAN2].gearId = 3;
+        g_GameState.characters[CHARACTER_ID_EMERADA2].gearId = 9;
         g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_MAP(0)] = WORLD_MAP_FIRST_MAP_NUM;
         g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(0)] = 0x7500;
         g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(0)] = 0x2E58;
@@ -165,7 +166,7 @@ void WorldMapMain(void) {
         g_GameState.waypointModelZ = g_WorldMapWaypointTileZ[g_GameState.waypointModelZ];
     }
     HeapChangeCurrentUser(HEAP_USER_KAZM, NULL);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapInitLoadQueues();
     WorldMapAllocWorkBuffers();
     WorldMapSelectMode();
@@ -198,8 +199,8 @@ void WorldMapMain(void) {
 
     switch (g_WorldMapAreaMode) {
     case WORLD_MAP_AREA_MODE_EXIT_TO_FIELD:
-        LoadGameStateOverlay(1);
-        ChangeGameState(1);
+        LoadGameStateOverlay(GAME_STATE_FIELD);
+        ChangeGameState(GAME_STATE_FIELD);
         if (g_WorldMapExitFlag == 0) {
             if (g_WorldMapAreaRect->mode == 3) {
                 WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTarget, 3, g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG]);
@@ -212,8 +213,8 @@ void WorldMapMain(void) {
         g_GameState.fieldScriptMemory[WORLD_MAP_VAR_MAP_NUM] = g_WorldMapMapIndex + WORLD_MAP_FIRST_MAP_NUM;
         break;
     case WORLD_MAP_AREA_MODE_BATTLE:
-        LoadGameStateOverlay(2);
-        ChangeGameState(2);
+        LoadGameStateOverlay(GAME_STATE_BATTLE);
+        ChangeGameState(GAME_STATE_BATTLE);
         g_GameEncounterLoadPending = 0;
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             g_GameState.savedGearRide[i] = g_GameState.gearRide[i];
@@ -226,7 +227,7 @@ void WorldMapMain(void) {
         SoundPlayAudioManager(g_SoundAudioManager, SPU_VOL_MAX, 0);
         break;
     default:
-        ChangeGameState(0);
+        ChangeGameState(GAME_STATE_KERNEL_MENU);
         setRECT(&rect, 0, 0, 0x13F, 0x1AF);
         ClearImage(&rect, 0, 0, 0x40);
         DrawSync(0);
@@ -681,7 +682,7 @@ void WorldMapInitializeRoamingMode(void) {
     if (g_WorldMapInitModeIndex == 0) {
         g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
     }
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     if (g_WorldMapInitModeIndex == 0) {
         WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
         do {

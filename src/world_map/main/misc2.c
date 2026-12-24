@@ -532,7 +532,7 @@ void WorldMapExitMenuMode(void) {
     w = 0x100;
     h = 0x140;
     HeapChangeCurrentUser(3, 0);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     HeapFree(g_MenuResourcesFile);
     HeapFree(g_WorldMapDecompressBuffer);
     WorldMapInitGfxEnv();
