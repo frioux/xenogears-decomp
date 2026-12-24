@@ -31,6 +31,9 @@ extern void BattleStoreSlotResults(void);
 #define BATTLE_ACCESSORY_SURGE_LIKELY_FLAG 0x200
 extern void BattleSetGearHpFromCharacterHp(u8 slot, BattleTableEntry* pSource);
 
+// .data
+BattleWorkBlock* g_BattleCurWorkBlock = &g_BattleWorkBlock;
+
 s32 BattleGetActorConditionCode(u8 slot) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];
     u16 flags1 = pSlot->activeEffectFlags1;

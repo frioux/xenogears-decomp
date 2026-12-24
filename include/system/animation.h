@@ -327,4 +327,12 @@ extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
 extern void SpriteSetPositionXZ(SpriteData* pSpriteData, s32 x, s32 z);
 
+// The handlers of g_SpriteTaskHandlers.
+void SpriteDrawProjected(WorkListEntry* pTask);
+void SpriteTaskNoOp(void);
+void SpriteDrawModelParts(WorkListEntry* pTask);
+void SpriteDrawTile(WorkListEntry* pTask);
+void SpriteDrawScaledTile(WorkListEntry* pTask);
+void SpriteDrawLitModelParts(WorkListEntry* pTask);
+
 #endif

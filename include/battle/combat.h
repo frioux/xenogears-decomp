@@ -93,4 +93,23 @@ extern void BattleStoreLastGearActionInfo(void);
 extern void BattleSyncEvadeEffectFromGear(u8 slot);
 extern s32 BattleTryEscape(u8 slot);
 
+// The action row handlers (g_BattleActionHandlers, g_BattleRowOpcodeHandlers).
+extern void BattleComputeActionAmount(void);
+extern void BattleComputeEtherHealAmount(void);
+extern void BattleRollDrainAction(void);
+extern void BattleRollFormulaDamage(void);
+extern void BattleRollAndClearTargetConditions(void);
+extern void BattleComputeReviveAmount(void);
+extern void BattleComputeGearHealAmount(void);
+extern void BattleComputeGearActionAmount(void);
+extern void BattleApplyGearRowCondition(void);
+extern void BattleClearDefensePenalty(void);
+extern void BattleComputeGearAccessoryHealAmount(void);
+extern void BattleComputeGearRowHealAmount(void);
+extern void BattleStartTargetHyperMode(void);
+extern void BattleComputeFuelLossAmount(void);
+extern void BattleComputeFuelGainAmount(void);
+extern void BattleClearGearConditions(void);
+extern void BattleComputeGearRowEtherHealAmount(void);
+
 #endif

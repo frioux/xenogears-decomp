@@ -109,6 +109,8 @@ segments:
       - [0x21C9C, data]
       - [0x220C0, .data, main/misc11] # g_BattleHeapContentTypes
       - [0x2211C, data]
+      - [0x22184, .data, main/misc16] # effect kind and spawn position handler tables
+      - [0x221F0, data]
       - { vram: 0x800925D4, type: bss4 }
   # The file runs 0x385 bytes into the bss: these are its zeros, loaded over its start.
   - [0x22AE4, databin]

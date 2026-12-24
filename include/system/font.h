@@ -91,4 +91,7 @@ extern void FontSetPositionsByOffsetClamped(int offsetX, int offsetY);
 
 extern void FontSetPositionsByOffset(short xOffset, short yOffset);
 
+// The output hook SystemPrintfPutChar starts with.
+void FontAddLetterPrimitive(int letter);
+
 #endif

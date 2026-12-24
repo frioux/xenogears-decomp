@@ -35,6 +35,8 @@
 #define BATTLE_LERP_STEPS_PER_FRAME_MAX 8
 // The last step index g_BattleCommandQueue's step counter walks through.
 #define BATTLE_COMMAND_STEP_MAX 8
+// The attack buttons a step can be advanced by, numbered by the gauge points each costs.
+#define BATTLE_COMMAND_BUTTON_COUNT 3
 // The battle slots BattleApplyQueuedCommandAmounts steps and how many of them are character slots
 // (BattleLeaveSlotArea is called for the rest).
 #define BATTLE_ACTIVE_SLOT_COUNT 11
@@ -64,7 +66,8 @@ extern s32 BattleDrawAttackNameRow(u8, s32, s32, u8, u32 **, u8);
 extern u8 g_BattleSlotSpriteColumnIds[];
 extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
 extern u8 g_BattleCommandStatusMasks[];
-extern u8 g_BattleCommandStepTable[][3];
+// One row per command step, one column per button; the buttons count from 1.
+extern u8 g_BattleCommandStepTable[];
 // The three text buffers one command column renders its rows through: allocated per
 // draw, handed to BattleDrawAttackNameRow in pairs, freed at the end.
 extern u_long *g_BattleSlotTextBuffers[BATTLE_COMMAND_TEXT_BUFFER_COUNT];
@@ -844,7 +847,7 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
     if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         if (g_BattleCommandQueue->actionRowPlus1 < BATTLE_COMMAND_STEP_MAX) {
             commandNo = buttonIndex;
-            g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandStepTable[g_BattleCommandQueue->actionRowPlus1][commandNo];
+            g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandStepTable[g_BattleCommandQueue->actionRowPlus1 * BATTLE_COMMAND_BUTTON_COUNT - 1 + commandNo];
         } else {
             step = g_BattleCommandQueue->actionRowPlus1 - BATTLE_COMMAND_STEP_MAX;
             if (BattleMaskHasStatusBit(

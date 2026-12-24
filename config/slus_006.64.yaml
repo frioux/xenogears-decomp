@@ -101,7 +101,7 @@ segments:
       - [0x94EC, .rodata, psyq/libcd/bios]
       - [0x973C, rodata]
       - [0x9788, .rodata, psyq/libgpu]
-      - [0x9858, rodata]
+      - [0x988C, rodata]
       - [0x9BD4, .rodata, psyq/libetc/intr]
       - [0x9C40, rodata]
       - [0x9C6C, .rodata, psyq/libspu/Spu]
@@ -279,14 +279,20 @@ segments:
       - [0x3FAD8, .data, system/kernel_menu]
       - [0x3FAF4, .data, system/temp3]
       - [0x3FB88, data]
+      - [0x40540, .data, system/temp2] # g_SpriteTaskHandlers
+      - [0x40580, data]
       - [0x40650, .data, system/model] # g_ModelPacketTypes
       - [0x408F8, data]
       - [0x40910, .data, system/memory] # g_HeapUserNames, g_HeapContentTypeNames
       - [0x40990, data]
+      - [0x40D94, .data, system/font] # g_SystemPrintfPutCharFunc
+      - [0x40D98, data]
       - [0x40E24, .data, system/sound] # script and envelope step handler tables
       - [0x410E4, data]
       - [0x46CD0, .data, psyq/libcd/bios] # CD_comstr .. g_CdStateAddresses
       - [0x46FA4, data]
+      - [0x47088, .data, psyq/libgpu] # g_GpuSysFuncsTable, g_GpuSysFuncs, g_GpuPrintf
+      - [0x470D0, data]
       - [0x4910C, .data, psyq/libetc/intr] # g_InterruptControl
       - [0x4912C, data]
       - [0x49970, sdata] # $gp points here

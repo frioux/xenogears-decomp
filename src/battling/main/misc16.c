@@ -40,9 +40,50 @@ typedef struct {
     /* 0x8 */ void (*pDrawEntry)(BattleEffectEntry*, u8*);
     /* 0xC */ s32 entrySize;
 } BattleEffectKind; // Size: 0x10
-extern BattleEffectKind g_BattleEffectKindTable[];
-extern void (*g_BattleEffectSpawnPositionTable[])(BattleEffect*, BattleEffectEntry*);
-extern void (*g_BattleEffectHalveEntryCountFn[])(BattleEffect*);
+// .data
+// One per primitive an effect can be made of.
+BattleEffectKind g_BattleEffectKindTable[5] = {
+    {
+        (void (*)(BattleEffectEntry*, BattleEffect*))BattleInitQuad4Prim,
+        (void (*)(BattleEffectEntry*))BattleResetQuad4Verts,
+        (void (*)(BattleEffectEntry*, u8*))BattleAddQuad4Prim,
+        sizeof(BattleEffectQuadTrail),
+    },
+    {
+        (void (*)(BattleEffectEntry*, BattleEffect*))BattleInitTri3Prim,
+        (void (*)(BattleEffectEntry*))BattleResetTri3Verts,
+        (void (*)(BattleEffectEntry*, u8*))BattleAddTri3Prim,
+        sizeof(BattleEffectTriTrail),
+    },
+    {
+        (void (*)(BattleEffectEntry*, BattleEffect*))BattleInitLine2Prim,
+        (void (*)(BattleEffectEntry*))BattleResetLine2Verts,
+        (void (*)(BattleEffectEntry*, u8*))BattleAddLine2Prim,
+        sizeof(BattleEffectLineTrail),
+    },
+    {
+        (void (*)(BattleEffectEntry*, BattleEffect*))BattleInitSpritePrim,
+        (void (*)(BattleEffectEntry*))BattleNoOpVertexShift,
+        (void (*)(BattleEffectEntry*, u8*))BattleAddSpritePrim,
+        sizeof(BattleEffectSprite),
+    },
+    {
+        (void (*)(BattleEffectEntry*, BattleEffect*))BattleEffectInitDotEntry,
+        (void (*)(BattleEffectEntry*))BattleEffectNoop,
+        (void (*)(BattleEffectEntry*, u8*))BattleEffectAddDotPrim,
+        sizeof(BattleEffectDot),
+    },
+};
+// One per spawn shape.
+void (*g_BattleEffectSpawnPositionTable[6])(BattleEffect*, BattleEffectEntry*) = {
+    (void (*)(BattleEffect*, BattleEffectEntry*))BattleEffectComputeCenterPosition,
+    (void (*)(BattleEffect*, BattleEffectEntry*))BattleEffectComputeRandomFlatPosition,
+    (void (*)(BattleEffect*, BattleEffectEntry*))BattleEffectComputeRandomRotatedPosition,
+    (void (*)(BattleEffect*, BattleEffectEntry*))BattleEffectComputeRandomEllipsePosition,
+    (void (*)(BattleEffect*, BattleEffectEntry*))BattleEffectComputeAngledEllipsePosition,
+    (void (*)(BattleEffect*, BattleEffectEntry*))BattleEffectComputeRandomBoxPosition,
+};
+void (*g_BattleEffectHalveEntryCountFn[1])(BattleEffect*) = {BattleEffectHalveEntryCountIfBelow};
 
 void BattleEffectInitDotEntry(BattleEffectDot* pDot, BattleEffect* pWork) {
     setlen(&pDot->prim[0], 2);

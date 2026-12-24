@@ -16,7 +16,8 @@ extern void AddPrimSprt16();
 
 typedef void (*SystemPrintfPutCharFunc)(int);
 
-extern SystemPrintfPutCharFunc g_SystemPrintfPutCharFunc;
+// .data
+SystemPrintfPutCharFunc g_SystemPrintfPutCharFunc = FontAddLetterPrimitive;
 
 void SystemPrintfSetPutCharFunc(SystemPrintfPutCharFunc pPutCharFunc) {
     g_SystemPrintfPutCharFunc = pPutCharFunc;
