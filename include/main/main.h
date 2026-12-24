@@ -19,13 +19,15 @@
 
 typedef struct {
     void (*pFnMain)(void);
+    // MainLoop clears the words after pMemStart up to and including pHeapStart, the
+    // overlay's bss (for a state with no overlay, the exe's), and starts the heap above it
     void* pMemStart;
     void* pHeapStart;
     int hasOverlay;
 } MainGameState;
 
 extern void* g_MainGameStateOverlayBuffer;
-extern MainGameState g_MainGameStates[];
+extern const MainGameState g_MainGameStates[];
 
 extern int g_GameStateOverlayArchiveOffsets[NUM_GAME_STATE_OVERLAYS];
 

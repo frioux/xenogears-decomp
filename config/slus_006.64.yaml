@@ -79,7 +79,7 @@ segments:
     align: 4
     subsegments:
       - [0x800, rodata]
-      - [0x88FC, .rodata, main/main_loop]
+      - [0x888C, .rodata, main/main_loop] # g_MainGameStates, then the unit's strings
       - [0x8A6C, .rodata, system/kernel_menu]
       - [0x8B3C, .rodata, system/menu]
       - [0x8BD8, .rodata, system/animation_scripts]

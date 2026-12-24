@@ -29,7 +29,10 @@ Classes:
   literal in assembly source       the same, in a function config/not_c.tsv lists
   raw pointer word in extracted data   no relocation, from an object splat extracted
   table in the exe                 an exe data word pointing into an overlay, its bss or
-                                   the heap (g_MainGameStates and the like)
+                                   the heap
+  fixed address                    a number from include/system/memory_map.h: an address
+                                   that does not depend on the link (only the bases+0x40
+                                   experiment, which moves them by force, can hit it)
   header field                     the PS-X EXE header
 
 Written to build/shift/: report.tsv (the worklist), coincidental.tsv (hits that cannot
@@ -38,14 +41,14 @@ in code built from src/, including fixed ones no experiment moves (stack, debug 
 some hits in report.tsv may still be data that merely looks like an address: those
 pointing exactly at a symbol (`exact`) are the likely real ones.
 
-Memory extents used to decide what an address refers to: a main overlay ends where the
-exe's g_MainGameStates table says its bss ends; every other binary at its image end, or
-the last address past it that anything names. Where binaries share memory, `also` lists
-the others the address could mean. Nothing here runs the game: an address computed at
-run time from parts this does not decode is not seen.
+Memory extents used to decide what an address refers to: a binary ends where its link says
+its bss ends. Where binaries share memory, `also` lists the others the address could
+mean. Nothing here runs the game: an address computed at run time from parts this does
+not decode is not seen.
 """
 import bisect
 import collections
+import re
 import struct
 import sys
 import pathlib
@@ -62,7 +65,6 @@ NOT_POINTERS = {
     "g_EmbeddedFontFile": "font file (glyph bitmaps)",
     "g_BuiltinArchiveTable": "archive directory (sector and size records)",
 }
-MAIN_GAME_STATES = "g_MainGameStates"
 R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_GPREL16 = 2, 4, 5, 6, 7
 # opcodes whose rs + signed 16-bit immediate is an address (or addiu), and ori
 ADDRESS_OPS = {0x09, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x28, 0x29, 0x2A, 0x2B, 0x2E, 0x32, 0x3A}
@@ -177,35 +179,14 @@ class Test:
         self._extents()
 
     def _extents(self):
-        named = collections.defaultdict(int)
-        for name, table in self.imports.items():
-            for symbol, (_, how) in table.items():
-                kind, _, anchor = how.partition(":")
-                if kind == "tail":
-                    owner = self.by_id[anchor.split("+")[0].removeprefix("__shift_").removesuffix("_end")]
-                    named[owner] = max(named[owner], self.project.binaries[name].numbers[symbol] + 1)
-        followers = self.project.memory.follows
-        for name, binary in self.binaries.items():
-            end = binary.linked.end
-            if name in self.project.memory.unchecked:  # a placeholder bss: the image and its names
-                size = (SHIFT / "out" / output_name(name)).stat().st_size - (0x800 if name == EXE else 0)
-                end = binary.base + size
-            binary.end = max(end, named[name])
-        base = min(self.binaries[n].base for n in followers)
-        self.binaries[EXE].end = base + 1  # its end is the heap start, which is named
-        # the table's {entry, bss, bss end, has overlay}: each overlay's is the one whose bss
-        # starts nearest its image end
-        exe = self.binaries[EXE]
-        table = next(v for v, n in exe.symbols if n == MAIN_GAME_STATES)
-        rows = [struct.unpack("<4I", b"".join(struct.pack("<I", exe.image.word(table + 16 * i + 4 * j))
-                                              for j in range(4))) for i in range(7)]
-        self.rows = {}  # address of a table word -> the overlay its row describes
-        for name in followers:
-            size = (SHIFT / "out" / output_name(name)).stat().st_size
-            i = min((i for i, r in enumerate(rows) if r[3] and r[2] > base),
-                    key=lambda i: abs(rows[i][1] - (base + size)))
-            self.binaries[name].end = rows[i][2] + 4
-            self.rows.update({table + 16 * i + 4 * j: name for j in range(3)})
+        for binary in self.binaries.values():
+            binary.end = binary.linked.end
+        self.binaries[EXE].end += 1  # its end is the heap start, which is named
+        # include/system/memory_map.h's addresses, as code holds them: themselves, without
+        # the segment bits, and negated
+        header = (ROOT / "include" / "system" / "memory_map.h").read_text()
+        values = [int(v, 16) for v in re.findall(r"^#define \w+_ADDR\s+(0x[0-9A-Fa-f]+)", header, re.M)]
+        self.fixed = set(values)
 
     # -- finding hits -------------------------------------------------------------------
 
@@ -220,7 +201,7 @@ class Test:
             return EXE
         if symbol in self.imports[name]:
             kind, _, rest = self.imports[name][symbol][1].partition(":")
-            if kind == "elf":
+            if kind in ("elf", "link"):
                 return rest
             if kind in ("anchor", "tail"):
                 anchor = rest.split("+")[0].removeprefix("__shift_")
@@ -228,13 +209,11 @@ class Test:
             return None
         return name
 
-    def judge(self, name, shift, old, new, site=None):
+    def judge(self, name, shift, old, new):
         """(owner, expected, others) if the unrelocated number old->new failed to follow."""
         containing = [b for b in self.visible(name)
                       if self.binaries[b].base <= old < self.binaries[b].end]
-        if site in self.rows:
-            containing = [self.rows[site]]
-        elif any(old == self.binaries[b].load and shift.load(b) == old for b in containing):
+        if any(old == self.binaries[b].load and shift.load(b) == old for b in containing):
             return None  # it is the load address of a binary that stayed put
         if name in containing:
             containing = [name]
@@ -285,7 +264,7 @@ class Test:
                         continue
                     old = binary.image.word(start + off)
                     new = image.word(new_start + off)
-                    hit = self.judge(name, shift, old, new, start + off)
+                    hit = self.judge(name, shift, old, new)
                     if hit:
                         yield (name, path, section, start + off, old, new, "word", None, hit)
                     elif old >= 0x40000000 and (hit := self.negated(name, shift, old, new)):
@@ -422,6 +401,8 @@ class Test:
         if reloc:
             return "linker-script constant"
         heap = value >= self.binaries[EXE].end - 1
+        if value in self.fixed and path.startswith("build/src/"):
+            return "fixed address"
         if name == EXE and section != ".text" and (owner != EXE or heap):
             return "table in the exe"
         if function in self.not_c:

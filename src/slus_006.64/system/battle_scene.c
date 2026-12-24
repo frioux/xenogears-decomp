@@ -9,7 +9,7 @@
 #include "system/font.h"
 
 extern u8 g_BattleExitPlaysMovie;
-extern void BattleRunScene(void) __asm__("func_80070F40"); // overlay entry: the main exe's bss label is the only definition in this link
+extern void BattleRunScene(void); // the battle overlay's
 extern void SystemInitializeDisplayEnvironments(void);
 
 void GameSetUpDisplayAndChangeState(void) {

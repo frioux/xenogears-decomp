@@ -16,6 +16,32 @@ extern unsigned int g_CurGameState;
 
 extern u8 g_PublishedByLogoCompressed[];
 
+// The entry functions of the states, and the bss of the overlays (linker script symbols)
+extern void KernelMenuMain(void);
+extern void FieldMain(void);
+extern void GameSetUpDisplayAndChangeState(void);
+extern void WorldMapMain(void);
+extern void BattleRunMainLoop(void);
+extern void MenuMain(void);
+extern void MovieMain(void);
+extern u32 field_BSS_START[], field_BSS_END[];
+extern u32 battle_BSS_START[], battle_BSS_END[];
+extern u32 world_map_BSS_START[], world_map_BSS_END[];
+extern u32 battling_BSS_START[], battling_BSS_END[];
+extern u32 movie_BSS_START[], movie_BSS_END[];
+extern u32 g_MainBssLastWord;
+
+// .rodata
+const MainGameState g_MainGameStates[NUM_GAME_STATE_OVERLAYS] = {
+    { KernelMenuMain, &g_HeapDebugPrintfFn, &g_MainBssLastWord, FALSE },
+    { FieldMain, field_BSS_START - 1, field_BSS_END - 1, TRUE },
+    { GameSetUpDisplayAndChangeState, battle_BSS_START - 1, battle_BSS_END - 1, TRUE },
+    { WorldMapMain, world_map_BSS_START - 1, world_map_BSS_END - 1, TRUE },
+    { BattleRunMainLoop, battling_BSS_START - 1, battling_BSS_END - 1, TRUE },
+    { MenuMain, &g_HeapDebugPrintfFn, &g_MainBssLastWord, FALSE },
+    { MovieMain, movie_BSS_START - 1, movie_BSS_END - 1, TRUE },
+};
+
 
 void ChangeGameState(unsigned int state) {
     g_CurGameState = state;

@@ -9,19 +9,18 @@ unchanged sources is what proves the mode. Each binary's linker script is derive
 splat's linker/<bin>.ld:
 
   * A symbol an object of the link defines is never assigned a number.
+  * The addresses memory_map.py gives a link (g_HeapStart, the overlays' <bin>_BSS_START
+    and _END) are taken from the link of the binary that owns them.
   * A name defined by a binary loaded alongside takes its value from that binary's
     linked ELF.
   * Any other address inside this binary or one loaded alongside (splat and the symbol
-    configs name many addresses that no object defines) is written as the start of the
-    input section holding it plus an offset, so it follows that section. These are
-    listed in build/shift/anchored.tsv: each is a definition still missing from a source.
-    An address past a binary's sections but inside its memory (unmodelled bss) is kept
-    the same distance from the image's end.
+    configs name many addresses that no object defines: members of a data object, the
+    second word of a table) is written as the start of the input section holding it plus
+    an offset, so it follows that section. These are listed in build/shift/anchored.tsv:
+    each is a definition still missing from a source.
   * Numbers outside every binary (scratchpad, hardware, stack, plain constants) stay.
   * _gp is the main exe's small-data start; the overlays take it from the exe.
-  * The main overlays load where the exe's bss ends (rounded to 16), taken from the
-    exe's link. While the exe's linked bss is longer than the real one (a placeholder
-    bss_size), they load at the relocated position of that address instead.
+  * The main overlays load at the exe's g_HeapStart, taken from the exe's link.
   * The PS-X EXE header's entry, load address and size come from the link, its stack
     from config/memory_map.txt, and the file is padded to 2048 bytes.
   * config/memory_map.txt's limits are checked afterwards.
@@ -35,8 +34,9 @@ breaks the anchors into it: define those symbols instead.
 
 The references are circular (the exe calls into overlays, overlays into the exe and each
 other), so it links in passes. Pass 0 is the matching link with a __shift_* symbol in front
-of every input section (which also gives the original layout). Each later pass links the exe first (its end is the main overlays' base), then the overlays, taking
-cross-binary values from the latest ELF of each. Symbol values do not change sizes, so the
+of every input section (which also gives the original layout). Each later pass links the exe
+first (its g_HeapStart is the main overlays' base), then the overlays, taking cross-binary
+values from the latest ELF of each. Symbol values do not change sizes, so the
 second pass has the final layout; passes repeat until no import changes.
 """
 import argparse
@@ -145,7 +145,7 @@ class Original:
         self.addresses = [a for a, _ in in_memory]
         self.keys = [key for _, key in in_memory]
         self.base = self.addresses[0]
-        self.end = self.limit = end  # limit: the last address it can be said to own
+        self.end = end
 
 
 class Project:
@@ -188,13 +188,9 @@ class Project:
                              f"which linker/{owner}.ld no longer links")
         return f"__shift_{ident(owner)}_{self.binaries[owner].keys[ref.keys[i]]}", address - ref.addresses[i]
 
-    def base(self, name, origin, linked):
+    def base(self, name, linked):
         """Where a binary that follows another one loads."""
-        leader, address = self.memory.follows[name], self.memory.bases[name]
-        if origin[leader].end <= address:
-            return (linked[leader].end + 15) & ~15
-        anchor, offset = self.relocate(leader, address, origin, linked)
-        return linked[leader].values[anchor] + offset
+        return linked[self.memory.follows[name]].values["g_HeapStart"]
 
     def script(self, name, origin, linked, pads):
         """The linker script of `name`, given the latest links of the others.
@@ -223,7 +219,7 @@ class Project:
         replace(r"_gp = 0x[0-9A-Fa-f]+;", f"_gp = {gp};", "the _gp assignment")
         raise_base = pads.get(f"{name}@base", 0)  # the shift test's moved load addresses
         if (name in self.memory.follows and origin) or raise_base:
-            base = self.base(name, origin, linked) if name in self.memory.follows else self.memory.bases[name]
+            base = self.base(name, linked) if name in self.memory.follows else self.memory.bases[name]
             base += raise_base
             replace(r"^(\s*\.\w+ )0x[0-9A-Fa-f]+( : AT)", lambda m: f"{m[1]}{base:#010x}{m[2]}",
                     "the load address")
@@ -244,15 +240,25 @@ class Project:
         """{name: (expression, how)} for every name the binary's objects leave to the script."""
         binary = self.binaries[name]
         visible = [name] + binary.deps
+        links = self.memory.link_symbols(name)
         out, problems = {}, []
         for symbol in sorted(binary.wants):
+            # 1. memory_map.py's: an expression in this link, or another binary's value of it
+            owner = next((b for b, table in self.memory.symbols.items() if symbol in table), None)
+            if symbol in links:
+                expression, owner = links[symbol]
+                if owner != name:
+                    expression = f"{linked[owner].values[symbol]:#010x}"
+                out[symbol] = (expression, f"link:{owner}")
+                continue
+            if owner in visible:
+                out[symbol] = (f"{linked[owner].values[symbol]:#010x}", f"link:{owner}")
+                continue
             if symbol not in binary.numbers:
                 continue  # the script's own symbols; a truly missing one fails the link
             number = binary.numbers[symbol]
-            # 1. a binary alongside defines it
-            # (a placeholder bss dump defines labels far outside its own memory: not those)
-            found = [d for d in binary.deps
-                     if symbol in self.binaries[d].defines and number < origin[d].window]
+            # 2. a binary alongside defines it
+            found = [d for d in binary.deps if symbol in self.binaries[d].defines]
             if len(found) > 1:  # the one the configured address is in
                 found = [d for d in found if origin[d].base <= number < origin[d].end]
             if found:
@@ -262,34 +268,15 @@ class Project:
                     continue
                 out[symbol] = (f"{values.pop():#010x}", f"elf:{found[0]}")
                 continue
-            # 2. an address inside a binary: follow the input section holding it
-            owners = [b for b in visible if origin[b].base <= number <= origin[b].limit]
+            # 3. an address inside a binary: follow the input section holding it
+            owners = [b for b in visible if origin[b].base <= number < origin[b].end]
             if name in owners:
                 owners = [name]
-            elif len(owners) > 1 and EXE in owners and number == origin[EXE].end:
-                owners = [EXE]
             if len(owners) > 1:
                 problems.append(f"{symbol} = {number:#010x}: no object defines it, and {owners} all cover it")
                 continue
             if not owners:
-                # 3. past a binary's sections, inside the memory it loads into: bss that
-                # no source defines yet. It starts where the image ends, so follows that
-                owners = [b for b in visible if origin[b].end < number < origin[b].window]
-                if name in owners:
-                    owners = [name]
-                if not owners:
-                    out[symbol] = (f"{number:#010x}", "constant")
-                    continue
-                if len(owners) > 1:
-                    problems.append(f"{symbol} = {number:#010x}: no object defines it, and it may be "
-                                    f"bss of any of {owners}")
-                    continue
-                owner = owners[0]
-                anchor, offset = f"__shift_{ident(owner)}_end", number - origin[owner].end
-                if owner == name:
-                    out[symbol] = (f"{anchor} + {offset:#x}", f"tail:{anchor}+{offset:#x}")
-                else:
-                    out[symbol] = (f"{linked[owner].values[anchor] + offset:#010x}", f"tail:{anchor}+{offset:#x}")
+                out[symbol] = (f"{number:#010x}", "constant")
                 continue
             owner = owners[0]
             anchor, offset = self.relocate(owner, number, origin, linked)
@@ -346,7 +333,7 @@ class Project:
         def settled(name):
             follows = self.memory.follows.get(name)
             return (used[name] == self.imports(name, origin, linked)
-                    and (not follows or linked[name].base == self.base(name, origin, linked)))
+                    and (not follows or linked[name].base == self.base(name, linked)))
 
         with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
             if not seed:  # pass 0: nothing to import; only _gp and the bases, as configured
@@ -390,14 +377,7 @@ class Project:
                 ends[name] = int(address, 16)
             else:
                 sections.setdefault(name, []).append((key, int(address, 16)))
-        origin = {name: Original(sections[name], ends[name]) for name in self.binaries}
-        for name, binary in origin.items():
-            binary.window = self.memory.limits[name]
-        # a leader's memory stops where its followers load, whatever its placeholder bss says
-        for name, leader in self.memory.follows.items():
-            origin[leader].limit = min(origin[leader].limit, self.memory.bases[name])
-            origin[leader].window = self.memory.bases[name]
-        return origin
+        return {name: Original(sections[name], ends[name]) for name in self.binaries}
 
     def prepare(self):
         """Pass 0, checked against the matching build it has to reproduce.
@@ -442,20 +422,15 @@ def main():
     linked, imports = project.link_all(SHIFT, origin, pass0)
 
     anchored = []
-    counts = {"anchor": 0, "tail": 0}
     for name, table in imports.items():
         for symbol, (expression, how) in table.items():
             kind, _, anchor = how.partition(":")
-            if kind in counts:
-                counts[kind] += 1
+            if kind == "anchor":
                 number = project.binaries[name].numbers[symbol]
-                anchored.append(f"{name}\t{symbol}\t{number:#010x}\t{kind}\t{anchor}\n")
-    (SHIFT / "anchored.tsv").write_text("binary\tsymbol\tconfigured\tkind\tanchor\n" + "".join(anchored))
+                anchored.append(f"{name}\t{symbol}\t{number:#010x}\t{anchor}\n")
+    (SHIFT / "anchored.tsv").write_text("binary\tsymbol\tconfigured\tanchor\n" + "".join(anchored))
     print(f"shiftable: {len(linked)} binaries in {SHIFT / 'out'}")
-    print(f"  no source defines these; they follow by position (build/shift/anchored.tsv): "
-          f"{counts['anchor']} inside an input section, {counts['tail']} past an image's end")
-    if project.memory.unchecked:
-        print(f"  WARNING: memory map: {project.memory.note()}")
+    print(f"  no source defines these; they follow by position (build/shift/anchored.tsv): {len(anchored)}")
     if args.verify:
         project.compare(SHIFT / "out", "build/shift/out")
         print(f"verify: all {len(linked)} binaries are identical to build/out")
