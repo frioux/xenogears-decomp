@@ -13,6 +13,7 @@
 #include "system/string.h"
 #include "system/kernel.h"
 #include "system/memory.h"
+#include "system/memory_map.h"
 
 // Digit sprite ids are indices into the glyph set that starts at this id.
 #define BATTLE_DIGIT_SPRITE_BASE 0x67
@@ -79,9 +80,9 @@ void BattleLoadOverlay(void) {
         BattleSetArchive20Entry0();
         first = BattleAllocHeapBlock(4, 1);
         g_BattleOverlayHeapBlock1 = first;
-        second = BattleAllocHeapBlock(first + 0x7FE1B000, 1);
+        second = BattleAllocHeapBlock(first - BATTLE_EVENT_LOAD_ADDR, 1);
         g_BattleOverlayHeapBlock2 = second;
-        ArchiveReadFileToBuffer(1, (void *)0x801E5000, 0, CdlModeSpeed);
+        ArchiveReadFileToBuffer(1, (void *)BATTLE_EVENT_LOAD_ADDR, 0, CdlModeSpeed);
         BattleWaitForArchiveSync();
         BattleEventInit();
     }
@@ -152,8 +153,8 @@ void BattleRunScene(void) {
     if (g_GameEncounterLoadPending != 0) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         skinBlock1 = BattleAllocHeapBlock(4, 1);
-        skinBlock2 = BattleAllocHeapBlock(skinBlock1 + 0x7FE20000, 1);
-        ArchiveReadFileToBuffer(1, (void *)0x801E0000, 0, CdlModeSpeed);
+        skinBlock2 = BattleAllocHeapBlock(skinBlock1 - BATTLE_SELECT_LOAD_ADDR, 1);
+        ArchiveReadFileToBuffer(1, (void *)BATTLE_SELECT_LOAD_ADDR, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         HeapFree((void *)skinBlock1);
         HeapFree((void *)skinBlock2);
@@ -167,7 +168,7 @@ void BattleRunScene(void) {
 
     if (g_DebuggerState[0] != -1) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
-        ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, CdlModeSpeed);
+        ArchiveReadFileToBuffer(6, (void *)DEBUG_OVERLAY_LOAD_ADDR, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
     }
     memmove((u8 *)&g_BattleEncounterRecord, g_GameEncounterRecords + g_GameEncounterIndex * sizeof(BattleEncounterRecord), sizeof(BattleEncounterRecord));
@@ -285,9 +286,9 @@ void BattleRunScene(void) {
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     block1 = BattleAllocHeapBlock(4, 1);
     g_BattleNextModeHeapBlock1 = block1;
-    block2 = BattleAllocHeapBlock(block1 + 0x7FE22000, 1);
+    block2 = BattleAllocHeapBlock(block1 - BATTLE_END_LOAD_ADDR, 1);
     g_BattleNextModeHeapBlock2 = block2;
-    ArchiveReadFileToBuffer(4, (void *)0x801DE000, 0, CdlModeSpeed);
+    ArchiveReadFileToBuffer(4, (void *)BATTLE_END_LOAD_ADDR, 0, CdlModeSpeed);
     BattleRunExitSequence(nextMode);
     while (g_BattleSceneRunning != 0) {
         BattleUpdateFrame();

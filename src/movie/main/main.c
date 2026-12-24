@@ -12,6 +12,7 @@
 #include "system/memory.h"
 #include "system/sound.h"
 #include "movie/player.h"
+#include "system/memory_map.h"
 
 extern s32 g_MovieRandomSeedA;
 extern s32 g_MovieRandomSeedB;
@@ -83,7 +84,7 @@ void MovieMain(void) {
     VSync(0);
     SetDispMask(0);
     pTop = HeapAlloc(4, 1);
-    pReserved = HeapAlloc(((u32)pTop & 0xFFFFFF) + 0xFFE2CFF8, 1);
+    pReserved = HeapAlloc(((u32)pTop & 0xFFFFFF) - (MOVIE_PLAYER_LOAD_ADDR & 0xFFFFFF) - 8, 1);
     HeapFree(pTop);
     ArchiveReadFileToBuffer(1, pReserved, 0, 0);
     ArchiveCdDataSync(0);

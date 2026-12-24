@@ -7,6 +7,7 @@
 #include "system/kernel.h"
 #include "main/main.h"
 #include "system/font.h"
+#include "system/memory_map.h"
 
 extern u8 g_BattleExitPlaysMovie;
 extern void BattleRunScene(void); // the battle overlay's
@@ -20,7 +21,7 @@ void GameSetUpDisplayAndChangeState(void) {
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 0);
 
     if (*g_DebuggerState != -1) {
-        FontSetExternalBuffer((void*)0x80200000);
+        FontSetExternalBuffer((void*)DEBUG_FONT_BUFFER_ADDR);
         FontLoadFont(0x10, 0x10, 0x140, 0x100, 0x3E8, 0, 0x340, 0, 0x340, 0x20, 0);
     }
 

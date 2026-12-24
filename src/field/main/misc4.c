@@ -23,6 +23,7 @@
 #include "psyq/memory.h"
 #include "psyq/libapi.h"
 #include "system/menu.h"
+#include "system/memory_map.h"
 
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value), FIELD_FADE_COLOR_STEP
@@ -553,7 +554,7 @@ void FieldRunMenu(void) {
     if (g_FieldSuppressStateChange == 1) {
         pMenuOverlay = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode + FIELD_MENU_OVERLAY_ARCHIVE_OFFSET) & FIELD_REQUEST_CODE_MASK), 1);
     } else {
-        pMenuOverlay = HeapAlloc((nHeapTopMarker & 0xFFFFFF) + 0xFFE3AFF8, 1);
+        pMenuOverlay = HeapAlloc((nHeapTopMarker & 0xFFFFFF) - (MENU_LOAD_ADDR & 0xFFFFFF) - 8, 1);
     }
 
     queue[2].archiveIndex = 0;
@@ -568,7 +569,7 @@ void FieldRunMenu(void) {
     queue[1].pData = pMenuOverlay;
     if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == FIELD_REQUEST_GEAR_SHOP && g_FieldSuppressStateChange == 0) {
         queue[2].archiveIndex = 0xC;
-        queue[2].pData = (void*)0x1DC000;
+        queue[2].pData = (void*)(LIB_GEAR_LOAD_ADDR & 0xFFFFFF);
     }
     ArchiveCdDataSync(0);
     ArchiveStartStreamQueue(queue, 0, 0);
@@ -716,7 +717,7 @@ void FieldRunMenu(void) {
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     if (g_FieldActorModelSlotCount != 0) {
         if (g_FieldSuppressStateChange == 0) {
-            g_FieldGearOverlayBuffer = HeapAlloc((nHeapTopMarker & 0xFFFFFF) + 0xFFE23FF8, 1);
+            g_FieldGearOverlayBuffer = HeapAlloc((nHeapTopMarker & 0xFFFFFF) - (LIB_GEAR_LOAD_ADDR & 0xFFFFFF) - 8, 1);
         } else {
             g_FieldGearOverlayBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 1);
         }

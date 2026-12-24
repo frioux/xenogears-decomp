@@ -3,6 +3,7 @@
 
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
+#include "system/memory_map.h"
 
 // The battle state block at g_BattleStateWork (0x800C3EB0). Many of its members also have
 // symbols of their own, named in the comments; the original reaches them through this one
@@ -11,7 +12,7 @@
 // g_DebugTable, the first word of the main executable, is -1 when the game runs without its
 // debug table. The original reads it through the literal address: a symbol gets its address
 // and its value in two registers where retail has both in one.
-#define BATTLE_DEBUG_TABLE (*(s32 *)0x80010000)
+#define BATTLE_DEBUG_TABLE (*(s32 *)EXE_LOAD_ADDR)
 
 // Ordering-table tags per frame buffer.
 // g_BattleExitState: zero while the battle runs.

@@ -7,6 +7,7 @@
 #include "system/graphics.h"
 #include "system/menu.h"
 #include "system/string.h"
+#include "system/memory_map.h"
 
 // .bss
 u8 D_8005946C;
@@ -95,8 +96,8 @@ void SoundLoadAndPlaySedsBank(void) {
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 0);
 
     g_SoundStreamReserveStart = HeapAlloc(4, 1);
-    g_SoundStreamReserveBlock = HeapAlloc((u32)g_SoundStreamReserveStart - 0x801E4000, 1);
-    pEndAddress = (void*)0x801E4000;
+    g_SoundStreamReserveBlock = HeapAlloc((u32)g_SoundStreamReserveStart - BATTLE_START_LOAD_ADDR, 1);
+    pEndAddress = (void*)BATTLE_START_LOAD_ADDR;
     g_SoundSedsBank = HeapAlloc(ArchiveDecodeAlignedSize(2), 1);
     g_SoundStreamBuffer = HeapAlloc(ArchiveDecodeAlignedSize(3), 1);
 

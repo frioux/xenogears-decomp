@@ -13,6 +13,7 @@
 #include "system/font.h"
 #include "system/kernel.h"
 #include "system/memory.h"
+#include "system/memory_map.h"
 
 // The status and slot mask tables hold one entry per bit of a u16 mask word.
 #define BATTLE_MASK_BIT_COUNT 16
@@ -500,7 +501,7 @@ void BattlePollMenuEvent(s32 unused) {
                         }
                         event = BATTLE_MENU_EVENT_DEBUG_PAGE;
                         if (g_BattleDebugFontLoaded == 0) {
-                            FontSetExternalBuffer((void*)0x80200000);
+                            FontSetExternalBuffer((void*)DEBUG_FONT_BUFFER_ADDR);
                             FontLoadFont(0x10, 0x10, 0x140, 0x100, 0x3E8, 0, 0x340, 0, 0x340, 0x20, 0);
                             g_BattleDebugFontLoaded += 1;
                         }

@@ -22,6 +22,7 @@
 #include "psyq/libgte.h"
 #include "psyq/memory.h"
 #include "movie/player.h"
+#include "system/memory_map.h"
 
 // Zoom fade effect: five texture tiles, FIELD_ZOOM_FADE_TILE_WIDTH pixels
 // wide, two polygons each
@@ -1202,7 +1203,7 @@ void FieldRunStreamedSequence(void) {
     nSuppressStateChange = g_FieldSuppressStateChange;
     nHeapTopMarker = g_pFieldHeapTopMarker;
     if (nSuppressStateChange == 0) {
-        nSize = (nHeapTopMarker & 0xFFFFFF) + 0xFFE2CFF8;
+        nSize = (nHeapTopMarker & 0xFFFFFF) - (MOVIE_PLAYER_LOAD_ADDR & 0xFFFFFF) - 8;
         pOverlayBlock = HeapAlloc(nSize, 1);
         memcpy(pOverlayBlock, pMovieOverlay, ArchiveDecodeAlignedSize(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX));
     } else {
