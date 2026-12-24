@@ -71,6 +71,7 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 // GPU primitive codes and the packet length of a POLY_FT4 in words past its tag.
 #define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
 #define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
+#define WORLD_MAP_PRIM_CODE_RAW_TEXTURE 0x1 // the texture is not modulated by the primitive colour
 #define WORLD_MAP_PRIM_TAG_LEN 9
 // The texture page and CLUT of the sprite primitive templates.
 #define WORLD_MAP_PRIM_TPAGE_X 0x340
@@ -88,6 +89,11 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 
 // The words of one sprite set's parameter record.
 #define WORLD_MAP_SPRITE_SET_PARAM_COUNT 14
+
+// a fading slot's two group scale factors grow by this much every frame, up to
+// WORLD_MAP_SLOT_SCALE_MAX (WorldMapUpdateGroup9And10Actor and its sibling WorldMapUpdateFadeGroups)
+#define WORLD_MAP_SLOT_SCALE_STEP 0x180
+#define WORLD_MAP_SLOT_SCALE_MAX 0x7FFF
 
 // The largest scale the scaled group models grow to.
 #define WORLD_MAP_SCALE_MAX 0x7F00

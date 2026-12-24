@@ -67,7 +67,7 @@ s32 WorldMapInitSceneScriptCamera(s32 slotIndex) {
     pActor->dir.vz = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot.vz << 12;
     g_WorldMapRotationMatrixValid = 0;
     g_WorldMapCameraHeight = 0x960000;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
@@ -191,7 +191,7 @@ s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
     *(s16 *)(pScratch + 0xA2) = shake;
     g_WorldMapPathFrame.eye.vy += shake;
     g_WorldMapPathFrame.at.vy += *(u16 *)(pScratch + 0xA2);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
@@ -215,7 +215,7 @@ s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
     z = pActor->pos.vz >> 12;
     g_WorldMapGroups[8].pos.vz = z;
     g_WorldMapGroups[7].pos.vz = z;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 // 0x1 in a sprite set's flags: WorldMapFindSpriteSet skips every set that does not
@@ -416,7 +416,7 @@ s32 WorldMapUpdateSlotSpriteGroups(s32 slotIndex) {
     z = pActor->pos.vz >> 12;
     pEntry[1].pos.vz = z;
     pEntry[0].pos.vz = z;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapLoadTextureClut(void) {
@@ -1534,7 +1534,7 @@ s32 WorldMapInitSlotAngleStep8(s32 index) {
 
     pSlot->work.spin.angle0 = 0;
     pSlot->work.spin.step0 = 8;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateSlotRotationMatrices(s32 index) {
@@ -1555,7 +1555,7 @@ s32 WorldMapUpdateSlotRotationMatrices(s32 index) {
     pVec0->vz = angle;
     RotMatrix(pVec0, &pLayers[12].mat);
     RotMatrix(pVec1, &pLayers[14].mat);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapInitSceneLayerRollStep(s32 index) {
@@ -1563,7 +1563,7 @@ s32 WorldMapInitSceneLayerRollStep(s32 index) {
 
     pSlot->work.spin.angle0 = 0;
     pSlot->work.spin.step0 = 8;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateSceneLayerRollMatrices(s32 index) {
@@ -1591,7 +1591,7 @@ s32 WorldMapUpdateSceneLayerRollMatrices(s32 index) {
     pVec0->vz = angle;
     RotMatrix(pVec0, &pLayer1->mat);
     RotMatrix(pVec1, &pLayer2->mat);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapSetLayerTPages(WorldMapGroup* pLayer, u8* pSrc, s32 count, s32 abr) {
@@ -1618,7 +1618,7 @@ s32 WorldMapInitSceneLayerYawStep(s32 index) {
     pSlot->work.spin.angle0 = 0;
     pSlot->work.spin.step0 = 0x10;
     WorldMapSetSceneLayerTPages(index);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapSetSceneLayerTPages(s32 index) {
@@ -1660,7 +1660,7 @@ s32 WorldMapUpdateSceneLayerYawMatrices(s32 index) {
     pLayer2 = &pLayers[index2];
     RotMatrix(pVec0, &pLayer1->mat);
     RotMatrix(pVec1, &pLayer2->mat);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
@@ -1737,7 +1737,7 @@ s32 WorldMapInitWaypointSlot(s32 index) {
         pSlot->dir.vz = g_WorldMapWaypointHeadings[pSlot->work.waypoint.headingReadIndex].z;
         pSlot->dir.vy = 0;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapSetWaypointModelParents(s32 index) {
@@ -1842,7 +1842,7 @@ s32 WorldMapUpdateWaypointSlot(s32 index) {
     pPos->vy = pSlot->pos.vy + 0x30000;
     pPos->vz = pSlot->pos.vz;
     WorldMapQueueZoneEntry(index, pPos, 0x80, 0xB0);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapInitDriftModelSlot(s32 index) {
@@ -1876,7 +1876,7 @@ s32 WorldMapInitDriftModelSlot(s32 index) {
     g_GameState.driftModelX = pSlot->pos.vx >> 12;
     g_GameState.driftModelZFraction = pSlot->pos.vz;
     g_GameState.driftModelZ = pSlot->pos.vz >> 12;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapSetDriftModelParents(void) {
@@ -1950,7 +1950,7 @@ s32 WorldMapUpdateDriftModelSlot(s32 index) {
     g_GameState.driftModelX = pSlot->pos.vx >> 12;
     g_GameState.driftModelZFraction = pSlot->pos.vz;
     g_GameState.driftModelZ = pSlot->pos.vz >> 12;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 extern u16 g_WorldMapLevelSpriteSetIdsHeightOffset[];

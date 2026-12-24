@@ -384,7 +384,7 @@ void WorldMapMainLoop(void) {
 }
 
 s32 WorldMapModeInitNop(s32 index) {
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 extern void WorldMapDrawMinimap(void);
@@ -420,7 +420,7 @@ s32 WorldMapUpdateRoamingFrame(s32 index) {
     if (g_GameState.hideMinimap == 0) {
         WorldMapDrawMinimap();
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 typedef struct {
     s16 fileIndex;

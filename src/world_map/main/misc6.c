@@ -40,11 +40,6 @@
 // (WorldMapUpdateSlotActor)
 #define WORLD_MAP_SLOT_SCALE_SHRINK_STEP 0x80
 
-// a fading slot's two group scale factors grow by this much every frame, up to
-// WORLD_MAP_SLOT_SCALE_MAX (WorldMapUpdateGroup9And10Actor and its sibling WorldMapUpdateFadeGroups)
-#define WORLD_MAP_SLOT_SCALE_STEP 0x180
-#define WORLD_MAP_SLOT_SCALE_MAX 0x7FFF
-
 // the color a fading slot draws its prims with walks down by this much each frame
 // until it reaches 0 and the slot deactivates (WorldMapUpdateGroup9And10Actor)
 #define WORLD_MAP_SLOT_FADE_COLOR_STEP 3
@@ -815,7 +810,7 @@ int WorldMapUpdateGroup1Actor(int index) {
     s32 nResult;
     s32 nIndex;
 
-    nResult = 1;
+    nResult = WORLD_MAP_SLOT_STATE_UPDATE;
     if (pActor->command != 0) {
         pActor->dir.vx = -WORLD_MAP_SLOT_FACING_SIN;
         pActor->dir.vy = 0;
@@ -959,7 +954,7 @@ int WorldMapUpdateGroup1Actor(int index) {
             WorldMapStartSlot(6, 5);
             WorldMapStartSlot(7, 5);
             WorldMapStartSlot(8, 5);
-            nResult = 3;
+            nResult = WORLD_MAP_SLOT_STATE_IDLE;
         }
         break;
     case 24:
@@ -980,7 +975,7 @@ int WorldMapUpdateGroup1Actor(int index) {
         pActor->pos.vz = 0x5998000;
         break;
     case 65:
-        nResult = 3;
+        nResult = WORLD_MAP_SLOT_STATE_IDLE;
         break;
     }
     WorldMapWrapPosition(&pActor->pos);
@@ -1218,8 +1213,8 @@ int WorldMapInitGroup9And10Actor(int index) {
     pActor->pos.vz = 0x4AF2000;
     pActor->work.burst.scale = 0;
     pActor->work.burst.spread = -0x800;
-    pActor->work.burst.shade = 0x80;
-    return 3;
+    pActor->work.burst.shade = WORLD_MAP_SHADE_NEUTRAL;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 int WorldMapUpdateGroup9And10Actor(int index) {

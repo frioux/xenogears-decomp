@@ -876,5 +876,5 @@ void WorldMapDecompressMapData(void) {
 }
 
 s32 WorldMapInitNop(s32 index) {
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }

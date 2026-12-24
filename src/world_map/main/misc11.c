@@ -133,7 +133,7 @@ int WorldMapInitPartyActorSprite0(int index) {
 }
 
 int WorldMapUpdateLeaderGearActorSlot(int index) {
-    s32 result = 1;
+    s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
     s32 *pScratch = (s32 *)0x1F800000;
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
     WorldMapTrail *pTrail;
@@ -691,7 +691,7 @@ int WorldMapUpdateGearActorSlot(int index) {
     g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(slot)] = pActor->pos.vx >> 12;
     g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(slot)] = pActor->pos.vz >> 12;
     ((u16 *)&g_GameState.partyActorAngles)[index - WORLD_MAP_SLOT_GEAR_FIRST] = pActor->angle;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapInitPartyActor2(int index) {

@@ -342,7 +342,7 @@ s32 WorldMapModeInitFollowCamera(s32 idx) {
             pPlayer->state = 3;
         }
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 #define WORLD_MAP_SCROLL_SNAP_STEP 64
@@ -548,7 +548,7 @@ s32 WorldMapUpdateFollowCamera(s32 idx) {
     }
     WorldMapWrapPosition(&pPlayer->pos);
     g_WorldMapCameraTarget = pPlayer->pos;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapModeInitCameraPath(s32 idx) {
@@ -579,7 +579,7 @@ s32 WorldMapModeInitCameraPath(s32 idx) {
         pPlayer->work.cameraPath.pHeights = g_WorldMapCameraPathHeightsMode7;
         break;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 // The camera-path slot: the command selects the path tracks, the state ramps the camera height
@@ -596,7 +596,7 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
     s32 nHeight;
     u16 nRet;
 
-    nRet = 1;
+    nRet = WORLD_MAP_SLOT_STATE_UPDATE;
     pPlayer = g_WorldMapSlots + idx;
     switch (pPlayer->command) {
     case 14:
@@ -785,14 +785,14 @@ s32 WorldMapInitScreenCenterY(s32 idx) {
         }
     }
     pPlayer->work.screen.centerY = g_WorldMapScreenCenterY << 12;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapUpdateScreenCenterY(s32 idx) {
     WorldMapSlot *pPlayer;
     s32 nRet;
 
     pPlayer = g_WorldMapSlots + idx;
-    nRet = 1;
+    nRet = WORLD_MAP_SLOT_STATE_UPDATE;
     if (pPlayer->command == 9) {
         pPlayer->command = 0;
         pPlayer->state = 1;
@@ -802,7 +802,7 @@ s32 WorldMapUpdateScreenCenterY(s32 idx) {
     }
     switch (pPlayer->state) {
     case 0:
-        nRet = 3;
+        nRet = WORLD_MAP_SLOT_STATE_IDLE;
         break;
     case 1:
         pPlayer->work.screen.centerY -= 0x1000;
@@ -862,7 +862,7 @@ s32 WorldMapModeInitFadeRect(s32 idx) {
     g_WorldMapFadePrims[1].y2 = WORLD_MAP_SCREEN_HEIGHT;
     g_WorldMapFadePrims[1].x3 = WORLD_MAP_SCREEN_WIDTH;
     g_WorldMapFadePrims[1].y3 = WORLD_MAP_SCREEN_HEIGHT;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 #define WORLD_MAP_FADE_RECT_TPAGE_X 0x380
@@ -879,7 +879,7 @@ s32 WorldMapUpdateScreenFade(s32 idx) {
     s32 nRet;
 
     pPlayer = g_WorldMapSlots + idx;
-    nRet = 1;
+    nRet = WORLD_MAP_SLOT_STATE_UPDATE;
     switch (pPlayer->command) {
     case 0xD:
         pPlayer->command = 0;
@@ -906,7 +906,7 @@ s32 WorldMapUpdateScreenFade(s32 idx) {
         addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapFadeTpage);
         pPlayer->work.fade.level -= g_WorldMapFadeStep;
         if (pPlayer->work.fade.level < 0) {
-            nRet = 3;
+            nRet = WORLD_MAP_SLOT_STATE_IDLE;
             pPlayer->work.fade.level = 0;
             g_WorldMapFadeActive = 0;
         }

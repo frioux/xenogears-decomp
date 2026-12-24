@@ -21,6 +21,11 @@ typedef struct {
     /* 0xF0 */ MATRIX mat;
 } WorldMapModel; // Size: 0x110
 
+// The sprite set slots: the scene's slots from this index on, each driving the group
+// this many into g_WorldMapGroups plus its offset from the first of them.
+#define WORLD_MAP_SPRITE_SET_SLOT_FIRST 3
+#define WORLD_MAP_SPRITE_SET_GROUP_BASE 81
+
 void WorldMapBuildActorModelMatrix(WorldMapSlot *pActor, WorldMapGroup *pOut, WorldMapModel *pModel) {
     if (pActor->state == 0) {
         return;
@@ -81,15 +86,15 @@ void WorldMapSetSpritePrimColor(POLY_FT3 *pPrim, s32 count, s32 r, s32 g, s32 b)
 }
 
 s32 WorldMapSetupSpriteSetPrims(s32 slotIndex) {
-    WorldMapGroup *pEntry = &g_WorldMapGroups[slotIndex + 78];
+    WorldMapGroup *pEntry = &g_WorldMapGroups[slotIndex + (WORLD_MAP_SPRITE_SET_GROUP_BASE - WORLD_MAP_SPRITE_SET_SLOT_FIRST)];
 
     WorldMapBuildSpritePrims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
-    s32 row = slotIndex - 3;
+    s32 row = slotIndex - WORLD_MAP_SPRITE_SET_SLOT_FIRST;
     WorldMapSlot *pActor = &g_WorldMapSlots[slotIndex];
-    WorldMapGroup *pEntry = &g_WorldMapGroups[row + 81];
+    WorldMapGroup *pEntry = &g_WorldMapGroups[row + WORLD_MAP_SPRITE_SET_GROUP_BASE];
     s32 *pParams;
     s32 i;
 
@@ -138,11 +143,11 @@ s32 WorldMapUpdateSpriteSetPrims(s32 slotIndex) {
     WorldMapSetSpritePrimColor(pEntry->pPackets[g_WorldMapPrimPacketIndex],
                                pEntry->pModel->polyCount,
                                pActor->work.model.red, pActor->work.model.green, pActor->work.model.blue);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapInitGridReload(s32 index) {
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateGridReload(s32 slotIndex) {
@@ -159,7 +164,7 @@ s32 WorldMapUpdateGridReload(s32 slotIndex) {
             VSync(0);
         } while (WorldMapGetQueuedLoadCount() > 0);
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 void WorldMapInitializeScene(void) {
     RECT rect;
@@ -245,5 +250,5 @@ s32 WorldMapShutdownScene(void) {
 
 s32 WorldMapSetSlotSceneScript(s32 slotIndex) {
     g_WorldMapSlots[slotIndex].work.script.pc = g_WorldMapSceneScript;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }

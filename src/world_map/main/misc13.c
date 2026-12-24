@@ -70,7 +70,7 @@ s32 WorldMapInitAreaNameString(s32 index) {
     g_WorldMapAreaNameString.glyphsPerStep = 8;
     g_WorldMapAreaNameString.flags |= SYSTEM_STRING_FLAG_NO_BACKDROP;
     SystemStringResetIfIdle(pString);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateAreaNameString(s32 index) {
@@ -98,7 +98,7 @@ s32 WorldMapUpdateAreaNameString(s32 index) {
         break;
     }
     SystemStringUpdateAndDraw(&g_WorldMapAreaNameString, g_WorldMapRenderContext->pOt, g_WorldMapPrimPacketIndex);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapFreeAreaNameString(void) {
@@ -119,7 +119,7 @@ g_WorldMapAreaNamePanelPrim->tpage = GetTPage(0, 0, WORLD_MAP_TEXTURE_VRAM_X, WO
 g_WorldMapAreaNamePanelPrim->clut = GetClut(0x130, 0x1E4);
     SetSemiTrans(g_WorldMapAreaNamePanelPrim, 1);
     g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 // Twin of WorldMapUpdateAreaNameString above, over the Mode 4 area-name string and
@@ -152,7 +152,7 @@ s32 WorldMapUpdateMode4AreaNameString(s32 index) {
     if (pSlot->state == WORLD_MAP_SLOT_STATE_NAMED) {
         addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapAreaNamePanelPrim[g_WorldMapPrimPacketIndex]);
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapFreeMode4AreaNameString(void) {

@@ -86,7 +86,7 @@ s32 WorldMapInitVehicle(s32 idx) {
     pPlayer = g_WorldMapSlots + idx;
     pPlayer->hidden = 0;
     WorldMapGetGameStatePosition(&pPlayer->pos);
-    nRet = 1;
+    nRet = WORLD_MAP_SLOT_STATE_UPDATE;
     pPlayer->angle = g_GameState.scriptAngle;
     pPlayer->dir.vz = 0;
     pPlayer->dir.vy = 0;
@@ -100,7 +100,7 @@ s32 WorldMapInitVehicle(s32 idx) {
     pScratchPos = (u16 *)0x1F800000;
     switch (g_GameState.worldMapState & WORLD_MAP_STATE_VEHICLE_MASK) {
     case 0:
-        nRet = 3;
+        nRet = WORLD_MAP_SLOT_STATE_IDLE;
         break;
     case 1:
     case 2:
@@ -272,7 +272,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
     VECTOR unused;
 
     pScratch = (WorldMapModeScratch *)PSX_SCRATCH;
-    ret = 1;
+    ret = WORLD_MAP_SLOT_STATE_UPDATE;
     pPlayer = &g_WorldMapSlots[idx];
     if (pPlayer->command == 4) {
         pPlayer->command = 0;
@@ -319,7 +319,7 @@ s32 WorldMapUpdateVehicle(s32 idx) {
                 WorldMapStartSlot(9, 9);
                 WorldMapStartSlot(0xA, 9);
                 WorldMapStartSlot(0xB, 9);
-                ret = 2;
+                ret = WORLD_MAP_SLOT_STATE_WAIT;
                 pPlayer->state = 8;
                 pPlayer->slotStateTimer = 0x3C;
                 g_WorldMapMode = 7;
@@ -1062,7 +1062,7 @@ s32 WorldMapModeInitActorRotation(s32 idx) {
             pPlayer->work.ramp.rateA = WORLD_MAP_ROT_RAMP_MAX;
         }
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapModeInitSpriteSets2And3(s32 index) {
@@ -1134,7 +1134,7 @@ s32 WorldMapUpdateSlotRotationRamp(s32 idx) {
     pScratchPos[0x56] = pRotB->rot.vz;
     RotMatrixZYX((SVECTOR *)&pScratchPos[0x50], &pRotA->mat);
     RotMatrixZYX((SVECTOR *)&pScratchPos[0x54], &pRotB->mat);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 void WorldMapUpdateL2R2PressEdge(void) {
     u16 keys;
