@@ -2,6 +2,7 @@
 #include "psyq/libgte.h"
 #include "battle/tasks.h"
 #include "battle/state.h"
+#include "battle/actor.h"
 #include "battle/menu.h"
 #include "battle/scene.h"
 #include "battle/model.h"
@@ -80,7 +81,7 @@ void BattleSetHighlightedSlots(u16 mask) {
         BattleFreeSpriteColorTask(0);
     }
     pWork = &g_BattleStateWork;
-    for (i = 0; i != 0xB; i++, mask >>= 1) {
+    for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++, mask >>= 1) {
         if (mask & 1) {
             pSlotTask = pWork->slotTasks[i];
             if (pSlotTask != NULL
@@ -242,7 +243,7 @@ void BattleShowCommandResults(void) {
     u8 found;
 
     found = 0;
-    for (i = 0; i != 11; i++) {
+    for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i] == BATTLE_SLOT_STATE_COUNTER) {
             found = 1;
         }

@@ -288,12 +288,12 @@ void BattleStartInitPartySlots(void) {
     }
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
-            g_BattleGraphicsWork->digitPanels[i].status = 1;
+            g_BattleGraphicsWork->digitPanels[i].status = BATTLE_DIGIT_PANEL_GAUGE;
             if (g_BattleStateWork.slots[i].isGear != 0) {
                 g_BattleSlotMenuStatus[i].inGear = 1;
                 g_BattleStateWork.work.slots[i].state.flags |= BATTLE_SLOT_GEAR_STATUS_FLAG;
                 if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NO_FUEL_DIGITS) {
-                    g_BattleGraphicsWork->digitPanels[i].status = 2;
+                    g_BattleGraphicsWork->digitPanels[i].status = BATTLE_DIGIT_PANEL_FUEL;
                 }
             } else {
                 g_BattleSlotMenuStatus[i].inGear = 0;
@@ -302,7 +302,7 @@ void BattleStartInitPartySlots(void) {
         } else {
             g_BattleSlotMenuStatus[i].inGear = 0;
             g_BattleStateWork.work.slots[i].state.flags &= ~BATTLE_SLOT_GEAR_STATUS_FLAG;
-            g_BattleGraphicsWork->digitPanels[i].status = 0;
+            g_BattleGraphicsWork->digitPanels[i].status = BATTLE_DIGIT_PANEL_NONE;
         }
     }
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {

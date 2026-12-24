@@ -76,6 +76,10 @@ extern u8 g_BattleSlotGearIds[];
 
 #define BATTLE_CURSOR_STEP_FRAMES 3
 #define BATTLE_CURSOR_FRAME_MAX 4
+// How BattleRunSlotCommandMenu ends, and what its result holds until then.
+#define BATTLE_SLOT_MENU_CANCELLED 0
+#define BATTLE_SLOT_MENU_CHOSEN 1
+#define BATTLE_SLOT_MENU_OPEN 2
 // a second name for the buffers: with one, the digit loads do not match
 extern u_long *g_BattleDigitImageBuffersAlt[] __asm__("g_BattleDigitImageBuffers");
 
@@ -143,12 +147,12 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
 
     cursor = 0;
     lastCursor = 0xFF;
-    result = 2;
+    result = BATTLE_SLOT_MENU_OPEN;
     statusMasks[0] = g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_GEAR_BOOSTER];
     statusMasks[1] = g_BattleCommandBitMasks[14];
     statusMasks[2] = g_BattleCommandBitMasks[15];
     statusMasks[3] = g_BattleCommandBitMasks[3];
-    cursorFrame = 4;
+    cursorFrame = BATTLE_CURSOR_FRAME_MAX;
     cursorTimer = 0;
     for (i = 0; i < BATTLE_SLOT_COMMAND_COUNT; i++) {
         codes[i] = 0xFF;
@@ -168,7 +172,7 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
     BattleInitSlotGraphics(2, 0x1C, 0xA0, 0x50, 0x18, 0, 1);
     BattleDrawSlotCommandList(slot, codes, costs);
     BattleInitPulseTrianglePrims();
-    while (result == 2) {
+    while (result == BATTLE_SLOT_MENU_OPEN) {
         if (cursor != lastCursor) {
             BattleDrawSlotCommandDetail(slot, cursor);
             lastCursor = cursor;
@@ -177,11 +181,11 @@ u8 BattleRunSlotCommandMenu(u8 slot) {
         BattleUpdateFrame();
         switch (g_BattleMenuEvent) {
         case BATTLE_MENU_EVENT_CROSS:
-            result = 0;
+            result = BATTLE_SLOT_MENU_CANCELLED;
             break;
         case BATTLE_MENU_EVENT_CIRCLE:
             if (BattleTryUseSlotCommand(slot, cursor) != 0) {
-                result = 1;
+                result = BATTLE_SLOT_MENU_CHOSEN;
                 g_BattleCommandQueue->commandId = cursor + 0x10;
             }
             break;
@@ -250,9 +254,14 @@ void BattleFadeTilePrimLists(void) {
 // ending the list. A command of 0x4000 and above names a byte of the slot's queue row instead of a
 // sprite; the shade is the grey the prims get, 0x2000 and above gating it on a command flag.
 #define BATTLE_TILE_RECORD_SIZE 4
+#define BATTLE_TILE_RECORD_END 0xFFFF
+#define BATTLE_TILE_RECORD_GLYPH 0x4000
+#define BATTLE_TILE_RECORD_SHADE_GATED 0x2000
+// A page's list byte that means it has no more lists.
+#define BATTLE_TILE_PAGE_LIST_NONE 0xFF
 extern u16 *g_BattleMenuTileLists[];
 
-// What a page draws: per prim list, which of the two lists (0xFF for none) and which tile list.
+// What a page draws: per prim list, which of the two lists (BATTLE_TILE_PAGE_LIST_NONE for none) and which tile list.
 typedef struct {
     /* 0x0 */ u8 lists[2];
     /* 0x2 */ u8 codes[2];
@@ -277,18 +286,18 @@ s32 BattleBuildMenuPagePrims(u8 slot, u8 page, u8 colorShift) {
         BattleFadeTilePrimLists();
         return g_BattleDisplayState->primStart;
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < BATTLE_TILE_PRIM_LIST_COUNT; i++) {
         primLists[i] = g_BattleMenuPages[page]->lists[i];
         tileListIds[i] = g_BattleMenuPages[page]->codes[i];
         g_BattleDisplayState->packageCounts[i] = 0;
     }
-    for (i = 0; i < 2; i++) {
-        if (primLists[i] == 0xFF) {
+    for (i = 0; i < BATTLE_TILE_PRIM_LIST_COUNT; i++) {
+        if (primLists[i] == BATTLE_TILE_PAGE_LIST_NONE) {
             break;
         }
         offset = 0;
-        while ((command = g_BattleMenuTileLists[tileListIds[i]][offset]) != 0xFFFF) {
-            if (command >= 0x4000) {
+        while ((command = g_BattleMenuTileLists[tileListIds[i]][offset]) != BATTLE_TILE_RECORD_END) {
+            if (command >= BATTLE_TILE_RECORD_GLYPH) {
                 g_BattleCommandQueue->drawnGlyphs[command & 3] = g_BattleCommandQueue->slots[slot].glyphs[command & 0xFF];
                 spriteId = g_BattleCommandQueue->slots[slot].glyphs[command & 0xFF];
                 if (spriteId == 0xFF) {
@@ -304,7 +313,7 @@ s32 BattleBuildMenuPagePrims(u8 slot, u8 page, u8 colorShift) {
                 (u8 *)&g_BattleGraphicsWork->tilePrimLists[primLists[i]][g_BattleDisplayState->packageCounts[primLists[i]] * BATTLE_SPRITE_PACKAGE_PRIM_COUNT],
                 g_BattleMenuTileLists[tileListIds[i]][offset + 1], g_BattleMenuTileLists[tileListIds[i]][offset + 2]);
             shade = (g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xFF) >> 1;
-            if (g_BattleMenuTileLists[tileListIds[i]][offset + 3] >= 0x2000) {
+            if (g_BattleMenuTileLists[tileListIds[i]][offset + 3] >= BATTLE_TILE_RECORD_SHADE_GATED) {
                 shade = 0x10;
                 if (g_BattleCommandQueue->slots[slot].commandDisabled[g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xF] == 0) {
                     shade = (g_BattleMenuTileLists[tileListIds[i]][offset + 3] & 0xF0) >> 1;
@@ -343,7 +352,7 @@ void BattleDrawSpriteQuad(u8 slot, s32 x, s32 y, s32 width, u16 height) {
     s32 i;
 
     pGraphics = g_BattleSlotGraphics[slot];
-    if (g_BattleDisplayMode != 0) {
+    if (g_BattleDisplayMode != BATTLE_DISPLAY_MODE_RESULTS) {
         spriteIds[0] = 0x4A;
         spriteIds[1] = 0x4C;
         spriteIds[2] = 0x4F;
@@ -726,7 +735,7 @@ void BattleBuildCommandGridText(u8 slot, u8 page, u8 loadGraphics) {
     // The prim pool's column-bank flag byte; battle/main/misc17 writes this same
     // 0x668/0x669 pair with the raw index, so the pool stays a u8* here.
     g_BattleGraphicsWork->pPacketPrims->textPending = 1;
-    g_BattleDisplayState->primState = 2;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_COMMAND_GRID;
 }
 
 void BattleDrawColumnSpriteCells(s32 scrollY) {

@@ -13,6 +13,9 @@
 // Steps a move advances per frame: BattleInitPanelMove queues this many, each adding
 // xStep / yStep to the sprite's offsets.
 #define BATTLE_MOVE_STEPS_PER_FRAME 6
+// The status icons of the gear panel blink: drawn for the first frames of every period.
+#define BATTLE_ICON_BLINK_ON_FRAMES 15
+#define BATTLE_ICON_BLINK_PERIOD 21
 
 extern s32 g_BattleRenderString;
 // the per-slot table family (stride 0x170) seen from the slot's value pair:
@@ -42,11 +45,11 @@ void BattleAddHudPrimLists(void) {
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_BattleDisplayState->panelPending[i] != 0) {
             switch (g_BattleGraphicsWork->digitPanels[i].status) {
-            case 1:
+            case BATTLE_DIGIT_PANEL_GAUGE:
                 BattleAddPrimListToOT((u8 *)g_BattleGraphicsWork->digitPanels[i].lists[0], g_BattleGraphicsWork->digitPanels[i].packageCount[0],
                                       g_BattleGraphicsWork->digitPanels[i].primStart);
                 break;
-            case 2:
+            case BATTLE_DIGIT_PANEL_FUEL:
                 BattleAddPrimListToOT((u8 *)g_BattleGraphicsWork->digitPanels[i].lists[1], g_BattleGraphicsWork->digitPanels[i].packageCount[1],
                                       g_BattleGraphicsWork->digitPanels[i].primStart);
                 break;
@@ -118,7 +121,7 @@ void BattleAddGaugeBarAndWindowPrims(void) {
     AddPrim(g_BattleStateWork.pOt + 1, &g_BattleGraphicsWork->drawModes[g_BattleStateWork.bufferIndex + 2]);
 
     for (i = 0; i < 4; i++) {
-        if (g_BattleDisplayState->panelActive[i] != 0 && g_BattleDisplayMode == 1) {
+        if (g_BattleDisplayState->panelActive[i] != 0 && g_BattleDisplayMode == BATTLE_DISPLAY_MODE_HUD) {
             AddPrim(g_BattleStateWork.pOt + 1, &g_BattleGraphicsWork->gaugeBars[i * 2 + g_BattleDisplayState->panelPrimStart[i]]);
         }
     }
@@ -189,7 +192,7 @@ void BattleAddLineQuadPrims(void) {
 
 void BattleAddDisplayStatePrims(void) {
     switch (g_BattleDisplayState->primState) {
-    case 1:
+    case BATTLE_PRIM_STATE_ABILITY_MENU:
         BattleAddTextQuadPrims();
         if (g_BattleGraphicsWork->pPacketPrims->textPending != 0) {
             AddPrim(g_BattleStateWork.pOt + 1, &g_BattleGraphicsWork->pPacketPrims->cellPanelQuads[g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
@@ -212,7 +215,7 @@ void BattleAddDisplayStatePrims(void) {
             BattleAddIconQuadPrims();
         }
         break;
-    case 2:
+    case BATTLE_PRIM_STATE_COMMAND_GRID:
         BattleAddTextQuadPrims();
         if (g_BattleGraphicsWork->pPacketPrims->cellPending != 0) {
             AddPrim(g_BattleStateWork.pOt + 1, &g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattleGraphicsWork->pPacketPrims->cellPrimStart]);
@@ -223,14 +226,14 @@ void BattleAddDisplayStatePrims(void) {
             BattleAddLineQuadPrims();
         }
         break;
-    case 3:
+    case BATTLE_PRIM_STATE_COMBO_MENU:
         BattleAddTextQuadPrims();
         if (g_BattleGraphicsWork->pPacketPrims->numberPending != 0) {
             AddPrim(g_BattleStateWork.pOt + 1, &g_BattleGraphicsWork->pPacketPrims->gouraudQuads[g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
             AddPrim(g_BattleStateWork.pOt + 1, &g_BattleGraphicsWork->pPacketPrims->flatQuads[g_BattleGraphicsWork->pPacketPrims->numberPrimStart]);
         }
         break;
-    case 4:
+    case BATTLE_PRIM_STATE_COMMAND_LIST:
         BattleAddTextQuadPrims();
         if (g_BattleGraphicsWork->pPacketPrims->cellPending != 0) {
             if (g_BattleGraphicsWork->pPacketPrims->digitCount != 0) {
@@ -241,7 +244,7 @@ void BattleAddDisplayStatePrims(void) {
             BattleAddIconQuadPrims();
         }
         break;
-    case 5:
+    case BATTLE_PRIM_STATE_AMMO_WINDOW:
         BattleAddTextQuadPrims();
         break;
     }
@@ -274,10 +277,10 @@ void BattleAddSpriteColumnPrimLists(void) {
 
     counter = g_BattleSpriteColumnWork->columnCounter + 1;
     g_BattleSpriteColumnWork->columnCounter = counter;
-    if ((s16)counter < 15) {
+    if ((s16)counter < BATTLE_ICON_BLINK_ON_FRAMES) {
         BattleAddPrimListToOT((u8 *)g_BattleSpriteColumnWork->statusIconPrims, g_BattleSpriteColumnWork->listPackageCount,
                       g_BattleSpriteColumnWork->listPrimStart);
-    } else if ((s16)counter >= 21) {
+    } else if ((s16)counter >= BATTLE_ICON_BLINK_PERIOD) {
         g_BattleSpriteColumnWork->columnCounter = 0;
     }
 
@@ -399,7 +402,7 @@ void BattleBuildSlotGaugePrims(void) {
 
     for (slot = 0; slot < MAX_PARTY_MEMBERS; slot++) {
         switch (g_BattleGraphicsWork->digitPanels[slot].status) {
-        case 1:
+        case BATTLE_DIGIT_PANEL_GAUGE:
             // a value bar: two pixels per unit of the slot's display value, drawn green
             setXY4(&g_BattleGraphicsWork->gauges[slot * 2 + g_BattleStateWork.bufferIndex],
                    slot * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x28), 0x22,
@@ -409,7 +412,7 @@ void BattleBuildSlotGaugePrims(void) {
             setRGB0(&g_BattleGraphicsWork->gauges[slot * 2 + g_BattleStateWork.bufferIndex], 0, 0xFF, 0);
             setRGB1(&g_BattleGraphicsWork->gauges[slot * 2 + g_BattleStateWork.bufferIndex], 0, 0xFF, 0);
             break;
-        case 2:
+        case BATTLE_DIGIT_PANEL_FUEL:
             value = g_BattleWorkBlock.slots[slot].state.fuel;
             full = g_BattleWorkBlock.slots[slot].state.maxFuel;
             // the gauge is 56 pixels wide at 100 percent
@@ -450,7 +453,7 @@ void BattleBuildPartyGaugePrims(void) {
             if (width[slot] < 0) {
                 width[slot] = 0;
             }
-            if (g_BattleDisplayState->panelMode[slot] == 0) {
+            if (g_BattleDisplayState->panelMode[slot] == BATTLE_PANEL_MODE_BUILD) {
                 width[slot] = (100 - (g_BattleTurnState.countdowns[slot] * 100) / g_BattleTurnState.countdownStarts[slot]) * 5600 / 10000;
                 setXY4(&g_BattleGraphicsWork->gaugeBars[slot * 2 + g_BattleStateWork.bufferIndex],
                        g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + slot * 0x60 + 0x2D, 0x1A,
@@ -528,13 +531,13 @@ void BattleDrawFrameScreenMode2(void) {
 
 void BattleDrawFrameByScreenMode(void) {
     switch (g_BattleDisplayMode) {
-    case 0:
+    case BATTLE_DISPLAY_MODE_RESULTS:
         BattleDrawFrameScreenMode0();
         break;
-    case 1:
+    case BATTLE_DISPLAY_MODE_HUD:
         BattleDrawFrameScreenMode1();
         break;
-    case 2:
+    case BATTLE_DISPLAY_MODE_EVENT:
         BattleDrawFrameScreenMode2();
         break;
     }
@@ -623,10 +626,10 @@ void BattleStepPanelMove(s32 slot) {
     g_BattleDisplayState->sizeSteps = 0;
 
     if (x[0] <= (u32)g_BattleDisplayState->xTarget) {
-        g_BattleDisplayState->panelMode[slot] = 1;
+        g_BattleDisplayState->panelMode[slot] = BATTLE_PANEL_MODE_SCALED;
     }
     if (y[0] >= (u32)g_BattleDisplayState->yTarget) {
-        g_BattleDisplayState->panelMode[slot] = 1;
+        g_BattleDisplayState->panelMode[slot] = BATTLE_PANEL_MODE_SCALED;
     }
 }
 

@@ -13,6 +13,8 @@
 // Bits of a model-part transform command's flags byte: bits 0-2 pick the component,
 // 0x20/0x40 add the node's current component to the start/target, 0x80 recurses.
 #define BATTLE_NODE_COMPONENT_MASK 7
+#define BATTLE_NODE_COMPONENT_ROTATION 0
+#define BATTLE_NODE_COMPONENT_POSITION 1 // any other component is the scale
 #define BATTLE_NODE_OFFSET_ADD_CURRENT 0x20
 #define BATTLE_NODE_OFFSET_ADD_TARGET 0x40
 #define BATTLE_NODE_RECURSIVE 0x80
@@ -54,7 +56,7 @@ s16 BattleProjectOntoAxis(s32 *pAxis, VECTOR *pV0, VECTOR *pV1, s32 divisor) {
 s32 BattleFindFirstActorInMask(void) {
     s32 i;
 
-    for (i = 0; i < 13; i++) {
+    for (i = 0; i < BATTLE_MASKED_ACTOR_COUNT; i++) {
         if ((g_BattleCommandActorMask >> i) & 1) {
             break;
         }
@@ -129,9 +131,9 @@ void BattleQueueJointTransformCommand(BattleActor *pModel, BattleBlockPool *pPoo
     s32 i;
 
     component = flags & BATTLE_NODE_COMPONENT_MASK;
-    if (component == 0) {
+    if (component == BATTLE_NODE_COMPONENT_ROTATION) {
         pBlock = pNode->pRotTween;
-    } else if (component == 1) {
+    } else if (component == BATTLE_NODE_COMPONENT_POSITION) {
         pBlock = pNode->pPosTween;
     } else {
         pBlock = pNode->pScaleTween;
@@ -145,11 +147,11 @@ void BattleQueueJointTransformCommand(BattleActor *pModel, BattleBlockPool *pPoo
         pBlock->opcode = command + 3;
         pBlock->tag = tag;
         if (flags & BATTLE_NODE_OFFSET_ADD_CURRENT) {
-            if (component == 0) {
+            if (component == BATTLE_NODE_COMPONENT_ROTATION) {
                 addX = pNode->rot[0];
                 addY = pNode->rot[1];
                 addZ = pNode->rot[2];
-            } else if (component == 1) {
+            } else if (component == BATTLE_NODE_COMPONENT_POSITION) {
                 addX = pNode->pos[0];
                 addY = pNode->pos[1];
                 addZ = pNode->pos[2];
@@ -164,11 +166,11 @@ void BattleQueueJointTransformCommand(BattleActor *pModel, BattleBlockPool *pPoo
             addZ = 0;
         }
         if (flags & BATTLE_NODE_OFFSET_ADD_TARGET) {
-            if (component == 0) {
+            if (component == BATTLE_NODE_COMPONENT_ROTATION) {
                 dstX = pNode->rot[0];
                 dstY = pNode->rot[1];
                 dstZ = pNode->rot[2];
-            } else if (component == 1) {
+            } else if (component == BATTLE_NODE_COMPONENT_POSITION) {
                 dstX = pNode->pos[0];
                 dstY = pNode->pos[1];
                 dstZ = pNode->pos[2];
@@ -196,14 +198,14 @@ void BattleQueueJointTransformCommand(BattleActor *pModel, BattleBlockPool *pPoo
         }
         pBlock->curFrame = 0;
         pBlock->endFrame = duration;
-        if (component == 0) {
+        if (component == BATTLE_NODE_COMPONENT_ROTATION) {
             if (command < 2) {
                 pNode->rot[0] = pBlock->startX;
                 pNode->rot[1] = pBlock->startY;
                 pNode->rot[2] = pBlock->startZ;
             }
             pNode->pRotTween = pBlock;
-        } else if (component == 1) {
+        } else if (component == BATTLE_NODE_COMPONENT_POSITION) {
             if (command < 2) {
                 pNode->pos[0] = pBlock->startX;
                 pNode->pos[1] = pBlock->startY;
@@ -331,7 +333,7 @@ void BattleSetJointTransform(BattleActor *pModel, BattleSprite *pNode, char flag
     s32 i;
 
     component = flags & BATTLE_NODE_COMPONENT_MASK;
-    if (component == 0) {
+    if (component == BATTLE_NODE_COMPONENT_ROTATION) {
         if (flags & BATTLE_NODE_OFFSET_ADD_CURRENT) {
             pNode->rot[0] += x;
             pNode->rot[1] += y;
@@ -341,7 +343,7 @@ void BattleSetJointTransform(BattleActor *pModel, BattleSprite *pNode, char flag
             pNode->rot[1] = y;
             pNode->rot[2] = z;
         }
-    } else if (component == 1) {
+    } else if (component == BATTLE_NODE_COMPONENT_POSITION) {
         if (flags & BATTLE_NODE_OFFSET_ADD_CURRENT) {
             pNode->pos[0] += x;
             pNode->pos[1] += y;
@@ -408,7 +410,7 @@ void BattleFreeActorBuffer(BattleActor *pActor) {
 
 void BattleClearCameraTweens(void) {
     s32 i = BATTLE_BLOCK_SLOT_COUNT - 1;
-    s32 *pSlot = (s32 *)&g_BattleCameraTweens[8];
+    s32 *pSlot = (s32 *)&g_BattleCameraTweens[BATTLE_TWEEN_SLOT_EYE];
 
     for (; i >= 0; i--) {
         *pSlot-- = 0;
@@ -486,7 +488,7 @@ void BattleStepCameraTweens(BattleBlockPool *pPool, s32 frames, s32 unused, s32 
 
     g_BattleCameraTweenStatus = 0;
     for (i = 0; i < frames; i++) {
-        for (slot = 0; slot < 9; slot++) {
+        for (slot = 0; slot < BATTLE_BLOCK_SLOT_COUNT; slot++) {
             pSlotBlock = g_BattleCameraTweens[slot];
             if (pSlotBlock == NULL) {
                 continue;
@@ -526,12 +528,12 @@ void BattleStepCameraTweens(BattleBlockPool *pPool, s32 frames, s32 unused, s32 
                 y = pBlock->targetY;
                 z = pBlock->targetZ;
             }
-            if (slot == 7) {
+            if (slot == BATTLE_TWEEN_SLOT_LOOK_AT) {
                 y -= g_BattleCameraTweenLookAtHeight;
                 x += (-g_BattleCameraTweenLookAtDistance * rcos(g_BattleCameraTweenLookAtYaw)) / 4096;
                 z += (-g_BattleCameraTweenLookAtDistance * rsin(g_BattleCameraTweenLookAtYaw)) / 4096;
             }
-            if (slot == 8) {
+            if (slot == BATTLE_TWEEN_SLOT_EYE) {
                 orbitY = (g_BattleCameraTweenDistance * rcos(g_BattleCameraTweenPitch)) / 4096;
                 orbitR = (g_BattleCameraTweenDistance * rsin(g_BattleCameraTweenPitch)) / 4096;
                 x += (-orbitR * rcos(g_BattleCameraTweenYaw)) / 4096;
@@ -549,7 +551,7 @@ void BattleStepCameraTweens(BattleBlockPool *pPool, s32 frames, s32 unused, s32 
                     y = height;
                 }
             }
-            if (g_BattleCameraTweenSnap != 0 && slot >= 7) {
+            if (g_BattleCameraTweenSnap != 0 && slot >= BATTLE_TWEEN_SLOT_LOOK_AT) {
                 pTween->startX = x;
                 pTween->startY = y;
                 pTween->startZ = z;
@@ -586,48 +588,48 @@ void BattleStepCameraTweens(BattleBlockPool *pPool, s32 frames, s32 unused, s32 
             }
             pBlock->curFrame = (u16)pBlock->curFrame + 1;
             if ((s16)pBlock->curFrame >= pBlock->endFrame) {
-                if (!(slot < 7)) {
+                if (!(slot < BATTLE_TWEEN_SLOT_LOOK_AT)) {
                     pBlock->curFrame = pBlock->endFrame - 1;
                 } else {
                     if (pBlock->tag == g_BattleCameraTweenTag) {
-                        g_BattleCameraTweenStatus |= 2;
+                        g_BattleCameraTweenStatus |= BATTLE_CAMERA_TWEEN_STATUS_FINISHED;
                     }
                     BattleFreeJointObject(pPool, pBlock);
                     g_BattleCameraTweens[slot] = NULL;
                 }
             } else {
                 if (pBlock->tag == g_BattleCameraTweenTag) {
-                    g_BattleCameraTweenStatus |= 1;
+                    g_BattleCameraTweenStatus |= BATTLE_CAMERA_TWEEN_STATUS_RUNNING;
                 }
             }
             switch (slot) {
-            case 0:
+            case BATTLE_TWEEN_START_YAW:
                 g_BattleCameraTweenYaw = outX;
                 break;
-            case 1:
+            case BATTLE_TWEEN_START_LOOK_AT_YAW:
                 g_BattleCameraTweenLookAtYaw = outX;
                 break;
-            case 2:
+            case BATTLE_TWEEN_START_PITCH:
                 g_BattleCameraTweenPitch = outX;
                 break;
-            case 3:
+            case BATTLE_TWEEN_START_DISTANCE:
                 g_BattleCameraTweenDistance = outX;
                 break;
-            case 4:
+            case BATTLE_TWEEN_START_LOOK_AT_DISTANCE:
                 g_BattleCameraTweenLookAtDistance = outX;
                 break;
-            case 5:
+            case BATTLE_TWEEN_START_LOOK_AT_HEIGHT:
                 g_BattleCameraTweenLookAtHeight = outX;
                 break;
-            case 6:
+            case BATTLE_TWEEN_START_HEIGHT:
                 g_BattleCameraTweenHeight = outX;
                 break;
-            case 7:
+            case BATTLE_TWEEN_SLOT_LOOK_AT:
                 g_BattleCameraLookAt.vx = outX;
                 g_BattleCameraLookAt.vy = outY;
                 g_BattleCameraLookAt.vz = outZ;
                 break;
-            case 8:
+            case BATTLE_TWEEN_SLOT_EYE:
                 g_BattleCameraEye.vx = outX;
                 g_BattleCameraEye.vy = outY;
                 g_BattleCameraEye.vz = outZ;
@@ -798,20 +800,20 @@ s32 BattleIsActorResultAllowed(s32 slot, s32 mask) {
     s32 matched;
     u8 kind = g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[slot];
 
-    if (kind < 6) {
+    if (kind < BATTLE_SLOT_STATE_SKIPPED) {
         switch (kind) {
-        case 0:
-        case 1:
+        case BATTLE_SLOT_STATE_HP_DAMAGE:
+        case BATTLE_SLOT_STATE_MP_DAMAGE:
             matched = mask & 1;
             break;
-        case 5:
+        case BATTLE_SLOT_STATE_GUARDED:
             matched = mask & 2;
             break;
-        case 4:
+        case BATTLE_SLOT_STATE_MISS:
             matched = mask & 4;
             break;
-        case 2:
-        case 3:
+        case BATTLE_SLOT_STATE_HP_HEAL:
+        case BATTLE_SLOT_STATE_MP_HEAL:
             matched = mask & 8;
             break;
         }

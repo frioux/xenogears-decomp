@@ -161,7 +161,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
 void BattleClearPrimFlagsFourSlots(u8 keepHidden) {
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 0;
     g_BattleDisplayState->primFlags[0] = g_BattleDisplayState->primFlags[1] = g_BattleDisplayState->primFlags[2] = g_BattleDisplayState->primFlags[3] = 0;
-    g_BattleDisplayState->primState = 0;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_NONE;
     if (keepHidden == 0) {
         g_BattleDisplayState->primListsPending = 1;
     }
@@ -171,7 +171,7 @@ void BattleSetPrimFlagsFourSlots(u8 actorSlot) {
 
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 1;
     g_BattleDisplayState->primFlags[0] = g_BattleDisplayState->primFlags[1] = g_BattleDisplayState->primFlags[2] = g_BattleDisplayState->primFlags[3] = 1;
-    g_BattleDisplayState->primState = 1;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_ABILITY_MENU;
     slotMask = BattleSlotBitMask(actorSlot) | BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
     BattleFocusCameraOnSlots(slotMask);
     BattleSetHighlightedSlots(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
@@ -419,7 +419,7 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
 void BattleClearPrimFlagsTwoSlots(u8 keepHidden) {
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 0;
     g_BattleDisplayState->primFlags[0] = g_BattleDisplayState->primFlags[1] = 0;
-    g_BattleDisplayState->primState = 0;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_NONE;
     if (keepHidden == 0) {
         g_BattleDisplayState->primListsPending = 1;
     }
@@ -429,7 +429,7 @@ void BattleSetPrimFlagsTwoSlots(u8 actorSlot) {
 
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 1;
     g_BattleDisplayState->primFlags[0] = g_BattleDisplayState->primFlags[1] = 1;
-    g_BattleDisplayState->primState = 2;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_COMMAND_GRID;
     slotMask = BattleSlotBitMask(actorSlot) | BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
     BattleFocusCameraOnSlots(slotMask);
     BattleSetHighlightedSlots(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));
@@ -616,7 +616,7 @@ u8 BattleRunItemMenu(u8 actorSlot) {
 
 void BattleFreeSlotPrims(u8 freeBuffers) {
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 0;
-    g_BattleDisplayState->primState = 0;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_NONE;
     if (freeBuffers != 0) {
         g_BattleDisplayState->pulseTriangleActive = 0;
         BattleFreeSlotBuffers(0);
@@ -632,7 +632,7 @@ void BattleSetPrimFlagsTwoSlotsMode3(u8 actorSlot) {
     u16 slotMask;
 
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 1;
-    g_BattleDisplayState->primState = 3;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_COMBO_MENU;
     g_BattleDisplayState->primFlags[0] = g_BattleDisplayState->primFlags[1] = 1;
     slotMask = BattleSlotBitMask(actorSlot) | BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
     BattleFocusCameraOnSlots(slotMask);
@@ -828,7 +828,7 @@ u8 BattleRunComboMenu(u8 actorSlot) {
 void BattleClearPrimFlagsThreeSlots(u8 keepHidden) {
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 0;
     g_BattleDisplayState->primFlags[0] = g_BattleDisplayState->primFlags[1] = g_BattleDisplayState->primFlags[2] = 0;
-    g_BattleDisplayState->primState = 0;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_NONE;
     if (keepHidden == 0) {
         g_BattleDisplayState->primListsPending = 1;
     }
@@ -838,7 +838,7 @@ void BattleSetPrimFlagsThreeSlots(u8 actorSlot) {
 
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 1;
     g_BattleDisplayState->primFlags[0] = g_BattleDisplayState->primFlags[1] = g_BattleDisplayState->primFlags[2] = 1;
-    g_BattleDisplayState->primState = 4;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_COMMAND_LIST;
     slotMask = BattleSlotBitMask(actorSlot) | BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
     BattleFocusCameraOnSlots(slotMask);
     BattleSetHighlightedSlots(BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot));

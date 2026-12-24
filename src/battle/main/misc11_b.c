@@ -597,7 +597,7 @@ void BattleCallInGear(u8 slot) {
     BattleLeaveSlotArea(slot);
     g_BattleSlotMenuStatus[slot].inGear = 2;
     if (g_BattleWorkBlock.characterIds[slot] != CHARACTER_ID_CHUCHU) {
-        g_BattleGraphicsWork->digitPanels[slot].status = 2;
+        g_BattleGraphicsWork->digitPanels[slot].status = BATTLE_DIGIT_PANEL_FUEL;
     }
     g_BattleStateWork.slots[slot].isGear = 1;
     g_BattleCommandQueue->statRedrawFlags[slot] = 1;

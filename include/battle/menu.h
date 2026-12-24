@@ -195,6 +195,11 @@ extern u8 g_BattleAttackerMovedToArea;
 extern u8 g_BattleLastMenuEvent;
 extern u8 g_BattleTargetSlot;
 extern u8 g_BattleSlotNameStringIds[];
+// g_BattleDisplayMode, which BattleDrawFrameByScreenMode switches on: the results screen, the
+// battle with its whole HUD, or the event's view without the party's panels.
+#define BATTLE_DISPLAY_MODE_RESULTS 0
+#define BATTLE_DISPLAY_MODE_HUD 1
+#define BATTLE_DISPLAY_MODE_EVENT 2
 extern u8 g_BattleDisplayMode;
 extern u8 g_BattleTextSlotCount;
 extern u16 g_BattleDeadSlotMask;

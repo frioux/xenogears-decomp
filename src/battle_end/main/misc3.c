@@ -473,7 +473,7 @@ void BattleEndLoadAssets(void) {
     void *data;
     u8 unused[0x60]; // retail's frame holds these bytes and nothing touches them
 
-    g_BattleDisplayMode = 0;
+    g_BattleDisplayMode = BATTLE_DISPLAY_MODE_RESULTS;
     g_BattleDisplayState->experiencePageActive = 0;
     g_BattleDisplayState->statPageActive = 0;
     g_BattleDisplayState->learnedSkillActive = 0;

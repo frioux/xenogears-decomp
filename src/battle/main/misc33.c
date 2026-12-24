@@ -294,7 +294,7 @@ void BattleRunFrame(void) {
     }
     pWork->pBuffer = pBuffer;
     pWork->pOt = pBuffer->ot;
-    ClearOTagR(pBuffer->ot, 0x1000);
+    ClearOTagR(pBuffer->ot, BATTLE_OT_TAG_COUNT);
     pWork->bufferIndex = 1 - pWork->bufferIndex;
     if (g_DebugTable != -1) {
         BattlePollDebugSlowMotion();

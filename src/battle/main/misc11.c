@@ -156,11 +156,11 @@ void BattleRunSlotTurnMenu(u8 slot) {
     g_BattleCommandQueue->endRequested = 0;
     g_BattleCommandQueue->actionRowPlus1 = 0;
     g_BattleCommandQueue->gaugeValue = g_BattleCommandQueue->gaugeMax = g_BattleSlotMenuStatus[slot].gaugeMax;
-    g_BattleDisplayState->panelMode[slot] = 3;
+    g_BattleDisplayState->panelMode[slot] = BATTLE_PANEL_MODE_SHRINK;
     g_BattleCommandQueue->attackCount = 0;
     g_BattleLastMenuEvent = BATTLE_MENU_EVENT_EXIT;
     g_BattleTaskListBusy = 0;
-    while (g_BattleDisplayState->panelMode[slot] != 1) {
+    while (g_BattleDisplayState->panelMode[slot] != BATTLE_PANEL_MODE_SCALED) {
         BattleUpdateFrame();
     }
     g_BattleSoundEnabled = 1;
@@ -311,7 +311,7 @@ void BattleRunSlotTurnMenu(u8 slot) {
     }
     g_BattleDisplayState->primListsPending = 0;
     g_BattleDisplayState->actorSpriteActive = 0;
-    g_BattleDisplayState->panelMode[slot] = 0;
+    g_BattleDisplayState->panelMode[slot] = BATTLE_PANEL_MODE_BUILD;
     g_BattleDisplayState->panelActive[slot] = 0;
     if (g_BattleCommandQueue->gaugeSpent != 0) {
         g_BattleSlotMenuStatus[slot].storedGauge += g_BattleCommandQueue->gaugeValue;

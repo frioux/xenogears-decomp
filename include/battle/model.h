@@ -213,6 +213,20 @@ extern void BattleRemoveOtherPartyActors(s32 slot);
 extern u8 g_BattleCameraScriptSuppressed;
 extern u8 g_BattleActorDrawEnabled;
 extern u8 g_BattleCameraTweenTag;
+// The camera values g_BattleCameraTweens interpolates, one block each: the seven an orbit is
+// built from, then the look-at point and the eye. An orbit tween also names one as its start.
+#define BATTLE_TWEEN_START_YAW 0
+#define BATTLE_TWEEN_START_LOOK_AT_YAW 1
+#define BATTLE_TWEEN_START_PITCH 2
+#define BATTLE_TWEEN_START_DISTANCE 3
+#define BATTLE_TWEEN_START_LOOK_AT_DISTANCE 4
+#define BATTLE_TWEEN_START_LOOK_AT_HEIGHT 5
+#define BATTLE_TWEEN_START_HEIGHT 6
+#define BATTLE_TWEEN_SLOT_LOOK_AT 7
+#define BATTLE_TWEEN_SLOT_EYE 8
+// g_BattleCameraTweenStatus bits, for the blocks tagged g_BattleCameraTweenTag.
+#define BATTLE_CAMERA_TWEEN_STATUS_RUNNING 0x1
+#define BATTLE_CAMERA_TWEEN_STATUS_FINISHED 0x2
 extern u8 g_BattleCameraTweenStatus;
 extern u8 g_BattleCameraTweenSnap;
 extern u16 g_BattleCameraTweenHeight;

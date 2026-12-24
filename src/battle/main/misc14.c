@@ -787,13 +787,13 @@ void BattleUpdateFrameScreenMode0(u8 unused) {
 }
 void BattleUpdateFrameByScreenMode(u8 skipMenuPoll) {
     switch (g_BattleDisplayMode) {
-    case 0:
+    case BATTLE_DISPLAY_MODE_RESULTS:
         BattleUpdateFrameScreenMode0(skipMenuPoll);
         break;
-    case 1:
+    case BATTLE_DISPLAY_MODE_HUD:
         BattleUpdateFrameScreenMode1(skipMenuPoll);
         break;
-    case 2:
+    case BATTLE_DISPLAY_MODE_EVENT:
         BattleUpdateFrameScreenMode2(skipMenuPoll);
         break;
     }

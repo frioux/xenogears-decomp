@@ -175,7 +175,7 @@ s32 BattleEventOpPutLeaderInGear(s32 actor, u8 *pCommand) {
     g_BattleWorkBlock.slots->state.flags |= BATTLE_SLOT_GEAR_STATUS_FLAG;
     BattleLeaveSlotArea(0);
     g_BattleSlotInGear[0] = 2;
-    g_BattleGraphicsWork->digitPanels[0].status = 2;
+    g_BattleGraphicsWork->digitPanels[0].status = BATTLE_DIGIT_PANEL_FUEL;
     g_BattleStateWork.slots[0].isGear = 1;
     return 1;
 }

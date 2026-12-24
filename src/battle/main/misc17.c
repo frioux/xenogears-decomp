@@ -257,7 +257,7 @@ void BattleBuildAbilityMenu(u8 actorSlot) {
     g_BattleGraphicsWork->pPacketPrims->titleQuads[0].clut = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims->titleQuads[1].clut = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims->textPending = 1;
-    g_BattleDisplayState->primState = 1;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_ABILITY_MENU;
 }
 
 void BattleBuildSpriteColumn8(s32 scrollY) {
@@ -420,7 +420,7 @@ void BattleDrawComboMenuText(void) {
     BattleSetPolyFT4Rect(&g_BattleGraphicsWork->pPacketPrims->textQuads[3][g_BattleStateWork.bufferIndex], 0x122, 0x62, 0x40, 0, 0x10, 0x40);
     g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleGraphicsWork->pPacketPrims->textPending = 1;
-    g_BattleDisplayState->primState = 3;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_COMBO_MENU;
 }
 
 void BattleBuildMenuColumnPackages(u8 slot, u8 *pIds) {
@@ -695,7 +695,7 @@ void BattleDrawSlotCommandList(u8 slot, u8 *commandIds, u16 *costs) {
                          0xFC, 0x54, 0, 0, 0x20, 0x40);
     g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleGraphicsWork->pPacketPrims->textPending = 1;
-    g_BattleDisplayState->primState = 4;
+    g_BattleDisplayState->primState = BATTLE_PRIM_STATE_COMMAND_LIST;
 }
 
 void BattleDrawActionRowIcons(u8 slot, u8 command) {
@@ -807,7 +807,7 @@ void BattleOpenAmmoWindow(u8 slot) {
     u8 digit;
     u8 started;
 
-    if (g_BattleWorkBlock.characterIds[slot] == CHARACTER_ID_BILLY && g_BattleDisplayState->primState == 0) {
+    if (g_BattleWorkBlock.characterIds[slot] == CHARACTER_ID_BILLY && g_BattleDisplayState->primState == BATTLE_PRIM_STATE_NONE) {
         places[0] = 100;
         places[1] = 10;
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
@@ -889,14 +889,14 @@ tensRect.h = 0xD;
         g_BattleGraphicsWork->pPacketPrims->textPrimStart = g_BattleStateWork.bufferIndex;
         g_BattleGraphicsWork->pPacketPrims->textPending = 1;
         BattleInitSlotGraphics(0, 0x98, 0xA8, 0x8C, 0x28, 0, 1);
-        g_BattleDisplayState->primState = 5;
+        g_BattleDisplayState->primState = BATTLE_PRIM_STATE_AMMO_WINDOW;
         g_BattleDisplayState->effectSlotActive = 1;
     }
 }
 
 void BattleCloseAmmoWindow(u8 slot, u8 releaseEffect) {
     if (g_BattleWorkBlock.characterIds[slot] == CHARACTER_ID_BILLY) {
-        g_BattleDisplayState->primState = 0;
+        g_BattleDisplayState->primState = BATTLE_PRIM_STATE_NONE;
         g_BattleDisplayState->primFlags[0] = 0;
         if (releaseEffect != 0) {
             BattleReleaseEffectSlotIfChar4();

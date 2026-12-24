@@ -615,7 +615,7 @@ void BattleResetSlotCountdowns(u8 *pOutFlags) {
             *pCountdown = emptyValue;
             *pValue = emptyValue;
         }
-        g_BattleTurnState.countdownStates[i] = 0;
+        g_BattleTurnState.countdownStates[i] = BATTLE_COUNTDOWN_RUNNING;
         *pToggle = 0;
         *pFlags++ = 0;
         pToggle++;

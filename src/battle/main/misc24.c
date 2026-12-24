@@ -152,14 +152,6 @@
 #define BATTLE_TWEEN_ORIGIN_STAGE_TARGET 0xF5
 #define BATTLE_TWEEN_ORIGIN_ACTOR_TARGET 0xF6
 #define BATTLE_TWEEN_ORIGIN_COMMAND_ACTOR 0xF9
-// The camera value an orbit tween starts from.
-#define BATTLE_TWEEN_START_YAW 0
-#define BATTLE_TWEEN_START_LOOK_AT_YAW 1
-#define BATTLE_TWEEN_START_PITCH 2
-#define BATTLE_TWEEN_START_DISTANCE 3
-#define BATTLE_TWEEN_START_LOOK_AT_DISTANCE 4
-#define BATTLE_TWEEN_START_LOOK_AT_HEIGHT 5
-#define BATTLE_TWEEN_START_HEIGHT 6
 
 extern BattleActor *g_BattleActors[];
 extern u16 g_BattleCurrentActorSlot;
@@ -1735,7 +1727,7 @@ resume:
         }
         case BATTLE_ANIM_OP_WAIT_CAMERA_TWEEN:
             if (g_BattleCameraTweenTag != 0xFF) {
-                if (g_BattleCameraTweenStatus & 1) {
+                if (g_BattleCameraTweenStatus & BATTLE_CAMERA_TWEEN_STATUS_RUNNING) {
                     pScript = pStart;
                     isRunning = FALSE;
                 } else {

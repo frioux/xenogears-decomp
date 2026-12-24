@@ -200,12 +200,12 @@ s32 BattleEventOpSetSpeaker(s32 actor, u8* pCommand) {
 }
 
 s32 BattleEventOpHidePanels(s32 actor, u8* pCommand) {
-    g_BattleDisplayMode = 2;
+    g_BattleDisplayMode = BATTLE_DISPLAY_MODE_EVENT;
     return 1;
 }
 
 s32 BattleEventOpShowPanels(s32 actor, u8* pCommand) {
-    g_BattleDisplayMode = 1;
+    g_BattleDisplayMode = BATTLE_DISPLAY_MODE_HUD;
     return 1;
 }
 

@@ -88,7 +88,7 @@ void BattleSetPendingActorMask(u8 actorSlot, u8 argIndex, u8 targetSlot) {
 void BattleQueueCommandF9(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_REMOVE_SLOT;
     BattleCommitQueuedCommand(actorSlot, argIndex);
-    g_BattleTurnState.countdownStates[actorSlot] = 0xFF;
+    g_BattleTurnState.countdownStates[actorSlot] = BATTLE_COUNTDOWN_STOPPED;
     g_BattleSlotScriptFlags[actorSlot - MAX_PARTY_MEMBERS].removed = 1;
     g_BattleWorkBlock.slots[actorSlot].activeEffectFlags1 &= 0x8000;
 }
@@ -288,8 +288,8 @@ void BattleSetSlotRegistersFromActor(u8 actorSlot, u8 targetSlot) {
     u8 slot;
     s32 i;
 
-    if (targetSlot >= 3) {
-        slot = targetSlot - 3;
+    if (targetSlot >= MAX_PARTY_MEMBERS) {
+        slot = targetSlot - MAX_PARTY_MEMBERS;
         g_BattleSlotRegs[slot].wordRegs[7] = BattleSlotBitMask(actorSlot);
         for (i = 0; i < 5; i++) {
             g_BattleSlotRegs[slot].byteRegs[9 + i] = g_BattleActionOperands[i];

@@ -5,6 +5,20 @@
 #include "system/sound.h"
 #include "system/menu.h"
 
+// BattleWork.panelMode: build the panel, draw it scaled, animate it, or shrink it and then animate.
+#define BATTLE_PANEL_MODE_BUILD 0
+#define BATTLE_PANEL_MODE_SCALED 1
+#define BATTLE_PANEL_MODE_ANIMATE 2
+#define BATTLE_PANEL_MODE_SHRINK 3
+
+// BattleWork.primState: the window whose prims BattleAddDisplayStatePrims adds.
+#define BATTLE_PRIM_STATE_NONE 0
+#define BATTLE_PRIM_STATE_ABILITY_MENU 1
+#define BATTLE_PRIM_STATE_COMMAND_GRID 2
+#define BATTLE_PRIM_STATE_COMBO_MENU 3
+#define BATTLE_PRIM_STATE_COMMAND_LIST 4
+#define BATTLE_PRIM_STATE_AMMO_WINDOW 5
+
 // Per-frame battle display state (g_BattleDisplayState): the flags and atlas indices the
 // battle draw units read while building the ordering table. misc1's
 // BattleRunScene allocates it at exactly this size.
@@ -39,7 +53,7 @@ typedef struct {
     /* 0x088 */ u8 unk88[0x6];
     /* 0x08E */ u8 effectSlotActive; // raised once the char-4 panel has built slot 0's graphics, cleared after freeing that slot's buffers
     /* 0x08F */ u8 learnedSkillActive; // battle_end's window of a skill just learned
-    /* 0x090 */ u8 panelMode[3]; // which panel the slot draws: 0 builds it, 1 draws it scaled, 2 animates it, 3 shrinks it then animates
+    /* 0x090 */ u8 panelMode[3]; // BATTLE_PANEL_MODE_*: which panel the slot draws
     /* 0x093 */ u8 statDigitPrimStart[3]; // prim index each slot's stat digits were built at
     /* 0x096 */ u8 stringTableLoaded; // set while g_BattleEntry3StringTable holds the archive entry 3 string table
     /* 0x097 */ u8 primRowCount; // lines built in gaugeMarks
@@ -66,7 +80,7 @@ typedef struct {
     /* 0x0AE */ u8 slotStringTableLoaded; // set while g_BattleSlotStringTable holds the slot's archive string table
     /* 0x0AF */ u8 actorSpriteActive; // set while the actor's actorSpritePrims is live
     /* 0x0B0 */ u8 primFlags[7]; // per window (g_BattleSlotGraphics): while set, its prims are drawn; 4 and 5 are the two text windows
-    /* 0x0B7 */ u8 primState; // which prim set is up: the *PrimFlags*Slots setters store 0-3, 0 for none
+    /* 0x0B7 */ u8 primState; // BATTLE_PRIM_STATE_*: which prim set is up
     /* 0x0B8 */ u8 rectExpandActive[7]; // per slot: while set, the slot's rect grows toward its target size
     /* 0x0BF */ u8 rectExpandDone[7]; // per slot: set once w and h reached the target size
     /* 0x0C6 */ u8 pulseTriangleActive; // BattleUpdatePulseTriangles returns unless set
@@ -128,12 +142,17 @@ typedef struct {
     /* 0x66F */ u8 numberPending;
 } BattlePacketPool; // Size: 0x670
 
+// BattleDigitPanel.status: the saved gauge (the first list) or the gear's fuel (the second).
+#define BATTLE_DIGIT_PANEL_NONE 0
+#define BATTLE_DIGIT_PANEL_GAUGE 1
+#define BATTLE_DIGIT_PANEL_FUEL 2
+
 // One party slot's gauge digits: a list per gauge they can show, storedGauge then fuel.
 typedef struct {
     /* 0x000 */ POLY_FT4 lists[2][4];
     /* 0x140 */ u8 unk140[0xA0];
     /* 0x1E0 */ u8 primStart;
-    /* 0x1E1 */ u8 status; // which of the two lists is drawn: 1 the first, 2 the second
+    /* 0x1E1 */ u8 status; // BATTLE_DIGIT_PANEL_*: which of the two lists is drawn
     /* 0x1E2 */ u8 packageCount[2];
 } BattleDigitPanel; // Size: 0x1E4
 

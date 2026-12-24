@@ -18,6 +18,7 @@
 #define BATTLE_EXIT_WON 1          // no enemy is left
 #define BATTLE_EXIT_ESCAPED 0x40   // a bit: the party ran, and there are no results
 #define BATTLE_EXIT_LOST 0x81      // no party member is left
+#define BATTLE_EXIT_LOST_BIT 0x80  // the bit of it that BATTLE_EXIT_WON does not share
 
 #define BATTLE_OT_TAG_COUNT 0x1000
 // The queued command records, and the points of the movement path.
@@ -127,6 +128,11 @@ extern BattleStateWork g_BattleStateWork;
     g_BattleStateWork.pOt = g_BattleStateWork.pBuffer->ot;                                  \
     ClearOTagR(g_BattleStateWork.pBuffer->ot, BATTLE_OT_TAG_COUNT)
 
+// BattleTurnState.countdownStates.
+#define BATTLE_COUNTDOWN_RUNNING 0
+#define BATTLE_COUNTDOWN_READY 1 // the slot is due to act
+#define BATTLE_COUNTDOWN_STOPPED 0xFF // out of the fight
+
 // Whose turn it is: the slots that take turns, the order ready slots are picked in and the time each
 // slot has left.
 typedef struct {
@@ -134,7 +140,7 @@ typedef struct {
     /* 0x0B */ u8 scanCursor; // next entry of scanOrder to consider
     /* 0x0C */ u8 scanOrder[BATTLE_ACTOR_SLOT_COUNT]; // slot ids
     /* 0x17 */ u8 unk17;
-    /* 0x18 */ u8 countdownStates[BATTLE_ACTOR_SLOT_COUNT]; // 0 counting down, 1 ready to act, 0xFF stopped
+    /* 0x18 */ u8 countdownStates[BATTLE_ACTOR_SLOT_COUNT]; // BATTLE_COUNTDOWN_*
     /* 0x23 */ u8 unk23;
     /* 0x24 */ s16 countdownStarts[BATTLE_ACTOR_SLOT_COUNT]; // what countdowns was last set to
     /* 0x3A */ s16 countdowns[BATTLE_ACTOR_SLOT_COUNT];
