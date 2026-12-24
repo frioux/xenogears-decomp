@@ -87,7 +87,7 @@ def run(command):
 
 
 class Binary:
-    def __init__(self, name, names, calls):
+    def __init__(self, name, names, calls, overlays):
         self.name = name
         self.id = ident(name)
         self.script = (ROOT / "linker" / f"{name}.ld").read_text()
@@ -119,8 +119,16 @@ class Binary:
         yaml = (ROOT / "config" / f"{name}.yaml").read_text()
         hosts = re.findall(r"^\s*-\s*config/symbol_addrs\.(\S+)\.txt\s*$", yaml, re.M)
         entries = ROOT / "config" / f"overlay_entries.{name}.txt"
-        called = re.findall(r"^// (\w+)\s*$", entries.read_text(), re.M) if entries.exists() else []
-        self.deps = [d for d in dict.fromkeys(hosts + called + calls) if d != name and d in names]
+        sections = {}  # {binary: the names overlay_entries lists under it}
+        if entries.exists():
+            parts = re.split(r"^// (\w+)\s*$", entries.read_text(), flags=re.M)
+            for called, body in zip(parts[1::2], parts[2::2]):
+                sections.setdefault(called, set()).update(re.findall(r"^(\w+)\s*=", body, re.M))
+        self.deps = [d for d in dict.fromkeys(hosts + list(sections) + calls) if d != name and d in names]
+        # A main overlay known only for its entry points supplies only those: these share
+        # their memory, and one's dumped bss labels addresses with names of the exe's table
+        # that are another's.
+        self.only = {d: s for d, s in sections.items() if d in overlays and d not in hosts + calls}
 
 
 class Linked:
@@ -155,7 +163,8 @@ class Project:
     def __init__(self):
         self.memory = MemoryMap()
         names = list(self.memory.bases)
-        self.binaries = {n: Binary(n, names, self.memory.calls.get(n, [])) for n in names}
+        self.binaries = {n: Binary(n, names, self.memory.calls.get(n, []), self.memory.follows)
+                         for n in names}
         self.header = SHIFT / "obj" / "header.s.o"
         self._assemble_header()
 
@@ -261,7 +270,8 @@ class Project:
                 continue  # the script's own symbols; a truly missing one fails the link
             number = binary.numbers[symbol]
             # 2. a binary alongside defines it
-            found = [d for d in binary.deps if symbol in self.binaries[d].defines]
+            found = [d for d in binary.deps if symbol in self.binaries[d].defines
+                     and symbol in binary.only.get(d, (symbol,))]
             if len(found) > 1:  # the one the configured address is in
                 found = [d for d in found if origin[d].base <= number < origin[d].end]
             if found:
