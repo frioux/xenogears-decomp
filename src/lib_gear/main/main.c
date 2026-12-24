@@ -35,6 +35,7 @@
 // Slots of the base models; a model's two split slots follow them in pairs, and
 // LIBGEAR_SLOT_ARG_FIXED names slot 10
 #define LIBGEAR_BASE_MODEL_SLOT_COUNT 8
+// Slot 10 is one past g_LibGearModels[MAX_MODELS]: using it is an out-of-bounds read in the original.
 #define LIBGEAR_FIXED_MODEL_SLOT 10
 
 // Model::parentModelSlot value meaning the model inherits no parent transform

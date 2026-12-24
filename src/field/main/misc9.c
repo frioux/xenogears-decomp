@@ -233,6 +233,7 @@ void FieldInitAreaMapPrims(void) {
     SPRT* pSprite2;
     int i;
 
+    // 0xA0 bytes more than sizeof(PolyList2); nothing here reads or writes past the struct.
     g_FieldAreaMapPolys = HeapAlloc(0x2F8, 0x0);
     g_FieldAreaMapSprites = HeapAlloc(sizeof(SpriteList2), 0x0);
     
