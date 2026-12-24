@@ -809,12 +809,12 @@ void ArchiveCdReadyReadQueuedFile(u_char status) {
 
     if (g_ArchiveCurFileSize >= CD_SECTOR_SIZE) {
         if (g_ArchiveStreamResumedFile == 0) {
-            CdGetSector(&g_ArchiveSectorLocation, 3);
+            CdGetSector(&g_ArchiveSectorLocation, ARCHIVE_SECTOR_HEADER_WORDS);
             CdGetSector(g_ArchiveStreamWritePointer, CD_SECTOR_SIZE / 4);
         }
     } else if (g_ArchiveCurFileSize > 0) {
         if (g_ArchiveStreamResumedFile == 0) {
-            CdGetSector(&g_ArchiveSectorLocation, 3);
+            CdGetSector(&g_ArchiveSectorLocation, ARCHIVE_SECTOR_HEADER_WORDS);
             CdGetSector(g_ArchiveStreamWritePointer, (g_ArchiveCurFileSize + 3) / 4);
             nWords = (g_ArchiveCurFileSize + 3) / 4;
             nHalfSector = CD_SECTOR_SIZE / 4;
@@ -914,10 +914,10 @@ void ArchiveCdReadyReadFile(u_char status) {
         goto halt;
 
     if (g_ArchiveCurFileSize >= CD_SECTOR_SIZE) {
-        CdGetSector(&g_ArchiveSectorLocation, 3);
+        CdGetSector(&g_ArchiveSectorLocation, ARCHIVE_SECTOR_HEADER_WORDS);
         CdGetSector(g_ArchiveStreamWritePointer, CD_SECTOR_SIZE / 4);
     } else if (g_ArchiveCurFileSize > 0) {
-        CdGetSector(&g_ArchiveSectorLocation, 3);
+        CdGetSector(&g_ArchiveSectorLocation, ARCHIVE_SECTOR_HEADER_WORDS);
         CdGetSector(g_ArchiveStreamWritePointer, (g_ArchiveCurFileSize + 3) / 4);
         nWords = (g_ArchiveCurFileSize + 3) / 4;
         nHalfSector = CD_SECTOR_SIZE / 4;
@@ -998,7 +998,7 @@ void ArchiveCdReadyReadStreamFile(u_char status) {
             goto errorNoInc;
 
         pLoc = &g_ArchiveSectorLocation;
-        CdGetSector(pLoc, 3);
+        CdGetSector(pLoc, ARCHIVE_SECTOR_HEADER_WORDS);
         if (CdPosToInt(pLoc) == g_ArchiveCurFileSector) {
             pSection[1] = g_ArchiveStreamNextSectionId;
             pSection[0] = 1;
@@ -1075,7 +1075,7 @@ void ArchiveCdReadyReadImageStream(u_char status) {
             goto errorNoInc;
 
         pLoc = &g_ArchiveSectorLocation;
-        CdGetSector(pLoc, 3);
+        CdGetSector(pLoc, ARCHIVE_SECTOR_HEADER_WORDS);
         if (CdPosToInt(pLoc) == g_ArchiveCurFileSector) {
             pSection[1] = g_ArchiveStreamNextSectionId;
             pSection[0] = 1;
@@ -1231,11 +1231,11 @@ void ArchiveImageStreamSectorCallback(void) {
 
         if (nCommand == ARCHIVE_IMAGE_BLOCK_TYPE0) {
             switch (g_ArchiveImageType0PlaceMode) {
-            case 1:
+            case ARCHIVE_IMAGE_PLACE_AT_POSITION:
                 g_ArchiveImageRectX = g_ArchiveImageType0X + pData[2];
                 g_ArchiveImageRectY = g_ArchiveImageType0Y + pData[3];
                 break;
-            case 2:
+            case ARCHIVE_IMAGE_PLACE_OFFSET:
                 nCoord = g_ArchiveImageType0X + pData[0] + pData[2];
                 g_ArchiveImageRectX = nCoord;
                 nCoord = g_ArchiveImageType0Y + pData[1] + pData[3];
@@ -1250,11 +1250,11 @@ void ArchiveImageStreamSectorCallback(void) {
 
         if (nCommand == ARCHIVE_IMAGE_BLOCK_TYPE1) {
             switch (g_ArchiveImageType1PlaceMode) {
-            case 1:
+            case ARCHIVE_IMAGE_PLACE_AT_POSITION:
                 g_ArchiveImageRectX = g_ArchiveImageType1X + pData[2];
                 g_ArchiveImageRectY = g_ArchiveImageType1Y + pData[3];
                 break;
-            case 2:
+            case ARCHIVE_IMAGE_PLACE_OFFSET:
                 nCoord = g_ArchiveImageType1X + pData[0] + pData[2];
                 g_ArchiveImageRectX = nCoord;
                 nCoord = g_ArchiveImageType1Y + pData[1] + pData[3];
@@ -1350,11 +1350,11 @@ void ArchiveImageStreamProcessSector(s32 unused0, s32 unused1) {
 
         if (nCommand == ARCHIVE_IMAGE_BLOCK_TYPE0) {
             switch (g_ArchiveImageType0PlaceMode) {
-            case 1:
+            case ARCHIVE_IMAGE_PLACE_AT_POSITION:
                 g_ArchiveImageRectX = g_ArchiveImageType0X + pData[2];
                 g_ArchiveImageRectY = g_ArchiveImageType0Y + pData[3];
                 break;
-            case 2:
+            case ARCHIVE_IMAGE_PLACE_OFFSET:
                 nCoord = g_ArchiveImageType0X + pData[0] + pData[2];
                 g_ArchiveImageRectX = nCoord;
                 nCoord = g_ArchiveImageType0Y + pData[1] + pData[3];
@@ -1369,11 +1369,11 @@ void ArchiveImageStreamProcessSector(s32 unused0, s32 unused1) {
 
         if (nCommand == ARCHIVE_IMAGE_BLOCK_TYPE1) {
             switch (g_ArchiveImageType1PlaceMode) {
-            case 1:
+            case ARCHIVE_IMAGE_PLACE_AT_POSITION:
                 g_ArchiveImageRectX = g_ArchiveImageType1X + pData[2];
                 g_ArchiveImageRectY = g_ArchiveImageType1Y + pData[3];
                 break;
-            case 2:
+            case ARCHIVE_IMAGE_PLACE_OFFSET:
                 nCoord = g_ArchiveImageType1X + pData[0] + pData[2];
                 g_ArchiveImageRectX = nCoord;
                 nCoord = g_ArchiveImageType1Y + pData[1] + pData[3];

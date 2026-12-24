@@ -52,7 +52,7 @@ void MenuApplyGearAccessories(MenuDressingRoom* pDressingRoom, u8 gearId) {
     pGear->accessoryEffectFlags3 &= 0xF000;
     *pFlags1 &= 0xFB6F;
 
-    for (accessoryInd = 0; accessoryInd < 3; accessoryInd++) {
+    for (accessoryInd = 0; accessoryInd < MENU_ACCESSORY_SLOT_COUNT; accessoryInd++) {
         pAccessory = pDressingRoom->pGearAccessories;
         pAccessory += pGear->accessorySlots[accessoryInd];
 
@@ -137,7 +137,7 @@ void MenuApplyGearWeapons(MenuDressingRoom* pDressingRoom, u8 gearId) {
     pGear->weaponAnimIndexBase[1] = pWeapon->weaponAnimIndexBase[1];
     pGear->weaponAnimIndexBase[2] = pWeapon->weaponAnimIndexBase[2];
 
-    if (pGear->weaponData[0].conditionKind == 100) {
+    if (pGear->weaponData[0].conditionKind == MENU_WEAPON_CONDITION_EQUIP_FLAGS) {
         pGear->accessoryEffectFlags3 = pGear->accessoryEffectFlags3 & 0xFFF;
         pGear->accessoryEffectFlags3 |= pGear->weaponData[0].flags;
     }
@@ -183,12 +183,15 @@ u8 MenuGetGearWeightClassExcess(u8 gearId) {
     return value;
 }
 
-// Sets record 37's fuel cost to 1/45 of the gear's maxHp, rounded down to a multiple of ten.
+// The gear's repair record, the first of its fuel-paid abilities
+#define MENU_GEAR_REPAIR_ACTION MENU_GEAR_FUEL_ABILITY_FIRST_ACTION
+
+// Sets the repair record's fuel cost to 1/45 of the gear's maxHp, rounded down to a multiple of ten.
 void MenuSetGearRepairFuelCost(MenuDressingRoom* pDressingRoom, u8 gearId) {
     ActionRow* pRecord;
 
     pRecord = pDressingRoom->pGearBlocks[gearId];
-    pRecord += 37;
+    pRecord += MENU_GEAR_REPAIR_ACTION;
     pRecord->fuelCost = g_GameState.gears[gearId].maxHp / 10 * 2 / 9;
     pRecord->fuelCost = pRecord->fuelCost / 10 * 10;
 }
@@ -470,6 +473,8 @@ void MenuInitializeWindowGraphics(u_char windowIndex) {
 // the double-byte minimum.
 #define MENU_GLYPH_SJIS_SINGLE_BYTE_MIN 0x20
 #define MENU_GLYPH_SJIS_DOUBLE_BYTE_MIN 0x80
+// The full-width space drawn for a byte below the single-byte minimum
+#define MENU_GLYPH_SJIS_SPACE 0x8140
 
 void MenuInitializeCellQuadPrims(s32 index) {
     MenuCellPrimBlock* pBlock;
@@ -495,8 +500,8 @@ void MenuInitializeCellQuadPrims(s32 index) {
     }
     rect.y = 0;
     rect.x = 0;
-    rect.h = 0x100;
-    rect.w = 0x100;
+    rect.h = MENU_TEXTURE_WINDOW_SIZE;
+    rect.w = MENU_TEXTURE_WINDOW_SIZE;
     SetDrawMode(&pBlock->drawModes[0], 0, 0, GetTPage(0, 2, 0x140, 0x80), &rect);
     SetDrawMode(&pBlock->drawModes[1], 0, 0, GetTPage(0, 2, 0x140, 0x80), &rect);
 }
@@ -555,21 +560,21 @@ void MenuInitializeGlyphQuadPrims(void) {
 
     for (i = 0, pCellX = g_MenuGlyphColumnXs, pCellY = g_MenuGlyphRowYs; i < (s32)ARRAY_COUNT(g_Menu->pCellPrimBlocks); i++) {
         for (j = 0; j < MENU_RENDER_CONTEXT_COUNT; j++) {
-            MenuInitializePolyFt4(&g_Menu->pPrimBuffer->glyphQuads[i * 2 + j]);
+            MenuInitializePolyFt4(&g_Menu->pPrimBuffer->glyphQuads[i * MENU_RENDER_CONTEXT_COUNT + j]);
             row = i / MENU_GLYPH_ATLAS_COLUMN_COUNT;
             col = i % MENU_GLYPH_ATLAS_COLUMN_COUNT;
-            setXY4(&g_Menu->pPrimBuffer->glyphQuads[i * 2 + j],
+            setXY4(&g_Menu->pPrimBuffer->glyphQuads[i * MENU_RENDER_CONTEXT_COUNT + j],
                    pCellX[col] + row * 8, pCellY[row],
                    pCellX[col] + row * 8 + 0xC, pCellY[row],
                    pCellX[col] + row * 8, pCellY[row] + 0x10,
                    pCellX[col] + row * 8 + 0xC, pCellY[row] + 0x10);
-            setUV4(&g_Menu->pPrimBuffer->glyphQuads[i * 2 + j],
+            setUV4(&g_Menu->pPrimBuffer->glyphQuads[i * MENU_RENDER_CONTEXT_COUNT + j],
                    (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20,
                    (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20,
                    (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x11,
                    (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC, (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x11);
-            g_Menu->pPrimBuffer->glyphQuads[i * 2 + j].tpage = GetTPage(0, 0, 0x140, 0x80);
-            g_Menu->pPrimBuffer->glyphQuads[i * 2 + j].clut = GetClut(0, 0x1C0);
+            g_Menu->pPrimBuffer->glyphQuads[i * MENU_RENDER_CONTEXT_COUNT + j].tpage = GetTPage(0, 0, 0x140, 0x80);
+            g_Menu->pPrimBuffer->glyphQuads[i * MENU_RENDER_CONTEXT_COUNT + j].clut = GetClut(0, 0x1C0);
         }
     }
 }
@@ -602,16 +607,17 @@ extern s32 g_MenuSlotResourceIds[];
 // Lays out the three party slots' label glyphs, highlight quad and name texture.
 // The (u16)Xs[0] / Ys[0] reads (word arrays, truncated at the call) keep the
 // vertex arguments evaluated after the quad address, as retail does.
+#define MENU_SLOT_LABEL_COUNT 9 // label glyph ids of a save slot's party member
 #define SLOT (g_Menu->pPrimBuffer->slots[j])
 void MenuBuildSlotLabelPrims(void) {
     s32 i;
     s32 j;
     s32 textureX;
     u8 count;
-    for (j = 0; j < 3; j++) {
+    for (j = 0; j < MAX_PARTY_MEMBERS; j++) {
         SLOT.labelGlyphCount = 0;
-        for (i = 0; i < 9; i++) {
-            if (g_MenuSlotResourceIds[i] != 0xFFFF) {
+        for (i = 0; i < MENU_SLOT_LABEL_COUNT; i++) {
+            if (g_MenuSlotResourceIds[i] != MENU_RESOURCE_NONE) {
                 count = SLOT.labelGlyphCount;
                 SLOT.labelGlyphCount +=
                     MenuResourceBuildScaledPolys(g_Menu->resources, g_MenuSlotResourceIds[i],
@@ -690,8 +696,8 @@ s32 MenuGetGlyphKromAddress(u8* p) {
             hi = g_MenuGlyphSjisTable[hi - MENU_GLYPH_SJIS_SINGLE_BYTE_MIN] >> 8;
             g_MenuGlyphIsDoubleByte = FALSE;
         } else {
-            hi = 0x81;
-            lo = 0x40;
+            hi = MENU_GLYPH_SJIS_SPACE >> 8;
+            lo = MENU_GLYPH_SJIS_SPACE & 0xFF;
             g_MenuGlyphIsDoubleByte = FALSE;
         }
     }

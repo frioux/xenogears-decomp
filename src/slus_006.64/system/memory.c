@@ -375,7 +375,7 @@ u_int HeapFree(void* pMem) {
 
     pBlock = ((HeapBlock*)pMem);
     if (pBlock[-1].isPinned == 0) {
-        pBlock[-1].contentTag = 0x21;
+        pBlock[-1].contentTag = HEAP_CONTENT_FREE;
         pBlock[-1].userTag = 0x0;
         pBlock[-1].sourceAddress = 0;
         g_HeapNeedsConsolidation = 1;
@@ -409,7 +409,7 @@ void HeapFreeAllBlocks(void) {
     while (pCurBlock->userTag != HEAP_USER_END) {
         pMem = pCurBlock;
         pCurBlock = (HeapBlock*)pCurBlock->pNext - 1;
-        HeapFree(pMem + 8);
+        HeapFree(pMem + sizeof(HeapBlock));
     }
 }
 
@@ -421,8 +421,8 @@ void HeapForceFreeAllBlocks(void) {
     while (pCurBlock->userTag != HEAP_USER_END) {
         pMem = pCurBlock;
         pCurBlock = (HeapBlock*)pCurBlock->pNext - 1;
-        HeapUnpinBlock(pMem + 8);
-        HeapFree(pMem + 8);
+        HeapUnpinBlock(pMem + sizeof(HeapBlock));
+        HeapFree(pMem + sizeof(HeapBlock));
     }
 }
 
@@ -557,7 +557,7 @@ void HeapDebugDumpBlock(HeapBlock* pBlockHeader, void* pBlockMem, u_int blockSiz
         
         HeapPrintf("%s", sFunctionName);
         if (debugFlags & HEAP_DEBUG_PRINT_CONTENTS) {
-            if (pBlockHeader->contentTag & 0x1F) {
+            if (pBlockHeader->contentTag & (HEAP_DEFAULT_CONTENT_TYPES - 1)) {
                 HeapPrintf(" / ");
             }
         }
@@ -565,7 +565,7 @@ void HeapDebugDumpBlock(HeapBlock* pBlockHeader, void* pBlockMem, u_int blockSiz
     
     if (debugFlags & HEAP_DEBUG_PRINT_CONTENTS) {
         nContentFlag = pBlockHeader->contentTag;
-        nContentType = nContentFlag & 0x1F;
+        nContentType = nContentFlag & (HEAP_DEFAULT_CONTENT_TYPES - 1);
         if (nContentType != HEAP_CONTENT_NULL) {
             if (nContentFlag & HEAP_DEFAULT_CONTENT_TYPES) {
                 sContentType = g_HeapContentTypeNames[nContentType];

@@ -512,7 +512,7 @@ u_char* ArchiveReadStreamSector(void) {
             return NULL;
         }
 
-        pHeader->state = 3;
+        pHeader->state = ARCHIVE_STREAM_FILE_READY;
         pData = pData + nIndex * CD_SECTOR_SIZE;
 
         for (i = 0; i < RETRY_COUNT; i++) {
@@ -568,7 +568,7 @@ u_char* ArchiveReadStreamSector(void) {
     }
 
     for (i = 0; i < nSections; i++, pHeader++) {
-        if (pHeader->state == 3 && pHeader->id == g_ArchiveStreamReadSectionId) {
+        if (pHeader->state == ARCHIVE_STREAM_FILE_READY && pHeader->id == g_ArchiveStreamReadSectionId) {
             break;
         }
     }

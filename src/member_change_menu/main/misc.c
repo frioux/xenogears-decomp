@@ -16,10 +16,6 @@
 extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
 // g_MenuResourcesFile archive entries, in the order LoadResources decompresses them
-#define MENU_RES_ICON_TIM 1
-#define MENU_RES_TEXTURES 2
-#define MENU_RES_TEXTURE_TABLE 3
-#define MENU_RES_STRING_BANK 4
 // The menu's SEDS sound bank: its index in the ARCHIVE_DIR_MENUS directory, sized and read
 // by LoadResources and handed to SoundAddSedsEntry
 #define MENU_ARCHIVE_SEDS_ENTRY 5
@@ -164,7 +160,7 @@ void MemberChangeMenuLoadResources(void) {
     ReadTIM(&g_Menu->pCardData->tim);
     g_Menu->pCardData->saveFileMagic[0] = 'S';
     g_Menu->pCardData->saveFileMagic[1] = 'C';
-    g_Menu->pCardData->saveIconDisplayFlag = 0x11;
+    g_Menu->pCardData->saveIconDisplayFlag = MENU_CARD_ICON_ONE_FRAME;
     g_Menu->pCardData->saveBlockCount = 1;
     bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
     memmove(&g_Menu->pCardData->saveIconPalette, g_Menu->pCardData->tim.caddr, sizeof(g_Menu->pCardData->saveIconPalette));
@@ -280,7 +276,7 @@ void MemberChangeMenuSetStringPrimitives(MenuString* pString, int index, s32 tex
             #undef texCoordV
             #undef texCoordU
         } else {
-            if (!(attr & 0x80)) {
+            if (!(attr & MENU_STRING_ATTR_SOLID)) {
                 semiTransBits = 0x20;
                 SetSemiTrans(pPoly, 1);
                 setRGB0(pPoly, semiTransBits, semiTransBits, semiTransBits);
@@ -344,7 +340,7 @@ void MemberChangeMenuRenderStringsToVram(MenuString* pStringList, u_char* pStrin
 
 void MemberChangeMenuInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
-    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
+    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(MENU_TITLE_STRING_IMAGE_BUFFER_SIZE, 0);
     MemberChangeMenuRenderStringsToVram(&g_Menu->titleStrings[0], g_MemberChangeMenuStringIds, 0, 4);
     MemberChangeMenuLoadTextPalette();
 }

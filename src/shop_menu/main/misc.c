@@ -263,7 +263,7 @@ void ShopMenuLoadResources(void) {
 
     pFileHandle = g_MenuResourcesFile;
     ResolveArchiveEntryPointers(pFileHandle);
-    pData = LZSSHeapDecompress((void *)pFileHandle[1], 1);
+    pData = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_ICON_TIM], 1);
     OpenTIM((void *)pData);
     ReadTIM(&g_Menu->pCardData->tim);
     memcpy(&g_Menu->pCardData->gameSerialCode, g_StrGameSerial, sizeof(g_Menu->pCardData->gameSerialCode));
@@ -276,11 +276,11 @@ void ShopMenuLoadResources(void) {
     memmove(g_Menu->pCardData->saveIconPalette, (u8* ) g_Menu->pCardData->tim.caddr, sizeof(g_Menu->pCardData->saveIconPalette));
     memmove(g_Menu->pCardData->saveIconImage, (u8* ) g_Menu->pCardData->tim.paddr, sizeof(g_Menu->pCardData->saveIconImage));
     HeapFree(pData);
-    pData = LZSSHeapDecompress((void *)pFileHandle[2], 1);
+    pData = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_TEXTURES], 1);
     ModelLoadTextureBlock(pData);
     HeapFree(pData);
-    g_Menu->resources = LZSSHeapDecompress((void *)pFileHandle[3], 0);
-    g_Menu->pStringBank = LZSSHeapDecompress((void *)pFileHandle[4], 0);
+    g_Menu->resources = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_TEXTURE_TABLE], 0);
+    g_Menu->pStringBank = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_STRING_BANK], 0);
 
     ResourceHelperGetTexCoords(g_Menu->resources, MENU_TEX_PORTRAIT_PARTY_MEMBER_1,
                                &metadata[FIELD_TEX_COUNT(0)],
@@ -489,7 +489,7 @@ void ShopMenuLoadTextPalette(void) {
 
 void ShopMenuInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
-    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
+    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(MENU_TITLE_STRING_IMAGE_BUFFER_SIZE, 0);
     ShopMenuRenderStringsToVram(g_Menu->titleStrings, g_ShopMenuStringIds, 0, 4);
     ShopMenuLoadTextPalette();
 }
@@ -637,13 +637,9 @@ void ShopMenuLoadShopItemsData(u_char mode) {
             g_Menu->pDressingRoom->pItemsData = LZSSHeapDecompress(pArchive[SHOP_RES_ITEM_DATA], 0);
 
             // Shop item descriptions
-            // NOTE: There's something weird going on here, because if we extract and parse the shop resource archive,
-            // entry 39 = weapon descriptions, entry 40 = accessory desc and entry 41 = item descriptions
-            // Off by one? However, this alone would not explain the weird situation with the indices in the
-            // gear shop menu...
-            g_Menu->pShop->pWeaponDescriptions = LZSSHeapDecompress(pArchive[40], 0);
-            g_Menu->pShop->pAccessoryDescriptions = LZSSHeapDecompress(pArchive[41], 0);
-            g_Menu->pShop->pItemDescriptions = LZSSHeapDecompress(pArchive[42], 0);
+            g_Menu->pShop->pWeaponDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_WEAPON_DESC], 0);
+            g_Menu->pShop->pAccessoryDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_ACCESORY_DESC], 0);
+            g_Menu->pShop->pItemDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_ITEM_DESC], 0);
             break;
         case SHOP_DATA_FREE:
             HeapFree(g_Menu->pDressingRoom->pWeaponsData);
@@ -688,7 +684,7 @@ void ShopMenuInitializeShopData(void) {
     ShopMenuLoadShopItemsData(SHOP_DATA_INITIALIZE);
 
     // Red highlight around character portraits
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < MENU_SHOP_PORTRAIT_COUNT; i++) {
         for (j = 0; j < 2; j++) {
             SetLineF3(&g_Menu->pShop->linesPortraitHighlight1[i*2 + j]);
             setRGB0(&g_Menu->pShop->linesPortraitHighlight1[i*2 + j], 255, 0, 0);
@@ -2140,8 +2136,8 @@ void ShopMenuConfirmationWindowInitialize(u_char stringIndex) {
 
     xPosition = 0x50;
 
-    ShopMenuInitializeWindow(4, 0x42, 0x46, 0xBC, 0x40, 1, 1, 4, 0);
-    pWindowParams = g_Menu->windowParameters[4];
+    ShopMenuInitializeWindow(MENU_CONFIRMATION_WINDOW_INDEX, 0x42, 0x46, 0xBC, 0x40, 1, 1, 4, 0);
+    pWindowParams = g_Menu->windowParameters[MENU_CONFIRMATION_WINDOW_INDEX];
     while (!pWindowParams->isOpen) {
         ShopMenuUpdateAndRender();
     }
@@ -2153,7 +2149,7 @@ void ShopMenuConfirmationWindowInitialize(u_char stringIndex) {
         // Even indices
         if (!(i & 1)) {
             // Buffer size = FONT_LETTER_HEIGHT * 57 * 2
-            g_Menu->modalStrings[i]->pVramBuffer = HeapAlloc(0x5CA, 0);
+            g_Menu->modalStrings[i]->pVramBuffer = HeapAlloc(MENU_MODAL_STRING_IMAGE_BUFFER_SIZE, 0);
             g_Menu->modalStrings[i]->vramDest.x = 320;
             g_Menu->modalStrings[i]->vramDest.y = ((i / 2) * FONT_LETTER_HEIGHT) + 78;
             g_Menu->modalStrings[i]->vramDest.w = 58;
@@ -2193,8 +2189,8 @@ void ShopMenuConfirmationWindowInitialize(u_char stringIndex) {
     g_Menu->pManager->shouldRenderModalStrings = 1;
     HeapFree(g_Menu->modalStrings[0]->pVramBuffer);
     HeapFree(g_Menu->modalStrings[2]->pVramBuffer);
-    if (g_Menu->pManager->finalPriceRenderState == 2) {
-        g_Menu->pManager->finalPriceRenderState = 1;
+    if (g_Menu->pManager->finalPriceRenderState == MENU_FINAL_PRICE_BUILT) {
+        g_Menu->pManager->finalPriceRenderState = MENU_FINAL_PRICE_DRAWN;
     }
     ShopMenuUpdateAndRender();
     ShopMenuUpdateAndRender();
@@ -2203,14 +2199,14 @@ void ShopMenuConfirmationWindowInitialize(u_char stringIndex) {
 void ShopMenuConfirmationWindowFree(void) {
     int i;
 
-    if (g_Menu->pManager->shouldRenderWindow[4]) {
-        ShopMenuFreeWindow(4);
+    if (g_Menu->pManager->shouldRenderWindow[MENU_CONFIRMATION_WINDOW_INDEX]) {
+        ShopMenuFreeWindow(MENU_CONFIRMATION_WINDOW_INDEX);
         g_Menu->pManager->shouldRenderModalStrings = 0;
         for (i = 0; i < 4; i++) {
             HeapFree(g_Menu->modalStrings[i]);
         }
     }
-    g_Menu->pManager->finalPriceRenderState = 0;
+    g_Menu->pManager->finalPriceRenderState = MENU_FINAL_PRICE_OFF;
     ShopMenuUpdateAndRender();
 }
 
@@ -2221,7 +2217,7 @@ u_char ShopMenuConfirmationWindowGetChoice(u_char mode) {
 
     isRunning = TRUE;
     choice = MENU_CHOICE_NO;
-    curTimer = 60;
+    curTimer = MENU_MODAL_TIMEOUT_FRAMES;
 
     while (isRunning) {
         if (mode == MENU_AUTO_ADVANCE) {
@@ -2617,7 +2613,7 @@ void ShopMenuShopModeMenuMain(void) {
 
                 ShopMenuHidePointerCursor();
                 ShopMenuSetStringListVisible(0, 4, g_Menu->optionStrings, &g_ShopModeMenuStringIds, g_Menu->pManager->shouldRenderStrings);
-                g_Menu->pCursorPrims->shadeWidth = 0x4C;
+                g_Menu->pCursorPrims->shadeWidth = MENU_SUBMENU_CURSOR_SHADE_WIDTH;
                 isRunning = ShopMenuShopModeMenuHandleSelectedOption();
                 g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
                 break;
@@ -2732,7 +2728,7 @@ void ShopMenuAddShopPrims(void) {
     int i;
 
     if (g_Menu->pManager->shouldRenderShop) {
-        for (i = 0; i < 9; i++) {
+        for (i = 0; i < MENU_SHOP_PORTRAIT_COUNT; i++) {
             if (g_Menu->pShop->shouldRenderPortraitHighlight[i]) {
                 AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pShop->linesPortraitHighlight1[(i * 2) + g_Menu->renderContext]);
                 AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pShop->linesPortraitHighlight2[(i * 2) + g_Menu->renderContext]);
@@ -2772,12 +2768,12 @@ void ShopMenuAddShopPrims(void) {
             ShopMenuRenderString(g_Menu->pShop->inventoryPrimCounts[i], g_Menu->pShop->polysShopInventory[i * 4], g_Menu->pShop->inventoryRenderCtxs[i]);
         }
 
-        for (i = 0; i < 9; i++) {
+        for (i = 0; i < MENU_SHOP_PORTRAIT_COUNT; i++) {
             ShopMenuRenderString(g_Menu->pShop->polys27B0PrimCounts[i], g_Menu->pShop->polys27B0[i], g_Menu->pShop->polys27B0RenderCtxs[i]);
             ShopMenuRenderString(g_Menu->pShop->polys3020PrimCounts[i], g_Menu->pShop->polys3020[i], g_Menu->pShop->polys3020RenderCtxs[i]);
         }
     }
-    if (g_Menu->pManager->finalPriceRenderState == 1) {
+    if (g_Menu->pManager->finalPriceRenderState == MENU_FINAL_PRICE_DRAWN) {
         ShopMenuRenderString(g_Menu->pShop->finalPriceStrLen, g_Menu->pShop->polysFinalPrice, g_Menu->pShop->finalPriceRenderCtx);
     }
 }
@@ -3005,7 +3001,7 @@ void ShopMenuRenderBuyItemRows(s32 scrollOffset, s32 newGoldAmount, u8* pItemAff
 
     for (i = 0; i < SHOP_MAX_ITEMS_IN_VIEW; i++) {
         pItemAffordable[i] = FALSE;
-        bzero(digitGlyphs, 0xE);
+        bzero(digitGlyphs, sizeof(digitGlyphs));
         g_Menu->pShop->inventoryPrimCounts[i] = 0;
 
         if (g_Menu->shopItemIDs[scrollOffset + i]) {
@@ -3033,7 +3029,7 @@ void ShopMenuRenderBuyItemRows(s32 scrollOffset, s32 newGoldAmount, u8* pItemAff
             }
 
             if (newGoldAmount >= itemPrice) {
-                pItemAffordable[i] = 0x80;
+                pItemAffordable[i] = MENU_STRING_ATTR_SOLID;
             } else {
                 pItemAffordable[i] = FALSE;
             }
@@ -3263,7 +3259,7 @@ void ShopMenuSetQuantityHeldGraphics(u_char itemType, u_char itemID) {
     LoadImage(&rect, pWorkspace);
     DrawSync(0);
 
-    ShopMenuSetStringPrimitives(&g_Menu->pShop->str45B0, 9, 0x80, 0x82);
+    ShopMenuSetStringPrimitives(&g_Menu->pShop->str45B0, 9, 0x80, MENU_STRING_ATTR_SOLID + 2);
     ShopMenuSetQuadVertices(
         g_Menu->pShop->str45B0.vertices,
         0xF8, 0x8E,
@@ -3550,7 +3546,7 @@ void ShopMenuSetFinalPriceGraphics(unsigned int number) {
         }
     }
     g_Menu->pShop->finalPriceRenderCtx = g_Menu->renderContext;
-    g_Menu->pManager->finalPriceRenderState = 2;
+    g_Menu->pManager->finalPriceRenderState = MENU_FINAL_PRICE_BUILT;
 }
 
 u_char ShopMenuBuyMenu(void) {
@@ -3779,7 +3775,7 @@ s32 ShopMenuUpdateItemDescription(u_char itemId, u_char itemType) {
 
     pWorkspace = HeapAlloc(MENU_ITEM_DESC_IMAGE_BUFFER_SIZE, 0);
     bzero(pWorkspace, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
-    bzero(digitBuffer, 0xE);
+    bzero(digitBuffer, sizeof(digitBuffer));
 
     switch (itemType) {
         case ITEM_TYPE_WEAPON:
@@ -3906,7 +3902,7 @@ void ShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, 
     pWorkspace = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
 
     for (i = 0; i < SHOP_MAX_ITEMS_IN_VIEW; i++) {
-        bzero(digitBuffer, 0xE);
+        bzero(digitBuffer, sizeof(digitBuffer));
         g_Menu->pShop->inventoryPrimCounts[i] = 0;
         if (pItemIds[scrollOffset + i]) {
             qty = pItemQtys[scrollOffset + i];
@@ -3944,13 +3940,13 @@ void ShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, 
             g_Menu->pShop->strItemQuantities[i].width = SystemRenderStringEntry(stringBuffer, pWorkspace, 0x24, 1);
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
-            ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemNames[i], i, 0x80, 0x81);
+            ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemNames[i], i, 0x80, MENU_STRING_ATTR_SOLID + 1);
             ShopMenuSetQuadVertices(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemNames[i].width, FONT_LETTER_HEIGHT);
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
             DrawSync(0);
-            ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemQuantities[i], i, 0x80, 0x82);
+            ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemQuantities[i], i, 0x80, MENU_STRING_ATTR_SOLID + 2);
             ShopMenuSetQuadVertices(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemQuantities[i].width, FONT_LETTER_HEIGHT);
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
@@ -4376,7 +4372,7 @@ void ShopMenuResetShopUi(u_char freeWindows, u_char freeSummaryWindow) {
     g_Menu->pShop->equipMarkPrimCount = 0;
     g_Menu->pShop->numPortraits = 0;
 
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < MENU_SHOP_PORTRAIT_COUNT; i++) {
         g_Menu->pShop->shouldRenderPortraitHighlight[i] = 0;
         g_Menu->pShop->polys27B0PrimCounts[i] = 0;
         g_Menu->pShop->polys3020PrimCounts[i] = 0;
