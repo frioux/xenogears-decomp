@@ -291,6 +291,25 @@ It works in `build/voice`, which `make clean` removes; keep annotations elsewher
 `--dir` or `XENOGEARS_VOICE_DIR`. All of it is game data. The script's docstring
 describes the files and how speakers are resolved.
 
+`tools/scripts/voice_generate.py` turns the script and the cast sheet into audio with
+[Breeze TTS 2](https://huggingface.co/audio-cpp/audio.cpp-gguf) under
+[audio.cpp](https://github.com/0xShug0/audio.cpp) (the model's weights are licensed for
+non-commercial use). Each voice is designed from a description of the speaker, never from
+a recording of a person, and every line is cloned from that one designed clip.
+
+```sh
+python3 tools/scripts/voice_generate.py voices                 # voices.json from the cast sheet
+python3 tools/scripts/voice_generate.py generate --dry-run     # what would be sent
+python3 tools/scripts/voice_generate.py generate --model breeze-tts-2-q8_0.gguf   # with audiocpp_cli
+python3 tools/scripts/voice_generate.py generate --server http://127.0.0.1:8080   # or a running server
+python3 tools/scripts/voice_generate.py check                  # length, silence, clipping
+```
+
+`generate` can be stopped and run again: it makes only the clips that are missing, and
+`--speaker`, `--ids` and `--limit` pick some. `check --transcribe --asr-model` also
+transcribes every clip with Parakeet and compares. Lines holding text the game fills in
+at run time, or controller button symbols, are not yet voiced.
+
 ## Progress page
 
 ```sh
