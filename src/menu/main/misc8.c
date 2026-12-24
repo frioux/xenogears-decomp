@@ -11,6 +11,8 @@
 #include "system/memory.h"
 #include "psyq/libetc.h"
 #include "system/sound.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
 
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with

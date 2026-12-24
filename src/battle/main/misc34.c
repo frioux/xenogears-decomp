@@ -12,6 +12,8 @@
 #include "battle/script.h"
 #include "battle/sprite_flags.h"
 #include "system/model.h"
+#include "battle_event/event.h"
+#include "system/memory.h"
 
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];

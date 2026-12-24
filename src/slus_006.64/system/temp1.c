@@ -3,6 +3,8 @@
 #include "system/animation.h"
 #include "system/graphics.h"
 #include "battle/script.h"
+#include "psyq/abs.h"
+#include "system/memory.h"
 
 // Sprite / Animation functions
 

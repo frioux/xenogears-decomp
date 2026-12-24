@@ -9,6 +9,7 @@
 #include "battle/script.h"
 #include "battle/sprite_flags.h"
 #include "battle/tasks.h"
+#include "system/memory.h"
 
 extern u16 g_BattleCommandRowWaitTimer;
 extern u8 g_BattleCommandQueuedAfterStageAnim;

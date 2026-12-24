@@ -11,6 +11,8 @@
 #include "system/graphics.h"
 #include "system/memory.h"
 #include "psyq/libetc.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
 
 // The 0x10-byte header of a file sector on the archive CD.
 typedef struct {

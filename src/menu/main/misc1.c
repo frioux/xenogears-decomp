@@ -7,6 +7,7 @@
 #include "system/string.h"
 #include "system/model.h"
 #include "system/kernel.h"
+#include "psyq/memory.h"
 
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601

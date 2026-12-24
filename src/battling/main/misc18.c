@@ -2,6 +2,7 @@
 #include "battling/actor.h"
 #include "battling/option.h"
 #include "battling/model.h"
+#include "psyq/rand.h"
 
 // The gauge's full value. An actor's break threshold is this minus its
 // breakThresholdOffset, and the points within BATTLE_BREAK_PROXIMITY_RANGE above

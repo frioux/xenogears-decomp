@@ -14,6 +14,7 @@
 #include "system/kernel.h"
 #include "system/memory.h"
 #include "system/memory_map.h"
+#include "system/graphics.h"
 
 // Digit sprite ids are indices into the glyph set that starts at this id.
 #define BATTLE_DIGIT_SPRITE_BASE 0x67

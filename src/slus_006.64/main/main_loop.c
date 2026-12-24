@@ -11,6 +11,10 @@
 #include "system/font.h"
 #include "main/game.h"
 #include "system/kernel.h"
+#include "psyq/libapi.h"
+
+extern void ResetStackPointer(void);
+extern void start(void);
 
 extern unsigned int g_CurGameState;
 

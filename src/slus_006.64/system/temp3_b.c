@@ -8,6 +8,7 @@
 #include "system/menu.h"
 #include "system/string.h"
 #include "system/memory_map.h"
+#include "psyq/memory.h"
 
 // .bss
 u8 D_8005946C;

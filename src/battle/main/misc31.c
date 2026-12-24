@@ -10,6 +10,7 @@
 #include "battle/model.h"
 #include "battle/scene.h"
 #include "system/memory.h"
+#include "psyq/memory.h"
 
 // The screen radius the slot projection keeps the group inside: under it the frame uses
 // the projection's own distance, over it the distance is scaled by radius / this.

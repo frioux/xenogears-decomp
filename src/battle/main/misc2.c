@@ -6,6 +6,10 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 #include "system/kernel.h"
+#include "battle_end/results.h"
+#include "system/string.h"
+#include "system/graphics.h"
+#include "system/menu_resource_polys.h"
 
 // Packages the panel list built at gfx+0x46A0 holds; BattleAddSpriteColumnPrimLists
 // adds all of them every frame.
@@ -27,7 +31,6 @@ extern BattleSlotGraphics *g_BattleSlotGraphics[];
 
 
 
-extern s32 MenuResourceBuildScaledPolys(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
 
 // Adds every visible part of the battle HUD to the ordering table.
 void BattleAddHudPrimLists(void) {

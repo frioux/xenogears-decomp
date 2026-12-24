@@ -7,6 +7,8 @@
 #include "menu/main.h"
 #include "system/graphics.h"
 #include "psyq/libapi.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
 
 extern u_char MenuEraseCardSaveFile(void);
 

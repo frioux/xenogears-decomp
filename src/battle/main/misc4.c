@@ -6,6 +6,8 @@
 #include "battle/scene.h"
 #include "battle/script.h"
 #include "system/kernel.h"
+#include "psyq/memory.h"
+#include "system/memory.h"
 
 // The row wait that follows a message a command argument shows.
 #define BATTLE_ARG_MESSAGE_FRAMES 30

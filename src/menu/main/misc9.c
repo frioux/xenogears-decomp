@@ -6,6 +6,7 @@
 #include "system/menu.h"
 #include "menu/main.h"
 #include "system/string.h"
+#include "psyq/memory.h"
 
 // One page of the inventory window: 8 row panels of MENU_INVENTORY_ROW_ITEM_COUNT items each.
 #define MENU_INVENTORY_ROW_ITEM_COUNT 2

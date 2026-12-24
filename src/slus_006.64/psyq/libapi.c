@@ -1,5 +1,6 @@
 #include "common.h"
 #include "psyq/kernel.h"
+#include "psyq/libapi.h"
 
 typedef struct {
     u16 rootCounter;
@@ -47,7 +48,7 @@ ASM_SOURCE("src/slus_006.64/psyq/libapi", ChangeClearPAD);
 
 ASM_SOURCE("src/slus_006.64/psyq/libapi", GetGp);
 
-long SetRCnt(long spec, short target, long mode) {
+long SetRCnt(unsigned long spec, unsigned short target, long mode) {
     int i = spec & 0xFFFF;
     int final_mode = 0x48;
 
@@ -71,14 +72,14 @@ long SetRCnt(long spec, short target, long mode) {
     return 1;
 }
 
-long GetRCnt(long spec) {
+long GetRCnt(unsigned long spec) {
     int i = spec & 0xFFFF;
     if (i >= 3)
         return 0;
     return g_pRCounters[i].rootCounter;
 }
 
-long StartRCnt(long spec) {
+long StartRCnt(unsigned long spec) {
     int i = spec & 0xFFFF;
     long* mask = g_InterruptStatusMasks;
 
@@ -86,14 +87,14 @@ long StartRCnt(long spec) {
     return i < 3;
 }
 
-long StopRCnt(long spec) {
+long StopRCnt(unsigned long spec) {
     int i = spec & 0xFFFF;
     long* mask = g_InterruptStatusMasks;
     g_pInterruptStatusRegister[1] &= ~mask[i];
     return 1;
 }
 
-long ResetRCnt(long spec) {
+long ResetRCnt(unsigned long spec) {
     int i = spec & 0xFFFF;
     if (i >= 3)
         return 0;

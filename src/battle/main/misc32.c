@@ -6,6 +6,7 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 #include "battle/model.h"
+#include "system/memory.h"
 
 extern void BattleSetSpriteColorFromAngle(u8 *pEntry, s32 angle, s32 z);
 

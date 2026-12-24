@@ -4,6 +4,7 @@
 #include "main/game.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
+#include "psyq/rand.h"
 
 // The percent chance BattleResolveGearSlotActionState takes the target's activeEffectFlags2 bit
 // 0x2000 and the acting slot's activeEffectFlags1 bit 0x1000 off the target.

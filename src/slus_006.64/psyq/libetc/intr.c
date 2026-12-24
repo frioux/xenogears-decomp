@@ -1,5 +1,10 @@
 #include "common.h"
 #include "psyq/interrupts.h"
+#include "psyq/libapi.h"
+#include "psyq/stdio.h"
+
+extern void HookEntryInt(u_short* buf);
+extern void ResetEntryInt(void);
 
 static void memclrIntr(void(**callbacks)(void), unsigned int numCallbacks);
 extern void trapIntr(void);

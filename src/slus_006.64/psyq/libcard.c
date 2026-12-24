@@ -2,6 +2,9 @@
 
 #include "psyq/libapi.h"
 
+extern void StartCARD2(void);
+extern void StopCARD2(void);
+
 ASM_SOURCE("src/slus_006.64/psyq/libcard", _card_info);
 
 void InitCARD(long val) {

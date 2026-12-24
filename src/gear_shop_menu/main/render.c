@@ -10,6 +10,11 @@
 #include "system/string.h"
 #include "system/memory.h"
 #include "system/kernel.h"
+#include "menu/main.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
+
+extern void* alloca(u_int size);
 
 // Menu resource ids: the first texture of a glyph sequence that is stepped one glyph per frame
 #define MENU_TEX_SPARKLE_GLYPH_0 0x167

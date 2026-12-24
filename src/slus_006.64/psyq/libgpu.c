@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libetc.h"
 #include "psyq/libgpu.h"
+#include "psyq/stdio.h"
 
 extern void memcpy(void*, void*, int);
 

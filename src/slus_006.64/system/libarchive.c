@@ -5,6 +5,8 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "system/font.h"
+#include "psyq/libetc.h"
+#include "system/memory.h"
 
 // Temp
 

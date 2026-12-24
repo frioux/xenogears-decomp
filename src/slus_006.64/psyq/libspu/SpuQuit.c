@@ -1,6 +1,9 @@
 #include "common.h"
 
 #include "libspu_internal.h"
+#include "psyq/libapi.h"
+
+extern void _SpuDataCallback(SpuTransferCallbackProc func);
 
 void SpuQuit(void) {
     if (g_SpuRunning == 1) {

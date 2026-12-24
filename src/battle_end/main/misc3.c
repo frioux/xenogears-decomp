@@ -12,6 +12,7 @@
 #include "system/model.h"
 #include "system/sound.h"
 #include "system/string.h"
+#include "psyq/memory.h"
 
 void BattleEndWaitForConfirm(void) {
     BattleEndPlayFanfare();

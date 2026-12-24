@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/libsn.h"
 
 /* The file-server entry points are `break` calls into the dev-kit debug stub:
    the stub takes its arguments in a1..a3 (a0 unused) and answers with a status

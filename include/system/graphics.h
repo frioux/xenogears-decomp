@@ -3,6 +3,7 @@
 
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "system/menu_resources.h"
 
 // Where SetGeomOffset puts the centre of the 320x224 screen
 #define GFX_SCREEN_WIDTH 320
@@ -81,5 +82,9 @@ extern s32 g_GfxOTDepthShift;
 extern u8 g_GfxSpritesUseBaseMatrix;
 extern u8 g_SystemBackdropColor[3];
 extern s32 g_SystemSemiTransMode;
+
+// Each returns the number of records of the dirent; the quads are built from it.
+extern s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scaleX, u16 scaleY, u16 angle);
+extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims, s32 context, s32 posX, s32 posY, s32 size, s32 flipHorizontal, s32 flipVertical);
 
 #endif

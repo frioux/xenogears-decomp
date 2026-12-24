@@ -7,6 +7,7 @@
 #include "system/temp_stack.h"
 #include "battle/state.h"
 #include "system/graphics.h"
+#include "psyq/rand.h"
 
 extern u8 g_GfxPauseLettersCompressed[];
 // What SpriteUploadScriptImages uploads and where; SpriteAnimScriptExecCommand sets them.

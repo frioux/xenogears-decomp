@@ -11,9 +11,10 @@
 #include "system/memory.h"
 #include "psyq/libetc.h"
 #include "system/kernel.h"
+#include "menu/main.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
 
-// Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
-extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
 // g_MenuResourcesFile archive entries, in the order LoadResources decompresses them
 // The menu's SEDS sound bank: its index in the ARCHIVE_DIR_MENUS directory, sized and read

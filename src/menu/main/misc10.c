@@ -7,6 +7,8 @@
 #include "system/memory.h"
 #include "menu/gear_window.h"
 #include "menu/stat_prims.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
 
 // Where using an item stops raising a character's numbers
 #define MENU_ITEM_EFFECT_HP 0x8000 // MenuShopItem.effectFlags: restores HP

@@ -2,6 +2,8 @@
 
 #include "libspu_internal.h"
 
+extern u32 _spu_FsetRXXa(s32 offset, u32 value);
+
 u_long SpuSetTransferStartAddr(u_long addr) {
     u32 offset;
     u16 base_addr;

@@ -15,6 +15,7 @@
 #include "system/archive.h"
 #include "battle/scene.h"
 #include "system/animation.h"
+#include "psyq/memory.h"
 
 // The tint parameters' modes: how much of a texel's own colour (or its grey) is added to the
 // tint, or none of it.

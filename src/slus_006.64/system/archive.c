@@ -4,6 +4,7 @@
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
 #include "system/font.h"
+#include "system/memory.h"
 
 // sector read errors tolerated before the drive is halted
 #define ARCHIVE_READ_RETRY_MAX 3

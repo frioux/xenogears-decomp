@@ -2,6 +2,8 @@
 
 #include "libspu_internal.h"
 
+extern long _SpuIsInAllocateArea_(long addr);
+
 long SpuSetReverb (long on_off)
 {
     long spuControlRegister;

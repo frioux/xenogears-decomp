@@ -6,6 +6,7 @@
 #include "system/model.h"
 #include "system/graphics.h"
 #include "battle/model.h"
+#include "system/memory.h"
 
 typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 
@@ -965,8 +966,8 @@ extern SVECTOR g_GfxQuadCorners[];
 // loses its first texel column (and row) so the neighbouring texel is not sampled, and a
 // quarter turn loses one column unconditionally.
 s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
-                  s32 context, s16 x, s16 y, s16 scaleX, s16 scaleY,
-                  s16 angle) {
+                  s32 context, u16 x, u16 y, u16 scaleX, u16 scaleY,
+                  u16 angle) {
     MATRIX matrix;
     VECTOR scale;
     long oldGeomOffset[2];
@@ -985,15 +986,15 @@ s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* dir, u32 index, POLY_FT
     s32 i;
 
     matrix = g_GfxIdentityMatrix;
-    scale.vx = scaleX;
-    scale.vy = scaleY;
+    scale.vx = (s16)scaleX;
+    scale.vy = (s16)scaleY;
     scale.vz = 0x1000;
     PushMatrix();
     ScaleMatrixL(&matrix, &scale);
-    RotMatrixZ(angle, &matrix);
+    RotMatrixZ((s16)angle, &matrix);
     ReadGeomOffset(&oldGeomOffset[0], &oldGeomOffset[1]);
     oldGeomScreen = ReadGeomScreen();
-    SetGeomOffset(x, y);
+    SetGeomOffset((s16)x, (s16)y);
     SetGeomScreen(0x1000);
     SetRotMatrix(&matrix);
     SetTransMatrix(&matrix);
@@ -1111,7 +1112,12 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
 // Callers: shop_menu, member_change_menu, gear_shop_menu (mirrorY = 1 for the bottom scroll
 // bar ornament).
 s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
-                  s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
+                  s32 context, s32 posX, s32 posY, s32 size, s32 flipHorizontal, s32 flipVertical) {
+    u16 x = posX;
+    u16 y = posY;
+    u16 scale = size;
+    u8 mirrorX = flipHorizontal;
+    u8 mirrorY = flipVertical;
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
     POLY_FT4* pPrim;
@@ -1235,7 +1241,10 @@ s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* dir, u32 index, POLY_F
 // each at (x, y) plus the record's own offset and size scaled by `scale` / 4096; a flipped
 // record swaps its corners and samples one texel earlier. The scaled values must be u16.
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
-                  s32 context, u16 x, u16 y, u16 scale) {
+                  s32 context, s32 posX, s32 posY, s32 size) {
+    u16 x = posX;
+    u16 y = posY;
+    u16 scale = size;
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
     POLY_FT4* pPrim;

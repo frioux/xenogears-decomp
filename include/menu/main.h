@@ -108,8 +108,6 @@ extern u8 g_MenuSlotIconClut[];
 extern RECT g_MenuSlotIconRect[];
 extern RECT g_MenuSlotIconClutRect[];
 
-// The main executable's; it takes x, y and scale as u16, but no caller here masks them.
-s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 
 // MenuLoadResourceSet's sets; set + MENU_PANEL_FREE_OFFSET frees what the set loaded
 #define MENU_RESOURCE_SET_ITEMS 0

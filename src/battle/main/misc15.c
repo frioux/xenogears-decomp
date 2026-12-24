@@ -7,6 +7,7 @@
 #include "battle/menu.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "system/memory.h"
 
 // The low bits of a BattleItemEntry's targetFlags that pick the target mode.
 #define BATTLE_COMMAND_TARGET_MODE_MASK 0x7

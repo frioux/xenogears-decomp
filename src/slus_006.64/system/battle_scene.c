@@ -10,6 +10,7 @@
 #include "system/graphics.h"
 #include "battle/state.h"
 #include "system/memory_map.h"
+#include "system/memory.h"
 
 extern void SystemSetDrawEnvBackgroundColor(DRAWENV* pDrawEnv);
 

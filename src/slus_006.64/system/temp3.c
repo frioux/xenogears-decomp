@@ -7,6 +7,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libcd.h"
 #include "system/kernel.h"
+#include "psyq/rand.h"
 
 // .data
 s32 D_8004F2F4 = 0;

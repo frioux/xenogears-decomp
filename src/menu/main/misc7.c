@@ -5,9 +5,8 @@
 #include "menu/gear_window.h"
 #include "menu/main.h"
 #include "system/graphics.h"
+#include "system/menu_resource_polys.h"
 
-// Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
-extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
 
 void MenuInitializeScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height);
 void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height);

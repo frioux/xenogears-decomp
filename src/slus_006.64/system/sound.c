@@ -3,6 +3,7 @@
 #include "psyq/kernel.h"
 #include "psyq/libspu.h"
 #include "psyq/libspu_regs.h"
+#include "psyq/libapi.h"
 
 s32 SoundCalculateEnvelopeDelta(s32 value, s16 divisor, s16 mode);
 s32 SoundEnvelopeStepTriangle(AudioEnvelope* pEnvelope);

@@ -59,7 +59,6 @@ extern void BattleBuildTileRow3Prims(u8, s32, s32, s32, u16);
 extern void BattleDrawItemTitle(u8, u8);
 extern void BattleDrawCommandCellIcons(u8 column, u8 cellRow);
 extern void BattleDrawMenuEntryString(u8, u8);
-extern s32 MenuResourceBuildMirroredPolys(void *, s32, void *, s32, s16, s16, s32, s32, s32);
 // The slot entries' gearId as a byte array: indexing the entries for it in BattleRunSlotCommandMenu
 // makes gcc share the slot's index arithmetic with the row table's and drops retail's registers.
 extern u8 g_BattleSlotGearIds[];

@@ -8,6 +8,8 @@
 #include "system/kernel.h"
 #include "main/main.h"
 #include "system/memory_map.h"
+#include "psyq/libetc.h"
+#include "psyq/memory.h"
 
 // Debug menu state shared with the menu overlays
 extern char* g_MenuOverlayNames[];  // Per-overlay name tables, one entry per overlay

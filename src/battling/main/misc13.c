@@ -4,6 +4,8 @@
 #include "battling/model.h"
 #include "battling/heap.h"
 
+extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
+
 extern s32 g_BattleSkipEntryFree;
 extern s16 g_BattleTpageX;
 extern s16 g_BattleTpageY;

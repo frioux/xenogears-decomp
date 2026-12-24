@@ -11,6 +11,7 @@
 #include "system/graphics.h"
 #include "battling/heap.h"
 #include "psyq/kernel.h"
+#include "psyq/rand.h"
 
 // .bss/.sdata of the overlay (supplied by splat's asm segments)
 extern u8 g_BattleDrawBufferIndex;

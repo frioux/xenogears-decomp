@@ -7,6 +7,8 @@
 #include "system/temp_stack.h"
 #include "battle/tasks.h"
 #include "battle/scene.h"
+#include "psyq/libetc.h"
+#include "psyq/rand.h"
 
 void BattleAllocScreenShatter(void) {
     BattleScreenShatter *pWork = HeapAlloc(sizeof(BattleScreenShatter), 1);

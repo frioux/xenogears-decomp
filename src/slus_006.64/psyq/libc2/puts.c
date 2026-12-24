@@ -1,5 +1,6 @@
 #include "common.h"
 #include "psyq/stdio.h"
+#include "psyq/libapi.h"
 
 extern u32 g_PutcharColumn;
 extern u8 _ctype_[];

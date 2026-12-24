@@ -6,6 +6,8 @@
 #include "system/graphics.h"
 #include "system/memory.h"
 #include "psyq/libapi.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
 
 extern u8 MenuGetGearWeightClassExcess(u8 gearId);
 

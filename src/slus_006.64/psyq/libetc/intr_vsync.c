@@ -1,6 +1,9 @@
 #include "common.h"
 #include "psyq/interrupts.h"
 
+#include "psyq/interrupts.h"
+extern void InterruptCallback(unsigned int irq, VoidCallback_t fn);
+
 // Adapted from https://github.com/sozud/psy-q-decomp
 
 SetVsyncIntrCallback_t startIntrVSync();

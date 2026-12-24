@@ -7,6 +7,8 @@
 #include "system/graphics.h"
 #include "system/sound.h"
 #include "name_entry/name_entry.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
 
 void NameEntryCreateModalStrings(u_char stringIndex) {
     MenuString* pString;

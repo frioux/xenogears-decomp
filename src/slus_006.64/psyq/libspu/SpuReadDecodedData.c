@@ -2,6 +2,8 @@
 
 #include "libspu_internal.h"
 
+extern void _spu_Fr_(s32 madr, u16 trans_addr, s32 bcr);
+
 // TODO(jperos): Replace these constants as soon as the docs make sense
 long SpuReadDecodedData(SpuDecodedData *d_data, long flag) {
     switch (flag) {

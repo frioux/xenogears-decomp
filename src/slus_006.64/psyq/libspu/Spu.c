@@ -3,6 +3,8 @@
 #include "psyq/stdarg.h"
 #include "psyq/libdma.h"
 #include "psyq/libmctrl.h"
+#include "psyq/libapi.h"
+#include "psyq/stdio.h"
 
 static void _spu_FsetDelayR(void);
 static void _spu_FsetDelayW(void);

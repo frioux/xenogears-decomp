@@ -1,5 +1,19 @@
 #include "common.h"
 #include "psyq/libcd.h"
+#include "psyq/interrupts.h"
+
+extern int CD_cw(u8 com, u8* param, u8* result, int noWait);
+extern int CD_datasync(int mode);
+extern int CD_flush();
+extern int CD_getsector(void* madr, size_t size);
+extern int CD_getsector2(void* madr, size_t size);
+extern int CD_init(void);
+extern int CD_initintr();
+extern int CD_initvol(void);
+extern int CD_ready(int mode, char* result);
+extern int CD_sync(int mode, char* result);
+extern int CD_vol(CdlATV* vol);
+extern VoidCallback_t DMACallback(int dma, VoidCallback_t fn);
 
 extern char g_CdNoneText; // "none"
 
@@ -22,7 +36,6 @@ extern char* CD_comstr[];
 extern char* CD_intstr[];
 extern int setloc[];
 
-typedef void (*VoidCallback_t)(void);
 
 int CdStatus(void) {
     return CD_status;
@@ -174,8 +187,9 @@ int CdDataSync(int mode) {
     CD_datasync(mode);
 }
 
+static inline int ENCODE_BCD(n) { return ((n / 10) << 4) + (n % 10); }
+
 CdlLOC* CdIntToPos(int i, CdlLOC* p) {
-    inline int ENCODE_BCD(n) { return ((n / 10) << 4) + (n % 10); }
 
     i += 150;
     p->sector = ENCODE_BCD(i % 75);

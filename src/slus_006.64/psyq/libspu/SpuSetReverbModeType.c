@@ -2,6 +2,10 @@
 
 #include "libspu_internal.h"
 
+extern long _SpuIsInAllocateArea_(long addr);
+extern void _spu_FsetRXX(u32 offset, u32 value, u32 mode);
+extern void _spu_setReverbAttr(ReverbPreset* preset);
+
 long SpuSetReverbModeType(long mode) {
     ReverbPreset preset;
     s32 bClearWorkArea;

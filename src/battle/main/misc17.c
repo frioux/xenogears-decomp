@@ -10,6 +10,7 @@
 #include "system/string.h"
 #include "system/graphics.h"
 #include "system/memory.h"
+#include "psyq/rand.h"
 
 // The cap BattleResolveSlotActionState holds a slot's exactKillCount at: when the next action
 // would take the counter past it, the increment is undone.

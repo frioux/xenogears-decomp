@@ -18,6 +18,8 @@
 #include "battling/debug.h"
 #include "battling/model.h"
 
+extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
+
 // The pixel depth of the TIM a battle quad samples: GetTPage's tp argument, which
 // also says how many texels one halfword of the image holds.
 #define BATTLE_TEX_DEPTH_4BIT 0

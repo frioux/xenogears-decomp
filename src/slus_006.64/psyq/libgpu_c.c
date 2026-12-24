@@ -1,5 +1,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
+#include "psyq/memory.h"
+#include "psyq/stdio.h"
 
 extern void GpuStartTimeout(void);
 

@@ -1,7 +1,11 @@
 #include "common.h"
 #include "psyq/libdma.h"
 #include "psyq/libcd.h"
+#include "psyq/interrupts.h"
 #include "psyq/stdio.h"
+#include "psyq/libetc.h"
+
+extern void InterruptCallback(unsigned int irq, VoidCallback_t fn);
 
 extern int CD_flush();
 

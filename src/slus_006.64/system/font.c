@@ -3,6 +3,10 @@
 #include "psyq/stdarg.h"
 #include "system/font.h"
 #include "system/memory.h"
+#include "psyq/memory.h"
+#include "system/archive.h"
+
+extern void AddPrimSprt16();
 
 // One primitive buffer per render context
 #define NUM_FONT_BUFFERS 2

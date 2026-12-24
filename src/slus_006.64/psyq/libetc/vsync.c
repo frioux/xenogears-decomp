@@ -1,5 +1,7 @@
 #include "common.h"
 #include "psyq/interrupts.h"
+#include "psyq/libapi.h"
+#include "psyq/stdio.h"
 
 static void v_wait(int count, int max);
 

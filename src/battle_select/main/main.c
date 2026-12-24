@@ -10,6 +10,7 @@
 #include "battle/state.h"
 #include "battle/battle_work.h"
 #include "battle_select/main.h"
+#include "psyq/memory.h"
 
 // The debug encounter picker battle loads while g_GameEncounterLoadPending is set: a table of the
 // scene, the three party members, their gears and the event, edited with the pad until START.

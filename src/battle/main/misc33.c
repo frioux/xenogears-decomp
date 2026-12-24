@@ -18,6 +18,8 @@
 #include "system/controller.h"
 #include "system/kernel.h"
 #include "system/memory_map.h"
+#include "psyq/libapi.h"
+#include "psyq/rand.h"
 
 // The number sprite BattleSpawnNumberEcho builds: how many frames it lives.
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32

@@ -1,6 +1,7 @@
 #include "common.h"
 #include "libspu_internal.h"
 #include "psyq/libdma.h"
+#include "psyq/stdio.h"
 
 long SpuSetIRQ(long on_off) {
     u_long dmaTimer;

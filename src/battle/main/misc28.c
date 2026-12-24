@@ -9,6 +9,7 @@
 #include "system/graphics.h"
 #include "system/memory.h"
 #include "system/model.h"
+#include "psyq/abs.h"
 
 // An effect record is only drawn once its projected depth reaches this.
 #define BATTLE_EFFECT_MIN_DRAW_DEPTH 64

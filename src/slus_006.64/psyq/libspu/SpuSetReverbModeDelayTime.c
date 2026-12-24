@@ -2,6 +2,8 @@
 
 #include "libspu_internal.h"
 
+extern void _spu_setReverbAttr(ReverbPreset* preset);
+
 void SpuSetReverbModeDelayTime(long delay) {
     ReverbPreset preset;
     s32 scaledDelay;

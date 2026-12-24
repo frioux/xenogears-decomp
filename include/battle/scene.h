@@ -185,7 +185,6 @@ extern void BattleUpdateStateStep(BattleState* pState);
 extern MenuResourceDirectory *g_BattleSpriteArchive;
 extern SoundWDSEntry *g_BattleWdsEntry;
 
-extern s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scaleX, u16 scaleY, u16 angle);
 
 // The display, the first slot after the party and the length of the battle fades.
 // g_BattleCameraMode, as BattleSetCameraMode takes it and BattleUpdateCamera switches on it.

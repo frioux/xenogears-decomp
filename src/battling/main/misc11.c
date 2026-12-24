@@ -9,6 +9,7 @@
 #include "battling/hud.h"
 #include "main/game.h"
 #include "system/math.h"
+#include "system/memory.h"
 
 extern u8 *g_BattleSpanTableMax;
 extern u8 *g_BattleSpanTableMin;

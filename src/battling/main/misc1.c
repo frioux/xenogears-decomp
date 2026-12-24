@@ -16,6 +16,7 @@
 #include "psyq/stdio.h"
 #include "battling/model.h"
 #include "battling/display.h"
+#include "psyq/rand.h"
 
 // The fastest the winner's model is turned.
 #define BATTLE_RESULT_SPIN_STEP_MAX 128

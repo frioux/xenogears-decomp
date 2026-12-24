@@ -14,6 +14,10 @@
 #include "psyq/libetc.h"
 #include "system/kernel.h"
 #include "name_entry/name_entry.h"
+#include "menu/main.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
+
 
 // Longest name name entry accepts for a character and for a gear
 #define NAME_ENTRY_CHARACTER_NAME_LENGTH 9

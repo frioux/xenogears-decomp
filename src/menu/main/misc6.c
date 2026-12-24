@@ -5,6 +5,8 @@
 #include "menu/main.h"
 #include "system/string.h"
 #include "system/graphics.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
 
 // Transition sounds, played as the menu animation starts; system/menu.h's MENU_SOUND_*
 // group is the input feedback sounds

@@ -9,6 +9,8 @@
 #include "system/controller.h"
 #include "system/memory.h"
 #include "psyq/sys/fcntl.h"
+#include "psyq/memory.h"
+#include "system/menu_resource_polys.h"
 
 // MenuFindFreeChunkIndex's index argument when the caller has none and wants a free one.
 #define MENU_CHUNK_INDEX_NONE 0xFF

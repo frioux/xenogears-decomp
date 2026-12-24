@@ -9,6 +9,7 @@
 #include "battling/effect.h"
 #include "psyq/libspu_regs.h"
 #include "battling/work.h"
+#include "psyq/rand.h"
 
 #define BATTLE_SPU_ADDR_BASE 0x60000
 #define BATTLE_SOUND_ID_NONE 0xFF

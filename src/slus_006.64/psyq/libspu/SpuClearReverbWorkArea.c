@@ -1,6 +1,10 @@
 #include "common.h"
 
 #include "libspu_internal.h"
+#include "psyq/libapi.h"
+
+extern long _SpuIsInAllocateArea_(long addr);
+extern s32 _spu_t(s32 operation, ...);
 
 // TODO(jperos): The significance of these constants is yet not understood by me
 long SpuClearReverbWorkArea (long mode) {

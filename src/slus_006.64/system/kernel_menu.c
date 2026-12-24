@@ -6,6 +6,8 @@
 #include "system/font.h"
 #include "psyq/stdio.h"
 #include "system/graphics.h"
+#include "main/game.h"
+#include "psyq/libetc.h"
 
 // VRAM row of the second of the menu's two display buffers
 #define KERNEL_MENU_SECOND_BUFFER_Y 240

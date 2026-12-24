@@ -1,6 +1,12 @@
 #include "common.h"
 
 #include "libspu_internal.h"
+#include "psyq/libapi.h"
+#include "psyq/libetc.h"
+
+extern void _SpuDataCallback(SpuTransferCallbackProc func);
+extern void _spu_FsetRXX(u32 offset, u32 value, u32 mode);
+extern long _spu_init(long bHot);
 
 void _spu_FiDMA(void);
 

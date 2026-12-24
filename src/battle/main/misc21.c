@@ -6,6 +6,7 @@
 #include "psyq/inline_c.h"
 #include "system/memory.h"
 #include "battle/model.h"
+#include "psyq/memory.h"
 
 #define BATTLE_ACTOR_DEPTH_MAX 0x2D8
 #define BATTLE_ACTOR_SHADE_MAX 0x6B

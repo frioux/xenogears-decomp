@@ -11,6 +11,8 @@
 #include "libgear/main.h"
 #include "system/animation.h"
 #include "main/game.h"
+#include "psyq/abs.h"
+#include "psyq/memory.h"
 
 // Model::flags bits
 #define LIBGEAR_MODEL_FLAG_USE_WIDTH 0x8 // the width runs along the joint's x, else the depth along z
