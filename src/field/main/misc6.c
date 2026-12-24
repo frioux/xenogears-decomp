@@ -24,7 +24,8 @@ extern u16 g_FieldAlternatePadFacingAngles[];
 
 #define FIELD_JUMP_STAND_STILL_FRAMES_MAX 0x20 // Frames standing still on a no-jump material before a held jump button counts
 // Script variables holding a party member's stored map id and position: three per
-// member (map, x, z), six apart, the first member's map at 0x2A.
+// member (map, x, z), six apart, the first member's map at 0x2A. These are the byte
+// addresses of the variables main/game.h indexes as WORLD_MAP_VAR_PARTY_*.
 #define FIELD_SCRIPT_VAR_PARTY_MAP(member) (0x2A + (member) * 6)
 #define FIELD_SCRIPT_VAR_PARTY_X(member) (FIELD_SCRIPT_VAR_PARTY_MAP(member) + 2)
 #define FIELD_SCRIPT_VAR_PARTY_Z(member) (FIELD_SCRIPT_VAR_PARTY_MAP(member) + 4)

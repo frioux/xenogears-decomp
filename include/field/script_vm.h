@@ -84,6 +84,21 @@ extern short FieldScriptVMGetInstructionArgumentS16(int);
 extern ScriptVMHandler g_FieldScriptVMHandlers[];
 extern ScriptVMHandler g_FieldScriptVMHandlers2[];
 
+// Actor operand bytes that are not an actor index (FieldScriptVMGetActorIndex): the
+// actor in one of the party slots, or the actor running the script.
+#define FIELD_SCRIPT_ACTOR_PARTY_0 0xFF
+#define FIELD_SCRIPT_ACTOR_PARTY_1 0xFE
+#define FIELD_SCRIPT_ACTOR_PARTY_2 0xFD
+#define FIELD_SCRIPT_ACTOR_SELF 0xFB
+
+// Character operands that are not a character id (FieldPartySlotToCharacter): the
+// character in one of the party slots (the slot order differs from the actor codes
+// above), or no character.
+#define FIELD_SCRIPT_CHARACTER_PARTY_NONE 0xFC
+#define FIELD_SCRIPT_CHARACTER_PARTY_0 0xFD
+#define FIELD_SCRIPT_CHARACTER_PARTY_1 0xFE
+#define FIELD_SCRIPT_CHARACTER_PARTY_2 0xFF
+
 // Shared by several field units
 extern void FieldScriptSyncMemoryWithGameState(void);
 extern void FieldScriptUpdateMemoryEachFrame(void);

@@ -77,7 +77,7 @@ void MovieMain(void) {
     s32 i;
 
     HeapChangeCurrentUser(4, 0);
-    ArchiveSetIndex(0x18, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
     SoundSetCdVolumeWithFade(0, 0);
     DrawSync(0);
     VSync(0);

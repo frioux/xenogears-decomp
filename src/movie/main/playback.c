@@ -6,6 +6,7 @@
 #include "system/controller.h"
 #include "movie/movie.h"
 #include "main/game.h"
+#include "main/main.h"
 #include "psyq/libetc.h"
 #include "system/sound.h"
 #include "movie/player.h"
@@ -177,7 +178,7 @@ s32 MoviePlayStream(void) {
     }
     if (ArchiveDecodeSize(index) == 0x18) {
         SetDispMask(1);
-        g_MovieRequest.returnGameState = 0;
+        g_MovieRequest.returnGameState = GAME_STATE_KERNEL_MENU;
         return;
     }
     VSync(0);

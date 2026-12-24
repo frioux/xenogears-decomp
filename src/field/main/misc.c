@@ -256,7 +256,7 @@ void FieldScriptNoOp3(void) {
 }
 
 void FieldScriptUnlockHyperMode(void) {
-    g_pGameState->progressFlags |= 0x4000;
+    g_pGameState->progressFlags |= GAME_PROGRESS_HYPER_MODE;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
@@ -274,11 +274,11 @@ void FieldScriptCopyCharacter(void) {
     g_pGameState->characters[destIndex] = g_pGameState->characters[sourceIndex];
     g_pGameState->skillRows[destIndex] = g_pGameState->skillRows[sourceIndex];
     pGameState = g_pGameState; // reused for the first flag write only; the second reloads it
-    if (destIndex == 9) {
-        pGameState->progressFlags |= 0x2000;
+    if (destIndex == CHARACTER_ID_SHITAN2) {
+        pGameState->progressFlags |= GAME_PROGRESS_SHITAN2_COPIED;
     }
-    if (destIndex == 10) {
-        g_pGameState->progressFlags |= 0x1000;
+    if (destIndex == CHARACTER_ID_EMERADA2) {
+        g_pGameState->progressFlags |= GAME_PROGRESS_EMERADA2_COPIED;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
@@ -946,7 +946,7 @@ void FieldScriptScreenImageHandler(void) {
     command = SCRIPT_READ_U8_REL(1);
     if (command == 0) {
         imageId = FieldScriptArgument1(5, SCRIPT_READ_U8_REL(0xD));
-        ArchiveSetIndex(4, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
         archiveIndex = imageId + FIELD_MAP_IMAGE_FIRST_FILE;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex), 0);
         g_FieldScreenImageBuffer = pBuffer;
@@ -1920,18 +1920,18 @@ void FieldScriptSetPartyFrMaskBit(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-// Maps a party slot id (0xFC-0xFF) to the character in that slot.
+// Maps a party slot code (FIELD_SCRIPT_CHARACTER_PARTY_*) to the character in that slot.
 int FieldPartySlotToCharacter(int characterId) {
-    if (characterId == CHARACTER_ID_NONE) {
+    if (characterId == FIELD_SCRIPT_CHARACTER_PARTY_2) {
         return g_GamePartyMembers[2];
     }
-    if (characterId == 0xFE) {
+    if (characterId == FIELD_SCRIPT_CHARACTER_PARTY_1) {
         return g_GamePartyMembers[1];
     }
-    if (characterId == 0xFD) {
+    if (characterId == FIELD_SCRIPT_CHARACTER_PARTY_0) {
         return g_GamePartyMembers[0];
     }
-    if (characterId == 0xFC) {
+    if (characterId == FIELD_SCRIPT_CHARACTER_PARTY_NONE) {
         return CHARACTER_ID_NONE;
     }
     return characterId;

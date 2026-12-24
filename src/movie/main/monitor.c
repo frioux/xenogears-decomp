@@ -252,7 +252,7 @@ void MovieFatCheck(void) {
     MovieClearFrameBuffer();
     entry = 0;
     ArchiveGetArchiveOffsetIndices(&alignedIndex, &remainder);
-    ArchiveSetIndex(0, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_CORE, 0);
     hexMode = 0;
     showName = 0;
     do {

@@ -165,7 +165,7 @@ void MovieRunDebugScreen(void) {
     SetDefDispEnv(&pWork[1].dispEnv, 0, 0, 0x280, 0xF0);
     pWork->drawEnv.isbg = 1;
     pWork[1].drawEnv.isbg = 1;
-    ArchiveSetIndex(0xC, 3);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 3);
 
     while (1) {
         isbg = 1;
@@ -618,7 +618,7 @@ void MovieStartStreamCommand(s32 command) {
     s32 j;
 
     if (g_MovieStreamCommand == 0 && g_MovieStreamState == MOVIE_STREAM_STATE_IDLE) {
-        ArchiveSetIndex(0xC, 3);
+        ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 3);
         g_MovieStreamState = MOVIE_STREAM_STATE_READING;
         g_MovieStreamCommand = command;
         switch (command) {
@@ -762,7 +762,7 @@ void MovieStartStreamCommand(s32 command) {
                 HeapFree(g_MovieDebugCounters);
             }
             g_MovieDebugCounters = (u32*)ArchiveAllocStreamFile(0x40, 0);
-            ArchiveSetIndex(0x18, 0);
+            ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
             ArchiveReadFileToBuffer(3, g_MovieDebugCounters, 0, 0x200);
             break;
         }

@@ -63,13 +63,6 @@
 
 #define ACTOR_MAX_NUM_SCRIPTS 0x8
 
-
-#define ACTOR_TYPE_UNKNOWN 0x0
-#define ACTOR_TYPE_PEOPLE 0x1
-#define ACTOR_TYPE_ROBOT 0x2
-#define ACTOR_TYPE_PLAYER 0x3
-
-
 typedef struct {
     u_short currentIP; // Instruction Pointer
     u_char waitTimer; // Used for sleep() logic in scripts

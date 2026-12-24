@@ -1463,7 +1463,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
             scale.vy = scaleY;
             scaleZ = ((s16)pData->scaleZ * 3) >> 2;
             scale.vz = scaleZ;
-            if (pData->characterId == 7 && g_FieldSceneReloadFlags != 0) {
+            if (pData->characterId == CHARACTER_ID_CHUCHU && g_FieldSceneReloadFlags != 0) {
                 scale.vx = (scaleX * 5) >> 2;
                 scale.vy = (scaleY * 5) >> 2;
                 scale.vz = (scaleZ * 5) >> 2;
