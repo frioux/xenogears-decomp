@@ -8,6 +8,7 @@ import os
 import tempfile
 import unittest
 
+import voice_annotate as va
 import voice_cast as vc
 
 
@@ -111,6 +112,47 @@ class Cast(unittest.TestCase):
         found = '\n'.join(vc.check(self.directory, bad))
         for part in ('Ann: gender', 'Ann: same_as', 'Ann: basis', 'npc:guard: pool', 'Marlow: no entry',
                      'Captain@9: no entry', 'Zed: no such speaker'):
+            self.assertIn(part, found)
+
+
+class Forms(unittest.TestCase):
+    setUp, write = Cast.setUp, Cast.write
+
+    def forms_sheet(self, forms=None):
+        made = sheet()
+        made['Ann']['distinct_from'] = ['Ann (grown)', 'Marlow']
+        made['Marlow']['distinct_from'] = ['Ann']
+        made['Ann (grown)'] = entry('Ann (grown)', form_of='Ann', distinct_from=['Ann'])
+        if forms is not None:
+            self.write('forms.json', forms)
+        return made
+
+    def test_forms_count_toward_both(self):
+        made = self.forms_sheet('{"f5.0.0": "either"}')
+        self.assertEqual(vc.check(self.directory, made), [])
+        self.write('cast.json', json.dumps(made))
+        report = vc.coverage(self.directory)
+        self.assertIn('cast sheet: 6 speakers', report)
+        self.assertRegex(report, r'  Ann \(grown\) +1 lines +14 characters')
+        self.assertRegex(report, r'  grown only +0 lines')
+        self.assertEqual([r for r in va.cast(self.directory) if r[0].startswith('Ann')],
+                         [('Ann', 1, 14), ('Ann (grown)', 1, 14)])
+        self.assertEqual(vc.voiced_by(ROWS[0], {'Ann': 'B'}, {'f5.0.0': 'grown'}), ['B'])
+
+    def test_every_line_is_classified_once(self):
+        for text, part in ((None, 'f5.0.0 (Ann) is not classified'),
+                           ('{"f5.0.0": "both"}', 'is not one of child'),
+                           ('{"f5.0.0": "child", "f5.1.0": "child"}', 'f5.1.0 is not a voiced line'),
+                           ('{"f5.0.0": "child", "f5.0.0": "grown"}', 'more than once')):
+            self.assertIn(part, '\n'.join(vc.check(self.directory, self.forms_sheet(text))), text)
+
+    def test_distinct_and_form_fields(self):
+        made = self.forms_sheet('{"f5.0.0": "child"}')
+        made['Marlow']['distinct_from'] = ['Nobody']
+        made['Ann (grown)']['form_of'] = 'Nobody'
+        found = '\n'.join(vc.check(self.directory, made))
+        for part in ('Ann: distinct_from: Marlow does not name Ann back', 'Marlow: distinct_from: Nobody',
+                     'Ann (grown): form_of is not', 'forms.json: f5.0.0 is not a voiced line'):
             self.assertIn(part, found)
 
 
