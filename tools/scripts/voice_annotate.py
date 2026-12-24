@@ -6,7 +6,10 @@
     python3 tools/scripts/voice_annotate.py prompt 7       # the prompt for packet 007
     python3 tools/scripts/voice_annotate.py check 7        # is its annotation file valid?
     python3 tools/scripts/voice_annotate.py merge [7 ...]  # write script.jsonl
-    python3 tools/scripts/voice_annotate.py cast           # lines and characters per speaker
+    python3 tools/scripts/voice_annotate.py cast           # lines per speaker, sheet coverage
+    python3 tools/scripts/voice_annotate.py cast-prepare   # packets to cast the speakers from
+    python3 tools/scripts/voice_annotate.py cast-check     # is cast.json valid?
+    python3 tools/scripts/voice_annotate.py cast-pools     # share voices among the npcs
 
 Everything lives in one directory (--dir, else XENOGEARS_VOICE_DIR, else build/voice)
 and all of it is game data: manifest.jsonl (voice_script.py's), and what this writes.
@@ -17,6 +20,7 @@ and all of it is game data: manifest.jsonl (voice_script.py's), and what this wr
   packets/NNN.jsonl   scenes to annotate, about PACKET_CHARS of text each
   annotations/NNN.jsonl  one annotation per packet line that has an "id"
   script.jsonl        every segment to voice with its speaker and delivery
+  cast.json, cast/    the cast sheet and what goes into it (voice_cast.py)
 
 A speaker is resolved from the label the line carries, else from its portrait (a face
 id whose labelled lines are nearly all one name's, first within the map), else from the
@@ -29,6 +33,8 @@ import json
 import os
 import re
 import sys
+
+import voice_cast
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PROMPT = os.path.join(ROOT, 'tools', 'scripts', 'voice_annotator_prompt.txt')
@@ -592,7 +598,11 @@ def main():
     command.add_argument('--lines', type=int, help='how many lines of it')
     commands.add_parser('check', help="validate a packet's annotations").add_argument('packet', type=int)
     commands.add_parser('merge', help='write script.jsonl').add_argument('packet', type=int, nargs='*')
-    commands.add_parser('cast', help='lines and characters per speaker')
+    commands.add_parser('cast', help='lines and characters per speaker, and the cast sheet')
+    commands.add_parser('cast-prepare', help='write the casting packets')
+    commands.add_parser('cast-check', help='validate cast.json')
+    commands.add_parser('cast-pools', help='assign npc voice pools').add_argument(
+        '--cap', type=int, default=voice_cast.POOL_CAP, help='most voices in a pool')
     options = parser.parse_args()
     directory = os.path.abspath(options.dir)
 
@@ -615,9 +625,22 @@ def main():
         return 1 if bad else 0
     elif options.command == 'merge':
         return 1 if merge(directory, options.packet) else 0
+    elif options.command == 'cast-prepare':
+        named, roles = voice_cast.prepare(directory)
+        print(f'casting packets: {named} named speakers, {roles} npc roles')
+    elif options.command == 'cast-check':
+        failures = voice_cast.check(directory)
+        for failure in failures:
+            print(failure)
+        print(f'FAILED ({len(failures)})' if failures else 'OK')
+        return 1 if failures else 0
+    elif options.command == 'cast-pools':
+        print(voice_cast.pools(directory, options.cap), end='')
     else:
         for speaker, lines, characters in cast(directory):
             print(f'{lines:6} {characters:8}  {speaker}')
+        if os.path.exists(os.path.join(directory, 'cast.json')):
+            print(voice_cast.coverage(directory), end='')
     return 0
 
 

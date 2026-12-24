@@ -257,7 +257,16 @@ python3 tools/scripts/voice_annotate.py prepare   # resolve speakers, write scen
 python3 tools/scripts/voice_annotate.py prompt 1  # the prompt for annotating packet 001
 python3 tools/scripts/voice_annotate.py view 1    # that packet, compactly
 python3 tools/scripts/voice_annotate.py merge     # validate annotations, write script.jsonl
-python3 tools/scripts/voice_annotate.py cast      # lines and characters per speaker
+python3 tools/scripts/voice_annotate.py cast      # lines per speaker, cast sheet coverage
+```
+
+Before any audio, every speaker gets an entry in `cast.json` (gender, age, in-world kind
+and origin, a casting note, confidence); `voice_cast.py` describes the format.
+
+```sh
+python3 tools/scripts/voice_annotate.py cast-prepare  # packets to cast each speaker from
+python3 tools/scripts/voice_annotate.py cast-check    # validate cast.json
+python3 tools/scripts/voice_annotate.py cast-pools    # share a few voices among the npcs
 ```
 
 It works in `build/voice`, which `make clean` removes; keep annotations elsewhere with
