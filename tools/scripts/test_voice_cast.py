@@ -103,6 +103,20 @@ class Cast(unittest.TestCase):
                      'Marlow: ethnicity_basis'):
             self.assertIn(part, found)
 
+    def test_portrait(self):
+        made = sheet()
+        seen = {'faces': [7], 'seen': 'A tall figure.', 'gender_seen': 'unclear', 'age_seen': 'adult',
+                'ethnicity_seen': 'n/a', 'conf': 'low'}
+        made['Ann']['portrait'] = seen
+        self.assertEqual(vc.check(self.directory, made), [])
+        self.write('cast.json', json.dumps(made))
+        self.assertIn('with a portrait: 1 speakers, 14 characters\n', vc.coverage(self.directory))
+        made['Ann']['portrait'] = dict(seen, faces=[], age_seen='old')
+        made['Marlow']['portrait'] = {'faces': [7]}
+        found = '\n'.join(vc.check(self.directory, made))
+        for part in ('Ann: portrait faces', 'Ann: portrait age_seen', 'Marlow: portrait does not have'):
+            self.assertIn(part, found)
+
     def test_a_bad_sheet(self):
         bad = sheet()
         del bad['Marlow'], bad['Captain@9']

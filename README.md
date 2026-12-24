@@ -263,7 +263,10 @@ python3 tools/scripts/voice_annotate.py cast      # lines per speaker, cast shee
 Before any audio, every speaker gets an entry in `cast.json` (gender, age, in-world kind
 and origin, a casting note, confidence, and optionally the ethnicity the character is
 depicted as, with its own confidence and basis); `voice_cast.py` describes the format.
-An entry's `distinct_from` names voices it must not share. A character with two forms
+An entry's `distinct_from` names voices it must not share. Its `portrait` records what
+the dialog portraits (`voice_portraits.py extract`) show of the speaker. A line the
+annotations give to the wrong speaker is corrected in `overrides.json` under
+`segments`, then `merge`. A character with two forms
 (Emeralda) has a second entry with `form_of`, and `forms.json` beside the sheet marks
 each of their lines `child`, `grown` or `either`; `either` lines are voiced in both.
 To pick the voice of an `either` line at run time, the game would have to read which

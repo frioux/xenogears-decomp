@@ -16,6 +16,10 @@ Used through voice_annotate.py (cast-prepare, cast-check, cast-pools, cast).
                        ethnicity the character is depicted or coded as, to help assign a
                        voice (it says nothing about accent); ethnicity_conf; and
                        ethnicity_basis, a comma separated list of what it rests on.
+                       Optionally portrait, what the dialog portraits show of the speaker:
+                       {faces: face ids, seen: a sentence, gender_seen, age_seen,
+                       ethnicity_seen, conf}. It records the picture as read, and may
+                       differ from the fields the entry is cast by.
   cast/pools.json      the voice pools, and the pool voice of every npc actor of a map
   forms.json           {segment id: "child", "grown" or "either"} for every line of a
                        speaker with a form_of entry: "child" is voiced by the speaker's
@@ -38,7 +42,9 @@ ETHNICITIES = ('East Asian', 'South Asian', 'Southeast Asian', 'Middle Eastern',
 ETHNICITY_BASES = ('portrait/design', 'name', 'cultural styling', 'general knowledge of the game', 'nation default')
 ETHNICITY_FIELDS = ('ethnicity', 'ethnicity_conf', 'ethnicity_basis')
 FORMS = ('child', 'grown', 'either')
-FIELDS = ('gender', 'age', 'kind', 'origin', 'voice', 'conf', 'basis', 'same_as', 'split', 'pool', 'distinct_from', 'form_of') + ETHNICITY_FIELDS
+PORTRAIT_FIELDS = ('faces', 'seen', 'gender_seen', 'age_seen', 'ethnicity_seen', 'conf')
+FIELDS = ('gender', 'age', 'kind', 'origin', 'voice', 'conf', 'basis', 'same_as', 'split', 'pool', 'distinct_from', 'form_of',
+          'portrait') + ETHNICITY_FIELDS
 NPC = 'npc:'
 SAMPLES = 40
 MENTIONS = 15
@@ -194,6 +200,8 @@ def _entry_problems(key, entry, sheet):
         value = entry.get('ethnicity_basis')
         if not isinstance(value, str) or not set(value.split(', ')) <= set(ETHNICITY_BASES):
             found.append(f'ethnicity_basis is not made of {", ".join(ETHNICITY_BASES)}')
+    if 'portrait' in entry:
+        found += _portrait_problems(entry['portrait'])
     if 'same_as' in entry:
         other = entry['same_as']
         if other == key or other not in sheet or 'same_as' in sheet[other]:
@@ -213,6 +221,22 @@ def _entry_problems(key, entry, sheet):
         found.append('split is not true or false')
     if npc and not found and entry.get('pool') != pool_key(entry):
         found.append(f'pool is not {pool_key(entry)}')
+    return found
+
+
+def _portrait_problems(portrait):
+    if not isinstance(portrait, dict) or set(portrait) != set(PORTRAIT_FIELDS):
+        return [f'portrait does not have exactly {", ".join(PORTRAIT_FIELDS)}']
+    found = []
+    faces = portrait['faces']
+    if not (isinstance(faces, list) and faces and all(type(f) is int and f >= 0 for f in faces)):
+        found.append('portrait faces is not a list of face ids')
+    if not isinstance(portrait['seen'], str) or not portrait['seen'].strip():
+        found.append('portrait seen is missing')
+    for field, allowed in (('gender_seen', ('male', 'female', 'unclear')), ('age_seen', AGES[:-1] + ('unclear',)),
+                           ('ethnicity_seen', ETHNICITIES), ('conf', CONFIDENCE)):
+        if portrait[field] not in allowed:
+            found.append(f'portrait {field} is not one of {", ".join(allowed)}')
     return found
 
 
@@ -334,6 +358,8 @@ def coverage(directory):
         for key in voiced_by(row, others, forms) if row['speaker'] in others else [entry_key(sheet, row)]:
             characters[key] += len(row['text'])
     out = [f'cast sheet: {len(characters)} speakers, {sum(characters.values())} characters']
+    pictured = [k for k in characters if 'portrait' in sheet[k]]
+    out.append(f'with a portrait: {len(pictured)} speakers, {sum(characters[k] for k in pictured)} characters')
     for field, allowed in (('gender', GENDERS), ('age', AGES), ('conf', CONFIDENCE),
                            ('ethnicity', ETHNICITIES + (None,)), ('ethnicity_conf', CONFIDENCE + (None,))):
         out.append(f'by {field}:')

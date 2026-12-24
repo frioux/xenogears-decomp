@@ -150,6 +150,18 @@ class Merge(unittest.TestCase):
         self.assertEqual(rows[2]['inherited_from'], 'f5.0.0')
         self.assertEqual(va.cast(self.directory), [('Ann', 2, 24), ('npc:baker', 1, 12)])
 
+    def test_a_segment_override_names_one_line(self):
+        va.write_json(os.path.join(self.directory, 'overrides.json'), {'segments': {'f6.0.0': 'unknown'}})
+        rows = [{'id': 'f5.0.0', 'speaker': 'Ann', 'speaker_conf': 'high'},
+                {'id': 'f5.1.0', 'speaker': 'Ann', 'speaker_conf': 'low'}]
+        self.assertEqual(self.annotate(*rows), {})
+        made = va.read_jsonl(os.path.join(self.directory, 'script.jsonl'))
+        self.assertEqual([(r['id'], r['speaker'], r['speaker_source'] == 'override') for r in made],
+                         [('f5.0.0', 'Ann', False), ('f5.1.0', 'Ann', False), ('f6.0.0', 'unknown', True)])
+        va.write_json(os.path.join(self.directory, 'overrides.json'), {'segments': {'f6.0.0': 'Nobody'}})
+        with self.assertRaisesRegex(ValueError, 'f6.0.0'):
+            self.annotate(*rows)
+
     def test_bad_annotations_fail_their_packet(self):
         failures = self.annotate(
             {'id': 'f5.0.0', 'speaker': 'Nobody', 'speaker_conf': 'sure', 'voice': 'x', 'emphasis': 'absent',

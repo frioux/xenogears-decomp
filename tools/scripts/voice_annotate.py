@@ -16,7 +16,9 @@ and all of it is game data: manifest.jsonl (voice_script.py's), and what this wr
 
   speakers.json       the canonical speaker names
   review.tsv          the speaker labels that were merged or distrusted, to look over
-  overrides.json      yours, optional: {"labels": {"a label": "Name" or false}}
+  overrides.json      yours, optional: {"labels": {"a label": "Name" or false},
+                      "segments": {"f1.2.0": "Name"}}. labels acts on prepare;
+                      segments names the speaker of single lines, on merge
   packets/NNN.jsonl   scenes to annotate, about PACKET_CHARS of text each
   annotations/NNN.jsonl  one annotation per packet line that has an "id"
   script.jsonl        every segment to voice with its speaker and delivery
@@ -352,12 +354,12 @@ def packets(segments, dups, limit=PACKET_CHARS):
     return [[packet_line(s, s['id'] in dups) for s in rows] for rows in out]
 
 
-def load_overrides(directory):
+def load_overrides(directory, part='labels'):
     path = os.path.join(directory, 'overrides.json')
     if not os.path.exists(path):
         return {}
     with open(path, encoding='utf-8') as fh:
-        return json.load(fh).get('labels', {})
+        return json.load(fh).get(part, {})
 
 
 def prepare(directory, limit=PACKET_CHARS):
@@ -541,6 +543,12 @@ def merge(directory, numbers=()):
             total += counts
 
     forms = voice_cast.load_forms(directory)
+    overrides = load_overrides(directory, 'segments')
+    ids = {s['id'] for s in index['segments']}
+    wrong = sorted(k for k, name in overrides.items()
+                   if k not in ids or not (name in canon or name in ('narration', 'unknown')))
+    if wrong:
+        raise ValueError(f'overrides.json: unknown segment or speaker: {", ".join(wrong)}')
     script = []
     for s in index['segments']:
         source = index['duplicates'].get(s['id'], s['id'])
@@ -553,6 +561,9 @@ def merge(directory, numbers=()):
                'speaker_source': s['speaker_source'], 'actor': s['actor'], **{k: a[k] for k in DEFAULTS}, 'text': s['text']}
         if source != s['id']:
             row['inherited_from'] = source
+        if s['id'] in overrides:
+            # voice describes an npc, which an override never names
+            row.update(speaker=overrides[s['id']], speaker_conf='high', speaker_source='override', voice=None)
         if s['id'] in forms:
             row['form'] = forms[s['id']]
         script.append(row)
