@@ -60,6 +60,8 @@ typedef struct {
 } ModelPacketNode; // Size: 0x4
 
 typedef void (*ModelPacketRenderFn)(ModelPacketNode *, short);
+// ModelPacketInit*: each takes its own type of primitive.
+typedef u_int (*ModelPacketInitFn)();
 
 // One packet-node type: ModelRenderPacket picks handlers[renderMode] and calls it per
 // node; ModelInitializePacket calls pFnInitPrims per node and then advances the three
@@ -67,13 +69,68 @@ typedef void (*ModelPacketRenderFn)(ModelPacketNode *, short);
 // The packet node's first byte picks the entry (0 = triangles, 8 = quads).
 typedef struct {
     /* 0x00 */ ModelPacketRenderFn handlers[6];
-    /* 0x18 */ int pFnInitPrims; // ModelPacketInit*: fills the node's primitives in the packet
+    /* 0x18 */ ModelPacketInitFn pFnInitPrims; // ModelPacketInit*: fills the node's primitives in the packet
     /* 0x1C */ int nodeStride; // bytes to advance g_pCurModelPacketNode per node
     /* 0x20 */ int primStride; // bytes to advance the primitive list handed to pFnInitPrims
     /* 0x24 */ int packetStride; // bytes to advance g_pCurModelPacket per primitive
 } ModelPacketType; // Size: 0x28
 
 extern ModelPacketType g_ModelPacketTypes[17];
+
+// The handlers of g_ModelPacketTypes, assembly in src/slus_006.64/system/model/. A name
+// ending in a primitive type is an entry point inside the routine before the suffix.
+extern void ModelDrawDepthCuedPolyFT3FarZ(ModelPacketNode* pPolys, short count);
+extern void ModelDrawDepthCuedPolyFT4AverageZ(ModelPacketNode* pPolys, short count);
+extern void ModelDrawDepthCuedPolyFT4FarZ(ModelPacketNode* pPolys, short count);
+extern void ModelDrawDepthCuedTrianglesAverageZ_FT3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawEnvMapPolyFT3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawLitPolyF3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawLitPolyF4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawLitPolyFT3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawLitPolyFT4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawLitPolyG3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawLitPolyGT3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawPolysAverageZ(ModelPacketNode* pPolys, short count);
+extern void ModelDrawPolysAverageZ_F3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawPolysAverageZ_F4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawPolysAverageZ_FT3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawPolysAverageZ_FT4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawPolysAverageZ_G3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawPolysAverageZ_G4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawPolysAverageZ_GT4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawQuadsFarZ(ModelPacketNode* pPolys, short count);
+extern void ModelDrawQuadsFarZ_F4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawQuadsFarZ_FT4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawQuadsFarZ_G4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawQuadsNearZ(ModelPacketNode* pPolys, short count);
+extern void ModelDrawQuadsNearZ_F4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawQuadsNearZ_FT4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawQuadsNearZ_G4(ModelPacketNode* pPolys, short count);
+extern void ModelDrawTrianglesFarZ(ModelPacketNode* pPolys, short count);
+extern void ModelDrawTrianglesFarZ_F3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawTrianglesFarZ_FT3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawTrianglesFarZ_G3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawTrianglesNearZ(ModelPacketNode* pPolys, short count);
+extern void ModelDrawTrianglesNearZ_F3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawTrianglesNearZ_FT3(ModelPacketNode* pPolys, short count);
+extern void ModelDrawTrianglesNearZ_G3(ModelPacketNode* pPolys, short count);
+
+extern u_int ModelPacketInitPolyF3();
+extern u_int ModelPacketInitUnlitPolyF3();
+extern u_int ModelPacketInitPolyF4();
+extern u_int ModelPacketInitUnlitPolyF4();
+extern u_int ModelPacketInitUnlitPolyFT4();
+extern u_int ModelPacketInitPolyG4();
+extern u_int ModelPacketInitPolyGT4();
+extern u_int ModelPacketInitPolyG4_2();
+extern u_int ModelPacketInitPolyGT4_2();
+extern u_int ModelPacketInitPolyFT4();
+extern u_int ModelPacketInitPolyG3();
+extern u_int ModelPacketInitPolyG3_2();
+extern u_int ModelPacketInitPolyFT3();
+extern u_int ModelPacketInitUnlitPolyFT3();
+extern u_int ModelPacketInitPolyGT3();
+extern u_int ModelPacketInitEnvMapPolyFT3();
 
 typedef struct {
     /* 0x0  */ u_short flags;

@@ -5,8 +5,8 @@
  * entry points, which differ only in the packet layout:
  *   the symbol itself (0x8002EEF8): POLY_F3 (tag length 4, 0x14 bytes). g_ModelPacketTypes
  *   does not point at it.
- *   0x8002EF0C, 5 instructions in: POLY_FT3 (tag length 7, 0x20 bytes). Render mode 4 of the
- *   FT3 packet types; the table holds it as a bare address.
+ *   _FT3, 5 instructions in: POLY_FT3 (tag length 7, 0x20 bytes). Render mode 4 of the
+ *   FT3 packet types.
  *
  * Called through g_ModelPacketTypes by ModelRenderPacket. a0 points at the run's index
  * records, 8 bytes per polygon: three u16 vertex indices and 2 bytes this routine does not
@@ -46,7 +46,9 @@ glabel ModelDrawDepthCuedTrianglesAverageZ
     j       .LModelDrawDepthCuedTrianglesAverageZ_setup
      nop
 
-    /* POLY_FT3 entry (0x8002EF0C). */
+    /* POLY_FT3 entry. */
+.global ModelDrawDepthCuedTrianglesAverageZ_FT3
+ModelDrawDepthCuedTrianglesAverageZ_FT3:
     ori     $t9, $zero, 0x8
     lui     $t8, (0x7000000 >> 16)
     ori     $a3, $zero, 0x20
