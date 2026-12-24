@@ -206,6 +206,11 @@ extern BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stack
 // the scene origin).
 #define BATTLE_SCENE_ORIGIN_OFFSET 0x3F80
 
+// Its values where the floor is sunk, the BATTLE_GRID_CELL_* types in place (actor.h).
+#define BATTLE_GRID_STATE_SPLASH 0x1000000
+#define BATTLE_GRID_STATE_DUST 0x3000000
+// Grid vertices in a row.
+#define BATTLE_GRID_WIDTH 128
 #define BATTLE_GRID_STATE_MASK 0x3000000 // the two-bit corner-state field of a grid vertex word
 
 #endif

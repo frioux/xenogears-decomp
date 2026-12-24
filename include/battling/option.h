@@ -43,6 +43,17 @@ extern BattleOptionBytes g_BattleOptionBytes;
 #define BATTLE_AI_BEHAVIOR_NORMAL_BATTLE 12
 #define BATTLE_AI_BEHAVIOR_HARD_BATTLE 13
 
+// The highest values the option rows step to.
+#define BATTLE_MOTION_SPEED_LEVEL_MAX 7
+#define BATTLE_FRAME_RATE_LEVEL_MAX 4
+#define BATTLE_MATCH_COUNT_MAX 3
+#define BATTLE_MATCH_COUNT_DEFAULT 2
+// The text sprite entry of AI behaviour 0; the others follow.
+#define BATTLE_AI_BEHAVIOR_SPRITE_ENTRY_BASE 21
+
+// g_BattleMotionSpeedScale and BattleOptionBytes.motionSpeedScale, 8.8.
+#define BATTLE_MOTION_SPEED_SCALE_NORMAL 0x100
+
 // The bits of g_GameState.battleSlotBits, one per entry of the battle select screen: BattleInitOptionsScreen
 // uploads as many entry images, and BattleEnableExtraEntryIfAllSlotBitsSet tests every bit.
 #define BATTLE_SLOT_BIT_COUNT 49

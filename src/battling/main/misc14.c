@@ -4,6 +4,7 @@
 #include "system/memory.h"
 #include "system/archive.h"
 #include "system/model.h"
+#include "battling/display.h"
 #include "battling/actor.h"
 #include "battling/model.h"
 #include "psyq/libapi.h"
@@ -223,13 +224,13 @@ void BattleCompactOrderingTable(s32 frameWait) {
 void BattleAttachActorPrims(BattleOrderingTablePair *pWork) {
     BattleSetOrderingTableTarget(pWork);
     AddPrims(g_BattleRootOrderingTable, pWork->pOtLast[g_BattleDrawBufferIndex], pWork->pOt[g_BattleDrawBufferIndex]);
-    if ((pWork->flags & 4) == 0) {
+    if ((pWork->flags & BATTLE_OT_PAIR_DRAW_AREA_SET) == 0) {
         SetDrawArea(&pWork->drawAreas[g_BattleDrawBufferIndex], &g_BattleDrawSlot->drawEnv.clip);
     }
-    if ((pWork->flags & 8) == 0) {
+    if ((pWork->flags & BATTLE_OT_PAIR_DRAW_OFFSET_SET) == 0) {
         SetDrawOffset(&pWork->drawOffsets[g_BattleDrawBufferIndex], (u_short*)g_BattleDrawSlot->drawEnv.ofs);
     }
-    if (pWork->flags & 0x10) {
+    if (pWork->flags & BATTLE_OT_PAIR_QUEUE_TILE) {
         AddPrim(g_BattleRootOrderingTable, &pWork->tiles[g_BattleDrawBufferIndex]);
     }
     AddPrim(g_BattleRootOrderingTable, &pWork->drawOffsets[g_BattleDrawBufferIndex]);
@@ -306,6 +307,11 @@ void BattleResetPartAnim(BattleAnim *pAnim) {
 }
 
 // The low bits of BattleAnimSpec.channel: the node component it animates.
+// A track's code byte: without COMMAND it is the new step; with it the low bits are frames to
+// wait, or with LONG_STEP the low bits of a two-byte step.
+#define BATTLE_ANIM_CODE_COMMAND 0x80
+#define BATTLE_ANIM_CODE_LONG_STEP 0x40
+#define BATTLE_ANIM_CODE_WAIT_MASK 0x3F
 #define BATTLE_ANIM_CHANNEL_ROTATE_X 3
 #define BATTLE_ANIM_CHANNEL_ROTATE_Y 4
 #define BATTLE_ANIM_CHANNEL_ROTATE_Z 5
@@ -580,10 +586,10 @@ s32 BattleStepPartAnim(BattleAnim *pAnim, s32 frames, s32 blendFrames) {
                     pScript = pTrack->pScript;
                     pTrack->pScript = pScript + 1;
                     code = *(s8 *)pScript;
-                    if (code & 0x80) {
-                        s32 bits = code & 0x3F;
+                    if (code & BATTLE_ANIM_CODE_COMMAND) {
+                        s32 bits = code & BATTLE_ANIM_CODE_WAIT_MASK;
 
-                        if (code & 0x40) {
+                        if (code & BATTLE_ANIM_CODE_LONG_STEP) {
                             pTrack->pScript = pScript + 2;
                             bits |= (s32)((u32)pScript[1] << 24) >> 18;
                             pTrack->step = bits;

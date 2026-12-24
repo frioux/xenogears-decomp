@@ -5,6 +5,7 @@
 #include "system/memory.h"
 #include "battling/model.h"
 #include "battling/particle.h"
+#include "battling/effect.h"
 #include "battling/hud.h"
 #include "battling/actor.h"
 #include "psyq/rand.h"
@@ -29,6 +30,13 @@ typedef struct {
 #define BATTLE_EFFECT_SLOT_SPRITE 0 // an animated sprite at one point
 #define BATTLE_EFFECT_SLOT_LINE 1   // a point of a trail, joined to the previous tick's point
 #define BATTLE_EFFECT_SLOT_BEAM 2   // an edge of a trail, joined to the previous tick's edge
+// The colouring of BattleEffectQueueLineQuads' jagged lines.
+#define BATTLE_BOLT_COLOR_BLUE 0
+#define BATTLE_BOLT_COLOR_YELLOW 1
+#define BATTLE_BOLT_COLOR_RED_WHITE 2
+// How far into the speck and debris tables the loops go, short of the tables' sizes.
+#define BATTLE_SPRITE_ENTRY_SPAWN_LIMIT 251
+#define BATTLE_SPRITE_ENTRY_DRAW_LIMIT 252
 
 struct BattleSlot;
 
@@ -191,7 +199,7 @@ void BattleEffectInitTextures(BattleTextureArchive *pArchive) {
         LoadImage(tim.prect, tim.paddr);
     }
 
-    pAction = &g_BattleEffectActions[0];
+    pAction = &g_BattleEffectActions[BATTLE_EFFECT_SHEET_HIT];
     pAction->pFrameU = g_BattleEffectFrameU;
     pAction->pFrameV = g_BattleEffectFrameV;
     pAction->uSize = 0x26;
@@ -217,7 +225,7 @@ void BattleEffectInitTextures(BattleTextureArchive *pArchive) {
     }
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
-    pAction = &g_BattleEffectActions[1];
+    pAction = &g_BattleEffectActions[BATTLE_EFFECT_SHEET_RISING];
     pAction->pFrameU = g_BattleEffectFrameU1;
     pAction->pFrameV = g_BattleEffectFrameV1;
     pAction->uSize = 0x1F;
@@ -243,7 +251,7 @@ void BattleEffectInitTextures(BattleTextureArchive *pArchive) {
     }
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
-    pAction = &g_BattleEffectActions[2];
+    pAction = &g_BattleEffectActions[BATTLE_EFFECT_SHEET_TINTED];
     pAction->pFrameU = g_BattleEffectFrameU2;
     pAction->pFrameV = g_BattleEffectFrameV2;
     pAction->uSize = 0xF;
@@ -255,8 +263,8 @@ void BattleEffectInitTextures(BattleTextureArchive *pArchive) {
     pAction->sizeIndex = 1;
 
     // The light-beam action is the second one drawn on transparent texels.
-    g_BattleEffectActions[3] = g_BattleEffectActions[1];
-    g_BattleEffectActions[3].tpage = (g_BattleEffectActions[3].tpage & 0xFF9F) | 0x40;
+    g_BattleEffectActions[BATTLE_EFFECT_SHEET_RISING_SUBTRACT] = g_BattleEffectActions[BATTLE_EFFECT_SHEET_RISING];
+    g_BattleEffectActions[BATTLE_EFFECT_SHEET_RISING_SUBTRACT].tpage = (g_BattleEffectActions[BATTLE_EFFECT_SHEET_RISING_SUBTRACT].tpage & 0xFF9F) | 0x40;
 
     OpenTIM(pArchive->pEffectAction4Tim);
     ReadTIM(&tim);
@@ -522,7 +530,7 @@ void BattleEffectAddSlot(SVECTOR *pVec, s32 action) {
     pSlot->position.vz = pVec->vz;
     pPacket = &pSlot->packets[0];
     pPacket->tpage = pAction->tpage;
-    if (action == 2) {
+    if (action == BATTLE_EFFECT_SHEET_TINTED) {
         pPacket->code &= 0xFE;
         pPacket->r0 = g_BattleEffectColor.r;
         pPacket->g0 = g_BattleEffectColor.g;
@@ -923,29 +931,29 @@ s32 BattleEffectAddSlotFromVector(VECTOR *pVec, s32 action) {
     vec.vy = pVec->vy;
     vec.vz = pVec->vz;
     switch (action) {
-    case 8:
+    case BATTLE_EFFECT_SHEET_JITTERED + BATTLE_EFFECT_SHEET_HIT:
         BattleEffectJitterSVector(&vec);
         /* fallthrough */
-    case 0:
-        BattleEffectAddSlot(&vec, 0);
+    case BATTLE_EFFECT_SHEET_HIT:
+        BattleEffectAddSlot(&vec, BATTLE_EFFECT_SHEET_HIT);
         break;
-    case 9:
+    case BATTLE_EFFECT_SHEET_JITTERED + BATTLE_EFFECT_SHEET_RISING:
         BattleEffectJitterSVector(&vec);
         /* fallthrough */
-    case 1:
-        BattleEffectAddSlot(&vec, 1);
+    case BATTLE_EFFECT_SHEET_RISING:
+        BattleEffectAddSlot(&vec, BATTLE_EFFECT_SHEET_RISING);
         break;
-    case 10:
+    case BATTLE_EFFECT_SHEET_JITTERED + BATTLE_EFFECT_SHEET_TINTED:
         BattleEffectJitterSVector(&vec);
         /* fallthrough */
-    case 2:
-        BattleEffectAddSlot(&vec, 2);
+    case BATTLE_EFFECT_SHEET_TINTED:
+        BattleEffectAddSlot(&vec, BATTLE_EFFECT_SHEET_TINTED);
         break;
-    case 11:
+    case BATTLE_EFFECT_SHEET_JITTERED + BATTLE_EFFECT_SHEET_RISING_SUBTRACT:
         BattleEffectJitterSVector(&vec);
         /* fallthrough */
-    case 3:
-        BattleEffectAddSlot(&vec, 3);
+    case BATTLE_EFFECT_SHEET_RISING_SUBTRACT:
+        BattleEffectAddSlot(&vec, BATTLE_EFFECT_SHEET_RISING_SUBTRACT);
         break;
     case 12:
         BattleEffectJitterSVector(&vec);
@@ -957,10 +965,10 @@ s32 BattleEffectAddSlotFromVector(VECTOR *pVec, s32 action) {
 }
 
 s32 BattleEffectIsTwoVertexType(s32 effectType) {
-    if (effectType < 0x10) {
+    if (effectType < BATTLE_SCRIPT_EFFECT_BEAM) {
         return 0;
     }
-    return effectType < 0x20;
+    return effectType < BATTLE_SCRIPT_EFFECT_LINE_BASE;
 }
 
 void BattleEffectJitterVector(VECTOR *pSrc, VECTOR *pDst) {
@@ -996,12 +1004,12 @@ void BattleEffectQueueLineQuads(VECTOR *pA, VECTOR *pB, s32 type) {
             pos.vz += step.vz;
             BattleEffectJitterVector(&pos, &jittered);
             switch (type) {
-            case 0:
+            case BATTLE_BOLT_COLOR_BLUE:
                 color[0] = rand() & 0x3F;
                 color[1] = rand() % 191 + 0x40;
                 color[2] = 0xFF;
                 break;
-            case 1:
+            case BATTLE_BOLT_COLOR_YELLOW:
                 u = rand() % 256 + 0x40;
                 if (u < 0x100) {
                     color[1] = u;
@@ -1011,7 +1019,7 @@ void BattleEffectQueueLineQuads(VECTOR *pA, VECTOR *pB, s32 type) {
                 color[0] = color[1] = color[1];
                 color[2] = u / 3;
                 break;
-            case 2:
+            case BATTLE_BOLT_COLOR_RED_WHITE:
                 if (j & 1) {
                     color[2] = 0xFF;
                     color[1] = 0xFF;
@@ -1034,14 +1042,14 @@ void BattleEffectQueueLineQuads(VECTOR *pA, VECTOR *pB, s32 type) {
 }
 void BattleEffectQueueLineByType(s32 pA, s32 pB, s32 type) {
     switch (type) {
-    case 0x11:
-        BattleEffectQueueLineQuads(pA, pB, 0);
+    case BATTLE_SCRIPT_EFFECT_BOLT_BLUE:
+        BattleEffectQueueLineQuads(pA, pB, BATTLE_BOLT_COLOR_BLUE);
         break;
-    case 0x12:
-        BattleEffectQueueLineQuads(pA, pB, 1);
+    case BATTLE_SCRIPT_EFFECT_BOLT_YELLOW:
+        BattleEffectQueueLineQuads(pA, pB, BATTLE_BOLT_COLOR_YELLOW);
         break;
-    case 0x13:
-        BattleEffectQueueLineQuads(pA, pB, 2);
+    case BATTLE_SCRIPT_EFFECT_BOLT_RED_WHITE:
+        BattleEffectQueueLineQuads(pA, pB, BATTLE_BOLT_COLOR_RED_WHITE);
         break;
     }
 }
@@ -1083,7 +1091,7 @@ void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
     s32 index;
     s32 i;
 
-    for (i = 0; i < 0xFB; i++, pEntry++) {
+    for (i = 0; i < BATTLE_SPRITE_ENTRY_SPAWN_LIMIT; i++, pEntry++) {
         if (count == 0) {
             break;
         }
@@ -1128,7 +1136,7 @@ void BattleDrawSpriteEntries(u32 *pOt) {
     pEntry = &g_BattleSpriteEntries[buffer];
     pTemplate = g_BattleSpritePrimTemplates[buffer];
     loadedCount = 0;
-    for (i = buffer; i < 0xFC; i += 2, pEntry += 2) {
+    for (i = buffer; i < BATTLE_SPRITE_ENTRY_DRAW_LIMIT; i += 2, pEntry += 2) {
         if (pEntry->life == 0) {
             continue;
         }
@@ -1262,7 +1270,7 @@ void BattleSpawnParticleSlots(VECTOR *pA, VECTOR *pB) {
         life = 0x78;
     }
 
-    for (i = 0; i < 0x218; i++, pSlot++) {
+    for (i = 0; i < BATTLE_PARTICLE_SPAWN_LIMIT; i++, pSlot++) {
         if (spawnCount == 0) {
             break;
         }

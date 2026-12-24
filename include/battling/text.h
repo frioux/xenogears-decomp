@@ -25,6 +25,13 @@
 #define BATTLE_TEXT_SCREEN_PAUSE 1
 #define BATTLE_TEXT_SCREEN_PRACTICE_PAUSE 2
 
+// g_BattleSlotConfirmFlags: which players have picked their fighter.
+#define BATTLE_SLOT_CONFIRM_PLAYER1 0x1
+#define BATTLE_SLOT_CONFIRM_PLAYER2 0x2
+#define BATTLE_SLOT_CONFIRM_BOTH 0x3
+// The file of ARCHIVE_DIR_BATTLE_ENTRIES holding the menus' and the select screen's images.
+#define BATTLE_ENTRY_FILE_SPRITES 6
+
 // Sound ids of the menus (BattlePlaySoundEffectById).
 #define BATTLE_SOUND_CURSOR 0x1E
 #define BATTLE_SOUND_OPEN_MENU 0x1F

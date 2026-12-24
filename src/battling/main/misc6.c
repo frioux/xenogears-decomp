@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battling/option.h"
 #include "battling/display.h"
 #include "battling/vblank.h"
 #include "battling/actor.h"
@@ -23,6 +24,8 @@
 
 // Rows and columns of the square sprite-rect table BattleInitSpriteRectTable fills.
 #define BATTLE_SPRITE_RECT_GRID 7
+// The pixels between two entries of the fighter select row, which the cursor slides over.
+#define BATTLE_SELECT_CURSOR_STEP 36
 
 // POLY_FT4 slots of each g_BattleTextPrimBuffers buffer.
 #define BATTLE_TEXT_PRIM_MAX 100
@@ -122,7 +125,7 @@ void BattleDrawParticleSlots(u32* pOt) {
     pParticle = g_BattleParticleSlots;
     pQuad = g_BattleSpritePrimBuffers[g_BattleDrawBufferIndex];
     loadedCount = 0;
-    for (i = 0; i < 0x218; i++, pParticle++) {
+    for (i = 0; i < BATTLE_PARTICLE_SPAWN_LIMIT; i++, pParticle++) {
         if (pParticle->life == 0) {
             continue;
         }
@@ -544,7 +547,7 @@ void BattleBuildFighterList(s32 filterByProgress) {
     progress = g_GameState.fieldScriptMemory[0];
     g_BattleEntries = HeapAlloc(0xC4, 1);
     g_BattleEntryCount = 0;
-    for (i = 0; i < 0x31; i++) {
+    for (i = 0; i < BATTLE_SLOT_BIT_COUNT; i++) {
         pRecord = &g_BattleFighterRecords[i];
         if (filterByProgress == 0 || g_BattleFighterActionRows[i].requiredProgress <= progress) {
             g_BattleEntries[g_BattleEntryCount++] = pRecord;
@@ -694,9 +697,9 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
             delta = -delta;
         }
         if (delta <= 0) {
-            g_BattleCursor0Step = 0x24;
+            g_BattleCursor0Step = BATTLE_SELECT_CURSOR_STEP;
         } else {
-            g_BattleCursor0Step = -0x24;
+            g_BattleCursor0Step = -BATTLE_SELECT_CURSOR_STEP;
         }
         g_BattleCursor0Offset = g_BattleCursor0Step = g_BattleCursor0Step;
     }
@@ -706,9 +709,9 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
             delta = -delta;
         }
         if (delta <= 0) {
-            g_BattleCursor1Step = 0x24;
+            g_BattleCursor1Step = BATTLE_SELECT_CURSOR_STEP;
         } else {
-            g_BattleCursor1Step = -0x24;
+            g_BattleCursor1Step = -BATTLE_SELECT_CURSOR_STEP;
         }
         g_BattleCursor1Offset = g_BattleCursor1Step = g_BattleCursor1Step;
     }
@@ -746,25 +749,25 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
     g_BattlePrevCursorIndex0 = g_BattleCursorIndex0;
     g_BattlePrevCursorIndex1 = g_BattleCursorIndex1;
     BattleDrawEntrySpriteQuad(g_BattleCursorIndex0, pPkt++, 0,
-                              g_BattleCursor0Offset, (0x24 - __builtin_abs(g_BattleCursor0Offset)) * 64 / 0x24);
+                              g_BattleCursor0Offset, (BATTLE_SELECT_CURSOR_STEP - __builtin_abs(g_BattleCursor0Offset)) * 64 / BATTLE_SELECT_CURSOR_STEP);
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[stepSign].indexDelta0, pPkt++, 0,
-                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor0Step, __builtin_abs(g_BattleCursor0Step) * 64 / 0x24);
+                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor0Step, __builtin_abs(g_BattleCursor0Step) * 64 / BATTLE_SELECT_CURSOR_STEP);
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[stepSign].indexDelta1, pPkt++, 0,
-                                  -0x24, 0);
+                                  -BATTLE_SELECT_CURSOR_STEP, 0);
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[stepSign].indexDelta2, pPkt++, 0,
-                                  0x24, 0);
+                                  BATTLE_SELECT_CURSOR_STEP, 0);
     }
 
     stepSign = g_BattleCursor1Step >= 0;
     BattleDrawEntrySpriteQuad(g_BattleCursorIndex1, pPkt++, 1,
-                              g_BattleCursor1Offset, (0x24 - __builtin_abs(g_BattleCursor1Offset)) * 64 / 0x24);
-    if ((g_BattleSlotConfirmFlags & 2) == 0) {
+                              g_BattleCursor1Offset, (BATTLE_SELECT_CURSOR_STEP - __builtin_abs(g_BattleCursor1Offset)) * 64 / BATTLE_SELECT_CURSOR_STEP);
+    if ((g_BattleSlotConfirmFlags & BATTLE_SLOT_CONFIRM_PLAYER2) == 0) {
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta0, pPkt++, 1,
-                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor1Step, __builtin_abs(g_BattleCursor1Step) * 64 / 0x24);
+                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor1Step, __builtin_abs(g_BattleCursor1Step) * 64 / BATTLE_SELECT_CURSOR_STEP);
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta1, pPkt++, 1,
-                                  -0x24, 0);
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta2, pPkt, 1, 0x24, 0);
+                                  -BATTLE_SELECT_CURSOR_STEP, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta2, pPkt, 1, BATTLE_SELECT_CURSOR_STEP, 0);
     }
 
     BattleSetTextCursor(0xA0, 0x78);

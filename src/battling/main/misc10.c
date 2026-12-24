@@ -7,6 +7,7 @@
 #include "battling/option.h"
 #include "battling/vblank.h"
 #include "battling/hud.h"
+#include "battling/display.h"
 #include "battling/text.h"
 #include "battling/mode.h"
 #include "system/sound.h"
@@ -30,6 +31,15 @@
 
 // Frames of no button input before the battle hands both sides to the COM, and the
 // number of frames C1 may be held on the default text list to skip that wait.
+// The files of ARCHIVE_DIR_BATTLE_ENTRIES: fighter n is file n + this.
+#define BATTLE_ENTRY_FILE_FIGHTER_BASE 2
+// g_BattleTransitionFlag, the field script's argument: opened on the menu, or an event battle.
+#define BATTLE_TRANSITION_MENU 1
+#define BATTLE_TRANSITION_EVENT 2
+// BattleMain's loading task: the fighter select, the load, and out.
+#define BATTLE_LOAD_STATE_SELECT 0
+#define BATTLE_LOAD_STATE_LOAD 1
+#define BATTLE_LOAD_STATE_DONE 10
 #define BATTLE_IDLE_TIMEOUT 0x4650
 #define BATTLE_IDLE_HOLD_COUNT 0x78
 
@@ -185,7 +195,7 @@ void BattleUpdateEffectTimer(void) {
             g_BattleEffectFrameTimer = 0;
             g_BattleEffectImageActive = 0;
             SoundSetAudioManagerTempoScaleWithFade(g_BattlingAudioManager, 0x100, 0);
-            g_BattleMotionSpeedScale = 0x100;
+            g_BattleMotionSpeedScale = BATTLE_MOTION_SPEED_SCALE_NORMAL;
             BattleEffectFreeResources();
         } else {
             BattleDrawEffectImage(g_BattleRootOrderingTable, timer, 1);
@@ -242,9 +252,9 @@ void BattleInitActor(BattlingActor* pActor, BattleModelBlock* pData, s32 side) {
     switch (pActor->typeId) {
     case 36:
     case 37:
-        pActor->typeFlags |= 1;
+        pActor->typeFlags |= BATTLE_ACTOR_TYPE_FLAG_NO_VERTEX_EFFECTS;
     case 38:
-        pActor->typeFlags |= 2;
+        pActor->typeFlags |= BATTLE_ACTOR_TYPE_FLAG_IGNORES_SPLASH;
         break;
     case 3:
     case 14:
@@ -254,7 +264,7 @@ void BattleInitActor(BattlingActor* pActor, BattleModelBlock* pData, s32 side) {
     case 39:
     case 41:
     case 42:
-        pActor->typeFlags |= 4;
+        pActor->typeFlags |= BATTLE_ACTOR_TYPE_FLAG_DUST_AT_FULL_SPEED;
         break;
     case 13:
         BattleClearTpageAndClut();
@@ -354,7 +364,7 @@ void BattleLoadSlotEntry(s32 slot, s32 entryId) {
         g_BattleSlotEntryBuffers[slot] = NULL;
     }
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_ENTRIES, 1);
-    g_BattleSlotEntryBuffers[slot] = BattleLoadArchiveEntry(entryId + 2);
+    g_BattleSlotEntryBuffers[slot] = BattleLoadArchiveEntry(entryId + BATTLE_ENTRY_FILE_FIGHTER_BASE);
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_ENTRIES, 0);
 }
 
@@ -377,7 +387,7 @@ void BattleReturnToMainLoop(void) {
         SoundDestroyAudioManager(g_BattlingAudioManager);
     }
     BattlePackOptionWord();
-    ChangeGameState(1);
+    ChangeGameState(GAME_STATE_FIELD);
     DrawSync(0);
     VSync(2);
     g_BattleTransitionFlag = 1;
@@ -422,7 +432,7 @@ s32 BattleMain(void) {
     ArchiveStartStreamQueue(pRes, 0, 0);
     g_BattleSedsFile = g_BattleLoadResources[1].pData;
     pAudioBlock = g_BattleLoadResources[0].pData;
-    BattleSetScreenResolution(0x140, 0xDA);
+    BattleSetScreenResolution(BATTLE_SCREEN_WIDTH, BATTLE_SCREEN_HEIGHT);
     BattleClearLineSlots();
     ModelSetEnvMapUvTransform(1, 1, 0x40, 0x40);
     g_BattleEffectImageActive = NULL;
@@ -467,7 +477,7 @@ audioManagerReady:
     ResolveArchiveEntryPointers(pArchive);
     g_BattleMessageStringTable = ((BattleTextArchive*)pArchive)->pMessageStrings;
     g_BattleFighterActionRows = ((BattleTextArchive*)pArchive)->pActionRows;
-    BattleBuildFighterList(g_BattleTransitionFlag == 1);
+    BattleBuildFighterList(g_BattleTransitionFlag == BATTLE_TRANSITION_MENU);
     pArchive = LZSSHeapDecompress(g_BattleLoadResources[4].pData, 1);
     HeapFree(g_BattleLoadResources[4].pData);
     ResolveArchiveEntryPointers(pArchive);
@@ -498,12 +508,12 @@ reinit:
     g_BattleScreenMode = BATTLE_SCREEN_MODE_NONE;
     g_BattleIsEventBattle = 0;
     g_BattleStageLightIndex = 0;
-    if (g_BattleTransitionFlag == 1) {
+    if (g_BattleTransitionFlag == BATTLE_TRANSITION_MENU) {
         g_BattleFrameWaitCount = 0;
-        state = 0;
+        state = BATTLE_LOAD_STATE_SELECT;
         goto runLoop;
     }
-    state = 2;
+    state = BATTLE_TRANSITION_EVENT;
     if (g_BattleTransitionFlag == state) {
         g_BattleIsEventBattle = 1;
         g_BattleRubberBandEnabled = 0;
@@ -538,7 +548,7 @@ reinit:
         break;
     }
     BattleLoadSlotEntry(0, g_BattleStartEntry0);
-    state = 1;
+    state = BATTLE_LOAD_STATE_LOAD;
     BattleLoadSlotEntry(1, g_BattleStartEntry1);
     g_BattleStateAdvanceRequested = 0;
     g_BattleFrameWaitCount = 2;
@@ -546,9 +556,9 @@ reinit:
 runLoop:
     if (BattleCheckModeOver()) {
         ArchiveCdDataSync(0);
-        state = 10;
+        state = BATTLE_LOAD_STATE_DONE;
     }
-    while (state != 10) {
+    while (state != BATTLE_LOAD_STATE_DONE) {
         if ((g_C1ButtonState & ~CTRL_BTN_L2) != 0 || (g_C2ButtonState & ~CTRL_BTN_L2) != 0) {
             idleTimer = BATTLE_IDLE_TIMEOUT;
         }
@@ -571,24 +581,24 @@ runLoop:
         }
         BattleClearLightGroupOrderingTable(pScene);
         switch (state) {
-        case 0:
+        case BATTLE_LOAD_STATE_SELECT:
             BattleUpdateTextWindow();
             if (g_BattleStateAdvanceRequested != 0) {
                 g_BattleFrameWaitCount = 2;
-                state = 1;
+                state = BATTLE_LOAD_STATE_LOAD;
             }
             if ((g_BattleFrameCounter & 1) != 0) {
                 BattleEffectStepFire();
             }
             break;
-        case 1:
+        case BATTLE_LOAD_STATE_LOAD:
             ControllerMergeStates();
             if (BattleCheckModeOver() == 0) {
                 BattleEffectStepFire();
                 BattleDrawFighterSelection(g_BattleRootOrderingTable, 0);
             }
             if (ArchiveCdDataSync(1) == 0) {
-                state = 10;
+                state = BATTLE_LOAD_STATE_DONE;
             }
             break;
         }
@@ -643,7 +653,7 @@ newRound:
         switch (g_BattleSavedScreenMode) {
         case BATTLE_SCREEN_MODE_FIGHT:
             BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);
-            SetGeomScreen(0xC0);
+            SetGeomScreen(BATTLE_PROJECTION_DISTANCE_FIGHT);
             if (g_BattleScreenMode == BATTLE_SCREEN_MODE_FIGHT) {
                 BattleOrbitCameraAroundCombatants(&g_BattleActor1, &g_BattleActor0);
             }
@@ -654,7 +664,7 @@ newRound:
             break;
         case BATTLE_SCREEN_MODE_TUTORIAL:
             BattleUpdateTutorialScreen();
-            SetGeomScreen(0xC0);
+            SetGeomScreen(BATTLE_PROJECTION_DISTANCE_FIGHT);
             BattleRenderCameraFrame(pScene);
             if (g_BattleScreenMode == BATTLE_SCREEN_MODE_TILE_BLACK) {
                 g_BattleFrameWaitCount = 0;
@@ -672,7 +682,7 @@ newRound:
             BattleRenderCameraFrame(pScene);
             break;
         case BATTLE_SCREEN_MODE_RESTORE_POSITIONS:
-            SetGeomScreen(0x200);
+            SetGeomScreen(BATTLE_PROJECTION_DISTANCE_CLOSEUP);
             BattleUpdateResultScreen(&g_BattleActor1, &g_BattleActor0);
             BattleRenderCameraFrame(pScene);
             break;
@@ -687,7 +697,7 @@ newRound:
                 goto screenRelease;
             }
             BattleUpdateFight(&g_BattleActor1, &g_BattleActor0);
-            SetGeomScreen(0xC0);
+            SetGeomScreen(BATTLE_PROJECTION_DISTANCE_FIGHT);
             BattleOrbitCameraAroundCombatants(&g_BattleActor1, &g_BattleActor0);
             BattleRenderLightGroupFrame(pScene);
             break;

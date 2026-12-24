@@ -27,6 +27,9 @@ typedef struct {
     /* 0x4 */ VertexIndexSet verts[0];
 } PacketNode; // Size: 0x4
 
+// VertexIndexSet.flags: its entries are quads, else triangles.
+#define BATTLE_SHADOW_SET_QUAD 0x8
+
 extern s32 g_BattleShadowNodeCount;
 extern BattleModelNode* g_BattleShadowSourceRoot;
 extern BattleModelNode* BattleCreateShadowTree(BattleModelNode* pSourceNode, BattleModelNode* pParent);
@@ -70,7 +73,7 @@ void BattleSubmitShadowPackets(ModelPart* pModelPart, void* pPacket, void* pOt, 
     while (--i != -1) {
         pNode = g_pCurModelPacketNode;
         g_pCurModelPacketNode = pNode->verts;
-        if (pNode->flags & 8) {
+        if (pNode->flags & BATTLE_SHADOW_SET_QUAD) {
             BattleAddShadowQuads(pNode->verts, pNode->count);
         } else {
             BattleAddShadowTriangles(pNode->verts, pNode->count);
@@ -112,7 +115,7 @@ void BattleInitShadowBuffers(BattleShadowBuffers* pBuffers, ModelPart* pModelPar
     while (--i != -1) {
         pNode = g_pCurModelPacketNode;
         g_pCurModelPacketNode = pNode->verts;
-        if (pNode->flags & 8)
+        if (pNode->flags & BATTLE_SHADOW_SET_QUAD)
             quadCount += pNode->count;
         else
             triCount += pNode->count;
@@ -127,7 +130,7 @@ void BattleInitShadowBuffers(BattleShadowBuffers* pBuffers, ModelPart* pModelPar
     while (--j != -1) {
         pNode = g_pCurModelPacketNode;
         g_pCurModelPacketNode = pNode->verts;
-        if (pNode->flags & 8) {
+        if (pNode->flags & BATTLE_SHADOW_SET_QUAD) {
             n = pNode->count;
             while (--n != -1) {
                 pQuad = (POLY_F4*)pPacket;

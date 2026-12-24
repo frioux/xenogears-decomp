@@ -96,4 +96,21 @@ extern void BattleEffectClearEntrySlots(BattleEffect* pWork);
 extern void BattleEffectSetSpawnTimer(s32 ticks);
 extern u_long* g_BattleEffectImage;
 
+// The sprite sheet BattleEffectAddSlot takes, an index of g_BattleEffectActions.
+#define BATTLE_EFFECT_SHEET_HIT 0
+#define BATTLE_EFFECT_SHEET_RISING 1
+#define BATTLE_EFFECT_SHEET_TINTED 2 // drawn in the BattleEffectSetColor colour
+#define BATTLE_EFFECT_SHEET_RISING_SUBTRACT 3 // RISING, subtractive
+// Added to a sheet for BattleEffectAddSlotFromVector: scatter the point first.
+#define BATTLE_EFFECT_SHEET_JITTERED 8
+
+// The id of a BATTLE_SCRIPT_EFFECT script entry: below BEAM a sheet as above; BEAM up to
+// LINE_BASE take two points; from LINE_BASE a line of width index id - LINE_BASE.
+#define BATTLE_SCRIPT_EFFECT_BEAM 0x10
+// The jagged lines BattleEffectQueueLineByType draws between two points.
+#define BATTLE_SCRIPT_EFFECT_BOLT_BLUE 0x11
+#define BATTLE_SCRIPT_EFFECT_BOLT_YELLOW 0x12
+#define BATTLE_SCRIPT_EFFECT_BOLT_RED_WHITE 0x13
+#define BATTLE_SCRIPT_EFFECT_LINE_BASE 0x20
+
 #endif
