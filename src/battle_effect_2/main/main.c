@@ -7,10 +7,10 @@
 #include "system/graphics.h"
 #include "battle/state.h"
 
-// A sprite drawn in rows four lines high, each moved along x by a wave.
 // The sprite is drawn in horizontal rows this tall, each shifted on its own.
 #define BATTLE_EFFECT_WAVE_ROW_HEIGHT 4
 
+// A sprite drawn in rows four lines high, each moved along x by a wave.
 typedef struct {
     /* 0x00 */ WorkListEntry timerEntry;
     /* 0x1C */ WorkListEntry workEntry;

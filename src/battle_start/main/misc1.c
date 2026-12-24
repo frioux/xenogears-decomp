@@ -31,6 +31,7 @@
 // its strings, then a slot record per actor id.
 #define BATTLE_ENEMY_FILE_TEXT 0x30
 #define BATTLE_ENEMY_FILE_RECORDS 0x32
+// How many weapon ids from AMMO_ITEM_ID_FIRST are ammunition for the alternate command grid.
 #define BATTLE_AMMO_WEAPON_ID_COUNT 0x17
 
 extern u8 g_ComboMenuSlotCharacterIds[];
