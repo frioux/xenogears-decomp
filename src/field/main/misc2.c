@@ -1800,7 +1800,7 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
         AnimScriptTick(pSpriteData);
         TimerWorkListUpdate();
         if (*(u_short*)&pSpriteData->pAnimState->signal == 0xFF) {
-            g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
+            g_FieldActors[actorIndex].pActorData->animationOverride = FIELD_ANIMATION_OVERRIDE_NONE;
             g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
             pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;

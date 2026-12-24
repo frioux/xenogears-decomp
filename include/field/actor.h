@@ -59,6 +59,19 @@
 
 #define SCRIPT_STATE_IDLE 0x0
 
+// ActorScriptSlot::moveMode, what the move instruction's arguments give
+#define FIELD_MOVE_MODE_POSITION 0
+#define FIELD_MOVE_MODE_OFFSET 1
+#define FIELD_MOVE_MODE_ACTOR 2
+#define FIELD_MOVE_MODE_ANGLE 3
+
+// ActorScriptSlot::moveFramesLeft before a move loads its frame limit, which the
+// unbounded moves keep it at
+#define FIELD_MOVE_FRAMES_UNSET 0xFFFF
+
+// ActorData::animationOverride while the movement picks the animation
+#define FIELD_ANIMATION_OVERRIDE_NONE 0xFF
+
 #define ACTOR_SCRIPT_EXISTS -1
 
 #define ACTOR_MAX_NUM_SCRIPTS 0x8

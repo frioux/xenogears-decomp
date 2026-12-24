@@ -12,8 +12,6 @@
 #include "field/graphics.h"
 #include "system/memory.h"
 
-// ActorData::faceId while the actor has no portrait face.
-#define FIELD_FACE_ID_NONE 0xFF
 // ActorData::dialogCursorPosition while the box uses the script's choice lines.
 #define FIELD_DIALOG_CURSOR_NONE 0xFF
 // The first portrait file; g_FieldPortraitArchiveEntries holds offsets from it

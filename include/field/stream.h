@@ -24,6 +24,16 @@ typedef struct {
 
 extern FieldStream g_FieldStream;
 
+// The type argument of the stream instructions: FieldStream::type in the low bits...
+#define FIELD_STREAM_TYPE_MASK 0x0F
+#define FIELD_STREAM_TYPE_SCENE 0      // 16-bit, played while the field keeps drawing
+#define FIELD_STREAM_TYPE_FULL_16BIT 1
+#define FIELD_STREAM_TYPE_FULL_24BIT 2
+#define FIELD_STREAM_TYPE_STEP_LOOP 0xFE // a step stream that loops
+// ...and g_FieldStreamFlags above them
+#define FIELD_STREAM_FLAG_NO_XA 0x40     // MOVIE_PLAYER_MODE_NO_XA
+#define FIELD_STREAM_FLAG_SKIPPABLE 0x80 // circle ends it
+
 // Shared by several field units
 extern void FieldCreateStreamedObjectModels(void);
 extern void FieldFinishMapImageStream(void);

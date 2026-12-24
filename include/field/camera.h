@@ -36,7 +36,9 @@ extern int FieldGetCameraDirection(void);
 extern int g_FieldCameraAtYLatched;
 extern s32 g_FieldCameraPitch;
 
-// g_FieldCameraMode: the dolly camera
+// g_FieldCameraMode: following the scene, placed by scripts, or dollying
+#define FIELD_CAMERA_MODE_SCENE 0
+#define FIELD_CAMERA_MODE_SCRIPTED 1
 #define FIELD_CAMERA_MODE_DOLLY 2
 // Frames the camera takes to snap when a script asks for a zero-length interpolation
 #define FIELD_CAMERA_SNAP_FRAME_COUNT 2

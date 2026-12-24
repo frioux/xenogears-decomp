@@ -60,8 +60,6 @@
 // The scratchpad is 1 KB at the top of RAM. FieldAllocScratchpad addresses it in words
 #define FIELD_SCRATCHPAD_BASE 0x1F800000
 
-// g_FieldGearToggleBlockedOverride value that leaves the computed material alone
-#define FIELD_GEAR_TOGGLE_OVERRIDE_NONE 0xFF
 
 // FieldInitShadowQuad spreads its four vertices this far from the actor's origin
 #define FIELD_SHADOW_QUAD_HALF_SIZE 24
@@ -93,7 +91,7 @@ s32 FieldCheckLoadsPending(void) {
     }
     if (ArchiveDataSync() == 0 && g_GameWdsBankLoadState == 0 && g_FieldSpecialAnimLoadPending == 0
         && g_FieldScreenImageStored == 0) {
-        if (g_FieldPartyModelLoadState == 0xFF) {
+        if (g_FieldPartyModelLoadState == FIELD_PARTY_MODEL_LOAD_IDLE) {
             return 0;
         }
     }
@@ -683,7 +681,7 @@ void FieldRunMenu(void) {
     }
 
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
-    HeapChangeCurrentUser(8, NULL);
+    HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     g_FieldMapImageStreamActive = 0;
     FieldStartMapImageStream();
     if (g_FieldScriptSuppressPanorama != 0) {

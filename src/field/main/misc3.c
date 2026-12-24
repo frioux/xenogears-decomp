@@ -23,6 +23,11 @@
 #include "system/font.h"
 #include "psyq/memory.h"
 
+// The map image streams, two files per map
+#define FIELD_MAP_IMAGE_STREAM_FIRST_FILE 0xB9
+// The WDS bank an encounter uses until a script picks one
+#define FIELD_ENCOUNTER_WDS_BANK_DEFAULT 0x1D
+
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
 extern void ModelSetDirectionalLight(u16 index, ModelLight* pLight);
@@ -191,7 +196,7 @@ void FieldStartMapImageStream(void) {
         g_FieldMapImageStreamActive = 1;
         pStreamFile = ArchiveAllocStreamFile(4, 1);
         g_FieldMapImageStream = pStreamFile;
-        ArchiveStartImageStream(((g_GameSceneMapNum & 0xFFF) * 2) + 0xB9, pStreamFile, 0, 0, 0, 0, 0, 0, 0, 0);
+        ArchiveStartImageStream(((g_GameSceneMapNum & 0xFFF) * 2) + FIELD_MAP_IMAGE_STREAM_FIRST_FILE, pStreamFile, 0, 0, 0, 0, 0, 0, 0, 0);
     }
 }
 
@@ -259,8 +264,8 @@ void FieldResetState(void) {
     g_FieldScriptSoundEffectBank = 5;
     g_FieldJumpButtonAnimationId = 3;
     g_FieldGearObjectCapacity = 0x40;
-    g_FieldGearToggleBlockedOverride = 0xFF;
-    g_FieldStream.id = 0xFF;
+    g_FieldGearToggleBlockedOverride = FIELD_GEAR_TOGGLE_OVERRIDE_NONE;
+    g_FieldStream.id = FIELD_STREAM_ID_NONE;
     g_FieldScreenScrollY = 0;
     g_FieldScreenScrollX = 0;
     g_FieldScreenShakeOffsetX = 0;
@@ -317,7 +322,7 @@ void FieldResetState(void) {
     g_FieldScriptMainMenuMode = 0;
     g_FieldScriptFadeMode = FIELD_SCRIPT_FADE_NONE;
     g_FieldScriptFadeDuration = 0;
-    g_FieldFadeDuration = 0x20;
+    g_FieldFadeDuration = FIELD_FADE_DURATION_DEFAULT;
     g_FieldFadeMode = 2;
     g_FieldSoundMaxDistance = 0x3FF;
     g_FieldSkipCounter = 4;
@@ -362,7 +367,7 @@ void FieldResetState(void) {
     g_FieldRotationVectorPair[1].y = 0x200;
     g_FieldRotationVectorPair[1].x = 0x200;
     g_FieldGearUpdateAngle = 0x80;
-    g_FieldPartyModelLoadState = 0xFF;
+    g_FieldPartyModelLoadState = FIELD_PARTY_MODEL_LOAD_IDLE;
     g_FieldPolarVectorScale = 0x1000;
     g_FieldRotationVector.vx = 0;
     g_FieldRotationVector.vy = 0;
@@ -370,10 +375,10 @@ void FieldResetState(void) {
     g_FieldStreamPlayerInitialized = -1;
 
     for (i = 0; i < 16; i++) {
-        g_FieldEncounterWdsBankIndices[i] = 0x1D;
+        g_FieldEncounterWdsBankIndices[i] = FIELD_ENCOUNTER_WDS_BANK_DEFAULT;
     }
 
-    g_FieldPendingWdsBankIndex = 0x1D;
+    g_FieldPendingWdsBankIndex = FIELD_ENCOUNTER_WDS_BANK_DEFAULT;
     g_FieldMapTransitionGate = -1;
     g_FieldCameraSnapFrames = 2;
     g_FieldControl.controllerBtnMask = 0xFFFF;
@@ -399,20 +404,20 @@ void FieldResetState(void) {
 
     if (g_GamePartySkinsInitialized == 0) {
         for (i = 0; i < 3; i++) {
-            g_FieldPartyActorSlots[i] = 0xFF;
-            g_FieldPartyGearActorIndices[i] = 0xFF;
+            g_FieldPartyActorSlots[i] = ACTOR_ID_INVALID;
+            g_FieldPartyGearActorIndices[i] = ACTOR_ID_INVALID;
         }
     }
 
     for (i = 0; i < FIELD_ENCOUNTER_SLOT_COUNT; i++) {
-        g_FieldState.encounterSlots[i] = 0xFFFF;
+        g_FieldState.encounterSlots[i] = FIELD_ENCOUNTER_SLOT_EMPTY;
     }
 
     g_FieldState.encounterSlotCount = 0;
     g_FieldEncounterSlotPeriod = 0;
     g_GfxOTDepthShift = 2;
 
-    for (i = 0; i < 0x200; i++) {
+    for (i = 0; i < FIELD_SCRIPT_MEMORY_SAVED_COUNT; i++) {
         g_FieldScriptMemory[i] = g_pGameState->fieldScriptMemory[i];
         g_FieldScriptMemory[i + FIELD_SCRIPT_MEMORY_SAVED_COUNT] = 0;
     }
@@ -445,7 +450,7 @@ void FieldResetPortraitSlots(void) {
     int i;
 
     for (i = 0; i < FIELD_PORTRAIT_SLOT_COUNT; i++) {
-        g_FieldPortraitSlots[i].portraitId = 0xFF;
+        g_FieldPortraitSlots[i].portraitId = FIELD_FACE_ID_NONE;
         g_FieldPortraitSlots[i].state = 0xFF;
     }
 
@@ -637,9 +642,9 @@ void FieldLoad(void) {
             memcpy(pModel->pPrimitiveBuffers[1], pModel->pPrimitiveBuffers[0],
                    pModel->pModelPart->modelPacketSize);
             if (g_FieldActors[i].status & ACTOR_STATUS_MORPHING_MODEL) {
-                HeapChangeCurrentUser(3, 0);
+                HeapChangeCurrentUser(HEAP_USER_KAZM, 0);
                 pModel->pPose = ModelPartCreatePose(pModel->pModelPart, 0);
-                HeapChangeCurrentUser(8, 0);
+                HeapChangeCurrentUser(HEAP_USER_YOSI, 0);
             }
             // Passes the part, not the file header 0x10 bytes before it that the callee expects.
             ModelFileTrimHeapBlock((ModelFileHeader*)pModel->pModelPart);
@@ -661,10 +666,10 @@ void FieldLoad(void) {
     FieldFadeInitialize();
     HeapUnpinBlock(g_GameStagedFileBuffer);
     HeapFree(g_GameStagedFileBuffer);
-    HeapChangeCurrentUser(5, 0);
+    HeapChangeCurrentUser(HEAP_USER_MIYA, 0);
     GfxAllocateWorkBuffers(0x3C00, 0);
     WorkListsReset();
-    HeapChangeCurrentUser(8, 0);
+    HeapChangeCurrentUser(HEAP_USER_YOSI, 0);
     FieldSetMatrix(&g_FieldLightColorMatrix, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
     FieldSetMatrix(&g_FieldState.lightMatrix, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
 
@@ -700,7 +705,7 @@ void FieldLoad(void) {
             g_FieldPanorama.params.gradientScale, g_FieldPanorama.params.zoomStepDistance,
             g_FieldPanorama.params.zoomStartDistance);
     }
-    HeapChangeCurrentUser(8, 0);
+    HeapChangeCurrentUser(HEAP_USER_YOSI, 0);
 
     g_CameraAt2.vx = g_FieldActors[g_FieldPlayerActorIndex16].transformMatrix.t[0] << 16;
     g_CameraAt2.vy = g_FieldActors[g_FieldPlayerActorIndex16].transformMatrix.t[1] << 16;

@@ -12,8 +12,8 @@
 void FieldFadeInitializePrimitives(int index) {
     SetTile(&g_FieldEffects.fades[index].tiles[0]);
     SetSemiTrans(&g_FieldEffects.fades[index].tiles[0], 1);
-    g_FieldEffects.fades[index].tiles[0].w = 0x140;
-    g_FieldEffects.fades[index].tiles[0].h = 0xE0;
+    g_FieldEffects.fades[index].tiles[0].w = SCREEN_WIDTH;
+    g_FieldEffects.fades[index].tiles[0].h = SCREEN_HEIGHT;
     g_FieldEffects.fades[index].tiles[0].x0 = 0x0;
     g_FieldEffects.fades[index].tiles[0].y0 = 0x0;
     g_FieldEffects.fades[index].tiles[1] = g_FieldEffects.fades[index].tiles[0];
@@ -30,10 +30,10 @@ void FieldFadeDraw(u_long* ot, int renderContext) {
 
     for (i = 0; i < 2; i++) {
         if (g_FieldEffects.fades[i].isVisible) {
-            g_FieldFadeTextureWindows[i].w = 0x140;
+            g_FieldFadeTextureWindows[i].w = SCREEN_WIDTH;
             g_FieldFadeTextureWindows[i].x = 0x0;
             g_FieldFadeTextureWindows[i].y = 0x0;
-            g_FieldFadeTextureWindows[i].h = 0xE0;
+            g_FieldFadeTextureWindows[i].h = SCREEN_HEIGHT;
 
             SetDrawMode(
                 &g_FieldEffects.fades[i].drawModes[renderContext], 
