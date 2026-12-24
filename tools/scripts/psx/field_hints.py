@@ -281,7 +281,7 @@ class World:
                 value = field_analysis.written_value(insn)[0]
                 if value is not None:
                     for key in m.owners[pc]:
-                        self._flag_writes[num, *key].append((pc, value))
+                        self._flag_writes[(num, *key)].append((pc, value))
         self.entries = collections.defaultdict(list)  # map num -> [(from, pc, entry argument)]
         for m, pc, insn, destination in field_analysis.exits(self.maps.values()):
             if isinstance(destination, tuple):
@@ -405,7 +405,7 @@ class World:
             return False
 
         return flag is not None and any(value <= flag and (reaches(w, pc) or reaches(pc, w))
-                                        for key in m.owners[pc] for w, value in self._flag_writes[num, *key])
+                                        for key in m.owners[pc] for w, value in self._flag_writes[(num, *key)])
 
     def trace(self, map_num, pc, flag, by_entrance=False, everywhere=True):
         """The triggers that lead to the instruction at pc while the scenario flag is `flag`
