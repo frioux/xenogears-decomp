@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/main.h"
 #include "psyq/libgpu.h"
 #include "battle/command_queue.h"
 #include "battle/menu.h"
@@ -575,15 +576,15 @@ void BattleEndMain(void) {
     }
     if (!g_GameEncounterLoadPending) {
         if (g_BattleExitPlaysMovie) {
-            LoadGameStateOverlay(6);
+            LoadGameStateOverlay(GAME_STATE_MOVIE);
         } else if (g_GameResumeScene) {
-            LoadGameStateOverlay(2);
+            LoadGameStateOverlay(GAME_STATE_BATTLE);
         } else if ((g_GameState.mapNum & 0x7FF) >= 0x400) {
-            LoadGameStateOverlay(3);
+            LoadGameStateOverlay(GAME_STATE_WORLD_MAP);
         } else {
             GamePartyReloadSkinsFromFieldArchive();
             BattleWaitForArchiveSync();
-            LoadGameStateOverlay(1);
+            LoadGameStateOverlay(GAME_STATE_FIELD);
         }
     }
     BattleWaitForArchiveSync();

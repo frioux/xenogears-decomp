@@ -47,7 +47,7 @@ void BattleEndStorePartyVitals(void) {
             gear = &g_LevelUpGameState->gears[entry->gearId];
             slotGear = (GameGear *)&entry->state;
 
-            if (entry->characterId == 7 && (g_BattleWorkBlock.slots[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
+            if (entry->characterId == CHARACTER_ID_CHUCHU && (g_BattleWorkBlock.slots[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
                 entry->hp = (entry->state.hp + 1) / 50;
                 if (entry->hp == 0) {
                     entry->hp = 1;
@@ -154,7 +154,7 @@ void BattleEndAwardExperience(void) {
             g_LevelUpWork->levelsGained[i].level = g_LevelUpCharacter->level - g_LevelUpPreviousLevels[i][0];
             g_LevelUpWork->levelsGained[i].etherLevel =
                 g_LevelUpCharacter->etherLevel - g_LevelUpPreviousLevels[i][1];
-            if (g_LevelUpCharacter->characterId == 4) {
+            if (g_LevelUpCharacter->characterId == CHARACTER_ID_BILLY) {
                 g_LevelUpWork->levelUpStats[i].attack =
                     g_LevelUpCharacter->weaponData[0].attack + g_LevelUpCharacter->weaponData[3].attack;
             } else {
@@ -390,8 +390,8 @@ void BattleEndLearnSkills(void) {
         }
 
         switch (g_LevelUpCharacter->characterId) {
-            case 7:
-            case 8:
+            case CHARACTER_ID_CHUCHU:
+            case CHARACTER_ID_MARIA:
                 break;
             default:
                 learned = BattleEndLearnCommand(g_LevelUpCharacter->characterId);
@@ -400,34 +400,34 @@ void BattleEndLearnSkills(void) {
                 }
                 break;
         }
-        if (g_LevelUpCharacter->characterId != 10) {
+        if (g_LevelUpCharacter->characterId != CHARACTER_ID_EMERADA2) {
             learned = BattleEndLearnEther(g_LevelUpCharacter->characterId);
             if (learned != 0) {
                 g_LevelUpWork->learnedEthers[i] = learned;
             }
         }
         switch (g_LevelUpCharacter->characterId) {
-            case 7:
-            case 8:
-            case 10:
+            case CHARACTER_ID_CHUCHU:
+            case CHARACTER_ID_MARIA:
+            case CHARACTER_ID_EMERADA2:
                 break;
             default:
                 BattleEndUnlockGearCommands(g_LevelUpCharacter->characterId);
                 break;
         }
         switch (g_LevelUpCharacter->characterId) {
-            case 8:
-            case 9:
-            case 10:
+            case CHARACTER_ID_MARIA:
+            case CHARACTER_ID_SHITAN2:
+            case CHARACTER_ID_EMERADA2:
                 break;
             default:
                 BattleEndUnlockGearEthers(g_LevelUpCharacter->characterId);
                 break;
         }
-        if (g_LevelUpCharacter->characterId == 8) {
+        if (g_LevelUpCharacter->characterId == CHARACTER_ID_MARIA) {
             BattleEndUnlockCharacter8GearCommands();
         }
-        if (g_LevelUpCharacter->characterId == 7) {
+        if (g_LevelUpCharacter->characterId == CHARACTER_ID_CHUCHU) {
             BattleEndUpdateCharacter7Gear();
         }
     }

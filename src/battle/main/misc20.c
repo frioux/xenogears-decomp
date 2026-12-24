@@ -34,7 +34,7 @@ extern void BattleRestoreEtherRowTargets(); // called without a prototype
 
 void BattleSetActionSlotMaskForCharacter3(void) {
     u8 i = 0;
-    s32 characterId = 3; /* local, not a literal: the compare constant must live in a
+    s32 characterId = CHARACTER_ID_BALTHO; /* local, not a literal: the compare constant must live in a
                        register outside the loop */
     u16 *pMask = &g_BattleWorkBlock.activeSlotMask;
 
@@ -64,7 +64,7 @@ void BattleRunGearActionRow(void) {
     g_BattleAmountThirdFlag = 0;
     g_BattleActingAttackLevel = &g_BattleCurWorkBlock->slots[actor].state.attackLevel;
     if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
-        if (g_BattleActingSlot->characterId == 1) {
+        if (g_BattleActingSlot->characterId == CHARACTER_ID_ELLY) {
             BattleRollWeakenedEther();
         }
     }
@@ -102,7 +102,7 @@ void BattleRunGearActionRow(void) {
         g_BattleCurSlotIndex++;
         mask <<= 1;
     } while (g_BattleCurSlotIndex < BATTLE_ACTOR_SLOT_COUNT);
-    if (g_BattleActingSlot->characterId == 4) {
+    if (g_BattleActingSlot->characterId == CHARACTER_ID_BILLY) {
         BattleSpendGearAmmo();
     }
     BattleStoreLastGearActionInfo();
@@ -153,7 +153,7 @@ void BattleResolveGearSlotActionState(void) {
     }
     if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == BATTLE_SLOT_STATE_HP_DAMAGE) {
         if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG) {
-            if (g_BattleTargetSlotEntry->characterId == 0) {
+            if (g_BattleTargetSlotEntry->characterId == CHARACTER_ID_FEI) {
                 percent = BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0;
             } else {
                 percent = BATTLE_AMOUNT_HALVE_CHANCE_PERCENT;
@@ -394,7 +394,7 @@ s32 BattleRollGearHitResult(void) {
     if (g_BattleCurSlotState->responsiveness != 0) {
         evade = g_BattleCurSlotState->responsiveness / 2 + evade;
     }
-    if (g_BattleActingSlot->characterId == 4) {
+    if (g_BattleActingSlot->characterId == CHARACTER_ID_BILLY) {
         if ((g_BattleCurrentRow->weaponSlotFlags & 0x80) && !roundCount) {
             return 3;
         }
@@ -771,7 +771,7 @@ void BattleLoadGearAmmo(u8 index) {
     g_GameState.gears[gearId].extraWeaponIds[weaponSlot] = index;
     g_GameState.gearPartsIds[0x6C + index] = pRecord->roundCount;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if ((g_BattleCurWorkBlock->slots + i)->characterId == 4) {
+        if ((g_BattleCurWorkBlock->slots + i)->characterId == CHARACTER_ID_BILLY) {
             g_BattleCurWorkBlock->slots[i].state.weaponData[weaponSlot].attack = pRecord->attack;
             g_BattleCurWorkBlock->slots[i].state.weaponData[weaponSlot].conditionKind = pRecord->conditionKind;
             g_BattleCurWorkBlock->slots[i].state.weaponData[weaponSlot].chance = pRecord->chance;

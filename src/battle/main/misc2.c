@@ -470,7 +470,7 @@ void BattleBuildPartyGaugePrims(void) {
                 g_BattleDisplayState->panelActive[slot] = 1;
             } else {
                 width[slot] = (100 - g_BattleTurnState.countdowns[slot]) * 5600 / 10000;
-                if (g_BattleSlotInGear[flagsOff] != 0 && g_BattleWorkBlock.characterIds[slot] != 7) {
+                if (g_BattleSlotInGear[flagsOff] != 0 && g_BattleWorkBlock.characterIds[slot] != CHARACTER_ID_CHUCHU) {
                     width[slot] = (g_BattleWorkBlock.slots[slot].state.fuel * 100 / g_BattleWorkBlock.slots[slot].state.maxFuel) * 5600 / 10000;
                 }
                 setXY4(&g_BattleGraphicsWork->gaugeBars[6 + g_BattleStateWork.bufferIndex],
@@ -559,7 +559,7 @@ void BattleInitPanelMove(s32 slot) {
     g_BattleDisplayState->y = 0x1C;
     offset = originX + 0x48;
     g_BattleDisplayState->x = slot * 0x60 + offset;
-    if (g_BattleSlotMenuStatus[slot].inGear != 0 && g_BattleWorkBlock.characterIds[slot] != 7) {
+    if (g_BattleSlotMenuStatus[slot].inGear != 0 && g_BattleWorkBlock.characterIds[slot] != CHARACTER_ID_CHUCHU) {
         offset2 = *pOriginX + 0x44;
         g_BattleDisplayState->y = 0x24;
         g_BattleDisplayState->x = slot * 0x60 + offset2;

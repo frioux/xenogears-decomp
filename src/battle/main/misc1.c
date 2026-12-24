@@ -947,7 +947,7 @@ void BattleUpdateSlotPanels(void) {
                 break;
             case 3:
                 if (g_BattleSlotMenuStatus[i].inGear != 0) {
-                    if (g_BattleWorkBlock.characterIds[i] != 7) {
+                    if (g_BattleWorkBlock.characterIds[i] != CHARACTER_ID_CHUCHU) {
                         g_BattleDisplayState->panelPending[i] = 0;
                     } else {
                         g_BattleDisplayState->panelPackageCounts[i] = 0;
@@ -959,7 +959,7 @@ void BattleUpdateSlotPanels(void) {
                 // fall through
             case 2:
                 BattleStepPanelMove(i);
-                if (g_BattleSlotMenuStatus[i].inGear == 0 || g_BattleWorkBlock.characterIds[i] == 7) {
+                if (g_BattleSlotMenuStatus[i].inGear == 0 || g_BattleWorkBlock.characterIds[i] == CHARACTER_ID_CHUCHU) {
                     g_BattleDisplayState->panelActive[i] = 0;
                 }
                 break;

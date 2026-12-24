@@ -141,7 +141,7 @@ void BattleBuildGearActionWork(u8 slot) {
     }
     pWork->attackAmount = pState->engineOutput * pState->attack;
     pWork->attackAmount += pState->weaponData[0].attack;
-    if (pEntry->characterId == 4) {
+    if (pEntry->characterId == CHARACTER_ID_BILLY) {
         pWork->attackAmount += pState->weaponData[2].attack;
     }
     pWork->agility = pState->agility;
@@ -275,7 +275,7 @@ void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         BattleTableEntry* pBlockSlot = (BattleTableEntry*)(i * 0x170 + (u32)g_BattleCurWorkBlock);
 
-        if (pBlockSlot->characterId == 4) {
+        if (pBlockSlot->characterId == CHARACTER_ID_BILLY) {
             pBlockSlot->weaponData[row].attack = pRecord->attack;
             pBlockSlot->weaponData[row].conditionKind = pRecord->conditionKind;
             pBlockSlot->weaponData[row].chance = pRecord->chance;
@@ -444,10 +444,10 @@ void BattleResetSlotEffectWords(u8 slot) {
     pSlot->activeEffectFlags4 = 0;
     pSlot->activeEffectFlags7 = 0;
     pSlot->activeEffectFlags2 = flags2 & BATTLE_EFFECT2_AUTO_COMMAND;
-    if (characterId == 7) {
+    if (characterId == CHARACTER_ID_CHUCHU) {
         BattleSetGearHpFromCharacterHp(slot, pSlot);
     }
-    if (pSlot->characterId == 3) {
+    if (pSlot->characterId == CHARACTER_ID_BALTHO) {
         for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
             g_BattleWorkBlock.slots[i].activeEffectFlags2 &= ~0x20;
         }
@@ -616,7 +616,7 @@ void BattleBoostAmountByAllyHp(u16* pAmount) {
         BattleTableEntry* pSlot = &((BattleTableEntry*)g_BattleCurWorkBlock)[i];
         BattleSlotState* pState = &pSlot->state;
 
-        if (pSlot->characterId == 0) {
+        if (pSlot->characterId == CHARACTER_ID_FEI) {
             if (g_BattleWorkBlock.slots[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
                 if (pState->hp < (pState->maxHp >> 1)) {
                     count++;
@@ -633,7 +633,7 @@ void BattleBoostAmountByAllyHp(u16* pAmount) {
                 }
             }
         }
-        if (pSlot->characterId == 3) {
+        if (pSlot->characterId == CHARACTER_ID_BALTHO) {
             if (g_BattleWorkBlock.slots[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
                 if (pState->hp < (pState->maxHp >> 1)) {
                     count++;
@@ -799,35 +799,35 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
             return;
         }
         switch (pSlot->characterId) {
-        case 3:
+        case CHARACTER_ID_BALTHO:
             mask = 0xC3C0;
             count = 0xA;
             break;
-        case 4:
+        case CHARACTER_ID_BILLY:
             mask = 0xDF80;
             count = 10;
             break;
-        case 5:
+        case CHARACTER_ID_LICO:
             mask = 0x1000;
             count = 4;
             break;
-        case 7:
+        case CHARACTER_ID_CHUCHU:
             mask = 0xE000;
             count = 3;
             break;
-        case 0:
-        case 8:
+        case CHARACTER_ID_FEI:
+        case CHARACTER_ID_MARIA:
             mask = 0xC000;
             count = 2;
             break;
-        case 2:
-        case 9:
+        case CHARACTER_ID_SHITAN:
+        case CHARACTER_ID_SHITAN2:
             mask = 0xBFE0;
             count = 11;
             break;
-        case 1:
-        case 6:
-        case 10:
+        case CHARACTER_ID_ELLY:
+        case CHARACTER_ID_EMERADA:
+        case CHARACTER_ID_EMERADA2:
             mask = 0xF000;
             count = 4;
             break;
@@ -840,7 +840,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
                 return;
             }
         }
-        if (pSlot->characterId == 8) {
+        if (pSlot->characterId == CHARACTER_ID_MARIA) {
             *pInfo = 0;
             pInfo[1] = 0;
             return;
@@ -881,7 +881,7 @@ void BattleStoreSlotResults(void) {
         pState = (BattleSlotState*)((u8*)&g_BattleWorkBlock.slots[i] + 0xA4);
         pChar = &g_GameState.characters[p->characterId];
         pGear = &g_GameState.gears[p->gearId];
-        if (p->characterId == 7 && (g_BattleWorkBlock.slots[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
+        if (p->characterId == CHARACTER_ID_CHUCHU && (g_BattleWorkBlock.slots[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
             p->hp = (pState->hp + 1) / BATTLE_ACTOR_HP_SCALE;
             if (p->hp == 0) {
                 p->hp = 1;

@@ -119,7 +119,7 @@ void BattleSetupGearCommandPanel(u8 slot) {
         g_BattleCommandQueue->slots[slot].glyphs[i * 4 + 8 + digitCount] = value + 0x83;
     }
     BattleAllocDrawBuffer();
-    if (g_BattleWorkBlock.characterIds[slot] != 7) {
+    if (g_BattleWorkBlock.characterIds[slot] != CHARACTER_ID_CHUCHU) {
         BattleBuildSpritePrimLists(slot);
         BattleUpdateFrame();
         BattleBuildGearFuelDigits(slot);
@@ -170,11 +170,11 @@ void BattleRunSlotTurnMenu(u8 slot) {
         g_BattleCommandQueue->slots[slot].commandDisabled[i] =
             g_BattleWorkBlock.slots[slot].disabledCommands & g_BattleCommandBitMasks[i];
     }
-    if (g_BattleWorkBlock.characterIds[slot] == 7 && g_BattleSlotMenuStatus[slot].inGear != 0) {
+    if (g_BattleWorkBlock.characterIds[slot] == CHARACTER_ID_CHUCHU && g_BattleSlotMenuStatus[slot].inGear != 0) {
         g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_GEAR_BOOSTER] = g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_GEAR_BOOSTER];
         g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_GEAR_COMMAND] = g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_GEAR_COMMAND];
     }
-    if (g_BattleWorkBlock.characterIds[slot] == 4) {
+    if (g_BattleWorkBlock.characterIds[slot] == CHARACTER_ID_BILLY) {
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
             if (g_GameState.weaponAmmo[g_GameState.characters[4].extraWeaponIds[0] - AMMO_ITEM_ID_FIRST] == 0) {
                 g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_SQUARE_ATTACK] = g_BattleCommandBitMasks[BATTLE_COMMAND_INDEX_SQUARE_ATTACK];
@@ -409,7 +409,7 @@ void BattleRunAutoSlotCommand(u8 slot) {
     switch (action[0]) {
     case BATTLE_AUTO_ACTION_ATTACK:
         g_BattleAttackerMovedToArea = 0;
-        if (g_BattleWorkBlock.characterIds[slot] != 4) {
+        if (g_BattleWorkBlock.characterIds[slot] != CHARACTER_ID_BILLY) {
             g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = slot;
             g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFD;
             g_BattleStateWork.commands[g_BattleCommandQueue->count].param = 0;

@@ -60,7 +60,7 @@ void BattleLoadStageActorArchive(s32 stage) {
         DrawSync(0);
     }
     BattleUnloadActorArchive();
-    ArchiveSetIndex(0xC, 2);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 2);
     g_BattleActorArchiveLoading = 1;
     g_BattleStageActorArchiveLoadStarted = 1;
     fileIndex = stage * 2 + 0x22;

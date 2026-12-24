@@ -378,7 +378,7 @@ void BattleLoadEffectOverlay(void) {
         g_BattleLoadedEffectOverlayId = overlay;
         BattleWaitArchiveSync();
         ArchiveGetArchiveOffsetIndices(&alignedIndex, &remainder);
-        ArchiveSetIndex(0xC, 2);
+        ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 2);
         ArchiveReadFileToBuffer(overlay + 2, (void *)0x801FC000, 0, CdlModeSpeed);
         BattleWaitArchiveSync();
         ArchiveSetIndex(alignedIndex, remainder);

@@ -528,7 +528,7 @@ void BattleStartLoadParty(void) {
     HeapFree(pData);
     g_BattleActionMessageBank = LZSSHeapDecompress(pArchive->actionMessages, 0);
     HeapFree(g_SoundStreamBuffer);
-    ArchiveSetIndex(0xC, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 1);
     pQueue = g_BattleEncounterStreamQueue;
     pQueue[0].pData = g_BattleEnemyFile = BattleAllocHeapBlock(
         ArchiveDecodeAlignedSize(g_BattleEncounterRecord.formation * 2 + 2), 0);

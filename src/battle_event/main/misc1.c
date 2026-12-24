@@ -231,7 +231,7 @@ u8 BattleEventActorSlot(u8 actorId) {
 
     if (id < 0x10) {
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-            if (g_BattleWorkBlock.characterIds[i] != 0xFF && g_BattleWorkBlock.characterIds[i] == id) {
+            if (g_BattleWorkBlock.characterIds[i] != CHARACTER_ID_NONE && g_BattleWorkBlock.characterIds[i] == id) {
                 slot = i;
                 break;
             }

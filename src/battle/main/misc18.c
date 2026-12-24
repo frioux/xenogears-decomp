@@ -430,7 +430,7 @@ void BattleRollCounterAttack(void) {
         return;
     }
     chance = BATTLE_COUNTER_CHANCE_PERCENT;
-    if (pTarget->characterId == 0) {
+    if (pTarget->characterId == CHARACTER_ID_FEI) {
         chance = BATTLE_COUNTER_CHANCE_PERCENT_CHARACTER_0;
     }
     if (chance < rand() % BATTLE_PERCENT_ROLL_RANGE) {
@@ -476,7 +476,7 @@ s32 BattleRollHitResult(void) {
         return BATTLE_HIT_RESULT_MISS;
     }
 
-    if (g_BattleActingSlot->characterId == 4) {
+    if (g_BattleActingSlot->characterId == CHARACTER_ID_BILLY) {
         if ((g_BattleCurrentRow->weaponSlotFlags & 0x80) != 0 &&
             g_GameState.gearPartsIds[0x6C + g_BattleActingSlot->extraWeaponIds[0]] == 0) {
             g_BattleOutOfAmmoFlag = 1;
@@ -645,7 +645,7 @@ s16 BattleComputeActionAttackValue(void) {
         amount = ether;
         break;
     case 2:
-        if (g_BattleActingSlot->characterId == 4) {
+        if (g_BattleActingSlot->characterId == CHARACTER_ID_BILLY) {
             total = (u16)total * 6 / 10;
         }
         if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
@@ -657,10 +657,10 @@ s16 BattleComputeActionAttackValue(void) {
     }
 
     if (g_BattleActingSlotIndex < MAX_PARTY_MEMBERS) {
-        if (g_BattleActingSlot->characterId == 7) {
+        if (g_BattleActingSlot->characterId == CHARACTER_ID_CHUCHU) {
             BattleBoostAmountByAllyHp(&amount);
         }
-        if (g_BattleActingSlot->characterId == 4 || (g_BattleCurrentRow->element & 0x20)) {
+        if (g_BattleActingSlot->characterId == CHARACTER_ID_BILLY || (g_BattleCurrentRow->element & 0x20)) {
             if (g_BattleTargetSlotEntry->element & 0x20) {
                 amount += (u16)amount >> 2;
             }
@@ -668,11 +668,11 @@ s16 BattleComputeActionAttackValue(void) {
                 amount += (u16)amount >> 2;
             }
         }
-        if (g_BattleActingSlot->characterId == 8 && (g_BattleWorkBlock.slots[g_BattleActingSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) == 0 &&
+        if (g_BattleActingSlot->characterId == CHARACTER_ID_MARIA && (g_BattleWorkBlock.slots[g_BattleActingSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) == 0 &&
             (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION)) {
             amount = amount * g_BattleWorkBlock.slots[g_BattleActingSlotIndex].state.etherAmplification / 4;
         }
-        if (g_BattleActingSlot->characterId == 10) {
+        if (g_BattleActingSlot->characterId == CHARACTER_ID_EMERADA2) {
             amount += amount / 5;
         }
         if ((g_BattleCurrentRow->element & 0x10) && (g_BattleTargetSlotEntry->element & 0x10)) {
@@ -892,15 +892,15 @@ void BattleInitPartyStats(void) {
         g_BattleActingSlot = &g_BattleCurWorkBlock->slots[i];
         g_BattleActingSlotState = &g_BattleActingSlot->state;
         pAttackLevel = &g_BattleActingSlot->state.attackLevel;
-        if (g_BattleWorkBlock.characterIds[i] == 9) {
-            g_GameState.characters[9].characterId = 9;
-            g_BattleActingSlot->characterId = 9;
+        if (g_BattleWorkBlock.characterIds[i] == CHARACTER_ID_SHITAN2) {
+            g_GameState.characters[CHARACTER_ID_SHITAN2].characterId = CHARACTER_ID_SHITAN2;
+            g_BattleActingSlot->characterId = CHARACTER_ID_SHITAN2;
         }
-        if (g_BattleWorkBlock.characterIds[i] == 10) {
-            g_GameState.characters[10].characterId = 10;
-            g_BattleActingSlot->characterId = 10;
+        if (g_BattleWorkBlock.characterIds[i] == CHARACTER_ID_EMERADA2) {
+            g_GameState.characters[CHARACTER_ID_EMERADA2].characterId = CHARACTER_ID_EMERADA2;
+            g_BattleActingSlot->characterId = CHARACTER_ID_EMERADA2;
         }
-        if (g_BattleActingSlot->characterId == 4) {
+        if (g_BattleActingSlot->characterId == CHARACTER_ID_BILLY) {
             g_BattleCurWorkBlock->stats[i].attack = g_BattleActingSlot->weaponData[0].attack + g_BattleActingSlot->weaponData[3].attack;
         } else {
             g_BattleCurWorkBlock->stats[i].attack = g_BattleActingSlot->attack + g_BattleActingSlot->weaponData[0].attack;
@@ -1003,7 +1003,7 @@ void BattleInitPartyStats(void) {
         if (g_BattleActingSlot->level >= 50) {
             g_GameState.skillRows[g_BattleActingSlot->characterId].gearCommandMask |= 8;
         }
-        if (g_BattleActingSlot->characterId == 7) {
+        if (g_BattleActingSlot->characterId == CHARACTER_ID_CHUCHU) {
             g_BattleActingSlotState->hp = g_BattleActingSlot->hp * BATTLE_ACTOR_HP_SCALE;
             g_BattleActingSlotState->maxHp = g_BattleActingSlot->maxHp * BATTLE_ACTOR_HP_SCALE;
             g_BattleActingSlotState->engineOutput = g_BattleActingSlot->attack;
@@ -1219,7 +1219,7 @@ void BattleApplyItemToSlot(u8 slot, u8 row) {
         pSlot->disabledCommands &= ~0x20;
     }
     if (pAction->flags & 0x100) {
-        if (g_BattleWorkBlock.slots[slot].characterId == 2) {
+        if (g_BattleWorkBlock.slots[slot].characterId == CHARACTER_ID_SHITAN) {
             BattleRestoreEtherRowTargets(slot, 0);
         }
         pSlot->activeEffectFlags1 = 0;

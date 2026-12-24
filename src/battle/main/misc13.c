@@ -779,7 +779,7 @@ s32 BattleBuildPathToSlotArea(u8 from, u8 to) {
         g_BattleStateWork.path[i].z = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].area].steps[g_BattleStateWork.slots[to].area][i] & 7].center.z;
         g_BattleStateWork.path[i].isLast = g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].area].steps[g_BattleStateWork.slots[to].area][i] & 0x80;
     }
-    if (g_BattleWorkBlock.characterIds[from] == 4) {
+    if (g_BattleWorkBlock.characterIds[from] == CHARACTER_ID_BILLY) {
         isChar4 = 1;
     }
     return isChar4;
@@ -818,7 +818,7 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
     done = 0;
     if (g_BattleAttackerMovedToArea == 0) {
         if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
-            if (g_BattleWorkBlock.characterIds[actorSlot] != 4) {
+            if (g_BattleWorkBlock.characterIds[actorSlot] != CHARACTER_ID_BILLY) {
                 BattleMoveSlotToTargetArea(actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot);
             }
         } else {

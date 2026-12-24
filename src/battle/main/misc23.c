@@ -1202,7 +1202,7 @@ void BattleLoadActorFiles(s32 slot) {
     u8 *pTable;
 
     ArchiveGetArchiveOffsetIndices(&pos.alignedIndex, &pos.remainder);
-    ArchiveSetIndex(0x28, 1);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_ACTORS, 1);
     HeapChangeCurrentUser(4, NULL);
     textIndex = g_BattleWorkBlock.slots[slot].gearId;
     count = g_BattleWorkBlock.slots[slot].state.weaponFileIndex;
@@ -1241,7 +1241,7 @@ void BattleLoadArchiveFilePair(s32 pairIndex) {
     s32 entryIndex;
 
     ArchiveGetArchiveOffsetIndices(&alignedIndex, &remainder);
-    ArchiveSetIndex(0x28, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_ACTORS, 0);
     HeapChangeCurrentUser(4, NULL);
     pEntry = HeapAlloc(3 * sizeof(StreamDataQueueEntry), 1);
     g_BattleArchiveEntry = pEntry;

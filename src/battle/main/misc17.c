@@ -291,7 +291,7 @@ void BattleDrawAbilityTitle(u8 column, u8 row, s32 slot) {
         &g_BattleGraphicsWork->pPacketPrims->titleQuads[g_BattleStateWork.bufferIndex],
         0x20, 0xA4, u, v, 0x60, 0x10);
     g_BattleGraphicsWork->pPacketPrims->digitCount = 0;
-    if (g_BattleWorkBlock.characterIds[(u8)slot] == 1) {
+    if (g_BattleWorkBlock.characterIds[(u8)slot] == CHARACTER_ID_ELLY) {
         BattleParseNumberToDigits(BattleGetEtherSuccessPercent((u8)slot, entry + BATTLE_STATUS_CHARACTER_ROW_FIRST));
         for (i = 0, digitX = 0x8C; i < BATTLE_STATUS_DIGIT_COUNT; digitX += BATTLE_STATUS_DIGIT_WIDTH) {
             digit = g_BattleValueDigits[i++];
@@ -807,7 +807,7 @@ void BattleOpenAmmoWindow(u8 slot) {
     u8 digit;
     u8 started;
 
-    if (g_BattleWorkBlock.characterIds[slot] == 4 && g_BattleDisplayState->primState == 0) {
+    if (g_BattleWorkBlock.characterIds[slot] == CHARACTER_ID_BILLY && g_BattleDisplayState->primState == 0) {
         places[0] = 100;
         places[1] = 10;
         if (g_BattleSlotMenuStatus[slot].inGear == 0) {
@@ -895,7 +895,7 @@ tensRect.h = 0xD;
 }
 
 void BattleCloseAmmoWindow(u8 slot, u8 releaseEffect) {
-    if (g_BattleWorkBlock.characterIds[slot] == 4) {
+    if (g_BattleWorkBlock.characterIds[slot] == CHARACTER_ID_BILLY) {
         g_BattleDisplayState->primState = 0;
         g_BattleDisplayState->primFlags[0] = 0;
         if (releaseEffect != 0) {
@@ -940,11 +940,11 @@ u8 BattleRunCurrentActionRow(void) {
     }
     g_BattleAmountThirdFlag = 0;
     if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
-        if (g_BattleActingSlot->characterId == 1) {
+        if (g_BattleActingSlot->characterId == CHARACTER_ID_ELLY) {
             BattleRollWeakenedEther();
         }
     }
-    if (g_BattleActingSlot->characterId == 4) {
+    if (g_BattleActingSlot->characterId == CHARACTER_ID_BILLY) {
         if ((u8)(g_BattleCurWorkBlock->rowIndex - 4) < 2) {
             weaponSlot = g_BattleCurWorkBlock->rowIndex - 3;
             g_BattleCurrentRow->element = g_BattleActingSlot->weaponData[weaponSlot].attack;
@@ -954,7 +954,7 @@ u8 BattleRunCurrentActionRow(void) {
         if ((g_BattleWorkBlock.activeSlotMask & BATTLE_PARTY_SLOT_MASK) != 0 &&
             g_BattleWorkBlock.activeSlotMask < BATTLE_PARTY_SLOT_MASK) {
             for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-                if (g_BattleWorkBlock.slots[i].characterId == 3) {
+                if (g_BattleWorkBlock.slots[i].characterId == CHARACTER_ID_BALTHO) {
                     g_BattleWorkBlock.activeSlotMask = 1 << i;
                 }
             }
@@ -994,7 +994,7 @@ u8 BattleRunCurrentActionRow(void) {
     }
     BattleStoreLastActionInfo();
     BattleSetEtherRowsTargetParty(g_BattleActingSlotIndex);
-    if (g_BattleActingSlot->characterId == 4 && g_BattleOutOfAmmoFlag == 0) {
+    if (g_BattleActingSlot->characterId == CHARACTER_ID_BILLY && g_BattleOutOfAmmoFlag == 0) {
         BattleSpendAmmo();
     }
     if (g_BattleActingSlotIndex < MAX_PARTY_MEMBERS &&
@@ -1047,7 +1047,7 @@ void BattleResolveSlotActionState(void) {
         }
         if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG) {
             halveChance = BATTLE_AMOUNT_HALVE_CHANCE_PERCENT;
-            if (g_BattleTargetSlotEntry->characterId == 0) {
+            if (g_BattleTargetSlotEntry->characterId == CHARACTER_ID_FEI) {
                 halveChance = BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0;
             }
             if (rand() % BATTLE_PERCENT_ROLL_RANGE < halveChance) {
@@ -1075,7 +1075,7 @@ void BattleResolveSlotActionState(void) {
                     g_BattleSavedDisabledCommands[g_BattleCurSlotIndex];
             }
         }
-        if (g_BattleTargetSlotEntry->characterId == 3) {
+        if (g_BattleTargetSlotEntry->characterId == CHARACTER_ID_BALTHO) {
             if ((u32)g_BattleWorkBlock.slotAmounts[g_BattleCurSlotIndex] >= g_BattleTargetSlotEntry->hp) {
                 for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
                     g_BattleWorkBlock.slots[i].activeEffectFlags2 &= ~0x20;
@@ -1335,7 +1335,7 @@ void BattleComputeReviveAmount(void) {
     s32 *pAmount;
     s32 maxHp;
 
-    if (g_BattleWorkBlock.slots[g_BattleCurSlotIndex].characterId == 2) {
+    if (g_BattleWorkBlock.slots[g_BattleCurSlotIndex].characterId == CHARACTER_ID_SHITAN) {
         BattleRestoreEtherRowTargets(g_BattleCurSlotIndex, 1);
     }
     slot = g_BattleCurSlotIndex;

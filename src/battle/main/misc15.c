@@ -1,4 +1,5 @@
 #include "common.h"
+#include "system/archive.h"
 #include "main/game.h"
 #include "battle/battle_work.h"
 #include "battle/command_queue.h"
@@ -56,13 +57,13 @@ void BattleParseNumberToDigits(u32 value) {
     }
 }
 void BattleSetArchive20Entry0(void) {
-    ArchiveSetIndex(0x20, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_EVENT, 0);
 }
 void BattleSetArchive20Entry2(void) {
-    ArchiveSetIndex(0x20, 2);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_EVENT, 2);
 }
 void BattleSetArchive20Entry3(void) {
-    ArchiveSetIndex(0x20, 3);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_EVENT, 3);
 }
 void *BattleAllocHeapBlock(s32 size, s32 flags) {
     HeapChangeCurrentUser(2, 0);

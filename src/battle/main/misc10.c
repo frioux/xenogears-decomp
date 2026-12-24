@@ -752,7 +752,7 @@ s32 BattleScriptEvalCondition(u8 **pCursor, u8 slot) {
 }
 
 void BattleReleaseEffectSlotIfChar4(u8 slot) {
-    if (g_BattleWorkBlock.characterIds[slot] == 4 && g_BattleDisplayState->effectSlotActive != 0) {
+    if (g_BattleWorkBlock.characterIds[slot] == CHARACTER_ID_BILLY && g_BattleDisplayState->effectSlotActive != 0) {
         BattleFreeSlotBuffers(0);
         BattleFreePacketPrimitives();
         g_BattleDisplayState->effectSlotActive = 0;

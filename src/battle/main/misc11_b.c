@@ -259,7 +259,7 @@ void BattleAppendCommandRecord(u8 slot) {
     BattleFreeEntry3StringTable();
     BattleHidePulseTriangles();
     BattleFocusCameraOnSlots((u16)(BattleSlotBitMask(slot) | BattleSlotBitMask(g_BattleCommandQueue->slots[slot].targetSlot)));
-    if (g_BattleWorkBlock.characterIds[slot] != 4) {
+    if (g_BattleWorkBlock.characterIds[slot] != CHARACTER_ID_BILLY) {
         g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = slot;
         g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFD;
         g_BattleStateWork.commands[g_BattleCommandQueue->count].param = 0;
@@ -596,7 +596,7 @@ void BattleCallInGear(u8 slot) {
     g_BattleWorkBlock.slots[slot].state.flags |= BATTLE_SLOT_GEAR_STATUS_FLAG;
     BattleLeaveSlotArea(slot);
     g_BattleSlotMenuStatus[slot].inGear = 2;
-    if (g_BattleWorkBlock.characterIds[slot] != 7) {
+    if (g_BattleWorkBlock.characterIds[slot] != CHARACTER_ID_CHUCHU) {
         g_BattleGraphicsWork->digitPanels[slot].status = 2;
     }
     g_BattleStateWork.slots[slot].isGear = 1;

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "system/archive.h"
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
@@ -592,7 +593,7 @@ resume:
                 s32 entryIndex;
 
                 ArchiveGetArchiveOffsetIndices(&archiveIndex, &archiveRemainder);
-                ArchiveSetIndex(0x28, 2);
+                ArchiveSetIndex(ARCHIVE_DIR_BATTLE_ACTORS, 2);
                 entryIndex = arg + g_BattleActorActionFileBases[param];
                 pActor->pBuffer = (s32)HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
                 ArchiveReadFileToBuffer(entryIndex, (u8 *)pActor->pBuffer, 0, 0);

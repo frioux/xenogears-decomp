@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/main.h"
 #include "system/archive.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
@@ -314,7 +315,7 @@ s32 BattleEventOpRequestMovie(s32 actor, u8* pCommand) {
     BattleEventReadArgs(pCommand, 4, 0, 1);
     g_MovieRequest.section = g_BattlePrimPool->args[0] | 0x80;
     g_MovieRequest.file = g_BattlePrimPool->args[1];
-    g_MovieRequest.returnGameState = 1;
+    g_MovieRequest.returnGameState = GAME_STATE_FIELD;
     g_MovieRequest.streamMode = g_BattlePrimPool->args[2];
     g_BattleExitPlaysMovie = 1;
     g_MovieRequestTotalFrames = g_BattlePrimPool->args[3];

@@ -24,13 +24,13 @@ void BattleSelectInit(void) {
     PutDispEnv(&g_BattleStateWork.buffers[1].dispEnv);
     SetDispMask(1);
 
-    g_GameState.partyMembers[0] = 0;
-    g_GameState.partyMembers[1] = 1;
-    g_GameState.partyMembers[2] = 2;
+    g_GameState.partyMembers[0] = CHARACTER_ID_FEI;
+    g_GameState.partyMembers[1] = CHARACTER_ID_ELLY;
+    g_GameState.partyMembers[2] = CHARACTER_ID_SHITAN;
     g_BattleSelectValues[BATTLE_SELECT_ROW_SCENE][0] = 3;
-    g_BattleSelectValues[BATTLE_SELECT_ROW_PARTY][0] = 0;
-    g_BattleSelectValues[BATTLE_SELECT_ROW_PARTY][1] = 1;
-    g_BattleSelectValues[BATTLE_SELECT_ROW_PARTY][2] = 2;
+    g_BattleSelectValues[BATTLE_SELECT_ROW_PARTY][0] = CHARACTER_ID_FEI;
+    g_BattleSelectValues[BATTLE_SELECT_ROW_PARTY][1] = CHARACTER_ID_ELLY;
+    g_BattleSelectValues[BATTLE_SELECT_ROW_PARTY][2] = CHARACTER_ID_SHITAN;
     g_BattleSelectValues[BATTLE_SELECT_ROW_GEAR][0] = g_BattleSelectValues[BATTLE_SELECT_ROW_GEAR][1] =
         g_BattleSelectValues[BATTLE_SELECT_ROW_GEAR][2] = 0;
     g_BattleSelectValues[BATTLE_SELECT_ROW_EVENT][0] = 0;
@@ -270,7 +270,7 @@ void BattleSelectMain(void) {
     count = 0;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_GameState.gearRide[i] = 0;
-        g_GameState.partyMembers[i] = 0xFF;
+        g_GameState.partyMembers[i] = CHARACTER_ID_NONE;
         if (g_BattleSelectValues[BATTLE_SELECT_ROW_PARTY][i] < BATTLE_SELECT_CHARACTER_NONE) {
             g_GameState.partyMembers[count] = g_BattleSelectValues[BATTLE_SELECT_ROW_PARTY][i];
             switch (g_BattleSelectValues[BATTLE_SELECT_ROW_GEAR][i]) {
@@ -292,7 +292,7 @@ void BattleSelectMain(void) {
         }
     }
 
-    ArchiveSetIndex(0x20, 3);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_EVENT, 3);
     if (g_BattleSelectValues[BATTLE_SELECT_ROW_EVENT][0] < BATTLE_SELECT_EVENT_SPECIAL) {
         i = g_BattleSelectValues[BATTLE_SELECT_ROW_EVENT][0] + 7;
     } else {
