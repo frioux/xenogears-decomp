@@ -22,14 +22,10 @@
 
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 
-// A script slot that holds no script: currentIP/scriptId once the slot is idle or its script ended.
-#define ACTOR_SCRIPT_CURRENT_IP_NONE 0xFFFF
-#define ACTOR_SCRIPT_SCRIPT_ID_NONE 0xFF
 // Instructions a VM pass may run: one actor's routine pass per frame, the count a pass is abandoned
-// as a runaway script at, no budget at all, and the step the extend-limit opcode adds.
+// as a runaway script at, and the step the extend-limit opcode adds.
 #define FIELD_SCRIPT_VM_ACTOR_INSTRUCTION_LIMIT 8
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT 1024
-#define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE 0xFFFF
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_EXTEND 32
 // Frames per step of the script timer (variable 0xA: minutes in the high byte, seconds low).
 #define FIELD_SCRIPT_TIMER_FRAMES_PER_STEP 31

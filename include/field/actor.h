@@ -25,6 +25,8 @@
 #define FIELD_SCRIPT_FLAG_AWAITING_LANDING 0x400000
 #define FIELD_SCRIPT_FLAG_NO_TOUCH 0x800000
 #define FIELD_SCRIPT_FLAG_ANIMATION_LOCKED 0x2000000
+#define FIELD_SCRIPT_FLAG_NOT_PUSHABLE 0x10    // an actor walking into it never moves it
+#define FIELD_SCRIPT_FLAG_BOX_COLLISION 0x2000 // collides as its width/zWidth box, not a circle
 
 // ActorData::flags bits
 #define ACTOR_FLAG_OFFSCREEN 0x200            // set by FieldRenderActorSprites
@@ -33,6 +35,8 @@
 #define ACTOR_FLAG_GEAR_MODEL 0x2000          // drawn as the gear model of its slot
 #define ACTOR_FLAG_ANIMATION_ENDED 0x10000
 #define ACTOR_FLAG_MODEL_DRIVEN_MOTION 0x20000
+#define ACTOR_FLAG_TALK_NEEDS_FACING 0x40000  // the player must face it to talk
+#define ACTOR_FLAG_KEEP_SPRITE_DIRECTION 0x80000 // moving does not turn the sprite
 #define ACTOR_FLAG_SPRITE_HIDDEN 0x2000000 // the sprite is not drawn
 #define ACTOR_FLAG_TALK_DISABLED 0x4000000
 
@@ -71,6 +75,14 @@
 
 // ActorData::animationOverride while the movement picks the animation
 #define FIELD_ANIMATION_OVERRIDE_NONE 0xFF
+// Animation ids the movement code picks: run while cross is held
+#define FIELD_ANIMATION_WALK 1
+#define FIELD_ANIMATION_RUN 2
+// ActorData scaleX/Y/Z of 1.0, and the sprite scale that goes with it
+#define FIELD_ACTOR_SCALE_ONE 0x1000
+#define FIELD_ACTOR_SPRITE_SCALE_ONE 0xC00
+// ActorData::attachedGearJoint of an actor on no gear
+#define FIELD_GEAR_JOINT_NONE 0xFFFF
 
 #define ACTOR_SCRIPT_EXISTS -1
 
@@ -183,13 +195,24 @@ typedef struct {
     /* 0xE */ u16 arg8;
 } FieldScriptArgs; // Size: 0x10
 
+// The walkmesh triangle sets an actor keeps a triangle for
+#define FIELD_WALKMESH_SET_COUNT 4
+
+// Walkmesh triangle material bits (ActorData::curWalkmeshTriMaterial)
+#define FIELD_MATERIAL_HALF_SPEED 0x100
+#define FIELD_MATERIAL_CONVEYOR_AIRBORNE 0x4000 // the material's motion applies in the air
+#define FIELD_MATERIAL_CONVEYOR 0x8000          // and to an actor standing on the ground
+#define FIELD_MATERIAL_SLOPE 0x20000            // pushes a grounded actor downhill
+#define FIELD_MATERIAL_SLIDE 0x400000           // slides it downhill, without actor contact
+#define FIELD_MATERIAL_BLOCKED 0x800000         // cannot be walked onto
+
 typedef struct {
     /* 0x0 */ ActorScriptFlags scriptFlags;
 
     // MFlag2
     u_int flags;
 
-    /* 0x8  */ short walkmeshTriIds[4]; // Pri 0 - 3
+    /* 0x8  */ short walkmeshTriIds[FIELD_WALKMESH_SET_COUNT]; // Pri 0 - 3
     /* 0x10 */ short walkmeshId; // pol
     /* 0x12 */ short unk12;
     /* 0x14 */ u_int curWalkmeshTriMaterial; // ID
@@ -438,6 +461,9 @@ extern int FieldWalkmeshTraceMoveWithFlags(VECTOR* pVec, VECTOR* pPos, ActorData
 
 // ActorData::flags bit 20: the actor is excluded from the routine pass entirely
 #define ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE 0x100000
+// A script slot that holds no script: currentIP/scriptId once the slot is idle or its script ended.
+#define ACTOR_SCRIPT_CURRENT_IP_NONE 0xFFFF
+#define ACTOR_SCRIPT_SCRIPT_ID_NONE 0xFF
 // A script slot's priority while it holds no priority
 #define ACTOR_SCRIPT_PRIORITY_NONE 0xF
 // The priorities the field itself starts routines at (the lowest runs first)

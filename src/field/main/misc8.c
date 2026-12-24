@@ -33,9 +33,6 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 #define FIELD_WDS_FILE_ID 3
 #define FIELD_MENU_SEDS_FILE_ID 0xA8
 
-// ActorData::flags134 bit set while pActor->pTargetTrack is allocated.
-#define FIELD_ACTOR_HAS_TARGET_TRACK 0x80
-
 // The actor sound slots: g_FieldActorSoundSlots holds the three actors whose proximity
 // sound is playing, and an unused slot has FIELD_SOUND_SLOT_EMPTY in both id fields.
 #define FIELD_SOUND_SLOT_COUNT 3
@@ -53,6 +50,34 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 // Model animation ids from FIELD_GEAR_ANIMATION_ID_BASE up are gear animations, indexed by
 // subtracting the base.
 #define FIELD_GEAR_ANIMATION_ID_BASE 0x10
+
+// The leader's trail the followers walk: its length, and how far behind the leader each
+// follower stays
+#define FIELD_PARTY_TRAIL_LENGTH 32
+#define FIELD_PARTY_TRAIL_SPACING 10
+
+// hitTimer ramps to the maximum while an actor is walked into; from the threshold on it
+// gives way
+#define FIELD_ACTOR_HIT_TIMER_MAX 48
+#define FIELD_ACTOR_HIT_PUSH_THRESHOLD 33
+
+// Terminal fall speeds in units per frame
+#define FIELD_FALL_SPEED_MAX 12
+#define FIELD_SLIDE_FALL_SPEED_MAX 24
+
+// A talk that needs facing works within this angle either side of the other actor
+#define FIELD_TALK_FACING_HALF_ARC 700
+
+// Sound levels: full volume and the middle of the pan range
+#define FIELD_SOUND_VOLUME_MAX 127
+#define FIELD_SOUND_PAN_CENTER 64
+
+// g_GameWdsFileLoadState while the WDS file is being read
+#define FIELD_WDS_FILE_LOAD_PENDING 0x80
+
+// Field WDS directory files: two per stream and two per bank
+#define FIELD_WDS_STREAM_ARCHIVE_OFFSET 0x13
+#define FIELD_WDS_BANK_SEDS_ARCHIVE_OFFSET 0x14
 
 void FieldFreeActorData(int actorIndex) {
     ActorData* pActor;
@@ -120,10 +145,10 @@ void FieldResetActor(int actorIndex) {
 
     pActor->scriptFlags.flags = 0xB0;
     pActor->width = 0x10;
-    pActor->flags = 0x800;
+    pActor->flags = ACTOR_FLAG_HIDDEN;
     pActor->zWidth = 0x10;
     pActor->height = 0x60;
-    pActor->canInteract = 0xFF;
+    pActor->canInteract = ACTOR_ID_INVALID;
     pActor->move.vx = 0;
     pActor->move.vy = 0;
     pActor->move.vz = 0;
@@ -138,7 +163,7 @@ void FieldResetActor(int actorIndex) {
     pActor->moveStep.vz = 0;
     pActor->defaultAnimationId = 0;
     pActor->animationOverride = FIELD_ANIMATION_OVERRIDE_NONE;
-    pActor->parentActorId = 0xFF;
+    pActor->parentActorId = ACTOR_ID_INVALID;
     pActor->curDoorStep = 0;
     pActor->scriptInstructionPointer = 0;
     pActor->stuckFrameCount = 0;
@@ -147,13 +172,13 @@ void FieldResetActor(int actorIndex) {
     pActor->solidRange = pActor->width;
     pActor->flags12C.fields.extraRotationAxis = ACTOR_EXTRA_ROTATION_NONE;
 
-    pActor->blue2 = 0x80;
-    pActor->green2 = 0x80;
-    pActor->red2 = 0x80;
-    pActor->blue = 0x80;
-    pActor->green = 0x80;
-    pActor->red = 0x80;
-    pActor->attachedGearJoint = 0xFFFF;
+    pActor->blue2 = FIELD_COLOR_NEUTRAL;
+    pActor->green2 = FIELD_COLOR_NEUTRAL;
+    pActor->red2 = FIELD_COLOR_NEUTRAL;
+    pActor->blue = FIELD_COLOR_NEUTRAL;
+    pActor->green = FIELD_COLOR_NEUTRAL;
+    pActor->red = FIELD_COLOR_NEUTRAL;
+    pActor->attachedGearJoint = FIELD_GEAR_JOINT_NONE;
 
     pActor->flags12C.fields.altTexCount = 0;
     pActor->flags130.fields.altTexY1 = 0;
@@ -167,13 +192,13 @@ void FieldResetActor(int actorIndex) {
         pActor->scripts[i].isInUse = 0;
         pActor->scripts[i].moveMode = 0;
         pActor->scripts[i].priority = ACTOR_SCRIPT_PRIORITY_NONE;
-        pActor->scripts[i].moveFramesLeft = 0xFFFF;
-        pActor->scripts[i].currentIP = 0xFFFF;
-        pActor->scripts[i].scriptId = 0xFF;
+        pActor->scripts[i].moveFramesLeft = FIELD_MOVE_FRAMES_UNSET;
+        pActor->scripts[i].currentIP = ACTOR_SCRIPT_CURRENT_IP_NONE;
+        pActor->scripts[i].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
     }
 
     pActor->pSpecialAnimFile = NULL;
-    pActor->characterId = 0xFF;
+    pActor->characterId = CHARACTER_ID_NONE;
     pActor->moveSpeed = 0x100;
     pActor->flags134.fields.hasTargetTrack = 0;
     pActor->dialogHeight = 0;
@@ -192,11 +217,11 @@ void FieldResetActor(int actorIndex) {
     pActor->flags134.fields.spriteClipMode = 0;
 
     pActor->frameCounter = rand();
-    pActor->scaleX = 0x1000;
-    pActor->scaleY = 0x1000;
-    pActor->scaleZ = 0x1000;
-    pActor->soundState = 0xFF;
-    pActor->faceId = 0xFF;
+    pActor->scaleX = FIELD_ACTOR_SCALE_ONE;
+    pActor->scaleY = FIELD_ACTOR_SCALE_ONE;
+    pActor->scaleZ = FIELD_ACTOR_SCALE_ONE;
+    pActor->soundState = FIELD_ACTOR_SOUND_STATE_NONE;
+    pActor->faceId = FIELD_FACE_ID_NONE;
     pActor->rotation.vy = -ACTOR_HEADING_STOPPED;
     pActor->rotation.vx = -ACTOR_HEADING_STOPPED;
     pActor->rotation.vz = -ACTOR_HEADING_STOPPED;
@@ -314,7 +339,7 @@ void FieldUpdateActors(void) {
         if (pActor->flags & 0x1000000) {
             if (!(pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_OFF_WALKMESH)) {
                 if (pActor->curAnimationId != pActor->animationOverride) {
-                    pActor->animationOverride = 2;
+                    pActor->animationOverride = FIELD_ANIMATION_RUN;
                     g_FieldActors[i].pActorData->curAnimationId = g_FieldActors[i].pActorData->animationOverride;
                     SpritePlayAnimation(g_FieldActors[i].pSpriteData, pActor->animationOverride);
                 }
@@ -388,7 +413,7 @@ typedef struct {
     /* 0x10 */ u_short groundY;
     /* 0x12 */ s16 animationId;
     /* 0x14 */ s16 rotation;
-    /* 0x16 */ u_short walkmeshTriIds[4];
+    /* 0x16 */ u_short walkmeshTriIds[FIELD_WALKMESH_SET_COUNT];
     /* 0x1E */ u_short pad1E;
     /* 0x20 */ VECTOR step;
     /* 0x30 */ VECTOR normal;
@@ -455,11 +480,11 @@ void FieldUpdatePartyFollowers(void) {
             trailFlags = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].scriptFlags;
             walkmeshTriMaterial = pActorData->curWalkmeshTriMaterial;
             if (g_FieldPlayerWalkForced == 1) {
-                g_FieldPartyTrailIndices[partyId] = (g_FieldPartyTrailIndices[0] + 1) & 0x1F;
+                g_FieldPartyTrailIndices[partyId] = (g_FieldPartyTrailIndices[0] + 1) & (FIELD_PARTY_TRAIL_LENGTH - 1);
             } else {
-                if (!(trailFlags & 0x800)) {
+                if (!(trailFlags & FIELD_SCRIPT_FLAG_JUMPING)) {
                     pActorData->flags &= ~0x1000;
-                    if (!(walkmeshTriMaterial & 0x420000)) {
+                    if (!(walkmeshTriMaterial & (FIELD_MATERIAL_SLIDE | FIELD_MATERIAL_SLOPE))) {
                         if (g_FieldLeaderTrailStalled == -1) {
                             if (pSpriteData->groundY == ((s16*)&pActorData->position)[3]) {
                                 if (pActorData->curAnimationId != 6) {
@@ -480,11 +505,11 @@ void FieldUpdatePartyFollowers(void) {
                             int offset;
 
                             if (partyId == 1) {
-                                offset = 10;
+                                offset = FIELD_PARTY_TRAIL_SPACING;
                             } else {
-                                offset = 20;
+                                offset = FIELD_PARTY_TRAIL_SPACING * 2;
                             }
-                            if (((g_FieldPartyTrailIndices[0] + offset) & 0x1F) !=
+                            if (((g_FieldPartyTrailIndices[0] + offset) & (FIELD_PARTY_TRAIL_LENGTH - 1)) !=
                                 g_FieldPartyTrailIndices[partyId]) {
                                 continue;
                             }
@@ -501,7 +526,7 @@ void FieldUpdatePartyFollowers(void) {
                     continue;
                 }
             }
-            if (trailFlags & 0x800) {
+            if (trailFlags & FIELD_SCRIPT_FLAG_JUMPING) {
                 pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_JUMPING;
             } else {
                 pActorData->scriptFlags.flags &= ~FIELD_SCRIPT_FLAG_JUMPING;
@@ -513,7 +538,7 @@ void FieldUpdatePartyFollowers(void) {
                 }
                 FieldSetActorAnimation(pSpriteData, pActorData->curAnimationId, pFieldActor);
             }
-            for (j = 0; j < 4; j++) {
+            for (j = 0; j < FIELD_WALKMESH_SET_COUNT; j++) {
                 pActorData->walkmeshTriIds[j] = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].walkmeshTriIds[j];
             }
             pActorData->walkmeshId = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].walkmeshId;
@@ -527,7 +552,7 @@ void FieldUpdatePartyFollowers(void) {
             pActorData->position.vz = pSpriteData->position.z = pFieldActor->transformMatrix.t[2] << 16;
             pSpriteData->groundY = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].groundY;
             pActorData->rotation.vx = pActorData->rotation.vy = g_FieldPartyTrail[g_FieldPartyTrailIndices[partyId]].rotation;
-            g_FieldPartyTrailIndices[partyId] = (g_FieldPartyTrailIndices[partyId] - 1) & 0x1F;
+            g_FieldPartyTrailIndices[partyId] = (g_FieldPartyTrailIndices[partyId] - 1) & (FIELD_PARTY_TRAIL_LENGTH - 1);
         }
     }
 }
@@ -555,12 +580,12 @@ void FieldRecordLeaderTrail(int actorIndex) {
     g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].walkmeshTriMaterial = pActor->curWalkmeshTriMaterial;
     g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].scriptFlags = pActor->scriptFlags.flags;
     g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].flags = pActor->flags;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < FIELD_WALKMESH_SET_COUNT; i++) {
         g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].walkmeshTriIds[i] = pActor->walkmeshTriIds[i];
     }
     g_FieldPartyTrail[g_FieldPartyTrailIndices[0]].walkmeshId = pActor->walkmeshId;
     g_FieldLeaderTrailStalled = 0;
-    g_FieldPartyTrailIndices[0] = (g_FieldPartyTrailIndices[0] - 1) & 0x1F;
+    g_FieldPartyTrailIndices[0] = (g_FieldPartyTrailIndices[0] - 1) & (FIELD_PARTY_TRAIL_LENGTH - 1);
 }
 
 int FieldActorTestMaterialScriptMask(ActorData* pActor) {
@@ -596,7 +621,7 @@ void FieldSetSpriteStepFromAngle(SpriteData* pSprite, s16 angle, FieldActor* pAc
         a = angle;
         if (!(a & ACTOR_HEADING_STOPPED)) {
             if (!(pActor->pActorData->flags & ACTOR_FLAG_GEAR_MODEL)) {
-                if (!(pActor->pActorData->flags & 0x80000)) {
+                if (!(pActor->pActorData->flags & ACTOR_FLAG_KEEP_SPRITE_DIRECTION)) {
                     SpriteSetDirection(pSprite, a);
                 } else {
                     scale = (0x40000 / pActor->pActorData->moveSpeed >> 8) << 5;
@@ -776,7 +801,7 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
     if (!(pActor->scriptFlags.flags & 0x41800)) {
         s32 height = pActor->fallSpeed;
 
-        if (triMaterial & 0x420000) {
+        if (triMaterial & (FIELD_MATERIAL_SLIDE | FIELD_MATERIAL_SLOPE)) {
             normal.vx = -(pActor->curTriNormal.vx * pActor->curTriNormal.vy) >> 15;
             normal.vy = 0;
             normal.vz = -(pActor->curTriNormal.vz * pActor->curTriNormal.vy) >> 15;
@@ -801,9 +826,9 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
             }
             stepX = unitNormal.vx * (height >> 17) << 4;
             stepZ = unitNormal.vz * (height >> 17) << 4;
-            limit = 0xC;
-            if (triMaterial & 0x400000) {
-                limit = 0x18;
+            limit = FIELD_FALL_SPEED_MAX;
+            if (triMaterial & FIELD_MATERIAL_SLIDE) {
+                limit = FIELD_SLIDE_FALL_SPEED_MAX;
             }
             if (limit <= (pActor->fallSpeed >> 16)) {
                 pActor->fallSpeed = limit << 16;
@@ -812,27 +837,27 @@ void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, A
             }
             pSprite->step.y = pActor->fallSpeed >> 1;
         }
-        if (triMaterial & 0x400000) {
+        if (triMaterial & FIELD_MATERIAL_SLIDE) {
             pActor->move.vx += stepX;
             pActor->move.vz += stepZ;
             pActor->rotation.vx |= ACTOR_HEADING_STOPPED;
         }
-        if (pActor->canInteract == 0xFF) {
-            if (triMaterial & 0x20000) {
+        if (pActor->canInteract == ACTOR_ID_INVALID) {
+            if (triMaterial & FIELD_MATERIAL_SLOPE) {
                 pActor->move.vx += stepX;
                 pActor->move.vz += stepZ;
             }
-            if (triMaterial & 0x8000) {
+            if (triMaterial & FIELD_MATERIAL_CONVEYOR) {
                 addVector(&pActor->move, (VECTOR*)&moveVec);
             }
         }
     } else {
-        if (triMaterial & 0x4000) {
+        if (triMaterial & FIELD_MATERIAL_CONVEYOR_AIRBORNE) {
             addVector(&pActor->move, (VECTOR*)&moveVec);
         }
     }
 
-    if (pActor->canInteract != 0xFF) {
+    if (pActor->canInteract != ACTOR_ID_INVALID) {
         if ((g_FieldActors[pActor->canInteract].pActorData->flags & 0xC0) == 0xC0) {
             if (!(pActor->flags134.flags & 0x80)) {
                 pActor->pTargetTrack = HeapAlloc(sizeof(FieldActorTargetTrack), 0);
@@ -906,18 +931,18 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
     if (pActor->scriptFlags.flags & 0x1000000) {
         return;
     }
-    animationId = 1;
+    animationId = FIELD_ANIMATION_WALK;
     if ((pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_PLAYER_ACTOR) && (g_FieldP1ButtonsHeld & CTRL_BTN_CROSS) && g_FieldPlayerInputEnabled == 1) {
-        animationId = 2;
+        animationId = FIELD_ANIMATION_RUN;
     }
     if (pActor->scriptFlags.flags & 0x1800) {
         if (pActor->curAnimationId != animationId) {
             switch (pActor->curAnimationId) {
-            case 1:
-                animationId = 1;
+            case FIELD_ANIMATION_WALK:
+                animationId = FIELD_ANIMATION_WALK;
                 break;
-            case 2:
-                animationId = 2;
+            case FIELD_ANIMATION_RUN:
+                animationId = FIELD_ANIMATION_RUN;
                 break;
             }
         }
@@ -1004,7 +1029,7 @@ tail:
     if (pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_JUMPING) {
         if (g_FieldJumpButtonActionMode == 0) {
             if (((s16*)&pSprite->position)[3] != pSprite->groundY) {
-                if (animationId == 2) {
+                if (animationId == FIELD_ANIMATION_RUN) {
                     pSprite->moveSpeed = pSprite->motionScale * 0x60;
                 } else {
                     pSprite->moveSpeed = pSprite->motionScale * 0x30;
@@ -1025,14 +1050,14 @@ tail:
             animationId = 6;
         }
     }
-    if (pActor->animationOverride != ACTOR_ID_INVALID) {
+    if (pActor->animationOverride != FIELD_ANIMATION_OVERRIDE_NONE) {
         animationId = pActor->animationOverride;
     }
     if ((pActor->curAnimationId != animationId) && !(pActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_ANIMATION_LOCKED)) {
         pActor->curAnimationId = animationId;
         FieldSetActorAnimation(pSprite, animationId, pFieldActor);
     }
-    if (pActor->curWalkmeshTriMaterial & 0x100) {
+    if (pActor->curWalkmeshTriMaterial & FIELD_MATERIAL_HALF_SPEED) {
         pos.vx >>= 1;
         pos.vz >>= 1;
     }
@@ -1329,7 +1354,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                     g_FieldContactStepCleared = 0;
                 }
             }
-            if (pOther->scriptFlags.flags & 0x2000) {
+            if (pOther->scriptFlags.flags & FIELD_SCRIPT_FLAG_BOX_COLLISION) {
                 if (otherY >= headY && myY >= otherY - pOther->height && i != actorIndex &&
                     FieldCheckPointInExtentZone(myX, myZ, pOther, 0x10) == 0) {
                     if ((g_FieldP1ButtonsNewlyPressed & CTRL_BTN_CIRCLE) && !talkFound && !(pOther->flags & ACTOR_FLAG_TALK_DISABLED)) {
@@ -1339,7 +1364,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                             angle = -ratan2(delta.vz, delta.vx);
                             direction = (angle >> 9) & 7;
                             angle = (myRotY - (angle & 0xFFF)) & 0xFFF;
-                            if (!(pOther->flags & 0x40000) || (u32)(angle - 0x2BC) >= 0xA89) {
+                            if (!(pOther->flags & ACTOR_FLAG_TALK_NEEDS_FACING) || (u32)(angle - FIELD_TALK_FACING_HALF_ARC) >= (FIELD_ANGLE_MASK + 2 - FIELD_TALK_FACING_HALF_ARC * 2)) {
                                 talkFound = 1;
                                 routine = ACTOR_ROUTINE_TALK;
                                 priority = ACTOR_SCRIPT_PRIORITY_TALK;
@@ -1385,7 +1410,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
                             angle = -ratan2(delta.vz, delta.vx);
                             direction = (angle >> 9) & 7;
                             angle = (myRotY - (angle & 0xFFF)) & 0xFFF;
-                            if ((u32)(angle - 0x2BC) >= 0xA89 && g_FieldTextBoxInUseMask == 0) {
+                            if ((u32)(angle - FIELD_TALK_FACING_HALF_ARC) >= (FIELD_ANGLE_MASK + 2 - FIELD_TALK_FACING_HALF_ARC * 2) && g_FieldTextBoxInUseMask == 0) {
                                 talkFound = 1;
                                 routine = ACTOR_ROUTINE_TALK;
                                 priority = ACTOR_SCRIPT_PRIORITY_TALK;
@@ -1500,7 +1525,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
                 pOther->flags |= 0x4000;
             }
         } else {
-            if (otherFlags & 0x2000) {
+            if (otherFlags & FIELD_SCRIPT_FLAG_BOX_COLLISION) {
                 if (FieldCheckPointInExtentZone(refX, refZ, pOther, 0) != 0) {
                     pOther->flags &= ~0xC00000;
                     continue;
@@ -1517,7 +1542,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
                     continue;
                 }
             }
-            if (pActor->curWalkmeshTriMaterial & 0x400000) {
+            if (pActor->curWalkmeshTriMaterial & FIELD_MATERIAL_SLIDE) {
                 if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                     FontPrintfThunk("HITOFF\n");
                 }
@@ -1554,11 +1579,11 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         }
         goto next;
     hitBlock:
-        if ((otherFlags & 0x10) == 0) {
-            if (pOther->hitTimer < 48) {
+        if ((otherFlags & FIELD_SCRIPT_FLAG_NOT_PUSHABLE) == 0) {
+            if (pOther->hitTimer < FIELD_ACTOR_HIT_TIMER_MAX) {
                 pOther->hitTimer += 2;
             }
-            if (pOther->hitTimer >= 33) {
+            if (pOther->hitTimer >= FIELD_ACTOR_HIT_PUSH_THRESHOLD) {
                 pOther->move.vx += pActor->moveModified.vx / 4;
                 pOther->move.vz += pActor->moveModified.vz / 4;
                 pActor->moveModified.vx = 0;
@@ -1634,9 +1659,9 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
 }
 
 int FieldCheckActorAtRest(ActorData* pActor) {
-    if (!(pActor->curWalkmeshTriMaterial & 0x420000) && g_FieldWalkOverrideActive == 0 &&
+    if (!(pActor->curWalkmeshTriMaterial & (FIELD_MATERIAL_SLIDE | FIELD_MATERIAL_SLOPE)) && g_FieldWalkOverrideActive == 0 &&
         pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0 &&
-        g_FieldActorUpdateComplete == 1 && pActor->canInteract == 0xFF &&
+        g_FieldActorUpdateComplete == 1 && pActor->canInteract == ACTOR_ID_INVALID &&
         !(pActor->scriptFlags.flags & 0x401800)) {
         if ((pActor->flags & 1) && pActor->walkmeshId == 0) {
             return -1;
@@ -1656,13 +1681,13 @@ extern const char g_StrFieldErrorId0Format[]; // "ERROR ID0 ACT=%d\n"
 
 s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 hitCount) {
     SpriteData* pSprite;
-    s32 setHeights[4];
-    s32 setRanges[4];
-    s32 setTris[4];
-    s16 setIndices[4];
-    VECTOR normals[4];
+    s32 setHeights[FIELD_WALKMESH_SET_COUNT];
+    s32 setRanges[FIELD_WALKMESH_SET_COUNT];
+    s32 setTris[FIELD_WALKMESH_SET_COUNT];
+    s16 setIndices[FIELD_WALKMESH_SET_COUNT];
+    VECTOR normals[FIELD_WALKMESH_SET_COUNT];
     s32 savedPos[3];
-    s16 savedTriIds[4];
+    s16 savedTriIds[FIELD_WALKMESH_SET_COUNT];
     u16 savedWalkmeshId;
     s32 nStep;
     s32 floorY;
@@ -1674,7 +1699,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
 
     pSprite = g_FieldActors[actorIndex].pSpriteData;
     if (actorIndex == g_PlayerActorIndex) {
-        g_FieldButtonPollMask = 0xFFFF;
+        g_FieldButtonPollMask = FIELD_BUTTON_POLL_ALL;
     }
     if (pActor->scriptFlags.flags & 0x1000000) {
         return -1;
@@ -1693,10 +1718,10 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
     savedPos[1] = pActor->position.vy;
     savedPos[2] = pActor->position.vz;
     savedWalkmeshId = pActor->walkmeshId;
-    for (k = 0; k < 4; k++) {
+    for (k = 0; k < FIELD_WALKMESH_SET_COUNT; k++) {
         savedTriIds[k] = pActor->walkmeshTriIds[k];
     }
-    for (k = 0; k < 4; k++) {
+    for (k = 0; k < FIELD_WALKMESH_SET_COUNT; k++) {
         setTris[k] = k;
         setHeights[k] = 0x7FFFFFFF;
         setRanges[k] = 0x7FFFFFFF;
@@ -1764,17 +1789,17 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
                 FontPrintfThunk("ERROR ID1 ACT=%d\n", actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
-                g_FieldButtonPollMask = 0xFFF;
+                g_FieldButtonPollMask = FIELD_BUTTON_POLL_NO_DIRECTIONS;
             }
             pActor->position.vy += pSprite->step.y;
             goto finishWalk;
         }
-        if (material & 0x800000) {
+        if (material & FIELD_MATERIAL_BLOCKED) {
             if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
                 FontPrintfThunk(g_StrFieldErrorId0Format, actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
-                g_FieldButtonPollMask = 0xFFF;
+                g_FieldButtonPollMask = FIELD_BUTTON_POLL_NO_DIRECTIONS;
             }
             pActor->position.vy += pSprite->step.y;
             goto finishWalk;
@@ -1797,7 +1822,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         }
     } else if (hitCount != 0) {
         if (pSprite->groundY < y + 0xA) {
-            pActor->canInteract = 0xFF;
+            pActor->canInteract = ACTOR_ID_INVALID;
         }
         pSprite->groundY = y;
         pActor->position.vy = y << 16;
@@ -1819,7 +1844,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         pActor->scriptFlags.flags |= 0x1000;
         pActor->fallSpeed = pSprite->step.y;
     } else {
-        if (!(material & 0x420000)) {
+        if (!(material & (FIELD_MATERIAL_SLIDE | FIELD_MATERIAL_SLOPE))) {
             pActor->fallSpeed = 0;
         }
         if (pSprite->step.y > 0) {
@@ -1854,7 +1879,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         pActor->position.vz = savedPos[2];
         pActor->walkmeshId = savedWalkmeshId;
         pActor->fallSpeed = 0;
-        for (k = 0; k < 4; k++) {
+        for (k = 0; k < FIELD_WALKMESH_SET_COUNT; k++) {
             pActor->walkmeshTriIds[k] = savedTriIds[k];
         }
         if (pSprite->groundY != ((s16*)&pActor->position)[3]) {
@@ -1877,7 +1902,7 @@ finishWalk:
     pActor->position.vz = savedPos[2];
     pActor->walkmeshId = savedWalkmeshId;
     pActor->fallSpeed = 0;
-    for (k = 0; k < 4; k++) {
+    for (k = 0; k < FIELD_WALKMESH_SET_COUNT; k++) {
         pActor->walkmeshTriIds[k] = savedTriIds[k];
     }
     if (pSprite->groundY > ((s16*)&pActor->position)[3]) {
@@ -1928,7 +1953,7 @@ void FieldStartArchiveStream(int archiveIndex, int allocMode, void* pCallback) {
     g_FieldArchiveStreamActive = 1;
     pStreamFile = ArchiveAllocStreamFile(8, allocMode);
     g_FieldArchiveStreamBlock = pStreamFile;
-    ArchiveReadFileToBuffer(archiveIndex, pStreamFile, 0, 0x100);
+    ArchiveReadFileToBuffer(archiveIndex, pStreamFile, 0, CdlModeStream);
     g_FieldArchiveStreamCallback = pCallback;
 }
 
@@ -1950,7 +1975,7 @@ void FieldPlaySoundOnPair(int soundId, int pairIndex) {
         SoundStopElementsByIndex(offset * 2);
     } else {
         g_FieldSoundSlotId = soundId;
-        FieldPlaySoundElementPair(soundId, 0x7F, 0x40, offset);
+        FieldPlaySoundElementPair(soundId, FIELD_SOUND_VOLUME_MAX, FIELD_SOUND_PAN_CENTER, offset);
     }
 }
 
@@ -2017,10 +2042,10 @@ void FieldLoadStreamSeds(void) {
     fileIndex = streamIndex + FIELD_STREAM_SEDS_FILE_ID;
     pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
     g_FieldSedsFile = pSoundFile;
-    ArchiveReadFileToBuffer(fileIndex, pSoundFile, 0, 0x80);
+    ArchiveReadFileToBuffer(fileIndex, pSoundFile, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_FieldSedsFile);
-    SoundGetPendingSpuCommandType(0x10);
+    SoundGetPendingSpuCommandType(SOUND_CTL_FLAG_TRANSFER_BUSY);
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     i = 0;
     count = 0;
@@ -2053,7 +2078,7 @@ void FieldLoadSedsFile(int unused) {
     g_MenuSedsFile = HeapAlloc(size, 0);
     HeapPinBlock(g_MenuSedsFile);
     if (g_SoundSedsFileStaged == -1) {
-        ArchiveReadFileToBuffer(FIELD_MENU_SEDS_FILE_ID, g_MenuSedsFile, 0, 0x80);
+        ArchiveReadFileToBuffer(FIELD_MENU_SEDS_FILE_ID, g_MenuSedsFile, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
     } else {
         memcpy(g_MenuSedsFile, g_SoundSedsFileBuffer, size);
@@ -2061,7 +2086,7 @@ void FieldLoadSedsFile(int unused) {
         HeapFree(g_SoundSedsFileBuffer);
     }
     SoundAddSedsEntry(g_MenuSedsFile);
-    SoundGetPendingSpuCommandType(0x10);
+    SoundGetPendingSpuCommandType(SOUND_CTL_FLAG_TRANSFER_BUSY);
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     g_SoundSedsFileStaged = -1;
 }
@@ -2100,7 +2125,7 @@ void FieldWdsStreamCallback(FieldWdsBlock* pBlock) {
             }
             break;
         case 4:
-            SoundGetPendingSpuCommandType(0x10);
+            SoundGetPendingSpuCommandType(SOUND_CTL_FLAG_TRANSFER_BUSY);
             g_FieldWdsBlocks[0] = *pBlock;
             SoundTransferWdsPart(g_FieldWdsBlocks, sizeof(FieldWdsBlock));
             ArchiveReleaseStreamBlock(pBlock);
@@ -2114,7 +2139,7 @@ void FieldStartWdsBankLoad(int bankIndex, int unused) {
 
     ArchiveCdDataSync(0);
     SoundFreeLoadedWdsAndAudioManager();
-    if (bankIndex == 0xFF) {
+    if (bankIndex == FIELD_WDS_BANK_NONE) {
         g_GameWdsBankLoadState = 0;
         return;
     }
@@ -2124,7 +2149,7 @@ void FieldStartWdsBankLoad(int bankIndex, int unused) {
     }
     streamId = g_FieldWdsBankEntries[bankIndex * 2];
     if (streamId != FIELD_STREAM_ID_NONE) {
-        index = streamId * 2 + 0x13;
+        index = streamId * 2 + FIELD_WDS_STREAM_ARCHIVE_OFFSET;
         if (g_GameLoadedWdsStreamId != streamId) {
             FieldStartArchiveStream(index, 1, (void*)FieldWdsStreamCallback);
             g_GameWdsStreamInProgress = 1;
@@ -2155,7 +2180,7 @@ int FieldUpdateWdsAndAudioLoad(s32 bankIndex) {
         if (FieldRunArchiveStreamSteps() == -1) {
             return -1;
         }
-        SoundGetPendingSpuCommandType(0x10);
+        SoundGetPendingSpuCommandType(SOUND_CTL_FLAG_TRANSFER_BUSY);
         HeapFree(g_FieldWdsBlocks);
         g_GameWdsStreamInProgress = 0;
         g_GameHasLoadedWDS = state;
@@ -2166,7 +2191,7 @@ int FieldUpdateWdsAndAudioLoad(s32 bankIndex) {
             FieldBeginWdsFileLoad();
             return -1;
         }
-        if (g_GameWdsFileLoadState & 0x80) {
+        if (g_GameWdsFileLoadState & FIELD_WDS_FILE_LOAD_PENDING) {
             if (FieldFinishWdsFileLoad() == -1) {
                 return -1;
             }
@@ -2175,7 +2200,7 @@ int FieldUpdateWdsAndAudioLoad(s32 bankIndex) {
     if (g_FieldWdsBankLoadQueued == 1) {
         if (g_GameLoadedWdsBankIndex != bankIndex) {
             ArchiveSetIndex(ARCHIVE_DIR_FIELD_WDS, 0);
-            ArchiveReadFileToBuffer(bankIndex * 2 + 0x14, g_SoundBankLoadBuffer, 0, 0x80);
+            ArchiveReadFileToBuffer(bankIndex * 2 + FIELD_WDS_BANK_SEDS_ARCHIVE_OFFSET, g_SoundBankLoadBuffer, 0, CdlModeSpeed);
             g_GameWdsBankHeaderReadPending = 1;
             ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
         }
@@ -2189,14 +2214,14 @@ int FieldUpdateWdsAndAudioLoad(s32 bankIndex) {
         if (g_GameReusePendingAudioManager == 0) {
             g_SoundAudioManager = SoundCreateAudioManagerOnHeap(g_SoundBankLoadBuffer);
             if (g_GameAudioFadeInPending == -1) {
-                SoundPlayAudioManager(g_SoundAudioManager, 0x7F, 0);
+                SoundPlayAudioManager(g_SoundAudioManager, FIELD_SOUND_VOLUME_MAX, 0);
             } else {
                 SoundPlayAudioManager(g_SoundAudioManager, 0, 0);
                 SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0, 0);
             }
         } else {
             g_SoundAudioManager = g_SoundPendingAudioManager;
-            SoundReloadAudioManagerSamples(g_SoundPendingAudioManager, 0x7F, 0xF0);
+            SoundReloadAudioManagerSamples(g_SoundPendingAudioManager, FIELD_SOUND_VOLUME_MAX, 0xF0);
             g_GameReusePendingAudioManager = 0;
             g_SoundPendingAudioManager = NULL;
         }
@@ -2229,7 +2254,7 @@ int FieldFinishWdsFileLoad(void) {
     pWdsEntry = SoundLoadWdsFile(g_FieldWdsFileBuffer, 0);
     g_FieldWdsFileEntry = pWdsEntry;
     g_SoundWdsEntryFile3 = pWdsEntry;
-    SoundGetPendingSpuCommandType(0x10);
+    SoundGetPendingSpuCommandType(SOUND_CTL_FLAG_TRANSFER_BUSY);
     HeapFree(g_FieldWdsFileBuffer);
     g_GameWdsFileLoadState = 1;
     g_GameWdsEntryReleased = 0;
@@ -2245,7 +2270,7 @@ void FieldBeginWdsFileLoad(void) {
     g_FieldWdsFileBuffer = pWdsFileBuffer;
     ArchiveReadFileToBuffer(3, pWdsFileBuffer, 0, CdlModeSpeed);
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
-    g_GameWdsFileLoadState = 0x80;
+    g_GameWdsFileLoadState = FIELD_WDS_FILE_LOAD_PENDING;
 }
 
 void FieldReleaseWdsEntry(void) {
@@ -2579,11 +2604,11 @@ void FieldScriptConfigureDefaultParticleBank(void) {
             FieldInitializeDefaultParticleBanks(g_FieldCurActorIndex);
             g_FieldDefaultParticleBanks[0].flags = (PARTICLE_SORT_NORMAL << 1) | (PARTICLE_TYPE_GEAR_JOINT << 4);
             g_FieldDefaultParticleBanks[0].unk0 = 0x1;
-            g_FieldDefaultParticleBanks[0].max = 0x10;
+            g_FieldDefaultParticleBanks[0].max = 16;
             g_FieldDefaultParticleBanks[0].modelIndex = 0x0;
             g_FieldDefaultParticleBanks[0].jointIndex = jointArgument;
             g_FieldDefaultParticleBanks[0].jointIndex = (jointArgument == 0x27) ? 0x20 : 0x22;
-            g_FieldDefaultParticleBanks[0].ewait = 0x1000;
+            g_FieldDefaultParticleBanks[0].ewait = 4096;
             FieldInitializeParticleBanks(g_FieldCurActorIndex);
             g_FieldScriptVMCurActor->scriptInstructionPointer += 8;
             break;

@@ -74,6 +74,9 @@
 #define FIELD_SCRIPT_VM_OPERANDS_IMM_IMM 0xC0
 #define FIELD_SCRIPT_VM_COND_MASK 0xF
 
+// FieldScriptVMRun's instruction count for a run with no budget
+#define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE 0xFFFF
+
 // Set in an instruction argument that is a value; clear, it is a variable's address
 #define FIELD_SCRIPT_ARG_IMMEDIATE 0x8000
 

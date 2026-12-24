@@ -375,6 +375,14 @@ extern u16* g_FieldFadedPaletteBuffer;
 #define FIELD_SECOND_BUFFER_Y 0x100
 // g_GameRequestedWdsBankIndex while no bank is asked for
 #define FIELD_WDS_BANK_NONE 0xFF
+// g_FieldButtonPollMask: every button, and all but the four directions
+#define FIELD_BUTTON_POLL_ALL 0xFFFF
+#define FIELD_BUTTON_POLL_NO_DIRECTIONS 0xFFF
+// VRAM position of the copy of the screen the field fades and draws images over
+#define FIELD_FADE_TEXTURE_X 0x2C0
+#define FIELD_FADE_TEXTURE_Y 0x100
+// Each of r0/g0/b0 of a textured primitive drawn untinted
+#define FIELD_COLOR_NEUTRAL 0x80
 // The pending request: the low bits also pick the menu overlay that serves it. A script
 // asks for the main menu with 0, the player's button adds the FIELD_REQUEST_MAIN_MENU bit
 #define FIELD_REQUEST_SCRIPT_MAIN_MENU 0
