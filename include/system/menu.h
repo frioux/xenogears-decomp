@@ -64,7 +64,8 @@
 #include "main/action_row.h"
 
 
-// Shop resources archive indices
+// Shop resources archive indices: words of the loaded archive, whose word 0 is the
+// entry count (entry n is at n + 1)
 #define SHOP_RES_ITEM_DATA 1
 #define SHOP_RES_WEAPON_DATA 2
 #define SHOP_RES_ACCESSORY_DATA 3
@@ -72,9 +73,9 @@
 #define SHOP_RES_GEAR_ARMOR_DATA 18
 #define SHOP_RES_GEAR_ENGINE_DATA 19
 #define SHOP_RES_GEAR_ACCESORY_DATA 20
-#define SHOP_RES_WEAPON_DESC 39
-#define SHOP_RES_ACCESORY_DESC 40
-#define SHOP_RES_ITEM_DESC 41
+#define SHOP_RES_WEAPON_DESC 40
+#define SHOP_RES_ACCESORY_DESC 41
+#define SHOP_RES_ITEM_DESC 42
 #define SHOP_RES_GEAR_WEAPON_DATA 43
 #define SHOP_RES_GEAR_ARMOR_NAMES 45
 #define SHOP_RES_GEAR_FRAME_NAMES 46

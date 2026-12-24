@@ -637,13 +637,9 @@ void ShopMenuLoadShopItemsData(u_char mode) {
             g_Menu->pDressingRoom->pItemsData = LZSSHeapDecompress(pArchive[SHOP_RES_ITEM_DATA], 0);
 
             // Shop item descriptions
-            // NOTE: There's something weird going on here, because if we extract and parse the shop resource archive,
-            // entry 39 = weapon descriptions, entry 40 = accessory desc and entry 41 = item descriptions
-            // Off by one? However, this alone would not explain the weird situation with the indices in the
-            // gear shop menu...
-            g_Menu->pShop->pWeaponDescriptions = LZSSHeapDecompress(pArchive[40], 0);
-            g_Menu->pShop->pAccessoryDescriptions = LZSSHeapDecompress(pArchive[41], 0);
-            g_Menu->pShop->pItemDescriptions = LZSSHeapDecompress(pArchive[42], 0);
+            g_Menu->pShop->pWeaponDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_WEAPON_DESC], 0);
+            g_Menu->pShop->pAccessoryDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_ACCESORY_DESC], 0);
+            g_Menu->pShop->pItemDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_ITEM_DESC], 0);
             break;
         case SHOP_DATA_FREE:
             HeapFree(g_Menu->pDressingRoom->pWeaponsData);
