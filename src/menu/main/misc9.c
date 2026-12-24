@@ -113,7 +113,7 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
             break;
         }
         switch (g_Menu->input) {
-        case 4:
+        case MENU_INPUT_CONFIRM:
             refresh = 0;
             for (i = 0; i < 3; i++) {
                 if (MenuAndBitMaskLsbFirst(result, i) != 0) {
@@ -134,14 +134,14 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
                 refresh = 1;
             }
             break;
-        case 5:
+        case MENU_INPUT_BACK:
             active = 0;
             result = 0;
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             slot = MenuStepPartySlot(slot, 0, 0);
             break;
-        case 3:
+        case MENU_INPUT_UP:
             slot = MenuStepPartySlot(slot, 1, 0);
             break;
         }
@@ -237,7 +237,7 @@ s32 MenuRunItemMenu(void) {
         }
         MenuBuildArrowCursorPrim(selectedSlot, row, 1, 1);
         switch (g_Menu->input) {
-        case 4:
+        case MENU_INPUT_CONFIRM:
             if (selectedSlot == 0xFF) {
                 selectedSlot = row * 2 + col;
             } else {
@@ -254,14 +254,14 @@ s32 MenuRunItemMenu(void) {
                 selectedSlot = 0xFF;
             }
             break;
-        case 5:
+        case MENU_INPUT_BACK:
             if (selectedSlot == 0xFF) {
                 active = 0;
             } else {
                 selectedSlot = 0xFF;
             }
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             if (col + 2 >= 0x10) {
                 row++;
                 if (row > g_MenuInventoryRowCount) {
@@ -272,7 +272,7 @@ s32 MenuRunItemMenu(void) {
             }
             prevCol = 0xFF;
             break;
-        case 3:
+        case MENU_INPUT_UP:
             if (col - 2 < 0) {
                 row--;
                 if (row < 0) {
@@ -283,7 +283,7 @@ s32 MenuRunItemMenu(void) {
             }
             prevCol = 0xFF;
             break;
-        case 0:
+        case MENU_INPUT_RIGHT:
             if (col + 1 >= 0x10) {
                 row++;
                 if (row > g_MenuInventoryRowCount) {
@@ -296,7 +296,7 @@ s32 MenuRunItemMenu(void) {
             }
             prevCol = 0xFF;
             break;
-        case 2:
+        case MENU_INPUT_LEFT:
             if (col - 1 < 0) {
                 row--;
                 if (row < 0) {
@@ -309,14 +309,14 @@ s32 MenuRunItemMenu(void) {
             }
             prevCol = 0xFF;
             break;
-        case 9:
+        case MENU_INPUT_NEXT:
             row += 8;
             if (row > g_MenuInventoryRowCount) {
                 row = g_MenuInventoryRowCount;
             }
             prevCol = 0xFF;
             break;
-        case 10:
+        case MENU_INPUT_PREV:
             row -= 8;
             if (row < 0) {
                 row = 0;
@@ -774,10 +774,10 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
             break;
         }
         switch (g_Menu->input) {
-        case 5:
+        case MENU_INPUT_BACK:
             mask = 0;
             break;
-        case 4:
+        case MENU_INPUT_CONFIRM:
             found = 0;
             for (i = 0, refresh = 0; i < 3; i++) {
                 if (MenuAndBitMaskLsbFirst(mask, i) == 0) {
@@ -813,12 +813,12 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
                 refresh = 1;
             }
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             if (panelKind == 0) {
                 charSlot = MenuStepPartySlot(charSlot, 0, 0);
             }
             break;
-        case 3:
+        case MENU_INPUT_UP:
             if (panelKind == 0) {
                 charSlot = MenuStepPartySlot(charSlot, 1, 0);
             }
@@ -888,17 +888,17 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
             needsOpen = 0;
         }
         switch (g_Menu->input) {
-        case 4:
+        case MENU_INPUT_CONFIRM:
             if (g_Menu->pAbilityPanel->columnFlags[col] & 0x80) {
                 MenuRunAbilityUseLoop(slot, col, panelKind);
                 prevSlot = 0xFF;
                 prevCol = 0xFF;
             }
             break;
-        case 5:
+        case MENU_INPUT_BACK:
             active = 0;
             break;
-        case 0:
+        case MENU_INPUT_RIGHT:
             if (kind != 2) {
                 col++;
                 if (col >= 0xC) {
@@ -906,7 +906,7 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
                 }
             }
             break;
-        case 2:
+        case MENU_INPUT_LEFT:
             if (kind != 2) {
                 col--;
                 if (col < 0) {
@@ -914,20 +914,20 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
                 }
             }
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             if (col + 2 < 0xC) {
                 col += 2;
             }
             break;
-        case 3:
+        case MENU_INPUT_UP:
             if (col - 2 >= 0) {
                 col -= 2;
             }
             break;
-        case 9:
+        case MENU_INPUT_NEXT:
             slot = MenuStepPartySlot(slot, 0, panelKind);
             break;
-        case 10:
+        case MENU_INPUT_PREV:
             slot = MenuStepPartySlot(slot, 1, panelKind);
             break;
         }

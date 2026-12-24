@@ -407,7 +407,7 @@ u8 MenuRunGearScreen(void) {
             g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
         }
         switch (g_Menu->input) {
-        case 4:
+        case MENU_INPUT_CONFIRM:
             MenuHidePointerCursor();
             MenuClearBytes(4, g_Menu->pManager->shouldRenderGearChoiceStrings);
             g_Menu->pManager->shouldRenderGearWindow = 0;
@@ -474,26 +474,26 @@ u8 MenuRunGearScreen(void) {
             g_Menu->subMenuPrevChoice = 0xFF;
             MenuCreateShoulderButtonUi(0, 1);
             break;
-        case 5:
+        case MENU_INPUT_BACK:
             active = 0;
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             if (g_Menu->subMenuChoice != 0) {
                 g_Menu->subMenuChoice--;
             } else {
                 g_Menu->subMenuChoice = g_Menu->subMenuNumChoices + 0xFF;
             }
             break;
-        case 3:
+        case MENU_INPUT_UP:
             if (++g_Menu->subMenuChoice >= g_Menu->subMenuNumChoices) {
                 g_Menu->subMenuChoice = 0;
             }
             break;
-        case 9:
+        case MENU_INPUT_NEXT:
             slot = MenuStepPartySlot(slot, 0, 1);
             g_Menu->subMenuPrevChoice = 0xFF;
             break;
-        case 10:
+        case MENU_INPUT_PREV:
             slot = MenuStepPartySlot(slot, 1, 1);
             g_Menu->subMenuPrevChoice = 0xFF;
             break;
