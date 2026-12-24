@@ -32,20 +32,12 @@
 // Bytes one FIELD_ZOOM_FADE_TILE_WIDTH wide scanline of 16-bit texels occupies
 #define FIELD_ZOOM_FADE_TILE_STRIDE 0x80
 
-// Where the field's off-screen screen image sits in VRAM; the zoom fade tiles
-// are stored inside it
-#define FIELD_SCREEN_VRAM_X 0x2C0
-#define FIELD_SCREEN_VRAM_Y 0x100
-
 // g_FieldZoomFadeScale is ramped by FIELD_ZOOM_FADE_SCALE_STEP per frame, up to
 // FIELD_ZOOM_FADE_SCALE_MAX; at FIELD_ZOOM_FADE_SCALE_UNITY the zoom fade draws
 // its tiles 1:1
 #define FIELD_ZOOM_FADE_SCALE_UNITY 0x1000
 
 // Frames a fade lasts when a scene teardown resets the fade duration to its
-
-#define FIELD_SCREEN_CENTER_X (SCREEN_WIDTH / 2)
-#define FIELD_SCREEN_CENTER_Y (SCREEN_HEIGHT / 2)
 
 // Angles are a 4096-step turn counter; every sum of angles is wrapped back
 // into it
@@ -345,9 +337,9 @@ void FieldRunMapTransition(void) {
     FieldParticlesFreeAll();
     FieldResetActorSoundSlots();
     FieldTextBoxFreeAll();
-    if (g_FieldFadeMode != 6) {
+    if (g_FieldFadeMode != FIELD_TRANSITION_BLACK) {
         FieldStoreScreenImage();
-        if (g_FieldFadeMode != 4) {
+        if (g_FieldFadeMode != FIELD_TRANSITION_ZOOM_LOADING_HELD) {
             FieldCopyScreenToFadeTexture();
         }
     }
@@ -361,7 +353,7 @@ void FieldRunMapTransition(void) {
     HeapUnpinBlock(g_GameStagedFileBuffer);
     HeapFree(g_GameStagedFileBuffer);
 
-    if (g_FieldFadeMode != 6) {
+    if (g_FieldFadeMode != FIELD_TRANSITION_BLACK) {
         FieldMoveStoredImageToHeap(1);
     }
 
@@ -371,7 +363,7 @@ void FieldRunMapTransition(void) {
     HeapFree(pStagedBuffer);
 
     switch (g_FieldFadeMode) {
-    case 6:
+    case FIELD_TRANSITION_BLACK:
         FieldFadeOut(g_FieldFadeDuration);
         for (i = 0; i < g_FieldFadeDuration; i++) {
             FieldClearAndSwapOTag();
@@ -394,7 +386,7 @@ void FieldRunMapTransition(void) {
         }
         FieldFadeIn(g_FieldFadeDuration);
         break;
-    case 0:
+    case FIELD_TRANSITION_ZOOM:
         FieldZoomFadeEffectInitialize(0, 0);
         FieldFadeOut(g_FieldFadeDuration);
         for (i = 0; i < g_FieldFadeDuration; i++) {
@@ -420,7 +412,7 @@ void FieldRunMapTransition(void) {
         }
         FieldFadeIn(g_FieldFadeDuration);
         break;
-    case 1:
+    case FIELD_TRANSITION_WHITE:
         FieldZoomFadeEffectInitialize(0, 0);
         FieldStartFadeToWhite(g_FieldFadeDuration);
         for (i = 0; i < g_FieldFadeDuration; i++) {
@@ -444,8 +436,8 @@ void FieldRunMapTransition(void) {
         }
         FieldStartFadeFromWhite(g_FieldFadeDuration);
         break;
-    case 2:
-    case 4:
+    case FIELD_TRANSITION_ZOOM_LOADING:
+    case FIELD_TRANSITION_ZOOM_LOADING_HELD:
         FieldZoomFadeEffectLoadTextures(1, 1);
         GamePartySyncSkinData();
         GamePartySyncStreamedData();
@@ -489,7 +481,7 @@ void FieldRunMapTransition(void) {
             }
         }
         break;
-    case 3:
+    case FIELD_TRANSITION_ZOOM_AFTER_LOAD:
         FieldZoomFadeEffectInitialize(0, 0);
         FieldStartMapImageStream();
         FieldClearAndSwapOTag();
@@ -514,7 +506,7 @@ void FieldRunMapTransition(void) {
             FieldTickSkipCounter();
         }
         break;
-    case 5:
+    case FIELD_TRANSITION_COPY_AFTER_LOAD:
         FieldZoomFadeEffectInitialize(0, 0);
         FieldStartMapImageStream();
         FieldClearAndSwapOTag();
@@ -529,11 +521,11 @@ void FieldRunMapTransition(void) {
         FieldFinishMapImageStream();
         rect.x = FIELD_SCREEN_VRAM_X;
         rect.y = FIELD_SCREEN_VRAM_Y;
-        rect.w = 0x140;
+        rect.w = SCREEN_WIDTH;
         rect.h = 0xFF;
         g_FieldFadeMode = nFadeMode;
         g_FieldFadeDuration = nFadeDuration;
-        MoveImage(&rect, 0x140, 0xFF);
+        MoveImage(&rect, SCREEN_WIDTH, 0xFF);
         if (g_GameWdsBankLoadState == -1) {
             FieldStartWdsBankLoad(g_GameRequestedWdsBankIndex, 0);
         }
@@ -548,10 +540,10 @@ void FieldRunMapTransition(void) {
         break;
     }
 
-    if (g_FieldFadeMode != 6) {
+    if (g_FieldFadeMode != FIELD_TRANSITION_BLACK) {
         FieldRestoreScreenImage();
     }
-    g_FieldFadeMode = 2;
+    g_FieldFadeMode = FIELD_TRANSITION_ZOOM_LOADING;
     g_FieldFadeDuration = FIELD_FADE_DURATION_DEFAULT;
     g_FieldTransitionActive = 0;
     FieldLoadFont();
@@ -644,9 +636,9 @@ void FieldZoomFadeEffectInitialize(int nSemiTrans, int nABR) {
         SetDrawMode(&g_FieldZoomFadeEffect.drawModes[i * 2 + 1], 0, 0,
             GetTPage(0x2, nABR, FIELD_SCREEN_VRAM_X + i * FIELD_ZOOM_FADE_TILE_WIDTH, FIELD_SCREEN_VRAM_Y), &g_FieldZoomFadeEffect.rects[i * 2 + 1]);
 
-        pPoly->r0 = 0x80;
-        pPoly->g0 = 0x80;
-        pPoly->b0 = 0x80;
+        pPoly->r0 = FIELD_COLOR_NEUTRAL;
+        pPoly->g0 = FIELD_COLOR_NEUTRAL;
+        pPoly->b0 = FIELD_COLOR_NEUTRAL;
         SetSemiTrans(pPoly, nSemiTrans);
 
         pPoly->u0 = 0;
@@ -668,7 +660,7 @@ void FieldDisplay(void) {
     ClearImage(&g_FieldCurRenderContext->drawEnvs[0].clip, 0x0, 0x0, 0x0);
     PutDrawEnv(&g_FieldCurRenderContext->drawEnvs[0]);
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
-    DrawOTag(g_FieldCurRenderContext->ot3 + 7);
+    DrawOTag(g_FieldCurRenderContext->ot3 + FIELD_OT3_SIZE - 1);
 }
 
 // Fades out the vertex colors of one corner of a particle primitive while the
@@ -795,10 +787,10 @@ void FieldInitScreenTiles(void) {
             nIndex = i * FIELD_SCREEN_TILE_COLUMNS + j;
             pPoly = pPrims->polygons + nIndex;
             pPolyNext = pPrims->polygons + FIELD_SCREEN_TILE_ROWS * FIELD_SCREEN_TILE_COLUMNS + nIndex;
-            pPrims->cornerColor0[nIndex] = 0x80;
-            pPrims->cornerColor1[nIndex] = 0x80;
-            pPrims->cornerColor2[nIndex] = 0x80;
-            pPrims->cornerColor3[nIndex] = 0x80;
+            pPrims->cornerColor0[nIndex] = FIELD_COLOR_NEUTRAL;
+            pPrims->cornerColor1[nIndex] = FIELD_COLOR_NEUTRAL;
+            pPrims->cornerColor2[nIndex] = FIELD_COLOR_NEUTRAL;
+            pPrims->cornerColor3[nIndex] = FIELD_COLOR_NEUTRAL;
             SetPolyGT4(pPoly);
 
             nX = j * FIELD_SCREEN_TILE_SIZE;
@@ -806,18 +798,18 @@ void FieldInitScreenTiles(void) {
             pPoly->x2 = nX;
             nU = nX & 0x3F;
             nU1 = nU + FIELD_SCREEN_TILE_SIZE;
-            pPoly->r0 = 0x80;
-            pPoly->g0 = 0x80;
-            pPoly->b0 = 0x80;
-            pPoly->r1 = 0x80;
-            pPoly->g1 = 0x80;
-            pPoly->b1 = 0x80;
-            pPoly->r2 = 0x80;
-            pPoly->g2 = 0x80;
-            pPoly->b2 = 0x80;
-            pPoly->r3 = 0x80;
-            pPoly->g3 = 0x80;
-            pPoly->b3 = 0x80;
+            pPoly->r0 = FIELD_COLOR_NEUTRAL;
+            pPoly->g0 = FIELD_COLOR_NEUTRAL;
+            pPoly->b0 = FIELD_COLOR_NEUTRAL;
+            pPoly->r1 = FIELD_COLOR_NEUTRAL;
+            pPoly->g1 = FIELD_COLOR_NEUTRAL;
+            pPoly->b1 = FIELD_COLOR_NEUTRAL;
+            pPoly->r2 = FIELD_COLOR_NEUTRAL;
+            pPoly->g2 = FIELD_COLOR_NEUTRAL;
+            pPoly->b2 = FIELD_COLOR_NEUTRAL;
+            pPoly->r3 = FIELD_COLOR_NEUTRAL;
+            pPoly->g3 = FIELD_COLOR_NEUTRAL;
+            pPoly->b3 = FIELD_COLOR_NEUTRAL;
             pPoly->y0 = i * FIELD_SCREEN_TILE_SIZE;
             pPoly->x1 = nX + FIELD_SCREEN_TILE_SIZE;
             pPoly->y1 = i * FIELD_SCREEN_TILE_SIZE;
@@ -1102,15 +1094,15 @@ s32 FieldRunStreamTextSegment(void) {
     g_MoviePlayerNextUploadEnabled = 0;
     rect.x = 0;
     rect.y = 0;
-    rect.w = 0x500;
+    rect.w = FIELD_SCREEN_HIRES_WIDTH * 2;
     rect.h = 0x200;
     ClearImage(&rect, 0, 0, 0);
     DrawSync(0);
     VSync(0);
-    SetDefDrawEnv(&g_FieldRenderContexts[0].drawEnvs[0], 0, 0, 0x280, SCREEN_HEIGHT);
-    SetDefDrawEnv(&g_FieldRenderContexts[1].drawEnvs[0], 0, 0x100, 0x280, SCREEN_HEIGHT);
-    SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, 0x100, 0x280, SCREEN_HEIGHT);
-    SetDefDispEnv(&g_FieldRenderContexts[1].dispEnv, 0, 0, 0x280, SCREEN_HEIGHT);
+    SetDefDrawEnv(&g_FieldRenderContexts[0].drawEnvs[0], 0, 0, FIELD_SCREEN_HIRES_WIDTH, SCREEN_HEIGHT);
+    SetDefDrawEnv(&g_FieldRenderContexts[1].drawEnvs[0], 0, FIELD_SECOND_BUFFER_Y, FIELD_SCREEN_HIRES_WIDTH, SCREEN_HEIGHT);
+    SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, FIELD_SECOND_BUFFER_Y, FIELD_SCREEN_HIRES_WIDTH, SCREEN_HEIGHT);
+    SetDefDispEnv(&g_FieldRenderContexts[1].dispEnv, 0, 0, FIELD_SCREEN_HIRES_WIDTH, SCREEN_HEIGHT);
     g_FieldRenderContexts[1].dispEnv.isrgb24 = 0;
     g_FieldRenderContexts[0].dispEnv.isrgb24 = 0;
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
@@ -1135,7 +1127,7 @@ s32 FieldRunStreamTextSegment(void) {
         ClearImage(&g_FieldCurRenderContext->drawEnvs[0].clip, 0, 0, 0);
         PutDispEnv(&g_FieldCurRenderContext->dispEnv);
         PutDrawEnv(&g_FieldCurRenderContext->drawEnvs[0]);
-        DrawOTag(g_FieldCurRenderContext->ot3 + 7);
+        DrawOTag(g_FieldCurRenderContext->ot3 + FIELD_OT3_SIZE - 1);
         FieldUpdateTextRender();
         FieldStepStreamPlayback(FIELD_STREAM_STEP_FRAMES);
     }
@@ -1145,8 +1137,8 @@ s32 FieldRunStreamTextSegment(void) {
     DrawSync(0);
     VSync(0);
     SetDefDrawEnv(&g_FieldRenderContexts[0].drawEnvs[0], 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-    SetDefDrawEnv(&g_FieldRenderContexts[1].drawEnvs[0], 0, 0x100, SCREEN_WIDTH, SCREEN_HEIGHT);
-    SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, 0x100, SCREEN_WIDTH, SCREEN_HEIGHT);
+    SetDefDrawEnv(&g_FieldRenderContexts[1].drawEnvs[0], 0, FIELD_SECOND_BUFFER_Y, SCREEN_WIDTH, SCREEN_HEIGHT);
+    SetDefDispEnv(&g_FieldRenderContexts[0].dispEnv, 0, FIELD_SECOND_BUFFER_Y, SCREEN_WIDTH, SCREEN_HEIGHT);
     SetDefDispEnv(&g_FieldRenderContexts[1].dispEnv, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     g_FieldRenderContexts[1].dispEnv.isrgb24 = 1;
     g_FieldRenderContexts[0].dispEnv.isrgb24 = 1;
@@ -1169,7 +1161,7 @@ void FieldRunStreamedSequence(void) {
     g_FieldStreamFramePending = 0;
     g_FieldFrameBufferIndex = 0;
     pMovieOverlay = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX), 0);
-    ArchiveReadFileToBuffer(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX, pMovieOverlay, 0, 0x80);
+    ArchiveReadFileToBuffer(FIELD_MOVIE_OVERLAY_ARCHIVE_INDEX, pMovieOverlay, 0, CdlModeSpeed);
     g_FieldStreamFramePosition = 0;
     g_FieldStreamTextSegmentActive = 0;
     FieldWaitForArchiveAndFrameSync();
@@ -1359,7 +1351,7 @@ void FieldLoadSpriteSheetTIM(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     pTimData = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_SPRITE_SHEET_ARCHIVE_INDEX), 0x1);
-    ArchiveReadFileToBuffer(FIELD_SPRITE_SHEET_ARCHIVE_INDEX, pTimData, 0, 0x80);
+    ArchiveReadFileToBuffer(FIELD_SPRITE_SHEET_ARCHIVE_INDEX, pTimData, 0, CdlModeSpeed);
     ArchiveCdDataSync(0);
     FieldLoadTIMWithClut(pTimData, 0x380, 0x0, 0x0, 0xE8, 0x0, 0x0);
     DrawSync(0);
@@ -1516,7 +1508,7 @@ void FieldInitSpriteSheetPrims(void) {
         pPoly = &g_FieldSpritePolys[0][i];
         pPolyNext = &((POLY_FT4*)g_FieldSpritePolysCopy)[i];
         SetPolyFT4(pPoly);
-        setRGB0(pPoly, 0x80, 0x80, 0x80);
+        setRGB0(pPoly, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
 
         pPoly->clut = GetClut(0, 0xE8);
         switch ((g_FieldSpriteCells[(nFirstCell + i) * 4 + 3] >> 4) & 0xF) {
@@ -1593,7 +1585,7 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     pParticle->vertices[2].vz = 0;
     pParticle->vertices[3].vz = 0;
 
-    setRGB0(pPoly, 0x80, 0x80, 0x80);
+    setRGB0(pPoly, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
 
     // The four corners, in 1/16 units
     pParticle->vertices[0].vx = (centerX << 4) + (-halfWidth << 4);

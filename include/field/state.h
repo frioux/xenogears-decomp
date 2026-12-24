@@ -8,6 +8,8 @@
 #define FIELD_MODEL_SLOT_COUNT 4
 #define FIELD_DISTANCE_LIGHT_COUNT 3
 #define FIELD_ENCOUNTER_SLOT_COUNT 32
+// g_FieldScreenShakeMode without its top bit
+#define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
 
 // Field state the script handlers set and the update and render code reads. Like FieldWorld it
 // is ONE object in the original: retail reaches the screen shake from &fogEnabled, reloads each

@@ -407,7 +407,7 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
                 sourcePosition.vx = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vx);
                 sourcePosition.vy = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vy);
                 sourcePosition.vz = CONV_TO_GTE(pFieldActors[pParticleBank->targetActorID].pActorData->position.vz);
-                pParticleBank->worldScale = 0x1000;
+                pParticleBank->worldScale = FIELD_PARTICLE_SCALE_ONE;
                 break;
             case PARTICLE_TYPE_GEAR_JOINT:
                 LibGearGetJointMatrix(&matrix, &transformMatrix, pParticleBank->modelIndex, pParticleBank->jointIndex);
@@ -417,7 +417,7 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
                 rotationVec.vy = pParticleBank->pos.vy;
                 rotationVec.vz = pParticleBank->pos.vz;
                 RotTrans(&rotationVec, &sourcePosition, &flag);
-                pParticleBank->worldScale = 0x1000;
+                pParticleBank->worldScale = FIELD_PARTICLE_SCALE_ONE;
                 break;
             case PARTICLE_TYPE_CHILD_MATRIX:
                 matrix = g_FieldActors[pParticleBank->targetActorID].childMatrix;
@@ -427,7 +427,7 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
                 rotationVec.vy = pParticleBank->pos.vy;
                 rotationVec.vz = pParticleBank->pos.vz;
                 RotTrans(&rotationVec, &sourcePosition, &flag);
-                pParticleBank->worldScale = 0x1000;
+                pParticleBank->worldScale = FIELD_PARTICLE_SCALE_ONE;
                 break;
         }
         
@@ -473,9 +473,9 @@ void FieldParticleUpdateAndRender(ParticleBank* pParticleBank, ParticlePrimitive
             worldOffset.vx += rotatedVerticalOffset.vx;
             worldOffset.vz += rotatedVerticalOffset.vz;
             worldOffset.vy = rotatedVerticalOffset.vy;
-            pPrim->position.vx = (sourcePosition.vx + worldOffset.vx) * (0x1000000 / pParticleBank->worldScale);
-            pPrim->position.vy = (sourcePosition.vy + worldOffset.vy) * (0x1000000 / pParticleBank->worldScale);
-            pPrim->position.vz = (sourcePosition.vz + worldOffset.vz) * (0x1000000 / pParticleBank->worldScale);
+            pPrim->position.vx = (sourcePosition.vx + worldOffset.vx) * (FIELD_PARTICLE_SCALE_ONE * FIELD_PARTICLE_SCALE_ONE / pParticleBank->worldScale);
+            pPrim->position.vy = (sourcePosition.vy + worldOffset.vy) * (FIELD_PARTICLE_SCALE_ONE * FIELD_PARTICLE_SCALE_ONE / pParticleBank->worldScale);
+            pPrim->position.vz = (sourcePosition.vz + worldOffset.vz) * (FIELD_PARTICLE_SCALE_ONE * FIELD_PARTICLE_SCALE_ONE / pParticleBank->worldScale);
             return;
         }
         
@@ -544,7 +544,7 @@ void FieldParticleStart(ParticleBank* pParticleBank, ParticlePrimitive* pPrim, i
         factor = pParticleBank->srange;
     }
     
-    angle = FieldParticlesRandRange(0xFFF);
+    angle = FieldParticlesRandRange(FIELD_ANGLE_MASK);
     initialPosition.vx = (rsin(angle) * factor) >> 12;
     if (!(pParticleBank->flags & PARTICLE_FLAG_RANGE_LINE)) {
         initialPosition.vz = (rcos(angle) * factor) >> 12;

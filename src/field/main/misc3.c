@@ -323,7 +323,7 @@ void FieldResetState(void) {
     g_FieldScriptFadeMode = FIELD_SCRIPT_FADE_NONE;
     g_FieldScriptFadeDuration = 0;
     g_FieldFadeDuration = FIELD_FADE_DURATION_DEFAULT;
-    g_FieldFadeMode = 2;
+    g_FieldFadeMode = FIELD_TRANSITION_ZOOM_LOADING;
     g_FieldSoundMaxDistance = 0x3FF;
     g_FieldSkipCounter = 4;
     g_FieldParticleCurActor = 0;

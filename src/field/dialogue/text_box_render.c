@@ -24,6 +24,8 @@ extern s32 g_FieldTextBoxFrameIndex;
 extern s16 g_FieldTextBoxFrameRects[];
 #define TEXT_BOX_CURSOR_RECT 8
 #define TEXT_BOX_ARROW_RECT 13
+// No box is drawn on top
+#define FIELD_TEXT_BOX_INDEX_NONE 0xFF
 
 // The clip rects of the sixteen draw modes below.
 extern RECT g_FieldDrawModeRects[];
@@ -74,14 +76,14 @@ void FieldTextBoxInitialize(void) {
     }
 
     for (i = 0; i < FIELD_TEXTBOX_COUNT; i++) {
-        g_FieldTextBoxes[i].ownerActorID = 0xFF;
-        g_FieldTextBoxes[i].talkingActorID = 0xFF;
+        g_FieldTextBoxes[i].ownerActorID = ACTOR_ID_INVALID;
+        g_FieldTextBoxes[i].talkingActorID = ACTOR_ID_INVALID;
         g_FieldTextBoxes[i].cursor.visibility = -1;
         g_FieldTextBoxes[i].continueArrow.visibility = -1;
         g_FieldTextBoxes[i].visibility = -1;
         g_FieldTextBoxes[i].status = -1;
         g_FieldTextBoxes[i].order = TEXT_BOX_UNINITIALIZED;
-        g_FieldTextBoxes[i].ownerActorID = 0xFF;
+        g_FieldTextBoxes[i].ownerActorID = ACTOR_ID_INVALID;
         g_FieldTextBoxes[i].drawOnTop = 0;
 
         FieldTextBoxInitializePrimitives(i);
@@ -306,7 +308,7 @@ void FieldTextBoxInitializePrimitives(int index) {
     SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[0], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
     SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[1], NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), &rect);
     SetSprt(&g_FieldTextBoxes[index].continueArrow.sprites[0]);
-    setRGB0(&g_FieldTextBoxes[index].continueArrow.sprites[0], 0x80, 0x80, 0x80);
+    setRGB0(&g_FieldTextBoxes[index].continueArrow.sprites[0], FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
     g_FieldTextBoxes[index].continueArrow.sprites[0].clut = GetClut(0x100, 0xF6);
     g_FieldTextBoxes[index].continueArrow.sprites[0].u0 = 0x80;
     g_FieldTextBoxes[index].continueArrow.sprites[0].v0 = 0xC0;
@@ -324,7 +326,7 @@ void FieldTextBoxInitializePrimitives(int index) {
     SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[0], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
     SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[1], NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), &rect);
     SetSprt(&g_FieldTextBoxes[index].cursor.sprites[0]);
-    setRGB0(&g_FieldTextBoxes[index].cursor.sprites[0], 0x80, 0x80, 0x80);
+    setRGB0(&g_FieldTextBoxes[index].cursor.sprites[0], FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
     g_FieldTextBoxes[index].cursor.sprites[0].clut = GetClut(0x100, 0xF6);
     g_FieldTextBoxes[index].cursor.sprites[0].u0 = 0x80;
     g_FieldTextBoxes[index].cursor.sprites[0].v0 = 0xC0;
@@ -344,7 +346,7 @@ void FieldTextBoxInitializePrimitives(int index) {
         SetDrawMode(&g_FieldTextBoxes[index].window.borderDrawModes[0][i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
         SetDrawMode(&g_FieldTextBoxes[index].window.borderDrawModes[1][i], NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), &rect);
         SetSprt(&g_FieldTextBoxes[index].window.borders[0][i]);
-        setRGB0(&g_FieldTextBoxes[index].window.borders[0][i], 0x80, 0x80, 0x80);
+        setRGB0(&g_FieldTextBoxes[index].window.borders[0][i], FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
         g_FieldTextBoxes[index].window.borders[0][i].clut = GetClut(0x100, 0xF4);
         SetSemiTrans(&g_FieldTextBoxes[index].window.borders[0][i], 1);
         g_FieldTextBoxes[index].window.borders[0][i].u0 = 0x80;
@@ -364,7 +366,7 @@ void FieldTextBoxInitializePrimitives(int index) {
     SetDrawMode(&g_FieldTextBoxes[index].portraitDrawModes[0], NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
     SetDrawMode(&g_FieldTextBoxes[index].portraitDrawModes[1], NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
     SetPolyFT4(&g_FieldTextBoxes[index].portraitPolys[0]);
-    setRGB0(&g_FieldTextBoxes[index].portraitPolys[0], 0x80, 0x80, 0x80);
+    setRGB0(&g_FieldTextBoxes[index].portraitPolys[0], FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL, FIELD_COLOR_NEUTRAL);
     g_FieldTextBoxes[index].portraitPolys[0].clut = GetClut(0, 0xE0);
     g_FieldTextBoxes[index].portraitPolys[0].tpage = GetTPage(1, 0, 0x2C0, 0x100);
     g_FieldTextBoxes[index].portraitPolys[1] = g_FieldTextBoxes[index].portraitPolys[0];
@@ -412,7 +414,7 @@ int FieldTextBoxFree(short index) {
         g_FieldTextBoxes[index].order = TEXT_BOX_UNINITIALIZED;
         g_FieldTextBoxAllocationStates[index] = -1;
         g_FieldTextBoxInUseMask &= (1 << index) ^ 0xFF;
-        g_FieldTextBoxes[index].ownerActorID = 0xFF;
+        g_FieldTextBoxes[index].ownerActorID = ACTOR_ID_INVALID;
         g_FieldTextBoxes[index].drawOnTop = 0;
 
         return 0;
@@ -448,13 +450,6 @@ extern s32 g_FieldTextBoxAllocationCursor;
 extern void SystemStringInit(SystemString* pString, s32 vramX, s32 vramY, s32 x, s32 y, s32 maxWidth,
                              s32 maxRows);
 
-// A character cell is 4 x 14 pixels and the window keeps an 8 pixel border on
-// every side, so the offsets to its centre are 2 * width + 8 and 7 * height + 8.
-#define FIELD_TEXT_BOX_CHAR_WIDTH 4
-#define FIELD_TEXT_BOX_LINE_HEIGHT 14
-#define FIELD_TEXT_BOX_BORDER_WIDTH 8
-// A mode 2 window is centred on the screen.
-#define FIELD_TEXT_BOX_CENTER_X 0xA0
 // Extra left inset the text takes when a portrait is drawn beside it.
 #define FIELD_TEXT_BOX_PORTRAIT_INDENT 0x44
 
@@ -500,15 +495,15 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     g_FieldTextBoxes[textBoxIndex].string.stringRef = value;
 
     switch (mode) {
-    case 2:
+    case FIELD_TEXT_BOX_MODE_CENTERED:
         anchorX = FIELD_TEXT_BOX_CENTER_X;
         anchorY = y + 0x20;
         break;
-    case 3:
+    case FIELD_TEXT_BOX_MODE_FIXED:
         anchorX = x + FIELD_TEXT_BOX_BORDER_WIDTH;
-        anchorX += width * 2;
+        anchorX += width * (FIELD_TEXT_BOX_CHAR_WIDTH / 2);
         anchorY = y + FIELD_TEXT_BOX_BORDER_WIDTH;
-        anchorY += height * 7;
+        anchorY += height * (FIELD_TEXT_BOX_LINE_HEIGHT / 2);
         break;
     default:
         FieldProjectActorPointToScreen(actorIndex, &anchorX, &anchorY, -0x40);
@@ -516,7 +511,7 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     }
 
     pActorData = g_FieldActors[curActorIndex].pActorData;
-    if (pActorData->faceId != 0xFF && !(boxFlags & FIELD_DIALOG_FLAG_NO_PORTRAIT)) {
+    if (pActorData->faceId != FIELD_FACE_ID_NONE && !(boxFlags & FIELD_DIALOG_FLAG_NO_PORTRAIT)) {
         if (!(boxFlags & (FIELD_DIALOG_FLAG_PORTRAIT_RIGHT | FIELD_DIALOG_FLAG_NO_PORTRAIT))) {
             FieldTextBoxSetPortraitUV(textBoxIndex,
                 ((pActorData->flags12C.flags >> 1) & 0xE) | 1);
@@ -537,7 +532,7 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
                         height * FIELD_TEXT_BOX_LINE_HEIGHT + FIELD_TEXT_BOX_BORDER_WIDTH * 2);
 
     inset = 0;
-    if (g_FieldActors[curActorIndex].pActorData->faceId != 0xFF) {
+    if (g_FieldActors[curActorIndex].pActorData->faceId != FIELD_FACE_ID_NONE) {
         inset = (boxFlags & (FIELD_DIALOG_FLAG_PORTRAIT_RIGHT | FIELD_DIALOG_FLAG_NO_PORTRAIT)) == 0 ? FIELD_TEXT_BOX_PORTRAIT_INDENT : 0;
     }
     SystemStringInit(TEXT_BOX_STRING(textBoxIndex), g_FieldTextBoxStringVramPositions[slot * 2],
@@ -564,8 +559,8 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
         g_FieldTextBoxes[textBoxIndex].drawOnTop = 1;
     }
 
-    width = width * 2 + FIELD_TEXT_BOX_BORDER_WIDTH;
-    height = height * 7 + FIELD_TEXT_BOX_BORDER_WIDTH;
+    width = width * (FIELD_TEXT_BOX_CHAR_WIDTH / 2) + FIELD_TEXT_BOX_BORDER_WIDTH;
+    height = height * (FIELD_TEXT_BOX_LINE_HEIGHT / 2) + FIELD_TEXT_BOX_BORDER_WIDTH;
     g_FieldTextBoxes[textBoxIndex].positionOffsetX = (anchorX - width - x) << 16;
     g_FieldTextBoxes[textBoxIndex].positionOffsetY = (anchorY - height - y) << 16;
 
@@ -617,7 +612,7 @@ void FieldTextBoxRender(u_long* pOt, int ctx) {
         g_FieldTextBoxFrameIndex = 0;
     }
 
-    onTopIndex = 0xFF;
+    onTopIndex = FIELD_TEXT_BOX_INDEX_NONE;
     for (i = 0; i < FIELD_TEXTBOX_COUNT; i++) {
         if (g_FieldTextBoxes[i].drawOnTop != 0) {
             onTopIndex = i;
@@ -749,10 +744,10 @@ int FieldTextBoxGetBottomIndex(void) {
     int lowestOrder;
     
     lowestOrder = 0; // 0 = Top
-    nResult = 0xFFFF;
+    nResult = TEXT_BOX_UNINITIALIZED;
     
     for (i = 0; i < FIELD_TEXTBOX_COUNT; i++) {
-        if (g_FieldTextBoxes[i].order != 0xFFFF && g_FieldTextBoxes[i].order >= lowestOrder) {
+        if (g_FieldTextBoxes[i].order != TEXT_BOX_UNINITIALIZED && g_FieldTextBoxes[i].order >= lowestOrder) {
             lowestOrder = g_FieldTextBoxes[i].order;
             nResult = i;
         }

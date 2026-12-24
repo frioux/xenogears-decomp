@@ -66,8 +66,8 @@ void FieldPartyMemberLeaveGear(s32 partyIndex) {
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->position.vz;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_PLAYER;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_ROBOT);
-    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
-    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
+    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_JUMPING | 0x1000);
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_JUMPING | 0x1000);
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->rotation.vz =
         g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->rotation.vz;
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->rotation.vy =
@@ -103,8 +103,8 @@ void FieldPartyMemberBoardGear(s32 partyIndex) {
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags |= FIELD_SCRIPT_FLAG_TYPE_ROBOT;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_TYPE_PEOPLE | FIELD_SCRIPT_FLAG_TYPE_PLAYER);
     g_pGameState->gearRide[partyIndex] = 1;
-    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
-    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~0x1800;
+    g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_JUMPING | 0x1000);
+    g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->scriptFlags.flags &= ~(FIELD_SCRIPT_FLAG_JUMPING | 0x1000);
     g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->curAnimationId =
         g_FieldActors[g_FieldPartyGearActorIndices[partyIndex]].pActorData->defaultAnimationId;
     g_FieldActors[g_FieldPartyActorSlots[partyIndex]].pActorData->curAnimationId =

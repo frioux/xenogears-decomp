@@ -52,7 +52,7 @@ void FieldLoadUITextures(void) {
     if (g_GameUITextureFileStaged == 0) {
         g_GameUITextureFileBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_UI_TEXTURE_FILE), 1);
         HeapPinBlock(g_GameUITextureFileBuffer);
-        ArchiveReadFileToBuffer(FIELD_UI_TEXTURE_FILE, g_GameUITextureFileBuffer, 0, 0x80);
+        ArchiveReadFileToBuffer(FIELD_UI_TEXTURE_FILE, g_GameUITextureFileBuffer, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
     }
     HeapUnpinBlock(g_GameUITextureFileBuffer);
@@ -70,7 +70,7 @@ void FieldLoadUITextures(void) {
     }
     g_FieldCompassClutRect[0].x = 0;
     g_FieldCompassClutRect[0].y = 0xFB;
-    g_FieldCompassClutRect[0].w = 0x10;
+    g_FieldCompassClutRect[0].w = 16;
     g_FieldCompassClutRect[0].h = 1;
     StoreImage(g_FieldCompassClutRect, (u_long*)g_FieldCompassClut);
     DrawSync(0);
@@ -79,7 +79,7 @@ void FieldLoadUITextures(void) {
 
 void FieldWaitForSceneMapFileLoad(void) {
     ArchiveCdDataSync(0);
-    while (ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & 0xFFF) * 2, 0) != 0) {
+    while (ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & FIELD_MAP_NUM_MASK) * 2, 0) != 0) {
     }
 }
 
@@ -245,7 +245,7 @@ void FieldMain(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD && g_FieldSuppressStateChange == 0) {
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
-        ArchiveReadFileToBuffer(0xAD, (void*)DEBUG_OVERLAY_LOAD_ADDR, 0, 0x80);
+        ArchiveReadFileToBuffer(0xAD, (void*)DEBUG_OVERLAY_LOAD_ADDR, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         FieldRenderSyncAndFlush();
     }
@@ -296,7 +296,7 @@ void FieldMain(void) {
         pollhost();
         FieldInitializeDefaultParticleBanks(g_PlayerActorIndex);
         g_FieldDefaultParticleBanks[0].unk0 = 1;
-        g_FieldDefaultParticleBanks[0].max = 0x10;
+        g_FieldDefaultParticleBanks[0].max = 16;
     }
     initialWdsBankSaved = 0;
     FieldEnterScene();
@@ -305,7 +305,7 @@ void FieldMain(void) {
         if (ControllerGetType(0) == 0) {
             exitState = g_PlayTimeVBlanks;
             SoundMuteAllSpuChannels();
-            GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
+            GraphicsDrawPauseLetters(136, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 100);
             do {
                 DrawSync(0);
                 VSync(2);
@@ -319,7 +319,7 @@ void FieldMain(void) {
             g_FieldPauseDisabled == 0) {
             exitState = g_PlayTimeVBlanks;
             SoundMuteAllSpuChannels();
-            GraphicsDrawPauseLetters(0x88, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 0x64);
+            GraphicsDrawPauseLetters(136, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 100);
             do {
                 DrawSync(0);
                 VSync(2);
@@ -366,9 +366,9 @@ void FieldMain(void) {
                     g_GamePartySkinsInitialized += 1;
                     FieldSaveStateToSaveBlock();
                 }
-                exitState = 0;
+                exitState = FIELD_EXIT_BATTLE;
                 if (g_GameAudioManagerVolumeRestorePending == 1) {
-                    SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0x7F, 0);
+                    SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, FIELD_SOUND_VOLUME_MAX, 0);
                 }
                 g_GameAudioManagerVolumeRestorePending = 0;
                 break;
@@ -376,7 +376,7 @@ void FieldMain(void) {
         }
         if (g_FieldMapTransitionGate == 0 && g_GameWdsBankLoadState == 0 &&
             g_FieldPartyModelLoadState == FIELD_PARTY_MODEL_LOAD_IDLE && g_FieldSpecialAnimLoadPending == 0 &&
-            ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & 0xFFF) * 2, 0) == 0 &&
+            ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & FIELD_MAP_NUM_MASK) * 2, 0) == 0 &&
             ArchiveDataSync() == 0 && g_FieldEffects.fades[0].duration == 0) {
             g_FieldSceneLoaded = 0;
             FieldScriptSyncMemoryWithGameState();
@@ -387,7 +387,7 @@ void FieldMain(void) {
         }
         if (g_FieldCurRenderContextIndex == 1 && g_FieldWorldMapGate == 0 && FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
-            exitState = 1;
+            exitState = FIELD_EXIT_WORLD_MAP;
             if (g_GameStagedFileTag != -1) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
@@ -401,7 +401,7 @@ void FieldMain(void) {
                 HeapFree(g_GameStagedFileBuffer);
             }
             g_GameStagedFileSyncCount += 1;
-            exitState = 2;
+            exitState = FIELD_EXIT_BATTLING;
             FieldSaveStateToSaveBlock();
             break;
         }
@@ -412,7 +412,7 @@ void FieldMain(void) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
-            exitState = 3;
+            exitState = FIELD_EXIT_NEXT_GAME_STATE;
             SoundFreeLoadedWdsAndAudioManager();
             break;
         }
@@ -444,7 +444,7 @@ void FieldMain(void) {
                 gearToggleHandled = 1;
                 FieldUpdateGearToggleBlocked();
                 if (g_FieldRequestCode == FIELD_REQUEST_CODE_NONE &&
-                    !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800) &&
+                    !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & (FIELD_SCRIPT_FLAG_JUMPING | 0x1000)) &&
                     g_FieldGearToggleBlocked == 0) {
                     FieldPartyToggleGears();
                 }
@@ -457,7 +457,7 @@ void FieldMain(void) {
                 g_FieldStreamSceneActive = 0;
             }
             if (g_FieldRequestCode != FIELD_REQUEST_CODE_NONE && g_FieldCurRenderContextIndex == 0 &&
-                !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x1800)) {
+                !(g_FieldActors[g_PlayerActorIndex].pActorData->scriptFlags.flags & (FIELD_SCRIPT_FLAG_JUMPING | 0x1000))) {
                 FieldTextBoxFreeAll();
                 FieldRunMenu();
                 g_FieldRequestCode = FIELD_REQUEST_CODE_NONE;
