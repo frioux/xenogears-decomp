@@ -117,9 +117,7 @@ class Run:
             "g_GfxOTDepthShift": ("s32", rng.choice([0, 1, 2, 4, 5, 8])),
             "g_ModelClipBottom": ("u32", ((height - 1) << 16) & 0xFFFFFFFF),
             "g_ModelClipRight": ("u32", width),
-            "g_NearColor": ("u8", rng.getrandbits(8)),
-            "g_NearColorG": ("u8", rng.getrandbits(8)),
-            "g_NearColorB": ("u8", rng.getrandbits(8)),
+            "g_NearColor": ("u32", rng.getrandbits(24)),
         }
         if light_stride:
             case.globals["g_pCurModelLightData"] = ("ptr", light)

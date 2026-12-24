@@ -172,7 +172,7 @@ static inline void ModelLink(const ModelRun* pRun, ModelPacketLayout layout, u32
 
 // The colour every depth cued routine starts from.
 static inline void ModelLoadNearColor(void) {
-    GteWriteData(GTE_RGBC, g_NearColor | g_NearColorG << 8 | g_NearColorB << 16);
+    GteWriteData(GTE_RGBC, g_NearColor & 0xFFFFFF);
 }
 
 // The nearest or farthest of SZ first..3.

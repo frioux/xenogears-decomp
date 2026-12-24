@@ -21,9 +21,7 @@ s32 g_ModelPolyCount;
 s32 g_GfxOTDepthShift;
 u32 g_ModelClipRight;
 u32 g_ModelClipBottom;
-u8 g_NearColor;
-u8 g_NearColorG;
-u8 g_NearColorB;
+u32 g_NearColor;
 
 #include "portable/battling.h"
 #include "portable/world_map.h"
