@@ -450,6 +450,11 @@ extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void SoundSetElementPanByIndex(s32 elementIndex, s32 value);
 extern void SoundSetElementVolumeById(s32 id, s32 value);
 extern void SoundSetElementVolumeByIndex(s32 elementIndex, s32 value);
+// SoundSetVolumeMode's argument
+#define SOUND_VOLUME_MODE_MONO              0
+#define SOUND_VOLUME_MODE_STEREO            1
+#define SOUND_VOLUME_MODE_INVERT_PHASE      2
+#define SOUND_VOLUME_MODE_INVERT_SWAPPED    3
 extern void SoundSetVolumeMode(s32 mode);
 extern void SoundStopAllAudioManagers(void);
 extern void SoundStopAllElements(void);

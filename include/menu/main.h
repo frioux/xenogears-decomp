@@ -147,6 +147,36 @@ s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT
 // What a save or load moves per read or write; the file's first one is the card header
 #define MENU_CARD_SAVE_BLOCK_SIZE 0x100
 
+// The ability screen's lists: a character's abilities, the gear's (both paid in MP) and the
+// gear's that are paid in fuel
+#define MENU_ABILITY_LIST_CHARACTER 0
+#define MENU_ABILITY_LIST_GEAR 1
+#define MENU_ABILITY_LIST_GEAR_FUEL 2
+// First record of each list in its character's or gear's ActionRow block
+#define MENU_GEAR_ABILITY_FIRST_ACTION 21
+#define MENU_CHARACTER_ABILITY_FIRST_ACTION 22
+#define MENU_GEAR_FUEL_ABILITY_FIRST_ACTION 37
+// The ability panel's sprite records: the columns' value images, a copy of the selected
+// column's string and the two description lines
+#define MENU_PANEL_COLUMN_COUNT 0xE
+#define MENU_PANEL_VALUE_STRING 0xE
+#define MENU_PANEL_COLUMN_STRING 0x1C
+#define MENU_PANEL_DESCRIPTION_STRING 0x1E
+// An item name is three strings: GetStringEntry(pStrings, itemId * 3 + i).
+#define MENU_ITEM_NAME_LINE_COUNT 3
+// MenuStepPartySlot's direction
+#define MENU_STEP_NEXT 0
+#define MENU_STEP_PREV 1
+// MenuLoadCharacterNameTexture id of a gear's name: its gearId plus this
+#define MENU_GEAR_NAME_TEXTURE_OFFSET 0xB
+// GameCharacter/GameGear weapon conditionKind: the weapon's flags act as equipment flags
+#define MENU_WEAPON_CONDITION_EQUIP_FLAGS 100
+// Pixel size of a card save's icon, and the VRAM row the slot icons' CLUTs start at
+#define MENU_CARD_ICON_SIZE 16
+#define MENU_CARD_ICON_CLUT_Y 0x1C1
+// Choices of the card submenu (MENU_CARD_CHOICE_*)
+#define MENU_SUBMENU_CHOICE_COUNT 3
+
 // misc1.c
 void MenuInitializeCardState(void);
 void MenuBuildAvailableCharacters(void);

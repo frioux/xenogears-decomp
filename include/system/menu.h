@@ -1124,6 +1124,30 @@ extern u8 g_MenuSavedMainMenuChoice;
 // Where those digits start in g_Menu->digits
 #define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
 
+// Where each right-aligned number of those widths starts in g_Menu->digits
+#define MENU_HP_DIGIT_START (MENU_MAX_DIGITS - MENU_HP_DIGIT_COUNT)
+#define MENU_MP_DIGIT_START (MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT)
+#define MENU_LEVEL_DIGIT_START (MENU_MAX_DIGITS - MENU_LEVEL_DIGIT_COUNT)
+#define MENU_GEAR_HP_DIGIT_START (MENU_MAX_DIGITS - MENU_GEAR_HP_DIGIT_COUNT)
+#define MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_START (MENU_MAX_DIGITS - MENU_EXPERIENCE_TO_NEXT_LEVEL_DIGIT_COUNT)
+
+// MenuManager.shouldRenderPanel[] indices
+#define MENU_PANEL_ABILITY 0
+#define MENU_PANEL_EQUIPMENT 1
+#define MENU_PANEL_EQUIP_LIST 2
+#define MENU_PANEL_COMMAND 3
+// MenuManager.isPanelActive[] indices of the panels the menu overlay builds on demand
+#define MENU_ACTIVE_PANEL_SHOULDER_BUTTONS 4
+#define MENU_ACTIVE_PANEL_CARD_SLOTS 5
+// MenuManager.cardProgressBarState
+#define MENU_CARD_PROGRESS_OFF 0
+#define MENU_CARD_PROGRESS_FILLING 1
+#define MENU_CARD_PROGRESS_FULL 2
+// The icon display flag of a card save header: how many icon frames it has
+#define MENU_CARD_ICON_ONE_FRAME 0x11
+#define MENU_CARD_ICON_TWO_FRAMES 0x12
+#define MENU_CARD_ICON_THREE_FRAMES 0x13
+
 // The six values a texture metadata table holds per texture
 #define FIELD_TEX_COUNT(_i) (((_i) * 6) + 0)
 #define FIELD_TEX_PAGE(_i)  (((_i) * 6) + 1)

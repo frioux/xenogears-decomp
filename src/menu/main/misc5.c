@@ -270,24 +270,24 @@ void MenuAddItemPanelPrims(void) {
 void MenuAddAbilityPanelPrims(void) {
     s32 i;
 
-    if (g_Menu->pManager->shouldRenderPanel[0] == 0) {
+    if (g_Menu->pManager->shouldRenderPanel[MENU_PANEL_ABILITY] == 0) {
         return;
     }
-    for (i = 0; i < 14; i++) {
+    for (i = 0; i < MENU_PANEL_COLUMN_COUNT; i++) {
         if (g_Menu->pAbilityPanel->columnFlags[i]) {
             MenuRenderTransformedQuads(1, g_Menu->pAbilityPanel->strings[i].vertices, g_Menu->pAbilityPanel->strings[i].polys,
                 g_Menu->pAbilityPanel->strings[i].renderContext);
-            MenuRenderTransformedQuads(1, g_Menu->pAbilityPanel->strings[i + 14].vertices, g_Menu->pAbilityPanel->strings[i + 14].polys,
+            MenuRenderTransformedQuads(1, g_Menu->pAbilityPanel->strings[i + MENU_PANEL_VALUE_STRING].vertices, g_Menu->pAbilityPanel->strings[i + MENU_PANEL_VALUE_STRING].polys,
                 ((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->shadedRowStrings[i].renderContext);
         }
     }
     if (g_Menu->pAbilityPanel->shouldRenderDescription) {
-        MenuRenderTransformedQuads(1, g_Menu->pAbilityPanel->strings[28].vertices, g_Menu->pAbilityPanel->strings[28].polys,
-            g_Menu->pAbilityPanel->strings[28].renderContext);
-        MenuRenderTransformedQuads(1, g_Menu->pAbilityPanel->strings[29].vertices, g_Menu->pAbilityPanel->strings[29].polys,
-            g_Menu->pAbilityPanel->strings[29].renderContext);
+        MenuRenderTransformedQuads(1, g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].vertices, g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys,
+            g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].renderContext);
+        MenuRenderTransformedQuads(1, g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING + 1].vertices, g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING + 1].polys,
+            g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING + 1].renderContext);
         for (i = 0; i < 2; i++) {
-            MenuRenderTransformedQuads(1, g_Menu->pAbilityPanel->strings[i + 30].vertices, g_Menu->pAbilityPanel->strings[i + 30].polys,
+            MenuRenderTransformedQuads(1, g_Menu->pAbilityPanel->strings[i + MENU_PANEL_DESCRIPTION_STRING].vertices, g_Menu->pAbilityPanel->strings[i + MENU_PANEL_DESCRIPTION_STRING].polys,
                 ((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->descriptionStrings[i].renderContext);
         }
     }
@@ -297,7 +297,7 @@ void MenuAddAbilityPanelPrims(void) {
 void MenuAddEquipListPrims(void) {
     s32 i;
 
-    if (g_Menu->pManager->shouldRenderPanel[2] == 0) {
+    if (g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIP_LIST] == 0) {
         return;
     }
     for (i = 0; i < 8; i++) {
@@ -311,7 +311,7 @@ void MenuAddEquipListPrims(void) {
     MenuRenderTransformedQuads(1, g_Menu->pEquipList->nameString.vertices, g_Menu->pEquipList->nameString.polys,
         g_Menu->pEquipList->nameString.renderContext);
     if (g_Menu->pEquipList->shouldRenderDescription[0]) {
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_ITEM_NAME_LINE_COUNT; i++) {
             MenuRenderTransformedQuads(1, g_Menu->pEquipList->descriptionStrings[i].vertices, g_Menu->pEquipList->descriptionStrings[i].polys,
                 g_Menu->pEquipList->descriptionStrings[i].renderContext);
         }
@@ -321,10 +321,10 @@ void MenuAddEquipListPrims(void) {
 void MenuAddCommandPanelPrims(void) {
     s32 i;
 
-    if (g_Menu->pManager->shouldRenderPanel[3] == 0) {
+    if (g_Menu->pManager->shouldRenderPanel[MENU_PANEL_COMMAND] == 0) {
         return;
     }
-    for (i = 0; i < 13; i++) {
+    for (i = 0; i < MENU_DRESSING_ROOM_ROW_COUNT; i++) {
         if (g_Menu->pCommandPanel->shouldRender[i]) {
             AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->pCommandPanel->slotStrings[i].polys[g_Menu->pCommandPanel->slotStrings[i].renderContext]);
@@ -334,7 +334,7 @@ void MenuAddCommandPanelPrims(void) {
     }
     MenuRenderTransformedQuads(1, g_Menu->pCommandPanel->nameString.vertices, g_Menu->pCommandPanel->nameString.polys,
         g_Menu->pCommandPanel->nameString.renderContext);
-    for (i = 0; i < 13; i++) {
+    for (i = 0; i < MENU_DRESSING_ROOM_ROW_COUNT; i++) {
         MenuRenderString(g_Menu->pCommandPanel->digitPrimCount[i], g_Menu->pCommandPanel->digitPrims[i][0], g_Menu->pCommandPanel->rowRenderContext[i]);
         if (g_Menu->pCommandPanel->hasBar[i]) {
             AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pCommandPanel->bars[i][g_Menu->pCommandPanel->barPrimIndex[i]]);

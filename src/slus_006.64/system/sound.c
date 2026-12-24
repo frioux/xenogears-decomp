@@ -56,11 +56,6 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_CTL_FLAG_INVERT_PHASE_SWAPPED (1 << 10) // the same with the sides swapped
 #define SOUND_CTL_FLAG_EFFECT_REVERB        (1 << 13) // sound effect scripts may route their voices to the reverb
 #define SOUND_CTL_FLAG_INITIALIZED          (1 << 15)
-// SoundSetVolumeMode's argument
-#define SOUND_VOLUME_MODE_MONO              0
-#define SOUND_VOLUME_MODE_STEREO            1
-#define SOUND_VOLUME_MODE_INVERT_PHASE      2
-#define SOUND_VOLUME_MODE_INVERT_SWAPPED    3
 // AudioManager.flags bits (bit 15 is what SoundAudioManagerIsActive reports)
 #define SOUND_MANAGER_FLAG_IN_PLACE         (1 << 14) // manager lives in caller-provided memory, do not free it
 #define SOUND_MANAGER_FLAG_PLAYING          (1 << 15)

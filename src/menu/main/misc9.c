@@ -12,19 +12,22 @@
 #define MENU_INVENTORY_PAGE_ITEM_COUNT 16
 // String IDs per row panel of the character list.
 #define MENU_CHARACTER_ROW_STRING_COUNT 6
+// An ability column whose flags carry this can be used
+#define MENU_ABILITY_COLUMN_USABLE 0x80
+// MenuBuildEquipCandidateRows' page: 0 the weapons, 1..4 the ammo of that weapon slot,
+// 5 the accessories
+#define MENU_EQUIP_PAGE_WEAPON 0
+#define MENU_EQUIP_PAGE_ACCESSORY 5
+// Item rows of the equip list, and the equipment slots (weapon and accessories) it fills
+#define MENU_EQUIP_LIST_ROW_COUNT 8
+#define MENU_EQUIP_SLOT_COUNT 4
 // prevRow/prevCol to force a redraw, and selectedSlot with no item picked up
 #define MENU_INVENTORY_NONE 0xFF
-// An item name is three strings: GetStringEntry(pStrings, itemId * 3 + i).
-#define MENU_ITEM_NAME_LINE_COUNT 3
 // Weapon and accessory slots copied in and out of the equipment panel.
 #define MENU_CHARACTER_WEAPON_SLOT_COUNT 5
 #define MENU_GEAR_WEAPON_SLOT_COUNT 4
 // Scratch buffer one rendered item name image is built in before LoadImage.
 #define MENU_COLUMN_IMAGE_SIZE 0x618
-// Sprite records at the end of the ability panel: 0x1C holds a copy of the selected
-// column's string, 0x1E..0x1F the two description lines MenuBuildAbilityDescription renders.
-#define MENU_PANEL_COLUMN_STRING 0x1C
-#define MENU_PANEL_DESCRIPTION_STRING 0x1E
 // Row sprite records at the start of the ability panel; 0xE..0x1B is the shaded copy
 // of the same rows that MenuSetAbilityPanelShading walks alongside them.
 #define MENU_PANEL_ROW_STRING_COUNT 0xC
@@ -76,7 +79,7 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
     if (result == 0) {
         return result;
     }
-    MenuInitializeWindow(2, 0x10, 0xE, 0x90, 0xB0, 0, 0, 4, 0);
+    MenuInitializeWindow(2, 0x10, 0xE, 0x90, 0xB0, 0, 0, MENU_OT_CONTENT, 0);
     while (active) {
         MenuRenderFrame();
         if (refresh) {
@@ -141,10 +144,10 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
             result = 0;
             break;
         case MENU_INPUT_DOWN:
-            slot = MenuStepPartySlot(slot, 0, 0);
+            slot = MenuStepPartySlot(slot, MENU_STEP_NEXT, 0);
             break;
         case MENU_INPUT_UP:
-            slot = MenuStepPartySlot(slot, 1, 0);
+            slot = MenuStepPartySlot(slot, MENU_STEP_PREV, 0);
             break;
         }
     }
@@ -231,8 +234,8 @@ s32 MenuRunItemMenu(void) {
             prevCol = col;
         }
         if (needsOpen) {
-            MenuInitializeWindow(3, 0xC, 0xA, 0x124, 0x84, 0, 1, 4, 1);
-            MenuInitializeWindow(4, 8, 0x8F, 0x130, 0x22, 0, 1, 4, 0);
+            MenuInitializeWindow(3, 0xC, 0xA, 0x124, 0x84, 0, 1, MENU_OT_CONTENT, 1);
+            MenuInitializeWindow(4, 8, 0x8F, 0x130, 0x22, 0, 1, MENU_OT_CONTENT, 0);
             MenuStartOpenAnimation();
             needsOpen = 0;
             MenuTweenCharacterWindows(0, 0);
@@ -341,13 +344,13 @@ void MenuCreateAbilityPanel(u_char panelKind) {
     g_Menu->pAbilityPanel = HeapAlloc(sizeof(MenuAbilityPanel), 0);
     bzero(g_Menu->pAbilityPanel, sizeof(MenuAbilityPanel));
     switch (panelKind) {
-    case 0:
+    case MENU_ABILITY_LIST_CHARACTER:
         kind = 2;
         break;
-    case 1:
+    case MENU_ABILITY_LIST_GEAR:
         kind = 5;
         break;
-    case 2:
+    case MENU_ABILITY_LIST_GEAR_FUEL:
         kind = 6;
         index = 1;
         break;
@@ -366,16 +369,16 @@ void MenuFreeAbilityPanel(u_char panelKind) {
     MenuFreeWindow(5);
     MenuFreeWindow(6);
     MenuHidePointerCursors();
-    g_Menu->pManager->shouldRenderPanel[0] = 0;
+    g_Menu->pManager->shouldRenderPanel[MENU_PANEL_ABILITY] = 0;
     MenuRenderFrame();
     switch (panelKind & 0xFF) {
-    case 0:
+    case MENU_ABILITY_LIST_CHARACTER:
         kind = 2;
         break;
-    case 1:
+    case MENU_ABILITY_LIST_GEAR:
         kind = 5;
         break;
-    case 2:
+    case MENU_ABILITY_LIST_GEAR_FUEL:
         kind = 6;
         break;
     }
@@ -386,10 +389,7 @@ void MenuFreeAbilityPanel(u_char panelKind) {
 }
 // One column of the ability panel is a heading string plus the value image the two
 // decimal digits are rendered into; the last two columns carry the mp/fuel totals.
-#define MENU_PANEL_COLUMN_COUNT 0xE
 #define MENU_PANEL_MASKED_COLUMN_COUNT 0xC
-// The second sprite-record set of MenuAbilityPanel holds one value image per column.
-#define MENU_PANEL_VALUE_STRING 0xE
 // g_MenuEquipmentSlotRowY rows the two value quad groups are drawn at.
 #define MENU_PANEL_VALUE_ROW_Y 8
 // Rows of ActionRow a column's mp/fuel cost is read from.
@@ -405,7 +405,6 @@ void MenuFreeAbilityPanel(u_char panelKind) {
 #define MENU_VALUE_IMAGE_COLUMN_PITCH 0x18
 // Glyph codes SystemDecodeGlyphCodesN turns into texture tiles: '0'..'9' start at
 // 0x10 and a suppressed (leading) digit is drawn as the blank glyph.
-#define MENU_GLYPH_DIGIT_ZERO 0x10
 
 void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
     u8 digitCodes[0x10];
@@ -441,7 +440,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
         bzero(digitCodes, 8);
         visible = 0;
         switch (panelKind) {
-        case 0:
+        case MENU_ABILITY_LIST_CHARACTER:
             if (MenuAndBitMaskMsbFirst(
                     g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[partySlot]].characterEtherMask,
                     i) != 0 ||
@@ -449,14 +448,14 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
                 visible = 1;
             }
             break;
-        case 1:
+        case MENU_ABILITY_LIST_GEAR:
             if (MenuAndBitMaskMsbFirst(
                     g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[partySlot]].gearEtherMask, i) != 0 ||
                 i >= MENU_PANEL_MASKED_COLUMN_COUNT) {
                 visible = 1;
             }
             break;
-        case 2:
+        case MENU_ABILITY_LIST_GEAR_FUEL:
             if ((i & 1) == 0) {
                 if (MenuAndBitMaskMsbFirst(
                         g_GameState.skillRows[g_Menu->pManager->currentCharacterIDs[partySlot]].statusFlags, i / 2) != 0 ||
@@ -470,30 +469,30 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
             count = MENU_PANEL_MP_DIGIT_COUNT;
             if (i < MENU_PANEL_MASKED_COLUMN_COUNT) {
                 switch (panelKind) {
-                case 0:
+                case MENU_ABILITY_LIST_CHARACTER:
                     g_Menu->pAbilityPanel->strings[i].width = SystemRenderStringEntry(
                         GetStringEntryFromBank14(g_Menu->pManager->currentCharacterIDs[partySlot] * 16 + i), pImage, 0x24, 0);
-                    value = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]][i + 22].mpCost;
+                    value = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]][i + MENU_CHARACTER_ABILITY_FIRST_ACTION].mpCost;
                     break;
-                case 1:
+                case MENU_ABILITY_LIST_GEAR:
                     g_Menu->pAbilityPanel->strings[i].width = SystemRenderStringEntry(
                         GetStringEntryFromBank30(
                             g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId * 16 + i),
                         pImage, 0x24, 0);
-                    value = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId][i + 21].mpCost;
+                    value = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId][i + MENU_GEAR_ABILITY_FIRST_ACTION].mpCost;
                     break;
-                case 2:
+                case MENU_ABILITY_LIST_GEAR_FUEL:
                     g_Menu->pAbilityPanel->strings[i].width = SystemRenderStringEntry(
                         GetStringEntryFromBank34(
                             g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId * 4 + i / 2),
                         pImage, 0x24, 0);
                     available = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].fuel;
-                    value = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId][i / 2 + 37].fuelCost;
+                    value = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId][i / 2 + MENU_GEAR_FUEL_ABILITY_FIRST_ACTION].fuelCost;
                     count = 4;
                     break;
                 }
             } else if (i == MENU_PANEL_MASKED_COLUMN_COUNT) {
-                if (panelKind != 2) {
+                if (panelKind != MENU_ABILITY_LIST_GEAR_FUEL) {
                     value = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].mp;
                 } else {
                     row = 3;
@@ -508,14 +507,14 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
             for (j = count - 1, k = 0; j > 0; k++, j--) {
                 digit = number / placeValues[j];
                 if (digit != 0 || didRound) {
-                    digitCodes[k * 2] = digit + MENU_GLYPH_DIGIT_ZERO;
+                    digitCodes[k * 2] = digit + MENU_GLYPH_DIGIT_0;
                     didRound = 1;
                     number -= digit * placeValues[j];
                 } else {
                     digitCodes[k * 2] = MENU_GLYPH_BLANK;
                 }
             }
-            digitCodes[k * 2] = (number % 10) + MENU_GLYPH_DIGIT_ZERO;
+            digitCodes[k * 2] = (number % 10) + MENU_GLYPH_DIGIT_0;
             SystemDecodeGlyphCodesN((u16*)digitCodes, stringBuffer, count);
             ((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->shadedRowStrings[i].width =
                 SystemRenderStringEntry(stringBuffer, pImage, 0x24, 1);
@@ -525,10 +524,10 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
             rect.h = MENU_VALUE_IMAGE_HEIGHT;
             LoadImage(&rect, pImage);
             DrawSync(0);
-            shade = 0x80;
+            shade = MENU_ABILITY_COLUMN_USABLE;
             if (i < MENU_PANEL_MASKED_COLUMN_COUNT) {
                 switch (panelKind) {
-                case 0:
+                case MENU_ABILITY_LIST_CHARACTER:
                     if (MenuAndBitMaskLsbFirst(g_MenuColumnShadeMasks[g_Menu->pManager->currentCharacterIDs[partySlot]], i) != 0) {
                         if (available < value) {
                             shade = 0;
@@ -537,10 +536,10 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
                         shade = 0;
                     }
                     break;
-                case 1:
+                case MENU_ABILITY_LIST_GEAR:
                     shade = 0;
                     break;
-                case 2:
+                case MENU_ABILITY_LIST_GEAR_FUEL:
                     if (i != 0 || available < value) {
                         shade = 0;
                     }
@@ -571,7 +570,7 @@ void MenuBuildAbilityList(u_char partySlot, u_char panelKind) {
     MenuSetRowQuadVertices(MENU_ITEM_ROW_STRING_COUNT, g_Menu->itemRowStrings, g_MenuColumnRowStringIds,
                            g_MenuPanelRowXOffsets, g_Menu->pManager->shouldRenderItemRowStrings, 7, 1, row + 2);
     MenuSetStringTexturePrims(&g_Menu->pAbilityPanel->strings[0x20], partySlot, panelKind, 1);
-    g_Menu->pManager->shouldRenderPanel[0] = 1;
+    g_Menu->pManager->shouldRenderPanel[MENU_PANEL_ABILITY] = 1;
 }
 // Shows the selected ability: renders its two description lines into a scratch buffer,
 // uploads them, copies the selected column's name into MENU_PANEL_COLUMN_STRING and sets
@@ -589,13 +588,13 @@ void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind)
     s32 i;
 
     switch (panelKind) {
-    case 0:
+    case MENU_ABILITY_LIST_CHARACTER:
         stringId = (g_Menu->pManager->currentCharacterIDs[partySlot] << 5) + (column & 0xFF) * 2;
         break;
-    case 1:
+    case MENU_ABILITY_LIST_GEAR:
         stringId = (g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId << 5) + (column & 0xFF) * 2;
         break;
-    case 2:
+    case MENU_ABILITY_LIST_GEAR_FUEL:
         stringId = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId * 8 + (column & 0xFE);
         break;
     }
@@ -635,17 +634,17 @@ void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind)
         SetSemiTrans(&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext], 0);
         MenuClearBytes(MENU_ITEM_ROW_STRING_COUNT, g_Menu->pManager->shouldRenderItemRowStrings);
         switch (panelKind) {
-        case 0:
+        case MENU_ABILITY_LIST_CHARACTER:
             pRecord = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]]
-                      + (column & 0xFF) + 22;
+                      + (column & 0xFF) + MENU_CHARACTER_ABILITY_FIRST_ACTION;
             break;
-        case 1:
+        case MENU_ABILITY_LIST_GEAR:
             pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId]
-                      + (column & 0xFF) + 21;
+                      + (column & 0xFF) + MENU_GEAR_ABILITY_FIRST_ACTION;
             break;
-        case 2:
+        case MENU_ABILITY_LIST_GEAR_FUEL:
             pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId]
-                      + ((u32)(column & 0xFF) >> 1) + 37;
+                      + ((u32)(column & 0xFF) >> 1) + MENU_GEAR_FUEL_ABILITY_FIRST_ACTION;
             break;
         }
         flags = pRecord->targetFlags;
@@ -718,19 +717,19 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
     heightAdd = 0;
     charSlot = g_Menu->characterSlot;
     switch (panelKind) {
-    case 0:
-        pRecord = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]] + column + 22;
+    case MENU_ABILITY_LIST_CHARACTER:
+        pRecord = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[partySlot]] + column + MENU_CHARACTER_ABILITY_FIRST_ACTION;
         break;
-    case 1:
-        pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId] + column + 21;
+    case MENU_ABILITY_LIST_GEAR:
+        pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId] + column + MENU_GEAR_ABILITY_FIRST_ACTION;
         break;
-    case 2:
+    case MENU_ABILITY_LIST_GEAR_FUEL:
         heightAdd = 0x18;
-        pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId] + column + 37;
+        pRecord = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId] + column + MENU_GEAR_FUEL_ABILITY_FIRST_ACTION;
         charSlot = partySlot;
         break;
     }
-    MenuInitializeWindow(2, 0x10, 0xE, 0x90 + heightAdd, 0xB0, 0, 0, 4, 0);
+    MenuInitializeWindow(2, 0x10, 0xE, 0x90 + heightAdd, 0xB0, 0, 0, MENU_OT_CONTENT, 0);
     flag = pRecord->targetFlags & 1;
     while (mask) {
         MenuRenderFrame();
@@ -763,7 +762,7 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
             g_Menu->pCursors->shouldRender[charSlot] = 1;
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        if (panelKind != 2) {
+        if (panelKind != MENU_ABILITY_LIST_GEAR_FUEL) {
             if (g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].mp - pRecord->mpCost < 0) {
                 mask = 0;
             }
@@ -786,7 +785,7 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
                     refresh = 0;
                     continue;
                 }
-                if (panelKind != 2) {
+                if (panelKind != MENU_ABILITY_LIST_GEAR_FUEL) {
                     if (g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].hp != g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].maxHp) {
                         found = 1;
                         refresh = 1;
@@ -803,7 +802,7 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
                 refresh = 0;
             }
             if (found) {
-                if (panelKind != 2) {
+                if (panelKind != MENU_ABILITY_LIST_GEAR_FUEL) {
                     g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].mp -= pRecord->mpCost;
                 } else {
                     g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId].fuel -= pRecord->fuelCost;
@@ -816,13 +815,13 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
             }
             break;
         case MENU_INPUT_DOWN:
-            if (panelKind == 0) {
-                charSlot = MenuStepPartySlot(charSlot, 0, 0);
+            if (panelKind == MENU_ABILITY_LIST_CHARACTER) {
+                charSlot = MenuStepPartySlot(charSlot, MENU_STEP_NEXT, 0);
             }
             break;
         case MENU_INPUT_UP:
-            if (panelKind == 0) {
-                charSlot = MenuStepPartySlot(charSlot, 1, 0);
+            if (panelKind == MENU_ABILITY_LIST_CHARACTER) {
+                charSlot = MenuStepPartySlot(charSlot, MENU_STEP_PREV, 0);
             }
             break;
         }
@@ -876,10 +875,10 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
             prevCol = col;
         }
         if (needsOpen) {
-            MenuInitializeWindow(6, 0x10, 0xA, g_MenuAbilityListWindowWidth[kind], 0x70, 0, 1, 4, 0);
-            MenuInitializeWindow(5, 0xC, 0x86, 0xAC, 0x38, 0, 1, 4, 0);
-            MenuInitializeWindow(4, g_MenuAbilityTotalWindowX[kind], 0xA6, g_MenuAbilityTotalWindowWidth[kind], 0x18, 0, 1, 4, 0);
-            MenuInitializeWindow(3, 0xC8, 0x86, 0x50, 0x18, 0, 1, 4, 0);
+            MenuInitializeWindow(6, 0x10, 0xA, g_MenuAbilityListWindowWidth[kind], 0x70, 0, 1, MENU_OT_CONTENT, 0);
+            MenuInitializeWindow(5, 0xC, 0x86, 0xAC, 0x38, 0, 1, MENU_OT_CONTENT, 0);
+            MenuInitializeWindow(4, g_MenuAbilityTotalWindowX[kind], 0xA6, g_MenuAbilityTotalWindowWidth[kind], 0x18, 0, 1, MENU_OT_CONTENT, 0);
+            MenuInitializeWindow(3, 0xC8, 0x86, 0x50, 0x18, 0, 1, MENU_OT_CONTENT, 0);
             if (playOpenAnimation) {
                 MenuStartOpenAnimation();
                 MenuTweenCharacterWindows(0, 0);
@@ -891,7 +890,7 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
         }
         switch (g_Menu->input) {
         case MENU_INPUT_CONFIRM:
-            if (g_Menu->pAbilityPanel->columnFlags[col] & 0x80) {
+            if (g_Menu->pAbilityPanel->columnFlags[col] & MENU_ABILITY_COLUMN_USABLE) {
                 MenuRunAbilityUseLoop(slot, col, panelKind);
                 prevSlot = 0xFF;
                 prevCol = MENU_INVENTORY_NONE;
@@ -901,15 +900,15 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
             active = 0;
             break;
         case MENU_INPUT_RIGHT:
-            if (kind != 2) {
+            if (kind != MENU_ABILITY_LIST_GEAR_FUEL) {
                 col++;
-                if (col >= 0xC) {
-                    col = 0xB;
+                if (col >= MENU_PANEL_MASKED_COLUMN_COUNT) {
+                    col = MENU_PANEL_MASKED_COLUMN_COUNT - 1;
                 }
             }
             break;
         case MENU_INPUT_LEFT:
-            if (kind != 2) {
+            if (kind != MENU_ABILITY_LIST_GEAR_FUEL) {
                 col--;
                 if (col < 0) {
                     col = 0;
@@ -917,7 +916,7 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
             }
             break;
         case MENU_INPUT_DOWN:
-            if (col + 2 < 0xC) {
+            if (col + 2 < MENU_PANEL_MASKED_COLUMN_COUNT) {
                 col += 2;
             }
             break;
@@ -927,10 +926,10 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
             }
             break;
         case MENU_INPUT_NEXT:
-            slot = MenuStepPartySlot(slot, 0, panelKind);
+            slot = MenuStepPartySlot(slot, MENU_STEP_NEXT, panelKind);
             break;
         case MENU_INPUT_PREV:
-            slot = MenuStepPartySlot(slot, 1, panelKind);
+            slot = MenuStepPartySlot(slot, MENU_STEP_PREV, panelKind);
             break;
         }
     }
@@ -957,13 +956,13 @@ void MenuCreateEquipList(u_char isGear) {
 }
 
 void MenuFreeEquipList(void) {
-    g_Menu->pManager->shouldRenderPanel[2] = 0;
+    g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIP_LIST] = 0;
     MenuFreeWindow(2);
     MenuFreeWindow(3);
     MenuFreeWindow(4);
     MenuFreeWindow(5);
     MenuRenderFrame();
-    MenuClearBytes(MENU_CHARACTER_ROW_STRING_COUNT, &g_Menu->pManager->shouldRenderItemRowStrings[8]);
+    MenuClearBytes(MENU_CHARACTER_ROW_STRING_COUNT, &g_Menu->pManager->shouldRenderItemRowStrings[MENU_ITEM_ROW_STRING_COUNT]);
     MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIP_DESCRIPTIONS | MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->pEquipList);
     MenuFreeScrollBarHandle();
@@ -971,7 +970,7 @@ void MenuFreeEquipList(void) {
 
 void MenuFreeEquipMenu(void) {
     g_Menu->pManager->shouldRenderStatTable = 0;
-    g_Menu->pManager->shouldRenderPanel[1] = 0;
+    g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIPMENT] = 0;
     MenuRenderFrame();
     HeapFree(g_Menu->pStatPrims);
     HeapFree(g_Menu->pEquipmentPanel);
@@ -1006,7 +1005,7 @@ void MenuCreateListWindow(u_char isExtraGroup, u_char isGear) {
         MenuFreeWindow(4);
     }
 
-    MenuInitializeWindow(4, 0x10, 0xC, 0x80, label, 0, 1, 4, 0);
+    MenuInitializeWindow(4, 0x10, 0xC, 0x80, label, 0, 1, MENU_OT_CONTENT, 0);
 }
 
 s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_char isExtraGroup, u_char isGear) {
@@ -1042,7 +1041,7 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
         }
     } else if (isGear == 0) {
         if (equipSlot != 0) {
-            page = 5;
+            page = MENU_EQUIP_PAGE_ACCESSORY;
             limit = MAX_INVENTORY_ACCESSORIES;
             i = 0;
             groupMask = 0;
@@ -1053,12 +1052,12 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
                 groupMask |= pAccessory->equipGroup;
             }
         } else {
-            page = 0;
+            page = MENU_EQUIP_PAGE_WEAPON;
             limit = MAX_INVENTORY_WEAPONS;
         }
     } else {
         if (equipSlot != 0) {
-            page = 5;
+            page = MENU_EQUIP_PAGE_ACCESSORY;
             limit = MAX_INVENTORY_ITEMS;
             i = 0;
             groupMask = 0;
@@ -1069,7 +1068,7 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
                 groupMask |= pGearAccessory->equipGroup;
             }
         } else {
-            page = 0;
+            page = MENU_EQUIP_PAGE_WEAPON;
             limit = MAX_INVENTORY_WEAPONS;
         }
     }
@@ -1079,7 +1078,7 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
         g_DressingRoomItemQuantities[i] = 0;
     }
 
-    count = page == 5;
+    count = page == MENU_EQUIP_PAGE_ACCESSORY;
     for (i = 0; i < limit; i++) {
         if (isGear == 0) {
             pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.accessoryIDs[i]];
@@ -1091,9 +1090,9 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
         flag = 0;
         if (isGear == 0) {
             switch (page) {
-            case 0:
+            case MENU_EQUIP_PAGE_WEAPON:
                 if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[partySlot]) != 0
-                    && pWeapon->equipGroup < 5 && g_GameState.weaponIDs[i] < 0x32) {
+                    && pWeapon->equipGroup < 5 && g_GameState.weaponIDs[i] < AMMO_ITEM_ID_FIRST) {
                     flag = 1;
                 }
                 break;
@@ -1102,11 +1101,11 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
             case 3:
             case 4:
                 if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[partySlot]) != 0
-                    && pWeapon->equipGroup == pSlotWeapon->equipGroup && g_GameState.weaponIDs[i] >= 0x32) {
+                    && pWeapon->equipGroup == pSlotWeapon->equipGroup && g_GameState.weaponIDs[i] >= AMMO_ITEM_ID_FIRST) {
                     flag = 1;
                 }
                 break;
-            case 5:
+            case MENU_EQUIP_PAGE_ACCESSORY:
                 if (MenuAndBitMaskLsbFirst(pAccessory->equipFlags, g_Menu->pManager->currentCharacterIDs[partySlot]) != 0) {
                     if (pAccessory->equipGroup == 0) {
                         flag = 1;
@@ -1120,9 +1119,9 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
             }
         } else {
             switch (page) {
-            case 0:
+            case MENU_EQUIP_PAGE_WEAPON:
                 if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId) != 0
-                    && pGearWeapon->equipGroup < 5 && g_GameState.gearWeaponsIds[i] < 0x32) {
+                    && pGearWeapon->equipGroup < 5 && g_GameState.gearWeaponsIds[i] < AMMO_ITEM_ID_FIRST) {
                     flag = 1;
                 }
                 break;
@@ -1131,11 +1130,11 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
             case 3:
             case 4:
                 if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId) != 0
-                    && pGearWeapon->equipGroup == pSlotGearWeapon->equipGroup && g_GameState.gearWeaponsIds[i] >= 0x32) {
+                    && pGearWeapon->equipGroup == pSlotGearWeapon->equipGroup && g_GameState.gearWeaponsIds[i] >= AMMO_ITEM_ID_FIRST) {
                     flag = 1;
                 }
                 break;
-            case 5:
+            case MENU_EQUIP_PAGE_ACCESSORY:
                 if (MenuAndBitMaskLsbFirst32(pGearAccessory->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[partySlot]].gearId) != 0) {
                     if (pGearAccessory->equipGroup == 0) {
                         flag = 1;
@@ -1151,7 +1150,7 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
 
         if (flag != 0) {
             if (isGear == 0) {
-                if (page != 5) {
+                if (page != MENU_EQUIP_PAGE_ACCESSORY) {
                     g_DressingRoomItemIds[count] = g_GameState.weaponIDs[i];
                     g_DressingRoomItemQuantities[count] = g_GameState.weaponQuantities[i];
                 } else {
@@ -1159,7 +1158,7 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
                     g_DressingRoomItemQuantities[count] = g_GameState.accessoryQuantities[i];
                 }
             } else {
-                if (page != 5) {
+                if (page != MENU_EQUIP_PAGE_ACCESSORY) {
                     g_DressingRoomItemIds[count] = g_GameState.gearWeaponsIds[i];
                     g_DressingRoomItemQuantities[count] = g_GameState.gearWeaponsQty[i];
                 } else {
@@ -1171,28 +1170,28 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
         }
     }
 
-    pWorkspace = HeapAlloc(0x3F6, 0);
-    for (i = 0; i < 8; i++) {
+    pWorkspace = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
+    for (i = 0; i < MENU_EQUIP_LIST_ROW_COUNT; i++) {
         if (g_DressingRoomItemIds[topRow + i] != 0) {
             if (isGear == 0) {
-                if (page != 5) {
+                if (page != MENU_EQUIP_PAGE_ACCESSORY) {
                     g_Menu->pEquipList->itemNameStrings[i].width = SystemRenderStringEntry(GetWeaponName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
                 } else {
                     g_Menu->pEquipList->itemNameStrings[i].width = SystemRenderStringEntry(GetAccessoryName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
                 }
             } else {
-                if (page != 5) {
+                if (page != MENU_EQUIP_PAGE_ACCESSORY) {
                     g_Menu->pEquipList->itemNameStrings[i].width = SystemRenderStringEntry(GetGearWeaponName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
                 } else {
                     g_Menu->pEquipList->itemNameStrings[i].width = SystemRenderStringEntry(GetGearAccessoryName(g_DressingRoomItemIds[topRow + i]), pWorkspace, 0x24, 0);
                 }
             }
             if (g_DressingRoomItemQuantities[topRow + i] / 10 != 0) {
-                digitCodes[0] = g_DressingRoomItemQuantities[topRow + i] / 10 + 0x10;
+                digitCodes[0] = g_DressingRoomItemQuantities[topRow + i] / 10 + MENU_GLYPH_DIGIT_0;
             } else {
-                digitCodes[0] = 0xC3;
+                digitCodes[0] = MENU_GLYPH_BLANK;
             }
-            digitCodes[2] = g_DressingRoomItemQuantities[topRow + i] % 10 + 0x10;
+            digitCodes[2] = g_DressingRoomItemQuantities[topRow + i] % 10 + MENU_GLYPH_DIGIT_0;
             SystemDecodeGlyphCodesN((u16*)digitCodes, text, 2);
             g_Menu->pEquipList->itemQuantityStrings[i].width = SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
             rect.x = 0x180 + (i & 1) * 0x18;
@@ -1214,8 +1213,8 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
     }
     HeapFree(pWorkspace);
     MenuSetStringTexturePrims(&g_Menu->pEquipList->nameString, partySlot, isGear, 0);
-    count -= 8;
-    g_Menu->pManager->shouldRenderPanel[2] = 1;
+    count -= MENU_EQUIP_LIST_ROW_COUNT;
+    g_Menu->pManager->shouldRenderPanel[MENU_PANEL_EQUIP_LIST] = 1;
     if (count < 0) {
         count = 0;
     }
@@ -1701,7 +1700,7 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
                 MenuSetEquipmentSlotValue(partySlot, slot, col, row, group, kind);
             }
             needsPanel = 1;
-            if (kind == 0) {
+            if (kind == MENU_ABILITY_LIST_CHARACTER) {
                 MenuApplyEquippedItemBonuses(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[partySlot]);
                 MenuComputeCharacterStats(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[partySlot]);
             } else {
@@ -1714,22 +1713,22 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
         }
         if (slot != prevSlot || partySlot != prevChar) {
             MenuRenderEquipmentSlotStrings(slot, col, row, group, kind, 1, partySlot);
-            slotRow = group * 4 + slot;
+            slotRow = group * MENU_EQUIP_SLOT_COUNT + slot;
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x0 = 0x8C,
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y0 = g_MenuEquipmentSlotRowY[group * 4 + slot],
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y0 = g_MenuEquipmentSlotRowY[group * MENU_EQUIP_SLOT_COUNT + slot],
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x1 = 0x8C + 0x10,
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y1 = g_MenuEquipmentSlotRowY[slotRow],
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x2 = 0x8C,
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y2 = g_MenuEquipmentSlotRowY[slotRow] + 0x10,
             (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->x3 = 0x8C + 0x10,
-            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y3 = g_MenuEquipmentSlotRowY[group * 4 + slot] + 0x10;
+            (&g_Menu->pCursors->polysCursor[g_Menu->pCursors->renderContexts[0]])->y3 = g_MenuEquipmentSlotRowY[group * MENU_EQUIP_SLOT_COUNT + slot] + 0x10;
             prevSlot = slot;
             prevChar = partySlot;
         }
         if (needsWindow) {
-            MenuInitializeWindow(2, 0x94, 0xA, 0x94, 0x74, 0, 1, 4, 1);
-            MenuInitializeWindow(3, 0x6C, 0x87, 0xC4, 0x48, 0, 1, 4, 0);
-            MenuInitializeWindow(5, 8, 0x8E, 0x60, 0x40, 0, 1, 4, 0);
+            MenuInitializeWindow(2, 0x94, 0xA, 0x94, 0x74, 0, 1, MENU_OT_CONTENT, 1);
+            MenuInitializeWindow(3, 0x6C, 0x87, 0xC4, 0x48, 0, 1, MENU_OT_CONTENT, 0);
+            MenuInitializeWindow(5, 8, 0x8E, 0x60, 0x40, 0, 1, MENU_OT_CONTENT, 0);
             if (playOpenAnimation) {
                 MenuStartOpenAnimation();
                 MenuTweenCharacterWindows(0, 0);
@@ -1774,31 +1773,31 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
                 }
                 break;
             case MENU_INPUT_DOWN:
-                if (++slot >= 4) {
+                if (++slot >= MENU_EQUIP_SLOT_COUNT) {
                     slot = 0;
                 }
                 if (group != 0 && kind != 0 && (u32)(slot - 1) < 2) {
-                    slot = 3;
+                    slot = MENU_EQUIP_SLOT_COUNT - 1;
                 }
                 break;
             case MENU_INPUT_UP:
                 if (--slot < 0) {
-                    slot = 3;
+                    slot = MENU_EQUIP_SLOT_COUNT - 1;
                 }
                 if (0 != group && kind != 0 && (u32)(slot - 1) < 2) {
                     slot = 0;
                 }
                 break;
             case MENU_INPUT_NEXT:
-                if (MenuStepPartySlot(partySlot, 0, kind) != partySlot) {
-                    partySlot = MenuStepPartySlot(partySlot, 0, kind);
+                if (MenuStepPartySlot(partySlot, MENU_STEP_NEXT, kind) != partySlot) {
+                    partySlot = MenuStepPartySlot(partySlot, MENU_STEP_NEXT, kind);
                     group = 0;
                     needsPanel = 0;
                 }
                 break;
             case MENU_INPUT_PREV:
-                if (MenuStepPartySlot(partySlot, 1, kind) != partySlot) {
-                    partySlot = MenuStepPartySlot(partySlot, 1, kind);
+                if (MenuStepPartySlot(partySlot, MENU_STEP_PREV, kind) != partySlot) {
+                    partySlot = MenuStepPartySlot(partySlot, MENU_STEP_PREV, kind);
                     group = 0;
                     needsPanel = 0;
                 }
@@ -1835,8 +1834,8 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
                 g_Menu->pManager->shouldRenderArrowCursor[0] = 0;
                 break;
             case MENU_INPUT_DOWN:
-                if (++col >= 8) {
-                    col = 7;
+                if (++col >= MENU_EQUIP_LIST_ROW_COUNT) {
+                    col = MENU_EQUIP_LIST_ROW_COUNT - 1;
                     row++;
                     if (row > count) {
                         row = count;
