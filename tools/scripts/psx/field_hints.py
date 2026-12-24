@@ -1,0 +1,786 @@
+"""Where the story goes next: for every value of the scenario flag, what the player has
+to do to raise it, where that is, and which way to leave each map to get there
+(tools/scripts/field_scripts.py hints).
+
+The trigger of a script instruction is traced back through the routines that hold it,
+with these handlers as the authority (all under src/field):
+
+- routine 0 runs once when the map loads and routine 1 every frame an actor has no
+  other script (FieldCreateActorSprites, FieldScriptRunActorRoutines:
+  scripts/virtual_machine.c); routine 2 is started by circle next to the actor and 3 by
+  contact with it (FieldActorCheckActorContacts, main/misc8.c); actor 0's routines 2
+  and 3 also run on the way back from a menu or battle (FieldScriptRunFirstActorRoutine)
+- 07/08/09 start a routine of another actor (FieldScriptVMHandlerStartActorScript*,
+  main/misc6.c); 05/06 call and 0D returns (scripts/virtual_machine.c)
+- 0A/CC call if, and C9/CB fall through if, the player is inside a trigger zone
+  (FieldScriptHandleTriggerZone*, FieldScriptCheckTriggerZone*, main/misc11.c)
+- 89 tests the distance between two actors (FieldScriptCheckActorDistance, misc11.c);
+  31/32 test buttons (main/input_script_handlers.c); 2D reads an actor's position
+  (FieldScriptVMHandlerGetActorPosition, main/misc12.c); script variables 1E/20 hold the
+  player's (FieldScriptUpdateMemoryEachFrame)
+- 02 and FB compare variables, 84/85/86 the scenario flag
+- an actor starts at its record in the scene file (FieldLoad, main/misc3.c); 19, 1B, 1D
+  and FE1C move it (main/misc6.c, misc7.c); 46 offsets the point it is talked to at from
+  its facing (FieldScriptVMHandlerSetActorPositionOffsetFromRotation, main/misc11.c);
+  16 makes it a party member's; 27/29 disable one
+- variable 2 holds the argument the map was entered with (main/game.h nextMapFlags), the
+  operand after the destination of the instruction that left for it
+
+What it writes holds game data and belongs under build/.
+"""
+
+import collections
+import heapq
+import math
+import struct
+import zlib
+
+from psx import field, field_analysis
+from psx.field_analysis import operand
+
+PLAYER = 0xFF  # FIELD_SCRIPT_ACTOR_PARTY_0
+PARTY_ACTORS = {0xFF: 0, 0xFE: 1, 0xFD: 2}
+SELF = 0xFB
+ZONE_CALLS = (0x0A, 0xCC)
+ZONE_CHECKS = (0xC9, 0xCB)
+CALLS = (0x05, 0x06)
+RETURN = 0x0D
+PLACES = {0x19: (1, 3), 0x1B: (1, 3), 0x1D: (1, 3), 0xFE1C: (1, 3)}
+PARTY_MODEL = 0x16
+OFFSET_FROM_FACING = 0x46
+# instructions that give an actor something to show
+MODELS = frozenset((0x0B, 0x16, 0x5C, 0xBC, 0xFE15, 0xFE21))
+ENTRY_VAR = 2
+ENTRY_CAVEAT = 'needs a particular entry argument'
+DISABLES = (0x27, 0x29)
+ENABLE = 0x28
+GET_POSITION = 0x2D
+PLAYER_X, PLAYER_Z = 0x1E, 0x20
+# variables the engine writes (include/field/script_vm.h): testing one asks nothing of the player
+ENGINE_VARS = frozenset((2, 4, 6, 8, 0xA, 0xC, 0xE, 0x10, 0x12, 0x14, 0x1E, 0x20, 0x22, 0x24,
+                         0x3C, 0x3E, 0x40, 0x42, 0x44, 0x46, 0x50))
+SAVED_BYTES = 0x400  # FIELD_SCRIPT_MEMORY_SAVED_COUNT words; above, a variable is zero on entry
+MAX_DEPTH = 8
+MAX_STATES = 4000
+MAX_WRITERS = 16  # a variable set in more places than this is not chased
+
+TALK, TOUCH, ZONE, AUTO, UNRESOLVED = 'talk', 'touch', 'zone', 'automatic', 'unresolved'
+CLASSES = (TALK, TOUCH, ZONE, AUTO, UNRESOLVED)
+# the compact table's codes
+KINDS = {TALK: 0, TOUCH: 1, ZONE: 2, AUTO: 3, UNRESOLVED: 4}
+NO_COORD = -0x8000
+WORLD = 'world'
+
+
+class Trigger(collections.namedtuple('Trigger', 'kind map actor pos ambiguous reason caveats depth')):
+    """What the player does: `kind` in `map` at `pos` (x, z) or None."""
+
+    def rank(self):
+        if self.kind in (TALK, TOUCH, ZONE):
+            group = 0 if self.pos else 2
+        else:
+            group = 1 if self.kind == AUTO else 3
+        return (group, self.ambiguous, len(self.caveats), self.depth, KINDS[self.kind], self.map,
+                -1 if self.actor is None else self.actor)
+
+
+def best(triggers):
+    return min(triggers, key=Trigger.rank)
+
+
+def condition(m, branch_pc, successor):
+    """One guard edge: (kind, detail, test, constant, taken)."""
+    insn = m.insns[branch_pc]
+    through = successor == branch_pc + insn.length
+    if insn.opcode in ZONE_CALLS:
+        return ('zone', operand(insn, 1)[2], None, None, successor == insn.target)
+    if insn.opcode in ZONE_CHECKS:
+        return ('zone', operand(insn, 1)[2], None, None, through)
+    if insn.opcode == 0x89:
+        distance = operand(insn, 2)
+        return ('near', operand(insn, 1)[2], None, distance[2] if distance[1] == 'imm' else None, through)
+    if insn.opcode in (0x31, 0x32):
+        return ('button', None, None, None, through)
+    if insn.opcode == 0xFB:
+        # FieldScriptJumpUnlessVariableBitSet: variable in the high 12 bits, bit in the low 4
+        word = operand(insn, 1)[2]
+        return ('bit', word >> 4, None, 1 << (word & 0xF), through)
+    described = m.describe(branch_pc, successor)
+    if described[0] == 'flag':
+        return ('flag', None, described[1], described[2], described[3])
+    if insn.opcode == 0x02:
+        a, b, test = operand(insn, 1), operand(insn, 3), operand(insn, 5)[2] & 0xF
+        if test < len(field_analysis.CONDITIONS):
+            if a[1] == 'var' and b[1] == 'imm':
+                return ('var', a[2], test, b[2], through)
+            if b[1] == 'var' and a[1] == 'imm':
+                return ('var', b[2], {2: 3, 3: 2, 4: 5, 5: 4}.get(test, test), a[2], through)
+    return ('other', insn.name, None, None, through)
+
+
+def flag_holds(c, value):
+    return value is None or c[0] != 'flag' or field_analysis.CONDITIONS[c[2]](value, c[3]) == c[4]
+
+
+def holds(c, value):
+    """Does variable guard c hold when the variable is `value`?"""
+    if c[0] == 'bit':
+        return bool(value & c[3]) == c[4]
+    return field_analysis.CONDITIONS[c[2]](value, c[3]) == c[4]
+
+
+def stored(insn):
+    """What an instruction leaves in a variable that held 0, or None if unknown."""
+    if insn.opcode == 0x36:
+        return 1
+    if insn.opcode in (0x37, 0xFE0B, 0x3B):
+        return 0
+    if insn.opcode == 0x3C:
+        return 1
+    if insn.opcode == 0xFE0A:
+        return 1 << (operand(insn, 1)[2] & 0xF)
+    if insn.opcode in (0x35, 0x38, 0x3A):
+        value = operand(insn, 3)
+        if value[1] == 'imm':
+            return 1 << value[2] & 0xFFFF if insn.opcode == 0x3A else value[2]
+    return None
+
+
+class World:
+    """The maps of one disc and what has been traced in them."""
+
+    def __init__(self, maps):
+        self.maps = {m.num: m for m in maps}
+        self.writers = collections.defaultdict(list)  # address -> [(map num, pc)]
+        for num, m in sorted(self.maps.items()):
+            for pc, insn in sorted(m.insns.items()):
+                for address in field_analysis.writes_of(insn):
+                    if address != 'computed':
+                        self.writers[address].append((num, pc))
+        self._conditions, self._places, self._traces, self._enabled = {}, {}, {}, {}
+        self.entries = collections.defaultdict(list)  # map num -> [(from, pc, entry argument)]
+        for m, pc, insn, destination in field_analysis.exits(self.maps.values()):
+            if isinstance(destination, tuple):
+                continue
+            argument = next((o for o in insn.operands if o[0] == field_analysis.EXITS[insn.opcode] + 2), None)
+            if argument and argument[1] == 'imm':
+                self.entries[field_analysis.node(destination)].append((m.num, pc, argument[2]))
+
+    def conditions(self, m, key, pc):
+        at = (m.num, key, pc)
+        if at not in self._conditions:
+            self._conditions[at] = [condition(m, *g) for g in m.guards(key, pc)]
+        return self._conditions[at]
+
+    def place(self, m, actor, flag):
+        """(positions, party, disabled): where the actor's init routine can leave it under
+        `flag` (None: any), as a set of (x, z) or 'variable'; whether it is a party
+        member's; whether every path disables it."""
+        at = (m.num, actor, flag)
+        if at not in self._places:
+            self._places[at] = self._place(m, actor, flag)
+        return self._places[at]
+
+    def _place(self, m, actor, flag):
+        entry = m.scripts.routines[actor][0]
+        ends, seen = set(), set()
+        pending = [(entry, (), None, False, False, False)]
+        while pending and len(seen) < MAX_STATES:
+            state = pending.pop()
+            if state in seen:
+                continue
+            seen.add(state)
+            pc, stack, position, party, disabled, offset = state
+            insn = m.insns.get(pc)
+            if insn is None:
+                continue
+            op = insn.opcode
+            if op in PLACES:
+                values = [operand(insn, offset) for offset in PLACES[op]]
+                position = tuple(v[2] for v in values) if all(v[1] == 'imm' for v in values) else 'variable'
+            elif op == PARTY_MODEL:
+                party = True
+            elif op == OFFSET_FROM_FACING:
+                offset = True
+            elif op in DISABLES and operand(insn, 1)[2] in (actor, SELF):
+                disabled = True
+            elif op == ENABLE and operand(insn, 1)[2] in (actor, SELF):
+                disabled = False
+            following = pc + insn.length
+            if op == RETURN and stack:
+                pending.append((stack[-1], stack[:-1], position, party, disabled, offset))
+                continue
+            if insn.flow == 'end':
+                ends.add((position, party, disabled, offset))
+                continue
+            if op in CALLS or op in ZONE_CALLS:
+                if len(stack) < 4:
+                    pending.append((insn.target, stack + (following,), position, party, disabled, offset))
+                if op in ZONE_CALLS:
+                    pending.append((following, stack, position, party, disabled, offset))
+                continue
+            successors = insn.successors
+            if op in (0x02, 0x84, 0x85, 0x86):
+                successors = [s for s in successors if flag_holds(condition(m, pc, s), flag)]
+            pending += [(s, stack, position, party, disabled, offset) for s in successors]
+        positions = {p for p, _, _, _ in ends if p is not None}
+        if not positions:
+            # no placement on entry: take the ones the update routine makes
+            for pc in m.routines.get((actor, 1), ()):
+                insn = m.insns.get(pc)
+                if insn and insn.opcode in PLACES:
+                    values = [operand(insn, offset) for offset in PLACES[insn.opcode]]
+                    if all(v[1] == 'imm' for v in values):
+                        positions.add(tuple(v[2] for v in values))
+        party = any(p for _, p, _, _ in ends)
+        if m.num not in self._enabled:
+            self._enabled[m.num] = {operand(i, 1)[2] for i in m.insns.values() if i.opcode == ENABLE}
+        disabled = bool(ends) and all(d for _, _, d, _ in ends) and actor not in self._enabled[m.num]
+        if actor < len(m.spawns) and m.spawns[actor][:2] != (0, 0):
+            x, z, facing = m.spawns[actor]
+            positions = positions or {(x, z)}
+            if any(o for _, _, _, o in ends):
+                turn = facing / 4096 * 2 * math.pi
+                dx, dz = round(36 * math.sin(turn)), -round(36 * math.cos(turn))
+                positions = {p if p == 'variable' else (p[0] + dx, p[1] + dz) for p in positions}
+        return positions, party, disabled
+
+    def actor_trigger(self, m, kind, actor, flag, caveats, depth):
+        positions, party, _ = self.place(m, actor, flag)
+        known = sorted(p for p in positions if p != 'variable')
+        if party:
+            return Trigger(kind, m.num, actor, None, False, 'the actor is a party member', caveats, depth)
+        if not known:
+            reason = 'position from variables' if positions else 'no position set by the actor'
+            return Trigger(kind, m.num, actor, None, False, reason, caveats, depth)
+        return Trigger(kind, m.num, actor, known[-1], len(positions) > 1, None, caveats, depth)
+
+    def trace(self, map_num, pc, flag, by_entrance=False):
+        """The triggers that lead to the instruction at pc while the scenario flag is `flag`
+        (None: any). Empty if every way to it tests the flag against that. by_entrance: an
+        instruction that needs a particular entry argument is led to by the exit that
+        passes it, in another map."""
+        return self._trace(self.maps[map_num], pc, flag, frozenset(), 0, by_entrance)
+
+    def _trace(self, m, pc, flag, seen, depth, by_entrance):
+        """seen holds the (map, pc) already on the way here. The answer for an instruction
+        is kept from the first way it is reached, which in a cycle of variables may miss
+        a way round that another start would find."""
+        at = (m.num, pc, flag, by_entrance)
+        if at in self._traces:
+            return self._traces[at]
+        if (m.num, pc) in seen:
+            return []
+        if depth > MAX_DEPTH:
+            return [Trigger(UNRESOLVED, m.num, None, None, False, 'chain too long', (), depth)]
+        seen = seen | {(m.num, pc)}
+        found = []
+        for key in m.owners[pc]:
+            actor, routine = key
+            entry = m.scripts.routines[actor][routine]
+            # an unused slot repeats an earlier routine's address
+            if routine >= len(field.ROUTINE_NAMES) and not m.starts.get(key) and \
+                    entry in m.scripts.routines[actor][:routine]:
+                continue
+            found += self._trace_owner(m, key, pc, flag, seen, depth, by_entrance)
+        # one trigger per thing to do
+        kept = {}
+        for t in sorted(found, key=Trigger.rank):
+            kept.setdefault((t.kind, t.map, t.actor, t.pos), t)
+        self._traces[at] = list(kept.values())
+        return self._traces[at]
+
+    def _trace_owner(self, m, key, pc, flag, seen, depth, by_entrance):
+        actor, routine = key
+        conditions = self.conditions(m, key, pc)
+        if not all(flag_holds(c, flag) for c in conditions):
+            return []
+        if routine in (1, 2, 3) and self.place(m, actor, flag)[2]:
+            return []
+        caveats = tuple(sorted({f'tests {c[1]}' for c in conditions if c[0] == 'other'}))
+        entry = [c for c in conditions if c[0] in ('var', 'bit') and c[1] == ENTRY_VAR]
+        if not all(holds(c, 0) for c in entry):
+            if by_entrance:
+                through = []
+                for source, site, argument in self.entries[m.num]:
+                    if source != m.num and all(holds(c, argument) for c in entry):
+                        through += self._trace(self.maps[source], site, flag, seen, depth + 1, by_entrance)
+                if through:
+                    return through
+            caveats += (ENTRY_CAVEAT,)
+
+        # a variable that has to be set first
+        prerequisites = []
+        for c in conditions:
+            if c[0] not in ('var', 'bit') or c[1] in ENGINE_VARS or self._position_var(m, key, c[1]):
+                continue
+            if holds(c, 0):
+                continue
+            address = c[1]
+            writers = [(m.num, p) for n, p in self.writers[address] if n == m.num]
+            if not writers and address < SAVED_BYTES:
+                writers = self.writers[address]
+            if len(writers) > MAX_WRITERS:
+                caveats += ('tests a variable many scripts set',)
+                continue
+            usable = [(n, p) for n, p in writers
+                      if (value := stored(self.maps[n].insns[p])) is None or holds(c, value)]
+            earlier = []
+            for n, p in usable:
+                earlier += self._trace(self.maps[n], p, flag, seen, depth + 1, by_entrance)
+            if earlier:
+                prerequisites += earlier
+            elif address < SAVED_BYTES:
+                caveats += ('saved variable taken as already set',)
+            elif all((n, p) in seen for n, p in usable) and usable:
+                return []
+            else:
+                return [Trigger(UNRESOLVED, m.num, actor, None, False, 'no script sets the tested variable',
+                                tuple(dict.fromkeys(caveats)), depth)]
+        if prerequisites:
+            return prerequisites
+
+        caveats = tuple(dict.fromkeys(caveats))
+        zones = [c[1] for c in conditions if c[0] == 'zone' and c[4]]
+        if zones:
+            index = zones[-1]
+            if index < len(m.zones):
+                return [Trigger(ZONE, m.num, actor, m.zones[index], False, None, caveats, depth)]
+            return [Trigger(ZONE, m.num, actor, None, False, 'zone outside the trigger table', caveats, depth)]
+        if any(c[0] == 'button' and c[4] for c in conditions):
+            caveats += ('needs a button',)
+
+        found = []
+        starters = [(k, site) for k, site in m.starts.get(key, ()) if (m.num, site) not in seen]
+        # party slot operands name whichever actor is that member's
+        for slot, k_actor in PARTY_ACTORS.items():
+            if starters or not self.place(m, actor, flag)[1]:
+                break
+            starters += [(k, site) for k, site in m.starts.get((slot, routine), ()) if (m.num, site) not in seen]
+        for caller, site in starters:
+            if not all(flag_holds(c, flag) for c in self.conditions(m, caller, site)):
+                continue
+            found += self._trace(m, site, flag, seen, depth + 1, by_entrance)
+
+        if routine in (0, 1):
+            found += self._positional(m, key, pc, flag, conditions, caveats, depth)
+        elif routine in (2, 3):
+            kind = TALK if routine == 2 else TOUCH
+            shown = any(m.insns[p].opcode in MODELS for p in m.routines[actor, 0] if p in m.insns)
+            if actor == 0 and not shown:
+                found.append(Trigger(AUTO, m.num, actor, None, False, None,
+                                     caveats + ('runs on return from a menu or battle',), depth))
+            else:
+                found.append(self.actor_trigger(m, kind, actor, flag, caveats, depth))
+        elif not m.starts.get(key):
+            found.append(Trigger(UNRESOLVED, m.num, actor, None, False, 'no script starts the routine',
+                                 caveats, depth))
+        return found
+
+    def _position_reads(self, m, key):
+        """{variable address: 'x' or 'z'} that hold the player's position in a routine."""
+        axes = {PLAYER_X: 'x', PLAYER_Z: 'z'}
+        for pc in m.routines[key]:
+            insn = m.insns.get(pc)
+            if insn and insn.opcode == GET_POSITION and operand(insn, 1)[2] == PLAYER:
+                axes[operand(insn, 2)[2]], axes[operand(insn, 4)[2]] = 'x', 'z'
+        return axes
+
+    def _position_var(self, m, key, address):
+        return address in self._position_reads(m, key)
+
+    def _positional(self, m, key, pc, flag, conditions, caveats, depth):
+        """The trigger of an instruction of an init or update routine."""
+        actor, routine = key
+        # the player within reach of this actor, or of another
+        for c in conditions:
+            if c[0] == 'near' and c[4]:
+                other = actor if c[1] == PLAYER else c[1]
+                if other < m.scripts.actors:
+                    return [self.actor_trigger(m, ZONE, other, flag, caveats, depth)]
+        axes = self._position_reads(m, key)
+        bounds = collections.defaultdict(list)
+        for c in conditions:
+            if c[0] == 'var' and c[1] in axes and c[2] in (0, 2, 3, 4, 5):
+                bounds[axes[c[1]]].append(c[3])
+        if bounds:
+            if len(bounds) == 2:
+                position = tuple(sum(bounds[a]) // len(bounds[a]) for a in 'xz')
+                return [Trigger(ZONE, m.num, actor, position, len(bounds['x']) < 2 or len(bounds['z']) < 2,
+                                None, caveats, depth)]
+            return [Trigger(ZONE, m.num, actor, None, False, 'tests one axis of the position', caveats, depth)]
+        if 'needs a button' in caveats:
+            return [Trigger(UNRESOLVED, m.num, actor, None, False, 'button press with no position test',
+                            caveats, depth)]
+        return [Trigger(AUTO, m.num, actor, None, False, None, caveats, depth)]
+
+
+def trigger_or_mismatch(world, m, pc, flag):
+    """The best trigger of a site, and whether its own guards exclude `flag`."""
+    found = world.trace(m.num, pc, flag, by_entrance=True)
+    if found:
+        return best(found), False, found
+    found = world.trace(m.num, pc, None, by_entrance=True)
+    if found:
+        return best(found), True, found
+    return (Trigger(UNRESOLVED, m.num, None, None, False, 'no routine that can run holds it', (), 0),
+            True, [])
+
+
+Site = collections.namedtuple('Site', 'map pc value trigger mismatch candidates')
+Exit = collections.namedtuple('Exit', 'map pc dest trigger')
+Hints = collections.namedtuple('Hints', 'steps sites exits rows entrances')
+
+
+def story_sites(maps):
+    return [(m, pc, v) for m, pc, v, _ in field_analysis.flag_writes(maps) if v is not None and v > 0]
+
+
+def thresholds(maps):
+    """The constants the scenario flag is compared with in the maps."""
+    found = set()
+    for m in maps:
+        for pc, insn in m.insns.items():
+            if insn.flow != 'branch':
+                continue
+            described = m.describe(pc, pc + insn.length)
+            if described[0] == 'flag':
+                found.add(described[2])
+    return found
+
+
+def next_hops(edges, goals):
+    """{node: edge} toward the nearest of goals. edges: {node: [(penalty, dest, edge)]};
+    a penalised edge (one the player cannot be pointed at) is used only if there is no
+    other way."""
+    incoming = collections.defaultdict(list)
+    for source, out in edges.items():
+        for penalty, dest, edge in out:
+            incoming[dest].append((penalty, source, edge))
+    cost, hops = {g: 0 for g in goals}, {}
+    queue = [(0, str(g), g) for g in goals]
+    heapq.heapify(queue)
+    while queue:
+        at, _, node = heapq.heappop(queue)
+        if at > cost[node]:
+            continue
+        for penalty, source, edge in incoming.get(node, ()):
+            through = at + 1 + 10000 * penalty
+            if through < cost.get(source, 1 << 60):
+                cost[source], hops[source] = through, edge
+                heapq.heappush(queue, (through, str(source), source))
+    return hops
+
+
+def build(maps, entrances):
+    """The hint table of one disc. maps: its field_analysis.Maps without test menus;
+    entrances: [(file, left, top, width, height, map)] of its world map data files."""
+    world = World(maps)
+    writes = story_sites(maps)
+    values = sorted({v for _, _, v in writes})
+    previous = dict(zip(values, [0] + values))
+    sites = []
+    for m, pc, value in writes:
+        trigger, mismatch, candidates = trigger_or_mismatch(world, m, pc, previous[value])
+        sites.append(Site(m.num, pc, value, trigger, mismatch, candidates))
+
+    # where to arrive, from the world map
+    by_target = collections.defaultdict(list)
+    for file, left, top, width, height, target in entrances:
+        num = target & field.MAP_NUM_MASK
+        if num in world.maps:
+            by_target[num].append((file, left + width // 2, top + height // 2))
+    landing = {}
+    for num, found in by_target.items():
+        positions = {(x, z) for _, x, z in found}
+        landing[num] = Trigger(ZONE, WORLD, None, found[0][1:], len(positions) > 1, None, (), 0)
+
+    leaving = []
+    for m, pc, _, destination in field_analysis.exits(maps):
+        if isinstance(destination, tuple):
+            continue
+        dest = field_analysis.node(destination)
+        if dest != m.num and (dest == WORLD or dest in world.maps):
+            leaving.append((m, pc, dest))
+
+    # an exit's trigger changes only where the flag crosses a constant its map tests
+    cuts = {m.num: sorted({c for k in thresholds([m]) for c in (k, k + 1)}) for m in maps}
+
+    def exit_trigger(m, pc, flag):
+        band = max((c for c in cuts[m.num] if c <= flag), default=0)
+        found = world.trace(m.num, pc, band)
+        return best(found) if found else None
+
+    exits, exit_index = [], {}
+
+    def intern(source, dest, trigger):
+        key = (source, dest, trigger.kind, trigger.pos, trigger.actor)
+        if key not in exit_index:
+            exit_index[key] = len(exits)
+            exits.append(Exit(source, None, dest, trigger))
+        return exit_index[key]
+
+    steps, rows = [], []
+    for value in values:
+        flag = previous[value]
+        goals = collections.defaultdict(list)
+        for site in sites:
+            if site.value == value:
+                goals[site.trigger.map].append(site.trigger)
+        # only the best ways to do the step: a map offering none of them is no goal
+        top = min(t.rank()[0] for found in goals.values() for t in found)
+        goals = {num: best(found) for num, found in goals.items() if best(found).rank()[0] == top}
+        edges = collections.defaultdict(list)
+        for m, pc, dest in leaving:
+            trigger = exit_trigger(m, pc, flag)
+            if trigger is None or trigger.map != m.num:
+                continue
+            # walk to a door first; a scripted departure only if there is none
+            penalty = 0 if trigger.rank()[0] == 0 else 2 if ENTRY_CAVEAT in trigger.caveats else 1
+            edges[m.num].append((penalty, dest, (dest, trigger)))
+        for num, trigger in landing.items():
+            edges[WORLD].append((0, num, (num, trigger)))
+        for out in edges.values():
+            out.sort(key=lambda e: (e[2][1].rank(), str(e[1])))
+        hops = next_hops(edges, goals)
+        rows.append({node: intern(node, *edge) for node, edge in hops.items()})
+        steps.append((flag, value, goals))
+    return Hints(steps, sites, exits, rows, landing)
+
+
+# The compact table. Little endian:
+#   header  4s magic, u16 version, steps, maps, exits, goals
+#   steps   steps * (u16 flag from, u16 flag to, u16 first goal, u16 goals)
+#   goals   goals * (u16 map, s16 x, s16 z, u8 kind, u8 actor)
+#   exits   exits * (u16 map, u16 destination, s16 x, s16 z, u8 kind, u8 actor)
+#   route   steps * maps * u16: the exit to take, ROUTE_HERE or ROUTE_NONE
+# A position of NO_COORD is unknown; the last map index stands for the world map.
+MAGIC = b'XGHT'
+HEADER = struct.Struct('<4s5H')
+STEP = struct.Struct('<4H')
+GOAL = struct.Struct('<HhhBB')
+EXIT = struct.Struct('<HHhhBB')
+ROUTE_HERE, ROUTE_NONE = 0xFFFE, 0xFFFF
+
+
+def clamp(value):
+    return max(-0x7FFF, min(0x7FFF, value))
+
+
+def pack(hints):
+    maps = 1 + max([0] + [e.map for e in hints.exits if e.map != WORLD]
+                   + [n for _, _, goals in hints.steps for n in goals]) + 1
+    index = lambda node: maps - 1 if node == WORLD else node
+
+    def place(trigger):
+        x, z = (clamp(v) for v in trigger.pos) if trigger.pos else (NO_COORD, NO_COORD)
+        actor = 0xFF if trigger.actor is None else min(trigger.actor, 0xFF)
+        return x, z, KINDS[trigger.kind], actor
+
+    goals, steps = [], []
+    for flag, value, found in hints.steps:
+        steps.append(STEP.pack(flag, value, len(goals), len(found)))
+        goals += [GOAL.pack(num, *place(t)) for num, t in sorted(found.items())]
+    exits = [EXIT.pack(index(e.map), index(e.dest), *place(e.trigger)) for e in hints.exits]
+    route = []
+    for (_, _, found), row in zip(hints.steps, hints.rows):
+        table = [ROUTE_NONE] * maps
+        for node, exit_number in row.items():
+            table[index(node)] = exit_number
+        for num in found:
+            table[num] = ROUTE_HERE
+        route.append(struct.pack(f'<{maps}H', *table))
+    header = HEADER.pack(MAGIC, 1, len(steps), maps, len(exits), len(goals))
+    return b''.join([header, *steps, *goals, *exits, *route])
+
+
+def unpack(data):
+    """(steps, goals, exits, routes) as tuples, from pack()'s bytes."""
+    magic, version, n_steps, maps, n_exits, n_goals = HEADER.unpack_from(data)
+    if magic != MAGIC or version != 1:
+        raise ValueError('not a hint table')
+    at = HEADER.size
+
+    def records(layout, count):
+        nonlocal at
+        found = [layout.unpack_from(data, at + i * layout.size) for i in range(count)]
+        at += count * layout.size
+        return found
+
+    steps = records(STEP, n_steps)
+    goals = records(GOAL, n_goals)
+    exits = records(EXIT, n_exits)
+    routes = records(struct.Struct(f'<{maps}H'), n_steps)
+    if at != len(data):
+        raise ValueError('hint table of the wrong size')
+    return steps, goals, exits, routes
+
+
+def check(data):
+    """Problems in a packed table: every route entry must leave its own map and lead,
+    exit by exit, to one of the step's goals."""
+    steps, goals, exits, routes = unpack(data)
+    problems = []
+    for number, ((flag, value, first, count), row) in enumerate(zip(steps, routes)):
+        targets = {goals[i][0] for i in range(first, first + count)}
+        if not flag < value or not targets:
+            problems.append(f'step {number}: bad flag range or no goal')
+        done = set()
+        for start in range(len(row)):
+            path, node = [], start
+            while node not in done:
+                entry = row[node]
+                if entry == ROUTE_NONE and not path:
+                    break
+                if entry == ROUTE_HERE:
+                    if node not in targets:
+                        problems.append(f'step {number}: map {node} is marked as a goal')
+                    break
+                if entry >= len(exits) or exits[entry][0] != node or node in path:
+                    problems.append(f'step {number}: the route from map {start} breaks at map {node}')
+                    break
+                path.append(node)
+                node = exits[entry][1]
+            done.update(path)
+        for target in targets:
+            if row[target] != ROUTE_HERE:
+                problems.append(f'step {number}: goal map {target} routes elsewhere')
+    return problems
+
+
+def percent(part, whole):
+    return f'{part} ({100 * part / whole:.0f}%)' if whole else str(part)
+
+
+def breakdown(triggers, counts):
+    total = len(triggers)
+    by_class = collections.Counter(t.kind for t in triggers)
+    positioned = collections.Counter(t.kind for t in triggers if t.pos)
+    for kind in CLASSES:
+        with_position = f', with a position {positioned[kind]}' if kind in (TALK, TOUCH, ZONE) else ''
+        counts.append(f'    {kind}: {percent(by_class[kind], total)}{with_position}')
+    reasons = collections.Counter(f'{t.kind}: {t.reason}' for t in triggers if t.reason)
+    if reasons:
+        counts.append(f'    why not placed: {dict(reasons.most_common())}')
+
+
+def statistics(hints, maps):
+    """Lines of counts only: no map numbers, flag values or positions."""
+    lines = []
+    sites = hints.sites
+    lines.append(f'  story steps {len(hints.steps)}, sites writing the flag {len(sites)}')
+    lines.append('  trigger of each story site:')
+    breakdown([s.trigger for s in sites], lines)
+    lines.append(f'    site guards exclude the previous value {sum(s.mismatch for s in sites)}; '
+                 f'ambiguous position {sum(s.trigger.ambiguous for s in sites)}; '
+                 f'found through another instruction {sum(s.trigger.depth > 0 for s in sites)}; '
+                 f'in another map than the write {sum(s.trigger.map != s.map for s in sites)}; '
+                 f'more than one class possible {sum(len({c.kind for c in s.candidates}) > 1 for s in sites)}')
+    caveats = collections.Counter(c for s in sites for c in s.trigger.caveats)
+    lines.append(f'    unmodelled conditions on the chosen trigger: {dict(caveats.most_common(8))}')
+    by_step = collections.defaultdict(list)
+    for s in sites:
+        by_step[s.value].append(s.trigger)
+    lines.append('  best trigger of each story step:')
+    breakdown([best(found) for found in by_step.values()], lines)
+
+    world = World(maps)
+    real = []
+    for m, pc, _, destination in field_analysis.exits(maps):
+        if isinstance(destination, tuple):
+            real.append(Trigger(UNRESOLVED, m.num, None, None, False, 'destination from a variable', (), 0))
+            continue
+        found = world.trace(m.num, pc, None)
+        real.append(best(found) if found else
+                    Trigger(UNRESOLVED, m.num, None, None, False, 'no routine that can run holds it', (), 0))
+    lines.append(f'  map exits {len(real)}:')
+    breakdown(real, lines)
+    landings = hints.entrances.values()
+    lines.append(f'  world map entrances: {len(landings)} destination maps, '
+                 f'{sum(t.ambiguous for t in landings)} at different places in different data files')
+
+    pairs = routed = here = 0
+    first = collections.Counter()
+    lengths = []
+    nodes = [m.num for m in maps] + [WORLD]
+    for (_, _, goals), row in zip(hints.steps, hints.rows):
+        for node in nodes:
+            pairs += 1
+            if node in goals:
+                here += 1
+            elif node in row:
+                routed += 1
+                trigger = hints.exits[row[node]].trigger
+                first[f'{trigger.kind}{"" if trigger.pos else " without position"}'] += 1
+                length, at = 0, node
+                while at not in goals:
+                    at, length = hints.exits[row[at]].dest, length + 1
+                lengths.append(length)
+    lines.append(f'  route table: {pairs} (step, map) pairs; goal map {percent(here, pairs)}, routed '
+                 f'{percent(routed, pairs)}, no path {percent(pairs - here - routed, pairs)}')
+    lines.append(f'    next exit: {dict(first.most_common())}')
+    if lengths:
+        lengths.sort()
+        lines.append(f'    exits to the goal: median {lengths[len(lengths) // 2]}, '
+                     f'90th percentile {lengths[len(lengths) * 9 // 10]}, most {lengths[-1]}')
+    previous = None
+    hops = []
+    for (_, _, goals), row in zip(hints.steps, hints.rows):
+        if previous:
+            hops.append(any(n in goals or n in row for n in previous))
+        previous = goals
+    lines.append(f'    steps whose goal is reachable from the previous goal: {percent(sum(hops), len(hops))}')
+    return lines
+
+
+def write_tables(hints, out_dir, number):
+    def where(t):
+        x, z = t.pos if t.pos else ('', '')
+        return (t.kind, t.map, '' if t.actor is None else t.actor, x, z, int(t.ambiguous), t.reason or '',
+                '; '.join(t.caveats))
+
+    header = ('kind', 'trigger map', 'actor', 'x', 'z', 'ambiguous', 'reason', 'caveats')
+    report = field_analysis.Report(out_dir)
+    report.suffix = f'_disc{number}'
+    report.table('hint_sites.tsv', ('write map', 'pc', 'flag to', 'guard mismatch', *header),
+                 [(s.map, f'{s.pc:04X}', s.value, int(s.mismatch), *where(s.trigger)) for s in hints.sites])
+    report.table('hint_goals.tsv', ('flag from', 'flag to', 'map', *header),
+                 [(a, b, num, *where(t)) for a, b, goals in hints.steps for num, t in sorted(goals.items())])
+    routes = []
+    for (flag, value, goals), row in zip(hints.steps, hints.rows):
+        for node in sorted(set(row) | set(goals), key=str):
+            if node in goals:
+                routes.append((flag, value, node, 'here', *where(goals[node])))
+            else:
+                e = hints.exits[row[node]]
+                routes.append((flag, value, node, e.dest, *where(e.trigger)))
+    report.table('hint_routes.tsv', ('flag from', 'flag to', 'map', 'next map', *header), routes)
+
+
+def run(discs, out_dir):
+    """Write each disc's hint table to out_dir; returns (the statistics, the problems)."""
+    maps, _ = field_analysis.load(discs)
+    debug = field_analysis.debug_maps(maps)
+    lines, problems = [], []
+    for number, disc in enumerate(discs, 1):
+        story = [m for m in maps if number in m.discs and m.num not in debug]
+        hints = build(story, disc.world_rects())
+        data = pack(hints)
+        with open(f'{out_dir}/hints_disc{number}.bin', 'wb') as fh:
+            fh.write(data)
+        write_tables(hints, out_dir, number)
+        found = check(data)
+        problems += [f'disc {number}: {p}' for p in found]
+        lines.append(f'disc {number}: {len(story)} maps ({len(debug)} test menus left out)')
+        lines += statistics(hints, story)
+        steps, goals, exits, routes = unpack(data)
+        fixed = HEADER.size + STEP.size * len(steps) + GOAL.size * len(goals) + EXIT.size * len(exits)
+        row = 2 * len(routes[0]) if routes else 0
+        lines.append(f'  hints_disc{number}.bin: {len(data)} bytes ({len(zlib.compress(data, 9))} deflated); '
+                     f'{fixed} before the route rows, {len(steps)} rows of {row}, '
+                     f'{len(set(routes))} distinct; {len(exits)} exit records')
+        lines.append(f'  self-check: {len(found)} problems')
+    text = '\n'.join(lines) + '\n'
+    with open(f'{out_dir}/hints_summary.txt', 'w') as fh:
+        fh.write(text)
+    return text, problems

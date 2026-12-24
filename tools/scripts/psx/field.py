@@ -97,16 +97,18 @@ class Disc:
 
     def world_entrances(self):
         """(files, [WorldMapRect.mapNum]) over every world map data file of the disc."""
-        files, targets = 0, []
+        rects = self.world_rects()
+        return len({r[0] for r in rects}), [r[5] for r in rects]
+
+    def world_rects(self):
+        """[(file, left, top, width, height, mapNum)] over every world map data file."""
+        rects = []
         # the level files sit in subdirectories (entries of negative size) below index 200
         for index in range(1, 200):
             if self.size(DIR_WORLD_MAP, index) < 0x100:
                 continue
-            found = _world_rects(self.read(DIR_WORLD_MAP, index))
-            if found:
-                files += 1
-                targets += found
-        return files, targets
+            rects += [(index, *r) for r in _world_rects(self.read(DIR_WORLD_MAP, index)) or ()]
+        return rects
 
 
 def decompress(data):
@@ -128,8 +130,32 @@ def section(scene, name):
     return data[:size]
 
 
+def zones(data):
+    """(x, z) centres of the FieldTriggerZone records (include/field/main.h) of a triggers
+    section."""
+    result = []
+    for at in range(0, len(data) - 0x17, 0x18):
+        v = struct.unpack_from('<12h', data, at)
+        result.append((sum(v[0::3]) // 4, sum(v[2::3]) // 4))
+    return result
+
+
+# FieldActorFileData (include/field/actor.h): ActorFile::numEntitites and actorData
+ACTOR_COUNT_AT = 0x18C
+
+
+def spawns(scene):
+    """(x, z, rotation y) FieldLoad (field/main/misc3.c) starts each actor of a scene at."""
+    count = struct.unpack_from('<H', scene, ACTOR_COUNT_AT)[0]
+    result = []
+    for at in range(HEADER_END, min(HEADER_END + 0x10 * count, len(scene) - 0xF), 0x10):
+        _, _, ry, _, x, _, z, _ = struct.unpack_from('<4H3hH', scene, at)
+        result.append((x, z, ry))
+    return result
+
+
 def _world_rects(data):
-    """The mapNum of each WorldMapRect of a world map data file (WorldMapDecompressMapTables),
+    """(left, top, width, height, mapNum) of each WorldMapRect of a world map data file (WorldMapDecompressMapTables),
     or None if this is some other file."""
     size = struct.unpack_from('<I', data)[0]
     if not 0x100 <= size <= 0x200000:
@@ -139,9 +165,9 @@ def _world_rects(data):
         table = struct.unpack_from('<I', block, 4)[0]  # pointTableOffset
         if not 0x6C <= table < len(block):
             return None
-        rects = table + struct.unpack_from('<i', block, table + 4)[0]
-        targets = []
-        for start in struct.unpack_from('<4i', block, rects):
+        starts = table + struct.unpack_from('<i', block, table + 4)[0]
+        rects = []
+        for start in struct.unpack_from('<4i', block, starts):
             at = table + start
             if at < table:
                 return None
@@ -151,9 +177,9 @@ def _world_rects(data):
                     break
                 if map_num < 0 or width < 0 or height < 0:
                     return None
-                targets.append(map_num)
+                rects.append((left, top, width, height, map_num))
                 at += 0x10
-        return targets
+        return rects
     except (struct.error, IndexError, ValueError):
         return None
 
