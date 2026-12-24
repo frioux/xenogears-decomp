@@ -12,6 +12,8 @@
 #define MENU_INVENTORY_PAGE_ITEM_COUNT 16
 // String IDs per row panel of the character list.
 #define MENU_CHARACTER_ROW_STRING_COUNT 6
+// prevRow/prevCol to force a redraw, and selectedSlot with no item picked up
+#define MENU_INVENTORY_NONE 0xFF
 // An item name is three strings: GetStringEntry(pStrings, itemId * 3 + i).
 #define MENU_ITEM_NAME_LINE_COUNT 3
 // Weapon and accessory slots copied in and out of the equipment panel.
@@ -59,18 +61,18 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
 
     slot = g_Menu->characterSlot;
     g_MenuCharactersAllocated = 0;
-    pItem = &g_Menu->pDressingRoom->pItemsData[g_GameState.itemIDs[topRow * 2 + column]];
+    pItem = &g_Menu->pDressingRoom->pItemsData[g_GameState.itemIDs[topRow * MENU_INVENTORY_ROW_ITEM_COUNT + column]];
     result = 0;
     active = 1;
     refresh = 1;
     flags = pItem->displayFlags;
-    if (flags & 0x80) {
+    if (flags & MENU_ITEM_DISPLAY_SHADED) {
         result = 1;
-        if (flags & 0x20) {
+        if (flags & MENU_ITEM_DISPLAY_UNSHADED_IN_SHOP) {
             result = g_ShopIndex != 0;
         }
     }
-    paged = pItem->flags & 1;
+    paged = pItem->flags & MENU_ITEM_FLAG_WHOLE_PARTY;
     if (result == 0) {
         return result;
     }
@@ -92,12 +94,12 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
         if (paged) {
             i = 0;
             while (1) {
-                if (g_Menu->pManager->currentCharacterIDs[i] != 0xFF) {
+                if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                     result |= 1 << i;
                     g_Menu->pCursors->shouldRender[i] = 1;
                 }
                 i++;
-                if (i >= 3) {
+                if (i >= MAX_PARTY_MEMBERS) {
                     break;
                 }
             }
@@ -106,27 +108,27 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
             g_Menu->pCursors->shouldRender[slot] = 1;
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        if (g_GameState.itemQuantities[topRow * 2 + column] == 0) {
+        if (g_GameState.itemQuantities[topRow * MENU_INVENTORY_ROW_ITEM_COUNT + column] == 0) {
             active = 0;
         }
         if (!active) {
             break;
         }
         switch (g_Menu->input) {
-        case 4:
+        case MENU_INPUT_CONFIRM:
             refresh = 0;
-            for (i = 0; i < 3; i++) {
+            for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (MenuAndBitMaskLsbFirst(result, i) != 0) {
                     if (MenuUseItemOnCharacter(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[i],
-                                      g_GameState.itemIDs[topRow * 2 + column]) == 0) {
+                                      g_GameState.itemIDs[topRow * MENU_INVENTORY_ROW_ITEM_COUNT + column]) == 0) {
                         refresh |= 1;
                     }
                 }
             }
             if (refresh) {
                 MenuPlaySoundEffect(MENU_SOUND_ITEM_USED);
-                if (--g_GameState.itemQuantities[topRow * 2 + column] == 0) {
-                    g_GameState.itemIDs[topRow * 2 + column] = 0;
+                if (--g_GameState.itemQuantities[topRow * MENU_INVENTORY_ROW_ITEM_COUNT + column] == 0) {
+                    g_GameState.itemIDs[topRow * MENU_INVENTORY_ROW_ITEM_COUNT + column] = 0;
                 }
                 refresh = 1;
             } else {
@@ -134,14 +136,14 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
                 refresh = 1;
             }
             break;
-        case 5:
+        case MENU_INPUT_BACK:
             active = 0;
             result = 0;
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             slot = MenuStepPartySlot(slot, 0, 0);
             break;
-        case 3:
+        case MENU_INPUT_UP:
             slot = MenuStepPartySlot(slot, 1, 0);
             break;
         }
@@ -153,7 +155,7 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
     MenuSetAllPrimsShadingMode(0);
     g_Menu->pManager->shouldRenderCharacters = 0;
     MenuRenderFrame();
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         HeapFree(g_Menu->currentCharacters[i]);
     }
     g_MenuCharactersAllocated = 0;
@@ -208,10 +210,10 @@ s32 MenuRunItemMenu(void) {
     active = 1;
     needsOpen = 1;
     row = 0;
-    prevRow = 0xFF;
+    prevRow = MENU_INVENTORY_NONE;
     col = 0;
-    prevCol = 0xFF;
-    selectedSlot = 0xFF;
+    prevCol = MENU_INVENTORY_NONE;
+    selectedSlot = MENU_INVENTORY_NONE;
     MenuInitializeItemPanel();
     MenuFitInventoryWindowToItems();
     MenuInitializeArrowCursor(0);
@@ -237,32 +239,32 @@ s32 MenuRunItemMenu(void) {
         }
         MenuBuildArrowCursorPrim(selectedSlot, row, 1, 1);
         switch (g_Menu->input) {
-        case 4:
-            if (selectedSlot == 0xFF) {
-                selectedSlot = row * 2 + col;
+        case MENU_INPUT_CONFIRM:
+            if (selectedSlot == MENU_INVENTORY_NONE) {
+                selectedSlot = row * MENU_INVENTORY_ROW_ITEM_COUNT + col;
             } else {
-                if (row * 2 + col == selectedSlot) {
+                if (row * MENU_INVENTORY_ROW_ITEM_COUNT + col == selectedSlot) {
                     if (MenuRunItemUseLoop(row, col) != 0) {
-                        prevRow = 0xFF;
-                        prevCol = 0xFF;
+                        prevRow = MENU_INVENTORY_NONE;
+                        prevCol = MENU_INVENTORY_NONE;
                     }
                 } else {
-                    MenuSwapInventoryItems(row * 2 + col, selectedSlot);
-                    prevRow = 0xFF;
-                    prevCol = 0xFF;
+                    MenuSwapInventoryItems(row * MENU_INVENTORY_ROW_ITEM_COUNT + col, selectedSlot);
+                    prevRow = MENU_INVENTORY_NONE;
+                    prevCol = MENU_INVENTORY_NONE;
                 }
-                selectedSlot = 0xFF;
+                selectedSlot = MENU_INVENTORY_NONE;
             }
             break;
-        case 5:
-            if (selectedSlot == 0xFF) {
+        case MENU_INPUT_BACK:
+            if (selectedSlot == MENU_INVENTORY_NONE) {
                 active = 0;
             } else {
-                selectedSlot = 0xFF;
+                selectedSlot = MENU_INVENTORY_NONE;
             }
             break;
-        case 1:
-            if (col + 2 >= 0x10) {
+        case MENU_INPUT_DOWN:
+            if (col + 2 >= MENU_INVENTORY_PAGE_ITEM_COUNT) {
                 row++;
                 if (row > g_MenuInventoryRowCount) {
                     row--;
@@ -270,9 +272,9 @@ s32 MenuRunItemMenu(void) {
             } else {
                 col = col + 2;
             }
-            prevCol = 0xFF;
+            prevCol = MENU_INVENTORY_NONE;
             break;
-        case 3:
+        case MENU_INPUT_UP:
             if (col - 2 < 0) {
                 row--;
                 if (row < 0) {
@@ -281,22 +283,22 @@ s32 MenuRunItemMenu(void) {
             } else {
                 col = col - 2;
             }
-            prevCol = 0xFF;
+            prevCol = MENU_INVENTORY_NONE;
             break;
-        case 0:
-            if (col + 1 >= 0x10) {
+        case MENU_INPUT_RIGHT:
+            if (col + 1 >= MENU_INVENTORY_PAGE_ITEM_COUNT) {
                 row++;
                 if (row > g_MenuInventoryRowCount) {
                     row--;
                 } else {
-                    col = 0xE;
+                    col = MENU_INVENTORY_PAGE_ITEM_COUNT - 2;
                 }
             } else {
                 col = col + 1;
             }
-            prevCol = 0xFF;
+            prevCol = MENU_INVENTORY_NONE;
             break;
-        case 2:
+        case MENU_INPUT_LEFT:
             if (col - 1 < 0) {
                 row--;
                 if (row < 0) {
@@ -307,21 +309,21 @@ s32 MenuRunItemMenu(void) {
             } else {
                 col = col - 1;
             }
-            prevCol = 0xFF;
+            prevCol = MENU_INVENTORY_NONE;
             break;
-        case 9:
-            row += 8;
+        case MENU_INPUT_NEXT:
+            row += MENU_INVENTORY_PAGE_ITEM_COUNT / MENU_INVENTORY_ROW_ITEM_COUNT;
             if (row > g_MenuInventoryRowCount) {
                 row = g_MenuInventoryRowCount;
             }
-            prevCol = 0xFF;
+            prevCol = MENU_INVENTORY_NONE;
             break;
-        case 10:
-            row -= 8;
+        case MENU_INPUT_PREV:
+            row -= MENU_INVENTORY_PAGE_ITEM_COUNT / MENU_INVENTORY_ROW_ITEM_COUNT;
             if (row < 0) {
                 row = 0;
             }
-            prevCol = 0xFF;
+            prevCol = MENU_INVENTORY_NONE;
             break;
         }
     }
@@ -352,7 +354,7 @@ void MenuCreateAbilityPanel(u_char panelKind) {
     }
     MenuLoadStringsFromIds(MENU_ITEM_ROW_STRING_COUNT, g_Menu->itemRowStrings, g_MenuItemRowStringIds[index], g_Menu->pManager->shouldRenderItemRowStrings);
     MenuLoadResourceSet((u8)kind);
-    MenuSetupPointerCursors(2);
+    MenuSetupPointerCursors(MENU_CURSORS_HIDDEN);
     MenuCreateShoulderButtonUi(2, panelKind);
 }
 
@@ -627,9 +629,9 @@ void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind)
                 &g_Menu->pAbilityPanel->strings[column & 0xFF], sizeof(MenuString));
         MenuSetQuadVertices(g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].vertices, 0x12, 0x8E,
                             g_Menu->pAbilityPanel->strings[column & 0xFF].width, 0xD);
-        ((P_TAG*)&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->r0 = 0x80;
-        ((P_TAG*)&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->g0 = 0x80;
-        ((P_TAG*)&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->b0 = 0x80;
+        ((P_TAG*)&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->r0 = MENU_SELECTION_TINT_NORMAL;
+        ((P_TAG*)&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->g0 = MENU_SELECTION_TINT_NORMAL;
+        ((P_TAG*)&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext])->b0 = MENU_SELECTION_TINT_NORMAL;
         SetSemiTrans(&g_Menu->pAbilityPanel->strings[MENU_PANEL_COLUMN_STRING].polys[g_Menu->renderContext], 0);
         MenuClearBytes(MENU_ITEM_ROW_STRING_COUNT, g_Menu->pManager->shouldRenderItemRowStrings);
         switch (panelKind) {
@@ -687,7 +689,7 @@ void MenuSetAbilityPanelShading(u_char shadingMode) {
         pPanel = g_Menu->pAbilityPanel;
         pString = &((MenuString*)pPanel)[i];
         rc = pString->renderContext;
-        if (g_Menu->pAbilityPanel->strings[i].polys[rc].r0 != 0x20) {
+        if (g_Menu->pAbilityPanel->strings[i].polys[rc].r0 != MENU_SELECTION_TINT_DISABLED) {
             MenuSetPrimShadingMode(&g_Menu->pAbilityPanel->strings[i].polys[rc], shadingMode);
             pPoly = &g_Menu->pAbilityPanel->strings[MENU_PANEL_SHADED_ROW_STRING + i].polys[((MenuAbilityPanelRowStrings*)g_Menu->pAbilityPanel)->shadedRowStrings[i].renderContext];
             MenuSetPrimShadingMode(pPoly, shadingMode);
@@ -752,7 +754,7 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
                     g_Menu->pCursors->shouldRender[i] = 1;
                 }
                 i++;
-                if (i >= 3) {
+                if (i >= MAX_PARTY_MEMBERS) {
                     break;
                 }
             }
@@ -774,12 +776,12 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
             break;
         }
         switch (g_Menu->input) {
-        case 5:
+        case MENU_INPUT_BACK:
             mask = 0;
             break;
-        case 4:
+        case MENU_INPUT_CONFIRM:
             found = 0;
-            for (i = 0, refresh = 0; i < 3; i++) {
+            for (i = 0, refresh = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (MenuAndBitMaskLsbFirst(mask, i) == 0) {
                     refresh = 0;
                     continue;
@@ -813,12 +815,12 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
                 refresh = 1;
             }
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             if (panelKind == 0) {
                 charSlot = MenuStepPartySlot(charSlot, 0, 0);
             }
             break;
-        case 3:
+        case MENU_INPUT_UP:
             if (panelKind == 0) {
                 charSlot = MenuStepPartySlot(charSlot, 1, 0);
             }
@@ -833,7 +835,7 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
     g_Menu->pManager->shouldRenderCharacters = 0;
     MenuRenderFrame();
     if (g_MenuCharactersAllocated) {
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             HeapFree(g_Menu->currentCharacters[i]);
         }
         g_MenuCharactersAllocated = 0;
@@ -854,7 +856,7 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
     active = 1;
     needsOpen = 1;
     col = 0;
-    prevCol = 0xFF;
+    prevCol = MENU_INVENTORY_NONE;
     slot = partySlot;
     prevSlot = 0xFF;
     kind = panelKind;
@@ -865,7 +867,7 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
         if (slot != prevSlot) {
             MenuBuildAbilityList(slot, panelKind);
             prevSlot = slot;
-            prevCol = 0xFF;
+            prevCol = MENU_INVENTORY_NONE;
         }
         MenuBuildArrowCursorPrim(col, 0, 2, 0);
         if (col != prevCol) {
@@ -888,17 +890,17 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
             needsOpen = 0;
         }
         switch (g_Menu->input) {
-        case 4:
+        case MENU_INPUT_CONFIRM:
             if (g_Menu->pAbilityPanel->columnFlags[col] & 0x80) {
                 MenuRunAbilityUseLoop(slot, col, panelKind);
                 prevSlot = 0xFF;
-                prevCol = 0xFF;
+                prevCol = MENU_INVENTORY_NONE;
             }
             break;
-        case 5:
+        case MENU_INPUT_BACK:
             active = 0;
             break;
-        case 0:
+        case MENU_INPUT_RIGHT:
             if (kind != 2) {
                 col++;
                 if (col >= 0xC) {
@@ -906,7 +908,7 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
                 }
             }
             break;
-        case 2:
+        case MENU_INPUT_LEFT:
             if (kind != 2) {
                 col--;
                 if (col < 0) {
@@ -914,20 +916,20 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
                 }
             }
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             if (col + 2 < 0xC) {
                 col += 2;
             }
             break;
-        case 3:
+        case MENU_INPUT_UP:
             if (col - 2 >= 0) {
                 col -= 2;
             }
             break;
-        case 9:
+        case MENU_INPUT_NEXT:
             slot = MenuStepPartySlot(slot, 0, panelKind);
             break;
-        case 10:
+        case MENU_INPUT_PREV:
             slot = MenuStepPartySlot(slot, 1, panelKind);
             break;
         }
@@ -949,7 +951,7 @@ void MenuCreateEquipList(u_char isGear) {
     pManager = g_Menu->pManager;
     MenuLoadStringsFromIds(MENU_CHARACTER_ROW_STRING_COUNT, g_Menu->characterRowStrings, g_MenuCharacterRowStringIds[isGear], pManager->shouldRenderCharacterRowStrings);
     MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIP_DESCRIPTIONS);
-    MenuSetupPointerCursors(3);
+    MenuSetupPointerCursors(MENU_CURSORS_SINGLE);
     MenuInitializeArrowCursor(0);
     MenuCreateShoulderButtonUi(1, isGear);
 }
@@ -1657,12 +1659,12 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
     slot = 0;
     prevSlot = 0xFF;
     col = 0;
-    prevCol = 0xFF;
+    prevCol = MENU_INVENTORY_NONE;
     needsPanel = 0;
     cursorVisible = 0;
     reopenList = 0;
     listOpen = 0;
-    prevRow = 0xFF;
+    prevRow = MENU_INVENTORY_NONE;
     row = 0;
     kind = isGear;
 
@@ -1754,8 +1756,8 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
                 MenuCopyEquipmentToPanel(partySlot, isGear);
                 listOpen = 1;
                 row = 0;
-                prevRow = 0xFF;
-                prevCol = 0xFF;
+                prevRow = MENU_INVENTORY_NONE;
+                prevCol = MENU_INVENTORY_NONE;
                 g_Menu->pCursors->shouldRender[0] = 0;
                 needsOpen = 1;
                 cursorVisible = 1;
@@ -1854,7 +1856,7 @@ void MenuRunEquipScreen(u_char partySlot, u_char playOpenAnimation, u_char isGea
                 col = 0;
                 row = 0;
                 listOpen = 0;
-                prevCol = 0xFF;
+                prevCol = MENU_INVENTORY_NONE;
                 needsOpen = 1;
                 needsPanel = 0;
                 g_Menu->pStatPrims->deltaDrawn = 0;

@@ -125,7 +125,9 @@ void MenuUpdateAndRender(void) {
         if (g_Menu->debuggerEnabled) {
             // debuggerPage is volatile for MenuProcessControllerInput's sake only; the
             // original read it plainly here
-            HeapDebugDump(3, *(u_char*)&g_Menu->debuggerPage, 0xF, 0x80AC);
+            HeapDebugDump(3, *(u_char*)&g_Menu->debuggerPage, 0xF,
+                          HEAP_DEBUG_PRINT_ADDRESS | HEAP_DEBUG_PRINT_SIZE | HEAP_DEBUG_PRINT_GETADD |
+                              HEAP_DEBUG_PRINT_CONTENTS | HEAP_DEBUG_PRINT_TOTAL_FREE_SIZE);
         }
         if (*g_DebuggerState != -1) {
             FontDrawLetters(g_Menu->pGfxEnv->ot);

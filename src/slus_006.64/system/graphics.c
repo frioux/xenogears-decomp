@@ -11,8 +11,8 @@ extern u_long* g_GfxLoadImageData;
 void GfxLoadImageAccelerated(void) {
     u8* pBuffer;
 
-    pBuffer = HeapAlloc(0x2000, 1);
-    SetTempStack(pBuffer + 0x1F00);
+    pBuffer = HeapAlloc(GFX_UPLOAD_STACK_SIZE, 1);
+    SetTempStack(pBuffer + GFX_UPLOAD_STACK_TOP);
     LoadImage(g_GfxLoadImageRect, g_GfxLoadImageData);
     ResetTempStack();
     HeapFree(pBuffer);
@@ -37,7 +37,7 @@ void GfxLoadClutsAccelerated(u8* pData, int x, u16 y) {
         rect.w = *pClut++;
         rect.h = *pClut++;
         rect.x = x + offset;
-        offset += 0x40;
+        offset += 64;
         g_GfxLoadImageRect = &rect;
         g_GfxLoadImageData = (u_long*)pClut;
         GfxLoadImageAccelerated();

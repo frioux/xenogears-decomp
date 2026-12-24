@@ -356,7 +356,7 @@ void MenuWaitForDiscChange(u8 index) {
     while (g_Menu->transitionEffectState) {
         MenuRenderFrame();
     }
-    MenuSetupPointerCursors(0);
+    MenuSetupPointerCursors(MENU_CURSORS_FOLLOW);
     while (flag) {
         if (ArchiveGetDiscNumber() == index + 1) {
             flag = 0;

@@ -16,6 +16,8 @@
 #define MENU_CARD_CHANGE_WAIT_FRAMES 180
 // What MenuCopyCardSaveFile moves at a time: the header block, then one block per turn.
 #define MENU_CARD_COPY_BLOCK_SIZE 0x200
+// The save data MenuBuildSaveData fills; its last byte is the sum of the others
+#define MENU_CARD_SAVE_DATA_SIZE 0x1F00
 
 extern u8 g_MenuCardChunkInUse[][0x10];
 extern u8* g_MenuCardChunkData;
@@ -947,7 +949,7 @@ u_char MenuLoadGameFromCard(void) {
                             // The file's second 0x100 block starts the save; its last byte is the checksum.
                             pData = pBuffer + MENU_CARD_SAVE_BLOCK_SIZE;
                             sum = 0;
-                            for (count = 0; count < 0x1EFF; count++) {
+                            for (count = 0; count < MENU_CARD_SAVE_DATA_SIZE - 1; count++) {
                                 sum += *pData++;
                             }
                             if (sum == *pData) {
@@ -1289,13 +1291,13 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                 goto freeBuffer;
             }
             offset = MENU_CARD_SAVE_BLOCK_SIZE;
-            pBuffer = HeapAlloc(0x1F00, 1);
-            bzero(pBuffer, 0x1F00);
+            pBuffer = HeapAlloc(MENU_CARD_SAVE_DATA_SIZE, 1);
+            bzero(pBuffer, MENU_CARD_SAVE_DATA_SIZE);
             pData = pBuffer;
             MenuBuildSaveData((MenuSaveSlot*)pBuffer, card, freeChunk);
             pSum = pBuffer;
             sum = 0;
-            count = 0x1EFE;
+            count = MENU_CARD_SAVE_DATA_SIZE - 2;
             do {
                 sum += *pSum++;
             } while (--count >= 0);

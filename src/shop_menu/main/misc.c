@@ -63,9 +63,6 @@ void ShopMenuClearBuyMenuGraphics(void);
 // Bytes one shop's entry block occupies in g_Menu->pShopEntries
 #define MENU_SHOP_ENTRY_SIZE 0x5C
 
-// MenuShopItem.displayFlags: the item is left out of the sell list
-#define MENU_SHOP_ITEM_FLAG_HIDDEN_FROM_SELL 0x10
-
 // .rodata: `const` matters - a non-const array lands in .data and leaves the
 // switch jump tables as the only .rodata, which shifts the whole unit.
 const u8 g_StrGameSerial[0x10] = {0x42, 0x49, 0x53, 0x4C, 0x50, 0x53, 0x2D, 0x30,
@@ -1826,14 +1823,14 @@ void ShopMenuAddSelectionMenuPrims(void) {
                 for (i = 0; i < g_Menu->pSelectionMenu->numTexts; i++) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 1);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
-                    g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= 0x20;
+                    g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= MENU_TPAGE_ABR_ADD;
                     setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED);
                 }
 
                 for (i = 0; i < g_Menu->pSelectionMenu->numCursors; i++) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 1);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
-                    g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= 0x20;
+                    g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= MENU_TPAGE_ABR_ADD;
                     setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED);
                 }
 
@@ -1842,14 +1839,14 @@ void ShopMenuAddSelectionMenuPrims(void) {
                 for (i = 0; i < g_Menu->pSelectionMenu->numTexts; i++) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
-                    g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= 0x20;
+                    g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= MENU_TPAGE_ABR_ADD;
                     setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL);
                 }
 
                 for (i = 0; i < g_Menu->pSelectionMenu->numCursors; i++) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
-                    g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= 0x20;
+                    g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= MENU_TPAGE_ABR_ADD;
                     setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL);
                 }
             }
@@ -4094,7 +4091,7 @@ void ShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys,
             if (pInventoryQtys[i]) {
                 isSellable = TRUE;
                 if (pItemTypes[i] == ITEM_TYPE_ITEM) {
-                    if (g_Menu->pDressingRoom->pItemsData[pInventoryItemIds[i]].displayFlags & MENU_SHOP_ITEM_FLAG_HIDDEN_FROM_SELL) {
+                    if (g_Menu->pDressingRoom->pItemsData[pInventoryItemIds[i]].displayFlags & MENU_ITEM_DISPLAY_HIDDEN_FROM_SELL) {
                         isSellable = FALSE;
                     } else {
                         isSellable = TRUE;

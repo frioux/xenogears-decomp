@@ -6,6 +6,41 @@
 
 #define NUM_RENDER_CONTEXTS 2
 
+// Script bytes below ANIM_SCRIPT_TIMED_END show or hold a frame for (byte &
+// ANIM_SCRIPT_TICKS_MASK) + 1 ticks, the range picking what the frame does; bytes from
+// ANIM_SCRIPT_CMD_END up are commands.
+#define ANIM_SCRIPT_TIMED_NEXT_FRAME 0x00      // curSpriteFrame + 1
+#define ANIM_SCRIPT_TIMED_NEXT_LIST_FRAME 0x10 // the next entry of the frame list
+#define ANIM_SCRIPT_TIMED_PREVIOUS_FRAME 0x20  // curSpriteFrame - 1
+#define ANIM_SCRIPT_TIMED_HOLD 0x30            // the frame stays
+#define ANIM_SCRIPT_TIMED_END 0x40
+#define ANIM_SCRIPT_TICKS_MASK 0xF
+
+// The 8.8 SpriteBitsView.speed that leaves a wait as the script asks it
+#define ANIM_SCRIPT_SPEED_SCALE 256
+
+// SpriteBitsView.animScriptState
+#define ANIM_SCRIPT_STATE_ENDED 0 // or no script
+#define ANIM_SCRIPT_STATE_HELD 1  // at its end
+#define ANIM_SCRIPT_STATE_RUNNING 2
+
+// The flow opcodes, which the interpreters run themselves (SpriteAnimScriptRun,
+// SpriteAnimScriptRunCommands and battle's BattleRunAnimScript).
+#define ANIM_SCRIPT_CMD_END 0x80                  // callback, else the next animation
+#define ANIM_SCRIPT_CMD_HOLD_AT_END 0x81          // stays here; the default animation ends instead
+#define ANIM_SCRIPT_CMD_RESTART_ANIM 0x82         // plays the current animation again
+#define ANIM_SCRIPT_CMD_RETURN 0x85               // returns from ANIM_SCRIPT_CMD_CALL
+#define ANIM_SCRIPT_CMD_WAIT_WHILE_RISING 0x86    // while step.y is upwards
+#define ANIM_SCRIPT_CMD_WAIT_UNTIL_GROUNDED 0x87  // while above groundY
+#define ANIM_SCRIPT_CMD_STOP 0x8E                 // drops the bytecode pointer
+#define ANIM_SCRIPT_CMD_LAND_AND_FACE_TARGET 0x97 // run by battle only
+#define ANIM_SCRIPT_CMD_WAIT_LINKED_ANIM 0x98     // while the linked sprite plays linkedAnimId
+#define ANIM_SCRIPT_CMD_EXEC_COMMAND_VAR 0xC8     // a command whose operands are a variable
+#define ANIM_SCRIPT_CMD_JUMP_AND_CALLBACK 0xD4
+#define ANIM_SCRIPT_CMD_JUMP 0xE1
+#define ANIM_SCRIPT_CMD_LOOP 0xE4                 // jumps while the pushed count lasts
+#define ANIM_SCRIPT_CMD_JUMP_IF_VAR 0xFA          // jumps when the variable is non-zero
+
 // Opcodes of the sprite animation script that SpriteAnimScriptExecCommand runs, each
 // named from what its arm does. 0xD3, 0xDD and 0xDE do what VAR_ADD_VAR does and 0xD5 what
 // VAR_DIVIDE_VAR does; 0xF7 is a LOAD_MODEL_FILE that writes through an unset pointer.

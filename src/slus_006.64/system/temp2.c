@@ -12,11 +12,9 @@ typedef void (*SpriteScriptCallback)(SpriteData* pSpriteData);
 // Bits 28-29 of flags_0xA8 are SpriteBitsView.animScriptState; 0x10000000 sets it to 1.
 #define ANIM_SCRIPT_MODE_MASK 0xCFFFFFFF
 #define ANIM_SCRIPT_MODE_SET 0x10000000
-// The 12-bit speed field of flags_0xAC, the 8-bit divisor a frame count is
-// scaled by, and the animation id byte beside it.
+// The 12-bit speed field of flags_0xAC, and the animation id byte beside it.
 #define ANIM_SCRIPT_SPEED_SHIFT 7
 #define ANIM_SCRIPT_SPEED_MASK 0xFFF
-#define ANIM_SCRIPT_SPEED_SCALE 256
 #define ANIM_SCRIPT_ANIM_ID_DEFAULT 0x3F
 // The 0xBE frame/offset word: bits 11-14 hold a frame count minus one, bits 0-8 a
 // frame offset, bit 6 the flip the frame carries and bit 10 whether to set it.
@@ -61,29 +59,29 @@ dispatch:
     {
         code = *(u8*)pSpriteData->pSpriteBytecode;
         pArgs = (u8*)pSpriteData->pSpriteBytecode + 1;
-        if (code < 0x80) {
+        if (code < ANIM_SCRIPT_CMD_END) {
             u32 headFlags;
             u32 headMask;
             s32 headCount;
 
             pSpriteData->pSpriteBytecode = pArgs;
-            if (code < 0x10) {
+            if (code < ANIM_SCRIPT_TIMED_NEXT_LIST_FRAME) {
                 SpriteAnimFrameListSetFrame(pSpriteData, (u16)pSpriteData->curSpriteFrame + 1);
-                frames = (code & 0xF) + 1;
-            } else if (code < 0x20) {
+                frames = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
+            } else if (code < ANIM_SCRIPT_TIMED_PREVIOUS_FRAME) {
                 pSpriteData->flags_0xA8 =
                     (pSpriteData->flags_0xA8 & ANIM_SCRIPT_FRAME_COUNTER_MASK) |
                     (((ANIM_SCRIPT_COUNTER(pSpriteData->flags_0xA8, ANIM_SCRIPT_FRAME_COUNTER_SHIFT) + 1) &
                       ANIM_SCRIPT_COUNTER_MASK)
                      << ANIM_SCRIPT_FRAME_COUNTER_SHIFT);
                 SpriteSetFrameFromAnimIndex(pSpriteData);
-                frames = (code & 0xF) + 1;
-            } else if (code < 0x30) {
+                frames = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
+            } else if (code < ANIM_SCRIPT_TIMED_HOLD) {
                 SpriteAnimFrameListSetFrame(pSpriteData, (u16)pSpriteData->curSpriteFrame - 1);
-                frames = (code & 0xF) + 1;
+                frames = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
             }
-            if (code < 0x40) {
-                frames = (code & 0xF) + 1;
+            if (code < ANIM_SCRIPT_TIMED_END) {
+                frames = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
             }
             frames = frames * (s32)(((u32)pSpriteData->flags_0xAC.flags >> ANIM_SCRIPT_SPEED_SHIFT) & ANIM_SCRIPT_SPEED_MASK) /
                      ANIM_SCRIPT_SPEED_SCALE;
@@ -105,7 +103,7 @@ dispatch:
             return;
         }
         switch (code) {
-        case 0xBE: {
+        case ANIM_SCRIPT_CMD_SET_FRAME: {
             s32 count;
             s32 beFrames;
             s32 beOffset;
@@ -120,7 +118,7 @@ dispatch:
             if (beFrames == 0) {
                 beFrames = 1;
             }
-            if (pSpriteData->type != 1) {
+            if (pSpriteData->type != SPRITE_TYPE_FRAMES) {
                 pSpriteData->curSpriteFrame = beOffset;
                 pSpriteData->animScriptWaitTimer += beFrames;
                 pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + 3;
@@ -147,10 +145,10 @@ dispatch:
             pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + 3;
             return;
         }
-        case 0x8E:
+        case ANIM_SCRIPT_CMD_STOP:
             pSpriteData->pSpriteBytecode = NULL;
             return;
-        case 0xE2: {
+        case ANIM_SCRIPT_CMD_CALL: {
             s32 jumpOffset;
 
             jumpOffset = pArgs[0] + (s16)(pArgs[1] << 8);
@@ -158,35 +156,35 @@ dispatch:
             pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + (s16)jumpOffset;
             goto dispatch;
         }
-        case 0x85:
+        case ANIM_SCRIPT_CMD_RETURN:
             pSpriteData->pSpriteBytecode =
                 (void*)(((u32)pSpriteData->pSpriteBytecode & 0xFF000000) | AnimScriptStackPopU24(pSpriteData));
             goto dispatch;
-        case 0xFA:
+        case ANIM_SCRIPT_CMD_JUMP_IF_VAR:
             if (*(u8*)AnimScriptResolveVariablePointer(pSpriteData, pArgs) != 0) {
                 pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_SHORT_AT(pArgs);
                 goto dispatch;
             }
             break;
-        case 0xD4:
+        case ANIM_SCRIPT_CMD_JUMP_AND_CALLBACK:
             pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
             if (pSpriteData->pCallback != NULL) {
                 ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             goto dispatch;
-        case 0x86:
+        case ANIM_SCRIPT_CMD_WAIT_WHILE_RISING:
             if (pSpriteData->step.y < 0) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
             break;
-        case 0x87:
+        case ANIM_SCRIPT_CMD_WAIT_UNTIL_GROUNDED:
             if ((s16)(pSpriteData->position.y >> 16) < pSpriteData->groundY) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
             break;
-        case 0x80:
+        case ANIM_SCRIPT_CMD_END:
         animScriptDefaultMode:
             pSpriteData->flags_0xA8 &= ANIM_SCRIPT_MODE_MASK;
             if (pSpriteData->pCallback != NULL) {
@@ -198,7 +196,7 @@ dispatch:
             }
             pSpriteData->flags_0xA8 &= ANIM_SCRIPT_MODE_MASK;
             return;
-        case 0x98: {
+        case ANIM_SCRIPT_CMD_WAIT_LINKED_ANIM: {
             SpriteData* pLinked;
 
             pLinked = pSpriteData->pLinkedSprite;
@@ -209,12 +207,12 @@ dispatch:
             if ((s8)pLinked->flags_0xAC.bytes[3] != (s8)pSpriteData->linkedAnimId) {
                 break;
             }
-            if ((((u32)pLinked->flags_0xA8 >> 28) & 3) == 2) {
+            if ((((u32)pLinked->flags_0xA8 >> 28) & 3) == ANIM_SCRIPT_STATE_RUNNING) {
                 return;
             }
             break;
         }
-        case 0x82:
+        case ANIM_SCRIPT_CMD_RESTART_ANIM:
             if (pSpriteData->pCallback != NULL) {
                 ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
@@ -224,7 +222,7 @@ dispatch:
             pSpriteData->animScriptWaitTimer = 0;
             SpriteAnimScriptRun(pSpriteData);
             return;
-        case 0x81:
+        case ANIM_SCRIPT_CMD_HOLD_AT_END:
             if ((s8)pSpriteData->flags_0xAC.bytes[3] == ANIM_SCRIPT_ANIM_ID_DEFAULT) {
                 goto animScriptDefaultMode;
             }
@@ -234,7 +232,7 @@ dispatch:
             }
             pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & ANIM_SCRIPT_MODE_MASK) | ANIM_SCRIPT_MODE_SET;
             return;
-        case 0xE4: {
+        case ANIM_SCRIPT_CMD_LOOP: {
             s32 loopCount;
 
             loopCount = AnimScriptStackPopU8(pSpriteData);
@@ -246,10 +244,10 @@ dispatch:
             }
             break;
         }
-        case 0xE1:
+        case ANIM_SCRIPT_CMD_JUMP:
             pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
             goto dispatch;
-        case 0xA7: {
+        case ANIM_SCRIPT_CMD_WAIT: {
             s32 waitFrames;
 
             pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + g_AnimScriptCommandLengths[code];
@@ -267,7 +265,7 @@ dispatch:
             pSpriteData->animScriptWaitTimer += waitFrames;
             return;
         }
-        case 0xC8:
+        case ANIM_SCRIPT_CMD_EXEC_COMMAND_VAR:
             SpriteAnimScriptExecCommand(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
             break;
         default:
@@ -572,7 +570,7 @@ void SpriteDrawTile(WorkListEntry* pTask) {
                 g_GfxCurWorkBuffer = pNewBufferHead_2;
 
                 // Only the tpage bits of flags_0x3C make it into the primitive.
-                setDrawTPage(pPrimTPage, 0, 0, ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags & 0x60);
+                setDrawTPage(pPrimTPage, 0, 0, ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags & GFX_TPAGE_ABR_MASK);
                 AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
             }
         }
@@ -639,7 +637,7 @@ void SpriteDrawScaledTile(WorkListEntry* pTask) {
         return;
     }
     g_GfxCurWorkBuffer = pPrimTPage + 1;
-    setDrawTPage(pPrimTPage, 0, 0, ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags & 0x60);
+    setDrawTPage(pPrimTPage, 0, 0, ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags & GFX_TPAGE_ABR_MASK);
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }
 
@@ -757,7 +755,7 @@ void SpriteDrawLitModelParts(WorkListEntry* pTask) {
 
         if (pSpriteData->centersGeomOffset) {
             ReadGeomOffset(&geomOffsetX, &geomOffsetY);
-            SetGeomOffset(0xA0, 0x70);
+            SetGeomOffset(GFX_SCREEN_CENTER_X, GFX_SCREEN_CENTER_Y);
         }
         if (pSpriteData->drawnAtBack) {
             oldShift = g_GfxOTDepthShift;

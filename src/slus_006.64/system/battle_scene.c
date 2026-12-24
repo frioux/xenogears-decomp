@@ -7,6 +7,8 @@
 #include "system/kernel.h"
 #include "main/main.h"
 #include "system/font.h"
+#include "system/graphics.h"
+#include "battle/state.h"
 
 extern u8 g_BattleExitPlaysMovie;
 extern void BattleRunScene(void) __asm__("func_80070F40"); // overlay entry: the main exe's bss label is the only definition in this link
@@ -27,7 +29,7 @@ void GameSetUpDisplayAndChangeState(void) {
     SystemInitializeDisplayEnvironments();
     BattleRunScene();
 
-    if (g_BattleExitState == 1 || g_BattleExitState == 0x40 || g_BattleExitState == 0x21) {
+    if (g_BattleExitState == BATTLE_EXIT_WON || g_BattleExitState == BATTLE_EXIT_ESCAPED || g_BattleExitState == 0x21) {
         if (g_BattleExitPlaysMovie != 0) {
             gameState = GAME_STATE_MOVIE;
         } else if (g_GameResumeScene == 0) {
@@ -40,7 +42,7 @@ void GameSetUpDisplayAndChangeState(void) {
             gameState = GAME_STATE_BATTLE;
         }
         ChangeGameState(gameState);
-    } else if (g_BattleExitState == 0x81) {
+    } else if (g_BattleExitState == BATTLE_EXIT_LOST) {
         GamePartySignalReinitialize();
         g_GameState.mapNum = 0x1EA;
         g_GameState.entryAngle = 0;
@@ -70,12 +72,12 @@ void SystemInitializeDisplayEnvironments(void) {
     SetGeomScreen(0x200);
 
     pEnv = (u8*)&g_BattleDispEnv;
-    SetDefDispEnv((DISPENV*)pEnv, 0, 0xE0, 0x140, 0xE0);
+    SetDefDispEnv((DISPENV*)pEnv, 0, GFX_SCREEN_HEIGHT, GFX_SCREEN_WIDTH, GFX_SCREEN_HEIGHT);
     pDrawEnv = (DRAWENV*)pEnv - 1;
-    SetDefDrawEnv(pDrawEnv, 0, 0, 0x140, 0xE0);
-    SetDefDispEnv((DISPENV*)(pEnv + 0x4070), 0, 0, 0x140, 0xE0);
+    SetDefDrawEnv(pDrawEnv, 0, 0, GFX_SCREEN_WIDTH, GFX_SCREEN_HEIGHT);
+    SetDefDispEnv((DISPENV*)(pEnv + 0x4070), 0, 0, GFX_SCREEN_WIDTH, GFX_SCREEN_HEIGHT);
     pEnv += 0x4014;
-    SetDefDrawEnv((DRAWENV*)pEnv, 0, 0xE0, 0x140, 0xE0);
+    SetDefDrawEnv((DRAWENV*)pEnv, 0, GFX_SCREEN_HEIGHT, GFX_SCREEN_WIDTH, GFX_SCREEN_HEIGHT);
     SystemSetDrawEnvBackgroundColor(pDrawEnv);
     SystemSetDrawEnvBackgroundColor((DRAWENV*)pEnv);
 }

@@ -5,6 +5,10 @@
 #include "system/controller.h"
 #include "system/font.h"
 #include "psyq/stdio.h"
+#include "system/graphics.h"
+
+// VRAM row of the second of the menu's two display buffers
+#define KERNEL_MENU_SECOND_BUFFER_Y 240
 
 // One choice per game state after the kernel menu's own
 #define KERNEL_MENU_CHOICE_COUNT 6
@@ -38,11 +42,11 @@ void KernelMenuInitialize(void) {
     char _pad[4];
     
     HeapChangeCurrentUser(HEAP_USER_SUGI, NULL);
-    FontLoadFont(8, 0x10, 0x170, 0x1E0, 0x3E8, 1, 0x3C0, 0x100, 0x3C0, 0x1FF, 0);
-    SetDefDrawEnv(&g_KernelMenuRenderEnvironments[0].drawEnv, 0, 0, 0x140, 0xE0);
-    SetDefDrawEnv(&g_KernelMenuRenderEnvironments[1].drawEnv, 0, 0xF0, 0x140, 0xE0);
-    SetDefDispEnv(&g_KernelMenuRenderEnvironments[0].dispEnv, 0, 0xF0, 0x140, 0xE0);
-    SetDefDispEnv(&g_KernelMenuRenderEnvironments[1].dispEnv, 0, 0, 0x140, 0xE0);
+    FontLoadFont(8, 0x10, 0x170, 0x1E0, 1000, FONT_FLAG_SINGLE_BUFFER, 0x3C0, 0x100, 0x3C0, 0x1FF, 0);
+    SetDefDrawEnv(&g_KernelMenuRenderEnvironments[0].drawEnv, 0, 0, GFX_SCREEN_WIDTH, GFX_SCREEN_HEIGHT);
+    SetDefDrawEnv(&g_KernelMenuRenderEnvironments[1].drawEnv, 0, KERNEL_MENU_SECOND_BUFFER_Y, GFX_SCREEN_WIDTH, GFX_SCREEN_HEIGHT);
+    SetDefDispEnv(&g_KernelMenuRenderEnvironments[0].dispEnv, 0, KERNEL_MENU_SECOND_BUFFER_Y, GFX_SCREEN_WIDTH, GFX_SCREEN_HEIGHT);
+    SetDefDispEnv(&g_KernelMenuRenderEnvironments[1].dispEnv, 0, 0, GFX_SCREEN_WIDTH, GFX_SCREEN_HEIGHT);
     KernelMenuInitializeCursor(0);
     KernelMenuInitializeCursor(1);
 }

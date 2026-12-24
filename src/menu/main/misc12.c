@@ -579,7 +579,7 @@ void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode) {
     SetShadeTex(pPoly, 0);
     switch (mode) {
     case 1:
-        pPoly->tpage |= 0x20;
+        pPoly->tpage |= MENU_TPAGE_ABR_ADD;
         SetSemiTrans(pPoly, 1);
         // fallthrough
     case 3:

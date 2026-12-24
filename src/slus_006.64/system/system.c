@@ -11,6 +11,36 @@
 // The string index a game state string id maps to when it names no string
 #define SYSTEM_STRING_INDEX_NONE 0xFF
 
+// Bytes of a string that are not glyph codes. SystemString.stopCode is 1 at the end
+// of the text, else the code that stopped it
+#define SYSTEM_STRING_CODE_END 0x0
+#define SYSTEM_STRING_CODE_NEWLINE 0x1
+#define SYSTEM_STRING_CODE_PAGE_BREAK 0x2
+#define SYSTEM_STRING_CODE_STOP 0x3
+#define SYSTEM_STRING_CODE_COMMAND 0xF // a SYSTEM_STRING_COMMAND_* byte follows
+#define SYSTEM_STRING_COMMAND_WAIT 0x0
+#define SYSTEM_STRING_COMMAND_GLYPHS_PER_STEP 0x1
+#define SYSTEM_STRING_COMMAND_WAIT_AND_END 0x2
+#define SYSTEM_STRING_COMMAND_INSERT_BANK_STRING 0x3
+#define SYSTEM_STRING_COMMAND_INSERT_REFERENCE 0x4
+#define SYSTEM_STRING_COMMAND_INSERT_STATE_STRING 0x5
+#define SYSTEM_STRING_COMMAND_INSERT_WEAPON 0x6
+#define SYSTEM_STRING_COMMAND_INSERT_BANK_18 0x7
+#define SYSTEM_STRING_COMMAND_INSERT_BANK_19 0x8
+#define SYSTEM_STRING_COMMAND_NUMBER 0x9
+#define SYSTEM_STRING_COMMAND_SIGNED_NUMBER 0xA
+#define SYSTEM_STRING_COMMAND_PLUS_NUMBER 0xC
+#define SYSTEM_STRING_COMMAND_SKIPPABLE_WAIT 0xD
+#define SYSTEM_STRING_COMMAND_GLYPH_DELAY 0xE
+#define SYSTEM_STRING_COMMAND_INSERT_BUTTON_NAME 0xF
+// SystemString.stringRef: the name bank in the high byte, the entry in the low
+#define SYSTEM_STRING_REF_BANK_MASK 0xFF00
+#define SYSTEM_STRING_REF_ITEM 0x000
+#define SYSTEM_STRING_REF_WEAPON 0x100
+#define SYSTEM_STRING_REF_ACCESSORY 0x200
+#define SYSTEM_STRING_REF_GEAR_WEAPON 0x300
+#define SYSTEM_STRING_REF_GEAR_ACCESSORY 0x400
+
 // Distance, in VRAM units, between two rendered rows of a string
 #define SYSTEM_STRING_LINE_HEIGHT 14
 
@@ -586,7 +616,7 @@ void SystemStringTypeText(SystemString* pString) {
         byte = ((u8*)pString->pCur)[0];
         code = (u8)byte;
 
-        if (code == 0x0) {
+        if (code == SYSTEM_STRING_CODE_END) {
             // end of the entry: go back to the data the override replaced, or stop
             if (pString->flags & SYSTEM_STRING_FLAG_DATA_OVERRIDE) {
                 pString->flags &= ~SYSTEM_STRING_FLAG_DATA_OVERRIDE;
@@ -598,19 +628,19 @@ void SystemStringTypeText(SystemString* pString) {
             pString->stopCode = 1;
             pString->endPending = 1;
             return;
-        } else if (code == 0x3) {
+        } else if (code == SYSTEM_STRING_CODE_STOP) {
             // end of the entry
-            pString->stopCode = 3;
+            pString->stopCode = SYSTEM_STRING_CODE_STOP;
             pString->flags |= SYSTEM_STRING_FLAG_STOPPED;
             pString->pCur = (u8*)pString->pCur + 1;
             return;
-        } else if (code == 0xF) {
+        } else if (code == SYSTEM_STRING_CODE_COMMAND) {
             switch (((u8*)pString->pCur)[1]) {
-            case 0x0: // end of the entry: wait, then resume after these three bytes
+            case SYSTEM_STRING_COMMAND_WAIT: // end of the entry: wait, then resume after these three bytes
                 pString->waitFrames = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
                 return;
-            case 0x1: // set how many codes a step types, 0 restores
+            case SYSTEM_STRING_COMMAND_GLYPHS_PER_STEP: // set how many codes a step types, 0 restores
                 code = ((u8*)pString->pCur)[2];
 
                 if (code != 0) {
@@ -626,45 +656,45 @@ void SystemStringTypeText(SystemString* pString) {
 
                 pString->pCur = (u8*)pString->pCur + 3;
                 break;
-            case 0x2: // end of the entry: wait, then resume after these three bytes
+            case SYSTEM_STRING_COMMAND_WAIT_AND_END: // end of the entry: wait, then resume after these three bytes
                 pString->waitFrames = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
                 pString->endPending = 1;
                 return;
-            case 0x3: // render a string of the bank the next byte names
+            case SYSTEM_STRING_COMMAND_INSERT_BANK_STRING: // render a string of the bank the next byte names
                 code = ((u8*)pString->pCur)[2];
                 secondByte = ((u8*)pString->pCur)[3];
                 count++;
                 pString->pCur = (u8*)pString->pCur + 3;
                 SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[code], secondByte));
                 break;
-            case 0x4: // render the string stringRef names
+            case SYSTEM_STRING_COMMAND_INSERT_REFERENCE: // render the string stringRef names
                 pString->pCur = (u8*)pString->pCur + 1;
 
-                switch ((stringRef = pString->stringRef) & 0xFF00) {
-                case 0x000:
+                switch ((stringRef = pString->stringRef) & SYSTEM_STRING_REF_BANK_MASK) {
+                case SYSTEM_STRING_REF_ITEM:
                     SystemStringSetCurrentData(
                         pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_ITEM], stringRef & 0xFF));
                     break;
-                case 0x100:
+                case SYSTEM_STRING_REF_WEAPON:
                     SystemStringSetCurrentData(
                         pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_WEAPON], stringRef & 0xFF));
                     break;
-                case 0x200:
+                case SYSTEM_STRING_REF_ACCESSORY:
                     SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_ACCESSORY],
                                                                       stringRef & 0xFF));
                     break;
-                case 0x300:
+                case SYSTEM_STRING_REF_GEAR_WEAPON:
                     SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_GEAR_WEAPON],
                                                                       stringRef & 0xFF));
                     break;
-                case 0x400:
+                case SYSTEM_STRING_REF_GEAR_ACCESSORY:
                     SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_GEAR_ACCESSORY],
                                                                       stringRef & 0xFF));
                     break;
                 }
                 break;
-            case 0x5: // render one of the game state's strings
+            case SYSTEM_STRING_COMMAND_INSERT_STATE_STRING: // render one of the game state's strings
                 code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
 
@@ -679,31 +709,31 @@ void SystemStringTypeText(SystemString* pString) {
 
                 count++;
                 break;
-            case 0x6: // render a string of the weapon bank
+            case SYSTEM_STRING_COMMAND_INSERT_WEAPON: // render a string of the weapon bank
                 count++;
                 code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 SystemStringSetCurrentData(pString,
                                            GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_WEAPON], code));
                 break;
-            case 0x7: // render a string of bank 0x18
+            case SYSTEM_STRING_COMMAND_INSERT_BANK_18: // render a string of bank 0x18
                 count++;
                 code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x18], code));
                 break;
-            case 0x8: // render a string of bank 0x19
+            case SYSTEM_STRING_COMMAND_INSERT_BANK_19: // render a string of bank 0x19
                 count++;
                 code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x19], code));
                 break;
-            case 0x9: // draw one of the string's numbers
+            case SYSTEM_STRING_COMMAND_NUMBER: // draw one of the string's numbers
                 sign = 0;
                 plus = 0;
                 pCur = (u8*)pString->pCur;
                 goto formatNumber;
-            case 0xA: // draw one of the string's numbers, with a sign
+            case SYSTEM_STRING_COMMAND_SIGNED_NUMBER: // draw one of the string's numbers, with a sign
                 sign = 1;
                 pCur = (u8*)pString->pCur;
                 plus = 0;
@@ -712,7 +742,7 @@ void SystemStringTypeText(SystemString* pString) {
                 pString->unk6D = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 break;
-            case 0xC: // draw one of the string's numbers, with a plus sign
+            case SYSTEM_STRING_COMMAND_PLUS_NUMBER: // draw one of the string's numbers, with a plus sign
                 sign = 1;
                 pCur = (u8*)pString->pCur;
                 plus = 1;
@@ -723,20 +753,20 @@ void SystemStringTypeText(SystemString* pString) {
                 SystemFormatNumberGlyphs(pString->args[code], sign, plus);
                 SystemStringSetCurrentData(pString, g_SystemGlyphDecodeBuffer);
                 break;
-            case 0xD: // end of the entry: wait on the upload before going on
+            case SYSTEM_STRING_COMMAND_SKIPPABLE_WAIT: // end of the entry: wait on the upload before going on
                 pString->waitFrames = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
                 pString->endPending = 1;
                 pString->flags |= SYSTEM_STRING_FLAG_SKIPPABLE_WAIT;
                 return;
-            case 0xE: // set the delay between two glyphs
+            case SYSTEM_STRING_COMMAND_GLYPH_DELAY: // set the delay between two glyphs
                 pString->savedGlyphsPerStep = pString->glyphsPerStep;
                 pString->glyphsPerStep = 1;
                 pString->glyphBudget = 1;
                 pString->charDelay = pString->charDelayReload = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
                 return;
-            case 0xF: // render the string a button's name comes from
+            case SYSTEM_STRING_COMMAND_INSERT_BUTTON_NAME: // render the string a button's name comes from
                 code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 count++;
@@ -744,18 +774,18 @@ void SystemStringTypeText(SystemString* pString) {
                                            GetStringEntry(g_SystemDataEntries->entries[0x31], g_ControllerButtonMappings[code]));
                 break;
             }
-        } else if (code == 0x2) {
+        } else if (code == SYSTEM_STRING_CODE_PAGE_BREAK) {
             // stop, and let the caller decide what to do with the string
-            pString->stopCode = 2;
+            pString->stopCode = SYSTEM_STRING_CODE_PAGE_BREAK;
             pString->flags |= SYSTEM_STRING_FLAG_STOPPED | SYSTEM_STRING_FLAG_PAGE_BREAK;
             pString->pCur = (u8*)pString->pCur + 1;
 
-            if (((u8*)pString->pCur)[0] == 1) {
+            if (((u8*)pString->pCur)[0] == SYSTEM_STRING_CODE_NEWLINE) {
                 pString->pCur = (u8*)pString->pCur + 1;
             }
 
             return;
-        } else if (code == 0x1) {
+        } else if (code == SYSTEM_STRING_CODE_NEWLINE) {
             // the line is full whatever is left of it: wrap on the next call
             pString->lineWidth = 100;
             pString->pCur = (u8*)pString->pCur + 1;

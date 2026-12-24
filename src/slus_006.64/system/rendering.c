@@ -23,6 +23,29 @@ typedef struct {
     /* 0x6 */ u16 h;
 } SpriteFrameRect; // Size: 0x8
 
+// The header of an animation file's frame table
+#define SPRITE_FRAMES_COUNT_MASK 0x1FF
+#define SPRITE_FRAMES_RESIDENT 0x8000 // the images are in VRAM already (SpriteBuildResidentFrame)
+// The first byte of a frame's block
+#define SPRITE_BLOCK_QUAD_COUNT_MASK 0x3F
+#define SPRITE_BLOCK_WIDE_OFFSETS 0x80 // the quads' offsets are 16-bit
+// A frame entry byte with SPRITE_ENTRY_CONTROL set is not a quad: with SPRITE_ENTRY_TRANSFORM
+// it sets the direction transform it names, else it modifies the next quad.
+#define SPRITE_ENTRY_CONTROL 0x80
+#define SPRITE_ENTRY_TRANSFORM 0x40
+#define SPRITE_ENTRY_TRANSLATE 0x20
+#define SPRITE_ENTRY_ROTATE 0x10
+#define SPRITE_ENTRY_DIRECTION_MASK 0x7
+#define SPRITE_ENTRY_SWAP_Y 0x4
+#define SPRITE_ENTRY_DELTA_HEIGHT 0x2
+#define SPRITE_ENTRY_DELTA_WIDTH 0x1
+// Where SpriteNextVramSlot places the images of a SPRITE_ANIM_TYPE_VRAM_SLOT sprite
+#define SPRITE_VRAM_SLOT_X 0x300
+#define SPRITE_VRAM_SLOT_Y 0x140
+#define SPRITE_VRAM_SLOT_ROW_WIDTH 64
+#define SPRITE_VRAM_SLOT_ROW_HEIGHT 64
+#define SPRITE_VRAM_SLOT_ROW_COUNT 3
+
 // Allocate directions array
 void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
     if (pSpriteData->pBase->pDirTransforms == 0) {
@@ -61,8 +84,8 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
     pFrames = pAnimPackage->pFrames;
     pBlock = (u8*)((mem_addr)((u16*)pFrames)[frameIndex] + (mem_addr)pFrames);
     scaled36 = pBlock[3] * pSpriteData->scale;
-    hasWideOffsets = *pBlock & 0x80;
-    count = *pBlock & 0x3F;
+    hasWideOffsets = *pBlock & SPRITE_BLOCK_WIDE_OFFSETS;
+    count = *pBlock & SPRITE_BLOCK_QUAD_COUNT_MASK;
     pOffsets = (u16*)(pBlock + 4);
     pEntry = pBlock + (count * 2 + 4);
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
@@ -80,32 +103,32 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
         pFrameData[i].swapY = 0;
     nextFlags:
         entryFlags = *pEntry;
-        if (entryFlags & 0x80) {
+        if (entryFlags & SPRITE_ENTRY_CONTROL) {
             pEntry++;
-            if (entryFlags & 0x40) {
-                dir = entryFlags & 7;
+            if (entryFlags & SPRITE_ENTRY_TRANSFORM) {
+                dir = entryFlags & SPRITE_ENTRY_DIRECTION_MASK;
                 if (pSpriteData->pBase->pDirTransforms == 0) {
                     pSpriteData->pBase->pDirTransforms = HeapAlloc(sizeof(SpriteDirectionTransforms), 0);
                     SpriteClearDirTransforms(pSpriteData);
                 }
-                if (entryFlags & 0x20) {
+                if (entryFlags & SPRITE_ENTRY_TRANSLATE) {
                     (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationX = *pEntry++;
                     (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationY = *pEntry++;
                 }
-                if (entryFlags & 0x10) {
+                if (entryFlags & SPRITE_ENTRY_ROTATE) {
                     rotZ = *pEntry++ << 4;
                     (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = rotZ;
                 } else {
                     (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = 0;
                 }
             } else {
-                if (entryFlags & 4) {
+                if (entryFlags & SPRITE_ENTRY_SWAP_Y) {
                     pFrameData[i].swapY = 1;
                 }
-                if (entryFlags & 1) {
+                if (entryFlags & SPRITE_ENTRY_DELTA_WIDTH) {
                     pFrameData[i].deltaWidth = *pEntry++;
                 }
-                if (entryFlags & 2) {
+                if (entryFlags & SPRITE_ENTRY_DELTA_HEIGHT) {
                     pFrameData[i].deltaHeight = *pEntry++;
                 }
             }
@@ -129,7 +152,7 @@ void SpriteBuildResidentFrame(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
             tpageMode = defaultMode;
         }
         if (tpageMode != 0) {
-            ((u8*)&pFrameData[i])[0x13] |= 2;
+            ((u8*)&pFrameData[i])[0x13] |= SPRITE_PRIM_SEMI_TRANS;
             tpageMode--;
         }
 
@@ -207,7 +230,7 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
     pSpriteData->skipsDroppedFrameTransforms = 0;
     pFrames = pAnimPackage->pFrames;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
-    if (animFrame < (*(u16*)pFrames & 0x1FF) + 1) {
+    if (animFrame < (*(u16*)pFrames & SPRITE_FRAMES_COUNT_MASK) + 1) {
         if (pSpriteData->paletteDirty) {
             pSpriteData->paletteDirty = 0;
             pPalette = pAnimPackage->pPalette;
@@ -221,18 +244,18 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
                     pAnimPackage->clut.x, pAnimPackage->clut.y, (s16)(*pPalette << 4), 1);
             }
         }
-        if (*(u16*)pFrames & 0x8000) {
+        if (*(u16*)pFrames & SPRITE_FRAMES_RESIDENT) {
             SpriteBuildResidentFrame(pSpriteData, animFrame, pAnimPackage);
             return;
         }
         pBlock = (u8*)((mem_addr)((u16*)pFrames)[animFrame] + (mem_addr)pFrames);
         tex = ((SpriteAnimPackage*)pSpriteData->pVramData)->tex;
-        if (pSpriteData->animType == 0xE) {
+        if (pSpriteData->animType == SPRITE_ANIM_TYPE_VRAM_SLOT) {
             SpriteNextVramSlot(&tex, pBlock[4]);
         }
         scaled36 = pBlock[3] * pSpriteData->scale;
-        hasWideOffsets = *pBlock & 0x80;
-        count = *pBlock & 0x3F;
+        hasWideOffsets = *pBlock & SPRITE_BLOCK_WIDE_OFFSETS;
+        count = *pBlock & SPRITE_BLOCK_QUAD_COUNT_MASK;
         pDescriptor = (u16*)(pBlock + 6);
         pEntry = pBlock + (count * 4 + 6);
         pSpriteData->height = scaled36 / 0x1000;
@@ -250,32 +273,32 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
             pFrameData[i].swapY = 0;
         nextFlags:
             entryFlags = *pEntry;
-            if (entryFlags & 0x80) {
+            if (entryFlags & SPRITE_ENTRY_CONTROL) {
                 pEntry++;
-                if (entryFlags & 0x40) {
+                if (entryFlags & SPRITE_ENTRY_TRANSFORM) {
                     if (pSpriteData->pBase->pDirTransforms == 0) {
                         pSpriteData->pBase->pDirTransforms = HeapAlloc(sizeof(SpriteDirectionTransforms), 0);
                         SpriteClearDirTransforms(pSpriteData);
                     }
-                    dir = entryFlags & 7;
-                    if (entryFlags & 0x20) {
+                    dir = entryFlags & SPRITE_ENTRY_DIRECTION_MASK;
+                    if (entryFlags & SPRITE_ENTRY_TRANSLATE) {
                         (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationX = *pEntry++;
                         (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationY = *pEntry++;
                     }
-                    if (entryFlags & 0x10) {
+                    if (entryFlags & SPRITE_ENTRY_ROTATE) {
                         rotZ = *pEntry++ << 4;
                         (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = rotZ;
                     } else {
                         (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = 0;
                     }
                 } else {
-                    if (entryFlags & 4) {
+                    if (entryFlags & SPRITE_ENTRY_SWAP_Y) {
                         pFrameData[i].swapY = 1;
                     }
-                    if (entryFlags & 1) {
+                    if (entryFlags & SPRITE_ENTRY_DELTA_WIDTH) {
                         pFrameData[i].deltaWidth = *pEntry++;
                     }
-                    if (entryFlags & 2) {
+                    if (entryFlags & SPRITE_ENTRY_DELTA_HEIGHT) {
                         pFrameData[i].deltaHeight = *pEntry++;
                     }
                 }
@@ -311,7 +334,7 @@ void SpriteBuildFrame(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage*
                 tpageMode = defaultMode;
             }
             if (tpageMode != 0) {
-                ((u8*)&pFrameData[i])[0x13] |= 2;
+                ((u8*)&pFrameData[i])[0x13] |= SPRITE_PRIM_SEMI_TRANS;
                 tpageMode--;
             }
             pFrameData[i].texPage = getTPage(spriteFlags & 1, tpageMode, tex.x, tex.y);
@@ -964,16 +987,16 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
     SVEC2 pos;
     u16 offset;
 
-    if (g_SpriteVramSlotXOffset + amount >= 0x41) {
+    if (g_SpriteVramSlotXOffset + amount >= SPRITE_VRAM_SLOT_ROW_WIDTH + 1) {
         g_SpriteVramSlotXOffset = 0;
         g_SpriteVramSlotRow++;
-        if (g_SpriteVramSlotRow >= 3) {
+        if (g_SpriteVramSlotRow >= SPRITE_VRAM_SLOT_ROW_COUNT) {
             g_SpriteVramSlotRow = 0;
         }
     }
     offset = g_SpriteVramSlotXOffset;
-    pos.x = offset + 0x300;
-    pos.y = g_SpriteVramSlotRow * 0x40 + 0x140;
+    pos.x = offset + SPRITE_VRAM_SLOT_X;
+    pos.y = g_SpriteVramSlotRow * SPRITE_VRAM_SLOT_ROW_HEIGHT + SPRITE_VRAM_SLOT_Y;
     *pDest = pos;
     g_SpriteVramSlotXOffset = offset + amount;
     return pDest;
@@ -1018,7 +1041,7 @@ void SpriteRefreshFrameColors(SpriteData* pSpriteData) {
     s32 i;
     SVEC2 tex;
 
-    if (pSpriteData->type != 1) {
+    if (pSpriteData->type != SPRITE_TYPE_FRAMES) {
         return;
     }
 
@@ -1031,7 +1054,7 @@ void SpriteRefreshFrameColors(SpriteData* pSpriteData) {
     color = *(u32*)&pSpriteData->red;
     for (i = 0; i != pSpriteData->quadCount; i++) {
         pFrameData[i].colorAndCode = color;
-        pFrameData[i].texPage = ((u16)pFrameData[i].texPage & 0xFF9F) | (texPageBits << 5);
+        pFrameData[i].texPage = ((u16)pFrameData[i].texPage & ~GFX_TPAGE_ABR_MASK) | (texPageBits << 5);
     }
 }
 
@@ -1052,36 +1075,36 @@ void SpriteApplyDirTransforms(SpriteData* pSpriteData, s32 frameIndex, SpriteAni
     pBlock = (u8*)(pFrameOffsets[frameIndex] + (mem_addr)pFrameOffsets);
     flags = *pBlock;
     i = 0;
-    hasWideOffsets = flags & 0x80;
-    count = flags & 0x3F;
+    hasWideOffsets = flags & SPRITE_BLOCK_WIDE_OFFSETS;
+    count = flags & SPRITE_BLOCK_QUAD_COUNT_MASK;
     pEntry = pBlock + (count * 2 + 4);
     if (count != 0) {
         for (;;) {
             entryFlags = *pEntry;
-            if (entryFlags & 0x80) {
+            if (entryFlags & SPRITE_ENTRY_CONTROL) {
                 pEntry++;
-                if (entryFlags & 0x40) {
-                    dir = entryFlags & 7;
+                if (entryFlags & SPRITE_ENTRY_TRANSFORM) {
+                    dir = entryFlags & SPRITE_ENTRY_DIRECTION_MASK;
                     if (pSpriteData->pBase->pDirTransforms == 0) {
                         pSpriteData->pBase->pDirTransforms = HeapAlloc(sizeof(SpriteDirectionTransforms), 0);
                         SpriteClearDirTransforms(pSpriteData);
                     }
                     // (dir + arr) keeps retail's offset-first addu; dirTransforms[dir] reverses it
-                    if (entryFlags & 0x20) {
+                    if (entryFlags & SPRITE_ENTRY_TRANSLATE) {
                         (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationX = *pEntry++;
                         (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationY = *pEntry++;
                     }
-                    if (entryFlags & 0x10) {
+                    if (entryFlags & SPRITE_ENTRY_ROTATE) {
                         rotZ = *pEntry++ << 4;
                         (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = rotZ;
                     } else {
                         (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = 0;
                     }
                 } else {
-                    if (entryFlags & 1) {
+                    if (entryFlags & SPRITE_ENTRY_DELTA_WIDTH) {
                         pEntry++;
                     }
-                    if (entryFlags & 2) {
+                    if (entryFlags & SPRITE_ENTRY_DELTA_HEIGHT) {
                         pEntry++;
                     }
                 }
@@ -1116,43 +1139,43 @@ void SpriteApplyFrameDirTransforms(SpriteData* pSpriteData, s32 frameIndex, Spri
 
     pFrames = pAnimPackage->pFrames;
     header = *(u16*)pFrames;
-    if (frameIndex < (header & 0x1FF) + 1) {
-        if (header & 0x8000) {
+    if (frameIndex < (header & SPRITE_FRAMES_COUNT_MASK) + 1) {
+        if (header & SPRITE_FRAMES_RESIDENT) {
             SpriteApplyDirTransforms(pSpriteData, frameIndex, pAnimPackage);
             return;
         }
         pBlock = (u8*)((mem_addr)((u16*)pFrames)[frameIndex] + (mem_addr)pFrames);
         flags = *pBlock;
         i = 0;
-        hasWideOffsets = flags & 0x80;
-        count = flags & 0x3F;
+        hasWideOffsets = flags & SPRITE_BLOCK_WIDE_OFFSETS;
+        count = flags & SPRITE_BLOCK_QUAD_COUNT_MASK;
         pEntry = pBlock + (count * 4 + 6);
         if (count != 0) {
             for (;;) {
                 entryFlags = *pEntry;
-                if (entryFlags & 0x80) {
+                if (entryFlags & SPRITE_ENTRY_CONTROL) {
                     pEntry++;
-                    if (entryFlags & 0x40) {
+                    if (entryFlags & SPRITE_ENTRY_TRANSFORM) {
                         if (pSpriteData->pBase->pDirTransforms == 0) {
                             pSpriteData->pBase->pDirTransforms = HeapAlloc(sizeof(SpriteDirectionTransforms), 0);
                             SpriteClearDirTransforms(pSpriteData);
                         }
-                        dir = entryFlags & 7;
-                        if (entryFlags & 0x20) {
+                        dir = entryFlags & SPRITE_ENTRY_DIRECTION_MASK;
+                        if (entryFlags & SPRITE_ENTRY_TRANSLATE) {
                             (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationX = *pEntry++;
                             (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->translationY = *pEntry++;
                         }
-                        if (entryFlags & 0x10) {
+                        if (entryFlags & SPRITE_ENTRY_ROTATE) {
                             rotZ = *pEntry++ << 4;
                             (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = rotZ;
                         } else {
                             (dir + pSpriteData->pBase->pDirTransforms->dirTransforms)->rotationZ = 0;
                         }
                     } else {
-                        if (entryFlags & 1) {
+                        if (entryFlags & SPRITE_ENTRY_DELTA_WIDTH) {
                             pEntry++;
                         }
-                        if (entryFlags & 2) {
+                        if (entryFlags & SPRITE_ENTRY_DELTA_HEIGHT) {
                             pEntry++;
                         }
                     }

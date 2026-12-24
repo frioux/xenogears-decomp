@@ -161,7 +161,7 @@ void MenuCdChangeMain(void) {
     while (g_Menu->transitionEffectState != MENU_ANIMATION_DONE) {
         MenuRenderFrame();
     }
-    MenuSetupPointerCursors(0);
+    MenuSetupPointerCursors(MENU_CURSORS_FOLLOW);
     if ((u_char)MenuConfirmationWindow(0x7D, MENU_WINDOW_TEXT_NONE, TRUE) != 0 || g_MenuWindowTextBackPressed != 0) {
         if (MenuConfirmationWindow(0x80, MENU_WINDOW_TEXT_NONE, TRUE) != 0) {
             shouldReset = 0;

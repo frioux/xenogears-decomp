@@ -403,7 +403,7 @@ void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 animFrame) {
     SpriteData* pOldHead;
     SpriteData* pCurSpriteData;
 
-    if (pSpriteData->type != 1) {
+    if (pSpriteData->type != SPRITE_TYPE_FRAMES) {
         pSpriteData->curSpriteFrame = 0;
         return;
     }

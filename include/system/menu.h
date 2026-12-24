@@ -1073,6 +1073,14 @@ extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered 
 // r0/g0/b0 of a disabled and an enabled selection menu prim
 #define MENU_SELECTION_TINT_DISABLED 0x20
 #define MENU_SELECTION_TINT_NORMAL 0x80
+// MenuShopItem.displayFlags
+#define MENU_ITEM_DISPLAY_SHADED 0x80
+#define MENU_ITEM_DISPLAY_UNSHADED_IN_SHOP 0x20
+#define MENU_ITEM_DISPLAY_HIDDEN_FROM_SELL 0x10
+// MenuShopItem.flags: using the item picks among, or applies to, the whole party
+#define MENU_ITEM_FLAG_WHOLE_PARTY 0x1
+// The texture page word's semi-transparency rate bits for an additive blend
+#define MENU_TPAGE_ABR_ADD 0x20
 // The InitializePointerCursors modes
 #define MENU_CURSORS_FOLLOW 0 // every cursor, shown and moving to its position
 #define MENU_CURSORS_NONE 1   // allocated only

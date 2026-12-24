@@ -61,7 +61,7 @@ void MenuSetGearWindowQuads(s32 partySlot, u_char showShoulderButtons, u_char is
                                     GEAR_PRIMS->shoulderButtonPrims[i * 2 + g_Menu->renderContext].y0);
         }
         MenuSetPolySemiTransGrey((P_TAG*)&GEAR_PRIMS->shoulderButtonPrims[selected * 2 + g_Menu->renderContext]);
-        GEAR_PRIMS->shoulderButtonPrims[selected * 2 + g_Menu->renderContext].tpage |= 0x20;
+        GEAR_PRIMS->shoulderButtonPrims[selected * 2 + g_Menu->renderContext].tpage |= MENU_TPAGE_ABR_ADD;
         setRGB0(&GEAR_PRIMS->shoulderButtonPrims[selected * 2 + g_Menu->renderContext], 0x20, 0x20, 0x20);
         GEAR_PRIMS->shoulderButtonRenderContext = g_Menu->renderContext;
         GEAR_PRIMS->shoulderButtonPrimCount = 2;
@@ -772,7 +772,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
 void MenuInitializeItemPanel(void) {
     MenuItemRows* pMenu;
 
-    MenuSetupPointerCursors(2);
+    MenuSetupPointerCursors(MENU_CURSORS_HIDDEN);
     MenuLoadStringsFromIds(MENU_ITEM_ROW_STRING_COUNT, g_Menu->itemRowStrings, g_MenuItemRowStringIds,
                            g_Menu->pManager->shouldRenderItemRowStrings);
     pMenu = HeapAlloc(sizeof(MenuItemRows), 0);
@@ -901,13 +901,13 @@ void MenuBuildItemPrims(s32 column, s32 topRow) {
                             g_Menu->pItemRows->itemNameStrings[column].width, FONT_LETTER_HEIGHT);
         MenuSetQuadVertices(g_Menu->pItemRows->primGroupStrings[1].vertices, quantityXOffset | 0x78, 0x93,
                             g_Menu->pItemRows->itemQuantityStrings[column].width, FONT_LETTER_HEIGHT);
-        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[0].polys[g_Menu->renderContext])->r0 = 0x80;
-        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[0].polys[g_Menu->renderContext])->g0 = 0x80;
-        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[0].polys[g_Menu->renderContext])->b0 = 0x80;
+        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[0].polys[g_Menu->renderContext])->r0 = MENU_SELECTION_TINT_NORMAL;
+        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[0].polys[g_Menu->renderContext])->g0 = MENU_SELECTION_TINT_NORMAL;
+        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[0].polys[g_Menu->renderContext])->b0 = MENU_SELECTION_TINT_NORMAL;
         SetSemiTrans(&g_Menu->pItemRows->primGroupStrings[0].polys[g_Menu->renderContext], 0);
-        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[1].polys[g_Menu->renderContext])->r0 = 0x80;
-        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[1].polys[g_Menu->renderContext])->g0 = 0x80;
-        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[1].polys[g_Menu->renderContext])->b0 = 0x80;
+        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[1].polys[g_Menu->renderContext])->r0 = MENU_SELECTION_TINT_NORMAL;
+        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[1].polys[g_Menu->renderContext])->g0 = MENU_SELECTION_TINT_NORMAL;
+        ((P_TAG*)&g_Menu->pItemRows->primGroupStrings[1].polys[g_Menu->renderContext])->b0 = MENU_SELECTION_TINT_NORMAL;
         SetSemiTrans(&g_Menu->pItemRows->primGroupStrings[1].polys[g_Menu->renderContext], 0);
         MenuClearBytes(MENU_ITEM_ROW_STRING_COUNT, g_Menu->pManager->shouldRenderItemRowStrings);
         pItem = &g_Menu->pDressingRoom->pItemsData[*pItemId];
@@ -924,13 +924,13 @@ void MenuBuildItemPrims(s32 column, s32 topRow) {
             rowAlt = (pItem->flags & 3) + 3;
             MenuSetRowQuadVertices(MENU_ITEM_ROW_STRING_COUNT, g_Menu->itemRowStrings, g_MenuColumnRowStringIds,
                                    g_MenuPanelRowXOffsets, g_Menu->pManager->shouldRenderItemRowStrings, rowAlt, 0, 1);
-            ((P_TAG*)&g_Menu->itemRowStrings[row].polys[g_Menu->renderContext])->r0 = 0x80;
-            ((P_TAG*)&g_Menu->itemRowStrings[row].polys[g_Menu->renderContext])->g0 = 0x80;
-            ((P_TAG*)&g_Menu->itemRowStrings[row].polys[g_Menu->renderContext])->b0 = 0x80;
+            ((P_TAG*)&g_Menu->itemRowStrings[row].polys[g_Menu->renderContext])->r0 = MENU_SELECTION_TINT_NORMAL;
+            ((P_TAG*)&g_Menu->itemRowStrings[row].polys[g_Menu->renderContext])->g0 = MENU_SELECTION_TINT_NORMAL;
+            ((P_TAG*)&g_Menu->itemRowStrings[row].polys[g_Menu->renderContext])->b0 = MENU_SELECTION_TINT_NORMAL;
             SetSemiTrans(&g_Menu->itemRowStrings[row].polys[g_Menu->renderContext], 0);
-            ((P_TAG*)&g_Menu->itemRowStrings[rowAlt].polys[g_Menu->renderContext])->r0 = 0x80;
-            ((P_TAG*)&g_Menu->itemRowStrings[rowAlt].polys[g_Menu->renderContext])->g0 = 0x80;
-            ((P_TAG*)&g_Menu->itemRowStrings[rowAlt].polys[g_Menu->renderContext])->b0 = 0x80;
+            ((P_TAG*)&g_Menu->itemRowStrings[rowAlt].polys[g_Menu->renderContext])->r0 = MENU_SELECTION_TINT_NORMAL;
+            ((P_TAG*)&g_Menu->itemRowStrings[rowAlt].polys[g_Menu->renderContext])->g0 = MENU_SELECTION_TINT_NORMAL;
+            ((P_TAG*)&g_Menu->itemRowStrings[rowAlt].polys[g_Menu->renderContext])->b0 = MENU_SELECTION_TINT_NORMAL;
             SetSemiTrans(&g_Menu->itemRowStrings[rowAlt].polys[g_Menu->renderContext], 0);
         }
         g_Menu->pItemRows->primGroupStrings[0].renderContext = g_Menu->renderContext;
@@ -1032,7 +1032,7 @@ void MenuSetAllPrimsShadingMode(u_char shadingMode) {
     for (i = 0; i < 0x10; i++) {
         pRows = g_Menu->pItemRows->itemNameStrings;
         pRow = &pRows[i];
-        if (g_Menu->pItemRows->itemNameStrings[i].polys[pRow->renderContext].r0 != 0x20) {
+        if (g_Menu->pItemRows->itemNameStrings[i].polys[pRow->renderContext].r0 != MENU_SELECTION_TINT_DISABLED) {
             MenuSetPrimShadingMode(&pRow->polys[pRow->renderContext], shadingMode);
             rc = g_Menu->pItemRows->itemQuantityStrings[i].renderContext;
             MenuSetPrimShadingMode(&g_Menu->pItemRows->itemQuantityStrings[i].polys[rc], shadingMode);
