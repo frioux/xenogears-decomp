@@ -65,6 +65,8 @@ RAM_SIZE = 0x200000
 EXE_HEADER = 0x800
 EXE = "slus_006.64"
 THRESHOLD = 0.99
+# wall time for a run of the field or a forced visit, which take well under a minute
+TIMEOUT_SECONDS = 300
 # What each stage of boot_test.lua's routes must find in RAM besides the executable.
 EXPECTED = {
     "boot": ["movie", "movie_player"],
@@ -257,7 +259,9 @@ def run(emulator, image, binaries, out, route, frames, visit="", shots=False):
         config_path = Path(tmp) / "config.lua"
         config_path.write_text("return " + lua_value(config) + "\n")
         env = dict(os.environ, XG_BOOT_CONFIG=str(config_path))
-        deadline = (frames if route == "quick" else 60000) / 50 + 120  # were it at console speed
+        # a hung emulator stops raising frames, so only wall time can end the run
+        deadline = frames / 50 + 120 if route == "quick" else TIMEOUT_SECONDS
+        timed_out = False
         start = time.monotonic()
         try:
             done = subprocess.run(
@@ -265,12 +269,14 @@ def run(emulator, image, binaries, out, route, frames, visit="", shots=False):
                  "-memcard1", str(Path(tmp) / "card1.mcd"), "-memcard2", str(Path(tmp) / "card2.mcd"),
                  "-iso", str(image), "-dofile", str(Path(__file__).resolve().with_suffix(".lua"))],
                 cwd=tmp, env=env, timeout=deadline,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-        except subprocess.TimeoutExpired:
-            print(f"FAIL emulator still running after {deadline:.0f} s")
-            return False
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            output = done.stdout
+        except subprocess.TimeoutExpired as expired:  # run() has killed the emulator
+            timed_out = True
+            output = expired.stdout or b""
     seconds = time.monotonic() - start
-    (out / "emulator.log").write_text(done.stdout)
+    output = output.decode(errors="replace")
+    (out / "emulator.log").write_text(output)
     if shots:
         convert_screenshots(out)
 
@@ -279,7 +285,7 @@ def run(emulator, image, binaries, out, route, frames, visit="", shots=False):
     # a visit's run repeats the whole of the field route first; only its failures are news
     quiet = route == "visit"
     fault, registers = None, []
-    for line in done.stdout.split("\n"):
+    for line in output.split("\n"):
         if not line.startswith("XG "):
             continue
         kind, _, rest = line[3:].partition(" ")
@@ -313,13 +319,17 @@ def run(emulator, image, binaries, out, route, frames, visit="", shots=False):
     if fault:
         for text in binaries.describe_fault((out / "fault.ram").read_bytes(), fault, registers):
             print(f"     {text}")
-    complaints = [m.group(0) for m in EMULATOR_COMPLAINTS.finditer(done.stdout)]
+    complaints = [m.group(0) for m in EMULATOR_COMPLAINTS.finditer(output)]
     if complaints:
         ok = False
         print(f"FAIL the emulator reported {len(complaints)} bad accesses, the first: {complaints[0]}")
-    if not finished and ok:
+    if timed_out:
         ok = False
-        sys.stdout.write(done.stdout[-2000:])
+        print(f"FAIL not reached: timed out after {deadline:.0f} s (the emulator stopped or hung)")
+        sys.stdout.write(output[-2000:])
+    elif not finished and ok:
+        ok = False
+        sys.stdout.write(output[-2000:])
         print("FAIL the emulator quit before the route was done")
     print(f"     {seconds:.0f} s")
     return ok
