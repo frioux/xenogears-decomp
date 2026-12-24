@@ -217,10 +217,12 @@ typedef struct {
     /* 0xE */ u16 equipGroup; // group id
 } MenuShopAccessory; // Size: 0x10
 
+#define MENU_OT_SIZE 16
+
 typedef struct {
     /* 0x0  */ DRAWENV drawEnv;
     /* 0x5C */ DISPENV dispEnv;
-    /* 0x70 */ unsigned long ot[16];  // 0x70 = ot[0], 0x74 = ot[1], 0x78 = ot[2], 0x7C = ot[3], 0x80 = ot[4]
+    /* 0x70 */ unsigned long ot[MENU_OT_SIZE];  // 0x70 = ot[0], 0x74 = ot[1], 0x78 = ot[2], 0x7C = ot[3], 0x80 = ot[4]
     /* 0xB0 */ u_long* otBuffer;
 } GfxEnvironment; // Size: 0xB4
 
@@ -1042,6 +1044,17 @@ extern void MenuMain(void);
 
 extern u_long* g_MenuGfxEnvOtBuffer0[2];
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
+// Values of g_MenuOverlayIndex: which entry point MenuExecute runs (the field request codes)
+#define MENU_OVERLAY_MAIN 0
+#define MENU_OVERLAY_MEMBER_CHANGE 1
+#define MENU_OVERLAY_LOAD_GAME 2 // the main menu overlay, loading a save
+#define MENU_OVERLAY_NAME_ENTRY 3
+#define MENU_OVERLAY_SHOP 4
+#define MENU_OVERLAY_GEAR_SHOP 5
+#define MENU_OVERLAY_DISC_CHANGE 6 // the main menu overlay, asking for the other disc
+#define MENU_OVERLAY_COUNT 7
+// File of ARCHIVE_DIR_MENUS holding the menus' shared resources
+#define MENU_ARCHIVE_RESOURCES 1
 extern void* g_MenuResourcesFile;
 extern u8 g_MenuSavedMainMenuChoice;
 

@@ -2246,7 +2246,7 @@ void GearShopMenuUpdateAndRender(void) {
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     ClearImage(&g_Menu->pGfxEnv->drawEnv.clip, 0U, 0U, 0U);
-    AddPrims(g_Menu->pGfxEnv->otBuffer, &g_Menu->pGfxEnv->ot[0xF], g_Menu->pGfxEnv->ot);
+    AddPrims(g_Menu->pGfxEnv->otBuffer, &g_Menu->pGfxEnv->ot[MENU_OT_SIZE - 1], g_Menu->pGfxEnv->ot);
     DrawOTag(&g_Menu->pGfxEnv->otBuffer[0x3FF]);
 }
 

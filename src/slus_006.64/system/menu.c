@@ -33,12 +33,12 @@ void MenuInitializeGfxEnvironment(GfxEnvironment* pGfxEnv) {
 }
 
 void MenuInitializeGfxEnvironments(void) {
-    SetGeomOffset(160, 112);
+    SetGeomOffset(MENU_SCREEN_CENTER_X, MENU_SCREEN_CENTER_Y);
     SetGeomScreen(0x200);
-    SetDefDispEnv(&g_Menu->gfxEnvs[0].dispEnv, 0, 0xE0, 0x140, 0xE0);
-    SetDefDrawEnv(&g_Menu->gfxEnvs[0].drawEnv, 0, 0, 0x140, 0xE0);
-    SetDefDispEnv(&g_Menu->gfxEnvs[1].dispEnv, 0, 0, 0x140, 0xE0);
-    SetDefDrawEnv(&g_Menu->gfxEnvs[1].drawEnv, 0, 0xE0, 0x140, 0xE0);
+    SetDefDispEnv(&g_Menu->gfxEnvs[0].dispEnv, 0, MENU_SCREEN_HEIGHT, MENU_SCREEN_WIDTH, MENU_SCREEN_HEIGHT);
+    SetDefDrawEnv(&g_Menu->gfxEnvs[0].drawEnv, 0, 0, MENU_SCREEN_WIDTH, MENU_SCREEN_HEIGHT);
+    SetDefDispEnv(&g_Menu->gfxEnvs[1].dispEnv, 0, 0, MENU_SCREEN_WIDTH, MENU_SCREEN_HEIGHT);
+    SetDefDrawEnv(&g_Menu->gfxEnvs[1].drawEnv, 0, MENU_SCREEN_HEIGHT, MENU_SCREEN_WIDTH, MENU_SCREEN_HEIGHT);
     MenuInitializeGfxEnvironment(&g_Menu->gfxEnvs[0]);
     MenuInitializeGfxEnvironment(&g_Menu->gfxEnvs[1]);
 }
@@ -89,7 +89,7 @@ void MenuProcessControllerInput(void) {
             break;
         }
         if (g_C1ButtonStatePressRepeat & CTRL_BTN_SELECT) {
-            input = 12;
+            input = MENU_INPUT_SELECT;
             g_Menu->debuggerEnabled = g_Menu->debuggerEnabled == 0;
             break;
         }
@@ -120,7 +120,7 @@ void MenuUpdateAndRender(void) {
     g_Menu->pGfxEnv = pNextGfxEnv;
 
     g_Menu->renderContext = g_Menu->renderContext == 0;
-    ClearOTagR(g_Menu->pGfxEnv->ot, 0x10);
+    ClearOTagR(g_Menu->pGfxEnv->ot, MENU_OT_SIZE);
     if (*g_DebuggerState != -1) {
         if (g_Menu->debuggerEnabled) {
             // debuggerPage is volatile for MenuProcessControllerInput's sake only; the
@@ -135,7 +135,7 @@ void MenuUpdateAndRender(void) {
     VSync(0);
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
-    DrawOTag(&g_Menu->pGfxEnv->ot[0xF]);
+    DrawOTag(&g_Menu->pGfxEnv->ot[MENU_OT_SIZE - 1]);
 }
 
 void MenuExecute(void) {
@@ -155,14 +155,14 @@ void MenuExecute(void) {
         // Debug screen: pick a menu overlay and a sub-parameter, then run it
         do {
             FontPrintf("\n\n     Menu=(%d)%s\n", nMenuIndex, g_MenuOverlayNames[nMenuIndex]);
-            if (nMenuIndex < 4) {
-                if (nSubIndex < 0xB) {
+            if (nMenuIndex < MENU_OVERLAY_SHOP) {
+                if (nSubIndex < MAX_GAME_CHARACTERS) {
                     FontPrintf("\n\n     Chr =(%d)\n", nSubIndex);
                 } else {
-                    FontPrintf("\n\n     Robo =(%d)\n", nSubIndex - 0xB);
+                    FontPrintf("\n\n     Robo =(%d)\n", nSubIndex - MAX_GAME_CHARACTERS);
                 }
             } else {
-                FontPrintf(nMenuIndex != 6 ? "\n\n     ShopNo =(%d)\n" : "\n\n     CdNo =(%d)\n", nSubIndex);
+                FontPrintf(nMenuIndex != MENU_OVERLAY_DISC_CHANGE ? "\n\n     ShopNo =(%d)\n" : "\n\n     CdNo =(%d)\n", nSubIndex);
             }
 
             switch (g_Menu->input) {
@@ -172,7 +172,7 @@ void MenuExecute(void) {
                 case MENU_INPUT_RIGHT:
                     nMenuIndex += 1;
                     nSubIndex = 0;
-                    if (nMenuIndex >= 7) {
+                    if (nMenuIndex >= MENU_OVERLAY_COUNT) {
                         nMenuIndex = 0;
                     }
                     break;
@@ -180,16 +180,16 @@ void MenuExecute(void) {
                     nMenuIndex -= 1;
                     nSubIndex = 0;
                     if (nMenuIndex < 0) {
-                        nMenuIndex = 6;
+                        nMenuIndex = MENU_OVERLAY_COUNT - 1;
                     }
                     break;
                 case MENU_INPUT_UP:
-                    if (nMenuIndex < 4) {
+                    if (nMenuIndex < MENU_OVERLAY_SHOP) {
                         nSubIndex += 1;
-                        if (nSubIndex >= 0x1F) {
+                        if (nSubIndex >= MAX_GAME_CHARACTERS + MAX_GAME_GEARS) {
                             nSubIndex = 0;
                         }
-                    } else if (nMenuIndex == 6) {
+                    } else if (nMenuIndex == MENU_OVERLAY_DISC_CHANGE) {
                         nSubIndex = !nSubIndex;
                     } else {
                         nSubIndex += 1;
@@ -198,10 +198,10 @@ void MenuExecute(void) {
                 case MENU_INPUT_DOWN:
                     nSubIndex -= 1;
                     if (nSubIndex < 0) {
-                        if (nMenuIndex < 4) {
-                            nSubIndex = 0x1E;
-                        } else if (nMenuIndex != 6) {
-                            nSubIndex = 0xFF;
+                        if (nMenuIndex < MENU_OVERLAY_SHOP) {
+                            nSubIndex = MAX_GAME_CHARACTERS + MAX_GAME_GEARS - 1;
+                        } else if (nMenuIndex != MENU_OVERLAY_DISC_CHANGE) {
+                            nSubIndex = 255;
                         } else {
                             nSubIndex = !nSubIndex;
                         }
@@ -223,13 +223,13 @@ void MenuExecute(void) {
 
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     if (g_MenuDebugEnabled) {
-        g_GameState.gold = 0x3B9AC9FF;
+        g_GameState.gold = 999999999;
         HeapChangeCurrentUser(HEAP_USER_HIG, NULL);
-        pResources = HeapAlloc(ArchiveDecodeAlignedSize(1), 0);
+        pResources = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_RESOURCES), 0);
         g_MenuResourcesFile = pResources;
-        ArchiveReadFileToBuffer(1, pResources, 0, CdlModeSpeed);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_RESOURCES, pResources, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
-        if (g_MenuOverlayIndex == 5) {
+        if (g_MenuOverlayIndex == MENU_OVERLAY_GEAR_SHOP) {
             ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
             pDebugData = HeapAlloc(4, 1);
             g_MenuGearShopHeapAnchorBlock = pDebugData;
@@ -250,24 +250,24 @@ void MenuExecute(void) {
 
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     switch (g_MenuOverlayIndex) {
-        case 0:
+        case MENU_OVERLAY_MAIN:
             MenuOverlayMain();
             break;
-        case 1:
+        case MENU_OVERLAY_MEMBER_CHANGE:
             MemberChangeMenuMain();
             break;
-        case 3:
+        case MENU_OVERLAY_NAME_ENTRY:
             NameEntryMain();
             break;
-        case 4:
+        case MENU_OVERLAY_SHOP:
             ShopMenuMain();
             break;
-        case 2:
-        case 6:
+        case MENU_OVERLAY_LOAD_GAME:
+        case MENU_OVERLAY_DISC_CHANGE:
             MenuOverlayMain();
             ChangeGameState(GAME_STATE_FIELD);
             break;
-        case 5:
+        case MENU_OVERLAY_GEAR_SHOP:
             GearShopMenuMain();
             break;
     }
@@ -275,7 +275,7 @@ void MenuExecute(void) {
     if (g_MenuDebugEnabled) {
         HeapFree(pBlockReserve);
         HeapFree(pOverlayReserve);
-        if (g_MenuOverlayIndex == 5) {
+        if (g_MenuOverlayIndex == MENU_OVERLAY_GEAR_SHOP) {
             HeapFree(g_MenuGearShopHeapAnchorBlock);
             HeapFree(g_MenuGearShopHeapReserve);
             HeapFree(g_MenuGfxEnvOtBuffer0[0]);
@@ -291,7 +291,7 @@ void MenuExecute(void) {
 void MenuMain() {
     g_Menu = HeapAlloc(sizeof(SystemMenu), 0);
     bzero(g_Menu, sizeof(SystemMenu));
-    g_Menu->input = 8;
+    g_Menu->input = MENU_INPUT_IDLE;
     HeapChangeCurrentUser(HEAP_USER_HIG, NULL);
     g_Menu->pGfxEnv = &g_Menu->gfxEnvs[1];
     g_Menu->debuggerEnabled = 0;

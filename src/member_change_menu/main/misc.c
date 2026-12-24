@@ -1527,7 +1527,7 @@ void MemberChangeMenuUpdateAndRender(void) {
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);
-    DrawOTag(&g_Menu->pGfxEnv->ot[0xF]);
+    DrawOTag(&g_Menu->pGfxEnv->ot[MENU_OT_SIZE - 1]);
 }
 
 void MemberChangeMenuLoadCharacterNameTexture(u_char characterIndex, u_char texIndex) {

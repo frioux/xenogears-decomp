@@ -2070,7 +2070,7 @@ void ShopMenuUpdateAndRender(void) {
     g_Menu->pGfxEnv = pNextGfxEnv;
 
     g_Menu->renderContext = g_Menu->renderContext == 0;
-    ClearOTagR(g_Menu->pGfxEnv->ot, 0x10);
+    ClearOTagR(g_Menu->pGfxEnv->ot, MENU_OT_SIZE);
     ShopMenuUpdateTransitionEffect();
     ShopMenuRender();
     renderContext = g_Menu->renderContext == 0;
@@ -2079,7 +2079,7 @@ void ShopMenuUpdateAndRender(void) {
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);
-    DrawOTag(&g_Menu->pGfxEnv->ot[0xF]);
+    DrawOTag(&g_Menu->pGfxEnv->ot[MENU_OT_SIZE - 1]);
 }
 
 void ShopMenuInitializePointerCursors(u_char mode) {
