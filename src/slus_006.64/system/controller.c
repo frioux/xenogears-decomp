@@ -8,6 +8,20 @@
 #include "system/kernel.h"
 #include "psyq/stdio.h"
 
+// Frames a button is held before ControllerPoll starts repeating it
+#define CONTROLLER_REPEAT_DELAY_FRAMES 32
+// The buttons g_ControllerButtonMappings can exchange
+#define CONTROLLER_REMAPPABLE_BUTTON_COUNT 8
+// The play time clock stops here
+#define CONTROLLER_PLAY_TIME_HOURS_MAX 100
+// ControllerActuator.phase
+#define CONTROLLER_ACTUATOR_IDLE 0
+#define CONTROLLER_ACTUATOR_VIBRATING 1
+#define CONTROLLER_ACTUATOR_STOPPING 2
+// The TIM header GfxDumpVramToTim writes
+#define GFX_TIM_MAGIC 0x10
+#define GFX_TIM_16BIT 2
+
 int ControllerGetButtonState(int controllerIndex) {
     ControllerBuffer* pController;
 
@@ -60,7 +74,7 @@ short ControllerRemapButtonState(short buttonState) {
         CTRL_BTN_UP | CTRL_BTN_RIGHT | CTRL_BTN_DOWN | CTRL_BTN_LEFT
     );
     
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < CONTROLLER_REMAPPABLE_BUTTON_COUNT; i++) {
         if (g_ControllerButtonMasks[i] & (u_short) buttonState) {
             nMaskedState |= g_ControllerButtonMasks[g_ControllerButtonMappings[i]];
         }
@@ -143,7 +157,7 @@ void ControllerPoll(void) {
         g_C1FramesSinceNewPress = 0;
     
     g_C1ButtonStatePressRepeat = g_C1ButtonState;
-    if (g_C1FramesSinceNewPress < 0x20) {
+    if (g_C1FramesSinceNewPress < CONTROLLER_REPEAT_DELAY_FRAMES) {
         g_C1FramesSinceNewPress += 1;
         g_C1ButtonStatePressRepeat = g_C1ButtonStateNewlyPressed;
     } else if (g_PlayTimeVBlanks & 3) {
@@ -185,7 +199,7 @@ void ControllerPoll(void) {
         g_C2FramesSinceNewPress = 0;
     
     g_C2ButtonStatePressRepeat = g_C2ButtonState;
-    if (g_C2FramesSinceNewPress < 0x20) {
+    if (g_C2FramesSinceNewPress < CONTROLLER_REPEAT_DELAY_FRAMES) {
         g_C2FramesSinceNewPress += 1;
         g_C2ButtonStatePressRepeat = g_C2ButtonStateNewlyPressed;
     } else if (g_PlayTimeVBlanks & 3) {
@@ -289,7 +303,7 @@ extern u_char g_PlayTimeFrameCounter;
 void ControllerUpdatePlayTime(void) {
     int limit;
 
-    limit = 0x3C;
+    limit = 60;
     if (g_PlayTimeStopped != 0)
         return;
     if (++g_PlayTimeFrameCounter == limit) {
@@ -304,7 +318,7 @@ void ControllerUpdatePlayTime(void) {
         g_PlayTimeMinutes = 0;
         g_PlayTimeHours++;
     }
-    if (g_PlayTimeHours == 0x64)
+    if (g_PlayTimeHours == CONTROLLER_PLAY_TIME_HOURS_MAX)
         g_PlayTimeStopped = 1;
 }
 
@@ -313,8 +327,8 @@ void GfxDumpVramToTim(RECT* pRect, char* pPath) {
     int fd;
 
     StoreImage(pRect, (u_long*)0x80700000);
-    header.magic = 0x10;
-    header.flags = 2;
+    header.magic = GFX_TIM_MAGIC;
+    header.flags = GFX_TIM_16BIT;
     header.size = pRect->w * pRect->h * 2 + 0xC;
     header.rect.x = pRect->x;
     header.rect.y = pRect->y;
@@ -384,17 +398,17 @@ void ControllerUpdateActuatorState(ControllerActuator* pState) {
         pState->send1 = 0x40;
         pState->send2 = 1;
         pState->send3 = 0;
-        pState->phase = 1;
+        pState->phase = CONTROLLER_ACTUATOR_VIBRATING;
         pState->framesLeft -= 1;
-    } else if (pState->phase == 1) {
+    } else if (pState->phase == CONTROLLER_ACTUATOR_VIBRATING) {
         pState->send0 = 1;
         pState->send1 = 0x40;
         pState->send2 = 0;
         pState->send3 = 0;
-        pState->phase = 2;
-    } else if (pState->phase == 2) {
+        pState->phase = CONTROLLER_ACTUATOR_STOPPING;
+    } else if (pState->phase == CONTROLLER_ACTUATOR_STOPPING) {
         pState->send0 = 0;
-        pState->phase = 0;
+        pState->phase = CONTROLLER_ACTUATOR_IDLE;
     }
 }
 
@@ -426,8 +440,8 @@ void ControllerInit(void) {
     D_80050204 = 0;
     D_8005938C = 1;
     g_ControllerDebugBreakEnabled = 0;
-    i = 7;
-    pMapping = &g_ControllerButtonMappings[7];
+    i = CONTROLLER_REMAPPABLE_BUTTON_COUNT - 1;
+    pMapping = &g_ControllerButtonMappings[CONTROLLER_REMAPPABLE_BUTTON_COUNT - 1];
     for (; i >= 0; i--) {
         *pMapping-- = i;
     }
@@ -521,7 +535,7 @@ void ControllerDebugPrintBuffer(u_char* pBuffer) {
         } while (nCurAddr < nEndAddr);
     }
     FontPrintf("\n");
-    if (pBuffer[CONTROLLER_STATUS] == 0) {
+    if (pBuffer[CONTROLLER_STATUS] == CONTROLLER_STATUS_SUCCESS) {
         if ((pBuffer[CONTROLLER_TYPE] & 0xF0) == CONTROLLER_INTERNAL_TYPE_DIGITAL_PAD) {
             FontPrintf("%04x\n", (~pBuffer[CONTROLLER_BUTTONS_2] & 0xFF) |
                 ((pBuffer[CONTROLLER_BUTTONS_1] << 8) ^ 0xFF00));

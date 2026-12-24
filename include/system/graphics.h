@@ -5,8 +5,14 @@
 #include "psyq/libgpu.h"
 
 // Where SetGeomOffset puts the centre of the 320x224 screen
-#define GFX_SCREEN_CENTER_X 160
-#define GFX_SCREEN_CENTER_Y 112
+#define GFX_SCREEN_WIDTH 320
+#define GFX_SCREEN_HEIGHT 224
+#define GFX_SCREEN_CENTER_X (GFX_SCREEN_WIDTH / 2)
+#define GFX_SCREEN_CENTER_Y (GFX_SCREEN_HEIGHT / 2)
+
+// The heap block an accelerated upload's stack runs in, and the stack's top within it
+#define GFX_UPLOAD_STACK_SIZE 0x2000
+#define GFX_UPLOAD_STACK_TOP 0x1F00
 
 // The semi-transparency rate bits of a texture page word
 #define GFX_TPAGE_ABR_MASK 0x60

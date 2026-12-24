@@ -4,6 +4,12 @@
 #include "system/font.h"
 #include "system/memory.h"
 
+// One primitive buffer per render context
+#define NUM_FONT_BUFFERS 2
+#define FONT_PRIM_CODE_SPRT_16 0x7D
+#define FONT_PRIM_CODE_SPRT_8 0x75
+#define FONT_CLUT_WHITE 0x7FFF
+
 typedef void (*SystemPrintfPutCharFunc)(int);
 
 extern SystemPrintfPutCharFunc g_SystemPrintfPutCharFunc;
@@ -306,10 +312,10 @@ void FontSetColor(int red, int green, int blue) {
     g_Font->b = blue;
     
     // Shading
-    if ((red < 0x80) || (green < 0x80) || (blue < 0x80))
-        g_Font->primitiveCode &= 0xFE;
+    if ((red < FONT_COLOR_NEUTRAL) || (green < FONT_COLOR_NEUTRAL) || (blue < FONT_COLOR_NEUTRAL))
+        g_Font->primitiveCode &= ~FONT_PRIM_RAW_TEXTURE;
     else
-        g_Font->primitiveCode |= 1;
+        g_Font->primitiveCode |= FONT_PRIM_RAW_TEXTURE;
 }
 
 void FontLoadClut(short color, u_short clearColor) {
@@ -434,23 +440,23 @@ void FontAddLetterPrimitive(int letter) {
         pFont->curNumLetters <= pFont->maxNumLetters
     ) {
         
-        if (nAsciiLetter < 0x20) {
+        if (nAsciiLetter < ' ') {
             if (nAsciiLetter == '\n') {
                 pFont->curX = pFont->nextRowX;
                 pFont->curY = pFont->curY + pFont->rowHeight;
             }     
         } else {
-            if ((pFont->letterFlags & FONT_LETTER_ALL_UPPERCASE) && (nAsciiLetter >= 0x60))
-                nAsciiLetter -= 0x20;
-            nAsciiLetter = nAsciiLetter - 0x20;
+            if ((pFont->letterFlags & FONT_LETTER_ALL_UPPERCASE) && (nAsciiLetter >= '`'))
+                nAsciiLetter -= 'a' - 'A';
+            nAsciiLetter = nAsciiLetter - ' ';
             
-            if (pFont->letterFlags & 8)
+            if (pFont->letterFlags & FONT_LETTER_PROPORTIONAL)
                 nLetterWidth = pFont->letterWidths[nAsciiLetter];
             else
                 nLetterWidth = pFont->letterWidth;
             
             if ((pFont->curX + nLetterWidth) >= (pFont->startX + pFont->areaWidth)) {
-                if (!(pFont->flags & 8)) {
+                if (!(pFont->flags & FONT_FLAG_NO_WRAP)) {
                     pFont->curX = pFont->nextRowX;
                     pFont->curY = pFont->curY + pFont->rowHeight;
                 } else {
@@ -495,7 +501,7 @@ void FontResetLetterRendering(void) {
     
     nContext = g_Font->letterFlags & FONT_LETTER_RENDER_CONTEXT;
     nStartY = g_Font->startY;
-    nPrimitiveCode = g_Font->primitiveCode & 0xFE;
+    nPrimitiveCode = g_Font->primitiveCode & ~FONT_PRIM_RAW_TEXTURE;
     g_Font->pLetterRenderPacket = g_Font->pPrimBuffers[nContext];
     nStartX = g_Font->startX;
     g_Font->curNumLetters = 0;
@@ -524,13 +530,13 @@ void FontDrawLetters(void* ot) {
         bShouldDrawPrimitives = 0;
 
         // Switch render context
-        if (pFont->flags & FONT_LETTER_RENDER_CONTEXT) {
+        if (pFont->flags & FONT_FLAG_SINGLE_BUFFER) {
             nContext = 0;
-            pFont->letterFlags &= 0xFFFE;
+            pFont->letterFlags &= ~FONT_LETTER_RENDER_CONTEXT;
         } else {
             nContext = pFont->letterFlags & FONT_LETTER_RENDER_CONTEXT;
             if (nContext) {
-                pFont->letterFlags &= 0xFFFE;
+                pFont->letterFlags &= ~FONT_LETTER_RENDER_CONTEXT;
             } else {
                 pFont->letterFlags |= FONT_LETTER_RENDER_CONTEXT;
             }
@@ -547,14 +553,14 @@ void FontDrawLetters(void* ot) {
         pPrimBuffer = pFont->pPrimBuffers[nContext];
         while (nNumLetters) {
             pPrim = pPrimBuffer;
-            pPrimBuffer += 0x10;
+            pPrimBuffer += sizeof(SPRT_16);
             AddPrimSprt16(pOtag, pPrim);
             nNumLetters--;
         }
 
         AddPrim(pOtag, &pFont->texpageSettings[nContext]);
 
-        if (pFont->flags & 0x10) {
+        if (pFont->flags & FONT_FLAG_BACKGROUND) {
             AddPrimTile(pOtag, &pFont->bgTiles[nContext]);
         }
         
@@ -598,10 +604,10 @@ void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters
     if (g_FontExternalBuffer == NULL) {
         HeapSetCurrentContentType(HEAP_CONTENT_LS_FONT);
 
-        if (!(flags & 1)) {
-            nAllocSize = (maxLetters * 0x20) + sizeof(Font);
+        if (!(flags & FONT_FLAG_SINGLE_BUFFER)) {
+            nAllocSize = (maxLetters * (NUM_FONT_BUFFERS * sizeof(SPRT_16))) + sizeof(Font);
         } else {
-            nAllocSize = (maxLetters * 0x10);
+            nAllocSize = (maxLetters * sizeof(SPRT_16));
             nAllocSize += sizeof(Font);
         }
         
@@ -614,10 +620,10 @@ void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters
     // Set primitive buffer based on letter size?
     pPacket = pFont + 1;
     pFont->pPrimBuffers[0] = pPacket;
-    if (flags & 1) {
+    if (flags & FONT_FLAG_SINGLE_BUFFER) {
         pFont->pPrimBuffers[1] = pPacket;
     } else {
-        pFont->pPrimBuffers[1] = (void* ) (pPacket + (maxLetters * 0x10));
+        pFont->pPrimBuffers[1] = (void* ) (pPacket + (maxLetters * sizeof(SPRT_16)));
     }
 
     // Decompress font file
@@ -626,12 +632,12 @@ void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters
     pFontFile = LZSSHeapDecompress(pCompressedFontFile, 0);
     
     nMode = pFontFile->mode;
-    bUse16x16Sprite = nMode & 1;
-    nHeightFlag = nMode & 2;
+    bUse16x16Sprite = nMode & FONT_FILE_16x16;
+    nHeightFlag = nMode & FONT_FILE_TALL;
     pFont->letterWidth = pFontFile->letterWidth;
     pFont->rowHeight = pFontFile->rowHeight;
     
-    if (flags & 2) {
+    if (flags & FONT_FLAG_SHORT_ROWS) {
         nHeightFlag = 0;
     }
 
@@ -656,19 +662,19 @@ void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters
    
     
     if (bUse16x16Sprite) {
-        pFont->primitiveCode = 0x7D; // SPRT_16, with shading
+        pFont->primitiveCode = FONT_PRIM_CODE_SPRT_16; // SPRT_16, with shading
     } else {
-        pFont->primitiveCode = 0x75; // SPRT_8, with shading
+        pFont->primitiveCode = FONT_PRIM_CODE_SPRT_8; // SPRT_8, with shading
     }
     
     pFont->vramLetterOffsetX = texpageY;
     if (nHeightFlag == 0) {
-        pFont->letterFlags |= 0x4;
+        pFont->letterFlags |= FONT_LETTER_ALL_UPPERCASE;
     }
     
     if (bUse16x16Sprite) {
         nHeight = 0x20;
-        pFont->letterFlags |= 0x2;
+        pFont->letterFlags |= FONT_LETTER_16x16;
         if (nHeightFlag)
             nHeight = 0x30;
     } else {
@@ -684,9 +690,9 @@ void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters
     
     pImageData = pFontFile + 1;
     if (!pFont->letterWidth) {
-        pFont->letterFlags |= 0x8;
-        memmove(&pFont->letterWidths, pImageData, 0x60);
-        pImageData = (void*)pFontFile + 0x64;
+        pFont->letterFlags |= FONT_LETTER_PROPORTIONAL;
+        memmove(&pFont->letterWidths, pImageData, sizeof(pFont->letterWidths));
+        pImageData = (void*)pFontFile + (sizeof(FontFile) + sizeof(pFont->letterWidths));
     }
     
     LoadImage(&rect, pImageData);
@@ -701,7 +707,7 @@ void* FontLoadFont(int startX, int startY, int width, int height, int maxLetters
     pFont->letterClutIds[3] = GetClut(clutX + 0x30, clutY);
 
     g_FontClutDest = rect;
-    FontLoadClut(0x7FFF, 0);
+    FontLoadClut(FONT_CLUT_WHITE, 0);
 
     SetDrawTPage(&pFont->texpageSettings[0], 0, 0, pFont->texpage);
     SetDrawTPage(&pFont->texpageSettings[1], 0, 0, pFont->texpage);

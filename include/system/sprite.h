@@ -74,6 +74,7 @@ typedef struct {
 #define SPRITE_ANIM_TYPE_COUNTED 7 // ticks through AnimTaskCountedTimerTick
 #define SPRITE_ANIM_TYPE_TILE_1 8 // SpriteDrawTile
 #define SPRITE_ANIM_TYPE_SCALED_TILE 9 // SpriteDrawScaledTile
+#define SPRITE_ANIM_TYPE_VRAM_SLOT 14 // its frames are uploaded to a moving VRAM slot
 #define SPRITE_ANIM_TYPE_LIT_MODEL 15 // SpriteDrawLitModelParts
 
 // Bits of SpriteData.prim, the GPU primitive code

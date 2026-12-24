@@ -8,10 +8,6 @@
 #include "battle/state.h"
 #include "system/graphics.h"
 
-// The heap block the image upload's stack runs in, and the stack's top within it
-#define SPRITE_UPLOAD_STACK_SIZE 0x2000
-#define SPRITE_UPLOAD_STACK_TOP 0x1F00
-
 extern void ModelLoadImageList(void* pImg, int arg1, int x, int y, int arg4, int arg5, int arg6);
 extern u8 g_GfxPauseLettersCompressed[];
 // What SpriteUploadScriptImages uploads and where; SpriteAnimScriptExecCommand sets them.
@@ -31,8 +27,8 @@ void GraphicsDrawPauseLetters(int x, int y) {
 void SpriteUploadScriptImages(void) {
     u8* pBuffer;
 
-    pBuffer = HeapAlloc(SPRITE_UPLOAD_STACK_SIZE, 1);
-    SetTempStack(pBuffer + SPRITE_UPLOAD_STACK_TOP);
+    pBuffer = HeapAlloc(GFX_UPLOAD_STACK_SIZE, 1);
+    SetTempStack(pBuffer + GFX_UPLOAD_STACK_TOP);
     ModelLoadImageList(g_SpriteScriptImages, 1, g_SpriteScriptImagesX, g_SpriteScriptImagesY, 0, 0, 0);
     ResetTempStack();
     HeapFree(pBuffer);
@@ -195,8 +191,8 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         s32 x;
         s32 y;
 
-        pStack = HeapAlloc(SPRITE_UPLOAD_STACK_SIZE, 0);
-        SetTempStack(pStack + SPRITE_UPLOAD_STACK_TOP);
+        pStack = HeapAlloc(GFX_UPLOAD_STACK_SIZE, 0);
+        SetTempStack(pStack + GFX_UPLOAD_STACK_TOP);
         g_SpriteScriptImages = (void*)(SCRIPT_S24_AT(pArgs) + (s32)pArgs);
         pPackage = pSpriteData->pVramData;
         x = pPackage->tex.x;

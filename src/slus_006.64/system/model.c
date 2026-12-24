@@ -7,6 +7,27 @@
 #include "system/graphics.h"
 #include "system/math.h"
 
+// ModelInitializePacket's flags to the ModelPacketInit* handlers
+#define MODEL_INIT_LIT 0x1 // colour the primitive from a normal
+#define MODEL_INIT_STORE_LIGHT_DATA 0x2
+#define MODEL_INIT_FROM_LIGHT_DATA 0x4 // relight what an earlier call stored
+// What ModelPacketSetTexPage and ModelPacketSetClut do with a model's own words
+#define MODEL_TEXPAGE_OWN 0
+#define MODEL_TEXPAGE_REBASED 1 // its page, moved to g_ModelBaseTexPage
+#define MODEL_TEXPAGE_REPLACED 2 // g_ModelBaseTexPage
+#define MODEL_CLUT_REBASED 0 // moved to g_ModelBaseClut
+#define MODEL_CLUT_OWN 1
+// Codes of the primitive list's texture page and CLUT records
+#define MODEL_PRIM_CODE_TEXTURE 0xC0 // their high nibble
+#define MODEL_PRIM_CODE_TEXPAGE 0xC4
+#define MODEL_PRIM_CODE_CLUT 0xC8
+// ModelLoadImageList: an entry's tag, and what the mode arguments do with the two
+// positions the entry carries (by default their sum is used)
+#define MODEL_IMAGE_TAG_PIXELS 0x1100
+#define MODEL_IMAGE_TAG_CLUT 0x1101
+#define MODEL_IMAGE_REPLACE_ORIGIN 1 // the argument plus the second position
+#define MODEL_IMAGE_ADD_TO_ORIGIN 2
+
 extern u8 g_NearColor;
 extern u8 g_NearColorG;
 extern u8 g_NearColorB;
@@ -117,10 +138,10 @@ void ModelPartResolvePointers(ModelPart* pModelPart) {
     int j;
 
     flags = pModelPart->flags;
-    if (flags & 0x20) {
+    if (flags & MODEL_FLAG_POINTERS_RESOLVED) {
         return;
     }
-    pModelPart->flags = flags | 0x20;
+    pModelPart->flags = flags | MODEL_FLAG_POINTERS_RESOLVED;
     pModelPart->pVertices = (mem_addr)pModelPart->pVertices + (mem_addr)pModelPart;
     pModelPart->pNormals = (mem_addr)pModelPart->pNormals + (mem_addr)pModelPart;
     pModelPart->pNodes = (mem_addr)pModelPart->pNodes + (mem_addr)pModelPart;
@@ -139,10 +160,10 @@ int ModelFileTrimHeapBlock(ModelFileHeader* pModelFile) {
     u_int flags;
 
     flags = pModelFile->flags;
-    if (flags & 0x2) {
+    if (flags & MODEL_FILE_FLAG_TRIMMED) {
         return 1;
     }
-    pModelFile->flags = flags | 0x2;
+    pModelFile->flags = flags | MODEL_FILE_FLAG_TRIMMED;
     HeapInsertAlloc((HeapBlock*)pModelFile, (mem_addr)pModelFile->modelParts[0].pColors - (mem_addr)pModelFile);
     return 0;
 }
@@ -151,10 +172,10 @@ int ModelPartTrimHeapBlock(ModelPart* pModelPart) {
     u_short flags;
 
     flags = pModelPart->flags;
-    if (flags & 0x40) {
+    if (flags & MODEL_FLAG_TRIMMED) {
         return 1;
     }
-    pModelPart->flags = flags | 0x40;
+    pModelPart->flags = flags | MODEL_FLAG_TRIMMED;
     HeapInsertAlloc((HeapBlock*)pModelPart, (mem_addr)pModelPart->pColors - (mem_addr)pModelPart);
     pModelPart->pColors = NULL;
     return 0;
@@ -251,28 +272,28 @@ void ModelInitializePacket(ModelPart* pModelPart, void* pPacket, int mode) {
             initFlags = 0;
             break;
         case 2:
-            if (partFlags & 0x2) {
+            if (partFlags & MODEL_FLAG_LIGHT_DATA_BUILT) {
                 if (partFlags & MODEL_FLAG_HAS_LIGHT_DATA) {
-                    initFlags = 4;
+                    initFlags = MODEL_INIT_FROM_LIGHT_DATA;
                 } else {
-                    initFlags = 1;
+                    initFlags = MODEL_INIT_LIT;
                 }
             } else {
                 if (partFlags & MODEL_FLAG_HAS_LIGHT_DATA) {
-                    initFlags = 3;
-                    pModelPart->flags = partFlags | 0x2;
+                    initFlags = MODEL_INIT_LIT | MODEL_INIT_STORE_LIGHT_DATA;
+                    pModelPart->flags = partFlags | MODEL_FLAG_LIGHT_DATA_BUILT;
                 } else {
-                    initFlags = 1;
+                    initFlags = MODEL_INIT_LIT;
                 }
             }
             break;
         case 1:
-            initFlags = 1;
+            initFlags = MODEL_INIT_LIT;
             break;
         case 3:
             if (partFlags & MODEL_FLAG_HAS_LIGHT_DATA) {
-                initFlags = 3;
-                pModelPart->flags = partFlags | 0x2;
+                initFlags = MODEL_INIT_LIT | MODEL_INIT_STORE_LIGHT_DATA;
+                pModelPart->flags = partFlags | MODEL_FLAG_LIGHT_DATA_BUILT;
             }
             break;
     }
@@ -319,49 +340,49 @@ void ModelPartFreeLightData(ModelPart* pModelPart) {
 
 void ModelPacketSetBaseTexPage(u_short x, u_short y) {
     g_ModelBaseTexPage = GetTPage(0, 0, x, y) & 0x1F;
-    g_ModelTextureMode = 1;
+    g_ModelTextureMode = MODEL_TEXPAGE_REBASED;
 }
 
 void ModelPacketSetTexPageOverride(u_short tpage) {
     g_ModelBaseTexPage = tpage;
-    g_ModelTextureMode = 2;
+    g_ModelTextureMode = MODEL_TEXPAGE_REPLACED;
 }
 
 void ModelPacketSetBaseClut(u_short x, u_short y) {
     g_ModelBaseClut = GetClut(x, y) & 0xFFF0;
-    g_ModelClutMode = 0;
+    g_ModelClutMode = MODEL_CLUT_REBASED;
 }
 
 void ModelPacketClearTextureOverrides(void) {
-    g_ModelTextureMode = 0;
-    g_ModelClutMode = 1;
+    g_ModelTextureMode = MODEL_TEXPAGE_OWN;
+    g_ModelClutMode = MODEL_CLUT_OWN;
 }
 
 void ModelPacketSetTexPage(PrimitiveHeader* pPrim) {
     g_ModelTexPage = pPrim->texpageAndClut;
-    if (g_ModelTextureMode == 1) {
+    if (g_ModelTextureMode == MODEL_TEXPAGE_REBASED) {
         g_ModelTexPage = g_ModelTexPage & 0xFFE0;
         g_ModelTexPage = g_ModelTexPage | g_ModelBaseTexPage;
-    } else if (g_ModelTextureMode == 2) {
+    } else if (g_ModelTextureMode == MODEL_TEXPAGE_REPLACED) {
         g_ModelTexPage = g_ModelBaseTexPage;
     }
 }
 
 void ModelPacketSetClut(PrimitiveHeader* pPrim) {
     g_ModelClut = pPrim->texpageAndClut;
-    if (g_ModelClutMode == 0) {
+    if (g_ModelClutMode == MODEL_CLUT_REBASED) {
         g_ModelClut = g_ModelClut & 0xF;
         g_ModelClut = g_ModelClut | g_ModelBaseClut;
     }
 }
 
 u_int ModelPacketSetTextureData(PrimitiveHeader* pPrim) {
-    if ((pPrim->code & 0xF0) == 0xC0) {
+    if ((pPrim->code & 0xF0) == MODEL_PRIM_CODE_TEXTURE) {
         switch (pPrim->code) {
-            case 0xC4: // Tex page
+            case MODEL_PRIM_CODE_TEXPAGE:
                 ModelPacketSetTexPage(pPrim);
                 return PRIM_HAS_TEX_DATA;
-            case 0xC8: // CLUT
+            case MODEL_PRIM_CODE_CLUT:
                 ModelPacketSetClut(pPrim);
                 return PRIM_HAS_TEX_DATA;
             default:
@@ -389,9 +410,9 @@ u_int ModelPacketInitPolyF3(UntexturedPrimitive* pPrim, short* pIndices, u_int f
     setlen(pPoly, 4);
 
     // Compute color from triangle normal and color in pPrim
-    if (flags & 1) {
+    if (flags & MODEL_INIT_LIT) {
         // Store prim code and normal in light data
-        if (flags & 2) {
+        if (flags & MODEL_INIT_STORE_LIGHT_DATA) {
             *(u32*)g_pCurModelLightData = *(u32*)pPrim;
 
             MathTriangleNormal(
@@ -416,7 +437,7 @@ u_int ModelPacketInitPolyF3(UntexturedPrimitive* pPrim, short* pIndices, u_int f
             NormalColorCol(&vecNormal, (CVECTOR*)pPrim, (CVECTOR*)&pPoly->r0);
             pPoly->code = pPrim->code;
         }
-    } else if ((flags & 4)) {
+    } else if ((flags & MODEL_INIT_FROM_LIGHT_DATA)) {
         // Here, the P_CODE is expected to be set beforehand?
         g_pCurModelLightData += sizeof(P_CODE);
         NormalColorCol((SVECTOR*)g_pCurModelLightData, (CVECTOR*)pPrim, (CVECTOR*)&pPoly->r0);
@@ -448,8 +469,8 @@ u_int ModelPacketInitPolyF4(UntexturedPrimitive* pPrim, short* pIndices, u_int f
     pPoly = g_pCurModelPacket;
     setlen(pPoly, 4);
     
-    if (flags & 1) {
-        if (flags & 2) {
+    if (flags & MODEL_INIT_LIT) {
+        if (flags & MODEL_INIT_STORE_LIGHT_DATA) {
             *(u32*)g_pCurModelLightData = *(u32*)pPrim;
             MathTriangleNormal(
                 &g_pCurModelVertices[pIndices[0]], 
@@ -474,7 +495,7 @@ u_int ModelPacketInitPolyF4(UntexturedPrimitive* pPrim, short* pIndices, u_int f
             NormalColorCol(&vecNormal, (CVECTOR*)pPrim, (CVECTOR*)&pPoly->r0);
             pPoly->code = pPrim->code;
         }
-    } else if (flags & 4) {
+    } else if (flags & MODEL_INIT_FROM_LIGHT_DATA) {
         g_pCurModelLightData += sizeof(P_CODE);
         NormalColorCol(
             (SVECTOR*)g_pCurModelLightData, 
@@ -642,8 +663,8 @@ u_int ModelPacketInitPolyFT4(TexturedQuadPrimitive* pPrim, short* pVertexIndices
     *(u16*)&pPoly->u2 = *(u16*)&pPrim->u2;
     *(u16*)&pPoly->u3 = *(u16*)&pPrim->u3;
     
-    if (flags & 1) {
-        if (flags & 2) {
+    if (flags & MODEL_INIT_LIT) {
+        if (flags & MODEL_INIT_STORE_LIGHT_DATA) {
             MathTriangleNormal(
                 &g_pCurModelVertices[pVertexIndices[0]], 
                 &g_pCurModelVertices[pVertexIndices[1]], 
@@ -660,7 +681,7 @@ u_int ModelPacketInitPolyFT4(TexturedQuadPrimitive* pPrim, short* pVertexIndices
             );
             NormalColor(&vecNormal, (CVECTOR*)&pPoly->r0);
         }
-    } else if (flags & 4) {
+    } else if (flags & MODEL_INIT_FROM_LIGHT_DATA) {
         NormalColor((SVECTOR*)g_pCurModelLightData, (CVECTOR*)&pPoly->r0);
     }
     
@@ -675,7 +696,7 @@ u_int ModelPacketInitPolyG3(UntexturedPrimitive* pPrim, short* pIndices, u_int f
     pPoly = g_pCurModelPacket;
     setlen(pPoly, 6);
     
-    if (flags & 2) {
+    if (flags & MODEL_INIT_STORE_LIGHT_DATA) {
         *(u32*)g_pCurModelLightData = *(u32*)pPrim; // TODO: Clean up
         g_pCurModelLightData += sizeof(P_CODE);
     }
@@ -729,8 +750,8 @@ u_int ModelPacketInitPolyFT3(TexturedTrianglePrimitive* pPrim, short* pIndices, 
     *(u32*)&pPoly->u1 = *(u16*)&pPrim->u1 | (g_ModelTexPage << 0x10);
     *(u16*)&pPoly->u2 = *(u16*)&pPrim->u2;
     
-    if (flags & 1) {
-        if (flags & 2) {
+    if (flags & MODEL_INIT_LIT) {
+        if (flags & MODEL_INIT_STORE_LIGHT_DATA) {
             MathTriangleNormal(
                 &g_pCurModelVertices[pIndices[0]], 
                 &g_pCurModelVertices[pIndices[1]], 
@@ -747,7 +768,7 @@ u_int ModelPacketInitPolyFT3(TexturedTrianglePrimitive* pPrim, short* pIndices, 
             );
             NormalColor(&vecNormal, (CVECTOR*)&pPoly->r0);
         }
-    } else if (flags & 4) {
+    } else if (flags & MODEL_INIT_FROM_LIGHT_DATA) {
         NormalColor((SVECTOR*)g_pCurModelLightData, (CVECTOR*)&pPoly->r0);
     }
     
@@ -912,13 +933,13 @@ int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clu
     for (i = 0; i < count; i++) {
         tag = *(u32*)p;
         p += 4;
-        if (tag == 0x1100) {
+        if (tag == MODEL_IMAGE_TAG_PIXELS) {
             switch (mode) {
-                case 1:
+                case MODEL_IMAGE_REPLACE_ORIGIN:
                     rect.x = x + ((u16*)p)[2];
                     rect.y = y + ((u16*)p)[3];
                     break;
-                case 2:
+                case MODEL_IMAGE_ADD_TO_ORIGIN:
                     rect.x = x + ((u16*)p)[0] + ((u16*)p)[2];
                     rect.y = y + ((u16*)p)[1] + ((u16*)p)[3];
                     break;
@@ -934,13 +955,13 @@ int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clu
             p += 2;
             LoadImage(&rect, (u_long*)p);
             p += rect.w * rect.h * 2;
-        } else if (tag == 0x1101) {
+        } else if (tag == MODEL_IMAGE_TAG_CLUT) {
             switch (clutMode) {
-                case 1:
+                case MODEL_IMAGE_REPLACE_ORIGIN:
                     rect.x = clutX + ((u16*)p)[2];
                     rect.y = clutY + ((u16*)p)[3];
                     break;
-                case 2:
+                case MODEL_IMAGE_ADD_TO_ORIGIN:
                     rect.x = clutX + ((u16*)p)[0] + ((u16*)p)[2];
                     rect.y = clutY + ((u16*)p)[1] + ((u16*)p)[3];
                     break;
@@ -1094,7 +1115,7 @@ ModelPoseState* ModelPartCreatePose(ModelPart* pModelPart, int allocFlags) {
         ((ModelVertex*)pModelPart->pVertices)[i].z = pPose->pBaseVertices[i].z;
     }
 
-    if (pModelPart->flags & 0x10) {
+    if (pModelPart->flags & MODEL_FLAG_HAS_NORMAL_DELTAS) {
         HeapSetCurrentContentType(HEAP_CONTENT_MIME_NORMAL);
         pModelPart->pNormals = HeapAlloc(pModelPart->vertexCount * sizeof(SVECTOR), allocFlags);
         i = pModelPart->vertexCount;
@@ -1137,7 +1158,7 @@ void ModelUpdatePartPose(ModelPoseState* pPose) {
         scale = pWeight->pGetWeight(pWeight);
         ModelApplyVertexDeltas((ModelVertex*)pModelPart->pVertices, pDeltas[i].pDeltas,
                       pDeltas[i].count, scale);
-        if (pModelPart->flags & 0x10) {
+        if (pModelPart->flags & MODEL_FLAG_HAS_NORMAL_DELTAS) {
             ModelApplyVertexDeltasNormalized((ModelVertex*)pModelPart->pNormals, pDeltas[i].pDeltasHigh,
                           pDeltas[i].count, scale);
         }
@@ -1151,7 +1172,7 @@ void ModelRestorePartVertices(ModelPoseState* pPose) {
     if (pPose != NULL) {
         pModelPart = pPose->pModelPart;
         HeapFree(pModelPart->pVertices);
-        if (pModelPart->flags & 0x10) {
+        if (pModelPart->flags & MODEL_FLAG_HAS_NORMAL_DELTAS) {
             HeapFree(pModelPart->pNormals);
         }
         pModelPart->pVertices = pPose->pBaseVertices;
@@ -1283,7 +1304,7 @@ int ModelPartIsCulled(ModelPart* pModelPart, s32 testFlags) {
     SVECTOR point;
     u16 flags = testFlags;
 
-    if (flags & 1) {
+    if (flags & MODEL_CULL_CORNERS) {
         gte_ldv0(&pModelPart->boundsMin);
         gte_ldv1(&pModelPart->boundsMax);
         point.vx = pModelPart->boundsMin.vx + (pModelPart->boundsMax.vx - pModelPart->boundsMin.vx) / 2;
@@ -1324,7 +1345,7 @@ int ModelPartIsCulled(ModelPart* pModelPart, s32 testFlags) {
             return 0;
         }
     }
-    if (flags & 2) {
+    if (flags & MODEL_CULL_EDGE_MIDPOINTS) {
         point.vx = pModelPart->boundsMin.vx + (pModelPart->boundsMax.vx - pModelPart->boundsMin.vx) / 2;
         point.vy = pModelPart->boundsMin.vy;
         point.vz = pModelPart->boundsMin.vz;

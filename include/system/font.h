@@ -11,11 +11,25 @@
 #define setUV0Fast(p,_u0,_v0) *(short*)&(p)->u0 = (_u0) | ((_v0) << 0x8)
 
 // Font Flags
+#define FONT_FLAG_SINGLE_BUFFER 0x1 // one primitive buffer for both render contexts
+#define FONT_FLAG_SHORT_ROWS 0x2 // ignore the font file's FONT_FILE_TALL
+#define FONT_FLAG_NO_WRAP 0x8
+#define FONT_FLAG_BACKGROUND 0x10
+
+// FontFile.mode
+#define FONT_FILE_16x16 0x1
+#define FONT_FILE_TALL 0x2 // two rows of glyph images
 
 // Font Letter Flags
 #define FONT_LETTER_RENDER_CONTEXT 0x1
 #define FONT_LETTER_16x16 0x2
 #define FONT_LETTER_ALL_UPPERCASE 0x4
+#define FONT_LETTER_PROPORTIONAL 0x8 // widths come from letterWidths
+
+// Bit 0 of Font.primitiveCode: the glyphs are not shaded by the font's colour
+#define FONT_PRIM_RAW_TEXTURE 0x1
+// The colour that leaves a shaded glyph as its texture is
+#define FONT_COLOR_NEUTRAL 128
 
 // This struct is just a header for the font,
 // letter data follows directly after at the end

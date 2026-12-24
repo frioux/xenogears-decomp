@@ -6,6 +6,16 @@
 
 // Model part flags
 #define MODEL_FLAG_HAS_LIGHT_DATA 0x1
+#define MODEL_FLAG_LIGHT_DATA_BUILT 0x2 // ModelInitializePacket stored colours and normals in it
+#define MODEL_FLAG_HAS_NORMAL_DELTAS 0x10 // the LODs move the normals too
+#define MODEL_FLAG_POINTERS_RESOLVED 0x20
+#define MODEL_FLAG_TRIMMED 0x40 // the colours were cut from the heap block
+// ModelFileHeader.flags
+#define MODEL_FILE_FLAG_TRIMMED 0x2
+
+// ModelRenderPacket culls by these points of the bounding box (g_ModelRenderTestFlags)
+#define MODEL_CULL_CORNERS 0x1
+#define MODEL_CULL_EDGE_MIDPOINTS 0x2
 
 #define PRIM_HAS_TEX_DATA 0x0
 #define PRIM_NO_TEX_DATA 0x1
