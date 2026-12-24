@@ -803,11 +803,11 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
 // PARKED 86.78% / 1500 bytes / 375 insns - EXACTLY retail's size (round 545, Default).
 //   Round 545 progress: the old 86.07/1496 body re-read each cursor's offset global twice (once
 //   for the abs, once as arg3) and rematerialised BOTH constants, so its frame was 0x48 with three
-//   saved regs.  Giving the shade range a source local (`s32 range = BATTLE_SELECT_CURSOR_STEP;` before the first shade
+//   saved regs.  Giving the shade range a source local (`s32 range = 0x24;` before the first shade
 //   block, used in the two `range - step` subtractions, divisor still the literal) buys retail's
-//   `ori s3,zero,BATTLE_SELECT_CURSOR_STEP`, the s3 save/restore and therefore retail's 0x50 frame and 1500 bytes with
+//   `ori s3,zero,0x24`, the s3 save/restore and therefore retail's 0x50 frame and 1500 bytes with
 //   375 insns, and the whole prologue now matches.  Placing that assignment at the top of the
-//   function instead of at the first use is 86.75 and puts `li s3,BATTLE_SELECT_CURSOR_STEP` in the prologue (retail
+//   function instead of at the first use is 86.75 and puts `li s3,0x24` in the prologue (retail
 //   sets it at the use).
 //   Still open, in order of size:
 //   1. THE ALIAS TRAP (+4 per cursor block = +8): each decay block ends
@@ -821,9 +821,9 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
 //      the forward), but +8 would put the body 7 over, so it cannot be the whole answer.
 //   2. THE DECAY BLOCK delta/abs SHAPE (+2, both blocks): retail is
 //      `subu v1,a1,v1 / bgez v1,L / move v0,v1 / negu v0,v0 / L: slti v0,v0,4 / bnez` and
-//      `bgtz v1,L(delay li v0,-BATTLE_SELECT_CURSOR_STEP) / li v0,BATTLE_SELECT_CURSOR_STEP`; ours gets delta in a1 (`subu a1,a1,v1` then
+//      `bgtz v1,L(delay li v0,-0x24) / li v0,0x24`; ours gets delta in a1 (`subu a1,a1,v1` then
 //      `move v1,a1`), negates that copy in place so reorg duplicates the `slti` into the bgez delay
-//      slot, and gets the inverted polarity `blez a1,L(delay li v1,BATTLE_SELECT_CURSOR_STEP) / li v1,-36`.  Round 536
+//      slot, and gets the inverted polarity `blez a1,L(delay li v1,0x24) / li v1,-36`.  Round 536
 //      measured `step = delta; if (step < 0) step = -step;`, the if/else and the ternary all
 //      identical at the old body; the different allocation above may make them differ now.
 //   3. the s2 magic (0x38E38E39) is materialised once by retail (3 insns: two `lui` from reorg plus
@@ -832,12 +832,12 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
 //   no new best - the only spelling knobs left in (2) are ties: `step = delta; if (step < 0) step = -step;`
 //   and `if (delta < 0) step = -step;` both give the identical 254-line stream, so the decay block's
 //   delta-in-$a1 / step-in-$v1 hand-out is a global_alloc choice, not a statement shape. New this round:
-//   dividing the two shade expressions by the `range` local instead of the literal BATTLE_SELECT_CURSOR_STEP (the realistic
+//   dividing the two shade expressions by the `range` local instead of the literal 0x24 (the realistic
 //   form) is 82.30% / 1428 bytes / 357 insns - cc1 stops folding the 0x38E38E39 magic and emits a
 //   different, SHORTER expansion, so the literal divisor stays. Next lead is unchanged: the alias
 //   read-back of (1) is the only residual with a known +8, and it needs a pointer live across the store.
 //   Proved earlier and still true: the second call of each cursor block passes shade =
-//   (abs(step) << 6) / BATTLE_SELECT_CURSOR_STEP (NOT the BATTLE_SELECT_CURSOR_STEP - abs form of the first call); the offset table must be
+//   (abs(step) << 6) / 0x24 (NOT the 0x24 - abs form of the first call); the offset table must be
 //   indexed at the use (g_BattleCursorArrowOffsets[sign].indexDeltaN); g_BattleCursorArrowOffsets is two 8-byte s16 quads
 //   indexed by `g_BattleCursorNStep >= 0`; the function takes no
 //   parameters; the six decay blocks, the 3rd/4th calls and the HUD tail are exact.
