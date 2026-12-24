@@ -198,7 +198,9 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 // WorldMapRect.mode: an area that only sets g_WorldMapMode4AreaId.
 #define WORLD_MAP_AREA_RECT_MODE_MODE4 4
 
-// WorldMapGetTriangleClipCode sets a bit for each triangle edge the point is past.
+// WorldMapGetTriangleClipCode sets a bit for each triangle edge the point is past; two bits
+// are a point past the corner between those edges.
+#define WORLD_MAP_CLIP_INSIDE 0
 #define WORLD_MAP_CLIP_PAST_EDGE01 0x1
 #define WORLD_MAP_CLIP_PAST_EDGE12 0x2
 #define WORLD_MAP_CLIP_PAST_EDGE02 0x4

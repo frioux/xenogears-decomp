@@ -620,7 +620,7 @@ void FieldRunMenu(void) {
     FieldRenderSync();
 
     ArchiveCdDataSync(0);
-    g_GameDiscChangeRequest = 0;
+    g_GameDiscChangeRequest = GAME_DISC_CHANGE_NONE;
     g_MenuDebugEnabled = 0;
     g_MenuOverlayIndex = g_FieldRequestCode & FIELD_REQUEST_CODE_MASK;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
@@ -634,10 +634,10 @@ void FieldRunMenu(void) {
     FieldRenderSyncAndFlush();
 
     g_GfxOTDepthShift = 2;
-    if (g_GameDiscChangeRequest == 0) {
+    if (g_GameDiscChangeRequest == GAME_DISC_CHANGE_NONE) {
         if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == MENU_OVERLAY_LOAD_GAME) {
             g_FieldScriptMemoryUpdateLocked = 1;
-            FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, 0);
+            FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, GAME_DISC_CHANGE_NONE);
             FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, 4);
             g_GameSceneMapNum = 4;
             g_pGameState->nextMapFlags = 0;

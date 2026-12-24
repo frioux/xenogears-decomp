@@ -199,7 +199,7 @@ void BattleEndSplitExperience(u32 experience, s16 slot, s16 isReserve) {
     }
     g_LevelUpExperienceGain = experience * share / (share + etherShare);
     g_LevelUpEtherExperienceGain = experience * etherShare / (share + etherShare);
-    if (g_LevelUpGameState->progressFlags & 0x8000) {
+    if (g_LevelUpGameState->progressFlags & GAME_PROGRESS_UNSPLIT_EXPERIENCE) {
         g_LevelUpExperienceGain = experience;
         g_LevelUpEtherExperienceGain = experience;
     }
@@ -225,10 +225,10 @@ void BattleEndApplyExperience(void) {
 
     g_LevelUpCharacter->experience += g_LevelUpExperienceGain;
     g_LevelUpCharacter->etherExperience += g_LevelUpEtherExperienceGain;
-    if (g_LevelUpCharacter->level == LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & 0x8000)) {
+    if (g_LevelUpCharacter->level == LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & GAME_PROGRESS_UNSPLIT_EXPERIENCE)) {
         g_LevelUpExperienceGain = 0;
     }
-    if (g_LevelUpCharacter->etherLevel == LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & 0x8000)) {
+    if (g_LevelUpCharacter->etherLevel == LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & GAME_PROGRESS_UNSPLIT_EXPERIENCE)) {
         g_LevelUpEtherExperienceGain = 0;
     }
     if (g_LevelUpCharacter->level == LEVEL_UP_LEVEL_MAX) {
@@ -243,7 +243,7 @@ void BattleEndApplyExperience(void) {
         g_LevelUpCharacter->experienceToNextLevel = remaining;
     } else {
         do {
-            if (++g_LevelUpCharacter->level > LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & 0x8000)) {
+            if (++g_LevelUpCharacter->level > LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & GAME_PROGRESS_UNSPLIT_EXPERIENCE)) {
                 g_LevelUpCharacter->level--;
             }
             g_LevelUpCharacter->experienceToNextLevel =
@@ -259,7 +259,7 @@ void BattleEndApplyExperience(void) {
         g_LevelUpCharacter->etherExperienceToNextLevel = remaining;
     } else {
         do {
-            if (++g_LevelUpCharacter->etherLevel > LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & 0x8000)) {
+            if (++g_LevelUpCharacter->etherLevel > LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & GAME_PROGRESS_UNSPLIT_EXPERIENCE)) {
                 g_LevelUpCharacter->etherLevel--;
             }
             g_LevelUpCharacter->etherExperienceToNextLevel =

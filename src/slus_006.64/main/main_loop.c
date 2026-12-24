@@ -11,6 +11,19 @@
 #include "system/font.h"
 #include "main/game.h"
 #include "system/kernel.h"
+#include "field/main.h"
+
+// The "published by" splash: a 4-bit image uploaded to VRAM x 640, its CLUT to row 240
+#define MAIN_SPLASH_VRAM_X 640
+#define MAIN_SPLASH_CLUT_Y 240
+#define MAIN_SPLASH_WIDTH 256
+#define MAIN_SPLASH_HEIGHT 48
+#define MAIN_SPLASH_BRIGHTNESS 0x80 // the sprite colour that draws the image as it is
+#define MAIN_SPLASH_FADE_STEP 8
+#define MAIN_SPLASH_HOLD_FRAMES 110
+// The error screen's two frame buffers, one above the other
+#define MAIN_ERROR_SCREEN_WIDTH 384
+#define MAIN_ERROR_SCREEN_HEIGHT 240
 
 extern unsigned int g_CurGameState;
 
@@ -184,43 +197,43 @@ void GameShowSplashScreen(void) {
 
     // Load CLUT
     pClutData = pImage + 0x14;
-    rect.y = 0xF0;
-    rect.w = 0x10;
+    rect.y = MAIN_SPLASH_CLUT_Y;
+    rect.w = 16;
     rect.x = 0;
     rect.h = 1;
     LoadImage(&rect, pClutData);
 
     // Load Image Data
-    rect.x = 0x280;
+    rect.x = MAIN_SPLASH_VRAM_X;
     rect.y = 0;
-    rect.w = 0x40;
-    rect.h = 0x30;
+    rect.w = MAIN_SPLASH_WIDTH / 4;
+    rect.h = MAIN_SPLASH_HEIGHT;
     LoadImage(&rect, pImage + 0x40);
     
     setSprt(&sprite);
-    setXY0(&sprite, 0x20, 0x58);
+    setXY0(&sprite, 32, 88);
     sprite.v0 = 0;
     sprite.u0 = 0;
-    setWH(&sprite, 0x100, 0x30);
-    setClut(&sprite, 0x0, 0xF0);
+    setWH(&sprite, MAIN_SPLASH_WIDTH, MAIN_SPLASH_HEIGHT);
+    setClut(&sprite, 0, MAIN_SPLASH_CLUT_Y);
     
-    SetDefDrawEnv(&drawEnv, 0, 0, 0x140, 0xE0);
-    SetDefDispEnv(&dispEnv, 0, 0, 0x140, 0xE0);
+    SetDefDrawEnv(&drawEnv, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    SetDefDispEnv(&dispEnv, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     PutDrawEnv(&drawEnv);
     PutDispEnv(&dispEnv);
     DrawSync(0);
     
-    for (i = 0; i < 0x80; i += 8) {
+    for (i = 0; i < MAIN_SPLASH_BRIGHTNESS; i += MAIN_SPLASH_FADE_STEP) {
         setRGB0(&sprite, i, i, i);
         DrawPrim(&sprite);
         VSync(0);
     }
 
-    for (i = 0x6D; i != -1; i--) {
+    for (i = MAIN_SPLASH_HOLD_FRAMES - 1; i != -1; i--) {
         VSync(0);
     }
 
-    for (i = 0x80; i >= 0; i -= 8) {
+    for (i = MAIN_SPLASH_BRIGHTNESS; i >= 0; i -= MAIN_SPLASH_FADE_STEP) {
         setRGB0(&sprite, i, i, i);
         DrawPrim(&sprite);
         VSync(0);
@@ -257,22 +270,22 @@ void GameHandleError(unsigned int errorCode, unsigned int sourceAddress) {
     if ((u32) (g_DebugTable + 1) >= 0x2) {
         HeapDumpToFile("c:\\lserrmem.txt");
     } else {
-        rect.w = 0x280;
+        rect.w = 640;
         rect.x = 0;
         rect.y = 0;
-        rect.h = 0x1E0;
+        rect.h = 480;
         ClearImage(&rect, 0xFF, 0, 0);
         while(1) {}
     }
     
     HeapForceFreeAllBlocks();
-    SetDefDrawEnv(&drawEnvs[0], 0, 0, 0x180, 0xF0);
-    SetDefDispEnv(&dispEnvs[0], 0, 0xF0, 0x180, 0xF0);
-    SetDefDrawEnv(&drawEnvs[1], 0, 0xF0, 0x180, 0xF0);
-    SetDefDispEnv(&dispEnvs[1], 0, 0, 0x180, 0xF0);
+    SetDefDrawEnv(&drawEnvs[0], 0, 0, MAIN_ERROR_SCREEN_WIDTH, MAIN_ERROR_SCREEN_HEIGHT);
+    SetDefDispEnv(&dispEnvs[0], 0, MAIN_ERROR_SCREEN_HEIGHT, MAIN_ERROR_SCREEN_WIDTH, MAIN_ERROR_SCREEN_HEIGHT);
+    SetDefDrawEnv(&drawEnvs[1], 0, MAIN_ERROR_SCREEN_HEIGHT, MAIN_ERROR_SCREEN_WIDTH, MAIN_ERROR_SCREEN_HEIGHT);
+    SetDefDispEnv(&dispEnvs[1], 0, 0, MAIN_ERROR_SCREEN_WIDTH, MAIN_ERROR_SCREEN_HEIGHT);
     DrawSyncCallback(0);
     ControllerSetFrameCallback(0);
-    FontLoadFont(0x10, 0x10, 0x120, 0xF0, 0x1F4, 0, 0x3C0, 0x100, 0x3C0, 0x1FF, 0);
+    FontLoadFont(16, 16, 288, 240, 500, 0, 960, 256, 960, 511, 0);
     drawEnvs[1].isbg = 1;
     drawEnvs[0].isbg = 1;
     drawEnvs[0].r0 = 0;

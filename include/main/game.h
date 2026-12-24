@@ -294,7 +294,10 @@ typedef struct {
 #define WORLD_MAP_STATE_VEHICLE_MASK 0x1FFF
 
 // g_GameState.progressFlags: hyper mode is unlocked (FieldScriptUnlockHyperMode);
-// FieldScriptCopyCharacter has filled character 9 (Shitan2) or 10 (Emerada2).
+// FieldScriptCopyCharacter has filled character 9 (Shitan2) or 10 (Emerada2). With
+// UNSPLIT_EXPERIENCE (no code here sets it) level and ether level each get a member's whole
+// experience, the results hide the ether experience and both levels stop at 99.
+#define GAME_PROGRESS_UNSPLIT_EXPERIENCE 0x8000
 #define GAME_PROGRESS_HYPER_MODE 0x4000
 #define GAME_PROGRESS_SHITAN2_COPIED 0x2000
 #define GAME_PROGRESS_EMERADA2_COPIED 0x1000
@@ -480,6 +483,20 @@ extern u8 g_BattleRequestedDifficultyLevel;
 extern u8 g_BattleRequestedMatchCount;
 extern u8 g_BattleRequestedMode;
 extern u8 g_BattleRequestedEffectOverlayId;
+// g_BattleResultCode, set by battling and read by the field script. Bit 7: the player lost,
+// and the rest says what BattleSetResultCode saw first.
+#define BATTLE_RESULT_CODE_WIN 1
+#define BATTLE_RESULT_CODE_WIN_HIGH_GAUGE 2
+#define BATTLE_RESULT_CODE_WIN_LOW_GAUGE 3
+#define BATTLE_RESULT_CODE_TUTORIAL_END 0x7F
+#define BATTLE_RESULT_CODE_LOSS 0x81 // none of the others
+#define BATTLE_RESULT_CODE_LOSS_NO_SHOT 0x82
+#define BATTLE_RESULT_CODE_LOSS_SHOT_SPENT 0x83
+#define BATTLE_RESULT_CODE_LOSS_DASH_SPENT 0x84
+#define BATTLE_RESULT_CODE_LOSS_BOTH_SPENT 0x85
+#define BATTLE_RESULT_CODE_LOSS_FOE_HIGH_GAUGE 0x86
+#define BATTLE_RESULT_CODE_LOSS_FOE_LOW_GAUGE 0x87
+#define BATTLE_RESULT_CODE_LOSS_NO_ATTACK 0x88
 extern u8 g_BattleResultCode;
 extern SoundFile* g_BattleSoundBankMain; // SEDS file of the battle's own sound effects: bank 0 of the step scripts
 extern u16 g_BattleStageFileIndex; // stage file index the next stage load uses; BattleLoadStageActor clears it
@@ -508,6 +525,11 @@ extern s32 g_GameAudioAndWdsLoaded;
 extern s32 g_GameAudioFadeInPending;
 extern s32 g_GameAudioManagerRunning;
 extern SoundWDSEntry* g_GameCurLoadedWDS;
+// NONE: cleared by the game reset, the field and menu setup and a won battle.
+// BATTLE_EVENT: the battle was lost after an event script asked for a disc change; the
+// battle's end then collects no spoils. 1 and 2 have setters of unlike kinds.
+#define GAME_DISC_CHANGE_NONE 0
+#define GAME_DISC_CHANGE_BATTLE_EVENT 3
 extern u8 g_GameDiscChangeRequest;
 extern u8 g_GameEncounterIndex;
 extern u8 g_GameEncounterLoadPending;
@@ -538,9 +560,14 @@ extern s16 g_GameWdsEntryReleased;
 extern SoundWDSEntry* g_GameWdsEntrySlot3;
 extern s32 g_GameWdsFileLoadState;
 extern s32 g_GameWdsStreamInProgress;
+// MovieRequest.section
+#define MOVIE_REQUEST_SECTION_MASK 0x7F
+#define MOVIE_REQUEST_CUSTOM_LENGTH 0x80 // play g_MovieRequestTotalFrames frames
+#define MOVIE_REQUEST_NONE 0xFF
+
 // The movie the next movie state plays, and the game state it goes to afterwards.
 typedef struct {
-    /* 0x0 */ u8 section; // archive section; bit 0x80: play g_MovieRequestTotalFrames frames
+    /* 0x0 */ u8 section; // archive section and MOVIE_REQUEST_CUSTOM_LENGTH, or MOVIE_REQUEST_NONE
     /* 0x1 */ u8 file;
     /* 0x2 */ u8 returnGameState;
     /* 0x3 */ u8 streamMode;
