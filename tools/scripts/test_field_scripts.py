@@ -211,9 +211,9 @@ class Hints(unittest.TestCase):
         self.assertEqual(field_hints.interval([(3, 80, True)]), (None, 79))
         self.assertEqual(field_hints.interval([(2, -5, False), (3, -20, False)]), (-20, -5))
         # the wider stretch of floor past the line, not the space between the two
-        x, z = field_hints.floor_within(floor, (None, None), (None, 79))
+        x, z = field_hints.floor_within(floor, (None, None), (None, 79), [])
         self.assertTrue(500 <= x <= 800 and 0 <= z <= 79, (x, z))
-        self.assertIsNone(field_hints.floor_within(floor, (900, None), (None, None)))
+        self.assertIsNone(field_hints.floor_within(floor, (900, None), (None, None), []))
 
     def test_table(self):
         door = field_hints.Trigger('zone', 1, 0, (5, -6), False, None, (), 0)

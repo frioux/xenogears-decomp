@@ -32,6 +32,7 @@ What it writes holds game data and belongs under build/.
 import collections
 import heapq
 import math
+import statistics
 import struct
 import zlib
 
@@ -110,12 +111,41 @@ def area_centre(polygon):
     return abs(twice) / 2, tuple(sum(p[j] for p in polygon) / len(polygon) for j in (0, 1))
 
 
-def floor_within(floor, x, z):
-    """A point of the floor inside x and z intervals: on the widest piece of floor there,
-    just past the line where an interval is open on one side. None if no floor is inside."""
+def joined(triangles):
+    """A label for each triangle, the same for triangles that share a corner, or a corner with
+    one that does."""
+    group = list(range(len(triangles)))
+
+    def root(i):
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+
+    corners = {}
+    for i, triangle in enumerate(triangles):
+        for point in triangle:
+            group[root(i)] = root(corners.setdefault(point, i))
+    return [root(i) for i in range(len(triangles))]
+
+
+def floor_within(floor, x, z, things):
+    """A point of the floor inside x and z intervals, just past the line where an interval is
+    open on one side. None if no floor is inside. Of the stretches of floor there, the player
+    has to be able to walk to it: one joined to floor outside the intervals comes first, then
+    one of the larger floor. Among those not much narrower than the widest, the point is
+    the one nearest the middle of `things` (where the map's actors and zones are)."""
+    area = collections.Counter()
+    outside = set()
+    whole = joined(floor)
+    for label, triangle in zip(whole, floor):
+        area[label] += area_centre(triangle)[0]
+        if any((lo is not None and p[axis] < lo) or (hi is not None and p[axis] > hi)
+               for p in triangle for axis, (lo, hi) in enumerate((x, z))):
+            outside.add(label)
     for depth in (PAST, None):
-        pieces = []  # (triangle, its part inside)
-        for triangle in floor:
+        pieces = []  # (triangle's number, its part inside)
+        for number, triangle in enumerate(floor):
             polygon = list(triangle)
             for axis, (lo, hi) in enumerate((x, z)):
                 if depth is not None and (lo is None) != (hi is None):
@@ -125,32 +155,27 @@ def floor_within(floor, x, z):
                 if hi is not None and polygon:
                     polygon = clip(polygon, axis, hi, False)
             if len(polygon) >= 3 and area_centre(polygon)[0] > 1:
-                pieces.append((triangle, polygon))
+                pieces.append((number, polygon))
         if pieces:
             break
     else:
         return None
-    # pieces whose triangles share a corner are one stretch of floor
-    group = list(range(len(pieces)))
-
-    def root(i):
-        while group[i] != i:
-            group[i] = group[group[i]]
-            i = group[i]
-        return i
-
-    corners = {}
-    for i, (triangle, _) in enumerate(pieces):
-        for point in triangle:
-            group[root(i)] = root(corners.setdefault(point, i))
-    stretches = collections.defaultdict(list)
-    for i, (_, polygon) in enumerate(pieces):
-        stretches[root(i)].append(area_centre(polygon))
-    widest = max(stretches.values(), key=lambda s: sum(a for a, _ in s))
-    total = sum(a for a, _ in widest)
-    middle = tuple(sum(a * c[j] for a, c in widest) / total for j in (0, 1))
-    # the middle of a stretch need not be on it: the nearest piece's middle is
-    return tuple(round(v) for v in min((c for _, c in widest), key=lambda c: math.dist(c, middle)))
+    stretches = collections.defaultdict(list)  # (floor, stretch of it inside) -> [(area, centre)]
+    for label, (number, polygon) in zip(joined([floor[n] for n, _ in pieces]), pieces):
+        stretches[whole[number], label].append(area_centre(polygon))
+    reach = {s: (s[0] in outside, area[s[0]]) for s in stretches}
+    best_floor = max(reach.values())
+    width = {s: sum(a for a, _ in found) for s, found in stretches.items() if reach[s] == best_floor}
+    wide = [s for s in width if width[s] * 4 >= max(width.values())]
+    at = tuple(statistics.median([p[j] for p in things]) for j in (0, 1)) if things else None
+    if at:
+        stretch = min((stretches[s] for s in wide), key=lambda s: min(math.dist(c, at) for _, c in s))
+    else:
+        stretch = max(stretches.values(), key=lambda s: sum(a for a, _ in s))
+        total = sum(a for a, _ in stretch)
+        at = tuple(sum(a * c[j] for a, c in stretch) / total for j in (0, 1))
+    # a piece's own middle: a point of the floor, which the middle of a stretch need not be
+    return tuple(round(v) for v in min((c for _, c in stretch), key=lambda c: math.dist(c, at)))
 
 
 class Trigger(collections.namedtuple('Trigger', 'kind map actor pos ambiguous reason caveats depth')):
@@ -486,7 +511,8 @@ class World:
                 bounds[axes[c[1]]].append((c[2], c[3], c[4]))
         if bounds:
             # where the floor passes the tests; without a floor there, the constants
-            position = floor_within(m.floor, *(interval(bounds.get(a, ())) for a in 'xz'))
+            things = [p[:2] for p in m.spawns if p[:2] != (0, 0)] + list(m.zones)
+            position = floor_within(m.floor, *(interval(bounds.get(a, ())) for a in 'xz'), things)
             if position:
                 return [Trigger(ZONE, m.num, actor, position, False, None, caveats, depth)]
             if len(bounds) == 2:
@@ -749,7 +775,7 @@ def breakdown(triggers, counts):
         counts.append(f'    why not placed: {dict(reasons.most_common())}')
 
 
-def statistics(hints, maps):
+def summary(hints, maps):
     """Lines of counts only: no map numbers, flag values or positions."""
     lines = []
     sites = hints.sites
@@ -857,7 +883,7 @@ def run(discs, out_dir):
         found = check(data)
         problems += [f'disc {number}: {p}' for p in found]
         lines.append(f'disc {number}: {len(story)} maps ({len(debug)} test menus left out)')
-        lines += statistics(hints, story)
+        lines += summary(hints, story)
         steps, goals, exits, routes = unpack(data)
         fixed = HEADER.size + STEP.size * len(steps) + GOAL.size * len(goals) + EXIT.size * len(exits)
         row = 2 * len(routes[0]) if routes else 0
