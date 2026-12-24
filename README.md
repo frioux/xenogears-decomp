@@ -76,7 +76,8 @@ globals to existing `.c` files and call across binaries. The limits:
   `calls <caller> <callee>` line there, and the callee has to be in memory when it runs: the
   build cannot check that.
 * A new `.c` file needs a segment in `config/<bin>.yaml`; put new code in an existing one.
-* Data still in assembly (`asm/*/data/`) cannot change size. Define it in C first. The build
+* Initialised data still in assembly (`asm/*/data/`) cannot change size; define it in C
+  first. An uninitialised global may grow: the build gives it new storage and says so. It also
   warns when a section that other binaries reach into by offset changes size.
 * The overlays loaded into the heap (the menus, `movie_player`, `lib_gear`, the battle
   extras) do not clear their bss: initialise their new globals.
@@ -84,8 +85,8 @@ globals to existing `.c` files and call across binaries. The limits:
   through `$gp`, which only covers the executable: in an overlay the link fails with a
   truncated relocation. Make the global bigger than 8 bytes or move it.
 
-`make mod-test` shows each of these working from power-on to the field menu (see
-`tools/modtest/run.py`); other overlays and playing on from disc 2 have not been run.
+`make mod-test` (both disc images, about 15 minutes) shows each kind of change working from
+power-on to the field menu (see `tools/modtest/run.py`); other overlays and playing on from disc 2 have not been run.
 
 ## Writing a disc image
 
