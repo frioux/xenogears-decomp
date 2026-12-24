@@ -1,0 +1,37 @@
+--- a/src/menu/main/misc1.c
++++ b/src/menu/main/misc1.c
+@@ -392,7 +392,11 @@
+     }
+     HeapFree(g_Menu);
+ }
++extern u32 ModFieldValue(void);
++u32 g_ModMenuFromField = 1;
++
+ void MenuOverlayMain(void) {
++    g_ModMenuFromField = ModFieldValue();
+     MenuInitializeMenuData();
+     MenuSetupScreen();
+     g_Menu->shouldDrawMenu = TRUE;
+--- a/src/field/game_logic/gold.c
++++ b/src/field/game_logic/gold.c
+@@ -43,4 +43,8 @@
+     g_pGameState->gold = newGoldAmount;
+     
+     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
+-}
+\ No newline at end of file
++}
++
++u32 ModFieldValue(void) {
++    return 0x464C4421;
++}
+--- a/config/memory_map.txt
++++ b/config/memory_map.txt
+@@ -27,6 +27,7 @@
+ calls field lib_gear        # the field models are lib_gear's (LibGear*)
+ calls world_map lib_gear
+ calls lib_gear field        # func_800796F4 (lib_gear/main/main.c)
++calls menu field            # the modification calls the field from the field's menu
+ 
+ # The main exe and the overlays loaded at its end stay under the menu overlays.
+ slus_006.64          menu

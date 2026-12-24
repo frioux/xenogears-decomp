@@ -1,0 +1,5 @@
+// Words of the main exe that splat would otherwise read as pointers. Both lie in LZSS
+// streams and only look like addresses; as symbols, a relink that moves code rewrites
+// them and the stream decompresses to something else (`make shift-test` reports these).
+rom:0x3F398 reloc:MIPS_NONE symbol:none // in g_PublishedByLogoCompressed
+rom:0x40B4C reloc:MIPS_NONE symbol:none // in g_EmbeddedFontFile

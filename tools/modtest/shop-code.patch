@@ -1,0 +1,18 @@
+--- a/src/shop_menu/main/misc.c
++++ b/src/shop_menu/main/misc.c
+@@ -2047,10 +2047,15 @@ void ShopMenuUpdateTransitionEffect(void) {
+     SetTransMatrix(&g_Menu->matTransform);
+ }
+ 
++// initialised: the game does not clear the bss of an overlay it loads into the heap
++// more than 8 bytes: this unit is built -G8, and $gp does not reach an overlay
++u32 g_ModShopFrames[3] = { 0x10000000 };
++
+ void ShopMenuUpdateAndRender(void) {
+     GfxEnvironment* pNextGfxEnv;
+     int renderContext;
+ 
++    g_ModShopFrames[0]++;
+     // Debugging
+     if (*g_DebuggerState != -1) {
+         pollhost();

@@ -1,0 +1,9 @@
+--- a/src/field/main/main.c
++++ b/src/field/main/main.c
+@@ -498,3 +498,6 @@
+     HeapFree((void*)g_pFieldHeapTopMarker);
+     FieldAdvanceGameState(exitState);
+ }
++
++// 1.5 MB of initialised data: more than the room below the menu overlay
++u8 g_ModTooLarge[0x180000] = { 1 };

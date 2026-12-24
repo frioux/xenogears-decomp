@@ -1,0 +1,13 @@
+--- a/src/battling/main/misc14.c
++++ b/src/battling/main/misc14.c
+@@ -162,7 +162,10 @@ void BattleSetOrderingTableTarget(BattleOrderingTablePair *pWork) {
+     g_BattlePendingDisplayWork = pWork;
+ }
+ 
++u32 g_ModBattlingFrames;
++
+ void BattleCaptureTimerCount(void) {
++    g_ModBattlingFrames++;
+     g_BattleTimerStartCount = GetRCnt(RCntCNT1);
+ }
+ 

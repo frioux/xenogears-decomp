@@ -1,0 +1,20 @@
+--- a/src/lib_gear/main/main.c
++++ b/src/lib_gear/main/main.c
+@@ -5375,12 +5375,17 @@ void LibGearCreateModel(s32 modelSlot, u16 flags, ModelSource* pSource, ModelArc
+ 
+ 
+ 
++// initialised: the game does not clear the bss of an overlay it loads into the heap
++// more than 8 bytes: this unit is built -G8, and $gp does not reach an overlay
++u32 g_ModLibGearFrames[3] = { 0x10000000 };
++
+ void LibGearRenderFrame(MATRIX* pViewMatrix, MATRIX* pLightMatrix, u_long* pOT, s32 packetIndex, s32 frameSkip) {
+     int i;
+     int numSteps;
+     u16 angle;
+     RECT rect;
+ 
++    g_ModLibGearFrames[0]++;
+     numSteps = 0;
+     g_LibGearPendingFrameCount += frameSkip + 1;
+     if (g_LibGearPendingFrameCount >= LIBGEAR_PENDING_FRAME_MAX + 1) {

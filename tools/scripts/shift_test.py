@@ -23,6 +23,10 @@ index), a lone lui that is a load address, and gp-relative operands. A value is 
 tried negated, when that is exactly a symbol. The PS-X EXE header is checked field by
 field.
 
+A relocation can also be wrong by being there: splat reads any word that looks like an
+address as a symbol, and in a byte stream (compressed data, a font) the relink then
+rewrites it. config/reloc_addrs.txt takes such a relocation back.
+
 Classes:
   linker-script constant           relocated, but against a number (or a wrong anchor)
   literal in C                     no relocation, from a C object
@@ -34,6 +38,9 @@ Classes:
                                    that does not depend on the link (only the bases+0x40
                                    experiment, which moves them by force, can hit it)
   header field                     the PS-X EXE header
+  relocation in a byte stream      an extracted data word the relink rewrites, in an object
+                                   that is compressed, listed as not holding pointers, or
+                                   otherwise free of them
 
 Written to build/shift/: report.tsv (the worklist), coincidental.tsv (hits that cannot
 be pointers, with the reason), summary.tsv, and literals.tsv: every unrelocated RAM address
@@ -59,6 +66,9 @@ from shiftable import EXE, ROOT, SHIFT, Project, ident, output_name
 
 TARGETS = [EXE, "field", "menu"]
 SIZES = [0x40, 0x1000]
+# A byte stream that splat happened to read a pointer in is at least this long, in words,
+# and has only that one: real tables this long are mostly pointers.
+LONE_POINTER_WORDS = 64
 # data symbols whose words are a byte stream, so never pointers
 NOT_POINTERS = {
     "g_PublishedByLogoCompressed": "LZSS stream",
@@ -69,6 +79,28 @@ R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_GPREL16 = 2, 4, 5, 6, 7
 # opcodes whose rs + signed 16-bit immediate is an address (or addiu), and ori
 ADDRESS_OPS = {0x09, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x28, 0x29, 0x2A, 0x2B, 0x2E, 0x32, 0x3A}
 ORI, LUI, GP = 0x0D, 0x0F, 28
+
+
+def is_lzss(data):
+    """Whether `data` is one LZSS stream (src/slus_006.64/util/LZSSDecompress.s), but for
+    up to three bytes of padding."""
+    if len(data) < 8:
+        return False
+    size, at, out = int.from_bytes(data[:4], "little"), 4, 0
+    if not 0 < size <= 0x200000:
+        return False
+    while out < size:
+        if at >= len(data):
+            return False
+        flags, at = data[at], at + 1
+        for bit in range(8):
+            if flags >> bit & 1:
+                if at + 2 > len(data):
+                    return False
+                out, at = out + (data[at + 1] >> 4) + 3, at + 2
+            else:
+                out, at = out + 1, at + 1
+    return out == size and len(data) - 3 <= at <= len(data)
 
 
 def sext(value):
@@ -355,6 +387,40 @@ class Test:
                 yield (EXE, "header", field, offset, struct.unpack_from("<I", old, offset)[0], value, "header",
                        None, (EXE, want, []))
 
+    # -- relocations that should not be there ----------------------------------------------
+
+    def byte_streams(self):
+        """Report rows for data words splat extracted as pointers although the object holding
+        them is a byte stream. Such a word "follows" a shift, which changes the data."""
+        for name, binary in self.binaries.items():
+            for start, size, path, section, relocations, _ in binary.inputs:
+                if section == ".text" or not path.startswith("build/asm/"):
+                    continue
+                words = collections.defaultdict(list)  # object start -> relocated words in it
+                for off, (kind, symbol) in relocations.items():
+                    i = bisect.bisect_right(binary.addresses, start + off) - 1
+                    first = max(binary.addresses[i], start) if i >= 0 else start
+                    if kind == R_MIPS_32:
+                        words[first].append((start + off, symbol))
+                for first, sites in sorted(words.items()):
+                    i = bisect.bisect_right(binary.addresses, first)
+                    end = min(binary.addresses[i] if i < len(binary.addresses) else start + size, start + size)
+                    data = b"".join(binary.image.word(a).to_bytes(4, "little") for a in range(first, end & ~3, 4))
+                    label = binary.names(first).split("+")[0]
+                    if label in NOT_POINTERS:
+                        reason = NOT_POINTERS[label]
+                    elif is_lzss(data):
+                        reason = "parses as an LZSS stream"
+                    elif len(sites) == 1 and len(data) >= 4 * LONE_POINTER_WORDS:
+                        reason = f"the only pointer in {len(data) // 4} words"
+                    else:
+                        continue
+                    for site, symbol in sites:
+                        value = f"{binary.image.word(site):#010x}"
+                        yield ("any", "relocation in a byte stream", name, path.removeprefix("build/"), section,
+                               binary.names(site), f"{site:#010x}", reason, value, value, value, name,
+                               binary.names(int(value, 16)), "interior", "", symbol)
+
     # -- literals, whether or not an experiment moves them ----------------------------------
 
     def literals(self):
@@ -429,7 +495,8 @@ class Test:
         for name, binary in self.binaries.items():
             self.functions[name] = {v for n, v, _, info, x in binary.image.elf.symbols
                                     if info & 15 == 2 and n}
-        rows, coincidental = [], []
+        rows, coincidental = list(self.byte_streams()), []
+        print(f"relocations in byte streams: {len(rows)}", flush=True)
         fixed = [n for n in self.binaries if n != EXE and n not in self.project.memory.follows]
         experiments = [(f"{t}+{n:#x}", {t: n}) for t in TARGETS for n in SIZES]
         experiments += [(f"{t}@start+0x40", {f"{t}@start": 0x40}) for t in TARGETS]

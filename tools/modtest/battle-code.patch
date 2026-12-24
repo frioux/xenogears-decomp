@@ -1,0 +1,13 @@
+--- a/src/battle/main/misc1.c
++++ b/src/battle/main/misc1.c
+@@ -307,7 +307,10 @@
+     HeapFree((void *)g_BattleNextModeHeapBlock2);
+ }
+ 
++u32 g_ModBattleFrames;
++
+ s32 BattleUpdateFrame(void) {
++    g_ModBattleFrames++;
+     if (g_DebuggerState[0] != -1) {
+         BattleDebugDrawPage();
+     }

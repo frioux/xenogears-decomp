@@ -1,0 +1,17 @@
+--- a/src/menu/main/misc2.c
++++ b/src/menu/main/misc2.c
+@@ -54,10 +54,14 @@
+         break;
+     }
+ }
++// initialised: the game does not clear the bss of an overlay it loads into the heap
++u32 g_ModMenuFrames = 0x10000000;
++
+ void MenuRenderFrame(void) {
+     GfxEnvironment* pNextGfxEnv;
+     int renderContext;
+ 
++    g_ModMenuFrames++;
+     // Debugging
+     if (*g_DebuggerState != -1) {
+         pollhost();

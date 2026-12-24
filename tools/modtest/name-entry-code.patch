@@ -1,0 +1,17 @@
+--- a/src/name_entry/main/window.c
++++ b/src/name_entry/main/window.c
+@@ -1634,10 +1634,14 @@ void NameEntryUpdateTransitionEffect(void) {
+     SetTransMatrix(&g_Menu->matTransform);
+ }
+ 
++// initialised: the game does not clear the bss of an overlay it loads into the heap
++u32 g_ModNameEntryFrames = 0x10000000;
++
+ void NameEntryUpdateAndRender(void) {
+     GfxEnvironment* pNextGfxEnv;
+     int renderContext;
+ 
++    g_ModNameEntryFrames++;
+     // Debugging
+     if (*g_DebuggerState != -1) {
+         pollhost();
