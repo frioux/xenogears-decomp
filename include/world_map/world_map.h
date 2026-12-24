@@ -165,6 +165,44 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_ZONE_PROXIMITY_INSIDE 2
 #define WORLD_MAP_ZONE_PROXIMITY_LEVEL_COUNT 3
 
+// Shadow shapes WorldMapAddShadow takes, and the most one frame draws.
+#define WORLD_MAP_SHADOW_PLAIN 0
+#define WORLD_MAP_SHADOW_ENLARGED 1
+#define WORLD_MAP_SHADOW_ELONGATED 2
+#define WORLD_MAP_SHADOW_COUNT 16
+
+// What the roaming mode's input handlers return when a button or the ground asks for more
+// than movement; 0 is nothing.
+#define WORLD_MAP_INPUT_ENTER_AREA 1
+#define WORLD_MAP_INPUT_ENTER_ZONE 3
+#define WORLD_MAP_INPUT_CROSS 4
+
+// The angles between the pad's diagonals and its axes.
+#define WORLD_MAP_ANGLE_EIGHTH_TURN 0x200
+#define WORLD_MAP_ANGLE_THREE_EIGHTHS_TURN 0x600
+
+// The radius and height WorldMapFindZoneAtPosition takes for each way of travelling.
+#define WORLD_MAP_ON_FOOT_ZONE_RADIUS 0x10
+#define WORLD_MAP_ON_FOOT_ZONE_HEIGHT 0x20
+#define WORLD_MAP_GEAR_ZONE_RADIUS 0x18
+#define WORLD_MAP_GEAR_ZONE_HEIGHT 0x30
+#define WORLD_MAP_VEHICLE_ZONE_RADIUS 0x40
+#define WORLD_MAP_VEHICLE_ZONE_HEIGHT 0x20
+
+// The side of the square of tiles drawn around the camera.
+#define WORLD_MAP_GRID_WINDOW 5
+
+// Rows of the terrain's CLUT image, one per clut.
+#define WORLD_MAP_CLUT_COUNT 64
+
+// WorldMapRect.mode: an area that only sets g_WorldMapMode4AreaId.
+#define WORLD_MAP_AREA_RECT_MODE_MODE4 4
+
+// WorldMapGetTriangleClipCode sets a bit for each triangle edge the point is past.
+#define WORLD_MAP_CLIP_PAST_EDGE01 0x1
+#define WORLD_MAP_CLIP_PAST_EDGE12 0x2
+#define WORLD_MAP_CLIP_PAST_EDGE02 0x4
+
 // The side of one of a terrain tile's sub-cells, in map units.
 #define WORLD_MAP_CELL_UNITS 128
 
@@ -424,6 +462,7 @@ typedef struct {
 #define WORLD_MAP_TILE_ZONE_WIDTH 9
 #define WORLD_MAP_TILE_ZONE_CELLS (WORLD_MAP_TILE_ZONE_WIDTH * WORLD_MAP_TILE_ZONE_WIDTH)
 #define WORLD_MAP_TILE_CELL_RECORD_SIZE 4
+#define WORLD_MAP_TILE_ZONE_SIZE (WORLD_MAP_TILE_ZONE_CELLS * WORLD_MAP_TILE_CELL_RECORD_SIZE)
 // A tile is WORLD_MAP_TILE_SUBCELLS x WORLD_MAP_TILE_SUBCELLS sub-cells, which is the
 // row length of WorldMapTileCell.values and the reason WorldMapGetTileValue packs the
 // two sub-cell indices into one index as 4-bit fields.

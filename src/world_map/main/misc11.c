@@ -5,7 +5,7 @@
 
 s32 WorldMapInitPartyActorSlot(WorldMapSlot *pActor, s32 index) {
     s32 kind = g_GameState.partyMembers[index] != CHARACTER_ID_NONE;
-    s32 result = 1;
+    s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
 
     if ((g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_MAP(index)] & WORLD_MAP_MAP_NUM_MASK) >= WORLD_MAP_FIRST_MAP_NUM) {
         kind |= 2;
@@ -19,7 +19,7 @@ s32 WorldMapInitPartyActorSlot(WorldMapSlot *pActor, s32 index) {
     case 4:
     case 6:
     setResultThree:
-        result = 3;
+        result = WORLD_MAP_SLOT_STATE_IDLE;
         goto setZero;
     case 1:
         if (g_GameState.characters[g_GameState.partyMembers[index]].gearId == GEAR_ID_NONE) {
@@ -129,7 +129,7 @@ int WorldMapInitPartyActorSprite0(int index) {
     pActor->dir.vx = pActor->dir.vy = pActor->dir.vz = 0;
     pActor->moveSpeed = WORLD_MAP_PARTY_GEAR_MOVE_SPEED;
     pActor->angle = *(u16 *)&g_GameState.partyActorAngles[0];
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapUpdateLeaderGearActorSlot(int index) {
@@ -179,11 +179,11 @@ int WorldMapUpdateLeaderGearActorSlot(int index) {
         if (gear == 1) {
             ret = WorldMapUpdateSlotTurnAndZoneEntry(pActor);
             switch (ret) {
-            case 1:
+            case WORLD_MAP_INPUT_ENTER_AREA:
                 g_WorldMapLoopActive = 0;
                 g_WorldMapAreaMode = WORLD_MAP_AREA_MODE_EXIT_TO_FIELD;
                 break;
-            case 3:
+            case WORLD_MAP_INPUT_ENTER_ZONE:
                 pActor->state = 8;
                 break;
             case 4:
@@ -215,7 +215,7 @@ int WorldMapUpdateLeaderGearActorSlot(int index) {
                     }
                 }
                 if (j == 1) {
-                    WorldMapFindZoneAtPosition((VECTOR *)&pScratch[0x24], 0x18, 0x30,
+                    WorldMapFindZoneAtPosition((VECTOR *)&pScratch[0x24], WORLD_MAP_GEAR_ZONE_RADIUS, WORLD_MAP_GEAR_ZONE_HEIGHT,
                                                &g_WorldMapZoneProximity, &g_WorldMapZoneId);
                     j = g_WorldMapZoneProximity;
                     if (g_WorldMapZoneId == WORLD_MAP_SLOT_VEHICLE) {
@@ -233,7 +233,7 @@ int WorldMapUpdateLeaderGearActorSlot(int index) {
                         }
                     }
                 } else {
-                    WorldMapFindZoneAtPosition(&pActor->pos, 0x18, 0x30, &g_WorldMapZoneProximity,
+                    WorldMapFindZoneAtPosition(&pActor->pos, WORLD_MAP_GEAR_ZONE_RADIUS, WORLD_MAP_GEAR_ZONE_HEIGHT, &g_WorldMapZoneProximity,
                                                &g_WorldMapZoneId);
                 }
                 WorldMapSelectAreaAtPosition(&pActor->pos, 1);
@@ -430,7 +430,7 @@ int WorldMapUpdateLeaderGearActorSlot(int index) {
     }
 
     if ((pActor->state != 2) && ((g_WorldMapMode == WORLD_MAP_MODE_GEARS) || (g_GameState.partyMembers[0] != CHARACTER_ID_CHUCHU))) {
-        WorldMapAddShadow(1, &pActor->pos);
+        WorldMapAddShadow(WORLD_MAP_SHADOW_ENLARGED, &pActor->pos);
     }
     g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(0)] = pActor->pos.vx >> 12;
     g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(0)] = pActor->pos.vz >> 12;
@@ -499,7 +499,7 @@ int WorldMapInitPartyActorSprite1(int index) {
     pActor->dir.vx = pActor->dir.vy = pActor->dir.vz = 0;
     pActor->moveSpeed = WORLD_MAP_PARTY_GEAR_MOVE_SPEED;
     pActor->angle = *(u16 *)&g_GameState.partyActorAngles[2];
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapUpdateGearActorSlot(int index) {
@@ -685,7 +685,7 @@ int WorldMapUpdateGearActorSlot(int index) {
     }
     if (pActor->state != 2 &&
         (g_WorldMapMode == WORLD_MAP_MODE_GEARS || g_GameState.partyMembers[index - WORLD_MAP_SLOT_GEAR_FIRST] != CHARACTER_ID_CHUCHU)) {
-        WorldMapAddShadow(1, &pActor->pos);
+        WorldMapAddShadow(WORLD_MAP_SHADOW_ENLARGED, &pActor->pos);
     }
     slot = index - WORLD_MAP_SLOT_GEAR_FIRST;
     g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(slot)] = pActor->pos.vx >> 12;
@@ -755,5 +755,5 @@ int WorldMapInitPartyActorSprite2(int index) {
     pActor->dir.vx = pActor->dir.vy = pActor->dir.vz = 0;
     pActor->moveSpeed = WORLD_MAP_PARTY_GEAR_MOVE_SPEED;
     pActor->angle = *(u16 *)&g_GameState.partyActorAngles[4];
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }

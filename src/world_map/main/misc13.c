@@ -280,7 +280,7 @@ u8* WorldMapGetTileEntry(s32 x, s32 z) {
     }
     sub = (z >> 4) / 8 * WORLD_MAP_TILE_ZONE_WIDTH + (x >> 4) / 8;
     return g_WorldMapTileCellPointers[idx]->zones +
-           zone * (WORLD_MAP_TILE_ZONE_CELLS * WORLD_MAP_TILE_CELL_RECORD_SIZE) + sub * WORLD_MAP_TILE_CELL_RECORD_SIZE;
+           zone * WORLD_MAP_TILE_ZONE_SIZE + sub * WORLD_MAP_TILE_CELL_RECORD_SIZE;
 }
 // Tile plane normal from the four zone-cell heights around the cell containing (x, z).
 void WorldMapBuildTilePlaneNormal(VECTOR* pNormal, s32 x, s32 z) {
@@ -395,11 +395,11 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     za <<= 9;
     angle = g_WorldMapWaveAngle + x0;
     phase = (rcos(g_WorldMapWavePhase + za) << 4) >> 3;
-    WORLD_MAP_TILE_POS[2].vy = (rcos(angle) * phase >> 20) + (pCell[9].height * 8);
+    WORLD_MAP_TILE_POS[2].vy = (rcos(angle) * phase >> 20) + (pCell[WORLD_MAP_TILE_ZONE_WIDTH].height * 8);
 
     angle = g_WorldMapWaveAngle + xa;
     phase = (rcos(g_WorldMapWavePhase + za) << 4) >> 3;
-    WORLD_MAP_TILE_POS[3].vy = (rcos(angle) * phase >> 20) + (pCell[10].height * 8);
+    WORLD_MAP_TILE_POS[3].vy = (rcos(angle) * phase >> 20) + (pCell[WORLD_MAP_TILE_ZONE_WIDTH + 1].height * 8);
 
     subX = (u16)(x / 8);
     subZ = (u16)(z / 8);
@@ -442,7 +442,7 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     VectorNormal(pScratch->edges + 2, pScratch->edges);
     pScratch->edges[1].vx = (x >> 12) & (WORLD_MAP_CELL_UNITS - 1);
     pScratch->edges[1].vz = -((z >> 12) & (WORLD_MAP_CELL_UNITS - 1));
-    if (pCell->flags & 0x80) {
+    if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
         setVector(&pScratch->edges[2], 0, pScratch->cornerHeight[0].vy, 0);
     } else {
         setVector(&pScratch->edges[2], WORLD_MAP_CELL_UNITS, pScratch->cornerHeight[1].vy, 0);
