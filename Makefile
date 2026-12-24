@@ -98,13 +98,16 @@ build objdiff-config report parks shiftable shiftable-check shift-test: docker
 shell: docker
 	docker run --rm -it --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && exec bash'
 else
-build:
+build: configure
+	ninja -j$(NUMPROC)
+
+# Everything a matching build needs ahead of ninja.
+configure:
 	tools/scripts/patch_maspsx.sh
 	$(MAKE) clean; \
 	$(GEARS) matching; \
 	$(PYTHON) tools/scripts/host_syms.py; \
-	ninja -t clean; \
-	ninja -j$(NUMPROC)
+	ninja -t clean
 
 objdiff-config:
 	tools/scripts/patch_maspsx.sh
@@ -123,7 +126,7 @@ objdiff-config:
 # left as the matching link made it. Run it once on unmodified sources before modding
 # (it records the original layout in shift_layout.tsv).
 shiftable:
-	$(MAKE) build
+	$(MAKE) configure
 	$(PYTHON) tools/scripts/shiftable.py $(foreach p,$(PAD),--pad $(p))
 
 # With unmodified sources the two builds must be identical, which this requires.
@@ -207,9 +210,10 @@ extract:
 
 # Write a disc image holding build/out (run `make build` first): a copy of the original
 # with the built binaries in place, byte-identical to it when the build matches.
-# Usage: make disc [DISC=<original .bin of either disc>]; output goes to build/disc/.
+# Usage: make disc [DISC=<original .bin of either disc>] [BUILT=build/shift/out];
+# output goes to build/disc/.
 disc:
-	$(PYTHON) tools/scripts/build_disc.py $(if $(DISC),"$(DISC)")
+	$(PYTHON) tools/scripts/build_disc.py $(if $(DISC),"$(DISC)") $(if $(BUILT),--built $(BUILT))
 
 # Write a disc image from the shiftable build and boot it in PCSX-Redux, on the host
 # (tools/scripts/boot_test.py). PAD=slus_006.64=0x1000 (bytes ahead of that binary's code;
@@ -221,6 +225,12 @@ boot-test:
 	$(MAKE) $(if $(PAD),shiftable,shiftable-check) PAD="$(PAD)"
 	$(PYTHON) tools/scripts/build_disc.py $(if $(DISC),"$(DISC)") --built $(BOOT_BUILT) -o $(BUILD_DIR)/disc/boot-test.bin
 	$(PYTHON) tools/scripts/boot_test.py $(BUILD_DIR)/disc/boot-test.cue --elfs $(BOOT_BUILT) $(if $(BOOT),--mode $(BOOT))
+
+# Build and boot the modifications under tools/modtest/ in a scratch copy of the tree, and
+# check in RAM that each took effect (tools/modtest/run.py). Needs both disc images and
+# PCSX-Redux; MODTEST="--only field-code" picks some.
+mod-test:
+	$(PYTHON) tools/modtest/run.py $(MODTEST)
 
 # The checks that need no disc, and so run in CI (.github/workflows/checks.yaml).
 lint:
@@ -254,6 +264,7 @@ help:
 		shiftable-check "shiftable build of unmodified sources equals the matching one" \
 		shift-test "insert padding and report what did not follow" \
 		disc "[DISC=<original .bin>]: disc image holding build/out" \
+		mod-test "build and boot modified games (tools/modtest)" \
 		boot-test "[DISC=...] [PAD=<bin>=<bytes>]: boot the shiftable build in PCSX-Redux" \
 		lint "repository checks that need no disc" \
 		test "maspsx and gears tests" \
@@ -264,11 +275,11 @@ help:
 		clean "remove generated files" \
 		help "this list"
 
-.PHONY: lint test portable-test help boot-test
+.PHONY: lint test portable-test help boot-test mod-test
 
 ### Settings
 .SECONDARY:
-.PHONY: all clean default extract disc docker shell build check objdiff-config report parks shiftable shiftable-check shift-test boot-test probes placeholders snapshot progress progress-publish
+.PHONY: all clean default extract disc docker shell configure build check objdiff-config report parks shiftable shiftable-check shift-test boot-test probes placeholders snapshot progress progress-publish
 SHELL = /bin/bash -e -o pipefail
 
 # The field script disassembler (tools/scripts/field_scripts.py); part of `make test`

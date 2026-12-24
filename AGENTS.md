@@ -128,7 +128,12 @@ relinks and reports every reference that did not follow (`build/shift/report.tsv
 and every word splat read as a pointer inside compressed data or a font, which a
 relink would rewrite (`config/reloc_addrs.txt` takes such a relocation back).
 
-**A shifted build is not yet known to boot.**
+**Modified sources** (README "Modified builds"). `make shiftable` compiles the objects
+itself, because the matching link need not succeed once a binary refers to something new.
+**Mod test** (`make mod-test`, `tools/modtest/`): patches that grow code, data, bss,
+strings and a struct and add calls between binaries, each built in a scratch copy, booted,
+and checked in RAM. A patch that stops applying after a source edit is rewritten to say the
+same thing against the new source.
 
 **Memory map.** `config/memory_map.txt` says what each binary must end below, image
 plus bss, and which overlays load where the exe's bss ends; load addresses stay in
@@ -146,7 +151,7 @@ the word boundary where data ends, and it still follows the data when that grows
 `build/disc/`. It needs the original image. A matching build gives an identical
 image; a binary that no longer fits is moved on the disc and the file table updated.
 `--verify` checks an image; `test_build_disc.py <disc1> [<disc2>]` tests the writer.
-Room on the disc is not room in memory. No changed image is known to boot.
+Room on the disc is not room in memory.
 
 **Boot test** (`tools/scripts/boot_test.py <image.cue>`). Boots an image headless and
 compares RAM with the binaries that should have loaded. It needs PCSX-Redux
@@ -749,9 +754,9 @@ work is:
 - **Data and bss into C**: the data segments splat still emits under `asm/`, within the
   no-assets rule (section 6).
 - **A relocatable (shiftable) build**: `make shiftable` links it and `make shift-test`
-  reports the references that do not yet follow (section 2). It is not yet known to boot.
-- **Booting changed builds**: `make disc` writes the image, but the boot test only
-  reaches the opening movie (section 2).
+  reports the references that do not yet follow (section 2).
+- **Booting changed builds**: `make mod-test` boots modified builds from power-on to the
+  field menu; the other overlays and disc 2 are unproven (section 2).
 
 ## 9. Adding an overlay
 

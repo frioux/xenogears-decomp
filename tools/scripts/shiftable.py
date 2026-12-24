@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Link the 25 binaries so that code and data can change size (`make shiftable`).
 
-    tools/scripts/shiftable.py [--verify]       (in the build container, after `make build`)
+    tools/scripts/shiftable.py [--verify]       (in the build container, after `make configure`)
     tools/scripts/shiftable.py --pad slus_006.64=0x1000
 
-It relinks the objects of the matching build into build/shift/out, leaving build/out
-alone. --verify then requires every output to be byte-identical to build/out, which with
+It compiles the objects of the matching build and links them into build/shift/out, leaving
+the matching link's build/out alone. On modified sources the matching link may fail (a new
+reference between binaries has no number there); that is ignored here. --verify then requires every output to be byte-identical to build/out, which with
 unchanged sources is what proves the mode. --pad <bin>=<bytes> inserts that many zero bytes
 ahead of <bin>'s code and writes to build/shift/padded instead: a build in which everything
 behind them has moved, for `make boot-test PAD=...` (shift_test.py's mechanism). Each binary's linker script is derived from
@@ -15,7 +16,14 @@ splat's linker/<bin>.ld:
   * The addresses memory_map.py gives a link (g_HeapStart, the overlays' <bin>_BSS_START
     and _END) are taken from the link of the binary that owns them.
   * A name defined by a binary loaded alongside takes its value from that binary's
-    linked ELF.
+    linked ELF. That includes a name the original never referred to (a new function or
+    global); calling into an overlay memory_map.txt does not link fails with the line to add.
+  * An uninitialised global of a C unit whose storage is still in assembly takes no space of
+    its own. One that no longer fits there gets its own, and the references follow it (the
+    assembly's copy of the name is renamed in build/shift/obj); the build says so.
+  * A section of an object that splat's script does not name (a unit's first string, data
+    or uninitialised global) is named here, in its kind's run. The exe's new small data and
+    bss go ahead of its old, which keeps the first and last words start() clears in place.
   * Any other address inside this binary or one loaded alongside (splat and the symbol
     configs name many addresses that no object defines: members of a data object, the
     second word of a table) is written as the start of the input section holding it plus
@@ -33,7 +41,8 @@ clean`): the address of every input section in the original binaries. A build wh
 outputs match config/checksum.sha rewrites it; a modified build reads it, so the first
 `make shiftable` of a tree has to be on unmodified sources. An anchor keeps its offset
 within its input section, so a change that moves things around *inside* one section
-breaks the anchors into it: define those symbols instead.
+breaks the anchors into it: define those symbols instead. The anchors into a section that
+changed size are listed as a warning.
 
 The references are circular (the exe calls into overlays, overlays into the exe and each
 other), so it links in passes. Pass 0 is the matching link with a __shift_* symbol in front
@@ -50,17 +59,24 @@ import os
 import pathlib
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from elfmini import SHT_PROGBITS, Elf
+from elfmini import SHF_ALLOC, SHT_PROGBITS, Elf
 from memory_map import MemoryMap
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHIFT = ROOT / "build" / "shift"
 LAYOUT = ROOT / "shift_layout.tsv"
 EXE = "slus_006.64"
+# The section names a C object may hold that splat's script has no line for, by the run of
+# the script they join.
+KINDS = {"RODATA": (".rodata", ".rdata"), "TEXT": (".text",), "DATA": (".data",),
+         "SDATA": (".sdata",), "SBSS": (".sbss",), "BSS": (".bss", "COMMON", ".scommon")}
+# the section indexes of an uninitialised global not yet placed (the second is MIPS's small one)
+UNPLACED = {0xFFF2: "COMMON", 0xFF03: "COMMON"}
 ASSIGN = re.compile(r"\s*(?:PROVIDE\()?\s*(\w+)\s*=\s*(0x[0-9A-Fa-f]+)\)?\s*;")
 INPUT = re.compile(r"^([ \t]*)(build/\S+\.o)\((\.[^)]*)\);$", re.M)
 
@@ -78,6 +94,23 @@ def ninja_command(target):
     out = subprocess.run(["ninja", "-t", "commands", target], cwd=ROOT, check=True,
                          capture_output=True, text=True).stdout
     return shlex.split(out.strip().splitlines()[-1])
+
+
+def objects_of_scripts():
+    """Every object the linker scripts of splat name, once each."""
+    scripts = sorted((ROOT / "linker").glob("*.ld"))
+    return list(dict.fromkeys(m[2] for script in scripts for m in INPUT.finditer(script.read_text())))
+
+
+def build():
+    """Compile the objects, then try the matching link, which unmodified sources need
+    and modified ones may not survive."""
+    if subprocess.run(["ninja", *objects_of_scripts()], cwd=ROOT).returncode:
+        raise SystemExit("shiftable: the sources do not compile")
+    # a link that fails must not leave an earlier build's output to pass for this one's
+    for line in (ROOT / "config" / "checksum.sha").read_text().splitlines():
+        (ROOT / line.split()[1]).unlink(missing_ok=True)
+    subprocess.run(["ninja", "-k", "0"], cwd=ROOT, capture_output=True)
 
 
 def run(command):
@@ -105,6 +138,8 @@ class Binary:
         if len(self.keys) != len(self.inputs):
             raise SystemExit(f"linker/{name}.ld lists an input section twice")
         objects = {o: Elf(ROOT / o) for o, _ in self.inputs}
+        self.unnamed = self._unnamed(objects)
+        self.replaced, self.outgrown = self._outgrown(objects)
         self.defines = set().union(*(e.defined_globals() for e in objects.values()))
         self.wants = set().union(*(e.undefined() for e in objects.values())) - self.defines
         self.numbers = {}
@@ -129,6 +164,60 @@ class Binary:
         # their memory, and one's dumped bss labels addresses with names of the exe's table
         # that are another's.
         self.only = {d: s for d, s in sections.items() if d in overlays and d not in hosts + calls}
+
+
+    def _unnamed(self, objects):
+        """{run: [input line]} for what the C objects hold and the script has no line for."""
+        named = {}
+        for m in INPUT.finditer(self.script):
+            named.setdefault(m[2], set()).update(m[3].split())
+        out = {}
+        for obj, elf in objects.items():
+            if not obj.startswith("build/src/"):
+                continue
+            held = [s["name"] for s in elf.sections if s["flags"] & SHF_ALLOC and s["size"]]
+            held += sorted({UNPLACED[shndx] for *_, shndx in elf.symbols if shndx in UNPLACED})
+            for section in held:
+                for kind, names in KINDS.items():
+                    if (section == names[0] or section.startswith(names[0] + ".") or section in names) \
+                            and section not in named[obj]:
+                        # ld moves the small ones of COMMON to .scommon
+                        inputs = "COMMON .scommon" if section == "COMMON" else section
+                        out.setdefault(kind, []).append(f"{obj}({inputs});")
+        return out
+
+
+    def _outgrown(self, objects):
+        """A C unit's uninitialised global is only a claim where assembly defines the name
+        too: the linker takes the assembly's storage, however big the C has become.
+
+        Returns ({assembly object: copy without its definition of those that no longer
+        fit}, [(name, bytes there, bytes needed)])."""
+        common = {}
+        for elf in objects.values():
+            for name, _, size, _, shndx in elf.symbols:
+                if shndx in UNPLACED:
+                    common[name] = max(size, common.get(name, 0))
+        replaced, outgrown = {}, []
+        for obj, elf in objects.items():
+            defined = [(name, value, shndx) for name, value, _, info, shndx in elf.symbols
+                       if info >> 4 and 0 < shndx < len(elf.sections)]
+            renames = []
+            for name, value, shndx in defined:
+                if name not in common:
+                    continue
+                room = min([v for _, v, s in defined if s == shndx and v > value]
+                           + [elf.sections[shndx]["size"]]) - value
+                if common[name] > room:
+                    renames += ["--redefine-sym", f"{name}={name}__retail"]
+                    outgrown.append((name, room, common[name]))
+            if renames:
+                copy = SHIFT / "obj" / obj
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                objcopy = ninja_command(f"build/out/{self.name}.elf")[0].removesuffix("ld") + "objcopy"
+                run([objcopy, *renames, obj, str(copy)])
+                replaced[obj] = str(copy.relative_to(ROOT))
+        return replaced, outgrown
 
 
 class Linked:
@@ -166,6 +255,7 @@ class Project:
         self.binaries = {n: Binary(n, names, self.memory.calls.get(n, []), self.memory.follows)
                          for n in names}
         self.header = SHIFT / "obj" / "header.s.o"
+        self.modified = False  # set by prepare()
         self._assemble_header()
 
     def _assemble_header(self):
@@ -220,6 +310,9 @@ class Project:
             return line
 
         text = INPUT.sub(mark, text)
+        text = self._add_unnamed(name, text)
+        for obj, copy in binary.replaced.items():
+            text = text.replace(f" {obj}(", f" {copy}(")
 
         def replace(pattern, new, what):
             nonlocal text
@@ -248,6 +341,25 @@ class Project:
                 "/DISCARD/")
         return text
 
+    def _add_unnamed(self, name, text):
+        """Name the sections splat's script has no line for, in their kind's run."""
+        segment = "main" if name == EXE else name
+        for kind, lines in self.binaries[name].unnamed.items():
+            # an overlay has no small data of its own
+            if f"{segment}_{kind}_END = .;" not in text:
+                kind = kind.removeprefix("S")
+            # The exe's small data and bss go first: start() clears from the last word of
+            # .sdata to g_MainBssLastWord, the last word of the bss still in assembly.
+            first = kind == "SDATA" or (name == EXE and kind == "BSS")
+            mark = f"{segment}_{kind}_{'START' if first else 'END'} = .;"
+            found = re.search(rf"(?m)^([ \t]*){re.escape(mark)}\n", text)
+            if not found:
+                raise SystemExit(f"linker/{name}.ld: cannot find {mark}")
+            added = "".join(f"{found[1]}{line}\n" for line in lines) + f"{found[1]}. = ALIGN(., {16 if first else 4});\n"
+            at = found.end() if first else found.start()
+            text = text[:at] + added + text[at:]
+        return text
+
     def imports(self, name, origin, linked):
         """{name: (expression, how)} for every name the binary's objects leave to the script."""
         binary = self.binaries[name]
@@ -267,7 +379,17 @@ class Project:
                 out[symbol] = (f"{linked[owner].values[symbol]:#010x}", f"link:{owner}")
                 continue
             if symbol not in binary.numbers:
-                continue  # the script's own symbols; a truly missing one fails the link
+                # a reference the original did not have, or a symbol of the script's own,
+                # which no object defines
+                found = [d for d in binary.deps if symbol in self.binaries[d].defines]
+                if len(found) == 1:
+                    out[symbol] = (f"{linked[found[0]].values[symbol]:#010x}", f"elf:{found[0]}")
+                elif found:
+                    problems.append(f"{symbol}: {found} all define it")
+                elif others := [n for n, b in self.binaries.items() if n != name and symbol in b.defines]:
+                    problems.append(f"{symbol} is defined by {', '.join(others)}; if that is in memory when "
+                                    f"{name} runs, add `calls {name} <binary>` to config/memory_map.txt")
+                continue
             number = binary.numbers[symbol]
             # 2. a binary alongside defines it
             found = [d for d in binary.deps if symbol in self.binaries[d].defines
@@ -302,6 +424,13 @@ class Project:
             raise SystemExit(f"{name}: cannot place these imports:\n  " + "\n  ".join(problems))
         return out
 
+    def placeholders(self, name):
+        """Stand-ins, for pass 0 of modified sources, for the references that have no number:
+        inside `name`'s own memory, so that a jump to one is in range."""
+        binary = self.binaries[name]
+        return "".join(f"PROVIDE({symbol} = {self.memory.bases[name]:#010x});\n"
+                       for symbol in sorted(binary.wants - set(binary.numbers)))
+
     def link(self, name, directory, script, imports):
         """Link `name` into `directory` and write its binary."""
         work, out = directory / "linker", directory / "out"
@@ -309,6 +438,9 @@ class Project:
         ld_path.write_text(script)
         if imports is None:  # pass 0: the numbers, as the matching link has them
             tables = [f"linker/undefined_{kind}_auto.{name}.txt" for kind in ("syms", "funcs")]
+            if self.modified:  # pass 0 only places sections; imports come later
+                syms_path.write_text(self.placeholders(name))
+                tables.append(str(syms_path))
         else:
             syms_path.write_text("".join(f"{s} = {e};  /* {how} */\n" for s, (e, how) in imports.items()))
             tables = [str(syms_path)]
@@ -363,13 +495,17 @@ class Project:
                     break
             else:
                 raise SystemExit("the links did not settle")
-        self.memory.check(directory / "out", {n: l.base for n, l in linked.items()})
+        try:
+            self.memory.check(directory / "out", {n: l.base for n, l in linked.items()})
+        except SystemExit:  # leave nothing a disc image could be written from
+            shutil.rmtree(directory / "out")
+            raise
         return linked, used
 
     def pristine(self):
         """Whether build/out holds the original binaries."""
         sums = dict(line.split()[::-1] for line in (ROOT / "config" / "checksum.sha").read_text().splitlines())
-        return all(hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest
+        return all((ROOT / path).exists() and hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest
                    for path, digest in sums.items())
 
     def original_layout(self, pass0):
@@ -392,16 +528,39 @@ class Project:
                 sections.setdefault(name, []).append((key, int(address, 16)))
         return {name: Original(sections[name], ends[name]) for name in self.binaries}
 
+    def resized_anchors(self, origin, linked, imports):
+        """The anchors into a section whose span changed: right only if it grew at its end."""
+        starts = {f"__shift_{ident(owner)}_{k}": (owner, key, k)
+                  for owner, binary in self.binaries.items() for key, k in binary.keys.items()}
+        found = {}
+        for table in imports.values():
+            for symbol, (_, how) in table.items():
+                kind, _, rest = how.partition(":")
+                anchor, _, offset = rest.partition("+")
+                if kind != "anchor" or anchor not in starts or int(offset, 16) == 0:
+                    continue
+                owner, key, k = starts[anchor]
+                ref, now = origin[owner], linked[owner]
+                at = ref.keys.index(key)
+                was = (ref.addresses[at + 1] if at + 1 < len(ref.keys) else ref.end) - ref.addresses[at]
+                after = min((a for a in now.starts + [now.end] if a > now.starts[k]), default=None)
+                if after is not None and after - now.starts[k] != was:
+                    found.setdefault(f"{owner}'s {key}", set()).add(symbol)
+        return [f"{where} changed size, and these are placed by offset into it (define them in C "
+                f"unless the change was at its end): {', '.join(sorted(names))}" for where, names in found.items()]
+
     def prepare(self):
         """Pass 0, checked against the matching build it has to reproduce.
 
         Returns (original layout, pass 0's links).
         """
         directory = SHIFT / "pass0"
+        self.modified = not self.pristine()
         linked, _ = self.link_all(directory)
-        self.compare(directory / "out", "pass 0")
+        if not self.modified:
+            self.compare(directory / "out", "pass 0")
         origin = self.original_layout(linked)
-        if self.pristine():
+        if not self.modified:
             self.require_calls(linked)
         return origin, linked
 
@@ -432,6 +591,9 @@ def main():
     parser.add_argument("--pad", action="append", default=[], metavar="BIN=BYTES",
                         help="pad BIN's .text and write to build/shift/padded")
     args = parser.parse_args()
+    for stale in (SHIFT / "out", SHIFT / "padded" / "out"):
+        shutil.rmtree(stale, ignore_errors=True)
+    build()
     project = Project()
     pads = {}
     for pad in args.pad:
@@ -458,6 +620,12 @@ def main():
     (directory / "anchored.tsv").write_text("binary\tsymbol\tconfigured\tanchor\n" + "".join(anchored))
     print(f"shiftable: {len(linked)} binaries in {directory / 'out'}")
     print(f"  no source defines these; they follow by position ({directory.relative_to(ROOT)}/anchored.tsv): {len(anchored)}")
+    for name, binary in project.binaries.items():
+        for symbol, room, size in binary.outgrown:
+            print(f"  {name}: {symbol} ({size} bytes) no longer fits the {room} assembly gives it, moved")
+    if project.modified:
+        for warning in project.resized_anchors(origin, linked, imports):
+            print(f"  warning: {warning}")
     if args.verify:
         project.compare(SHIFT / "out", "build/shift/out")
         print(f"verify: all {len(linked)} binaries are identical to build/out")

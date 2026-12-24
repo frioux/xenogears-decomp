@@ -1,0 +1,16 @@
+--- a/src/slus_006.64/system/controller.c
++++ b/src/slus_006.64/system/controller.c
+@@ -301,9 +301,13 @@
+ extern u_char g_PlayTimeStopped;
+ extern u_char g_PlayTimeFrameCounter;
+ 
++u32 g_ModData[4] = { 0x584D4F44, 0x11, 0x22, 0x33 };
++u32 g_ModBss[0x200];
++
+ void ControllerUpdatePlayTime(void) {
+     int limit;
+ 
++    g_ModBss[0x1FF] = g_ModData[0] + g_ModData[3];
+     limit = 60;
+     if (g_PlayTimeStopped != 0)
+         return;

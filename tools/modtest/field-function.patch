@@ -1,0 +1,38 @@
+--- a/src/field/main/main.c
++++ b/src/field/main/main.c
+@@ -36,7 +36,10 @@
+ #define FIELD_PAUSE_LETTERS_X 136
+ #define FIELD_PAUSE_LETTERS_Y 100
+ 
++extern void ModFieldHook(void);
++
+ void FieldInitializeControllers(void) {
++    ModFieldHook();
+     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
+     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
+     FieldInitializeControllersAndMouse();
+@@ -498,3 +501,14 @@
+     HeapFree((void*)g_pFieldHeapTopMarker);
+     FieldAdvanceGameState(exitState);
+ }
++
++// Calls into the executable: a function the field did not call before, and a new one
++extern void* SystemGetHeapStart(void);
++extern u32 ModExeValue(void);
++u32 g_ModFieldHeapStart;
++u32 g_ModFieldFromExe;
++
++void ModFieldHook(void) {
++    g_ModFieldHeapStart = (u32)SystemGetHeapStart();
++    g_ModFieldFromExe = ModExeValue();
++}
+--- a/src/slus_006.64/system/system.c
++++ b/src/slus_006.64/system/system.c
+@@ -1272,3 +1272,7 @@
+ 
+ 
+ 
++
++u32 ModExeValue(void) {
++    return 0x45584521;
++}

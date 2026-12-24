@@ -1,0 +1,30 @@
+--- a/src/slus_006.64/main/main_loop.c
++++ b/src/slus_006.64/main/main_loop.c
+@@ -107,6 +107,9 @@
+     return g_CurGameStateOverlayBuffer;
+ }
+ 
++extern char* g_KernelErrorDescriptions[];
++u32 g_ModExeStringLength;
++
+ void MainLoop(int errorCode) {
+     char sp[8];
+     unsigned int nCallerAddr;
+@@ -145,6 +148,8 @@
+         ExitCriticalSection();
+     }
+     
++    for (g_ModExeStringLength = 0; g_KernelErrorDescriptions[0][g_ModExeStringLength] != 0; g_ModExeStringLength++) {
++    }
+     ResetStackPointer(); // the tail of start: resets sp, fp and gp
+     HeapRelocate(pGameState->pHeapStart + 4);
+     HeapReset();
+@@ -251,7 +256,7 @@
+ 
+ // Indexed by error code - ERR_KERNEL
+ char* g_KernelErrorDescriptions[] = {
+-    "LsKernel:Program Not Defined",
++    "LsKernel:Program Not Defined (this string is longer in a mod)",
+     "LsKernel:PC File Not Found",
+     "LsGetMem:Memory Not Enough",
+     "LsFreeMem:Can't Release NULL Pointer",

@@ -1,0 +1,26 @@
+--- a/include/system/memory.h
++++ b/include/system/memory.h
+@@ -90,6 +90,8 @@
+     struct HeapDelayedFreeBlock* pNext;
+     void* pMem;
+     u_int delay;
++    u_int vblanks;
++    u_int history[8];
+ };
+ 
+ typedef struct HeapDelayedFreeBlock HeapDelayedFreeBlock;
+--- a/src/slus_006.64/system/controller.c
++++ b/src/slus_006.64/system/controller.c
+@@ -208,9 +208,12 @@
+     }
+ }
+ 
++extern HeapDelayedFreeBlock g_HeapDelayedFreeBlocksHead;
++
+ void ControllerPushState(void) {
+     int i;
+ 
++    g_HeapDelayedFreeBlocksHead.vblanks++;
+     if (g_ControllerNumStates < CONTROLLER_MAX_NUM_STATES) {
+         g_ControllerNumStates += 1;
+         i = g_ControllerCurStateWriteIndex & (CONTROLLER_MAX_NUM_STATES - 1);

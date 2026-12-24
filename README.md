@@ -61,11 +61,31 @@ which need no disc. `make help` lists the targets.
 | `make shiftable` | relinks into `build/shift/out` so code and data may change size; run it once on unmodified sources first |
 | `make shiftable-check` | requires the shiftable build of unmodified sources to equal the matching build |
 | `make shift-test` | inserts padding and reports the references that did not follow |
-| `make disc` | writes a disc image holding `build/out` |
+| `make disc` | writes a disc image holding `build/out`; `BUILT=build/shift/out` for a modified build |
 | `tools/scripts/boot_test.py <image.cue>` | boots an image in PCSX-Redux (`$PCSX_REDUX` or `~/Applications`) |
+| `make mod-test` | builds, boots and checks the example modifications in `tools/modtest/` |
 
-A shifted build is not yet known to boot, and the boot test only reaches the opening
-movie.
+To make a mod, run `make shiftable` once on unmodified sources (it records the original
+layout in `shift_layout.tsv`), edit the sources, then `make shiftable` and
+`make disc BUILT=build/shift/out`; the image is in `build/disc/`. `make check` will fail
+from then on, as it should. Code, data and strings may grow, and you may add functions and
+globals to existing `.c` files and call across binaries. The limits:
+
+* Each binary has to end below what `config/memory_map.txt` says; the build refuses otherwise.
+* A call into an overlay that the caller's configs do not mention needs a
+  `calls <caller> <callee>` line there, and the callee has to be in memory when it runs: the
+  build cannot check that.
+* A new `.c` file needs a segment in `config/<bin>.yaml`; put new code in an existing one.
+* Data still in assembly (`asm/*/data/`) cannot change size. Define it in C first. The build
+  warns when a section that other binaries reach into by offset changes size.
+* The overlays loaded into the heap (the menus, `movie_player`, `lib_gear`, the battle
+  extras) do not clear their bss: initialise their new globals.
+* New code in a unit built with small data (`-G8` in `gears.toml`) reaches its small globals
+  through `$gp`, which only covers the executable: in an overlay the link fails with a
+  truncated relocation. Make the global bigger than 8 bytes or move it.
+
+`make mod-test` shows each of these working from power-on to the field menu (see
+`tools/modtest/run.py`); other overlays and playing on from disc 2 have not been run.
 
 ## Writing a disc image
 

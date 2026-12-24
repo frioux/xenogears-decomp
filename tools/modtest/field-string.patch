@@ -1,0 +1,25 @@
+--- a/src/field/main/main.c
++++ b/src/field/main/main.c
+@@ -60,7 +60,11 @@
+ void FieldLoadUITextures(void) {
+     u_long** pHeader;
+     int i;
+-
++    extern u32 g_ModFieldStringLength;
++    extern const char g_StrFieldClearOtagTag[];
++
++    for (g_ModFieldStringLength = 0; g_StrFieldClearOtagTag[g_ModFieldStringLength] != 0; g_ModFieldStringLength++) {
++    }
+     if (g_GameUITextureFileStaged == 0) {
+         g_GameUITextureFileBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_UI_TEXTURE_FILE), 1);
+         HeapPinBlock(g_GameUITextureFileBuffer);
+@@ -208,7 +212,8 @@
+ 
+ // The last string of its original object: the byte after the terminator is linker garbage,
+ // not the zero cc1 would pad a literal with, so it has to be spelled out.
+-const char g_StrFieldClearOtagTag[0xC] = { 'C', 'l', 'e', 'a', 'r', ' ', 'O', 'T', 'A', 'G', 0, 0x6B };
++const char g_StrFieldClearOtagTag[] = "Clear OTAG (this string is longer in a mod)";
++u32 g_ModFieldStringLength;
+ 
+ void FieldUpdateFrame(void) {
+     g_FieldProfileStartTime = VSync(1);
