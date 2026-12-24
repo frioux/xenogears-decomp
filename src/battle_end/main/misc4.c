@@ -22,10 +22,10 @@ void BattleEndApplyPartyResults(void) {
         BattleEndStorePartyVitals();
         BattleEndRollItemDrops();
 
-        if (g_GameState.characters[3].gearId == 0x12) {
-            g_GameState.skillRows[3].statusFlags = 0x4000;
+        if (g_GameState.characters[CHARACTER_ID_BALTHO].gearId == 0x12) {
+            g_GameState.skillRows[CHARACTER_ID_BALTHO].statusFlags = 0x4000;
             if (g_GameState.gears[12].accessoryHealTenths != 0) {
-                g_GameState.skillRows[3].statusFlags = 0xC000;
+                g_GameState.skillRows[CHARACTER_ID_BALTHO].statusFlags = 0xC000;
             }
         }
     }
@@ -48,7 +48,7 @@ void BattleEndStorePartyVitals(void) {
             slotGear = (GameGear *)&entry->state;
 
             if (entry->characterId == CHARACTER_ID_CHUCHU && (g_BattleWorkBlock.slots[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
-                entry->hp = (entry->state.hp + 1) / 50;
+                entry->hp = (entry->state.hp + 1) / BATTLE_ACTOR_HP_SCALE;
                 if (entry->hp == 0) {
                     entry->hp = 1;
                 }
@@ -62,7 +62,7 @@ void BattleEndStorePartyVitals(void) {
             if (character->mp > character->maxMp) {
                 character->mp = character->maxMp;
             }
-            for (j = 0; j < 7; j++) {
+            for (j = 0; j < BATTLE_ROW_USE_COUNT_ROWS; j++) {
                 character->rowUseCounts[j] = entry->rowUseCounts[j];
             }
             character->exactKillCount = entry->exactKillCount;
@@ -104,14 +104,18 @@ void BattleEndStorePartyVitals(void) {
     }
 }
 
+// BattleEndAwardExperience's partySlots entry of a character who fell or is not in the party.
+#define BATTLE_END_PARTY_SLOT_FALLEN 0xFF
+#define BATTLE_END_PARTY_SLOT_RESERVE 100
+
 void BattleEndAwardExperience(void) {
-    s16 partySlots[LEVEL_UP_CHARACTER_COUNT]; // by character id: 0xFF fallen, 100 in reserve
+    s16 partySlots[LEVEL_UP_CHARACTER_COUNT]; // by character id
     u16 i;
     u16 absent;
     u32 experience;
 
     for (i = 0; i < LEVEL_UP_CHARACTER_COUNT; i++) {
-        partySlots[i] = 100;
+        partySlots[i] = BATTLE_END_PARTY_SLOT_RESERVE;
     }
 
     absent = 0;
@@ -122,7 +126,7 @@ void BattleEndAwardExperience(void) {
             g_LevelUpCharacter = (GameCharacter *)&g_LevelUpWork->slots[i];
             if (g_LevelUpCharacter->activeEffectFlags1 & 0xC000) {
                 absent++;
-                partySlots[g_LevelUpCharacter->characterId] = 0xFF;
+                partySlots[g_LevelUpCharacter->characterId] = BATTLE_END_PARTY_SLOT_FALLEN;
             } else {
                 partySlots[g_LevelUpCharacter->characterId] = i;
             }
@@ -137,7 +141,7 @@ void BattleEndAwardExperience(void) {
     }
 
     for (i = 0; i < LEVEL_UP_CHARACTER_COUNT; i++) {
-        if (partySlots[i] != 0xFF) {
+        if (partySlots[i] != BATTLE_END_PARTY_SLOT_FALLEN) {
             g_LevelUpCharacter = &g_LevelUpGameState->characters[i];
             if (partySlots[i] < MAX_PARTY_MEMBERS) {
                 BattleEndSplitExperience(experience / (MAX_PARTY_MEMBERS - absent), partySlots[i], 0);
@@ -221,16 +225,16 @@ void BattleEndApplyExperience(void) {
 
     g_LevelUpCharacter->experience += g_LevelUpExperienceGain;
     g_LevelUpCharacter->etherExperience += g_LevelUpEtherExperienceGain;
-    if (g_LevelUpCharacter->level == 99 && (g_LevelUpGameState->progressFlags & 0x8000)) {
+    if (g_LevelUpCharacter->level == LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & 0x8000)) {
         g_LevelUpExperienceGain = 0;
     }
-    if (g_LevelUpCharacter->etherLevel == 99 && (g_LevelUpGameState->progressFlags & 0x8000)) {
+    if (g_LevelUpCharacter->etherLevel == LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & 0x8000)) {
         g_LevelUpEtherExperienceGain = 0;
     }
-    if (g_LevelUpCharacter->level == 99) {
+    if (g_LevelUpCharacter->level == LEVEL_UP_LEVEL_MAX) {
         g_LevelUpExperienceGain = 0;
     }
-    if (g_LevelUpCharacter->etherLevel == 99) {
+    if (g_LevelUpCharacter->etherLevel == LEVEL_UP_LEVEL_MAX) {
         g_LevelUpEtherExperienceGain = 0;
     }
 
@@ -239,7 +243,7 @@ void BattleEndApplyExperience(void) {
         g_LevelUpCharacter->experienceToNextLevel = remaining;
     } else {
         do {
-            if (++g_LevelUpCharacter->level >= 100 && (g_LevelUpGameState->progressFlags & 0x8000)) {
+            if (++g_LevelUpCharacter->level > LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & 0x8000)) {
                 g_LevelUpCharacter->level--;
             }
             g_LevelUpCharacter->experienceToNextLevel =
@@ -255,7 +259,7 @@ void BattleEndApplyExperience(void) {
         g_LevelUpCharacter->etherExperienceToNextLevel = remaining;
     } else {
         do {
-            if (++g_LevelUpCharacter->etherLevel >= 100 && (g_LevelUpGameState->progressFlags & 0x8000)) {
+            if (++g_LevelUpCharacter->etherLevel > LEVEL_UP_LEVEL_MAX && (g_LevelUpGameState->progressFlags & 0x8000)) {
                 g_LevelUpCharacter->etherLevel--;
             }
             g_LevelUpCharacter->etherExperienceToNextLevel =
@@ -273,10 +277,10 @@ void BattleEndRaiseLevelStats(void) {
     u8 level;
 
     high = 0;
-    maxLevel = 100;
-    if (g_LevelUpCharacter->level >= 100) {
+    maxLevel = LEVEL_UP_SECOND_BAND_LEVEL;
+    if (g_LevelUpCharacter->level >= LEVEL_UP_SECOND_BAND_LEVEL) {
         high = 1;
-        maxLevel = 200;
+        maxLevel = LEVEL_UP_SECOND_BAND_END;
     }
     level = g_LevelUpCharacter->level;
 
@@ -301,10 +305,10 @@ void BattleEndRaiseEtherLevelStats(void) {
     u8 level;
 
     high = 0;
-    maxLevel = 100;
-    if (g_LevelUpCharacter->etherLevel >= 100) {
+    maxLevel = LEVEL_UP_SECOND_BAND_LEVEL;
+    if (g_LevelUpCharacter->etherLevel >= LEVEL_UP_SECOND_BAND_LEVEL) {
         high = 1;
-        maxLevel = 200;
+        maxLevel = LEVEL_UP_SECOND_BAND_END;
     }
     level = g_LevelUpCharacter->etherLevel;
 
@@ -322,7 +326,7 @@ void BattleEndRaiseEtherLevelStats(void) {
 static inline u8 BattleEndRollPoint(u8 value, u8 target, u8 maxLevel, u8 level) {
     s16 chance;
 
-    chance = (target - value) * 100 / (maxLevel - level) + (rand() % 100 - 50);
+    chance = (target - value) * 100 / (maxLevel - level) + (rand() % BATTLE_PERCENT_ROLL_RANGE - 50);
     return chance >= 50;
 }
 
@@ -331,8 +335,8 @@ u8 BattleEndGrowStat(u8 value, u8 target, u8 maxLevel, u8 level) {
 
     result = value;
     result += BattleEndRollPoint(result, target, maxLevel, level);
-    if (result > 200) {
-        result = 200;
+    if (result > LEVEL_UP_STAT_MAX) {
+        result = LEVEL_UP_STAT_MAX;
     }
     return result;
 }
@@ -340,23 +344,23 @@ u8 BattleEndGrowStat(u8 value, u8 target, u8 maxLevel, u8 level) {
 u16 BattleEndGrowMaxHp(u16 maxHp, u8 level) {
     s16 gain; // the points gained, then the new maximum
 
-    if (level < 100) {
-        gain = (rand() % 100) * (g_LevelUpTable->characters[g_LevelUpCharacter->characterId].maxHp[0] + 99 - level - maxHp) / ((100 - level) * 100) + 2;
+    if (level < LEVEL_UP_SECOND_BAND_LEVEL) {
+        gain = (rand() % BATTLE_PERCENT_ROLL_RANGE) * (g_LevelUpTable->characters[g_LevelUpCharacter->characterId].maxHp[0] + LEVEL_UP_LEVEL_MAX - level - maxHp) / ((LEVEL_UP_SECOND_BAND_LEVEL - level) * 100) + 2;
         if (gain < 0) {
             gain = maxHp;
         } else {
             gain += maxHp;
         }
     } else {
-        gain = (rand() % 100) * ((g_LevelUpTable->characters[g_LevelUpCharacter->characterId].maxHp[1] - maxHp) / ((201 - level) * 100)) * 2 + 2;
+        gain = (rand() % BATTLE_PERCENT_ROLL_RANGE) * ((g_LevelUpTable->characters[g_LevelUpCharacter->characterId].maxHp[1] - maxHp) / ((LEVEL_UP_SECOND_BAND_END + 1 - level) * 100)) * 2 + 2;
         if (gain < 0) {
             gain = maxHp;
         } else {
             gain += maxHp;
         }
     }
-    if (gain >= 1000) {
-        gain = 999;
+    if (gain > LEVEL_UP_MAX_HP_MAX) {
+        gain = LEVEL_UP_MAX_HP_MAX;
     }
     return gain;
 }
@@ -365,16 +369,16 @@ u8 BattleEndGrowMaxMp(u8 maxMp, u8 level) {
     u8 target;
     u8 maxLevel;
 
-    if (level < 100) {
+    if (level < LEVEL_UP_SECOND_BAND_LEVEL) {
         target = g_LevelUpTable->characters[g_LevelUpCharacter->characterId].maxMp[0];
-        maxLevel = 99;
+        maxLevel = LEVEL_UP_LEVEL_MAX;
     } else {
-        maxLevel = 200;
+        maxLevel = LEVEL_UP_SECOND_BAND_END;
         target = g_LevelUpTable->characters[g_LevelUpCharacter->characterId].maxMp[1];
     }
     maxMp += BattleEndRollPoint(maxMp, target, maxLevel, level);
-    if (maxMp > 99) {
-        maxMp = 99;
+    if (maxMp > LEVEL_UP_MAX_MP_MAX) {
+        maxMp = LEVEL_UP_MAX_MP_MAX;
     }
     return maxMp;
 }
@@ -440,12 +444,12 @@ u8 BattleEndLearnCommand(u8 characterId) {
     u8 learned;
     u16 topBit; // the first command's bit in the learned masks
 
-    count = 7;
-    if (g_GameState.progressFlags & 0x4000) {
-        count = 13;
+    count = LEVEL_UP_COMMAND_COUNT_BEFORE_HYPER;
+    if (g_GameState.progressFlags & GAME_PROGRESS_HYPER_MODE) {
+        count = LEVEL_UP_COMMAND_COUNT;
     }
 
-    learned = 0xFF;
+    learned = LEVEL_UP_LIST_END;
     topBit = 0x8000;
     for (i = 0; i < count; i++) {
         if (!(g_GameState.skillRows[characterId].commandMask & (topBit >> i))) {
@@ -453,20 +457,20 @@ u8 BattleEndLearnCommand(u8 characterId) {
                 g_GameState.characters[characterId].level) {
                 break;
             }
-            for (j = 0; j < 7; j++) {
+            for (j = 0; j < BATTLE_ROW_USE_COUNT_ROWS; j++) {
                 if (g_LevelUpTable->characters[characterId].commandUses[i][j] >
                     g_LevelUpCharacter->rowUseCounts[j]) {
                     break;
                 }
             }
-            if (j == 7) {
+            if (j == BATTLE_ROW_USE_COUNT_ROWS) {
                 learned = i;
                 break;
             }
         }
     }
 
-    if (learned == 0xFF) {
+    if (learned == LEVEL_UP_LIST_END) {
         return 0;
     }
     g_GameState.skillRows[characterId].commandMask |= 0x8000 >> learned;
@@ -478,8 +482,8 @@ u8 BattleEndLearnEther(u8 characterId) {
     u16 bit;
 
     bit = 0x8000;
-    for (i = 0; i < 12; i++) {
-        if (g_LevelUpTable->characters[characterId].etherLevels[i] == 0xFF) {
+    for (i = 0; i < LEVEL_UP_ETHER_COUNT; i++) {
+        if (g_LevelUpTable->characters[characterId].etherLevels[i] == LEVEL_UP_LIST_END) {
             return 0;
         }
         if (g_GameState.characters[characterId].level >= g_LevelUpTable->characters[characterId].etherLevels[i] &&
@@ -496,9 +500,9 @@ void BattleEndUnlockGearCommands(u8 characterId) {
     u8 i;
     u8 command;
 
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < LEVEL_UP_GEAR_COMMAND_COUNT; i++) {
         command = g_LevelUpTable->characters[characterId].gearCommandSources[i];
-        if (command == 0xFF) {
+        if (command == LEVEL_UP_LIST_END) {
             break;
         }
         if (g_LevelUpGameState->skillRows[characterId].commandMask & (0x8000 >> (command - 1))) {
@@ -512,15 +516,15 @@ void BattleEndUnlockCharacter8GearCommands(void) {
     u8 level;
     u16 bit;
 
-    for (i = 0; i < 9; i++) {
-        level = g_LevelUpTable->characters[8].gearCommandSources[i];
-        if (level == 0xFF) {
+    for (i = 0; i < LEVEL_UP_GEAR_COMMAND_COUNT; i++) {
+        level = g_LevelUpTable->characters[CHARACTER_ID_MARIA].gearCommandSources[i];
+        if (level == LEVEL_UP_LIST_END) {
             break;
         }
-        if (g_GameState.characters[8].level >= level) {
+        if (g_GameState.characters[CHARACTER_ID_MARIA].level >= level) {
             bit = 0x1000 >> i;
-            if (!(g_LevelUpGameState->skillRows[8].gearCommandMask & bit)) {
-                g_LevelUpGameState->skillRows[8].gearCommandMask |= bit;
+            if (!(g_LevelUpGameState->skillRows[CHARACTER_ID_MARIA].gearCommandMask & bit)) {
+                g_LevelUpGameState->skillRows[CHARACTER_ID_MARIA].gearCommandMask |= bit;
             }
         }
     }
@@ -530,7 +534,7 @@ void BattleEndUnlockGearEthers(u8 characterId) {
     u8 i;
     u8 ether;
 
-    for (i = 0; i < 13; i++) {
+    for (i = 0; i < LEVEL_UP_GEAR_ETHER_COUNT; i++) {
         ether = g_LevelUpTable->characters[characterId].gearEtherSources[i];
         if (ether == 0) {
             break;
@@ -559,7 +563,7 @@ void BattleEndRaiseActionPoints(void) {
     for (i = 0; i < LEVEL_UP_CHARACTER_COUNT; i++) {
         character = &g_LevelUpGameState->characters[i];
         row = &g_LevelUpGameState->skillRows[i];
-        if (row->gaugeMax == 7) {
+        if (row->gaugeMax == BATTLE_GAUGE_MAX) {
             continue;
         }
         switch (row->gaugeMax) {
@@ -579,8 +583,8 @@ void BattleEndRaiseActionPoints(void) {
                 }
                 break;
             case 6:
-                if (character->level >= 50 && (g_GameState.progressFlags & 0x4000)) {
-                    row->gaugeMax = 7;
+                if (character->level >= 50 && (g_GameState.progressFlags & GAME_PROGRESS_HYPER_MODE)) {
+                    row->gaugeMax = BATTLE_GAUGE_MAX;
                 }
                 break;
         }
@@ -620,15 +624,15 @@ void BattleEndRollItemDrops(void) {
     }
 
     firstEnemyBit = 1;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < BATTLE_OTHER_SLOT_COUNT; i++) {
         g_LevelUpWork->droppedItemIds[i] = 0;
         if (g_LevelUpWork->defeatedEnemyMask & (firstEnemyBit << i)) {
             entry = &g_LevelUpWork->slots[MAX_PARTY_MEMBERS + i];
             g_LevelUpCharacter = (GameCharacter *)entry;
-            if (rand() % 100 < entry->state.drops.chances[0] || rare == 1) {
+            if (rand() % BATTLE_PERCENT_ROLL_RANGE < entry->state.drops.chances[0] || rare == 1) {
                 g_LevelUpWork->droppedItemKinds[i] = entry->state.drops.kinds[0];
                 g_LevelUpWork->droppedItemIds[i] = entry->state.drops.itemIds[0];
-            } else if (rand() % 100 < entry->state.drops.chances[1]) {
+            } else if (rand() % BATTLE_PERCENT_ROLL_RANGE < entry->state.drops.chances[1]) {
                 g_LevelUpWork->droppedItemKinds[i] = entry->state.drops.kinds[1];
                 g_LevelUpWork->droppedItemIds[i] = entry->state.drops.itemIds[1];
             }

@@ -24,6 +24,11 @@
 #define BATTLE_END_ICON_GOLD 11
 #define BATTLE_END_ICON_LEARNED 14
 
+// The first of the party portraits' sprite ids, one per party slot.
+#define BATTLE_END_SPRITE_PORTRAIT_FIRST 0xFC
+// The sound of each step of the experience count and of the spoils window opening.
+#define BATTLE_END_SOUND_TALLY 0x5B
+
 // Appends one sprite package to a list of double-buffered prims.
 // A stat bar at 100%: 64 pixels, in hundredths.
 #define BATTLE_END_STAT_BAR_WIDTH_X100 6400

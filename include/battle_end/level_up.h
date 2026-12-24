@@ -10,10 +10,28 @@
 
 #define LEVEL_UP_CHARACTER_COUNT 11
 
+// The entries of one character's lists, and the value that ends the two byte lists or says that
+// nothing was learned.
+#define LEVEL_UP_COMMAND_COUNT 13
+#define LEVEL_UP_COMMAND_COUNT_BEFORE_HYPER 7 // the commands that can be learned until then
+#define LEVEL_UP_ETHER_COUNT 12
+#define LEVEL_UP_GEAR_COMMAND_COUNT 9
+#define LEVEL_UP_GEAR_ETHER_COUNT 13
+#define LEVEL_UP_LIST_END 0xFF
+// The highest level and ether level. The growth code also handles a second band of levels, from
+// LEVEL_UP_SECOND_BAND_LEVEL to LEVEL_UP_SECOND_BAND_END.
+#define LEVEL_UP_LEVEL_MAX 99
+#define LEVEL_UP_SECOND_BAND_LEVEL 100
+#define LEVEL_UP_SECOND_BAND_END 200
+// What the grown stats are clamped to.
+#define LEVEL_UP_STAT_MAX 200
+#define LEVEL_UP_MAX_HP_MAX 999
+#define LEVEL_UP_MAX_MP_MAX 99
+
 // One character's growth and learning requirements. The pairs indexed [0] and [1] are used
 // below level 100 and from it on.
 typedef struct {
-    /* 0x000 */ u16 commandUses[13][7]; // per learnable command: the uses of each attack row it takes
+    /* 0x000 */ u16 commandUses[LEVEL_UP_COMMAND_COUNT][BATTLE_ROW_USE_COUNT_ROWS]; // per learnable command: the uses of each attack row it takes
     /* 0x0B6 */ u8 unkB6[2];
     /* 0x0B8 */ u16 maxHp[2];   // what each stat grows towards
     /* 0x0BC */ u8 attack[2];
@@ -26,13 +44,13 @@ typedef struct {
     /* 0x0CA */ u8 unkCA[2];
     /* 0x0CC */ u8 actionPointLevels[3]; // the levels GameSkillRow.gaugeMax goes to 4, 5 and 6 at
     /* 0x0CF */ u8 unkCF;
-    /* 0x0D0 */ u8 gearCommandSources[9]; // the command (one-based) that unlocks gear command 3 + i; 0xFF ends
+    /* 0x0D0 */ u8 gearCommandSources[LEVEL_UP_GEAR_COMMAND_COUNT]; // the command (one-based) that unlocks gear command 3 + i; 0xFF ends
     /* 0x0D9 */ u8 unkD9[7];
-    /* 0x0E0 */ u8 gearEtherSources[13]; // the ether (one-based) that unlocks gear ether i; 0 ends
+    /* 0x0E0 */ u8 gearEtherSources[LEVEL_UP_GEAR_ETHER_COUNT]; // the ether (one-based) that unlocks gear ether i; 0 ends
     /* 0x0ED */ u8 unkED[3];
-    /* 0x0F0 */ u8 etherLevels[12]; // the level each ether is learned at; 0xFF ends
+    /* 0x0F0 */ u8 etherLevels[LEVEL_UP_ETHER_COUNT]; // the level each ether is learned at; 0xFF ends
     /* 0x0FC */ u8 unkFC[4];
-    /* 0x100 */ u8 commandLevels[13]; // the level each command can be learned from
+    /* 0x100 */ u8 commandLevels[LEVEL_UP_COMMAND_COUNT]; // the level each command can be learned from
     /* 0x10D */ u8 unk10D[3];
 } CharacterGrowth; // Size: 0x110
 
