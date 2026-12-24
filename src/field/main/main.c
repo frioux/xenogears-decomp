@@ -20,6 +20,7 @@
 #include "system/kernel.h"
 #include "field/graphics.h"
 #include "system/debug.h"
+#include "system/memory_map.h"
 
 extern int g_FrameDeltaTime;
 
@@ -114,7 +115,7 @@ void FieldStartObjectModelStream(void) {
 
     nStreamSize = g_pFieldHeapTopMarker;
     if (g_FieldSuppressStateChange == 0) {
-        g_FieldGearOverlayBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE23FF8, 1);
+        g_FieldGearOverlayBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) - (LIB_GEAR_LOAD_ADDR & 0xFFFFFF) - 8, 1);
     } else {
         g_FieldGearOverlayBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_FILE), 1);
     }
@@ -244,7 +245,7 @@ void FieldMain(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD && g_FieldSuppressStateChange == 0) {
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
-        ArchiveReadFileToBuffer(0xAD, (void*)0x80280000, 0, 0x80);
+        ArchiveReadFileToBuffer(0xAD, (void*)DEBUG_OVERLAY_LOAD_ADDR, 0, 0x80);
         ArchiveCdDataSync(0);
         FieldRenderSyncAndFlush();
     }

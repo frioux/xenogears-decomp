@@ -14,6 +14,7 @@
 #include "main/main.h"
 #include "system/graphics.h"
 #include "system/string.h"
+#include "system/memory_map.h"
 
 extern u_char g_BuiltinArchiveTable[];
 extern u_char g_BuiltinArchiveHeader[];
@@ -47,7 +48,7 @@ void MainSystemInit(void) {
     StartCARD();
     _bu_init();
     VSyncCallback(ControllerUpdate);
-    HeapInit((void*)SystemGetHeapStart(), 0x801FC000);
+    HeapInit((void*)SystemGetHeapStart(), HEAP_END_ADDR);
     SpuInit();
     ArchiveInit(g_BuiltinArchiveTable, g_BuiltinArchiveHeader, g_DebugTable);
     SoundInitialize(0);

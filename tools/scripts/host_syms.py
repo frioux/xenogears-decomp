@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Let an overlay's C link against every named symbol of the binaries it runs beside.
+"""Add to splat's undefined symbol lists what the links need and no disassembly spells.
 
     tools/scripts/host_syms.py      (after gears, before ninja; the Makefile runs it)
 
@@ -8,9 +8,16 @@ disassembly spells. C that names another one (a struct whose members alone the o
 refers to, say) would not link. This appends PROVIDE(name = address), which the linker uses only
 for a name nothing else defines, for each symbol of the tables <bin>'s yaml lists besides
 its own symbol_addrs.<bin>.txt.
+
+It then appends the addresses config/memory_map.txt gives the link (memory_map.py,
+link_symbols), as plain assignments, which override any number splat listed.
 """
 import pathlib
 import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from memory_map import MemoryMap
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MARK = "/* host_syms.py */\n"
@@ -28,6 +35,7 @@ def host_symbols(config, own):
 
 
 def main():
+    memory = MemoryMap()
     for path in sorted((ROOT / "config").glob("*.yaml")):
         name = path.stem
         target = ROOT / "linker" / f"undefined_syms_auto.{name}.txt"
@@ -37,6 +45,8 @@ def main():
         symbols = dict(host_symbols(path.read_text(), f"config/symbol_addrs.{name}.txt"))
         if symbols:
             base += MARK + "".join(f"PROVIDE({s} = {a});\n" for s, a in symbols.items())
+        if links := memory.link_symbols(name):
+            base += MARK + "".join(f"{s} = {e};\n" for s, (e, _) in links.items())
         target.write_text(base)
 
 

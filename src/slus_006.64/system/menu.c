@@ -7,13 +7,14 @@
 #include "system/font.h"
 #include "system/kernel.h"
 #include "main/main.h"
+#include "system/memory_map.h"
 
 // Debug menu state shared with the menu overlays
 extern char* g_MenuOverlayNames[];  // Per-overlay name tables, one entry per overlay
 extern void* g_MenuGearShopHeapAnchorBlock;
 extern void* g_MenuGearShopHeapReserve;
 
-// Menu overlay entry points, loaded at 0x801C5000 (config/overlay_entries.slus_006.64.txt)
+// Menu overlay entry points, loaded at MENU_LOAD_ADDR (config/overlay_entries.slus_006.64.txt)
 extern void MenuOverlayMain(void);
 extern void MemberChangeMenuMain(void);
 extern void NameEntryMain(void);
@@ -236,8 +237,8 @@ void MenuExecute(void) {
             pDebugData = HeapAlloc(4, 1);
             g_MenuGearShopHeapAnchorBlock = pDebugData;
             // Reserve the rest of the heap, up to the top of memory
-            g_MenuGearShopHeapReserve = HeapAlloc((u32)pDebugData - 0x801DC000, 1);
-            ArchiveReadFileToBuffer(0x6B9, (void*)0x801DC000, 0, CdlModeSpeed);
+            g_MenuGearShopHeapReserve = HeapAlloc((u32)pDebugData - LIB_GEAR_LOAD_ADDR, 1);
+            ArchiveReadFileToBuffer(0x6B9, (void*)LIB_GEAR_LOAD_ADDR, 0, CdlModeSpeed);
             ArchiveCdDataSync(0);
             ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
             g_MenuGfxEnvOtBuffer0[0] = HeapAlloc(0x4000, 0);
@@ -245,8 +246,8 @@ void MenuExecute(void) {
         }
         // Reserve the rest of the heap, up to where the menu overlay is loaded
         pBlockReserve = HeapAlloc(4, 1);
-        pOverlayReserve = HeapAlloc((u32)pBlockReserve - 0x801C5000, 1);
-        ArchiveReadFileToBuffer(g_MenuOverlayIndex + 5, (void*)0x801C5000, 0, CdlModeSpeed);
+        pOverlayReserve = HeapAlloc((u32)pBlockReserve - MENU_LOAD_ADDR, 1);
+        ArchiveReadFileToBuffer(g_MenuOverlayIndex + 5, (void*)MENU_LOAD_ADDR, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
     }
 
@@ -289,7 +290,7 @@ void MenuExecute(void) {
 }
 
 // Before calling this, it's expected that the caller have loaded the correct
-// menu overlay to the correct address (0x801C5000).
+// menu overlay to the correct address (MENU_LOAD_ADDR).
 void MenuMain() {
     g_Menu = HeapAlloc(sizeof(SystemMenu), 0);
     bzero(g_Menu, sizeof(SystemMenu));

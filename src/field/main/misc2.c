@@ -25,6 +25,7 @@
 #include "system/debug.h"
 #include "field/graphics.h"
 #include "psyq/rand.h"
+#include "system/memory_map.h"
 
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
@@ -1891,7 +1892,7 @@ void FieldSnapPartyToPlayer(void) {
 
 void FieldLoadFont(void) {
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        FontSetExternalBuffer((void*)0x80270000);
+        FontSetExternalBuffer((void*)FIELD_DEBUG_FONT_BUFFER_ADDR);
         FontLoadFont(0x10, 0x10, 0x130, 0xE0, 0x400, 4, 0x3C0, 0x100, 0x100, 0x1FF, 0);
     }
     SystemTransferPaletteToVRAM(0x100, 0xF0);

@@ -14,6 +14,7 @@
 #include "system/kernel.h"
 #include "battling/heap.h"
 #include "battling/debug.h"
+#include "system/memory_map.h"
 
 // The screen size BattleSetScaleMatrix scales a requested size from.
 #define BATTLE_SCREEN_BASE_WIDTH 320
@@ -145,7 +146,7 @@ void BattleRunMainLoop(void) {
     u8 drawIndex;
 
     BattleInitGraphics();
-    pWork = BattleCreateTask(g_BattleTaskEntries[g_BattlingMainTaskIndex], 0, 0x801FE000, 0x400);
+    pWork = BattleCreateTask(g_BattleTaskEntries[g_BattlingMainTaskIndex], 0, BATTLING_TASK_STACK_ADDR, 0x400);
     startTick = g_PlayTimeVBlanks; // never used: prevTick is uninitialised on the first pass
 loop:
     frameNumber = g_BattleFrameCounter;

@@ -66,6 +66,8 @@ for running splat and the scripts on the host; the container has its own.
 | Target | What it does |
 |---|---|
 | `make check` | clean, build in *matching* mode, verify every output's sha256. The gate before any commit |
+| `make shiftable` / `shiftable-check` / `shift-test` | relink the build so code and data may change size; prove the relink is identical; pad it and report what did not follow. `tools/scripts/shiftable.py` and `shift_test.py` say how |
+| `make boot-test` | write a disc image from the shiftable build and boot it in PCSX-Redux (on the host; `PAD=slus_006.64=0x1000` pads it first) |
 | `make build` | same without the checksum |
 | `make objdiff-config` | clean, build in *report* mode, assemble originals into `expected/`, write `objdiff.json`. Prerequisite for `diff_func.sh` |
 | `make report` | `check`, `objdiff-config`, `build/progress.json`, then `tools/progress/verified.py`: every live C function counts as matched, whatever objdiff scores its relocations |
@@ -602,7 +604,10 @@ macro equivalent was never C and is `ASM_SOURCE`.
   with identical arms under a `// RECONSTRUCTED:` comment, after the scheduler dumps
   showed a deleted branch at that place and the Japanese build proved identical. A declaration initialiser beside its neighbours'
   (`u_char waited = 0; u_char rebuildWindow = 0;`) is ordinary source, not a dead store.
-- Do not hard-code addresses in C; name the symbol in `symbol_addrs` instead.
+- Do not hard-code addresses in C; name the symbol in `symbol_addrs` instead. An address
+  that does not depend on the link (where a file is read to at run time, the heap's end,
+  devkit memory) is a `#define` in `include/system/memory_map.h`; one that moves with the
+  link is a linker symbol (`config/memory_map.txt`).
 - Do not edit `tools/gcc-*`, `tools/maspsx` (submodule) or `tools/gears/prebuilt`.
   A maspsx fix upstream lacks goes in `tools/patches/maspsx-*.patch`, which
   `tools/scripts/patch_maspsx.sh` applies before every build; it needs a retail function

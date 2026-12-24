@@ -1,11 +1,26 @@
 // Functions the main exe calls in the overlays it loads.
 
 // battle
+BattleRunScene = 0x80070F40; // type:func
 BattleDrawModelPrims = 0x800B1F6C; // type:func
 BattleShadeModelPrims = 0x800B2AEC; // type:func
 BattleActorUpdateGroundHeightAndTriangle = 0x800BA8F4; // type:func
 BattleInitCameraTask = 0x800BC158; // type:func
 BattleRunAnimScript = 0x800C11CC; // type:func
+
+// The entry functions of the main overlays, in g_MainGameStates.
+
+// field
+FieldMain = 0x80077E88; // type:func
+
+// world_map
+WorldMapMain = 0x80070CFC; // type:func
+
+// battling
+BattleRunMainLoop = 0x80088E90; // type:func
+
+// movie
+MovieMain = 0x800737EC; // type:func
 
 // The menu overlays, all loaded at 0x801C5000.
 

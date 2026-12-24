@@ -6,12 +6,20 @@
 # calls <binary> <other>: <binary> names addresses in <other> under a name <other> does not
 # define (func_800xxxxx), which neither its yaml nor its overlay_entries file says.
 #
-# follows=<bin>: the binary loads where <bin>'s bss ends, so `make shiftable` takes its
+# follows=<bin>: the binary loads at <bin>'s g_HeapStart, so `make shiftable` takes its
 # base from that link rather than from the yaml.
+#
+# symbol <binary> <name> <linker expression>: an address <binary>'s link computes, which
+# replaces the number splat would give it. The bss bounds of the overlays that follow a
+# binary (<bin>_BSS_START/END) are added to that binary's link without a line here.
 
 const heap_end   0x801FC000   # HeapInit's end argument (main/main.c)
 const stack      0x801FFFF0   # the PS-X EXE header's initial stack pointer
 const devkit_end 0x80800000   # the debug overlays sit above retail's 2 MB
+
+# The main overlays are loaded where the exe's bss ends; start() clears up to the word
+# below it (g_MainBssLastWord).
+symbol slus_006.64 g_HeapStart ALIGN(main_BSS_END, 16)
 
 calls slus_006.64 battle    # the sprite code's func_800B*/func_800C11CC (system/temp1.c, temp2.c)
 calls field lib_gear        # the field models are lib_gear's (LibGear*)

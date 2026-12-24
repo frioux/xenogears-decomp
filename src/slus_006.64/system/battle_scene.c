@@ -9,9 +9,10 @@
 #include "system/font.h"
 #include "system/graphics.h"
 #include "battle/state.h"
+#include "system/memory_map.h"
 
 extern u8 g_BattleExitPlaysMovie;
-extern void BattleRunScene(void) __asm__("func_80070F40"); // overlay entry: the main exe's bss label is the only definition in this link
+extern void BattleRunScene(void); // the battle overlay's
 extern void SystemInitializeDisplayEnvironments(void);
 
 void GameSetUpDisplayAndChangeState(void) {
@@ -22,7 +23,7 @@ void GameSetUpDisplayAndChangeState(void) {
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 0);
 
     if (*g_DebuggerState != -1) {
-        FontSetExternalBuffer((void*)0x80200000);
+        FontSetExternalBuffer((void*)DEBUG_FONT_BUFFER_ADDR);
         FontLoadFont(0x10, 0x10, 0x140, 0x100, 0x3E8, 0, 0x340, 0, 0x340, 0x20, 0);
     }
 

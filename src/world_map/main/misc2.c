@@ -12,6 +12,7 @@
 #include "world_map/world_map.h"
 #include "system/sound.h"
 #include "system/string.h"
+#include "system/memory_map.h"
 
 // the menu-mode fade: WorldMapDrawFadeFrames takes a frame count and a per-frame shade
 // step, so the enter fade lifts the shade from 0 to WORLD_MAP_MENU_FADE_FRAMES *
@@ -493,7 +494,7 @@ void WorldMapEnterMenuMode(void) {
     pTemp = HeapAlloc(4, 1);
     HeapFree(pTemp);
     pTemp = (void*)((u32)pTemp & 0xFFFFFF);
-    size = (u32)pTemp + 0xFFE3B004;
+    size = (u32)pTemp - (MENU_LOAD_ADDR & 0xFFFFFF) + 4;
     g_WorldMapDecompressBuffer = HeapAlloc(size, 1);
     WorldMapQueueTwoFileLoads();
     g_WorldMapSavedVramTexture = HeapAlloc(WORLD_MAP_SAVED_TEXTURE_WIDTH * WORLD_MAP_SAVED_TEXTURE_HEIGHT * sizeof(u16), 0);

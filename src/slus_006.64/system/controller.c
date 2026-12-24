@@ -7,6 +7,7 @@
 #include "psyq/pc.h"
 #include "system/kernel.h"
 #include "psyq/stdio.h"
+#include "system/memory_map.h"
 
 // Frames a button is held before ControllerPoll starts repeating it
 #define CONTROLLER_REPEAT_DELAY_FRAMES 32
@@ -326,7 +327,7 @@ void GfxDumpVramToTim(RECT* pRect, char* pPath) {
     TimHeader header;
     int fd;
 
-    StoreImage(pRect, (u_long*)0x80700000);
+    StoreImage(pRect, (u_long*)VRAM_DUMP_OUTPUT_ADDR);
     header.magic = GFX_TIM_MAGIC;
     header.flags = GFX_TIM_16BIT;
     header.size = pRect->w * pRect->h * 2 + 0xC;
@@ -336,7 +337,7 @@ void GfxDumpVramToTim(RECT* pRect, char* pPath) {
     header.rect.h = pRect->h;
     fd = PCcreate(pPath, 0);
     PCwrite(fd, (char*)&header, 0x14);
-    PCwrite(fd, (char*)0x80700000, pRect->w * pRect->h * 2);
+    PCwrite(fd, (char*)VRAM_DUMP_OUTPUT_ADDR, pRect->w * pRect->h * 2);
     PCclose(fd);
 }
 
@@ -354,15 +355,15 @@ int GfxDumpVramToPpm(RECT* pRect, char* pPath) {
     s32 i; // s32 and not int: the typedef is what makes cc1 keep retail's loop copy
     int fd;
 
-    // 0x80600000/0x80700000 are the raw VRAM scratch buffers, spelled as literals
+    // The raw VRAM scratch buffers, spelled as literals
     // in the original (a bare lui), which is why they are not symbol references.
-    StoreImage(pRect, (u_long*)0x80600000);
+    StoreImage(pRect, (u_long*)VRAM_DUMP_BUFFER_ADDR);
     DrawSync(0);
     sprintf(buffer, "P6\r%d %d\r255\r", pRect->w, pRect->h);
 
     count = pRect->w * pRect->h;
-    pSrc = (Pixel16*)0x80600000;
-    pDst = (u_char*)0x80700000;
+    pSrc = (Pixel16*)VRAM_DUMP_BUFFER_ADDR;
+    pDst = (u_char*)VRAM_DUMP_OUTPUT_ADDR;
     i = count;
     while (i-- != 0) {
         *pDst++ = pSrc->red << 3;
@@ -375,7 +376,7 @@ int GfxDumpVramToPpm(RECT* pRect, char* pPath) {
     if (fd == -1)
         return -1;
     PCwrite(fd, buffer, strlen(buffer));
-    PCwrite(fd, (char*)0x80700000, count * 3);
+    PCwrite(fd, (char*)VRAM_DUMP_OUTPUT_ADDR, count * 3);
     PCclose(fd);
     return 0;
 }

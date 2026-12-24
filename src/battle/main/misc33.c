@@ -17,6 +17,7 @@
 #include "system/font.h"
 #include "system/controller.h"
 #include "system/kernel.h"
+#include "system/memory_map.h"
 
 // The number sprite BattleSpawnNumberEcho builds: how many frames it lives.
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
@@ -387,7 +388,7 @@ void BattleLoadEffectOverlay(void) {
         BattleWaitArchiveSync();
         ArchiveGetArchiveOffsetIndices(&alignedIndex, &remainder);
         ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 2);
-        ArchiveReadFileToBuffer(overlay + 2, (void *)0x801FC000, 0, CdlModeSpeed);
+        ArchiveReadFileToBuffer(overlay + 2, (void *)BATTLE_EFFECT_LOAD_ADDR, 0, CdlModeSpeed);
         BattleWaitArchiveSync();
         ArchiveSetIndex(alignedIndex, remainder);
         DrawSync(0);

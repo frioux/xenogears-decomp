@@ -92,7 +92,7 @@ docker:
 # Rosetta (splat split, for hours), and a deadline turns that into a failure.
 BUILD_TIMEOUT ?= 1800
 build objdiff-config report parks shiftable shiftable-check shift-test: docker
-	docker run --rm $(DOCKER_TTY) --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && timeout $(BUILD_TIMEOUT) make $@'
+	docker run --rm $(DOCKER_TTY) --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && timeout $(BUILD_TIMEOUT) make $@ PAD="$(PAD)"'
 # Open a shell in the build container with the repo mounted, for running ninja /
 # objdiff / objdump by hand.
 shell: docker
@@ -124,7 +124,7 @@ objdiff-config:
 # (it records the original layout in shift_layout.tsv).
 shiftable:
 	$(MAKE) build
-	$(PYTHON) tools/scripts/shiftable.py
+	$(PYTHON) tools/scripts/shiftable.py $(foreach p,$(PAD),--pad $(p))
 
 # With unmodified sources the two builds must be identical, which this requires.
 shiftable-check:
@@ -211,7 +211,16 @@ extract:
 disc:
 	$(PYTHON) tools/scripts/build_disc.py $(if $(DISC),"$(DISC)")
 
+# Write a disc image from the shiftable build and boot it in PCSX-Redux, on the host
+# (tools/scripts/boot_test.py). PAD=slus_006.64=0x1000 (bytes ahead of that binary's code;
+# several may be given) boots a build in which everything behind the padding has moved.
+BOOT_BUILT = $(BUILD_DIR)/shift/$(if $(PAD),padded/,)out
+boot-test:
+	$(MAKE) $(if $(PAD),shiftable,shiftable-check) PAD="$(PAD)"
+	$(PYTHON) tools/scripts/build_disc.py $(if $(DISC),"$(DISC)") --built $(BOOT_BUILT) -o $(BUILD_DIR)/disc/boot-test.bin
+	$(PYTHON) tools/scripts/boot_test.py $(BUILD_DIR)/disc/boot-test.cue --elfs $(BOOT_BUILT)
+
 ### Settings
 .SECONDARY:
-.PHONY: all clean default extract disc docker shell build check objdiff-config report parks shiftable shiftable-check shift-test probes placeholders snapshot progress progress-publish
+.PHONY: all clean default extract disc docker shell build check objdiff-config report parks shiftable shiftable-check shift-test boot-test probes placeholders snapshot progress progress-publish
 SHELL = /bin/bash -e -o pipefail

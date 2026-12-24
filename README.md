@@ -67,8 +67,12 @@ is appended after the last one; `tools/scripts/build_disc.py --no-relocate` fail
 `tools/scripts/test_build_disc.py <disc1.bin> <disc2.bin>` tests the writer (matching build
 required). `build/disc/` is emptied by the next `make build`, so move an image you want to keep.
 
-No changed image has been booted yet, on hardware or an emulator. Room on the disc is not room
-in memory: nothing here checks that a grown overlay still fits where the game loads it. A game
+`make boot-test DISC=<disc 1 .bin>` writes an image from the relinked (`make shiftable`) build and
+boots it headless in [PCSX-Redux](https://github.com/grumpycoders/pcsx-redux) as far as the
+opening movie; `PAD=slus_006.64=0x1000` moves everything behind the executable's code first, and
+that image boots too. Nothing further into the game has been run, and nothing on hardware. Room on
+the disc is not room in memory: `make shiftable` fails if a grown binary no longer fits where the
+game loads it (`config/memory_map.txt`). A game
 in progress keeps the executable it booted when you swap discs, so make both images from the
 same build.
 
