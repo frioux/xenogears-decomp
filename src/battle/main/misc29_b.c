@@ -225,7 +225,7 @@ extern void BattleInitStateWorkBuffers(void);
 void BattleInitStageDisplay(s32 stage) {
     BattleInitFrameRenderState();
     BattleInitStateWorkBuffers();
-    BattleStartSpawnLoadTask(stage);
+    BattleStartSpawnLoadTask((u8 *)stage);
     SoundFreeWdsEntry((void *)g_GameWdsEntrySlot3);
 
     SpriteSetSVec(&g_BattleCamera.wantedEye, g_BattleStageData->cameras[0].eye.x, g_BattleStageData->cameras[0].eye.y,

@@ -535,73 +535,73 @@ void BattleInitOptionsScreen(s32 mode) {
 // The rows of the text lists, and the lists (g_BattleTextLists).
 BattleTextEntry g_BattleOptionPages[2][2] = {
     {
-        {BATTLE_TEXT_ENTRY_AUTO_CALL, 37, {0}, "", BattleHandleSelectionInputPad0, 0},
-        {BATTLE_TEXT_ENTRY_AUTO_CALL, 41, {0}, "", BattleMoveVibrationCursorPad0, 0},
+        {BATTLE_TEXT_ENTRY_AUTO_CALL, 37, {0}, "", (void (*)(void *))BattleHandleSelectionInputPad0, 0},
+        {BATTLE_TEXT_ENTRY_AUTO_CALL, 41, {0}, "", (void (*)(void *))BattleMoveVibrationCursorPad0, 0},
     },
     {
-        {BATTLE_TEXT_ENTRY_AUTO_CALL, 38, {0}, "", BattleHandleSelectionInputPad1, 0},
-        {BATTLE_TEXT_ENTRY_AUTO_CALL, 41, {0}, "", BattleMoveVibrationCursorPad1, 0},
+        {BATTLE_TEXT_ENTRY_AUTO_CALL, 38, {0}, "", (void (*)(void *))BattleHandleSelectionInputPad1, 0},
+        {BATTLE_TEXT_ENTRY_AUTO_CALL, 41, {0}, "", (void (*)(void *))BattleMoveVibrationCursorPad1, 0},
     },
 };
 
 BattleTextEntry g_BattleMainRows[5] = {
-    {0, 1, {0}, "BONUS BATTLING", BattleSetCurrentTextList, (void*)BATTLE_TEXT_LIST_MATCH_OPTIONS},
+    {0, 1, {0}, "BONUS BATTLING", (void (*)(void *))BattleSetCurrentTextList, (void*)BATTLE_TEXT_LIST_MATCH_OPTIONS},
     {BATTLE_TEXT_ENTRY_DISABLED, 0, {0}, "", 0, 0},
-    {0, 2, {0}, "PRACTICE", BattleInitOptionsScreen, (void*)4},
-    {0, 3, {0}, "TUTORIAL", BattleStartTutorial, 0},
-    {0, 5, {0}, "EXIT", BattleReturnToMainLoop, 0},
+    {0, 2, {0}, "PRACTICE", (void (*)(void *))BattleInitOptionsScreen, (void*)4},
+    {0, 3, {0}, "TUTORIAL", (void (*)(void *))BattleStartTutorial, 0},
+    {0, 5, {0}, "EXIT", (void (*)(void *))BattleReturnToMainLoop, 0},
 };
 
 BattleTextEntry g_BattleMatchOptionRows[7] = {
-    {0, 7, {0}, "PLAYER1 VS COM", BattleInitOptionsScreen, (void*)1},
-    {0, 8, {0}, "PLAYER1 VS PLAYER2", BattleInitOptionsScreen, (void*)2},
-    {0, 9, {0}, "COM VS COM", BattleInitOptionsScreen, (void*)3},
+    {0, 7, {0}, "PLAYER1 VS COM", (void (*)(void *))BattleInitOptionsScreen, (void*)1},
+    {0, 8, {0}, "PLAYER1 VS PLAYER2", (void (*)(void *))BattleInitOptionsScreen, (void*)2},
+    {0, 9, {0}, "COM VS COM", (void (*)(void *))BattleInitOptionsScreen, (void*)3},
     {BATTLE_TEXT_ENTRY_DISABLED, 0, {0}, "", 0, 0},
-    {BATTLE_TEXT_ENTRY_AUTO_CALL | BATTLE_TEXT_ENTRY_ALIGNED, 10, {0}, "NUM OF MATCHES", BattleMoveMatchCountCursor, 0},
-    {BATTLE_TEXT_ENTRY_AUTO_CALL | BATTLE_TEXT_ENTRY_ALIGNED, 11, {0}, "COM LEVEL", BattleMoveDifficultyCursor, 0},
-    {BATTLE_TEXT_ENTRY_AUTO_CALL | BATTLE_TEXT_ENTRY_ALIGNED, 12, {0}, "RUBBER BAND", BattleMoveOnOffCursor, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL | BATTLE_TEXT_ENTRY_ALIGNED, 10, {0}, "NUM OF MATCHES", (void (*)(void *))BattleMoveMatchCountCursor, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL | BATTLE_TEXT_ENTRY_ALIGNED, 11, {0}, "COM LEVEL", (void (*)(void *))BattleMoveDifficultyCursor, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL | BATTLE_TEXT_ENTRY_ALIGNED, 12, {0}, "RUBBER BAND", (void (*)(void *))BattleMoveOnOffCursor, 0},
 };
 
 BattleTextEntry g_BattlePauseRows[2] = {
-    {0, 13, {0}, "CONTINUE BOUT", BattleResumeFromTextWindow, 0},
-    {0, 14, {0}, "GIVE UP", BattleSetCurrentTextList, (void*)BATTLE_TEXT_LIST_GIVE_UP},
+    {0, 13, {0}, "CONTINUE BOUT", (void (*)(void *))BattleResumeFromTextWindow, 0},
+    {0, 14, {0}, "GIVE UP", (void (*)(void *))BattleSetCurrentTextList, (void*)BATTLE_TEXT_LIST_GIVE_UP},
 };
 
 BattleTextEntry g_BattleGameSettingRows[5] = {
-    {BATTLE_TEXT_ENTRY_AUTO_CALL, 11, {0}, "GAME LEVEL", BattleMoveDifficultyCursor, 0},
-    {BATTLE_TEXT_ENTRY_AUTO_CALL, 19, {0}, "MOTION SPEED", BattleMoveSpeedCursor, 0},
-    {BATTLE_TEXT_ENTRY_AUTO_CALL, 20, {0}, "FRAME RATE", BattleMoveFrameRateCursor, 0},
-    {BATTLE_TEXT_ENTRY_AUTO_CALL, 35, {0}, "GEAR 1", BattleMoveComCursorPad0, 0},
-    {BATTLE_TEXT_ENTRY_AUTO_CALL, 36, {0}, "GEAR 2", BattleMoveComCursorPad1, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL, 11, {0}, "GAME LEVEL", (void (*)(void *))BattleMoveDifficultyCursor, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL, 19, {0}, "MOTION SPEED", (void (*)(void *))BattleMoveSpeedCursor, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL, 20, {0}, "FRAME RATE", (void (*)(void *))BattleMoveFrameRateCursor, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL, 35, {0}, "GEAR 1", (void (*)(void *))BattleMoveComCursorPad0, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL, 36, {0}, "GEAR 2", (void (*)(void *))BattleMoveComCursorPad1, 0},
 };
 
 BattleTextEntry g_BattleGiveUpRows[2] = {
-    {0, 42, {0}, "YES", BattleExitOptionsScreen, 0},
-    {0, 42, {0}, "NO", BattleSetCurrentTextList, (void*)BATTLE_TEXT_LIST_PAUSE},
+    {0, 42, {0}, "YES", (void (*)(void *))BattleExitOptionsScreen, 0},
+    {0, 42, {0}, "NO", (void (*)(void *))BattleSetCurrentTextList, (void*)BATTLE_TEXT_LIST_PAUSE},
 };
 
 BattleTextEntry g_BattlePracticePauseRows[4] = {
-    {0, 16, {0}, "RETURN TO PRACTICE", BattleResumeFromTextWindow, 0},
-    {BATTLE_TEXT_ENTRY_AUTO_CALL, 18, {0}, "AI", BattleMoveComBehaviorCursor, 0},
-    {BATTLE_TEXT_ENTRY_AUTO_CALL, 20, {0}, "FRAME RATE", BattleMoveFrameRateCursor, 0},
-    {0, 17, {0}, "EXIT PRACTICE MODE", BattleExitOptionsScreen, 0},
+    {0, 16, {0}, "RETURN TO PRACTICE", (void (*)(void *))BattleResumeFromTextWindow, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL, 18, {0}, "AI", (void (*)(void *))BattleMoveComBehaviorCursor, 0},
+    {BATTLE_TEXT_ENTRY_AUTO_CALL, 20, {0}, "FRAME RATE", (void (*)(void *))BattleMoveFrameRateCursor, 0},
+    {0, 17, {0}, "EXIT PRACTICE MODE", (void (*)(void *))BattleExitOptionsScreen, 0},
 };
 
 BattleTextList g_BattleTextLists[BATTLE_TEXT_LIST_COUNT] = {
     // BATTLE_TEXT_LIST_PAUSE
     {0, {0}, g_BattlePauseRows, 2, BATTLE_TEXT_LIST_PAUSE, 0},
     // BATTLE_TEXT_LIST_GAME_SETTINGS
-    {32, {0}, g_BattleGameSettingRows, 5, BATTLE_TEXT_LIST_PAUSE, BattleDrawOptionRows0To4},
+    {32, {0}, g_BattleGameSettingRows, 5, BATTLE_TEXT_LIST_PAUSE, (void (*)(void *))BattleDrawOptionRows0To4},
     // BATTLE_TEXT_LIST_GIVE_UP
     {0, {0}, g_BattleGiveUpRows, 2, BATTLE_TEXT_LIST_PAUSE, 0},
     // BATTLE_TEXT_LIST_MAIN
     {0, {0}, g_BattleMainRows, 5, BATTLE_TEXT_LIST_MAIN, 0},
     // BATTLE_TEXT_LIST_MATCH_OPTIONS
-    {0, {0}, g_BattleMatchOptionRows, 7, BATTLE_TEXT_LIST_MAIN, BattleDrawOptionRows4To6},
+    {0, {0}, g_BattleMatchOptionRows, 7, BATTLE_TEXT_LIST_MAIN, (void (*)(void *))BattleDrawOptionRows4To6},
     // BATTLE_TEXT_LIST_PLAYER1
     {0, {0}, g_BattleOptionPages[0], 2, BATTLE_TEXT_LIST_MAIN, 0},
     // BATTLE_TEXT_LIST_PLAYER2
     {0, {0}, g_BattleOptionPages[1], 2, BATTLE_TEXT_LIST_MAIN, 0},
     // BATTLE_TEXT_LIST_PRACTICE_PAUSE
-    {1, {0}, g_BattlePracticePauseRows, 4, BATTLE_TEXT_LIST_PRACTICE_PAUSE, BattleDrawOptionRows0To2},
+    {1, {0}, g_BattlePracticePauseRows, 4, BATTLE_TEXT_LIST_PRACTICE_PAUSE, (void (*)(void *))BattleDrawOptionRows0To2},
 };

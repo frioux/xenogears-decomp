@@ -33,7 +33,7 @@ void* restartIntr();
 InterruptControl_t g_InterruptControl = {
     "$Id: intr.c,v 1.76 1997/02/12 12:45:05 makoto Exp $",
     0,
-    setIntr,
+    (void (*)(unsigned int, VoidCallback_t))setIntr,
     startIntr,
     stopIntr,
     0,
