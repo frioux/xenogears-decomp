@@ -8,7 +8,7 @@ The SDK trees are public (github.com/sozud/psy-q: versions 3.3, 3.5, 3.6, 4.0,
 line per exported function, `ARCHIVE/MODULE.OBJ <TAB> NAME <TAB> <hex words>`,
 where a word is 8 hex chars and a word the linker relocates is 0xDEADBEEF.
 
-Producing that dump (see also reports/TRACKER.md "Naming"):
+Producing that dump:
 
     cargo install --path psy-k-bin          # or build it in a checkout of psy-k
     psyk extract LIBGPU.LIB                 # inside a dir holding the .LIB
