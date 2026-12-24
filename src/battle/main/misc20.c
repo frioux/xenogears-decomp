@@ -28,7 +28,21 @@ extern BattleTableEntry *g_BattleTargetSlotEntry;
 extern BattleSlotState *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
 extern u8 *g_BattleActingAttackLevel;
-extern s32 g_BattleRowOpcodeHandlers[];
+// .data
+// The same for a gear's action row.
+void (*g_BattleRowOpcodeHandlers[11])(void) = {
+    BattleComputeGearActionAmount,
+    BattleApplyGearRowCondition,
+    BattleClearDefensePenalty,
+    BattleComputeGearAccessoryHealAmount,
+    BattleComputeGearRowHealAmount,
+    BattleStartTargetHyperMode,
+    BattleComputeFuelLossAmount,
+    BattleComputeFuelGainAmount,
+    BattleClearGearConditions,
+    BattleRollFormulaDamage,
+    BattleComputeGearRowEtherHealAmount,
+};
 extern s8 BattleTryApplyGearCondition(u8);
 extern s32 BattleRollGearHitResult(void);
 extern void BattleRestoreEtherRowTargets(); // called without a prototype
@@ -84,7 +98,7 @@ void BattleRunGearActionRow(void) {
             g_BattleCurSlotState = &pSlot->state;
             g_BattleTargetAttackLevel = &pSlot->state.attackLevel;
             BattleSelectRowForTargetOnFoot();
-            ((void (*)(void))g_BattleRowOpcodeHandlers[g_BattleCurrentRow->opcode])();
+            g_BattleRowOpcodeHandlers[g_BattleCurrentRow->opcode]();
             if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == BATTLE_SLOT_STATE_HP_DAMAGE) {
                 one = 1;
                 flags = g_BattleCurrentRow->actionFlags;

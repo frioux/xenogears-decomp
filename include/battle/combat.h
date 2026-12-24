@@ -80,4 +80,23 @@ extern void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus);
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT 60
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0 80
 
+// The action row handlers (g_BattleActionHandlers, g_BattleRowOpcodeHandlers).
+extern void BattleComputeActionAmount(void);
+extern void BattleComputeEtherHealAmount(void);
+extern void BattleRollDrainAction(void);
+extern void BattleRollFormulaDamage(void);
+extern void BattleRollAndClearTargetConditions(void);
+extern void BattleComputeReviveAmount(void);
+extern void BattleComputeGearHealAmount(void);
+extern void BattleComputeGearActionAmount(void);
+extern void BattleApplyGearRowCondition(void);
+extern void BattleClearDefensePenalty(void);
+extern void BattleComputeGearAccessoryHealAmount(void);
+extern void BattleComputeGearRowHealAmount(void);
+extern void BattleStartTargetHyperMode(void);
+extern void BattleComputeFuelLossAmount(void);
+extern void BattleComputeFuelGainAmount(void);
+extern void BattleClearGearConditions(void);
+extern void BattleComputeGearRowEtherHealAmount(void);
+
 #endif

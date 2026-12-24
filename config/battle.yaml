@@ -129,5 +129,11 @@ segments:
       - [0x52558, data]
       - [0x536BC, .data, main/misc13] # g_BattleCommandStatusBytes
       - [0x536FC, data]
+      - [0x5399C, .data, main/misc17] # g_BattleActionHandlers
+      - [0x539BC, data]
+      - [0x539C0, .data, main/misc19] # g_BattleCurWorkBlock
+      - [0x539C4, data]
+      - [0x539EC, .data, main/misc20] # g_BattleRowOpcodeHandlers
+      - [0x53A18, data]
       - { vram: 0x800C3A70, type: bss4 }
   - [0x53F80]

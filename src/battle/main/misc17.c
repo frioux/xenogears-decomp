@@ -93,7 +93,18 @@ void BattleBuildMenuColumnPackages(u8, u8 *);
 extern void* bzero(u_char* pDst, int size);
 extern BattleSlotState *g_BattleCurSlotState;
 extern BattleSlotState *g_BattleActingSlotState;
-extern void *g_BattleActionHandlers[];
+// .data
+// An action row's opcode selects the handler run on each target.
+void (*g_BattleActionHandlers[8])(void) = {
+    BattleComputeActionAmount,
+    BattleComputeEtherHealAmount,
+    BattleApplyScriptConditionTimer,
+    BattleRollDrainAction,
+    BattleRollFormulaDamage,
+    BattleRollAndClearTargetConditions,
+    BattleComputeReviveAmount,
+    BattleComputeGearHealAmount,
+};
 extern u8 g_BattleActionRowResult; // cleared by BattleRunCurrentActionRow ahead of the row, and what it returns
 void BattleAccumulateDamageTaken(void);
 void BattleRollStripTargetEffects(void);
@@ -964,7 +975,7 @@ u8 BattleRunCurrentActionRow(void) {
             if (g_BattleCurSlotIndex < MAX_PARTY_MEMBERS) {
                 BattleRollCounterAttack();
             }
-            ((void (*)(void))g_BattleActionHandlers[g_BattleCurrentRow->opcode])();
+            g_BattleActionHandlers[g_BattleCurrentRow->opcode]();
             BattleResolveSlotActionState();
             if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == BATTLE_SLOT_STATE_HP_DAMAGE) {
                 flags = g_BattleCurrentRow->actionFlags;

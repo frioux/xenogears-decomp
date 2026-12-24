@@ -33,6 +33,9 @@ extern BattleTableEntry* g_BattleActingSlot;
 extern void BattleSetGearHpFromCharacterHp(u8 slot, BattleTableEntry* pSource);
 extern BattleSlotState* g_BattleCurSlotState;
 
+// .data
+BattleWorkBlock* g_BattleCurWorkBlock = &g_BattleWorkBlock;
+
 s32 BattleGetActorConditionCode(u8 slot) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];
     u16 flags1 = pSlot->activeEffectFlags1;
