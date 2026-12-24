@@ -140,6 +140,33 @@ def zones(data):
     return result
 
 
+# FieldComponentsLoad's walkmesh section (field/main/misc3.c): u32 walkmeshes plus one,
+# four triangle block sizes, the material words' offset, then (triangles, vertices) offsets
+# per walkmesh. The top one of several is the camera's floor, not an actor's.
+ATTR_SLIDE = 0x400000  # a ledge, jumped onto
+ATTR_LAYER0_BLOCK = 0x800000  # on layer 0, no floor to stand on (a pit)
+
+
+def floor(data):
+    """The walkable triangles of a walkmesh section, as ((x, z), (x, z), (x, z))."""
+    if len(data) < 0x18:
+        return []
+    count, *_, materials = struct.unpack_from('<6I', data)
+    sizes = struct.unpack_from('<4I', data, 4)
+    found = []
+    for layer in range(max(1, min(count, 5) - 1)):
+        at, vertices = struct.unpack_from('<2I', data, 0x18 + 8 * layer)
+        for i in range(sizes[layer] // 14):
+            *corners, _, _, _, material, _ = struct.unpack_from('<3H3hBb', data, at + 14 * i)
+            flags = materials + 4 * material
+            word = struct.unpack_from('<I', data, flags)[0] if flags + 4 <= len(data) else 0
+            if word & ATTR_SLIDE or (layer == 0 and word & ATTR_LAYER0_BLOCK):
+                continue
+            points = [struct.unpack_from('<3h', data, vertices + 8 * v) for v in corners]
+            found.append(tuple((x, z) for x, _, z in points))
+    return found
+
+
 # FieldActorFileData (include/field/actor.h): ActorFile::numEntitites and actorData
 ACTOR_COUNT_AT = 0x18C
 

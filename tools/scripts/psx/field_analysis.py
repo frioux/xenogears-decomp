@@ -38,6 +38,7 @@ START_SCRIPT = (0x07, 0x08, 0x09)
 class Map:
     zones = ()  # (x, z) centre of each trigger zone
     spawns = ()  # (x, z, rotation y) each actor starts at
+    floor = ()  # walkable triangles, ((x, z), (x, z), (x, z))
 
     def __init__(self, disc, map_num, data):
         self.discs = [disc]
@@ -46,6 +47,7 @@ class Map:
         self.dialogs = field.dialog_strings(field.section(data, 'dialogs'))
         self.zones = field.zones(field.section(data, 'triggers'))
         self.spawns = field.spawns(data)
+        self.floor = field.floor(field.section(data, 'walkmesh'))
         self.routines, self.insns, self.problems = field.disassemble(self.scripts)
         self._guards = {}
         # who holds each instruction, and who starts each routine
@@ -161,6 +163,7 @@ def load(discs):
             digest = (map_num, hashlib.sha256(field.section(data, 'scripts')
                                               + field.section(data, 'dialogs')
                                               + field.section(data, 'triggers')
+                                              + field.section(data, 'walkmesh')
                                               + repr(field.spawns(data)).encode()).hexdigest())
             if digest not in by_content:
                 by_content[digest] = Map(number, map_num, data)

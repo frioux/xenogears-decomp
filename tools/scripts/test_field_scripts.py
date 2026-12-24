@@ -194,6 +194,27 @@ class Hints(unittest.TestCase):
         edges = {1: [(1, 3, 'scripted'), (0, 2, 'door')], 2: [(0, 3, 'door 2')]}
         self.assertEqual(field_hints.next_hops(edges, {3}), {1: 'door', 2: 'door 2'})
 
+    def test_crossing_a_line_is_pointed_at_on_the_floor(self):
+        # 1: update: if z (var 0x20) < 80 write the flag. The floor is two squares side by
+        # side, x 0..100 and 100..400, z 0..200
+        square = lambda left, right: [((left, 0), (right, 0), (right, 200)), ((left, 0), (right, 200), (left, 200))]
+        code = b'\x00' + b'\x02' + word(0x20) + word(80) + b'\x43' + word(12) + set_flag(5) + b'\x00'
+        m = actors_map(code, {1: 1})
+        m.floor = square(0, 100) + square(100, 400)
+        [t] = self.triggers(m, 9)
+        self.assertEqual(t.kind, 'zone')
+        x, z = t.pos
+        self.assertTrue(80 - field_hints.PAST <= z < 80 and 0 <= x <= 400, t.pos)
+
+    def test_floor_within(self):
+        floor = [((0, 0), (10, 0), (0, 10)), ((500, 0), (800, 0), (500, 300))]
+        self.assertEqual(field_hints.interval([(3, 80, True)]), (None, 79))
+        self.assertEqual(field_hints.interval([(2, -5, False), (3, -20, False)]), (-20, -5))
+        # the wider stretch of floor past the line, not the space between the two
+        x, z = field_hints.floor_within(floor, (None, None), (None, 79))
+        self.assertTrue(500 <= x <= 800 and 0 <= z <= 79, (x, z))
+        self.assertIsNone(field_hints.floor_within(floor, (900, None), (None, None)))
+
     def test_table(self):
         door = field_hints.Trigger('zone', 1, 0, (5, -6), False, None, (), 0)
         goal = field_hints.Trigger('talk', 2, 3, None, False, 'why', (), 0)
@@ -243,6 +264,21 @@ def disc_images():
 
 
 class Discs(unittest.TestCase):
+    @unittest.skipUnless(disc_images(), 'no disc image')
+    def test_hint_tables_arrive_and_place_every_line_trigger(self):
+        discs = [field.Disc(path) for path in disc_images()]
+        for disc in discs:
+            self.addCleanup(disc.close)
+        maps, _ = field_analysis.load(discs)
+        debug = field_analysis.debug_maps(maps)
+        for number, disc in enumerate(discs, 1):
+            hints = field_hints.build([m for m in maps if number in m.discs and m.num not in debug],
+                                      disc.world_rects())
+            self.assertEqual(field_hints.check(field_hints.pack(hints)), [])
+            triggers = [s.trigger for s in hints.sites] + [e.trigger for e in hints.exits]
+            unplaced = [(t.map, t.actor) for t in triggers if t.reason == 'tests one axis of the position']
+            self.assertEqual(unplaced, [], f'disc {number}: (map, actor) of triggers with no position')
+
     @unittest.skipUnless(disc_images(), 'no disc image')
     def test_every_routine_of_every_map_stays_in_sync(self):
         discs = [field.Disc(path) for path in disc_images()]

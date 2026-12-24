@@ -63,6 +63,8 @@ SAVED_BYTES = 0x400  # FIELD_SCRIPT_MEMORY_SAVED_COUNT words; above, a variable 
 MAX_DEPTH = 8
 MAX_STATES = 4000
 MAX_WRITERS = 16  # a variable set in more places than this is not chased
+SLACK = 16  # world units either side of a coordinate tested for equality
+PAST = 64  # world units past a line the player has to cross, where the arrow points
 
 TALK, TOUCH, ZONE, AUTO, UNRESOLVED = 'talk', 'touch', 'zone', 'automatic', 'unresolved'
 CLASSES = (TALK, TOUCH, ZONE, AUTO, UNRESOLVED)
@@ -70,6 +72,85 @@ CLASSES = (TALK, TOUCH, ZONE, AUTO, UNRESOLVED)
 KINDS = {TALK: 0, TOUCH: 1, ZONE: 2, AUTO: 3, UNRESOLVED: 4}
 NO_COORD = -0x8000
 WORLD = 'world'
+
+
+def interval(tests):
+    """[lo, hi] a coordinate lies in when it passes every (test, constant, taken); None where
+    a side is open. Equality is taken as a little either side."""
+    lo = hi = None
+    for test, constant, taken in tests:
+        if not taken:
+            test = {0: 1, 1: 0, 2: 5, 5: 2, 3: 4, 4: 3}[test]
+        low = {0: constant - SLACK, 2: constant + 1, 4: constant}.get(test)
+        high = {0: constant + SLACK, 3: constant - 1, 5: constant}.get(test)
+        if low is not None:
+            lo = low if lo is None else max(lo, low)
+        if high is not None:
+            hi = high if hi is None else min(hi, high)
+    return lo, hi
+
+
+def clip(polygon, axis, bound, keep_above):
+    """The part of a convex polygon on one side of the line where coordinate `axis` is `bound`."""
+    result = []
+    for i, b in enumerate(polygon):
+        a = polygon[i - 1]
+        inside_a, inside_b = ((p[axis] >= bound) if keep_above else (p[axis] <= bound) for p in (a, b))
+        if inside_a != inside_b:
+            t = (bound - a[axis]) / (b[axis] - a[axis])
+            result.append(tuple(a[j] + t * (b[j] - a[j]) for j in (0, 1)))
+        if inside_b:
+            result.append(b)
+    return result
+
+
+def area_centre(polygon):
+    """(area, (x, z) mean of the corners) of a polygon."""
+    twice = sum(polygon[i - 1][0] * p[1] - p[0] * polygon[i - 1][1] for i, p in enumerate(polygon))
+    return abs(twice) / 2, tuple(sum(p[j] for p in polygon) / len(polygon) for j in (0, 1))
+
+
+def floor_within(floor, x, z):
+    """A point of the floor inside x and z intervals: on the widest piece of floor there,
+    just past the line where an interval is open on one side. None if no floor is inside."""
+    for depth in (PAST, None):
+        pieces = []  # (triangle, its part inside)
+        for triangle in floor:
+            polygon = list(triangle)
+            for axis, (lo, hi) in enumerate((x, z)):
+                if depth is not None and (lo is None) != (hi is None):
+                    lo, hi = (hi - depth, hi) if lo is None else (lo, lo + depth)
+                if lo is not None and polygon:
+                    polygon = clip(polygon, axis, lo, True)
+                if hi is not None and polygon:
+                    polygon = clip(polygon, axis, hi, False)
+            if len(polygon) >= 3 and area_centre(polygon)[0] > 1:
+                pieces.append((triangle, polygon))
+        if pieces:
+            break
+    else:
+        return None
+    # pieces whose triangles share a corner are one stretch of floor
+    group = list(range(len(pieces)))
+
+    def root(i):
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+
+    corners = {}
+    for i, (triangle, _) in enumerate(pieces):
+        for point in triangle:
+            group[root(i)] = root(corners.setdefault(point, i))
+    stretches = collections.defaultdict(list)
+    for i, (_, polygon) in enumerate(pieces):
+        stretches[root(i)].append(area_centre(polygon))
+    widest = max(stretches.values(), key=lambda s: sum(a for a, _ in s))
+    total = sum(a for a, _ in widest)
+    middle = tuple(sum(a * c[j] for a, c in widest) / total for j in (0, 1))
+    # the middle of a stretch need not be on it: the nearest piece's middle is
+    return tuple(round(v) for v in min((c for _, c in widest), key=lambda c: math.dist(c, middle)))
 
 
 class Trigger(collections.namedtuple('Trigger', 'kind map actor pos ambiguous reason caveats depth')):
@@ -402,11 +483,15 @@ class World:
         bounds = collections.defaultdict(list)
         for c in conditions:
             if c[0] == 'var' and c[1] in axes and c[2] in (0, 2, 3, 4, 5):
-                bounds[axes[c[1]]].append(c[3])
+                bounds[axes[c[1]]].append((c[2], c[3], c[4]))
         if bounds:
+            # where the floor passes the tests; without a floor there, the constants
+            position = floor_within(m.floor, *(interval(bounds.get(a, ())) for a in 'xz'))
+            if position:
+                return [Trigger(ZONE, m.num, actor, position, False, None, caveats, depth)]
             if len(bounds) == 2:
-                position = tuple(sum(bounds[a]) // len(bounds[a]) for a in 'xz')
-                return [Trigger(ZONE, m.num, actor, position, len(bounds['x']) < 2 or len(bounds['z']) < 2,
+                position = tuple(sum(b[1] for b in bounds[a]) // len(bounds[a]) for a in 'xz')
+                return [Trigger(ZONE, m.num, actor, position, any(len(bounds[a]) < 2 for a in 'xz'),
                                 None, caveats, depth)]
             return [Trigger(ZONE, m.num, actor, None, False, 'tests one axis of the position', caveats, depth)]
         if 'needs a button' in caveats:
