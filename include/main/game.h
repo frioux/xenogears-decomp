@@ -294,7 +294,10 @@ typedef struct {
 #define WORLD_MAP_STATE_VEHICLE_MASK 0x1FFF
 
 // g_GameState.progressFlags: hyper mode is unlocked (FieldScriptUnlockHyperMode);
-// FieldScriptCopyCharacter has filled character 9 (Shitan2) or 10 (Emerada2).
+// FieldScriptCopyCharacter has filled character 9 (Shitan2) or 10 (Emerada2). With
+// UNSPLIT_EXPERIENCE (no code here sets it) level and ether level each get a member's whole
+// experience, the results hide the ether experience and both levels stop at 99.
+#define GAME_PROGRESS_UNSPLIT_EXPERIENCE 0x8000
 #define GAME_PROGRESS_HYPER_MODE 0x4000
 #define GAME_PROGRESS_SHITAN2_COPIED 0x2000
 #define GAME_PROGRESS_EMERADA2_COPIED 0x1000
