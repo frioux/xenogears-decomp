@@ -213,4 +213,10 @@ extern u16 g_ArchiveStreamReadSectionId;
 extern s32 g_ArchiveStreamSectionPositionErrors;
 extern s8* g_ArchiveStreamWritePointer;
 
+extern int ArchiveClearStreamFileSections(void);
+extern void ArchiveInit(u32 pArchiveTable, u32 pHeaderTable, u32 pDebugTable);
+extern int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 channel, s32 flags);
+extern void ArchiveReset(void);
+extern void GfxDrawArchiveReadRetry(int entryIndex, int r, int g, int b);
+
 #endif

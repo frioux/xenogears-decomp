@@ -89,4 +89,6 @@ extern void FontPrintfThunk(char* pFormat, ...);
 extern void FontSetColor(int red, int green, int blue);
 extern void FontSetPositionsByOffsetClamped(int offsetX, int offsetY);
 
+extern void FontSetPositionsByOffset(short xOffset, short yOffset);
+
 #endif

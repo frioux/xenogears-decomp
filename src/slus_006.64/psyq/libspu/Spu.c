@@ -4,6 +4,11 @@
 #include "psyq/libdma.h"
 #include "psyq/libmctrl.h"
 
+static void _spu_FsetDelayR(void);
+static void _spu_FsetDelayW(void);
+extern void _spu_Fw1ts(void);
+static void _spu_FwriteByIO(void* data, u32 size);
+
 long _spu_init(long bHot) {
     u32 dmaTimer;
     int i;

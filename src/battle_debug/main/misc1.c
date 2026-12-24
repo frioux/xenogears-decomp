@@ -25,7 +25,7 @@ void BattleDebugDrawPage(void) {
 
     switch (g_DebugPageIndex) {
     case BATTLE_DEBUG_PAGE_ARGS:
-        FontSetPositionsByOffset(0, 0);
+        ((void (*)(int, int))FontSetPositionsByOffset)(0, 0);
         for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
             if (!g_BattleStateWork.slots[i].isGear) {
                 FontPrintf("%d,", g_BattleStateWork.work.slots[i].hp);
@@ -36,41 +36,41 @@ void BattleDebugDrawPage(void) {
         FontPrintf("\n");
         FontPrintf("No  Cd  Cl  An  P1  P2  P3  Tg\n");
         for (i = 0; i < 23; i++) {
-            FontSetPositionsByOffset(0, (i + 2) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)(0, (i + 2) * 8);
             FontPrintf("%X", i);
-            FontSetPositionsByOffset(0x24, (i + 2) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)(0x24, (i + 2) * 8);
             FontPrintf("%X", g_BattleCommandArgs[i].opcode);
-            FontSetPositionsByOffset(0x48, (i + 2) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)(0x48, (i + 2) * 8);
             FontPrintf("%X", g_BattleCommandArgs[i].index);
-            FontSetPositionsByOffset(0x6C, (i + 2) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)(0x6C, (i + 2) * 8);
             FontPrintf("%X", g_BattleCommandArgs[i].actionParam);
-            FontSetPositionsByOffset(0x90, (i + 2) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)(0x90, (i + 2) * 8);
             FontPrintf("%X", g_BattleCommandArgs[i].messageStringId);
-            FontSetPositionsByOffset(0xB4, (i + 2) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)(0xB4, (i + 2) * 8);
             FontPrintf("%X", g_BattleCommandArgs[i].value);
-            FontSetPositionsByOffset(0xD8, (i + 2) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)(0xD8, (i + 2) * 8);
             FontPrintf("%X", g_BattleCommandArgs[i].valueHigh);
-            FontSetPositionsByOffset(0xFC, (i + 2) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)(0xFC, (i + 2) * 8);
             FontPrintf("%X", g_BattleCommandArgs[i].slotMask);
         }
         break;
     case BATTLE_DEBUG_PAGE_COMMANDS:
-        FontSetPositionsByOffset(0, 0x20);
+        ((void (*)(int, int))FontSetPositionsByOffset)(0, 0x20);
         FontPrintf("No  An  Sb  Tg  No  An  Sb  Tg  \n");
         for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
-            FontSetPositionsByOffset((i % 2) * 0x90, (i / 2 + 5) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)((i % 2) * 0x90, (i / 2 + 5) * 8);
             FontPrintf("%X", i);
-            FontSetPositionsByOffset((i % 2) * 0x90 + 0x24, (i / 2 + 5) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)((i % 2) * 0x90 + 0x24, (i / 2 + 5) * 8);
             FontPrintf("%X", g_BattleStateWork.commands[i].command);
-            FontSetPositionsByOffset((i % 2) * 0x90 + 0x48, (i / 2 + 5) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)((i % 2) * 0x90 + 0x48, (i / 2 + 5) * 8);
             FontPrintf("%X", g_BattleStateWork.commands[i].param);
-            FontSetPositionsByOffset((i % 2) * 0x90 + 0x6C, (i / 2 + 5) * 8);
+            ((void (*)(int, int))FontSetPositionsByOffset)((i % 2) * 0x90 + 0x6C, (i / 2 + 5) * 8);
             FontPrintf("%X", g_BattleStateWork.commands[i].slotMask);
         }
         break;
     case BATTLE_DEBUG_PAGE_SCRIPT_REGS:
         if (g_BattleCommandQueue->actorIndex >= MAX_PARTY_MEMBERS) {
-            FontSetPositionsByOffset(0, 0x50);
+            ((void (*)(int, int))FontSetPositionsByOffset)(0, 0x50);
             FontPrintf("bFlag\n");
             for (i = 0; i < 8; i++) {
                 FontPrintf("%X ", g_BattleSlotRegs[g_BattleCommandQueue->actorIndex - MAX_PARTY_MEMBERS].byteRegs[i]);
@@ -98,7 +98,7 @@ void BattleDebugDrawPage(void) {
         }
         break;
     case BATTLE_DEBUG_PAGE_USE_COUNTS:
-        FontSetPositionsByOffset(0, 0x20);
+        ((void (*)(int, int))FontSetPositionsByOffset)(0, 0x20);
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             FontPrintf("\nWork#%d:", i);
             for (j = 0; j < BATTLE_ROW_USE_COUNT_ROWS; j++) {

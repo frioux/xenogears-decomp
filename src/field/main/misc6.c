@@ -338,8 +338,9 @@ void FieldScriptPlaceActorOnWalkmesh(s32 nX, s32 nZ) {
 }
 
 // Writes the actor's Y position (fixed point) and the cached short copies
-void FieldScriptSetActorYPosition(short nY) {
+void FieldScriptSetActorYPosition(int y) {
     u8 unused[0x18]; // original has an unused stack slot; reproduces the frame
+    short nY = y;
 
     g_FieldScriptVMCurActor->position.vy = nY * 0x10000;
     g_FieldScriptVMCurActor->scriptYPos = nY;

@@ -626,4 +626,8 @@ extern void BattleUpdateActorApproach(BattlingActor* pActor, s16 targetAngle, s1
 #define BATTLE_EFFECT_MODE_HOMING 2
 #define BATTLE_EFFECT_MODE_STRAIGHT 3
 
+extern void BattleEnterWorkState1(BattlingActor* pActor);
+extern void BattleEnterWorkState2(BattlingActor* pActor, s32 unused);
+extern void BattleEnterWorkState3(BattlingActor* pActor, s32 unused);
+
 #endif

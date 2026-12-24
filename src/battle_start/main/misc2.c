@@ -13,6 +13,7 @@
 #include "battle/model.h"
 #include "battle/menu.h"
 #include "battle/actor.h"
+#include "system/model.h"
 
 extern u8 g_TaskHeapAllocFlags;
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
@@ -86,7 +87,6 @@ extern void SpriteSetPositionXZ(SpriteData* pSpriteData, s16 x, s16 z);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern s32 SpriteGetPositionX(SpriteData* pSpriteData);
 extern s16 SoundGetPendingSpuCommandType(s32 flags);
-extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 extern void BattleEnableActorShadows(void);
 
 void BattleStartLoadEnemyActors(BattleStartEnemyFile* pFile);

@@ -317,4 +317,10 @@ extern s32 g_WorkListCurTimer;
 // The transform's flip bit mirrors the two animation flip bits: set when they differ.
 #define ANIM_SCRIPT_FLIP_BIT 8
 
+extern void SpriteAnimScriptRunCommands(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex);
+extern void SpriteCopySVec(SVEC* pDest, SVEC* pSrc);
+extern SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount);
+extern void SpriteUpdateMoveStep(SpriteData* pSpriteData);
+extern void TimerWorkListDeleteTask(WorkListEntry* pTask);
+
 #endif

@@ -8,6 +8,7 @@
 #include "battle/script.h"
 #include "system/graphics.h"
 #include "system/memory.h"
+#include "system/model.h"
 
 // An effect record is only drawn once its projected depth reaches this.
 #define BATTLE_EFFECT_MIN_DRAW_DEPTH 64
@@ -20,7 +21,6 @@ typedef BattleShatterPiece BattleShatterRow[BATTLE_SHATTER_COLS];
 
 extern SVECTOR g_BattleShatterUpperVertices[3];
 extern SVECTOR g_BattleShatterLowerVertices[3];
-extern void ModelLoadImageList(void *pImg, s32 arg1, s32 arg2, s32 arg3);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleCreateShatterTask(void);
 extern void BattleDrawShatterTask(WorkListEntry *pTask);
@@ -36,7 +36,8 @@ void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     pad[0] = 0;
     pad[1] = 0;
     pad[2] = 0;
-    ModelLoadImageList(pData, 0, 0, 0);
+    // the last three arguments of ModelLoadImageList are not passed
+    ((void (*)(u32 *, s32, s32, s32))ModelLoadImageList)(pData, 0, 0, 0);
 }
 void BattleSetSpriteModelPartsDraw(SpriteData *pSprite, u8 *pArgs) {
     AnimTask *pTask;

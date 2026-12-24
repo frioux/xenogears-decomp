@@ -12,6 +12,7 @@
 #include "battle/script.h"
 #include "system/archive.h"
 #include "system/memory.h"
+#include "system/model.h"
 
 #define BATTLE_DIGIT_TEXT_WIDTH 4
 
@@ -73,7 +74,6 @@ extern void BattleInitPartyStats(void);
 extern void BattleResetActorStats(void);
 extern void BattleLoadPartyMemberTextures(u8* pTimData, u8 firstSpriteId);
 extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4* pPrims, s16 x, s16 y);
-extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
 void BattleStartPlaceSlots(void);
 void BattleStartLoadEnemies(void);

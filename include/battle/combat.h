@@ -80,4 +80,17 @@ extern void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus);
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT 60
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0 80
 
+extern s32 BattleApplyAccessoryResistance(s32 amount);
+extern u16 BattleComputeGearAttackValue(void);
+extern u16 BattleComputeGearDefenseValue(void);
+extern void BattleDecrementGearConditionTimers(BattleTableEntry *pState, BattleTableEntry *pEntry, u8 *pTimers);
+extern void BattleResolveGearSlotActionState(void);
+extern void BattleSelectRowForTargetOnFoot(void);
+extern void BattleSetGearConditionMessage(u8 kind, u16 flag);
+extern void BattleSpendAmmo(void);
+extern void BattleSpendGearAmmo(void);
+extern void BattleStoreLastGearActionInfo(void);
+extern void BattleSyncEvadeEffectFromGear(u8 slot);
+extern s32 BattleTryEscape(u8 slot);
+
 #endif

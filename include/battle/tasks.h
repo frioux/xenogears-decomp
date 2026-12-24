@@ -150,4 +150,8 @@ extern BattleNumberPopup *g_BattleNumberSpriteTaskPtr;
 typedef void (*BattleVectorCallback)(VECTOR *pFrom, VECTOR *pTo);
 extern void BattleEmitTrailSegments(s32 partCount, SVECTOR *pVectors, BattleVectorCallback pCallback);
 
+extern void BattleCreateTrailTask(SpriteData* pSpriteData, u8* pArgs);
+extern void BattleDrawSyncAndFree(void *p);
+extern void BattleScriptCopyFrameTexture(SpriteData* pSpriteData);
+
 #endif

@@ -257,4 +257,14 @@ extern u_long *g_BattleDigitImageBuffers[];
 #define BATTLE_SOUND_MENU_CANCEL 0x4E
 #define BATTLE_SOUND_MENU_DENIED 0x4F
 
+extern void BattleAddTurnMarkerPrims(void);
+extern void BattleBeginItemAction(s32 actorSlot, u16 slotMask, u16 param);
+extern void BattleBuildComboMenu(u8 slot, u8 *comboIds, u8 *comboCosts);
+extern void BattleDrawComboGauge(u8 slot, u8 remaining);
+extern void BattleDrawGearPanelWanderingCursor(void);
+extern void BattleExpandSlotRects(void);
+extern void BattleFreeEntry3StringTable(void);
+extern void BattleFreeSlotStringTable(void);
+extern void BattleUpdateSlotPanels(void);
+
 #endif

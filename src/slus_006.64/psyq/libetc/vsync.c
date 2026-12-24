@@ -1,6 +1,8 @@
 #include "common.h"
 #include "psyq/interrupts.h"
 
+static void v_wait(int count, int max);
+
 // Adapted from https://github.com/sozud/psy-q-decomp
 
 void ChangeClearRCnt(int, int);

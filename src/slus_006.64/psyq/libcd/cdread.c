@@ -2,6 +2,8 @@
 #include "psyq/libcd.h"
 #include "psyq/stdio.h"
 
+extern int cd_read_retry(bool is_retry);
+
 #define NONBLOCKING 0x1
 #define BLOCKING 0x0
 #define READ_TIMEOUT_VBLANKS 0x4B0

@@ -5112,7 +5112,6 @@ typedef struct {
 } ModelResource; // Size: 0x14
 
 void LibGearAllocateTrails(Model* pModel);
-void ModelLoadImageList(void* pImageData, s16 a1, s16 a2, s16 a3, s16 a4, s16 a5, s16 a6);
 void LibGearInitializeCloth(LibGearCloth* pCloth, u16* pCur, s32 gravityBase, s32 scale, s16 offsetX, s16 offsetY, s16 offsetZ, s32 numSpheres, s16 texX, s16 texY, s16 uWidth, s16 vHeight, s16 clutX, s16 clutY, u8 red0, u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1);
 
 // The heap copy of the model file being created, and the mesh slot it takes

@@ -213,4 +213,12 @@ extern BattleTask *BattleCreateTask(u32 entry, u32 arg, u32 stackBase, s32 stack
 #define BATTLE_GRID_WIDTH 128
 #define BATTLE_GRID_STATE_MASK 0x3000000 // the two-bit corner-state field of a grid vertex word
 
+extern void BattleFreeEntryList(BattleModel* pModel);
+extern void BattleFreeModelPart(BattleModelPart* pPart);
+extern void BattleFreeShadowBuffers(BattleShadowData* pShadow);
+extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
+extern BattleModelNode* BattleResetObject(BattleModelNode* pObj);
+extern void BattleSetModelLights(BattleModelNode **pNodes);
+extern void BattleSetScreenResolution(s32 w, s32 h);
+
 #endif

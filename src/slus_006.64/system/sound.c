@@ -448,7 +448,8 @@ SoundWDSEntry* SoundLoadWdsFile(SoundWDSEntry* pWdsFile, void* pUnk) {
     SoundWDSEntry** ppLink;
     int spuAddress;
 
-    spuAddress = SoundSpuMemoryAllocateWDS(pWdsFile);
+    // no mode is passed: the callee reads whatever the second argument register holds
+    spuAddress = ((int (*)(SoundWDSEntry*))SoundSpuMemoryAllocateWDS)(pWdsFile);
     if (spuAddress == 0) {
         SoundHandleError(SOUND_ERR_SPU_MEMORY_ALLOC_FAILED);
         return NULL;
@@ -522,19 +523,17 @@ SoundWDSEntry* SoundLoadPartialWdsFile(SoundWDSEntry* pWdsFile, int size, int mo
     return pEntry;
 }
 
-void SoundSpuMemoryAllocateWDS(SoundWDSEntry* pWdsFile, int mode) {
+int SoundSpuMemoryAllocateWDS(SoundWDSEntry* pWdsFile, int mode) {
     if (mode == SOUND_WDS_ALLOCATE_AT_ADDRESS) {
         mode = pWdsFile->spuMemoryAddress;
     } else if (mode == SOUND_WDS_ALLOCATE_AUTOMATIC) {
         mode = 0;
     }
     
-    if (mode == 0) {
-        SoundSpuMemoryAllocateBlock(pWdsFile->adpcmDataSize, pWdsFile->unk1E);
-        return;
+    if (mode != 0) {
+        return SoundSpuMemoryAllocateBlockAtAddress(pWdsFile->adpcmDataSize, pWdsFile->spuMemoryAddress, pWdsFile->unk1E);
     }
-    
-    SoundSpuMemoryAllocateBlockAtAddress(pWdsFile->adpcmDataSize, pWdsFile->spuMemoryAddress, pWdsFile->unk1E);
+    return SoundSpuMemoryAllocateBlock(pWdsFile->adpcmDataSize, pWdsFile->unk1E);
 }
 
 void SoundWdsSetTransferParamters(int transferAddress, int numBytesToTransfer) {
@@ -1641,7 +1640,8 @@ void SoundStopAudioManager(AudioManager* manager) {
         return;
     }
     manager->flags &= ~SOUND_MANAGER_FLAG_PLAYING;
-    SoundReleaseAllVoices();
+    // no manager is passed
+    ((void (*)(void))SoundReleaseAllVoices)();
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -1743,14 +1743,14 @@ void SoundPlaySoundEffectOnFreePairWithLevels(s32 soundId, s32 volume, s32 pan) 
         s32 element = SoundAllocateSoundEffectElements(soundId, SOUND_EFFECT_ELEMENT_PAIR_COUNT);
 
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
-        SoundStartEffectElements((s16)(element | SOUND_REQUEST_FREE_PAIR), soundId, (s16)(volume << 8), (s16)(pan << 8));
+        ((void (*)(s16, s32, s32, s32))SoundStartEffectElements)((s16)(element | SOUND_REQUEST_FREE_PAIR), soundId, (s16)(volume << 8), (s16)(pan << 8));
     }
 }
 
 void SoundPlaySoundEffectOnPairWithLevels(s32 soundId, s32 element, s32 volume, s32 pan) {
     if (g_SoundControlFlags & SOUND_CTL_FLAG_SOUND_EFFECT_ENABLED) {
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
-        SoundStartEffectElements(((element & 0xFE) ^ SOUND_EFFECT_ELEMENT_PAIR_STRIDE) | SOUND_REQUEST_FREE_PAIR, soundId, (s16)(volume << 8), (s16)(pan << 8));
+        ((void (*)(s16, s32, s32, s32))SoundStartEffectElements)(((element & 0xFE) ^ SOUND_EFFECT_ELEMENT_PAIR_STRIDE) | SOUND_REQUEST_FREE_PAIR, soundId, (s16)(volume << 8), (s16)(pan << 8));
     }
 }
 
@@ -3086,8 +3086,9 @@ s32 SoundTimerInterruptHandler(void) {
                 count = pManager->elementCount;
                 if (count != 0) {
                     pElements = pManager->elements;
-                    SoundTickTempoAndElementRamps(pManager, pElements, count);
-                    SoundStepElementScripts(pManager, pElements, count);
+                    // the count is passed as it is: converting it to the parameter types adds an andi
+                    ((void (*)(AudioManager*, AudioElement*, s32))SoundTickTempoAndElementRamps)(pManager, pElements, count);
+                    ((void (*)(AudioManager*, void*, s32))SoundStepElementScripts)(pManager, pElements, count);
                 }
 
                 if (cdVolume = pManager->activeElementMask != 0) {
@@ -3241,7 +3242,7 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 
 // Per-element note step, run from the timer interrupt: reads the script of each element whose note
 // has ended, then sets up the next note's length, gate, slide and envelopes. Its call in
-// SoundTimerInterruptHandler is unprototyped: a prototype with s16 count adds an andi there.
+// SoundTimerInterruptHandler passes an int count: converting to s16 adds an andi there.
 void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count) {
     AudioElement* pElement;
     u8* pScript;

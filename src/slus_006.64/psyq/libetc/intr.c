@@ -1,6 +1,9 @@
 #include "common.h"
 #include "psyq/interrupts.h"
 
+static void memclrIntr(void(**callbacks)(void), unsigned int numCallbacks);
+extern void trapIntr(void);
+
 // Adapted from https://github.com/sozud/psy-q-decomp
 
 #define INTR_HANDLER_COUNT 11

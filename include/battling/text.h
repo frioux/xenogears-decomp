@@ -86,4 +86,6 @@ extern void BattleDrawTextPrims(u8 *pOt);
 extern u8* g_BattleMessageStringTable;
 extern u8* g_BattleSpriteArchiveBuffer;
 
+extern void BattleFreeScreenBuffer(s32 forgetOnly);
+
 #endif

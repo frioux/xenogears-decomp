@@ -11,6 +11,8 @@
 #include "battle/state.h"
 #include "system/memory_map.h"
 
+extern void SystemSetDrawEnvBackgroundColor(DRAWENV* pDrawEnv);
+
 extern u8 g_BattleExitPlaysMovie;
 extern void BattleRunScene(void); // the battle overlay's
 extern void SystemInitializeDisplayEnvironments(void);

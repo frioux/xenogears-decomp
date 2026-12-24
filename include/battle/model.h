@@ -298,4 +298,10 @@ extern u8 *g_BattlePrimCursor;
 #define BATTLE_PRIM_GOURAUD 0x010
 #define BATTLE_PRIM_NO_COLORS 0x100
 
+extern BattleBlock* BattleAllocJointObject(BattleBlockPool* pPool);
+extern void BattleBlendColorMatrix(LibGearTextureAnimation *pImage, s16 scale);
+extern void BattleFadeColorMatrix(LibGearTextureAnimation *pImage, s16 scale);
+extern s32 BattlePushCameraOutOfActors(u16 *pTarget, u16 *pPoint);
+extern void BattleReleaseSkeletonObjects(BattleBlockPool* pPool, BattleSprite* pSprites);
+
 #endif

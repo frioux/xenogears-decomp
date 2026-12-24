@@ -100,7 +100,6 @@ extern char** g_HeapContentTypeNames[];
 // Pointers to Content type name arrays for specific heap users
 extern char** g_HeapUserContentNames[HEAP_NUM_USERS];
 
-
 void* HeapGetNextBlockHeader(HeapBlock* pHeapBlock);
 u_int HeapGetBlockUser(HeapBlock* pHeapBlock);
 mem_addr HeapGetBlockSourceAddress(HeapBlock* pHeapBlock);
@@ -137,7 +136,9 @@ void HeapDebugDump(u_int mode, u_int startBlockIdx, int endBlockIdx, u_int flags
 void* HeapAllocSound(u_int allocSize);
 void HeapCalloc(u_int numElements, u_int elementSize);
 void HeapForceFree(void* pMem);
-//void HeapPrintf(char* pFormat, void* arg);
+// Callers pass the format and as many arguments as it takes; the definition names only the
+// first, so there is no prototype.
+extern void HeapPrintf();
 void HeapDelayedFree(void* pMem, u_int delay);
 void HeapTickDelayedFree(void);
 void HeapFreeAllDelayedBlocks(void);

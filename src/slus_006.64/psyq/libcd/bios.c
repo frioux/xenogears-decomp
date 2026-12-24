@@ -3,6 +3,8 @@
 #include "psyq/libcd.h"
 #include "psyq/stdio.h"
 
+extern int CD_flush();
+
 /**
  * Internal types
  */

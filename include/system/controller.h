@@ -138,4 +138,7 @@ extern u_char ControllerStickToAnalogX(int buttonState);
 extern u_char ControllerStickToAnalogY(int buttonState);
 extern void ControllerUpdate(void);
 
+extern void ControllerInit(void);
+extern void ControllerSetActuatorDuration(int index, int frames);
+
 #endif

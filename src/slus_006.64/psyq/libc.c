@@ -2,6 +2,8 @@
 
 #include "psyq/stdarg.h"
 
+extern int strlen(char* pString);
+
 extern u_long g_RandomSeed;
 
 void* bzero(u_char* pDst, int size) {

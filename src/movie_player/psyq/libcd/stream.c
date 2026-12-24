@@ -4,6 +4,10 @@
 #include "psyq/stdio.h"
 #include "psyq/libetc.h"
 
+extern void StCdInterrupt(void);
+extern void StClearRing(void);
+extern void StSetMask(u_long mask, u_long start, u_long end);
+
 // Words of a StHEADER
 #define ST_HEADER_WORDS 8
 // Words of stream data in one Form 1 sector

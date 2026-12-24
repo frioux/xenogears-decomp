@@ -1,6 +1,9 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 
+extern u_long GpuGetInfo(u_long value);
+extern void GpuSendLinkedListByDma(u_long value);
+
 // GPU driver vtable, selected by the video mode (see libgpu.c)
 typedef struct {
     /* 0x00 */ char *version;

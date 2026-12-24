@@ -200,4 +200,10 @@ extern s32 g_ModelPolyCount;
 extern s32 g_ModelRenderTestFlags;
 extern void* g_pCurModelPacket;
 
+extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
+extern void ModelPacketClearTextureOverrides(void);
+extern void ModelPacketSetBaseClut(int x, int y);
+extern void ModelPacketSetBaseTexPage(int x, int y);
+extern void ModelPacketSetTexPageOverride(u_short tpage);
+
 #endif

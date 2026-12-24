@@ -83,4 +83,7 @@ extern s32 g_BattleLineQuadDrawCount;
 extern s32 g_BattleLineQuadQueueCount;
 extern POLY_FT4* g_BattleTextPrimBuffers[];
 
+extern s32 BattleEffectIsTwoVertexType(s32 effectType);
+extern void BattleInitSpriteEntryBuffers(void);
+
 #endif

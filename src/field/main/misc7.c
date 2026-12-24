@@ -559,7 +559,8 @@ void FieldScriptVMHandlerMoveActorAtSpeed(s32 hasFrameCount) {
         !g_FieldScriptVMCurActor->scriptFlags.fields.isAnimationLocked
     ) {
         g_FieldScriptVMCurActor->curAnimationId = animationId;
-        FieldSetActorAnimation(pSprite, animationId, g_FieldScriptVMCurFieldActor, g_FieldScriptVMCurActor);
+        // one argument more than FieldSetActorAnimation takes
+        ((void (*)(SpriteData*, int, FieldActor*, ActorData*))FieldSetActorAnimation)(pSprite, animationId, g_FieldScriptVMCurFieldActor, g_FieldScriptVMCurActor);
     }
     FieldSetSpriteStepFromAngle(pSprite, g_FieldScriptVMCurActor->rotation.vx, g_FieldScriptVMCurFieldActor);
 }

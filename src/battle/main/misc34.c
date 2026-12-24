@@ -11,6 +11,7 @@
 #include "battle/tasks.h"
 #include "battle/script.h"
 #include "battle/sprite_flags.h"
+#include "system/model.h"
 
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
@@ -216,7 +217,6 @@ void BattleTickCountersAndFreeExtraActor(void) {
         BattleFreeActor(BATTLE_SCRIPT_ACTOR_SLOT);
     }
 }
-extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
 
 void BattleLoadPendingImage(void) {
     void *pBuffer;

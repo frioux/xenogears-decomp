@@ -162,4 +162,6 @@ extern void FieldScriptVMSaveSceneState(void);
 extern int FieldScriptVMStepActorMove(int frameLimit);
 extern void FieldScriptWritePartyMemberIDs(void);
 
+extern void FieldScriptSetActorYPosition(int y);
+
 #endif

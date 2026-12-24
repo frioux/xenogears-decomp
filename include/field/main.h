@@ -442,4 +442,6 @@ extern u16* g_FieldFadedPaletteBuffer;
 #define FIELD_ZOOM_FADE_SCALE_MAX 0x22C0
 #define FIELD_ZOOM_FADE_SCALE_STEP 0x20
 
+extern void FieldClampPolyFT4UVs(POLY_FT4* poly, short u0, short v0, short u1, short v1, short u2, short v2, short u3, short v3);
+
 #endif

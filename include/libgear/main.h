@@ -492,4 +492,19 @@ extern void LibGearSetDirectKeyframes(u32 isEnabled);
 extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 animId);
 extern void LibGearShutdown(void);
 
+extern LibGearJointObject* LibGearAllocJointObject(LibGearJointObjectPool* pList);
+extern void* LibGearAllocTrailQuad(LibGearTrailPool* pQuadPool, short isSemiTrans);
+extern void LibGearApplyGroundHeight(Model* pModel);
+extern void LibGearBlendColorMatrix(LibGearTextureAnimation* pTexture, s16 scale);
+extern void LibGearFadeColorMatrix(LibGearTextureAnimation* pTexture, s16 scale);
+extern int LibGearFreeJointObject(LibGearJointObjectPool* pList, LibGearJointObject* pObject);
+extern void LibGearFreeModelSkeleton(ModelJoint* pSkeleton);
+extern void LibGearFreeTextureAnimation(LibGearTextureAnimation* pTexture);
+extern void LibGearInitializeTrailQuads(LibGearTrailPool* pQuadPool);
+extern void LibGearReleaseSkeletonObjects(LibGearJointObjectPool* pList, ModelJoint* pSkeleton);
+extern void LibGearResetJointObjectPool(LibGearJointObjectPool* pPool);
+extern void LibGearRunModelScript(Model* pModel, LibGearJointObjectPool* pPool, s32 result, s32 frames, s32 steps);
+extern void LibGearSetModelAnimationFrom(s32 pSource, u16 modelSlot, u16 bits, s32 animId);
+extern void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex);
+
 #endif

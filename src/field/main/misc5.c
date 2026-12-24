@@ -1402,7 +1402,7 @@ void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
     uRight = uLeft + nW;
     vBottom = nY + nH - 1;
     vTop = nY - 1;
-    FieldClampPolyFT4UVs(pPoly, uLeft, vBottom, uRight, vBottom, uLeft, vTop, uRight, vTop);
+    ((void (*)(POLY_FT4*, int, int, int, int, int, int, int, int))FieldClampPolyFT4UVs)(pPoly, uLeft, vBottom, uRight, vBottom, uLeft, vTop, uRight, vTop);
 }
 
 extern s32 g_FieldSpriteAnimFrame;
@@ -1539,19 +1539,19 @@ void FieldInitSpriteSheetPrims(void) {
 
         switch (g_FieldSpriteCells[(nFirstCell + i) * 4 + 3] & 0xF) {
         case 0:
-            FieldClampPolyFT4UVs(pPoly, nSrcX, nSrcY, nSrcX + nW, nSrcY,
+            ((void (*)(POLY_FT4*, int, int, int, int, int, int, int, int))FieldClampPolyFT4UVs)(pPoly, nSrcX, nSrcY, nSrcX + nW, nSrcY,
                 nSrcX, nSrcY + nH, nSrcX + nW, nSrcY + nH);
             break;
         case 1:
-            FieldClampPolyFT4UVs(pPoly, nSrcX + nW - 1, nSrcY, nSrcX - 1, nSrcY,
+            ((void (*)(POLY_FT4*, int, int, int, int, int, int, int, int))FieldClampPolyFT4UVs)(pPoly, nSrcX + nW - 1, nSrcY, nSrcX - 1, nSrcY,
                 nSrcX + nW - 1, nSrcY + nH, nSrcX - 1, nSrcY + nH);
             break;
         case 2:
-            FieldClampPolyFT4UVs(pPoly, nSrcX, nSrcY + nH - 1, nSrcX + nW, nSrcY + nH - 1,
+            ((void (*)(POLY_FT4*, int, int, int, int, int, int, int, int))FieldClampPolyFT4UVs)(pPoly, nSrcX, nSrcY + nH - 1, nSrcX + nW, nSrcY + nH - 1,
                 nSrcX, nSrcY - 1, nSrcX + nW, nSrcY - 1);
             break;
         case 3:
-            FieldClampPolyFT4UVs(pPoly, nSrcX + nW - 1, nSrcY + nH - 1, nSrcX - 1, nSrcY + nH - 1,
+            ((void (*)(POLY_FT4*, int, int, int, int, int, int, int, int))FieldClampPolyFT4UVs)(pPoly, nSrcX + nW - 1, nSrcY + nH - 1, nSrcX - 1, nSrcY + nH - 1,
                 nSrcX + nW - 1, nSrcY - 1, nSrcX - 1, nSrcY - 1);
             break;
         }
@@ -1597,7 +1597,7 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     pParticle->vertices[3].vx = (halfWidth << 4) + (centerX << 4);
     pParticle->vertices[3].vy = (halfHeight << 4) + (centerY << 4);
 
-    FieldClampPolyFT4UVs(pPoly,
+    ((void (*)(POLY_FT4*, int, int, int, int, int, int, int, int))FieldClampPolyFT4UVs)(pPoly,
         g_FieldParticleShapes[nShape].u0, g_FieldParticleShapes[nShape].v0 + 0x40,
         g_FieldParticleShapes[nShape].u1 - 1, g_FieldParticleShapes[nShape].v1 + 0x40,
         g_FieldParticleShapes[nShape].u2, g_FieldParticleShapes[nShape].v2 + 0x3F,

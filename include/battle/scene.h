@@ -209,4 +209,9 @@ extern s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* pDir, u32 index,
 #define BATTLE_FADE_FRAME_COUNT 40
 #define BATTLE_TARGET_POSITION_NONE 0xFFFF
 
+extern void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance, void (*pOnArrive)(SpriteData *));
+extern void BattleFreeSoundSeds(void);
+extern void BattleInitDispEnvAndDrawEnv(void);
+extern void BattleStartMoveToTargetPosition(BattleActorSprite *pSprite, s32 animId);
+
 #endif

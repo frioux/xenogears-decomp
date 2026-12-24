@@ -1,6 +1,8 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 
+extern void GpuStartTimeout(void);
+
 /* Bit 25 of a TMD primitive id word is ignored when the primitive type is
    classified: a lit ("L") primitive and its unlit form share a body. */
 #define GPU_PRIM_ID_MASK 0xFDFFFFFF

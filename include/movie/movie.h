@@ -75,4 +75,11 @@ s32 MovieFindFrameSector(s32 nFrame);
 void MovieFatCheck(void);
 s32 MoviePlayStream(void);
 
+extern void MovieClearFrameBuffer(void);
+extern s32 MovieGetRandomNumber(void);
+extern void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h);
+extern void MovieInitGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h);
+extern void MovieRunDebugScreen(void);
+extern void MovieUpdateStream(void);
+
 #endif

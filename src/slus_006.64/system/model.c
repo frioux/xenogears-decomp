@@ -338,8 +338,8 @@ void ModelPartFreeLightData(ModelPart* pModelPart) {
     }
 }
 
-void ModelPacketSetBaseTexPage(u_short x, u_short y) {
-    g_ModelBaseTexPage = GetTPage(0, 0, x, y) & 0x1F;
+void ModelPacketSetBaseTexPage(int x, int y) {
+    g_ModelBaseTexPage = GetTPage(0, 0, (u_short)x, (u_short)y) & 0x1F;
     g_ModelTextureMode = MODEL_TEXPAGE_REBASED;
 }
 
@@ -348,8 +348,8 @@ void ModelPacketSetTexPageOverride(u_short tpage) {
     g_ModelTextureMode = MODEL_TEXPAGE_REPLACED;
 }
 
-void ModelPacketSetBaseClut(u_short x, u_short y) {
-    g_ModelBaseClut = GetClut(x, y) & 0xFFF0;
+void ModelPacketSetBaseClut(int x, int y) {
+    g_ModelBaseClut = GetClut((u_short)x, (u_short)y) & 0xFFF0;
     g_ModelClutMode = MODEL_CLUT_REBASED;
 }
 

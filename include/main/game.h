@@ -555,4 +555,10 @@ extern s16 g_FieldPartyGearRideSnapshot[MAX_PARTY_MEMBERS];
 extern SoundWDSEntry* g_FieldWdsFileEntry;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 
+extern void ArchiveLoadFileToPinnedBuffer(int index);
+extern void ArchiveLoadStreamedFilePair(void);
+extern void GamePartySignalReinitialize(void);
+extern void GamePartyStreamLoadSkinData(int loadCommonFiles);
+extern void HeapResetUser();
+
 #endif

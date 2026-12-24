@@ -8,7 +8,6 @@
 #include "battle/state.h"
 #include "system/graphics.h"
 
-extern void ModelLoadImageList(void* pImg, int arg1, int x, int y, int arg4, int arg5, int arg6);
 extern u8 g_GfxPauseLettersCompressed[];
 // What SpriteUploadScriptImages uploads and where; SpriteAnimScriptExecCommand sets them.
 void* g_SpriteScriptImages;
@@ -19,7 +18,8 @@ void GraphicsDrawPauseLetters(int x, int y) {
     void* pImg;
 
     pImg = LZSSHeapDecompress(g_GfxPauseLettersCompressed, 0);
-    ModelLoadImageList(pImg, 1, x, y, 0, 0, 0);
+    // x and y are passed as ints, not converted to the parameters' s16
+    ((int (*)(void*, int, int, int, int, int, int))ModelLoadImageList)(pImg, 1, x, y, 0, 0, 0);
     DrawSync(0);
     HeapFree(pImg);
 }
@@ -78,7 +78,6 @@ extern SpriteData* g_BattleActorList[];
 
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
-extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
 // in the battle overlay
 extern void BattleShadeModelPrims(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
 

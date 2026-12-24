@@ -492,4 +492,6 @@ extern int FieldWalkmeshTraceMoveWithFlags(VECTOR* pVec, VECTOR* pPos, ActorData
 #define ACTOR_EXTRA_ROTATION_Y 2
 #define ACTOR_EXTRA_ROTATION_Z 3
 
+extern void FieldSetActorAnimation(SpriteData* pSprite, int animationId, FieldActor* pFieldActor);
+
 #endif

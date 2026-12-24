@@ -420,7 +420,7 @@ void ControllerUpdateActuators(void) {
     ControllerUpdateActuatorState(&pState[1]);
 }
 
-void ControllerSetActuatorDuration(int index, u_short frames) {
+void ControllerSetActuatorDuration(int index, int frames) {
     g_ControllerActuators[index].framesLeft = frames;
 }
 

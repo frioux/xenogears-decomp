@@ -33,8 +33,6 @@ typedef struct {
 extern void BattleResetJointObjectPool(BattleBlockPool* pPool);
 extern void BattleInitializeTrailQuads(LibGearTrailPool* pPool);
 extern s32 BattleFreeJointObject(BattleBlockPool* pPool, BattleBlock* pBlock);
-extern void ModelPacketSetBaseTexPage(s16 x, s16 y);
-extern void ModelPacketSetBaseClut(s16 x, s16 y);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern void BattleUpdateAndDrawCloth(LibGearCloth* pEntry, SVECTOR* pVec, MATRIX* pMatrix, u_long* pOt, s32 bufferIndex, s32 scale,
                           s16 groundY);

@@ -159,4 +159,7 @@ extern void SystemInitializeData(void* pSystemData);
 extern void SystemInitializeFont(SystemFontFileHeader* pFontFile);
 extern void SystemStringSetHighlightRow(SystemString* pString, s32 row);
 
+extern void SystemFontDrawGlyph(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane);
+extern int SystemGetGlyphWidth(u16 firstByte, u16 secondByte);
+
 #endif
