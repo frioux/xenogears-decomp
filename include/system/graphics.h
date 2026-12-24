@@ -4,6 +4,13 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 
+// Where SetGeomOffset puts the centre of the 320x224 screen
+#define GFX_SCREEN_CENTER_X 160
+#define GFX_SCREEN_CENTER_Y 112
+
+// The semi-transparency rate bits of a texture page word
+#define GFX_TPAGE_ABR_MASK 0x60
+
 typedef struct {
     /* 0x0  */ u_short x;
     /* 0x2  */ u_short y;

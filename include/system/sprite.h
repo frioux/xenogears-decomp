@@ -64,6 +64,30 @@ typedef struct {
 
 #define SPRITE_DIR_TRANSFORM_COUNT 8
 
+// SpriteData.type, what the sprite is drawn from
+#define SPRITE_TYPE_NONE 0
+#define SPRITE_TYPE_FRAMES 1 // frames of quads
+#define SPRITE_TYPE_MODEL 2
+
+// SpriteData.animType values with behaviour of their own
+#define SPRITE_ANIM_TYPE_INHERIT 3 // a spawned child takes its parent's
+#define SPRITE_ANIM_TYPE_COUNTED 7 // ticks through AnimTaskCountedTimerTick
+#define SPRITE_ANIM_TYPE_TILE_1 8 // SpriteDrawTile
+#define SPRITE_ANIM_TYPE_SCALED_TILE 9 // SpriteDrawScaledTile
+#define SPRITE_ANIM_TYPE_LIT_MODEL 15 // SpriteDrawLitModelParts
+
+// Bits of SpriteData.prim, the GPU primitive code
+#define SPRITE_PRIM_RAW_TEXTURE 0x1
+#define SPRITE_PRIM_SEMI_TRANS 0x2
+
+// frameListIndex before the script's first step to the next list entry
+#define SPRITE_FRAME_LIST_BEFORE_FIRST 0x3F
+
+// Where the texture of an animation file without its own VRAM backing is taken from
+// (SpriteAnimPackageTestFlag8000 is false)
+#define SPRITE_SHARED_TEX_X 0x300
+#define SPRITE_SHARED_TEX_Y 0x100
+
 typedef struct {
     /* 0x0 */ SpriteDirectionTransform dirTransforms[SPRITE_DIR_TRANSFORM_COUNT];
 } SpriteDirectionTransforms;
@@ -229,7 +253,7 @@ typedef struct {
     /* 0xAA */ u32 facingIndex : 3; // which of the animation's directions facingAngle picks
     /* 0xAA */ u32 directionMode : 2; // directions the animation is drawn for: 0 one, 1 four, 2 eight
     /* 0xAA */ u32 scriptIndex : 6; // timing commands run so far, stops at 63
-    /* 0xAB */ u32 animScriptState : 2; // 0 no script or it ended, 1 held at its end, 2 running
+    /* 0xAB */ u32 animScriptState : 2; // ANIM_SCRIPT_STATE_*
     /* 0xAB */ u32 slot : 4 __attribute__((packed)); // the battle actor slot; straddles 0xA8 and 0xAC
     /* 0xAC */ u32 mirrored : 1; // faces the way the animation is not drawn for
     /* 0xAC */ u32 frameFlipped : 1; // the current frame's own flip

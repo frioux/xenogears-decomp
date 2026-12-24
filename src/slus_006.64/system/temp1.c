@@ -6,6 +6,19 @@
 
 // Sprite / Animation functions
 
+// A frame list entry: the frame, and whether it is drawn flipped
+#define SPRITE_FRAME_LIST_FRAME_MASK 0x1FF
+#define SPRITE_FRAME_LIST_FLIP 0x200
+// SpriteBitsView.usesSpecialAnimFile as a bit of flags_0xB0
+#define SPRITE_FLAGS_B0_SPECIAL_ANIM_FILE 0x400
+// The GPU primitive codes SpriteData.prim starts from
+#define SPRITE_PRIM_CODE_FT4_RAW 0x2D
+#define SPRITE_PRIM_CODE_TILE 0x60
+#define SPRITE_PRIM_CODE_TILE_1 0x68
+// An AnimTask up to its sprite's inner1, and the data a model sprite keeps past that
+#define ANIM_TASK_BASE_SIZE 0xEC
+#define ANIM_TASK_MODEL_DATA_SIZE 0x54
+
 // .sbss
 s32 g_SpritePendingClut;
 s32 g_AnimTimerTickCount;
@@ -73,11 +86,11 @@ void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData) {
     }
     pAnimFlags = pSpriteData->pFrameList;
     animFlags = pAnimFlags[animIndex];
-    frameIndex = animFlags & 0x1FF;
-    if (animFlags & 0x200) {
-        pSpriteData->flags_0xAC.flags |= 8;
+    frameIndex = animFlags & SPRITE_FRAME_LIST_FRAME_MASK;
+    if (animFlags & SPRITE_FRAME_LIST_FLIP) {
+        pSpriteData->flags_0xAC.flags |= ANIM_SCRIPT_FLIP_BIT;
     } else {
-        pSpriteData->flags_0xAC.flags &= ~8;
+        pSpriteData->flags_0xAC.flags &= ~ANIM_SCRIPT_FLIP_BIT;
     }
     // the direction bit is set from the pair of animation flags, so this stays a
     // single read-modify-write of the word's flip field
@@ -119,7 +132,7 @@ void AnimTaskFree(AnimTask* pAnimTask) {
             GfxQueueSpriteTileData(pSpriteData->pBase->pFramesData);
         }
     }
-    if (pSpriteData->type == 1) {
+    if (pSpriteData->type == SPRITE_TYPE_FRAMES) {
         if (pSpriteData->pBase->pDirTransforms) {
             HeapFree(pSpriteData->pBase->pDirTransforms);
         }
@@ -130,7 +143,7 @@ void AnimTaskFree(AnimTask* pAnimTask) {
     if (((u32)pSpriteData->flags_0xB0.flags >> 11) & 1) {
         TimerWorkListClearParentSprites(pTask);
     }
-    if (pSpriteData->type == 1) {
+    if (pSpriteData->type == SPRITE_TYPE_FRAMES) {
         SpriteAnimFrameListRemove(pSpriteData);
     }
     TimerWorkListRemoveTask(pTask);
@@ -246,12 +259,12 @@ void SpriteSetBlendMode(SpriteData* pSpriteData, s32 blendMode) {
 
     pSpriteData->blendMode = blendMode & 7;
     if (blendMode & 7) {
-        pSpriteData->prim |= 2;
+        pSpriteData->prim |= SPRITE_PRIM_SEMI_TRANS;
     } else {
-        pSpriteData->prim &= ~2;
+        pSpriteData->prim &= ~SPRITE_PRIM_SEMI_TRANS;
     }
     animType = pSpriteData->animType;
-    if (animType == 8 || animType == 9) {
+    if (animType == SPRITE_ANIM_TYPE_TILE_1 || animType == SPRITE_ANIM_TYPE_SCALED_TILE) {
         // these two kinds keep the bare rate
         mode = pSpriteData->blendMode;
         if (mode) {
@@ -280,7 +293,7 @@ AnimTask* AnimTaskAlloc(void* pData, int dataSize) {
     WorkListEntry* pTask1;
     WorkListEntry* pTask2;
 
-    pEntry = HeapAlloc(dataSize + 0xEC, g_TaskHeapAllocFlags);
+    pEntry = HeapAlloc(dataSize + ANIM_TASK_BASE_SIZE, g_TaskHeapAllocFlags);
     pTask1 = &pEntry->task1;
     pTask2 = &pEntry->task2;
     TimerWorkListAddTask(pData, pTask1);
@@ -320,18 +333,18 @@ s32 fallback;
     case 12:
     case 13:
     case 14:
-        result = 1;
+        result = SPRITE_TYPE_FRAMES;
         break;
     case 1:
     case 4:
     case 8:
     case 9:
-        result = 0;
+        result = SPRITE_TYPE_NONE;
         break;
     case 2:
     case 7:
     case 15:
-        result = 2;
+        result = SPRITE_TYPE_MODEL;
         break;
     }
     return result;
@@ -410,7 +423,7 @@ void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
         if (g_IsBattle) {
             SpriteComputeTransformMatrix(pSpriteData);
         }
-        if (pSpriteData->type == 1) {
+        if (pSpriteData->type == SPRITE_TYPE_FRAMES) {
             pSpriteBase = pSpriteData->pBase;
             pSpriteBase->offsetY = 0;
             pSpriteBase->offsetX = 0;
@@ -421,12 +434,12 @@ void SpriteSetAnimEntry(SpriteData* pSpriteData, u16* pAnimEntry) {
             }
         }
     }
-    pSpriteData->stackIndex = 0x10;
+    pSpriteData->stackIndex = sizeof(pSpriteData->stack);
     SPRITE_BITS(pSpriteData)->bounceFactor = 0;
     pSpriteData->animScriptWaitTimer = 1;
     SPRITE_BITS(pSpriteData)->scriptIndex = 0;
-    SPRITE_BITS(pSpriteData)->animScriptState = 2;
-    SPRITE_BITS(pSpriteData)->frameListIndex = 0x3F;
+    SPRITE_BITS(pSpriteData)->animScriptState = ANIM_SCRIPT_STATE_RUNNING;
+    SPRITE_BITS(pSpriteData)->frameListIndex = SPRITE_FRAME_LIST_BEFORE_FIRST;
     pSpriteData->otDepthOffset = 0;
     if (pSpriteData->pAnimState != NULL) {
         if (SPRITE_BITS(pSpriteData)->hasFieldAnimState == 1) {
@@ -444,7 +457,7 @@ void SpriteDataInit(SpriteData* pSpriteData) {
     s32 cycles;
 
     ((SpriteFlagWordsView*)pSpriteData)->flags_0x3C.flags = 0;
-    pSpriteData->prim = 0x2D;
+    pSpriteData->prim = SPRITE_PRIM_CODE_FT4_RAW;
     ((SpriteFlagWordsView*)pSpriteData)->flags_0x40.flags = 0;
     pSpriteData->extraScale = 0;
     pSpriteData->otDepthOffset = 0;
@@ -466,7 +479,7 @@ void SpriteDataInit(SpriteData* pSpriteData) {
     pBits->nextAnimId = 0;
     pSpriteData->flags_0xAC.bytes[3] = 0;
     pBits->facingIndex = 0;
-    pBits->speed = 0x100;
+    pBits->speed = ANIM_SCRIPT_SPEED_SCALE;
     cycles = g_AnimScriptExtraTicks + 1;
     pSpriteData->gravity = (cycles * 0x4000) * cycles * pSpriteData->motionScale / 4096;
     pSpriteData->pSpriteBytecode = NULL;
@@ -474,7 +487,7 @@ void SpriteDataInit(SpriteData* pSpriteData) {
     pSpriteData->pCurAnimFile = NULL;
     pSpriteData->pCallback = NULL;
     pSpriteData->facingAngle = 0;
-    pSpriteData->stackIndex = 0x10;
+    pSpriteData->stackIndex = sizeof(pSpriteData->stack);
     pSpriteData->groundY = 0;
     pSpriteData->pAnimTask = NULL;
     pSpriteData->pSedsFile = 0;
@@ -525,12 +538,12 @@ AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, v
     s32 dataSize;
 
     switch (type) {
-    case 0:
+    case SPRITE_TYPE_NONE:
         dataSize = 0;
         pEntry = AnimTaskAlloc(pOwner, dataSize + size);
         SpriteClearBase(&pEntry->spriteData);
         break;
-    case 1:
+    case SPRITE_TYPE_FRAMES:
         // indexed, not plain &g_SpriteAnimPackageDirs5: the index makes gcc build the address as
         // lui v0,%hi + addiu s2,v0,%lo (a temp for the high half) as the original does
         if (animType == 5) {
@@ -540,19 +553,19 @@ AnimTask* AnimTaskCreate(s32 animType, s32 type, void* pAnimPackage, s32 size, v
             pAnimPackage = &g_SpriteAnimPackageDirs6[0];
         }
         dataSize = (SpriteAnimPackageGetFrameCount(((SpriteAnimPackage*)pAnimPackage)->pFrames) - 1) *
-                       sizeof(SpriteFrameData) + 0x58;
+                       sizeof(SpriteFrameData) + sizeof(SpriteDataI1) + sizeof(SpriteFrameData);
         pEntry = AnimTaskAlloc(pOwner, dataSize + size);
         SpriteInitBaseWithRenderFrames(&pEntry->spriteData);
         break;
-    case 2:
-        dataSize = 0x54;
+    case SPRITE_TYPE_MODEL:
+        dataSize = ANIM_TASK_MODEL_DATA_SIZE;
         pEntry = AnimTaskAlloc(pOwner, dataSize + size);
         SpriteInitBaseAndClearInner3(&pEntry->spriteData);
         break;
     }
     pSpriteData = &pEntry->spriteData;
     pSpriteData->pAnimTask = pEntry;
-    pSpriteData->allocatedDataSize = dataSize + 0xEC;
+    pSpriteData->allocatedDataSize = dataSize + ANIM_TASK_BASE_SIZE;
     pSpriteData->pVramData = pAnimPackage;
     return pEntry;
 }
@@ -576,7 +589,7 @@ SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAn
         g_FlagTimerWorkListAdds = 0;
     }
     numDirections = AnimEntryGetNumDirections(pAnimEntry);
-    if (numDirections == 3) {
+    if (numDirections == SPRITE_ANIM_TYPE_INHERIT) {
         numDirections = pSpriteData->animType;
     }
     type = SpriteGetTypeForAnimType(numDirections);
@@ -631,7 +644,7 @@ SpriteData* SpriteSpawnChild(SpriteData* pSpriteData, u16* pAnimEntry, void* pAn
     pTarget->step.x = pSpriteData->step.x;
     pTarget->step.y = pSpriteData->step.y;
     pTarget->step.z = pSpriteData->step.z;
-    if (type != 0) {
+    if (type != SPRITE_TYPE_NONE) {
         pTarget->pBase->rotation.x = pSpriteData->pBase->rotation.x;
         pTarget->pBase->rotation.y = pSpriteData->pBase->rotation.y;
         pTarget->pBase->rotation.z = pSpriteData->pBase->rotation.z;
@@ -741,7 +754,7 @@ SpriteData* SpriteInitFromAnimFile(SpriteData* pSpriteData, void* pAnimFile, s16
     SpriteSetScale(pSprite, 0x1000);
     isBattle = g_IsBattle;
     pSprite->animType = 0;
-    pSprite->type = 1;
+    pSprite->type = SPRITE_TYPE_FRAMES;
     if (isBattle) {
         SPRITE_BITS(pSprite)->hasFieldAnimState = 0;
         pSprite->pAnimState->commandKind = 0;
@@ -787,15 +800,15 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
         return;
     }
     if (pSpriteData->pCurAnimFile == pSpriteData->pDefaultAnimFile) {
-        pSpriteData->flags_0xB0.flags &= ~0x400;
+        pSpriteData->flags_0xB0.flags &= ~SPRITE_FLAGS_B0_SPECIAL_ANIM_FILE;
     } else {
-        pSpriteData->flags_0xB0.flags |= 0x400;
+        pSpriteData->flags_0xB0.flags |= SPRITE_FLAGS_B0_SPECIAL_ANIM_FILE;
     }
     if (animId < 0) {
         SpriteSetAnimFile(pSpriteData, pSpriteData->pSpecialAnimFile);
         if (g_IsBattle && SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSpriteData->pVramData)->pFrames) == 0) {
-            ((SpriteAnimPackage*)pSpriteData->pVramData)->tex.y = 0x100;
-            ((SpriteAnimPackage*)pSpriteData->pVramData)->tex.x = 0x300;
+            ((SpriteAnimPackage*)pSpriteData->pVramData)->tex.y = SPRITE_SHARED_TEX_Y;
+            ((SpriteAnimPackage*)pSpriteData->pVramData)->tex.x = SPRITE_SHARED_TEX_X;
         }
     } else {
         SpriteSetAnimFile(pSpriteData, pSpriteData->pDefaultAnimFile);
@@ -857,16 +870,16 @@ void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
         pSpriteData->position.y = g_BattleCameraScriptLookAt.y;
         pSpriteData->position.z = g_BattleCameraScriptLookAt.z;
         break;
-    case 7:
+    case SPRITE_ANIM_TYPE_COUNTED:
         TimerWorkListSetTaskCallback(pTimerTask, &AnimTaskCountedTimerTick);
         break;
-    case 8:
-        pSpriteData->prim = 0x68;
+    case SPRITE_ANIM_TYPE_TILE_1:
+        pSpriteData->prim = SPRITE_PRIM_CODE_TILE_1;
         pSpriteData->curSpriteFrame = 1;
         break;
-    case 9:
+    case SPRITE_ANIM_TYPE_SCALED_TILE:
         pSpriteData->height = 3;
-        pSpriteData->prim = 0x60;
+        pSpriteData->prim = SPRITE_PRIM_CODE_TILE;
         pSpriteData->curSpriteFrame = 1;
         break;
     case 0:

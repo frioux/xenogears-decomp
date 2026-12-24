@@ -6,6 +6,11 @@
 #include "system/sound.h"
 #include "system/temp_stack.h"
 #include "battle/state.h"
+#include "system/graphics.h"
+
+// The heap block the image upload's stack runs in, and the stack's top within it
+#define SPRITE_UPLOAD_STACK_SIZE 0x2000
+#define SPRITE_UPLOAD_STACK_TOP 0x1F00
 
 extern void ModelLoadImageList(void* pImg, int arg1, int x, int y, int arg4, int arg5, int arg6);
 extern u8 g_GfxPauseLettersCompressed[];
@@ -26,8 +31,8 @@ void GraphicsDrawPauseLetters(int x, int y) {
 void SpriteUploadScriptImages(void) {
     u8* pBuffer;
 
-    pBuffer = HeapAlloc(0x2000, 1);
-    SetTempStack(pBuffer + 0x1F00);
+    pBuffer = HeapAlloc(SPRITE_UPLOAD_STACK_SIZE, 1);
+    SetTempStack(pBuffer + SPRITE_UPLOAD_STACK_TOP);
     ModelLoadImageList(g_SpriteScriptImages, 1, g_SpriteScriptImagesX, g_SpriteScriptImagesY, 0, 0, 0);
     ResetTempStack();
     HeapFree(pBuffer);
@@ -163,7 +168,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
     }
     case ANIM_SCRIPT_CMD_SET_MODEL_HEADING_FROM_LINKED:
         pOther = pSpriteData->pLinkedSprite;
-        if (pSpriteData->type == 2) {
+        if (pSpriteData->type == SPRITE_TYPE_MODEL) {
             pSpriteData->pBase->rotation.y = pOther->direction;
             pSpriteData->transformDirty = 1;
         }
@@ -176,7 +181,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
             g_WorkListCurTimer = frames;
         } else {
             frames = pArgs[0] + 1;
-            frames = frames * SPRITE_BITS(pSpriteData)->speed / 256;
+            frames = frames * SPRITE_BITS(pSpriteData)->speed / ANIM_SCRIPT_SPEED_SCALE;
             if (frames == 0) {
                 frames = 1;
             }
@@ -190,8 +195,8 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         s32 x;
         s32 y;
 
-        pStack = HeapAlloc(0x2000, 0);
-        SetTempStack(pStack + 0x1F00);
+        pStack = HeapAlloc(SPRITE_UPLOAD_STACK_SIZE, 0);
+        SetTempStack(pStack + SPRITE_UPLOAD_STACK_TOP);
         g_SpriteScriptImages = (void*)(SCRIPT_S24_AT(pArgs) + (s32)pArgs);
         pPackage = pSpriteData->pVramData;
         x = pPackage->tex.x;
@@ -373,8 +378,8 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
                 goto ownPosition;
             case ANIM_POSITION_SCREEN_CENTER:
                 ReadGeomOffset(&out.vx, &out.vy);
-                vec.vx = (0xA0 - out.vx) * 2;
-                vec.vy = (0x70 - out.vy) * 2;
+                vec.vx = (GFX_SCREEN_CENTER_X - out.vx) * 2;
+                vec.vy = (GFX_SCREEN_CENTER_Y - out.vy) * 2;
                 vec.vz = pSpriteData->position.z >> 16;
                 isRelative = 0;
                 break;
@@ -461,7 +466,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
             targetPart:
                 pOther = pSpriteData->pTargetEntitySprite;
             spritePart:
-                if (pOther->pBase != NULL && pOther->type == 1) {
+                if (pOther->pBase != NULL && pOther->type == SPRITE_TYPE_FRAMES) {
                     s32 x;
                     s32 y;
 
@@ -582,7 +587,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
             }
         } else {
             pOther = pSpriteData->pLinkedSprite;
-            if (pOther != NULL && pOther->pBase != NULL && pOther->type == 1) {
+            if (pOther != NULL && pOther->pBase != NULL && pOther->type == SPRITE_TYPE_FRAMES) {
                 s32 x;
                 s32 y;
 
@@ -711,11 +716,11 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         break;
     }
     case ANIM_SCRIPT_CMD_CLEAR_RAW_TEXTURE:
-        pSpriteData->prim &= 0xFE;
+        pSpriteData->prim &= ~SPRITE_PRIM_RAW_TEXTURE;
         SpriteRefreshFrameColors(pSpriteData);
         break;
     case ANIM_SCRIPT_CMD_SET_RAW_TEXTURE:
-        pSpriteData->prim |= 1;
+        pSpriteData->prim |= SPRITE_PRIM_RAW_TEXTURE;
         SpriteRefreshFrameColors(pSpriteData);
         break;
     case ANIM_SCRIPT_CMD_ADD_OT_DEPTH_OFFSET:
@@ -723,7 +728,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         break;
     case ANIM_SCRIPT_CMD_COPY_LINKED_POSE:
         pOther = pSpriteData->pLinkedSprite;
-        if (pOther != NULL && pSpriteData->type != 0) {
+        if (pOther != NULL && pSpriteData->type != SPRITE_TYPE_NONE) {
             if (!SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSpriteData->pVramData)->pFrames)) {
                 pSpriteData->animType = 0xE;
             }
@@ -750,12 +755,12 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         pSpriteData->red = pArgs[0];
         pSpriteData->green = pArgs[1];
         pSpriteData->blue = pArgs[2];
-        if (pSpriteData->type == 2) {
+        if (pSpriteData->type == SPRITE_TYPE_MODEL) {
             pModel->red = pArgs[0];
             pModel->green = pArgs[1];
             pModel->blue = pArgs[2];
         }
-        if (pSpriteData->type == 1) {
+        if (pSpriteData->type == SPRITE_TYPE_FRAMES) {
             SpriteRefreshFrameColors(pSpriteData);
         }
         break;
@@ -767,15 +772,15 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         pSpriteData->red = SpriteColorAddClamp(pSpriteData->red, (s8)pArgs[0]);
         pSpriteData->green = SpriteColorAddClamp(pSpriteData->green, (s8)pArgs[1]);
         pSpriteData->blue = SpriteColorAddClamp(pSpriteData->blue, (s8)pArgs[2]);
-        if (pSpriteData->type == 2) {
+        if (pSpriteData->type == SPRITE_TYPE_MODEL) {
             pModel->red += (s8)pArgs[0];
             pModel->green += (s8)pArgs[1];
             pModel->blue += (s8)pArgs[2];
         }
-        if (pSpriteData->type == 1) {
+        if (pSpriteData->type == SPRITE_TYPE_FRAMES) {
             SpriteRefreshFrameColors(pSpriteData);
         }
-        if (pSpriteData->animType == 0xF && pSpriteData->pBase->pDirTransforms != NULL &&
+        if (pSpriteData->animType == SPRITE_ANIM_TYPE_LIT_MODEL && pSpriteData->pBase->pDirTransforms != NULL &&
             !pSpriteData->isLit) {
             BattleShadeModelPrims(((SpriteModelBase*)pSpriteData->pBase)->pModelPart, pSpriteData->pBase->pFramesData,
                                   pSpriteData->pBase->pCurRenderFramesData, pModel->red, pModel->green, pModel->blue);
@@ -795,7 +800,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         ModelPart* pPart;
         ModelPart* pModel;
 
-        HeapChangeCurrentUser(5, 0);
+        HeapChangeCurrentUser(HEAP_USER_MIYA, 0);
         pModel = (ModelPart*)(SCRIPT_S24_AT(pArgs) + (s32)pArgs);
         pPart = pModel;
         ModelPartResolvePointers(pModel);
@@ -813,7 +818,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         ModelPart* pPart;
         ModelFileHeader* pModel;
 
-        HeapChangeCurrentUser(5, 0);
+        HeapChangeCurrentUser(HEAP_USER_MIYA, 0);
         pModel = (ModelFileHeader*)(SCRIPT_S24_AT(pArgs) + (s32)pArgs);
         ModelResolvePointers(pModel);
         pPart = pModel->modelParts;
@@ -850,7 +855,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         s32 scale;
 
         scale = pArgs[0];
-        if (pSpriteData->type != 0) {
+        if (pSpriteData->type != SPRITE_TYPE_NONE) {
             SpriteSetScale(pSpriteData, (s16)(scale << 8));
         }
         break;
@@ -1090,7 +1095,7 @@ void SpriteCopyIVec3(IVEC3* pDest, IVEC3* pSrc) {
 }
 
 void SpriteSetSemiTransparent(SpriteData* pSpriteData) {
-    pSpriteData->prim |= 1;
+    pSpriteData->prim |= SPRITE_PRIM_RAW_TEXTURE;
     SpriteRefreshFrameColors(pSpriteData);
 }
 
@@ -1098,7 +1103,7 @@ void SpriteSetColor(SpriteData *pSpriteData, u8 red, u8 green, u8 blue) {
     pSpriteData->red = red;
     pSpriteData->green = green;
     pSpriteData->blue = blue;
-    pSpriteData->prim &= 0xFE;
+    pSpriteData->prim &= ~SPRITE_PRIM_RAW_TEXTURE;
     SpriteRefreshFrameColors(pSpriteData);
 }
 
@@ -1323,8 +1328,8 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
         if (g_IsBattle) {
             // Is not VRAM Pre-backed?
             if (!SpriteAnimPackageTestFlag8000(pAnimPackage->pFrames)) {
-                pAnimPackage->tex.y = 0x100;
-                pAnimPackage->tex.x = 0x300;
+                pAnimPackage->tex.y = SPRITE_SHARED_TEX_Y;
+                pAnimPackage->tex.x = SPRITE_SHARED_TEX_X;
                 return;
             }
             pAnimPackage->tex = *(SVEC2*)&pSprite->pAnimState->texX;
@@ -1410,7 +1415,7 @@ void SpriteSetFacing(SpriteData* pSpriteData, s16 angle) {
             scriptIndex = SPRITE_BITS(pSpriteData)->scriptIndex;
             pSpriteData->pSpriteBytecode =
                 (void*)(CUR_ANIM(pSpriteData)->scriptOffset + (u32)&CUR_ANIM(pSpriteData)->scriptOffset);
-            SPRITE_BITS(pSpriteData)->frameListIndex = 0x3F;
+            SPRITE_BITS(pSpriteData)->frameListIndex = SPRITE_FRAME_LIST_BEFORE_FIRST;
             SPRITE_BITS(pSpriteData)->scriptIndex = 0;
             SpriteAnimScriptRunCommands(pSpriteData, pOldBytecode, scriptIndex);
             pSpriteData->animScriptWaitTimer = waitTimer;
@@ -1462,25 +1467,25 @@ void SpriteAnimScriptRunCommands(SpriteData* pSpriteData, u8* pEnd, s32 scriptIn
         }
         code = *pBytecode;
         pArg = &pBytecode[1];
-        if (code < 0x80) {
+        if (code < ANIM_SCRIPT_CMD_END) {
             pSpriteData->pSpriteBytecode = pArg;
-            if (code < 0x10) {
+            if (code < ANIM_SCRIPT_TIMED_NEXT_LIST_FRAME) {
                 SpriteAnimFrameListSetFrame(pSpriteData, (u16)pSpriteData->curSpriteFrame + 1);
-                ticks = (code & 0xF) + 1;
-            } else if (code < 0x20) {
+                ticks = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
+            } else if (code < ANIM_SCRIPT_TIMED_PREVIOUS_FRAME) {
                 pSpriteData->flags_0xA8 =
                     (pSpriteData->flags_0xA8 & ANIM_SCRIPT_FRAME_COUNTER_MASK) |
                     (((ANIM_SCRIPT_COUNTER(pSpriteData->flags_0xA8, ANIM_SCRIPT_FRAME_COUNTER_SHIFT) + 1) &
                       ANIM_SCRIPT_COUNTER_MASK)
                      << ANIM_SCRIPT_FRAME_COUNTER_SHIFT);
                 SpriteSetFrameFromAnimIndex(pSpriteData);
-                ticks = (code & 0xF) + 1;
-            } else if (code < 0x30) {
+                ticks = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
+            } else if (code < ANIM_SCRIPT_TIMED_HOLD) {
                 SpriteAnimFrameListSetFrame(pSpriteData, (u16)pSpriteData->curSpriteFrame - 1);
-                ticks = (code & 0xF) + 1;
+                ticks = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
             }
-            if (code < 0x40) {
-                ticks = (code & 0xF) + 1;
+            if (code < ANIM_SCRIPT_TIMED_END) {
+                ticks = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
             }
             flags = pSpriteData->flags_0xA8;
             newFlags = flags & ANIM_SCRIPT_SCRIPT_INDEX_MASK;
@@ -1501,9 +1506,9 @@ void SpriteAnimScriptRunCommands(SpriteData* pSpriteData, u8* pEnd, s32 scriptIn
         }
         {
             switch (code) {
-            case 0x80:
-            case 0x81:
-            case 0x82:
+            case ANIM_SCRIPT_CMD_END:
+            case ANIM_SCRIPT_CMD_HOLD_AT_END:
+            case ANIM_SCRIPT_CMD_RESTART_ANIM:
                 return;
             case ANIM_SCRIPT_CMD_SET_FRAME:
                 flipFlags = pSpriteData->flags_0xAC.flags;
@@ -1531,17 +1536,17 @@ void SpriteAnimScriptRunCommands(SpriteData* pSpriteData, u8* pEnd, s32 scriptIn
                                           ((((s8)pBytecode[1]) & counterMask)
                                            << ANIM_SCRIPT_FRAME_COUNTER_SHIFT);
                 break;
-            case 0x86:
+            case ANIM_SCRIPT_CMD_WAIT_WHILE_RISING:
                 if (pBytecode == pEnd) {
                     return;
                 }
                 break;
-            case 0x87:
+            case ANIM_SCRIPT_CMD_WAIT_UNTIL_GROUNDED:
                 if (pBytecode == pEnd) {
                     return;
                 }
                 break;
-            case 0x97:
+            case ANIM_SCRIPT_CMD_LAND_AND_FACE_TARGET:
                 if (pBytecode == pEnd) {
                     return;
                 }
