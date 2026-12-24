@@ -132,7 +132,9 @@ class Linked:
         self.starts = [self.values[f"__shift_{binary.id}_{k}"] for k in range(len(binary.inputs))]
         self.end = self.values[f"__shift_{binary.id}_end"]
         self.gp = self.values["_gp"]
-        self.base = min(a for a in self.starts if a >= 0x80000000)  # not the header
+        # the load address: padding at the start of the image leaves it where it is
+        self.base = next(s["addr"] for s in elf.sections
+                         if s["name"] == (".main" if binary.name == EXE else f".{binary.name}"))
 
 
 class Original:
@@ -194,7 +196,7 @@ class Project:
         anchor, offset = self.relocate(leader, address, origin, linked)
         return linked[leader].values[anchor] + offset
 
-    def script(self, name, origin, linked, pad):
+    def script(self, name, origin, linked, pads):
         """The linker script of `name`, given the latest links of the others.
 
         Without `origin` (pass 0) everything is where the configs put it.
@@ -219,11 +221,16 @@ class Project:
 
         gp = "main_SDATA_START" if name == EXE else f"{linked[EXE].gp:#010x}"
         replace(r"_gp = 0x[0-9A-Fa-f]+;", f"_gp = {gp};", "the _gp assignment")
-        if name in self.memory.follows and origin:
-            base = self.base(name, origin, linked)
+        raise_base = pads.get(f"{name}@base", 0)  # the shift test's moved load addresses
+        if (name in self.memory.follows and origin) or raise_base:
+            base = self.base(name, origin, linked) if name in self.memory.follows else self.memory.bases[name]
+            base += raise_base
             replace(r"^(\s*\.\w+ )0x[0-9A-Fa-f]+( : AT)", lambda m: f"{m[1]}{base:#010x}{m[2]}",
                     "the load address")
-        if pad:
+        if pad := pads.get(f"{name}@start", 0):
+            replace(r"^(\s*)(\w+_RODATA_START = \.;\n)", lambda m: f"{m[1]}{m[2]}{m[1]}. += {pad:#x};\n",
+                    "the start of .rodata")
+        if pad := pads.get(name, 0):
             replace(r"^(\s*)(\w+_TEXT_START = \.;\n)", lambda m: f"{m[1]}{m[2]}{m[1]}. += {pad:#x};\n",
                     "the start of .text")
         if name == EXE:
@@ -333,7 +340,7 @@ class Project:
 
         def one(name, latest):
             imports = self.imports(name, origin, latest) if seed else None
-            script = self.script(name, origin, latest, pads.get(name, 0))
+            script = self.script(name, origin, latest, pads)
             return name, self.link(name, directory, script, imports), imports
 
         def settled(name):

@@ -91,7 +91,7 @@ docker:
 # BUILD_TIMEOUT bounds the run: a step has been seen to hang at 0% CPU under
 # Rosetta (splat split, for hours), and a deadline turns that into a failure.
 BUILD_TIMEOUT ?= 1800
-build objdiff-config report parks shiftable shiftable-check: docker
+build objdiff-config report parks shiftable shiftable-check shift-test: docker
 	docker run --rm $(DOCKER_TTY) --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && timeout $(BUILD_TIMEOUT) make $@'
 # Open a shell in the build container with the repo mounted, for running ninja /
 # objdiff / objdump by hand.
@@ -130,6 +130,11 @@ shiftable:
 shiftable-check:
 	$(MAKE) build
 	$(PYTHON) tools/scripts/shiftable.py --verify
+
+# Insert padding, relink, and report every address that did not follow (build/shift/).
+shift-test:
+	$(MAKE) build
+	$(PYTHON) tools/scripts/shift_test.py
 
 # check first: verified.py may only credit live C in binaries whose checksum passed
 report: check objdiff-config
@@ -202,5 +207,5 @@ extract:
 
 ### Settings
 .SECONDARY:
-.PHONY: all clean default extract docker shell build check objdiff-config report parks shiftable shiftable-check probes placeholders snapshot progress progress-publish
+.PHONY: all clean default extract docker shell build check objdiff-config report parks shiftable shiftable-check shift-test probes placeholders snapshot progress progress-publish
 SHELL = /bin/bash -e -o pipefail
