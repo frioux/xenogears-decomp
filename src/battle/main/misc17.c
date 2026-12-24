@@ -34,14 +34,6 @@
 #define BATTLE_CONDITION_FLAG_ACTIVE_EFFECT7 0x800
 #define BATTLE_CONDITION_FLAG_ACCESSORY_EFFECT7 0x400
 
-// The ActionRow.actionFlags bits BattleRunCurrentActionRow switches on once an action resolves:
-// the first three pick the slot effect the row leaves behind, and a row with the last set skips
-// the power scaling, BattleComputeActionAmount taking BATTLE_ACTION_POWER_FULL as its rate.
-#define BATTLE_ROW_FLAG_ACTOR_CONDITION_TIMER 0x800
-#define BATTLE_ROW_FLAG_SCRIPT_CONDITION_TIMER 0x4000
-#define BATTLE_ROW_FLAG_CLEAR_STATUS_WORDS 0x4
-#define BATTLE_ROW_FLAG_FULL_POWER 0x400
-
 // The target's blockFlags bits: a set bit nullifies the action before any amount is computed,
 // and the row's BATTLE_ROW_FLAG_ETHER_ACTION picks the bit an ether row tests.
 #define BATTLE_BLOCK_FLAG_ETHER_NULL 0x4000
@@ -924,11 +916,12 @@ u8 BattleRunCurrentActionRow(void) {
     }
     if (g_BattleActingSlotIndex < MAX_PARTY_MEMBERS) {
         g_BattleCurrentRow = (ActionRow *)((u8 *)g_BattleCurWorkBlock +
-                                          (g_BattleActingSlotIndex * BATTLE_ACTOR_ROW_STRIDE + 0x1058) +
+                                          (g_BattleActingSlotIndex * BATTLE_ACTOR_ROW_STRIDE + BATTLE_CHAR_ROW_OFFSET) +
                                           g_BattleCurWorkBlock->rowIndex * sizeof(ActionRow));
     } else {
         g_BattleCurrentRow = (ActionRow *)((u8 *)g_BattleCurWorkBlock +
-                                          (g_BattleCurWorkBlock->rowIndex * sizeof(ActionRow) + 0x35D8));
+                                          (g_BattleCurWorkBlock->rowIndex * sizeof(ActionRow) +
+                                           BATTLE_GEAR_ROW_OFFSET + MAX_PARTY_MEMBERS * BATTLE_GEAR_ROW_STRIDE));
     }
     BattleRestoreEtherRowTargets(g_BattleActingSlotIndex, 1);
     pRow = g_BattleCurrentRow;

@@ -10,6 +10,7 @@
 #include "battle/scene.h"
 #include "battle/tasks.h"
 #include "battle/script.h"
+#include "battle/sprite_flags.h"
 
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 g_BattleActorModelIds[];
@@ -153,7 +154,7 @@ void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance,
     pTask->animId = (s8)pSpriteData->flags_0xAC.bytes[3];
     pTask->distance = BattleSpriteDistanceToTarget(pSpriteData);
     pTask->minDistance = minDistance;
-    pSpriteData->flags_0xAC.flags |= 0x20;
+    pSpriteData->flags_0xAC.flags |= BATTLE_SCRIPT_FLAG_AC_OWNS_WORK_ENTRIES;
 }
 // Makes the actor of one slot the current battle sprite and makes the actor of the
 // target slot its target, which is also the only entry the model id table keeps.
@@ -212,7 +213,7 @@ void BattleTickCountersAndFreeExtraActor(void) {
     g_BattleDelayCounter = delay;
     g_BattleActorDelayCounter = actorDelay;
     if (delay == 2) {
-        BattleFreeActor(0xB);
+        BattleFreeActor(BATTLE_SCRIPT_ACTOR_SLOT);
     }
 }
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);

@@ -298,29 +298,29 @@ void BattleSpawnNumberPopup(BattleActorSprite *pSprite, s32 value, s32 kind) {
     pTask->color.channels.blue = 0x80;
     pTask->mirrored = (pSprite->flags_0xAC.flags >> 2) & 1;
     pTask->partCount = 0;
-    if (kind != 4) {
-        BattleWriteDecimalDigits(value, digits, 5, 0, 0);
+    if (kind != BATTLE_SLOT_STATE_MISS) {
+        BattleWriteDecimalDigits(value, digits, sizeof(digits) - 1, 0, 0);
         tex = g_BattleDigitTextureIds[digits[0]];
     }
     switch (kind) {
     // retail emits the case bodies in this order, so the labels are listed in it
-    case 4:
+    case BATTLE_SLOT_STATE_MISS:
         pTask->timer = 0x40;
-        pTask->partCount = ResourceHelperGetSpriteList(g_BattleSpriteArchive, 0x7C, &pTask->parts[0], -0x14, -0x10);
+        pTask->partCount = ResourceHelperGetSpriteList(g_BattleSpriteArchive, BATTLE_SPRITE_MISS, &pTask->parts[0], -0x14, -0x10);
         pTask->color.channels.flags = (pTask->color.channels.flags & 0xFE) | 2;
         TimerWorkListSetTaskCallback(pTask, BattleStepEffectColorFade);
         break;
-    case 5:
+    case BATTLE_SLOT_STATE_GUARDED:
         pTask->color.channels.red = 0x80;
         pTask->color.channels.green = 0;
         pTask->color.channels.blue = 0;
         pTask->color.channels.flags = (pTask->color.channels.flags & 0xFE);
         break;
-    case 10:
+    case BATTLE_SLOT_STATE_FUEL_LOSS:
         pTask->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, 0x7F,
                                                         &pTask->parts[pTask->partCount], tex, 0);
         break;
-    case 11:
+    case BATTLE_SLOT_STATE_FUEL_GAIN:
         pTask->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, 0x91,
                                                         &pTask->parts[pTask->partCount], tex, 0);
         pTask->color.channels.blue = 0x80;
@@ -328,12 +328,12 @@ void BattleSpawnNumberPopup(BattleActorSprite *pSprite, s32 value, s32 kind) {
         pTask->color.channels.green = 0;
         pTask->color.channels.flags = (pTask->color.channels.flags & 0xFE);
         break;
-    case 1:
+    case BATTLE_SLOT_STATE_MP_DAMAGE:
         pTask->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, 0x80,
                                                         &pTask->parts[pTask->partCount], tex, -0x10);
         tex += 0x20;
         break;
-    case 3:
+    case BATTLE_SLOT_STATE_MP_HEAL:
         pTask->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, 0x80,
                                                         &pTask->parts[pTask->partCount], tex, -0x10);
         tex += 0x20;
@@ -342,17 +342,17 @@ void BattleSpawnNumberPopup(BattleActorSprite *pSprite, s32 value, s32 kind) {
         pTask->color.channels.green = 0;
         pTask->color.channels.flags = (pTask->color.channels.flags & 0xFE);
         break;
-    case 2:
+    case BATTLE_SLOT_STATE_HP_HEAL:
         pTask->color.channels.red = 0;
         pTask->color.channels.green = 0x80;
         pTask->color.channels.blue = 0;
         pTask->color.channels.flags = (pTask->color.channels.flags & 0xFE);
         break;
     }
-    if (kind != 4) {
+    if (kind != BATTLE_SLOT_STATE_MISS) {
         i = 0;
         while (i != digits[0]) {
-            pTask->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, digits[i + 1] + 0x72,
+            pTask->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, digits[i + 1] + BATTLE_SPRITE_NUMBER_DIGIT_FIRST,
                                                             &pTask->parts[pTask->partCount], tex, -0x10);
             i++;
             tex += 10;
@@ -612,7 +612,7 @@ void BattleDrawNumberSpriteTask(WorkListEntry *pEntry) {
     pTask = (BattleNumberTask *)pEntry->pData;
     ReadGeomOffset(&ofx, &ofy);
     GfxDrawResourceSprites(g_BattleSpriteArchive, 0x81, pTask->x, pTask->y, g_GfxCurOT);
-    pos[0] = (0xA0 - ofx) * 2;
+    pos[0] = (BATTLE_DISP_WIDTH / 2 - ofx) * 2;
     pos[1] = (0x46 - ofy) * 2;
     pos[2] = ReadGeomScreen();
     g_BattleGeomMatrix.t[2] = ReadGeomScreen();
@@ -692,17 +692,17 @@ void BattleRefreshNumberSprite(void) {
     pNumber->rot.vz = 0;
     switch (mode) {
     // retail emits the case bodies in this order, so the labels are listed in it
-    case 0xB:
+    case BATTLE_SLOT_STATE_FUEL_GAIN:
         pNumber->color.channels.red = 0;
         pNumber->color.channels.green = 0;
         pNumber->color.channels.blue = 0x80;
         break;
-    case 3:
+    case BATTLE_SLOT_STATE_MP_HEAL:
         pNumber->color.channels.red = 0x80;
         pNumber->color.channels.green = 0;
         pNumber->color.channels.blue = 0x80;
         break;
-    case 2:
+    case BATTLE_SLOT_STATE_HP_HEAL:
         pNumber->color.channels.red = 0;
         pNumber->color.channels.green = 0x80;
         pNumber->color.channels.blue = 0;
@@ -718,7 +718,7 @@ void BattleRefreshNumberSprite(void) {
     pNumber->partCount = 0;
     i = 0;
     while (i != digits[0]) {
-        pNumber->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, digits[i + 1] + 0x72,
+        pNumber->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, digits[i + 1] + BATTLE_SPRITE_NUMBER_DIGIT_FIRST,
                                                           &pNumber->parts[pNumber->partCount], tex, -8);
         i++;
         tex += 10;

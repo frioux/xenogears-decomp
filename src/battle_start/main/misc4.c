@@ -204,7 +204,7 @@ void BattleStartRunTileFadeTransition(void) {
     s32 fileIndex;
     s32 i;
 
-    minFrames = 0x52;
+    minFrames = 82;
     WorkListsReset();
     loadStep = 1;
     fileIndex = 0;

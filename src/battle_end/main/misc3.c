@@ -44,7 +44,7 @@ void BattleEndShowLearnedSkills(u8 slot) {
         BattleInitSlotGraphics(1, 0x28, 0x78, 0xE8, 0x58, 0, 1);
     }
     g_BattleResultsWork->name.count =
-        BattleDrawSpritePackage(slot + 0xFC, g_BattleResultsWork->namePrims, 0x40, 0xA4);
+        BattleDrawSpritePackage(slot + BATTLE_END_SPRITE_PORTRAIT_FIRST, g_BattleResultsWork->namePrims, 0x40, 0xA4);
     g_BattleResultsWork->name.primStart = g_BattleStateWork.bufferIndex;
     g_BattleDisplayState->battleMenuOpen = 0;
     text = BattleAllocTextBuffer(0x1B);
@@ -102,7 +102,7 @@ void BattleEndShowLearnedSkills(u8 slot) {
 void BattleEndDrawHeadings(void) {
     s32 i;
 
-    for (i = 0; i < 7; i++) {
+    for (i = 0; i < BATTLE_END_HEADING_COUNT; i++) {
         g_BattleResultsWork->heading.count += BattleDrawSpritePackage(
             g_BattleResultHeadingSpriteIds[i], g_BattleResultsWork->headingPrims[g_BattleResultsWork->heading.count],
             g_BattleResultHeadingXs[i], g_BattleResultHeadingYs[i]);
@@ -116,7 +116,7 @@ void BattleEndDrawGoldDigits(u32 gold) {
 
     BattleParseNumberToDigits(gold);
     for (i = 0; i < 6; i++) {
-        if (g_BattleNumberDigits[i + 3] != 0xFF) {
+        if (g_BattleNumberDigits[i + 3] != BATTLE_VALUE_DIGIT_NONE) {
             g_BattleResultsWork->goldGained.count += BattleDrawSpritePackage(
                 g_BattleNumberDigits[i + 3],
                 g_BattleResultsWork->goldGainedPrims[g_BattleResultsWork->goldGained.count], (i + 0x1B) * 8, 0x50);
@@ -126,7 +126,7 @@ void BattleEndDrawGoldDigits(u32 gold) {
 
     BattleParseNumberToDigits(g_GameState.gold);
     for (i = 0; i < 9; i++) {
-        if (g_BattleNumberDigits[i] != 0xFF) {
+        if (g_BattleNumberDigits[i] != BATTLE_VALUE_DIGIT_NONE) {
             g_BattleResultsWork->goldTotal.count += BattleDrawSpritePackage(
                 g_BattleNumberDigits[i],
                 g_BattleResultsWork->goldTotalPrims[g_BattleResultsWork->goldTotal.count], (i + 0x18) * 8, 0x60);
@@ -154,8 +154,8 @@ void BattleEndAddToInventory(u8 id, u8 count, u8 *ids, u8 *quantities, u8 size) 
 
     for (i = 0; i < size; i++) {
         if (ids[i] == id) {
-            if (quantities[i] + count >= 100) {
-                quantities[i] = 99;
+            if (quantities[i] + count > MAX_ITEM_QUANTITY) {
+                quantities[i] = MAX_ITEM_QUANTITY;
             } else {
                 quantities[i] += count;
             }
@@ -177,7 +177,7 @@ void BattleEndAddToInventory(u8 id, u8 count, u8 *ids, u8 *quantities, u8 size) 
 void BattleEndAddDropsToInventory(u8 *ids, u8 *counts, u8 *kinds) {
     s32 i;
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < BATTLE_END_DROP_COUNT; i++) {
         if (ids[i] != 0) {
             switch (kinds[i]) {
                 case DROP_KIND_WEAPON:
@@ -194,11 +194,11 @@ void BattleEndAddDropsToInventory(u8 *ids, u8 *counts, u8 *kinds) {
                     break;
                 case DROP_KIND_GEAR_WEAPON:
                     BattleEndAddToInventory(ids[i], counts[i], g_GameState.gearWeaponsIds, g_GameState.gearWeaponsQty,
-                                            100);
+                                            sizeof(g_GameState.gearWeaponsQty));
                     break;
                 case DROP_KIND_GEAR_PART:
                     BattleEndAddToInventory(ids[i], counts[i], g_GameState.gearPartsIds, g_GameState.gearPartsQty,
-                                            150);
+                                            sizeof(g_GameState.gearPartsQty));
                     break;
             }
         }
@@ -211,22 +211,22 @@ void BattleEndGatherDrops(u8 *ids, u8 *counts, u8 *kinds) {
     s32 j;
     s32 found;
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < BATTLE_END_DROP_COUNT; i++) {
         ids[i] = 0;
         counts[i] = 0;
     }
 
     found = 0;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < BATTLE_END_DROP_COUNT; i++) {
         if (g_BattleWorkBlock.droppedItemIds[i] != 0) {
-            for (j = 0; j < 8; j++) {
+            for (j = 0; j < BATTLE_END_DROP_COUNT; j++) {
                 if (g_BattleWorkBlock.droppedItemKinds[i] == kinds[j] &&
                     g_BattleWorkBlock.droppedItemIds[i] == ids[j]) {
                     counts[j]++;
                     break;
                 }
             }
-            if (j == 8) {
+            if (j == BATTLE_END_DROP_COUNT) {
                 kinds[found] = g_BattleWorkBlock.droppedItemKinds[i];
                 ids[found] = g_BattleWorkBlock.droppedItemIds[i];
                 counts[found]++;
@@ -238,18 +238,18 @@ void BattleEndGatherDrops(u8 *ids, u8 *counts, u8 *kinds) {
 
 // Draws a line for each distinct drop (its name and number), and adds them to the inventory.
 void BattleEndDrawDropList(void) {
-    u8 ids[8];
-    u8 kinds[8];
-    u8 counts[8];
+    u8 ids[BATTLE_END_DROP_COUNT];
+    u8 kinds[BATTLE_END_DROP_COUNT];
+    u8 counts[BATTLE_END_DROP_COUNT];
     RECT rect;
-    void *texts[8];
+    void *texts[BATTLE_END_DROP_COUNT];
     void **pTexts;
     s32 i;
     s32 count;
     s32 width;
 
     BattleEndGatherDrops(ids, counts, kinds);
-    for (i = 0, count = 0, pTexts = texts; i < 8; i++) {
+    for (i = 0, count = 0, pTexts = texts; i < BATTLE_END_DROP_COUNT; i++) {
         if (ids[i] != 0) {
             BattleInitSpritePrimPair(g_BattleResultsWork->dropNamePrims[count], 0, 1);
             BattleInitSpritePrimPair(g_BattleResultsWork->dropCountPrims[count], 0, 2);
@@ -340,7 +340,7 @@ void BattleEndCountExperience(void) {
         if (g_BattleMenuEvent == BATTLE_MENU_EVENT_CIRCLE) {
             break;
         }
-        BattleEndPlaySound(0x5B);
+        BattleEndPlaySound(BATTLE_END_SOUND_TALLY);
         BattleUpdateFrame();
     }
     g_BattleDisplayState->battleMenuOpen = 0;
@@ -417,7 +417,7 @@ void BattleEndShowSpoils(u32 gold) {
     BattleEndDrawWindowTitles();
     BattleEndDrawDropList();
     g_BattleDisplayState->spoilsActive = 1;
-    SoundPlaySoundEffectOnLastPair((g_BattleSoundBankMain->sedId << 16) | 0x5B);
+    SoundPlaySoundEffectOnLastPair((g_BattleSoundBankMain->sedId << 16) | BATTLE_END_SOUND_TALLY);
     g_BattleDisplayState->battleMenuOpen = 1;
     while (g_BattleMenuEvent != BATTLE_MENU_EVENT_CIRCLE) {
         BattleUpdateFrame();
@@ -495,7 +495,7 @@ void BattleEndLoadAssets(void) {
     HeapFree(data);
     g_BattleSpriteArchive = LZSSHeapDecompress(archive->entries[1], 0);
     data = LZSSHeapDecompress(archive->entries[3], 0);
-    BattleLoadPartyMemberTextures(data, 0xFC);
+    BattleLoadPartyMemberTextures(data, BATTLE_END_SPRITE_PORTRAIT_FIRST);
     HeapFree(data);
     HeapFree(archive);
     BattleLoadActionRowGraphics();
@@ -551,7 +551,7 @@ void BattleEndStoreItemStocks(void) {
     s32 i;
     s32 j;
 
-    for (i = 0; i < 48; i++) {
+    for (i = 0; i < BATTLE_COMMAND_CELL_COUNT; i++) {
         if (g_BattleCellItemIds[i] != 0) {
             for (j = 0; j < MAX_INVENTORY_ITEMS; j++) {
                 if (g_BattleCellItemIds[i] == g_GameState.itemIDs[j]) {
@@ -579,7 +579,7 @@ void BattleEndMain(void) {
             LoadGameStateOverlay(GAME_STATE_MOVIE);
         } else if (g_GameResumeScene) {
             LoadGameStateOverlay(GAME_STATE_BATTLE);
-        } else if ((g_GameState.mapNum & 0x7FF) >= 0x400) {
+        } else if ((g_GameState.mapNum & 0x7FF) >= WORLD_MAP_FIRST_MAP_NUM) {
             LoadGameStateOverlay(GAME_STATE_WORLD_MAP);
         } else {
             GamePartyReloadSkinsFromFieldArchive();
@@ -590,7 +590,7 @@ void BattleEndMain(void) {
     BattleWaitForArchiveSync();
     BattleEndStoreItemStocks();
     exitState = &g_BattleExitState;
-    if (!(*exitState & 0xC0) && *exitState != 0x21 && !g_BattleTurnLoopDisabled &&
+    if (!(*exitState & (BATTLE_EXIT_LOST_BIT | BATTLE_EXIT_ESCAPED)) && *exitState != 0x21 && !g_BattleTurnLoopDisabled &&
         g_GameDiscChangeRequest != 3) {
         BattleLoadSoundWdsFile();
         BattleEndCollectSpoils();

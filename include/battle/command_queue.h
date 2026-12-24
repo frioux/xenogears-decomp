@@ -84,6 +84,9 @@ extern BattleCommandQueue *g_BattleCommandQueue;
 #define BATTLE_AUTO_ACTION_ABILITY 2
 #define BATTLE_AUTO_ACTION_CALL_GEAR 4
 
+// The command's bit in disabledCommands and the other one-bit-per-command words: command 0 is the
+// top bit (g_BattleCommandBitMasks holds the same values).
+#define BATTLE_COMMAND_BIT(command) (0x8000 >> (command))
 #define BATTLE_COMMAND_INDEX_SQUARE_ATTACK 0
 #define BATTLE_COMMAND_INDEX_TRIANGLE_ATTACK 1
 #define BATTLE_COMMAND_INDEX_CIRCLE_ATTACK 2

@@ -7,6 +7,10 @@
 // One command a slot's script queues (g_BattleCommandArgs), which the script fills a byte at a time
 // and BattleDispatchCommandRecords walks.
 #define BATTLE_COMMAND_ARG_COUNT 32
+// Script bytes from this up are conditions rather than opcodes.
+#define BATTLE_SCRIPT_COND_ALWAYS 0x80
+// The opcode a reaction script is searched for.
+#define BATTLE_SCRIPT_OPCODE_MARKER 0x62
 typedef struct {
     /* 0x0 */ u8 opcode;
     /* 0x1 */ u8 index; // the action slot to begin, or the variable a variable opcode works on

@@ -7,6 +7,7 @@
 #include "psyq/libsn.h"
 #include "system/temp_stack.h"
 #include "battle/state.h"
+#include "battle/actor.h"
 #include "battle/menu.h"
 #include "battle/model.h"
 #include "system/animation.h"
@@ -21,6 +22,13 @@
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
 // Per-frame step SpriteColorAddClamp is handed while a sprite fades out.
 #define BATTLE_SPRITE_FADE_COLOR_STEP (-4)
+// The number echo is drawn this many times, each copy smaller by the scale step it grows by.
+#define BATTLE_NUMBER_ECHO_COPIES 6
+#define BATTLE_NUMBER_ECHO_SCALE_STEP 0x330
+// The most frames BattleRunFrame updates without drawing to catch up.
+#define BATTLE_CATCH_UP_FRAMES_MAX 4
+// The temporary stack a queued actor command runs on.
+#define BATTLE_ACTOR_COMMAND_STACK_SIZE 0x1000
 
 extern BattleActorSprite *g_BattleActorList[];
 extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
@@ -60,9 +68,9 @@ typedef struct {
 
 void BattleStepNumberEcho(BattleNumberEcho *pTask) {
     pTask->rot.vz = pTask->rot.vz + pTask->rotZStep;
-    pTask->scale.vx += 0x330;
-    pTask->scale.vy += 0x330;
-    pTask->scale.vz += 0x330;
+    pTask->scale.vx += BATTLE_NUMBER_ECHO_SCALE_STEP;
+    pTask->scale.vy += BATTLE_NUMBER_ECHO_SCALE_STEP;
+    pTask->scale.vz += BATTLE_NUMBER_ECHO_SCALE_STEP;
     pTask->color.channels.red = SpriteColorAddClamp(pTask->color.channels.red, BATTLE_SPRITE_FADE_COLOR_STEP);
     pTask->color.channels.green = SpriteColorAddClamp(pTask->color.channels.green, BATTLE_SPRITE_FADE_COLOR_STEP);
     pTask->color.channels.blue = SpriteColorAddClamp(pTask->color.channels.blue, BATTLE_SPRITE_FADE_COLOR_STEP);
@@ -86,7 +94,7 @@ void BattleDrawNumberEcho(WorkListEntry *pTask) {
 
     pBody = pTask->pData;
     ReadGeomOffset(&ofx, &ofy);
-    sxy.vx = (0xA0 - ofx) * 2;
+    sxy.vx = (BATTLE_DISP_WIDTH / 2 - ofx) * 2;
     sxy.vy = (0x46 - ofy) * 2;
     sxy.vz = ReadGeomScreen();
     g_BattleGeomMatrix.t[2] = ReadGeomScreen();
@@ -94,7 +102,7 @@ void BattleDrawNumberEcho(WorkListEntry *pTask) {
     scale.vx = pBody->scale.vx;
     scale.vy = pBody->scale.vy;
     scale.vz = pBody->scale.vz;
-    for (i = 0; i != 6; i++) {
+    for (i = 0; i != BATTLE_NUMBER_ECHO_COPIES; i++) {
         RotMatrix((SVECTOR *)&vec, &mtx);
         TransMatrix(&mtx, &sxy);
         CompMatrix(&g_BattleGeomMatrix, &mtx, &mtx);
@@ -109,9 +117,9 @@ void BattleDrawNumberEcho(WorkListEntry *pTask) {
             pPart++;
         }
         vec.z -= 5;
-        scale.vx -= 0x330;
-        scale.vy -= 0x330;
-        scale.vz -= 0x330;
+        scale.vx -= BATTLE_NUMBER_ECHO_SCALE_STEP;
+        scale.vy -= BATTLE_NUMBER_ECHO_SCALE_STEP;
+        scale.vz -= BATTLE_NUMBER_ECHO_SCALE_STEP;
     }
 }
 void BattleSpawnNumberEcho(s32 value) {
@@ -139,17 +147,17 @@ void BattleSpawnNumberEcho(s32 value) {
     pBody->rot.vy = 0;
     pBody->rot.vz = 0;
     switch (mode) {
-    case 0xB:
+    case BATTLE_SLOT_STATE_FUEL_GAIN:
         pBody->color.channels.red = 0;
         pBody->color.channels.green = 0;
         pBody->color.channels.blue = 0x80;
         break;
-    case 3:
+    case BATTLE_SLOT_STATE_MP_HEAL:
         pBody->color.channels.red = 0x80;
         pBody->color.channels.green = 0;
         pBody->color.channels.blue = 0x80;
         break;
-    case 2:
+    case BATTLE_SLOT_STATE_HP_HEAL:
         pBody->color.channels.red = 0;
         pBody->color.channels.green = 0x80;
         pBody->color.channels.blue = 0;
@@ -165,7 +173,7 @@ void BattleSpawnNumberEcho(s32 value) {
     pBody->partCount = 0;
     i = 0;
     while (i != digits[0]) {
-        pBody->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, digits[i + 1] + 0x72,
+        pBody->partCount += ResourceHelperGetSpriteList(g_BattleSpriteArchive, digits[i + 1] + BATTLE_SPRITE_NUMBER_DIGIT_FIRST,
                                                         &pBody->parts[pBody->partCount], tex, -8);
         i++;
         tex += 10;
@@ -194,13 +202,13 @@ void BattleShowActorAmounts(s32 index, s32 amount0, s32 amount1, s32 amount2) {
         pState = g_BattleState;
         g_BattleState = (BattleState *)1;
         if (amount0 != 0) {
-            BattleSpawnNumberPopup(pSprite, amount0, 0);
+            BattleSpawnNumberPopup(pSprite, amount0, BATTLE_SLOT_STATE_HP_DAMAGE);
         }
         if (amount1 != 0) {
-            BattleSpawnNumberPopup(pSprite, amount1, 1);
+            BattleSpawnNumberPopup(pSprite, amount1, BATTLE_SLOT_STATE_MP_DAMAGE);
         }
         if (amount2 != 0) {
-            BattleSpawnNumberPopup(pSprite, amount2, 0xA);
+            BattleSpawnNumberPopup(pSprite, amount2, BATTLE_SLOT_STATE_FUEL_LOSS);
         }
         g_BattleState = pState;
         while (BattleGetPendingTaskCount() != 0) {
@@ -332,8 +340,8 @@ void BattleRunFrame(void) {
     if ((s16)g_BattleCatchUpFrames < 0) {
         g_BattleCatchUpFrames = 0;
     }
-    if ((s16)g_BattleCatchUpFrames >= 5) {
-        g_BattleCatchUpFrames = 4;
+    if ((s16)g_BattleCatchUpFrames > BATTLE_CATCH_UP_FRAMES_MAX) {
+        g_BattleCatchUpFrames = BATTLE_CATCH_UP_FRAMES_MAX;
     }
     g_BattleStateWork.waitFrames = (s16)g_BattleCatchUpFrames + g_AnimScriptExtraTicks;
     if (g_AnimScriptExtraTicks != 0) {
@@ -344,7 +352,7 @@ void BattleRunFrame(void) {
     PutDispEnv(&g_BattleStateWork.pBuffer->dispEnv);
     PutDrawEnv(&g_BattleStateWork.pBuffer->drawEnv);
     GfxFlushImageList();
-    DrawOTag(&g_BattleStateWork.pBuffer->ot[0xFFF]);
+    DrawOTag(&g_BattleStateWork.pBuffer->ot[BATTLE_OT_TAG_COUNT - 1]);
     BattleLoadEffectOverlay();
     if (g_BattleFrameDepth == 1) {
         if (g_BattleState != NULL) {
@@ -475,8 +483,8 @@ void BattleDestroyState(void) {
 void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command) {
     u8 *pBlock;
 
-    pBlock = HeapAlloc(0x1000, 1);
-    SetTempStack(pBlock + 0xF9C);
+    pBlock = HeapAlloc(BATTLE_ACTOR_COMMAND_STACK_SIZE, 1);
+    SetTempStack(pBlock + BATTLE_ACTOR_COMMAND_STACK_SIZE - 0x64);
     BattleSetActorAnimation(slot, mask, command);
     ResetTempStack();
     HeapFree(pBlock);

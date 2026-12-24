@@ -2,6 +2,7 @@
 #include "field/script_vm.h"
 #include "main/game.h"
 #include "battle/actor.h"
+#include "battle/command_queue.h"
 #include "battle/combat.h"
 #include "battle/menu.h"
 #include "psyq/rand.h"
@@ -44,12 +45,6 @@
 // skips the row, and BattleRunItemAction then reads to queue its own action instead.
 #define BATTLE_ITEM_NO_EFFECT_FLAG 0x8000
 
-// The two per-actor action row tables BattleWorkBlock carries (see ActionRow): the character one
-// at +0x1058 with 0x5F0 bytes per actor, the gear one at +0x2228 with 0x690. rowIndex picks the
-// row in either.
-#define BATTLE_CHAR_ROW_OFFSET 0x1058
-#define BATTLE_GEAR_ROW_OFFSET 0x2228
-
 extern ActionRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleActingSlot;
 extern u8 g_BattlePartyMemberCount;
@@ -70,7 +65,7 @@ void BattleApplyScriptConditionTimer(void) {
     s8 applied = BattleTryApplySlotCondition(g_BattleCurrentRow->chance, g_BattleCurrentRow->conditionKind,
                            g_BattleCurrentRow->conditionFlags);
 
-    if (g_BattleCurrentRow->actionFlags & 0x4000) {
+    if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_SCRIPT_CONDITION_TIMER) {
         BattleSetSlotConditionTimer(g_BattleCurSlotIndex, g_BattleCurrentRow->conditionKind, g_BattleCurrentRow->conditionFlags, BATTLE_CONDITION_TIMER_FIXED_COUNT);
     } else {
         BattleSetSlotConditionTimer(g_BattleCurSlotIndex, g_BattleCurrentRow->conditionKind, g_BattleCurrentRow->conditionFlags,
@@ -102,7 +97,7 @@ void BattleRollAndClearTargetConditions(void) {
         }
         if (g_BattleCurrentRow->conditionKind & BATTLE_CONDITION_CLEAR_FLAGS2) {
             g_BattleTargetSlotEntry->activeEffectFlags2 = 0;
-            g_BattleTargetSlotEntry->disabledCommands &= 0xFFDF;
+            g_BattleTargetSlotEntry->disabledCommands &= ~BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_ABILITY);
         }
         if (g_BattleCurrentRow->conditionKind & BATTLE_CONDITION_CLEAR_FLAGS3) {
             g_BattleTargetSlotEntry->activeEffectFlags3 = 0;
@@ -471,7 +466,7 @@ s32 BattleRollHitResult(void) {
     hitBonus = 0;
     evadeBonus = 0;
 
-    if ((g_BattleCurrentRow->actionFlags & 0x40) != 0 &&
+    if ((g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_MISSES_GEARS) != 0 &&
         (g_BattleWorkBlock.slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) != 0) {
         return BATTLE_HIT_RESULT_MISS;
     }
@@ -498,7 +493,7 @@ s32 BattleRollHitResult(void) {
         }
     }
 
-    if ((g_BattleCurrentRow->actionFlags & 0x1000) != 0) {
+    if ((g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ALWAYS_MISS) != 0) {
         return BATTLE_HIT_RESULT_MISS;
     }
     flags = g_BattleTargetSlotEntry->activeEffectFlags3 | g_BattleTargetSlotEntry->accessoryEffectFlags3;
@@ -511,7 +506,7 @@ s32 BattleRollHitResult(void) {
     if ((g_BattleTargetSlotEntry->activeEffectFlags2 & 0x1000) != 0) {
         return BATTLE_HIT_RESULT_HIT;
     }
-    if ((g_BattleCurrentRow->actionFlags & 0x8000) != 0) {
+    if ((g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ALWAYS_HIT) != 0) {
         return BATTLE_HIT_RESULT_HIT;
     }
     if ((g_BattleCurrentRow->actionFlags & 0x2) != 0) {
@@ -529,7 +524,7 @@ s32 BattleRollHitResult(void) {
     }
 
     diff = hit + (s8)g_BattleCurrentRow->hitModifier - evade;
-    if ((g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 1) != 0) {
+    if ((g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GUARD_FLAG) != 0) {
         if (rand() % BATTLE_PERCENT_ROLL_RANGE < 95) {
             return BATTLE_HIT_RESULT_GUARDED;
         }
@@ -836,7 +831,7 @@ s8 BattleTryApplySlotCondition(u8 chance, u8 kind, u16 flags) {
             if (BattleCanMakeSlotItemsOnly()) {
                 g_BattleTargetSlotEntry->activeEffectFlags1 |= flags;
                 g_BattleCurWorkBlock->messageStringId = 0x31;
-                g_BattleTargetSlotEntry->disabledCommands = 0xFFEF;
+                g_BattleTargetSlotEntry->disabledCommands = (u16)~BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_ITEM);
             } else {
                 g_BattleCurWorkBlock->messageStringId = 0x32;
             }
@@ -845,7 +840,7 @@ s8 BattleTryApplySlotCondition(u8 chance, u8 kind, u16 flags) {
     case BATTLE_CONDITION_KIND_FLAGS2:
         g_BattleTargetSlotEntry->activeEffectFlags2 |= flags;
         if (flags & 0x800) {
-            g_BattleTargetSlotEntry->disabledCommands |= 0x20;
+            g_BattleTargetSlotEntry->disabledCommands |= BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_ABILITY);
         }
         break;
     case BATTLE_CONDITION_KIND_FLAGS3:
@@ -1020,7 +1015,9 @@ void BattleInitPartyStats(void) {
             g_GameState.skillRows[g_BattleActingSlot->characterId].statusFlags &= 0x8FFF;
         }
         if (g_BattleActingSlot->gearId == 0x12) {
-            g_BattleActingSlot->disabledCommands = 0x238;
+            g_BattleActingSlot->disabledCommands = BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_GEAR_ABILITY) |
+                BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_ABILITY) | BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_ITEM) |
+                BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_GEAR_ITEM);
             g_BattleActingSlotState->fuel = 0x26AC;
             g_BattleActingSlotState->maxFuel = 0x26AC;
             pAttackLevel[1] = 0;
@@ -1216,7 +1213,7 @@ void BattleApplyItemToSlot(u8 slot, u8 row) {
     }
     if (pAction->flags & 0x1000) {
         pSlot->activeEffectFlags2 = 0;
-        pSlot->disabledCommands &= ~0x20;
+        pSlot->disabledCommands &= ~BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_ABILITY);
     }
     if (pAction->flags & 0x100) {
         if (g_BattleWorkBlock.slots[slot].characterId == CHARACTER_ID_SHITAN) {
@@ -1289,7 +1286,7 @@ void BattleApplyItemToSlot(u8 slot, u8 row) {
                 if (BattleCanMakeSlotItemsOnly() != 0) {
                     pSlot->activeEffectFlags1 |= pAction->conditionFlags;
                     g_BattleCurWorkBlock->messageStringId = 0x31;
-                    pSlot->disabledCommands = 0xFFEF;
+                    pSlot->disabledCommands = (u16)~BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_ITEM);
                 } else {
                     g_BattleCurWorkBlock->messageStringId = 0x32;
                 }
@@ -1506,7 +1503,7 @@ u16 BattleDecrementSlotConditionTimers(u8 slot) {
         if (pTimers[3] == 0) {
             expired |= 0x1000;
             pEntry->activeEffectFlags2 &= 0xF7FF;
-            pEntry->disabledCommands &= 0xFFDF;
+            pEntry->disabledCommands &= ~BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_ABILITY);
         }
     }
     if ((pEntry->activeEffectFlags3 & 0x8000) && !(pEntry->accessoryEffectFlags3 & 0x8000)) {

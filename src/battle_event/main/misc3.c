@@ -93,7 +93,7 @@
 
 s32 BattleEventOpPlayMusic(s32 actor, u8 *pCommand) {
     BattleEventReadArgs(pCommand, 1, 0, 1);
-    BattleEventPlayMusic(g_BattlePrimPool->args[0], 0x7F);
+    BattleEventPlayMusic(g_BattlePrimPool->args[0], BATTLE_EVENT_MUSIC_VOLUME);
     return 3;
 }
 
@@ -341,7 +341,7 @@ void BattleEventRunScripts(s32 arg) {
             for (i = 0; i < g_BattleEventData->actorCount; i++) {
                 actor = g_BattlePrimPool->runOrder[i];
                 BattleUpdateFrame();
-                budget = 4;
+                budget = BATTLE_EVENT_COMMANDS_PER_TURN;
                 do {
                     offset = BattleEventSelectLevel(&g_BattlePrimPool->slots[actor]);
                     switch (g_BattlePrimPool->pCode[offset]) {

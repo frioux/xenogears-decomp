@@ -243,6 +243,9 @@ extern u_long *g_BattleDigitImageBuffers[];
 // Menu sound ids for BattlePlaySoundIfEnabled and BattlePlaySoundWithBaseId.
 // g_BattleCursorScrollState: the list is scrolling a row to follow the cursor. The wraps move
 // the cursor to the other column as well.
+// The menu cursor's animation: sprite packages FIRST + frame, counting down from FRAME_MAX.
+#define BATTLE_CURSOR_SPRITE_FIRST 0xE0
+#define BATTLE_CURSOR_FRAME_MAX 4
 #define BATTLE_CURSOR_SCROLL_NONE 0
 #define BATTLE_CURSOR_SCROLL_NEXT_WRAP 1
 #define BATTLE_CURSOR_SCROLL_PREV_WRAP 2

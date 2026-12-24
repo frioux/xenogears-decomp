@@ -16,6 +16,9 @@
 
 // The rows of the stat page, one per BattleStatSnapshot stat.
 #define BATTLE_END_STAT_ROW_COUNT 7
+// The experience page: one band of this height per party slot, each with these many label sprites.
+#define BATTLE_END_PARTY_ROW_HEIGHT 32
+#define BATTLE_END_ROW_LABEL_COUNT 18
 #define BATTLE_END_HEADING_COUNT 7
 #define BATTLE_END_DROP_COUNT 8
 
@@ -23,6 +26,11 @@
 #define BATTLE_END_ICON_SPOILS 10
 #define BATTLE_END_ICON_GOLD 11
 #define BATTLE_END_ICON_LEARNED 14
+
+// The first of the party portraits' sprite ids, one per party slot.
+#define BATTLE_END_SPRITE_PORTRAIT_FIRST 0xFC
+// The sound of each step of the experience count and of the spoils window opening.
+#define BATTLE_END_SOUND_TALLY 0x5B
 
 // Appends one sprite package to a list of double-buffered prims.
 // A stat bar at 100%: 64 pixels, in hundredths.

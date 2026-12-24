@@ -128,7 +128,7 @@ void BattleDebugUpdate(void) {
         FontPrintf("CPU       %d\n", g_BattleCamera.updateEnd);
         FontPrintf("GPU       %d\n", g_BattleCamera.drawEnd);
         FontPrintf("tasks     %d\n", g_NumTimerWorkListEntries);
-        FontPrintf("polys     %d%%\n", ((u8*)g_GfxCurWorkBufferEnd - (u8*)g_GfxCurWorkBuffer) * 100 / 0x5000);
+        FontPrintf("polys     %d%%\n", ((u8*)g_GfxCurWorkBufferEnd - (u8*)g_GfxCurWorkBuffer) * 100 / BATTLE_GFX_WORK_BUFFER_SIZE);
         FontPrintf("frameRate %d\n", g_BattleStateWork.waitFrames + 1);
         if (BATTLE_DEBUG_PRINT_BITMAP) {
             FontPrintf("bitmap: %x\n", 0);
@@ -187,9 +187,9 @@ void BattleDebugUpdate(void) {
         }
         if (BATTLE_DEBUG_PAD_PRESSED & CTRL_BTN_SQUARE) {
             if (++g_BattleDebugSwapGeomCount & 1) {
-                SetGeomOffset(0xA0, 0x70);
+                SetGeomOffset(BATTLE_DISP_WIDTH / 2, BATTLE_DISP_HEIGHT / 2);
             } else {
-                SetGeomOffset(0xA0, 0xA5);
+                SetGeomOffset(BATTLE_DISP_WIDTH / 2, 0xA5);
             }
         }
         if (BATTLE_DEBUG_PAD_CURRENT & CTRL_BTN_CROSS) {
