@@ -1,7 +1,8 @@
 -- Run by boot_test.py inside PCSX-Redux: drive the game along a route by reading its state
 -- from RAM, and write main RAM out at each stage. $XG_BOOT_CONFIG is a Lua file returning
 -- {syms = {name = address}, out = directory, route = 'quick' | 'field' | 'visit',
---  visit = name, frames = n, shots = boolean, code = {binary = {address, hex of its first code}}}.
+--  visit = name, frames = n, shots = boolean, code = {binary = {address, hex of its first code}},
+--  after = a Lua file for the end of the route, or ''}.
 -- Everything reported is a line starting "XG ".
 --
 -- Buttons are the pad's. The US game swaps them when it reads them (ControllerRemapButtonState):
@@ -238,6 +239,13 @@ local function route()
         newGame()
         opening()
         if cfg.route == 'visit' then visit(cfg.visit) end
+        if cfg.after ~= '' then
+            -- the file returns a function of what a route is written with
+            dofile(cfg.after){say = say, stage = stage, sleep = sleep, await = await, tap = tap, fail = fail,
+                              pad = pad, BUTTON = BUTTON, u16 = u16, u32 = u32, w32 = w32,
+                              w16 = function(address, value) ffi.cast('uint16_t*', at(address))[0] = value end,
+                              mapNum = mapNum, playerInControl = playerInControl}
+        end
     end
     say('DONE frame=%d', frames)
     PCSX.quit(0)

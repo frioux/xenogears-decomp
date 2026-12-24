@@ -69,6 +69,7 @@ THRESHOLD = 0.99
 TIMEOUT_SECONDS = 300
 # What each stage of boot_test.lua's routes must find in RAM besides the executable.
 EXPECTED = {
+    "field": ["field"],
     "boot": ["movie", "movie_player"],
     "movie": ["movie", "movie_player"],
     "title": ["field"],
@@ -248,13 +249,13 @@ def lua_value(value):
     return f"[==[{value}]==]"
 
 
-def run(emulator, image, binaries, out, route, frames, visit="", shots=False):
+def run(emulator, image, binaries, out, route, frames, visit="", shots=False, after=""):
     """One boot of the emulator along one route. Returns True if every stage passed."""
     out.mkdir(parents=True, exist_ok=True)
     for stale in [*out.glob("*.ram"), *out.glob("*.png"), *out.glob("*.shot")]:
         stale.unlink()
     config = {"syms": binaries.symbols(), "out": str(out), "route": route, "visit": visit,
-              "frames": frames, "shots": shots, "code": binaries.code()}
+              "frames": frames, "shots": shots, "code": binaries.code(), "after": after}
     with tempfile.TemporaryDirectory() as tmp:
         config_path = Path(tmp) / "config.lua"
         config_path.write_text("return " + lua_value(config) + "\n")
@@ -293,7 +294,8 @@ def run(emulator, image, binaries, out, route, frames, visit="", shots=False):
         if kind == "STAGE":
             stage = rest.split()[0]
             ram = (out / f"{stage}.ram").read_bytes()
-            wanted = [EXE] + EXPECTED[stage.removesuffix("_later")]
+            # a stage of an --after script is in the field, where the route ends
+            wanted = [EXE] + EXPECTED["field" if stage.startswith("mod_") else stage.removesuffix("_later")]
             scores = {name: binaries.match(ram, name) for name in wanted}
             good = all(s >= THRESHOLD for s in scores.values())
             ok &= good
@@ -344,6 +346,8 @@ def main():
     ap.add_argument("--visit", action="append", choices=VISITS,
                     help="with --mode full, the forced visits to make (default: all); repeatable")
     ap.add_argument("--frames", type=int, default=1800, help="how long --mode quick runs")
+    ap.add_argument("--after", help="a Lua file to run at the end of the --mode field route (mods/*/boot.lua); "
+                                    "its stages are named mod_*")
     ap.add_argument("--keep", help="write RAM dumps, screenshots and emulator logs under this directory")
     args = ap.parse_args()
 
@@ -353,6 +357,9 @@ def main():
     elfs = ROOT / (args.elfs or "build/out")
     binaries = Binaries(elfs, ROOT / (args.binaries or args.elfs or "build/out"))
     image = Path(args.image).resolve()
+    after = str(Path(args.after).resolve()) if args.after else ""
+    if after and args.mode != "field":
+        sys.exit("--after goes with --mode field")
 
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(args.keep).resolve() if args.keep else Path(tmp)
@@ -361,7 +368,7 @@ def main():
             ok = run(emulator, image, binaries, base / "quick", "quick", args.frames, shots=shots)
         else:
             print("--- from power-on, by the pad alone")
-            ok = run(emulator, image, binaries, base / "field", "field", args.frames, shots=shots)
+            ok = run(emulator, image, binaries, base / "field", "field", args.frames, shots=shots, after=after)
             if args.mode == "full":
                 for name in args.visit or VISITS:
                     print(f"--- forced visit: {name}")

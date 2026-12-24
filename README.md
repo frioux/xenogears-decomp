@@ -93,6 +93,30 @@ opening loads none of those seven: they are reached by the forced visits of
 that playing reaches it. The movie player, the battle extras, the debug overlays and playing on
 from disc 2 have not been run modified.
 
+## Mods
+
+A mod is a directory of `mods/`: patches, new sources under `src/` and an optional
+`generate.py` for sources derived from your discs. It is applied to a scratch copy of the
+tree, so `src/` stays matching.
+
+```sh
+make mod MOD=hints            # build/mods/hints/disc1.cue and disc2.cue
+make mod-boot-test MOD=hints  # the same, then boot disc 1 in PCSX-Redux and check the mod
+```
+
+The original images are taken from under `disc/disc1/` and `disc/disc2/`, or from
+`DISC1=` and `DISC2=`. The images made hold game data: keep them to yourself.
+
+`hints` is a "where next" arrow. In the field, while you have control, hold L2 (without R2,
+which with L2 changes to gears): a green needle on the compass points at what advances the
+story, or at the way out of the map towards it. Four yellow needles in a cross mean that it
+is in this map but has no known place. No needle means the static reading of the scripts
+behind it (`field_scripts.py hints`) has nothing to point at, which includes the exits
+that are scripted events with no place. A map or scene that hides the compass hides the
+arrow too. There is no arrow on the world map. It adds about 43 KB to the field overlay,
+41 KB of that the two discs' tables, taken from the field's heap. The byte
+`g_ModHintsEnabled` turns it off; no menu sets it yet.
+
 ## Writing a disc image
 
 `make build`, then `make disc` puts `build/out/*` back on a disc:

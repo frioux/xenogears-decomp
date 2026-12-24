@@ -22,8 +22,6 @@ the original images (default: the first .bin under disc/disc1/ and disc/disc2/).
 """
 import argparse
 import os
-import platform
-import re
 import shutil
 import struct
 import subprocess
@@ -35,27 +33,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "scripts"))
 from elfmini import Elf  # noqa: E402
+import modbuild  # noqa: E402
+from modbuild import Failed, write_disc  # noqa: E402
 
 BASE = ROOT / "build" / "modtest"
 WORK = BASE / "xenogears-decomp"  # the build locates the project by this name
 EXE = "slus_006.64"
 RAM_BASE = 0x80000000
-# A build takes a minute or two, several times that on a loaded machine. One that reaches this
-# has hung, as a step now and then does under Rosetta, and is run once more. The hang seen was
-# shiftable.py's threads deadlocked in futexes while linking, with every signal blocked: only
-# SIGKILL ends that, so `timeout` sends it KILL_SECONDS after its SIGTERM.
-BUILD_SECONDS = 900
-KILL_SECONDS = 10
 BOOT_SECONDS = 330  # for each emulator run; boot_test.py stops its emulator at 300
 STAGES = ["movie", "title", "title_menu", "new_game", "battle", "after_battle", "field_menu", "menu_closed"]
-# not part of the copy: generated, or (.git) not needed to build
-SKIP = {"build", "expected", "asm", "linker", ".git", "shift_layout.tsv"}
-
-
-class Failed(Exception):
-    pass
-
-
 class Build:
     """The linked binaries of one variant, and the RAM dumps of its boot."""
 
@@ -246,41 +232,6 @@ def files_of(patch):
     return [line.split()[1].removeprefix("b/") for line in text.splitlines() if line.startswith("+++ ")]
 
 
-def copy_tree():
-    shutil.rmtree(WORK, ignore_errors=True)
-    WORK.mkdir(parents=True)
-    # -c clones on APFS; other filesystems copy
-    flags = "-ac" if sys.platform == "darwin" else "-a"
-    for entry in ROOT.iterdir():
-        if entry.name not in SKIP:
-            subprocess.run(["cp", flags, str(entry), str(WORK / entry.name)], check=True)
-
-
-def in_container(command, log):
-    """Run a shell command at the top of the scratch copy, where the compilers run.
-
-    Returns its exit status and, if it was run a second time, what the first run ended with."""
-    if sys.platform == "linux" and platform.machine() == "x86_64":
-        argv = ["timeout", "-k", str(KILL_SECONDS), str(BUILD_SECONDS), "bash", "-c", command]
-    else:
-        argv = ["docker", "run", "--rm", "--platform=linux/amd64", f"-v{WORK}:/xenogears-decomp", "ethos:latest",
-                "bash", "-c", f". /.venv/bin/activate && timeout -k {KILL_SECONDS} {BUILD_SECONDS} bash -c '{command}'"]
-    done = subprocess.run(argv, cwd=WORK, capture_output=True, text=True)
-    retried = None
-    # A tool killed or segfaulting (memory pressure, emulation) or hung until `timeout` ended it
-    # (124, or 137 if that took SIGKILL) is not the modification's fault. Once: what happens
-    # again is a failure.
-    if done.returncode in (124, 137, 139) or done.returncode and re.search(
-            r"code=13[79]|Error 13[79]|Segmentation fault", done.stdout + done.stderr):
-        retried = f"status {done.returncode}"
-        log.with_suffix(".first.log").write_text(done.stdout + done.stderr)
-        print(f"build ended with {retried}, see {log.with_suffix('.first.log')}; running it once more", flush=True)
-        time.sleep(60)
-        done = subprocess.run(argv, cwd=WORK, capture_output=True, text=True)
-    log.write_text(done.stdout + done.stderr)
-    return done.returncode, retried
-
-
 class Tree:
     """The scratch copy, and which of its sources are modified."""
 
@@ -297,15 +248,13 @@ class Tree:
             shutil.copyfile(ROOT / path, WORK / path)  # a new mtime, so that ninja rebuilds
         self.modified = sorted(set(wanted))
         for name in names:
-            done = subprocess.run(["patch", "-p1", "-s", "--no-backup-if-mismatch", "-i", str(HERE / f"{name}.patch")],
-                                  cwd=WORK, capture_output=True, text=True)
-            require(done.returncode == 0, f"{name}.patch no longer applies: {done.stdout}{done.stderr}")
+            modbuild.apply_patch(WORK, HERE / f"{name}.patch")
 
 
 def build_variant(tree, variant, directory, notes):
     log = directory / "build.log"
     tree.apply(patches(variant))
-    code, retried = in_container("python3 tools/scripts/shiftable.py", log)
+    code, retried = modbuild.in_container(WORK, "python3 tools/scripts/shiftable.py", log)
     if retried:
         notes.append(f"build retried after {retried}")
     out = WORK / "build" / "shift" / "out"
@@ -330,15 +279,6 @@ def check_layout(build, baseline, grown):
         symbol = f"{'main' if binary == EXE else binary}_{run}_SIZE"
         was, now = baseline.value(binary, symbol), build.value(binary, symbol)
         require(now > was, f"{symbol} did not grow: {was:#x} -> {now:#x}")
-
-
-def write_disc(original, built, image, log):
-    for extra in (["-o", str(image)], ["--verify", str(image)]):
-        done = subprocess.run([sys.executable, str(ROOT / "tools/scripts/build_disc.py"), str(original),
-                               "--built", str(built), *extra], cwd=ROOT, capture_output=True, text=True)
-        with log.open("a") as out:
-            out.write(done.stdout + done.stderr)
-        require(done.returncode == 0, f"build_disc {extra[0]} failed: {done.stderr.strip()}")
 
 
 def boot(directory, visits):
@@ -368,19 +308,16 @@ def main():
     args = ap.parse_args()
     originals = {}
     for number, given in ((1, args.disc1), (2, args.disc2)):
-        found = sorted((ROOT / "disc" / f"disc{number}").rglob("*.bin"))
-        if not (given or found):
-            sys.exit(f"mod-test: no disc {number} image under disc/disc{number}/: pass --disc{number}")
-        originals[number] = Path(given).resolve() if given else found[0]
+        originals[number] = modbuild.original_disc(number, given)
     variants = ["baseline"] + [v for v in VARIANTS[1:] if not args.only or v in args.only]
 
     start = time.monotonic()
     BASE.mkdir(parents=True, exist_ok=True)
     if subprocess.run(["make", "-s", "docker"], cwd=ROOT).returncode and sys.platform != "linux":
         sys.exit("mod-test: no build container")
-    copy_tree()
+    modbuild.copy_tree(WORK)
     print("building the unmodified tree (records the original layout)", flush=True)
-    if in_container("make shiftable-check", BASE / "pristine.log")[0]:
+    if modbuild.in_container(WORK, "make shiftable-check", BASE / "pristine.log")[0]:
         sys.exit(f"mod-test: the unmodified shiftable build failed, see {BASE / 'pristine.log'}")
 
     tree, baseline, failures = Tree(), None, 0

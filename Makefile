@@ -241,6 +241,15 @@ boot-test:
 mod-test:
 	$(PYTHON) tools/modtest/run.py $(MODTEST)
 
+# A mod of mods/ built into build/mods/<name>/disc{1,2}.bin (tools/scripts/mod.py), and its
+# boot test. MOD=hints; DISC1= and DISC2= name the original images if not under disc/disc<N>/.
+mod:
+	@test -n "$(MOD)" || { echo "MOD=<a directory of mods/> is required"; exit 1; }
+	$(PYTHON) tools/scripts/mod.py $(MOD) $(if $(DISC1),--disc1 "$(DISC1)") $(if $(DISC2),--disc2 "$(DISC2)")
+
+mod-boot-test: mod
+	$(PYTHON) mods/$(MOD)/test.py
+
 # The checks that need no disc, and so run in CI (.github/workflows/checks.yaml).
 lint:
 	$(PYTHON) tools/scripts/lint_repo.py
@@ -275,6 +284,8 @@ help:
 		shift-test "insert padding and report what did not follow" \
 		disc "[DISC=<original .bin>]: disc image holding build/out" \
 		mod-test "build and boot modified games (tools/modtest)" \
+		mod "MOD=<name> [DISC1=... DISC2=...]: disc images with a mod of mods/" \
+		mod-boot-test "the same, then the mod's boot test in PCSX-Redux" \
 		boot-test "[DISC=...] [PAD=<bin>=<bytes>]: boot the shiftable build in PCSX-Redux" \
 		lint "repository checks that need no disc" \
 		test "maspsx and gears tests" \
@@ -285,7 +296,7 @@ help:
 		clean "remove generated files" \
 		help "this list"
 
-.PHONY: lint test portable-test help boot-test mod-test
+.PHONY: lint test portable-test help boot-test mod-test mod mod-boot-test
 
 ### Settings
 .SECONDARY:

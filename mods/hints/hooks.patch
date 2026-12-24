@@ -1,0 +1,46 @@
+--- a/src/field/main/misc2.c
++++ b/src/field/main/misc2.c
+@@ -832,6 +832,9 @@
+ #define FIELD_COMPASS_CLUT_ENTRIES 0x80
+ #define FIELD_COMPASS_PROJECTION_DISTANCE 0x80
+ 
++// mods/hints: hints.inc, below
++extern void ModHintsRender(MATRIX* pMatProj, MATRIX* pMatView);
++
+ // Builds the direction CLUTs, then draws the compass plate, its markers and needle and the
+ // shadows under them.
+ void FieldRenderCompass(void) {
+@@ -898,6 +901,8 @@
+     CompMatrix(&matProj, &matWork, &matCoord);
+ 
+     if (g_FieldCompassDisabled == 0 && g_FieldSkipCounter == 0 && g_FieldDisableCompassRender == 0) {
++        // ahead of the needle in the list, so drawn over it
++        ModHintsRender(&matProj, &matView);
+         for (i = FIELD_COMPASS_NEEDLE_QUAD; i < FIELD_COMPASS_SHADOW_FIRST_QUAD; i++) {
+             FieldRenderQuad(g_FieldCurRenderContext->ot3, &g_FieldCompassQuads[i], &matCoord,
+                 g_FieldCurRenderContextIndex);
+@@ -1906,3 +1911,5 @@
+     }
+     SystemTransferPaletteToVRAM(0x100, 0xF0);
+ }
++
++#include "hints.inc"
+--- a/src/field/main/misc3.c
++++ b/src/field/main/misc3.c
+@@ -454,6 +454,8 @@
+ 
+     g_FieldPortraitSlotCursor = 0;
+ }
++
++extern void ModHintsLoad(void); // mods/hints
+ 
+ // --- FieldLoad: reads the staged field scene file into the field globals -----
+ 
+@@ -519,6 +521,7 @@
+     FieldInitCompassQuad(&g_FieldCompassQuads[0x13], 7, 7, 1);
+     FieldInitCompassQuad(&g_FieldCompassQuads[0x14], 8, 8, 1);
+     FieldInitCompassShadowQuads();
++    ModHintsLoad();
+ 
+     size = STAGED_SIZE(SCENE_SECTION_TIM_PACKAGE) + 0x10;
+     pFile = HeapAlloc(size, 1);
