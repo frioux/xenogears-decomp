@@ -270,6 +270,13 @@ python3 tools/scripts/voice_annotate.py cast-check    # validate cast.json
 python3 tools/scripts/voice_annotate.py cast-pools    # share a few voices among the npcs
 ```
 
+`tools/scripts/voice_portraits.py` writes the portraits the manifest's face ids name, as
+PNGs under `portraits/`, to cast by:
+
+```sh
+python3 tools/scripts/voice_portraits.py extract "Xenogears (USA) (Disc 1).bin"
+```
+
 It works in `build/voice`, which `make clean` removes; keep annotations elsewhere with
 `--dir` or `XENOGEARS_VOICE_DIR`. All of it is game data. The script's docstring
 describes the files and how speakers are resolved.
