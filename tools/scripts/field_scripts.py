@@ -5,6 +5,7 @@
     python3 tools/scripts/field_scripts.py DISC.bin dis MAP [--actor N] [--routine N]
     python3 tools/scripts/field_scripts.py DISC1.bin [DISC2.bin] check
     python3 tools/scripts/field_scripts.py DISC1.bin [DISC2.bin] report [-o DIR]
+    python3 tools/scripts/field_scripts.py DISC1.bin [DISC2.bin] hints [-o DIR]
 
 A disc image is the raw MODE2/2352 .bin. `list` prints each map number with its actor
 and instruction counts; `dis` prints one map's scripts, per actor and routine
@@ -15,7 +16,10 @@ and fails if one leaves the bytecode, meets an unknown opcode or an instruction
 that never advances, or lands inside another instruction (but for the one known
 case, field.KNOWN_PROBLEMS). `report` writes tables of
 scenario flag writes, map exits and their guards, the map graph and dialogue to
-build/field_scripts/ and prints their totals.
+build/field_scripts/ and prints their totals. `hints` writes, per disc, where each
+step of the story is triggered and the exit to take from every map to get there
+(psx/field_hints.py says how), as tables and as hints_discN.bin, checks that every
+route arrives, and prints counts only.
 
 Instruction lengths and operands come from tools/scripts/psx/field_opcodes.py, which
 tools/scripts/gen_field_opcodes.py derives from the handlers' C source. The unit
@@ -28,7 +32,7 @@ import argparse
 import os
 import sys
 
-from psx import field, field_analysis
+from psx import field, field_analysis, field_hints
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -73,7 +77,7 @@ def check(discs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('disc', nargs='+', help='raw disc image(s), disc 1 first')
-    commands = ('list', 'dis', 'check', 'report')
+    commands = ('list', 'dis', 'check', 'report', 'hints')
     # the command separates the images from its own arguments
     argv = sys.argv[1:]
     at = next((i for i, a in enumerate(argv) if a in commands), None)
@@ -86,7 +90,7 @@ def main():
         rest.add_argument('map', type=int)
         rest.add_argument('--actor', type=int)
         rest.add_argument('--routine', type=int)
-    elif command == 'report':
+    elif command in ('report', 'hints'):
         rest.add_argument('-o', '--output', default=os.path.join(ROOT, 'build', 'field_scripts'))
     options = rest.parse_args(argv[at + 1:])
     discs = [field.Disc(path) for path in parser.parse_args(argv[:at]).disc]
@@ -97,6 +101,12 @@ def main():
         disassemble(discs[0], options.map, options.actor, options.routine)
     elif command == 'check':
         sys.exit(0 if check(discs) else 1)
+    elif command == 'hints':
+        os.makedirs(options.output, exist_ok=True)
+        text, problems = field_hints.run(discs, options.output)
+        print(text, end='')
+        print(f'tables written to {options.output}')
+        sys.exit('\n'.join(problems[:20]) if problems else 0)
     else:
         os.makedirs(options.output, exist_ok=True)
         print(field_analysis.run(discs, options.output), end='')

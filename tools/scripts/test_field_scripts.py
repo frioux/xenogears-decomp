@@ -10,7 +10,7 @@ import struct
 import unittest
 
 import gen_field_opcodes
-from psx import field, field_analysis
+from psx import field, field_analysis, field_hints
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -118,6 +118,106 @@ class Analysis(unittest.TestCase):
     def test_flag_write(self):
         m = synthetic_map(b'\x87' + word(0x8005) + b'\x36' + word(0x20) + b'\x00', 0)
         self.assertEqual([(pc, value) for _, pc, value, _ in field_analysis.flag_writes([m])], [(0, 5)])
+
+
+def actors_map(code, *actors, num=0, zones=(), spawns=()):
+    """A synthetic map of several actors; each actor is {routine: offset}, and a routine
+    it does not name is the END at offset 0 of `code`."""
+    table = b''.join(struct.pack(f'<{field.ROUTINES_PER_ACTOR}H',
+                                 *(a.get(r, 0) for r in range(field.ROUTINES_PER_ACTOR))) for a in actors)
+    m = field_analysis.Map.__new__(field_analysis.Map)
+    m.discs, m.num, m.dialogs, m._guards, m.zones, m.spawns = [1], num, [], {}, zones, spawns
+    m.scripts = field.Scripts(bytes(0x80) + struct.pack('<I', len(actors)) + table + bytes(code))
+    m.routines, m.insns, m.problems = field.disassemble(m.scripts)
+    m.owners = {pc: [k for k, pcs in m.routines.items() if pc in pcs] for pc in m.insns}
+    m.starts = {}
+    for key, pcs in m.routines.items():
+        for pc in pcs:
+            insn = m.insns[pc]
+            if insn.opcode in field_analysis.START_SCRIPT:
+                target = field_analysis.operand(insn, 1)[2]
+                routine = field_analysis.operand(insn, 2)[2] & 0x1F
+                m.starts.setdefault((target, routine), []).append((key, pc))
+    return m
+
+
+def set_flag(value):
+    return b'\x87' + word(0x8000 | value)
+
+
+def place(x, z):
+    """MoveActorToIndirectPosition with both coordinates immediate."""
+    return b'\x19' + word(x & 0xFFFF) + word(z & 0xFFFF) + b'\xc0'
+
+
+class Hints(unittest.TestCase):
+    def triggers(self, m, pc, flag=0):
+        return field_hints.World([m]).trace(m.num, pc, flag)
+
+    def test_talk_to_a_placed_actor(self):
+        # 0: end; 1: init places; 8: talk writes the flag
+        code = b'\x00' + place(10, -20) + b'\x00' + set_flag(5) + b'\x00'
+        [t] = self.triggers(actors_map(code, {}, {0: 1, 2: 8}), 8)
+        self.assertEqual((t.kind, t.actor, t.pos), ('talk', 1, (10, -20)))
+
+    def test_spawn_position_and_door_offset(self):
+        # the init only offsets the contact point from the facing (rotation 0: -36 in z)
+        code = b'\x00' + b'\x46\x00' + set_flag(5) + b'\x00'
+        m = actors_map(code, {}, {0: 1, 3: 3}, spawns=((0, 0, 0), (100, 200, 0)))
+        [t] = self.triggers(m, 3)
+        self.assertEqual((t.kind, t.pos), ('touch', (100, 164)))
+
+    def test_zone_started_routine_and_flag_guard(self):
+        # 1: update: if in zone 1 start actor 1's routine 4; 9: that routine writes the flag
+        update = b'\xcb\x01' + word(8) + b'\x07\x01\x04' + b'\x00' + b'\x00'
+        code = b'\x00' + update + set_flag(5) + b'\x00'
+        m = actors_map(code, {1: 1}, {4: 10}, zones=((0, 0), (7, 9)))
+        [t] = self.triggers(m, 10)
+        self.assertEqual((t.kind, t.pos, t.actor), ('zone', (7, 9), 0))
+
+    def test_flag_contradiction(self):
+        # 1: if flag == 7 (else end) write 8
+        code = b'\x00' + b'\x86' + word(0x8007) + word(9) + set_flag(8) + b'\x00'
+        m = actors_map(code, {1: 1})
+        self.assertEqual(self.triggers(m, 6, flag=3), [])
+        self.assertEqual([t.kind for t in self.triggers(m, 6, flag=7)], ['automatic'])
+
+    def test_variable_prerequisite_is_the_next_thing_to_do(self):
+        # actor 1's update writes the flag once var[0x400] is 1, which actor 2's talk sets
+        update = b'\x02' + word(0x400) + word(1) + b'\x40' + word(12) + set_flag(5) + b'\x00'
+        code = b'\x00' + update + place(3, 4) + b'\x00' + b'\x36' + word(0x400) + b'\x00'
+        m = actors_map(code, {}, {1: 1}, {0: 13, 2: 20})
+        [t] = self.triggers(m, 9)
+        self.assertEqual((t.kind, t.actor, t.pos, t.depth), ('talk', 2, (3, 4), 1))
+
+    def test_route_prefers_a_door_and_the_table_arrives(self):
+        edges = {1: [(1, 3, 'scripted'), (0, 2, 'door')], 2: [(0, 3, 'door 2')]}
+        self.assertEqual(field_hints.next_hops(edges, {3}), {1: 'door', 2: 'door 2'})
+
+    def test_table(self):
+        door = field_hints.Trigger('zone', 1, 0, (5, -6), False, None, (), 0)
+        goal = field_hints.Trigger('talk', 2, 3, None, False, 'why', (), 0)
+        hints = field_hints.Hints([(0, 5, {2: goal})], [], [field_hints.Exit(1, None, 2, door)], [{1: 0}], {})
+        data = field_hints.pack(hints)
+        steps, goals, exits, [row] = field_hints.unpack(data)
+        self.assertEqual((steps, goals), ([(0, 5, 0, 1)], [(2, -0x8000, -0x8000, 0, 3)]))
+        self.assertEqual(exits, [(1, 2, 5, -6, 2, 0)])
+        self.assertEqual(row, (0xFFFF, 0, 0xFFFE, 0xFFFF))
+        self.assertEqual(field_hints.check(data), [])
+        broken = field_hints.pack(hints._replace(rows=[{1: 0, 0: 0}]))
+        self.assertEqual(len(field_hints.check(broken)), 1)
+
+    def test_build(self):
+        # map 1 leaves for map 2 through a zone; map 2's actor raises the flag when talked to
+        leave = actors_map(b'\x00' + b'\xcb\x00' + word(10) + b'\x98' + word(0x8002) + word(0x8000) + b'\x00',
+                           {1: 1}, num=1, zones=((40, 50),))
+        there = actors_map(b'\x00' + place(1, 2) + b'\x00' + set_flag(5) + b'\x00', {0: 1, 2: 8}, num=2)
+        hints = field_hints.build([leave, there], [])
+        [(flag, value, goals)] = hints.steps
+        self.assertEqual((flag, value, list(goals)), (0, 5, [2]))
+        [row] = hints.rows
+        self.assertEqual(hints.exits[row[1]].trigger.pos, (40, 50))
+        self.assertEqual(field_hints.check(field_hints.pack(hints)), [])
 
 
 class Dialog(unittest.TestCase):

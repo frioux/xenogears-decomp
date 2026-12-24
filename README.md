@@ -192,6 +192,18 @@ dialogue to `build/field_scripts/` (`report`):
 python3 tools/scripts/field_scripts.py "Xenogears (USA) (Disc 1).bin" "Xenogears (USA) (Disc 2).bin" report
 ```
 
+`hints` works out, for every value of the scenario flag, what raises it next (talk to
+or touch an actor, enter a zone, or nothing: it happens on arrival), where that is, and
+which exit to take from each map to get there. It writes tables and a compact binary
+per disc (`hints_discN.bin`, layout in `tools/scripts/psx/field_hints.py`), checks
+that every route arrives, and prints counts. It is a static reading of the scripts:
+conditions it does not model (items, party, variables set in many places) are recorded
+with the hint.
+
+```sh
+python3 tools/scripts/field_scripts.py "Xenogears (USA) (Disc 1).bin" "Xenogears (USA) (Disc 2).bin" hints
+```
+
 The instruction table is derived from the handlers in `src/field`
 (`tools/scripts/gen_field_opcodes.py`). The script's docstring has the details. Its
 output is game data: keep it out of the repository.
