@@ -297,3 +297,9 @@ SHELL = /bin/bash -e -o pipefail
 test: field-scripts-test
 field-scripts-test:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest discover -s tools/scripts -p test_field_scripts.py
+
+# The voice line manifest (tools/scripts/voice_script.py); part of `make test`
+.PHONY: voice-script-test
+test: voice-script-test
+voice-script-test:
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest discover -s tools/scripts -p test_voice_script.py

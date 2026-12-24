@@ -196,6 +196,23 @@ The instruction table is derived from the handlers in `src/field`
 (`tools/scripts/gen_field_opcodes.py`). The script's docstring has the details. Its
 output is game data: keep it out of the repository.
 
+## Voice line manifest
+
+`tools/scripts/voice_script.py` collects every line a voice could read, the field maps'
+dialog and the battle events' text, from your own disc images, decoded and attributed
+to the portrait, script actor and speaker label that say who is talking:
+
+```sh
+python3 tools/scripts/voice_script.py extract "Xenogears (USA) (Disc 1).bin" "Xenogears (USA) (Disc 2).bin"
+python3 tools/scripts/voice_script.py stats   # counts only
+```
+
+It writes `build/voice/manifest.jsonl`, one record per text box page; the script's
+docstring describes the fields. The manifest is the game's script: keep it out of the
+repository. Menu, shop, battle system and world map text is not collected.
+`make voice-script-test` runs its tests, with a self-check over the discs named in
+`XENOGEARS_DISCS` (colon separated) or found under `disc/`.
+
 ## Progress page
 
 ```sh
