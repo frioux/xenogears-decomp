@@ -2,10 +2,13 @@
 """Link the 25 binaries so that code and data can change size (`make shiftable`).
 
     tools/scripts/shiftable.py [--verify]       (in the build container, after `make build`)
+    tools/scripts/shiftable.py --pad slus_006.64=0x1000
 
 It relinks the objects of the matching build into build/shift/out, leaving build/out
 alone. --verify then requires every output to be byte-identical to build/out, which with
-unchanged sources is what proves the mode. Each binary's linker script is derived from
+unchanged sources is what proves the mode. --pad <bin>=<bytes> inserts that many zero bytes
+ahead of <bin>'s code and writes to build/shift/padded instead: a build in which everything
+behind them has moved, for `make boot-test PAD=...` (shift_test.py's mechanism). Each binary's linker script is derived from
 splat's linker/<bin>.ld:
 
   * A symbol an object of the link defines is never assigned a number.
@@ -416,10 +419,24 @@ class Project:
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--verify", action="store_true", help="require build/shift/out == build/out")
+    parser.add_argument("--pad", action="append", default=[], metavar="BIN=BYTES",
+                        help="pad BIN's .text and write to build/shift/padded")
     args = parser.parse_args()
     project = Project()
+    pads = {}
+    for pad in args.pad:
+        name, _, size = pad.partition("=")
+        if name not in project.binaries or not size:
+            parser.error(f"--pad {pad}: want <binary>=<bytes>")
+        pads[name] = int(size, 0)
+    if pads and args.verify:
+        parser.error("--verify compares an unpadded link")
     origin, pass0 = project.prepare()
     linked, imports = project.link_all(SHIFT, origin, pass0)
+    directory = SHIFT
+    if pads:
+        directory = SHIFT / "padded"
+        linked, imports = project.link_all(directory, origin, linked, pads)
 
     anchored = []
     for name, table in imports.items():
@@ -428,9 +445,9 @@ def main():
             if kind == "anchor":
                 number = project.binaries[name].numbers[symbol]
                 anchored.append(f"{name}\t{symbol}\t{number:#010x}\t{anchor}\n")
-    (SHIFT / "anchored.tsv").write_text("binary\tsymbol\tconfigured\tanchor\n" + "".join(anchored))
-    print(f"shiftable: {len(linked)} binaries in {SHIFT / 'out'}")
-    print(f"  no source defines these; they follow by position (build/shift/anchored.tsv): {len(anchored)}")
+    (directory / "anchored.tsv").write_text("binary\tsymbol\tconfigured\tanchor\n" + "".join(anchored))
+    print(f"shiftable: {len(linked)} binaries in {directory / 'out'}")
+    print(f"  no source defines these; they follow by position ({directory.relative_to(ROOT)}/anchored.tsv): {len(anchored)}")
     if args.verify:
         project.compare(SHIFT / "out", "build/shift/out")
         print(f"verify: all {len(linked)} binaries are identical to build/out")

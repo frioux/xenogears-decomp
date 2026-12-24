@@ -3,6 +3,7 @@
 
     tools/scripts/boot_test.py <image.cue|image.bin>                 # compare with build/out
     tools/scripts/boot_test.py <image> --binaries disc               # compare with the originals
+    tools/scripts/boot_test.py <image> --elfs build/shift/out       # a relinked build
     tools/scripts/boot_test.py <image> --frames 3600 --keep ram.bin
 
 The emulator runs headless with its built-in OpenBIOS (no Sony BIOS file is needed) for
@@ -15,7 +16,13 @@ through it. Only the leading, read-only part of each binary is compared (overlay
 and .text first), because data and bss change while the game runs.
 
 The emulator is $PCSX_REDUX, or ~/Applications/PCSX-Redux.app. Load addresses come from the
-`vram` of each config/<bin>.yaml. Exit status is 0 when every expected binary is found.
+`vram` of each config/<bin>.yaml, or with --elfs DIR from the linked <bin>.elf files in DIR
+(a shiftable build, whose overlays move with the executable's bss), which is then also the
+default --binaries. Exit status is 0 when every expected binary is found.
+
+`make boot-test` boots the unshifted shiftable build from a disc image written by
+build_disc.py; `make boot-test PAD=slus_006.64=0x1000` the same with 0x1000 bytes of padding
+in front of the executable's code, which moves everything behind it.
 """
 import argparse
 import os
@@ -24,6 +31,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from elfmini import Elf
 
 ROOT = Path(__file__).resolve().parents[1].parent
 DEFAULT_EMULATOR = Path.home() / "Applications/PCSX-Redux.app/Contents/MacOS/PCSX-Redux"
@@ -43,6 +53,13 @@ def vram(name):
     return int(m.group(1), 16)
 
 
+def load_address(elfs, name):
+    if not elfs:
+        return vram(name)
+    section = ".main" if name == "slus_006.64" else f".{name}"
+    return next(s["addr"] for s in Elf(elfs / f"{name}.elf").sections if s["name"] == section)
+
+
 def binary(directory, name):
     if name == "slus_006.64":
         for candidate in ("slus_006.64", "SLUS_006.64"):
@@ -56,7 +73,8 @@ def binary(directory, name):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("image")
-    ap.add_argument("--binaries", default="build/out", help="directory of the binaries to expect in RAM")
+    ap.add_argument("--binaries", help="directory of the binaries to expect in RAM (default: --elfs, else build/out)")
+    ap.add_argument("--elfs", help="directory of linked ELFs to take the load addresses from")
     ap.add_argument("--frames", type=int, default=1800)
     ap.add_argument("--keep", help="write the RAM dump here")
     args = ap.parse_args()
@@ -64,7 +82,8 @@ def main():
     emulator = Path(os.environ.get("PCSX_REDUX", DEFAULT_EMULATOR))
     if not emulator.exists():
         sys.exit(f"PCSX-Redux not found at {emulator}; set PCSX_REDUX")
-    directory = (ROOT / args.binaries) if not os.path.isabs(args.binaries) else Path(args.binaries)
+    elfs = ROOT / args.elfs if args.elfs else None
+    directory = ROOT / (args.binaries or args.elfs or "build/out")
 
     with tempfile.TemporaryDirectory() as tmp:
         ram_path = Path(args.keep).resolve() if args.keep else Path(tmp) / "ram.bin"
@@ -87,7 +106,7 @@ def main():
     ok = True
     for name, length in EXPECTED.items():
         want = binary(directory, name)[:length]
-        at = vram(name) - RAM_BASE
+        at = load_address(elfs, name) - RAM_BASE
         got = ram[at:at + len(want)]
         same = sum(a == b for a, b in zip(want, got)) / len(want)
         good = same >= THRESHOLD
