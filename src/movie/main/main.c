@@ -141,13 +141,13 @@ void MovieMain(void) {
         g_MoviePadButtons = 0;
     }
 
-    if (g_MovieRequest.section != 0xFF && (g_MoviePadButtons & CTRL_BTN_SELECT) == 0) {
+    if (g_MovieRequest.section != MOVIE_REQUEST_NONE && (g_MoviePadButtons & CTRL_BTN_SELECT) == 0) {
         g_MovieIsDebugMenu = 0;
         g_MovieStreamChannel = 1;
         g_MovieStartFrame = 1;
-        g_MovieStreamArchiveSection = g_MovieRequest.section & 0x7F;
+        g_MovieStreamArchiveSection = g_MovieRequest.section & MOVIE_REQUEST_SECTION_MASK;
         g_MovieStreamFileIndex = g_MovieRequest.file;
-        if (g_MovieRequest.section & 0x80) {
+        if (g_MovieRequest.section & MOVIE_REQUEST_CUSTOM_LENGTH) {
             g_MovieTotalFrames = g_MovieRequestTotalFrames;
         } else {
             g_MovieTotalFrames = MOVIE_REQUEST_DEFAULT_FRAME_COUNT;
