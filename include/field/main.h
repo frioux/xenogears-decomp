@@ -137,6 +137,10 @@ typedef struct {
     u_short controllerBtnMask;
 } FieldControl;
 
+// FieldControl::isPlayerControlLocked
+#define FIELD_CONTROL_LOCKED (-1)
+#define FIELD_CONTROL_UNLOCKED 0
+
 
 extern ZoomFadeEffect g_FieldZoomFadeEffect;
 

@@ -82,7 +82,8 @@
 #define FIELD_ANIMATION_OVERRIDE_NONE 0xFF
 // ActorData::curAnimationId while none is applied, so that the next one set takes
 #define FIELD_ANIMATION_ID_NONE 0xFF
-// Animation ids the movement code picks: run while cross is held
+// Animation ids the movement code picks: stand when stopped, run while cross is held
+#define FIELD_ANIMATION_STAND 0
 #define FIELD_ANIMATION_WALK 1
 #define FIELD_ANIMATION_RUN 2
 // ActorData scaleX/Y/Z of 1.0, and the sprite scale that goes with it
