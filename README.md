@@ -303,11 +303,15 @@ python3 tools/scripts/voice_generate.py generate --dry-run     # what would be s
 python3 tools/scripts/voice_generate.py generate --model breeze-tts-2-q8_0.gguf   # with audiocpp_cli
 python3 tools/scripts/voice_generate.py generate --server http://127.0.0.1:8080   # or a running server
 python3 tools/scripts/voice_generate.py check                  # length, silence, clipping
+python3 tools/scripts/voice_generate.py post --server http://127.0.0.1:8080   # cleanup, loudness
 ```
 
 `generate` can be stopped and run again: it makes only the clips that are missing, and
 `--speaker`, `--ids` and `--limit` pick some. `check --transcribe --asr-model` also
-transcribes every clip with Parakeet and compares. Lines holding text the game fills in
+transcribes every clip with Parakeet and compares. `post` writes `audio-post/`, keeping
+the originals: it has the Sidon model rebuild each voice (`--clean muffled` for only the
+dull ones, `off` for none; audio.cpp 0.9.1 or newer, on the same machine) and brings each
+clip to `--lufs` (-19) integrated loudness. Lines holding text the game fills in
 at run time, or controller button symbols, are not yet voiced.
 
 ## Progress page

@@ -2,12 +2,15 @@
 """Tests of voice_generate.py, against a fake model server and a fake audiocpp_cli."""
 
 import array
+import base64
 import contextlib
 import http.server
 import io
 import json
 import math
 import os
+import random
+import shutil
 import stat
 import sys
 import tempfile
@@ -71,13 +74,23 @@ class FakeServer(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         type(self).requests.append(body)
+        if self.path == '/v1/audio/transcriptions/details':
+            self.reply(json.dumps({'text': 'hello there'}).encode())
+            return
+        if self.path == '/v1/tasks/run':
+            with open(body['request']['audio'], 'rb') as fh:
+                self.reply(json.dumps({'audio': base64.b64encode(fh.read()).decode()}).encode())
+            return
         if body['input'] == type(self).fail:
             self.send_response(500)
             self.end_headers()
             return
+        self.reply(tone())
+
+    def reply(self, data):
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(tone())
+        self.wfile.write(data)
 
     def log_message(self, *args):
         pass
@@ -204,6 +217,65 @@ class Voices(unittest.TestCase):
         self.assertEqual(len(out.getvalue().splitlines()), 3)
         self.assertIn('3 to make', err.getvalue())
         self.assertFalse(os.path.exists(os.path.join(self.root, 'voices')))
+
+
+@unittest.skipUnless(shutil.which('ffmpeg'), 'post needs ffmpeg')
+class Post(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = temp.name
+        make_directory(self.root)
+        vg.build_voices(self.root)
+        FakeServer.requests, FakeServer.fail = [], None
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), FakeServer)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f'http://127.0.0.1:{server.server_port}'
+        vg.generate(self.root, vg.Server(self.url, 'breeze', 10, 1), log=lambda line: None)
+        self.records = vg.read_manifest(self.root)
+
+    def read(self, file):
+        with open(os.path.join(self.root, file), 'rb') as fh:
+            return fh.read()
+
+    def post(self, **options):
+        return vg.post_process(self.root, url=self.url, log=lambda line: None, **options)
+
+    def test_levels_resumes_and_keeps_originals(self):
+        originals = {r['file']: self.read(r['file']) for r in self.records}
+        self.assertEqual(self.post(clean='off', limit=2), (2, 0))
+        self.assertEqual(self.post(clean='off'), (3, 0))
+        self.assertEqual(self.post(clean='off'), (0, 0))
+        for file, data in originals.items():
+            self.assertEqual(self.read(file), data)
+            out = os.path.join(self.root, vg.post_path(file))
+            self.assertAlmostEqual(vg.integrated_loudness(out), -19, delta=0.7)
+            self.assertEqual(vg.read_wav(self.read(vg.post_path(file)))[1], RATE)
+        with self.assertRaises(ValueError):
+            self.post(clean='off', lufs=-23)
+        self.assertIn('5 clips', vg.check(self.root, post=True))
+
+    def test_cleanup_keeps_the_length(self):
+        self.assertEqual(self.post(clean='all', limit=1), (1, 0))
+        file = self.records[0]['file']
+        done = [r['file'] for r in self.records if os.path.exists(os.path.join(self.root, vg.post_path(r['file'])))]
+        samples, rate = vg.read_wav(self.read(vg.post_path(done[0])))
+        self.assertEqual(rate, vg.RESTORE_RATE)
+        self.assertAlmostEqual(len(samples) / rate, vg.seconds_of(os.path.join(self.root, file)), delta=0.01)
+
+    def test_muffled(self):
+        # the fake model's tone is all at 220 Hz; noise is not muffled
+        path = os.path.join(self.root, self.records[0]['file'])
+        self.assertTrue(vg.muffled(path))
+        noise = random.Random(1)
+        vg.write_atomic(path, vg.write_wav([noise.uniform(-0.3, 0.3) for _ in range(RATE * 2)], RATE))
+        self.assertFalse(vg.muffled(path))
+
+    def test_server_round_trip(self):
+        report = vg.check(self.root, lambda paths: vg.server_transcribe(self.url, 'parakeet', paths, 10))
+        self.assertIn('transcript word match', report)
 
 
 class Audio(unittest.TestCase):

@@ -3,7 +3,8 @@
 
 Usage: voice_generate.py [--dir DIR] voices [--reroll VOICE]...
        voice_generate.py [--dir DIR] generate [backend] [selector] [--jobs N] [--timeout S] [--dry-run]
-       voice_generate.py [--dir DIR] check [--transcribe --asr-model FILE]
+       voice_generate.py [--dir DIR] check [--transcribe (--asr-model FILE | --server URL)] [--post]
+       voice_generate.py [--dir DIR] post [--server URL] [--clean off|muffled|all] [--lufs L] [selector]
 
 Works in the directory voice_annotate.py does (--dir, else XENOGEARS_VOICE_DIR,
 else build/voice), from script.jsonl, cast.json, cast/pools.json and forms.json.
@@ -13,6 +14,7 @@ All of it, the audio too, is game data.
   voices/*.wav         one designed reference clip per voice, which every line is cloned from
   audio/<speaker>/<key>.wav
   audio/manifest.jsonl {id, speaker, voice, key, file, seconds, chars} for every clip there is
+  audio-post/          the clips of audio/ after post, under the same names; audio/ is not touched
 
 A voice is a description and a seed. The model designs it once, into a reference
 clip, and each line is then cloned from that clip, so a speaker sounds the same
@@ -24,10 +26,17 @@ The backend is either a running audiocpp_server (--server URL, with the model
 registered as --model-id; if it is on another machine, copy DIR/voices there and
 name the copy with --server-dir), or else audiocpp_cli, which is run once per
 batch and exits (--model FILE, or XENOGEARS_TTS_MODEL).
+
+post finishes the clips: cleanup, then loudness. Cleanup has the Sidon speech restoration
+model rebuild the voice (audio.cpp 0.9.1 or newer, served on this machine: the server is
+given file names), the way podpipes' "Clean up audio" node does. muffled rebuilds only the
+clips with next to nothing above 4 kHz, all rebuilds every one. Each clip is then given one
+gain that brings it to --lufs integrated loudness, less where its peak would pass -1 dBFS.
 """
 
 import argparse
 import array
+import base64
 import collections
 import concurrent.futures
 import difflib
@@ -36,6 +45,7 @@ import json
 import math
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -54,6 +64,14 @@ GUIDANCE = '4'
 MARGIN = 0.12
 QUIET = 0.01
 BATCH = 40  # requests to one audiocpp_cli run
+
+# Cleanup, as podpipes does it (internal/pipes/cleanup.go there).
+RESTORE_RATE = 48000
+MODEL_LAG = 384  # samples the restored audio runs behind what was given
+FADE = 0.03  # seconds over which the rebuilt voice meets the original
+MUFFLED_BELOW = -29.0  # dB of the part above 4 kHz to the whole
+LOUD_RANGE = 15.0  # the frames counted are those this close to the loud ones
+PEAK = 10 ** (-1 / 20)
 
 AGE_WORDS = {'child': '', 'teen': 'teenage', 'young-adult': 'young adult', 'adult': 'adult',
              'middle-aged': 'middle-aged', 'elderly': 'elderly', 'ageless/unclear': ''}
@@ -571,12 +589,18 @@ def transcribe(binary, model, backend, paths, timeout):
     return heard
 
 
-def check(directory, asr=None):
-    """The report on every clip in the manifest. asr(paths) -> {path: text} adds a round trip."""
+def check(directory, asr=None, post=False):
+    """The report on every clip in the manifest, or on what post made of each.
+    asr(paths) -> {path: text} adds a round trip."""
     records = {r['file']: r for r in read_manifest(directory)}
+    if post:
+        records = {post_path(f): r for f, r in records.items()
+                   if os.path.exists(os.path.join(directory, post_path(f)))}
     out, measured, flagged = [], [], 0
     heard = asr([os.path.join(directory, f) for f in records]) if asr and records else None
     texts = {c['file']: c['text'] for c in plan(directory)[0]} if heard is not None else {}
+    if post:
+        texts = {post_path(f): t for f, t in texts.items()}
     rates = []
     for file, record in sorted(records.items()):
         with open(os.path.join(directory, file), 'rb') as fh:
@@ -604,6 +628,164 @@ def check(directory, asr=None):
     return ''.join(f'{line}\n' for line in out)
 
 
+# Post
+
+def post_path(file):
+    """Where post puts the clip of the manifest's file."""
+    return 'audio-post' + file[len('audio'):]
+
+
+def ffmpeg(*args):
+    """(stdout, stderr) of an ffmpeg run."""
+    done = subprocess.run(['ffmpeg', '-hide_banner', '-nostdin', '-y', *args], capture_output=True)
+    if done.returncode:
+        raise ValueError(f'ffmpeg: {done.stderr.decode(errors="replace").strip()[-300:]}')
+    return done.stdout, done.stderr.decode(errors='replace')
+
+
+def samples_of(path, *filters):
+    """The mono samples of a file at RESTORE_RATE."""
+    chain = ['-af', ','.join(filters)] if filters else []
+    out, _ = ffmpeg('-i', path, *chain, '-ac', '1', '-ar', str(RESTORE_RATE), '-f', 's16le', '-')
+    pcm = array.array('h', out)
+    if sys.byteorder == 'big':
+        pcm.byteswap()
+    return [v / 32768 for v in pcm]
+
+
+def muffled(path):
+    """Whether the loud 20 ms frames of a clip have next to nothing above 4 kHz."""
+    # three filters in a row, their corner under 4 kHz as each passes half the power at it
+    plain, high = samples_of(path), samples_of(path, *['highpass=f=3300:poles=2'] * 3)
+    step = RESTORE_RATE // 50
+    frames = [(sum(v * v for v in plain[i:i + step]), sum(v * v for v in high[i:i + step]))
+              for i in range(0, min(len(plain), len(high)) - step + 1, step)]
+    if not frames:
+        return False
+    loud = sorted(total for total, _ in frames)[int(0.95 * (len(frames) - 1))]
+    counted = [f for f in frames if f[0] > loud * 10 ** (-LOUD_RANGE / 10)]
+    total = sum(t for t, _ in counted)
+    return bool(total) and 10 * math.log10(sum(h for _, h in counted) / total + 1e-12) < MUFFLED_BELOW
+
+
+def blend(original, restored):
+    """The restored voice in the place of the original: moved back by the model's lag, at
+    the original's loudness, within the peak, and faded in and out against the original."""
+    n = len(original)
+    new = restored[MODEL_LAG:MODEL_LAG + n]
+    new += [0.0] * (n - len(new))
+    power = lambda x: sum(v * v for v in x) / max(1, len(x))
+    scale = math.sqrt((power(original) + 1e-12) / (power(new) + 1e-12))
+    peak = max((abs(v) for v in new), default=0.0) * scale
+    if peak > 0.98:
+        scale *= 0.98 / peak
+    fade = int(FADE * RESTORE_RATE)
+    out = []
+    for i, old in enumerate(original):
+        weight = min(1.0, i / (fade - 1), (n - 1 - i) / (fade - 1))
+        out.append(new[i] * scale * weight + old * (1 - weight))
+    return out
+
+
+def restore(samples, url, model_id, timeout):
+    """samples, at RESTORE_RATE, with the voice rebuilt by the server's restoration model."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, 'in.wav')
+        # the silence lets the model's late answer reach the end
+        write_atomic(path, write_wav(samples + [0.0] * MODEL_LAG, RESTORE_RATE))
+        body = {'model': model_id, 'request': {'audio': path}}
+        post = urllib.request.Request(f'{url.rstrip("/")}/v1/tasks/run', json.dumps(body).encode(),
+                                      {'Content-Type': 'application/json'})
+        with urllib.request.urlopen(post, timeout=timeout) as reply:
+            data = base64.b64decode(json.load(reply)['audio'])
+    said, rate = read_wav(data)
+    if rate != RESTORE_RATE:
+        raise ValueError(f'restored audio is at {rate} Hz, not {RESTORE_RATE}')
+    return blend(samples, said)
+
+
+def integrated_loudness(path):
+    """Integrated loudness in LUFS, or None for a clip too short or quiet to have one."""
+    _, report = ffmpeg('-nostats', '-i', path, '-af', 'ebur128=framelog=quiet', '-f', 'null', '-')
+    found = re.findall(r'\bI:\s+(-?\d+(?:\.\d+)?) LUFS', report)
+    return float(found[-1]) if found and float(found[-1]) > -69 else None
+
+
+def normalise(samples, rate, lufs, path):
+    """samples at one gain that brings them to lufs, held under PEAK. path is scratch."""
+    write_atomic(path, write_wav(samples, rate))
+    level = integrated_loudness(path)
+    if level is None:  # under one 400 ms block: go by the RMS
+        level = measure(samples, rate)['dbfs']
+    peak = max((abs(v) for v in samples), default=0.0)
+    if not peak:
+        raise ValueError('silent clip')
+    gain = min(10 ** ((lufs - level) / 20), PEAK / peak)
+    return [v * gain for v in samples]
+
+
+def finish(source, target, clean, lufs, url, model_id, timeout):
+    """Write the finished form of one clip; returns whether it was rebuilt."""
+    rebuild = clean == 'all' or (clean == 'muffled' and muffled(source))
+    if rebuild:
+        samples, rate = restore(samples_of(source), url, model_id, timeout), RESTORE_RATE
+    else:
+        with open(source, 'rb') as fh:
+            samples, rate = read_wav(fh.read())
+    with tempfile.TemporaryDirectory() as tmp:
+        samples = normalise(samples, rate, lufs, os.path.join(tmp, 'level.wav'))
+    write_atomic(target, write_wav(samples, rate))
+    return rebuild
+
+
+def post_process(directory, clean='all', lufs=-19.0, url=None, model_id='sidon', timeout=120,
+                 speakers=(), ids=(), limit=None, min_free=0, log=print):
+    """Finish the clips of the manifest that are not finished yet; returns (made, failed).
+
+    audio-post/post.json records the settings, and clips made under others are not mixed in."""
+    settings = {'clean': clean, 'lufs': lufs}
+    note = os.path.join(directory, 'audio-post', 'post.json')
+    if os.path.exists(note):
+        with open(note, encoding='utf-8') as fh:
+            before = json.load(fh)
+        if before != settings:
+            raise ValueError(f'audio-post/ was made with {before}; remove it to use {settings}')
+    else:
+        write_atomic(note, json.dumps(settings).encode())
+    wanted = [dict(r, file=post_path(r['file']), source=r['file']) for r in read_manifest(directory)]
+    chosen = select(wanted, speakers, ids, limit, directory)
+    made = failed = rebuilt = 0
+    started = time.monotonic()
+    for clip in chosen:
+        if shutil.disk_usage(directory).free < min_free:
+            log(f'stopping: less than {min_free / 1e9:.1f} GB free')
+            break
+        try:
+            rebuilt += finish(os.path.join(directory, clip['source']), os.path.join(directory, clip['file']),
+                              clean, lufs, url, model_id, timeout)
+            made += 1
+        except (OSError, ValueError, KeyError) as problem:
+            failed += 1
+            log(f'{clip["source"]}: {problem}')
+        if (made + failed) % 100 == 0:
+            rate = (made + failed) / (time.monotonic() - started)
+            log(f'{made + failed}/{len(chosen)}, ETA {(len(chosen) - made - failed) / rate / 3600:.1f} h')
+    log(f'finished {made} clips ({rebuilt} rebuilt) in {time.monotonic() - started:.0f} s, {failed} failed')
+    return made, failed
+
+
+def server_transcribe(url, model_id, paths, timeout):
+    """{path: text} from a server on this machine."""
+    heard = {}
+    for path in paths:
+        body = {'model': model_id, 'file': os.path.abspath(path)}
+        post = urllib.request.Request(f'{url.rstrip("/")}/v1/audio/transcriptions/details',
+                                      json.dumps(body).encode(), {'Content-Type': 'application/json'})
+        with urllib.request.urlopen(post, timeout=timeout) as reply:
+            heard[path] = json.load(reply)['text']
+    return heard
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--dir', default=default_dir())
@@ -623,6 +805,19 @@ def main(argv=None):
     chk = commands.add_parser('check', help='measure the clips')
     chk.add_argument('--transcribe', action='store_true', help='transcribe each clip and compare')
     chk.add_argument('--asr-model', default=os.environ.get('XENOGEARS_ASR_MODEL'), help='parakeet GGUF')
+    chk.add_argument('--post', action='store_true', help="measure post's clips")
+    chk.add_argument('--server', help='transcribe with a server on this machine')
+    chk.add_argument('--model-id', default='parakeet', help="the recogniser's id on the server")
+    pst = commands.add_parser('post', help='clean up and level the clips, into audio-post/')
+    pst.add_argument('--server', help='URL of an audiocpp_server on this machine')
+    pst.add_argument('--model-id', default='sidon', help="the restoration model's id on the server")
+    pst.add_argument('--clean', choices=('off', 'muffled', 'all'), default='all')
+    pst.add_argument('--lufs', type=float, default=-19.0, help='integrated loudness to bring each clip to')
+    pst.add_argument('--speaker', action='append', default=[], help='a cast entry or voice id')
+    pst.add_argument('--ids', action='append', default=[], help='line ids, comma separated, or @file')
+    pst.add_argument('--limit', type=int, help='at most this many clips')
+    pst.add_argument('--timeout', type=float, default=120, help='seconds one request may take')
+    pst.add_argument('--min-free-gb', type=float, default=5, help='stop when the disk has less')
     for one in (gen, chk):
         one.add_argument('--cli', default='audiocpp_cli', help='the audiocpp_cli to run')
         one.add_argument('--backend', default='metal' if sys.platform == 'darwin' else 'cuda')
@@ -637,10 +832,20 @@ def main(argv=None):
     elif args.command == 'check':
         asr = None
         if args.transcribe:
-            if not args.asr_model:
-                parser.error('--transcribe needs --asr-model')
-            asr = lambda paths: transcribe(args.cli, args.asr_model, args.backend, paths, 60 + 10 * len(paths))
-        print(check(args.dir, asr), end='')
+            if args.server:
+                asr = lambda paths: server_transcribe(args.server, args.model_id, paths, 120)
+            elif args.asr_model:
+                asr = lambda paths: transcribe(args.cli, args.asr_model, args.backend, paths, 60 + 10 * len(paths))
+            else:
+                parser.error('--transcribe needs --asr-model or --server')
+        print(check(args.dir, asr, args.post), end='')
+    elif args.command == 'post':
+        if args.clean != 'off' and not args.server:
+            parser.error('--clean needs --server')
+        _, failed = post_process(args.dir, args.clean, args.lufs, args.server, args.model_id, args.timeout,
+                                 args.speaker, args.ids, args.limit, args.min_free_gb * 1e9,
+                                 lambda line: print(line, flush=True))
+        return 1 if failed else 0
     elif args.dry_run:
         clips, left_out = plan(args.dir)
         chosen = select(clips, args.speaker, args.ids, args.limit, args.dir)
