@@ -65,6 +65,15 @@
 #define FIELD_SCRIPT_FADE_ZOOM_HOLD 3 // repeats until the mode changes
 #define FIELD_SCRIPT_FADE_SCREEN_TILES 4
 
+// The last operand byte of the conditional jump: which of its two values are immediates
+// (the others are variable addresses), and in the low bits the FIELD_SCRIPT_VM_COND_*
+#define FIELD_SCRIPT_VM_OPERANDS_MASK 0xF0
+#define FIELD_SCRIPT_VM_OPERANDS_VAR_VAR 0x00
+#define FIELD_SCRIPT_VM_OPERANDS_VAR_IMM 0x40
+#define FIELD_SCRIPT_VM_OPERANDS_IMM_VAR 0x80
+#define FIELD_SCRIPT_VM_OPERANDS_IMM_IMM 0xC0
+#define FIELD_SCRIPT_VM_COND_MASK 0xF
+
 // Set in an instruction argument that is a value; clear, it is a variable's address
 #define FIELD_SCRIPT_ARG_IMMEDIATE 0x8000
 

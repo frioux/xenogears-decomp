@@ -33,6 +33,9 @@ extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_EXTEND 32
 // Frames per step of the script timer (variable 0xA: minutes in the high byte, seconds low).
 #define FIELD_SCRIPT_TIMER_FRAMES_PER_STEP 31
+// g_FieldScriptTimerFlags
+#define FIELD_SCRIPT_TIMER_COUNT_DOWN 0x4
+#define FIELD_SCRIPT_TIMER_STOPPED 0x80
 
 // Store instruction pointer + 5 on stack
 void FieldScriptVMHandlerCallScript(void) {
@@ -73,7 +76,7 @@ void FieldScriptVMHandlerReturn(void) {
         if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
             FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
         }
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority = 0xFF;
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority = ACTOR_SCRIPT_PRIORITY_NONE;
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMStopFlag = 1;
@@ -115,14 +118,14 @@ void FieldScriptVMHandlerStopAndRetargetQueuedScripts(void) {
         }
     }
 
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority = 0xFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority = ACTOR_SCRIPT_PRIORITY_NONE;
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
     g_FieldScriptVMStopFlag = 1;
 }
 
 // Yield / Stop Handler
 void FieldScriptVMHandlerEndScript(void) {
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority = 0xFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].priority = ACTOR_SCRIPT_PRIORITY_NONE;
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
     g_FieldScriptVMScriptEndFlag = 1;
     g_FieldScriptVMStopFlag = 1;
@@ -138,9 +141,9 @@ void FieldScriptVMHandlerConditionalJmp(void) {
 
     nValue2 = 0;
     nValue1 = 0;
-    nArgumentsType = SCRIPT_READ_U8_REL(5) & 0xF0;
+    nArgumentsType = SCRIPT_READ_U8_REL(5) & FIELD_SCRIPT_VM_OPERANDS_MASK;
     switch (nArgumentsType) {
-    case 0x0:
+    case FIELD_SCRIPT_VM_OPERANDS_VAR_VAR:
         nValue1 = FieldScriptVMGetVariableValue(FieldScriptVMGetInstructionArgument(1) & 0xFFFF);
         nValue2 = FieldScriptVMGetVariableValue(FieldScriptVMGetInstructionArgument(3) & 0xFFFF);
         if (FieldScriptVMGetVariableSign(FieldScriptVMGetInstructionArgument(1) & 0xFFFF) != FIELD_SCRIPT_VM_VAR_SIGNED) {
@@ -149,28 +152,28 @@ void FieldScriptVMHandlerConditionalJmp(void) {
             nValue2 = (short)nValue2;
         }
         break;
-    case 0x40:
+    case FIELD_SCRIPT_VM_OPERANDS_VAR_IMM:
         nValue1 = FieldScriptVMGetVariableValue(FieldScriptVMGetInstructionArgument(1) & 0xFFFF);
         nValue2 = FieldScriptVMGetInstructionArgumentS16(3);
         if (FieldScriptVMGetVariableSign(FieldScriptVMGetInstructionArgument(1) & 0xFFFF) != FIELD_SCRIPT_VM_VAR_SIGNED) {
             nValue2 = (u_short)nValue2;
         }
         break;
-    case 0x80:
+    case FIELD_SCRIPT_VM_OPERANDS_IMM_VAR:
         nValue1 = FieldScriptVMGetInstructionArgumentS16(1);
         nValue2 = FieldScriptVMGetVariableValue(FieldScriptVMGetInstructionArgument(3) & 0xFFFF);
         if (FieldScriptVMGetVariableSign(FieldScriptVMGetInstructionArgument(3) & 0xFFFF) != FIELD_SCRIPT_VM_VAR_SIGNED) {
             nValue1 = (u_short)nValue1;
         }
         break;
-    case 0xC0:
+    case FIELD_SCRIPT_VM_OPERANDS_IMM_IMM:
         nValue1 = FieldScriptVMGetInstructionArgumentS16(1);
         nValue2 = FieldScriptVMGetInstructionArgumentS16(3);
         break;
     }
     
     nCondResult = 0;
-    nConditionType = SCRIPT_READ_U8_REL(5) & 0xF;
+    nConditionType = SCRIPT_READ_U8_REL(5) & FIELD_SCRIPT_VM_COND_MASK;
     switch (nConditionType) {
         case FIELD_SCRIPT_VM_COND_EQUAL:
             if (nValue1 == nValue2) nCondResult++;
@@ -405,7 +408,7 @@ void FieldRestoreActorsOnReturn(void) {
 
     pActorData = g_FieldActors[g_PlayerActorIndex].pActorData;
     i = pActorData->canInteract;
-    if (i != 0xFF) {
+    if (i != ACTOR_ID_INVALID) {
         pActorData->position.vy -= 8;
     }
 
@@ -494,14 +497,14 @@ void FieldCreateActorSprites(void) {
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
             pActor = g_FieldActors[i].pActorData;
-            if (!(pActor->spriteSource & 0x80)) {
+            if (!(pActor->spriteSource & FIELD_SPRITE_SOURCE_MAP)) {
                 FieldCreateActorSprite(i, pActor->spriteId, g_PartyDataBuffers[pActor->spriteSource],
                               pActor->flags130.fields.modelKind, pActor->flags134.fields.clutIndex,
                               g_FieldActors[i].pActorData->spriteSource,
                               g_FieldActors[i].pActorData->flags134.fields.skipAnimTick);
             } else {
                 FieldCreateActorSprite(i, pActor->spriteId,
-                              (void*)(((FieldSpriteDataBlob*)g_FieldSpriteData)->offsets[pActor->spriteSource & 0x7F] + (s32)g_FieldSpriteData),
+                              (void*)(((FieldSpriteDataBlob*)g_FieldSpriteData)->offsets[pActor->spriteSource & FIELD_SPRITE_SOURCE_INDEX_MASK] + (s32)g_FieldSpriteData),
                               pActor->flags130.fields.modelKind, pActor->flags134.fields.clutIndex,
                               g_FieldActors[i].pActorData->spriteSource,
                               g_FieldActors[i].pActorData->flags134.fields.skipAnimTick);
@@ -571,12 +574,12 @@ void FieldCreateActorSprites(void) {
             g_FieldScriptSpritesBuilt = 0;
             g_FieldScriptVMScriptEndFlag = 0;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
-            FieldScriptVMRun(0xFFFF);
+            FieldScriptVMRun(FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE);
 
             // The script chose no sprite of its own, so the actor takes the blob's first one.
             if (g_FieldScriptSpritesBuilt == 0) {
                 pSpriteDataBlob = g_FieldSpriteData;
-                FieldCreateActorSprite(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
+                FieldCreateActorSprite(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, FIELD_SPRITE_SOURCE_MAP, 0);
                 g_FieldScriptVMCurActor->flags |= ACTOR_FLAG_HIDDEN;
             }
         }
@@ -680,16 +683,16 @@ void FieldScriptUpdateMemoryEachFrame(void) {
     if (g_FieldScriptTimerFrameCounter >= FIELD_SCRIPT_TIMER_FRAMES_PER_STEP) {
         g_FieldScriptTimerFrameCounter = 0;
 
-        // Count the script timer up, or down when flag 4 is set; flag 0x80 stops it
-        if (!(g_FieldScriptTimerFlags & 0x80)) {
+        // Count the script timer up or down
+        if (!(g_FieldScriptTimerFlags & FIELD_SCRIPT_TIMER_STOPPED)) {
             nValue = FieldScriptVMGetVariableValue(SCRIPT_VAR_EVENT_TIME);
             nLow = nValue & 0xFF;
             nHigh = (nValue >> 8) & 0xFF;
 
-            if (!(g_FieldScriptTimerFlags & 4)) {
+            if (!(g_FieldScriptTimerFlags & FIELD_SCRIPT_TIMER_COUNT_DOWN)) {
                 if (nLow != 0xFF3B) {
                     nLow++;
-                    if (nLow >= 0x3D) {
+                    if (nLow >= 61) {
                         nLow = 0;
                         nHigh++;
                     }
@@ -697,7 +700,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
             } else {
                 if (nLow == 0) {
                     if (nHigh != 0) {
-                        nLow = 0x3B;
+                        nLow = 59;
                         nHigh--;
                     }
                 } else {
@@ -763,7 +766,7 @@ void FieldRestoreStateFromSaveBlock(void) {
         g_FieldActors[i].pActorData->pScriptWorkWords = pScriptWorkWords;
         g_WorldMapSaveCursor += sizeof(ActorData);
 
-        if (g_FieldActors[i].pActorData->flags134.flags & 0x80) {
+        if (g_FieldActors[i].pActorData->flags134.flags & FIELD_ACTOR_HAS_TARGET_TRACK) {
             g_FieldActors[i].pActorData->pTargetTrack = HeapAlloc(sizeof(FieldActorTargetTrack), 0);
             memcpy(g_FieldActors[i].pActorData->pTargetTrack, g_WorldMapSaveCursor, sizeof(FieldActorTargetTrack));
             g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
@@ -776,7 +779,7 @@ void FieldRestoreStateFromSaveBlock(void) {
     }
 
     memcpy(g_FieldScriptMemory, g_WorldMapSaveCursor, sizeof(g_FieldScriptMemory));
-    g_WorldMapSaveCursor += 0x800;
+    g_WorldMapSaveCursor += sizeof(g_FieldScriptMemory);
 }
 
 // Pull back the field state FieldSaveStateToSaveBlock pushed into the world map save block.
@@ -793,7 +796,7 @@ void FieldRestoreActorAnimStates(void) {
     g_WorldMapSaveCursor += 0x920;
 
     nDiff = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_SavedGearRide[i] != g_pGameState->gearRide[i]) {
             nDiff++;
         }
@@ -817,7 +820,7 @@ void FieldRestoreActorAnimStates(void) {
         }
 
         g_WorldMapSaveCursor += 0x168;
-        if (g_FieldActors[i].pActorData->flags134.flags & 0x80) {
+        if (g_FieldActors[i].pActorData->flags134.flags & FIELD_ACTOR_HAS_TARGET_TRACK) {
             g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         }
         if (g_FieldActors[i].pActorData->flags12C.fields.hasScriptArgs) {
@@ -871,7 +874,7 @@ void FieldSaveStateToSaveBlock(void) {
 
         pDst = (g_WorldMapSaveCursor = g_WorldMapSaveCursor + sizeof(ActorData));
         pActorData = g_FieldActors[i].pActorData;
-        if (pActorData->flags134.flags & 0x80) {
+        if (pActorData->flags134.flags & FIELD_ACTOR_HAS_TARGET_TRACK) {
             memcpy(pDst, pActorData->pTargetTrack, sizeof(FieldActorTargetTrack));
             g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
         }
@@ -883,7 +886,7 @@ void FieldSaveStateToSaveBlock(void) {
     }
 
     memcpy(g_WorldMapSaveCursor, g_FieldScriptMemory, sizeof(g_FieldScriptMemory));
-    g_WorldMapSaveCursor += 0x800;
+    g_WorldMapSaveCursor += sizeof(g_FieldScriptMemory);
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         g_SavedGearRide[i] = g_pGameState->gearRide[i];
@@ -908,7 +911,7 @@ void FieldCopyScreenToVram(int x, int y) {
     rect.y = 0;
     rect.x = 0;
     rect.h = SCREEN_HEIGHT;
-    SetGeomScreen(0x200);
+    SetGeomScreen(512);
     MoveImage(&rect, x, y);
     FieldRenderSync();
 }

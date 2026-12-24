@@ -389,6 +389,14 @@ extern int g_FieldScriptVMStopFlag; // Stop script VM exection?
 #define SCRIPT_IMM_ARG(index) (FieldScriptVMGetInstructionArgument(ARG(index)) & 0xFFFF)
 #define SCRIPT_IMM_ARG_ALIGNED(index) (FieldScriptVMGetInstructionArgument(index*2) & 0xFFFF)
 
+// ActorData::spriteSource: FieldCreateActorSprite's sprite variant, which says where
+// the actor's sprite data comes from
+#define FIELD_SPRITE_SOURCE_MAP 0x80 // the map's g_FieldSpriteData, else g_PartyDataBuffers
+#define FIELD_SPRITE_SOURCE_INDEX_MASK 0x7F
+
+// ActorData::flags134.flags: pTargetTrack is allocated (fields.hasTargetTrack)
+#define FIELD_ACTOR_HAS_TARGET_TRACK 0x80
+
 // Shared by several field units
 extern void FieldActorCopyTransform(int dstActorIndex, int srcActorIndex);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
