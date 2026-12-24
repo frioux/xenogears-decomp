@@ -1,0 +1,16 @@
+--- a/src/world_map/main/misc2.c
++++ b/src/world_map/main/misc2.c
+@@ -256,10 +256,13 @@ void WorldMapFreeTileAnimEntries(void) {
+     HeapFree(g_WorldMapTileAnimEntries);
+ }
+ 
++u32 g_ModWorldMapFrames;
++
+ void WorldMapUpdateTileAnimEntries(void) {
+     WorldMapAnimEntry* pEntry;
+     s32 i;
+ 
++    g_ModWorldMapFrames++;
+     pEntry = g_WorldMapTileAnimEntries;
+     for (i = 0; i < g_WorldMapTileAnimEntryCount; i++, pEntry++) {
+         pEntry->frameTimer--;

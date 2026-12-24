@@ -131,8 +131,8 @@ relink would rewrite (`config/reloc_addrs.txt` takes such a relocation back).
 **Modified sources** (README "Modified builds"). `make shiftable` compiles the objects
 itself, because the matching link need not succeed once a binary refers to something new.
 **Mod test** (`make mod-test`, `tools/modtest/`): patches that grow code, data, bss,
-strings and a struct and add calls between binaries, each built in a scratch copy, booted,
-and checked in RAM. A patch that stops applying after a source edit is rewritten to say the
+strings and a struct and add calls between binaries, each built in a scratch copy, booted
+(with a forced visit for an overlay the opening does not load), and checked in RAM. A patch that stops applying after a source edit is rewritten to say the
 same thing against the new source.
 
 **Memory map.** `config/memory_map.txt` says what each binary must end below, image
@@ -756,7 +756,8 @@ work is:
 - **A relocatable (shiftable) build**: `make shiftable` links it and `make shift-test`
   reports the references that do not yet follow (section 2).
 - **Booting changed builds**: `make mod-test` boots modified builds from power-on to the
-  field menu; the other overlays and disc 2 are unproven (section 2).
+  field menu and into seven more overlays by forced visits; the movie player, the battle
+  extras, the debug overlays and disc 2 are unproven (section 2).
 
 ## 9. Adding an overlay
 

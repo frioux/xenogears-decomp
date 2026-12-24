@@ -7,9 +7,14 @@ Each modification is a patch in this directory. They are applied to a scratch co
 (build/modtest/xenogears-decomp, made anew by each run), never to the sources here, so an
 interrupted run leaves nothing modified. For each one the copy is built shiftable, a disc 1
 image is written and boot_test.py --mode field plays it from power-on; the proof is read from
-the RAM dumps of its stages, at the addresses the modified ELFs give. `baseline` is the
-unmodified build, `combined` is every modification at once (with a disc 2 image written from
-the same binaries and checked), and `overflow` must be refused.
+the RAM dumps of its stages, at the addresses the modified ELFs give. A modification of an
+overlay the opening does not load is booted with --mode full and the forced visit that loads it
+(boot_test.py says how much weaker evidence that is). `baseline` is the unmodified build,
+`combined` is every modification at once (with every visit they need, and a disc 2 image
+written from the same binaries and checked), and `overflow` must be refused.
+
+A build that a tool crashed in, or that ran into its time limit, is run once more and the
+variant's line says so; a second failure fails it.
 
 Outputs are under build/modtest/<name>/: the linked binaries, boot.log and, for a modification
 that fails, the RAM dumps and screenshots. It needs Docker (or linux/x86_64), PCSX-Redux and
@@ -35,8 +40,13 @@ BASE = ROOT / "build" / "modtest"
 WORK = BASE / "xenogears-decomp"  # the build locates the project by this name
 EXE = "slus_006.64"
 RAM_BASE = 0x80000000
-BUILD_SECONDS = 900  # a build step has been seen to hang under Rosetta
-BOOT_SECONDS = 330
+# A build takes a minute or two, several times that on a loaded machine. One that reaches this
+# has hung, as a step now and then does under Rosetta, and is run once more. The hang seen was
+# shiftable.py's threads deadlocked in futexes while linking, with every signal blocked: only
+# SIGKILL ends that, so `timeout` sends it KILL_SECONDS after its SIGTERM.
+BUILD_SECONDS = 900
+KILL_SECONDS = 10
+BOOT_SECONDS = 330  # for each emulator run; boot_test.py stops its emulator at 300
 STAGES = ["movie", "title", "title_menu", "new_game", "battle", "after_battle", "field_menu", "menu_closed"]
 # not part of the copy: generated, or (.git) not needed to build
 SKIP = {"build", "expected", "asm", "linker", ".git", "shift_layout.tsv"}
@@ -69,6 +79,9 @@ class Build:
         if stage not in self._ram:
             path = self.directory / "boot" / "field" / f"{stage}.ram"
             if not path.exists():
+                # a visit's own stage; its repeat of the field route is not looked at
+                path = next(self.directory.glob(f"boot/*/{stage}.ram"), None)
+            if path is None:
                 raise Failed(f"the {stage} stage was not reached")
             self._ram[stage] = path.read_bytes()
         return self._ram[stage]
@@ -129,6 +142,17 @@ def menu_code(build):
     return f"g_ModMenuFrames counted {[v - 0x10000000 for v in values]} frames up from its initial value"
 
 
+def visit_counter(binary, symbol, visit, initial=0):
+    """A counter in an overlay that a forced visit loads, read twice while it is loaded."""
+    def proof(build):
+        values = [build.word(s, binary, symbol) for s in (visit, f"{visit}_later")]
+        require(initial < values[0] < values[1] < initial + 1000000, f"{symbol}: {values}")
+        counted = [v - initial for v in values]
+        start = " up from its initial value" if initial else ""
+        return f"{symbol} counted {counted} frames{start} in the forced {visit} visit"
+    return proof
+
+
 def exe_string(build):
     want = "LsKernel:Program Not Defined (this string is longer in a mod)"
     for stage in ("title", "menu_closed"):
@@ -178,19 +202,35 @@ def bss_struct(build):
     return "48 bytes, was 12; " + rising(build, EXE, "g_HeapDelayedFreeBlocksHead", offset=12)
 
 
-# name: (proof, the (binary, run) pairs that must be bigger than in the baseline)
+# name: (proof, the (binary, run) pairs that must be bigger than in the baseline, the forced
+# visit of boot_test.py that the proof needs or None)
+HEAP = 0x10000000  # what the counters of the overlays that keep their bss start at
 MODS = {
-    "exe-code": (exe_code, [(EXE, "TEXT"), (EXE, "BSS")]),
-    "exe-data-bss": (exe_data_bss, [(EXE, "DATA"), (EXE, "BSS")]),
-    "field-code": (field_code, [("field", "TEXT"), ("field", "BSS")]),
-    "battle-code": (battle_code, [("battle", "TEXT"), ("battle", "BSS")]),
-    "menu-code": (menu_code, [("menu", "TEXT"), ("menu", "DATA")]),
-    "exe-string": (exe_string, [(EXE, "RODATA")]),
-    "field-string": (field_string, [("field", "RODATA")]),
-    "exe-function": (exe_function, [(EXE, "TEXT")]),
-    "field-function": (field_function, [("field", "TEXT"), (EXE, "TEXT")]),
-    "overlay-to-overlay": (overlay_to_overlay, [("menu", "TEXT"), ("field", "TEXT")]),
-    "bss-struct": (bss_struct, [(EXE, "BSS")]),
+    "exe-code": (exe_code, [(EXE, "TEXT"), (EXE, "BSS")], None),
+    "exe-data-bss": (exe_data_bss, [(EXE, "DATA"), (EXE, "BSS")], None),
+    "field-code": (field_code, [("field", "TEXT"), ("field", "BSS")], None),
+    "battle-code": (battle_code, [("battle", "TEXT"), ("battle", "BSS")], None),
+    "menu-code": (menu_code, [("menu", "TEXT"), ("menu", "DATA")], None),
+    "exe-string": (exe_string, [(EXE, "RODATA")], None),
+    "field-string": (field_string, [("field", "RODATA")], None),
+    "exe-function": (exe_function, [(EXE, "TEXT")], None),
+    "field-function": (field_function, [("field", "TEXT"), (EXE, "TEXT")], None),
+    "overlay-to-overlay": (overlay_to_overlay, [("menu", "TEXT"), ("field", "TEXT")], None),
+    "bss-struct": (bss_struct, [(EXE, "BSS")], None),
+    "world-map-code": (visit_counter("world_map", "g_ModWorldMapFrames", "world_map"),
+                       [("world_map", "TEXT"), ("world_map", "BSS")], "world_map"),
+    "battling-code": (visit_counter("battling", "g_ModBattlingFrames", "battling"),
+                      [("battling", "TEXT"), ("battling", "BSS")], "battling"),
+    "shop-code": (visit_counter("shop_menu", "g_ModShopFrames", "shop", HEAP),
+                  [("shop_menu", "TEXT"), ("shop_menu", "DATA")], "shop"),
+    "name-entry-code": (visit_counter("name_entry", "g_ModNameEntryFrames", "name_entry", HEAP),
+                        [("name_entry", "TEXT"), ("name_entry", "DATA")], "name_entry"),
+    "member-change-code": (visit_counter("member_change_menu", "g_ModMemberChangeFrames", "member_change", HEAP),
+                           [("member_change_menu", "TEXT"), ("member_change_menu", "DATA")], "member_change"),
+    "gear-shop-code": (visit_counter("gear_shop_menu", "g_ModGearShopFrames", "gear_shop", HEAP),
+                       [("gear_shop_menu", "TEXT"), ("gear_shop_menu", "DATA")], "gear_shop"),
+    "lib-gear-code": (visit_counter("lib_gear", "g_ModLibGearFrames", "gear_shop", HEAP),
+                      [("lib_gear", "TEXT"), ("lib_gear", "DATA")], "gear_shop"),
 }
 VARIANTS = ["baseline", *MODS, "combined", "overflow"]
 
@@ -217,21 +257,28 @@ def copy_tree():
 
 
 def in_container(command, log):
-    """Run a shell command at the top of the scratch copy, where the compilers run."""
+    """Run a shell command at the top of the scratch copy, where the compilers run.
+
+    Returns its exit status and, if it was run a second time, what the first run ended with."""
     if sys.platform == "linux" and platform.machine() == "x86_64":
-        argv = ["timeout", str(BUILD_SECONDS), "bash", "-c", command]
+        argv = ["timeout", "-k", str(KILL_SECONDS), str(BUILD_SECONDS), "bash", "-c", command]
     else:
         argv = ["docker", "run", "--rm", "--platform=linux/amd64", f"-v{WORK}:/xenogears-decomp", "ethos:latest",
-                "bash", "-c", f". /.venv/bin/activate && timeout {BUILD_SECONDS} bash -c '{command}'"]
+                "bash", "-c", f". /.venv/bin/activate && timeout -k {KILL_SECONDS} {BUILD_SECONDS} bash -c '{command}'"]
     done = subprocess.run(argv, cwd=WORK, capture_output=True, text=True)
-    # a tool killed or segfaulting (memory pressure, emulation) is not the modification's fault
-    if done.returncode in (137, 139) or done.returncode and re.search(
+    retried = None
+    # A tool killed or segfaulting (memory pressure, emulation) or hung until `timeout` ended it
+    # (124, or 137 if that took SIGKILL) is not the modification's fault. Once: what happens
+    # again is a failure.
+    if done.returncode in (124, 137, 139) or done.returncode and re.search(
             r"code=13[79]|Error 13[79]|Segmentation fault", done.stdout + done.stderr):
-        log.with_suffix(".crash.log").write_text(done.stdout + done.stderr)
+        retried = f"status {done.returncode}"
+        log.with_suffix(".first.log").write_text(done.stdout + done.stderr)
+        print(f"build ended with {retried}, see {log.with_suffix('.first.log')}; running it once more", flush=True)
         time.sleep(60)
         done = subprocess.run(argv, cwd=WORK, capture_output=True, text=True)
     log.write_text(done.stdout + done.stderr)
-    return done.returncode
+    return done.returncode, retried
 
 
 class Tree:
@@ -255,10 +302,12 @@ class Tree:
             require(done.returncode == 0, f"{name}.patch no longer applies: {done.stdout}{done.stderr}")
 
 
-def build_variant(tree, variant, directory):
+def build_variant(tree, variant, directory, notes):
     log = directory / "build.log"
     tree.apply(patches(variant))
-    code = in_container("python3 tools/scripts/shiftable.py", log)
+    code, retried = in_container("python3 tools/scripts/shiftable.py", log)
+    if retried:
+        notes.append(f"build retried after {retried}")
     out = WORK / "build" / "shift" / "out"
     if variant == "overflow":
         text = log.read_text()
@@ -292,14 +341,18 @@ def write_disc(original, built, image, log):
         require(done.returncode == 0, f"build_disc {extra[0]} failed: {done.stderr.strip()}")
 
 
-def boot(directory):
+def boot(directory, visits):
     log = directory / "boot.log"
     argv = [sys.executable, str(ROOT / "tools/scripts/boot_test.py"), str(directory / "disc1.cue"),
-            "--elfs", str(directory / "out"), "--mode", "field", "--keep", str(directory / "boot")]
+            "--elfs", str(directory / "out"), "--mode", "full" if visits else "field",
+            "--keep", str(directory / "boot")]
+    for visit in visits:
+        argv += ["--visit", visit]
+    seconds = BOOT_SECONDS * (1 + len(visits))
     try:
-        done = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=BOOT_SECONDS)
+        done = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=seconds)
     except subprocess.TimeoutExpired:
-        raise Failed(f"boot test still running after {BOOT_SECONDS} s") from None
+        raise Failed(f"boot test still running after {seconds} s") from None
     log.write_text(done.stdout + done.stderr)
     if done.returncode:
         why = next((line for line in log.read_text().splitlines() if line.startswith("FAIL")), "see boot.log")
@@ -327,7 +380,7 @@ def main():
         sys.exit("mod-test: no build container")
     copy_tree()
     print("building the unmodified tree (records the original layout)", flush=True)
-    if in_container("make shiftable-check", BASE / "pristine.log"):
+    if in_container("make shiftable-check", BASE / "pristine.log")[0]:
         sys.exit(f"mod-test: the unmodified shiftable build failed, see {BASE / 'pristine.log'}")
 
     tree, baseline, failures = Tree(), None, 0
@@ -337,11 +390,11 @@ def main():
         directory.mkdir()
         build = Build(directory)
         built = booted = proof = "-"
-        note = ""
+        note, notes = "", []
         began = time.monotonic()
         try:
             built = "FAIL"
-            note = build_variant(tree, variant, directory)
+            note = build_variant(tree, variant, directory, notes)
             if variant == "overflow":
                 built = "refused"
             else:
@@ -359,7 +412,7 @@ def main():
             if variant != "overflow" and not args.no_boot:
                 booting = time.monotonic()
                 booted = "FAIL"
-                boot(directory)
+                boot(directory, sorted({MODS[name][2] for name in patches(variant) if MODS[name][2]}))
                 booted = f"ok {time.monotonic() - booting:.0f}s"
                 proof = "FAIL"
                 seen = [MODS[name][0](build) for name in patches(variant)]
@@ -375,6 +428,7 @@ def main():
             shutil.rmtree(directory / "boot", ignore_errors=True)  # RAM dumps are kept for failures only
         for image in directory.glob("disc*.bin"):
             image.unlink()
+        note = "; ".join([*notes, note]) if notes else note
         print(f"{variant:19s} built {built:11s} booted {booted:8s} proof {proof:4s} {note}", flush=True)
     print(f"mod-test: {len(variants)} variants, {failures} failed, {time.monotonic() - start:.0f} s")
     sys.exit(1 if failures else 0)

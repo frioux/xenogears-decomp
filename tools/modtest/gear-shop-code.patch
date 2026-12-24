@@ -1,0 +1,15 @@
+--- a/src/gear_shop_menu/main/main.c
++++ b/src/gear_shop_menu/main/main.c
+@@ -2222,7 +2222,12 @@ void GearShopMenuRenderDebugValues(void) {
+     }
+ }
+ 
++// initialised: the game does not clear the bss of an overlay it loads into the heap
++// more than 8 bytes: this unit is built -G8, and $gp does not reach an overlay
++u32 g_ModGearShopFrames[3] = { 0x10000000 };
++
+ void GearShopMenuUpdateAndRender(void) {
++    g_ModGearShopFrames[0]++;
+     if (*g_DebuggerState != -1) {
+         pollhost();
+     }

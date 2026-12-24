@@ -85,8 +85,13 @@ globals to existing `.c` files and call across binaries. The limits:
   through `$gp`, which only covers the executable: in an overlay the link fails with a
   truncated relocation. Make the global bigger than 8 bytes or move it.
 
-`make mod-test` (both disc images, about 15 minutes) shows each kind of change working from
-power-on to the field menu (see `tools/modtest/run.py`); other overlays and playing on from disc 2 have not been run.
+`make mod-test` (both disc images, about 25 minutes) shows each kind of change working from
+power-on to the field menu, and modified code running in the world map, battling, shop, name
+entry, member change, gear shop and `lib_gear` overlays (see `tools/modtest/run.py`). The
+opening loads none of those seven: they are reached by the forced visits of
+`boot_test.py --mode full`, which show that the modified overlay loads and runs from there, not
+that playing reaches it. The movie player, the battle extras, the debug overlays and playing on
+from disc 2 have not been run modified.
 
 ## Writing a disc image
 

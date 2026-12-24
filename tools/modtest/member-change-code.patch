@@ -1,0 +1,18 @@
+--- a/src/member_change_menu/main/misc.c
++++ b/src/member_change_menu/main/misc.c
+@@ -1501,10 +1501,15 @@ void MemberChangeMenuPollInput(void) {
+     g_Menu->input = input;
+ }
+ 
++// initialised: the game does not clear the bss of an overlay it loads into the heap
++// more than 8 bytes: this unit is built -G8, and $gp does not reach an overlay
++u32 g_ModMemberChangeFrames[3] = { 0x10000000 };
++
+ void MemberChangeMenuUpdateAndRender(void) {
+     GfxEnvironment* pNextGfxEnv;
+     int renderContext;
+ 
++    g_ModMemberChangeFrames[0]++;
+     MemberChangeMenuPollInput();
+     GameCheckAndHandleSoftReset();
+ 
