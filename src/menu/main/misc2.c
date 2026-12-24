@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/kernel.h"
 #include "psyq/libetc.h"
 #include "system/archive.h"
 #include "system/kernel.h"
@@ -43,11 +44,11 @@ void MenuSetupScreen(void) {
     MenuInitializeCursorPrims();
     MenuInitializeWindowBorders();
     switch (g_MenuOverlayIndex) {
-    case 2:
-        g_Menu->pCursorPrims->shadeWidth = 0x4C;
+    case MENU_OVERLAY_LOAD_GAME:
+        g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH_LOAD;
         /* fallthrough */
-    case 0:
-    case 6:
+    case MENU_OVERLAY_MAIN:
+    case MENU_OVERLAY_DISC_CHANGE:
         MenuInitializeCardState();
         MenuResetAnimationCounters();
         break;
@@ -75,7 +76,7 @@ void MenuRenderFrame(void) {
     g_Menu->pGfxEnv = pNextGfxEnv;
 
     g_Menu->renderContext = g_Menu->renderContext == 0;
-    ClearOTagR(g_Menu->pGfxEnv->ot, 0x10);
+    ClearOTagR(g_Menu->pGfxEnv->ot, MENU_OT_SIZE);
     GameRandomByteRange(0, 0xFF);
     MenuUpdateTransitionEffect();
     g_Menu->idleFrameCount++;
@@ -88,7 +89,7 @@ void MenuRenderFrame(void) {
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);
-    DrawOTag(&g_Menu->pGfxEnv->ot[0xF]);
+    DrawOTag(&g_Menu->pGfxEnv->ot[MENU_OT_SIZE - 1]);
     MenuUpdateCardStatus();
     MenuRunCardSlotOperations();
 }
@@ -180,25 +181,25 @@ void MenuPollInput(void) {
     g_Menu->input = input;
 }
 void MenuSetPlayTimeDigits(u32 value) {
-    ((u32*)g_Menu->playTimeDigitIds)[0] = value / 21600000;
-    value %= 21600000;
-    ((u32*)g_Menu->playTimeDigitIds)[1] = value / 2160000;
-    value %= 2160000;
-    ((u32*)g_Menu->playTimeDigitIds)[2] = value / 216000;
-    value %= 216000;
-    ((u32*)g_Menu->playTimeDigitIds)[3] = value / 36000;
-    value %= 36000;
-    ((u32*)g_Menu->playTimeDigitIds)[4] = value / 3600;
-    value %= 3600;
-    ((u32*)g_Menu->playTimeDigitIds)[5] = value / 600;
-    value %= 600;
-    ((u32*)g_Menu->playTimeDigitIds)[6] = value / 60;
+    ((u32*)g_Menu->playTimeDigitIds)[0] = value / (MENU_VBLANKS_PER_HOUR * 100);
+    value %= (MENU_VBLANKS_PER_HOUR * 100);
+    ((u32*)g_Menu->playTimeDigitIds)[1] = value / (MENU_VBLANKS_PER_HOUR * 10);
+    value %= (MENU_VBLANKS_PER_HOUR * 10);
+    ((u32*)g_Menu->playTimeDigitIds)[2] = value / MENU_VBLANKS_PER_HOUR;
+    value %= MENU_VBLANKS_PER_HOUR;
+    ((u32*)g_Menu->playTimeDigitIds)[3] = value / (MENU_VBLANKS_PER_MINUTE * 10);
+    value %= (MENU_VBLANKS_PER_MINUTE * 10);
+    ((u32*)g_Menu->playTimeDigitIds)[4] = value / MENU_VBLANKS_PER_MINUTE;
+    value %= MENU_VBLANKS_PER_MINUTE;
+    ((u32*)g_Menu->playTimeDigitIds)[5] = value / (MENU_VBLANKS_PER_SECOND * 10);
+    value %= (MENU_VBLANKS_PER_SECOND * 10);
+    ((u32*)g_Menu->playTimeDigitIds)[6] = value / MENU_VBLANKS_PER_SECOND;
 }
 void MenuParseNumberToDigits(u32 number) {
     s32 i;
     u32 divisor;
 
-    divisor = 100000000;
+    divisor = 100000000; // 10 to the MENU_MAX_DIGITS - 1
     for (i = 0; i < MENU_MAX_DIGITS; i++) {
         g_Menu->digits[i] = number / divisor;
         number %= divisor;
@@ -307,17 +308,17 @@ void MenuUpdateWindowTween(u_char index) {
     }
 }
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height) {
-    pVertices[0].vx = x + 0xFF60;
-    pVertices[0].vy = y + 0xFF90;
+    pVertices[0].vx = x + (-MENU_SCREEN_CENTER_X);
+    pVertices[0].vy = y + (-MENU_SCREEN_CENTER_Y);
     pVertices[0].vz = 0;
-    pVertices[1].vx = x + width - 0xA0;
-    pVertices[1].vy = y + 0xFF90;
+    pVertices[1].vx = x + width - MENU_SCREEN_CENTER_X;
+    pVertices[1].vy = y + (-MENU_SCREEN_CENTER_Y);
     pVertices[1].vz = 0;
-    pVertices[2].vx = x + 0xFF60;
-    pVertices[2].vy = y + height - 0x70;
+    pVertices[2].vx = x + (-MENU_SCREEN_CENTER_X);
+    pVertices[2].vy = y + height - MENU_SCREEN_CENTER_Y;
     pVertices[2].vz = 0;
-    pVertices[3].vx = x + width - 0xA0;
-    pVertices[3].vy = y + height - 0x70;
+    pVertices[3].vx = x + width - MENU_SCREEN_CENTER_X;
+    pVertices[3].vy = y + height - MENU_SCREEN_CENTER_Y;
     pVertices[3].vz = 0;
 }
 void MenuPlaySoundEffect(u_char soundEffectId) {
@@ -379,10 +380,10 @@ void MenuWaitForDiscChange(u8 index) {
     MenuHidePointerCursors();
 }
 void MenuClearCardEvents(void) {
-    UnDeliverEvent(0xF4000001, 0x4);
-    UnDeliverEvent(0xF4000001, 0x8000);
-    UnDeliverEvent(0xF4000001, 0x100);
-    UnDeliverEvent(0xF4000001, 0x2000);
+    UnDeliverEvent(SwCARD, EvSpIOE);
+    UnDeliverEvent(SwCARD, EvSpERROR);
+    UnDeliverEvent(SwCARD, EvSpTIMOUT);
+    UnDeliverEvent(SwCARD, EvSpNEW);
 }
 s32 MenuWaitForCardEvent(void) {
     while (1) {
@@ -427,13 +428,13 @@ s32 MenuCheckCardSlot(u8 index) {
     result = 1;
     g_Menu->pCardData->cardStatus[index] = result;
     cardResult = MenuGetCardErrorCode((index != 0) << 4);
-    if (cardResult == 0 && g_Menu->pCardData->cardErrorCodes[index] == -1) {
+    if (cardResult == 0 && g_Menu->pCardData->cardErrorCodes[index] == MENU_CARD_ERROR_NO_CARD) {
         cardResult = 1;
         g_Menu->pCardData->cardErrorCodes[index] = 0;
     } else {
         g_Menu->pCardData->cardErrorCodes[index] = cardResult;
     }
-    if (cardResult == -1) {
+    if (cardResult == MENU_CARD_ERROR_NO_CARD) {
         g_Menu->pCardData->cardSlotCounts[index] = 0;
         g_Menu->pCardData->cardStatus[index] = 0;
         g_MenuCardSlotTotals[index] = 0;
@@ -443,7 +444,7 @@ s32 MenuCheckCardSlot(u8 index) {
             g_Menu->pCardData->records[index * MENU_CARD_RECORD_COUNT + i].hasIcon = 0;
         }
     }
-    if (cardResult == -2) {
+    if (cardResult == MENU_CARD_ERROR_UNFORMATTED) {
         result = 0;
     }
     if (g_Menu->pCardData->previousCardStatus[index] != g_Menu->pCardData->cardStatus[index]) {
@@ -460,7 +461,7 @@ void MenuUpdateCardStatus(void) {
         if (g_MenuCardCheckInterval < count) {
             MenuCheckCardSlot(0);
             MenuCheckCardSlot(1);
-            if (g_Menu->pCardData->cardErrorCodes[0] == -1 && g_Menu->pCardData->cardErrorCodes[1] == -1) {
+            if (g_Menu->pCardData->cardErrorCodes[0] == MENU_CARD_ERROR_NO_CARD && g_Menu->pCardData->cardErrorCodes[1] == MENU_CARD_ERROR_NO_CARD) {
                 g_Menu->cardOperation = MENU_CARD_OPERATION_NO_CARD;
             }
             g_Menu->cardCheckTimer = 0;
@@ -470,18 +471,18 @@ void MenuUpdateCardStatus(void) {
 void MenuWaitCardOperationFrames(u8 index) {
     s32 i;
 
-    if (g_Menu->pCardData->cardErrorCodes[index] != -2) {
-        g_Menu->pCardData->cardPollMode = 2;
+    if (g_Menu->pCardData->cardErrorCodes[index] != MENU_CARD_ERROR_UNFORMATTED) {
+        g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_ENUMERATE;
         for (i = MENU_CARD_OPERATION_WAIT_FRAMES; i != 0; i--) {
             MenuRenderFrame();
         }
-        g_Menu->pCardData->cardPollMode = 0;
+        g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_OFF;
     }
 }
 void MenuWaitCardOperationVsyncs(u8 index) {
     s32 i;
 
-    if (g_Menu->pCardData->cardErrorCodes[index] != -2) {
+    if (g_Menu->pCardData->cardErrorCodes[index] != MENU_CARD_ERROR_UNFORMATTED) {
         for (i = MENU_CARD_OPERATION_WAIT_FRAMES; i != 0; i--) {
             VSync(0);
         }

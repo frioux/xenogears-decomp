@@ -45,6 +45,14 @@
 // Render contexts every menu prim block holds a copy of each prim for; the copy
 // drawn is the one g_Menu->renderContext selects.
 #define MENU_RENDER_CONTEXT_COUNT 2
+// g_PlayTimeVBlanks units
+#define MENU_VBLANKS_PER_SECOND 60
+#define MENU_VBLANKS_PER_MINUTE (MENU_VBLANKS_PER_SECOND * 60)
+#define MENU_VBLANKS_PER_HOUR (MENU_VBLANKS_PER_MINUTE * 60)
+// Ordering table entries: windows choose their own, everything on the screen is added at
+// MENU_OT_CONTENT and the dimming polygon behind the content at MENU_OT_DIM
+#define MENU_OT_CONTENT 4
+#define MENU_OT_DIM 8
 
 #include "psyq/libgpu.h"
 #include "system/menu_resources.h"
@@ -103,6 +111,8 @@
 #define MENU_SCREEN_VRAM_Y 0x100
 #define MENU_CURSOR_SHADE_WIDTH 0x40 // shaded rectangle behind the cursor
 #define MENU_CHARACTER_WINDOW_COUNT 3 // one window per party character
+#define MENU_OPTION_STRING_COUNT 8 // the rows of g_Menu->optionStrings
+#define MENU_CHOICE_STRING_COUNT 6 // the rows of g_Menu->choiceStrings and subMenuChoiceStrings
 #define MENU_MAX_NUM_CURSORS 0x4
 #define MENU_MAX_NUM_ARROW_CURSORS 0x2
 #define MENU_WINDOW_BORDER_SIZE 0x8
@@ -217,10 +227,12 @@ typedef struct {
     /* 0xE */ u16 equipGroup; // group id
 } MenuShopAccessory; // Size: 0x10
 
+#define MENU_OT_SIZE 16
+
 typedef struct {
     /* 0x0  */ DRAWENV drawEnv;
     /* 0x5C */ DISPENV dispEnv;
-    /* 0x70 */ unsigned long ot[16];  // 0x70 = ot[0], 0x74 = ot[1], 0x78 = ot[2], 0x7C = ot[3], 0x80 = ot[4]
+    /* 0x70 */ unsigned long ot[MENU_OT_SIZE];  // 0x70 = ot[0], 0x74 = ot[1], 0x78 = ot[2], 0x7C = ot[3], 0x80 = ot[4]
     /* 0xB0 */ u_long* otBuffer;
 } GfxEnvironment; // Size: 0xB4
 
@@ -322,9 +334,9 @@ typedef struct {
     /* 0x9  */ u8 shouldRenderSelectionMenu;
     /* 0xA  */ u8 shouldRenderSubmenuStrings; // Gates MenuSubMenuPrims (pSubmenuPrims) string prims
     /* 0xB  */ u8 savePreviewBuilt; // Set by MenuUpdateSavePreview once the selected save's preview is up; MenuAddSavePreviewPrims's prims are added only while it is set, MenuClearGlyphTexture clears it
-    /* 0xC  */ u8 shouldRenderStrings[0x8]; // One flag per g_Menu->optionStrings string
-    /* 0x14 */ u8 shouldRenderSubMenuChoiceStrings[0x6]; // One flag per g_Menu->subMenuChoiceStrings
-    /* 0x1A */ u8 shouldRenderChoiceStrings[0x6];
+    /* 0xC  */ u8 shouldRenderStrings[MENU_OPTION_STRING_COUNT]; // One flag per g_Menu->optionStrings string
+    /* 0x14 */ u8 shouldRenderSubMenuChoiceStrings[MENU_CHOICE_STRING_COUNT]; // One flag per g_Menu->subMenuChoiceStrings
+    /* 0x1A */ u8 shouldRenderChoiceStrings[MENU_CHOICE_STRING_COUNT];
     /* 0x20 */ u8 shouldRenderWindow[MENU_MAX_NUM_WINDOWS];
     /* 0x27 */ u8 isWindowOpening[MENU_MAX_NUM_WINDOWS]; // Open tween runs while isOpen == 0
     /* 0x2E */ u8 shouldRenderModalStrings; // after isWindowOpening's MENU_MAX_NUM_WINDOWS flags, not 0x2B
@@ -1042,6 +1054,30 @@ extern void MenuMain(void);
 
 extern u_long* g_MenuGfxEnvOtBuffer0[2];
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
+// Values of g_MenuOverlayIndex: which entry point MenuExecute runs (the field request codes)
+#define MENU_OVERLAY_MAIN 0
+#define MENU_OVERLAY_MEMBER_CHANGE 1
+#define MENU_OVERLAY_LOAD_GAME 2 // the main menu overlay, loading a save
+#define MENU_OVERLAY_NAME_ENTRY 3
+#define MENU_OVERLAY_SHOP 4
+#define MENU_OVERLAY_GEAR_SHOP 5
+#define MENU_OVERLAY_DISC_CHANGE 6 // the main menu overlay, asking for the other disc
+#define MENU_OVERLAY_COUNT 7
+// File of ARCHIVE_DIR_MENUS holding the menus' shared resources
+#define MENU_ARCHIVE_RESOURCES 1
+// Files of the menus directory the overlays load themselves
+#define MENU_ARCHIVE_SHOP_DATA 2
+#define MENU_ARCHIVE_DEBUG_SEDS 5 // the sound effects, when the menu runs under the debugger
+// Bytes of each character's portrait TIM in the menu resources
+#define MENU_CHARACTER_TIM_SIZE 0xB20
+// r0/g0/b0 of a disabled and an enabled selection menu prim
+#define MENU_SELECTION_TINT_DISABLED 0x20
+#define MENU_SELECTION_TINT_NORMAL 0x80
+// The InitializePointerCursors modes
+#define MENU_CURSORS_FOLLOW 0 // every cursor, shown and moving to its position
+#define MENU_CURSORS_NONE 1   // allocated only
+#define MENU_CURSORS_HIDDEN 2 // every cursor built, not shown
+#define MENU_CURSORS_SINGLE 3 // one cursor, shown
 extern void* g_MenuResourcesFile;
 extern u8 g_MenuSavedMainMenuChoice;
 

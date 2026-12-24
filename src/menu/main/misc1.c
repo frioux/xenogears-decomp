@@ -11,6 +11,23 @@
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601
 
+// What MenuRunSelectedChoice runs: mainMenuChoice on the main menu, and on the load game
+// screen mainMenuChoice + MENU_LOAD_GAME_ACTION_BASE
+#define MENU_ACTION_CLOSE 0
+#define MENU_ACTION_SAVE 1
+#define MENU_ACTION_GEAR 2
+#define MENU_ACTION_ABILITY 3
+#define MENU_ACTION_ITEM 4
+#define MENU_ACTION_EQUIP 5
+#define MENU_ACTION_DRESSING_ROOM 6
+#define MENU_ACTION_SOUND_MODE 7
+#define MENU_ACTION_LOAD 8
+#define MENU_ACTION_NEW_GAME 9
+
+#define MENU_MAIN_CHOICE_COUNT 7
+#define MENU_LOAD_GAME_ACTION_BASE MENU_MAIN_CHOICE_COUNT
+#define MENU_LOAD_GAME_CHOICE_COUNT 3
+
 extern u_char g_MenuMainTitleStringIds[]; // String IDs of the menu strings
 
 u_char MenuRunSelectedChoice(u_char choiceBase);
@@ -31,37 +48,37 @@ u_char MenuRunSelectedChoice(u_char choiceBase) {
     shouldContinue = 1;
     result = 1;
     switch (g_Menu->mainMenuChoice + choiceBase) {
-        case 7:
+        case MENU_ACTION_SOUND_MODE:
             result = MenuRunSoundModeMenu();
             break;
-        case 8:
+        case MENU_ACTION_LOAD:
             if ((u_char)MenuRunSubMenuChoiceLoop(1, 0) != 0) {
                 g_GameDiscChangeRequest = 2;
                 shouldContinue = 0;
             }
             break;
-        case 1:
+        case MENU_ACTION_SAVE:
             result = MenuRunSubMenuChoiceLoop(0, g_MenuSaveOnce);
             break;
-        case 2:
+        case MENU_ACTION_GEAR:
             result = MenuRunGearScreen();
             break;
-        case 3:
+        case MENU_ACTION_ABILITY:
             result = MenuRunAbilityMenu(g_Menu->characterSlot, 1);
             break;
-        case 4:
+        case MENU_ACTION_ITEM:
             result = MenuRunItemMenu();
             break;
-        case 5:
+        case MENU_ACTION_EQUIP:
             result = MenuRunEquipMenu(g_Menu->characterSlot, 1);
             break;
-        case 6:
+        case MENU_ACTION_DRESSING_ROOM:
             result = MenuRunCharacterDressingRoomLoop();
             break;
-        case 9:
+        case MENU_ACTION_NEW_GAME:
             GameLoadDefaultState();
             // fall through
-        case 0:
+        case MENU_ACTION_CLOSE:
             result = 0;
             shouldContinue = 0;
             break;
@@ -69,12 +86,12 @@ u_char MenuRunSelectedChoice(u_char choiceBase) {
     g_Menu->pCardData->cardPollMode = 0;
     if (result != 0) {
         MenuStartCloseAnimation();
-        if (g_MenuOverlayIndex == 0) {
+        if (g_MenuOverlayIndex == MENU_OVERLAY_MAIN) {
             MenuTweenCharacterWindows(1, 0);
-        } else if (g_MenuOverlayIndex == 2) {
-            MenuLoadStringsFromIds(8, g_Menu->optionStrings, g_MenuLoadGameRowStringIds,
+        } else if (g_MenuOverlayIndex == MENU_OVERLAY_LOAD_GAME) {
+            MenuLoadStringsFromIds(MENU_OPTION_STRING_COUNT, g_Menu->optionStrings, g_MenuLoadGameRowStringIds,
                 g_Menu->pManager->shouldRenderStrings);
-            g_Menu->pCursorPrims->shadeWidth = 0x4C;
+            g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH_LOAD;
         }
     }
     MenuFreeSubMenuPanels(choiceBase);
@@ -83,7 +100,7 @@ u_char MenuRunSelectedChoice(u_char choiceBase) {
     g_Menu->pSelectionMenu->isDisabledRendered = 1;
     g_Menu->pManager->shouldRenderPointerCursor = 1;
     g_Menu->pManager->unk3 = 1;
-    g_Menu->mainMenuPrevChoice = 0xFF;
+    g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
     g_Menu->pManager->shouldRenderSubmenuStrings = 0;
     g_MenuSoftResetEnabled = 1;
     return shouldContinue;
@@ -99,14 +116,14 @@ void MenuNormalMenuMain(void) {
         switch (g_Menu->input) {
             case MENU_INPUT_CONFIRM:
                 isHandled = 1;
-                if (g_Menu->mainMenuChoice == 2 && g_Menu->gearCharacterCount == 0) {
+                if (g_Menu->mainMenuChoice == MENU_ACTION_GEAR && g_Menu->gearCharacterCount == 0) {
                     isHandled = 0;
                     MenuPlaySoundEffect(MENU_SOUND_ERROR);
                 }
                 if (isHandled) {
                     g_Menu->pSelectionMenu->isDisabled = 1;
                     MenuHidePointerCursor();
-                    MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings);
+                    MenuClearBytes(MENU_OPTION_STRING_COUNT, g_Menu->pManager->shouldRenderStrings);
                     shouldContinue = MenuRunSelectedChoice(0);
                 }
                 break;
@@ -117,18 +134,18 @@ void MenuNormalMenuMain(void) {
                 if (g_Menu->mainMenuChoice != 0) {
                     g_Menu->mainMenuChoice--;
                 } else {
-                    g_Menu->mainMenuChoice = 6;
+                    g_Menu->mainMenuChoice = MENU_MAIN_CHOICE_COUNT - 1;
                 }
                 break;
             case MENU_INPUT_UP:
-                if (++g_Menu->mainMenuChoice >= 7) {
+                if (++g_Menu->mainMenuChoice >= MENU_MAIN_CHOICE_COUNT) {
                     g_Menu->mainMenuChoice = 0;
                 }
                 break;
         }
         if (g_Menu->mainMenuChoice != g_Menu->mainMenuPrevChoice) {
-            MenuSetSelectionMenuPrims(7, g_Menu->mainMenuChoice, g_MenuMainSelectionResourceIds);
-            MenuSetRowQuadVertices(8, g_Menu->optionStrings, g_MenuMainRowStringIds, g_MenuMainRowXOffsets,
+            MenuSetSelectionMenuPrims(MENU_MAIN_CHOICE_COUNT, g_Menu->mainMenuChoice, g_MenuMainSelectionResourceIds);
+            MenuSetRowQuadVertices(MENU_OPTION_STRING_COUNT, g_Menu->optionStrings, g_MenuMainRowStringIds, g_MenuMainRowXOffsets,
                 g_Menu->pManager->shouldRenderStrings, g_Menu->mainMenuChoice, 0, 0);
             g_Menu->mainMenuPrevChoice = g_Menu->mainMenuChoice;
         }
@@ -141,12 +158,12 @@ void MenuCdChangeMain(void) {
     g_MenuCardChangeDetectionEnabled = 0;
     MenuStartOpenAnimation();
     shouldReset = 1;
-    while (g_Menu->transitionEffectState != 0) {
+    while (g_Menu->transitionEffectState != MENU_ANIMATION_DONE) {
         MenuRenderFrame();
     }
     MenuSetupPointerCursors(0);
-    if ((u_char)MenuConfirmationWindow(0x7D, 0xFF, 1) != 0 || g_MenuWindowTextBackPressed != 0) {
-        if (MenuConfirmationWindow(0x80, 0xFF, 1) != 0) {
+    if ((u_char)MenuConfirmationWindow(0x7D, MENU_WINDOW_TEXT_NONE, TRUE) != 0 || g_MenuWindowTextBackPressed != 0) {
+        if (MenuConfirmationWindow(0x80, MENU_WINDOW_TEXT_NONE, TRUE) != 0) {
             shouldReset = 0;
         }
     }
@@ -168,7 +185,7 @@ void MenuLoadGameMain(void) {
 
     shouldContinue = 1;
     MenuRevealSelectionMenu(4, g_MenuLoadGameSelectionResourceIds);
-    MenuLoadStringsFromIds(8, g_Menu->optionStrings, g_MenuLoadGameRowStringIds, g_Menu->pManager->shouldRenderStrings);
+    MenuLoadStringsFromIds(MENU_OPTION_STRING_COUNT, g_Menu->optionStrings, g_MenuLoadGameRowStringIds, g_Menu->pManager->shouldRenderStrings);
     g_Menu->idleFrameCount = 0;
     do {
         MenuRenderFrame();
@@ -176,9 +193,9 @@ void MenuLoadGameMain(void) {
             case MENU_INPUT_CONFIRM:
                 g_Menu->pSelectionMenu->isDisabled = 1;
                 MenuHidePointerCursor();
-                MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings);
+                MenuClearBytes(MENU_OPTION_STRING_COUNT, g_Menu->pManager->shouldRenderStrings);
                 g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
-                shouldContinue = MenuRunSelectedChoice(7);
+                shouldContinue = MenuRunSelectedChoice(MENU_LOAD_GAME_ACTION_BASE);
                 g_MenuSoftResetEnabled = 0;
                 g_Menu->idleFrameCount = 0;
                 break;
@@ -186,20 +203,20 @@ void MenuLoadGameMain(void) {
                 if (g_Menu->mainMenuChoice != 0) {
                     g_Menu->mainMenuChoice--;
                 } else {
-                    g_Menu->mainMenuChoice = 2;
+                    g_Menu->mainMenuChoice = MENU_LOAD_GAME_CHOICE_COUNT - 1;
                 }
                 g_Menu->idleFrameCount = 0;
                 break;
             case MENU_INPUT_UP:
-                if (++g_Menu->mainMenuChoice >= 3) {
+                if (++g_Menu->mainMenuChoice >= MENU_LOAD_GAME_CHOICE_COUNT) {
                     g_Menu->mainMenuChoice = 0;
                 }
                 g_Menu->idleFrameCount = 0;
                 break;
         }
         if (g_Menu->mainMenuChoice != g_Menu->mainMenuPrevChoice) {
-            MenuSetSelectionMenuPrims(3, g_Menu->mainMenuChoice, g_MenuLoadGameSelectionResourceIds);
-            MenuSetRowQuadVertices(8, g_Menu->optionStrings, g_MenuLoadGameRowStringIds, g_MenuLoadGameRowXOffsets,
+            MenuSetSelectionMenuPrims(MENU_LOAD_GAME_CHOICE_COUNT, g_Menu->mainMenuChoice, g_MenuLoadGameSelectionResourceIds);
+            MenuSetRowQuadVertices(MENU_OPTION_STRING_COUNT, g_Menu->optionStrings, g_MenuLoadGameRowStringIds, g_MenuLoadGameRowXOffsets,
                 g_Menu->pManager->shouldRenderStrings, g_Menu->mainMenuChoice, 0, 0);
             g_Menu->mainMenuPrevChoice = g_Menu->mainMenuChoice;
         }
@@ -208,7 +225,7 @@ void MenuLoadGameMain(void) {
             g_GameDiscChangeRequest = 1;
         }
     } while (shouldContinue);
-    MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings);
+    MenuClearBytes(MENU_OPTION_STRING_COUNT, g_Menu->pManager->shouldRenderStrings);
 }
 
 void MenuCardDataManager(u_char isInitialization) {
@@ -287,41 +304,41 @@ void MenuCharacterWindowsManager(u_char isInitialization) {
     s32 i;
 
     if (isInitialization) {
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
             g_Menu->characterWindows[i] = HeapAlloc(sizeof(MenuCharacterWindow), 0);
             bzero(g_Menu->characterWindows[i], sizeof(MenuCharacterWindow));
         }
         return;
     }
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
         HeapFree(g_Menu->characterWindows[i]);
     }
 }
 
 void MenuInitializeMenuData(void) {
-    MenuManagerManager(1);
-    MenuSelectionMenuManager(1);
-    MenuSubMenuPrimsManager(1);
-    MenuDressingRoomManager(1);
-    MenuCursorPrimsManager(1);
+    MenuManagerManager(MENU_DATA_INITIALIZE);
+    MenuSelectionMenuManager(MENU_DATA_INITIALIZE);
+    MenuSubMenuPrimsManager(MENU_DATA_INITIALIZE);
+    MenuDressingRoomManager(MENU_DATA_INITIALIZE);
+    MenuCursorPrimsManager(MENU_DATA_INITIALIZE);
     g_Menu->pCursors = HeapAlloc(sizeof(MenuPointerCursors), 0);
     bzero(g_Menu->pCursors, sizeof(MenuPointerCursors));
     switch (g_MenuOverlayIndex) {
-        case 0:
-            MenuCardDataManager(1);
-            MenuGoldWindowManager(1);
-            MenuPlayTimeDigitsManager(1);
-            MenuCharacterWindowsManager(1);
+        case MENU_OVERLAY_MAIN:
+            MenuCardDataManager(MENU_DATA_INITIALIZE);
+            MenuGoldWindowManager(MENU_DATA_INITIALIZE);
+            MenuPlayTimeDigitsManager(MENU_DATA_INITIALIZE);
+            MenuCharacterWindowsManager(MENU_DATA_INITIALIZE);
             break;
-        case 2:
-        case 6:
-            MenuCardDataManager(1);
+        case MENU_OVERLAY_LOAD_GAME:
+        case MENU_OVERLAY_DISC_CHANGE:
+            MenuCardDataManager(MENU_DATA_INITIALIZE);
             break;
     }
 }
 void MenuFinalizeMenuData(void) {
     switch (g_MenuOverlayIndex) {
-        case 0:
+        case MENU_OVERLAY_MAIN:
             MenuHidePointerCursor();
             MenuTweenCharacterWindows(0, 0);
             g_Menu->pManager->playTimeDigitsActive = 0;
@@ -330,8 +347,8 @@ void MenuFinalizeMenuData(void) {
                 g_MenuSavedMainMenuChoice = g_Menu->mainMenuChoice;
             }
             break;
-        case 2:
-        case 6:
+        case MENU_OVERLAY_LOAD_GAME:
+        case MENU_OVERLAY_DISC_CHANGE:
             break;
     }
     MenuRenderFrame();
@@ -358,7 +375,7 @@ void MenuFinalizeMenuData(void) {
         HeapFree(g_Menu->pSoundFile);
     }
     switch (g_MenuOverlayIndex) {
-        case 0:
+        case MENU_OVERLAY_MAIN:
             MenuCardDataManager(MENU_DATA_FREE);
             MenuGoldWindowManager(MENU_DATA_FREE);
             MenuPlayTimeDigitsManager(MENU_DATA_FREE);
@@ -368,8 +385,8 @@ void MenuFinalizeMenuData(void) {
             HeapFree(g_Menu->windows[1]);
             HeapFree(g_Menu->windowParameters[1]);
             break;
-        case 2:
-        case 6:
+        case MENU_OVERLAY_LOAD_GAME:
+        case MENU_OVERLAY_DISC_CHANGE:
             MenuCardDataManager(MENU_DATA_FREE);
             break;
     }
@@ -381,11 +398,11 @@ void MenuOverlayMain(void) {
     g_Menu->shouldDrawMenu = TRUE;
     g_Menu->soundEffectsEnabled = TRUE;
     switch (g_MenuOverlayIndex) {
-        case 0:
+        case MENU_OVERLAY_MAIN:
             MenuCreateMainMenu();
             MenuNormalMenuMain();
             break;
-        case 2:
+        case MENU_OVERLAY_LOAD_GAME:
             g_GameDiscChangeRequest = 0;
             MenuLoadGameMain();
             g_Menu->pManager->shouldRenderSelectionMenu = 0;
@@ -400,7 +417,7 @@ void MenuOverlayMain(void) {
                     break;
             }
             break;
-        case 6:
+        case MENU_OVERLAY_DISC_CHANGE:
             MenuCdChangeMain();
             break;
     }
@@ -417,15 +434,15 @@ void MenuInitializeCardState(void) {
     u16 lineCount;
     MenuCardData* pInfo;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_CARD_COUNT; i++) {
         g_Menu->pCardData->cardEnumerated[i] = 0;
         g_Menu->pCardData->cardSlotCounts[i] = 0;
-        g_Menu->pCardData->previousCardSlotCounts[i] = 0xFF;
+        g_Menu->pCardData->previousCardSlotCounts[i] = MENU_SLOT_NONE;
     }
     g_Menu->pCardData->cardPollMode = 0;
-    for (i = 0; i < 0x20; i++) {
+    for (i = 0; i < MENU_CARD_COUNT * MENU_CARD_RECORD_COUNT; i++) {
         g_Menu->pCardData->records[i].hasIcon = 0;
-        g_Menu->pCardData->slotRecordIndexes[i] = 0xFF;
+        g_Menu->pCardData->slotRecordIndexes[i] = MENU_SLOT_NONE;
     }
     lineCount = g_GameState.fieldScriptMemory[0];
     i = 0;
@@ -446,12 +463,12 @@ void MenuInitializeCardState(void) {
             }
         }
     }
-    for (j = 0; j < 0x1E; j++, i++) {
+    for (j = 0; j < (s32)sizeof(g_Menu->pCardData->saveTitleSuffix) - 2; j++, i++) {
         g_Menu->pCardData->saveTitleSuffix[j] = pBuffer[i];
     }
     pInfo = g_Menu->pCardData;
-    pInfo->saveTitleSuffix[0x1F] = 0;
-    pInfo->saveTitleSuffix[0x1E] = 0;
+    pInfo->saveTitleSuffix[sizeof(pInfo->saveTitleSuffix) - 1] = 0;
+    pInfo->saveTitleSuffix[sizeof(pInfo->saveTitleSuffix) - 2] = 0;
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     HeapFree(pBuffer);
 }
@@ -472,8 +489,8 @@ void MenuLoadResourceFiles(void) {
     // The game code the save file header is stamped with, for disc one and disc two.
     memcpy(g_Menu->pCardData->gameSerialCode, "BASLUS-00664", sizeof(g_Menu->pCardData->gameSerialCode));
     memcpy(g_Menu->pCardData->discTwoGameSerialCode, "BASLUS-01160", sizeof(g_Menu->pCardData->gameSerialCode));
-    g_Menu->pCardData->saveFileMagic[0] = 0x53;
-    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    g_Menu->pCardData->saveFileMagic[0] = 'S';
+    g_Menu->pCardData->saveFileMagic[1] = 'C';
     g_Menu->pCardData->saveIconDisplayFlag = 0x11;
     g_Menu->pCardData->saveBlockCount = 1;
     bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
@@ -507,7 +524,7 @@ void MenuLoadResourceFiles(void) {
     pData = LZSSHeapDecompress((void*)pFileHandle[5], 1);
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
-            OpenTIM((u_long*)&pData[g_Menu->pManager->currentCharacterIDs[i] * 0xB20]);
+            OpenTIM((u_long*)&pData[g_Menu->pManager->currentCharacterIDs[i] * MENU_CHARACTER_TIM_SIZE]);
             ReadTIM(&tim);
             tim.crect->x = metadata[FIELD_CLUT_X(i)];
             tim.crect->y = metadata[FIELD_CLUT_Y(i)];
@@ -521,9 +538,9 @@ void MenuLoadResourceFiles(void) {
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
-        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5), 0);
+        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_DEBUG_SEDS), 0);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(5, pSoundFile, 0, CdlModeSpeed);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, pSoundFile, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -537,13 +554,13 @@ void MenuBuildAvailableCharacters(void) {
     s32 i;
     s32 characterId;
 
-    if (g_MenuOverlayIndex == 0 && g_ShopIndex == 0) {
+    if (g_MenuOverlayIndex == MENU_OVERLAY_MAIN && g_ShopIndex == 0) {
         g_Menu->mainMenuChoice = g_MenuSavedMainMenuChoice;
     } else {
         g_Menu->mainMenuChoice = 1;
     }
-    g_Menu->mainMenuPrevChoice = 0xFF;
-    g_Menu->cardCheckTimer = 60;
+    g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
+    g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
     g_Menu->cardOperation = MENU_CARD_OPERATION_NO_CARD;
     g_Menu->unk335 = 0;
     g_Menu->availableCharacterCount = 0;
@@ -676,7 +693,7 @@ void MenuInitializeCursorPrims(void) {
 // The menu resource table this function loads from the menus directory's entry 2:
 // one pointer per file, a file offset until ResolveArchiveEntryPointers rewrites
 // it. Every case of the switch below decompresses the entries of one menu panel
-// into the panel buffer that owns them, and the matching "free" case (0x10 later)
+// into the panel buffer that owns them, and the matching "free" case (MENU_PANEL_FREE_OFFSET later)
 // hands the same fields back to HeapFree.
 typedef struct {
     /* 0x00 */ void* unk0;
@@ -704,11 +721,6 @@ typedef struct {
 // The menus archive directory's resource table entry: the file of pointers the
 // switch below decompresses one panel at a time.
 #define MENU_RESOURCE_TABLE_ENTRY 2
-// Resource set ids split in two: an id below this loads a menu panel's files into
-// its buffers, the id MENU_RESOURCE_SET_FREE_BASE above it hands the same fields
-// back to HeapFree.
-#define MENU_RESOURCE_SET_FREE_BASE 0x10
-
 
 // The gear id the character in party slot `slot` rides. Retail re-derives it at
 // every use in the gear-block loops below (it is spent across a
@@ -719,7 +731,7 @@ void MenuLoadResourceSet(u8 index) {
     MenuResourceTable* pTable;
     s32 i;
 
-    if (index < MENU_RESOURCE_SET_FREE_BASE) {
+    if (index < MENU_PANEL_FREE_OFFSET) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         pTable = HeapAlloc(ArchiveDecodeAlignedSize(MENU_RESOURCE_TABLE_ENTRY), 1);
         ArchiveReadFileToBuffer(MENU_RESOURCE_TABLE_ENTRY, pTable, 0, CdlModeSpeed);
@@ -727,17 +739,17 @@ void MenuLoadResourceSet(u8 index) {
         ResolveArchiveEntryPointers((u32*)pTable);
     }
     switch (index) {
-        case 0:
+        case MENU_RESOURCE_SET_ITEMS:
             g_Menu->pDressingRoom->pItemsData = LZSSHeapDecompress(pTable->pItemData, 0);
             g_Menu->pItemRows->pVramBuffer = LZSSHeapDecompress(pTable->pItemRowsVramBuffer, 0);
             break;
-        case 1:
+        case MENU_RESOURCE_SET_GEAR_PARTS:
             g_Menu->pDressingRoom->pGearFrames = LZSSHeapDecompress(pTable->pGearFrames, 0);
             g_Menu->pDressingRoom->pGearArmor = LZSSHeapDecompress(pTable->pGearArmor, 0);
             g_Menu->pDressingRoom->pGearEngines = LZSSHeapDecompress(pTable->pGearEngines, 0);
             g_Menu->pDressingRoom->pGearAccessories = LZSSHeapDecompress(pTable->pGearAccessories, 0);
             break;
-        case 2:
+        case MENU_RESOURCE_SET_ABILITY:
             for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                     g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]] =
@@ -747,13 +759,13 @@ void MenuLoadResourceSet(u8 index) {
             g_Menu->pAbilityPanel->pStringData =
                 LZSSHeapDecompress(pTable->pColumnPanelStrings, 0);
             break;
-        case 3:
+        case MENU_RESOURCE_SET_EQUIPMENT:
             g_Menu->pDressingRoom->pWeaponsData = LZSSHeapDecompress(pTable->pWeaponsData, 0);
             g_Menu->pDressingRoom->pAccessoriesData = LZSSHeapDecompress(pTable->pAccessoriesData, 0);
             g_Menu->pDressingRoom->pGearWeapons = LZSSHeapDecompress(pTable->pGearWeapons, 0);
             g_Menu->pDressingRoom->pGearAccessories = LZSSHeapDecompress(pTable->pGearAccessories, 0);
             break;
-        case 4:
+        case MENU_RESOURCE_SET_COMMAND:
             for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                     g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]] =
@@ -762,8 +774,8 @@ void MenuLoadResourceSet(u8 index) {
             }
             g_Menu->pCommandPanel->pStatTable = LZSSHeapDecompress(pTable->pStatTable, 0);
             break;
-        case 5:
-        case 6:
+        case MENU_RESOURCE_SET_GEAR_ABILITY:
+        case MENU_RESOURCE_SET_GEAR_ABILITY_2:
             for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                     if (MenuGetSlotGearId(i) != GEAR_ID_NONE) {
@@ -773,7 +785,7 @@ void MenuLoadResourceSet(u8 index) {
                     }
                 }
             }
-            if (index == 5) {
+            if (index == MENU_RESOURCE_SET_GEAR_ABILITY) {
                 g_Menu->pAbilityPanel->pStringData =
                     LZSSHeapDecompress(pTable->pGearColumnStrings, 0);
             } else {
@@ -781,7 +793,7 @@ void MenuLoadResourceSet(u8 index) {
                     LZSSHeapDecompress(pTable->pGearColumnStrings2, 0);
             }
             break;
-        case 7:
+        case MENU_RESOURCE_SET_EQUIP_DESCRIPTIONS:
             g_Menu->pEquipList->pDescriptionLists[0] =
                 LZSSHeapDecompress(pTable->pItemDescriptionLists[0], 0);
             g_Menu->pEquipList->pDescriptionLists[1] =
@@ -791,17 +803,17 @@ void MenuLoadResourceSet(u8 index) {
             g_Menu->pEquipList->pDescriptionLists[3] =
                 LZSSHeapDecompress(pTable->pItemDescriptionLists[3], 0);
             break;
-        case 16:
+        case MENU_RESOURCE_SET_ITEMS + MENU_PANEL_FREE_OFFSET:
             HeapFree(g_Menu->pDressingRoom->pItemsData);
             HeapFree(g_Menu->pItemRows->pVramBuffer);
             break;
-        case 17:
+        case MENU_RESOURCE_SET_GEAR_PARTS + MENU_PANEL_FREE_OFFSET:
             HeapFree(g_Menu->pDressingRoom->pGearFrames);
             HeapFree(g_Menu->pDressingRoom->pGearArmor);
             HeapFree(g_Menu->pDressingRoom->pGearEngines);
             HeapFree(g_Menu->pDressingRoom->pGearAccessories);
             break;
-        case 18:
+        case MENU_RESOURCE_SET_ABILITY + MENU_PANEL_FREE_OFFSET:
             for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                     HeapFree(g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]]);
@@ -809,13 +821,13 @@ void MenuLoadResourceSet(u8 index) {
             }
             HeapFree(g_Menu->pAbilityPanel->pStringData);
             break;
-        case 19:
+        case MENU_RESOURCE_SET_EQUIPMENT + MENU_PANEL_FREE_OFFSET:
             HeapFree(g_Menu->pDressingRoom->pWeaponsData);
             HeapFree(g_Menu->pDressingRoom->pAccessoriesData);
             HeapFree(g_Menu->pDressingRoom->pGearWeapons);
             HeapFree(g_Menu->pDressingRoom->pGearAccessories);
             break;
-        case 20:
+        case MENU_RESOURCE_SET_COMMAND + MENU_PANEL_FREE_OFFSET:
             for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                     HeapFree(g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]]);
@@ -823,8 +835,8 @@ void MenuLoadResourceSet(u8 index) {
             }
             HeapFree(g_Menu->pCommandPanel->pStatTable);
             break;
-        case 21:
-        case 22:
+        case MENU_RESOURCE_SET_GEAR_ABILITY + MENU_PANEL_FREE_OFFSET:
+        case MENU_RESOURCE_SET_GEAR_ABILITY_2 + MENU_PANEL_FREE_OFFSET:
             for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                 if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                     if (MenuGetSlotGearId(i) != GEAR_ID_NONE) {
@@ -834,7 +846,7 @@ void MenuLoadResourceSet(u8 index) {
             }
             HeapFree(g_Menu->pAbilityPanel->pStringData);
             break;
-        case 23:
+        case MENU_RESOURCE_SET_EQUIP_DESCRIPTIONS + MENU_PANEL_FREE_OFFSET:
             HeapFree(g_Menu->pEquipList->pDescriptionLists[0]);
             HeapFree(g_Menu->pEquipList->pDescriptionLists[1]);
             HeapFree(g_Menu->pEquipList->pDescriptionLists[2]);
@@ -843,7 +855,7 @@ void MenuLoadResourceSet(u8 index) {
         default:
             break;
     }
-    if (index < MENU_RESOURCE_SET_FREE_BASE) {
+    if (index < MENU_PANEL_FREE_OFFSET) {
         HeapFree(pTable);
     }
 }

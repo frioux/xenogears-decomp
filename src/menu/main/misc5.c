@@ -19,7 +19,7 @@ void MenuRenderWindow(s32 menuIndex, u_char hasScrollBar) {
     long flag;
 
     pWindow = g_Menu->windows[menuIndex];
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < MENU_WINDOW_BORDER_CORNER_COUNT; i++) {
         MenuRenderQuad(&pWindow->vertsWindowBorderCorners[i * 4], &pWindow->polysWindowBorderCorners[i * 2],
                       pWindow->renderContext, pWindow->zIndex);
     }
@@ -63,7 +63,7 @@ void MenuRenderWindows(void) {
     MATRIX m;
     long unk48[2]; // unused: the original frame keeps 8 bytes after the matrix
 
-    for (i = 0; i < 7; i++) {
+    for (i = 0; i < MENU_MAX_NUM_WINDOWS; i++) {
         if (g_Menu->pManager->shouldRenderWindow[i]) {
             if (g_Menu->windows[i]->useDefaultMatrix == 0) {
                 PushMatrix();
@@ -88,7 +88,7 @@ void MenuAddTitleStringPrims(void) {
 
     for (i = 0; i < 4; i++) {
         if (g_Menu->pManager->shouldRenderTitleStrings[i]) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->titleStrings[i].polys[g_Menu->titleStrings[i].renderContext]);
         }
     }
@@ -104,7 +104,7 @@ void MenuDelayLoop8(void) {
 void MenuAddSubMenuStringPrims(void) {
     s32 i;
 
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < MENU_CHOICE_STRING_COUNT; i++) {
         if (g_Menu->pManager->shouldRenderSubMenuChoiceStrings[i] && g_Menu->subMenuChoiceStrings[i].hasVertices) {
             MenuRenderTransformedQuads(1, g_Menu->subMenuChoiceStrings[i].vertices, g_Menu->subMenuChoiceStrings[i].polys,
                 g_Menu->subMenuChoiceStrings[i].renderContext);
@@ -122,7 +122,7 @@ void MenuDelayLoop6(void) {
 void MenuAddItemRowStringPrims(void) {
     s32 i;
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < MENU_ITEM_ROW_STRING_COUNT; i++) {
         if (g_Menu->pManager->shouldRenderItemRowStrings[i]) {
             MenuRenderTransformedQuads(1, g_Menu->itemRowStrings[i].vertices, g_Menu->itemRowStrings[i].polys,
                 g_Menu->itemRowStrings[i].renderContext);
@@ -144,7 +144,7 @@ void MenuAddCharacterRowStringPrims(void) {
 void MenuAddCommandHeadingPrim(void) {
 
     if (g_Menu->pManager->shouldRenderCommandHeadingStrings[0]) {
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->commandHeadingStrings[0].polys[g_Menu->commandHeadingStrings[0].renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->commandHeadingStrings[0].polys[g_Menu->commandHeadingStrings[0].renderContext]);
     }
 }
 
@@ -160,7 +160,7 @@ void MenuAddModalStringPrims(void) {
         if (pString->hasVertices) {
             MenuRenderTransformedQuads(1, pString->vertices, pString->polys, pString->renderContext);
         } else {
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &pString->polys[pString->renderContext]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pString->polys[pString->renderContext]);
         }
     }
 }
@@ -181,7 +181,7 @@ void MenuAddSoundModePrims(void) {
 
     for (i = 0; i < 4; i++) {
         if (g_Menu->pManager->shouldRenderSoundModeStrings[i]) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->soundModeStrings[i].polys[g_Menu->soundModeStrings[i].renderContext]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->soundModeStrings[i].polys[g_Menu->soundModeStrings[i].renderContext]);
         }
     }
 }
@@ -200,15 +200,15 @@ void MenuAddSpriteGroupPrims(void) {
 }
 
 void MenuAddDimEffectPrims(void) {
-    AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
-    AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_DIM], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_DIM], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
 }
 void MenuAddCharacterPrims(MenuCharacter* pCharacter, s32 flag) {
     if (pCharacter->shouldRender == 0) {
         return;
     }
-    AddPrim(&g_Menu->pGfxEnv->ot[4], &pCharacter->polysPortraitSmall[pCharacter->renderContext]);
-    AddPrim(&g_Menu->pGfxEnv->ot[4], &pCharacter->polysName[pCharacter->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pCharacter->polysPortraitSmall[pCharacter->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pCharacter->polysName[pCharacter->renderContext]);
     MenuRenderString(pCharacter->descriptionStringsLength, pCharacter, pCharacter->renderContext);
     MenuRenderString(pCharacter->levelStringLength, pCharacter->polysLevelString, pCharacter->renderContext);
     MenuRenderString(pCharacter->etherLevelDigitsPrimCount, pCharacter->polysEtherLevelDigits, pCharacter->renderContext);
@@ -224,7 +224,7 @@ void MenuAddCurrentCharacterPrims(void) {
     s32 i;
 
     if (g_Menu->pManager->shouldRenderCharacters) {
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
             MenuAddCharacterPrims(g_Menu->currentCharacters[i], 1);
         }
     }
@@ -326,9 +326,9 @@ void MenuAddCommandPanelPrims(void) {
     }
     for (i = 0; i < 13; i++) {
         if (g_Menu->pCommandPanel->shouldRender[i]) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->pCommandPanel->slotStrings[i].polys[g_Menu->pCommandPanel->slotStrings[i].renderContext]);
-            AddPrim(&g_Menu->pGfxEnv->ot[4],
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->pCommandPanel->numberStrings[i].polys[g_Menu->pCommandPanel->slotStrings[i].renderContext]);
         }
     }
@@ -337,14 +337,14 @@ void MenuAddCommandPanelPrims(void) {
     for (i = 0; i < 13; i++) {
         MenuRenderString(g_Menu->pCommandPanel->digitPrimCount[i], g_Menu->pCommandPanel->digitPrims[i][0], g_Menu->pCommandPanel->rowRenderContext[i]);
         if (g_Menu->pCommandPanel->hasBar[i]) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->pCommandPanel->bars[i][g_Menu->pCommandPanel->barPrimIndex[i]]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->pCommandPanel->bars[i][g_Menu->pCommandPanel->barPrimIndex[i]]);
         }
     }
 }
 void MenuAddArrowCursorPrims(void) {
     s32 i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_MAX_NUM_ARROW_CURSORS; i++) {
         if (g_Menu->pManager->shouldRenderArrowCursor[i]) {
             MenuRenderTransformedQuads(1, g_Menu->arrowCursors[i]->vertices, g_Menu->arrowCursors[i]->polys,
                           g_Menu->arrowCursors[i]->renderContext);

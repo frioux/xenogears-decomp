@@ -42,9 +42,9 @@ int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation) {
     bzero(g_Menu->pStatPrims, 0x32F4);
     g_Menu->pEquipmentPanel = HeapAlloc(sizeof(MenuEquipmentPanel), 0);
     bzero(g_Menu->pEquipmentPanel, sizeof(MenuEquipmentPanel));
-    MenuLoadResourceSet(3);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIPMENT);
     MenuRunEquipScreen(partySlot, playOpenAnimation, 0);
-    MenuLoadResourceSet(3 | MENU_PANEL_FREE_OFFSET);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIPMENT | MENU_PANEL_FREE_OFFSET);
     return 1;
 }
 
@@ -58,7 +58,7 @@ void MenuInitializeCommandPanel(void) {
 
     g_Menu->pCommandPanel = HeapAlloc(0x25C0, 0);
     bzero(g_Menu->pCommandPanel, 0x25C0);
-    MenuLoadResourceSet(4);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_COMMAND);
     MenuLoadStringsFromIds(2, g_Menu->commandHeadingStrings, g_MenuCommandHeadingStringIds, g_Menu->pManager->shouldRenderCommandHeadingStrings);
     MenuSetRowQuadVertices(2, g_Menu->commandHeadingStrings, g_MenuCommandHeadingStringIds, g_MenuPanelRowXOffsets, g_Menu->pManager->shouldRenderCommandHeadingStrings, 0, 0, 4);
     MenuInitializeWindow(2, 0x44, 0xA, 0xE4, 0xC4, 0, 1, 4, 0);
@@ -93,7 +93,7 @@ void MenuFreeCommandPanel(void) {
     MenuFreeWindow(2);
     MenuRenderFrame();
     MenuClearBytes(2, &g_Menu->pManager->shouldRenderPanel[4]);
-    MenuLoadResourceSet(4 | MENU_PANEL_FREE_OFFSET);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_COMMAND | MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->pCommandPanel);
 }
 // Averages, over the seven use counts, how far the character in party slot `slot` is
@@ -346,7 +346,7 @@ u8 MenuInitializeGearScreenBuffers(void) {
     bzero(g_Menu->pStatPrims, 0x32F4);
     g_Menu->pEquipmentPanel = HeapAlloc(sizeof(MenuEquipmentPanel), 0);
     bzero(g_Menu->pEquipmentPanel, sizeof(MenuEquipmentPanel));
-    MenuLoadResourceSet(3);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIPMENT);
     i = 0;
     while (1) {
         if (g_Menu->pManager->isGearScreenActive[i] != 0) {
@@ -364,7 +364,7 @@ void MenuFreeGearScreenBuffers(void) {
     HeapFree(g_Menu->pGearWindowPrims);
     HeapFree(g_Menu->pStatPrims);
     HeapFree(g_Menu->pEquipmentPanel);
-    MenuLoadResourceSet(3 | MENU_PANEL_FREE_OFFSET);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIPMENT | MENU_PANEL_FREE_OFFSET);
 }
 // The gear screen's loop: redraws when the selected party slot changes and runs
 // the sub-menu choices (gear parts, engine, frame, ride on/off).
@@ -513,14 +513,14 @@ void MenuInitializeCharacterScreenBuffers(void) {
     bzero(g_Menu->pStatPrims, 0x32F4);
     g_Menu->pEquipmentPanel = HeapAlloc(sizeof(MenuEquipmentPanel), 0);
     bzero(g_Menu->pEquipmentPanel, sizeof(MenuEquipmentPanel));
-    MenuLoadResourceSet(3);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIPMENT);
     MenuCreateShoulderButtonUi(0, 0);
 }
 void MenuFreeCharacterScreenBuffers(void) {
     HeapFree(g_Menu->pGearWindowPrims);
     HeapFree(g_Menu->pStatPrims);
     HeapFree(g_Menu->pEquipmentPanel);
-    MenuLoadResourceSet(3 | MENU_PANEL_FREE_OFFSET);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIPMENT | MENU_PANEL_FREE_OFFSET);
 }
 u8 MenuRunCharacterDressingRoomLoop(void) {
     u8 active;

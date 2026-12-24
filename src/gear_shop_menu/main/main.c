@@ -27,7 +27,6 @@ extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index
 // Character flag bits the gear shop lists characters from; one bit per character id
 #define MENU_GEAR_SHOP_CHARACTER_FLAG_MASK 0x77F
 // One character's portrait TIM block in the decompressed portrait archive
-#define MENU_CHARACTER_TIM_SIZE 0xB20
 // Entries of g_GearShopSubmenuTextureIds / g_GearShopSubmenuTextTextureIds one main-menu option owns
 #define MENU_SUBMENU_TEXTURE_STRIDE 8
 // g_Menu->windows[] slot of the modal confirmation dialog
@@ -218,8 +217,8 @@ void GearShopMenuLoadResources(void) {
     OpenTIM((void *)pData);
     ReadTIM(&g_Menu->pCardData->tim);
     memcpy(&g_Menu->pCardData->gameSerialCode, "BISLPS-00800", sizeof("BISLPS-00800"));
-    g_Menu->pCardData->saveFileMagic[0] = 0x53;
-    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    g_Menu->pCardData->saveFileMagic[0] = 'S';
+    g_Menu->pCardData->saveFileMagic[1] = 'C';
     g_Menu->pCardData->saveIconDisplayFlag = 0x11;
     g_Menu->pCardData->saveBlockCount = 1;
     bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
@@ -275,9 +274,9 @@ void GearShopMenuLoadResources(void) {
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
-        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5U), 0U);
+        pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_DEBUG_SEDS), 0U);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(5, (s32) pSoundFile, 0U, 0x80U);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, (s32) pSoundFile, 0U, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -549,8 +548,8 @@ void GearShopMenuShopDataManager(u8 mode) {
     u_int* pArchive;
 
     if (mode < SHOP_DATA_FREE) {
-        pArchive = HeapAlloc(ArchiveDecodeAlignedSize(2), 1);
-        ArchiveReadFileToBuffer(2, pArchive, 0, CdlModeSpeed);
+        pArchive = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_SHOP_DATA), 1);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_SHOP_DATA, pArchive, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ResolveArchiveEntryPointers(pArchive);
     }
@@ -1282,7 +1281,7 @@ void GearShopMenuRenderTransformedQuads(int count, SVECTOR* pVertices, POLY_FT4*
             &flag
         );
 
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pPolys[i*2 + renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pPolys[i*2 + renderContext]);
     }
 }
 
@@ -1290,7 +1289,7 @@ void GearShopMenuRenderString(int stringLength, POLY_FT4* pPolys, int renderCont
     int i;
 
     for(i = 0; i < stringLength; i++) {
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pPolys[(2*i) + renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pPolys[(2*i) + renderContext]);
     }
 }
 
@@ -1307,12 +1306,12 @@ void GearShopMenuAddScrollBarHandlePrims(void) {
 
 void GearShopMenuAddPointerCursorPrims(void) {
     AddPrim(
-        &g_Menu->pGfxEnv->ot[4], 
+        &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], 
         &g_Menu->pCursorPrims->drModes1[g_Menu->pCursorPrims->drawModeRenderContext]
     );
     if (g_Menu->pManager->shouldRenderPointerCursor) {
         AddPrim(
-            &g_Menu->pGfxEnv->ot[4], 
+            &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], 
             &g_Menu->pCursorPrims->polysPointerCursor[g_Menu->pCursorPrims->cursorRenderContext]
         );
     }
@@ -1662,7 +1661,7 @@ void GearShopMenuRenderPointerCursors(void) {
                 }
 
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->pCursors->polysCursor[i * 2 + g_Menu->pCursors->renderContexts[i]]
                 );
             }
@@ -1677,7 +1676,7 @@ void GearShopMenuAddTitleStringPrims(void) {
     for(i = 0; i < 4; i++) {
         if(g_Menu->pManager->shouldRenderTitleStrings[i]) {
             renderContext = g_Menu->titleStrings[i].renderContext;
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->titleStrings[i].polys[renderContext]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->titleStrings[i].polys[renderContext]);
         }
     }
 }
@@ -1688,7 +1687,7 @@ void GearShopMenuAddOptionStringPrims(void) {
     for(i = 0; i < 8; i++) {
         if (g_Menu->pManager->shouldRenderStrings[i]) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &g_Menu->optionStrings[i].polys[g_Menu->optionStrings[i].renderContext]
             );
         }
@@ -1716,12 +1715,12 @@ void GearShopMenuAddSubMenuChoiceStringPrims(void) {
                     &flag
                 );
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->subMenuChoiceStrings[i].polys[g_Menu->subMenuChoiceStrings[i].renderContext]
                 );
             } else {
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->subMenuChoiceStrings[i].polys[g_Menu->subMenuChoiceStrings[i].renderContext]
                 );
             }
@@ -1737,7 +1736,7 @@ void GearShopMenuAddChoiceStringPrims(void) {
     for(i = 0; i < 6; i++) {
         if (g_Menu->pManager->shouldRenderChoiceStrings[i]) {
             renderContext = g_Menu->choiceStrings[i].renderContext;
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->choiceStrings[i].polys[renderContext]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->choiceStrings[i].polys[renderContext]);
         }
     }
 }
@@ -1766,9 +1765,9 @@ void GearShopMenuAddModalStringPrims(void) {
                     &interpolation,
                     &code
                 );
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &pMenuString->polys[pMenuString->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pMenuString->polys[pMenuString->renderContext]);
             } else {
-                AddPrim(&g_Menu->pGfxEnv->ot[4], &pMenuString->polys[pMenuString->renderContext]);
+                AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pMenuString->polys[pMenuString->renderContext]);
             }
         }
     }
@@ -1797,14 +1796,14 @@ void GearShopMenuAddSelectionMenuPrims(void) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 1);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                     g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= 0x20;
-                    setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 32, 32, 32);
+                    setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED);
                 }
 
                 for (i = 0; i < g_Menu->pSelectionMenu->numCursors; i++) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 1);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                     g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= 0x20;
-                    setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 32, 32, 32);
+                    setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED, MENU_SELECTION_TINT_DISABLED);
                 }
 
             // Render the seleciton menu as active
@@ -1813,14 +1812,14 @@ void GearShopMenuAddSelectionMenuPrims(void) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 0);
                     g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx].tpage |= 0x20;
-                    setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], 128, 128, 128);
+                    setRGB0(&g_Menu->pSelectionMenu->polysTexts[i*2 + g_Menu->pSelectionMenu->textsRenderCtx], MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL);
                 }
 
                 for (i = 0; i < g_Menu->pSelectionMenu->numCursors; i++) {
                     SetSemiTrans(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                     SetShadeTex(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 0);
                     g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx].tpage |= 0x20;
-                    setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], 128, 128, 128);
+                    setRGB0(&g_Menu->pSelectionMenu->polysCursors[i*2 + g_Menu->pSelectionMenu->cursorsRenderCtx], MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL, MENU_SELECTION_TINT_NORMAL);
                 }
             }
 
@@ -2246,7 +2245,7 @@ void GearShopMenuUpdateAndRender(void) {
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     ClearImage(&g_Menu->pGfxEnv->drawEnv.clip, 0U, 0U, 0U);
-    AddPrims(g_Menu->pGfxEnv->otBuffer, &g_Menu->pGfxEnv->ot[0xF], g_Menu->pGfxEnv->ot);
+    AddPrims(g_Menu->pGfxEnv->otBuffer, &g_Menu->pGfxEnv->ot[MENU_OT_SIZE - 1], g_Menu->pGfxEnv->ot);
     DrawOTag(&g_Menu->pGfxEnv->otBuffer[0x3FF]);
 }
 

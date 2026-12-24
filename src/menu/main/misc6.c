@@ -22,13 +22,13 @@ extern s32 g_MenuPanelNameY[];
 void MenuAddScreenPrims(void) {
     if (g_Menu->shouldDrawMenu) {
         switch (g_MenuOverlayIndex) {
-            case 0:
+            case MENU_OVERLAY_MAIN:
                 MenuAddScreen0Prims();
                 break;
-            case 2:
+            case MENU_OVERLAY_LOAD_GAME:
                 MenuAddScreen2Prims();
                 break;
-            case 6:
+            case MENU_OVERLAY_DISC_CHANGE:
                 MenuAddScreen6Prims();
                 break;
         }
@@ -202,12 +202,12 @@ void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening) {
     s32 i;
 
     if (isCreate) {
-        MenuLoadStringsFromIds(8, g_Menu->optionStrings, g_MenuMainRowStringIds, g_Menu->pManager->shouldRenderStrings);
+        MenuLoadStringsFromIds(MENU_OPTION_STRING_COUNT, g_Menu->optionStrings, g_MenuMainRowStringIds, g_Menu->pManager->shouldRenderStrings);
         MenuStartWindowTween(0x100, 0x86, 0x60, 6, 8, 0);
         MenuStartWindowTween(0x108, 0x3E, 0x68, 0x3E, 8, 1);
         MenuStartWindowTween(0x110, -0xA, 0x70, 0x76, 8, 2);
     } else {
-        MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings);
+        MenuClearBytes(MENU_OPTION_STRING_COUNT, g_Menu->pManager->shouldRenderStrings);
         MenuStartWindowTween(0x60, 6, 0x100, 0x86, 8, 0);
         MenuStartWindowTween(0x68, 0x3E, 0x108, 0x3E, 8, 1);
         MenuStartWindowTween(0x70, 0x76, 0x110, -0xA, 8, 2);
@@ -275,7 +275,7 @@ void MenuCreateMainMenu(void) {
     u_char characterIndex;
     u_char gearId;
 
-    if (g_MenuOverlayIndex == 0) {
+    if (g_MenuOverlayIndex == MENU_OVERLAY_MAIN) {
         for (i = 0; i < 2; i++) {
             g_Menu->windows[i] = HeapAlloc(sizeof(MenuWindow), 0);
             bzero(g_Menu->windows[i], sizeof(MenuWindow));

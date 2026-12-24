@@ -948,7 +948,7 @@ void MenuCreateEquipList(u_char isGear) {
     bzero(g_Menu->pEquipList, sizeof(MenuEquipList));
     pManager = g_Menu->pManager;
     MenuLoadStringsFromIds(MENU_CHARACTER_ROW_STRING_COUNT, g_Menu->characterRowStrings, g_MenuCharacterRowStringIds[isGear], pManager->shouldRenderCharacterRowStrings);
-    MenuLoadResourceSet(7);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIP_DESCRIPTIONS);
     MenuSetupPointerCursors(3);
     MenuInitializeArrowCursor(0);
     MenuCreateShoulderButtonUi(1, isGear);
@@ -962,7 +962,7 @@ void MenuFreeEquipList(void) {
     MenuFreeWindow(5);
     MenuRenderFrame();
     MenuClearBytes(MENU_CHARACTER_ROW_STRING_COUNT, &g_Menu->pManager->shouldRenderItemRowStrings[8]);
-    MenuLoadResourceSet(7 | MENU_PANEL_FREE_OFFSET);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_EQUIP_DESCRIPTIONS | MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->pEquipList);
     MenuFreeScrollBarHandle();
 }

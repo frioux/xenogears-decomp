@@ -162,8 +162,8 @@ void MemberChangeMenuLoadResources(void) {
     pResourceEntry = LZSSHeapDecompress(pResources[MENU_RES_ICON_TIM], 1);
     OpenTIM(pResourceEntry);
     ReadTIM(&g_Menu->pCardData->tim);
-    g_Menu->pCardData->saveFileMagic[0] = 0x53;
-    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    g_Menu->pCardData->saveFileMagic[0] = 'S';
+    g_Menu->pCardData->saveFileMagic[1] = 'C';
     g_Menu->pCardData->saveIconDisplayFlag = 0x11;
     g_Menu->pCardData->saveBlockCount = 1;
     bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
@@ -925,7 +925,7 @@ void MemberChangeMenuRenderPointerCursors(void) {
                 }
 
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->pCursors->polysCursor[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->pCursors->renderContexts[i]]
                 );
             }
@@ -938,7 +938,7 @@ void MemberChangeMenuAddTitleStringPrims(void) {
 
     for (i = 0; i < 4; i++) {
         if (g_Menu->pManager->shouldRenderTitleStrings[i]) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4],  &g_Menu->titleStrings[i].polys[g_Menu->titleStrings[i].renderContext]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],  &g_Menu->titleStrings[i].polys[g_Menu->titleStrings[i].renderContext]);
         }
     }
 }
@@ -948,7 +948,7 @@ void MemberChangeMenuAddOptionStringPrims(void) {
 
     for (i = 0; i < 8; i++) {
         if (g_Menu->pManager->shouldRenderStrings[i]) {
-            AddPrim(&g_Menu->pGfxEnv->ot[4], &g_Menu->optionStrings[i].polys[g_Menu->optionStrings[i].renderContext]);
+            AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &g_Menu->optionStrings[i].polys[g_Menu->optionStrings[i].renderContext]);
         }
     }
 }
@@ -974,12 +974,12 @@ void MemberChangeMenuAddSubMenuChoiceStringPrims(void) {
                     &flag
                 );
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->subMenuChoiceStrings[i].polys[g_Menu->subMenuChoiceStrings[i].renderContext]
                 );
             } else {
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &g_Menu->subMenuChoiceStrings[i].polys[g_Menu->subMenuChoiceStrings[i].renderContext]
                 );
             }
@@ -990,55 +990,55 @@ void MemberChangeMenuAddSubMenuChoiceStringPrims(void) {
 
 // Draw the black dimming effect
 void MemberChangeMenuAddDimEffectPrims(void) {
-    AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
-    AddPrim(&g_Menu->pGfxEnv->ot[8], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_DIM], &g_Menu->pCursorPrims->polysDimEffect[g_Menu->renderContext]);
+    AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_DIM], &g_Menu->pCursorPrims->drawModeDimEffect[g_Menu->renderContext]);
 }
 
 void MemberChangeMenuRenderCharacter(MenuCharacter* pCharacter, u_char isPartyCharacter) {
     int i;
 
     if (pCharacter->shouldRender) {
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pCharacter->polysPortraitSmall[pCharacter->renderContext]);
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pCharacter->polysName[pCharacter->renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pCharacter->polysPortraitSmall[pCharacter->renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[MENU_OT_CONTENT], &pCharacter->polysName[pCharacter->renderContext]);
 
         for (i = 0; i < pCharacter->descriptionStringsLength; i++) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &pCharacter->polysDescriptionStrings[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->levelStringLength; i++) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &pCharacter->polysLevelString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->hpStringLength; i++) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &pCharacter->polysHpString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->maxHpStringLength; i++) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &pCharacter->polysMaxHpString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->mpStringLength; i++) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &pCharacter->polysMpString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->maxMpStringLength; i++) {
             AddPrim(
-                &g_Menu->pGfxEnv->ot[4],
+                &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                 &pCharacter->polysMaxMpString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
@@ -1046,7 +1046,7 @@ void MemberChangeMenuRenderCharacter(MenuCharacter* pCharacter, u_char isPartyCh
         if (isPartyCharacter) {
             for (i = 0; i < pCharacter->polys2D0PrimCount; i++) {
                 AddPrim(
-                    &g_Menu->pGfxEnv->ot[4],
+                    &g_Menu->pGfxEnv->ot[MENU_OT_CONTENT],
                     &pCharacter->polys2D0[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
                 );
             }
@@ -1527,7 +1527,7 @@ void MemberChangeMenuUpdateAndRender(void) {
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
     MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);
-    DrawOTag(&g_Menu->pGfxEnv->ot[0xF]);
+    DrawOTag(&g_Menu->pGfxEnv->ot[MENU_OT_SIZE - 1]);
 }
 
 void MemberChangeMenuLoadCharacterNameTexture(u_char characterIndex, u_char texIndex) {
@@ -2039,7 +2039,7 @@ void MemberChangeMenuMainLoop(void) {
 
     MemberChangeMenuBuildBenchedCharacterList();
     MemberChangeMenuInitializeWindow(2, 0x78, 6, 0xB8, 0xC8, 1, 0, 4, 0);
-    MemberChangeMenuInitializePointerCursors(1);
+    MemberChangeMenuInitializePointerCursors(MENU_CURSORS_NONE);
 
     updateCharactersSignal = 0xFF;
     benchedCharWindowActive = FALSE;

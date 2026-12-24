@@ -10,9 +10,6 @@
 #include "system/memory.h"
 #include "psyq/sys/fcntl.h"
 
-// The arrays pCardData indexes as card * MENU_CARD_RECORD_COUNT + record hold 16 records
-// per card, so a flat record index divides by it to get the card it is on.
-// MenuConfirmationWindow's second text id when there is no second text to load.
 // MenuFindFreeChunkIndex's index argument when the caller has none and wants a free one.
 #define MENU_CHUNK_INDEX_NONE 0xFF
 // The frame budget MenuWaitWindowInputOrCardChange spends waiting for a memory card status byte to change.
@@ -46,9 +43,9 @@ int MenuEnumerateCardSaveFiles(u_char card) {
         g_MenuCardChunkInUse[card][i] = 0;
     }
     if (card == 0) {
-        memcpy(&prefix, &g_MenuCardPathPrefix0, 6);
+        memcpy(&prefix, &g_MenuCardPathPrefix0, MENU_CARD_PATH_PREFIX_LENGTH);
     } else {
-        memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
+        memcpy(&prefix, &g_MenuCardPathPrefix1, MENU_CARD_PATH_PREFIX_LENGTH);
     }
     while (--retry != 0) {
         count = 0;
@@ -66,7 +63,7 @@ int MenuEnumerateCardSaveFiles(u_char card) {
 
 void MenuRunCardSlotOperations(void) {
     switch (g_Menu->pCardData->cardPollMode) {
-    case 1:
+    case MENU_CARD_POLL_DETECT:
         if (g_Menu->pCardData->cardEnumerated[0] == 0) {
             if ((u_char)MenuEnumerateCardSaveFiles(0) != 0) {
                 g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
@@ -80,7 +77,7 @@ void MenuRunCardSlotOperations(void) {
             g_Menu->pCardData->cardEnumerated[1] = 1;
         }
         break;
-    case 2:
+    case MENU_CARD_POLL_ENUMERATE:
         if (g_Menu->pCardData->cardEnumerated[0] == 0) {
             MenuEnumerateCardSaveFiles(0);
             g_Menu->pCardData->cardEnumerated[0] = 1;
@@ -121,9 +118,9 @@ void MenuLoadCardChunk(u_char card, u_char file) {
     s32 i;
 
     if (card == 0) {
-        memcpy(&prefix, &g_MenuCardPathPrefix0, 6);
+        memcpy(&prefix, &g_MenuCardPathPrefix0, MENU_CARD_PATH_PREFIX_LENGTH);
     } else {
-        memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
+        memcpy(&prefix, &g_MenuCardPathPrefix1, MENU_CARD_PATH_PREFIX_LENGTH);
     }
     strcpy(path, (char*)&prefix);
     strcat(path, g_Menu->pCardData->records[card * MENU_CARD_RECORD_COUNT + file].ids);
@@ -183,7 +180,7 @@ u_char MenuReadCardSaves(void) {
     s32 recordIndex;
 
     g_MenuCardEventsOpen = 0;
-    g_Menu->pCardData->cardPollMode = 2;
+    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_ENUMERATE;
     MenuRenderFrame();
     // Always 0: retail copies the flag before the wait below can set it, so the rebuild never runs.
     rebuildWindow = waited;
@@ -207,10 +204,10 @@ u_char MenuReadCardSaves(void) {
         }
         if (waited == 0) {
             MenuOpenCardEvents();
-            g_Menu->pCardData->previousCardStatus[0] = g_Menu->pCardData->previousCardStatus[1] = 0xFF;
+            g_Menu->pCardData->previousCardStatus[0] = g_Menu->pCardData->previousCardStatus[1] = MENU_SLOT_NONE;
             g_Menu->pCardData->cardEnumerated[0] = 0;
             g_Menu->pCardData->cardEnumerated[1] = 0;
-            g_Menu->cardCheckTimer = 0x3C;
+            g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
             MenuRenderFrame();
             g_MenuCardEventsOpen = 1;
         }
@@ -230,9 +227,9 @@ u_char MenuReadCardSaves(void) {
                     g_Menu->pCardData->slotRecordIndexes[card * MENU_CARD_RECORD_COUNT + i] = MENU_SLOT_NONE;
                 }
                 if (card == 0) {
-                    memcpy(path, &g_MenuCardPathPrefix0, 6);
+                    memcpy(path, &g_MenuCardPathPrefix0, MENU_CARD_PATH_PREFIX_LENGTH);
                 } else {
-                    memcpy(path, &g_MenuCardPathPrefix1, 6);
+                    memcpy(path, &g_MenuCardPathPrefix1, MENU_CARD_PATH_PREFIX_LENGTH);
                 }
                 strcat(path, (char*)g_MenuCardTempFileName);
                 erase(path);
@@ -301,7 +298,7 @@ s32 MenuIsSlotUsable(s32 filter) {
     s32 idx = pMenu->selectedSlot;
 
     switch (filter) {
-    case 0:
+    case MENU_SLOT_FILTER_OCCUPIED:
         if (pMenu->cardSlotCounts[0] != 0 || pMenu->cardSlotCounts[1] != 0) {
             j = g_MenuCardSlotOrder[idx];
             if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] == 0) {
@@ -313,7 +310,7 @@ s32 MenuIsSlotUsable(s32 filter) {
             result = 0;
         }
         break;
-    case 1:
+    case MENU_SLOT_FILTER_GAME_SAVE:
         if (pMenu->cardSlotCounts[0] != 0 || pMenu->cardSlotCounts[1] != 0) {
             j = g_MenuCardSlotOrder[idx];
             if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] == 0) {
@@ -327,7 +324,7 @@ s32 MenuIsSlotUsable(s32 filter) {
             result = 0;
         }
         break;
-    case 2:
+    case MENU_SLOT_FILTER_CARD:
         j = g_MenuCardSlotOrder[idx];
         if (pMenu->cardStatus[j / MENU_CARD_RECORD_COUNT] == 0) {
             result = 0;
@@ -358,7 +355,7 @@ s32 MenuFindFirstValidSlot(s32 filter) {
             break;
         }
         switch (filter) {
-        case 0:
+        case MENU_SLOT_FILTER_OCCUPIED:
             if (g_Menu->pCardData->cardSlotCounts[0] != 0 || g_Menu->pCardData->cardSlotCounts[1] != 0) {
                 j = g_MenuCardSlotOrder[i];
                 if (g_Menu->pCardData->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0 && g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE) {
@@ -369,7 +366,7 @@ s32 MenuFindFirstValidSlot(s32 filter) {
                 searching = 0;
             }
             break;
-        case 1:
+        case MENU_SLOT_FILTER_GAME_SAVE:
             if (g_Menu->pCardData->cardSlotCounts[0] != 0 || g_Menu->pCardData->cardSlotCounts[1] != 0) {
                 j = g_MenuCardSlotOrder[i];
                 if (g_Menu->pCardData->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0 && g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE &&
@@ -381,7 +378,7 @@ s32 MenuFindFirstValidSlot(s32 filter) {
                 searching = 0;
             }
             break;
-        case 2:
+        case MENU_SLOT_FILTER_CARD:
             j = g_MenuCardSlotOrder[i];
             if (g_Menu->pCardData->cardStatus[j / MENU_CARD_RECORD_COUNT] != 0) {
                 result = i;
@@ -399,45 +396,45 @@ void MenuMoveSlotCursorRight(s32 filter, s32 slot) {
     s32 j;
 
     switch (filter) {
-    case 0:
-        for (i = slot; i + 3 < 0x1E; i += 3) {
+    case MENU_SLOT_FILTER_OCCUPIED:
+        for (i = slot; i + 3 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT; i += 3) {
             j = g_MenuCardSlotOrder[i + 3];
-            if (g_Menu->pCardData->slotRecordIndexes[j] != 0xFF) {
+            if (g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE) {
                 g_Menu->pCardData->selectedSlot = i + 3;
                 break;
             }
         }
-        if (i + 3 < 0x1E) {
+        if (i + 3 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
             break;
         }
         i = g_Menu->pCardData->selectedSlot + 3;
-        if (i < 0x1E) {
-            for (; i + 1 < 0x1E; i++) {
-                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i + 1]] != 0xFF) {
+        if (i < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
+            for (; i + 1 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT; i++) {
+                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i + 1]] != MENU_SLOT_NONE) {
                     g_Menu->pCardData->selectedSlot = i + 1;
                     break;
                 }
             }
         }
         break;
-    case 1:
+    case MENU_SLOT_FILTER_GAME_SAVE:
         i = slot;
-        while (i + 3 < 0x1E) {
+        while (i + 3 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
             pMenu = g_Menu->pCardData;
-            if (pMenu->slotRecordIndexes[g_MenuCardSlotOrder[i + 3]] == 0xFF || pMenu->slotHasGameSave[g_MenuCardSlotOrder[i + 3]] == 0) {
+            if (pMenu->slotRecordIndexes[g_MenuCardSlotOrder[i + 3]] == MENU_SLOT_NONE || pMenu->slotHasGameSave[g_MenuCardSlotOrder[i + 3]] == 0) {
                 i += 3;
                 continue;
             }
             pMenu->selectedSlot = i + 3;
             break;
         }
-        if (i + 3 < 0x1E) {
+        if (i + 3 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
             break;
         }
         i = g_Menu->pCardData->selectedSlot + 3;
-        if (i < 0x1E) {
-            while (i + 1 < 0x1E) {
-                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i + 1]] == 0xFF || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotOrder[i + 1]] == 0) {
+        if (i < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
+            while (i + 1 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
+                if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i + 1]] == MENU_SLOT_NONE || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotOrder[i + 1]] == 0) {
                     i++;
                     continue;
                 }
@@ -446,19 +443,19 @@ void MenuMoveSlotCursorRight(s32 filter, s32 slot) {
             }
         }
         break;
-    case 2:
-        if (g_Menu->pCardData->cardStatus[(slot + 3) / 15] != 0) {
+    case MENU_SLOT_FILTER_CARD:
+        if (g_Menu->pCardData->cardStatus[(slot + 3) / MENU_CARD_SLOT_COUNT] != 0) {
             // The same scans as cases 0 and 1, taking the first slot without a test.
-            for (i = slot; i + 3 < 0x1E; i += 3) {
+            for (i = slot; i + 3 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT; i += 3) {
                 g_Menu->pCardData->selectedSlot = i + 3;
                 break;
             }
-            if (i + 3 < 0x1E) {
+            if (i + 3 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
                 break;
             }
             i = g_Menu->pCardData->selectedSlot + 3;
-            if (i < 0x1E) {
-                for (; i + 1 < 0x1E; i++) {
+            if (i < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
+                for (; i + 1 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT; i++) {
                     g_Menu->pCardData->selectedSlot = i + 1;
                     break;
                 }
@@ -474,7 +471,7 @@ void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
     s32 j;
 
     switch (filter) {
-    case 0:
+    case MENU_SLOT_FILTER_OCCUPIED:
         for (i = slot; i - 3 >= 0; i -= 3) {
             j = g_MenuCardSlotOrder[i - 3];
             if (g_Menu->pCardData->slotRecordIndexes[j] != MENU_SLOT_NONE) {
@@ -496,7 +493,7 @@ void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
             }
         }
         break;
-    case 1:
+    case MENU_SLOT_FILTER_GAME_SAVE:
         i = slot;
         while (i - 3 >= 0) {
             if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i - 3]] == MENU_SLOT_NONE || g_Menu->pCardData->slotHasGameSave[g_MenuCardSlotOrder[i - 3]] == 0) {
@@ -522,7 +519,7 @@ void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
             }
         }
         break;
-    case 2:
+    case MENU_SLOT_FILTER_CARD:
         if (g_Menu->pCardData->cardStatus[(slot - 3) / MENU_CARD_SLOT_COUNT] != 0) {
             // The same scans as cases 0 and 1, taking the first slot without a test.
             for (i = slot; i - 3 >= 0; i -= 3) {
@@ -552,17 +549,17 @@ void MenuMoveSlotCursorDown(s32 filter, s32 slot) {
     s32 j;
 
     switch (filter) {
-    case 0:
-        for (i = slot; i + 1 < 0x1E; i++) {
+    case MENU_SLOT_FILTER_OCCUPIED:
+        for (i = slot; i + 1 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT; i++) {
             if (g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[i + 1]] != MENU_SLOT_NONE) {
                 g_Menu->pCardData->selectedSlot = i + 1;
                 break;
             }
         }
         break;
-    case 1:
+    case MENU_SLOT_FILTER_GAME_SAVE:
         i = slot;
-        while (i + 1 < 0x1E) {
+        while (i + 1 < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
             pMenu = g_Menu->pCardData;
             j = g_MenuCardSlotOrder[i + 1];
             if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE || pMenu->slotHasGameSave[j] == 0) {
@@ -573,10 +570,10 @@ void MenuMoveSlotCursorDown(s32 filter, s32 slot) {
             break;
         }
         break;
-    case 2:
+    case MENU_SLOT_FILTER_CARD:
         if (g_Menu->pCardData->cardStatus[(slot + 1) / MENU_CARD_SLOT_COUNT] != 0) {
             i = slot + 1;
-            if (i < 0x1E) {
+            if (i < MENU_CARD_COUNT * MENU_CARD_SLOT_COUNT) {
                 g_Menu->pCardData->selectedSlot = i;
             }
         }
@@ -593,7 +590,7 @@ void MenuMoveSlotCursorUp(s32 filter, s32 slot) {
     s32 i;
 
     switch (filter) {
-    case 0:
+    case MENU_SLOT_FILTER_OCCUPIED:
         for (i = slot; i - 1 >= 0; i--) {
             pMenuFirst = g_Menu->pCardData;
             if (pMenuFirst->slotRecordIndexes[g_MenuCardSlotOrder[i - 1]] != MENU_SLOT_NONE) {
@@ -602,7 +599,7 @@ void MenuMoveSlotCursorUp(s32 filter, s32 slot) {
             }
         }
         break;
-    case 1:
+    case MENU_SLOT_FILTER_GAME_SAVE:
         i = slot;
         while (i - 1 >= 0) {
             pMenu = g_Menu->pCardData;
@@ -615,7 +612,7 @@ void MenuMoveSlotCursorUp(s32 filter, s32 slot) {
             break;
         }
         break;
-    case 2:
+    case MENU_SLOT_FILTER_CARD:
         if (g_Menu->pCardData->cardStatus[(slot - 1) / MENU_CARD_SLOT_COUNT] != 0) {
             i = slot - 1;
             if (i >= 0) {
@@ -632,10 +629,10 @@ s32 MenuHandleCardSlotInput(s32 filter) {
     result = 0;
     switch (g_Menu->input) {
     case MENU_INPUT_CONFIRM:
-        result = 1;
+        result = MENU_SLOT_INPUT_CONFIRM;
         break;
     case MENU_INPUT_BACK:
-        result = 2;
+        result = MENU_SLOT_INPUT_BACK;
         break;
     case MENU_INPUT_RIGHT:
         MenuMoveSlotCursorRight(filter, g_Menu->pCardData->selectedSlot);
@@ -687,7 +684,7 @@ u_char MenuWaitWindowInputOrCardChange(u_char waitForChoice) {
     cardStatus[1] = g_Menu->pCardData->cardStatus[1];
     looping = 1;
     if (g_MenuCardChangeDetectionEnabled != 0) {
-        g_Menu->pCardData->cardPollMode = 2;
+        g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_ENUMERATE;
     }
     g_MenuWindowTextBackPressed = 0;
     result = 0;
@@ -745,7 +742,7 @@ u_char MenuWaitWindowInputOrCardChange(u_char waitForChoice) {
     }
     g_Menu->pCursors->shouldRender[2] = 0;
     g_Menu->pCursors->shouldRender[3] = 0;
-    g_Menu->pCardData->cardPollMode = 0;
+    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_OFF;
     return result;
 }
 u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice) {
@@ -882,8 +879,8 @@ u_char MenuLoadGameFromCard(void) {
             ready = 0;
             g_Menu->pCursors->shouldRender[0] = 1;
         }
-        if (!MenuIsSlotUsable(1)) {
-            slot = MenuFindFirstValidSlot(1);
+        if (!MenuIsSlotUsable(MENU_SLOT_FILTER_GAME_SAVE)) {
+            slot = MenuFindFirstValidSlot(MENU_SLOT_FILTER_GAME_SAVE);
             g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pManager->shouldRenderCursors = 0;
@@ -896,15 +893,15 @@ u_char MenuLoadGameFromCard(void) {
             }
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        switch (MenuHandleCardSlotInput(1)) {
-        case 1:
+        switch (MenuHandleCardSlotInput(MENU_SLOT_FILTER_GAME_SAVE)) {
+        case MENU_SLOT_INPUT_CONFIRM:
             g_Menu->pCursors->shouldUpdatePosition[0] = 0;
-            g_Menu->pCardData->cardPollMode = 0;
+            g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_OFF;
             card = 0;
             if (g_Menu->pCardData->selectedSlot < MENU_CARD_SLOT_COUNT) {
-                memcpy(path, &g_MenuCardPathPrefix0, 6);
+                memcpy(path, &g_MenuCardPathPrefix0, MENU_CARD_PATH_PREFIX_LENGTH);
             } else {
-                memcpy(path, &g_MenuCardPathPrefix1, 6);
+                memcpy(path, &g_MenuCardPathPrefix1, MENU_CARD_PATH_PREFIX_LENGTH);
                 card = 1;
             }
             strcat(path, g_Menu->pCardData->records[g_Menu->pCardData->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->pCardData->selectedSlot]]].ids);
@@ -934,7 +931,7 @@ u_char MenuLoadGameFromCard(void) {
                         MenuRenderFrame();
                         retry = 5;
                         do {
-                            if (read(fd, pData, 0x100) != 0x100) {
+                            if (read(fd, pData, MENU_CARD_SAVE_BLOCK_SIZE) != MENU_CARD_SAVE_BLOCK_SIZE) {
                                 fd = 0;
                                 MenuWaitCardOperationFrames(card);
                             }
@@ -943,21 +940,21 @@ u_char MenuLoadGameFromCard(void) {
                             close(fileFd);
                             break;
                         }
-                        offset += 0x100;
-                        pData += 0x100;
+                        offset += MENU_CARD_SAVE_BLOCK_SIZE;
+                        pData += MENU_CARD_SAVE_BLOCK_SIZE;
                         if (offset >= (g_Menu->pCardData->saveBlockCount << 13)) {
                             close(fd);
                             // The file's second 0x100 block starts the save; its last byte is the checksum.
-                            pData = pBuffer + 0x100;
+                            pData = pBuffer + MENU_CARD_SAVE_BLOCK_SIZE;
                             sum = 0;
                             for (count = 0; count < 0x1EFF; count++) {
                                 sum += *pData++;
                             }
                             if (sum == *pData) {
-                                pData = pBuffer + 0x100;
-                                MenuLoadResourceSet(1);
+                                pData = pBuffer + MENU_CARD_SAVE_BLOCK_SIZE;
+                                MenuLoadResourceSet(MENU_RESOURCE_SET_GEAR_PARTS);
                                 MenuApplySaveSlot((MenuSaveSlot*)pData);
-                                MenuLoadResourceSet(0x11);
+                                MenuLoadResourceSet(MENU_RESOURCE_SET_GEAR_PARTS + MENU_PANEL_FREE_OFFSET);
                             } else {
                                 fd = 0;
                             }
@@ -976,7 +973,7 @@ u_char MenuLoadGameFromCard(void) {
                     MenuConfirmationWindow(0x5C, MENU_WINDOW_TEXT_NONE, 0);
                 } else {
                     MenuConfirmationWindow(0x3E, MENU_WINDOW_TEXT_NONE, 0);
-                    g_Menu->pCardData->cardPollMode = 2;
+                    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_ENUMERATE;
                 }
                 MenuSetCardProgressBarState(0);
                 g_Menu->pCardData->cardEnumerated[0] = 0;
@@ -986,14 +983,14 @@ u_char MenuLoadGameFromCard(void) {
             }
             g_Menu->pCursors->shouldUpdatePosition[0] = 1;
             break;
-        case 2:
+        case MENU_SLOT_INPUT_BACK:
             repeat = 0;
             result = 0;
             g_Menu->soundEffectsEnabled = 1;
             break;
         }
     }
-    g_Menu->pCardData->cardPollMode = 1;
+    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_DETECT;
     g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
     return result;
 }
@@ -1008,7 +1005,7 @@ u_char MenuWaitForCardStatusChange(u_char card) {
     prev[1] = g_Menu->pCardData->cardStatus[1];
     MenuCreateWindow2Strings(card * 3 + 0x29);
     g_Menu->input = MENU_INPUT_IDLE;
-    g_Menu->pCardData->cardPollMode = 2;
+    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_ENUMERATE;
     result = 0;
     changed = 0;
     while (g_Menu->input == MENU_INPUT_IDLE) {
@@ -1059,8 +1056,8 @@ void MenuBuildSaveData(MenuSaveSlot* pSlot, s32 unused, u8 index) {
     for (n = 0; n < 0x10; n++) {
         g_GameState.battleWordTable[n] = g_BattleWordTable[n];
     }
-    for (i = 0; i < 3; i++) {
-        if (g_Menu->pManager->currentCharacterIDs[i] != 0xFF) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
+        if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
             pSlot->characterIds[i] = g_Menu->pManager->currentCharacterIDs[i];
             pSlot->hp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].hp;
             pSlot->maxHp[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].maxHp;
@@ -1069,7 +1066,7 @@ void MenuBuildSaveData(MenuSaveSlot* pSlot, s32 unused, u8 index) {
             pSlot->level[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].level;
             pSlot->etherLevel[i] = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].etherLevel;
         } else {
-            pSlot->characterIds[i] = 0xFF;
+            pSlot->characterIds[i] = CHARACTER_ID_NONE;
         }
     }
     pSlot->playTimeVBlanks = g_PlayTimeVBlanks;
@@ -1144,8 +1141,8 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             ready = 0;
             g_Menu->pCursors->shouldRender[0] = 1;
         }
-        if (!MenuIsSlotUsable(2)) {
-            slot = MenuFindFirstValidSlot(2);
+        if (!MenuIsSlotUsable(MENU_SLOT_FILTER_CARD)) {
+            slot = MenuFindFirstValidSlot(MENU_SLOT_FILTER_CARD);
             g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 MenuConfirmationWindow(0xAC, MENU_WINDOW_TEXT_NONE, 0);
@@ -1153,19 +1150,19 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             }
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        switch (MenuHandleCardSlotInput(2)) {
-        case 1:
+        switch (MenuHandleCardSlotInput(MENU_SLOT_FILTER_CARD)) {
+        case MENU_SLOT_INPUT_CONFIRM:
             g_Menu->pCursors->shouldUpdatePosition[0] = 0;
-            g_Menu->pCardData->cardPollMode = 0;
+            g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_OFF;
             ok = 1;
             if (g_Menu->pCardData->selectedSlot < MENU_CARD_SLOT_COUNT) {
-                memcpy(&prefix, &g_MenuCardPathPrefix0, 6);
+                memcpy(&prefix, &g_MenuCardPathPrefix0, MENU_CARD_PATH_PREFIX_LENGTH);
                 card = 0;
             } else {
-                memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
+                memcpy(&prefix, &g_MenuCardPathPrefix1, MENU_CARD_PATH_PREFIX_LENGTH);
                 card = 1;
             }
-            if (g_Menu->pCardData->cardErrorCodes[card] == -2) {
+            if (g_Menu->pCardData->cardErrorCodes[card] == MENU_CARD_ERROR_UNFORMATTED) {
                 if (MenuWaitForCardStatusChange(card) == 0) {
                     g_Menu->pCursors->shouldUpdatePosition[0] = 1;
                     break;
@@ -1268,7 +1265,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             MenuBuildSaveTitleSlotNumber(freeChunk);
             retry = 3;
             while (1) {
-                if (write(fd, g_Menu->pCardData->saveFileMagic, 0x100) == -1) {
+                if (write(fd, g_Menu->pCardData->saveFileMagic, MENU_CARD_SAVE_BLOCK_SIZE) == -1) {
                     fd = 0;
                     MenuWaitCardOperationFrames(card);
                 }
@@ -1291,7 +1288,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                 erase(path);
                 goto freeBuffer;
             }
-            offset = 0x100;
+            offset = MENU_CARD_SAVE_BLOCK_SIZE;
             pBuffer = HeapAlloc(0x1F00, 1);
             bzero(pBuffer, 0x1F00);
             pData = pBuffer;
@@ -1308,7 +1305,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                 MenuRenderFrame();
                 retry = 3;
                 while (1) {
-                    if (write(fd, pData, 0x100) != 0x100) {
+                    if (write(fd, pData, MENU_CARD_SAVE_BLOCK_SIZE) != MENU_CARD_SAVE_BLOCK_SIZE) {
                         fd = 0;
                         MenuWaitCardOperationFrames(card);
                     }
@@ -1320,8 +1317,8 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                         goto copyFailed;
                     }
                 }
-                offset += 0x100;
-                pData += 0x100;
+                offset += MENU_CARD_SAVE_BLOCK_SIZE;
+                pData += MENU_CARD_SAVE_BLOCK_SIZE;
             } while (offset < (g_Menu->pCardData->saveBlockCount << 13));
             close(fd);
             strcpy(path, (char*)&prefix);
@@ -1357,7 +1354,7 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
                 MenuConfirmationWindow(0x35, MENU_WINDOW_TEXT_NONE, 0);
             }
             MenuSetCardProgressBarState(0);
-            g_Menu->pCardData->cardPollMode = 2;
+            g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_ENUMERATE;
             while (g_Menu->cardCheckTimer != 1) {
                 MenuRenderFrame();
             }
@@ -1369,12 +1366,12 @@ u_char MenuSaveGameToCard(u_char saveOnceArg) {
             if (saveOnce != 0) {
                 break;
             }
-        case 2:
+        case MENU_SLOT_INPUT_BACK:
             repeat = 0;
             break;
         }
     }
-    g_Menu->pCardData->cardPollMode = 1;
+    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_DETECT;
     g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
     return result;
 }
@@ -1432,8 +1429,8 @@ u_char MenuCopyCardSaveFile(void) {
             ready = 0;
             g_Menu->pCursors->shouldRender[0] = 1;
         }
-        if (!MenuIsSlotUsable(0)) {
-            slot = MenuFindFirstValidSlot(0);
+        if (!MenuIsSlotUsable(MENU_SLOT_FILTER_OCCUPIED)) {
+            slot = MenuFindFirstValidSlot(MENU_SLOT_FILTER_OCCUPIED);
             g_Menu->pCardData->selectedSlot = slot;
             if (slot == MENU_SLOT_NONE) {
                 g_Menu->pCursors->shouldRender[0] = 0;
@@ -1443,10 +1440,10 @@ u_char MenuCopyCardSaveFile(void) {
             }
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        switch (MenuHandleCardSlotInput(0)) {
-        case 1:
+        switch (MenuHandleCardSlotInput(MENU_SLOT_FILTER_OCCUPIED)) {
+        case MENU_SLOT_INPUT_CONFIRM:
             g_Menu->pCursors->shouldUpdatePosition[0] = 0;
-            g_Menu->pCardData->cardPollMode = 0;
+            g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_OFF;
             otherCard = (g_Menu->pCardData->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
             ok = 1;
             if (otherCard == 0) {
@@ -1487,15 +1484,15 @@ u_char MenuCopyCardSaveFile(void) {
             if (ok) {
                 otherCard = (g_Menu->pCardData->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
                 if (otherCard != 0) {
-                    memcpy(&ownPrefix, &g_MenuCardPathPrefix0, 6);
-                    memcpy(&otherPrefix, &g_MenuCardPathPrefix1, 6);
+                    memcpy(&ownPrefix, &g_MenuCardPathPrefix0, MENU_CARD_PATH_PREFIX_LENGTH);
+                    memcpy(&otherPrefix, &g_MenuCardPathPrefix1, MENU_CARD_PATH_PREFIX_LENGTH);
                     ownCard[0] = 0;
                 } else {
-                    memcpy(&ownPrefix, &g_MenuCardPathPrefix1, 6);
-                    memcpy(&otherPrefix, &g_MenuCardPathPrefix0, 6);
+                    memcpy(&ownPrefix, &g_MenuCardPathPrefix1, MENU_CARD_PATH_PREFIX_LENGTH);
+                    memcpy(&otherPrefix, &g_MenuCardPathPrefix0, MENU_CARD_PATH_PREFIX_LENGTH);
                     ownCard[0] = 1;
                 }
-                if (g_Menu->pCardData->cardErrorCodes[otherCard] == -2) {
+                if (g_Menu->pCardData->cardErrorCodes[otherCard] == MENU_CARD_ERROR_UNFORMATTED) {
                     if (MenuWaitForCardStatusChange(otherCard) != 0) {
                         MenuCreateWindow2Strings(0x26);
                         if (format((char*)&otherPrefix) != 0) {
@@ -1712,7 +1709,7 @@ u_char MenuCopyCardSaveFile(void) {
                     MenuConfirmationWindow(textId, MENU_WINDOW_TEXT_NONE, 0);
                 }
                 MenuSetCardProgressBarState(0);
-                g_Menu->pCardData->cardPollMode = 2;
+                g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_ENUMERATE;
                 while (g_Menu->cardCheckTimer != 1) {
                     MenuRenderFrame();
                 }
@@ -1727,12 +1724,12 @@ u_char MenuCopyCardSaveFile(void) {
             }
                     g_Menu->pCursors->shouldUpdatePosition[0] = 1;
             g_Menu->soundEffectsEnabled = 1;
-        case 2:
+        case MENU_SLOT_INPUT_BACK:
             repeat = 0;
             break;
         }
     }
-    g_Menu->pCardData->cardPollMode = 1;
+    g_Menu->pCardData->cardPollMode = MENU_CARD_POLL_DETECT;
     g_Menu->cardOperation = MENU_CARD_OPERATION_IDLE;
     return result;
 }
