@@ -1,4 +1,5 @@
 #include "common.h"
+#include "system/animation.h"
 #include "psyq/libgte.h"
 #include "system/memory.h"
 #include "system/kernel.h"
@@ -305,6 +306,45 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 // The 24-bit block offset, signed from its top byte.
 #define SCRIPT_U24_AT(p) (((s8)(p)[2] << 16) + ((p)[1] << 8) + (p)[0])
 
+// The script opcodes this interpreter runs itself and the exe's interpreters have
+// no name for (system/animation.h holds the ANIM_SCRIPT_CMD_* they share). The
+// three SPRITE_OP codes are one handler: a BATTLE_SPRITE_OP_* byte and its operands;
+// SPRITE_OP_VAR takes the operands from a script variable.
+enum {
+    BATTLE_ANIM_CMD_JUMP_TO_TARGET = 0x88,
+    BATTLE_ANIM_CMD_FALL_TO_TARGET = 0x89,
+    BATTLE_ANIM_CMD_SHOW_COMMAND_RESULTS = 0x8B,
+    BATTLE_ANIM_CMD_HALT = 0x8F,
+    BATTLE_ANIM_CMD_WAIT_ARCHIVE = 0x95,
+    BATTLE_ANIM_CMD_LAND_AND_FACE_TARGET = 0x97,
+    BATTLE_ANIM_CMD_COPY_CAMERA_ROTATION = 0x99,
+    BATTLE_ANIM_CMD_POSITION_ON_CAMERA_ORBIT = 0x9A,
+    BATTLE_ANIM_CMD_SCALE_TO_CAMERA = 0x9B,
+    BATTLE_ANIM_CMD_POSITION_BY_SCALE = 0x9C,
+    BATTLE_ANIM_CMD_SET_CAMERA_FROM_POSITION = 0x9D,
+    BATTLE_ANIM_CMD_WAIT_SELECT_BUTTON = 0x9E,
+    BATTLE_ANIM_CMD_NOP = 0x9F,
+    BATTLE_ANIM_CMD_JUMP_BESIDE_TARGET = 0xC2,
+    BATTLE_ANIM_CMD_SPRITE_OP = 0xC3,
+    BATTLE_ANIM_CMD_SCREEN_FADE = 0xCA,
+    BATTLE_ANIM_CMD_SHAKE = 0xCB,
+    BATTLE_ANIM_CMD_START_TARGET_SCRIPT = 0xE3,
+    BATTLE_ANIM_CMD_SPRITE_OP_VAR = 0xE8,
+    BATTLE_ANIM_CMD_SPRITE_OP_2 = 0xEC,
+    BATTLE_ANIM_CMD_LOAD_MODEL_FRAMES = 0xF3,
+    BATTLE_ANIM_CMD_JUMP_IF = 0xF8,
+    BATTLE_ANIM_CMD_SPRITE_OP_3 = 0xF9,
+    BATTLE_ANIM_CMD_WAIT_DISTANCE = 0xFB,
+};
+
+// JUMP_IF's condition byte: a BATTLE_SLOT_STATE_* the target slot's result must be
+// (MISS also takes COUNTER), or one of these; the top bit negates it.
+#define BATTLE_ANIM_COND_NEXT_TARGET 7 // advances to the next target, if there is one
+#define BATTLE_ANIM_COND_COMMANDS_RUNNING 8
+#define BATTLE_ANIM_COND_TARGET_ACTING 9
+#define BATTLE_ANIM_COND_MASK 0x7F
+#define BATTLE_ANIM_COND_NEGATE 0x80
+
 void BattleRunAnimScript(SpriteData *pSpriteData) {
     u8 *pArgs;
     u8 code;
@@ -344,10 +384,10 @@ dispatch:
             return;
         }
         switch (code) {
-        case 0xE8:
+        case BATTLE_ANIM_CMD_SPRITE_OP_VAR:
             BattleRunSpriteScriptOp(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
             break;
-        case 0xCA: {
+        case BATTLE_ANIM_CMD_SCREEN_FADE: {
             u8 *pParams;
 
             pParams = (u8 *)(pArgs + SCRIPT_WORD_AT(pArgs));
@@ -355,7 +395,7 @@ dispatch:
                                   pParams[0], pParams[1], pParams[2]);
             break;
         }
-        case 0xCB: {
+        case BATTLE_ANIM_CMD_SHAKE: {
             u8 *pParams;
 
             pParams = (u8 *)(pArgs + SCRIPT_WORD_AT(pArgs));
@@ -363,7 +403,7 @@ dispatch:
             BattleEaseShakeTo(&vec, pParams[3]);
             break;
         }
-        case 0xE3: {
+        case BATTLE_ANIM_CMD_START_TARGET_SCRIPT: {
             SpriteData *pTarget;
             u8 *pScript;
 
@@ -373,16 +413,16 @@ dispatch:
             SpriteSetAnimEntry(pTarget, pScript);
             break;
         }
-        case 0xFB:
+        case BATTLE_ANIM_CMD_WAIT_DISTANCE:
             BattleCreateActorDistanceWaitTask(pSpriteData, pArgs[2] << 1,
                                              (void *)((u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs)));
             break;
-        case 0xC3:
-        case 0xEC:
-        case 0xF9:
+        case BATTLE_ANIM_CMD_SPRITE_OP:
+        case BATTLE_ANIM_CMD_SPRITE_OP_2:
+        case BATTLE_ANIM_CMD_SPRITE_OP_3:
             BattleRunSpriteScriptOp(pSpriteData, pArgs[0], pArgs + 1);
             break;
-        case 0x9D:
+        case BATTLE_ANIM_CMD_SET_CAMERA_FROM_POSITION:
             if (pSpriteData->animType == BATTLE_ANIM_GROUP_A) {
                 g_BattleCameraEye.vx = pSpriteData->position.x >> 16;
                 g_BattleCameraEye.vy = pSpriteData->position.y >> 16;
@@ -393,7 +433,7 @@ dispatch:
                 g_BattleCameraLookAt.vz = pSpriteData->position.z >> 16;
             }
             break;
-        case 0x99: {
+        case BATTLE_ANIM_CMD_COPY_CAMERA_ROTATION: {
             SVECTOR *pRotation = &g_BattleCamera.rotation;
 
             pSpriteData->pBase->rotation.x = pRotation->vx;
@@ -401,7 +441,7 @@ dispatch:
             pSpriteData->pBase->rotation.z = pRotation->vz;
             break;
         }
-        case 0x9A: {
+        case BATTLE_ANIM_CMD_POSITION_ON_CAMERA_ORBIT: {
             SpriteDataI1 *pBase;
 
             pBase = pSpriteData->pBase;
@@ -422,10 +462,10 @@ dispatch:
             }
             break;
         }
-        case 0x9B:
+        case BATTLE_ANIM_CMD_SCALE_TO_CAMERA:
             pSpriteData->scale = (g_BattleCameraFocusDistance << 12) / g_BattleCamera.distance;
             break;
-        case 0x9C:
+        case BATTLE_ANIM_CMD_POSITION_BY_SCALE:
             vec.vx = (g_BattleCameraFocusDistance << 12) / pSpriteData->scale;
             vec.vy = 0;
             vec.vz = 0;
@@ -442,7 +482,7 @@ dispatch:
                 pSpriteData->position.z = g_BattleCameraScriptEye.z + (out.vz << 16);
             }
             break;
-        case 0xC2: {
+        case BATTLE_ANIM_CMD_JUMP_BESIDE_TARGET: {
             SpriteData *pTarget;
             s32 offset;
             s32 targetX;
@@ -462,7 +502,7 @@ dispatch:
             BattleActorUpdateFallMotion(pSpriteData);
             break;
         }
-        case 0x97: {
+        case BATTLE_ANIM_CMD_LAND_AND_FACE_TARGET: {
             SpriteData *pTarget;
             DVECTOR self;
             DVECTOR target;
@@ -483,7 +523,7 @@ dispatch:
             SpriteSetFacing(pTarget, SpriteComputeAngleFromPoints(self, target));
             break;
         }
-        case 0xA4: {
+        case ANIM_SCRIPT_CMD_PLAY_ANIM_ON_TARGET: {
             SpriteData *pTarget;
             s32 animId;
 
@@ -499,69 +539,69 @@ dispatch:
             }
             break;
         }
-        case 0x9E:
+        case BATTLE_ANIM_CMD_WAIT_SELECT_BUTTON:
             pSpriteData->animScriptWaitTimer = 1;
             if ((g_BattleStateWork.padCurrent[0] & PADselect) == 0) {
                 return;
             }
             break;
-        case 0x95:
+        case BATTLE_ANIM_CMD_WAIT_ARCHIVE:
             pSpriteData->animScriptWaitTimer = 1;
             if (ArchiveDataSync() != 0) {
                 return;
             }
             break;
-        case 0x89:
+        case BATTLE_ANIM_CMD_FALL_TO_TARGET:
             BattleActorUpdateFallMotion(pSpriteData);
             break;
-        case 0x88:
+        case BATTLE_ANIM_CMD_JUMP_TO_TARGET:
             BattleActorStartJumpToTarget(pSpriteData);
             break;
-        case 0x8F:
+        case BATTLE_ANIM_CMD_HALT:
             g_BattleAnimScriptHalted = 1;
             pSpriteData->pSpriteBytecode = NULL;
             SPRITE_BITS(pSpriteData)->animScriptState = 0;
             return;
-        case 0xF8: {
+        case BATTLE_ANIM_CMD_JUMP_IF: {
             BattleStateWork *pWork;
             s16 slotCode;
             s32 result;
 
             pWork = &g_BattleStateWork;
             slotCode = pWork->commands[g_BattleCommandRowIndex - 1].kinds[SPRITE_SLOT(pSpriteData->pTargetEntitySprite)];
-            switch (pArgs[2] & 0x7F) {
-            case 8:
+            switch (pArgs[2] & BATTLE_ANIM_COND_MASK) {
+            case BATTLE_ANIM_COND_COMMANDS_RUNNING:
                 result = g_BattleQueuedCommandsRunning != 0;
                 break;
-            case 9:
+            case BATTLE_ANIM_COND_TARGET_ACTING:
                 result = (SpriteData *)pSpriteData->pTargetEntitySprite == g_BattleActingSprite;
                 break;
-            case 0:
-                result = slotCode == 0;
+            case BATTLE_SLOT_STATE_HP_DAMAGE:
+                result = slotCode == BATTLE_SLOT_STATE_HP_DAMAGE;
                 break;
-            case 1:
-                result = slotCode == 1;
+            case BATTLE_SLOT_STATE_MP_DAMAGE:
+                result = slotCode == BATTLE_SLOT_STATE_MP_DAMAGE;
                 break;
-            case 2:
-                result = slotCode == 2;
+            case BATTLE_SLOT_STATE_HP_HEAL:
+                result = slotCode == BATTLE_SLOT_STATE_HP_HEAL;
                 break;
-            case 3:
-                result = slotCode == 3;
+            case BATTLE_SLOT_STATE_MP_HEAL:
+                result = slotCode == BATTLE_SLOT_STATE_MP_HEAL;
                 break;
-            case 4:
-                if (slotCode == 4 || slotCode == 7) {
+            case BATTLE_SLOT_STATE_MISS:
+                if (slotCode == BATTLE_SLOT_STATE_MISS || slotCode == BATTLE_SLOT_STATE_COUNTER) {
                     result = 1;
                 } else {
                     result = 0;
                 }
                 break;
-            case 5:
-                result = slotCode == 5;
+            case BATTLE_SLOT_STATE_GUARDED:
+                result = slotCode == BATTLE_SLOT_STATE_GUARDED;
                 break;
-            case 6:
-                result = slotCode == 6;
+            case BATTLE_SLOT_STATE_SKIPPED:
+                result = slotCode == BATTLE_SLOT_STATE_SKIPPED;
                 break;
-            case 7: {
+            case BATTLE_ANIM_COND_NEXT_TARGET: {
                 s32 listCount;
 
                 listCount = g_BattleActorListCount;
@@ -573,7 +613,7 @@ dispatch:
                 result = 0;
                 break;
             }
-            if (pArgs[2] & 0x80) {
+            if (pArgs[2] & BATTLE_ANIM_COND_NEGATE) {
                 result = result == 0;
             }
             if (result != 0) {
@@ -583,7 +623,7 @@ dispatch:
             }
             break;
         }
-        case 0xF3: {
+        case BATTLE_ANIM_CMD_LOAD_MODEL_FRAMES: {
             s32 offset;
             u8 *pFrames;
             u8 *pBuffer;
@@ -612,10 +652,10 @@ dispatch:
             }
             break;
         }
-        case 0x8B:
+        case BATTLE_ANIM_CMD_SHOW_COMMAND_RESULTS:
             BattleShowCommandResults();
             break;
-        case 0xBE: {
+        case ANIM_SCRIPT_CMD_SET_FRAME: {
             s32 value;
             s32 waitFrames;
             s32 frame;
@@ -653,7 +693,7 @@ dispatch:
         case 0x8E:
             pSpriteData->pSpriteBytecode = NULL;
             return;
-        case 0xE2: {
+        case ANIM_SCRIPT_CMD_CALL: {
             s32 jump;
 
             jump = pArgs[0] + (s16)(pArgs[1] << 8);
@@ -757,7 +797,7 @@ dispatch:
         case 0xE1:
             pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
             goto dispatch;
-        case 0xA7: {
+        case ANIM_SCRIPT_CMD_WAIT: {
             s32 waitFrames;
             s32 timer;
 
@@ -778,7 +818,7 @@ dispatch:
         case 0xC8:
             SpriteAnimScriptExecCommand(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
             break;
-        case 0x9F:
+        case BATTLE_ANIM_CMD_NOP:
             break;
         default:
             SpriteAnimScriptExecCommand(pSpriteData, code, pArgs);
