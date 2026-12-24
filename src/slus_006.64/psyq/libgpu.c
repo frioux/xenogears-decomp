@@ -673,7 +673,7 @@ GpuSysFuncs g_GpuSysFuncsTable = {
     (void (*)(u_long *, int))GpuSendOrderedTable,
     (void (*)())GpuGetInfo,
     (void (*)(int))GpuResetGraph,
-    (void (*)())GpuReadStatus,
+    (u_int (*)())(void (*)())GpuReadStatus,
     (int (*)(int))GpuDrawSync,
 };
 GpuSysFuncs* g_GpuSysFuncs = &g_GpuSysFuncsTable;
