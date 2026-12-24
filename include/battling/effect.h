@@ -113,4 +113,28 @@ extern u_long* g_BattleEffectImage;
 #define BATTLE_SCRIPT_EFFECT_BOLT_RED_WHITE 0x13
 #define BATTLE_SCRIPT_EFFECT_LINE_BASE 0x20
 
+// The handlers of g_BattleEffectKindTable and g_BattleEffectSpawnPositionTable.
+void BattleInitQuad4Prim(BattleEffectQuadTrail* pTrail, BattleEffect* pWork);
+void BattleResetQuad4Verts(BattleEffectQuadTrail* pTrail);
+void BattleAddQuad4Prim(BattleEffectQuadTrail* pTrail, u8* pOT);
+void BattleInitTri3Prim(BattleEffectTriTrail* pTrail, BattleEffect* pWork);
+void BattleResetTri3Verts(BattleEffectTriTrail* pTrail);
+void BattleAddTri3Prim(BattleEffectTriTrail* pTrail, u8* pOT);
+void BattleInitLine2Prim(BattleEffectLineTrail* pTrail, BattleEffect* pWork);
+void BattleResetLine2Verts(BattleEffectLineTrail* pTrail);
+void BattleAddLine2Prim(BattleEffectLineTrail* pTrail, u8* pOT);
+void BattleInitSpritePrim(BattleEffectSprite* pTrail, BattleEffect* pWork);
+void BattleNoOpVertexShift(void);
+void BattleAddSpritePrim(BattleEffectSprite* pTrail, u8* pOT);
+void BattleEffectInitDotEntry(BattleEffectDot* pDot, BattleEffect* pWork);
+void BattleEffectNoop(void);
+void BattleEffectAddDotPrim(BattleEffectDot* pDot, u8* pOt);
+void BattleEffectComputeCenterPosition(BattleEffect* pWork, BattleEffectEntry* pEntry);
+void BattleEffectComputeRandomFlatPosition(BattleEffect* pWork, BattleEffectEntry* pEntry);
+void BattleEffectComputeRandomRotatedPosition(BattleEffect* pWork, BattleEffectEntry* pEntry);
+void BattleEffectComputeRandomEllipsePosition(BattleEffect* pWork, BattleEffectEntry* pEntry);
+void BattleEffectComputeAngledEllipsePosition(BattleEffect* pWork, BattleEffectEntry* pEntry, s32 angle);
+void BattleEffectComputeRandomBoxPosition(BattleEffect* pWork, BattleEffectEntry* pEntry);
+void BattleEffectHalveEntryCountIfBelow(BattleEffect* pWork);
+
 #endif
