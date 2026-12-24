@@ -7,6 +7,7 @@
 #include "system/animation.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "battle/sprite_flags.h"
 #include "battle/tasks.h"
 
 extern u16 g_BattleCommandRowWaitTimer;
@@ -43,8 +44,8 @@ void BattlePrepareCommandRow(void) {
     BattleCollectRowActorsAndLinkTarget(pSprite);
     if (g_BattleStateWork.queuedCommandsRunning != 0) {
         pTarget = pSprite->pTargetEntitySprite;
-        pTarget->flags_0xAC.flags |= 0x40;
-        pSprite->flags_0xAC.flags |= 0x40;
+        pTarget->flags_0xAC.flags |= BATTLE_SCRIPT_FLAG_AC_TICKS_TWICE;
+        pSprite->flags_0xAC.flags |= BATTLE_SCRIPT_FLAG_AC_TICKS_TWICE;
         BattleFaceActorsTowardEachOther(pSprite, pTarget);
         pTarget = pSprite->pTargetEntitySprite;
         mask = (1 << SPRITE_SLOT(pSprite)) | (1 << SPRITE_SLOT(pTarget));
@@ -245,7 +246,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
             pSprite->pVramData = pSlotSprite->pVramData;
             *(SVEC2*)&pSprite->pAnimState->texX =
                 *(SVEC2*)&((SpriteDataI3*)pSlotSprite->pAnimState)->texX;
-            pSprite->flags |= 0x40000000;
+            pSprite->flags |= BATTLE_SCRIPT_FLAG_PALETTE_DIRTY;
             HeapFree(pSprite->pBase->pFramesData);
             pBlock = HeapAlloc(HeapGetNextBlockHeader(pSlotSprite->pBase->pFramesData), 0);
             pSpriteBase = pSprite->pBase;

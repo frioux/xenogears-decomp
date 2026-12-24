@@ -13,9 +13,7 @@
 #include "battle/tasks.h"
 #include "system/memory.h"
 #include "main/game.h"
-
-// The actor slot the sprite script's extra-actor opcodes load, command and free.
-#define BATTLE_SCRIPT_ACTOR_SLOT 11
+#include "battle/sprite_flags.h"
 
 // The opcodes BattleRunSpriteScriptOp runs, the operand of the script's 0xC3/0xE8/0xEC/0xF9.
 // 95 and 96 set D_800C3564, which nothing reads.
@@ -126,23 +124,6 @@ enum {
     BATTLE_SPRITE_OP_FADE_OUT_AND_STOP_DRAWING = 106,
     BATTLE_SPRITE_OP_COPY_TEXTURE_PAGES_TO_ACTOR_SLOTS = 107,
 };
-
-// Masks of the BATTLE_SCRIPT_FLAGS word, named after SpriteData's bitfields at 0x3C.
-#define BATTLE_SCRIPT_FLAG_FLIP_X 0x8
-#define BATTLE_SCRIPT_FLAG_FLIP_Y 0x10
-#define BATTLE_SCRIPT_FLAG_IGNORES_BASE_MATRIX 0x1000000
-#define BATTLE_SCRIPT_FLAG_DRAWN_AT_BACK 0x2000000
-#define BATTLE_SCRIPT_FLAG_IGNORES_GROUND 0x4000000
-#define BATTLE_SCRIPT_FLAG_OFFSETS_OT_BY_PLANE 0x8000000
-#define BATTLE_SCRIPT_FLAG_TRANSFORM_DIRTY 0x10000000
-#define BATTLE_SCRIPT_FLAG_USES_LINKED_OT_DEPTH 0x20000000
-#define BATTLE_SCRIPT_FLAG_CENTERS_GEOM_OFFSET 0x80000000
-// The same for flags_0xAC and flags_0xB0 (SpriteBitsView).
-#define BATTLE_SCRIPT_FLAG_AC_MIRRORED 0x4
-#define BATTLE_SCRIPT_FLAG_AC_FRAME_FLIPPED 0x8
-#define BATTLE_SCRIPT_FLAG_AC_OWNS_WORK_ENTRIES 0x20
-#define BATTLE_SCRIPT_FLAG_B0_CHILDREN_INHERIT_SCALE 0x200
-#define BATTLE_SCRIPT_FLAG_B0_SPECIAL_ANIM_FILE 0x400
 
 // The camera distance past which a sprite is drawn scaled up to it.
 #define BATTLE_SPRITE_EXTRA_SCALE_MIN_DISTANCE 512
@@ -1118,7 +1099,7 @@ BattleDistanceWaitTask* BattleCreateActorDistanceWaitTask(SpriteData* pSpriteDat
     pTask->minDistance = minDistance;
     pTask->pSpriteBytecode = pSpriteBytecode;
     pTask->animId = (s8)pSpriteData->flags_0xAC.bytes[3];
-    pSpriteData->flags_0xAC.flags |= 0x20;
+    pSpriteData->flags_0xAC.flags |= BATTLE_SCRIPT_FLAG_AC_OWNS_WORK_ENTRIES;
     return pTask;
 }
 // The early returns leave the result unset, as retail does.

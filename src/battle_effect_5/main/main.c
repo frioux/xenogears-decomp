@@ -7,6 +7,7 @@
 #include "system/sprite.h"
 #include "system/graphics.h"
 #include "battle/state.h"
+#include "battle/sprite_flags.h"
 #include "battle_effect/sprite.h"
 
 // Copies of a sprite side by side, scrolling at its move speed.
@@ -219,7 +220,7 @@ void BattleEffectCreateSpriteScroll(SpriteData *pSprite) {
                                                             (WorkListCallback_t)BattleEffectUpdateSpriteScroll,
                                                             (WorkListCallback_t)BattleEffectDrawSpriteScroll, NULL);
     pScroll->pSprite = pSprite;
-    pSprite->flags_0xAC.flags |= 0x20;
+    pSprite->flags_0xAC.flags |= BATTLE_SCRIPT_FLAG_AC_OWNS_WORK_ENTRIES;
     pScroll->offset.vx = 0;
     pScroll->offset.vy = 0;
     pScroll->offset.vz = 0;

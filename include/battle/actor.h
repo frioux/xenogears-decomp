@@ -77,6 +77,10 @@
 #define BATTLE_ACTOR_ROW_STRIDE 0x5F0
 // Byte stride of one actor's block in the gear action-row table (gearRows).
 #define BATTLE_GEAR_ROW_STRIDE 0x690
+// Byte offsets of the two row tables in the battle work block; the gear one holds the party's
+// blocks first.
+#define BATTLE_CHAR_ROW_OFFSET 0x1058
+#define BATTLE_GEAR_ROW_OFFSET 0x2228
 // Byte stride of one icon record in the action-row icon tables.
 #define BATTLE_ACTION_ROW_ICON_STRIDE 4
 // Byte stride of BattleSlotMenuStatus, for the loops that step a byte offset.
@@ -103,6 +107,8 @@ extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
 #define BATTLE_HP_MAX 9999
 // state.flags bit that selects the gear-side status word over the actor's.
 #define BATTLE_SLOT_GEAR_STATUS_FLAG 0x80
+// state.flags bit of a slot that is guarding: a hit on it is mostly guarded.
+#define BATTLE_SLOT_GUARD_FLAG 0x1
 // The gear hp of character 7, who fights at gear size without a gear, per point of its own hp.
 #define BATTLE_ACTOR_HP_SCALE 50
 // BattleSlotState.hp and .maxHp are clamped to it once the scaled stat overflows.
@@ -131,6 +137,17 @@ extern BattleSlotMenuStatus g_BattleSlotMenuStatus[];
 // The row's actionFlags bit that makes the action an ether one: its amount is scaled from the
 // slot's ether (or its etherDefense), and the two active slots are left unswapped for it.
 #define BATTLE_ROW_FLAG_ETHER_ACTION 0x100
+// More actionFlags bits. The first four: the condition the row leaves behind is the actor's weapon's
+// or the row's own, the row clears status words, or its amount is taken at full power.
+#define BATTLE_ROW_FLAG_ACTOR_CONDITION_TIMER 0x800
+#define BATTLE_ROW_FLAG_SCRIPT_CONDITION_TIMER 0x4000
+#define BATTLE_ROW_FLAG_CLEAR_STATUS_WORDS 0x4
+#define BATTLE_ROW_FLAG_FULL_POWER 0x400
+// The hit roll is skipped: the row always misses, or always hits.
+#define BATTLE_ROW_FLAG_ALWAYS_MISS 0x1000
+#define BATTLE_ROW_FLAG_ALWAYS_HIT 0x8000
+// The row misses a target that is in a gear.
+#define BATTLE_ROW_FLAG_MISSES_GEARS 0x40
 
 // A queued movement/rotation command, allocated by BattleAllocJointObject and linked
 // into one of the owning sprite's three tween slots.
@@ -158,6 +175,17 @@ typedef struct {
 
 // The g_BattleActors slot past the slots' own that BATTLE_ACTOR_SELECT_EXTRA names.
 #define BATTLE_EXTRA_ACTOR_SLOT 31
+
+// The actor slot the sprite script's extra-actor opcodes load, command and free.
+#define BATTLE_SCRIPT_ACTOR_SLOT 11
+
+// The conditionTimers entry that counts hyper mode's turns, and the turns it starts with.
+#define BATTLE_CONDITION_TIMER_HYPER 7
+#define BATTLE_HYPER_TURNS 3
+// The gear action rows the action work keeps a fuel cost for.
+#define BATTLE_GEAR_ROW_COST_COUNT 15
+// The largest gaugeMax, the command menu's gauge at the start of a turn.
+#define BATTLE_GAUGE_MAX 7
 
 // The g_BattleActors entries a command's 16-bit actor mask is walked over.
 #define BATTLE_MASKED_ACTOR_COUNT 13
@@ -643,7 +671,7 @@ typedef struct {
 
 // The figures the gear command panel shows for the acting slot (BattleBuildGearActionWork).
 typedef struct {
-    /* 0x00 */ u16 rowCosts[15]; // the fuel each of the actor's gear action rows costs
+    /* 0x00 */ u16 rowCosts[BATTLE_GEAR_ROW_COST_COUNT]; // the fuel each of the actor's gear action rows costs
     /* 0x1E */ u16 attackAmount; // the slot's attack figure: two stats times the weapon's attack
     /* 0x20 */ u8 unk20[4];
     /* 0x24 */ u16 flags; // the state's active effect bits and the low-hp/evade conditions

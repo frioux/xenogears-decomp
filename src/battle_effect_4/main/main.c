@@ -7,6 +7,7 @@
 #include "system/sprite.h"
 #include "system/graphics.h"
 #include "battle/state.h"
+#include "battle/sprite_flags.h"
 #include "battle_effect/sprite.h"
 
 // Copies of a sprite side by side, drifting with the step it would have moved by.
@@ -260,7 +261,7 @@ void BattleEffectCreateSpriteRow(SpriteData *pSprite) {
                                                       (WorkListCallback_t)BattleEffectUpdateSpriteRow,
                                                       (WorkListCallback_t)BattleEffectDrawSpriteRow, NULL);
     pRow->pSprite = pSprite;
-    pSprite->flags_0xAC.flags |= 0x20;
+    pSprite->flags_0xAC.flags |= BATTLE_SCRIPT_FLAG_AC_OWNS_WORK_ENTRIES;
     pRow->offset.vx = 0;
     pRow->offset.vy = 0;
     pRow->offset.vz = 0;
