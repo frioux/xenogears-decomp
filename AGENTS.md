@@ -48,7 +48,8 @@ required for a reliable build.
 
 ```sh
 colima status || colima start --vz-rosetta   # once per boot
-make check                                   # 1-2 min: clean build + sha256 of all outputs
+make check                                   # ~1 min: clean build + sha256 of all outputs
+make check CACHE=1                           # ~25 s: the same, compiles from the shared cache
 ```
 
 **Inputs.** Extract the game binaries from a disc 1 image (raw `MODE2/2352` `.bin`):
@@ -73,6 +74,7 @@ for running splat and the scripts on the host; the container has its own.
 | `make placeholders` / `make probes` | rewrite `reports/placeholders.tsv` / `reports/probes.tsv` |
 | `make boot-test` | write a disc image from the shiftable build and boot it in PCSX-Redux (on the host; `PAD=slus_006.64=0x1000` pads it first) |
 | `make build` | same without the checksum |
+| `make check CACHE=1` (also `build`, `shiftable*`, `shift-test`) | the same clean build and checks, with cc1, maspsx and as outputs taken from the cache under `~/xw/cache/build` when the same command ran on the same input before (`tools/scripts/fastbuild.py`, whose docstring says what the key holds). `objdiff-config`, `parks` and `check_bin.sh` use it by default (`CACHE=0` to not); `check` does not |
 | `make objdiff-config` | clean, build in *report* mode, assemble originals into `expected/`, write `objdiff.json`. Prerequisite for `diff_func.sh` |
 | `make report` | `check`, `objdiff-config`, `build/progress.json`, then `tools/progress/verified.py`: every live C function counts as matched, whatever objdiff scores its relocations |
 | `make parks` | `objdiff-config`, then compile every parked body and score it into `reports/parks.tsv` (section 3, Parks). Exit status 1 if a body does not compile |
@@ -85,7 +87,7 @@ for running splat and the scripts on the host; the container has its own.
 | `tools/scripts/placeholders.py` | count the placeholder names per binary (`func_`, default locals, and `D_` globals that some code reads, those only ever written, those no C refers to beyond declaring them) and per declaring directory (`unk` fields split the same way, `Unk` types; needs `clang`) into `reports/placeholders.tsv`; `--check` fails if the file is stale. |
 | `tools/scripts/declcheck.py` | check that the units agree on one set of declarations, as a modern compiler sees them: global types, prototypes, undeclared calls, `extern`s in .c files, clang errors and warnings, per binary, into `build/declcheck.tsv` (needs libclang, `LIBCLANG` overrides; no Docker). A report, not part of `make lint`: the counts should only go down. |
 | `tools/scripts/lint_sources.py` | scan `src/` for source mistakes that only surface as a confusing link error (a function both `INCLUDE_ASM`'d and defined in C, an unclosed block comment, ...), for inline assembly in `.c` files, and for assembly source out of step with its `ASM_SOURCE` lines or with `config/not_c.tsv`. `make check` runs it. |
-| `tools/scripts/check_bin.sh <bin>` | rebuild in matching mode and byte-check one output (~35 s). Use it when objdiff refuses to reach 100% for a function whose only difference is a relocation the linker resolves identically (a section-relative `.rodata` jump table against a named `jtbl_`). Leaves the tree in matching mode. |
+| `tools/scripts/check_bin.sh <bin>` | rebuild in matching mode (through the compile cache) and byte-check one output (~35 s). Use it when objdiff refuses to reach 100% for a function whose only difference is a relocation the linker resolves identically (a section-relative `.rodata` jump table against a named `jtbl_`). Leaves the tree in matching mode. |
 | `tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N]` | run [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) on one function, parked or live: thousands of small random edits to the C, each compiled with the unit's compiler and scored against the original (0 = identical). For a body that is structurally right and a register or delay slot off. Prints `RESULT PERMUTER_ZERO\|BETTER\|NONE` and the best candidate's diff; port the change by hand and confirm with `diff_func.sh`. Fetches the permuter into `tools/decomp-permuter` (gitignored) on first use; needs report mode. `--minutes 0` only scores the body. On an arm64 host it runs native builds of the same `cc1`s (`tools/permuter-native/`, image built on first use) at about 7x the Rosetta speed on a 670-instruction function and 10-20x on smaller ones (roughly 70-250 candidates a second), so a 10-minute run is 40,000 to 150,000. `-j` defaults to every VM core; pass a smaller one when sharing the machine. |
 | `tools/scripts/cc1_equiv.py` | prove the permuter's native compilers emit byte for byte what `tools/gcc-*` emit, over every unit, parked body and a sample of mutated candidates. Run after changing `tools/permuter-native/`, a preset or a compiler. |
 | `tools/scripts/own_rodata.py <bin>/<unit>` | give an overlay unit its own switch jump tables so a C `switch` links (section "Switch jump tables in overlays"). |
@@ -108,8 +110,11 @@ works on a copy of report mode's, under `build/parks/`):
   gears adds), so they never count as progress.
 
 Every `make build|check|objdiff-config|report` starts with a clean, so `asm/`,
-`expected/` and `build/` are regenerated each time (~30 s). Inside a mode, use
-`ninja` directly for incremental rebuilds.
+`expected/` and `build/` are regenerated each time (`objdiff-config` ~20 s). Inside a
+mode, use `ninja` directly for incremental rebuilds: it sees header edits (the cpp
+rule has a depfile) but not edits to an assembly source or asset a unit includes, and
+after a `CACHE=1` build its first run of a target recompiles it. `diff_func.sh`
+always recompiles its unit.
 
 ### Modifiable builds
 

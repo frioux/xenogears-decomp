@@ -49,6 +49,8 @@ if [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ]; then
         python3 -c 'import sys; sys.path.insert(0, "tools/scripts"); import parks_report; parks_report.write_ninja()'
         ninja_file=build/parks/build.ninja
     fi
+    # Always recompile the unit: ninja does not see an edit to an assembly source it includes.
+    rm -f "$base" "${base%.o}.s" "${base%.o}.i"
     # ninja reports compile errors on stdout; show them instead of scoring a stale object.
     if ! log=$(ninja -f "$ninja_file" "$base" 2>&1); then
         echo "COMPILE FAILED: $base was not rebuilt, nothing below this line is a score" >&2

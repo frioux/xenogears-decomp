@@ -10,6 +10,10 @@ OBJDIFF      := $(OBJDIFF_DIR)/objdiff
 # prefer the repo venv when it is runnable on this host (inside the container it is not)
 PYTHON       := $(shell sh -c 'test -x .venv/bin/python3 && .venv/bin/python3 -c "" 2>/dev/null && echo .venv/bin/python3 || echo python3')
 SHA256SUM    := $(shell sh -c 'command -v sha256sum || echo "shasum -a 256"')
+# CACHE=1: take cc1, maspsx and as outputs from the cache every clone shares
+# (tools/scripts/fastbuild.py). objdiff-config and parks default to it, check does not.
+CACHE        ?= 0
+CACHE_DIR    := $(HOME)/xw/cache/build
 # only allocate a TTY for the container when we have one (CI / agents often do not)
 DOCKER_TTY   := $(shell sh -c '[ -t 0 ] && echo -it || echo -i')
 
@@ -92,28 +96,32 @@ docker:
 # Rosetta (splat split, for hours), and a deadline turns that into a failure.
 BUILD_TIMEOUT ?= 1800
 build objdiff-config report parks shiftable shiftable-check shift-test: docker
-	docker run --rm $(DOCKER_TTY) --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && timeout $(BUILD_TIMEOUT) make $@ PAD="$(PAD)"'
+	@mkdir -p $(CACHE_DIR)
+	docker run --rm $(DOCKER_TTY) --platform=linux/amd64 -v$(PWD):/xenogears-decomp -v$(CACHE_DIR):/xeno-cache -eXENO_CACHE=/xeno-cache ethos:latest /bin/bash -c '. /.venv/bin/activate && timeout $(BUILD_TIMEOUT) make $@ PAD="$(PAD)" $(if $(filter command line,$(origin CACHE)),CACHE=$(CACHE))'
 # Open a shell in the build container with the repo mounted, for running ninja /
 # objdiff / objdump by hand.
 shell: docker
 	docker run --rm -it --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && exec bash'
 else
+COMPILE = if [ "$(CACHE)" = 1 ]; then $(PYTHON) tools/scripts/fastbuild.py compile; else ninja -j$(NUMPROC); fi
+
 build:
 	tools/scripts/patch_maspsx.sh
 	$(MAKE) clean; \
-	$(GEARS) matching; \
+	$(PYTHON) tools/scripts/fastbuild.py gears $(GEARS) matching; \
 	$(PYTHON) tools/scripts/host_syms.py; \
 	ninja -t clean; \
-	ninja -j$(NUMPROC)
+	$(COMPILE)
 
+objdiff-config: CACHE = 1
 objdiff-config:
 	tools/scripts/patch_maspsx.sh
 	$(MAKE) clean; \
-	$(GEARS) report; \
+	$(PYTHON) tools/scripts/fastbuild.py gears $(GEARS) report; \
 	$(PYTHON) tools/scripts/host_syms.py; \
 	sed -i 's/ -DNON_MATCHING -DSKIP_ASM / -DSKIP_ASM /' build.ninja; \
 	ninja -t clean; \
-	ninja -j$(NUMPROC); \
+	$(COMPILE); \
 	mkdir -p $(EXPECTED_DIR); \
 	mv build/asm $(EXPECTED_DIR)/asm; \
 	$(PYTHON) $(OBJDIFF_DIR)/objdiff_generate.py $(OBJDIFF_DIR)/config.yaml
@@ -157,8 +165,9 @@ placeholders:
 check: clean build
 	@$(SHA256SUM) --check $(CONFIG_DIR)/checksum.sha
 	@$(PYTHON) tools/scripts/memory_map.py
-	@$(PYTHON) tools/scripts/not_c.py --check
-	@$(PYTHON) tools/scripts/lint_sources.py -q
+	@$(PYTHON) tools/scripts/not_c.py --check & not_c=$$!; \
+	$(PYTHON) tools/scripts/lint_sources.py -q; \
+	wait $$not_c
 
 # Static progress site (build/progress-site/index.html) from the objdiff report.
 progress: report
@@ -243,6 +252,7 @@ help:
 	@printf '  %-20s %s\n' \
 		build "matching build of all 25 binaries (also the default)" \
 		check "clean build, then checksums, memory map, not_c and source lint" \
+		"check CACHE=1" "the same, compiles from the cache in ~/xw/cache/build" \
 		portable-test "portable/ C against the retail assembly (after a build)" \
 		extract "DISC=<disc 1 .bin>: binaries from the disc into disc/" \
 		objdiff-config "report-mode build and objdiff.json, for diff_func.sh" \

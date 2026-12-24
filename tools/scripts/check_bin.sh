@@ -10,8 +10,8 @@
 # forever. The linked bytes are the real gate (that is what `make check` uses),
 # so this rebuilds in matching mode and compares the one output you care about.
 #
-# Cost: a full clean build of every output (~60-90 s). That is the price of
-# certainty; use it at the end of a batch, not in the inner loop.
+# Cost: a clean build of every output through the compile cache (CACHE=1,
+# fastbuild.py): ~30 s when little has changed, over a minute on an empty cache.
 #
 # A failed build prints the last lines of its output.
 #
@@ -31,7 +31,7 @@ fi
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
-if ! make build >"$log" 2>&1; then
+if ! make build CACHE=1 >"$log" 2>&1; then
     tail -n 30 "$log" >&2
     echo "$out: BUILD FAILED" >&2
     exit 1
