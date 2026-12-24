@@ -187,7 +187,7 @@ int CdDataSync(int mode) {
     CD_datasync(mode);
 }
 
-static inline int ENCODE_BCD(n) { return ((n / 10) << 4) + (n % 10); }
+static inline int ENCODE_BCD(int n) { return ((n / 10) << 4) + (n % 10); }
 
 CdlLOC* CdIntToPos(int i, CdlLOC* p) {
 

@@ -17,7 +17,6 @@
 
 extern void* alloca(u_int size);
 
-extern void ShopMenuSetQuadVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height);
 
 // Defined with u16 x, y, scale and u8 mirror flags; no caller here masks them
 extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale, s32 mirrorX, s32 mirrorY);
@@ -2973,9 +2972,8 @@ u_short ShopMenuGetCharacterEquippedItemFlags(u_char itemID, u_char itemType) {
     return equippedFlags;
 }
 
-// Old-style declaration on purpose, as in ShopMenuRenderSellItemRows: retail's call site for
-// ShopMenuSetQuadVertices saw no prototype, so its u_short y argument is passed unmasked.
-extern void ShopMenuSetQuadVertices();
+// Retail passed ShopMenuSetQuadVertices's u_short arguments unmasked here, as without a prototype:
+// the calls go through a pointer of the promoted types.
 // The digit codes are written through the rect struct's own expression (`&rect` + the
 // post-loop `k`), as in ShopMenuRenderSellItemRows: a RECT* local for the units digit and the
 // two LoadImage calls costs the `li s2,0x28` hoist and moves i from $s3 to $s2.
@@ -3057,13 +3055,13 @@ void ShopMenuRenderBuyItemRows(s32 scrollOffset, s32 newGoldAmount, u8* pItemAff
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
             ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemNames[i], i, 0x80, pItemAffordable[i] + 1);
-            ShopMenuSetQuadVertices(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i,
+            ((void (*)(SVECTOR*, int, int, int, int))ShopMenuSetQuadVertices)(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemNames[i].width, FONT_LETTER_HEIGHT);
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
             DrawSync(0);
             ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemQuantities[i], i, 0x80, pItemAffordable[i] + 2);
-            ShopMenuSetQuadVertices(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i,
+            ((void (*)(SVECTOR*, int, int, int, int))ShopMenuSetQuadVertices)(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemQuantities[i].width, FONT_LETTER_HEIGHT);
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
@@ -3877,11 +3875,8 @@ s32 ShopMenuUpdateItemDescription(u_char itemId, u_char itemType) {
     return sellPrice;
 }
 
-// Old-style declaration on purpose: retail's call site for ShopMenuSetQuadVertices saw no prototype, so
-// its u_short y argument is passed unmasked. The header's prototype makes cc1 emit `andi a2,a2,0xFFFF`
-// and takes this function from 1628 to 1632 bytes.
-extern void ShopMenuSetQuadVertices();
-
+// Retail passed ShopMenuSetQuadVertices's u_short arguments unmasked here, as without a prototype:
+// the calls go through a pointer of the promoted types.
 void ShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, u8* pItemSellQtys, u8* pItemQtys) {
     RECT rect;
     u8 digitBuffer[0xE];
@@ -3946,13 +3941,13 @@ void ShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, 
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
             ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemNames[i], i, 0x80, MENU_STRING_ATTR_SOLID + 1);
-            ShopMenuSetQuadVertices(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i,
+            ((void (*)(SVECTOR*, int, int, int, int))ShopMenuSetQuadVertices)(g_Menu->pShop->strItemNames[i].vertices, 0x24, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemNames[i].width, FONT_LETTER_HEIGHT);
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
             LoadImage(&rect, pWorkspace);
             DrawSync(0);
             ShopMenuSetStringPrimitives(&g_Menu->pShop->strItemQuantities[i], i, 0x80, MENU_STRING_ATTR_SOLID + 2);
-            ShopMenuSetQuadVertices(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i,
+            ((void (*)(SVECTOR*, int, int, int, int))ShopMenuSetQuadVertices)(g_Menu->pShop->strItemQuantities[i].vertices, 0x8C, 0x32 + FONT_LETTER_HEIGHT * i,
                 g_Menu->pShop->strItemQuantities[i].width, FONT_LETTER_HEIGHT);
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;

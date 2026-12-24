@@ -1223,7 +1223,9 @@ void SoundHeapSetBlockMemory(void* pBlockMemory, void* pSrc, int size) {
     }
 
     for (nCount = size & 3; nCount != 0; nCount--) {
-        *((u8*)pCurDst)++ = *((u8*)pCurSrc)++;
+        *(u8*)pCurDst = *(u8*)pCurSrc;
+        pCurSrc = (u32*)((u8*)pCurSrc + 1);
+        pCurDst = (u32*)((u8*)pCurDst + 1);
     }
 }
 

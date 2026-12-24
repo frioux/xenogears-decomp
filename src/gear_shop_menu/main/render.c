@@ -283,7 +283,7 @@ void GearShopMenuAnimateOptionHighlight(void) {
     if (g_Menu->pGearStatusPanel->optionHighlightState) {
         // update timer?
         if (g_Menu->pGearStatusPanel->optionHighlightTimer != 0) {
-            (s8)g_Menu->pGearStatusPanel->optionHighlightTimer -= 1;
+            *(s8*)&g_Menu->pGearStatusPanel->optionHighlightTimer -= 1;
             return;
         }
 
@@ -2464,7 +2464,7 @@ s32 GearShopMenuShopModeSubmenu(void) {
                     break;
                 case MENU_INPUT_DOWN:                             /* switch 1 */
                     if (g_Menu->subMenuChoice != 0) {
-                        (s8)g_Menu->subMenuChoice -= 1;
+                        *(s8*)&g_Menu->subMenuChoice -= 1;
                     } else {
                         g_Menu->subMenuChoice = g_Menu->subMenuNumChoices + 0xFF;
                     }

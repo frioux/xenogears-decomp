@@ -7,9 +7,9 @@ extern void InterruptCallback(unsigned int irq, VoidCallback_t fn);
 // Adapted from https://github.com/sozud/psy-q-decomp
 
 SetVsyncIntrCallback_t startIntrVSync();
-void trapIntrVSync(void);
-void setIntrVSync(unsigned int index, VoidCallback_t callback);
-void memclrIntrVSync(void(**callbacks)(void), unsigned int numCallbacks);
+static void trapIntrVSync(void);
+static void setIntrVSync(unsigned int index, VoidCallback_t callback);
+static void memclrIntrVSync(void(**callbacks)(void), unsigned int numCallbacks);
 
 SetVsyncIntrCallback_t startIntrVSync() {
     *g_pTMR_HRETRACE_MODE = 0x107;
