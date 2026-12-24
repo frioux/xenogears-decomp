@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/main.h"
 #include "psyq/memory.h"
 #include "psyq/libetc.h"
 #include "main/game.h"
@@ -39,7 +40,6 @@
 #define WORLD_MAP_QUAD_COUNT 4
 
 // the shadows WorldMapAllocShadowBuffers holds, one SVECTOR and one POLY_FT4 each
-#define WORLD_MAP_SHADOW_COUNT 16
 
 // the two per-frame map work buffers
 #define WORLD_MAP_WORK_BUFFER_SIZE 4096
@@ -93,6 +93,10 @@ typedef struct {
 } WorldMapSceneHandlers; // Size: 0xC
 
 extern WorldMapSceneHandlers g_WorldMapSceneHandlers[];
+// g_WorldMapInitModeIndex on entering the overlay: a new visit, or a return to the one
+// that left for a battle or a menu.
+#define WORLD_MAP_INIT_FRESH 0
+#define WORLD_MAP_INIT_RESUME 1
 extern s32 g_WorldMapInitModeIndex;
 extern s32 g_WorldMapMapIndex;
 extern s32 g_WorldMapBattleMusicFileIndex;
@@ -133,23 +137,23 @@ void WorldMapMain(void) {
         g_GameState.worldMapPosX = 0x7580;
         g_GameState.worldMapPosZ = 0x2C00;
         g_GameState.worldMapPlayerRotation = 0;
-        g_GameState.partyMembers[0] = 0;
-        g_GameState.partyMembers[1] = 0xA;
-        g_GameState.partyMembers[2] = 5;
+        g_GameState.partyMembers[0] = CHARACTER_ID_FEI;
+        g_GameState.partyMembers[1] = CHARACTER_ID_EMERADA2;
+        g_GameState.partyMembers[2] = CHARACTER_ID_LICO;
         g_GameState.gearRide[0] = 0;
         g_GameState.gearRide[1] = 0;
         g_GameState.gearRide[2] = 0;
-        g_GameState.characters[0].gearId = 0xF;
-        g_GameState.characters[1].gearId = 2;
-        g_GameState.characters[2].gearId = 3;
-        g_GameState.characters[3].gearId = 4;
-        g_GameState.characters[4].gearId = 5;
-        g_GameState.characters[5].gearId = 6;
-        g_GameState.characters[6].gearId = 9;
-        g_GameState.characters[7].gearId = 7;
-        g_GameState.characters[8].gearId = 8;
-        g_GameState.characters[9].gearId = 3;
-        g_GameState.characters[10].gearId = 9;
+        g_GameState.characters[CHARACTER_ID_FEI].gearId = 0xF;
+        g_GameState.characters[CHARACTER_ID_ELLY].gearId = 2;
+        g_GameState.characters[CHARACTER_ID_SHITAN].gearId = 3;
+        g_GameState.characters[CHARACTER_ID_BALTHO].gearId = 4;
+        g_GameState.characters[CHARACTER_ID_BILLY].gearId = 5;
+        g_GameState.characters[CHARACTER_ID_LICO].gearId = 6;
+        g_GameState.characters[CHARACTER_ID_EMERADA].gearId = 9;
+        g_GameState.characters[CHARACTER_ID_CHUCHU].gearId = 7;
+        g_GameState.characters[CHARACTER_ID_MARIA].gearId = 8;
+        g_GameState.characters[CHARACTER_ID_SHITAN2].gearId = 3;
+        g_GameState.characters[CHARACTER_ID_EMERADA2].gearId = 9;
         g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_MAP(0)] = WORLD_MAP_FIRST_MAP_NUM;
         g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_X(0)] = 0x7500;
         g_GameState.fieldScriptMemory[WORLD_MAP_VAR_PARTY_Z(0)] = 0x2E58;
@@ -165,14 +169,14 @@ void WorldMapMain(void) {
         g_GameState.waypointModelZ = g_WorldMapWaypointTileZ[g_GameState.waypointModelZ];
     }
     HeapChangeCurrentUser(HEAP_USER_KAZM, NULL);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapInitLoadQueues();
     WorldMapAllocWorkBuffers();
     WorldMapSelectMode();
     if (g_GameState.nextMapFlags & WORLD_MAP_ENTRY_RESUME) {
-        g_WorldMapInitModeIndex = 1;
+        g_WorldMapInitModeIndex = WORLD_MAP_INIT_RESUME;
     } else {
-        g_WorldMapInitModeIndex = 0;
+        g_WorldMapInitModeIndex = WORLD_MAP_INIT_FRESH;
     }
     g_WorldMapExitFlag = 0;
     g_WorldMapMapIndex = (g_GameState.mapNum & WORLD_MAP_MAP_NUM_MASK) - WORLD_MAP_FIRST_MAP_NUM;
@@ -198,8 +202,8 @@ void WorldMapMain(void) {
 
     switch (g_WorldMapAreaMode) {
     case WORLD_MAP_AREA_MODE_EXIT_TO_FIELD:
-        LoadGameStateOverlay(1);
-        ChangeGameState(1);
+        LoadGameStateOverlay(GAME_STATE_FIELD);
+        ChangeGameState(GAME_STATE_FIELD);
         if (g_WorldMapExitFlag == 0) {
             if (g_WorldMapAreaRect->mode == 3) {
                 WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTarget, 3, g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG]);
@@ -212,8 +216,8 @@ void WorldMapMain(void) {
         g_GameState.fieldScriptMemory[WORLD_MAP_VAR_MAP_NUM] = g_WorldMapMapIndex + WORLD_MAP_FIRST_MAP_NUM;
         break;
     case WORLD_MAP_AREA_MODE_BATTLE:
-        LoadGameStateOverlay(2);
-        ChangeGameState(2);
+        LoadGameStateOverlay(GAME_STATE_BATTLE);
+        ChangeGameState(GAME_STATE_BATTLE);
         g_GameEncounterLoadPending = 0;
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
             g_GameState.savedGearRide[i] = g_GameState.gearRide[i];
@@ -226,7 +230,7 @@ void WorldMapMain(void) {
         SoundPlayAudioManager(g_SoundAudioManager, SPU_VOL_MAX, 0);
         break;
     default:
-        ChangeGameState(0);
+        ChangeGameState(GAME_STATE_KERNEL_MENU);
         setRECT(&rect, 0, 0, 0x13F, 0x1AF);
         ClearImage(&rect, 0, 0, 0x40);
         DrawSync(0);
@@ -383,7 +387,7 @@ void WorldMapMainLoop(void) {
 }
 
 s32 WorldMapModeInitNop(s32 index) {
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 extern void WorldMapDrawMinimap(void);
@@ -419,7 +423,7 @@ s32 WorldMapUpdateRoamingFrame(s32 index) {
     if (g_GameState.hideMinimap == 0) {
         WorldMapDrawMinimap();
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 typedef struct {
     s16 fileIndex;
@@ -646,7 +650,7 @@ void WorldMapInitializeRoamingMode(void) {
     g_WorldMapFadeActive = 1;
     g_WorldMapMoveCloudsCallback = WorldMapMoveClouds;
     WorldMapComputeClipPlaneVectors();
-    if (g_WorldMapInitModeIndex == 0) {
+    if (g_WorldMapInitModeIndex == WORLD_MAP_INIT_FRESH) {
         SoundFreeLoadedWdsAndAudioManager();
     } else {
         SoundStopAllAudioManagers();
@@ -656,7 +660,7 @@ void WorldMapInitializeRoamingMode(void) {
     }
     if (g_GameState.worldMapMenuActive != 0) {
         WorldMapSetPositionFromState();
-    } else if (g_WorldMapInitModeIndex == 0) {
+    } else if (g_WorldMapInitModeIndex == WORLD_MAP_INIT_FRESH) {
         WorldMapSetPlayerPositionFromPoint(g_WorldMapAreaIndex);
     } else {
         WorldMapLoadState();
@@ -678,11 +682,11 @@ void WorldMapInitializeRoamingMode(void) {
     WorldMapSetupSkyPrims();
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
-    if (g_WorldMapInitModeIndex == 0) {
+    if (g_WorldMapInitModeIndex == WORLD_MAP_INIT_FRESH) {
         g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
     }
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
-    if (g_WorldMapInitModeIndex == 0) {
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
+    if (g_WorldMapInitModeIndex == WORLD_MAP_INIT_FRESH) {
         WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
         do {
             WorldMapUpdateLoadQueue();
@@ -692,7 +696,7 @@ void WorldMapInitializeRoamingMode(void) {
         WorldMapRefreshGrid(&g_WorldMapCameraTarget);
         WorldMapWaitForQueuedLoads();
     }
-    if (g_WorldMapInitModeIndex == 0) {
+    if (g_WorldMapInitModeIndex == WORLD_MAP_INIT_FRESH) {
         pLoadBuffer = g_SoundBankLoadBuffer;
         while (g_SoundControlFlags & SOUND_CTL_FLAG_TRANSFER_BUSY) {
         }
@@ -722,7 +726,7 @@ void WorldMapInitializeRoamingMode(void) {
         SoundReloadAudioManagerSamples(g_SoundAudioManager, SPU_VOL_MAX, WORLD_MAP_SOUND_FADE_IN_FRAMES);
     }
     switch (g_WorldMapInitModeIndex) {
-    case 0:
+    case WORLD_MAP_INIT_FRESH:
         for (nSlot = 0; g_WorldMapSlotInitEntries[nSlot].pEnterHandler != NULL; nSlot++) {
             WorldMapAddSlot(g_WorldMapSlotInitEntries[nSlot].pEnterHandler, g_WorldMapSlotInitEntries[nSlot].pUpdateHandler);
         }
@@ -735,9 +739,9 @@ void WorldMapInitializeRoamingMode(void) {
             } while (pEntry->pEnterHandler != NULL);
         }
         break;
-    case 1:
+    case WORLD_MAP_INIT_RESUME:
         WorldMapSetSlotEnterHandler(WorldMapModeInitFadeRect, 0);
-        WorldMapSetSlotEnterHandler(WorldMapInitPartyActorSlotSprite, 1);
+        WorldMapSetSlotEnterHandler(WorldMapInitPartyActorSlotSprite, WORLD_MAP_SLOT_PARTY_FIRST);
         WorldMapSetSlotEnterHandler(WorldMapModeInitCharacterSprite1, WORLD_MAP_SLOT_PARTY_FIRST + 1);
         WorldMapSetSlotEnterHandler(WorldMapModeInitCharacterSprite2, WORLD_MAP_SLOT_PARTY_FIRST + 2);
         WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor0, WORLD_MAP_SLOT_GEAR_FIRST);
@@ -780,7 +784,7 @@ void WorldMapInitializeRoamingMode(void) {
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();
     WorldMapAllocSpritePrimBuffers();
-    if (g_WorldMapInitModeIndex == 0) {
+    if (g_WorldMapInitModeIndex == WORLD_MAP_INIT_FRESH) {
         WorldMapInitEncounterTimers();
     }
     SystemTransferPaletteToVRAM(WORLD_MAP_SYSTEM_PALETTE_X, WORLD_MAP_SYSTEM_PALETTE_Y);
@@ -901,7 +905,7 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
     for (i = 0; i < WORLD_MAP_SCREEN_COLUMN_COUNT; i++) {
         pFt4 = &pFt4s[i];
         setPolyFT4(pFt4);
-        setRGB0(pFt4, 0x80, 0x80, 0x80);
+        setRGB0(pFt4, WORLD_MAP_SHADE_NEUTRAL, WORLD_MAP_SHADE_NEUTRAL, WORLD_MAP_SHADE_NEUTRAL);
         setShadeTex(pFt4, 1);
     }
     setXYWH(&pFt4s[0], 0, 0, WORLD_MAP_SCREEN_COLUMN_WIDTH, WORLD_MAP_BUFFER_HEIGHT - 1);
@@ -1210,7 +1214,7 @@ void WorldMapSetupSkyPrims(void) {
     u16 clut;
     s32 i;
 
-    tpage = GetTPage(0, 1, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
+    tpage = GetTPage(0, WORLD_MAP_TPAGE_ABR_FULL, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
     clut = GetClut(WORLD_MAP_SKY_CLUT_VRAM_X, WORLD_MAP_CLUT_VRAM_Y);
     pPrim = &g_WorldMapSkyPrims[0][0];
     for (i = 0; i < WORLD_MAP_QUAD_COUNT; i++, pPrim++) {
@@ -1295,10 +1299,10 @@ void WorldMapDrawSky(void) {
 // The minimap's two textured quads; the second is a copy of the first.
 extern POLY_FT4 g_WorldMapMinimapQuads[2];
 extern DR_TPAGE g_WorldMapMinimapDrawTpage;
-extern TILE g_WorldMapMinimapMarkerTiles[0x40];
+extern TILE g_WorldMapMinimapMarkerTiles[WORLD_MAP_MINIMAP_MARKER_COUNT * 2];
 
 // Four per frame.
-extern POLY_G3 g_WorldMapMinimapArrowPrims[8];
+extern POLY_G3 g_WorldMapMinimapArrowPrims[WORLD_MAP_MINIMAP_ARROW_COUNT * 2];
 
 void WorldMapInitMinimapPrims(void) {
     POLY_FT4* pPrim;
@@ -1324,16 +1328,16 @@ void WorldMapInitMinimapPrims(void) {
     pPrim->v2 = 0xFF;
     pPrim->u3 = 0x7F;
     pPrim->v3 = 0xFF;
-    pPrim->r0 = 0x80;
-    pPrim->g0 = 0x80;
-    pPrim->b0 = 0x80;
+    pPrim->r0 = WORLD_MAP_SHADE_NEUTRAL;
+    pPrim->g0 = WORLD_MAP_SHADE_NEUTRAL;
+    pPrim->b0 = WORLD_MAP_SHADE_NEUTRAL;
     pPrim->tpage = GetTPage(0, 0, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y);
     pPrim->clut = GetClut(0x100, WORLD_MAP_CLUT_VRAM_Y);
     SetSemiTrans(pPrim, 1);
     pPrim[1] = pPrim[0];
-    SetDrawTPage(&g_WorldMapMinimapDrawTpage, 1, 0, GetTPage(0, 1, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y));
+    SetDrawTPage(&g_WorldMapMinimapDrawTpage, 1, 0, GetTPage(0, WORLD_MAP_TPAGE_ABR_FULL, WORLD_MAP_TEXTURE_VRAM_X, WORLD_MAP_TEXTURE_VRAM_Y));
     pPoly = g_WorldMapMinimapArrowPrims;
-    for (i = 0; i < 8; i++, pPoly++) {
+    for (i = 0; i < WORLD_MAP_MINIMAP_ARROW_COUNT * 2; i++, pPoly++) {
         setPolyG3(pPoly);
         pPoly->r0 = 0xFF;
         pPoly->g0 = 0x40;
@@ -1347,7 +1351,7 @@ void WorldMapInitMinimapPrims(void) {
         SetSemiTrans(pPoly, 1);
     }
     pTile = g_WorldMapMinimapMarkerTiles;
-    for (i = 0; i < 64; i++, pTile++) {
+    for (i = 0; i < WORLD_MAP_MINIMAP_MARKER_COUNT * 2; i++, pTile++) {
         setTile(pTile);
         pTile->r0 = 0x80;
         pTile->g0 = 0x80;
@@ -1370,7 +1374,7 @@ typedef struct {
 } WorldMapScratch; // Size: 0x110
 
 extern SVECTOR g_WorldMapMinimapArrowVertices[];
-extern u16 g_WorldMapMinimapMarkerPositions[0x20 * 2]; // an x and a y each
+extern u16 g_WorldMapMinimapMarkerPositions[WORLD_MAP_MINIMAP_MARKER_COUNT * 2]; // an x and a y each
 
 // Draws the minimap's arrows and markers: each set bit of the visibility word places one
 // marker.

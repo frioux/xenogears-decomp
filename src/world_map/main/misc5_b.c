@@ -91,7 +91,7 @@ s32 WorldMapUpdateGroupModeSequence(s32 idx) {
         pPlayer->state = 1;
         break;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapSnapCameraToPlayer(int idx) {
@@ -110,7 +110,7 @@ int WorldMapSnapCameraToPlayer(int idx) {
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
     pPlayer->work.pathCamera.speed = 0x40;
     pPlayer->work.pathCamera.position = 0;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdatePathCamera(s32 idx) {
@@ -258,7 +258,7 @@ skipPath:
     ((u16 *)pScratch)[0x51] = jitter;
     g_WorldMapPathFrame.eye.vy += ((u16 *)pScratch)[0x51];
     g_WorldMapPathFrame.at.vy += ((u16 *)pScratch)[0x51];
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapInitGroup4Actor(int idx) {
@@ -280,7 +280,7 @@ int WorldMapInitGroup4Actor(int idx) {
     pPlayer->dir.vx = 0;
     pPlayer->pos.vy = 0;
     pPlayer->pos.vz = 0x400000;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 int WorldMapUpdateGroup4Actor(int idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
@@ -318,7 +318,7 @@ int WorldMapUpdateGroup4Actor(int idx) {
         WorldMapInitSpriteGroupSprites(0x1F, (void *)&pScratchPos[0x50], 0);
         break;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 int WorldMapInitGroup5Actor(int idx) {
     WorldMapGroup *pLayer;
@@ -337,7 +337,7 @@ int WorldMapInitGroup5Actor(int idx) {
     pPlayer->dir.vx = 0;
     pPlayer->pos.vy = 0;
     pPlayer->pos.vz = 0x200000;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 int WorldMapUpdateGroup5Actor(int idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
@@ -364,7 +364,7 @@ int WorldMapUpdateGroup5Actor(int idx) {
         ((SVECTOR *)(pScratch + 0xA0))->vz = pPlayer->pos.vz >> 12;
         WorldMapInitSpriteGroupSprites(0x1E, ((SVECTOR *)(pScratch + 0xA0)), 0);
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 int WorldMapInitGroup9Actor(int idx) {
     WorldMapGroup *pLayer;
@@ -383,7 +383,7 @@ int WorldMapInitGroup9Actor(int idx) {
     pPlayer->pos.vx = 0xC00000;
     pPlayer->pos.vy = 0;
     pPlayer->pos.vz = 0;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 int WorldMapUpdateGroup9Actor(int idx) {
     WorldMapSlot *pPlayer = g_WorldMapSlots + idx;
@@ -395,7 +395,7 @@ int WorldMapUpdateGroup9Actor(int idx) {
         pLayer[7].hidden = 1;
         pLayer[8].hidden = 1;
         WorldMapDeactivateSpriteGroup(0x16);
-        return 3;
+        return WORLD_MAP_SLOT_STATE_IDLE;
     }
     pPlayer->pos.vz += pPlayer->dir.vz;
     WorldMapWrapPosition(&pPlayer->pos);
@@ -407,7 +407,7 @@ int WorldMapUpdateGroup9Actor(int idx) {
     WORLD_MAP_TILE_POS->vy = pPlayer->pos.vy >> 12;
     WORLD_MAP_TILE_POS->vz = pPlayer->pos.vz >> 12;
     WorldMapInitSpriteGroupSprites(0x16, WORLD_MAP_TILE_POS, 0);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapInitGroup10Actor(int idx) {
@@ -426,7 +426,7 @@ int WorldMapInitGroup10Actor(int idx) {
     pPlayer->dir.vx = 0;
     pPlayer->pos.vy = 0;
     pPlayer->pos.vz = 0x100000;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapUpdateGroup10Actor(int idx) {
@@ -442,7 +442,7 @@ int WorldMapUpdateGroup10Actor(int idx) {
         WORLD_MAP_TILE_POS->vy = pPlayer->pos.vy >> 12;
         WORLD_MAP_TILE_POS->vz = pPlayer->pos.vz >> 12;
         WorldMapInitSpriteGroupSprites(0x1C, WORLD_MAP_TILE_POS, 0);
-        return 3;
+        return WORLD_MAP_SLOT_STATE_IDLE;
     }
     pPlayer->pos.vz += pPlayer->dir.vz;
     WorldMapWrapPosition(&pPlayer->pos);
@@ -454,5 +454,5 @@ int WorldMapUpdateGroup10Actor(int idx) {
     WORLD_MAP_TILE_POS->vy = pPlayer->pos.vy >> 12;
     WORLD_MAP_TILE_POS->vz = pPlayer->pos.vz >> 12;
     WorldMapInitSpriteGroupSprites(0x17, WORLD_MAP_TILE_POS, 0);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }

@@ -234,7 +234,7 @@ s32 WorldMapUpdateCameraPathFlight(s32 index) {
         pScratch[8] = dist;
         SoundSetElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0x87 - dist);
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapInitActorAtScrollPosition(s32 index) {
@@ -401,7 +401,7 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_MenuSedsFile);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
@@ -609,7 +609,7 @@ s32 WorldMapUpdateCutsceneTimeline(s32 index) {
     if (p->state != 4 && p->state != 5) {
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapInitActorRotationMatrix(s32 index) {
@@ -1028,7 +1028,7 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_MenuSedsFile);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();

@@ -63,7 +63,7 @@ int WorldMapUpdateSlotActorScriptState(int index) {
     default:
         break;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
     WorldMapSlot *pActor = &g_WorldMapSlots[index];
@@ -76,7 +76,7 @@ int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
     pActor->command = 1;
     pActor->state = 0;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 int WorldMapUpdateCameraSlot(int index) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
@@ -158,5 +158,5 @@ int WorldMapUpdateCameraSlot(int index) {
     *(s16 *)(0xA2 + pScratch) = (s16)nRand;
     g_WorldMapPathFrame.eye.vy += nRand;
     g_WorldMapPathFrame.at.vy += *(u16 *)(0xA2 + pScratch);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }

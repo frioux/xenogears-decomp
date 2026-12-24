@@ -40,7 +40,7 @@ s32 WorldMapSelectAreaAtPosition(VECTOR* p, s32 index) {
     while (pRect->mapNum != -1) {
         if ((x >= pRect->left) & (x <= pRect->left + pRect->width) & (z >= pRect->top) &
             (z <= pRect->top + pRect->height)) {
-            if (pRect->mode == 4) {
+            if (pRect->mode == WORLD_MAP_AREA_RECT_MODE_MODE4) {
                 g_WorldMapAreaRect = WORLD_MAP_AREA_RECT_NONE;
                 g_WorldMapAreaId = WORLD_MAP_AREA_NONE;
                 g_WorldMapMode4AreaId = pRect->value;
@@ -551,7 +551,7 @@ s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, 
                 ret = 1;
                 again = 0;
                 break;
-            case 1:
+            case WORLD_MAP_CLIP_PAST_EDGE01:
                 if (pTri[(s16)triIndex].next[0] == WORLD_MAP_STEP_NONE) {
                     ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
                     g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
@@ -566,7 +566,7 @@ s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, 
                     }
                 }
                 break;
-            case 2:
+            case WORLD_MAP_CLIP_PAST_EDGE12:
                 if (pTri[(s16)triIndex].next[1] == WORLD_MAP_STEP_NONE) {
                     ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
                     g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
@@ -581,7 +581,7 @@ s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, 
                     }
                 }
                 break;
-            case 4:
+            case WORLD_MAP_CLIP_PAST_EDGE02:
                 if (pTri[(s16)triIndex].next[2] == WORLD_MAP_STEP_NONE) {
                     ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
                     g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
@@ -770,7 +770,7 @@ s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, 
                     break;
                 }
                 break;
-            case 7:
+            case WORLD_MAP_CLIP_PAST_EDGE01 | WORLD_MAP_CLIP_PAST_EDGE12 | WORLD_MAP_CLIP_PAST_EDGE02:
                 break;
             }
         } while (again);

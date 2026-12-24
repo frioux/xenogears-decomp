@@ -70,7 +70,7 @@ s32 WorldMapUpdateFrame(s32 index) {
     WorldMapDrawSky();
     WorldMapDrawBackdrop();
     WorldMapDrawClouds();
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapRunSlotScript(s32 index) {
@@ -85,7 +85,7 @@ s32 WorldMapRunSlotScript(s32 index) {
         cmd = *(s32*)pCmd;
         n = g_WorldMapScriptOpHandlers[cmd & 0xFFFF](pSlot, cmd >> 16, pCmd[2], pCmd[3]);
     } while (n != 0);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapScriptOp00End(void) {
@@ -293,7 +293,7 @@ void WorldMapInitializeModeWithLookAround(void) {
     WorldMapInitFrameAnimEntries();
     WorldMapSetupSkyPrims();
     WorldMapInitSpriteGroupTables();
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
@@ -355,7 +355,7 @@ s32 WorldMapInitLookAroundCamera(s32 slotIndex) {
     *(WorldMapBytes8 *)0x1F8000A0 = *(WorldMapBytes8 *)&g_WorldMapPathFrame.eye;
     *(WorldMapBytes8 *)&g_WorldMapPathFrame.eye = *(WorldMapBytes8 *)&g_WorldMapPathFrame.at;
     *(WorldMapBytes8 *)&g_WorldMapPathFrame.at = *(WorldMapBytes8 *)0x1F8000A0;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
@@ -404,7 +404,7 @@ s32 WorldMapUpdateLookAroundCamera(s32 slotIndex) {
     *(WorldMapBytes8*)&g_WorldMapPathFrame.at = *(WorldMapBytes8*)(pScratch + 0xA0);
     g_WorldMapCameraRot.vy = (g_WorldMapCameraRot.vy + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
     SetGeomScreen(g_WorldMapProjectionDistance);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapSlotEnterNop(s32 index) {
@@ -475,7 +475,7 @@ void WorldMapInitializeModeWithCameraFlight(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_MenuSedsFile);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();

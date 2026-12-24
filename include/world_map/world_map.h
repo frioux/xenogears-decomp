@@ -4,6 +4,7 @@
 #include "common.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "psyq/libspu_regs.h"
 #include "system/model.h"
 #include "system/sprite.h"
 #include "system/sound.h"
@@ -24,7 +25,6 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_ANGLE_FULL_TURN 0x1000
 #define WORLD_MAP_ANGLE_HALF_TURN 0x800
 #define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
-#define WORLD_MAP_ANGLE_MASK 0xFFF
 
 // The values WorldMapUpdateSlots reads in WorldMapSlot.slotState, and a slot handler
 // returns: 0 runs the enter handler, 1 the update handler, 2 counts slotStateTimer down
@@ -54,13 +54,9 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
 #define WORLD_MAP_TPAGE_ABR_SUBTRACTIVE 3
 
-// The archive directory this overlay's files are read through.
-#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 // The mode initialisers spin while ArchiveDataSync reports at least this many reads queued.
 #define WORLD_MAP_ARCHIVE_PENDING_BUSY 3
 
-// The SPU's maximum volume, which SoundPlayAudioManager takes as its volume.
-#define SPU_VOL_MAX 0x7F
 // Frames SoundSetAudioManagerVolumeWithFade takes to reach silence.
 #define WORLD_MAP_SOUND_FADE_OUT_FRAMES 240
 
@@ -75,6 +71,7 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 // GPU primitive codes and the packet length of a POLY_FT4 in words past its tag.
 #define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
 #define WORLD_MAP_PRIM_CODE_SEMI_TRANS 0x2
+#define WORLD_MAP_PRIM_CODE_RAW_TEXTURE 0x1 // the texture is not modulated by the primitive colour
 #define WORLD_MAP_PRIM_TAG_LEN 9
 // The texture page and CLUT of the sprite primitive templates.
 #define WORLD_MAP_PRIM_TPAGE_X 0x340
@@ -93,29 +90,17 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 // The words of one sprite set's parameter record.
 #define WORLD_MAP_SPRITE_SET_PARAM_COUNT 14
 
+// a fading slot's two group scale factors grow by this much every frame, up to
+// WORLD_MAP_SLOT_SCALE_MAX (WorldMapUpdateGroup9And10Actor and its sibling WorldMapUpdateFadeGroups)
+#define WORLD_MAP_SLOT_SCALE_STEP 0x180
+#define WORLD_MAP_SLOT_SCALE_MAX 0x7FFF
+
 // The largest scale the scaled group models grow to.
 #define WORLD_MAP_SCALE_MAX 0x7F00
 #define WORLD_MAP_GROUP_LAYER_COUNT 2
 
-// -1 in g_WorldMapAreaId / g_WorldMapMode4AreaId: no area.
-#define WORLD_MAP_AREA_NONE (-1)
 // -1 in either step global: no sprite set / triangle is being resolved.
 #define WORLD_MAP_STEP_NONE (-1)
-
-// g_GameState.mapNum: the low bits are the map number, and the world's maps start here.
-#define WORLD_MAP_MAP_NUM_MASK 0x3FFF
-#define WORLD_MAP_FIRST_MAP_NUM 0x400
-
-// g_GameState.nextMapFlags: the scene id, and the bit set when a battle interrupted the
-// map so that it resumes from its saved state.
-#define WORLD_MAP_ENTRY_SCENE_MASK 0x7FFF
-#define WORLD_MAP_ENTRY_RESUME 0x8000
-
-// g_GameState.worldMapState: with the vehicle bit the low bits name the vehicle; the
-// script position bit places the player at the position a script latched.
-#define WORLD_MAP_STATE_VEHICLE 0x4000
-#define WORLD_MAP_STATE_AT_SCRIPT_POS 0x2000
-#define WORLD_MAP_STATE_VEHICLE_MASK 0x1FFF
 
 // g_WorldMapMode: on foot, riding the gears; 4 and up are vehicles.
 #define WORLD_MAP_MODE_ON_FOOT 1
@@ -129,15 +114,6 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 
 // WorldMapRect.mode: an area entered by walking into it, without a button press.
 #define WORLD_MAP_AREA_RECT_MODE_AUTO_ENTER 1
-
-// Field script variables (g_GameState.fieldScriptMemory indices) the world map uses:
-// the map number left from, a (map number, x, z) triple per party slot, and one bit per
-// minimap marker (two halfwords).
-#define WORLD_MAP_VAR_MAP_NUM 2
-#define WORLD_MAP_VAR_PARTY_MAP(slot) (0x15 + (slot) * 3)
-#define WORLD_MAP_VAR_PARTY_X(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 1)
-#define WORLD_MAP_VAR_PARTY_Z(slot) (WORLD_MAP_VAR_PARTY_MAP(slot) + 2)
-#define WORLD_MAP_VAR_MINIMAP_MARKERS 0xFE
 
 // g_WorldMapSlots: its capacity, and the fixed slots of the roaming mode: the party on
 // foot from the first, their gears from the fourth, then the vehicle.
@@ -189,8 +165,45 @@ typedef s32 (*WorldMapSlotHandler)(s32 index);
 #define WORLD_MAP_ZONE_PROXIMITY_INSIDE 2
 #define WORLD_MAP_ZONE_PROXIMITY_LEVEL_COUNT 3
 
-// The side of a terrain tile, in map units, and of one of its sub-cells.
-#define WORLD_MAP_TILE_SIZE 2048
+// Shadow shapes WorldMapAddShadow takes, and the most one frame draws.
+#define WORLD_MAP_SHADOW_PLAIN 0
+#define WORLD_MAP_SHADOW_ENLARGED 1
+#define WORLD_MAP_SHADOW_ELONGATED 2
+#define WORLD_MAP_SHADOW_COUNT 16
+
+// What the roaming mode's input handlers return when a button or the ground asks for more
+// than movement; 0 is nothing.
+#define WORLD_MAP_INPUT_ENTER_AREA 1
+#define WORLD_MAP_INPUT_ENTER_ZONE 3
+#define WORLD_MAP_INPUT_CROSS 4
+
+// The angles between the pad's diagonals and its axes.
+#define WORLD_MAP_ANGLE_EIGHTH_TURN 0x200
+#define WORLD_MAP_ANGLE_THREE_EIGHTHS_TURN 0x600
+
+// The radius and height WorldMapFindZoneAtPosition takes for each way of travelling.
+#define WORLD_MAP_ON_FOOT_ZONE_RADIUS 0x10
+#define WORLD_MAP_ON_FOOT_ZONE_HEIGHT 0x20
+#define WORLD_MAP_GEAR_ZONE_RADIUS 0x18
+#define WORLD_MAP_GEAR_ZONE_HEIGHT 0x30
+#define WORLD_MAP_VEHICLE_ZONE_RADIUS 0x40
+#define WORLD_MAP_VEHICLE_ZONE_HEIGHT 0x20
+
+// The side of the square of tiles drawn around the camera.
+#define WORLD_MAP_GRID_WINDOW 5
+
+// Rows of the terrain's CLUT image, one per clut.
+#define WORLD_MAP_CLUT_COUNT 64
+
+// WorldMapRect.mode: an area that only sets g_WorldMapMode4AreaId.
+#define WORLD_MAP_AREA_RECT_MODE_MODE4 4
+
+// WorldMapGetTriangleClipCode sets a bit for each triangle edge the point is past.
+#define WORLD_MAP_CLIP_PAST_EDGE01 0x1
+#define WORLD_MAP_CLIP_PAST_EDGE12 0x2
+#define WORLD_MAP_CLIP_PAST_EDGE02 0x4
+
+// The side of one of a terrain tile's sub-cells, in map units.
 #define WORLD_MAP_CELL_UNITS 128
 
 // The overlay's texture page in VRAM and the CLUT row its palettes sit in.
@@ -449,6 +462,7 @@ typedef struct {
 #define WORLD_MAP_TILE_ZONE_WIDTH 9
 #define WORLD_MAP_TILE_ZONE_CELLS (WORLD_MAP_TILE_ZONE_WIDTH * WORLD_MAP_TILE_ZONE_WIDTH)
 #define WORLD_MAP_TILE_CELL_RECORD_SIZE 4
+#define WORLD_MAP_TILE_ZONE_SIZE (WORLD_MAP_TILE_ZONE_CELLS * WORLD_MAP_TILE_CELL_RECORD_SIZE)
 // A tile is WORLD_MAP_TILE_SUBCELLS x WORLD_MAP_TILE_SUBCELLS sub-cells, which is the
 // row length of WorldMapTileCell.values and the reason WorldMapGetTileValue packs the
 // two sub-cell indices into one index as 4-bit fields.

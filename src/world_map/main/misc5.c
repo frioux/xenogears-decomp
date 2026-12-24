@@ -231,7 +231,7 @@ int WorldMapUpdateShakingCamera(s32 idx) {
     g_WorldMapPathFrame.at.vx += pScratchPos[0x50];
     g_WorldMapPathFrame.eye.vy += pScratchPos[0x51];
     g_WorldMapPathFrame.at.vy += pScratchPos[0x51];
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapSetupGroup4And5ScaledPrims(int idx) {
@@ -583,7 +583,7 @@ void WorldMapInitializeModeWithGroupActors(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_MenuSedsFile);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();

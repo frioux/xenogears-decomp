@@ -70,7 +70,7 @@ s32 WorldMapInitAreaNameString(s32 index) {
     g_WorldMapAreaNameString.glyphsPerStep = 8;
     g_WorldMapAreaNameString.flags |= SYSTEM_STRING_FLAG_NO_BACKDROP;
     SystemStringResetIfIdle(pString);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateAreaNameString(s32 index) {
@@ -98,7 +98,7 @@ s32 WorldMapUpdateAreaNameString(s32 index) {
         break;
     }
     SystemStringUpdateAndDraw(&g_WorldMapAreaNameString, g_WorldMapRenderContext->pOt, g_WorldMapPrimPacketIndex);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapFreeAreaNameString(void) {
@@ -119,7 +119,7 @@ g_WorldMapAreaNamePanelPrim->tpage = GetTPage(0, 0, WORLD_MAP_TEXTURE_VRAM_X, WO
 g_WorldMapAreaNamePanelPrim->clut = GetClut(0x130, 0x1E4);
     SetSemiTrans(g_WorldMapAreaNamePanelPrim, 1);
     g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 // Twin of WorldMapUpdateAreaNameString above, over the Mode 4 area-name string and
@@ -152,7 +152,7 @@ s32 WorldMapUpdateMode4AreaNameString(s32 index) {
     if (pSlot->state == WORLD_MAP_SLOT_STATE_NAMED) {
         addPrim(g_WorldMapRenderContext->pOt, &g_WorldMapAreaNamePanelPrim[g_WorldMapPrimPacketIndex]);
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapFreeMode4AreaNameString(void) {
@@ -280,7 +280,7 @@ u8* WorldMapGetTileEntry(s32 x, s32 z) {
     }
     sub = (z >> 4) / 8 * WORLD_MAP_TILE_ZONE_WIDTH + (x >> 4) / 8;
     return g_WorldMapTileCellPointers[idx]->zones +
-           zone * (WORLD_MAP_TILE_ZONE_CELLS * WORLD_MAP_TILE_CELL_RECORD_SIZE) + sub * WORLD_MAP_TILE_CELL_RECORD_SIZE;
+           zone * WORLD_MAP_TILE_ZONE_SIZE + sub * WORLD_MAP_TILE_CELL_RECORD_SIZE;
 }
 // Tile plane normal from the four zone-cell heights around the cell containing (x, z).
 void WorldMapBuildTilePlaneNormal(VECTOR* pNormal, s32 x, s32 z) {
@@ -395,11 +395,11 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     za <<= 9;
     angle = g_WorldMapWaveAngle + x0;
     phase = (rcos(g_WorldMapWavePhase + za) << 4) >> 3;
-    WORLD_MAP_TILE_POS[2].vy = (rcos(angle) * phase >> 20) + (pCell[9].height * 8);
+    WORLD_MAP_TILE_POS[2].vy = (rcos(angle) * phase >> 20) + (pCell[WORLD_MAP_TILE_ZONE_WIDTH].height * 8);
 
     angle = g_WorldMapWaveAngle + xa;
     phase = (rcos(g_WorldMapWavePhase + za) << 4) >> 3;
-    WORLD_MAP_TILE_POS[3].vy = (rcos(angle) * phase >> 20) + (pCell[10].height * 8);
+    WORLD_MAP_TILE_POS[3].vy = (rcos(angle) * phase >> 20) + (pCell[WORLD_MAP_TILE_ZONE_WIDTH + 1].height * 8);
 
     subX = (u16)(x / 8);
     subZ = (u16)(z / 8);
@@ -442,7 +442,7 @@ s32 WorldMapGetWaveHeight(s32 x, s32 z) {
     VectorNormal(pScratch->edges + 2, pScratch->edges);
     pScratch->edges[1].vx = (x >> 12) & (WORLD_MAP_CELL_UNITS - 1);
     pScratch->edges[1].vz = -((z >> 12) & (WORLD_MAP_CELL_UNITS - 1));
-    if (pCell->flags & 0x80) {
+    if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
         setVector(&pScratch->edges[2], 0, pScratch->cornerHeight[0].vy, 0);
     } else {
         setVector(&pScratch->edges[2], WORLD_MAP_CELL_UNITS, pScratch->cornerHeight[1].vy, 0);

@@ -30,6 +30,19 @@
 // skin records, and the zone rows of tile counts follow it
 #define WORLD_MAP_TILE_GROUP_SIZE 0x200
 
+// encounter timer period, on foot or in gears and in a vehicle
+#define WORLD_MAP_ENCOUNTER_PERIOD 0x180
+#define WORLD_MAP_ENCOUNTER_PERIOD_VEHICLE 0x300
+
+// What opening the menu saves from VRAM: a block of textures, and a strip as wide as the
+// screen from x = 0.
+#define WORLD_MAP_SAVED_TEXTURE_X 0x180
+#define WORLD_MAP_SAVED_TEXTURE_Y 0x100
+#define WORLD_MAP_SAVED_TEXTURE_WIDTH 0x80
+#define WORLD_MAP_SAVED_TEXTURE_HEIGHT 0x100
+#define WORLD_MAP_SAVED_STRIP_Y 0x1B0
+#define WORLD_MAP_SAVED_STRIP_HEIGHT 0x50
+
 typedef struct {
     /* 0x0 */ s16 tile;
     /* 0x2 */ s16 duration;
@@ -81,7 +94,7 @@ void WorldMapAddShadow(s16 shape, VECTOR* pPosition) {
     g_WorldMapShadows[index].vx = pPosition->vx >> 12;
     g_WorldMapShadows[index].vz = pPosition->vz >> 12;
     g_WorldMapShadows[index].vy = shape;
-    g_WorldMapShadowCount = (index + 1) & 0xF;
+    g_WorldMapShadowCount = (index + 1) & (WORLD_MAP_SHADOW_COUNT - 1);
 }
 
 // The scratchpad layout of the slot shadow quad renderer.
@@ -155,13 +168,13 @@ void WorldMapDrawShadows(void) {
             pScratch->model.m[2][1] = pScratch->axisZ.vy;
             pScratch->model.m[2][2] = pScratch->axisZ.vz;
             switch (pPos->vy) {
-                case 0:
+                case WORLD_MAP_SHADOW_PLAIN:
                     break;
-                case 1:
+                case WORLD_MAP_SHADOW_ENLARGED:
                     pScratch->scale.vx = pScratch->scale.vy = pScratch->scale.vz = 0x1800;
                     ScaleMatrix(&pScratch->model, &pScratch->scale);
                     break;
-                case 2:
+                case WORLD_MAP_SHADOW_ELONGATED:
                     pScratch->rotation = g_WorldMapIdentityMatrix;
                     RotMatrixY(g_GameState.scriptAngle, &pScratch->rotation);
                     MulMatrix(&pScratch->model, &pScratch->rotation);
@@ -320,12 +333,12 @@ void WorldMapInitEncounterTimers(void) {
     }
     flags = g_GameState.worldMapState;
     g_WorldMapEncounterTimerCountdown = 1;
-    if (!(flags & 0x4000)) {
+    if (!(flags & WORLD_MAP_STATE_VEHICLE)) {
         // retail reuses the flags temporary's register for the width
-        flags = 0x180;
+        flags = WORLD_MAP_ENCOUNTER_PERIOD;
         screenWidth = flags;
     } else {
-        screenWidth = 0x300;
+        screenWidth = WORLD_MAP_ENCOUNTER_PERIOD_VEHICLE;
     }
     g_WorldMapEncounterTimerPeriod = screenWidth;
     g_WorldMapEncounterTimerCount = 1;
@@ -483,21 +496,21 @@ void WorldMapEnterMenuMode(void) {
     size = (u32)pTemp + 0xFFE3B004;
     g_WorldMapDecompressBuffer = HeapAlloc(size, 1);
     WorldMapQueueTwoFileLoads();
-    g_WorldMapSavedVramTexture = HeapAlloc(0x10000, 0);
-    g_WorldMapSavedVramStrip = HeapAlloc(0xC800, 0);
-    rect.x = 0x180;
-    rect.y = 0x100;
-    rect.w = 0x80;
-    rect.h = 0x100;
+    g_WorldMapSavedVramTexture = HeapAlloc(WORLD_MAP_SAVED_TEXTURE_WIDTH * WORLD_MAP_SAVED_TEXTURE_HEIGHT * sizeof(u16), 0);
+    g_WorldMapSavedVramStrip = HeapAlloc(WORLD_MAP_SCREEN_WIDTH * WORLD_MAP_SAVED_STRIP_HEIGHT * sizeof(u16), 0);
+    rect.x = WORLD_MAP_SAVED_TEXTURE_X;
+    rect.y = WORLD_MAP_SAVED_TEXTURE_Y;
+    rect.w = WORLD_MAP_SAVED_TEXTURE_WIDTH;
+    rect.h = WORLD_MAP_SAVED_TEXTURE_HEIGHT;
     StoreImage(&rect, g_WorldMapSavedVramTexture);
     rect.x = 0;
-    rect.y = 0x1B0;
-    rect.w = 0x140;
-    rect.h = 0x50;
+    rect.y = WORLD_MAP_SAVED_STRIP_Y;
+    rect.w = WORLD_MAP_SCREEN_WIDTH;
+    rect.h = WORLD_MAP_SAVED_STRIP_HEIGHT;
     StoreImage(&rect, g_WorldMapSavedVramStrip);
     if (g_WorldMapPrimPacketIndex == 0) {
         rect.x = 0;
-        rect.y = 0xD8;
+        rect.y = WORLD_MAP_SCREEN_HEIGHT;
         rect.w = WORLD_MAP_SCREEN_WIDTH;
         rect.h = WORLD_MAP_SCREEN_HEIGHT;
         MoveImage(&rect, 0, 0);
@@ -530,35 +543,35 @@ void WorldMapExitMenuMode(void) {
     s32 h;
 
     w = 0x100;
-    h = 0x140;
-    HeapChangeCurrentUser(3, 0);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    h = WORLD_MAP_SCREEN_WIDTH;
+    HeapChangeCurrentUser(HEAP_USER_KAZM, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     HeapFree(g_MenuResourcesFile);
     HeapFree(g_WorldMapDecompressBuffer);
     WorldMapInitGfxEnv();
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapReloadFileIndex), 1);
     g_WorldMapLoadedFileData = pBuffer;
     ArchiveReadFileToBuffer(g_WorldMapReloadFileIndex, pBuffer, 0, 0);
-    WorldMapDrawFadeFrames(WORLD_MAP_MENU_FADE_FRAMES, 0x80, -WORLD_MAP_MENU_FADE_COLOR_STEP,
+    WorldMapDrawFadeFrames(WORLD_MAP_MENU_FADE_FRAMES, WORLD_MAP_MENU_FADE_FRAMES * WORLD_MAP_MENU_FADE_COLOR_STEP, -WORLD_MAP_MENU_FADE_COLOR_STEP,
                            WORLD_MAP_TPAGE_ABR_HALF_FRONT);
     rect.x = WORLD_MAP_SCREEN_VRAM_X;
     rect.y = w;
     rect.w = h;
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, 0, 0);
-    MoveImage(&rect, 0, 0xD8);
+    MoveImage(&rect, 0, WORLD_MAP_SCREEN_HEIGHT);
     ClearOTagR(g_WorldMapRenderContext->pOt, WORLD_MAP_OT_TAG_COUNT);
     ArchiveCdDataSync(0);
     WorldMapLoadTextureClut();
-    rect.x = 0x180;
+    rect.x = WORLD_MAP_SAVED_TEXTURE_X;
     rect.y = w;
-    rect.w = 0x80;
+    rect.w = WORLD_MAP_SAVED_TEXTURE_WIDTH;
     rect.h = w;
     LoadImage(&rect, g_WorldMapSavedVramTexture);
     rect.x = 0;
-    rect.y = 0x1B0;
+    rect.y = WORLD_MAP_SAVED_STRIP_Y;
     rect.w = h;
-    rect.h = 0x50;
+    rect.h = WORLD_MAP_SAVED_STRIP_HEIGHT;
     LoadImage(&rect, g_WorldMapSavedVramStrip);
     DrawSync(0);
     HeapFree(g_WorldMapSavedVramTexture);
@@ -567,7 +580,7 @@ void WorldMapExitMenuMode(void) {
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocCloudPrimBuffers();
     WorldMapAllocSpritePrimBuffers();
-    SystemTransferPaletteToVRAM(0x130, 0x1E0);
+    SystemTransferPaletteToVRAM(WORLD_MAP_SYSTEM_PALETTE_X, WORLD_MAP_SYSTEM_PALETTE_Y);
     VSync(0);
     ControllerResetState();
     mode = g_WorldMapSavedGearToggleBlocked;
@@ -743,7 +756,7 @@ void WorldMapPause(void) {
     VSync(0);
     if (g_WorldMapPrimPacketIndex == 0) {
         rect.x = 0;
-        rect.y = 0xD8;
+        rect.y = WORLD_MAP_SCREEN_HEIGHT;
         rect.w = WORLD_MAP_SCREEN_WIDTH;
         rect.h = WORLD_MAP_SCREEN_HEIGHT;
         MoveImage(&rect, 0, 0);
@@ -778,7 +791,7 @@ void WorldMapPause(void) {
     rect.y = 0;
     rect.w = WORLD_MAP_SCREEN_WIDTH;
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
-    MoveImage(&rect, 0, 0xD8);
+    MoveImage(&rect, 0, WORLD_MAP_SCREEN_HEIGHT);
     PutDispEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].dispEnv);
     PutDrawEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].drawEnv);
     g_PlayTimeVBlanks = savedValue;
@@ -794,7 +807,7 @@ void WorldMapWaitForControllerConnected(void) {
     VSync(0);
     if (g_WorldMapPrimPacketIndex == 0) {
         rect.x = 0;
-        rect.y = 0xD8;
+        rect.y = WORLD_MAP_SCREEN_HEIGHT;
         rect.w = WORLD_MAP_SCREEN_WIDTH;
         rect.h = WORLD_MAP_SCREEN_HEIGHT;
         MoveImage(&rect, 0, 0);
@@ -829,7 +842,7 @@ void WorldMapWaitForControllerConnected(void) {
     rect.y = 0;
     rect.w = WORLD_MAP_SCREEN_WIDTH;
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
-    MoveImage(&rect, 0, 0xD8);
+    MoveImage(&rect, 0, WORLD_MAP_SCREEN_HEIGHT);
     PutDispEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].dispEnv);
     PutDrawEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].drawEnv);
     g_PlayTimeVBlanks = savedValue;
@@ -876,5 +889,5 @@ void WorldMapDecompressMapData(void) {
 }
 
 s32 WorldMapInitNop(s32 index) {
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }

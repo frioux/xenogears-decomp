@@ -19,6 +19,13 @@ extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 #define WORLD_MAP_SCANLINE_AMPLITUDE_MAX 0x40
 #define WORLD_MAP_SCANLINE_AMPLITUDE_MIN 2
 
+// The strip of the frame buffer the scanline quads redraw line by line: its left edge
+// and width, and the VRAM position it is copied to and textured from.
+#define WORLD_MAP_SCANLINE_LEFT 0x40
+#define WORLD_MAP_SCANLINE_WIDTH 0xC0
+#define WORLD_MAP_SCANLINE_VRAM_X 0x280
+#define WORLD_MAP_SCANLINE_VRAM_Y 0x100
+
 // The shade the fade quads are built with and reset to when a fade ends, and the shade
 // their RGB channels ramp up to (the fast fade steps by 4, so it stops one step short).
 #define WORLD_MAP_SHADE_MAX 0xFF
@@ -63,13 +70,13 @@ s32 WorldMapInitSlotAtScrollPosition(s32 index) {
     pSlot->pos.vx = g_WorldMapPlayerPosition.vx;
     pSlot->pos.vy = g_WorldMapPlayerPosition.vy;
     pSlot->pos.vz = g_WorldMapPlayerPosition.vz;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapStartSpriteGroupsAtSlotPosition(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
 
     if (pSlot->command != 1) {
-        return 1;
+        return WORLD_MAP_SLOT_STATE_UPDATE;
     }
     pSlot->command = 0;
     WORLD_MAP_TILE_POS->vx = pSlot->pos.vx >> 12;
@@ -78,7 +85,7 @@ s32 WorldMapStartSpriteGroupsAtSlotPosition(s32 index) {
     WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP40, WORLD_MAP_TILE_POS, 0);
     WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP41, WORLD_MAP_TILE_POS, 0);
     WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP42, WORLD_MAP_TILE_POS, 0);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapSetPrimColors(POLY_FT4 *pPrim, s32 count, s32 a, s32 b, s32 c) {
@@ -100,11 +107,11 @@ s32 WorldMapInitFadeGroups(s32 index) {
     pSlot->pos.vz = g_WorldMapPlayerPosition.vz;
     pSlot->work.burst.scale = 0;
     pSlot->work.burst.spread = -0x800;
-    pSlot->work.burst.shade = 0x80;
+    pSlot->work.burst.shade = WORLD_MAP_SHADE_NEUTRAL;
     WorldMapSetupPrimTemplates(pGroup, pGroup->pPackets[0], pGroup->pModel->polyCount);
     pGroup = pGroup + 1;
     WorldMapSetupPrimTemplates(pGroup, pGroup->pPackets[0], pGroup->pModel->polyCount);
-    return 3;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 s32 WorldMapUpdateFadeGroups(s32 index) {
@@ -135,13 +142,13 @@ s32 WorldMapUpdateFadeGroups(s32 index) {
     ScaleMatrix(&pGroup->mat, &WORLD_MAP_SCALE_VECTORS->first);
     ScaleMatrix(&pGroup[1].mat, &WORLD_MAP_SCALE_VECTORS->second);
     pNextGroup = pGroup + 1;
-    pSlot->work.burst.scale += 0x180;
-    if (pSlot->work.burst.scale > 0x7FFF) {
-        pSlot->work.burst.scale = 0x7FFF;
+    pSlot->work.burst.scale += WORLD_MAP_SLOT_SCALE_STEP;
+    if (pSlot->work.burst.scale > WORLD_MAP_SLOT_SCALE_MAX) {
+        pSlot->work.burst.scale = WORLD_MAP_SLOT_SCALE_MAX;
     }
-    pSlot->work.burst.spread += 0x180;
-    if (pSlot->work.burst.spread > 0x7FFF) {
-        pSlot->work.burst.spread = 0x7FFF;
+    pSlot->work.burst.spread += WORLD_MAP_SLOT_SCALE_STEP;
+    if (pSlot->work.burst.spread > WORLD_MAP_SLOT_SCALE_MAX) {
+        pSlot->work.burst.spread = WORLD_MAP_SLOT_SCALE_MAX;
     }
     WorldMapSetPrimColors(pGroup->pPackets[g_WorldMapPrimPacketIndex], pGroup->pModel->polyCount,
                           pSlot->work.burst.shade, pSlot->work.burst.shade, pSlot->work.burst.shade);
@@ -151,9 +158,9 @@ s32 WorldMapUpdateFadeGroups(s32 index) {
     pSlot->work.burst.shade -= 4;
     if (pSlot->work.burst.shade < 0) {
         pSlot->work.burst.shade = 0;
-        return 3;
+        return WORLD_MAP_SLOT_STATE_IDLE;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 // The world map mode whose slots fade the screen in through the fade table
 // (WorldMapUpdateScanlineAmplitudes, WorldMapUpdateSlotColorFade), initialised the same way as
@@ -198,7 +205,7 @@ void WorldMapInitializeFadeMode(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
@@ -258,7 +265,7 @@ s32 WorldMapStartFadeModeSequence(s32 index) {
     pSlot->state = g_WorldMapFadeModeStateIds[pSlot->work.sequence.index];
     pSlot->stateTimer = g_WorldMapFadeModeStateFrames[pSlot->work.sequence.index];
     pSlot->work.sequence.index = pSlot->work.sequence.index + 1;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapUpdateFadeModeSequence(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -328,7 +335,7 @@ s32 WorldMapUpdateFadeModeSequence(s32 index) {
     default:
         break;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapInitCameraTargetSlotAtPlayerPosition(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -341,7 +348,7 @@ s32 WorldMapInitCameraTargetSlotAtPlayerPosition(s32 index) {
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
     pSlot->command = 1;
     pSlot->state = 0;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateFadeModeCamera(s32 index) {
@@ -403,7 +410,7 @@ s32 WorldMapUpdateFadeModeCamera(s32 index) {
     *(u16 *)(pScratch + 0xA2) = shake;
     g_WorldMapPathFrame.eye.vy = g_WorldMapPathFrame.eye.vy + shake;
     g_WorldMapPathFrame.at.vy = g_WorldMapPathFrame.at.vy + *(u16 *)(pScratch + 0xA2);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapInitPolyFt4Prims(WorldMapGroup *pEntry, POLY_FT4 *pPrim, s32 count, s32 abr) {
@@ -428,11 +435,11 @@ s32 WorldMapInitGroupSlotAtPlayerPosition(s32 index) {
     pSlot->work.color.red = 0;
     pSlot->work.color.green = 0;
     pSlot->work.color.blue = 0;
-    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, 1);
+    WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_FULL);
     pEntry->pos.vx = pSlot->pos.vx >> 12;
     pEntry->pos.vy = pSlot->pos.vy >> 12;
     pEntry->pos.vz = pSlot->pos.vz >> 12;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapUpdateSlotColorFade(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -473,7 +480,7 @@ s32 WorldMapUpdateSlotColorFade(s32 index) {
     WorldMapSetPrimColors(pEntry->pPackets[g_WorldMapPrimPacketIndex],
                   pEntry->pModel->polyCount,
                   pSlot->work.color.red, pSlot->work.color.green, pSlot->work.color.blue);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapInitScaledGroupSlot(s32 index) {
     WorldMapGroup *pEntry = g_WorldMapGroups;
@@ -495,7 +502,7 @@ s32 WorldMapInitScaledGroupSlot(s32 index) {
     WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
     pEntry++;
     WorldMapInitPolyFt4Prims(pEntry, pEntry->pPackets[0], pEntry->pModel->polyCount, WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateSlotColorFadeFast(s32 index) {
@@ -524,7 +531,7 @@ s32 WorldMapUpdateSlotColorFadeFast(s32 index) {
     WorldMapSetPrimColors(pEntry->pPackets[g_WorldMapPrimPacketIndex],
                   pEntry->pModel->polyCount,
                   pSlot->work.color.red, pSlot->work.color.green, pSlot->work.color.blue);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapInitScanlineNoise(s32 index) {
     POLY_FT4 **ppQuadBuffers = g_WorldMapScanlineQuads;
@@ -553,8 +560,8 @@ s32 WorldMapInitScanlineNoise(s32 index) {
         pQuad->r0 = shade;
         pQuad->g0 = shade;
         pQuad->b0 = shade;
-        pQuad->code |= 1;
-        pQuad->tpage = GetTPage(2, 0, 0x280, 0x100);
+        pQuad->code |= WORLD_MAP_PRIM_CODE_RAW_TEXTURE;
+        pQuad->tpage = GetTPage(2, 0, WORLD_MAP_SCANLINE_VRAM_X, WORLD_MAP_SCANLINE_VRAM_Y);
         pQuad++;
     }
     pSrc = (WorldMapBlock16 *)g_WorldMapScanlineQuads[0];
@@ -569,7 +576,7 @@ s32 WorldMapInitScanlineNoise(s32 index) {
     for (i = WORLD_MAP_SCANLINE_COUNT - 1; i >= 0; i--) {
         *pFill++ = value;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapDrawScanlineNoise(s32 index) {
     POLY_FT4 *pQuad = g_WorldMapScanlineQuads[g_WorldMapPrimPacketIndex];
@@ -587,13 +594,13 @@ s32 WorldMapDrawScanlineNoise(s32 index) {
         pQuad->v0 = i;
         pQuad->v1 = i;
         pQuad->u0 = 0;
-        pQuad->u1 = 0xC0;
+        pQuad->u1 = WORLD_MAP_SCANLINE_WIDTH;
         pQuad->u2 = 0;
-        pQuad->u3 = 0xC0;
-        pQuad->x0 = delta + 0x40;
-        pQuad->x1 = delta + 0x100;
-        pQuad->x2 = delta + 0x40;
-        pQuad->x3 = delta + 0x100;
+        pQuad->u3 = WORLD_MAP_SCANLINE_WIDTH;
+        pQuad->x0 = delta + WORLD_MAP_SCANLINE_LEFT;
+        pQuad->x1 = delta + (WORLD_MAP_SCANLINE_LEFT + WORLD_MAP_SCANLINE_WIDTH);
+        pQuad->x2 = delta + WORLD_MAP_SCANLINE_LEFT;
+        pQuad->x3 = delta + (WORLD_MAP_SCANLINE_LEFT + WORLD_MAP_SCANLINE_WIDTH);
         pQuad->y2 = i + 1;
         pQuad->y3 = i + 1;
         pQuad->v2 = i + 1;
@@ -601,21 +608,21 @@ s32 WorldMapDrawScanlineNoise(s32 index) {
         addPrim(g_WorldMapRenderContext->pOt, pQuad);
         pQuad++;
     }
-    rect.x = 0x40;
-    rect.w = 0xC0;
-    rect.h = 0xD8;
-    rect.y = g_WorldMapPrimPacketIndex * 0xD8;
-    SetDrawMove(&g_WorldMapDrawMovePrims[g_WorldMapPrimPacketIndex], &rect, 0x280, 0x100);
+    rect.x = WORLD_MAP_SCANLINE_LEFT;
+    rect.w = WORLD_MAP_SCANLINE_WIDTH;
+    rect.h = WORLD_MAP_SCREEN_HEIGHT;
+    rect.y = g_WorldMapPrimPacketIndex * WORLD_MAP_SCREEN_HEIGHT;
+    SetDrawMove(&g_WorldMapDrawMovePrims[g_WorldMapPrimPacketIndex], &rect, WORLD_MAP_SCANLINE_VRAM_X, WORLD_MAP_SCANLINE_VRAM_Y);
     pMove = &g_WorldMapDrawMovePrims[g_WorldMapPrimPacketIndex];
     addPrim(g_WorldMapRenderContext->pOt, pMove);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapInitScanlineAmplitude(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
 
     pSlot->state = 0;
     pSlot->work.scanline.amplitude = 1;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateScanlineAmplitudes(s32 index) {
@@ -726,7 +733,7 @@ s32 WorldMapUpdateScanlineAmplitudes(s32 index) {
         }
         break;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 // The second fade mode: the same initialisation as WorldMapInitializeFadeMode above, but the slot
 // table is driven by a script and five sprite sets of its own.
@@ -772,7 +779,7 @@ void WorldMapInitializeScriptMode(void) {
     WorldMapInitSpriteGroupTables();
     ArchiveCdDataSync(0);
     g_GameCurLoadedWDS = SoundLoadWdsFile(g_WorldMapWdsFileBuffer, 0);
-    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_WORLD_MAP, 0);
     WorldMapSetGridPosition(&g_WorldMapPlayerPosition);
     do {
         WorldMapUpdateLoadQueue();
@@ -836,7 +843,7 @@ s32 WorldMapExitToMap269(void) {
 
 s32 WorldMapSetSlotScriptTable(s32 index) {
     g_WorldMapSlots[index].work.script.pc = g_WorldMapScriptModeScript;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapInitScriptCamera(s32 index) {
@@ -858,7 +865,7 @@ s32 WorldMapInitScriptCamera(s32 index) {
     g_WorldMapRotationMatrixValid = 0;
     g_WorldMapCameraHeight = 0x500000;
     pSlot->dir.vz = pSlot->work.scriptCamera.targetRotZ = g_WorldMapCameraRot.vz << 12;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateScriptCamera(s32 index) {
@@ -1030,6 +1037,6 @@ s32 WorldMapUpdateScriptCamera(s32 index) {
     *(s16 *)(pScratch + 0xA2) = shake;
     g_WorldMapPathFrame.eye.vy = g_WorldMapPathFrame.eye.vy + shake;
     g_WorldMapPathFrame.at.vy = g_WorldMapPathFrame.at.vy + *(u16 *)(pScratch + 0xA2);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 

@@ -39,7 +39,6 @@
 
 // WorldMapLoadClutAndTpageIds scales the clut block it pulls out of VRAM into an image of
 // WORLD_MAP_CLUT_COUNT rows, a row per clut; each WorldMapBuildFadedCluts call takes half of the rows.
-#define WORLD_MAP_CLUT_COUNT 64
 #define WORLD_MAP_CLUT_BLOCK_SIZE 0x400
 #define WORLD_MAP_CLUT_IMAGE_SIZE 0x8000
 #define WORLD_MAP_CLUT_TRANSFER_ROW_COUNT (WORLD_MAP_CLUT_COUNT / 2)
@@ -93,11 +92,11 @@ s32 WorldMapStepCdReadState(void) {
             g_WorldMapCdReadState++;
         }
         return 1;
-    case 1:
-    case 2:
-    case 3:
+    case WORLD_MAP_CD_STATE_SEEKING:
+    case WORLD_MAP_CD_STATE_READING:
+    case WORLD_MAP_CD_STATE_PAUSING:
         return 1;
-    case 5:
+    case WORLD_MAP_CD_STATE_COMPLETE:
         g_WorldMapCdReadState = WORLD_MAP_CD_STATE_IDLE;
         g_WorldMapCdRequestQueue[g_WorldMapLoadQueueHead] = NULL;
         g_WorldMapLoadQueueHead = (g_WorldMapLoadQueueHead + 1) & WORLD_MAP_LOAD_QUEUE_MASK;
