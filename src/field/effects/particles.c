@@ -14,6 +14,11 @@
 
 extern u8 g_FieldParticleDirectionByOctant[8];
 
+// A colour channel's maximum
+#define PARTICLE_COLOR_MAX 255
+// How far the MID and BACK sorts move a particle from its depth in the ordering table
+#define PARTICLE_SORT_DEPTH_BIAS 16
+
 static inline void SetVector(SVECTOR* pVec, short value) {
     pVec->vx = value;
     pVec->vy = value;
@@ -216,7 +221,7 @@ void FieldParticleActorStop(int actorIndex, int mode) {
     
     for (i = 0; i < NUM_PARTICLES; i++) {
         if (g_FieldParticleActorIDs[i] == actorIndex) {
-            if (mode == 0) {
+            if (mode == PARTICLE_STOP_EMITTING) {
                 g_FieldParticleBanks[i]->ewait = 0;
                 g_FieldParticleBanks[i]->swait = 0;
                 FieldParticlesStop(i);
@@ -278,8 +283,8 @@ int FieldParticleUpdateColor(int color, int delta) {
         }
     } else {
         newColor = color + delta;
-        if (newColor >= 256) {
-            newColor = 255;
+        if (newColor >= PARTICLE_COLOR_MAX + 1) {
+            newColor = PARTICLE_COLOR_MAX;
         }
     }
     
@@ -342,13 +347,13 @@ void FieldParticleRender(ParticlePrimitive* pParticle, MATRIX* pMatWorldToScreen
             value = 1;
             break;
         case PARTICLE_SORT_MID:
-            value = zDepth - 16;
+            value = zDepth - PARTICLE_SORT_DEPTH_BIAS;
             break;
         case PARTICLE_SORT_NORMAL:
             value = zDepth;
             break;
         case PARTICLE_SORT_BACK:
-            value = zDepth + 16;
+            value = zDepth + PARTICLE_SORT_DEPTH_BIAS;
             break;        
     }
 
