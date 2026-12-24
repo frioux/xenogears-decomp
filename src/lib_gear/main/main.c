@@ -20,6 +20,21 @@
 #define LIBGEAR_JOINT_INDEX_NONE 0xFFFF // the joint has no model part
 #define LIBGEAR_PARENT_INDEX_NONE 0xFFFF // the joint is the root
 
+// The model slots a script or command names besides a 1-based number (negative
+// as a signed byte); every other value of LibGearResolveModelSlot is the slot
+#define LIBGEAR_SLOT_ARG_FIRST_OF_MASK 0xFF // the lowest slot of Model.modelBitMask
+#define LIBGEAR_SLOT_ARG_CURRENT 0xFE
+#define LIBGEAR_SLOT_ARG_OWN 0xFD
+#define LIBGEAR_SLOT_ARG_LINKED 0xFC
+#define LIBGEAR_SLOT_ARG_FIXED 0xFA // LIBGEAR_FIXED_MODEL_SLOT
+#define LIBGEAR_SLOT_ARG_OWN_ALSO 0xF9
+#define LIBGEAR_SLOT_ARG_SPLIT_FIRST 0xF8 // this model's first split slot
+#define LIBGEAR_SLOT_ARG_SPLIT_SECOND 0xF7
+// Slots of the base models; a model's two split slots follow them in pairs, and
+// LIBGEAR_SLOT_ARG_FIXED names slot 10
+#define LIBGEAR_BASE_MODEL_SLOT_COUNT 8
+#define LIBGEAR_FIXED_MODEL_SLOT 10
+
 // Model::parentModelSlot value meaning the model inherits no parent transform
 #define LIBGEAR_MODEL_SLOT_NONE 0xFF
 
@@ -1543,7 +1558,7 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
             if (pJoint->rotation.vx != x || pJoint->rotation.vy != y || pJoint->rotation.vz != z) {
                 if (pJoint->pRotationObject != NULL) {
                     pObject = pJoint->pRotationObject;
-                    if (pObject->objectType == 0xFF) {
+                    if (pObject->objectType == LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
                         goto skipRotation;
                     }
                 } else {
@@ -1560,21 +1575,21 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
                     pObject->startY = pJoint->rotation.vy;
                     pObject->startZ = pJoint->rotation.vz;
 
-                    x = (x - pJoint->rotation.vx) & 0xFFF;
-                    if (x >= 0x800) {
-                        x -= 0x1000;
+                    x = (x - pJoint->rotation.vx) & LIBGEAR_ANGLE_MASK;
+                    if (x >= LIBGEAR_ANGLE_HALF_TURN) {
+                        x -= LIBGEAR_ANGLE_FULL_TURN;
                     }
                     pObject->targetX = x;
 
-                    y = (y - pJoint->rotation.vy) & 0xFFF;
-                    if (y >= 0x800) {
-                        y -= 0x1000;
+                    y = (y - pJoint->rotation.vy) & LIBGEAR_ANGLE_MASK;
+                    if (y >= LIBGEAR_ANGLE_HALF_TURN) {
+                        y -= LIBGEAR_ANGLE_FULL_TURN;
                     }
                     pObject->targetY = y;
 
-                    z = (z - pJoint->rotation.vz) & 0xFFF;
-                    if (z >= 0x800) {
-                        z -= 0x1000;
+                    z = (z - pJoint->rotation.vz) & LIBGEAR_ANGLE_MASK;
+                    if (z >= LIBGEAR_ANGLE_HALF_TURN) {
+                        z -= LIBGEAR_ANGLE_FULL_TURN;
                     }
                     pObject->targetZ = z;
 
@@ -1593,7 +1608,7 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
         }
 
         pStaleObject = pJoint->pRotationObject;
-        if (pStaleObject != NULL && pStaleObject->objectType != 0xFF) {
+        if (pStaleObject != NULL && pStaleObject->objectType != LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
             LibGearFreeJointObject(pList, pStaleObject);
             pJoint->pRotationObject = NULL;
         }
@@ -1609,7 +1624,7 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
             if (pJoint->translation.x != x || pJoint->translation.y != y || pJoint->translation.z != z) {
                 if (pJoint->pTranslationObject != NULL) {
                     pObject = pJoint->pTranslationObject;
-                    if (pObject->objectType == 0xFF) {
+                    if (pObject->objectType == LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
                         goto skipTranslation;
                     }
                 } else {
@@ -1645,7 +1660,7 @@ s32 LibGearSetupPoseTween(LibGearJointObjectPool* pList, ModelJoint* pSkeleton, 
         }
 
         pStaleObject = pJoint->pTranslationObject;
-        if (pStaleObject != NULL && pStaleObject->objectType != 0xFF) {
+        if (pStaleObject != NULL && pStaleObject->objectType != LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
             LibGearFreeJointObject(pList, pStaleObject);
             pJoint->pTranslationObject = NULL;
         }
@@ -3492,10 +3507,10 @@ resume:
             high2 = LibGearResolveModelSlot(pModel, sourceId, &param);
             LibGearResolveModelSlot(pModel, arg, &param);
             low2 = pModel->commandCount;
-            if (arg == 0xFD) {
+            if (arg == LIBGEAR_SLOT_ARG_OWN) {
                 pModel->commandCount = 0;
             }
-            for (i = 0; i < 8; i++) {
+            for (i = 0; i < LIBGEAR_BASE_MODEL_SLOT_COUNT; i++) {
                 if ((param >> i) & 1) {
                     if (sourceId == 0xFF) {
                         LibGearStartOrQueueAnimation(g_LibGearModels[i], g_LibGearModels[i], pPool, high);
@@ -3505,7 +3520,7 @@ resume:
                 }
             }
             pModel->commandCount = low2;
-            if (arg == 0xFD) {
+            if (arg == LIBGEAR_SLOT_ARG_OWN) {
                 return;
             }
             break;
@@ -3515,7 +3530,7 @@ resume:
             ModelJoint* pNewSkeleton;
 
             param = *pScript++;
-            for (i = 8; i < 10; i++) {
+            for (i = LIBGEAR_BASE_MODEL_SLOT_COUNT; i < MAX_MODELS; i++) {
                 if (g_LibGearModels[i] == NULL) {
                     pNew = HeapAlloc(sizeof(Model), 1);
                     break;
@@ -4554,25 +4569,25 @@ void LibGearUpdateModelTarget(Model* pModel) {
     LibGearJointObject* pObject;
 
     slot = 0;
-    if (pModel->targetModelSlot == 0xFF) {
-        for (slot = 0; slot < 8; slot++) {
+    if (pModel->targetModelSlot == LIBGEAR_SLOT_ARG_FIRST_OF_MASK) {
+        for (slot = 0; slot < LIBGEAR_BASE_MODEL_SLOT_COUNT; slot++) {
             if ((pModel->modelBitMask >> slot) & 0x1) {
                 break;
             }
         }
     }
 
-    if (pModel->targetModelSlot == 0xFE) {
+    if (pModel->targetModelSlot == LIBGEAR_SLOT_ARG_CURRENT) {
         slot = g_LibGearCurrentModelIndex;
     }
-    if (pModel->targetModelSlot == 0xFD) {
+    if (pModel->targetModelSlot == LIBGEAR_SLOT_ARG_OWN) {
         slot = pModel->modelSlot;
     }
-    if (pModel->targetModelSlot == 0xFC) {
+    if (pModel->targetModelSlot == LIBGEAR_SLOT_ARG_LINKED) {
         slot = pModel->linkedModelSlot;
     }
-    if (pModel->targetModelSlot == 0xFA) {
-        slot = 0xA;
+    if (pModel->targetModelSlot == LIBGEAR_SLOT_ARG_FIXED) {
+        slot = LIBGEAR_FIXED_MODEL_SLOT;
     }
     if (pModel->targetModelSlot > 0 && pModel->targetModelSlot < 0x80) {
         slot = pModel->targetModelSlot - 1;
@@ -4686,20 +4701,20 @@ int LibGearGetFirstModelIndex(void) {
 }
 
 int LibGearResolveModelSlot(Model* pModel, int type, s16* pMask) {
-    if ((type & 0xFF) == 0xFF) {
+    if ((type & 0xFF) == LIBGEAR_SLOT_ARG_FIRST_OF_MASK) {
         type = LibGearGetFirstModelIndex();
-    } else if ((type & 0xFF) == 0xFE) {
+    } else if ((type & 0xFF) == LIBGEAR_SLOT_ARG_CURRENT) {
         type = (u8)g_LibGearCurrentModelIndex;
-    } else if ((type & 0xFF) == 0xFD || (type & 0xFF) == 0xF9) {
+    } else if ((type & 0xFF) == LIBGEAR_SLOT_ARG_OWN || (type & 0xFF) == LIBGEAR_SLOT_ARG_OWN_ALSO) {
         type = pModel->modelSlot;
-    } else if ((type & 0xFF) == 0xFC) {
+    } else if ((type & 0xFF) == LIBGEAR_SLOT_ARG_LINKED) {
         type = pModel->linkedModelSlot;
-    } else if ((type & 0xFF) == 0xFA) {
-        type = 0xA;
-    } else if ((type & 0xFF) == 0xF8) {
-        type = pModel->modelSlot * 2 + 8;
-    } else if ((type & 0xFF) == 0xF7) {
-        type = pModel->modelSlot * 2 + 9;
+    } else if ((type & 0xFF) == LIBGEAR_SLOT_ARG_FIXED) {
+        type = LIBGEAR_FIXED_MODEL_SLOT;
+    } else if ((type & 0xFF) == LIBGEAR_SLOT_ARG_SPLIT_FIRST) {
+        type = pModel->modelSlot * 2 + LIBGEAR_BASE_MODEL_SLOT_COUNT;
+    } else if ((type & 0xFF) == LIBGEAR_SLOT_ARG_SPLIT_SECOND) {
+        type = pModel->modelSlot * 2 + LIBGEAR_BASE_MODEL_SLOT_COUNT + 1;
     }
 
     *pMask = 1 << (type & 0xFF);
