@@ -25,7 +25,7 @@ assembly source. The open work is in section 8.
 | `gears.toml` | compiler and flag presets per source path. Read this before touching a unit |
 | `tools/gears` | Rust metabuild tool that runs splat and writes `build.ninja` |
 | `tools/gcc-*-psx`, `tools/maspsx` | the period compilers (Linux i386 binaries) and the assembler shim |
-| `tools/scripts/` | `extract_exe.py`, `extract_overlays.py`, `verify_disc.py`, `select_target.py`, `diff_func.sh` |
+| `tools/scripts/` | extraction, diffing, naming, build-mode and disc scripts (section 2) |
 | `tools/progress/` | progress site renderer and publisher |
 | `disc/` (gitignored) | `SLUS_006.64` and overlay `.bin` files extracted from the disc. Never commit these |
 
@@ -48,7 +48,7 @@ required for a reliable build.
 
 ```sh
 colima status || colima start --vz-rosetta   # once per boot
-make check                                   # ~30 s: clean build + sha256 of all outputs
+make check                                   # 1-2 min: clean build + sha256 of all outputs
 ```
 
 **Inputs.** Extract the game binaries from a disc 1 image (raw `MODE2/2352` `.bin`):
@@ -65,26 +65,29 @@ for running splat and the scripts on the host; the container has its own.
 
 | Target | What it does |
 |---|---|
-| `make check` | clean, build in *matching* mode, verify every output's sha256. The gate before any commit |
+| `make help` | list the targets |
+| `make check` | clean, build in *matching* mode, verify every output's sha256, that each binary fits its memory (`config/memory_map.txt`), `not_c.tsv` and the source lint. The gate before any commit |
+| `make shiftable` / `shiftable-check` / `shift-test` | the relocatable build and its checks (Modifiable builds, below) |
+| `make disc` | write a disc image holding `build/out` (below) |
+| `make lint` / `make test` | the checks that need no disc: repository lint, and the maspsx and gears tests. CI runs both |
+| `make placeholders` / `make probes` | rewrite `reports/placeholders.tsv` / `reports/probes.tsv` |
 | `make build` | same without the checksum |
 | `make objdiff-config` | clean, build in *report* mode, assemble originals into `expected/`, write `objdiff.json`. Prerequisite for `diff_func.sh` |
 | `make report` | `check`, `objdiff-config`, `build/progress.json`, then `tools/progress/verified.py`: every live C function counts as matched, whatever objdiff scores its relocations |
 | `make parks` | `objdiff-config`, then compile every parked body and score it into `reports/parks.tsv` (section 3, Parks). Exit status 1 if a body does not compile |
 | `make progress` | `report` + render `build/progress-site/index.html` |
 | `make progress-publish` | `report` + render with history + push to `gh-pages` |
-| `tools/scripts/convertible.py <bin/unit>` | list the stubs of a unit that are safe to convert: it flags stubs whose `.s` has instructions after `.size` (padding that no C definition reproduces) or owns `dlabel` data. In `psyq/libgte` about 25 of 71 stubs are unlinkable for that reason, and they are invisible to objdiff. |
-| `tools/rounds/clone.sh` + `tools/rounds/brief.js` | the parallel-round harness: clone pool (`new`/`reset`/`merge`/`clean`) and the worker brief that carries the playbook and the mandatory gates. See section 7. |
-| `tools/scripts/not_c.py` | regenerate `config/not_c.tsv`, the functions that are not C (hand-written or SDK assembly, padding, data), by instruction evidence; splat's `Handwritten function` comment is not evidence (every GTE function has it). The planner skips them and the progress site reports a second "decompilable" figure without them. `make check` fails if the file is stale. |
-| `tools/scripts/probes.py` | list the live functions that hold a compiler-steering probe (section 6) that can be told mechanically (empty, nested, single-assignment or bare multi-statement `do { } while (0)`, pointer parameters copied to a local of the same type, identical `if`/`else` arms, `volatile` casts and declarations, `-(-x)`) in `reports/probes.tsv`; `--check` fails if the file is stale. The planner offers them as its `probe` class. Dead stores still need a reader. |
+| `tools/rounds/clone.sh` | the clone pool for parallel lanes (`new`/`reset`/`merge`/`clean`), see section 7; `tools/rounds/sync-report.sh` copies report mode into reset clones |
+| `tools/scripts/not_c.py` | regenerate `config/not_c.tsv`, the functions that are not C (hand-written or SDK assembly, padding, data), by instruction evidence; splat's `Handwritten function` comment is not evidence (every GTE function has it). The progress site reports a second "decompilable" figure without them. `make check` fails if the file is stale. |
+| `tools/scripts/probes.py` | list the live functions that hold a compiler-steering probe (section 6) that can be told mechanically (empty, nested, single-assignment or bare multi-statement `do { } while (0)`, pointer parameters copied to a local of the same type, identical `if`/`else` arms, `volatile` casts and declarations, `-(-x)`) in `reports/probes.tsv`; `--check` fails if the file is stale. Dead stores still need a reader. |
 | `tools/scripts/rename_sym.py --bin <bin> Old=New ...` | rename functions and `D_` data of one binary (`-f names.txt` for a batch, `-n` for a dry run): its symbol table, its sources, the headers only it includes and the binaries that refer to its symbol; a main-exe symbol is renamed everywhere. Adds the `symbol_addrs` entry when there is none, and writes nothing if any pair has a problem (name taken, ambiguous shared header, stub). |
 | `tools/scripts/placeholders.py` | count the placeholder names per binary (`func_`, default locals, and `D_` globals that some code reads, those only ever written, those no C refers to beyond declaring them) and per declaring directory (`unk` fields split the same way, `Unk` types; needs `clang`) into `reports/placeholders.tsv`; `--check` fails if the file is stale. |
 | `tools/scripts/lint_sources.py` | scan `src/` for source mistakes that only surface as a confusing link error (a function both `INCLUDE_ASM`'d and defined in C, an unclosed block comment, ...), for inline assembly in `.c` files, and for assembly source out of step with its `ASM_SOURCE` lines or with `config/not_c.tsv`. `make check` runs it. |
 | `tools/scripts/check_bin.sh <bin>` | rebuild in matching mode and byte-check one output (~35 s). Use it when objdiff refuses to reach 100% for a function whose only difference is a relocation the linker resolves identically (a section-relative `.rodata` jump table against a named `jtbl_`). Leaves the tree in matching mode. |
 | `tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N]` | run [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) on one function, parked or live: thousands of small random edits to the C, each compiled with the unit's compiler and scored against the original (0 = identical). For a body that is structurally right and a register or delay slot off. Prints `RESULT PERMUTER_ZERO\|BETTER\|NONE` and the best candidate's diff; port the change by hand and confirm with `diff_func.sh`. Fetches the permuter into `tools/decomp-permuter` (gitignored) on first use; needs report mode. `--minutes 0` only scores the body. On an arm64 host it runs native builds of the same `cc1`s (`tools/permuter-native/`, image built on first use) at about 7x the Rosetta speed on a 670-instruction function and 10-20x on smaller ones (roughly 70-250 candidates a second), so a 10-minute run is 40,000 to 150,000. `-j` defaults to every VM core; pass a smaller one when sharing the machine. |
 | `tools/scripts/cc1_equiv.py` | prove the permuter's native compilers emit byte for byte what `tools/gcc-*` emit, over every unit, parked body and a sample of mutated candidates. Run after changing `tools/permuter-native/`, a preset or a compiler. |
-| `tools/rounds/permute_sweep.py` | the same over every parked body, closest first, in its own clone (`~/xw/r-permute`); results in `~/xw/permuter-results.tsv`, `--report` lists them, `tools/rounds/permute-brief.js` is the worker brief that ports them. |
 | `tools/scripts/own_rodata.py <bin>/<unit>` | give an overlay unit its own switch jump tables so a C `switch` links (section "Switch jump tables in overlays"). |
-| `tools/scripts/ghidra_info.py <Func\|addr>` | whole-program facts from a headless Ghidra pass: inferred prototype, callers across all the binaries with the constants they pass, callees, globals, strings, and the struct offsets reached through each parameter or global. `--struct <global>` / `--struct-of <Func> paramN` aggregate offsets over every function touching that base; `--leaves [--bin B]` lists unmatched functions leaf-first; `--c` appends Ghidra's C (reading aid only). Reads `~/xw/ghidra-out` (`GHIDRA_OUT`), keyed by address, and re-resolves names from the current `symbol_addrs`, so it survives renames. |
+| `tools/scripts/ghidra_info.py <Func\|addr>` | whole-program facts from a headless Ghidra pass: inferred prototype, callers across all the binaries with the constants they pass, callees, globals, strings, and the struct offsets reached through each parameter or global. `--struct <global>` / `--struct-of <Func> paramN` aggregate offsets over every function touching that base; `--c` appends Ghidra's C (reading aid only). Reads `~/xw/ghidra-out` (`GHIDRA_OUT`), keyed by address, and re-resolves names from the current `symbol_addrs`, so it survives renames. |
 | `tools/ghidra/run.sh [bin ...]` | regenerate that database (a few minutes for all of them; needs Ghidra, `brew install ghidra`, and `build/out/*.elf` from a matching build). Only needed after a splat boundary change or a new overlay, not after renames. |
 | `tools/scripts/variants.py <unit> <Func> <dir-or-file>` | score many candidate bodies of one function (live or parked) against retail in one compiler run, with the unit's preset (or `--cc`/`--g`): one `*.c` file per variant, or one file with `//== name` markers. Compares as `diff_func.sh` does; exact matches first. Needs report mode; 900 variants of a small function take about 5 s. |
 | `tools/scripts/cc1_probe.sh <unit> <snippet.c> [--gcc NAME] [--opt -O2] [--gp -G0]` | compile a self-contained snippet with one unit's real cc1 and flags (parsed out of `build.ninja`, so it needs report mode) and print the assembly, then one `PROBE <sym> high=<reg> low=<reg>` line per symbol address the snippet takes. Answers "which register does this spelling put the `%hi` in?" in ~10 s without editing the unit; `tools/scripts/probe_example.c` is a worked example. |
@@ -105,6 +108,52 @@ works on a copy of report mode's, under `build/parks/`):
 Every `make build|check|objdiff-config|report` starts with a clean, so `asm/`,
 `expected/` and `build/` are regenerated each time (~30 s). Inside a mode, use
 `ninja` directly for incremental rebuilds.
+
+### Modifiable builds
+
+`build/out` is the matching link: fixed addresses, byte-identical. The tools below
+are for changing the game. Each script's docstring is the full description.
+
+**Shiftable build** (`tools/scripts/shiftable.py`). `make shiftable` relinks the
+matching build's objects into `build/shift/out` so that code and data may change
+size; `build/out` is left as it was. Run it once on unmodified sources first: that
+records the original layout in `shift_layout.tsv` (untracked), which later, modified
+builds read. `make shiftable-check` requires the two builds to be identical, which
+holds on unmodified sources. `build/shift/anchored.tsv` lists the addresses that no
+object defines and that are written as section plus offset: each is a definition
+still missing from a source. `make shift-test` (`shift_test.py`) inserts padding,
+relinks and reports every reference that did not follow (`build/shift/report.tsv`).
+
+**A shifted build is not yet known to boot.**
+
+**Memory map.** `config/memory_map.txt` says what each binary must end below, image
+plus bss, and which overlays load where the exe's bss ends; load addresses stay in
+the `config/<bin>.yaml` `vram`s. `tools/scripts/memory_map.py` checks it in
+`make check` and in the shiftable link.
+
+**bss.** Each linker script splat writes defines `<segment>_BSS_START`, `_END` and
+`_SIZE` around the `NOLOAD` bss (`<segment>` is `main` for the exe, the overlay's
+name otherwise). The size comes from `bss_size` and the bss subsegments of
+`config/<bin>.yaml`. A `bss4` subsegment (`tools/splat_ext/bss4.py`) starts bss on
+the word boundary where data ends, and it still follows the data when that grows.
+
+**Disc image** (`tools/scripts/build_disc.py`). `make build`, then `make disc`
+(`DISC=<original .bin of either disc>` if it is not under `disc/disc1/`) writes
+`build/disc/`. It needs the original image. A matching build gives an identical
+image; a binary that no longer fits is moved on the disc and the file table updated.
+`--verify` checks an image; `test_build_disc.py <disc1> [<disc2>]` tests the writer.
+Room on the disc is not room in memory. No changed image is known to boot.
+
+**Boot test** (`tools/scripts/boot_test.py <image.cue>`). Boots an image headless and
+compares RAM with the binaries that should have loaded. It needs PCSX-Redux
+(`$PCSX_REDUX`, or `~/Applications/PCSX-Redux.app`). It only reaches the opening
+movie: a pass shows that the executable booted and loaded the `movie` and
+`movie_player` overlays, nothing about the rest of the game. `--binaries disc`
+compares with the originals instead of `build/out`.
+
+**Assets.** Game data is never written into the source (section 6). `INCLUDE_ASSET`
+(`include/include_asm.h`) places bytes from an extracted binary at build time, where
+the definition would be, beside an `extern` declaration.
 
 ## 3. Contribution loop
 
@@ -400,7 +449,7 @@ Read the two lists side by side:
 - **every function 100.0 under the candidate** -> switch the unit: add a per-file key
   to the candidate's preset (`paths = [ "battle/main/misc28.", ... ]`) and move the
   path out of the old preset. No new files. Then un-park every body the switch made
-  exact (`tools/rounds/park_sweep.py <unit>` scores the parked ones per compiler) — that is where the matches are, and no C needs writing.
+  exact (`try_flags.sh` screens a parked function as parked).
 - **some functions below 100.0 under the candidate** -> split the unit (below).
 
 Only *C-defined* functions constrain the split: an `INCLUDE_ASM` stub is retail asm
@@ -646,29 +695,24 @@ The harness for that loop is checked in and should be used rather than rebuilt:
 ```sh
 make objdiff-config                                 # clones need report mode
 tools/rounds/clone.sh new   misc sound temp2 ...    # cp -ac clones, ~/xw/r-<tag>
-#   subagent({workflow: "tools/rounds/brief.js", async: true,
-#             args: {workers: [{tree, file, unit, asm, preset, symbols, funcs, extra}, ...]}})
-tools/rounds/clone.sh merge misc sound temp2 ...    # commit stragglers + merge
-make check && tools/scripts/lint_sources.py -q      # the only real gate
+#   launch the lanes, each owning files no other lane owns, and wait
+tools/rounds/clone.sh merge misc sound temp2 ...    # merges committed work only
+make check                                          # the gate
 tools/rounds/clone.sh reset misc sound temp2 ...    # same clones, next round
 ```
 
-Names follow in their own passes once the C exists: `tools/rounds/name-brief.js`
-(read-only; proposes function and global names for `rename_sym.py --bin`), `tools/rounds/field-brief.js` (clones; renames and splits
+`tools/rounds/name-brief.js` (read-only; proposes function and global names for
+`rename_sym.py --bin`), `tools/rounds/field-brief.js` (clones; renames and splits
 `unk` struct fields and proves the build) and `tools/rounds/const-brief.js` (clones;
-replaces raw numbers in matched C with named constants and proves the build).
+replaces raw numbers in matched C with named constants and proves the build) are the
+ready-made briefs. `PROMPT.md` is the orchestrator's prompt, which
+`tools/scripts/pi_loop.sh` runs repeatedly. The measured C idioms from matching are
+in `tools/rounds/levers.md`, looked up by symptom with `tools/scripts/lever.py
+<words>`: read them when an edit stops matching, add one when you learn one.
 
-`tools/rounds/brief.js` carries the worker protocol (ownership, the two mandatory
-gates, the stop rule, the report format). The accumulated C idioms and proved
-blockers live in `tools/rounds/levers.md`, looked up by symptom with
-`tools/scripts/lever.py <words>`; add a lever there when a round teaches one.
-`tools/rounds/next_round.py` plans a round (targets, clone tags, launch args),
-`tools/scripts/twin_for.py <Func>` finds an already-matched near-copy of a stub,
-and `tools/scripts/m2c_draft.sh <unit> <Func>` prints a first-draft body.
-
-Give workers the facts, not the hypothesis: the `.s` file, the current C, the
-preset for that unit, and the conventions above. Ask them to report exactly which
-functions matched, which did not and why, and every symbol they named.
+Give workers the facts, not the hypothesis: the files they own, the symbol files and
+headers that go with them, and the conventions above. Ask them to report exactly what
+changed, what did not and why, and every symbol they named.
 
 Cheap models do well on symbol recovery and other narrow, checkable edits. Reserve
 expensive models for work that spans many units, such as a struct layout that units
@@ -695,16 +739,19 @@ work is:
   `field-brief.js` and `const-brief.js`).
 - **Types that agree across units**: one declaration per object and per function, in
   the header that owns it, instead of per-unit views and local `extern`s.
-- **Data and bss into C**: the data segments splat still emits under `asm/`.
-- **A relocatable (shiftable) build**: no hard-coded addresses, so that code and data
-  can grow or move.
-- **A disc writer**: putting the built binaries back into a bootable image.
+- **Data and bss into C**: the data segments splat still emits under `asm/`, within the
+  no-assets rule (section 6).
+- **A relocatable (shiftable) build**: `make shiftable` links it and `make shift-test`
+  reports the references that do not yet follow (section 2). It is not yet known to boot.
+- **Booting changed builds**: `make disc` writes the image, but the boot test only
+  reaches the opening movie (section 2).
 
 ## 9. Adding an overlay
 
 1. Add it to `tools/scripts/overlays.yaml` if missing, run `make extract`.
 2. Copy `config/overlay-template.yaml` to `config/<name>.yaml`, fill in the
-   placeholders (sha1 from `shasum disc/<name>.bin`, load address, size).
+   placeholders (sha1 from `shasum disc/<name>.bin`, load address, size). Add its
+   limit to `config/memory_map.txt`.
 3. Add `config/symbol_addrs.<name>.txt`, `src/<name>/`, the overlay to
    `overlays` in `gears.toml`, a category in `tools/objdiff/config.yaml`, and its
    expected sha256 to `config/checksum.sha` once it links byte-identical.
@@ -713,8 +760,8 @@ work is:
 
 `config/world_map.yaml` is the reference; copy it rather than the template.
 
-1. `shasum disc/<name>.bin` for the sha1; the load address is in the table in
-   `reports/TRACKER.md` ("Overlay load addresses") and `0x80059170` is the `gp`.
+1. `shasum disc/<name>.bin` for the sha1; the load address is the one the code that
+   loads it uses (`reports/overlays.md` lists those of the small overlays) and `0x80059170` is the `gp`.
 2. Start with the whole code span as ONE `asm` subsegment plus
    `[<size-3>, databin]` and `[<size>]`. This *links* but fails with
    `undefined reference to D_XXXX` — that error is splat telling you the tail of
@@ -738,9 +785,9 @@ work is:
    disassembly comment, not the vram). Rebuild: bytes must still be identical.
 6. `overlays = [...]` in `gears.toml`, a preset for its units, a category in
    `tools/objdiff/config.yaml` (its path ends in `/`, or `battle` would also claim
-   `battle_end`; Psy-Q units go under `<name>/psyq/`, listed in the `sdk` category too), and
-   `ABBREV` in `tools/rounds/next_round.py`. `check_bin.sh`, `select_target.py` and
-   `tools/ghidra/run.sh` read `config/checksum.sha`.
+   `battle_end`; Psy-Q units go under `<name>/psyq/`, listed in the `sdk` category too).
+   `check_bin.sh` and `tools/ghidra/run.sh` read `config/checksum.sha`; `make lint`
+   expects 25 entries there, so raise `BINARIES` in `tools/scripts/lint_repo.py`.
 
 **An overlay that calls into another one** (`battle_end` into `battle`) lists the host's
 `config/symbol_addrs.<host>.txt` between its own table and the main exe's in
@@ -756,5 +803,3 @@ address of `level`) had nothing to link against. `tools/scripts/host_syms.py`, w
 runs after gears, appends `PROVIDE(name = address)` for every symbol of the other tables in
 `symbol_addrs_path` to `linker/undefined_syms_auto.<bin>.txt`: every host symbol links, and an
 overlay's own definition still wins. Do not add an alias symbol for a member of a host struct.
-
-`tools/rounds/overlay-brief.js` is the worker brief for steps 2-5.

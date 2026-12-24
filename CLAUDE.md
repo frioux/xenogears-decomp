@@ -30,7 +30,7 @@ Matching is complete; this is how a function stays matching when it is edited.
 
 ## Orchestration
 
-Fan work out by unit (one `.c` file per worker) on
+Fan work out by file set (no two workers share a file) on
 `lunaroute/deepseek-4.1-flash-background`, which is the pi-subagents
 `subagents.defaultModel`; the round scripts put two workers at a time on the
 foreground `lunaroute/deepseek-4.1-flash` (never name an `anthropic/*` or other non-lunaroute model:

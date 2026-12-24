@@ -8,8 +8,9 @@ A matching decompilation of Xenogears for the PlayStation. The project targets
 the US release (SLUS 006.64) and its code overlays, with the intention to target
 other releases later. Matching is complete: every function is C or, where the
 original was assembly too, assembly source. The open work is names and constants,
-types that agree across units, moving data and bss into C, a relocatable
-(shiftable) build, and a disc writer.
+types that agree across units, moving data and bss into C, and making modified
+builds work: a relocatable (shiftable) build and a disc writer exist, but no
+modified game is known to boot yet.
 
 Progress is tracked per binary, unit and function at
 <https://frioux.github.io/xenogears-decomp/>.
@@ -19,7 +20,7 @@ Progress is tracked per binary, unit and function at
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md). It is the runbook for both people and LLM agents:
-environment, the build modes, the match-diff-verify loop, conventions, compiler
+environment, the build modes, the edit-diff-verify loop, conventions, compiler
 presets, and where the open work is. Agent-assisted contributions are
 welcome and expected; the bar is the same for everyone: `make check` passes and
 the C looks like something the original developers wrote.
@@ -46,6 +47,25 @@ Apple Silicon use a Rosetta-enabled VM, for example `colima start --vz-rosetta`;
 plain qemu emulation is unreliable for the assembler. You also need `cargo` to
 build the `gears` metabuild tool natively, and Python 3.10+ with
 `requirements.txt` installed for the host-side scripts.
+
+The repository holds no game assets and no disc contents: data is read from your own
+disc at build time. So CI cannot build the game; it runs `make lint` and `make test`,
+which need no disc. `make help` lists the targets.
+
+## Modified builds
+
+[AGENTS.md](AGENTS.md) section 2 ("Modifiable builds") has the details.
+
+| command | what it does |
+|---|---|
+| `make shiftable` | relinks into `build/shift/out` so code and data may change size; run it once on unmodified sources first |
+| `make shiftable-check` | requires the shiftable build of unmodified sources to equal the matching build |
+| `make shift-test` | inserts padding and reports the references that did not follow |
+| `make disc` | writes a disc image holding `build/out` |
+| `tools/scripts/boot_test.py <image.cue>` | boots an image in PCSX-Redux (`$PCSX_REDUX` or `~/Applications`) |
+
+A shifted build is not yet known to boot, and the boot test only reaches the opening
+movie.
 
 ## Writing a disc image
 
