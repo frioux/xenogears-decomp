@@ -59,6 +59,46 @@ typedef struct {
 extern MATRIX g_ModelLightDirections;
 extern MATRIX g_ModelLightColors;
 
+// .data
+// Indexed by ModelPacketNode.flags. handlers is indexed by ModelRenderPacket's render
+// mode; where a type has no handler of its own for a mode, it draws unlit.
+ModelPacketType g_ModelPacketTypes[17] = {
+    {{ModelDrawPolysAverageZ_F3, ModelDrawLitPolyF3, ModelDrawTrianglesFarZ_F3, ModelDrawTrianglesNearZ_F3, ModelDrawPolysAverageZ_F3, ModelDrawPolysAverageZ_F3},
+     ModelPacketInitPolyF3, 8, sizeof(UntexturedPrimitive), sizeof(POLY_F3)},
+    {{ModelDrawPolysAverageZ_FT3, ModelDrawLitPolyFT3, ModelDrawTrianglesFarZ_FT3, ModelDrawTrianglesNearZ_FT3, ModelDrawDepthCuedTrianglesAverageZ_FT3, ModelDrawDepthCuedPolyFT3FarZ},
+     ModelPacketInitPolyFT3, 8, sizeof(TexturedTrianglePrimitive), sizeof(POLY_FT3)},
+    {{ModelDrawPolysAverageZ_G3, ModelDrawLitPolyG3, ModelDrawTrianglesFarZ_G3, ModelDrawTrianglesNearZ_G3, ModelDrawPolysAverageZ_G3, ModelDrawPolysAverageZ_G3},
+     ModelPacketInitPolyG3, 8, sizeof(UntexturedPrimitive), sizeof(POLY_G3)},
+    {{ModelDrawPolysAverageZ, ModelDrawLitPolyGT3, ModelDrawTrianglesFarZ, ModelDrawTrianglesNearZ, ModelDrawPolysAverageZ, ModelDrawPolysAverageZ},
+     ModelPacketInitPolyGT3, 8, sizeof(TexturedTrianglePrimitive), sizeof(POLY_GT3)},
+    {{ModelDrawPolysAverageZ_F3, ModelDrawPolysAverageZ_F3, ModelDrawTrianglesFarZ_F3, ModelDrawTrianglesNearZ_F3, ModelDrawPolysAverageZ_F3, ModelDrawPolysAverageZ_F3},
+     ModelPacketInitUnlitPolyF3, 8, sizeof(UntexturedPrimitive), sizeof(POLY_F3)},
+    {{ModelDrawPolysAverageZ_FT3, ModelDrawPolysAverageZ_FT3, ModelDrawTrianglesFarZ_FT3, ModelDrawTrianglesNearZ_FT3, ModelDrawDepthCuedTrianglesAverageZ_FT3, ModelDrawDepthCuedPolyFT3FarZ},
+     ModelPacketInitUnlitPolyFT3, 8, sizeof(TexturedTrianglePrimitive), sizeof(POLY_FT3)},
+    {{ModelDrawPolysAverageZ_G3, ModelDrawPolysAverageZ_G3, ModelDrawTrianglesFarZ_G3, ModelDrawTrianglesNearZ_G3, ModelDrawPolysAverageZ_G3, ModelDrawPolysAverageZ_G3},
+     ModelPacketInitPolyG3_2, 8, sizeof(UntexturedPrimitive), sizeof(POLY_G3)},
+    {{ModelDrawPolysAverageZ, ModelDrawPolysAverageZ, ModelDrawTrianglesFarZ, ModelDrawTrianglesNearZ, ModelDrawPolysAverageZ, ModelDrawPolysAverageZ},
+     ModelPacketInitPolyGT3, 8, sizeof(TexturedTrianglePrimitive), sizeof(POLY_GT3)},
+    {{ModelDrawPolysAverageZ_F4, ModelDrawLitPolyF4, ModelDrawQuadsFarZ_F4, ModelDrawQuadsNearZ_F4, ModelDrawPolysAverageZ_F4, ModelDrawPolysAverageZ_F4},
+     ModelPacketInitPolyF4, 8, sizeof(UntexturedPrimitive), sizeof(POLY_F4)},
+    {{ModelDrawPolysAverageZ_FT4, ModelDrawLitPolyFT4, ModelDrawQuadsFarZ_FT4, ModelDrawQuadsNearZ_FT4, ModelDrawDepthCuedPolyFT4AverageZ, ModelDrawDepthCuedPolyFT4FarZ},
+     ModelPacketInitPolyFT4, 8, sizeof(TexturedQuadPrimitive), sizeof(POLY_FT4)},
+    {{ModelDrawPolysAverageZ_G4, ModelDrawPolysAverageZ_G4, ModelDrawQuadsFarZ_G4, ModelDrawQuadsNearZ_G4, ModelDrawPolysAverageZ_G4, ModelDrawPolysAverageZ_G4},
+     ModelPacketInitPolyG4, 8, sizeof(UntexturedPrimitive), sizeof(POLY_G4)},
+    {{ModelDrawPolysAverageZ_GT4, ModelDrawPolysAverageZ_GT4, ModelDrawQuadsFarZ, ModelDrawQuadsNearZ, ModelDrawPolysAverageZ_GT4, ModelDrawPolysAverageZ_GT4},
+     ModelPacketInitPolyGT4, 8, sizeof(TexturedQuadPrimitive), sizeof(POLY_GT4)},
+    {{ModelDrawPolysAverageZ_F4, ModelDrawPolysAverageZ_F4, ModelDrawQuadsFarZ_F4, ModelDrawQuadsNearZ_F4, ModelDrawPolysAverageZ_F4, ModelDrawPolysAverageZ_F4},
+     ModelPacketInitUnlitPolyF4, 8, sizeof(UntexturedPrimitive), sizeof(POLY_F4)},
+    {{ModelDrawPolysAverageZ_FT4, ModelDrawPolysAverageZ_FT4, ModelDrawQuadsFarZ_FT4, ModelDrawQuadsNearZ_FT4, ModelDrawDepthCuedPolyFT4AverageZ, ModelDrawDepthCuedPolyFT4FarZ},
+     ModelPacketInitUnlitPolyFT4, 8, sizeof(TexturedQuadPrimitive), sizeof(POLY_FT4)},
+    {{ModelDrawPolysAverageZ_G4, ModelDrawPolysAverageZ_G4, ModelDrawQuadsFarZ_G4, ModelDrawQuadsNearZ_G4, ModelDrawPolysAverageZ_G4, ModelDrawPolysAverageZ_G4},
+     ModelPacketInitPolyG4, 8, sizeof(UntexturedPrimitive), sizeof(POLY_G4)},
+    {{ModelDrawPolysAverageZ_GT4, ModelDrawPolysAverageZ_GT4, ModelDrawQuadsFarZ, ModelDrawQuadsNearZ, ModelDrawPolysAverageZ_GT4, ModelDrawPolysAverageZ_GT4},
+     ModelPacketInitPolyGT4, 8, sizeof(TexturedQuadPrimitive), sizeof(POLY_GT4)},
+    {{ModelDrawEnvMapPolyFT3, ModelDrawEnvMapPolyFT3, ModelDrawEnvMapPolyFT3, ModelDrawEnvMapPolyFT3, ModelDrawEnvMapPolyFT3, ModelDrawEnvMapPolyFT3},
+     ModelPacketInitEnvMapPolyFT3, 8, sizeof(UntexturedPrimitive), sizeof(POLY_FT3)},
+};
+
 // When a model file has been loaded somewhere in memory, the relative pointers
 // in the file needs to be resolved to their concrete address.
 int ModelResolvePointers(ModelFileHeader* pModelFile) {

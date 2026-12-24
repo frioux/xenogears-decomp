@@ -167,7 +167,9 @@ extern u8 g_BattleRestorePilotStats;
 extern u8 g_BattleLerpDone;
 extern s32 g_BattleLerpFracX;
 extern s32 g_BattleLerpFracY;
+// Rows for a gaugeMax of BATTLE_GAUGE_MIN and up, indexed by the gauge reading left.
 extern u8 g_BattleGaugeCountdownTable[][8];
+#define BATTLE_GAUGE_MIN 3
 extern u16 g_BattleCommandBitMasks[];
 extern u16 g_BattleSlotScreenOrigins[];
 extern u8 g_BattleOutOfAmmoFlag;

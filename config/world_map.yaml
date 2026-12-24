@@ -97,7 +97,10 @@ segments:
       - [0x24748, c, main/misc14]
       - [0x26CF4, c, main/misc15]
       - [0x28554, c, main/misc16]
-      - [0x2a39c, data]
+      - [0x2A39C, .data, main/misc1] # slot, level and scene handler tables
+      - [0x2A64C, data]
+      - [0x2A8D0, .data, main/misc3] # g_WorldMapScriptOpHandlers
+      - [0x2A900, data]
       - { vram: 0x8009BBB4, type: bss4 }
   # The file runs 0x2 bytes into the bss: these are its zeros, loaded over its start.
   - [0x2C0C4, databin]

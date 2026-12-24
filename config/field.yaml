@@ -113,6 +113,8 @@ segments:
       - [0x3AEEC, c, main/misc9]
       - [0x3D334, c, main/misc13]
       - [0x3DF78, data]
+      - [0x3E7B0, .data, scripts/virtual_machine]
+      - [0x3EF3C, data]
       - { vram: 0x800AF5E8, type: bss4 }
   # The file runs 0x6 bytes into the bss: these are its zeros, loaded over its start.
   - [0x3FAF8, databin]

@@ -380,7 +380,7 @@ s32 BattleHandleAttackInput(u8 slot) {
             g_BattleCommandQueue->chainFinished =
                 BattleAdvanceCommandStep(slot, g_BattleCommandQueue->gaugeCost);
             g_BattleTurnState.countdowns[slot] =
-                (g_BattleGaugeCountdownTable[g_BattleCommandQueue->gaugeMax]
+                (g_BattleGaugeCountdownTable[g_BattleCommandQueue->gaugeMax - BATTLE_GAUGE_MIN]
                             [g_BattleCommandQueue->gaugeValue] * 100) / 56;
             g_BattleCommandQueue->gaugeSpent = 1;
         } else {

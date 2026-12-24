@@ -22,7 +22,7 @@
  *
  * Eight entry points select the packet type: the symbol itself (POLY_GT3), then G3,
  * F3, FT3, and after the triangle code GT4, G4, F4, FT4. The table refers to all but
- * the first by address.
+ * the first by their labels.
  *
  * .LModelDrawPolysAverageZ_exit is the common epilogue of the ModelDraw* handlers,
  * which jump into it from their own files. It expects $s3 = the last packet used (or
@@ -42,19 +42,22 @@ glabel ModelDrawPolysAverageZ
     ori     $a3, $zero, 0x28
     j       .LModelDrawPolysAverageZ_triSetup
      nop
-.LModelDrawPolysAverageZ_entryG3:
+.global ModelDrawPolysAverageZ_G3
+ModelDrawPolysAverageZ_G3:
     ori     $t9, $zero, 0x8                     # POLY_G3
     lui     $t8, (0x6000000 >> 16)
     ori     $a3, $zero, 0x1C
     j       .LModelDrawPolysAverageZ_triSetup
      nop
-.LModelDrawPolysAverageZ_entryF3:
+.global ModelDrawPolysAverageZ_F3
+ModelDrawPolysAverageZ_F3:
     ori     $t9, $zero, 0x4                     # POLY_F3
     lui     $t8, (0x4000000 >> 16)
     ori     $a3, $zero, 0x14
     j       .LModelDrawPolysAverageZ_triSetup
      nop
-.LModelDrawPolysAverageZ_entryFT3:
+.global ModelDrawPolysAverageZ_FT3
+ModelDrawPolysAverageZ_FT3:
     ori     $t9, $zero, 0x8                     # POLY_FT3
     lui     $t8, (0x7000000 >> 16)
     ori     $a3, $zero, 0x20
@@ -193,25 +196,29 @@ glabel ModelDrawPolysAverageZ
     jr      $ra
      lw     $s7, -0x24($sp)
     /* Quad entry stubs, with the same $t9, $t8 and $a3 as the triangle ones. */
-.LModelDrawPolysAverageZ_entryGT4:
+.global ModelDrawPolysAverageZ_GT4
+ModelDrawPolysAverageZ_GT4:
     ori     $t9, $zero, 0xC                     # POLY_GT4
     lui     $t8, (0xC000000 >> 16)
     ori     $a3, $zero, 0x34
     j       .LModelDrawPolysAverageZ_quadSetup
      nop
-.LModelDrawPolysAverageZ_entryG4:
+.global ModelDrawPolysAverageZ_G4
+ModelDrawPolysAverageZ_G4:
     ori     $t9, $zero, 0x8                     # POLY_G4
     lui     $t8, (0x8000000 >> 16)
     ori     $a3, $zero, 0x24
     j       .LModelDrawPolysAverageZ_quadSetup
      nop
-.LModelDrawPolysAverageZ_entryF4:
+.global ModelDrawPolysAverageZ_F4
+ModelDrawPolysAverageZ_F4:
     ori     $t9, $zero, 0x4                     # POLY_F4
     lui     $t8, (0x5000000 >> 16)
     ori     $a3, $zero, 0x18
     j       .LModelDrawPolysAverageZ_quadSetup
      nop
-.LModelDrawPolysAverageZ_entryFT4:
+.global ModelDrawPolysAverageZ_FT4
+ModelDrawPolysAverageZ_FT4:
     ori     $t9, $zero, 0x8                     # POLY_FT4
     lui     $t8, (0x9000000 >> 16)
     ori     $a3, $zero, 0x28

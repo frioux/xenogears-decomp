@@ -296,10 +296,285 @@ typedef struct {
     s16 stream1RightVolume;       // 0x66
 } SoundCdSeqState; // Size: 0x68
 extern SoundCdSeqState* g_SoundCdSequencerState;
-// Script interpreter tables (the bytes live in the exe's .sdata, one entry per command).
+// Script interpreter tables, one entry per command byte from 0x80 up.
 typedef u8* (*SoundScriptHandler)(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
-extern SoundScriptHandler g_SoundScriptHandlers[];
-extern u8 g_SoundScriptCommandLengths[]; // bytes of arguments the command carries, indexed by command - 0x80
+
+u8* SoundScriptAddDetune(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptAddDetuneFine(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptAddDetuneWord(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptAddDurationBias(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptAddElementPan(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptAddElementVolume(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptAddManagerUnk1a(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptAddNoiseClock(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptAddTempo(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptCallE5BC(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptClearActiveFlag800(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptConditionalSaveIP(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptDefaultHandler(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptDefaultSkip3(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptDisableEnvelope(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptDisableEnvelope0(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptDisableEnvelope1(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptDisableEnvelope2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptEnableEnvelope0(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptEnableEnvelope1(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptEnableEnvelope2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptFermata(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptJumpToInstrumentScript(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptLoopEnd(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptLoopExitIfDone(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptLoopStart(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptLowerOctave(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptNop(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptNop2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptNop3(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptNop4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptPercussionOff(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptPercussionOn(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptRaiseOctave(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptRampTempo(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptRampVolume(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptReleaseVoiceIfEnvelopeEnded(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptRepeatOrEnd(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptRestNote(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptRestartEnvelope(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSaveOctaveAndIP(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSelectEnvelope(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSendCommandByIdWithLevels(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetActiveFlag800(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetAdsrDRAndSR(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetAdsrModes(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetAttackMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetAttackTime(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetBarAndBeat(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetCurrentEnvelopeDelta(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetCurrentEnvelopeRate(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetDecayTime(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetDetune(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetElementRamp(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetElementVolume(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetElementVolumeRamp(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetEnvelope0(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetEnvelope0Rate(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetEnvelope1(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetEnvelope1Rate(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetEnvelope2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetEnvelope2Rate(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetExpression(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetGateRatio(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetInstrument(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetInstrumentAndTone(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetManagerUnk1a(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetNoiseClock(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetOctave(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetPan(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetRelease(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetReleaseMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetReverb(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetSlideFrames(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetSustain(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetSustainLevel(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetSustainMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetTempo(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetTimeSignature(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetTone(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetTriangleEnvelope2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetVoice(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetVoiceFlags1000AndMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetVoiceFlags1000ClearMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetVoiceFlags2000AndMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetVoiceFlags2000ClearMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetVoiceFlags4000AndMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetVoiceFlags4000ClearMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSetVolume(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptSkip3(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptStartNoteRamp(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptStartPanRamp(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptStopElementsById(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptStopNoteRamp(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+u8* SoundScriptToggleUnk04Bit2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements);
+void SoundClearEnvelopeFlags(AudioEnvelope* pEnvelope);
+s32 SoundEnvelopeStepPulse(AudioEnvelope* pEnvelope);
+s32 SoundEnvelopeStepRandom(AudioEnvelope* pEnvelope);
+s32 SoundEnvelopeStepRandomBipolar(AudioEnvelope* pEnvelope);
+s32 SoundEnvelopeStepSawtooth(AudioEnvelope* pEnvelope);
+s32 SoundEnvelopeStepSquare(AudioEnvelope* pEnvelope);
+
+SoundScriptHandler g_SoundScriptHandlers[0x80] = {
+    /* 0x80 */ SoundScriptRestNote,
+    /* 0x81 */ SoundScriptFermata,
+    /* 0x82 */ SoundScriptDefaultHandler,
+    /* 0x83 */ SoundScriptDefaultHandler,
+    /* 0x84 */ SoundScriptDefaultHandler,
+    /* 0x85 */ SoundScriptDefaultHandler,
+    /* 0x86 */ SoundScriptDefaultHandler,
+    /* 0x87 */ SoundScriptDefaultHandler,
+    /* 0x88 */ SoundScriptDefaultHandler,
+    /* 0x89 */ SoundScriptDefaultHandler,
+    /* 0x8A */ SoundScriptNop3,
+    /* 0x8B */ SoundScriptDefaultHandler,
+    /* 0x8C */ SoundScriptDefaultHandler,
+    /* 0x8D */ SoundScriptConditionalSaveIP,
+    /* 0x8E */ SoundScriptDefaultSkip3,
+    /* 0x8F */ SoundScriptNop4,
+    /* 0x90 */ SoundScriptRepeatOrEnd,
+    /* 0x91 */ SoundScriptSaveOctaveAndIP,
+    /* 0x92 */ SoundScriptDefaultHandler,
+    /* 0x93 */ SoundScriptDefaultHandler,
+    /* 0x94 */ SoundScriptSetOctave,
+    /* 0x95 */ SoundScriptRaiseOctave,
+    /* 0x96 */ SoundScriptLowerOctave,
+    /* 0x97 */ SoundScriptSetTimeSignature,
+    /* 0x98 */ SoundScriptLoopStart,
+    /* 0x99 */ SoundScriptLoopEnd,
+    /* 0x9A */ SoundScriptLoopExitIfDone,
+    /* 0x9B */ SoundScriptDefaultHandler,
+    /* 0x9C */ SoundScriptSendCommandByIdWithLevels,
+    /* 0x9D */ SoundScriptStopElementsById,
+    /* 0x9E */ SoundScriptJumpToInstrumentScript,
+    /* 0x9F */ SoundScriptDefaultHandler,
+    /* 0xA0 */ SoundScriptSetTempo,
+    /* 0xA1 */ SoundScriptAddTempo,
+    /* 0xA2 */ SoundScriptRampTempo,
+    /* 0xA3 */ SoundScriptDefaultHandler,
+    /* 0xA4 */ SoundScriptSetManagerUnk1a,
+    /* 0xA5 */ SoundScriptAddManagerUnk1a,
+    /* 0xA6 */ SoundScriptSetVolume,
+    /* 0xA7 */ SoundScriptRampVolume,
+    /* 0xA8 */ SoundScriptDefaultHandler,
+    /* 0xA9 */ SoundScriptSetGateRatio,
+    /* 0xAA */ SoundScriptSetVoice,
+    /* 0xAB */ SoundScriptDefaultHandler,
+    /* 0xAC */ SoundScriptSetTone,
+    /* 0xAD */ SoundScriptAddDurationBias,
+    /* 0xAE */ SoundScriptPercussionOn,
+    /* 0xAF */ SoundScriptPercussionOff,
+    /* 0xB0 */ SoundScriptSetActiveFlag800,
+    /* 0xB1 */ SoundScriptClearActiveFlag800,
+    /* 0xB2 */ SoundScriptSetVoiceFlags1000AndMode,
+    /* 0xB3 */ SoundScriptSetVoiceFlags1000ClearMode,
+    /* 0xB4 */ SoundScriptSetNoiseClock,
+    /* 0xB5 */ SoundScriptAddNoiseClock,
+    /* 0xB6 */ SoundScriptSetVoiceFlags2000AndMode,
+    /* 0xB7 */ SoundScriptSetVoiceFlags2000ClearMode,
+    /* 0xB8 */ SoundScriptSetReverb,
+    /* 0xB9 */ SoundScriptDefaultHandler,
+    /* 0xBA */ SoundScriptSetVoiceFlags4000AndMode,
+    /* 0xBB */ SoundScriptSetVoiceFlags4000ClearMode,
+    /* 0xBC */ SoundScriptSkip3,
+    /* 0xBD */ SoundScriptNop,
+    /* 0xBE */ SoundScriptNop2,
+    /* 0xBF */ SoundScriptDefaultHandler,
+    /* 0xC0 */ SoundScriptCallE5BC,
+    /* 0xC1 */ SoundScriptSetAdsrModes,
+    /* 0xC2 */ SoundScriptSetAttackTime,
+    /* 0xC3 */ SoundScriptSetDecayTime,
+    /* 0xC4 */ SoundScriptSetSustain,
+    /* 0xC5 */ SoundScriptSetRelease,
+    /* 0xC6 */ SoundScriptSetSustainLevel,
+    /* 0xC7 */ SoundScriptSetAdsrDRAndSR,
+    /* 0xC8 */ SoundScriptSetAttackMode,
+    /* 0xC9 */ SoundScriptSetSustainMode,
+    /* 0xCA */ SoundScriptSetReleaseMode,
+    /* 0xCB */ SoundScriptDefaultHandler,
+    /* 0xCC */ SoundScriptDefaultHandler,
+    /* 0xCD */ SoundScriptDefaultHandler,
+    /* 0xCE */ SoundScriptDefaultHandler,
+    /* 0xCF */ SoundScriptDefaultHandler,
+    /* 0xD0 */ SoundScriptSetDetune,
+    /* 0xD1 */ SoundScriptAddDetune,
+    /* 0xD2 */ SoundScriptAddDetuneFine,
+    /* 0xD3 */ SoundScriptAddDetuneWord,
+    /* 0xD4 */ SoundScriptStartNoteRamp,
+    /* 0xD5 */ SoundScriptToggleUnk04Bit2,
+    /* 0xD6 */ SoundScriptSetSlideFrames,
+    /* 0xD7 */ SoundScriptSetEnvelope0Rate,
+    /* 0xD8 */ SoundScriptSetTriangleEnvelope0,
+    /* 0xD9 */ SoundScriptSetEnvelope0,
+    /* 0xDA */ SoundScriptEnableEnvelope0,
+    /* 0xDB */ SoundScriptDisableEnvelope0,
+    /* 0xDC */ SoundScriptStopNoteRamp,
+    /* 0xDD */ SoundScriptDefaultHandler,
+    /* 0xDE */ SoundScriptDefaultHandler,
+    /* 0xDF */ SoundScriptDefaultHandler,
+    /* 0xE0 */ SoundScriptSetElementVolume,
+    /* 0xE1 */ SoundScriptAddElementVolume,
+    /* 0xE2 */ SoundScriptSetElementVolumeRamp,
+    /* 0xE3 */ SoundScriptSetEnvelope1Rate,
+    /* 0xE4 */ SoundScriptSetTriangleEnvelope1,
+    /* 0xE5 */ SoundScriptSetEnvelope1,
+    /* 0xE6 */ SoundScriptEnableEnvelope1,
+    /* 0xE7 */ SoundScriptDisableEnvelope1,
+    /* 0xE8 */ SoundScriptSetPan,
+    /* 0xE9 */ SoundScriptAddElementPan,
+    /* 0xEA */ SoundScriptStartPanRamp,
+    /* 0xEB */ SoundScriptSetEnvelope2Rate,
+    /* 0xEC */ SoundScriptSetTriangleEnvelope2,
+    /* 0xED */ SoundScriptSetEnvelope2,
+    /* 0xEE */ SoundScriptEnableEnvelope2,
+    /* 0xEF */ SoundScriptDisableEnvelope2,
+    /* 0xF0 */ SoundScriptSelectEnvelope,
+    /* 0xF1 */ SoundScriptSetCurrentEnvelopeDelta,
+    /* 0xF2 */ SoundScriptSetCurrentEnvelopeRate,
+    /* 0xF3 */ SoundScriptDefaultHandler,
+    /* 0xF4 */ SoundScriptDefaultHandler,
+    /* 0xF5 */ SoundScriptNop5,
+    /* 0xF6 */ SoundScriptRestartEnvelope,
+    /* 0xF7 */ SoundScriptDisableEnvelope,
+    /* 0xF8 */ SoundScriptSetElementRamp,
+    /* 0xF9 */ SoundScriptSetBarAndBeat,
+    /* 0xFA */ SoundScriptDefaultHandler,
+    /* 0xFB */ SoundScriptDefaultHandler,
+    /* 0xFC */ SoundScriptSetInstrumentAndTone,
+    /* 0xFD */ SoundScriptSetExpression,
+    /* 0xFE */ SoundScriptSetInstrument,
+    /* 0xFF */ SoundScriptReleaseVoiceIfEnvelopeEnded,
+};
+
+// bytes of arguments the command carries, indexed by command - 0x80
+u8 g_SoundScriptCommandLengths[0x80] = {
+    2, 2, 0, 0, 0, 0, 0, 0, // 0x80
+    0, 0, 1, 0, 0, 2, 4, 1, // 0x88
+    1, 1, 0, 0, 2, 1, 1, 3, // 0x90
+    2, 1, 1, 0, 4, 4, 4, 0, // 0x98
+    2, 2, 3, 0, 2, 2, 2, 3, // 0xA0
+    0, 2, 2, 0, 2, 2, 1, 1, // 0xA8
+    1, 1, 1, 1, 2, 2, 1, 1, // 0xB0
+    4, 0, 1, 1, 4, 1, 1, 0, // 0xB8
+    1, 4, 2, 2, 2, 2, 2, 3, // 0xC0
+    2, 2, 2, 0, 0, 0, 0, 0, // 0xC8
+    2, 2, 2, 3, 3, 1, 2, 2, // 0xD0
+    4, 4, 1, 1, 1, 0, 0, 0, // 0xD8
+    2, 2, 3, 2, 4, 4, 1, 1, // 0xE0
+    2, 2, 3, 2, 4, 4, 1, 1, // 0xE8
+    4, 4, 3, 0, 0, 2, 2, 2, // 0xF0
+    4, 3, 0, 0, 3, 2, 2, 1, // 0xF8
+};
+
+// AudioEnvelope step routines, indexed by AudioEnvelope::handlerIndex
+SoundEnvelopeStepHandler g_SoundEnvelopeStepHandlers[0x10] = {
+    /* 0x00 */ SoundEnvelopeStepPulse,
+    /* 0x01 */ SoundEnvelopeStepSquare,
+    /* 0x02 */ SoundEnvelopeStepTriangle,
+    /* 0x03 */ SoundEnvelopeStepTriangleHalfRate,
+    /* 0x04 */ SoundEnvelopeStepSawtooth,
+    /* 0x05 */ SoundEnvelopeStepSawtooth,
+    /* 0x06 */ SoundEnvelopeStepRandom,
+    /* 0x07 */ SoundEnvelopeStepRandomBipolar,
+    /* 0x08 */ (SoundEnvelopeStepHandler)SoundClearEnvelopeFlags,
+    /* 0x09 */ (SoundEnvelopeStepHandler)SoundClearEnvelopeFlags,
+    /* 0x0A */ (SoundEnvelopeStepHandler)SoundClearEnvelopeFlags,
+    /* 0x0B */ (SoundEnvelopeStepHandler)SoundClearEnvelopeFlags,
+    /* 0x0C */ (SoundEnvelopeStepHandler)SoundClearEnvelopeFlags,
+    /* 0x0D */ (SoundEnvelopeStepHandler)SoundClearEnvelopeFlags,
+    /* 0x0E */ (SoundEnvelopeStepHandler)SoundClearEnvelopeFlags,
+    /* 0x0F */ (SoundEnvelopeStepHandler)SoundClearEnvelopeFlags,
+};
+
 extern u8 g_SoundNoteDefaultDurations[]; // default duration of a note command in ticks, 0 = the script carries it
 extern u8 g_SoundNoteTypePitchOffsets[]; // offset of the note command's pitch from the element's octave
 
@@ -3827,15 +4102,15 @@ u8* SoundScriptSetVoiceFlags4000ClearMode(u8* pScript, AudioManager* pAudioManag
     return pScript;
 }
 
-int SoundScriptSkip3(int pScript) {
+u8* SoundScriptSkip3(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     return pScript + 3;
 }
 
-s32 SoundScriptNop(s32 pScript) {
+u8* SoundScriptNop(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     return pScript;
 }
 
-s32 SoundScriptNop2(s32 pScript) {
+u8* SoundScriptNop2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     return pScript;
 }
 
@@ -4000,7 +4275,7 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].reload = rate;
             delay = pScript[2] << 2;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
-            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].pStepHandler = (undefined32)SoundEnvelopeStepTriangleHalfRate;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].pStepHandler = SoundEnvelopeStepTriangleHalfRate;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].handlerIndex = SOUND_ENVELOPE_WAVE_TRIANGLE_HALF_RATE;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].flags = SOUND_ENVELOPE_FLAG_ENABLED | SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PITCH].target = SOUND_ENVELOPE_TARGET_PITCH;
@@ -4138,7 +4413,7 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].reload = velocity;
             delayReload = pScript[2] << 2;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
-            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].pStepHandler = (undefined32)SoundEnvelopeStepTriangle;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].pStepHandler = SoundEnvelopeStepTriangle;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].handlerIndex = SOUND_ENVELOPE_WAVE_TRIANGLE;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].target = SOUND_ENVELOPE_TARGET_VOLUME;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_VOLUME].flags = SOUND_ENVELOPE_FLAG_ENABLED | SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
@@ -4279,7 +4554,7 @@ u8* SoundScriptSetTriangleEnvelope2(u8* pScript, AudioManager* pAudioManager, Au
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].reload = velocity;
             unk16 = pScript[2] << 2;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
-            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].pStepHandler = (undefined32)SoundEnvelopeStepTriangleHalfRate;
+            pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].pStepHandler = SoundEnvelopeStepTriangleHalfRate;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].handlerIndex = SOUND_ENVELOPE_WAVE_TRIANGLE_HALF_RATE;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].target = SOUND_ENVELOPE_TARGET_PAN;
             pAudioElements->envelopes[SOUND_ENVELOPE_TARGET_PAN].flags = SOUND_ENVELOPE_FLAG_ENABLED | SOUND_ENVELOPE_FLAG_RESTART_ON_NOTE;
@@ -4972,7 +5247,7 @@ void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pEleme
                         if (pEnvelope->delayCount != 0) {
                             pEnvelope->delayCount--;
                         } else {
-                            value = ((s32 (*)(AudioEnvelope*))pEnvelope->pStepHandler)(pEnvelope);
+                            value = pEnvelope->pStepHandler(pEnvelope);
                             if ((s16)pEnvelope->rampLevel < SOUND_ENVELOPE_RAMP_SCALE) {
                                 value = (value >> 10) * (s16)pEnvelope->rampLevel;
                                 pEnvelope->rampLevel += pEnvelope->rampStep;

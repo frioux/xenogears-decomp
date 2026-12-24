@@ -605,8 +605,182 @@ typedef struct {
     /* 0x4 */ WorldMapSlotHandler pUpdateHandler;
 } WorldMapSlotInitEntry; // Size: 0x8
 
-extern WorldMapSlotInitEntry g_WorldMapSlotInitEntries[];
-extern WorldMapSlotInitEntry* g_WorldMapLevelSlotInitEntries[];
+s32 WorldMapInitPartyActorSlotTrail(s32 index);
+int WorldMapUpdateLeaderActorSlot(int index);
+int WorldMapModeInitActorSlot(int index);
+int WorldMapUpdateActorSlot(int index);
+int WorldMapModeInitActorSlot2(int index);
+s32 WorldMapInitPartyActor0(int index);
+int WorldMapUpdateLeaderGearActorSlot(int index);
+int WorldMapInitPartyActor1(int index);
+int WorldMapUpdateGearActorSlot(int index);
+int WorldMapInitPartyActor2(int index);
+s32 WorldMapInitVehicle(s32 idx);
+s32 WorldMapUpdateVehicle(s32 idx);
+s32 WorldMapModeInitActorRotation(s32 idx);
+s32 WorldMapUpdateSlotRotationRamp(s32 idx);
+s32 WorldMapModeInitFollowCamera(s32 idx);
+s32 WorldMapUpdateFollowCamera(s32 idx);
+s32 WorldMapModeInitCameraPath(s32 idx);
+s32 WorldMapModeUpdateCameraPath(s32 idx);
+s32 WorldMapInitScreenCenterY(s32 idx);
+s32 WorldMapUpdateScreenCenterY(s32 idx);
+s32 WorldMapUpdateAreaNameString(s32 index);
+s32 WorldMapUpdateMode4AreaNameString(s32 index);
+s32 WorldMapInitWaypointSlot(s32 index);
+s32 WorldMapUpdateWaypointSlot(s32 index);
+s32 WorldMapInitDriftModelSlot(s32 index);
+s32 WorldMapUpdateDriftModelSlot(s32 index);
+s32 WorldMapInitSceneLayerYawStep(s32 index);
+s32 WorldMapUpdateSceneLayerYawMatrices(s32 index);
+s32 WorldMapInitSceneLayerRollStep(s32 index);
+s32 WorldMapUpdateSceneLayerRollMatrices(s32 index);
+s32 WorldMapPlaceSlotInSpriteSetLayer(s32 slotIndex);
+s32 WorldMapCopyActorPosToSpriteSetLayer(s32 slotIndex);
+s32 WorldMapSetActorPosFromSpriteSet(s32 slotIndex);
+s32 WorldMapQueueZoneEntryHeight392(s32 slotIndex);
+s32 WorldMapIdleSlotEnter(s32 index);
+s32 WorldMapIdleSlotUpdate(s32 index);
+s32 WorldMapSetActorPosFromSpriteSetWithHeightOffset(s32 slotIndex);
+s32 WorldMapQueueZoneEntryHeight60(s32 slotIndex);
+s32 WorldMapSetActorPosFromSpriteSet75(s32 slotIndex);
+s32 WorldMapQueueZoneEntryHeight1A6(s32 slotIndex);
+void WorldMapQueuePartyActorAnimLoads(void);
+void WorldMapInitializeRoamingMode(void);
+void WorldMapFreeAreaResources(void);
+void WorldMapQueueThreeFileLoads(void);
+void WorldMapInitializeModeWithLookAround(void);
+s32 WorldMapExitToMap11(void);
+void WorldMapInitializeModeWithCameraFlight(void);
+void WorldMapExitToMap10E(void);
+void WorldMapInitializeModeWithTerrainActors(void);
+void WorldMapExitToMap110(void);
+void WorldMapInitializeModeWithGroupActors(void);
+void WorldMapExitToMap111(void);
+void WorldMapInitializeModeWithActors(void);
+void WorldMapExitToMap84(void);
+void WorldMapInitializeModeWithScaledGroups(void);
+void WorldMapExitToMap11A(void);
+void WorldMapInitializeModeWithSlotActors(void);
+void WorldMapExitToMap1A1(void);
+void WorldMapInitializeFadeMode(void);
+void WorldMapExitToMap1FA(void);
+void WorldMapInitializeScriptMode(void);
+s32 WorldMapExitToMap269(void);
+void WorldMapInitializeScene(void);
+s32 WorldMapShutdownScene(void);
+
+WorldMapSlotInitEntry g_WorldMapSlotInitEntries[16] = {
+    { WorldMapModeInitFadeRect, WorldMapUpdateScreenFade },
+    { WorldMapInitPartyActorSlotTrail, (WorldMapSlotHandler)WorldMapUpdateLeaderActorSlot },
+    { (WorldMapSlotHandler)WorldMapModeInitActorSlot, (WorldMapSlotHandler)WorldMapUpdateActorSlot },
+    { (WorldMapSlotHandler)WorldMapModeInitActorSlot2, (WorldMapSlotHandler)WorldMapUpdateActorSlot },
+    { (WorldMapSlotHandler)WorldMapInitPartyActor0, (WorldMapSlotHandler)WorldMapUpdateLeaderGearActorSlot },
+    { (WorldMapSlotHandler)WorldMapInitPartyActor1, (WorldMapSlotHandler)WorldMapUpdateGearActorSlot },
+    { (WorldMapSlotHandler)WorldMapInitPartyActor2, (WorldMapSlotHandler)WorldMapUpdateGearActorSlot },
+    { WorldMapInitVehicle, WorldMapUpdateVehicle },
+    { WorldMapModeInitActorRotation, WorldMapUpdateSlotRotationRamp },
+    { WorldMapModeInitFollowCamera, WorldMapUpdateFollowCamera },
+    { WorldMapModeInitCameraPath, WorldMapModeUpdateCameraPath },
+    { WorldMapInitScreenCenterY, WorldMapUpdateScreenCenterY },
+    { WorldMapInitAreaNameString, WorldMapUpdateAreaNameString },
+    { WorldMapInitMode4AreaNameString, WorldMapUpdateMode4AreaNameString },
+    { WorldMapModeInitNop, WorldMapUpdateRoamingFrame },
+    { NULL, NULL },
+};
+
+WorldMapSlotInitEntry g_WorldMapLevel0SlotInitEntries[2] = {
+    { WorldMapInitSlotAngleStep8, WorldMapUpdateSlotRotationMatrices },
+    { NULL, NULL },
+};
+
+WorldMapSlotInitEntry g_WorldMapLevel1SlotInitEntries[1] = {
+    { NULL, NULL },
+};
+
+WorldMapSlotInitEntry g_WorldMapLevel3SlotInitEntries[3] = {
+    { WorldMapInitWaypointSlot, WorldMapUpdateWaypointSlot },
+    { WorldMapInitDriftModelSlot, WorldMapUpdateDriftModelSlot },
+    { NULL, NULL },
+};
+
+WorldMapSlotInitEntry g_WorldMapLevel4SlotInitEntries[7] = {
+    { WorldMapInitWaypointSlot, WorldMapUpdateWaypointSlot },
+    { WorldMapInitDriftModelSlot, WorldMapUpdateDriftModelSlot },
+    { WorldMapInitSceneLayerYawStep, WorldMapUpdateSceneLayerYawMatrices },
+    { WorldMapInitSceneLayerRollStep, WorldMapUpdateSceneLayerRollMatrices },
+    { WorldMapPlaceSlotInSpriteSetLayer, WorldMapCopyActorPosToSpriteSetLayer },
+    { WorldMapSetActorPosFromSpriteSet, WorldMapQueueZoneEntryHeight392 },
+    { NULL, NULL },
+};
+
+WorldMapSlotInitEntry g_WorldMapLevel5SlotInitEntries[7] = {
+    { WorldMapInitWaypointSlot, WorldMapUpdateWaypointSlot },
+    { WorldMapInitDriftModelSlot, WorldMapUpdateDriftModelSlot },
+    { WorldMapInitSceneLayerYawStep, WorldMapUpdateSceneLayerYawMatrices },
+    { WorldMapInitSceneLayerRollStep, WorldMapUpdateSceneLayerRollMatrices },
+    { WorldMapIdleSlotEnter, WorldMapIdleSlotUpdate },
+    { WorldMapSetActorPosFromSpriteSet, WorldMapQueueZoneEntryHeight392 },
+    { NULL, NULL },
+};
+
+WorldMapSlotInitEntry g_WorldMapLevel6SlotInitEntries[8] = {
+    { WorldMapInitWaypointSlot, WorldMapUpdateWaypointSlot },
+    { WorldMapInitDriftModelSlot, WorldMapUpdateDriftModelSlot },
+    { WorldMapInitSceneLayerYawStep, WorldMapUpdateSceneLayerYawMatrices },
+    { WorldMapInitSceneLayerRollStep, WorldMapUpdateSceneLayerRollMatrices },
+    { WorldMapIdleSlotEnter, WorldMapIdleSlotUpdate },
+    { WorldMapSetActorPosFromSpriteSet, WorldMapQueueZoneEntryHeight392 },
+    { WorldMapSetActorPosFromSpriteSetWithHeightOffset, WorldMapQueueZoneEntryHeight60 },
+    { NULL, NULL },
+};
+
+WorldMapSlotInitEntry g_WorldMapLevel8SlotInitEntries[9] = {
+    { WorldMapIdleSlotEnter, WorldMapIdleSlotUpdate },
+    { WorldMapIdleSlotEnter, WorldMapIdleSlotUpdate },
+    { WorldMapInitSceneLayerYawStep, WorldMapUpdateSceneLayerYawMatrices },
+    { WorldMapInitSceneLayerRollStep, WorldMapUpdateSceneLayerRollMatrices },
+    { WorldMapIdleSlotEnter, WorldMapIdleSlotUpdate },
+    { WorldMapSetActorPosFromSpriteSet, WorldMapQueueZoneEntryHeight392 },
+    { WorldMapSetActorPosFromSpriteSetWithHeightOffset, WorldMapQueueZoneEntryHeight60 },
+    { WorldMapSetActorPosFromSpriteSet75, WorldMapQueueZoneEntryHeight1A6 },
+    { NULL, NULL },
+};
+
+WorldMapSlotInitEntry* g_WorldMapLevelSlotInitEntries[9] = {
+    g_WorldMapLevel0SlotInitEntries,
+    g_WorldMapLevel1SlotInitEntries,
+    g_WorldMapLevel1SlotInitEntries,
+    g_WorldMapLevel3SlotInitEntries,
+    g_WorldMapLevel4SlotInitEntries,
+    g_WorldMapLevel5SlotInitEntries,
+    g_WorldMapLevel6SlotInitEntries,
+    g_WorldMapLevel6SlotInitEntries,
+    g_WorldMapLevel8SlotInitEntries,
+};
+
+// indexed by g_WorldMapSceneId
+WorldMapSceneHandlers g_WorldMapSceneHandlers[19] = {
+    /*  0 */ { WorldMapQueuePartyActorAnimLoads, WorldMapInitializeRoamingMode, WorldMapFreeAreaResources },
+    /*  1 */ { WorldMapQueuePartyActorAnimLoads, WorldMapInitializeRoamingMode, WorldMapFreeAreaResources },
+    /*  2 */ { WorldMapQueuePartyActorAnimLoads, WorldMapInitializeRoamingMode, WorldMapFreeAreaResources },
+    /*  3 */ { WorldMapQueuePartyActorAnimLoads, WorldMapInitializeRoamingMode, WorldMapFreeAreaResources },
+    /*  4 */ { WorldMapQueuePartyActorAnimLoads, WorldMapInitializeRoamingMode, WorldMapFreeAreaResources },
+    /*  5 */ { WorldMapQueuePartyActorAnimLoads, WorldMapInitializeRoamingMode, WorldMapFreeAreaResources },
+    /*  6 */ { WorldMapQueuePartyActorAnimLoads, WorldMapInitializeRoamingMode, WorldMapFreeAreaResources },
+    /*  7 */ { WorldMapQueuePartyActorAnimLoads, WorldMapInitializeRoamingMode, WorldMapFreeAreaResources },
+    /*  8 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeModeWithLookAround, (void (*)(void))WorldMapExitToMap11 },
+    /*  9 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeModeWithCameraFlight, WorldMapExitToMap10E },
+    /* 10 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeModeWithTerrainActors, WorldMapExitToMap110 },
+    /* 11 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeModeWithLookAround, (void (*)(void))WorldMapExitToMap11 },
+    /* 12 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeModeWithGroupActors, WorldMapExitToMap111 },
+    /* 13 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeModeWithActors, WorldMapExitToMap84 },
+    /* 14 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeModeWithScaledGroups, WorldMapExitToMap11A },
+    /* 15 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeModeWithSlotActors, WorldMapExitToMap1A1 },
+    /* 16 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeFadeMode, WorldMapExitToMap1FA },
+    /* 17 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeScriptMode, (void (*)(void))WorldMapExitToMap269 },
+    /* 18 */ { WorldMapQueueThreeFileLoads, WorldMapInitializeScene, (void (*)(void))WorldMapShutdownScene },
+};
 
 extern void WorldMapSetPlayerPositionFromPoint(s32 areaIndex);
 extern void WorldMapInitMinimapPrims(void);
