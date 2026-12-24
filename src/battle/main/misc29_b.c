@@ -10,7 +10,17 @@
 #include "system/animation.h"
 #include "battle/scene.h"
 #include "battle/script.h"
+#include "battle/sprite_flags.h"
 #include "battle/tasks.h"
+#include "main/game.h"
+
+// BattleLoadStage's argument also picks the transition into the battle; 0, 5 and any other value
+// shatter the screen.
+#define BATTLE_STAGE_TRANSITION_SHATTER 0
+#define BATTLE_STAGE_TRANSITION_TILE_FADE 1
+#define BATTLE_STAGE_TRANSITION_RIPPLE 2
+#define BATTLE_STAGE_TRANSITION_COSINE_RIPPLE 3
+#define BATTLE_STAGE_TRANSITION_HELD_TILE_FADE 4
 
 extern u8 g_BattleStageActorArchiveLoadStarted; // raised before BattleLoadStageActorArchive reads the archive, not lowered when it is unloaded; nothing reads it
 
@@ -175,22 +185,22 @@ void BattleLoadStage(s32 stage) {
     BattleInitDispEnvAndDrawEnv();
     SoundLoadAndPlaySedsBank();
     switch (stage) {
-    case 0:
+    case BATTLE_STAGE_TRANSITION_SHATTER:
         BattleRunScreenShatterTransition();
         break;
-    case 1:
+    case BATTLE_STAGE_TRANSITION_TILE_FADE:
         ArchiveCdDataSync(0);
         BattleStartRunTileFadeTransition();
         break;
-    case 2:
+    case BATTLE_STAGE_TRANSITION_RIPPLE:
         ArchiveCdDataSync(0);
         BattleStartRunRippleTransition();
         break;
-    case 3:
+    case BATTLE_STAGE_TRANSITION_COSINE_RIPPLE:
         ArchiveCdDataSync(0);
         BattleStartRunCosineRippleTransition();
         break;
-    case 4:
+    case BATTLE_STAGE_TRANSITION_HELD_TILE_FADE:
         ArchiveCdDataSync(0);
         BattleStartRunHeldTileFadeTransition();
         break;
@@ -337,7 +347,7 @@ void BattleRunExitSequence(s32 mode) {
         break;
     case 0:
         BattleFocusCameraOnSlots(-1);
-        for (j = 0; j != 3; j++) {
+        for (j = 0; j != MAX_PARTY_MEMBERS; j++) {
             pSprite = g_BattleStateWork.slotSprites[j];
             if (pSprite != NULL && (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                 BattleFindAnimationTask(pSprite, 0, 2);
@@ -348,7 +358,7 @@ void BattleRunExitSequence(s32 mode) {
     case 2:
         BattleFocusCameraOnSlots(0);
         BattleStartScreenFade(BATTLE_FADE_FRAME_COUNT, 2, 0xFF, 0xFF, 0xFF);
-        for (i = 0; i != 3; i++) {
+        for (i = 0; i != MAX_PARTY_MEMBERS; i++) {
             pFadeSprite = g_BattleStateWork.slotSprites[i];
             if (pFadeSprite != NULL && (s8)pFadeSprite->flags_0xAC.bytes[3] != 0x15) {
                 SpritePlayAnimation(pFadeSprite, 5);
@@ -385,7 +395,7 @@ void BattleFreeBattleResources(void) {
         BattleRunFrame();
     }
     DrawSync(0);
-    for (i = 0; i != 0xB; i++) {
+    for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         BattleReleaseActorSlot(i);
     }
     GfxFreeWorkBuffers();
@@ -624,7 +634,7 @@ void BattleTearDownState(void) {
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         pOwnedSprite = g_BattleStateWork.slotSprites[i];
         if (pOwnedSprite != NULL) {
-            pOwnedSprite->flags_0xAC.flags &= ~0x40;
+            pOwnedSprite->flags_0xAC.flags &= ~BATTLE_SCRIPT_FLAG_AC_TICKS_TWICE;
         }
     }
 }

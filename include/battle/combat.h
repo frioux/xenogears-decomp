@@ -60,6 +60,16 @@ extern void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus);
 #define BATTLE_CONDITION_KIND_FLAGS3 5
 #define BATTLE_CONDITION_KIND_FLAGS4 7
 #define BATTLE_CONDITION_KIND_FLAGS7 9
+// The gear side's condition kinds (BattleTryApplyGearCondition): which state.activeEffectFlags word
+// the flags join, then the kinds that do something else with them.
+#define BATTLE_GEAR_CONDITION_KIND_FLAGS1 0
+#define BATTLE_GEAR_CONDITION_KIND_FLAGS2 1
+#define BATTLE_GEAR_CONDITION_KIND_FLAGS3 3
+#define BATTLE_GEAR_CONDITION_KIND_CLEAR_FLAGS3 0xA
+#define BATTLE_GEAR_CONDITION_KIND_DEFENSE_PENALTY 0xB // flags is the percent added
+#define BATTLE_GEAR_CONDITION_KIND_HP_SHARE_DAMAGE 0xC // hp / flags
+#define BATTLE_GEAR_CONDITION_KIND_ALL_BUT_1_HP 0xD
+#define BATTLE_GEAR_CONDITION_KIND_CLEAR_EFFECTS 0xE
 // An item or cure row's conditionKind bits: which of those words it clears.
 #define BATTLE_CONDITION_CLEAR_FLAGS1 0x80
 #define BATTLE_CONDITION_CLEAR_FLAGS2 0x40

@@ -6,10 +6,6 @@
 #include "battle/menu.h"
 #include "psyq/rand.h"
 
-// The battle work block's per-actor gear action-row table: 0x2A rows of 0x28 bytes
-// per actor at +0x2228.
-#define BATTLE_GEAR_ROW_TABLE 0x2228
-
 
 extern void BattleStoreSlotResults(void);
 
@@ -22,6 +18,17 @@ extern ActionRow* g_BattleCurrentRow;
 
 // The commandMask of a character who has every one of the 13 learnable command rows.
 #define BATTLE_COMMAND_MASK_ALL 0xFFF8
+
+// Hyper mode: the lowest level that can start it, the chance's cap in percent, and the fuel a
+// charge restores without a charge accessory.
+#define BATTLE_HYPER_MIN_LEVEL 50
+#define BATTLE_HYPER_CHANCE_MAX 99
+#define BATTLE_CHARGE_AMOUNT_DEFAULT 30
+
+// accessoryEffectFlags5 bits of BattleBoostAmountByAllyHp's random raise: it doubles the amount
+// rather than raising it by half, and it comes up more often.
+#define BATTLE_ACCESSORY_SURGE_DOUBLE_FLAG 0x400
+#define BATTLE_ACCESSORY_SURGE_LIKELY_FLAG 0x200
 extern BattleTableEntry* g_BattleActingSlot;
 extern void BattleSetGearHpFromCharacterHp(u8 slot, BattleTableEntry* pSource);
 extern BattleSlotState* g_BattleCurSlotState;
@@ -92,16 +99,16 @@ u16 BattleGetActorStatusEffectBits(u8 slot) {
 // ActionRow.chanceBonus (+0x14 of the row) plus BattleTableEntry.ether (+0x5B), clamped
 // at 100.
 s32 BattleGetEtherSuccessPercent(u8 slot, u8 row) {
-    s32 rowsOffset = slot * 0x5F0 + 0x1058;
+    s32 rowsOffset = slot * BATTLE_ACTOR_ROW_STRIDE + BATTLE_CHAR_ROW_OFFSET;
     u8* pRow = (u8*)rowsOffset + (u32)g_BattleCurWorkBlock;
     u8* pSlot;
     u8 percent;
 
-    pRow = pRow + row * 0x28;
-    pSlot = (u8*)(slot * 0x170) + (u32)g_BattleCurWorkBlock;
+    pRow = pRow + row * sizeof(ActionRow);
+    pSlot = (u8*)(slot * sizeof(BattleTableEntry)) + (u32)g_BattleCurWorkBlock;
     percent = pRow[0x14] + pSlot[0x5B];
-    if (percent > 0x64) {
-        percent = 0x64;
+    if (percent > 100) {
+        percent = 100;
     }
     return percent;
 }
@@ -115,19 +122,19 @@ void BattleBuildGearActionWork(u8 slot) {
     BattleSlotState* pState = &g_BattleWorkBlock.slots[slot].state;
     u8* pAttackLevel = (u8*)&g_BattleWorkBlock.slots[slot] + 0x148;
     ActionRow* pGearRow =
-        (ActionRow*)(slot * BATTLE_GEAR_ROW_STRIDE + BATTLE_GEAR_ROW_TABLE + (u32)&g_BattleWorkBlock);
+        (ActionRow*)(slot * BATTLE_GEAR_ROW_STRIDE + BATTLE_GEAR_ROW_OFFSET + (u32)&g_BattleWorkBlock);
     BattleActionWork* pWork = &g_BattleWorkBlock.actionWork;
     u_char i;
     u8 hyperModeChance;
 
-    for (i = 0; i < 15; i++) {
+    for (i = 0; i < BATTLE_GEAR_ROW_COST_COUNT; i++) {
         pWork->rowCosts[i] = pGearRow->fuelCost;
         pGearRow++;
     }
     if (pState->accessoryBonuses[GEAR_ACCESSORY_BONUS_CHARGE] != 0) {
         pWork->chargeAmount = pState->accessoryBonuses[GEAR_ACCESSORY_BONUS_CHARGE] * pWork->rowCosts[0];
     } else {
-        pWork->chargeAmount = 0x1E;
+        pWork->chargeAmount = BATTLE_CHARGE_AMOUNT_DEFAULT;
     }
     switch (*pAttackLevel) {
     case 1:
@@ -135,7 +142,7 @@ void BattleBuildGearActionWork(u8 slot) {
     case 3:
         pWork->chargeAmount += *pAttackLevel * 20;
         break;
-    case 4:
+    case BATTLE_ATTACK_LEVEL_HYPER:
         pWork->chargeAmount = pWork->chargeAmount * 10;
         break;
     }
@@ -155,20 +162,20 @@ void BattleBuildGearActionWork(u8 slot) {
         hyperModeChance++;
     }
     hyperModeChance = hyperModeChance * (pEntry->hyperChanceBonus + 5);
-    if ((g_GameState.progressFlags & 0x4000) == 0) {
+    if ((g_GameState.progressFlags & GAME_PROGRESS_HYPER_MODE) == 0) {
         hyperModeChance = 0;
     }
-    if (pEntry->level < 50) {
+    if (pEntry->level < BATTLE_HYPER_MIN_LEVEL) {
         hyperModeChance = 0;
     }
     if (pEntry->gearId == 3) {
         hyperModeChance = 0;
     }
     if (pEntry->gearId == 0xF) {
-        hyperModeChance = 0x63;
+        hyperModeChance = BATTLE_HYPER_CHANCE_MAX;
     }
-    if (hyperModeChance > 0x63) {
-        hyperModeChance = 0x63;
+    if (hyperModeChance > BATTLE_HYPER_CHANCE_MAX) {
+        hyperModeChance = BATTLE_HYPER_CHANCE_MAX;
     }
     pWork->hyperModeChance = hyperModeChance;
     pWork->flags = 0;
@@ -200,19 +207,19 @@ void BattleBuildGearActionWork(u8 slot) {
     }
     if (*pAttackLevel == BATTLE_ATTACK_LEVEL_HYPER) {
         pWork->attackLevel = BATTLE_ATTACK_LEVEL_HYPER;
-        if (--g_BattleWorkBlock.slots[slot].state.conditionTimers[7] == 0) {
+        if (--g_BattleWorkBlock.slots[slot].state.conditionTimers[BATTLE_CONDITION_TIMER_HYPER] == 0) {
             pState->activeEffectFlags2 &= 0xBFFF;
             *pAttackLevel = 0;
             pEntry->hyperChanceBonus = 0;
         }
     } else {
         pWork->attackLevel = *pAttackLevel;
-        if (*pAttackLevel == 3 && (g_GameState.progressFlags & 0x4000) != 0) {
-            if (rand() % 100 < hyperModeChance) {
+        if (*pAttackLevel == BATTLE_ATTACK_LEVEL_HYPER - 1 && (g_GameState.progressFlags & GAME_PROGRESS_HYPER_MODE) != 0) {
+            if (rand() % BATTLE_PERCENT_ROLL_RANGE < hyperModeChance) {
                 pState->activeEffectFlags2 |= 0x4000;
-                g_BattleWorkBlock.slots[slot].state.conditionTimers[7] = 3;
-                if (g_BattleWorkBlock.slots[slot].accessoryEffectFlags5 & 0x40) {
-                    g_BattleWorkBlock.slots[slot].state.conditionTimers[7] = 6;
+                g_BattleWorkBlock.slots[slot].state.conditionTimers[BATTLE_CONDITION_TIMER_HYPER] = BATTLE_HYPER_TURNS;
+                if (g_BattleWorkBlock.slots[slot].accessoryEffectFlags5 & BATTLE_ACCESSORY_TIMER_DOUBLE_FLAG) {
+                    g_BattleWorkBlock.slots[slot].state.conditionTimers[BATTLE_CONDITION_TIMER_HYPER] = BATTLE_HYPER_TURNS * 2;
                 }
                 (*pAttackLevel)++;
             }
@@ -230,14 +237,14 @@ s32 BattleIsAmmoForEquippedWeapon(u8 recordIndex) {
 
     s32 found;
 
-    if (g_GameState.characters[4].weaponData[0].weaponId == id) {
+    if (g_GameState.characters[CHARACTER_ID_BILLY].weaponData[0].weaponId == id) {
         found = TRUE;
-    } else if (g_GameState.characters[4].weaponData[1].weaponId == id) {
+    } else if (g_GameState.characters[CHARACTER_ID_BILLY].weaponData[1].weaponId == id) {
         found = TRUE;
-    } else if (g_GameState.characters[4].weaponData[2].weaponId == id) {
+    } else if (g_GameState.characters[CHARACTER_ID_BILLY].weaponData[2].weaponId == id) {
         found = TRUE;
     } else {
-        found = g_GameState.characters[4].weaponData[3].weaponId == id;
+        found = g_GameState.characters[CHARACTER_ID_BILLY].weaponData[3].weaponId == id;
     }
     return found;
 }
@@ -253,27 +260,27 @@ void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
 
     row = defaultRow;
 
-    if (g_GameState.characters[4].weaponData[0].weaponId == id) {
+    if (g_GameState.characters[CHARACTER_ID_BILLY].weaponData[0].weaponId == id) {
         row = 0;
     }
-    if (g_GameState.characters[4].weaponData[1].weaponId == id) {
+    if (g_GameState.characters[CHARACTER_ID_BILLY].weaponData[1].weaponId == id) {
         row = 1;
     }
-    if (g_GameState.characters[4].weaponData[2].weaponId == id) {
+    if (g_GameState.characters[CHARACTER_ID_BILLY].weaponData[2].weaponId == id) {
         row = 2;
     }
-    if (g_GameState.characters[4].weaponData[3].weaponId == id) {
+    if (g_GameState.characters[CHARACTER_ID_BILLY].weaponData[3].weaponId == id) {
         row = 3;
     }
-    g_GameState.characters[4].weaponData[row].attack = pRecord->attack;
-    g_GameState.characters[4].weaponData[row].conditionKind = pRecord->conditionKind;
-    g_GameState.characters[4].weaponData[row].chance = pRecord->chance;
-    g_GameState.characters[4].weaponData[row].conditionKind = pRecord->conditionKind;
-    g_GameState.characters[4].extraWeaponIds[row] = itemId;
+    g_GameState.characters[CHARACTER_ID_BILLY].weaponData[row].attack = pRecord->attack;
+    g_GameState.characters[CHARACTER_ID_BILLY].weaponData[row].conditionKind = pRecord->conditionKind;
+    g_GameState.characters[CHARACTER_ID_BILLY].weaponData[row].chance = pRecord->chance;
+    g_GameState.characters[CHARACTER_ID_BILLY].weaponData[row].conditionKind = pRecord->conditionKind;
+    g_GameState.characters[CHARACTER_ID_BILLY].extraWeaponIds[row] = itemId;
     g_GameState.gearPartsIds[0x6C + itemId] = pRecord->roundCount;
-    g_GameState.characters[4].extraWeaponIds[row] = itemId;
+    g_GameState.characters[CHARACTER_ID_BILLY].extraWeaponIds[row] = itemId;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        BattleTableEntry* pBlockSlot = (BattleTableEntry*)(i * 0x170 + (u32)g_BattleCurWorkBlock);
+        BattleTableEntry* pBlockSlot = (BattleTableEntry*)(i * sizeof(BattleTableEntry) + (u32)g_BattleCurWorkBlock);
 
         if (pBlockSlot->characterId == CHARACTER_ID_BILLY) {
             pBlockSlot->weaponData[row].attack = pRecord->attack;
@@ -287,7 +294,7 @@ void BattleLoadAmmo(u8 itemId, u8 defaultRow) {
 
 s32 BattleTryEscape(u8 slot) {
     g_BattleCurWorkBlock->rowIndex = 0;
-    if (rand() % 100 < 50) {
+    if (rand() % BATTLE_PERCENT_ROLL_RANGE < 50) {
         BattleStoreSlotResults();
         return 1;
     }
@@ -296,7 +303,7 @@ s32 BattleTryEscape(u8 slot) {
 
 void BattleSetSlotGuard(u8 slot) {
     g_BattleCurWorkBlock->rowIndex = 0;
-    g_BattleCurWorkBlock->slots[slot].state.flags |= 1;
+    g_BattleCurWorkBlock->slots[slot].state.flags |= BATTLE_SLOT_GUARD_FLAG;
     if ((g_BattleCurWorkBlock->slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) &&
         (g_BattleCurWorkBlock->slots[slot].state.accessoryEffectFlags2 & 0x10)) {
         g_BattleCurWorkBlock->slots[slot].state.activeEffectFlags1 &= 0xFE4F;
@@ -308,7 +315,7 @@ void BattleSetSlotGuard(u8 slot) {
 }
 
 void BattleClearSlotGuard(u8 slot) {
-    g_BattleCurWorkBlock->slots[slot].state.flags &= ~1;
+    g_BattleCurWorkBlock->slots[slot].state.flags &= ~BATTLE_SLOT_GUARD_FLAG;
 }
 
 void BattleSetEtherRowsTargetParty(u8 slot) {
@@ -542,67 +549,67 @@ void BattleInitItemInventoryAndConditionMasks(void) {
     g_GameState.skillRows[0].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[0].gearEtherMask = 0xFE00;
     *(u16 *)&g_GameState.skillRows[0].statusFlags = 0xF000;
-    g_GameState.skillRows[0].gaugeMax = 7;
+    g_GameState.skillRows[0].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[1].commandMask = 0xFFE0;
     *(u16 *)&g_GameState.skillRows[1].characterEtherMask = 0xFFF0;
     g_GameState.skillRows[1].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[1].gearEtherMask = 0xFFF0;
     *(u16 *)&g_GameState.skillRows[1].statusFlags = 0xC000;
-    g_GameState.skillRows[1].gaugeMax = 7;
+    g_GameState.skillRows[1].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[2].commandMask = 0xFFE0;
     *(u16 *)&g_GameState.skillRows[2].characterEtherMask = 0xFFE0;
     g_GameState.skillRows[2].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[2].gearEtherMask = 0xFF00;
     *(u16 *)&g_GameState.skillRows[2].statusFlags = 0x8000;
-    g_GameState.skillRows[2].gaugeMax = 7;
+    g_GameState.skillRows[2].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[3].commandMask = 0xFFE0;
     *(u16 *)&g_GameState.skillRows[3].characterEtherMask = 0xFFC0;
     g_GameState.skillRows[3].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[3].gearEtherMask = 0xFF00;
     *(u16 *)&g_GameState.skillRows[3].statusFlags = 0xF000;
-    g_GameState.skillRows[3].gaugeMax = 7;
+    g_GameState.skillRows[3].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[4].commandMask = 0xFFC0;
     *(u16 *)&g_GameState.skillRows[4].characterEtherMask = 0xFFC0;
     g_GameState.skillRows[4].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[4].gearEtherMask = 0xFC00;
     *(u16 *)&g_GameState.skillRows[4].statusFlags = 0xE000;
-    g_GameState.skillRows[4].gaugeMax = 7;
+    g_GameState.skillRows[4].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[5].commandMask = 0xFFC0;
     *(u16 *)&g_GameState.skillRows[5].characterEtherMask = 0xF000;
     g_GameState.skillRows[5].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[5].gearEtherMask = 0xF000;
     *(u16 *)&g_GameState.skillRows[5].statusFlags = 0x8000;
-    g_GameState.skillRows[5].gaugeMax = 7;
+    g_GameState.skillRows[5].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[6].commandMask = 0xFFC0;
     *(u16 *)&g_GameState.skillRows[6].characterEtherMask = 0xFF00;
     g_GameState.skillRows[6].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[6].gearEtherMask = 0xFF00;
     *(u16 *)&g_GameState.skillRows[6].statusFlags = 0x8000;
-    g_GameState.skillRows[6].gaugeMax = 7;
+    g_GameState.skillRows[6].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[7].commandMask = 0x0000;
     *(u16 *)&g_GameState.skillRows[7].characterEtherMask = 0xFF00;
     g_GameState.skillRows[7].gearCommandMask = 0x0000;
     *(u16 *)&g_GameState.skillRows[7].gearEtherMask = 0xFF00;
     *(u16 *)&g_GameState.skillRows[7].statusFlags = 0x0000;
-    g_GameState.skillRows[7].gaugeMax = 7;
+    g_GameState.skillRows[7].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[8].commandMask = 0x0000;
     *(u16 *)&g_GameState.skillRows[8].characterEtherMask = 0xF800;
     g_GameState.skillRows[8].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[8].gearEtherMask = 0x0000;
     *(u16 *)&g_GameState.skillRows[8].statusFlags = 0xE000;
-    g_GameState.skillRows[8].gaugeMax = 7;
+    g_GameState.skillRows[8].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[9].commandMask = 0xFFE0;
     *(u16 *)&g_GameState.skillRows[9].characterEtherMask = 0xFFE0;
     g_GameState.skillRows[9].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[9].gearEtherMask = 0xFFE0;
     *(u16 *)&g_GameState.skillRows[9].statusFlags = 0x8000;
-    g_GameState.skillRows[9].gaugeMax = 7;
+    g_GameState.skillRows[9].gaugeMax = BATTLE_GAUGE_MAX;
     g_GameState.skillRows[10].commandMask = 0xFFC0;
     *(u16 *)&g_GameState.skillRows[10].characterEtherMask = 0xFF00;
     g_GameState.skillRows[10].gearCommandMask = 0xFFFF;
     *(u16 *)&g_GameState.skillRows[10].gearEtherMask = 0xFF00;
     *(u16 *)&g_GameState.skillRows[10].statusFlags = 0xC000;
-    g_GameState.skillRows[10].gaugeMax = 7;
+    g_GameState.skillRows[10].gaugeMax = BATTLE_GAUGE_MAX;
 }
 
 void BattleBoostAmountByAllyHp(u16* pAmount) {
@@ -654,20 +661,20 @@ void BattleBoostAmountByAllyHp(u16* pAmount) {
     if (count != 0) {
         *pAmount += count * (*pAmount >> 1);
     }
-    chance = 0xA;
+    chance = 10;
     flags = g_BattleActingSlot->accessoryEffectFlags5;
-    multiplier = (flags & 0x400) ? 4 : 3;
-    if (flags & 0x200) {
-        chance = 0x3C;
+    multiplier = (flags & BATTLE_ACCESSORY_SURGE_DOUBLE_FLAG) ? 4 : 3;
+    if (flags & BATTLE_ACCESSORY_SURGE_LIKELY_FLAG) {
+        chance = 60;
     }
-    if (rand() % 100 < chance) {
+    if (rand() % BATTLE_PERCENT_ROLL_RANGE < chance) {
         *pAmount = (multiplier * *pAmount) >> 1;
     }
 }
 
 void BattleSetConditionMessage(u8 kind, u16 flag) {
     switch (kind) {
-    case 0:
+    case BATTLE_CONDITION_KIND_FLAGS1:
         switch (flag) {
         case 0x2000:
             g_BattleCurWorkBlock->messageStringId = 1;
@@ -689,7 +696,7 @@ void BattleSetConditionMessage(u8 kind, u16 flag) {
             break;
         }
         break;
-    case 2:
+    case BATTLE_CONDITION_KIND_FLAGS2:
         switch (flag) {
         case 0x2000:
             g_BattleCurWorkBlock->messageStringId = 9;
@@ -711,7 +718,7 @@ void BattleSetConditionMessage(u8 kind, u16 flag) {
             break;
         }
         break;
-    case 5:
+    case BATTLE_CONDITION_KIND_FLAGS3:
         switch (flag) {
         case 0x8000:
             g_BattleCurWorkBlock->messageStringId = 0xE;
@@ -733,7 +740,7 @@ void BattleSetConditionMessage(u8 kind, u16 flag) {
             break;
         }
         break;
-    case 7:
+    case BATTLE_CONDITION_KIND_FLAGS4:
         switch (flag) {
         case 0x8000:
             g_BattleCurWorkBlock->messageStringId = 0x15;
@@ -754,7 +761,7 @@ void BattleSetConditionMessage(u8 kind, u16 flag) {
             break;
         }
         break;
-    case 9:
+    case BATTLE_CONDITION_KIND_FLAGS7:
         switch (flag) {
         case 0x8000:
             g_BattleCurWorkBlock->messageStringId = 0x1B;
@@ -794,7 +801,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
     if (g_BattleWorkBlock.slots[slot].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
         mask = 1;
     } else {
-        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 10 && !(pSlot->disabledCommands & 0x100) && *pStatus == 0) {
+        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 10 && !(pSlot->disabledCommands & BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_CALL_GEAR)) && *pStatus == 0) {
             *pInfo = BATTLE_AUTO_ACTION_CALL_GEAR;
             return;
         }
@@ -832,7 +839,7 @@ void BattleRollAutoCommand(u8 slot, u8* pInfo, s16* pStatus) {
             count = 4;
             break;
         }
-        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 25 && !(pSlot->disabledCommands & 0x20)) {
+        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 25 && !(pSlot->disabledCommands & BATTLE_COMMAND_BIT(BATTLE_COMMAND_INDEX_ABILITY))) {
             *pInfo = BATTLE_AUTO_ACTION_ABILITY;
             bit = rand() % count;
             if (g_GameState.skillRows[pSlot->characterId].characterEtherMask & ((0x8000 >> bit) & mask)) {
@@ -952,6 +959,6 @@ u8 BattleGetActorActionConditionMask(u8 slot) {
 }
 void BattleStartSlotHyperMode(u8 slot) {
     g_BattleWorkBlock.slots[slot].state.attackLevel = BATTLE_ATTACK_LEVEL_HYPER;
-    g_BattleWorkBlock.slots[slot].state.conditionTimers[7] = 3;
+    g_BattleWorkBlock.slots[slot].state.conditionTimers[BATTLE_CONDITION_TIMER_HYPER] = BATTLE_HYPER_TURNS;
     g_GameState.skillRows[0].statusFlags |= 0x4000;
 }
