@@ -21,6 +21,7 @@ and all of it is game data: manifest.jsonl (voice_script.py's), and what this wr
   annotations/NNN.jsonl  one annotation per packet line that has an "id"
   script.jsonl        every segment to voice with its speaker and delivery
   cast.json, cast/    the cast sheet and what goes into it (voice_cast.py)
+  forms.json          which form speaks each line of a speaker with two (voice_cast.py)
 
 A speaker is resolved from the label the line carries, else from its portrait (a face
 id whose labelled lines are nearly all one name's, first within the map), else from the
@@ -539,6 +540,7 @@ def merge(directory, numbers=()):
             report_measures(f'packet {number:03}', counts)
             total += counts
 
+    forms = voice_cast.load_forms(directory)
     script = []
     for s in index['segments']:
         source = index['duplicates'].get(s['id'], s['id'])
@@ -551,6 +553,8 @@ def merge(directory, numbers=()):
                'speaker_source': s['speaker_source'], 'actor': s['actor'], **{k: a[k] for k in DEFAULTS}, 'text': s['text']}
         if source != s['id']:
             row['inherited_from'] = source
+        if s['id'] in forms:
+            row['form'] = forms[s['id']]
         script.append(row)
     write_jsonl(os.path.join(directory, 'script.jsonl'), script)
 
@@ -566,13 +570,20 @@ def merge(directory, numbers=()):
 
 
 def cast(directory):
-    """[(speaker, lines, characters)] of script.jsonl, most lines first."""
+    """[(speaker, lines, characters)] of script.jsonl, most lines first. A speaker with
+    two forms is counted by form (voice_cast.voiced_by)."""
+    has_sheet = os.path.exists(os.path.join(directory, 'cast.json'))
+    others = voice_cast.form_entries(voice_cast.load_sheet(directory)) if has_sheet else {}
+    forms = voice_cast.load_forms(directory)
     totals = collections.defaultdict(lambda: [0, 0])
     for row in read_jsonl(os.path.join(directory, 'script.jsonl')):
         if not row['skip']:
-            entry = totals[row['speaker']]
-            entry[0] += 1
-            entry[1] += len(row['text'])
+            # an unclassified line is left to cast-check, and counted under its speaker
+            known = row['speaker'] not in others or row['id'] in forms
+            for name in voice_cast.voiced_by(row, others, forms) if known else [row['speaker']]:
+                entry = totals[name]
+                entry[0] += 1
+                entry[1] += len(row['text'])
     return sorted(((s, n, c) for s, (n, c) in totals.items()), key=lambda row: (-row[1], row[0]))
 
 

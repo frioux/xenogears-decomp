@@ -8,11 +8,18 @@ Used through voice_annotate.py (cast-prepare, cast-check, cast-pools, cast).
                        A name that covers several people has "split": true and an entry
                        "name@map" (name@b<event> in a battle) for every place it speaks.
                        npc entries need no voice or basis, and carry the pool they share.
+                       distinct_from lists entries that must be given a different voice,
+                       and each of them lists this one back. form_of makes an entry the
+                       second voice of a speaker who has two forms; its name is no
+                       speaker of the script, and forms.json says which lines it speaks.
                        Optionally, all three or none: ethnicity, the real-world race or
                        ethnicity the character is depicted or coded as, to help assign a
                        voice (it says nothing about accent); ethnicity_conf; and
                        ethnicity_basis, a comma separated list of what it rests on.
   cast/pools.json      the voice pools, and the pool voice of every npc actor of a map
+  forms.json           {segment id: "child", "grown" or "either"} for every line of a
+                       speaker with a form_of entry: "child" is voiced by the speaker's
+                       own entry, "grown" by the other, "either" by both
 
 kind and origin are the game's own species and nations, nothing from outside it; only
 the ethnicity fields look outside.
@@ -30,7 +37,8 @@ ETHNICITIES = ('East Asian', 'South Asian', 'Southeast Asian', 'Middle Eastern',
                'white/European', 'mixed or ambiguous', 'ambiguous (anime-default)', 'n/a', 'unclear')
 ETHNICITY_BASES = ('portrait/design', 'name', 'cultural styling', 'general knowledge of the game', 'nation default')
 ETHNICITY_FIELDS = ('ethnicity', 'ethnicity_conf', 'ethnicity_basis')
-FIELDS = ('gender', 'age', 'kind', 'origin', 'voice', 'conf', 'basis', 'same_as', 'split', 'pool') + ETHNICITY_FIELDS
+FORMS = ('child', 'grown', 'either')
+FIELDS = ('gender', 'age', 'kind', 'origin', 'voice', 'conf', 'basis', 'same_as', 'split', 'pool', 'distinct_from', 'form_of') + ETHNICITY_FIELDS
 NPC = 'npc:'
 SAMPLES = 40
 MENTIONS = 15
@@ -190,11 +198,91 @@ def _entry_problems(key, entry, sheet):
         other = entry['same_as']
         if other == key or other not in sheet or 'same_as' in sheet[other]:
             found.append('same_as is not another entry that stands for itself')
+    if 'distinct_from' in entry:
+        found += _distinct_problems(key, entry, sheet)
+    if 'form_of' in entry:
+        other = entry['form_of']
+        base = sheet.get(other) if isinstance(other, str) else None
+        if other == key or not isinstance(base, dict) or {'form_of', 'same_as', 'split'} & set(base):
+            found.append('form_of is not another entry that stands for itself')
+        elif npc or {'same_as', 'split'} & set(entry):
+            found.append('a form is neither an npc nor an alias nor split')
+        elif other not in entry.get('distinct_from', ()):
+            found.append(f'distinct_from does not name {other}, the other form')
     if not isinstance(entry.get('split', False), bool):
         found.append('split is not true or false')
     if npc and not found and entry.get('pool') != pool_key(entry):
         found.append(f'pool is not {pool_key(entry)}')
     return found
+
+
+def _distinct_problems(key, entry, sheet):
+    names = entry['distinct_from']
+    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+        return ['distinct_from is not a list of names']
+    found = []
+    own = entry.get('same_as', key)
+    for name in names:
+        other = sheet.get(name)
+        if name == key or not isinstance(other, dict):
+            found.append(f'distinct_from: {name} is not another entry')
+            continue
+        if key not in (other.get('distinct_from') or ()):
+            found.append(f'distinct_from: {name} does not name {key} back')
+        if other.get('same_as', name) == own:
+            found.append(f'distinct_from: {name} is the same voice by same_as')
+    return found
+
+
+def form_entries(sheet):
+    """{speaker: the entry of their other form}."""
+    return {entry['form_of']: key for key, entry in sheet.items() if isinstance(entry, dict) and 'form_of' in entry}
+
+
+def _unique(pairs):
+    seen = collections.Counter(key for key, _ in pairs)
+    twice = sorted(key for key, count in seen.items() if count > 1)
+    if twice:
+        raise ValueError(f'forms.json: {", ".join(twice)} classified more than once')
+    return dict(pairs)
+
+
+def load_forms(directory):
+    """forms.json as {segment id: form}, or {} without one."""
+    path = os.path.join(directory, 'forms.json')
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh, object_pairs_hook=_unique)
+
+
+def voiced_by(row, others, forms):
+    """The speakers whose voice a script row is generated in. others is form_entries()."""
+    speaker = row['speaker']
+    if speaker not in others:
+        return [speaker]
+    form = forms[row['id']]
+    return ([speaker] if form != 'grown' else []) + ([others[speaker]] if form != 'child' else [])
+
+
+def _form_problems(directory, sheet, speakers):
+    """[failure] of forms.json against the sheet's form_of entries."""
+    bases = [e['form_of'] for e in sheet.values() if isinstance(e, dict) and isinstance(e.get('form_of'), str)]
+    failures = [f'{base}: more than one form_of entry' for base, n in collections.Counter(bases).items() if n > 1]
+    try:
+        forms = load_forms(directory)
+    except ValueError as error:
+        return failures + [str(error)]
+    if not isinstance(forms, dict):
+        return failures + ['forms.json: not an object']
+    wanted = {row['id']: base for base in bases for row in speakers.get(base, ())}
+    failures += [f'forms.json: {i} ({wanted[i]}) is not classified' for i in wanted if i not in forms]
+    for line, form in forms.items():
+        if line not in wanted:
+            failures.append(f'forms.json: {line} is not a voiced line of a speaker with two forms')
+        elif form not in FORMS:
+            failures.append(f'forms.json: {line} is not one of {", ".join(FORMS)}')
+    return failures
 
 
 def check(directory, sheet=None):
@@ -208,7 +296,10 @@ def check(directory, sheet=None):
             continue
         failures += [f'{key}: {p}' for p in _entry_problems(key, entry, sheet)]
         parent, at, where = key.rpartition('@')
-        if not at:
+        if 'form_of' in entry:
+            if key in speakers:
+                failures.append(f'{key}: a form is not a speaker of the script')
+        elif not at:
             if key not in speakers:
                 failures.append(f'{key}: no such speaker')
         elif not sheet.get(parent, {}).get('split'):
@@ -221,7 +312,7 @@ def check(directory, sheet=None):
         elif sheet[speaker].get('split'):
             missing = sorted({f'{speaker}@{place_key(r)}' for r in rows} - set(sheet))
             failures += [f'{key}: no entry' for key in missing]
-    return failures
+    return failures + _form_problems(directory, sheet, speakers)
 
 
 def entry_key(sheet, row):
@@ -237,9 +328,11 @@ def coverage(directory):
     if failures:
         return ''.join(f'{f}\n' for f in failures) + f'cast.json FAILED ({len(failures)})\n'
     rows = _script(directory)
+    others, forms = form_entries(sheet), load_forms(directory)
     characters = collections.Counter()
     for row in rows:
-        characters[entry_key(sheet, row)] += len(row['text'])
+        for key in voiced_by(row, others, forms) if row['speaker'] in others else [entry_key(sheet, row)]:
+            characters[key] += len(row['text'])
     out = [f'cast sheet: {len(characters)} speakers, {sum(characters.values())} characters']
     for field, allowed in (('gender', GENDERS), ('age', AGES), ('conf', CONFIDENCE),
                            ('ethnicity', ETHNICITIES + (None,)), ('ethnicity_conf', CONFIDENCE + (None,))):
@@ -248,6 +341,13 @@ def coverage(directory):
             keys = [k for k in characters if sheet[k].get(field) == value]
             out.append(f'  {value or "(unset)":25} {len(keys):5} speakers '
                        f'{sum(characters[k] for k in keys):8} characters')
+    for base, other in sorted(others.items()):
+        out.append(f'forms of {base} ("either" lines are voiced in both):')
+        own = [r for r in rows if r['speaker'] == base]
+        for title, wanted in ((base, ('child', 'either')), (other, ('grown', 'either')),
+                              ('child only', ('child',)), ('grown only', ('grown',)), ('either', ('either',))):
+            picked = [r for r in own if forms[r['id']] in wanted]
+            out.append(f'  {title:25} {len(picked):5} lines {sum(len(r["text"]) for r in picked):8} characters')
     unresolved = sorted(k for k in characters
                         if k == 'unknown' or sheet[k]['gender'] == 'nonbinary-or-unclear'
                         or sheet[k]['age'] == 'ageless/unclear')
