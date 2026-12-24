@@ -2063,7 +2063,7 @@ s32 WorldMapPlaceSlotInSpriteSetLayer(s32 slotIndex) {
     }
     pGroup = g_WorldMapGroups;
     pActor = &g_WorldMapSlots[slotIndex];
-    pActor->state = WORLD_MAP_SLOT_STATE_ENTER;
+    pActor->state = 0;
     if (g_GameState.fieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG] == 0x99) {
         pActor->pos.vx = 0x2000000;
         pActor->pos.vz = 0x4120000;
@@ -2729,21 +2729,21 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
             g_WorldMapScrollTarget = pActor->pos;
             g_WorldMapPlayerAngle = pActor->angle;
         } else {
-            pActor->state = WORLD_MAP_SLOT_STATE_UPDATE;
+            pActor->state = 1;
             pActor->hidden = 1;
         }
         break;
     case 4:
     case 5:
     case 6:
-        pActor->state = WORLD_MAP_SLOT_STATE_IDLE;
+        pActor->state = 3;
         pActor->hidden = 1;
         if (g_GameState.partyMembers[0] != CHARACTER_ID_NONE) {
             g_GameState.gearRide[0] = 1;
         }
         break;
     case 7:
-        pActor->state = WORLD_MAP_SLOT_STATE_WAIT;
+        pActor->state = 2;
         pActor->hidden = 1;
         if (g_GameState.partyMembers[0] != CHARACTER_ID_NONE) {
             g_GameState.gearRide[0] = 1;
@@ -2803,7 +2803,7 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 slotIndex) {
         pActor->dir.vz = 0;
         pActor->dir.vy = 0;
         pActor->dir.vx = 0;
-        pActor->state = WORLD_MAP_SLOT_STATE_WAIT;
+        pActor->state = 2;
         g_WorldMapTrailCursor = 0;
         pActor->angle = nAngle;
     }
