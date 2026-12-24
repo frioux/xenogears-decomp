@@ -283,6 +283,8 @@ segments:
       - [0x408F8, data]
       - [0x40910, .data, system/memory] # g_HeapUserNames, g_HeapContentTypeNames
       - [0x40990, data]
+      - [0x40E24, .data, system/sound] # script and envelope step handler tables
+      - [0x410E4, data]
       - [0x46CD0, .data, psyq/libcd/bios] # CD_comstr .. g_CdStateAddresses
       - [0x46FA4, data]
       - [0x4910C, .data, psyq/libetc/intr] # g_InterruptControl
