@@ -249,6 +249,21 @@ repository. Menu, shop, battle system and world map text is not collected.
 `make voice-script-test` runs its tests, with a self-check over the discs named in
 `XENOGEARS_DISCS` (colon separated) or found under `disc/`.
 
+`tools/scripts/voice_annotate.py` turns the manifest into a voice-acting script, naming
+each line's speaker and noting its delivery:
+
+```sh
+python3 tools/scripts/voice_annotate.py prepare   # resolve speakers, write scene packets
+python3 tools/scripts/voice_annotate.py prompt 1  # the prompt for annotating packet 001
+python3 tools/scripts/voice_annotate.py view 1    # that packet, compactly
+python3 tools/scripts/voice_annotate.py merge     # validate annotations, write script.jsonl
+python3 tools/scripts/voice_annotate.py cast      # lines and characters per speaker
+```
+
+It works in `build/voice`, which `make clean` removes; keep annotations elsewhere with
+`--dir` or `XENOGEARS_VOICE_DIR`. All of it is game data. The script's docstring
+describes the files and how speakers are resolved.
+
 ## Progress page
 
 ```sh

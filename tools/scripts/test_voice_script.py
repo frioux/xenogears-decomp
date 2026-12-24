@@ -129,8 +129,12 @@ def field_map(*actors):
         offsets += [at] * field.ROUTINES_PER_ACTOR
         at += len(actor)
     data = bytes(0x80) + struct.pack('<I', len(actors)) + struct.pack(f'<{len(offsets)}H', *offsets)
+    return field_map_of(data + b''.join(actors))
+
+
+def field_map_of(scripts):
     m = field_analysis.Map.__new__(field_analysis.Map)
-    m.num, m.discs, m.scripts = 1, [1], field.Scripts(data + b''.join(actors))
+    m.num, m.discs, m.scripts = 1, [1], field.Scripts(scripts)
     m.routines, m.insns, m.problems = field.disassemble(m.scripts)
     m.owners = collections.defaultdict(list)
     for key, pcs in m.routines.items():
@@ -166,6 +170,19 @@ class FieldSites(unittest.TestCase):
         self.assertEqual((sites[0][0]['speaker'], sites[0][0]['faces']), (1, ['none']))
         sites, _ = self.sites(fc, face(7) + b'\x00')
         self.assertEqual((sites[1][0]['opener'], sites[1][0]['faces']), ('explicit', [7]))
+
+    def test_a_box_without_a_portrait_shows_no_face(self):
+        hidden = b'\xd2' + word(1) + b'\x03'
+        sites, _ = self.sites(face(4) + box(0) + hidden + b'\x00')
+        self.assertEqual([sites[d][0]['faces'] for d in (0, 1)], [[4], ['none']])
+
+    def test_a_face_another_routine_sets_may_not_be_held(self):
+        offsets = [0, 0, len(box(0)) + 1]
+        offsets += [offsets[0]] * (field.ROUTINES_PER_ACTOR - len(offsets))
+        data = bytes(0x80) + struct.pack('<I', 1) + struct.pack(f'<{len(offsets)}H', *offsets)
+        m = field_map_of(data + box(0) + b'\x00' + face(7) + b'\x00')
+        sites, _ = voice_script.field_sites(m, voice_script.Faces(m))
+        self.assertEqual(sites[0][0]['faces'], [7, 'none'])
 
     def test_party_and_variable_faces(self):
         sites, _ = self.sites(face(0xFD) + box(0) + b'\x00', b'\xfe\x0d' + word(0x40) + box(1) + b'\x00')

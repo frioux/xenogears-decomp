@@ -91,6 +91,7 @@ PARTY_ACTORS = {0xFF: 'party:0', 0xFE: 'party:1', 0xFD: 'party:2'}  # FIELD_SCRI
 SELF_ACTOR = 0xFB
 SET_FACE, BOX_WITH_ACTOR_FACE = 0xFE0D, 0xFC
 CHOICE_LINES = 0xA9
+NO_PORTRAIT = 0x2  # FIELD_DIALOG_FLAG_NO_PORTRAIT, of the flags byte that ends a box
 
 # The battle event script VM (src/battle_event/main): bytes each opcode takes, as its
 # handler returns them. Return, Jump and JumpUnless move the script themselves.
@@ -381,13 +382,17 @@ class Faces:
 
     def at(self, actor, routine, pc):
         """The faces the actor may have when `routine` reaches pc: those the routine
-        itself sets on the way, else whatever the actor's scripts set."""
+        itself sets on the way, else whatever the actor's scripts set, or none unless
+        its init routine gives it one."""
         defs = self.defs.get(actor, set())
         state = reaching(lambda p: self.m.insns[p].successors if p in self.m.insns else (),
                          self.m.scripts.routines[actor][routine], lambda p: p if p in defs else None)
         found = set()
         for definition in state.get(pc, {None}):
             found |= (self.ever(actor) if definition is None else self.set_by(actor, definition, frozenset()))
+        # an actor whose init routine sets no face may still hold none
+        if None in state.get(pc, {None}) and not defs.intersection(self.m.routines.get((actor, 0), ())):
+            found.add(FACE_NONE)
         # the box that copies another actor's face does so before it shows
         if self.m.insns[pc].opcode == BOX_WITH_ACTOR_FACE:
             found = self.set_by(actor, pc, frozenset())
@@ -437,7 +442,9 @@ def field_sites(m, faces):
                 'pc': pc, 'actor': actor, 'routines': [], 'opener': 'explicit' if explicit else 'own',
                 'speaker': speaker, 'faces': set()})
             site['routines'].append(routine)
-            site['faces'] |= faces.at(actor, routine, pc)
+            # a box that shows no portrait says nothing by the face the actor still holds
+            hidden = insn.operands[-1][2] & NO_PORTRAIT
+            site['faces'] |= {FACE_NONE} if hidden else faces.at(actor, routine, pc)
     return ({d: [dict(s, faces=_sorted(s['faces'])) for s in found.values()] for d, found in sites.items()},
             choices)
 

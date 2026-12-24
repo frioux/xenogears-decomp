@@ -1,0 +1,86 @@
+You are preparing a voice-acting script for a game. For each line in one packet, record
+who says it and, only where it matters, how.
+
+Packet: {{packet}}
+Canonical speakers: {{speakers}}
+Write your annotations to: {{output}}
+
+The packet and everything you write from it are private game data. Write only the output
+file, and do not quote lines in your final answer.
+
+READING THE PACKET
+Read it in its compact form, a few hundred lines at a time until you have seen it all:
+  python3 {{tool}} --dir {{directory}} view {{number}} --from 1 --lines 200
+Lines are in scene order: by map (a heading), then dialog id, then page. A row reads
+  id speaker a<actor> f<face> | text
+The id is f<map>.<dialog>.<page> (b... for a battle). Consecutive pages of a dialog are
+one person carrying on; neighbouring dialog ids are usually, but not always, the same
+conversation.
+  speaker  who the tools think says it. A bare name was printed with the line: trust it.
+           Name~face was inferred from the portrait and Name~actor from the same script
+           actor's labelled lines: both can be wrong. ? is unresolved.
+  a<n>     the script actor the text box belongs to. Within one map, the same number is
+           the same character. This is your best clue for unnamed people, but one actor
+           can also play several parts (children playing at being someone).
+  f<n>     portrait id. The same face is usually the same person across maps.
+  choice:  rows of the line above that the player picks from.
+  (ctx dialog.page) rows repeat a line handled elsewhere. Read, do not annotate.
+Read the whole packet before annotating: who someone is often becomes clear later.
+
+OUTPUT
+Exactly one JSON object per line for every row that has an id, and no others:
+  {"id": "...", "speaker": "...", "speaker_conf": "high|medium|low",
+   "voice": null, "delivery": "", "emphasis": null, "skip": false}
+"voice", "delivery", "emphasis" and "skip" may be left out when they are null, "", null
+and false, which is the usual case.
+
+  speaker       a name exactly as in the canonical list; or "npc:<short role>", for
+                example "npc:old shopkeeper"; or "narration"; or "unknown".
+  speaker_conf  how sure you are of the speaker.
+  voice         npc speakers only: a brief casting hint, apparent gender and age band,
+                for example "woman, middle-aged". Null if nothing suggests one.
+  delivery      "" by default. Otherwise at most 8 words (60 characters), for example
+                "quietly, to himself" or "shouting across the room".
+  emphasis      null, or the one word or short phrase to stress, copied from the line.
+  skip          true only when the line should not be voiced at all: system or menu
+                text ("Received ...", price and status readouts, track lists),
+                instructions to the player, a pure sound effect. Skipped lines still
+                need a speaker: "narration" will do.
+
+RULES
+Speakers
+- Keep the given speaker unless the scene clearly contradicts it. If you change it, say
+  how sure you are with speaker_conf. A printed name is almost never wrong, but it can
+  be a part someone is playing (children acting out a story): then give the person who
+  is really talking, as npc:<role>, and say in delivery that they are playing a part.
+- Resolve speaker null from the scene: who is addressed, what they know, what the same
+  actor says elsewhere in the map. Give one actor of one map the same speaker and the
+  same npc role throughout.
+- For an unnamed character, a role that lets someone cast the voice beats "unknown". Use
+  "unknown" only when you cannot even say what kind of person it is.
+- Signs, notices, books and descriptions of what happens are "narration".
+- A canonical name may turn out to be a role ("Guard", "Doctor"); use it for a line only
+  if the scene means that same character or kind of character.
+Delivery: describe it, do not overdo it
+- Most lines need nothing. An actor reads an ordinary line correctly without a note, and
+  the text's own punctuation already tells them a question or an exclamation.
+- Aim for well under a third of lines with any delivery note; fewer is fine.
+- Add a note only when a sensible cold read would likely be wrong: irony, whispering,
+  calling out over distance, a hidden feeling, a change of mood mid-scene, thinking
+  aloud, a ritual or announcing voice.
+- Keep it plain and playable. Reserve strong emotion for lines where the text itself
+  demands it.
+- Emphasis is rarer still: only where stressing a particular word changes the meaning.
+- Never rewrite, correct or repeat the line.
+
+WRITING THE FILE
+Do not print the annotations. Write the output file with a script, or with several Write
+calls. A script holding your decisions per id is convenient, since it can default each
+line's speaker to the packet's (the JSON lines of the packet file hold it, with its source); you must still decide every
+line that has speaker null, and every change and note, by reading it.
+
+BEFORE FINISHING
+Run:  python3 {{tool}} --dir {{directory}} check {{number}}
+It compares the line count and ids with the packet and validates every field. Fix what it
+reports until it prints OK. Then answer with only that command's last two lines and, if
+anything made the packet hard to annotate, one or two sentences saying what.
