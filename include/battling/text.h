@@ -12,6 +12,8 @@
 
 // Indices into g_BattleTextLists (BattleSetCurrentTextList, BattleTextList.nextListIndex).
 #define BATTLE_TEXT_LIST_PAUSE 0
+#define BATTLE_TEXT_LIST_GAME_SETTINGS 1
+#define BATTLE_TEXT_LIST_GIVE_UP 2
 #define BATTLE_TEXT_LIST_MAIN 3
 #define BATTLE_TEXT_LIST_MATCH_OPTIONS 4
 #define BATTLE_TEXT_LIST_PLAYER1 5
@@ -61,9 +63,8 @@ typedef struct {
     /* 0x1C */ TILE frames[2]; // one per draw buffer
 } BattleTextList; // Size: 0x3C
 
-extern BattleTextList g_BattleTextLists[8];
-extern BattleTextList g_BattleDefaultTextList[]; // g_BattleTextLists[3]
-extern BattleTextList g_BattleOptionTextList[];  // g_BattleTextLists[5] and [6], one per side
+extern BattleTextList g_BattleTextLists[BATTLE_TEXT_LIST_COUNT];
+extern BattleTextEntry g_BattleOptionPages[2][2]; // the rows of the two player lists
 extern BattleTextList* g_BattleCurrentTextList;
 extern BattleTextList* g_BattlePrevTextList;
 

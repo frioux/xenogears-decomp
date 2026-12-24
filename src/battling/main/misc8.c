@@ -81,7 +81,7 @@ void BattleSetCurrentTextList(s32 listIndex) {
 }
 
 s32 BattleIsDefaultTextList(void) {
-    return g_BattleCurrentTextList == g_BattleDefaultTextList;
+    return g_BattleCurrentTextList == &g_BattleTextLists[BATTLE_TEXT_LIST_MAIN];
 }
 
 void BattleInitTextWindow(void) {
@@ -374,7 +374,7 @@ void BattleDrawTextList(BattleTextList *pList) {
         return;
     }
     g_BattleCurrentTextList = pList;
-    if (pList == g_BattleOptionTextList) {
+    if (pList == &g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER1]) {
         return;
     }
     if (pList->extraWidth != 0) {
@@ -490,7 +490,7 @@ void BattleUpdateOptionTextInput(void) {
         switch (g_BattleSlotConfirmFlags) {
         case 0:
             g_BattleSlotConfirmLatched = 0;
-            BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
+            BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER1], 0);
             break;
         case 1:
             g_BattleSlotConfirmLatched = 1;
@@ -506,17 +506,17 @@ void BattleUpdateOptionTextInput(void) {
     case BATTLE_MODE_VS_PLAYER:
         g_BattleSlotConfirmLatched = 1;
         if (g_BattleSlotConfirmFlags & 1) {
-            g_BattleOptionTextList[0].nextListIndex = BATTLE_TEXT_LIST_PLAYER1;
+            g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER1].nextListIndex = BATTLE_TEXT_LIST_PLAYER1;
         } else {
-            g_BattleOptionTextList[0].nextListIndex = BATTLE_TEXT_LIST_MATCH_OPTIONS;
+            g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER1].nextListIndex = BATTLE_TEXT_LIST_MATCH_OPTIONS;
         }
         if (g_BattleSlotConfirmFlags & 2) {
-            g_BattleOptionTextList[1].nextListIndex = BATTLE_TEXT_LIST_PLAYER1;
+            g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER2].nextListIndex = BATTLE_TEXT_LIST_PLAYER1;
         } else {
-            g_BattleOptionTextList[1].nextListIndex = BATTLE_TEXT_LIST_MATCH_OPTIONS;
+            g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER2].nextListIndex = BATTLE_TEXT_LIST_MATCH_OPTIONS;
         }
-        BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
-        BattleUpdateTextPadInput(g_BattleOptionTextList + 1, 1);
+        BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER1], 0);
+        BattleUpdateTextPadInput(g_BattleTextLists + BATTLE_TEXT_LIST_PLAYER2, 1);
         if (g_BattleSlotConfirmFlags == 3) {
             g_BattleStateAdvanceRequested = 1;
         }
@@ -527,7 +527,7 @@ void BattleUpdateOptionTextInput(void) {
         switch (g_BattleSlotConfirmFlags) {
         case 0:
             g_BattleSlotConfirmLatched = 0;
-            BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
+            BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER1], 0);
             break;
         case 1:
             g_BattleSlotConfirmLatched = 1;
@@ -544,7 +544,7 @@ void BattleUpdateOptionTextInput(void) {
         switch (g_BattleSlotConfirmFlags) {
         case 0:
             g_BattleSlotConfirmLatched = 0;
-            BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
+            BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER1], 0);
             break;
         case 1:
             g_BattleSlotConfirmLatched = 1;
@@ -560,7 +560,7 @@ void BattleUpdateOptionTextInput(void) {
     case BATTLE_MODE_TUTORIAL:
         switch (g_BattleSlotConfirmFlags) {
         case 0:
-            BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
+            BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER1], 0);
             break;
         case 1:
             if (g_BattleCursorIndex1 == 3) {
@@ -597,7 +597,7 @@ void BattleUpdateTextWindow(void) {
     }
     ControllerMergeStates();
     pList = g_BattleCurrentTextList;
-    if (pList == g_BattleOptionTextList) {
+    if (pList == &g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER1]) {
         BattleUpdateOptionTextInput();
     } else {
         if (pList != 0) {
