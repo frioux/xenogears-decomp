@@ -13,6 +13,9 @@
 #include "system/memory.h"
 #include "psyq/libetc.h"
 #include "system/kernel.h"
+#include "psyq/memory.h"
+
+extern void* alloca(u_int size);
 
 extern void ShopMenuSetQuadVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height);
 

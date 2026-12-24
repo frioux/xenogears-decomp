@@ -2,6 +2,7 @@
 #define _XENO_MOVIE_PLAYER_H
 
 #include "common.h"
+#include "psyq/libcd.h"
 
 // The stream player at 0x801D3538 and up, which the movie overlay and the field both call
 
@@ -20,5 +21,14 @@ extern void MoviePlayerStart(int fileIndex, int startSector, u16 startFrame, u16
 extern void MoviePlayerUpdate(void);
 extern void MoviePlayerStop(void);
 extern void MoviePlayerShutdown(void);
+
+// PsyQ libcd streaming (movie_player/psyq/libcd/stream.c)
+extern void StCdInterrupt(void);
+extern u_long StFreeRing(u_long* base);
+extern int StGetBackloc(CdlLOC* loc);
+extern u_long StGetNext(u_long** addr, u_long** header);
+extern void StSetRing(u_long* ringAddr, u_long ringSize);
+extern void StSetStream(u_long mode, u_long start_frame, u_long end_frame, void (*func1)(), void (*func2)());
+extern void StUnSetRing(void);
 
 #endif

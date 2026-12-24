@@ -384,4 +384,9 @@ void MenuInitializePolyFt4(POLY_FT4* pPoly);
 void MenuPauseCdDrive(void);
 s32 MenuLoadDiscArchive(s32 disc);
 
+// psyq/strings.h, which the build cannot include
+extern char* strcat();
+extern char* strcpy();
+extern int strcmp();
+
 #endif
