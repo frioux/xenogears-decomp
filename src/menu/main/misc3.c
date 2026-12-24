@@ -955,9 +955,9 @@ u_char MenuLoadGameFromCard(void) {
                             }
                             if (sum == *pData) {
                                 pData = pBuffer + 0x100;
-                                MenuLoadResourceSet(1);
+                                MenuLoadResourceSet(MENU_RESOURCE_SET_GEAR_PARTS);
                                 MenuApplySaveSlot((MenuSaveSlot*)pData);
-                                MenuLoadResourceSet(0x11);
+                                MenuLoadResourceSet(MENU_RESOURCE_SET_GEAR_PARTS + MENU_PANEL_FREE_OFFSET);
                             } else {
                                 fd = 0;
                             }

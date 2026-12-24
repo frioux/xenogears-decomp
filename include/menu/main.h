@@ -111,6 +111,19 @@ extern RECT g_MenuSlotIconClutRect[];
 // The main executable's; it takes x, y and scale as u16, but no caller here masks them.
 s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 
+// MenuLoadResourceSet's sets; set + MENU_PANEL_FREE_OFFSET frees what the set loaded
+#define MENU_RESOURCE_SET_ITEMS 0
+#define MENU_RESOURCE_SET_GEAR_PARTS 1
+#define MENU_RESOURCE_SET_ABILITY 2
+#define MENU_RESOURCE_SET_EQUIPMENT 3
+#define MENU_RESOURCE_SET_COMMAND 4
+#define MENU_RESOURCE_SET_GEAR_ABILITY 5
+#define MENU_RESOURCE_SET_GEAR_ABILITY_2 6
+#define MENU_RESOURCE_SET_EQUIP_DESCRIPTIONS 7
+
+// The load-game screen's narrower shade behind the cursor (MENU_CURSOR_SHADE_WIDTH elsewhere)
+#define MENU_CURSOR_SHADE_WIDTH_LOAD 0x4C
+
 // misc1.c
 void MenuInitializeCardState(void);
 void MenuBuildAvailableCharacters(void);

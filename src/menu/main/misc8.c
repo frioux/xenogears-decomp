@@ -642,7 +642,7 @@ void MenuShutdown(void) {
 }
 
 void MenuLoadCardChoiceStrings(void) {
-    if (g_MenuOverlayIndex != 2) {
+    if (g_MenuOverlayIndex != MENU_OVERLAY_LOAD_GAME) {
         MenuLoadStringsFromIds(sizeof(g_Menu->choiceStrings) / sizeof(g_Menu->choiceStrings[0]), g_Menu->choiceStrings, g_MenuSaveChoiceStringIds,
                                g_Menu->pManager->shouldRenderChoiceStrings);
     } else {
@@ -663,7 +663,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
     stringSet = 0;
     g_MenuSoftResetEnabled = 0;
     g_Menu->subMenuChoice = 2;
-    if (g_MenuOverlayIndex == 0 && g_ShopIndex == 0) {
+    if (g_MenuOverlayIndex == MENU_OVERLAY_MAIN && g_ShopIndex == 0) {
         g_Menu->subMenuChoice = result;
     }
     g_Menu->subMenuPrevChoice = 0xFF;
@@ -679,16 +679,16 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
             g_Menu->pCardData->cardStatus[1] = 1;
             MenuStartOpenAnimation();
             switch (g_MenuOverlayIndex) {
-            case 0:
+            case MENU_OVERLAY_MAIN:
                 MenuTweenCharacterWindows(0, 0);
                 if (g_ShopIndex == 0) {
                     stringSet = 9;
                 }
                 break;
-            case 2:
+            case MENU_OVERLAY_LOAD_GAME:
                 stringSet = 7;
                 break;
-            case 3:
+            case MENU_OVERLAY_NAME_ENTRY:
                 break;
             }
             MenuRevealSubMenuChoicePrims(stringSet);
@@ -696,7 +696,7 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
             firstRun = 0;
             g_Menu->pManager->shouldRenderWindow[1] = 0;
             if ((u_char)MenuBeginCardOperation()) {
-                if (g_MenuOverlayIndex != 0) {
+                if (g_MenuOverlayIndex != MENU_OVERLAY_MAIN) {
                     result = 0;
                 }
                 break;
@@ -717,9 +717,9 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
             break;
         }
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
-            MenuSetRowQuadVertices(6, g_Menu->choiceStrings, g_MenuLoadChoiceStringIds, g_MenuPanelRowXOffsets,
+            MenuSetRowQuadVertices(MENU_CHOICE_STRING_COUNT, g_Menu->choiceStrings, g_MenuLoadChoiceStringIds, g_MenuPanelRowXOffsets,
                                    g_Menu->pManager->shouldRenderChoiceStrings, g_Menu->subMenuChoice, 7, 0);
-            if (g_MenuOverlayIndex != 2) {
+            if (g_MenuOverlayIndex != MENU_OVERLAY_LOAD_GAME) {
                 MenuSetSubMenuChoicePrims(0);
             } else {
                 MenuSetSubMenuChoicePrims(7);
@@ -729,11 +729,11 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
         switch (g_Menu->input) {
         case MENU_INPUT_CONFIRM:
             MenuHidePointerCursor();
-            MenuClearBytes(6, g_Menu->pManager->shouldRenderChoiceStrings);
+            MenuClearBytes(MENU_CHOICE_STRING_COUNT, g_Menu->pManager->shouldRenderChoiceStrings);
             active = MenuUpdateSubMenuChoice(saveOnce);
             g_Menu->subMenuPrevChoice = 0xFF;
             MenuLoadCardChoiceStrings();
-            if (g_MenuOverlayIndex == 2) {
+            if (g_MenuOverlayIndex == MENU_OVERLAY_LOAD_GAME) {
                 break;
             }
             // fall-through
@@ -757,14 +757,14 @@ s32 MenuRunSubMenuChoiceLoop(u8 cancelFails, u8 saveOnce) {
             break;
         }
     }
-    if (g_Menu->pCardData->cardStatus[0] == 0 && g_Menu->pCardData->cardStatus[1] == 0 && g_MenuOverlayIndex != 0) {
+    if (g_Menu->pCardData->cardStatus[0] == 0 && g_Menu->pCardData->cardStatus[1] == 0 && g_MenuOverlayIndex != MENU_OVERLAY_MAIN) {
         result = 0;
     }
     g_Menu->pManager->isPanelActive[5] = 0;
     g_Menu->pManager->savePreviewBuilt = 0;
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
-    MenuClearBytes(6, g_Menu->pManager->shouldRenderChoiceStrings);
+    MenuClearBytes(MENU_CHOICE_STRING_COUNT, g_Menu->pManager->shouldRenderChoiceStrings);
     MenuCloseCardEvents();
     return result;
 }
@@ -778,7 +778,7 @@ void MenuInitializeItemPanel(void) {
     pMenu = HeapAlloc(sizeof(MenuItemRows), 0);
     g_Menu->pItemRows = pMenu;
     bzero(pMenu, sizeof(MenuItemRows));
-    MenuLoadResourceSet(0);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_ITEMS);
 }
 
 void MenuFreeItemPanel(void) {
@@ -786,7 +786,7 @@ void MenuFreeItemPanel(void) {
     MenuFreeWindow(3);
     MenuFreeWindow(4);
     g_Menu->pManager->shouldRenderItemPanel = 0;
-    MenuLoadResourceSet(MENU_PANEL_FREE_OFFSET);
+    MenuLoadResourceSet(MENU_RESOURCE_SET_ITEMS + MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->pItemRows->pVramBuffer);
     HeapFree(g_Menu->pItemRows);
     HeapFree(g_Menu->pDressingRoom->pItemsData);

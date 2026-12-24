@@ -43,11 +43,11 @@ void MenuSetupScreen(void) {
     MenuInitializeCursorPrims();
     MenuInitializeWindowBorders();
     switch (g_MenuOverlayIndex) {
-    case 2:
-        g_Menu->pCursorPrims->shadeWidth = 0x4C;
+    case MENU_OVERLAY_LOAD_GAME:
+        g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH_LOAD;
         /* fallthrough */
-    case 0:
-    case 6:
+    case MENU_OVERLAY_MAIN:
+    case MENU_OVERLAY_DISC_CHANGE:
         MenuInitializeCardState();
         MenuResetAnimationCounters();
         break;

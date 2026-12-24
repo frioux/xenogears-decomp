@@ -103,6 +103,8 @@
 #define MENU_SCREEN_VRAM_Y 0x100
 #define MENU_CURSOR_SHADE_WIDTH 0x40 // shaded rectangle behind the cursor
 #define MENU_CHARACTER_WINDOW_COUNT 3 // one window per party character
+#define MENU_OPTION_STRING_COUNT 8 // the rows of g_Menu->optionStrings
+#define MENU_CHOICE_STRING_COUNT 6 // the rows of g_Menu->choiceStrings and subMenuChoiceStrings
 #define MENU_MAX_NUM_CURSORS 0x4
 #define MENU_MAX_NUM_ARROW_CURSORS 0x2
 #define MENU_WINDOW_BORDER_SIZE 0x8
@@ -324,9 +326,9 @@ typedef struct {
     /* 0x9  */ u8 shouldRenderSelectionMenu;
     /* 0xA  */ u8 shouldRenderSubmenuStrings; // Gates MenuSubMenuPrims (pSubmenuPrims) string prims
     /* 0xB  */ u8 savePreviewBuilt; // Set by MenuUpdateSavePreview once the selected save's preview is up; MenuAddSavePreviewPrims's prims are added only while it is set, MenuClearGlyphTexture clears it
-    /* 0xC  */ u8 shouldRenderStrings[0x8]; // One flag per g_Menu->optionStrings string
-    /* 0x14 */ u8 shouldRenderSubMenuChoiceStrings[0x6]; // One flag per g_Menu->subMenuChoiceStrings
-    /* 0x1A */ u8 shouldRenderChoiceStrings[0x6];
+    /* 0xC  */ u8 shouldRenderStrings[MENU_OPTION_STRING_COUNT]; // One flag per g_Menu->optionStrings string
+    /* 0x14 */ u8 shouldRenderSubMenuChoiceStrings[MENU_CHOICE_STRING_COUNT]; // One flag per g_Menu->subMenuChoiceStrings
+    /* 0x1A */ u8 shouldRenderChoiceStrings[MENU_CHOICE_STRING_COUNT];
     /* 0x20 */ u8 shouldRenderWindow[MENU_MAX_NUM_WINDOWS];
     /* 0x27 */ u8 isWindowOpening[MENU_MAX_NUM_WINDOWS]; // Open tween runs while isOpen == 0
     /* 0x2E */ u8 shouldRenderModalStrings; // after isWindowOpening's MENU_MAX_NUM_WINDOWS flags, not 0x2B

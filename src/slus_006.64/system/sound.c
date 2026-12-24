@@ -17,6 +17,7 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_VOLUME_MAX                    0x7FFF  // 16-bit signed volume ceiling
 #define SOUND_PAN_CENTER                    0x4000
 #define SOUND_PAN_MAX                       0x7F00
+#define SOUND_PAN_CENTER_GAIN               0x5A00  // each side's share at the center of the pan law
 #define SOUND_MASTER_VOLUME_DEFAULT         0x3FFF  // master volume SoundInitialize starts the game at
 #define SOUND_CD_MIX_VOLUME_DEFAULT         0x80    // CD mix level SoundInitialize applies, full scale on a CdlATV
 #define SOUND_FILE_VERSION                  0x101   // .sed file format version SoundValidateFile expects
@@ -50,10 +51,21 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_CTL_FLAG_REVERB_ENABLED       (1 << 12) // managers apply their reverb settings to the SPU
 #define SOUND_CTL_FLAG_CD_MIX               (1 << 14) // the CD input mix is pushed to the SPU on init and on every volume mode change
 #define SOUND_CTL_MASK_VOLUME_MODE          ((1 << 8) | (1 << 9) | (1 << 10)) // SoundGetVolumeMode decodes it and reports 0 while it is clear
+#define SOUND_CTL_FLAG_STEREO               (1 << 8)  // voices are panned and the CD mix keeps left and right apart
+#define SOUND_CTL_FLAG_INVERT_PHASE         (1 << 9)  // SoundSetVolumeWithPhase negates one side of the volume
+#define SOUND_CTL_FLAG_INVERT_PHASE_SWAPPED (1 << 10) // the same with the sides swapped
+#define SOUND_CTL_FLAG_EFFECT_REVERB        (1 << 13) // sound effect scripts may route their voices to the reverb
+#define SOUND_CTL_FLAG_INITIALIZED          (1 << 15)
+// SoundSetVolumeMode's argument
+#define SOUND_VOLUME_MODE_MONO              0
+#define SOUND_VOLUME_MODE_STEREO            1
+#define SOUND_VOLUME_MODE_INVERT_PHASE      2
+#define SOUND_VOLUME_MODE_INVERT_SWAPPED    3
 // AudioManager.flags bits (bit 15 is what SoundAudioManagerIsActive reports)
 #define SOUND_MANAGER_FLAG_IN_PLACE         (1 << 14) // manager lives in caller-provided memory, do not free it
 #define SOUND_MANAGER_FLAG_PLAYING          (1 << 15)
 #define SOUND_MANAGER_FLAG_SEQUENCE_LOADED  (1 << 0)  // pSeqHeader has been read into the manager's fields
+#define SOUND_MANAGER_FLAG_SOUND_EFFECT     (1 << 1)  // the sound-effect manager, set by SoundResetAudioManager
 #define SOUND_MANAGER_FLAG_BACKUP_SAVED     (1 << 4)  // pBackup holds a snapshot of the manager
 #define SOUND_MANAGER_FLAG_SEEKING     (1 << 5)  // fast-forwarding to seekBar, the elements are not mixed meanwhile
 #define SOUND_MANAGER_FLAG_NEEDS_ACTIVATION (1 << 8)  // playback resumes once a non-zero volume arrives
@@ -64,10 +76,28 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_CHANNEL_ACTIVE                0x1     // element is playing and gets stepped
 #define SOUND_CHANNEL_MUTED                 0x20    // silenced by SoundMuteElementsByFlags
 #define SOUND_CHANNEL_NTOE                  0x200   // the 0x81 script command sets it, 0x80 and the 0xB0/0xB1 pair clear it
+#define SOUND_CHANNEL_NO_REVERB             0x2     // the sound file asks for no reverb on its effects
+#define SOUND_CHANNEL_FIXED_VOLUME          0x8     // sound effect: note bytes do not set the volume
+#define SOUND_CHANNEL_TIE_ALL               0x800   // every note sets SOUND_CHANNEL_NTOE
+#define SOUND_CHANNEL_NOTE_FOLLOWS          0x1000  // another note comes next, this one is released early
+// Script bytes below SOUND_SCRIPT_COMMAND_FIRST are notes; the rest index g_SoundScriptHandlers
+#define SOUND_SCRIPT_COMMAND_FIRST          0x80
+#define SOUND_SCRIPT_CMD_REST               0x80    // SoundScriptRestNote
+#define SOUND_SCRIPT_CMD_FERMATA            0x81    // SoundScriptFermata
+#define SOUND_SCRIPT_CMD_REPEAT_OR_END      0x90    // SoundScriptRepeatOrEnd
+#define SOUND_SCRIPT_CMD_LOOP_END           0x99    // SoundScriptLoopEnd
+#define SOUND_SCRIPT_CMD_LOOP_EXIT          0x9A    // SoundScriptLoopExitIfDone
+#define SOUND_SCRIPT_CMD_TIE_ALL_ON         0xB0    // SoundScriptSetActiveFlag800
+#define SOUND_SCRIPT_CMD_TIE_ALL_OFF        0xB1    // SoundScriptClearActiveFlag800
+// AudioElement.gateRatio, the sixteenths of a note it sounds for, and the gate of a tied note
+#define SOUND_GATE_RATIO_FULL               16
+#define SOUND_GATE_TICKS_NONE               0x7FFF
+#define SOUND_QUICK_RELEASE_RATE            6       // release rate that cuts a voice off quickly
 // AudioElement.status_flags bit 0 (the rest of the field is SOUND_STATUS_* in sound.h)
 #define SOUND_STATUS_KEY_ON                 0x1     // SoundSetElementsStatusFlag1 queues it, the element mixer assigns and keys the voice on
-// AudioElement.rampFlags: one bit per interpolator the element runs (bit 1 has no known use)
+// AudioElement.rampFlags: one bit per interpolator the element runs
 #define SOUND_RAMP_FLAG_NOTE                0x1     // noteFrames/noteStep slide the pitch
+#define SOUND_RAMP_FLAG_NOTE_ENDLESS        0x2     // the pitch slide does not count noteFrames down
 #define SOUND_RAMP_FLAG_SLIDE               0x4     // slideFrames is set, the note glides from currentNote to nextNote
 #define SOUND_RAMP_FLAG_ELEMENT_VOLUME      0x8     // elementVolumeFrames/elementVolumeStep
 #define SOUND_RAMP_FLAG_PAN                 0x10    // panFrames/panStep
@@ -80,12 +110,16 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 // SoundVoiceData.flags: one bit per SPU voice register group the element scripts rewrite
 #define SOUND_VOICE_FLAG_VOLUME             0x1
 #define SOUND_VOICE_FLAG_PITCH              0x4
+#define SOUND_VOICE_FLAG_ADDRESS            0x8     // sample start and loop address
 #define SOUND_VOICE_FLAG_ATTACK             0x10
 #define SOUND_VOICE_FLAG_DECAY              0x20
 #define SOUND_VOICE_FLAG_SUSTAIN            0x40
 #define SOUND_VOICE_FLAG_RELEASE            0x80
 #define SOUND_VOICE_FLAG_SUSTAIN_LEVEL      0x100
 #define SOUND_VOICE_FLAG_NOISE              0x2000  // the noise scripts set it with SpuSetNoiseClock, the voice update rewrites noise_mode
+#define SOUND_VOICE_FLAG_PITCH_MOD          0x1000  // rewrite the pitch modulation mask
+#define SOUND_VOICE_FLAG_REVERB             0x4000  // rewrite the reverb mask
+#define SOUND_VOICE_FLAG_EVERYTHING         0xFFFF  // rewrite every register, on a new voice or sample
 #define SOUND_VOICE_FLAG_ALL                (SOUND_VOICE_FLAG_VOLUME | SOUND_VOICE_FLAG_PITCH | SOUND_VOICE_FLAG_ATTACK | SOUND_VOICE_FLAG_DECAY | SOUND_VOICE_FLAG_SUSTAIN | SOUND_VOICE_FLAG_RELEASE | SOUND_VOICE_FLAG_SUSTAIN_LEVEL)
 // AudioEnvelope.flags bits
 #define SOUND_ENVELOPE_FLAG_ENABLED         0x1
@@ -95,7 +129,23 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_EFFECT_ELEMENT_COUNT          16      // elements of the sound-effect manager SoundInitialize creates
 #define SOUND_EFFECT_ELEMENT_PAIR_COUNT     2       // elements one sound-effect pair spans, what g_SoundEffectElementPairCount reports
 #define SOUND_EFFECT_ELEMENT_PAIR_STRIDE    8       // the two elements of a pair sit this far apart in the table, so bit 3 picks the half
+// AudioElement.requestFlags, the high byte of SoundStartEffectElements' element argument
+#define SOUND_REQUEST_SEQUENCE              0x10    // a sequence's track
+#define SOUND_REQUEST_FREE_PAIR             0x2000
+#define SOUND_REQUEST_RESERVED_PAIR         0x6000
+#define SOUND_REQUEST_LAST_PAIR             0x8000
+#define SOUND_REQUEST_STEAL_LIMIT           0x21    // the pair allocator only takes an element whose byte is below this
+#define SOUND_RESERVED_PAIR_ELEMENT         12      // first element of SoundPlaySoundEffectOnReservedPair's pair
 #define SOUND_EFFECT_PAIR_VOLUME            0x6000  // level the pair play helpers start a sound effect at
+#define SOUND_ELEMENT_VOLUME_DEFAULT        0x6000  // a sequence track's volume before its first note
+#define SOUND_ELEMENT_VOLUME_FULL           0x7F000000 // AudioElement.elementVolume, 16.16
+// SoundVoiceData.priority: a voice is not taken from a higher one
+#define SOUND_VOICE_PRIORITY_SEQUENCE       0x100
+#define SOUND_VOICE_PRIORITY_EFFECT         0x200
+// Tempo and the 8.8 scale applied to it
+#define SOUND_TEMPO_DEFAULT                 102
+#define SOUND_TEMPO_SCALE_UNITY             0x100
+#define SOUND_SPU_RESERVED_SIZE             0x1010  // bytes at the start of SPU RAM no block is placed in
 #define SOUND_EFFECT_CHANNEL_COUNT_DEFAULT  8       // g_SoundSoundEffectChannelCount until the game changes it
 #define SOUND_PERCUSSION_TABLE_SIZE         0x180   // tail added to a manager's allocation when it carries a percussion map
 #define SOUND_UPLOAD_BUFFER_SIZE            0x840   // SoundInitiateReverbWorkAreaTransfer's SPU write buffer, sized so a whole tail fits
@@ -274,7 +324,8 @@ void SoundInitialize(s32 flags) {
         return;
     }
 
-    g_SoundControlFlags = flags | 0xB801;
+    g_SoundControlFlags = flags | SOUND_CTL_FLAG_INITIALIZED | SOUND_CTL_FLAG_EFFECT_REVERB | SOUND_CTL_FLAG_REVERB_ENABLED |
+        SOUND_CTL_FLAG_SOUND_EFFECT_ENABLED | SOUND_CTL_FLAG_EVENT_ENABLED;
     SpuInitMalloc(4, g_SoundSpuMemoryTableStart);
     SoundHeapInitialize(g_SoundHeapStorage, SOUND_HEAP_SIZE);
     SoundSpuMemoryInitialize();
@@ -305,7 +356,7 @@ void SoundInitialize(s32 flags) {
     ExitCriticalSection();
 
     SoundSpuMemoryAllocateBlockAtAddress(0x2000, 0x10000, 4);
-    SoundSetVolumeMode(1);
+    SoundSetVolumeMode(SOUND_VOLUME_MODE_STEREO);
     SoundSetCdAttr(0, 1);
     SoundSetMasterVolumeWithFade(SOUND_MASTER_VOLUME_DEFAULT, 0);
     SoundSetCdVolumeWithFade(SOUND_VOLUME_MAX, 0);
@@ -340,7 +391,7 @@ void SoundReset(void) {
     CloseEvent(g_SoundTimerEvent);
     ExitCriticalSection();
     for (i = 0; i < NUM_VOICES; i++) {
-        SoundSetVoiceAdsrReleaseShiftAndMode(i, 6, 3);
+        SoundSetVoiceAdsrReleaseShiftAndMode(i, SOUND_QUICK_RELEASE_RATE, 3);
     }
     SoundSetVoiceKeyOff(SPU_ALLCH); // Release all voices
     SpuSetReverbModeDepth(0, 0);
@@ -664,16 +715,16 @@ void SoundSetVolumeMode(s32 mode) {
     g_SoundControlFlags &= ~SOUND_CTL_MASK_VOLUME_MODE;
 
     switch (mode) {
-        case 0:
+        case SOUND_VOLUME_MODE_MONO:
             break;
-        case 1:
-            g_SoundControlFlags |= 0x100;
+        case SOUND_VOLUME_MODE_STEREO:
+            g_SoundControlFlags |= SOUND_CTL_FLAG_STEREO;
             break;
-        case 2:
-            g_SoundControlFlags |= 0x300;
+        case SOUND_VOLUME_MODE_INVERT_PHASE:
+            g_SoundControlFlags |= SOUND_CTL_FLAG_STEREO | SOUND_CTL_FLAG_INVERT_PHASE;
             break;
-        case 3:
-            g_SoundControlFlags |= 0x500;
+        case SOUND_VOLUME_MODE_INVERT_SWAPPED:
+            g_SoundControlFlags |= SOUND_CTL_FLAG_STEREO | SOUND_CTL_FLAG_INVERT_PHASE_SWAPPED;
             break;
     }
 
@@ -719,7 +770,7 @@ s32 SoundGetVolumeMode(void) {
 
     if (g_SoundControlFlags & SOUND_CTL_MASK_VOLUME_MODE) {
         out = 1;
-        if (g_SoundControlFlags & ((1 << 9) | (1 << 10))) {
+        if (g_SoundControlFlags & (SOUND_CTL_FLAG_INVERT_PHASE | SOUND_CTL_FLAG_INVERT_PHASE_SWAPPED)) {
             out = 2;
         }
     } else {
@@ -763,9 +814,9 @@ void SoundSetReverbEnabled(s32 enable) {
 //----------------------------------------------------------------------------------------------------------------------
 void SoundSetAudioManagerFlag1(AudioManager* manager, s32 bIn) {
     if (bIn != 0) {
-        manager->flags &= ~(1 << 0);
+        manager->flags &= ~SOUND_MANAGER_FLAG_SEQUENCE_LOADED;
     } else {
-        manager->flags |= (1 << 0);
+        manager->flags |= SOUND_MANAGER_FLAG_SEQUENCE_LOADED;
     }
 }
 
@@ -958,9 +1009,9 @@ void SoundSetVolumeWithPhase(s32 volume, SpuVolume* pVolume, s32 channelSelect)
     pVolume->right = volume;
     pVolume->left = volume;
 
-    if ((g_SoundControlFlags & ((1 << 9) | (1 << 10))) != 0) {
+    if ((g_SoundControlFlags & (SOUND_CTL_FLAG_INVERT_PHASE | SOUND_CTL_FLAG_INVERT_PHASE_SWAPPED)) != 0) {
         channelSelect &= 0xFF;
-        if (!(g_SoundControlFlags & (1 << 9))) {
+        if (!(g_SoundControlFlags & SOUND_CTL_FLAG_INVERT_PHASE)) {
             if ((channelSelect ^ 1) != 0) {
                 pVolume->left = -volume;
             } else {
@@ -1212,7 +1263,7 @@ void SoundSpuMemoryInitialize(void) {
     g_SoundSpuMemoryBlocks[0].flags = SPU_MEMORY_RESERVED | SPU_MEMORY_IN_USE;
     g_SoundSpuMemoryBlocks[0].type = 5;
     g_SoundSpuMemoryBlocks[0].spuAddress = 0;
-    g_SoundSpuMemoryBlocks[0].size = 0x1010;
+    g_SoundSpuMemoryBlocks[0].size = SOUND_SPU_RESERVED_SIZE;
     g_SoundSpuMemoryBlocks[0].nextBlockIndex = 0;
 }
 
@@ -1575,7 +1626,7 @@ void SoundReloadAudioManagerSamples(AudioManager* pManager, s32 volume, s32 fram
         sampleStart = pTone->sampleOffset << 3;
         pElement->voice_data.startAddress = sampleStart + pWds->spuMemoryAddress;
         pElement->voice_data.loopAddress = sampleStart + (pTone->loopOffset << 3);
-        pElement->voice_data.flags = 0xFFFF;
+        pElement->voice_data.flags = SOUND_VOICE_FLAG_EVERYTHING;
         pElement++;
     } while (cnt);
 
@@ -1610,7 +1661,7 @@ void SoundStopAllAudioManagers(void) {
     pManager = g_SoundAudioManagerListHead;
     if (pManager != NULL) {
         do {
-            if (pManager->flags & 1) {
+            if (pManager->flags & SOUND_MANAGER_FLAG_SEQUENCE_LOADED) {
                 pManager->flags &= ~SOUND_MANAGER_FLAG_PLAYING;
                 SoundReleaseAllVoices(pManager);
             }
@@ -1652,16 +1703,15 @@ void SoundPlaySoundEffectOnLastPair(s32 soundId) {
 
         element -= SOUND_EFFECT_ELEMENT_PAIR_COUNT;
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
-        SoundStartEffectElements((s16)(element | (s16)0x8000), soundId, SOUND_EFFECT_PAIR_VOLUME, SOUND_PAN_CENTER);
+        SoundStartEffectElements((s16)(element | (s16)SOUND_REQUEST_LAST_PAIR), soundId, SOUND_EFFECT_PAIR_VOLUME, SOUND_PAN_CENTER);
     }
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-// Wowoweewa flag central
 void SoundPlaySoundEffectOnReservedPair(s32 soundId) {
     if (g_SoundControlFlags & SOUND_CTL_FLAG_SOUND_EFFECT_ENABLED) {
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
-        SoundStartEffectElements((1 << 2) | (1 << 3) | (1 << 13) | (1 << 14), soundId, SOUND_EFFECT_PAIR_VOLUME, SOUND_PAN_CENTER);
+        SoundStartEffectElements(SOUND_RESERVED_PAIR_ELEMENT | SOUND_REQUEST_RESERVED_PAIR, soundId, SOUND_EFFECT_PAIR_VOLUME, SOUND_PAN_CENTER);
     }
 }
 
@@ -1671,7 +1721,7 @@ void SoundPlaySoundEffectOnFreePair(s32 soundId) {
         s32 element = SoundAllocateSoundEffectElements(soundId, SOUND_EFFECT_ELEMENT_PAIR_COUNT);
 
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
-        SoundStartEffectElements((s16)(element | 0x2000), soundId, SOUND_EFFECT_PAIR_VOLUME, SOUND_PAN_CENTER);
+        SoundStartEffectElements((s16)(element | SOUND_REQUEST_FREE_PAIR), soundId, SOUND_EFFECT_PAIR_VOLUME, SOUND_PAN_CENTER);
     }
 }
 
@@ -1680,7 +1730,7 @@ void SoundPlaySoundEffectOnPair(s32 soundId, s32 element) {
     if (g_SoundControlFlags & SOUND_CTL_FLAG_SOUND_EFFECT_ENABLED) {
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
         SoundStartEffectElements(
-            ((element & 0xFE) ^ SOUND_EFFECT_ELEMENT_PAIR_STRIDE) | (1 << 13), // wtf is this... we really need to figure out some of these macros
+            ((element & 0xFE) ^ SOUND_EFFECT_ELEMENT_PAIR_STRIDE) | SOUND_REQUEST_FREE_PAIR,
             soundId,
             SOUND_EFFECT_PAIR_VOLUME,
             SOUND_PAN_CENTER
@@ -1694,14 +1744,14 @@ void SoundPlaySoundEffectOnFreePairWithLevels(s32 soundId, s32 volume, s32 pan) 
         s32 element = SoundAllocateSoundEffectElements(soundId, SOUND_EFFECT_ELEMENT_PAIR_COUNT);
 
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
-        SoundStartEffectElements((s16)(element | 0x2000), soundId, (s16)(volume << 8), (s16)(pan << 8));
+        SoundStartEffectElements((s16)(element | SOUND_REQUEST_FREE_PAIR), soundId, (s16)(volume << 8), (s16)(pan << 8));
     }
 }
 
 void SoundPlaySoundEffectOnPairWithLevels(s32 soundId, s32 element, s32 volume, s32 pan) {
     if (g_SoundControlFlags & SOUND_CTL_FLAG_SOUND_EFFECT_ENABLED) {
         g_SoundEffectElementPairCount = SOUND_EFFECT_ELEMENT_PAIR_COUNT;
-        SoundStartEffectElements(((element & 0xFE) ^ SOUND_EFFECT_ELEMENT_PAIR_STRIDE) | 0x2000, soundId, (s16)(volume << 8), (s16)(pan << 8));
+        SoundStartEffectElements(((element & 0xFE) ^ SOUND_EFFECT_ELEMENT_PAIR_STRIDE) | SOUND_REQUEST_FREE_PAIR, soundId, (s16)(volume << 8), (s16)(pan << 8));
     }
 }
 
@@ -1982,7 +2032,7 @@ s32 SoundAllocateSoundEffectElements(s32 soundId, s32 count) {
     pElement = &pManager->elements[index];
     if (activeMask & blockMask) {
         do {
-            if (pElement->startTick < bestTick && (u8)pElement->requestFlags < 0x21) {
+            if (pElement->startTick < bestTick && (u8)pElement->requestFlags < SOUND_REQUEST_STEAL_LIMIT) {
                 bestTick = pElement->startTick;
                 bestIndex = index;
             }
@@ -2007,7 +2057,7 @@ void SoundSetAudioManagerTempoScaleWithFade(AudioManager* pManager, s32 scale, s
     s32 delta;
 
     if (scale == 0) {
-        scale = 0x100;
+        scale = SOUND_TEMPO_SCALE_UNITY;
     }
 
     pManager->tempoScaleInterpolator.targetValue = scale;
@@ -2093,7 +2143,7 @@ void SoundActivateAudioManager(AudioManager* pManager) {
         SoundSetReverbModeWithAllocation(pManager->reverbType, pManager->reverbDepth, pManager->reverbDelay, pManager->reverbFeedback);
     }
 
-    SoundSetFlagsOnActiveVoices(pManager, 0xFFFF);
+    SoundSetFlagsOnActiveVoices(pManager, SOUND_VOICE_FLAG_EVERYTHING);
     SoundSetElementsStatusFlag1(pManager);
     pManager->flags = (pManager->flags & ~SOUND_MANAGER_FLAG_NEEDS_ACTIVATION) | SOUND_MANAGER_FLAG_PLAYING;
     EnableEvent(g_SoundTimerEvent);
@@ -2254,7 +2304,7 @@ void SoundRestoreAudioManagerBackup(AudioManager* pManager) {
         savedValue = pManager->playTicks;
         SoundCopyAudioManagerData(pManager, pManager->pBackup);
         pManager->restoreTicks = savedValue;
-        SoundSetFlagsOnActiveVoices(pManager, 0xFFFF);
+        SoundSetFlagsOnActiveVoices(pManager, SOUND_VOICE_FLAG_EVERYTHING);
         SoundSetElementsStatusFlag1(pManager);
         EnableEvent(g_SoundTimerEvent);
     }
@@ -2451,7 +2501,7 @@ void SoundLoadAudioManagerSequenceHeader(AudioManager* pManager) {
 }
 
 void SoundResetAudioManager(AudioManager* pManager) {
-    pManager->flags = 2;
+    pManager->flags = SOUND_MANAGER_FLAG_SOUND_EFFECT;
     pManager->elementSoundId = 0x7FFF;
     pManager->sndId = 0;
     pManager->unk_0x18 = 0x7F;
@@ -2475,11 +2525,11 @@ void SoundInitializeAudioManager(AudioManager* manager) {
     manager->beatDivisor = SOUND_DEFAULT_BEAT_DIVISOR;
     manager->unk_0x3e = SOUND_DEFAULT_BEATS_PER_BAR;
 
-    manager->tempoScaleInterpolator.currentValue = 0x01000000;
-    manager->volumeInterpolator.currentValue = 0x7F000000;
+    manager->tempoScaleInterpolator.currentValue = SOUND_TEMPO_SCALE_UNITY << 16;
+    manager->volumeInterpolator.currentValue = SOUND_ELEMENT_VOLUME_FULL;
 
-    manager->tempo = 0x00660000;
-    manager->tickRate = 0x6600;
+    manager->tempo = SOUND_TEMPO_DEFAULT << 16;
+    manager->tickRate = SOUND_TEMPO_DEFAULT * SOUND_TEMPO_SCALE_UNITY;
     manager->playTime = 0;
     manager->playTicks = 0;
     manager->timerTicks = 0;
@@ -2528,9 +2578,9 @@ void SoundInitSequenceElements(AudioManager* pManager) {
             bit = 1 << i;
             aliveBits |= bit;
             if (pManager->muteFlags & bit) {
-                pElement->active_flag = 0x421;
+                pElement->active_flag = SOUND_CHANNEL_ACTIVE | SOUND_CHANNEL_MUTED | SOUND_CHANNEL_REST_NOTE;
             } else {
-                pElement->active_flag = 0x401;
+                pElement->active_flag = SOUND_CHANNEL_ACTIVE | SOUND_CHANNEL_REST_NOTE;
             }
             if (pManager->flags & 4) {
                 pElement->active_flag |= 4;
@@ -2538,7 +2588,7 @@ void SoundInitSequenceElements(AudioManager* pManager) {
             pElement->status_flags = 0x170;
             pElement->rampFlags = 0;
             pElement->soundId = pSeq->elementSoundId;
-            pElement->requestFlags = 0x10;
+            pElement->requestFlags = SOUND_REQUEST_SEQUENCE;
             pElement->elementIndex = i;
             ip = (u32)pSeq + *pScriptOffset;
             pElement->savedScriptIP = NULL;
@@ -2549,12 +2599,12 @@ void SoundInitSequenceElements(AudioManager* pManager) {
             pElement->durationBias = 0;
             pElement->detune = 0;
             pElement->currentNote = 0;
-            pElement->octave = 0x3C;
-            pElement->gateRatio = 0xF;
+            pElement->octave = 5 * NUM_NOTES_PER_OCTAVE;
+            pElement->gateRatio = SOUND_GATE_RATIO_FULL - 1;
             pElement->loopIndex = 0xFFFF;
-            pElement->volume = 0x6000;
-            pElement->elementVolume = 0x7F000000;
-            pElement->pan = 0x4000;
+            pElement->volume = SOUND_ELEMENT_VOLUME_DEFAULT;
+            pElement->elementVolume = SOUND_ELEMENT_VOLUME_FULL;
+            pElement->pan = SOUND_PAN_CENTER;
             pElement->slideFrames = 0;
             pElement->noteOffset = 0;
             pElement->volumeOffset = 0;
@@ -2576,7 +2626,7 @@ void SoundInitSequenceElements(AudioManager* pManager) {
             }
             pElement->voice_number = voice;
             pElement->voice_data.modeFlags = 0;
-            pElement->voice_data.priority = 0x100;
+            pElement->voice_data.priority = SOUND_VOICE_PRIORITY_SEQUENCE;
             SoundAssignVoiceToChannelAndStop(&pElement->voice_data, voice);
         } else {
             pElement->active_flag = 0;
@@ -2636,16 +2686,17 @@ void SoundStartEffectElements(s16 element, s32 soundId, u16 volume, s16 pan) {
 
         if (*pScriptOffset != 0) {
             pManager->activeElementMask |= 1 << (u8)pElement->elementIndex;
-            pElement->active_flag = 0x409;
+            pElement->active_flag = SOUND_CHANNEL_ACTIVE | SOUND_CHANNEL_FIXED_VOLUME | SOUND_CHANNEL_REST_NOTE;
             if (pSoundFile->flags & 0x1) {
-                pElement->active_flag = 0x40B;
+                pElement->active_flag = SOUND_CHANNEL_ACTIVE | SOUND_CHANNEL_NO_REVERB | SOUND_CHANNEL_FIXED_VOLUME |
+                    SOUND_CHANNEL_REST_NOTE;
             }
 
             pElement->status_flags = 0x170;
             pElement->rampFlags = 0;
             value = (u32)pSoundFile + *pScriptOffset;
-            pElement->octave = 0x3C;
-            pElement->gateRatio = 0xF;
+            pElement->octave = 5 * NUM_NOTES_PER_OCTAVE;
+            pElement->gateRatio = SOUND_GATE_RATIO_FULL - 1;
             pElement->loopIndex = 0xFFFF;
             pElement->savedScriptIP = NULL;
             pElement->unk_0x1C = 0;
@@ -2656,7 +2707,7 @@ void SoundStartEffectElements(s16 element, s32 soundId, u16 volume, s16 pan) {
             pElement->detune = 0;
             pElement->currentNote = 0;
             pElement->volume = volume;
-            pElement->elementVolume = 0x7F000000;
+            pElement->elementVolume = SOUND_ELEMENT_VOLUME_FULL;
             pElement->pan = pan;
             pElement->slideFrames = 0;
             pElement->noteOffset = 0;
@@ -2678,7 +2729,7 @@ void SoundStartEffectElements(s16 element, s32 soundId, u16 volume, s16 pan) {
                 SoundApplyToneToElement(0, pElement);
             }
             pElement->voice_data.modeFlags = 0;
-            pElement->voice_data.priority = 0x200;
+            pElement->voice_data.priority = SOUND_VOICE_PRIORITY_EFFECT;
             SoundAssignVoiceToChannelAndStop(&pElement->voice_data, pElement->voice_number);
         } else {
             pManager->activeElementMask &= ~(1 << (u8)pElement->elementIndex);
@@ -2690,7 +2741,7 @@ void SoundStartEffectElements(s16 element, s32 soundId, u16 volume, s16 pan) {
         pElement++;
     } while (--count != 0);
 
-    pManager->flags |= 0x8000;
+    pManager->flags |= SOUND_MANAGER_FLAG_PLAYING;
     EnableEvent(g_SoundTimerEvent);
 }
 void SoundFreeAudioManagerBackups(AudioManager* pManager) {
@@ -3143,7 +3194,7 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
                 }
                 if (elementFlags & SOUND_RAMP_FLAG_NOTE) {
                     statusFlags |= SOUND_STATUS_PLAYING_NTOE;
-                    if (!(elementFlags & 0x2)) {
+                    if (!(elementFlags & SOUND_RAMP_FLAG_NOTE_ENDLESS)) {
                         if (--pElement->noteFrames == 0) {
                             elementFlags &= ~SOUND_RAMP_FLAG_NOTE;
                         }
@@ -3172,8 +3223,8 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
                 fermataTicks--;
                 restTicks--;
                 if (fermataTicks == 1) {
-                    if (activeFlags & 0x1000) {
-                        pElement->voice_data.releaseRate = 6;
+                    if (activeFlags & SOUND_CHANNEL_NOTE_FOLLOWS) {
+                        pElement->voice_data.releaseRate = SOUND_QUICK_RELEASE_RATE;
                         pElement->voice_data.flags |= SOUND_VOICE_FLAG_RELEASE;
                     }
                 }
@@ -3214,12 +3265,12 @@ void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count)
                 noteStarted = 0;
                 activeFlags = pElement->active_flag;
                 pScript = (u8*)pElement->pScriptIP;
-                pElement->active_flag = activeFlags & ~0x700;
+                pElement->active_flag = activeFlags & ~(SOUND_CHANNEL_HOLD_NOTE | SOUND_CHANNEL_NTOE | SOUND_CHANNEL_REST_NOTE);
 
                 do {
                     cmd = *pScript++;
-                    if (cmd < 0x80) {
-                        if (!(pElement->active_flag & 0x8)) {
+                    if (cmd < SOUND_SCRIPT_COMMAND_FIRST) {
+                        if (!(pElement->active_flag & SOUND_CHANNEL_FIXED_VOLUME)) {
                             pElement->volume = cmd << 8;
                         }
                         pElement->status_flags |= SOUND_STATUS_VOLUME_CHANGE;
@@ -3245,17 +3296,17 @@ void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count)
                         pElement->status_flags |= SOUND_STATUS_PLAYING_NTOE;
                         pElement->active_flag |= SOUND_CHANNEL_NOTE_ACTIVE | SOUND_CHANNEL_HOLD_NOTE;
                         if (activeFlags & SOUND_CHANNEL_REST_NOTE) {
-                            pElement->status_flags |= 1;
+                            pElement->status_flags |= SOUND_STATUS_KEY_ON;
                         }
                         noteStarted = 1;
 
                         if (pElement->active_flag & SOUND_CHANNEL_CHANGE_INSTRUMENT) {
                             pElement->active_flag &= ~SOUND_CHANNEL_CHANGE_INSTRUMENT;
-                            pElement->voice_data.flags = 0xFFFF;
+                            pElement->voice_data.flags = SOUND_VOICE_FLAG_EVERYTHING;
                             pElement->status_flags |= SOUND_STATUS_VOLUME_CHANGE | SOUND_STATUS_PLAYING_NTOE;
                         }
                     } else {
-                        pScript = g_SoundScriptHandlers[(s16)(cmd - 0x80)](pScript, pManager, pElement);
+                        pScript = g_SoundScriptHandlers[(s16)(cmd - SOUND_SCRIPT_COMMAND_FIRST)](pScript, pManager, pElement);
                         if (pElement->active_flag == 0) {
                             pManager->activeElementMask &= ~(1 << *(u8*)&pElement->elementIndex);
                             break;
@@ -3270,45 +3321,45 @@ void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count)
                     continue;
                 }
 
-                if (pElement->active_flag & 0x800) {
-                    pElement->active_flag |= 0x200;
+                if (pElement->active_flag & SOUND_CHANNEL_TIE_ALL) {
+                    pElement->active_flag |= SOUND_CHANNEL_NTOE;
                 }
 
                 pLoop = &pElement->loops[pElement->loopIndex];
-                while ((cmd = *pScript) >= 0x80) {
-                    if (cmd == 0x90) {
+                while ((cmd = *pScript) >= SOUND_SCRIPT_COMMAND_FIRST) {
+                    if (cmd == SOUND_SCRIPT_CMD_REPEAT_OR_END) {
                         pScript = pElement->savedScriptIP;
                         if (pScript != NULL) {
                             continue;
                         }
                         break;
-                    } else if (cmd == 0x80) {
+                    } else if (cmd == SOUND_SCRIPT_CMD_REST) {
                         pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
                         break;
-                    } else if (cmd == 0x81) {
+                    } else if (cmd == SOUND_SCRIPT_CMD_FERMATA) {
                         pElement->active_flag |= SOUND_CHANNEL_NTOE;
                         break;
-                    } else if (cmd >= 0xB0 && cmd <= 0xB1) {
+                    } else if (cmd >= SOUND_SCRIPT_CMD_TIE_ALL_ON && cmd <= SOUND_SCRIPT_CMD_TIE_ALL_OFF) {
                         pElement->active_flag &= ~SOUND_CHANNEL_NTOE;
                         break;
-                    } else if (cmd == 0x99 && pLoop->count != 0) {
+                    } else if (cmd == SOUND_SCRIPT_CMD_LOOP_END && pLoop->count != 0) {
                         pScript = pLoop->start;
                     } else {
-                        if (cmd == 0x99) {
+                        if (cmd == SOUND_SCRIPT_CMD_LOOP_END) {
                             pLoop--;
                         }
-                        if (cmd == 0x9A && pLoop->count == 0) {
+                        if (cmd == SOUND_SCRIPT_CMD_LOOP_EXIT && pLoop->count == 0) {
                             pScript = pLoop->end;
                             pLoop--;
                         } else {
-                            pScript += g_SoundScriptCommandLengths[(s16)(cmd - 0x80)];
+                            pScript += g_SoundScriptCommandLengths[(s16)(cmd - SOUND_SCRIPT_COMMAND_FIRST)];
                         }
                     }
                 }
-                if (cmd < 0x80) {
-                    pElement->active_flag |= 0x1000;
+                if (cmd < SOUND_SCRIPT_COMMAND_FIRST) {
+                    pElement->active_flag |= SOUND_CHANNEL_NOTE_FOLLOWS;
                 } else {
-                    pElement->active_flag &= ~0x1000;
+                    pElement->active_flag &= ~SOUND_CHANNEL_NOTE_FOLLOWS;
                 }
                 length = pElement->fermataDuration + pElement->durationBias;
                 if (length <= 0) {
@@ -3316,14 +3367,14 @@ void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count)
                     length += pElement->fermataDuration;
                 }
 
-                if (pElement->active_flag & 0x600) {
-                    gateTicks = 0x7FFF;
+                if (pElement->active_flag & (SOUND_CHANNEL_NTOE | SOUND_CHANNEL_REST_NOTE)) {
+                    gateTicks = SOUND_GATE_TICKS_NONE;
                 } else {
                     switch (pElement->gateRatio) {
-                        case 0x10:
+                        case SOUND_GATE_RATIO_FULL:
                             gateTicks = length;
                             break;
-                        case 0xF:
+                        case SOUND_GATE_RATIO_FULL - 1:
                             gateTicks = length - 1;
                             goto check;
                         default:
@@ -3339,11 +3390,11 @@ void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count)
                 *(u32*)&pElement->fermataDuration = (s16)length + (gateTicks << 16);
 
                 if (noteStarted != 0) {
-                    if (pElement->rampFlags & 0x4) {
+                    if (pElement->rampFlags & SOUND_RAMP_FLAG_SLIDE) {
                         delta = (pElement->nextNote - pElement->currentNote) << 24;
                         if (delta != 0) {
                             pElement->noteFrames = pElement->slideFrames;
-                            pElement->rampFlags |= 0x1;
+                            pElement->rampFlags |= SOUND_RAMP_FLAG_NOTE;
                             pElement->note = ((pElement->currentNote << 8) + pElement->detune + pElement->toneTune) << 16;
                             pElement->noteStep = delta / pElement->slideFrames;
                         }
@@ -3351,11 +3402,11 @@ void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count)
 
                     pElement->currentNote = pElement->nextNote;
 
-                    if (pElement->rampFlags & 0x100) {
+                    if (pElement->rampFlags & SOUND_RAMP_FLAG_QUEUED) {
                         pElement->elementVolumeFrames = pElement->ramp.counter;
                         pElement->elementVolumeStep = pElement->ramp.step;
                         pElement->elementVolume = pElement->ramp.target << 16;
-                        pElement->rampFlags |= 0x8;
+                        pElement->rampFlags |= SOUND_RAMP_FLAG_ELEMENT_VOLUME;
                     }
 
                     pEnvelope = pElement->envelopes;
@@ -3367,7 +3418,7 @@ void SoundStepElementScripts(AudioManager* pManager, void* pElements, s16 count)
                             pEnvelope->delayCount = pEnvelope->delayReload;
                             pEnvelope->rampLevel = pEnvelope->rampStep;
                             pElement->status_flags |= SOUND_STATUS_VOLUME_CHANGE;
-                            pEnvelope->flags = envelopeFlags & ~0xC;
+                            pEnvelope->flags = envelopeFlags & ~(SOUND_ENVELOPE_FLAG_HALF_RATE | SOUND_ENVELOPE_FLAG_DESCENDING);
                         }
                         pEnvelope++;
                     }
@@ -3652,7 +3703,7 @@ u8* SoundScriptSetVoice(u8* pScript, AudioManager* pAudioManager, AudioElement* 
 
     note = *pScript++;
 
-    if (note < 25) {
+    if (note < NUM_VOICES + 1) {
         SoundReleaseVoiceFromChannel(&pAudioElements->voice_data, pAudioElements->voice_number);
         SoundAssignVoiceToChannelAndStop(&pAudioElements->voice_data, pAudioElements->voice_number = note);
     }
@@ -3692,18 +3743,18 @@ u8* SoundScriptPercussionOff(u8* pScript, AudioManager* pAudioManager, AudioElem
 }
 
 u8* SoundScriptSetActiveFlag800(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->active_flag |= 0x800;
+    pAudioElements->active_flag |= SOUND_CHANNEL_TIE_ALL;
     return pScript;
 }
 
 u8* SoundScriptClearActiveFlag800(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->active_flag &= ~0x800;
+    pAudioElements->active_flag &= ~SOUND_CHANNEL_TIE_ALL;
     return pScript;
 }
 
 u8* SoundScriptSetVoiceFlags1000AndMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     if (pAudioElements->voice_number & 0x1) {
-        pAudioElements->voice_data.flags |= 0x1000;
+        pAudioElements->voice_data.flags |= SOUND_VOICE_FLAG_PITCH_MOD;
         pAudioElements->voice_data.modeFlags |= SOUND_VOICE_MODE_PITCH_MODULATION;
     }
 
@@ -3712,7 +3763,7 @@ u8* SoundScriptSetVoiceFlags1000AndMode(u8* pScript, AudioManager* pAudioManager
 
 u8* SoundScriptSetVoiceFlags1000ClearMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     if (pAudioElements->voice_number & 0x1) {
-        pAudioElements->voice_data.flags |= 0x1000;
+        pAudioElements->voice_data.flags |= SOUND_VOICE_FLAG_PITCH_MOD;
         pAudioElements->voice_data.modeFlags &= ~SOUND_VOICE_MODE_PITCH_MODULATION;
     }
 
@@ -3763,16 +3814,16 @@ u8* SoundScriptSetReverb(u8* pScript, AudioManager* pAudioManager, AudioElement*
 }
 
 u8* SoundScriptSetVoiceFlags4000AndMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    if ((pAudioManager->flags & 0x6) && (!(g_SoundControlFlags & 0x2000) || (pAudioElements->active_flag & 0x2))) {
+    if ((pAudioManager->flags & (SOUND_MANAGER_FLAG_SOUND_EFFECT | 0x4)) && (!(g_SoundControlFlags & SOUND_CTL_FLAG_EFFECT_REVERB) || (pAudioElements->active_flag & SOUND_CHANNEL_NO_REVERB))) {
         return pScript;
     }
-    pAudioElements->voice_data.flags |= 0x4000;
+    pAudioElements->voice_data.flags |= SOUND_VOICE_FLAG_REVERB;
     pAudioElements->voice_data.modeFlags |= SOUND_VOICE_MODE_REVERB;
     return pScript;
 }
 
 u8* SoundScriptSetVoiceFlags4000ClearMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->voice_data.flags |= 0x4000;
+    pAudioElements->voice_data.flags |= SOUND_VOICE_FLAG_REVERB;
     pAudioElements->voice_data.modeFlags &= ~SOUND_VOICE_MODE_REVERB;
     return pScript;
 }
@@ -3910,7 +3961,7 @@ u8* SoundScriptStartNoteRamp(u8* pScript, AudioManager* pAudioManager, AudioElem
 }
 
 u8* SoundScriptToggleUnk04Bit2(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    pAudioElements->rampFlags ^= 0x2;
+    pAudioElements->rampFlags ^= SOUND_RAMP_FLAG_NOTE_ENDLESS;
     return pScript;
 }
 
@@ -4569,7 +4620,7 @@ void SoundAssignVoiceToChannelAndStop(SoundVoiceData* voiceData, u32 channelInde
         }
 
         // Assign voice to channel
-        voiceData->flags = 0xFFFF;
+        voiceData->flags = SOUND_VOICE_FLAG_EVERYTHING;
         voiceData->assignedVoice = channelIndex;
         g_SoundChannels[channelIndex] = voiceData;
 
@@ -4655,42 +4706,42 @@ void SoundFlushVoiceRegisters(void) {
         if (pChannel != NULL) {
             flags = pChannel->flags;
             if (flags != 0) {
-                if (flags & 0x1) {
+                if (flags & SOUND_VOICE_FLAG_VOLUME) {
                     pVoice->volume.left = pChannel->volume.left;
                     pVoice->volume.right = pChannel->volume.right;
                 }
-                if (flags & 0x4) {
+                if (flags & SOUND_VOICE_FLAG_PITCH) {
                     pVoice->pitch = pChannel->pitch;
                 }
-                if (flags & 0x8) {
+                if (flags & SOUND_VOICE_FLAG_ADDRESS) {
                     pVoice->addr = pChannel->startAddress >> 3;
                     pVoice->loop_addr = pChannel->loopAddress >> 3;
                 }
-                if (flags & 0x10) {
+                if (flags & SOUND_VOICE_FLAG_ATTACK) {
                     pVoice->adsr[0] = (pVoice->adsr[0] & 0xFF) + (pChannel->attackRate << 8) +
                         ((pChannel->attackMode >> 2) << 15);
                 }
-                if (flags & 0x20) {
+                if (flags & SOUND_VOICE_FLAG_DECAY) {
                     adsr = pVoice->adsr[0];
                     adsr = (adsr & 0xFF0F) + (pChannel->adsrDR << 4);
                     pVoice->adsr[0] = adsr;
                 }
-                if (flags & 0x40) {
+                if (flags & SOUND_VOICE_FLAG_SUSTAIN) {
                     adsr = pVoice->adsr[1];
                     adsr = (adsr & 0x3F) + (pChannel->sustainRate << 6) +
                         ((pChannel->sustainMode >> 1) << 14);
                     pVoice->adsr[1] = adsr;
                 }
-                if (flags & 0x80) {
+                if (flags & SOUND_VOICE_FLAG_RELEASE) {
                     pVoice->adsr[1] = (pVoice->adsr[1] & 0xFFC0) +
                         (pChannel->releaseRate + ((pChannel->releaseMode >> 2) << 5));
                 }
-                if (flags & 0x100) {
+                if (flags & SOUND_VOICE_FLAG_SUSTAIN_LEVEL) {
                     adsr = pVoice->adsr[0];
                     adsr = (adsr & 0xFFF0) + pChannel->adsrSR;
                     pVoice->adsr[0] = adsr;
                 }
-                updateMask |= flags & 0x7000;
+                updateMask |= flags & (SOUND_VOICE_FLAG_PITCH_MOD | SOUND_VOICE_FLAG_NOISE | SOUND_VOICE_FLAG_REVERB);
                 pChannel->flags = 0;
             }
 
@@ -4707,15 +4758,15 @@ void SoundFlushVoiceRegisters(void) {
 
     pVoice = (SPU_VOICE_REG*)g_pSoundSpuRegisters;
     if (updateMask & 0xFFFF) {
-        if (updateMask & 0x1000) {
+        if (updateMask & SOUND_VOICE_FLAG_PITCH_MOD) {
             ((SpuUnion*)pVoice)->_rxx.chan_fm[0] = chanFmMask;
             ((SpuUnion*)pVoice)->_rxx.chan_fm[1] = chanFmMask >> 16;
         }
-        if (updateMask & 0x2000) {
+        if (updateMask & SOUND_VOICE_FLAG_NOISE) {
             ((SpuUnion*)pVoice)->_rxx.noise_mode[0] = noiseModeMask;
             ((SpuUnion*)pVoice)->_rxx.noise_mode[1] = noiseModeMask >> 16;
         }
-        if (updateMask & 0x4000) {
+        if (updateMask & SOUND_VOICE_FLAG_REVERB) {
             ((SpuUnion*)pVoice)->_rxx.rev_mode[0] = revModeMask;
             ((SpuUnion*)pVoice)->_rxx.rev_mode[1] = revModeMask >> 16;
         }
@@ -4802,19 +4853,19 @@ void SoundApplyElementStatusFlags(AudioManager* pManager, AudioElement* pElement
                     pan = 0;
                 }
 
-                if (g_SoundControlFlags & 0x100) {
+                if (g_SoundControlFlags & SOUND_CTL_FLAG_STEREO) {
                     if (pan < SOUND_PAN_CENTER) {
-                        right = (pan * 0x5A00) >> 14;
-                        left = SOUND_PAN_MAX - ((pan * 0x2500) >> 14);
+                        right = (pan * SOUND_PAN_CENTER_GAIN) >> 14;
+                        left = SOUND_PAN_MAX - ((pan * (SOUND_PAN_MAX - SOUND_PAN_CENTER_GAIN)) >> 14);
                     } else {
-                        pan = 0x8000 - pan;
-                        left = (pan * 0x5A00) >> 14;
-                        right = SOUND_PAN_MAX - ((pan * 0x2500) >> 14);
+                        pan = SOUND_PAN_CENTER * 2 - pan;
+                        left = (pan * SOUND_PAN_CENTER_GAIN) >> 14;
+                        right = SOUND_PAN_MAX - ((pan * (SOUND_PAN_MAX - SOUND_PAN_CENTER_GAIN)) >> 14);
                     }
                     left = (left * scale) >> 15;
                     right = (right * scale) >> 15;
                 } else {
-                    left = right = (scale * 0x5A00) >> 15;
+                    left = right = (scale * SOUND_PAN_CENTER_GAIN) >> 15;
                 }
 
                 pElement->voice_data.volume.left = left;
@@ -4880,7 +4931,7 @@ void SoundAssignVoiceToChannelAndPlay(SoundVoiceData* voiceData, u32 channelInde
             }
 
             // Assign voice to channel
-            voiceData->flags = 0xFFFF;
+            voiceData->flags = SOUND_VOICE_FLAG_EVERYTHING;
             voiceData->assignedVoice = channelIndex;
             g_SoundChannels[channelIndex] = voiceData;
 
