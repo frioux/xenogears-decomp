@@ -14,6 +14,33 @@ typedef struct {
     /* 0xF0 */ POLY_G4 polyG4[2];
 } MovieDrawBuffer; // Size: 0x138
 
+// The screen the movie overlay draws on.
+#define MOVIE_SCREEN_WIDTH 320
+#define MOVIE_SCREEN_HEIGHT 240
+
+// g_MovieStreamArchiveSection, the debug menu's movie type
+#define MOVIE_SECTION_PICTURE 0       // "PICTURE ONLY"
+#define MOVIE_SECTION_PICTURE_ADPCM 1 // "PICTURE+ADPCM"
+#define MOVIE_SECTION_ADPCM 2         // "ADPCM ONLY"
+
+// The first movie in each picture section's directory
+#define MOVIE_PICTURE_FIRST_FILE 3
+#define MOVIE_PICTURE_ADPCM_FIRST_FILE 2
+
+// MovieUpdatePadCursor's action codes, by the button pressed
+#define MOVIE_PAD_ACTION_TRIANGLE 1
+#define MOVIE_PAD_ACTION_CIRCLE 2
+#define MOVIE_PAD_ACTION_CROSS 3
+#define MOVIE_PAD_ACTION_SQUARE 4
+
+// g_MovieStartFrameState
+#define MOVIE_START_FRAME_CHANGED 1
+#define MOVIE_START_FRAME_SECTOR_FOUND 2 // g_MovieStartSector has been looked up
+// g_MovieEndFrameState
+#define MOVIE_END_FRAME_UNCONFIRMED 0
+#define MOVIE_END_FRAME_READ 1 // read from the file
+#define MOVIE_END_FRAME_FAILED 2
+
 // Debug menu settings for the movie to play.
 extern s32 g_MovieStreamChannel;
 extern s32 g_MovieStartFrame;

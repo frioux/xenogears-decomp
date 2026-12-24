@@ -5,6 +5,7 @@
 #include "movie/movie.h"
 #include "system/archive.h"
 #include "system/font.h"
+#include "system/controller.h"
 #include "psyq/libetc.h"
 #include "system/memory.h"
 
@@ -43,6 +44,35 @@ extern s32 g_MovieStreamBufferSize;
 #define MOVIE_STREAM_STATE_IDLE 0
 #define MOVIE_STREAM_STATE_READING 1
 #define MOVIE_STREAM_STATE_VERIFYING 2
+// The files of the battle directory the stream commands read
+#define MOVIE_VERIFY_STREAM_FILE 6
+#define MOVIE_VERIFY_FILE 7
+
+// g_MovieStreamMode: how MovieUpdateStream drains the streamed data
+#define MOVIE_STREAM_MODE_PAUSE 0 // "Stream Pause"
+#define MOVIE_STREAM_MODE_SECTORS 1
+#define MOVIE_STREAM_MODE_SECTIONS 2
+
+// g_MovieStreamCommand, by the archive call behind it. Command 4 repeats command 1,
+// and the _FLAGGED ones pass 1 where the others pass 0. The commands from
+// MOVIE_STREAM_CMD_STREAM_FILE up stream their data.
+#define MOVIE_STREAM_CMD_NONE 0
+#define MOVIE_STREAM_CMD_READ_SECTOR 1
+#define MOVIE_STREAM_CMD_READ_FILE 2
+#define MOVIE_STREAM_CMD_READ_QUEUE 3
+#define MOVIE_STREAM_CMD_READ_FILE_FLAGGED 5
+#define MOVIE_STREAM_CMD_READ_QUEUE_FLAGGED 6
+#define MOVIE_STREAM_CMD_IMAGE_STREAM 7
+#define MOVIE_STREAM_CMD_IMAGE_STREAM_FLAGGED 8
+#define MOVIE_STREAM_CMD_STREAM_FILE 11
+#define MOVIE_STREAM_CMD_STREAM_QUEUE 12
+#define MOVIE_STREAM_CMD_STREAM_MOVIE 13
+// Command counters on the debug screen (0 counts MovieStartStreamRead), and the
+// size of g_MovieStreamReadCount
+#define MOVIE_STREAM_COUNTERS_SHOWN 13
+#define MOVIE_STREAM_COUNTER_SLOTS 16
+
+#define MOVIE_VSYNCS_PER_SECOND 60
 
 // Retail copies this three-byte record to the stack once per iteration and never
 // reads it back; the copy is part of the original source.
@@ -92,7 +122,6 @@ extern s32 g_MovieStreamReleaseSection;
 #define MOVIE_DISC_CHANGE_NOT_XENOGEARS 2
 #define MOVIE_DISC_CHANGE_SAME_DISC 3
 #define MOVIE_DISC_CHANGE_RETRY 4
-#define MOVIE_PAD_ACTION_LEAVE 2
 
 // The record at the head of a movie disc: the letters "DSn", the disc's number
 // as a digit, then "_XEN".
@@ -153,8 +182,8 @@ void MovieRunDebugScreen(void) {
     ArchiveChangeStreamingFile(0);
     MovieClearFrameBuffer();
     g_MovieReadBuffer = NULL;
-    g_MovieStreamMode = 1;
-    for (i = 0xF; i >= 0; i--) {
+    g_MovieStreamMode = MOVIE_STREAM_MODE_SECTORS;
+    for (i = MOVIE_STREAM_COUNTER_SLOTS - 1; i >= 0; i--) {
         g_MovieStreamReadCount[i] = 0;
     }
 
@@ -177,7 +206,7 @@ void MovieRunDebugScreen(void) {
         }
         g_MovieDebugDrawBuffer = pNext;
         g_MovieDebugBufferParity = isbg - g_MovieDebugBufferParity;
-        ClearOTagR(pNext->ot, 0x20);
+        ClearOTagR(pNext->ot, ARRAY_COUNT(pNext->ot));
         MovieUpdateStreamVerify();
         MovieUpdatePadCursor(0, 0, &action);
         MovieUpdateStream();
@@ -185,19 +214,19 @@ void MovieRunDebugScreen(void) {
         if (g_MovieRandomMode != 0) {
             FontPrintf("Random Mode\n");
         }
-        if (g_MovieStreamMode == 0) {
+        if (g_MovieStreamMode == MOVIE_STREAM_MODE_PAUSE) {
             FontPrintf("Stream Pause\n");
         }
         FontPrintf("Read %3d Error %3d VSync %8d EC %2d ST %2d ", g_MovieStreamCommand, g_MovieStreamReadErrors, g_MovieVsyncCount,
                    g_ArchiveReadRetryCount, g_ArchiveCdDriveState);
         switch (g_MovieStreamState) {
-        case 0:
+        case MOVIE_STREAM_STATE_IDLE:
             FontPrintf("Waiting\n");
             break;
-        case 1:
+        case MOVIE_STREAM_STATE_READING:
             FontPrintf("Reading\n");
             break;
-        case 2:
+        case MOVIE_STREAM_STATE_VERIFYING:
             FontPrintf("Verifing\n");
             break;
         }
@@ -212,7 +241,7 @@ void MovieRunDebugScreen(void) {
         FontPrintf("ErrorAddress %8x ErrorSize %8x N%3d N%3d N%3d\n", g_MovieStreamErrorAddress, g_MovieStreamErrorSize, g_MovieStreamErrorFilePositionCount, g_MovieStreamErrorStreamPositionCount, g_MovieStreamErrorSectionPositionCount);
         FontPrintf("FrdPtr1 %8x FrdPtr2 %8x Buf1 %8x Buf2 %8x\n", g_MovieStreamSections, g_MovieStreamQueueData, g_MovieStreamReferenceBuffer, g_MovieStreamVerifyBuffer);
 
-        if (g_MovieStreamCommand >= 0xB || g_MovieStreamBytesLeft > 0) {
+        if (g_MovieStreamCommand >= MOVIE_STREAM_CMD_STREAM_FILE || g_MovieStreamBytesLeft > 0) {
             FontPrintf("S %8x Adrs %8x Write %8x Rest %8x\n", g_MovieDebugCounters, g_MovieStreamBlock, g_MovieStreamWritePtr,
                        g_MovieStreamBytesLeft);
             i = 0;
@@ -240,7 +269,7 @@ void MovieRunDebugScreen(void) {
 
         g_MovieDebugCounterTotal = 0;
         FontPrintf("Cancel%8d\n", g_MovieStreamCancelCount);
-        for (i = 0, pCounter = pCounters; i < 0xD; i++) {
+        for (i = 0, pCounter = pCounters; i < MOVIE_STREAM_COUNTERS_SHOWN; i++) {
             FontPrintf("CT%1x   %8d", i, *pCounter);
             g_MovieDebugCounterTotal += *pCounter;
             if (g_MovieStreamCommandNow == i) {
@@ -260,7 +289,8 @@ void MovieRunDebugScreen(void) {
         FontPrintf("\nTOTAL %8d : Time %3d:%02d:%02d\n", g_MovieDebugCounterTotal, hours, minutes, seconds);
         FontPrintf("\nPUSH START BUTTON TO MENU.");
         if (g_MovieHeapDebugEnabled > 0) {
-            HeapDebugDump(1, 0, 6, 0x808D);
+            HeapDebugDump(1, 0, 6, HEAP_DEBUG_PRINT_TOTAL_FREE_SIZE | HEAP_DEBUG_PRINT_CONTENTS |
+                                    HEAP_DEBUG_PRINT_SIZE | HEAP_DEBUG_PRINT_ADDRESS | HEAP_DEBUG_PRINT_NO);
         }
 
         FontDrawLetters(g_MovieDebugDrawBuffer->ot);
@@ -272,8 +302,8 @@ void MovieRunDebugScreen(void) {
         PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
         cursor = g_MovieCursorIndex;
-        if ((g_MoviePrevPadButtons & 0x800) == 0 && (g_MoviePadButtons & 0x800) != 0 &&
-            g_MovieStreamCommand == 0) {
+        if ((g_MoviePrevPadButtons & CTRL_BTN_START) == 0 && (g_MoviePadButtons & CTRL_BTN_START) != 0 &&
+            g_MovieStreamCommand == MOVIE_STREAM_CMD_NONE) {
             g_MovieHeapDebugEnabled = 0;
             ArchiveStopTransfer(0);
             ArchiveCdDataSync(0);
@@ -310,37 +340,37 @@ void MovieUpdateStream(void) {
     s32 size;
     u32 value;
 
-    if ((g_MoviePrevPadButtons & 0x20) == 0 && (g_MoviePadButtons & 0x20) != 0) {
-        MovieStartStreamCommand(1);
+    if ((g_MoviePrevPadButtons & CTRL_BTN_CIRCLE) == 0 && (g_MoviePadButtons & CTRL_BTN_CIRCLE) != 0) {
+        MovieStartStreamCommand(MOVIE_STREAM_CMD_READ_SECTOR);
     }
-    if ((g_MoviePrevPadButtons & 0x10) == 0 && (g_MoviePadButtons & 0x10) != 0) {
-        MovieStartStreamCommand(2);
+    if ((g_MoviePrevPadButtons & CTRL_BTN_TRIANGLE) == 0 && (g_MoviePadButtons & CTRL_BTN_TRIANGLE) != 0) {
+        MovieStartStreamCommand(MOVIE_STREAM_CMD_READ_FILE);
     }
-    if ((g_MoviePrevPadButtons & 0x80) == 0 && (g_MoviePadButtons & 0x80) != 0) {
-        MovieStartStreamCommand(3);
+    if ((g_MoviePrevPadButtons & CTRL_BTN_SQUARE) == 0 && (g_MoviePadButtons & CTRL_BTN_SQUARE) != 0) {
+        MovieStartStreamCommand(MOVIE_STREAM_CMD_READ_QUEUE);
     }
-    if ((g_MoviePrevPadButtons & 0x40) == 0 && (g_MoviePadButtons & 0x40) != 0) {
+    if ((g_MoviePrevPadButtons & CTRL_BTN_CROSS) == 0 && (g_MoviePadButtons & CTRL_BTN_CROSS) != 0) {
         g_MovieStreamCancelCount++;
         ArchiveStopTransfer(0);
     }
-    if ((g_MoviePrevPadButtons & 0x1000) == 0 && (g_MoviePadButtons & 0x1000) != 0) {
-        MovieStartStreamCommand(7);
+    if ((g_MoviePrevPadButtons & CTRL_BTN_UP) == 0 && (g_MoviePadButtons & CTRL_BTN_UP) != 0) {
+        MovieStartStreamCommand(MOVIE_STREAM_CMD_IMAGE_STREAM);
     }
-    if ((g_MoviePrevPadButtons & 0x4000) == 0 && (g_MoviePadButtons & 0x4000) != 0) {
+    if ((g_MoviePrevPadButtons & CTRL_BTN_DOWN) == 0 && (g_MoviePadButtons & CTRL_BTN_DOWN) != 0) {
         MovieStartStreamCommand(9);
     }
-    if ((g_MoviePrevPadButtons & 0x8) == 0 && (g_MoviePadButtons & 0x8) != 0) {
+    if ((g_MoviePrevPadButtons & CTRL_BTN_R1) == 0 && (g_MoviePadButtons & CTRL_BTN_R1) != 0) {
         g_MovieStreamMode = 1 - g_MovieStreamMode;
     }
-    if ((g_MoviePrevPadButtons & 0x4) == 0 && (g_MoviePadButtons & 0x4) != 0 && g_MovieStreamCommand < 0xB) {
+    if ((g_MoviePrevPadButtons & CTRL_BTN_L1) == 0 && (g_MoviePadButtons & CTRL_BTN_L1) != 0 && g_MovieStreamCommand < MOVIE_STREAM_CMD_STREAM_FILE) {
         MovieStartStreamRead();
     }
 
-    if (g_MovieStreamMode == 1) {
+    if (g_MovieStreamMode == MOVIE_STREAM_MODE_SECTORS) {
         g_MovieStreamBlock = ArchiveReadStreamSector();
         if (g_MovieStreamBlock != 0) {
-            if (g_MovieStreamBytesLeft >= 0x801) {
-                for (size = 0; size < 0x200; size++) {
+            if (g_MovieStreamBytesLeft >= CD_SECTOR_SIZE + 1) {
+                for (size = 0; size < CD_SECTOR_SIZE / 4; size++) {
                     *g_MovieStreamWritePtr++ = g_MovieStreamBlock[size];
                 }
             } else {
@@ -348,9 +378,9 @@ void MovieUpdateStream(void) {
                     *g_MovieStreamWritePtr++ = g_MovieStreamBlock[size];
                 }
             }
-            g_MovieStreamBytesLeft -= 0x800;
+            g_MovieStreamBytesLeft -= CD_SECTOR_SIZE;
             if (g_MovieStreamBytesLeft <= 0) {
-                if (g_MovieStreamCommand == 0xC) {
+                if (g_MovieStreamCommand == MOVIE_STREAM_CMD_STREAM_QUEUE) {
                     g_MovieStreamSectionIndex++;
                     size = g_MovieStreamSections[g_MovieStreamSectionIndex].archiveIndex;
                     if (size != 0) {
@@ -362,30 +392,30 @@ void MovieUpdateStream(void) {
             ArchiveReleaseStreamBlock(g_MovieStreamBlock);
         }
     }
-    if (g_MovieStreamMode == 2) {
+    if (g_MovieStreamMode == MOVIE_STREAM_MODE_SECTIONS) {
         if (ArchiveGetStreamBlock(g_MovieStreamReleaseData, &g_MovieStreamReleaseSection) == 0) {
             ArchiveReleaseStreamSection(g_MovieStreamReleaseSection);
         }
     }
 
-    if ((g_MoviePrevPadButtons & 0x2000) == 0 && (g_MoviePadButtons & 0x2000) != 0) {
-        MovieStartStreamCommand(0xB);
+    if ((g_MoviePrevPadButtons & CTRL_BTN_RIGHT) == 0 && (g_MoviePadButtons & CTRL_BTN_RIGHT) != 0) {
+        MovieStartStreamCommand(MOVIE_STREAM_CMD_STREAM_FILE);
     }
-    if ((g_MoviePrevPadButtons & 0x8000) == 0 && (g_MoviePadButtons & 0x8000) != 0) {
-        MovieStartStreamCommand(0xD);
+    if ((g_MoviePrevPadButtons & CTRL_BTN_LEFT) == 0 && (g_MoviePadButtons & CTRL_BTN_LEFT) != 0) {
+        MovieStartStreamCommand(MOVIE_STREAM_CMD_STREAM_MOVIE);
     }
     if (g_MovieRandomMode != 0) {
         value = MovieGetRandomNumber() & 0xFF;
         if (value == 0) {
-            if (g_MovieStreamCommand < 0xB) {
+            if (g_MovieStreamCommand < MOVIE_STREAM_CMD_STREAM_FILE) {
                 MovieStartStreamRead();
             }
         }
-        if (value - 1 < 0xC) {
+        if (value - 1 < MOVIE_STREAM_CMD_STREAM_QUEUE) {
             MovieStartStreamCommand(value);
         }
     }
-    if ((g_MoviePrevPadButtons & 0x100) == 0 && (g_MoviePadButtons & 0x100) != 0) {
+    if ((g_MoviePrevPadButtons & CTRL_BTN_SELECT) == 0 && (g_MoviePadButtons & CTRL_BTN_SELECT) != 0) {
         g_MovieRandomMode = 1 - g_MovieRandomMode;
     }
 }
@@ -404,7 +434,7 @@ void MovieUpdateStreamVerify(void) {
         if (ArchiveDataSync() == 0 && g_MovieStreamState == MOVIE_STREAM_STATE_READING) {
             g_MovieStreamState = MOVIE_STREAM_STATE_VERIFYING;
             switch (g_MovieStreamCommand) {
-            case 1:
+            case MOVIE_STREAM_CMD_READ_SECTOR:
                 g_MovieStreamBufferSize = MOVIE_VERIFY_SECTOR_SIZE;
                 pBuffer = HeapAlloc(MOVIE_VERIFY_SECTOR_SIZE, 0);
                 g_MovieStreamVerifyBuffer = pBuffer;
@@ -414,17 +444,17 @@ void MovieUpdateStreamVerify(void) {
                 ArchiveReadFileFromCdSector(MOVIE_VERIFY_SECTOR, g_MovieStreamVerifyBuffer, g_MovieStreamBufferSize,
                                             0, 0);
                 break;
-            case 2:
-                g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(7);
+            case MOVIE_STREAM_CMD_READ_FILE:
+                g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_FILE);
                 pBuffer = HeapAlloc(g_MovieStreamBufferSize, 0);
                 g_MovieStreamVerifyBuffer = pBuffer;
                 for (i = 0; i < g_MovieStreamBufferSize / 4; i++) {
                     pBuffer[i] = -1;
                 }
-                ArchiveReadFileToBuffer(7, g_MovieStreamVerifyBuffer, 0, 0);
+                ArchiveReadFileToBuffer(MOVIE_VERIFY_FILE, g_MovieStreamVerifyBuffer, 0, 0);
                 break;
-            case 3:
-            case 12:
+            case MOVIE_STREAM_CMD_READ_QUEUE:
+            case MOVIE_STREAM_CMD_STREAM_QUEUE:
                 g_MovieStreamQueueData = ArchiveStreamAllocQueueData(2, 0);
                 if (g_MovieStreamQueueData != 0) {
                     for (j = 0; (size = g_MovieStreamQueueData[j].archiveIndex) > 0; j++) {
@@ -437,7 +467,7 @@ void MovieUpdateStreamVerify(void) {
                     ArchiveStartStreamQueue(g_MovieStreamQueueData, 0, 0);
                 } else {
                     g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
-                    g_MovieStreamCommand = 0;
+                    g_MovieStreamCommand = MOVIE_STREAM_CMD_NONE;
                 }
                 break;
             case 4:
@@ -450,16 +480,16 @@ void MovieUpdateStreamVerify(void) {
                 ArchiveReadFileFromCdSector(MOVIE_VERIFY_SECTOR, g_MovieStreamVerifyBuffer, g_MovieStreamBufferSize,
                                             0, 0);
                 break;
-            case 5:
-                g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(7);
+            case MOVIE_STREAM_CMD_READ_FILE_FLAGGED:
+                g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_FILE);
                 pBuffer = HeapAlloc(g_MovieStreamBufferSize, 0);
                 g_MovieStreamVerifyBuffer = pBuffer;
                 for (i = 0; i < g_MovieStreamBufferSize / 4; i++) {
                     pBuffer[i] = -1;
                 }
-                ArchiveReadFileToBuffer(7, g_MovieStreamVerifyBuffer, 1, 0);
+                ArchiveReadFileToBuffer(MOVIE_VERIFY_FILE, g_MovieStreamVerifyBuffer, 1, 0);
                 break;
-            case 6:
+            case MOVIE_STREAM_CMD_READ_QUEUE_FLAGGED:
                 g_MovieStreamQueueData = ArchiveStreamAllocQueueData(2, 0);
                 if (g_MovieStreamQueueData != 0) {
                     for (j = 0; (size = g_MovieStreamQueueData[j].archiveIndex) > 0; j++) {
@@ -472,29 +502,29 @@ void MovieUpdateStreamVerify(void) {
                     ArchiveStartStreamQueue(g_MovieStreamQueueData, 1, 0);
                 } else {
                     g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
-                    g_MovieStreamCommand = 0;
+                    g_MovieStreamCommand = MOVIE_STREAM_CMD_NONE;
                 }
                 break;
-            case 7:
-            case 8:
+            case MOVIE_STREAM_CMD_IMAGE_STREAM:
+            case MOVIE_STREAM_CMD_IMAGE_STREAM_FLAGGED:
                 g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
-                g_MovieStreamCommand = 0;
+                g_MovieStreamCommand = MOVIE_STREAM_CMD_NONE;
                 break;
-            case 11:
-                g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(6);
+            case MOVIE_STREAM_CMD_STREAM_FILE:
+                g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_STREAM_FILE);
                 pBuffer = HeapAlloc(g_MovieStreamBufferSize, 0);
                 g_MovieStreamVerifyBuffer = pBuffer;
                 for (i = 0; i < g_MovieStreamBufferSize / 4; i++) {
                     pBuffer[i] = -1;
                 }
-                ArchiveReadFileToBuffer(6, g_MovieStreamVerifyBuffer, 0, 0);
+                ArchiveReadFileToBuffer(MOVIE_VERIFY_STREAM_FILE, g_MovieStreamVerifyBuffer, 0, 0);
                 break;
             }
         }
         if (ArchiveDataSync() == 0 && g_MovieStreamState == MOVIE_STREAM_STATE_VERIFYING) {
             g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
             switch (g_MovieStreamCommand) {
-            case 1:
+            case MOVIE_STREAM_CMD_READ_SECTOR:
             case 4:
                 for (i = 0; i < MOVIE_VERIFY_SECTOR_SIZE / 4; i++) {
                     if (g_MovieStreamReferenceBuffer[i] != g_MovieStreamVerifyBuffer[i]) {
@@ -513,14 +543,14 @@ void MovieUpdateStreamVerify(void) {
                 HeapFree(g_MovieStreamVerifyBuffer);
                 g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
                 break;
-            case 2:
-            case 5:
-                g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(7);
+            case MOVIE_STREAM_CMD_READ_FILE:
+            case MOVIE_STREAM_CMD_READ_FILE_FLAGGED:
+                g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_FILE);
                 for (i = 0; i < g_MovieStreamBufferSize / 4; i++) {
                     if (g_MovieStreamReferenceBuffer[i] != g_MovieStreamVerifyBuffer[i]) {
                         if (g_MovieStreamReadErrors == 0) {
                             g_MovieStreamErrorAddress = i * 4;
-                            g_MovieStreamErrorSize = ArchiveDecodeAlignedSize(7);
+                            g_MovieStreamErrorSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_FILE);
                             g_MovieStreamErrorFilePositionCount = g_ArchiveFilePositionErrorCount;
                             g_MovieStreamErrorStreamPositionCount = g_ArchiveStreamPositionErrors;
                             g_MovieStreamErrorSectionPositionCount = g_ArchiveStreamSectionPositionErrors;
@@ -533,9 +563,9 @@ void MovieUpdateStreamVerify(void) {
                 HeapFree(g_MovieStreamVerifyBuffer);
                 g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
                 break;
-            case 3:
-            case 6:
-            case 12:
+            case MOVIE_STREAM_CMD_READ_QUEUE:
+            case MOVIE_STREAM_CMD_READ_QUEUE_FLAGGED:
+            case MOVIE_STREAM_CMD_STREAM_QUEUE:
                 for (j = 0, size = g_MovieStreamSections[0].archiveIndex; size > 0;
                      j++, size = g_MovieStreamSections[j].archiveIndex) {
                     pRead = (u32*)g_MovieStreamQueueData[j].pData;
@@ -561,16 +591,16 @@ void MovieUpdateStreamVerify(void) {
                 HeapFree(g_MovieStreamQueueData);
                 g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
                 break;
-            case 11:
+            case MOVIE_STREAM_CMD_STREAM_FILE:
                 if (g_MovieStreamBytesLeft > 0) {
                     g_MovieStreamState = MOVIE_STREAM_STATE_VERIFYING;
                 } else {
-                    g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(6);
+                    g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_STREAM_FILE);
                     for (i = 0; i < g_MovieStreamBufferSize / 4; i++) {
                         if (g_MovieStreamReferenceBuffer[i] != g_MovieStreamVerifyBuffer[i]) {
                             if (g_MovieStreamReadErrors == 0) {
                                 g_MovieStreamErrorAddress = i * 4;
-                                g_MovieStreamErrorSize = ArchiveDecodeAlignedSize(6);
+                                g_MovieStreamErrorSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_STREAM_FILE);
                                 g_MovieStreamErrorFilePositionCount = g_ArchiveFilePositionErrorCount;
                                 g_MovieStreamErrorStreamPositionCount = g_ArchiveStreamPositionErrors;
                                 g_MovieStreamErrorSectionPositionCount = g_ArchiveStreamSectionPositionErrors;
@@ -582,24 +612,24 @@ void MovieUpdateStreamVerify(void) {
                     HeapFree(g_MovieStreamReferenceBuffer);
                     HeapFree(g_MovieStreamVerifyBuffer);
                 }
-            case 7:
-            case 8:
+            case MOVIE_STREAM_CMD_IMAGE_STREAM:
+            case MOVIE_STREAM_CMD_IMAGE_STREAM_FLAGGED:
             case 9:
             case 10:
                 g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
                 break;
             }
-            g_MovieStreamCommand = 0;
+            g_MovieStreamCommand = MOVIE_STREAM_CMD_NONE;
         }
     }
 }
 
 void MovieStartStreamRead(void) {
     if (g_MovieReadBuffer == NULL) {
-        g_MovieReadBuffer = HeapAlloc(0x2000, 0);
+        g_MovieReadBuffer = HeapAlloc(MOVIE_VERIFY_SECTOR_SIZE, 0);
     }
     if (g_MovieReadBuffer != NULL) {
-        ArchiveReadFileFromCdSector(0x40, g_MovieReadBuffer, 0x2000, 0, 0);
+        ArchiveReadFileFromCdSector(MOVIE_VERIFY_SECTOR, g_MovieReadBuffer, MOVIE_VERIFY_SECTOR_SIZE, 0, 0);
     }
     g_MovieStreamReadCount[0]++;
     if (g_MovieStreamReadErrors == 0) {
@@ -617,12 +647,12 @@ void MovieStartStreamCommand(s32 command) {
     s32 i;
     s32 j;
 
-    if (g_MovieStreamCommand == 0 && g_MovieStreamState == MOVIE_STREAM_STATE_IDLE) {
+    if (g_MovieStreamCommand == MOVIE_STREAM_CMD_NONE && g_MovieStreamState == MOVIE_STREAM_STATE_IDLE) {
         ArchiveSetIndex(ARCHIVE_DIR_BATTLE, 3);
         g_MovieStreamState = MOVIE_STREAM_STATE_READING;
         g_MovieStreamCommand = command;
         switch (command) {
-        case 1:
+        case MOVIE_STREAM_CMD_READ_SECTOR:
             g_MovieStreamReadCount[1]++;
             g_MovieStreamBufferSize = MOVIE_VERIFY_SECTOR_SIZE;
             pBuffer = g_MovieStreamReferenceBuffer = HeapAlloc(MOVIE_VERIFY_SECTOR_SIZE, 0);
@@ -632,16 +662,16 @@ void MovieStartStreamCommand(s32 command) {
             ArchiveReadFileFromCdSector(MOVIE_VERIFY_SECTOR, g_MovieStreamReferenceBuffer, g_MovieStreamBufferSize, 0,
                                         0);
             break;
-        case 2:
+        case MOVIE_STREAM_CMD_READ_FILE:
             g_MovieStreamReadCount[2]++;
-            g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(7);
+            g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_FILE);
             pBuffer = g_MovieStreamReferenceBuffer = HeapAlloc(g_MovieStreamBufferSize, 0);
             for (i = 0; i < g_MovieStreamBufferSize / 4; i++) {
                 pBuffer[i] = 0;
             }
-            ArchiveReadFileToBuffer(7, g_MovieStreamReferenceBuffer, 0, 0);
+            ArchiveReadFileToBuffer(MOVIE_VERIFY_FILE, g_MovieStreamReferenceBuffer, 0, 0);
             break;
-        case 3:
+        case MOVIE_STREAM_CMD_READ_QUEUE:
             g_MovieStreamReadCount[3]++;
             g_MovieStreamSections = ArchiveStreamAllocQueueData(2, 0);
             if (g_MovieStreamSections != 0) {
@@ -656,7 +686,7 @@ void MovieStartStreamCommand(s32 command) {
                 ArchiveStartStreamQueue(g_MovieStreamSections, 0, 0);
             } else {
                 g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
-                g_MovieStreamCommand = 0;
+                g_MovieStreamCommand = MOVIE_STREAM_CMD_NONE;
             }
             break;
         case 4:
@@ -669,16 +699,16 @@ void MovieStartStreamCommand(s32 command) {
             ArchiveReadFileFromCdSector(MOVIE_VERIFY_SECTOR, g_MovieStreamReferenceBuffer, g_MovieStreamBufferSize, 0,
                                         0);
             break;
-        case 5:
+        case MOVIE_STREAM_CMD_READ_FILE_FLAGGED:
             g_MovieStreamReadCount[5]++;
-            g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(7);
+            g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_FILE);
             pBuffer = g_MovieStreamReferenceBuffer = HeapAlloc(g_MovieStreamBufferSize, 0);
             for (i = 0; i < g_MovieStreamBufferSize / 4; i++) {
                 pBuffer[i] = 0;
             }
-            ArchiveReadFileToBuffer(7, g_MovieStreamReferenceBuffer, 1, 0);
+            ArchiveReadFileToBuffer(MOVIE_VERIFY_FILE, g_MovieStreamReferenceBuffer, 1, 0);
             break;
-        case 6:
+        case MOVIE_STREAM_CMD_READ_QUEUE_FLAGGED:
             g_MovieStreamReadCount[6]++;
             g_MovieStreamSections = ArchiveStreamAllocQueueData(2, 0);
             if (g_MovieStreamSections != 0) {
@@ -693,43 +723,43 @@ void MovieStartStreamCommand(s32 command) {
                 ArchiveStartStreamQueue(g_MovieStreamSections, 1, 0);
             } else {
                 g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
-                g_MovieStreamCommand = 0;
+                g_MovieStreamCommand = MOVIE_STREAM_CMD_NONE;
             }
             break;
-        case 7:
+        case MOVIE_STREAM_CMD_IMAGE_STREAM:
             g_MovieStreamReadCount[7]++;
             if (g_MovieDebugCounters == NULL) {
                 g_MovieDebugCounters = (u32*)ArchiveAllocStreamFile(4, 0);
             }
             ArchiveStartImageStream(1, (int*)g_MovieDebugCounters, 0, 0, 1, 0, 0, 0, 0, 0);
             break;
-        case 8:
+        case MOVIE_STREAM_CMD_IMAGE_STREAM_FLAGGED:
             g_MovieStreamReadCount[8]++;
             if (g_MovieDebugCounters == NULL) {
                 g_MovieDebugCounters = (u32*)ArchiveAllocStreamFile(4, 0);
             }
             ArchiveStartImageStream(1, (int*)g_MovieDebugCounters, 1, 0, 1, 0, 0, 0, 0, 0);
             break;
-        case 11:
-            if (g_MovieStreamMode == 2) {
-                g_MovieStreamMode = 1;
+        case MOVIE_STREAM_CMD_STREAM_FILE:
+            if (g_MovieStreamMode == MOVIE_STREAM_MODE_SECTIONS) {
+                g_MovieStreamMode = MOVIE_STREAM_MODE_SECTORS;
             }
             g_MovieStreamReadCount[11]++;
             if (g_MovieDebugCounters == NULL) {
                 g_MovieDebugCounters = (u32*)ArchiveAllocStreamFile(4, 0);
             }
-            g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(6);
+            g_MovieStreamBufferSize = ArchiveDecodeAlignedSize(MOVIE_VERIFY_STREAM_FILE);
             g_MovieStreamBytesLeft = g_MovieStreamBufferSize;
             pBuffer = g_MovieStreamReferenceBuffer = HeapAlloc(g_MovieStreamBufferSize, 0);
             g_MovieStreamWritePtr = pBuffer;
             for (i = 0; i < g_MovieStreamBufferSize / 4; i++) {
                 pBuffer[i] = 0;
             }
-            ArchiveReadFileToBuffer(6, g_MovieDebugCounters, 1, 0x100);
+            ArchiveReadFileToBuffer(MOVIE_VERIFY_STREAM_FILE, g_MovieDebugCounters, 1, 0x100);
             break;
-        case 12:
-            if (g_MovieStreamMode == 2) {
-                g_MovieStreamMode = 1;
+        case MOVIE_STREAM_CMD_STREAM_QUEUE:
+            if (g_MovieStreamMode == MOVIE_STREAM_MODE_SECTIONS) {
+                g_MovieStreamMode = MOVIE_STREAM_MODE_SECTORS;
             }
             g_MovieStreamReadCount[12]++;
             if (g_MovieDebugCounters == NULL) {
@@ -738,7 +768,7 @@ void MovieStartStreamCommand(s32 command) {
             g_MovieStreamSections = ArchiveStreamAllocQueueData(2, 0);
             if (g_MovieStreamSections == 0) {
                 g_MovieStreamState = MOVIE_STREAM_STATE_IDLE;
-                g_MovieStreamCommand = 0;
+                g_MovieStreamCommand = MOVIE_STREAM_CMD_NONE;
             } else {
                 size = g_MovieStreamSections[0].archiveIndex;
                 g_MovieStreamBytesLeft = ArchiveDecodeAlignedSize(size);
@@ -755,15 +785,15 @@ void MovieStartStreamCommand(s32 command) {
                 ArchiveStartStreamQueue(g_MovieStreamSections, 1, 0x100);
             }
             break;
-        case 13:
-            g_MovieStreamMode = 2;
+        case MOVIE_STREAM_CMD_STREAM_MOVIE:
+            g_MovieStreamMode = MOVIE_STREAM_MODE_SECTIONS;
             g_MovieStreamReadCount[13]++;
             if (g_MovieDebugCounters != NULL) {
                 HeapFree(g_MovieDebugCounters);
             }
             g_MovieDebugCounters = (u32*)ArchiveAllocStreamFile(0x40, 0);
             ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
-            ArchiveReadFileToBuffer(3, g_MovieDebugCounters, 0, 0x200);
+            ArchiveReadFileToBuffer(MOVIE_PICTURE_FIRST_FILE, g_MovieDebugCounters, 0, 0x200);
             break;
         }
         if (g_MovieStreamReadErrors == 0) {
@@ -775,7 +805,7 @@ void MovieStartStreamCommand(s32 command) {
 
 void MovieUpdateFrameCounter(void) {
     g_MovieVsyncCount++;
-    if (++g_MoviePlayTimeFrames >= 0x3C) {
+    if (++g_MoviePlayTimeFrames >= MOVIE_VSYNCS_PER_SECOND) {
         g_MoviePlayTimeFrames = 0;
         g_MoviePlayTimeSeconds++;
     }
@@ -802,7 +832,7 @@ void MovieDiscChangeTest(void) {
         }
         g_MovieDebugDrawBuffer = pNext;
         g_MovieDebugBufferParity = 1 - g_MovieDebugBufferParity;
-        ClearOTagR(pNext->ot, 0x20);
+        ClearOTagR(pNext->ot, ARRAY_COUNT(pNext->ot));
         FontPrintf("\n[ DISC CHANGE TEST NOW DISC %2d ]\n\n", ArchiveGetDiscNumber());
         MovieUpdatePadCursor(0, 0, &action);
         FontPrintf("  STATUS ");
@@ -867,12 +897,12 @@ void MovieDiscChangeTest(void) {
         if (step > 0) {
             step = MovieStepDiscChange(3 - ArchiveGetDiscNumber(), step, &result, &cdResult);
         }
-        if ((g_MoviePadButtons & 0x40) != 0 && (g_MoviePrevPadButtons & 0x40) == 0) {
+        if ((g_MoviePadButtons & CTRL_BTN_CROSS) != 0 && (g_MoviePrevPadButtons & CTRL_BTN_CROSS) == 0) {
             if (step >= 1 && step <= 7) {
                 step++;
             }
         }
-        if ((g_MoviePadButtons & 0x800) != 0 && (g_MoviePrevPadButtons & 0x800) == 0) {
+        if ((g_MoviePadButtons & CTRL_BTN_START) != 0 && (g_MoviePrevPadButtons & CTRL_BTN_START) == 0) {
             if (step == 0 || step == MOVIE_DISC_CHANGE_STEPS || result != 0) {
                 result = 0;
                 step = 2;
@@ -891,7 +921,7 @@ void MovieDiscChangeTest(void) {
         PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
         PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
-        if (action == MOVIE_PAD_ACTION_LEAVE) {
+        if (action == MOVIE_PAD_ACTION_CIRCLE) {
             break;
         }
     }
@@ -904,7 +934,7 @@ void MoviePauseCdDrive(void) {
         ArchiveCdSetMode(0);
         ArchiveCdDataSync(0);
         VSync(3);
-        while (CdControlB(8, 0, g_MovieCdControlResult) == 0) {
+        while (CdControlB(CdlStop, 0, g_MovieCdControlResult) == 0) {
         }
     }
 }
@@ -980,7 +1010,7 @@ s32 MovieStepDiscChange(s32 discNumber, s32 step, s32* pResult, s32* pCdResult) 
                 cdResult = CdControlB(CdlSeekL, 0, g_MovieCdControlResult);
                 if ((g_MovieCdControlResult[0] & CdlStatError) && (g_MovieCdControlResult[1] & 0x40) &&
                     cdResult == 0) {
-                    *pResult = 1;
+                    *pResult = MOVIE_DISC_CHANGE_NOT_PLAYSTATION;
                 } else if (cdResult != 0) {
                     step++;
                 }
@@ -989,7 +1019,7 @@ s32 MovieStepDiscChange(s32 discNumber, s32 step, s32* pResult, s32* pCdResult) 
                 }
                 break;
             case 8:
-                ArchiveCdSetMode(CdlModeSpeed | 0x20);
+                ArchiveCdSetMode(CdlModeSpeed | CdlModeSize1);
                 ArchiveCdDataSync(0);
                 VSync(3);
                 ArchiveReadFileFromCdSector(MOVIE_DISC_HEADER_SECTOR, &header, sizeof(header), 0, 0);
@@ -1005,10 +1035,10 @@ s32 MovieStepDiscChange(s32 discNumber, s32 step, s32* pResult, s32* pCdResult) 
                         ArchiveCdDataSync(0);
                         *pResult = 0;
                     } else {
-                        *pResult = 3;
+                        *pResult = MOVIE_DISC_CHANGE_SAME_DISC;
                     }
                 } else {
-                    *pResult = 2;
+                    *pResult = MOVIE_DISC_CHANGE_NOT_XENOGEARS;
                 }
                 break;
             }

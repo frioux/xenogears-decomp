@@ -8,10 +8,16 @@
 #include "movie/movie.h"
 #include "system/sound.h"
 #include "system/memory.h"
+#include "movie/player.h"
 #include "psyq/libspu_regs.h"
 
 // The marker every movie stream file's header starts with (MovieFileHeader.magic).
 #define MOVIE_FILE_HEADER_MAGIC 0x160
+
+// The header each sector of a picture file starts with; a raw XA sector has a
+// subheader before it
+#define MOVIE_STR_HEADER_SIZE 32
+#define MOVIE_XA_SUBHEADER_SIZE 8
 
 extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
@@ -61,27 +67,27 @@ s32 MovieFindFrameSector(s32 nFrame) {
 
     state = g_MovieStreamArchiveSection;
     nBest = 0;
-    if (state == 0) {
+    if (state == MOVIE_SECTION_PICTURE) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(2)) {
             return;
         }
-        nFileIndex = g_MovieStreamFileIndex + 3;
+        nFileIndex = g_MovieStreamFileIndex + MOVIE_PICTURE_FIRST_FILE;
         pPath = ArchiveGetFilePath(nFileIndex);
-        nSectorSize = 0x800;
-        nHeaderSize = 0x20;
+        nSectorSize = CD_SECTOR_SIZE;
+        nHeaderSize = MOVIE_STR_HEADER_SIZE;
         nHeaderSkip = 0;
-    } else if (state == 1) {
+    } else if (state == MOVIE_SECTION_PICTURE_ADPCM) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(1)) {
             return;
         }
-        nFileIndex = g_MovieStreamFileIndex + 2;
+        nFileIndex = g_MovieStreamFileIndex + MOVIE_PICTURE_ADPCM_FIRST_FILE;
         pPath = ArchiveGetFilePath(nFileIndex);
-        nSectorSize = 0x920;
-        nHeaderSize = 0x28;
-        nHeaderSkip = 8;
-    } else if (state == 2) {
+        nSectorSize = MOVIE_PLAYER_PC_SECTOR_SIZE;
+        nHeaderSize = MOVIE_STR_HEADER_SIZE + MOVIE_XA_SUBHEADER_SIZE;
+        nHeaderSkip = MOVIE_XA_SUBHEADER_SIZE;
+    } else if (state == MOVIE_SECTION_ADPCM) {
         return -1;
     }
     if (nFrame < 2) {
@@ -152,13 +158,13 @@ s32 MovieFindFrameSector(s32 nFrame) {
         PCclose(nHandle);
         return nSize;
     } else {
-        ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex), buffer, 0x800, 0, 0);
+        ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex), buffer, CD_SECTOR_SIZE, 0, 0);
         ArchiveCdDataSync(0);
         pHeader = (MovieFileHeader*)buffer;
         nFrameSize = pHeader->chunkCount;
         nCount = (ArchiveDecodeAlignedSize(nFileIndex) + nSectorSize - 1) / nSectorSize;
         nSize = (nFrame - 1) * nFrameSize - (nFrame - 1) / 4;
-        ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, 0x800, 0, 0);
+        ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, CD_SECTOR_SIZE, 0, 0);
         ArchiveCdDataSync(0);
         if (pHeader->frameIndex == nFrame && nSize < nCount) {
             if (pHeader->chunkIndex == 0) {
@@ -172,7 +178,7 @@ s32 MovieFindFrameSector(s32 nFrame) {
             }
             nSize = (nFrame - 1) * nFrameSize - (nFrame - 1) / 4;
             nSize += nSize / 7;
-            ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, 0x800, 0, 0);
+            ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, CD_SECTOR_SIZE, 0, 0);
             ArchiveCdDataSync(0);
             if (pHeader->frameIndex == nFrame && nSize < nCount) {
                 if (pHeader->chunkIndex == 0) {
@@ -192,7 +198,7 @@ s32 MovieFindFrameSector(s32 nFrame) {
         }
         do {
             nSize = nScan;
-            ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, 0x800, 0, 0);
+            ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize, buffer, CD_SECTOR_SIZE, 0, 0);
             ArchiveCdDataSync(0);
             pHeader = (MovieFileHeader*)buffer;
             if (pHeader->magic == MOVIE_FILE_HEADER_MAGIC) {
@@ -228,27 +234,27 @@ s32 MovieCheckStreamFileHeader(void) {
 
     state = g_MovieStreamArchiveSection;
     result = -1;
-    if (state == 0) {
+    if (state == MOVIE_SECTION_PICTURE) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(2)) {
             return;
         }
-        nFileIndex = g_MovieStreamFileIndex + 3;
+        nFileIndex = g_MovieStreamFileIndex + MOVIE_PICTURE_FIRST_FILE;
         pPath = ArchiveGetFilePath(nFileIndex);
-        nSectorSize = 0x800;
-        nHeaderSize = 0x20;
+        nSectorSize = CD_SECTOR_SIZE;
+        nHeaderSize = MOVIE_STR_HEADER_SIZE;
         nHeaderSkip = 0;
-    } else if (state == 1) {
+    } else if (state == MOVIE_SECTION_PICTURE_ADPCM) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(1)) {
             return;
         }
-        nFileIndex = g_MovieStreamFileIndex + 2;
+        nFileIndex = g_MovieStreamFileIndex + MOVIE_PICTURE_ADPCM_FIRST_FILE;
         pPath = ArchiveGetFilePath(nFileIndex);
-        nSectorSize = 0x920;
-        nHeaderSize = 0x28;
-        nHeaderSkip = 8;
-    } else if (state == 2) {
+        nSectorSize = MOVIE_PLAYER_PC_SECTOR_SIZE;
+        nHeaderSize = MOVIE_STR_HEADER_SIZE + MOVIE_XA_SUBHEADER_SIZE;
+        nHeaderSkip = MOVIE_XA_SUBHEADER_SIZE;
+    } else if (state == MOVIE_SECTION_ADPCM) {
         return result;
     }
 
@@ -265,7 +271,7 @@ s32 MovieCheckStreamFileHeader(void) {
         PCclose(nHandle);
     } else {
         nSize = (ArchiveDecodeAlignedSize(nFileIndex) + nSectorSize - 1) / nSectorSize;
-        ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize - 1, buffer, 0x800, 0, 0);
+        ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize - 1, buffer, CD_SECTOR_SIZE, 0, 0);
         ArchiveCdDataSync(0);
         pHeader = (MovieFileHeader*)buffer;
         if (pHeader->magic == MOVIE_FILE_HEADER_MAGIC) {
