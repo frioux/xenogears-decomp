@@ -31,20 +31,12 @@
 // Bytes one FIELD_ZOOM_FADE_TILE_WIDTH wide scanline of 16-bit texels occupies
 #define FIELD_ZOOM_FADE_TILE_STRIDE 0x80
 
-// Where the field's off-screen screen image sits in VRAM; the zoom fade tiles
-// are stored inside it
-#define FIELD_SCREEN_VRAM_X 0x2C0
-#define FIELD_SCREEN_VRAM_Y 0x100
-
 // g_FieldZoomFadeScale is ramped by FIELD_ZOOM_FADE_SCALE_STEP per frame, up to
 // FIELD_ZOOM_FADE_SCALE_MAX; at FIELD_ZOOM_FADE_SCALE_UNITY the zoom fade draws
 // its tiles 1:1
 #define FIELD_ZOOM_FADE_SCALE_UNITY 0x1000
 
 // Frames a fade lasts when a scene teardown resets the fade duration to its
-
-#define FIELD_SCREEN_CENTER_X (SCREEN_WIDTH / 2)
-#define FIELD_SCREEN_CENTER_Y (SCREEN_HEIGHT / 2)
 
 // Angles are a 4096-step turn counter; every sum of angles is wrapped back
 // into it

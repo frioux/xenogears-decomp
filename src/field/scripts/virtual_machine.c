@@ -29,9 +29,6 @@ extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_EXTEND 32
 // Frames per step of the script timer (variable 0xA: minutes in the high byte, seconds low).
 #define FIELD_SCRIPT_TIMER_FRAMES_PER_STEP 31
-// g_FieldScriptTimerFlags
-#define FIELD_SCRIPT_TIMER_COUNT_DOWN 0x4
-#define FIELD_SCRIPT_TIMER_STOPPED 0x80
 
 // Store instruction pointer + 5 on stack
 void FieldScriptVMHandlerCallScript(void) {
@@ -382,7 +379,6 @@ void FieldScriptRunFirstActorRoutine3(void) {
     g_FieldScriptRoutineRunning = 0;
 }
 
-#define FIELD_SCREEN_SHAKE_MODE_MASK 0x7F
 
 // Restore the models' animations on return to the field, then apply the screen
 // shake to the actors the scripts are not moving

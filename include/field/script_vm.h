@@ -77,6 +77,11 @@
 // FieldScriptVMRun's instruction count for a run with no budget
 #define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE 0xFFFF
 
+// g_FieldScriptTimerFlags; the timer opcodes disable it by setting every bit
+#define FIELD_SCRIPT_TIMER_COUNT_DOWN 0x4
+#define FIELD_SCRIPT_TIMER_STOPPED 0x80
+#define FIELD_SCRIPT_TIMER_DISABLED 0xFF
+
 // Set in an instruction argument that is a value; clear, it is a variable's address
 #define FIELD_SCRIPT_ARG_IMMEDIATE 0x8000
 

@@ -29,6 +29,7 @@
 #define FIELD_SCRIPT_FLAG_BOX_COLLISION 0x2000 // collides as its width/zWidth box, not a circle
 
 // ActorData::flags bits
+#define ACTOR_FLAG_NO_MATERIALS_MASK 0x38     // bit 3 + N: walkmesh set N's materials are ignored
 #define ACTOR_FLAG_OFFSCREEN 0x200            // set by FieldRenderActorSprites
 #define ACTOR_FLAG_UPDATE_OFFSCREEN 0x400     // moves even while offscreen
 #define ACTOR_FLAG_HIDDEN 0x800
@@ -416,6 +417,14 @@ extern int g_FieldScriptVMStopFlag; // Stop script VM exection?
 // the actor's sprite data comes from
 #define FIELD_SPRITE_SOURCE_MAP 0x80 // the map's g_FieldSpriteData, else g_PartyDataBuffers
 #define FIELD_SPRITE_SOURCE_INDEX_MASK 0x7F
+
+// ActorData::flags134.flags: fields.spriteClipMode and the two sides it draws
+#define FIELD_ACTOR_CLIP_MODE_MASK 0x60
+#define FIELD_SPRITE_CLIP_TOP 1
+#define FIELD_SPRITE_CLIP_BOTTOM 2
+
+// FieldActor::spriteFlags: a sprite is attached
+#define FIELD_ACTOR_SPRITE_ATTACHED 0x1
 
 // ActorData::flags134.flags: pTargetTrack is allocated (fields.hasTargetTrack)
 #define FIELD_ACTOR_HAS_TARGET_TRACK 0x80

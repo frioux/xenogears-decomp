@@ -20,6 +20,27 @@
 
 #define FIELD_PORTRAIT_SIZE 0x40
 
+// The instruction's mode: a box laid out by the actor, centred on the screen, or at the
+// fixed screen position; the actor and fixed modes take the script's layout
+#define FIELD_TEXT_BOX_MODE_ACTOR 0
+#define FIELD_TEXT_BOX_MODE_CENTERED 2
+#define FIELD_TEXT_BOX_MODE_FIXED 3
+
+// Window layout. A character cell is 4 x 14 pixels, the window keeps an 8 pixel border
+// on every side and x is its centre; then the size of a box with a portrait or of a
+// full-width message, the width added for the portrait, and how near the screen edges
+// it may go
+#define FIELD_TEXT_BOX_CHAR_WIDTH 4
+#define FIELD_TEXT_BOX_LINE_HEIGHT 14
+#define FIELD_TEXT_BOX_BORDER_WIDTH 8
+#define FIELD_TEXT_BOX_CENTER_X 160
+#define FIELD_TEXT_BOX_PORTRAIT_LINES 4
+#define FIELD_TEXT_BOX_MESSAGE_WIDTH 72
+#define FIELD_TEXT_BOX_PORTRAIT_WIDTH 17
+#define FIELD_TEXT_BOX_MIN_X 12
+#define FIELD_TEXT_BOX_MIN_Y 16
+#define FIELD_TEXT_BOX_BOTTOM_Y 148
+
 typedef struct {
     short visibility;
     short startPosition;

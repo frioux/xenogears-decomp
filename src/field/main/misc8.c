@@ -53,7 +53,6 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // The leader's trail the followers walk: its length, and how far behind the leader each
 // follower stays
-#define FIELD_PARTY_TRAIL_LENGTH 32
 #define FIELD_PARTY_TRAIL_SPACING 10
 
 // hitTimer ramps to the maximum while an actor is walked into; from the threshold on it
@@ -67,10 +66,6 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // A talk that needs facing works within this angle either side of the other actor
 #define FIELD_TALK_FACING_HALF_ARC 700
-
-// Sound levels: full volume and the middle of the pan range
-#define FIELD_SOUND_VOLUME_MAX 127
-#define FIELD_SOUND_PAN_CENTER 64
 
 // g_GameWdsFileLoadState while the WDS file is being read
 #define FIELD_WDS_FILE_LOAD_PENDING 0x80

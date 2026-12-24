@@ -379,19 +379,44 @@ extern u16* g_FieldFadedPaletteBuffer;
 #define FIELD_BUTTON_POLL_ALL 0xFFFF
 #define FIELD_BUTTON_POLL_NO_DIRECTIONS 0xFFF
 // VRAM position of the copy of the screen the field fades and draws images over
-#define FIELD_FADE_TEXTURE_X 0x2C0
-#define FIELD_FADE_TEXTURE_Y 0x100
+#define FIELD_SCREEN_VRAM_X 0x2C0
+#define FIELD_SCREEN_VRAM_Y 0x100
+#define FIELD_SCREEN_CENTER_X (SCREEN_WIDTH / 2)
+#define FIELD_SCREEN_CENTER_Y (SCREEN_HEIGHT / 2)
+// g_GameSceneMapNum: the map's number, the bits below the gear skin ones, and the two
+// bits that run the map with the party in its gears
+#define FIELD_MAP_NUM_MASK 0xFFF
+#define FIELD_MAP_NUM_BITS 0x3FFF
+#define FIELD_MAP_GEAR_SKINS_MASK 0xC000
+// Field archive entry a party member's skin file sits at, above its skin id, and the
+// g_GamePartyMemberSkins value of a member with none
+#define FIELD_PARTY_SKIN_ARCHIVE_OFFSET 5
+#define FIELD_PARTY_SKIN_NONE 0xFF
+// Sound levels: full volume and the middle of the pan range
+#define FIELD_SOUND_VOLUME_MAX 127
+#define FIELD_SOUND_PAN_CENTER 64
+// Entries of the leader's trail the followers walk
+#define FIELD_PARTY_TRAIL_LENGTH 32
+// Entries of RenderContext::ot3
+#define FIELD_OT3_SIZE 8
+// What FieldMain leaves the field for, FieldAdvanceGameState's argument
+#define FIELD_EXIT_BATTLE 0
+#define FIELD_EXIT_WORLD_MAP 1
+#define FIELD_EXIT_BATTLING 2
+#define FIELD_EXIT_NEXT_GAME_STATE 3
+// g_FieldFadeMode: how FieldRunMapTransition leaves one map and shows the next
+#define FIELD_TRANSITION_ZOOM 0              // zoom out to black
+#define FIELD_TRANSITION_WHITE 1             // zoom through white
+#define FIELD_TRANSITION_ZOOM_LOADING 2      // zooms while the map image loads
+#define FIELD_TRANSITION_ZOOM_AFTER_LOAD 3   // holds the old screen over the new map
+#define FIELD_TRANSITION_ZOOM_LOADING_HELD 4 // as ZOOM_LOADING, screen already copied
+#define FIELD_TRANSITION_COPY_AFTER_LOAD 5   // as ZOOM_AFTER_LOAD, from a second copy
+#define FIELD_TRANSITION_BLACK 6             // plain fade out and in
 // Each of r0/g0/b0 of a textured primitive drawn untinted
 #define FIELD_COLOR_NEUTRAL 0x80
-// The pending request: the low bits also pick the menu overlay that serves it. A script
-// asks for the main menu with 0, the player's button adds the FIELD_REQUEST_MAIN_MENU bit
-#define FIELD_REQUEST_SCRIPT_MAIN_MENU 0
-#define FIELD_REQUEST_MEMBER_CHANGE 1
-#define FIELD_REQUEST_LOAD_GAME_MENU 2
-#define FIELD_REQUEST_NAME_ENTRY 3
-#define FIELD_REQUEST_SHOP 4
-#define FIELD_REQUEST_GEAR_SHOP 5
-#define FIELD_REQUEST_DISC_CHANGE 6
+// The pending request: the low bits are the MENU_OVERLAY_* (system/menu.h) that serves
+// it. A script asks for the main menu with MENU_OVERLAY_MAIN, the player's button with
+// the FIELD_REQUEST_MAIN_MENU bit
 #define FIELD_REQUEST_MAIN_MENU 0x80
 #define FIELD_REQUEST_CODE_MASK 0x7F
 

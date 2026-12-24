@@ -33,10 +33,8 @@ extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // g_GameSceneMapNum's top two bits: the map runs with the party in its gears, so a
 // party member's gear skin is loaded instead of its character skin.
-#define FIELD_MAP_GEAR_SKINS_MASK 0xC000
 
 // Field archive entry a party member's skin file sits at, above its skin id.
-#define FIELD_PARTY_SKIN_ARCHIVE_OFFSET 5
 
 // Field archive entry an actor's special animation file sits at, above its animation id.
 #define FIELD_SPECIAL_ANIM_ARCHIVE_OFFSET 0x77A
@@ -977,7 +975,7 @@ void FieldScriptScreenImageHandler(void) {
         }
         x = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
         y = FieldScriptArgument3(6, SCRIPT_READ_U8_REL(0xA));
-        if (y >= FIELD_FADE_TEXTURE_Y && x >= FIELD_FADE_TEXTURE_X) {
+        if (y >= FIELD_SCREEN_VRAM_Y && x >= FIELD_SCREEN_VRAM_X) {
             FieldStoreScreenImage();
         }
         FieldLoadTIMWithClut(g_FieldScreenImageBuffer, x, y, 0, clutY, 0, 0);

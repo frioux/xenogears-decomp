@@ -117,7 +117,7 @@ void FieldScriptVMHandlerOpenTextBoxForActor(void) {
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         nActorIndex = FieldScriptVMGetActorIndex(1);
         g_FieldScriptVMCurActor->scriptInstructionPointer++;
-        if (FieldTextBoxOpen(nActorIndex, 0) == -1) {
+        if (FieldTextBoxOpen(nActorIndex, FIELD_TEXT_BOX_MODE_ACTOR) == -1) {
             g_FieldScriptVMCurActor->scriptInstructionPointer--;
         }
         return;
@@ -126,7 +126,7 @@ void FieldScriptVMHandlerOpenTextBoxForActor(void) {
 }
 
 void FieldScriptVMHandlerOpenTextBoxMode0(void) {
-    FieldTextBoxOpen(g_FieldCurActorIndex, 0);
+    FieldTextBoxOpen(g_FieldCurActorIndex, FIELD_TEXT_BOX_MODE_ACTOR);
 }
 
 void FieldScriptVMHandlerOpenTextBoxMode1(void) {
@@ -138,7 +138,7 @@ void FieldScriptVMHandlerOpenTextBoxMode2(void) {
 }
 
 void FieldScriptVMHandlerOpenTextBoxMode3(void) {
-    FieldTextBoxOpen(g_FieldCurActorIndex, 3);
+    FieldTextBoxOpen(g_FieldCurActorIndex, FIELD_TEXT_BOX_MODE_FIXED);
 }
 
 int FieldTextBoxCheckPortraitIdAvailable(int targetId);
@@ -288,7 +288,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     s32 flags;
     u16 dialogIndex;
 
-    g_FieldScriptMaxInstructionCount += 0x20;
+    g_FieldScriptMaxInstructionCount += 32;
 
     if (g_FieldArchiveStreamActive != 0 || g_FieldTransitionActive != 0 || g_FieldTextBoxOpenCount != 0 ||
         g_FieldRequestCode != FIELD_REQUEST_CODE_NONE ||
@@ -335,7 +335,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     width = DialogGetWidth(g_FieldDialogs, dialogIndex);
     height = DialogGetHeight(g_FieldDialogs, dialogIndex);
 
-    if (mode == 0 || mode == 3) {
+    if (mode == FIELD_TEXT_BOX_MODE_ACTOR || mode == FIELD_TEXT_BOX_MODE_FIXED) {
         if (g_FieldScriptVMCurActor->dialogWidth != 0) {
             width = g_FieldScriptVMCurActor->dialogWidth;
         }
@@ -352,7 +352,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
         g_FieldScriptVMCurActor->dialogFlags = (dialogFlags & 0xFFFF) | (faceFlags << 16);
     }
 
-    y = 0x10;
+    y = FIELD_TEXT_BOX_MIN_Y;
     switch ((faceFlags >> 4) & 0x3) {
     case FIELD_TEXT_BOX_POSITION_FROM_ACTOR:
         if (!(((g_FieldScriptVMCurActor->flags12C.fields.direction - (FieldGetCameraDirection() & 0xFFFF)) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) < 5)) {
@@ -370,55 +370,55 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     case FIELD_TEXT_BOX_POSITION_ABOVE:
     layoutAbove:
         g_FieldTextBoxes[textBoxIndex].flags = FIELD_TEXT_BOX_FLAG_TOP;
-        if (mode == 0 || mode == 3) {
+        if (mode == FIELD_TEXT_BOX_MODE_ACTOR || mode == FIELD_TEXT_BOX_MODE_FIXED) {
             FieldProjectActorPointToScreen(actorIndex, &x, &screenY, -0x40);
-            if (mode == 0) {
+            if (mode == FIELD_TEXT_BOX_MODE_ACTOR) {
                 projectedY = screenY;
-                projectedY = projectedY - height * 14;
+                projectedY = projectedY - height * FIELD_TEXT_BOX_LINE_HEIGHT;
                 y = projectedY - 0x24;
             } else {
                 y = 0x14;
-                x = 0xA0;
+                x = FIELD_TEXT_BOX_CENTER_X;
             }
-            if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && !(faceFlags & 0x2)) {
-                height = 4;
+            if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && !(faceFlags & FIELD_DIALOG_FLAG_NO_PORTRAIT)) {
+                height = FIELD_TEXT_BOX_PORTRAIT_LINES;
                 if (width < FIELD_TEXT_BOX_MIN_WIDTH) {
                     width = FIELD_TEXT_BOX_MIN_WIDTH;
                 }
-                width += 0x11;
-                y = 0x10;
+                width += FIELD_TEXT_BOX_PORTRAIT_WIDTH;
+                y = FIELD_TEXT_BOX_MIN_Y;
             }
         } else {
-            width = 0x48;
-            height = 4;
-            y = 0x10;
-            x = 0xA0;
+            width = FIELD_TEXT_BOX_MESSAGE_WIDTH;
+            height = FIELD_TEXT_BOX_PORTRAIT_LINES;
+            y = FIELD_TEXT_BOX_MIN_Y;
+            x = FIELD_TEXT_BOX_CENTER_X;
         }
         break;
     case FIELD_TEXT_BOX_POSITION_BELOW:
     layoutBelow:
         g_FieldTextBoxes[textBoxIndex].flags = FIELD_TEXT_BOX_FLAG_TOP | FIELD_TEXT_BOX_FLAG_BOTTOM;
-        if (mode == 0 || mode == 3) {
+        if (mode == FIELD_TEXT_BOX_MODE_ACTOR || mode == FIELD_TEXT_BOX_MODE_FIXED) {
             FieldProjectActorPointToScreen(actorIndex, &x, &screenY, -0x40);
-            if (mode == 0) {
+            if (mode == FIELD_TEXT_BOX_MODE_ACTOR) {
                 y = screenY + 0x30;
             } else {
-                y = 0x94;
-                x = 0xA0;
+                y = FIELD_TEXT_BOX_BOTTOM_Y;
+                x = FIELD_TEXT_BOX_CENTER_X;
             }
-            if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && !(faceFlags & 0x2)) {
+            if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && !(faceFlags & FIELD_DIALOG_FLAG_NO_PORTRAIT)) {
                 if (width < FIELD_TEXT_BOX_MIN_WIDTH) {
                     width = FIELD_TEXT_BOX_MIN_WIDTH;
                 }
-                width += 0x11;
-                height = 4;
-                y = 0x94;
+                width += FIELD_TEXT_BOX_PORTRAIT_WIDTH;
+                height = FIELD_TEXT_BOX_PORTRAIT_LINES;
+                y = FIELD_TEXT_BOX_BOTTOM_Y;
             }
         } else {
-            y = 0x94;
-            width = 0x48;
-            height = 4;
-            x = 0xA0;
+            y = FIELD_TEXT_BOX_BOTTOM_Y;
+            width = FIELD_TEXT_BOX_MESSAGE_WIDTH;
+            height = FIELD_TEXT_BOX_PORTRAIT_LINES;
+            x = FIELD_TEXT_BOX_CENTER_X;
         }
         break;
     }
@@ -426,22 +426,22 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     // Keep the window inside the visible area.
     i = 8;
     left = x - i - width * 2;
-    if (left < 0xC) {
-        left = 0xC;
+    if (left < FIELD_TEXT_BOX_MIN_X) {
+        left = FIELD_TEXT_BOX_MIN_X;
     }
     i = 0x10;
     if (left + i + width * 4 >= 0x135) {
         left = 0x124 - width * 4;
     }
-    if (y < 0x10) {
-        y = 0x10;
+    if (y < FIELD_TEXT_BOX_MIN_Y) {
+        y = FIELD_TEXT_BOX_MIN_Y;
     }
     i = 8;
-    if (y + i + height * 14 >= 0xD5) {
-        y = 0xCC - height * 14;
+    if (y + i + height * FIELD_TEXT_BOX_LINE_HEIGHT >= 0xD5) {
+        y = 0xCC - height * FIELD_TEXT_BOX_LINE_HEIGHT;
     }
 
-    if (mode == 0 || mode == 3) {
+    if (mode == FIELD_TEXT_BOX_MODE_ACTOR || mode == FIELD_TEXT_BOX_MODE_FIXED) {
         if (g_FieldScriptVMCurActor->dialogX != 0) {
             left = g_FieldScriptVMCurActor->dialogX;
         }
@@ -454,8 +454,8 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
         if (g_FieldScriptVMCurActor->dialogHeight != 0) {
             height = g_FieldScriptVMCurActor->dialogHeight;
         }
-        if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && !(faceFlags & 0x2)) {
-            height = 4;
+        if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && !(faceFlags & FIELD_DIALOG_FLAG_NO_PORTRAIT)) {
+            height = FIELD_TEXT_BOX_PORTRAIT_LINES;
         }
     }
 
@@ -466,10 +466,10 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     flags = 0;
     if ((faceFlags & 0xC) == 0) {
         if ((((g_FieldActors[actorIndex].pActorData->rotation.vy >> 9) - (FieldGetCameraDirection() & 0xFFFF) + 1) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) >= 4) {
-            flags = 0x400;
+            flags = FIELD_DIALOG_FLAG_PORTRAIT_RIGHT;
         }
     } else if (faceFlags & 0x4) {
-        flags = 0x400;
+        flags = FIELD_DIALOG_FLAG_PORTRAIT_RIGHT;
     }
 
     FieldTextBoxSetUp(left, y, dialogIndex, textBoxIndex, width, height, g_FieldCurActorIndex, actorIndex,
