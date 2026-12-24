@@ -89,4 +89,7 @@ extern void FontPrintfThunk(char* pFormat, ...);
 extern void FontSetColor(int red, int green, int blue);
 extern void FontSetPositionsByOffsetClamped(int offsetX, int offsetY);
 
+// The output hook SystemPrintfPutChar starts with.
+void FontAddLetterPrimitive(int letter);
+
 #endif

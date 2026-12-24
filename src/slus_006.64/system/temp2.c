@@ -444,11 +444,26 @@ void GfxQueueImageTransfer(u_long* addr, int x, int y, int width, s16 height) {
     }
 }
 
-// Handler table of the sprite work task, indexed by its handler id:
-// SpriteDrawProjected, SpriteTaskNoOp, SpriteDrawModelParts, NULL, NULL, SpriteDrawProjected,
-// SpriteDrawProjected, SpriteDrawModelParts, SpriteDrawTile, SpriteDrawScaledTile, NULL, NULL,
-// NULL, NULL, SpriteDrawProjected, SpriteDrawLitModelParts.
-extern WorkListCallback_t g_SpriteTaskHandlers[];
+// .data
+// Handler table of the sprite work task, indexed by its handler id.
+WorkListCallback_t g_SpriteTaskHandlers[16] = {
+    (WorkListCallback_t)SpriteDrawProjected,
+    (WorkListCallback_t)SpriteTaskNoOp,
+    (WorkListCallback_t)SpriteDrawModelParts,
+    NULL,
+    NULL,
+    (WorkListCallback_t)SpriteDrawProjected,
+    (WorkListCallback_t)SpriteDrawProjected,
+    (WorkListCallback_t)SpriteDrawModelParts,
+    (WorkListCallback_t)SpriteDrawTile,
+    (WorkListCallback_t)SpriteDrawScaledTile,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    (WorkListCallback_t)SpriteDrawProjected,
+    (WorkListCallback_t)SpriteDrawLitModelParts,
+};
 
 // Sets pStruct->unk8 callback
 void SpriteSetTaskHandler(WorkListEntry* pTask, int handlerIndex) {

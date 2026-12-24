@@ -317,4 +317,12 @@ extern s32 g_WorkListCurTimer;
 // The transform's flip bit mirrors the two animation flip bits: set when they differ.
 #define ANIM_SCRIPT_FLIP_BIT 8
 
+// The handlers of g_SpriteTaskHandlers.
+void SpriteDrawProjected(WorkListEntry* pTask);
+void SpriteTaskNoOp(void);
+void SpriteDrawModelParts(WorkListEntry* pTask);
+void SpriteDrawTile(WorkListEntry* pTask);
+void SpriteDrawScaledTile(WorkListEntry* pTask);
+void SpriteDrawLitModelParts(WorkListEntry* pTask);
+
 #endif

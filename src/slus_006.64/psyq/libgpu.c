@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libetc.h"
 #include "psyq/libgpu.h"
+#include "psyq/stdio.h"
 
 extern void memcpy(void*, void*, int);
 
@@ -67,7 +68,7 @@ extern short g_GpuScreenHeight;
 // destination and size
 extern u_long g_GpuMoveImagePacket[5];
 
-extern GpuSysFuncs g_GpuSysFuncsTable; // the driver table g_GpuSysFuncs points at
+extern GpuSysFuncs g_GpuSysFuncsTable; // the driver table g_GpuSysFuncs points at, defined below
 extern u_int g_GpuScreenWidthByType[];     // draw-mode table: clip width/height per mode
 extern u_int g_GpuScreenHeightByType[];     // draw-mode table: VRAM height per mode
 
@@ -660,3 +661,42 @@ DISPENV* GetDispEnv(DISPENV* env) {
     memcpy(env, &g_GpuDispEnv, sizeof(DISPENV));
     return env;
 }
+
+// The driver functions of g_GpuSysFuncsTable, in libgpu_b.c and libgpu_c.c.
+extern int _addque(void (*pFunc)(u_long *p0, u_long *p1), u_long *p, u_long *arg);
+extern int _addque2(void (*pFunc)(u_long *p0, u_long *p1), u_long *p, int n, u_long *arg);
+extern int GpuClearImageByDma(RECT *rect, u_long color);
+extern void GpuWriteGp1(u_long value);
+extern int GpuSendWordsByCpu(u_long *src, int n);
+extern void GpuSendLinkedListByDma(u_long value);
+extern int GpuStoreImageByDma(RECT *rect, u_long *p);
+extern int GpuLoadImageByDma(RECT *rect, u_long *p);
+extern int _exeque(void);
+extern u_char GpuGetOpcodeShadow(int index);
+extern int GpuSendOrderedTable(u_long *ot, int n);
+extern u_long GpuGetInfo(u_long value);
+extern u_long GpuReadStatus(void);
+extern int GpuDrawSync(int mode);
+
+// .data
+// The driver functions g_GpuSysFuncs dispatches through.
+GpuSysFuncs g_GpuSysFuncsTable = {
+    "$Id: sys.c,v 1.129 1996/12/25 03:36:20 noda Exp $",
+    (void (*)())_addque,
+    (int (*)(u_long, void *, int, u_long))_addque2,
+    (u_long)GpuClearImageByDma,
+    GpuWriteGp1,
+    (void (*)(void *, int))GpuSendWordsByCpu,
+    (u_long)GpuSendLinkedListByDma,
+    (u_long)GpuStoreImageByDma,
+    (u_long)GpuLoadImageByDma,
+    (void (*)())_exeque,
+    (u_long (*)(int))GpuGetOpcodeShadow,
+    (void (*)(u_long *, int))GpuSendOrderedTable,
+    (void (*)())GpuGetInfo,
+    (void (*)(int))GpuResetGraph,
+    (void (*)())GpuReadStatus,
+    (int (*)(int))GpuDrawSync,
+};
+GpuSysFuncs* g_GpuSysFuncs = &g_GpuSysFuncsTable;
+int (*g_GpuPrintf)(char*, ...) = printf;
