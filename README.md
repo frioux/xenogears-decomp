@@ -102,7 +102,7 @@ behind the executable's code first; `PAD=field=0x1000` does the same inside an o
 |---|---|---|
 | (unset) | 1800 frames with no input | the executable, `movie` and `movie_player` load |
 | `field` | from power-on with a blank memory card, by the pad alone: title menu, New Game, narration, the scripted gear battle, Fei's room, the field menu | also `field`, `menu` and `battle`, reached as a player reaches them |
-| `full` | `field`, then one run per other game state, entered from Fei's room through the retail kernel menu | that each of those binaries loads and starts; weaker evidence, because a test write gets the game to the kernel menu |
+| `full` | `field`, then from Fei's room one run each for the shop and naming menus, the world map, battling, and a battle picked and fought to its results, entered through the retail kernel menu or encounter picker | that each of those binaries loads and starts; weaker evidence, because a test write takes the game there |
 
 At each stage the binaries expected in RAM are compared, read-only part only, at their load
 addresses; a CPU exception, the game's error screen, a stage not reached or a bad access

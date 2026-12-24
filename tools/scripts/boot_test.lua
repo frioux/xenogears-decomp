@@ -1,7 +1,8 @@
 -- Run by boot_test.py inside PCSX-Redux: drive the game along a route by reading its state
 -- from RAM, and write main RAM out at each stage. $XG_BOOT_CONFIG is a Lua file returning
 -- {syms = {name = address}, out = directory, route = 'quick' | 'field' | 'visit',
---  visit = name, frames = n, shots = boolean}. Everything reported is a line starting "XG ".
+--  visit = name, frames = n, shots = boolean, code = {binary = {address, hex of its first code}}}.
+-- Everything reported is a line starting "XG ".
 --
 -- Buttons are the pad's. The US game swaps them when it reads them (ControllerRemapButtonState):
 -- the pad's CROSS is the code's CTRL_BTN_CIRCLE and confirms, CIRCLE goes back, and SQUARE is
@@ -89,6 +90,15 @@ local function await(name, limit, done, button, every)
     end
 end
 
+-- whether a binary's code is at its load address, by its first few instructions
+local function loaded(name)
+    local address, hex = cfg.code[name][1], cfg.code[name][2]
+    for i = 0, #hex / 2 - 1 do
+        if u8(address + i) ~= tonumber(hex:sub(2 * i + 1, 2 * i + 2), 16) then return false end
+    end
+    return true
+end
+
 local function inField() return running == STATE_FIELD end
 
 local function fieldReady()
@@ -123,6 +133,7 @@ local function opening()
     sleep(600)
     stage('battle')
     await('after_battle', 20000, inField, 'CROSS', 40)
+    stage('after_battle')
     -- Scripted scenes and dialogue, until the field takes the menu button. A press of CROSS
     -- in the room looks at the painting, so give each press time to show what it did.
     local deadline = frames + 20000
@@ -150,19 +161,47 @@ end
 
 -- Forced visits, from Fei's room. The field is made to do what its script's "change game state" opcode does,
 -- with the kernel menu (state 0) as the target; from there on the retail menus are driven.
-local KERNEL_CHOICE = {battle = 1, world_map = 2, battling = 3, menu = 4, movie = 5}
-local VISIT_STATE = {battle = STATE_BATTLE, world_map = STATE_WORLD_MAP, battling = STATE_BATTLING,
-                     movie = STATE_MOVIE}
+local KERNEL_CHOICE = {world_map = 2, battling = 3, menu = 4}
+local VISIT_STATE = {world_map = STATE_WORLD_MAP, battling = STATE_BATTLING}
 -- the menu state's debug selector: its choices are MENU_OVERLAY_*, counted from the main menu
 local MENU_SELECTOR = {member_change = 1, name_entry = 3, shop = 4, gear_shop = 5}
 
+-- What the field script's "change game state" opcode does; FieldMain acts on it. With bit
+-- 7 set the field first starts an encounter load (GameStartEncounterLoad), which makes battle
+-- show its encounter picker.
+local function fieldChangesState(state)
+    await('field_ready', 3000, fieldReady)
+    w32(S.g_FieldNextGameState, state)
+    w32(S.g_FieldGameStateChangeRequest, 0)
+    say('FORCED frame=%d the field was told to change to game state 0x%02x', frames, state)
+end
+
+-- A whole battle: the retail picker (game CROSS, the pad's CIRCLE, counts its first cell
+-- down from scene 3 to scene 0), START, then confirm everything until the results screen.
+local function forcedBattle()
+    fieldChangesState(0x80 + STATE_BATTLE)
+    await('battle_select', 3000, function() return loaded('battle_select') end)
+    sleep(300)
+    stage('battle_select')
+    for _ = 1, 3 do
+        tap('CIRCLE')
+        sleep(30)
+    end
+    tap('START')
+    -- both are read from the disc while the battle runs: give the read time to finish
+    await('battle_start', 3000, function() return loaded('battle_start') end)
+    sleep(60)
+    stage('battle_start')
+    await('battle_end', 30000, function() return loaded('battle_end') end, 'CROSS', 40)
+    sleep(10)
+    stage('battle_end')
+end
+
 local function visit(name)
+    if name == 'battle' then return forcedBattle() end
     local overlay = MENU_SELECTOR[name]
     local choice = KERNEL_CHOICE[overlay and 'menu' or name]
-    await('field_ready', 3000, fieldReady)
-    w32(S.g_FieldNextGameState, 0)
-    w32(S.g_FieldGameStateChangeRequest, 0)
-    say('FORCED frame=%d the field was told to change to the kernel menu', frames)
+    fieldChangesState(0)
     await('kernel_menu', 3000, function() return u32(S.g_KernelMenuIsRunning) == 1 end)
     sleep(120)
     stage('kernel_menu')
@@ -185,11 +224,10 @@ local function visit(name)
     else
         await(name, 1500, function() return running == VISIT_STATE[name] end)
     end
-    local label = name == 'movie' and 'movie_menu' or name
     sleep(600)
-    stage(label)
+    stage(name)
     sleep(900)
-    stage(label .. '_later')
+    stage(name .. '_later')
 end
 
 local function route()

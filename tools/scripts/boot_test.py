@@ -19,10 +19,12 @@ at their load addresses. Only the leading, read-only part of each is compared (.
     screen and its menu, New Game, the narration, the scripted gear battle, Fei's room, and
     the field's main menu opened and closed again.
 --mode full
-    `field`, then one run per entry of --visit for the binaries the opening does not
-    load. These are FORCED and weaker evidence: in Fei's room the field's "change game state"
-    variables are written as its script opcode would write them, to reach the kernel menu that
-    the retail executable still has, and its choices are then made with the pad. They show that
+    `field`, then one run per entry of --visit for the binaries the opening does not load.
+    These are FORCED and weaker evidence: in Fei's room the field's "change game state"
+    variables are written as its script opcode would write them. That reaches either the
+    kernel menu the retail executable still has, whose choices are then made with the pad
+    (for the shop and naming menus g_MenuDebugEnabled is also set back to 1), or a battle
+    with the retail encounter picker, which is fought to its results screen. They show that
     a binary loads and runs from there, with the game state of that point, not that the game
     reaches it.
 
@@ -70,7 +72,8 @@ EXPECTED = {
     "title": ["field"],
     "title_menu": ["field", "menu"],
     "new_game": ["field"],
-    "battle": ["battle"],
+    "battle": ["battle", "battle_event"],
+    "after_battle": ["battle_effect_3"],
     "field_menu": ["field", "menu"],
     "menu_closed": ["field"],
     "kernel_menu": [],
@@ -80,9 +83,11 @@ EXPECTED = {
     "gear_shop": ["gear_shop_menu", "lib_gear"],
     "world_map": ["world_map"],
     "battling": ["battling"],
-    "movie_menu": ["movie"],
+    "battle_select": ["battle", "battle_select"],
+    "battle_start": ["battle", "battle_start"],
+    "battle_end": ["battle", "battle_end"],
 }
-VISITS = ["member_change", "name_entry", "shop", "gear_shop", "world_map", "battling", "battle", "movie"]
+VISITS = ["member_change", "name_entry", "shop", "gear_shop", "world_map", "battling", "battle"]
 SYMBOLS = """g_CurGameState g_GameState g_GameSceneMapNum g_MenuOverlayIndex g_MenuDebugEnabled
     g_KernelMenuIsRunning g_KernelMenuCurChoice g_FieldSceneLoaded g_FieldPlayerInputEnabled
     g_FieldRequestCode g_FieldGameStateChangeRequest g_FieldNextGameState GameHandleError""".split()
@@ -148,6 +153,17 @@ class Binaries:
             sys.exit(f"symbols not in the ELFs: {' '.join(missing)}")
         out = {n: values[n] for n in names}
         out["GameHandleErrorEnd"] = min(v for v in self.elfs[EXE].values().values() if v > out["GameHandleError"])
+        return out
+
+    def code(self):
+        """For boot_test.lua to see a binary arrive: where its code starts, and what with."""
+        out = {}
+        for name, elf in self.elfs.items():
+            if name == EXE:
+                continue
+            start = elf.values()[f"{name}_TEXT_START"]
+            at = start - self.load[name]
+            out[name] = [start, self.readonly[name][at:at + 64].hex()]
         return out
 
     def name_of(self, address, loaded):
@@ -223,6 +239,8 @@ def lua_value(value):
         return "true" if value else "false"
     if isinstance(value, int):
         return str(value)
+    if isinstance(value, list):
+        return "{" + ", ".join(lua_value(v) for v in value) + "}"
     if isinstance(value, dict):
         return "{" + ", ".join(f"{k} = {lua_value(v)}" for k, v in value.items()) + "}"
     return f"[==[{value}]==]"
@@ -234,7 +252,7 @@ def run(emulator, image, binaries, out, route, frames, visit="", shots=False):
     for stale in [*out.glob("*.ram"), *out.glob("*.png"), *out.glob("*.shot")]:
         stale.unlink()
     config = {"syms": binaries.symbols(), "out": str(out), "route": route, "visit": visit,
-              "frames": frames, "shots": shots}
+              "frames": frames, "shots": shots, "code": binaries.code()}
     with tempfile.TemporaryDirectory() as tmp:
         config_path = Path(tmp) / "config.lua"
         config_path.write_text("return " + lua_value(config) + "\n")
