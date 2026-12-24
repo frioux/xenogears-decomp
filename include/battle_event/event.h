@@ -92,9 +92,6 @@ enum {
 
 // The most rows of text a message window has room for.
 #define BATTLE_EVENT_TEXT_MAX_ROWS 4
-// The message cursor's animation: sprite packages FIRST_SPRITE + frame, counting down from the last.
-#define BATTLE_EVENT_CURSOR_FIRST_SPRITE 0xE0
-#define BATTLE_EVENT_CURSOR_LAST_FRAME 4
 
 // Message window flags.
 #define BATTLE_EVENT_TEXT_MIRRORED 0x1    // the portrait is mirrored and on the right

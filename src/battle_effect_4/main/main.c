@@ -7,6 +7,7 @@
 #include "system/sprite.h"
 #include "system/graphics.h"
 #include "battle/state.h"
+#include "battle/scene.h"
 #include "battle/sprite_flags.h"
 #include "battle_effect/sprite.h"
 
@@ -35,10 +36,10 @@ s32 BattleEffectGetFrameBounds(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, B
     s32 width;
     s32 height;
 
-    pBounds->top = 0x400;
-    pBounds->bottom = -0x400;
-    pBounds->left = 0x400;
-    pBounds->right = -0x400;
+    pBounds->top = BATTLE_EFFECT_BOUNDS_EMPTY;
+    pBounds->bottom = -BATTLE_EFFECT_BOUNDS_EMPTY;
+    pBounds->left = BATTLE_EFFECT_BOUNDS_EMPTY;
+    pBounds->right = -BATTLE_EFFECT_BOUNDS_EMPTY;
     count = pSprite->quadCount;
     pQuad = pSprite->pBase->pCurRenderFramesData;
     for (i = 0; i != count; i++, pQuad++) {
@@ -205,7 +206,7 @@ void BattleEffectDrawSpriteRow(WorkListEntry *pTask) {
         SetRotMatrix(&pSprite->pBase->transformMatrix);
         SetTransMatrix(&pSprite->pBase->transformMatrix);
         if (pSprite->drawnAtBack) {
-            otIndex = 0xFFF;
+            otIndex = BATTLE_OT_TAG_COUNT - 1;
         } else {
             otIndex = pSprite->otDepthOffset;
         }
@@ -234,7 +235,7 @@ void BattleEffectDrawSpriteRow(WorkListEntry *pTask) {
     for (;;) {
         corner.vx = bounds.left + x;
         RotTransPers(&corner, (long *)&screen, (long *)&sxy, (long *)&sxy);
-        if (screen.vx > 0x140) {
+        if (screen.vx > BATTLE_DISP_WIDTH) {
             break;
         }
         BattleEffectDrawSpriteQuads(pQuads, count, x, y, otIndex, pSprite);

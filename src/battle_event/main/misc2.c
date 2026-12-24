@@ -82,7 +82,7 @@ u8 BattleEventShowMessage(u16 stringId, u8 speaker, u16 flags) {
         flags = g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_FLAGS];
     }
     if (!g_BattlePrimPool->textOpen) {
-        g_BattleEventTextCursorFrame = BATTLE_EVENT_CURSOR_LAST_FRAME;
+        g_BattleEventTextCursorFrame = BATTLE_CURSOR_FRAME_MAX;
         if (g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_Y] == BATTLE_EVENT_TEXT_POSITION_DEFAULT) {
             y = 0x10;
             if (flags & BATTLE_EVENT_TEXT_BOTTOM) {

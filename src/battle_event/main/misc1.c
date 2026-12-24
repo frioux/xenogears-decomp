@@ -247,10 +247,10 @@ void BattleEventDrawTextCursor(s16 x, s16 y) {
     s32 y1;
 
     if (--g_BattleEventTextCursorFrame < 0) {
-        g_BattleEventTextCursorFrame = BATTLE_EVENT_CURSOR_LAST_FRAME;
+        g_BattleEventTextCursorFrame = BATTLE_CURSOR_FRAME_MAX;
     }
     g_BattleDisplayState->cursorPackageCount =
-        BattleDrawSpritePackage(g_BattleEventTextCursorFrame + BATTLE_EVENT_CURSOR_FIRST_SPRITE, g_BattleGraphicsWork->cursorPrims, x, y);
+        BattleDrawSpritePackage(g_BattleEventTextCursorFrame + BATTLE_CURSOR_SPRITE_FIRST, g_BattleGraphicsWork->cursorPrims, x, y);
     x1 = g_BattleGraphicsWork->cursorPrims[g_BattleStateWork.bufferIndex].x1;
     y1 = g_BattleGraphicsWork->cursorPrims[g_BattleStateWork.bufferIndex].y1;
     g_BattleGraphicsWork->cursorPrims[g_BattleStateWork.bufferIndex].x1 = g_BattleGraphicsWork->cursorPrims[g_BattleStateWork.bufferIndex].x2;

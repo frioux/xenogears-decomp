@@ -305,7 +305,7 @@ void BattleScriptCursorSkipWord(u8** pCursor) {
     *pCursor += 4;
 }
 void BattleScriptSkipFailedBlock(u8** pCursor) {
-    while (**pCursor >= 0x80) {
+    while (**pCursor >= BATTLE_SCRIPT_COND_ALWAYS) {
         BattleScriptCursorSkipWord(pCursor);
     }
     while ((u32)((**pCursor - 0x80) & 0xFF) >= 0x70) {
@@ -335,7 +335,7 @@ void BattleScriptRunActorTurn(u8 actorSlot, s32 effectFlag) {
         if (*pCursor == 0xFF) {
             break;
         }
-        if (*pCursor >= 0x80) {
+        if (*pCursor >= BATTLE_SCRIPT_COND_ALWAYS) {
             if ((BattleScriptEvalCondition(&pCursor, slot) & 0xFF) != 0) {
                 continue;
             }
@@ -373,12 +373,12 @@ s32 BattleScriptRunReaction(u8 actorSlot) {
             if (*pCursor == 0xFF) {
                 break;
             }
-            if (*pCursor >= 0x80) {
+            if (*pCursor >= BATTLE_SCRIPT_COND_ALWAYS) {
                 if ((BattleScriptEvalCondition(&pCursor, slot) & 0xFF) == 0) {
                     BattleScriptSkipFailedBlock(&pCursor);
                 }
             } else {
-                if (*pCursor == 0x62) {
+                if (*pCursor == BATTLE_SCRIPT_OPCODE_MARKER) {
                     result = 1;
                 }
                 value = BattleExecScriptOpcode(&pCursor, slot, value);
@@ -444,7 +444,7 @@ void BattleScriptRunTargetedSlotScripts(void) {
             if (*pCursor == endOp) {
                 break;
             }
-            if (*pCursor >= 0x80) {
+            if (*pCursor >= BATTLE_SCRIPT_COND_ALWAYS) {
                 if ((BattleScriptEvalCondition(&pCursor, i) & 0xFF) != 0) {
                     continue;
                 }

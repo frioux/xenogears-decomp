@@ -8,6 +8,9 @@
 #include "battle/state.h"
 
 // A sprite drawn in rows four lines high, each moved along x by a wave.
+// The sprite is drawn in horizontal rows this tall, each shifted on its own.
+#define BATTLE_EFFECT_WAVE_ROW_HEIGHT 4
+
 typedef struct {
     /* 0x00 */ WorkListEntry timerEntry;
     /* 0x1C */ WorkListEntry workEntry;
@@ -74,7 +77,7 @@ void BattleEffectDrawWave(WorkListEntry *pTask) {
         SetRotMatrix(&pSprite->pBase->transformMatrix);
         SetTransMatrix(&pSprite->pBase->transformMatrix);
         if (pSprite->drawnAtBack) {
-            otIndex = 0xFFF;
+            otIndex = BATTLE_OT_TAG_COUNT - 1;
         } else {
             otIndex = pSprite->otDepthOffset;
         }
@@ -99,11 +102,11 @@ void BattleEffectDrawWave(WorkListEntry *pTask) {
     pQuad = pSprite->pBase->pCurRenderFramesData;
     amplitude = pWave->amplitude << 8;
     rowAngle = pWave->rowAngle << 8;
-    row = pQuad->tileY + pQuad->height - 4;
+    row = pQuad->tileY + pQuad->height - BATTLE_EFFECT_WAVE_ROW_HEIGHT;
     top = pQuad->tileY;
     u = pQuad->texX;
     width = pQuad->width;
-    for (; top < row; row -= 4) {
+    for (; top < row; row -= BATTLE_EFFECT_WAVE_ROW_HEIGHT) {
         nextOffset = rcos(angle) * (amplitude >> 8) / ONE;
         pPrim = g_GfxCurWorkBuffer;
         if (pPrim + 1 >= (POLY_FT4 *)g_GfxCurWorkBufferEnd) {
@@ -123,8 +126,8 @@ void BattleEffectDrawWave(WorkListEntry *pTask) {
         y = pQuad->tileY + pQuad->height + row;
         g_SpriteQuadCorners[0].vy = y;
         g_SpriteQuadCorners[1].vy = y;
-        g_SpriteQuadCorners[2].vy = y + 4;
-        g_SpriteQuadCorners[3].vy = y + 4;
+        g_SpriteQuadCorners[2].vy = y + BATTLE_EFFECT_WAVE_ROW_HEIGHT;
+        g_SpriteQuadCorners[3].vy = y + BATTLE_EFFECT_WAVE_ROW_HEIGHT;
         g_SpriteQuadCorners[0].vx <<= pSprite->coordShift;
         g_SpriteQuadCorners[1].vx <<= pSprite->coordShift;
         g_SpriteQuadCorners[2].vx <<= pSprite->coordShift;
@@ -142,9 +145,9 @@ void BattleEffectDrawWave(WorkListEntry *pTask) {
         pPrim->u1 = u + width;
         pPrim->v1 = pQuad->texY + pQuad->height + row;
         pPrim->u2 = u;
-        pPrim->v2 = pQuad->texY + pQuad->height + row + 4;
+        pPrim->v2 = pQuad->texY + pQuad->height + row + BATTLE_EFFECT_WAVE_ROW_HEIGHT;
         pPrim->u3 = u + width;
-        pPrim->v3 = pQuad->texY + pQuad->height + row + 4;
+        pPrim->v3 = pQuad->texY + pQuad->height + row + BATTLE_EFFECT_WAVE_ROW_HEIGHT;
         offset = nextOffset;
         if (!(flag & 0x8000) && otIndex < BATTLE_OT_TAG_COUNT) {
             AddPrim(&g_GfxCurOT[otIndex], pPrim);

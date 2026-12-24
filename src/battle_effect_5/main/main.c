@@ -7,6 +7,7 @@
 #include "system/sprite.h"
 #include "system/graphics.h"
 #include "battle/state.h"
+#include "battle/scene.h"
 #include "battle/sprite_flags.h"
 #include "battle_effect/sprite.h"
 
@@ -36,10 +37,10 @@ s32 BattleEffectGetFrameBounds(SpriteData *pSprite, s32 *pWidth, s32 *pHeight, B
     s32 width;
     s32 height;
 
-    pBounds->top = 0x400;
-    pBounds->bottom = -0x400;
-    pBounds->left = 0x400;
-    pBounds->right = -0x400;
+    pBounds->top = BATTLE_EFFECT_BOUNDS_EMPTY;
+    pBounds->bottom = -BATTLE_EFFECT_BOUNDS_EMPTY;
+    pBounds->left = BATTLE_EFFECT_BOUNDS_EMPTY;
+    pBounds->right = -BATTLE_EFFECT_BOUNDS_EMPTY;
     count = pSprite->quadCount;
     pQuad = pSprite->pBase->pCurRenderFramesData;
     for (i = 0; i != count; i++, pQuad++) {
@@ -167,10 +168,10 @@ u8 BattleEffectDrawSpriteQuads(SpriteFrameData *pQuads, s32 count, s32 x, s32 y,
         uvHeight = pQuads->height - 1;
         setUV4(pPrim, u, v, u + uvWidth, v, u, v + uvHeight, u + uvWidth, v + uvHeight);
         addPrim(&g_GfxCurOT[otIndex], pPrim);
-        if (((u16)(pPrim->x0 - 1) < 319 && (u16)(pPrim->y0 - 1) < 223) ||
-            ((u16)(pPrim->x1 - 1) < 319 && (u16)(pPrim->y1 - 1) < 223) ||
-            ((u16)(pPrim->x2 - 1) < 319 && (u16)(pPrim->y2 - 1) < 223) ||
-            ((u16)(pPrim->x3 - 1) < 319 && (u16)(pPrim->y3 - 1) < 223)) {
+        if (((u16)(pPrim->x0 - 1) < BATTLE_DISP_WIDTH - 1 && (u16)(pPrim->y0 - 1) < BATTLE_DISP_HEIGHT - 1) ||
+            ((u16)(pPrim->x1 - 1) < BATTLE_DISP_WIDTH - 1 && (u16)(pPrim->y1 - 1) < BATTLE_DISP_HEIGHT - 1) ||
+            ((u16)(pPrim->x2 - 1) < BATTLE_DISP_WIDTH - 1 && (u16)(pPrim->y2 - 1) < BATTLE_DISP_HEIGHT - 1) ||
+            ((u16)(pPrim->x3 - 1) < BATTLE_DISP_WIDTH - 1 && (u16)(pPrim->y3 - 1) < BATTLE_DISP_HEIGHT - 1)) {
             visible++;
         }
     }

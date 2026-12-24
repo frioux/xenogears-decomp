@@ -123,7 +123,6 @@
 
 // The condition codes of BattleScriptEvalCondition, named after their tests; codes from
 // BATTLE_SCRIPT_COND_ALWAYS up are conditions, those below are opcodes.
-#define BATTLE_SCRIPT_COND_ALWAYS 0x80
 #define BATTLE_SCRIPT_COND_BYTE_REG_EQ_IMM 0x81
 #define BATTLE_SCRIPT_COND_WORD_REG_EQ_IMM 0x82
 #define BATTLE_SCRIPT_COND_BYTE_REG_LE_IMM 0x83
@@ -154,7 +153,6 @@
 
 // The one script opcode BattleExecScriptOpcode has no handler for: it only marks the script, which
 // BattleScriptRunReaction (misc4.c) scans for.
-#define BATTLE_SCRIPT_OPCODE_MARKER 0x62
 
 
 s32 BattleWordRegLeImm(u8 **ppCommand, u8 slot) {

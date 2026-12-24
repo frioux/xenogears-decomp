@@ -356,8 +356,8 @@ u8 BattleStartLoadStage(void** ppData, void* pFileBuffer, BattleStartStageModel*
     return clears;
 }
 
-#define BATTLE_START_SCREEN_WIDTH 0x140
-#define BATTLE_START_SCREEN_HEIGHT 0xF0
+#define BATTLE_START_SCREEN_WIDTH 320
+#define BATTLE_START_SCREEN_HEIGHT 240
 
 // Builds the stage's scrolling backdrop: the texture grid and the flat and gradient
 // quads that frame it, in the stage's two colours.

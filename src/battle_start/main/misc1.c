@@ -15,14 +15,10 @@
 
 #define BATTLE_DIGIT_TEXT_WIDTH 4
 
-// The actor id whose gear shows no second list of gauge digits.
-#define BATTLE_ACTOR_ID_NO_FUEL_DIGITS 7
+// g_BattleAreaOccupancy holds four groups of this many areas.
+#define BATTLE_START_AREA_GROUP_SIZE 8
 // BattleTableEntry.blockFlags: the slot takes the first turn.
 #define BATTLE_FIRST_STRIKE_FLAG 0x200
-// The character whose gear draws the alternate set of menu glyphs.
-#define BATTLE_GEAR_GLYPHS_ALT_CHARACTER 7
-// The two characters the override puts beside the party leader.
-#define BATTLE_OVERRIDE_ALLY_CHARACTER 10
 // The gear those allies are given.
 #define BATTLE_OVERRIDE_ALLY_GEAR 0x11
 // VRAM row of the battle sprites' palette.
@@ -31,13 +27,10 @@
 #define BATTLE_PARTY_SPRITE_FIRST 0x61
 // Item ids past this are not put on the command menu.
 #define BATTLE_COMMAND_ITEM_ID_MAX 0x30
-#define BATTLE_ITEM_QUANTITY_MAX 99
 // The encounter's enemy file: a script offset per actor id, then the offset of
 // its strings, then a slot record per actor id.
 #define BATTLE_ENEMY_FILE_TEXT 0x30
 #define BATTLE_ENEMY_FILE_RECORDS 0x32
-// The weapon ids that are ammunition for the alternate command grid.
-#define BATTLE_AMMO_WEAPON_ID_FIRST 0x32
 #define BATTLE_AMMO_WEAPON_ID_COUNT 0x17
 
 extern u8 g_ComboMenuSlotCharacterIds[];
@@ -167,7 +160,7 @@ void BattleStartPlaceSlots(void) {
         g_BattleSlotNameStringIds[i + MAX_PARTY_MEMBERS] = g_BattleStateWork.slots[i + MAX_PARTY_MEMBERS].actorId + 1;
     }
     // Eight areas each for the party, the enemies, the party's gears and the enemies' gears.
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < BATTLE_START_AREA_GROUP_SIZE * 4; i++) {
         g_BattleAreaOccupancy[i].users = 0;
         g_BattleAreaOccupancy[i].spots = 0;
     }
@@ -179,22 +172,22 @@ void BattleStartPlaceSlots(void) {
                 g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area].users++;
             } else {
                 g_BattleStateWork.slots[i].spot = 0;
-                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + 16].spots = 1;
-                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + 16].users = 1;
+                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + BATTLE_START_AREA_GROUP_SIZE * 2].spots = 1;
+                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + BATTLE_START_AREA_GROUP_SIZE * 2].users = 1;
             }
         }
     }
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NONE) {
             if (g_BattleStateWork.slots[i].isGear == 0) {
-                g_BattleStateWork.slots[i].spot = g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + 8].users;
-                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + 8].spots |=
+                g_BattleStateWork.slots[i].spot = g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + BATTLE_START_AREA_GROUP_SIZE].users;
+                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + BATTLE_START_AREA_GROUP_SIZE].spots |=
                     BattleSlotBitMask(g_BattleStateWork.slots[i].spot);
-                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + 8].users++;
+                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + BATTLE_START_AREA_GROUP_SIZE].users++;
             } else {
                 g_BattleStateWork.slots[i].spot = 0;
-                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + 24].spots = 1;
-                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + 24].users = 1;
+                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + BATTLE_START_AREA_GROUP_SIZE * 3].spots = 1;
+                g_BattleAreaOccupancy[g_BattleStateWork.slots[i].area + BATTLE_START_AREA_GROUP_SIZE * 3].users = 1;
             }
         }
     }
@@ -292,7 +285,7 @@ void BattleStartInitPartySlots(void) {
             if (g_BattleStateWork.slots[i].isGear != 0) {
                 g_BattleSlotMenuStatus[i].inGear = 1;
                 g_BattleStateWork.work.slots[i].state.flags |= BATTLE_SLOT_GEAR_STATUS_FLAG;
-                if (g_BattleStateWork.slots[i].actorId != BATTLE_ACTOR_ID_NO_FUEL_DIGITS) {
+                if (g_BattleStateWork.slots[i].actorId != CHARACTER_ID_CHUCHU) {
                     g_BattleGraphicsWork->digitPanels[i].status = BATTLE_DIGIT_PANEL_FUEL;
                 }
             } else {
@@ -333,16 +326,16 @@ void BattleStartFillCommandGrids(void) {
         g_BattleStateWork.work.commandCellUses[i] = 0;
         g_BattleCellItemIds[i] = 0;
     }
-    for (i = 0; i < MENU_ACCESSORY_ID_COUNT; i++) {
-        if (g_GameState.itemQuantities[i] > BATTLE_ITEM_QUANTITY_MAX) {
-            g_GameState.itemQuantities[i] = BATTLE_ITEM_QUANTITY_MAX;
+    for (i = 0; i < MAX_INVENTORY_ITEMS; i++) {
+        if (g_GameState.itemQuantities[i] > MAX_ITEM_QUANTITY) {
+            g_GameState.itemQuantities[i] = MAX_ITEM_QUANTITY;
         }
         if (g_GameState.itemQuantities[i] == 0) {
             g_GameState.itemIDs[i] = 0;
         }
     }
     count = 0;
-    for (i = 0; i < MENU_ACCESSORY_ID_COUNT; i++) {
+    for (i = 0; i < MAX_INVENTORY_ITEMS; i++) {
         if (count >= BATTLE_COMMAND_CELL_COUNT) {
             break;
         }
@@ -355,8 +348,8 @@ void BattleStartFillCommandGrids(void) {
     }
     g_BattleCommandQueue->unk2D7[2] = 0x2F;
     for (i = 0, count = 0; i < MAX_INVENTORY_WEAPONS; i++) {
-        if (g_GameState.weaponIDs[i] >= BATTLE_AMMO_WEAPON_ID_FIRST &&
-            g_GameState.weaponIDs[i] < BATTLE_AMMO_WEAPON_ID_FIRST + BATTLE_AMMO_WEAPON_ID_COUNT) {
+        if (g_GameState.weaponIDs[i] >= AMMO_ITEM_ID_FIRST &&
+            g_GameState.weaponIDs[i] < AMMO_ITEM_ID_FIRST + BATTLE_AMMO_WEAPON_ID_COUNT) {
             g_BattleCommandGridAltIds[count] = g_GameState.weaponIDs[i];
             g_BattleCommandGridAltUses[count] = g_GameState.weaponQuantities[i];
             count++;
@@ -424,7 +417,7 @@ void BattleStartInitSlotMenus(void) {
                 g_BattleCharacterMenuGlyphs[g_BattleStateWork.work.slots[i].characterId][k];
         }
         for (k = 0; k < 4; k++) {
-            if (g_BattleStateWork.work.characterIds[i] != BATTLE_GEAR_GLYPHS_ALT_CHARACTER) {
+            if (g_BattleStateWork.work.characterIds[i] != CHARACTER_ID_CHUCHU) {
                 g_BattleCommandQueue->slots[i].glyphs[8 + k] = g_BattleGearMenuGlyphs[k];
             } else {
                 g_BattleCommandQueue->slots[i].glyphs[8 + k] = g_BattleGearMenuGlyphsAlt[k];
@@ -483,8 +476,8 @@ void BattleStartLoadParty(void) {
         }
     } else {
         g_BattleStateWork.work.characterIds[0] = g_GameState.partyMembers[0] & 0x7F;
-        g_BattleStateWork.work.characterIds[1] = BATTLE_OVERRIDE_ALLY_CHARACTER;
-        g_BattleStateWork.work.characterIds[2] = BATTLE_OVERRIDE_ALLY_CHARACTER;
+        g_BattleStateWork.work.characterIds[1] = CHARACTER_ID_EMERADA2;
+        g_BattleStateWork.work.characterIds[2] = CHARACTER_ID_EMERADA2;
     }
     ResolveArchiveEntryPointers(g_SoundStreamBuffer);
     pArchive = g_SoundStreamBuffer;
@@ -659,7 +652,7 @@ void BattleStartInitSlotPanelPrims(void) {
             for (j = firstPrim; j < g_BattleDisplayState->slotPanelPackageCounts[i] * 2; j += 2) {
                 BattleSetPrimGrey40BlendSub(&g_BattleGraphicsWork->slotPanelPrims[i][j + g_BattleStateWork.bufferIndex]);
             }
-            BattleDrawSpritePackage(i + 0x61, g_BattleGraphicsWork->slotListPrims[i],
+            BattleDrawSpritePackage(i + BATTLE_PARTY_SPRITE_FIRST, g_BattleGraphicsWork->slotListPrims[i],
                                     i * 0x60 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x1C), 0x14);
             g_BattleGraphicsWork->digitPanels[i].packageCount[0] = BattleDrawSpritePackage(
                 0x90, g_BattleGraphicsWork->digitPanels[i].lists[0],

@@ -75,8 +75,9 @@ extern u8 g_BattleSlotGearIds[];
 #define BATTLE_COMMAND_CELL_ROW_STEP 16
 
 #define BATTLE_CURSOR_STEP_FRAMES 3
-#define BATTLE_CURSOR_FRAME_MAX 4
 // How BattleRunSlotCommandMenu ends, and what its result holds until then.
+// Pixels a window grows by each frame as it opens.
+#define BATTLE_SLOT_RECT_EXPAND_STEP 32
 #define BATTLE_SLOT_MENU_CANCELLED 0
 #define BATTLE_SLOT_MENU_CHOSEN 1
 #define BATTLE_SLOT_MENU_OPEN 2
@@ -583,17 +584,17 @@ void BattleExpandSlotRects(void) {
             continue;
         }
         doneCount = 0;
-        if (pRect->w + 0x20 >= pRect->targetW) {
+        if (pRect->w + BATTLE_SLOT_RECT_EXPAND_STEP >= pRect->targetW) {
             pRect->w = pRect->targetW;
             doneCount++;
         } else {
-            pRect->w += 0x20;
+            pRect->w += BATTLE_SLOT_RECT_EXPAND_STEP;
         }
-        if (pRect->h + 0x20 >= pRect->targetH) {
+        if (pRect->h + BATTLE_SLOT_RECT_EXPAND_STEP >= pRect->targetH) {
             pRect->h = pRect->targetH;
             doneCount++;
         } else {
-            pRect->h += 0x20;
+            pRect->h += BATTLE_SLOT_RECT_EXPAND_STEP;
         }
         if (doneCount == 2) {
             g_BattleDisplayState->rectExpandDone[i] = 1;
@@ -889,7 +890,7 @@ void BattleStepAnimatedCursorPrim(s32 x, s32 y, s32 *pFrame, u8 *pTimer) {
     // The typed field (cursorPackageCount) makes cc1 hoist the prim-index load
     // above this store, which costs retail's load-delay nop (180 bytes -> 172).
     *(s32 *)((u8 *)g_BattleDisplayState + 0x100) =
-        BattleDrawSpritePackage(*pFrame + 0xE0, (u8 *)g_BattleGraphicsWork->cursorPrims, x, y);
+        BattleDrawSpritePackage(*pFrame + BATTLE_CURSOR_SPRITE_FIRST, (u8 *)g_BattleGraphicsWork->cursorPrims, x, y);
     g_BattleDisplayState->cursorPrimStart = g_BattleStateWork.bufferIndex;
     g_BattleDisplayState->cursorPending = 1;
 }

@@ -18,8 +18,6 @@ extern u8 g_TaskHeapAllocFlags;
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
 extern void* g_BattleSceneResources;
 
-// Enemy actor ids, which also count the encounter's enemy entries.
-#define BATTLE_START_ENEMY_ID_COUNT 8
 // Party actor ids have a sprite of their own.
 #define BATTLE_START_PARTY_ID_COUNT 0x11
 // The texture offsets below this are the number of an earlier entry to share with.
@@ -176,7 +174,7 @@ void BattleStartLoadEnemyActors(BattleStartEnemyFile* pFile) {
                 }
             }
             for (i = MAX_PARTY_MEMBERS; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-                if (actorIds[i] < BATTLE_START_ENEMY_ID_COUNT && actorIds[i] == enemy) {
+                if (actorIds[i] < BATTLE_ENCOUNTER_ENEMY_COUNT && actorIds[i] == enemy) {
                     actor = i;
                     if (actor != 0) {
                         mode = shares >= 2 ? BATTLE_CREATE_KEEP_MODEL_BUFFER : 0;
@@ -224,7 +222,7 @@ void BattleStartCreateEnemySprites(BattleStartEnemyFile* pFile) {
 
     for (i = MAX_PARTY_MEMBERS; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         id = g_BattleStateWork.slots[i].actorId;
-        if (id < BATTLE_START_ENEMY_ID_COUNT) {
+        if (id < BATTLE_ENCOUNTER_ENEMY_COUNT) {
             id += MAX_PARTY_MEMBERS;
             if (g_BattleStateWork.partyBuffers[id].pBuffer != NULL) {
                 BattleStartCreateSlotSprite(i, id, BATTLE_START_ANIM_APPEAR);

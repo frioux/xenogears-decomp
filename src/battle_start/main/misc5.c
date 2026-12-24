@@ -36,19 +36,19 @@ void BattleStartUpdateRipple(WorkListEntry *pTask) {
         pRipple->speed++;
         pRipple->angle += 0xA0;
         pRipple->frameCount++;
-        pRipple->position.vz -= 0x3C;
-        if (pRipple->frameCount >= 0x43) {
-            pRipple->brightness -= 0x18;
+        pRipple->position.vz -= 60;
+        if (pRipple->frameCount >= 67) {
+            pRipple->brightness -= 24;
         } else {
             pRipple->amplitude += 0x80;
         }
     } else {
-        pRipple->speed += 0xA;
+        pRipple->speed += 10;
         pRipple->amplitude += 0x600;
         pRipple->frameCount++;
         pRipple->position.vz -= pRipple->speed;
-        if (pRipple->frameCount >= 0x19) {
-            pRipple->brightness -= 0x14;
+        if (pRipple->frameCount >= 25) {
+            pRipple->brightness -= 20;
         }
     }
     for (i = 0; i != 2; i++) {
@@ -254,7 +254,7 @@ void BattleStartRunRippleTransition(void) {
     s32 fileIndex;
     s32 i;
 
-    minFrames = 0x52;
+    minFrames = 82;
     WorkListsReset();
     loadStep = 1;
     fileIndex = 0;

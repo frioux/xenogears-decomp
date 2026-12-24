@@ -36,18 +36,18 @@ void BattleEffectUpdateRipple(WorkListEntry *pTask) {
         pRipple->angle += pRipple->speed >> 2;
         pRipple->amplitude += 0x40;
         pRipple->frameCount++;
-        pRipple->position.vz -= 0x1E;
-        if (pRipple->frameCount >= 0x65) {
+        pRipple->position.vz -= 30;
+        if (pRipple->frameCount >= 101) {
             pRipple->brightness -= 4;
         }
     } else {
-        pRipple->speed += 0xA;
+        pRipple->speed += 10;
         pRipple->amplitude += 0x600;
         pRipple->frameCount++;
-        pRipple->rotation.vz += 0xA;
+        pRipple->rotation.vz += 10;
         pRipple->position.vz -= pRipple->speed;
-        if (pRipple->frameCount >= 0x19) {
-            pRipple->brightness -= 0x14;
+        if (pRipple->frameCount >= 25) {
+            pRipple->brightness -= 20;
         }
     }
     // the loops over the grid have nothing left in them
@@ -264,7 +264,7 @@ void BattleEffectRunRippleTransition(void) {
     u8 isbg;
     s32 i;
 
-    frames = 0xA4;
+    frames = 164;
     pTextures[1] = HeapAlloc(0x8000, 1);
     pTextures[2] = HeapAlloc(0x8000, 1);
     rect.w = 0x40;
@@ -355,8 +355,8 @@ void BattleEffectRunRippleTransition(void) {
     DrawSync(0);
     rect.x = 0;
     rect.y = 0;
-    rect.w = 0x140;
-    rect.h = 0x1C0;
+    rect.w = BATTLE_DISP_WIDTH;
+    rect.h = BATTLE_DISP_HEIGHT * 2;
     ClearImage(&rect, 0, 0, 0);
     DrawSync(0);
     VSync(2);
@@ -364,7 +364,7 @@ void BattleEffectRunRippleTransition(void) {
     g_GfxCurWorkBuffer = (void *)(pPoly + 1);
     SetPolyF4(pPoly);
     setRGB0(pPoly, 0, 0, 0);
-    setXY4(pPoly, 0, 0, 0x140, 0, 0, 0xF0, 0x140, 0xF0);
+    setXY4(pPoly, 0, 0, BATTLE_DISP_WIDTH, 0, 0, 240, BATTLE_DISP_WIDTH, 240);
     AddPrim(&g_BattleStateWork.pOt[BATTLE_OT_TAG_COUNT - 2], pPoly);
     g_BattleStateWork.buffers[0].drawEnv.isbg = g_BattleStateWork.buffers[1].drawEnv.isbg = isbg;
     g_BattleStateWork.buffers[0].drawEnv.r0 = g_BattleStateWork.buffers[1].drawEnv.r0 = color.r;
