@@ -4,6 +4,7 @@
 #include "psyq/interrupts.h"
 #include "psyq/stdio.h"
 #include "psyq/libetc.h"
+#include "main/game.h"
 
 extern void InterruptCallback(unsigned int irq, VoidCallback_t fn);
 
@@ -35,17 +36,12 @@ extern u32 CD_nopen;
  * Callbacks
  */
 extern CdlCB CD_cbsync;
-extern CdlCB CD_cbready;
 
 /**
  * State
  */
 extern int CD_status;
 extern int CD_status1;
-extern unsigned char CD_mode;
-extern unsigned char CD_com;
-extern CdlLOC CD_pos;
-extern int CD_debug;
 extern volatile Alarm_t Alarm;
 
 extern Result_t Result[3];

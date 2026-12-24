@@ -49,8 +49,6 @@
 
 // Counted up by the vblank callback.
 extern s32 g_BattleEffectGrid;
-extern s32 g_BattleEffectGridNext;
-extern s32 g_BattleActorDistance2D;
 extern u8 g_BattleAiAppliedBehaviorLevel;
 extern u8 g_BattleDrawBufferIndex;
 extern POLY_FT4 g_BattleEffectPolys[2];

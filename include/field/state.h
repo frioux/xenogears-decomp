@@ -174,4 +174,8 @@ extern FieldState g_FieldState;
 #define g_FieldFogDisabled (g_FieldState.fogDisabled)
 #define g_FieldPauseDisabled (g_FieldState.pauseDisabled)
 
+// Shared by several units.
+extern int g_FrameDeltaTime;
+extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
+
 #endif

@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libcd.h"
 #include "psyq/interrupts.h"
+#include "main/game.h"
 
 extern int CD_cw(u8 com, u8* param, u8* result, int noWait);
 extern int CD_datasync(int mode);
@@ -15,22 +16,16 @@ extern int CD_sync(int mode, char* result);
 extern int CD_vol(CdlATV* vol);
 extern VoidCallback_t DMACallback(int dma, VoidCallback_t fn);
 
-extern char g_CdNoneText; // "none"
 
 /**
  * State
  */
 extern int CD_status;
-extern unsigned char CD_mode;
-extern unsigned char CD_com;
-extern CdlLOC CD_pos;
-extern int CD_debug;
 
 /**
  * Callbacks
  */
 extern CdlCB CD_cbsync;
-extern CdlCB CD_cbready;
 
 extern char* CD_comstr[];
 extern char* CD_intstr[];

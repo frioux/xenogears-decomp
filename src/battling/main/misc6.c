@@ -11,6 +11,7 @@
 #include "battling/particle.h"
 #include "battling/hud.h"
 #include "battling/text.h"
+#include "battling/work.h"
 
 // GPU primitive code of the 4-vertex textured flat quad this file emits.
 #define BATTLE_FT4_CODE 0x2C
@@ -41,18 +42,13 @@ extern u8 g_BattleSpriteTimer;
 extern u8 g_BattleTextRed;
 extern u8 g_BattleTextGreen;
 extern u8 g_BattleTextBlue;
-extern u8 g_BattleTextSpriteEntry0;
-extern u8 g_BattleTextSpriteEntry1;
-extern s32 g_BattleTextEntryCursor;
 extern s32 g_BattleTextScale;
 extern s16 g_BattleTextCursorX;
 extern s16 g_BattleTextCursorY;
 extern u8 g_BattleTextSprite0Prim[];
-extern s32 g_BattleFrameCounter;
 
 u32 BattleDrawTextGlyph(s32 c);
 u8* BattleGetFontGlyph(s32 c);
-extern s32 g_BattleTextPrimCount;
 
 void BattlePlaySoundEffectById(s32 soundId);
 void BattleAppendExtraQueueEntry(void);
@@ -68,7 +64,6 @@ typedef struct {
 
 extern BattleDrawRecord g_BattleTextSpriteRecords[];
 
-extern s32 g_BattleEntryCount;
 
 
 // A line queued in world space, with the prim it is drawn as.
@@ -667,17 +662,6 @@ typedef struct {
 
 extern BattleCursorOffset g_BattleCursorArrowOffsets[];
 extern POLY_FT4 g_BattleFighterSelectPrims[];
-extern s32 g_BattleCursorIndex0;
-extern s32 g_BattleCursorIndex1;
-extern s32 g_BattleSlotConfirmFlags;
-extern s32 g_BattlePrevCursorIndex0;
-extern s32 g_BattleCursor0Step;
-extern s32 g_BattleCursor0Offset;
-extern s32 g_BattlePrevCursorIndex1;
-extern s32 g_BattleCursor1Step;
-extern s32 g_BattleCursor1Offset;
-extern s32 g_BattleSlot0TextColor;
-extern s32 g_BattleSlot1TextColor;
 
 void BattleDrawEntrySpriteQuad(s32 entryIndex, POLY_FT4* pPkt, s32 side, s32 x, s32 shade);
 s32 BattleTestSlotBit(s32 slot);

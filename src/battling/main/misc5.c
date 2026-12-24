@@ -9,6 +9,7 @@
 #include "battling/hud.h"
 #include "battling/actor.h"
 #include "psyq/rand.h"
+#include "battling/work.h"
 
 // One entry of the effect action table g_BattleEffectActions: the two per-frame texture
 // offset tables, the texel size of the quad and the CLUT/tpage it draws with.
@@ -103,7 +104,6 @@ extern u16 g_BattleEffectFrameCluts[];
 // short, this unit's other callers only want the low byte.
 extern u8 g_BattleEffectClutX[];
 extern u8 g_BattleEffectClutY[];
-extern s32 g_BattleFrameCounter;
 extern VECTOR g_BattleViewOrigin;
 
 extern TILE_1 *g_BattleSpritePrimTemplates[];

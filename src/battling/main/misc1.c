@@ -19,6 +19,7 @@
 #include "battling/display.h"
 #include "psyq/rand.h"
 #include "system/string.h"
+#include "battling/work.h"
 
 // The fastest the winner's model is turned.
 #define BATTLE_RESULT_SPIN_STEP_MAX 128
@@ -57,7 +58,6 @@ void BattleStepCameraTargetTowardVector(VECTOR* pVec, s32 step) {
     g_BattleCameraTarget.vz += BattleRoundDivAwayFromZero(pVec->vz, g_BattleCameraTarget.vz, step);
     g_BattleCameraTarget.vy += BattleRoundDivAwayFromZero(pVec->vy, g_BattleCameraTarget.vy + g_BattleScriptCameraYOffset, step);
 }
-extern VECTOR g_BattleCameraPos;
 
 // Moves the camera to within 0x3D00 of the vector: the three step deltas are clamped
 // as one offset before they are added back.
@@ -223,7 +223,6 @@ void BattleStartScript(s32 script) {
     g_BattleActor0.flags &= ~BATTLE_ACTOR_FLAG_DASHING;
 }
 
-extern s32 g_BattleFacingAngle;
 
 s32 BattleActorSteerTowardMapCenter(BattlingActor* pActor) {
     VECTOR fromCenter;
@@ -245,7 +244,6 @@ s32 BattleActorSteerTowardMapCenter(BattlingActor* pActor) {
 
 extern BattlingActor* g_pBattleScriptActor;
 extern s16 g_BattleScriptGaugePoints;
-extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleScriptCameraMode;
 extern s32 g_BattleEventStep;
 extern s32 g_BattleMessageIndex;
@@ -676,8 +674,6 @@ void BattleSelectTutorialPage(u32 page) {
 }
 
 
-extern s32 g_BattleMode;
-extern u8 g_BattleRubberBandEnabled;
 extern s32 D_800925DC;
 extern u8 g_BattleTutorialLineOffset;
 extern s32 g_BattleScriptCameraMode;
@@ -701,7 +697,6 @@ void BattleInitTutorialMessage(void) {
 }
 
 extern u8 g_BattleWindowPrimsEnabled;
-extern s32 g_BattleFrameCounter;
 extern void BattleUpdateFight(BattlingActor* pActor1, BattlingActor* pActor0);
 
 // The tutorial text has this many lines; the pad scrolls the window's first line.
@@ -851,7 +846,6 @@ void BattleActorWalkDownGrid(BattlingActor* pWalker) {
                (((BattleGetGridCellAtPosition(&pWalker->position) >> 24) & 3) << 29);
 }
 
-extern s32 g_BattleActorDistance2D;
 extern void BattleActorWalkDownGrid(BattlingActor* p);
 
 #define BATTLE_CAMERA_POS_Y_MIN (-1536)
@@ -902,7 +896,6 @@ typedef struct {
 
 extern BattleEffectEmitter g_BattleEffectCells[];
 
-extern u8 g_BattleEventStarted;
 
 void BattleResetEvent(void) {
     g_BattleEventStarted = 0;
@@ -913,7 +906,6 @@ void BattleResetEvent(void) {
 // The script BattleStartEvent runs, in the same bytecode as the tutorial's.
 extern u8 g_BattleEventScript[];
 INCLUDE_ASSET(.data, object, g_BattleEventScript, "disc/battling.bin", 0x215D4, 0x2C)
-extern u8 g_BattleInputEnabled;
 extern s32 g_BattleEventStep;
 
 void BattleStartEvent(void) {
@@ -1109,7 +1101,6 @@ void BattleFreeRenderScene(void) {
     BattleResetTextPrimQueue();
 }
 
-extern MATRIX g_BattleBaseMatrix;
 
 void BattleComposeCameraMatrix(BattleModelNode* pNode, MATRIX* pCameraMatrix, MATRIX* pOut) {
     MATRIX mtx;
@@ -1129,9 +1120,6 @@ void BattleComposeCameraMatrix(BattleModelNode* pNode, MATRIX* pCameraMatrix, MA
 // The rotation RotMatrix is given for the character on the result screen; its vy
 // is g_BattleRenderAngleY.
 extern SVECTOR g_BattleResultModelRotation[];
-extern s32 g_BattleRoundNumber;
-extern u8 g_BattleTextPadIndex;
-extern MATRIX g_BattleScaleMatrix;
 
 extern void BattleDrawElapsedTime(void);
 extern void BattleClearOrderingTable(BattleOrderingTablePair *pWork);

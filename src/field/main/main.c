@@ -23,7 +23,6 @@
 #include "system/memory_map.h"
 #include "system/graphics.h"
 
-extern int g_FrameDeltaTime;
 
 // The UI texture file: its textures, the values g_FieldUITextureRects holds for each,
 // and the archive entry of the debug overlay

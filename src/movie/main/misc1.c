@@ -8,6 +8,7 @@
 #include "system/controller.h"
 #include "psyq/libetc.h"
 #include "system/memory.h"
+#include "movie/player.h"
 
 // .data
 extern s32 g_MovieStreamReadErrors;
@@ -84,7 +85,6 @@ typedef struct {
 
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 extern MovieDrawBuffer* g_MovieDebugDrawBuffer;
-extern s32 g_MovieDebugBufferParity;
 
 static const MovieDebugMode debugMode = { 0, 2, 2 };
 
@@ -109,10 +109,6 @@ extern u32* g_MovieStreamBlock;
 extern s32 g_MovieStreamCancelCount;
 extern s32 g_MovieStreamMode;
 extern s32 g_MovieRandomMode;
-extern s32 g_MoviePadButtons;
-extern s32 g_MoviePrevPadButtons;
-extern s32 g_MovieCursorIndex;
-extern s32 g_MovieHeapDebugEnabled;
 extern s32 g_MovieStreamSectionIndex;
 extern u8 g_MovieStreamReleaseData[];
 extern s32 g_MovieStreamReleaseSection;

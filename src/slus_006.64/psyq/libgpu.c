@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/stdio.h"
 #include "system/gpu_driver.h"
+#include "main/game.h"
 
 extern void memcpy(void*, void*, int);
 
@@ -36,9 +37,6 @@ extern char g_GpuPutDrawEnvFormat[]; // "PutDrawEnv(%08x)...\n"
 extern char g_GpuPutDispEnvFormat[]; // "PutDispEnv(%08x)...\n"
 extern char g_GpuDrawOTagEnvFormat[]; // "DrawOTagEnv(%08x,%08x)...\n"
 
-extern u_char g_GraphType;
-extern u_char g_GraphQue;
-extern u_char g_GraphReverse;
 extern char g_GpuTerminatorPrim;
 
 extern short g_GpuScreenWidth;

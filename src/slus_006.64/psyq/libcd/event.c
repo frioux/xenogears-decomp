@@ -2,10 +2,10 @@
 #include "psyq/libapi.h"
 #include "psyq/libcd.h"
 #include "psyq/stdio.h"
+#include "main/game.h"
 
 extern int CdReadMode(int mode);
 
-extern char g_CdNoneText; // "none"
 extern char g_CdInitFailedText;
 
 void def_cbsync(void);

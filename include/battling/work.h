@@ -76,4 +76,60 @@ typedef struct {
 #define BATTLE_WORK_FLAG_ACTION_CHANCE2 0x800
 #define BATTLE_WORK_FLAG_GUARD 0x2000 // setFlag2: the COM holds guard
 
+// Shared by several units.
+extern s32 g_BattleActorDistance2D;
+extern s32 g_BattleAiTargetDistance;
+extern u8 g_BattleBarTexV;
+extern MATRIX g_BattleBaseMatrix;
+extern s32 g_BattleButtonState;
+extern s32 g_BattleButtonStateNewlyPressed;
+extern s32 g_BattleButtonStatePressRepeat;
+extern s32 g_BattleCameraAngleStep;
+extern u8 g_BattleCameraLerpFrames;
+extern VECTOR g_BattleCameraPos;
+extern u8 g_BattleCameraSpinDirection;
+extern u8 g_BattleControlFlags;
+extern s32 g_BattleCursor0Offset;
+extern s32 g_BattleCursor0Step;
+extern s32 g_BattleCursor1Offset;
+extern s32 g_BattleCursor1Step;
+extern s32 g_BattleCursorIndex0;
+extern s32 g_BattleCursorIndex1;
+extern s32 g_BattleEffectGridNext;
+extern s32 g_BattleElapsedFrames;
+extern s32 g_BattleEntryCount;
+extern u8 g_BattleEventStarted;
+extern s32 g_BattleFacingAngle;
+extern s32 g_BattleFloorOutlineArc;
+extern u8 g_BattleFogColors; // g_BattleBackdropQuads[0].r0; retail's object names this byte itself
+extern s32 g_BattleFrameCounter;
+extern DR_TPAGE g_BattleHudTpagePrims[4];
+extern u8 g_BattleInputEnabled;
+extern u8 g_BattleIsEventBattle;
+extern s32 g_BattleMode;
+extern s32 g_BattleMotionSpeedScale;
+extern s32 g_BattleMultiplyNodeMatrices;
+extern s32 g_BattlePrevCursorIndex0;
+extern s32 g_BattlePrevCursorIndex1;
+extern s32 g_BattleResultSide;
+extern s32 g_BattleRoundNumber;
+extern u8 g_BattleRubberBandEnabled;
+extern s32 g_BattleSavedScreenMode;
+extern MATRIX g_BattleScaleMatrix;
+extern s32 g_BattleScreenMode;
+extern s32 g_BattleSlot0TextColor;
+extern s32 g_BattleSlot1TextColor;
+extern s32 g_BattleSlotConfirmFlags;
+extern s32 g_BattleSlotConfirmLatched;
+extern s32 g_BattleSpriteArchiveFreed;
+extern u8 g_BattleStageLightIndex;
+extern s32 g_BattleStateAdvanceRequested;
+extern s32 g_BattleTextEntryCursor;
+extern u8 g_BattleTextPadIndex;
+extern s32 g_BattleTextPrimCount;
+extern u8 g_BattleTextSpriteEntry0;
+extern u8 g_BattleTextSpriteEntry1;
+extern s32 g_BattleTransitionCountdown;
+extern s32 g_BattleTransitionFrames;
+
 #endif

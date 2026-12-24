@@ -233,4 +233,25 @@ typedef struct {
 
 extern BattleSceneResources g_BattleSceneResources;
 
+// Shared by several units.
+extern BattleTableEntry* g_BattleActingSlot;
+extern BattleSlotState* g_BattleActingSlotState;
+extern s16 g_BattleCircleCount;
+extern u16* g_BattleCircles;
+extern u8 g_BattleCommandGridAltUses[];
+extern BattleSlotState* g_BattleCurSlotState;
+extern ActionRow* g_BattleCurrentRow;
+extern u8 g_BattleDiscChangePending;
+extern u8 g_BattleLightMatrix[];
+extern BattleActor* g_BattleStageActor;
+extern s32 g_BattleStageDisplayId;
+extern s16 g_BattleStageImageHeight;
+extern s16 g_BattleStageImageWidth;
+extern s16 g_BattleStageImageX;
+extern s16 g_BattleStageImageY;
+extern void* g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
+extern s32 g_BattleStageSkeleton;
+extern BattleTableEntry* g_BattleTargetSlotEntry;
+extern u8 g_BattleTriangleVisitStamp;
+
 #endif

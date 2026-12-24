@@ -9,29 +9,9 @@
 #include "battling/hud.h"
 #include "battling/mode.h"
 #include "psyq/stdio.h"
+#include "battling/work.h"
 
-extern u8 g_BattleRubberBandEnabled;
 
-extern s32 g_BattleRoundNumber;
-extern s32 g_BattleButtonStatePressRepeat;
-extern s32 g_BattleButtonStateNewlyPressed;
-extern s32 g_BattleCursorIndex0;
-extern s32 g_BattleCursorIndex1;
-extern s32 g_BattleSlotConfirmFlags;
-extern s32 g_BattlePrevCursorIndex0;
-extern s32 g_BattlePrevCursorIndex1;
-extern s32 g_BattleEntryCount;
-extern s32 g_BattleMode;
-extern s32 g_BattleButtonState;
-extern s32 g_BattleMotionSpeedScale;
-extern s32 g_BattleSpriteArchiveFreed;
-extern s32 g_BattleCursor0Step;
-extern s32 g_BattleCursor0Offset;
-extern s32 g_BattleCursor1Step;
-extern s32 g_BattleCursor1Offset;
-extern s32 g_BattleSlot0TextColor;
-extern s32 g_BattleSlot1TextColor;
-extern s32 g_BattleSlotConfirmLatched;
 
 // .data
 s32 g_BattleScreenCopyRequest = 0;

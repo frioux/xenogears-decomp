@@ -73,9 +73,6 @@
 typedef struct {
     u_long *pImage;
 } BattleTextImage;
-extern ActionRow *g_BattleCurrentRow;
-extern BattleTableEntry *g_BattleTargetSlotEntry;
-extern BattleTableEntry *g_BattleActingSlot;
 extern u8 g_BattleComboMenuSpriteIds[];  // 16 sprite ids, one per battle party column
 extern s16 g_BattleComboSpriteXs[][2];
 extern s16 g_BattleComboSpriteYs[][2];
@@ -92,8 +89,6 @@ void BattleDrawSlotCommandDescription(u8, u8);
 extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4 *pPrims, s16 x, s16 y);
 void BattleBuildMenuColumnPackages(u8, u8 *);
 extern void* bzero(u_char* pDst, int size);
-extern BattleSlotState *g_BattleCurSlotState;
-extern BattleSlotState *g_BattleActingSlotState;
 extern void *g_BattleActionHandlers[];
 extern u8 g_BattleActionRowResult; // cleared by BattleRunCurrentActionRow ahead of the row, and what it returns
 void BattleAccumulateDamageTaken(void);

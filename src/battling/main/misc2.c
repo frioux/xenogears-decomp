@@ -16,6 +16,7 @@
 #include "main/game.h"
 #include "system/font.h"
 #include "psyq/stdio.h"
+#include "battling/work.h"
 
 /* Entries of the effect context BattleEffectInitContext allocates. */
 #define BATTLE_EFFECT_ENTRY_COUNT 96
@@ -196,7 +197,6 @@ extern void BattleEffectAllocEntries(BattleEffect *, s32);
 extern BattleEffect *g_BattleEffect;
 extern s32 g_BattleEffectEntryCount;
 extern VECTOR g_BattleEffectPos;
-extern MATRIX g_BattleBaseMatrix;
 extern void BattleEffectSpawnEntries(BattleEffect *, MATRIX *, s32);
 extern void BattleEffectUpdateEntries(BattleEffect *, u8 *, MATRIX *);
 
@@ -206,61 +206,41 @@ INCLUDE_ASSET(.data, object, g_BattleEffectTemplateTable, "disc/battling.bin", 0
 
 extern void BattleNormalizeVectorToShort(VECTOR *, SVECTOR *);
 extern void BattlePlayActorSoundPair(BattlingActor *, s32, VECTOR *, s32);
-extern s32 g_BattleFrameCounter;
 extern void BattleEffectSetColor(CVECTOR *);
 extern s32 BattleGetFloorHeightAtPosition(VECTOR *, s32);
 extern s32 g_BattleSlotStoreCount;
-extern s32 g_BattleMode;
 extern void BattlePlaySoundEffectById(s32);
 extern char* g_BattleGaugeHighlightValue;
 extern void BattlePlaySoundEffectByIdx(BattlingActor *, s32, VECTOR *, s32);
 extern void BattleResetPartAnim(BattleAnim *);
 extern s32 BattleStepPartAnim(BattleAnim *, s32, s32);
 extern s32 BattleIsGaugeAboveFraction(BattlingActor *, s32);
-extern s32 g_BattleTransitionFrames;
-extern u8 g_BattleIsEventBattle;
 extern s32 g_BattleRoundOver;
 extern s32 g_BattleRoundOverFrames;
-extern s32 g_BattleResultSide;
 extern s32 g_BattleBothCombatantsDownCount;
-extern u8 g_BattleInputEnabled;
-extern u8 g_BattleTextPadIndex;
 extern s32 g_BattlePromptTimer;
-extern u8 g_BattleRubberBandEnabled;
-extern s32 g_BattleRoundNumber;
-extern s32 g_BattleAiTargetDistance;
-extern s32 g_BattleActorDistance2D;
-extern s32 g_BattleFacingAngle;
 extern void BattleStartEvent(void);
 extern void BattleSetScreenMode(s32);
 extern void BattleMarkSlotAndQueueIfAllMarked(s32);
 extern s32 BattleGetScreenMode(void);
 extern s32 g_BattleHitPointX;
 extern s32 g_BattleHitPointZ;
-extern s32 g_BattleMotionSpeedScale;
 extern BattleSlotGauge g_BattleSlotGauges[];
 extern void BattleSetTextScale(s32 scale);
-extern u8 g_BattleCameraSpinDirection;
 extern s32 BattleActorStopSound(BattlingActor* p, s32 idx);
 extern s32 BattleStepAngleToward(s32 value, s32 max, s32 step);
-extern u8 g_BattleCameraLerpFrames;
-extern s32 g_BattleElapsedFrames;
 extern s32 g_BattleCameraRigAngleOffset;
 extern s32 g_BattleCameraRigTargetYOffset;
 extern s32 g_BattleCameraRigYOffset;
 extern s32 g_BattleCameraRigRadius;
-extern s32 g_BattleTransitionCountdown;
 extern u8 g_BattleStateSlotIndex;
-extern u8 g_BattleStageLightIndex;
 extern u8 D_800928F0;
 extern u8 g_BattleFrameSkipCountdown;
-extern s32 g_BattleCameraAngleStep;
 extern void BattleRandomizeCameraPosition(void);
 extern void BattleResetEvent(void);
 extern void BattleApplyOptionWord(void);
 extern void BattleEffectCreateWork(void);
 extern VECTOR g_BattleCameraTarget;
-extern VECTOR g_BattleCameraPos;
 // What BattleStartReplay saves for BattleRestoreSavedPositions: actor 1's and actor 0's
 // position, then their edge midpoints.
 extern VECTOR g_BattleSavedPositions[4];
@@ -271,7 +251,6 @@ extern BattleActionSlot g_BattleDefaultActionEntry[];
 extern u8 g_BattleDefaultActionDrawTrail;
 extern void BattleInitSemiTransQuadPacket(BattlingActor* p);
 extern void BattleInitActorWork(BattlingActor* p);
-extern u8 g_BattleEventStarted;
 extern void BattleStartTextScreen(s32);
 extern void BattleSetSpriteTimer(s32);
 extern void BattleRunActorStateHandler(BattlingActor*);

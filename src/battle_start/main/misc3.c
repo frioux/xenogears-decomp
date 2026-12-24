@@ -9,15 +9,11 @@
 #include "battle/model.h"
 #include "battle/scene.h"
 #include "battle_start/transition.h"
+#include "battle/state.h"
 
 // The load-image commands of a stage's texture archive start with this.
 #define BATTLE_START_LOAD_IMAGE 0x1101
 
-extern s16 g_BattleStageImageX;
-extern s16 g_BattleStageImageY;
-extern s16 g_BattleStageImageWidth;
-extern s16 g_BattleStageImageHeight;
-extern u8 g_BattleTriangleVisitStamp;
 
 
 typedef struct BattleStartStageModel {
@@ -29,11 +25,6 @@ typedef struct BattleStartStageModel {
     /* 0x14 */ u8* pPlacements; // a BattleStartPartPlacement per part after the root
 } BattleStartStageModel;
 
-extern BattleActor* g_BattleStageActor;
-extern void* g_BattleStageMesh;
-extern s32 g_BattleStageSkeleton;
-extern u16* g_BattleCircles;
-extern s16 g_BattleCircleCount;
 extern LineScroll g_BattleLineScrolls[];
 extern LibGearTextureAnimation g_BattleImage;
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);

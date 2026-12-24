@@ -5,6 +5,7 @@
 #include "battle/combat.h"
 #include "battle/menu.h"
 #include "psyq/rand.h"
+#include "battle/state.h"
 
 // The percent chance BattleResolveGearSlotActionState takes the target's activeEffectFlags2 bit
 // 0x2000 and the acting slot's activeEffectFlags1 bit 0x1000 off the target.
@@ -23,11 +24,6 @@
 
 // The amount BattleComputeGearActionAmount clamps an action's value to before storing it in the work block.
 
-extern ActionRow *g_BattleCurrentRow;
-extern BattleTableEntry *g_BattleActingSlot;
-extern BattleTableEntry *g_BattleTargetSlotEntry;
-extern BattleSlotState *g_BattleCurSlotState;
-extern BattleSlotState *g_BattleActingSlotState;
 extern u8 *g_BattleActingAttackLevel;
 extern s32 g_BattleRowOpcodeHandlers[];
 extern s8 BattleTryApplyGearCondition(u8);

@@ -24,7 +24,6 @@
 extern char g_StrMovieBattle2Smd[];
 
 extern void* g_MovieAudioManager;
-extern s32 g_MovieStreamFileIndex;
 
 typedef struct {
     /* 0x0 */ u16 magic;
@@ -34,7 +33,6 @@ typedef struct {
     /* 0x8 */ u32 frameIndex;
 } MovieFileHeader; // Size: 0xC
 
-extern s32 g_MovieStreamArchiveSection;
 
 void MovieClearFrameBuffer(void) {
     RECT rect;

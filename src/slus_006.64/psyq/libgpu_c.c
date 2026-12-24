@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/memory.h"
 #include "psyq/stdio.h"
+#include "main/game.h"
 
 extern void GpuStartTimeout(void);
 
@@ -14,12 +15,7 @@ extern u_long *g_GpuCurTIMHandle;
 extern volatile long g_GpuTimeoutDeadline;
 extern volatile long g_GpuTimeoutCount;
 
-extern volatile u_long *g_GpuGp0Port;
-extern volatile u_long *g_GpuGp1Port;
-extern volatile u_long *g_GpuDma2Madr;
 
-extern volatile u_long *g_GpuDma2Chcr;
-extern volatile u_long *g_GpuDmaDpcr;
 extern volatile u_long g_GpuLastQueuedCall[];
 
 extern volatile u_long g_GpuQueueTail;
@@ -31,7 +27,6 @@ extern int GpuDetectGraphType(u_long mode);
 extern void GpuMemset(void *p, int value, int n);
 extern int GpuCheckTimeout(void);
 
-extern u_char g_GpuOpcodeShadow[];
 
 /* The GPU command queue (_que of the SDK's sys.c). */
 typedef struct {
@@ -43,7 +38,6 @@ typedef struct {
 
 extern volatile GpuQueueEntry g_GpuQueueTable[];
 extern u_long g_GpuQueueIntrMask;
-extern u_char g_GraphQue;
 extern volatile u_long g_DrawSyncCallbackPending;
 extern u_long g_SavedIntrMask;
 extern void (*g_DrawSyncCallbackFn)();

@@ -33,4 +33,16 @@ extern void StUnSetRing(void);
 
 extern s32 g_StCdIntrFlag;
 
+// Shared by several units.
+extern s32 g_MovieCursorIndex;
+extern s32 g_MovieDebugBufferParity;
+extern s32 g_MovieHeapDebugEnabled;
+extern s32 g_MovieLoopPlayback;
+extern s32 g_MoviePadButtons;
+extern s32 g_MoviePrevPadButtons;
+extern s32 g_MovieStreamArchiveSection;
+extern s32 g_MovieStreamFileIndex;
+extern s32 g_MovieStreamRgb24;
+extern s32 g_MovieTotalFrames;
+
 #endif

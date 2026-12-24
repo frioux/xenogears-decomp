@@ -19,18 +19,7 @@ extern s32 g_MovieRandomSeedB;
 
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 extern MovieDrawBuffer* g_MovieDebugDrawBuffer;
-extern s32 g_MovieDebugBufferParity;
-extern s32 g_MoviePadButtons;
-extern s32 g_MoviePrevPadButtons;
-extern s32 g_MovieCursorIndex;
-extern s32 g_MovieHeapDebugEnabled;
-extern u16 g_MovieRequestTotalFrames;
 extern s32 g_MovieStreamSkipCount;
-extern s32 g_MovieStreamFileIndex;
-extern s32 g_MovieTotalFrames;
-extern s32 g_MovieLoopPlayback;
-extern s32 g_MovieStreamArchiveSection;
-extern s32 g_MovieStreamRgb24;
 extern s32 g_MoviePadToggleFlag;
 extern s32 MovieStartStreamWithMode(u8 mode);
 extern void MovieResetPlaybackAndClearScreen(void);

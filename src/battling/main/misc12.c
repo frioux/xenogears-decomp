@@ -16,13 +16,12 @@
 #include "battling/heap.h"
 #include "battling/debug.h"
 #include "system/memory_map.h"
+#include "battling/work.h"
 
 // The screen size BattleSetScaleMatrix scales a requested size from.
 #define BATTLE_SCREEN_BASE_WIDTH 320
 #define BATTLE_SCREEN_BASE_HEIGHT 240
 
-extern MATRIX g_BattleBaseMatrix;
-extern MATRIX g_BattleScaleMatrix;
 extern MATRIX g_BattleBaseMatrixCopy;
 
 extern VECTOR g_BattleViewOrigin;
@@ -84,11 +83,8 @@ void BattleInitSlotDrawEntry(s32 slot) {
 extern void* g_BattleTaskEntries[];
 extern BattleDrawBuffer* g_BattleDisplaySlot;
 extern s32 g_BattleDebugDrawMode;
-extern s32 g_BattleMultiplyNodeMatrices;
-extern s32 g_BattleFrameCounter;
 extern void (*g_BattleDebugDrawCallback)(void*);
 extern u8 g_BattleDrawBufferIndex;
-extern u8 g_BattleControlFlags;
 
 void BattleInitGraphics(void) {
     RECT rect;

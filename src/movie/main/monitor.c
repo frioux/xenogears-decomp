@@ -8,6 +8,7 @@
 #include "system/font.h"
 #include "psyq/libetc.h"
 #include "system/memory.h"
+#include "movie/player.h"
 
 // The ABSPOS/POS monitor dumps one CD sector as rows of MOVIE_MONITOR_ROW_BYTES bytes, a
 // screenful of MOVIE_MONITOR_ROW_COUNT at a time, and scrolls to the last first-row that
@@ -28,18 +29,13 @@
 #define MOVIE_FAT_ROW_COUNT 20
 #define MOVIE_ARCHIVE_ENTRY_COUNT 4681
 
-extern s32 g_MoviePadButtons;
-extern s32 g_MoviePrevPadButtons;
 
 // .bss: the CD sector the viewer below reads, and the row it is scrolled to
 extern s32 g_MovieDebugSector;
 extern s32 g_MovieDebugSectorRow;
-extern s32 g_MovieCursorIndex;
 
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];
 extern MovieDrawBuffer* g_MovieDebugDrawBuffer;
-extern s32 g_MovieDebugBufferParity;
-extern s32 g_MovieHeapDebugEnabled;
 
 // One entry of the archive directory the file-size lookup below reads: a 3-byte
 // sector index and a 4-byte size, little-endian. The same 0x7-byte record as

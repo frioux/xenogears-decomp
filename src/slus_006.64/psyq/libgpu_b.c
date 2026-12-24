@@ -1,27 +1,20 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "system/gpu_driver.h"
+#include "main/game.h"
 
 extern u_long GpuGetInfo(u_long value);
 extern void GpuSendLinkedListByDma(u_long value);
 
 
-extern u_char g_GraphType;
 extern s16 g_GpuScreenWidth;
 extern s16 g_GpuScreenHeight;
-extern u_char g_GraphReverse;
 
-extern volatile u_long *g_GpuGp0Port; // GP0: commands written here, GPUREAD read here
-extern volatile u_long *g_GpuGp1Port; // GP1: status read here, GP1 commands written here
-extern volatile u_long *g_GpuDma2Madr;
 extern u_long *g_GpuDma2Bcr;
-extern volatile u_long *g_GpuDma2Chcr;
 extern u_long *g_GpuDma6Madr;
 extern u_long *g_GpuDma6Bcr;
 extern volatile u_long *g_GpuDma6Chcr;
-extern volatile u_long *g_GpuDmaDpcr;
 
-extern u_char g_GpuOpcodeShadow[]; // one byte per GP0 command
 
 extern int _addque2(void (*pFunc)(u_long *p0, u_long *p1), u_long *p, int n, u_long *arg);
 extern void GpuStartTimeout(void);

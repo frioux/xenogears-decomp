@@ -34,7 +34,6 @@ extern void BattleFreeJointObjectPool(BattleBlockPool *);
 extern void BattleRestoreUntintedColors(void);
 extern LibGearTextureAnimation *BattleInitializeTextureAnimation(LibGearTextureAnimation *pImage, void *pTarget, u16 mode, u32 flags, s16 (*pRows)[3], s16 x0, s16 y0, s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 requestedWidth, u32 requestedHeight, s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u16 angle, s16 divisor, s16 offset));
 
-extern BattleActor *g_BattleStageActor;
 // The stage image the tint is applied to. Its unused byte at +0x11 is the "tint changed" flag.
 extern LibGearTextureAnimation g_BattleImage;
 extern u8 *g_BattleColorTintBase;
@@ -59,7 +58,6 @@ extern u16 g_BattleShadeAngle;
 extern void BattleReleaseSkeletonObjects(BattleBlockPool *, BattleSprite *);
 extern void BattleReleaseSkeletonObjectsByType(BattleBlockPool *, BattleSprite *, u8);
 
-extern u8 g_BattleTriangleVisitStamp;
 extern s32 BattleSearchTriangleNeighbors(s32, s32, s32);
 
 s32 BattleFindGroundTriangle(s32 pPoint, s32 startIndex, s32 depth) {
@@ -185,10 +183,6 @@ void BattleSetClearColorPointers(s32 sourceA, s32 sourceB) {
     g_BattleClearColorB = (u8 *)sourceB;
 }
 
-extern s16 g_BattleStageImageWidth;
-extern s16 g_BattleStageImageX;
-extern s16 g_BattleStageImageY;
-extern s16 g_BattleStageImageHeight;
 
 void BattleInitColorTintTable(void) {
     LibGearTextureAnimation *pTexture;

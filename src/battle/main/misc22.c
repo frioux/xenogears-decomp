@@ -7,6 +7,7 @@
 #include "system/temp_stack.h"
 #include "battle/model.h"
 #include "system/memory.h"
+#include "battle/state.h"
 
 #define BATTLE_TWEEN_STEP_MAX 7
 #define BATTLE_PART_NO_JOINT 0xFFFF
@@ -35,13 +36,8 @@
 #define BATTLE_TEXANIM_NO_RESULT_MASK 0xFEFF // the matrix modes have no result buffer
 #define BATTLE_TEXANIM_NO_FRAME 0xFFFF
 
-extern s16 g_BattleCircleCount;
-extern u16 *g_BattleCircles;
-extern s32 g_BattleStageSkeleton;
 extern LineScroll g_BattleLineScrolls[];
 
-extern BattleActor *g_BattleStageActor;
-extern void *g_BattleStageMesh; // the stage mesh BattleDrawStageModel draws
 
 // One row of the colour matrix LibGearTextureAnimation.pRows points at.
 typedef struct {

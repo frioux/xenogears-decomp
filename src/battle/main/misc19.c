@@ -5,11 +5,11 @@
 #include "battle/combat.h"
 #include "battle/menu.h"
 #include "psyq/rand.h"
+#include "battle/state.h"
 
 
 extern void BattleStoreSlotResults(void);
 
-extern ActionRow* g_BattleCurrentRow;
 
 // The stats BattleResetActorStats gives a slot.
 #define BATTLE_STAT_HP_RESET 100
@@ -29,9 +29,7 @@ extern ActionRow* g_BattleCurrentRow;
 // rather than raising it by half, and it comes up more often.
 #define BATTLE_ACCESSORY_SURGE_DOUBLE_FLAG 0x400
 #define BATTLE_ACCESSORY_SURGE_LIKELY_FLAG 0x200
-extern BattleTableEntry* g_BattleActingSlot;
 extern void BattleSetGearHpFromCharacterHp(u8 slot, BattleTableEntry* pSource);
-extern BattleSlotState* g_BattleCurSlotState;
 
 s32 BattleGetActorConditionCode(u8 slot) {
     BattleTableEntry* pSlot = &g_BattleCurWorkBlock->slots[slot];

@@ -18,6 +18,7 @@
 #include "system/font.h"
 #include "battling/debug.h"
 #include "battling/model.h"
+#include "battling/work.h"
 
 extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
 
@@ -70,14 +71,10 @@ extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
 // .sdata/.bss of the overlay (supplied by splat's asm segments)
 extern u8 g_BattleDrawBufferIndex;
 extern s16 g_BattleEffectFrameTimer;
-extern s32 g_BattleScreenMode;
-extern s32 g_BattleMode;
 extern u8* g_BattleSlotEntryBuffers[];
 extern SoundFile* g_BattleSedsFile;
 extern s32 g_BattleAudioManagerEnabled;
 extern u8 g_BattleRotatedPartModel[];
-extern u8 g_BattleControlFlags;
-extern s32 g_BattleMotionSpeedScale;
 extern u8* g_BattleEffectImageActive;
 
 
@@ -107,19 +104,10 @@ typedef struct {
 
 extern StreamDataQueueEntry g_BattleLoadResources[];
 
-extern s32 g_BattleMultiplyNodeMatrices;
-extern u8 g_BattleIsEventBattle;
-extern u8 g_BattleStageLightIndex;
-extern u8 g_BattleRubberBandEnabled;
 
-extern s32 g_BattleStateAdvanceRequested;
-extern s32 g_BattleSavedScreenMode;
-extern s32 g_BattleFrameCounter;
-extern s32 g_BattleResultSide;
 extern s32 g_BattleStartEntry0;
 extern s32 g_BattleStartEntry1;
 extern void* g_BattleSlotEntryBuffer1;
-extern s32 g_BattleFloorOutlineArc;
 
 extern BattleLightGroup* BattleCreateLightGroup(BattleOrderingTablePair* pParent);
 extern void BattleSetScreenResolution(s32 width, s32 height);
@@ -1003,9 +991,7 @@ void BattleBuildFlippedTexturedQuad(TIM_IMAGE* pTim, s32 x, s32 y, POLY_FT4* pPo
 }
 
 extern POLY_FT4 g_BattleHudQuads[16];
-extern DR_TPAGE g_BattleHudTpagePrims[4];
 extern u8 g_BattleHudClut[];
-extern u8 g_BattleBarTexV;
 extern u8 g_BattleMirroredBarTexV;
 
 void BattleInitHudQuads(BattleTextureArchive* pArchive) {

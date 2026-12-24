@@ -175,10 +175,8 @@
 #define FIELD_DEBUG_SOUND_BANK_VOCHU4 253
 #define FIELD_DEBUG_SOUND_BANK_VOCHU5 254
 
-extern int g_FrameDeltaTime;
 extern s32 g_FieldProfileRenderedTime;
 extern s32 g_FieldParticleTargetActor;
-extern u_char g_FieldEncounterWeights[];
 
 void FieldDebugResetCursor(void) {
     D_80285980 = 0;

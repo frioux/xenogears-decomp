@@ -14,10 +14,8 @@
 #include "battle_event/event.h"
 #include "system/string.h"
 
-extern u8 g_BattleDiscChangePending;
 extern u8 g_BattleTurnLoopDisabled;
 extern u8 g_BattleExitPlaysMovie;
-extern u16 g_MovieRequestTotalFrames;
 
 extern void BattleStartSlotHyperMode(u8 slot);
 extern void BattleQueueTrackedActorCommand(u16 actorSlot, u16 actorMask, s32 animId);

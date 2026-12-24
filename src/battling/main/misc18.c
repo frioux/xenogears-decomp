@@ -3,6 +3,7 @@
 #include "battling/option.h"
 #include "battling/model.h"
 #include "psyq/rand.h"
+#include "battling/work.h"
 
 // The gauge's full value. An actor's break threshold is this minus its
 // breakThresholdOffset, and the points within BATTLE_BREAK_PROXIMITY_RANGE above
@@ -18,23 +19,19 @@ typedef struct {
 } BattleActionMessages; // Size: 0x3
 
 extern s32 BattleActorCanAddGaugePoints(BattlingActor* p, s32 arg1);
-extern u8 g_BattleRubberBandEnabled;
 extern void BattleRollWorkActionFlags(BattleWork* pWork);
 extern s32 BattleRollActorFlag8000(BattlingActor* pActor, s32 arg1);
-extern s32 g_BattleActorDistance2D;
 extern s32 BattleTryUpdateFacingFromPosition(BattlingActor* pActor, BattleWork* pWork);
 extern s32 BattleQueueActionMessages(BattlingActor* pActor, BattleWork* pWork);
 extern void BattleResetMessageQueue(BattlingActor* p);
 extern BattleWork g_BattleWorkSlots;
 extern BattleWork g_BattleWorkSlotPlayer2;
 extern BattleActionMessages g_BattleActionMessages[];
-extern u8 g_BattleIsEventBattle;
 extern void BattleUpdateWorkState0(BattlingActor* pActor, BattleWork* pWork);
 extern void BattleUpdateWorkState1(BattlingActor* pActor, BattleWork* pWork);
 extern void BattleUpdateWorkState3(BattlingActor* pActor, BattleWork* pWork);
 extern void BattleUpdateWorkState2(BattlingActor* pActor, BattleWork* pWork);
 extern s32 BattleIsGaugeAboveFraction(BattlingActor* p, s32 arg1);
-extern s32 g_BattleAiTargetDistance;
 
 
 s32 BattleCheckActorBelowBreakThreshold(BattlingActor* pActor, s32 checkGaugeLimit) {
@@ -155,7 +152,6 @@ s32 BattleCheckPositionPastMapCenter(VECTOR* pPos) {
     return ((BattleGetGridCellAtPosition(pPos) & BATTLE_GRID_STATE_MASK) ^ BATTLE_GRID_STATE_SPLASH) < 1;
 }
 
-extern s32 g_BattleFacingAngle;
 
 s32 BattleSetFacingFromPosition(VECTOR* pPos, BattleWork* pWork) {
     VECTOR pos;

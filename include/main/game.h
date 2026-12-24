@@ -588,4 +588,23 @@ extern void GamePartySignalReinitialize(void);
 extern void GamePartyStreamLoadSkinData(int loadCommonFiles);
 extern void HeapResetUser();
 
+// Shared by several units.
+extern CdlCB CD_cbready;
+extern unsigned char CD_com;
+extern int CD_debug;
+extern unsigned char CD_mode;
+extern CdlLOC CD_pos;
+extern u8 g_BattleResumeAudioFadePending;
+extern char g_CdNoneText; // "none"
+extern volatile u_long* g_GpuDma2Chcr;
+extern volatile u_long* g_GpuDma2Madr;
+extern volatile u_long* g_GpuDmaDpcr;
+extern volatile u_long* g_GpuGp0Port; // GP0: commands written here, GPUREAD read here
+extern volatile u_long* g_GpuGp1Port; // GP1: status read here, GP1 commands written here
+extern u_char g_GpuOpcodeShadow[]; // one byte per GP0 command
+extern u_char g_GraphQue;
+extern u_char g_GraphReverse;
+extern u_char g_GraphType;
+extern u16 g_MovieRequestTotalFrames;
+
 #endif

@@ -15,6 +15,7 @@
 #include "system/memory.h"
 #include "system/memory_map.h"
 #include "system/graphics.h"
+#include "main/game.h"
 
 // Digit sprite ids are indices into the glyph set that starts at this id.
 #define BATTLE_DIGIT_SPRITE_BASE 0x67
@@ -63,9 +64,6 @@ extern s32 g_BattleSlotGearHpDigitRemainder; // scaled hp display value, split i
 extern s32 g_BattleSlotGearHpCopy; // the same scaled hp
 extern s32 g_BattleSlotGearMaxHpCopy; // scaled max hp, only stored
 
-extern u8 g_BattleResumeAudioFadePending;
-extern u8 g_BattleDiscChangePending;
-extern s32 g_BattleStageDisplayId;
 extern s32 g_BattleNextModeHeapBlock1;
 extern s32 g_BattleNextModeHeapBlock2;
 extern u8 g_BattleTurnLoopDisabled;

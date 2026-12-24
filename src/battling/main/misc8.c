@@ -12,6 +12,7 @@
 #include "system/archive.h"
 #include "system/graphics.h"
 #include "system/sound.h"
+#include "battling/work.h"
 
 // the battle tile grid is 128 rows by 128 columns of 4-byte cells
 // The analog stick deflection the menus take as no input.
@@ -23,18 +24,6 @@ extern u8 g_BattleScreenRestorePending;
 extern u8 g_BattleTextWindowVisible;
 extern u_long *g_BattleScreenImageBuffer;
 extern u8 g_BattleDrawBufferIndex;
-extern s32 g_BattleTextPrimCount;
-extern s32 g_BattleCursorIndex0;
-extern s32 g_BattleCursorIndex1;
-extern u8 g_BattleTextSpriteEntry0;
-extern u8 g_BattleTextSpriteEntry1;
-extern u8 g_BattleTextPadIndex;
-extern s32 g_BattleMode;
-extern s32 g_BattleStateAdvanceRequested;
-extern s32 g_BattleSpriteArchiveFreed;
-extern s32 g_BattleSlotConfirmFlags;
-extern s32 g_BattleEntryCount;
-extern s32 g_BattleSlotConfirmLatched;
 
 extern void BattleInitTutorialMessage(void);
 extern void BattleLoadSlotEntry(s32 slot, s32 entryId);
@@ -45,10 +34,6 @@ extern void BattleResetTextListState(void);
 extern void BattleDrawTextRightOffset(u8 *p, s32 dy);
 
 extern s32 g_BattleCurrentTextPadIndex;
-extern s32 g_BattleTextEntryCursor;
-extern s32 g_BattleButtonState;
-extern s32 g_BattleButtonStatePressRepeat;
-extern s32 g_BattleButtonStateNewlyPressed;
 extern u8 g_BattleStickPushSoundPlayed;
 
 
@@ -646,7 +631,6 @@ void BattleSetScreenTileBlack(void) {
 }
 
 extern POLY_G4 g_BattleBackdropQuads[2];
-extern u8 g_BattleFogColors;
 extern void BattleInitDrawEnvPair(void);
 extern void BattleCopyWords(void *pDst, void *pSrc, s32 n);
 extern void BattleInitSpanBuffers(void);

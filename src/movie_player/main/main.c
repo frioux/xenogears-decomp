@@ -8,6 +8,7 @@
 #include "system/memory.h"
 #include "system/sound.h"
 #include "movie/player.h"
+#include "main/game.h"
 
 // g_MoviePlayerState; MoviePlayerUpdate only runs while it is positive
 #define MOVIE_PLAYER_STATE_STOPPED -1
@@ -82,7 +83,6 @@ extern s32 g_MoviePlayerVlcPending;
 extern s32 g_MoviePlayerVlcSliceSize;
 extern s32 g_MoviePlayerFlags;
 extern s32 g_MoviePlayerEndFrame;
-extern u16 g_MovieRequestTotalFrames;
 
 void MoviePlayerDecodeNextFrame(void);
 void MoviePlayerStartRead(int fileIndex, int startSector, int channel, int mode, CdlLOC* pLoc);

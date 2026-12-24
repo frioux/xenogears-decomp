@@ -12,6 +12,7 @@
 #include "battling/heap.h"
 #include "psyq/kernel.h"
 #include "psyq/rand.h"
+#include "battling/work.h"
 
 // .bss/.sdata of the overlay (supplied by splat's asm segments)
 extern u8 g_BattleDrawBufferIndex;
@@ -75,7 +76,6 @@ void BattleSetShadowPacketColor(BattleModelNode *pNode) {
     }
 }
 
-extern s32 g_BattleMultiplyNodeMatrices;
 // The three words the node's translation is offset by; src/battling/main/misc16.c
 // declares them the same way (one global per word, read through .vx).
 extern VECTOR g_BattleViewOrigin;

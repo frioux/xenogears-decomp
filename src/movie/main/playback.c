@@ -49,7 +49,6 @@ extern MATRIX g_MovieRotationBaseMatrix;
 extern VECTOR g_MoviePrevViewPosition;
 extern VECTOR g_MovieViewPosition;
 extern VECTOR g_MovieViewTarget;
-extern s32 g_MovieStreamFileIndex;
 
 // The stream slot is the 0x138-byte record that starts 0x18 bytes into each of the
 // two draw buffers (g_MovieStreamSlots[0] is g_MovieDebugDrawBuffers[0] + 0x18), so
@@ -63,17 +62,11 @@ typedef struct {
 } MovieSlot; // Size: 0x138
 
 extern MovieSlot g_MovieStreamSlots[2];
-extern s32 g_MovieTotalFrames;
-extern s32 g_MoviePadButtons;
-extern s32 g_MoviePrevPadButtons;
-extern s32 g_MovieLoopPlayback;
-extern s32 g_MovieStreamRgb24;
 
 void MovieRequestFrame(u16 frameIndex, s32 unused, u16 y);
 
 static const RECT clearRect = { 0, 0, 0x280, 0x200 };
 
-extern s32 g_MovieStreamArchiveSection;
 extern s32 g_MovieFieldStepMode;
 
 extern MovieDrawBuffer g_MovieDebugDrawBuffers[];

@@ -7,7 +7,6 @@
 #include "battle/menu.h"
 #include "battle_end/results.h"
 
-extern u8 g_BattleResumeAudioFadePending;
 
 void BattleEndInitStatBarPolys(POLY_G4* pPolys, u8 mode) {
     POLY_G4* pPoly;

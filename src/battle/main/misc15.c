@@ -22,7 +22,6 @@ extern u8 g_BattleNumberDigits[];
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the work block's characterIds is a second copy.
 extern u8 g_ComboMenuSlotCharacterIds[];
-extern u8 g_BattleCommandGridAltUses[];
 extern s32 BattleIsAmmoForEquippedWeapon(); // called without a prototype
 extern void BattleLoadAmmo(); // called without a prototype
 extern u8 BattleRunComboMenu(u8 actorSlot);

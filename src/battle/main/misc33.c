@@ -283,7 +283,6 @@ s32 BattleWriteDecimalDigits(s32 value, u8 *pBuf, s32 n, u8 started, s32 base) {
     return count + 1;
 }
 extern s32 g_BattleFrameDepth;
-extern u8 g_BattleLightMatrix[];
 extern void BattleDebugUpdate(void);
 extern void BattlePollDebugSlowMotion(void);
 

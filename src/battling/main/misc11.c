@@ -13,6 +13,7 @@
 #include "system/memory.h"
 #include "system/model.h"
 #include "battling/heap.h"
+#include "battling/work.h"
 
 extern u8 *g_BattleSpanTableMax;
 extern u8 *g_BattleSpanTableMin;
@@ -78,8 +79,6 @@ extern u8 g_BattleQuadTexV;
 // quads sample from.
 extern POLY_FT4 g_BattleHudQuads[16];
 extern POLY_FT4 g_BattleGaugeBarPacket1[];
-extern DR_TPAGE g_BattleHudTpagePrims[4];
-extern u8 g_BattleBarTexV;
 
 extern s32 BattleSetGaugeBarPrimColor(BattlingActor *pActor, POLY_F4 *pPrim);
 
@@ -726,7 +725,6 @@ typedef struct {
 // The fighter BattleAppendExtraQueueEntry adds to the selection.
 #define BATTLE_EXTRA_FIGHTER 22
 extern u8 g_BattleExtraEntryQueued;
-extern s32 g_BattleEntryCount;
 
 void BattleEnableExtraEntry(void) {
     u32 value;

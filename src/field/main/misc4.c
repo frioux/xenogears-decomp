@@ -294,7 +294,6 @@ void FieldEnterScene(void) {
 // Number of formations the encounter table covers: one weight per formation
 #define FIELD_ENCOUNTER_COUNT 16
 
-extern u_char g_FieldEncounterWeights[]; // per-formation selection weight
 extern void FieldDebugRecordEncounter(int);
 
 // Counts the encounter slots down and, when one expires, picks a battle formation

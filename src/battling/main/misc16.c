@@ -8,6 +8,7 @@
 #include "battling/model.h"
 #include "psyq/rand.h"
 #include "battling/heap.h"
+#include "battling/work.h"
 
 
 // Palette entries g_BattleEffectClut holds.
@@ -17,7 +18,6 @@
 extern BattleEffect* g_BattleEffectWork;
 extern s32 g_BattleEffectSpawnTimer;
 extern s32 g_BattleEffectGrid;
-extern s32 g_BattleEffectGridNext;
 
 extern u8 g_BattleDrawBufferIndex;
 

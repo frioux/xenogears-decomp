@@ -174,7 +174,6 @@ extern void BattleStartRunTileFadeTransition(void);
 extern void BattleStartRunRippleTransition(void);
 extern void BattleStartRunCosineRippleTransition(void);
 extern void BattleStartRunHeldTileFadeTransition(void);
-extern u8 g_BattleLightMatrix[];
 extern u8 g_BattleDrawEnvColor[];
 
 void BattleLoadStage(s32 stage) {

@@ -6,6 +6,7 @@
 #include "battle/combat.h"
 #include "battle/menu.h"
 #include "psyq/rand.h"
+#include "battle/state.h"
 
 // The timer index the flag-to-timer mapping leaves when a condition flag owns no timer.
 #define BATTLE_CONDITION_TIMER_INDEX_NONE 0xF
@@ -45,12 +46,7 @@
 // skips the row, and BattleRunItemAction then reads to queue its own action instead.
 #define BATTLE_ITEM_NO_EFFECT_FLAG 0x8000
 
-extern ActionRow *g_BattleCurrentRow;
-extern BattleTableEntry *g_BattleActingSlot;
 extern u8 g_BattlePartyMemberCount;
-extern BattleTableEntry *g_BattleTargetSlotEntry;
-extern BattleSlotState *g_BattleActingSlotState;
-extern BattleSlotState *g_BattleCurSlotState;
 
 extern s32 g_BattleSlotAmounts[];
 

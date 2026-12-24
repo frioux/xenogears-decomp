@@ -36,8 +36,8 @@
 #include "battling/mode.h"
 #include "psyq/stdio.h"
 #include "system/model.h"
+#include "battling/work.h"
 
-extern s32 g_BattleSavedScreenMode;
 extern s32 g_BattleCameraAngle;
 extern u8 g_BattleDrawBufferIndex;
 
@@ -48,21 +48,13 @@ typedef struct {
 extern SVECTOR g_BattlePlaneNormal;
 extern VECTOR g_BattleViewOrigin;
 extern POLY_FT4* g_BattleDrawPrimPools[2];
-extern VECTOR g_BattleCameraPos;
 extern VECTOR g_BattleCameraTarget;
 extern s32 g_BattleCameraOrbitRadius;
 extern s32 g_BattleCameraYOffset;
-extern s32 g_BattleMode;
 extern s32 g_BattleCameraDebugEnabled;
-extern s32 g_BattleFloorOutlineArc;
-extern u8 g_BattleCameraLerpFrames;
-extern s32 g_BattleCameraAngleStep;
 
-extern s32 g_BattleScreenMode;
 extern s32 g_BattleCameraSpinStep;
-extern s32 g_BattleTransitionFrames;
 
-extern s32 g_BattleElapsedFrames;
 
 
 extern BattleModelNode* g_BattleActor0Node; // g_BattleActor0.pObject
@@ -96,7 +88,6 @@ extern void BattleSetStageFogColors(void);
 extern void BattleClearSpanTables(void);
 extern void BattleRenderShadedSpans(s32 pOt, s32 x, s32 z);
 extern void BattleDrawFrameHud(BattlingActor* pActor);
-extern MATRIX g_BattleBaseMatrix;
 
 void BattleDrawHexagonOutline(s32 posX, s32 posZ, s32 heading) {
     s32 startX;
@@ -339,12 +330,10 @@ void BattleMovePointInsideRadius(VECTOR* pPos, VECTOR* pDelta, s32 radius) {
     }
 }
 
-extern u8 g_BattleStageLightIndex;
 extern u8 g_BattleStageLightTable[];
 extern s32 g_BattleBackColorA;
 extern s32 g_BattleBackColorG;
 extern s32 g_BattleBackColorB;
-extern u8 g_BattleFogColors; // g_BattleBackdropQuads[0].r0; retail's object names this byte itself
 
 void BattleSetStageFogColors(void) {
     u8* p;
@@ -572,8 +561,6 @@ void BattleRotateCamera(s32 buttons) {
     }
 }
 
-extern s32 g_BattleResultSide;
-extern s32 g_BattleTransitionCountdown;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
 void BattleUpdateSpinCamera(s32 isSmooth) {
     VECTOR pos;
@@ -656,7 +643,6 @@ void BattleRandomizeCameraSpin(void) {
 }
 
 extern s32 g_BattleCameraOrbitAngle;
-extern u8 g_BattleCameraSpinDirection;
 
 // Mirrors the camera on the combatants' midpoint and orbits it to whichever of
 // the two candidate points on the ring is nearer, moving a fraction of the way
