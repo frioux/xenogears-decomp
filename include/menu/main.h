@@ -169,8 +169,6 @@ s32 MenuResourceBuildScaledPolys(MenuResourceDirectory* pDir, u32 index, POLY_FT
 #define MENU_STEP_PREV 1
 // MenuLoadCharacterNameTexture id of a gear's name: its gearId plus this
 #define MENU_GEAR_NAME_TEXTURE_OFFSET 0xB
-// GameCharacter/GameGear weapon conditionKind: the weapon's flags act as equipment flags
-#define MENU_WEAPON_CONDITION_EQUIP_FLAGS 100
 // Pixel size of a card save's icon, and the VRAM row the slot icons' CLUTs start at
 #define MENU_CARD_ICON_SIZE 16
 #define MENU_CARD_ICON_CLUT_Y 0x1C1

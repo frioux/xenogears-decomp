@@ -334,7 +334,7 @@ void MenuCreateWindow2Strings(u_char stringIndex) {
 
         // Even entries own a VRAM buffer; the odd one below them shares it
         if (!(i & 1)) {
-            g_Menu->modalStrings[i]->pVramBuffer = HeapAlloc(0x5CA, 0);
+            g_Menu->modalStrings[i]->pVramBuffer = HeapAlloc(MENU_MODAL_STRING_IMAGE_BUFFER_SIZE, 0);
             g_Menu->modalStrings[i]->vramDest.x = 320;
             g_Menu->modalStrings[i]->vramDest.y = ((i / 2) * FONT_LETTER_HEIGHT) + 78;
             g_Menu->modalStrings[i]->vramDest.w = 58;

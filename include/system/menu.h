@@ -1071,6 +1071,29 @@ extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered 
 #define MENU_ARCHIVE_DEBUG_SEDS 5 // the sound effects, when the menu runs under the debugger
 // Bytes of each character's portrait TIM in the menu resources
 #define MENU_CHARACTER_TIM_SIZE 0xB20
+// Entries of the resource archive an overlay loads, in the pointer table it decompresses from
+#define MENU_RES_ICON_TIM 1
+#define MENU_RES_TEXTURES 2
+#define MENU_RES_TEXTURE_TABLE 3
+#define MENU_RES_STRING_BANK 4
+// Bytes of the image buffer of the title strings and of a modal window's strings
+#define MENU_TITLE_STRING_IMAGE_BUFFER_SIZE 0x38E
+#define MENU_MODAL_STRING_IMAGE_BUFFER_SIZE 0x5CA
+// The shops' confirmation window, and the frames a modal message stays up
+#define MENU_CONFIRMATION_WINDOW_INDEX 4
+#define MENU_MODAL_TIMEOUT_FRAMES 60
+// Width of the shade behind the cursor in a shop's submenu
+#define MENU_SUBMENU_CURSOR_SHADE_WIDTH 0x4C
+// MenuManager.finalPriceRenderState values
+#define MENU_FINAL_PRICE_OFF 0
+#define MENU_FINAL_PRICE_DRAWN 1
+#define MENU_FINAL_PRICE_BUILT 2
+// Character portraits a shop can show
+#define MENU_SHOP_PORTRAIT_COUNT 9
+// Bit of a string's attribute byte: drawn solid, else semi-transparent; the rest is its palette
+#define MENU_STRING_ATTR_SOLID 0x80
+// Weapon conditionKind that turns the record's low bits into equipment flags
+#define MENU_WEAPON_CONDITION_EQUIP_FLAGS 100
 // r0/g0/b0 of a disabled and an enabled selection menu prim
 #define MENU_SELECTION_TINT_DISABLED 0x20
 #define MENU_SELECTION_TINT_NORMAL 0x80

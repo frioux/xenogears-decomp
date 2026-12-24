@@ -21,16 +21,13 @@ extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* pDir, u32 index
 // Options of the Tune up / Buy / Sell / Exit menu, i.e. the range mainMenuChoice runs over
 #define MENU_GEAR_SHOP_MAIN_MENU_COUNT 4
 // Frames a modal dialog that is not a yes/no prompt waits for a keypress (1 second)
-#define MENU_MODAL_TIMEOUT_FRAMES 60
 // Cursor shade width while a submenu option is being chosen, MENU_CURSOR_SHADE_WIDTH otherwise
-#define MENU_SUBMENU_CURSOR_SHADE_WIDTH 0x4C
 // Character flag bits the gear shop lists characters from; one bit per character id
 #define MENU_GEAR_SHOP_CHARACTER_FLAG_MASK 0x77F
 // One character's portrait TIM block in the decompressed portrait archive
 // Entries of g_GearShopSubmenuTextureIds / g_GearShopSubmenuTextTextureIds one main-menu option owns
 #define MENU_SUBMENU_TEXTURE_STRIDE 8
 // g_Menu->windows[] slot of the modal confirmation dialog
-#define MENU_CONFIRMATION_WINDOW_INDEX 4
 
 
 /*
@@ -213,24 +210,24 @@ void GearShopMenuLoadResources(void) {
 
     pFileHandle = g_MenuResourcesFile;
     ResolveArchiveEntryPointers(pFileHandle);
-    pData = LZSSHeapDecompress((void *)pFileHandle[1], 1);
+    pData = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_ICON_TIM], 1);
     OpenTIM((void *)pData);
     ReadTIM(&g_Menu->pCardData->tim);
     memcpy(&g_Menu->pCardData->gameSerialCode, "BISLPS-00800", sizeof("BISLPS-00800"));
     g_Menu->pCardData->saveFileMagic[0] = 'S';
     g_Menu->pCardData->saveFileMagic[1] = 'C';
-    g_Menu->pCardData->saveIconDisplayFlag = 0x11;
+    g_Menu->pCardData->saveIconDisplayFlag = MENU_CARD_ICON_ONE_FRAME;
     g_Menu->pCardData->saveBlockCount = 1;
     bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
 
     memmove(g_Menu->pCardData->saveIconPalette, (u8* ) g_Menu->pCardData->tim.caddr, sizeof(g_Menu->pCardData->saveIconPalette));
     memmove(g_Menu->pCardData->saveIconImage, (u8* ) g_Menu->pCardData->tim.paddr, sizeof(g_Menu->pCardData->saveIconImage));
     HeapFree(pData);
-    pData = LZSSHeapDecompress((void *)pFileHandle[2], 1);
+    pData = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_TEXTURES], 1);
     ModelLoadTextureBlock(pData);
     HeapFree(pData);
-    g_Menu->resources = LZSSHeapDecompress((void *)pFileHandle[3], 0);
-    g_Menu->pStringBank = LZSSHeapDecompress((void *)pFileHandle[4], 0);
+    g_Menu->resources = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_TEXTURE_TABLE], 0);
+    g_Menu->pStringBank = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_STRING_BANK], 0);
 
     ResourceHelperGetTexCoords(g_Menu->resources, MENU_TEX_PORTRAIT_PARTY_MEMBER_1,
                                &metadata[FIELD_TEX_COUNT(0)],
@@ -356,7 +353,7 @@ void GearShopMenuSetStringPrimitives(MenuString* pMenuString, s32 index, s32 tex
 #undef texCoordV
 #undef texCoordU
         } else {
-            if (!(attributes & 0x80)) {
+            if (!(attributes & MENU_STRING_ATTR_SOLID)) {
                 tpage_offset = 0x20;
                 SetSemiTrans(quad, 1);
                 setRGB0(quad, tpage_offset, tpage_offset, tpage_offset);
@@ -442,7 +439,7 @@ void GearShopMenuLoadTextPalette(void) {
 /* initMenuGeometry() ? */
 void GearShopMenuInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
-    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
+    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(MENU_TITLE_STRING_IMAGE_BUFFER_SIZE, 0);
     GearShopMenuRenderStringsToVram(g_Menu->titleStrings, &g_MenuStringIds, 0, 4);
     GearShopMenuLoadTextPalette();
 }
@@ -2321,7 +2318,7 @@ void GearShopMenuConfirmationWindowInitialize(u8 stringIndex) {
         // Even indices
         if (!(i & 1)) {
             // Buffer size = FONT_LETTER_HEIGHT * 57 * 2
-            g_Menu->modalStrings[i]->pVramBuffer = HeapAlloc(0x5CA, 0);
+            g_Menu->modalStrings[i]->pVramBuffer = HeapAlloc(MENU_MODAL_STRING_IMAGE_BUFFER_SIZE, 0);
             g_Menu->modalStrings[i]->vramDest.x = 320;
             g_Menu->modalStrings[i]->vramDest.y = ((i / 2) * FONT_LETTER_HEIGHT) + 78;
             g_Menu->modalStrings[i]->vramDest.w = 58;
@@ -2809,7 +2806,7 @@ void GearShopMenuShopModeMain(void) {
 
     isRunning = TRUE;
     GearShopMenuCreateGearModel(1, g_gearShopCurrentGearId);
-    g_Menu->pManager->isPanelActive[0] = 1;
+    g_Menu->pManager->isPanelActive[MENU_GEAR_SHOP_PANEL_MODEL] = 1;
 
     // Options here are "Tune up", "Buy", "Sell", "Exit"
     g_Menu->mainMenuChoice = MENU_MAIN_CHOICE_BUY; // Start cursor at "Buy" option

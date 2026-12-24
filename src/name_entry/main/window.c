@@ -122,24 +122,24 @@ void NameEntryLoadResources(void) {
     useGearTable = TRUE;
     pFileHandle = g_MenuResourcesFile;
     ResolveArchiveEntryPointers(pFileHandle);
-    pData = LZSSHeapDecompress((void *)pFileHandle[1], 1);
+    pData = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_ICON_TIM], 1);
     OpenTIM((void *)pData);
     ReadTIM(&g_Menu->pCardData->tim);
     memcpy(&g_Menu->pCardData->gameSerialCode, g_StrGameSerial, sizeof(g_Menu->pCardData->gameSerialCode));
     g_Menu->pCardData->saveFileMagic[0] = 'S';
     g_Menu->pCardData->saveFileMagic[1] = 'C';
-    g_Menu->pCardData->saveIconDisplayFlag = 0x11;
+    g_Menu->pCardData->saveIconDisplayFlag = MENU_CARD_ICON_ONE_FRAME;
     g_Menu->pCardData->saveBlockCount = 1;
     bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
 
     memmove(g_Menu->pCardData->saveIconPalette, (u8* ) g_Menu->pCardData->tim.caddr, sizeof(g_Menu->pCardData->saveIconPalette));
     memmove(g_Menu->pCardData->saveIconImage, (u8* ) g_Menu->pCardData->tim.paddr, sizeof(g_Menu->pCardData->saveIconImage));
     HeapFree(pData);
-    pData = LZSSHeapDecompress((void *)pFileHandle[2], 1);
+    pData = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_TEXTURES], 1);
     ModelLoadTextureBlock(pData);
     HeapFree(pData);
-    g_Menu->resources = LZSSHeapDecompress((void *)pFileHandle[3], 0);
-    g_Menu->pStringBank = LZSSHeapDecompress((void *)pFileHandle[4], 0);
+    g_Menu->resources = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_TEXTURE_TABLE], 0);
+    g_Menu->pStringBank = LZSSHeapDecompress((void *)pFileHandle[MENU_RES_STRING_BANK], 0);
 
     ResourceHelperGetTexCoords(g_Menu->resources, MENU_TEX_PORTRAIT_PARTY_MEMBER_1,
                                &metadata[FIELD_TEX_COUNT(0)],
@@ -367,7 +367,7 @@ void NameEntryRenderStringsToVram(MenuString* pStringList, u8* pStringIdList, s3
 
 void NameEntryInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
-    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
+    g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(MENU_TITLE_STRING_IMAGE_BUFFER_SIZE, 0);
     NameEntryRenderStringsToVram(g_Menu->titleStrings, g_NameEntryStringIds, 0, 4);
     NameEntryLoadTextPalette();
 }
