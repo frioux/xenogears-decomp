@@ -32,6 +32,9 @@
 #define ARCHIVE_ENTRY_NAME_BUFFER_SIZE 0x40
 #define ARCHIVE_MAX_SECTIONS 0x40
 
+// What a read returns when the debug host's file would not close
+#define ARCHIVE_ERR_CLOSE (-6)
+
 #define ARCHIVE_CD_DRIVE_IDLE 0x0
 #define ARCHIVE_CD_DRIVE_READ_SECTOR 0x1
 #define ARCHIVE_CD_DRIVE_READ_DONE 0x2

@@ -4303,6 +4303,12 @@ s32 LibGearGetSoundBankId(Model* pModel, s32 type) {
     }
 }
 
+// ModelScriptCommand::type, of the types with a known use
+#define LIBGEAR_COMMAND_LIGHT 2
+#define LIBGEAR_COMMAND_JOINT_VISIBILITY 7
+#define LIBGEAR_COMMAND_ANIMATION 8
+#define LIBGEAR_COMMAND_TEXTURE 9
+
 // One command of the per-frame animation script that Model::pScriptCursor walks.
 // The frame index at 0x0 is compared against Model::frame, the id at 0x2 selects the
 // handler and also decides the command's length (0x14, 0x12, 0x1C, 0xA, 8, 6, 4).
@@ -4389,7 +4395,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
             case 1:
                 pModel->pScriptCursor += 0x14;
                 break;
-            case 2:
+            case LIBGEAR_COMMAND_LIGHT:
                 if (pCmd->args.enable != 0) {
                     u32 index = pCmd->index;
                     if (index < 2) {
@@ -4429,11 +4435,11 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
             case 6:
                 pModel->pScriptCursor += 4;
                 break;
-            case 7:
+            case LIBGEAR_COMMAND_JOINT_VISIBILITY:
                 pModel->pSkeleton[pCmd->args.joint.jointIndex].doRender = pCmd->args.joint.doRender & 1;
                 pModel->pScriptCursor += 6;
                 break;
-            case 8: {
+            case LIBGEAR_COMMAND_ANIMATION: {
                 s32 i;
                 s32 count;
                 s16 currentModelIndex;
@@ -4463,7 +4469,7 @@ void LibGearStepAnimationCommands(Model* pModel, s32 pPool, s32 packetIndex) {
                 pModel->pScriptCursor += 0xA;
                 break;
             }
-            case 9:
+            case LIBGEAR_COMMAND_TEXTURE:
                 if (pCmd->args.enable != 0) {
                     if (pCmd->index < pModel->numTextures) {
                         if (pCmd->args.texture.targetIndex != 0xFF && pCmd->args.texture.targetIndex < pModel->numTextures) {

@@ -176,7 +176,7 @@ int ArchiveReadFile(u32 dbgEntryIndex, u8* pDestBuffer, s32 channel, s32 flags) 
             }
         }
 
-        return -6;
+        return ARCHIVE_ERR_CLOSE;
     }
     
     g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_READ_SECTOR;
@@ -406,7 +406,7 @@ int ArchiveStartImageStream(int index, u32* pStreamFile, int channel, int unused
         } while (++nClose < RETRY_COUNT);
 
         if (nClose != 0) {
-            return -6;
+            return ARCHIVE_ERR_CLOSE;
         }
 
         g_ArchivePendingReadCount = 0;
