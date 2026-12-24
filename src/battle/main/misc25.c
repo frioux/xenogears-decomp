@@ -270,7 +270,6 @@ typedef struct {
     /* 0x38 */ SpriteData sprite;
 } BattlePartTask;
 
-extern void SpriteSetDirection(SpriteData *pSprite, s16 direction);
 extern void BattleSpriteFollowJointTask(void *pTask);
 
 void BattleCreateJointTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,

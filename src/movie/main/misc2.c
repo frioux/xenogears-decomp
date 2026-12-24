@@ -19,7 +19,6 @@
 #define MOVIE_STR_HEADER_SIZE 32
 #define MOVIE_XA_SUBHEADER_SIZE 8
 
-extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // .rodata
 extern char g_StrMovieBattle2Smd[];

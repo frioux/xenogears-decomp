@@ -22,8 +22,8 @@
 #include "psyq/libgte.h"
 #include "system/memory.h"
 #include "psyq/rand.h"
+#include "field/graphics.h"
 
-extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // The field's display window: 10 lines in from the top of the 320x224
 // framebuffer, and narrower than it.
@@ -938,8 +938,6 @@ void FieldScriptWriteStreamFramePosition(void) {
 
 extern void* g_FieldScreenImageBuffer;
 
-extern void FieldLoadTIMWithClut(u_long* pTimData, int x, int y, int clutX, int clutY, int clutWidth,
-                                 int clutHeight);
 void FieldScriptScreenImageHandler(void) {
     s32 clutY;
     s32 x;
@@ -975,7 +973,7 @@ void FieldScriptScreenImageHandler(void) {
         if (y >= FIELD_SCREEN_VRAM_Y && x >= FIELD_SCREEN_VRAM_X) {
             FieldStoreScreenImage();
         }
-        FieldLoadTIMWithClut(g_FieldScreenImageBuffer, x, y, 0, clutY, 0, 0);
+        ((void (*)(u_long*, int, int, int, int, int, int))FieldLoadTIMWithClut)(g_FieldScreenImageBuffer, x, y, 0, clutY, 0, 0);
         g_FieldScriptVMCurActor->scriptInstructionPointer += 11;
     } else {
         HeapFree(g_FieldScreenImageBuffer);

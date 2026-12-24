@@ -18,6 +18,7 @@
 #include "battling/model.h"
 #include "battling/display.h"
 #include "psyq/rand.h"
+#include "system/string.h"
 
 // The fastest the winner's model is turned.
 #define BATTLE_RESULT_SPIN_STEP_MAX 128
@@ -616,7 +617,6 @@ void BattleLoadTextureTimAndPrims(BattleTextureArchive* pArchive) {
 extern s32 g_BattleMessageIndex;
 extern s32 g_BattleMessageShownIndex;
 
-extern void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y, s16 maxWidth, s16 maxRows);
 
 void BattleInitMessageWindow(void) {
     g_BattleMessageShownIndex = -1;
@@ -1133,7 +1133,6 @@ extern s32 g_BattleRoundNumber;
 extern u8 g_BattleTextPadIndex;
 extern MATRIX g_BattleScaleMatrix;
 
-extern void BattleSetTextCursor(s32 x, s32 y);
 extern void BattleDrawElapsedTime(void);
 extern void BattleClearOrderingTable(BattleOrderingTablePair *pWork);
 extern void BattleActorInitModelState(BattlingActor* p, u8 unk4C);

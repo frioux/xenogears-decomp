@@ -7,9 +7,9 @@
 #include "world_map/world_map.h"
 #include "system/archive.h"
 #include "system/kernel.h"
+#include "system/memory.h"
 
 // system/memory.h has it return a u_int, which changes the register use of the shutdown code here
-extern void HeapFree(void* pMem);
 
 // A scroll step under this snaps the player straight onto the target instead of moving.
 #define WORLD_MAP_STEP_SNAP_MAX 512
@@ -323,11 +323,11 @@ s32 WorldMapExitToMap11(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapGfxEnvs[0].pOt);
-    HeapFree(g_WorldMapGfxEnvs[1].pOt);
-    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
-    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
-    HeapFree(g_WorldMapDecompressedMapData);
+    ((void (*)(void*))HeapFree)(g_WorldMapGfxEnvs[0].pOt);
+    ((void (*)(void*))HeapFree)(g_WorldMapGfxEnvs[1].pOt);
+    ((void (*)(void*))HeapFree)(g_WorldMapGfxEnvs[0].pTilePrims);
+    ((void (*)(void*))HeapFree)(g_WorldMapGfxEnvs[1].pTilePrims);
+    ((void (*)(void*))HeapFree)(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     v = *(u16*)&g_WorldMapCameraRot.vy;
     g_GameState.mapNum = 0x11;

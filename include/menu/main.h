@@ -389,4 +389,8 @@ extern char* strcat();
 extern char* strcpy();
 extern int strcmp();
 
+extern void MenuApplyAbilityHeal(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear);
+
+extern u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
+
 #endif

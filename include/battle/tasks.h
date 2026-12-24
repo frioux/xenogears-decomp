@@ -154,4 +154,6 @@ extern void BattleCreateTrailTask(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleDrawSyncAndFree(void *p);
 extern void BattleScriptCopyFrameTexture(SpriteData* pSpriteData);
 
+extern AnimTask* BattleCreateAnimTask(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, s16 texY, s16 unk5, s16 posX, s16 posY, s16 posZ, s16 animId, u16 direction, s32 unused1, s32 unused2, s32 clut);
+
 #endif

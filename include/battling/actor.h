@@ -630,4 +630,8 @@ extern void BattleEnterWorkState1(BattlingActor* pActor);
 extern void BattleEnterWorkState2(BattlingActor* pActor, s32 unused);
 extern void BattleEnterWorkState3(BattlingActor* pActor, s32 unused);
 
+extern short BattleActorTryBackstep(BattlingActor* p);
+
+extern void BattleQueueRandomMessages(BattlingActor* pActor);
+
 #endif

@@ -42,7 +42,6 @@ extern void BattleBlurImage(u16 *pPixels, u16 *pEnd);
 extern void BattlePlaySoundEffectById(s32 arg);
 extern void BattleSetScreenMode(s32 mode);
 extern void BattleResetTextListState(void);
-extern void BattleSetTextCursor(s16 a, s16 b);
 extern void BattleDrawTextRightOffset(u8 *p, s32 dy);
 
 extern s32 g_BattleCurrentTextPadIndex;
@@ -381,9 +380,9 @@ void BattleDrawTextList(BattleTextList *pList) {
         return;
     }
     if (pList->extraWidth != 0) {
-        BattleSetTextCursor(pList->x, pList->y);
+        ((void (*)(s16, s16))BattleSetTextCursor)(pList->x, pList->y);
     } else {
-        BattleSetTextCursor(0xA0, pList->y);
+        ((void (*)(s16, s16))BattleSetTextCursor)(0xA0, pList->y);
     }
     for (i = 0; i < pList->count; i++) {
         BattleSetRowTextColor(pList, i);

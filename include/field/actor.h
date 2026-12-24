@@ -494,4 +494,6 @@ extern int FieldWalkmeshTraceMoveWithFlags(VECTOR* pVec, VECTOR* pPos, ActorData
 
 extern void FieldSetActorAnimation(SpriteData* pSprite, int animationId, FieldActor* pFieldActor);
 
+extern s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 hitCount);
+
 #endif

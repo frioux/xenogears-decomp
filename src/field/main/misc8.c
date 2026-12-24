@@ -24,9 +24,7 @@
 #include "psyq/rand.h"
 #include "psyq/memory.h"
 
-extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
-extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 // Field-archive file ids this unit streams from: the WDS file it hands to SoundLoadWdsFile
 // and the menu SEDS file it stages in g_MenuSedsFile.
@@ -292,7 +290,6 @@ extern s32 g_FieldActorModelPointerIndex;
 void FieldUpdateActorExternalMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
-s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, int hitCount);
 void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, ActorData* pActor);
 void FieldUpdatePartyFollowers(void);
 void FieldSetActorAnimation(SpriteData* pSprite, int animationId, FieldActor* pFieldActor);

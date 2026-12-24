@@ -40,7 +40,6 @@ extern u32 g_BattleDecimalDivisors[];
 
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
-extern void SpriteSetDirection(BattleActorSprite *p, s16 direction);
 
 // What WorkListsAddTasks allocates for the fade-out task (0x130 bytes) and what
 // BattleDrawNumberEcho draws: a rotation at 0x38, the scale steps at 0x40 that

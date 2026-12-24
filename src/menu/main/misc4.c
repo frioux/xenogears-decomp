@@ -12,7 +12,6 @@
 
 extern u_char MenuEraseCardSaveFile(void);
 
-u_char MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
 
 // Reads the save file of the slot MenuResetSlotSelection/MenuFindFirstValidSlot picked
 // off the card and erases it from the card. Returns the "stay in the menu" flag, and

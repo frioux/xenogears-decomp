@@ -28,9 +28,7 @@
 // The WDS bank an encounter uses until a script picks one
 #define FIELD_ENCOUNTER_WDS_BANK_DEFAULT 0x1D
 
-extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
-extern void ModelSetDirectionalLight(u16 index, ModelLight* pLight);
 
 // Aims the camera and loads the map's three lights and ambient colour from pData.
 // The camera vectors g_CameraEye, g_CameraAt and g_CameraUp sit just below the scene.

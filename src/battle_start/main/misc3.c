@@ -7,6 +7,8 @@
 #include "system/temp_stack.h"
 #include "libgear/main.h"
 #include "battle/model.h"
+#include "battle/scene.h"
+#include "battle_start/transition.h"
 
 // The load-image commands of a stage's texture archive start with this.
 #define BATTLE_START_LOAD_IMAGE 0x1101
@@ -18,7 +20,7 @@ extern s16 g_BattleStageImageHeight;
 extern u8 g_BattleTriangleVisitStamp;
 
 
-typedef struct {
+typedef struct BattleStartStageModel {
     /* 0x00 */ u32 count;
     /* 0x04 */ u8* pImage;
     /* 0x08 */ u8* pFile;
@@ -35,8 +37,6 @@ extern s16 g_BattleCircleCount;
 extern LineScroll g_BattleLineScrolls[];
 extern LibGearTextureAnimation g_BattleImage;
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
-extern void BattleCreateActor(s32 slot, u16 flags, void* pPartBuffer, void* pModelBuffer, s16 textureX,
-                              s16 textureY, s16 clutX, s16 clutY, s16* pSpawnPos);
 
 s32 BattleStartMeasureStageImages(ResolvedArchive* pImages);
 void BattleStartSetGroundMesh(SVECTOR* pVertices, BattleTriangle* pTriangles, s32 count);

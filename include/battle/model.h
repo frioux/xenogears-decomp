@@ -306,4 +306,6 @@ extern void BattleFadeColorMatrix(LibGearTextureAnimation *pImage, s16 scale);
 extern s32 BattlePushCameraOutOfActors(u16 *pTarget, u16 *pPoint);
 extern void BattleReleaseSkeletonObjects(BattleBlockPool* pPool, BattleSprite* pSprites);
 
+extern void BattleShadeModelPrims(BattleModelFrame *pFrame, u8 *pDst, u8 *pDstCopy, s32 addR, s32 addG, s32 addB);
+
 #endif

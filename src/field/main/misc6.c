@@ -819,14 +819,13 @@ void FieldScriptVMHandlerPartyMemberBoardGear(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
-extern void FieldPartyMemberLeaveGear(void);
 
 void FieldScriptVMHandlerPartyMemberLeaveGear(void) {
     u8 index;
 
     index = SCRIPT_READ_U8_REL(1);
     if (g_GamePartyMembers[index] != CHARACTER_ID_NONE && g_pGameState->gearRide[index]) {
-        FieldPartyMemberLeaveGear();
+        ((void (*)(void))FieldPartyMemberLeaveGear)();
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }

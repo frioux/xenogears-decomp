@@ -48,7 +48,6 @@ typedef struct {
     /* 0x3 */ u8 groupBits;
 } WorldMapTileZoneCell; // Size: 0x4
 
-extern void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y, s16 maxWidth, s16 maxRows);
 
 extern SystemString g_WorldMapAreaNameString;
 extern SystemString g_WorldMapMode4AreaNameString;

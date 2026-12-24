@@ -35,7 +35,6 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
     return BATTLE_ABS_DIFF(a - b);
 }
 
-extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 // The block BattleCreateActorDistanceTask adds after its timer entry: the actor to
 // watch, the animation it plays while waiting, the distance measured last frame,
@@ -282,7 +281,7 @@ void BattleLoadSoundWdsFile(void) {
     if (SoundFindWdsEntry(pWds->id) == NULL) {
         BattleFreeWdsEntry();
         g_BattleWdsEntry = SoundLoadWdsFile(pWds, 0);
-        while (SoundGetPendingSpuCommandType(0) != 0) {
+        while (((s16 (*)(s32))SoundGetPendingSpuCommandType)(0) != 0) {
             BattleRunFrame();
         }
         g_BattleSoundArchiveLoaded = 1;

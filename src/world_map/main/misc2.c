@@ -13,6 +13,7 @@
 #include "system/sound.h"
 #include "system/string.h"
 #include "system/memory_map.h"
+#include "system/graphics.h"
 
 // the menu-mode fade: WorldMapDrawFadeFrames takes a frame count and a per-frame shade
 // step, so the enter fade lifts the shade from 0 to WORLD_MAP_MENU_FADE_FRAMES *
@@ -708,7 +709,6 @@ void WorldMapFlushDrawAndCache(void) {
     ExitCriticalSection();
 }
 
-extern void GraphicsDrawPauseLetters(int x, int y);
 
 void WorldMapPause(void) {
     RECT rect;

@@ -57,7 +57,6 @@ extern s32 g_BattleSlotConfirmLatched;
 void BattleSetTextColor(s32 arg);
 void BattleStartTextScreen(s32 arg);
 void BattleSetScreenMode(s32 mode);
-void BattleSetTextCursor(s32 a, s32 b);
 void BattleDrawTextRight(u8* pText);
 void BattleSetTextSpriteEntry(s32 entry, s32 mode);
 void BattlePlaySoundEffectById(s32 arg);

@@ -213,4 +213,12 @@ extern void BattleFreeSoundSeds(void);
 extern void BattleInitDispEnvAndDrawEnv(void);
 extern void BattleStartMoveToTargetPosition(BattleActorSprite *pSprite, s32 animId);
 
+extern void BattleActorFaceTarget(BattleActorSprite *pActor, u8 *pArgs);
+
+extern void BattleActorSetStepTowardTarget(BattleActorSprite *pSprite, u8 *pArgs);
+
+struct BattleActorScriptFile;
+struct BattleModelFiles;
+extern void BattleCreateActor(s32 slot, u16 flags, struct BattleActorScriptFile *pPartBuffer, struct BattleModelFiles *pModelBuffer, s16 textureX, s16 textureY, s16 clutX, s16 clutY, s16 *pSpawnPos);
+
 #endif

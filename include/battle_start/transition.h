@@ -53,4 +53,9 @@ typedef struct {
     /* 0x00064 */ BattleStartRipplePiece pieces[2][BATTLE_SHATTER_ROWS][BATTLE_SHATTER_COLS]; // [upper left or lower right]
 } BattleStartRipple; // Size: 0x10FA4
 
+struct BattleStartStageModel;
+extern u8 BattleStartLoadStage(void** ppData, void* pFileBuffer, struct BattleStartStageModel* pModel, MATRIX* pLightMatrix, MATRIX* pColorMatrix, u8* pClearColor);
+
+extern void BattleStartSpawnLoadTask(u8* pEnemyFile);
+
 #endif

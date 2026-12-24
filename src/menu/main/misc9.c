@@ -50,7 +50,6 @@ extern s32 g_MenuPanelValueQuadY[];
 void MenuSwapInventoryItems(s32 index0, s32 index1);
 u_char MenuEquipItemFromPanel(u_char partySlot, u_char equipSlot, u_char isExtraGroup, u_char isGear);
 // misc10 defines slotIndex as u8; the call here passes the whole word.
-void MenuApplyAbilityHeal(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, s32 slotIndex, u8 isGear);
 
 u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
     MenuShopItem* pItem;
@@ -798,7 +797,7 @@ void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind) {
                     }
                 }
                 if (refresh) {
-                    MenuApplyAbilityHeal(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[partySlot], g_Menu->pManager->currentCharacterIDs[i], column, panelKind);
+                    ((void (*)(MenuDressingRoom*, u8, u8, s32, u8))MenuApplyAbilityHeal)(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[partySlot], g_Menu->pManager->currentCharacterIDs[i], column, panelKind);
                 }
                 refresh = 0;
             }

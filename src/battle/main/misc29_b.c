@@ -13,6 +13,8 @@
 #include "battle/sprite_flags.h"
 #include "battle/tasks.h"
 #include "main/game.h"
+#include "battle_start/transition.h"
+#include "system/sound.h"
 
 // BattleLoadStage's argument also picks the transition into the battle; 0, 5 and any other value
 // shatter the screen.
@@ -172,8 +174,6 @@ extern void BattleStartRunTileFadeTransition(void);
 extern void BattleStartRunRippleTransition(void);
 extern void BattleStartRunCosineRippleTransition(void);
 extern void BattleStartRunHeldTileFadeTransition(void);
-extern u8 BattleStartLoadStage(void *pData, void *pFileBuffer, void *pStreamBuffer, void *pTileSource,
-                        void *pTileSourceTail, void *pColorSources);
 extern u8 g_BattleLightMatrix[];
 extern u8 g_BattleDrawEnvColor[];
 
@@ -219,7 +219,6 @@ void BattleLoadStage(s32 stage) {
     BattleSetClearColorPointers((s32)g_BattleDrawEnvColor, (s32)&g_BattleStateWork.buffers[1].drawEnv.r0);
 }
 
-extern void BattleStartSpawnLoadTask(s32 arg0);
 extern void BattleInitFrameRenderState(void);
 extern void BattleInitStateWorkBuffers(void);
 
@@ -281,7 +280,6 @@ typedef struct {
 } BattleArchiveEntry; // Size: 0x4
 
 extern BattleArchiveEntry g_BattleSoundEffectArchiveEntries[];
-extern s16 SoundGetPendingSpuCommandType(s32 flags);
 
 void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
     StreamDataQueueEntry request[4]; // the third entry ends the list
@@ -318,7 +316,7 @@ void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant) {
     BattleWaitArchiveSync();
     SoundAddSedsEntry(pBuffer1);
     pWds = SoundLoadWdsFile(pBuffer2, 0);
-    while (SoundGetPendingSpuCommandType(0) != 0) {
+    while (((s16 (*)(s32))SoundGetPendingSpuCommandType)(0) != 0) {
         BattleRunFrame();
     }
     id = g_BattleSoundEffectArchiveEntries[entryIndex].soundId + variant + (((SoundFile *)pBuffer1)->sedId << 16);
@@ -378,7 +376,7 @@ void BattleRunExitSequence(s32 mode) {
     ArchiveReadFileToBuffer(5, pBuffer, 0, CdlModeSpeed);
     BattleWaitArchiveSync();
     g_GameWdsEntrySlot3 = SoundLoadWdsFile(pBuffer, 0);
-    while (SoundGetPendingSpuCommandType(0) != 0) {
+    while (((s16 (*)(s32))SoundGetPendingSpuCommandType)(0) != 0) {
         BattleRunFrame();
     }
     HeapFree(pBuffer);
@@ -517,7 +515,7 @@ void BattleStartActorAction(s32 skipApproach, s32 slot, s32 slotMask, s32 return
                 BattleWaitArchiveSync();
                 BattleFreeWdsEntry();
                 g_BattleWdsEntry = SoundLoadWdsFile(pBuffer, 0);
-                while (SoundGetPendingSpuCommandType(0) != 0) {
+                while (((s16 (*)(s32))SoundGetPendingSpuCommandType)(0) != 0) {
                     BattleRunFrame();
                 }
                 HeapFree(pBuffer);

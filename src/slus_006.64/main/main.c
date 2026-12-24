@@ -19,7 +19,6 @@
 extern u_char g_BuiltinArchiveTable[];
 extern u_char g_BuiltinArchiveHeader[];
 
-extern s32 SoundGetPendingSpuCommandType(u32 flags);
 
 void MainSystemInit(void) {
     RECT rect;

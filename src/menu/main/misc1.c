@@ -33,7 +33,6 @@ extern u_char g_MenuMainTitleStringIds[]; // String IDs of the menu strings
 
 u_char MenuRunSelectedChoice(u_char choiceBase);
 // misc3 defines it returning u_char; the caller here tests the whole word.
-s32 MenuConfirmationWindow(u_char textId, u_char secondTextId, u_char waitForChoice);
 
 extern u32 g_MenuMainRowXOffsets[];
 extern s32 g_MenuLoadGameSelectionResourceIds[];
@@ -164,7 +163,7 @@ void MenuCdChangeMain(void) {
     }
     MenuSetupPointerCursors(MENU_CURSORS_FOLLOW);
     if ((u_char)MenuConfirmationWindow(0x7D, MENU_WINDOW_TEXT_NONE, TRUE) != 0 || g_MenuWindowTextBackPressed != 0) {
-        if (MenuConfirmationWindow(0x80, MENU_WINDOW_TEXT_NONE, TRUE) != 0) {
+        if (((s32 (*)(u_char, u_char, u_char))MenuConfirmationWindow)(0x80, MENU_WINDOW_TEXT_NONE, TRUE) != 0) {
             shouldReset = 0;
         }
     }

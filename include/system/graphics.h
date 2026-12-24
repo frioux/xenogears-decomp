@@ -87,4 +87,6 @@ extern s32 g_SystemSemiTransMode;
 extern s32 MenuResourceBuildRotatedPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims, s32 context, u16 x, u16 y, u16 scaleX, u16 scaleY, u16 angle);
 extern s32 MenuResourceBuildMirroredPolys(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims, s32 context, s32 posX, s32 posY, s32 size, s32 flipHorizontal, s32 flipVertical);
 
+extern void GraphicsDrawPauseLetters(int x, int y);
+
 #endif

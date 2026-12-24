@@ -121,7 +121,7 @@ void HeapConsolidate(void);
 void HeapPinBlock(HeapBlock* pBlock);
 void HeapUnpinBlock(HeapBlock* pBlock);
 void HeapUnpinBlockCopy(HeapBlock* pBlock);
-u_int HeapFree(void* pMem);
+extern u_int HeapFree(void* pMem);
 void HeapFreeBlocksWithFlag(u_char targetFlag);
 void HeapFreeAllBlocks(void);
 void HeapForceFreeAllBlocks(void);

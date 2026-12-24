@@ -14,6 +14,7 @@
 #include "system/memory.h"
 #include "main/game.h"
 #include "battle/sprite_flags.h"
+#include "battle_effect/effects.h"
 
 // The opcodes BattleRunSpriteScriptOp runs, the operand of the script's 0xC3/0xE8/0xEC/0xF9.
 // 95 and 96 set D_800C3564, which nothing reads.
@@ -208,16 +209,11 @@ extern void BattleScriptFreeExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptCommandExtraActor(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleScriptStartColorTint(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetSpriteModelPartsDraw(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleActorFaceTarget(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleActorSetStepTowardTarget(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleActorCopyLinkedStep(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleStartScreenShatter(SpriteData* pSpriteData, u8* pArgs);
-extern void SpriteSetDirection(SpriteData* pSpriteData, s32 direction);
 extern void BattleSetRotationZFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationXFromVelocity(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleSetRotationFromVelocity(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleEffectCreateSpriteRow(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleEffectCreateSpriteScroll(SpriteData* pSpriteData, u8* pArgs);
 // The 0x18-byte block BattleCreateSpriteFollowTask adds after its timer entry: the
 // actor whose joint leads, the sprite it drags along, the two direction-transform
 // slots the script byte at 0x24/0x28 packs (one nibble each), and the frame and
@@ -663,10 +659,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pSpriteData->flags_0xAC.flags &= ~BATTLE_SCRIPT_FLAG_AC_MIRRORED;
         BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~BATTLE_SCRIPT_FLAG_FLIP_X;
         BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~BATTLE_SCRIPT_FLAG_FLIP_Y;
-        SpriteSetDirection(pSpriteData, 0);
+        ((void (*)(SpriteData*, s32))SpriteSetDirection)(pSpriteData, 0);
         break;
     case BATTLE_SPRITE_OP_SET_DIRECTION:
-        SpriteSetDirection(pSpriteData, (s8)pArgs[0] << 4);
+        ((void (*)(SpriteData*, s32))SpriteSetDirection)(pSpriteData, (s8)pArgs[0] << 4);
         break;
     case BATTLE_SPRITE_OP_TURN_STEP_Z:
         BattleActorRotateStepZ(pSpriteData, pArgs);
@@ -712,10 +708,10 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleCreateTrailTask(pSpriteData, AnimScriptResolveVariablePointer(pSpriteData, pArgs));
         break;
     case BATTLE_SPRITE_OP_CREATE_SPRITE_ROW:
-        BattleEffectCreateSpriteRow(pSpriteData, pArgs);
+        ((void (*)(SpriteData*, u8*))BattleEffectCreateSpriteRow)(pSpriteData, pArgs);
         break;
     case BATTLE_SPRITE_OP_CREATE_SPRITE_SCROLL:
-        BattleEffectCreateSpriteScroll(pSpriteData, pArgs);
+        ((void (*)(SpriteData*, u8*))BattleEffectCreateSpriteScroll)(pSpriteData, pArgs);
         break;
     case BATTLE_SPRITE_OP_REMOVE_TRAIL:
         pWork = TimerWorkListFindEntryForDataAndCallback(pSpriteData->pAnimTask, (WorkListCallback_t)BattleUpdateTrailTask);

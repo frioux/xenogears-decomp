@@ -19,7 +19,6 @@
 // The word g_DebugTable names, read through its fixed address: as a literal address the
 // load stays inside the wait loop below, where a symbol's would be hoisted out of it.
 
-extern s16 SoundGetPendingSpuCommandType(s32 flags);
 // Prototyped on purpose: an implicit memcpy declaration makes cdk cc1 emit the
 // memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
@@ -250,7 +249,7 @@ SoundFile *BattleLoadArchiveChunks(BattleSoundArchive *pBuffer) {
             g_BattleActorArchiveReady = 0;
             pWdsEntry = &g_BattleWdsEntry;
             *pWdsEntry = SoundLoadWdsFile((SoundWDSEntry *)pChunk, 0);
-            while (SoundGetPendingSpuCommandType(0) != 0) {
+            while (((s16 (*)(s32))SoundGetPendingSpuCommandType)(0) != 0) {
                 if (BATTLE_DEBUG_TABLE != -1) {
                     pollhost();
                 }
@@ -286,7 +285,6 @@ void BattleRemoveSedsEntries(s32 *pBuffer) {
     }
 }
 
-extern void SpriteSetDirection(SpriteData *pSpriteData, s16 direction);
 
 typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 

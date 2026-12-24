@@ -267,4 +267,8 @@ extern void BattleFreeEntry3StringTable(void);
 extern void BattleFreeSlotStringTable(void);
 extern void BattleUpdateSlotPanels(void);
 
+extern void BattleReleaseSpriteColumnWork(u8 slot);
+
+extern void BattleSetupGearCommandPanel(u8 slot);
+
 #endif

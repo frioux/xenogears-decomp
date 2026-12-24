@@ -8,7 +8,6 @@
 #include "field/script_vm.h"
 
 extern void FieldSetActorAnimation(SpriteData* pSprite, int animationId, FieldActor* pActor);
-extern void FieldPartyMemberLeaveGear(s32);
 extern void FieldPartyUpdateGearRides(s32);
 
 void FieldPartyApplyGearRideChanges(void) {

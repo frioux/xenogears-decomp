@@ -14,6 +14,7 @@
 #include "psyq/libgte.h"
 #include "field/script_vm.h"
 #include "system/graphics.h"
+#include "system/string.h"
 
 // Frame counter shared by every text box: it cycles 0..4 and picks the frame
 // rect the cursor and the continue arrow are drawn with.
@@ -447,8 +448,6 @@ extern u_short g_FieldTextBoxStringVramPositions[];
 extern s32 g_FieldTextBoxAllocationCursor;
 // The string init takes the values unsigned: the VRAM strip and the two extents
 // are passed without a sign extension.
-extern void SystemStringInit(SystemString* pString, s32 vramX, s32 vramY, s32 x, s32 y, s32 maxWidth,
-                             s32 maxRows);
 
 // Extra left inset the text takes when a portrait is drawn beside it.
 #define FIELD_TEXT_BOX_PORTRAIT_INDENT 0x44
@@ -535,7 +534,7 @@ s32 FieldTextBoxSetUp(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width
     if (g_FieldActors[curActorIndex].pActorData->faceId != FIELD_FACE_ID_NONE) {
         inset = (boxFlags & (FIELD_DIALOG_FLAG_PORTRAIT_RIGHT | FIELD_DIALOG_FLAG_NO_PORTRAIT)) == 0 ? FIELD_TEXT_BOX_PORTRAIT_INDENT : 0;
     }
-    SystemStringInit(TEXT_BOX_STRING(textBoxIndex), g_FieldTextBoxStringVramPositions[slot * 2],
+    ((void (*)(SystemString*, s32, s32, s32, s32, s32, s32))SystemStringInit)(TEXT_BOX_STRING(textBoxIndex), g_FieldTextBoxStringVramPositions[slot * 2],
                      g_FieldTextBoxStringVramPositions[slot * 2 + 1], x + FIELD_TEXT_BOX_BORDER_WIDTH + inset,
                      y + FIELD_TEXT_BOX_BORDER_WIDTH, width, height);
 

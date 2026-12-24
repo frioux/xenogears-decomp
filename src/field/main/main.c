@@ -21,6 +21,7 @@
 #include "field/graphics.h"
 #include "system/debug.h"
 #include "system/memory_map.h"
+#include "system/graphics.h"
 
 extern int g_FrameDeltaTime;
 
@@ -221,7 +222,6 @@ s32 FieldIsWdsReloadBlocked(void) {
 
 
 extern void FieldDebugResetCursor(void);
-extern void GraphicsDrawPauseLetters(s16 x, s16 y);
 
 void FieldMain(void) {
     // Never touched: retail's frame spends 8 bytes below the saves (0x10-0x17) on
@@ -305,7 +305,7 @@ void FieldMain(void) {
         if (ControllerGetType(0) == 0) {
             exitState = g_PlayTimeVBlanks;
             SoundMuteAllSpuChannels();
-            GraphicsDrawPauseLetters(136, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 100);
+            ((void (*)(s16, s16))GraphicsDrawPauseLetters)(136, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 100);
             do {
                 DrawSync(0);
                 VSync(2);
@@ -319,7 +319,7 @@ void FieldMain(void) {
             g_FieldPauseDisabled == 0) {
             exitState = g_PlayTimeVBlanks;
             SoundMuteAllSpuChannels();
-            GraphicsDrawPauseLetters(136, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 100);
+            ((void (*)(s16, s16))GraphicsDrawPauseLetters)(136, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 100);
             do {
                 DrawSync(0);
                 VSync(2);

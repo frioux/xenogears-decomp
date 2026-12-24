@@ -162,4 +162,6 @@ extern void SystemStringSetHighlightRow(SystemString* pString, s32 row);
 extern void SystemFontDrawGlyph(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane);
 extern int SystemGetGlyphWidth(u16 firstByte, u16 secondByte);
 
+extern void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y, s16 maxWidth, s16 maxRows);
+
 #endif

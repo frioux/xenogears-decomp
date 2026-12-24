@@ -231,7 +231,6 @@ extern s32 g_BattleRoundNumber;
 extern s32 g_BattleAiTargetDistance;
 extern s32 g_BattleActorDistance2D;
 extern s32 g_BattleFacingAngle;
-extern void BattleSetTextCursor(s32, s32);
 extern void BattleStartEvent(void);
 extern void BattleSetScreenMode(s32);
 extern void BattleMarkSlotAndQueueIfAllMarked(s32);

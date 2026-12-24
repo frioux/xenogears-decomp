@@ -133,12 +133,9 @@ extern void BattleFreeActorAnimTask(void *pArg);
 extern void BattleActorTickAnimScript(AnimTask *pTask);
 extern void BattleActorDrawProjected(AnimTask *pTask);
 extern void BattleLoadSoundEffectFilesAndPlay(s32 entryIndex, s32 variant);
-extern void BattleSetupGearCommandPanel(s32 slot);
-extern void BattleReleaseSpriteColumnWork(s32 slot);
 extern s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 pTarget);
 extern s16 BattleAngleToTarget(BattleActorSprite *pSprite);
 extern s16 BattleAngleToSprite(BattleActorSprite *pFrom, BattleActorSprite *pTo);
-extern void SpriteSetDirection(SpriteData *pSprite, s16 direction);
 extern BattleActor *g_BattleActors[];
 
 // An opcode handler takes the event actor running it and the opcode's address, and returns how far
@@ -253,5 +250,7 @@ extern void BattleEventPlayPropAnimation(AnimTask *pProp, s32 animId);
 extern AnimTask *BattleEventSpawnProp(SpriteAnimPackageFileHeader *pAnimFile, SVEC *pPosition);
 extern void BattleEventFreeProp(AnimTask *pProp);
 extern void BattleEventHoldCamera(void);
+
+extern void BattleEventDrawTextCursor(s16 x, s16 y);
 
 #endif

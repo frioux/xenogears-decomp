@@ -14,6 +14,9 @@
 #include "battle/menu.h"
 #include "battle/actor.h"
 #include "system/model.h"
+#include "battle/tasks.h"
+#include "battle_start/transition.h"
+#include "system/sound.h"
 
 extern u8 g_TaskHeapAllocFlags;
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
@@ -75,16 +78,8 @@ extern u8 g_BattleStartActorTextureWidths[];
 extern u16 g_BattleStartPartyTextureX;
 extern u32* g_BattleStartImageList;
 
-extern void BattleCreateActor(s32 slot, u16 flags, void* pPartBuffer, void* pModelBuffer, s16 textureX,
-                              s16 textureY, s16 clutX, s16 clutY, s16* pSpawnPos);
 extern void BattleCreateModelActorSprite(u32 slot);
-extern AnimTask* BattleCreateAnimTask(void* pAnimFile, s32 clutX, s32 clutY, s32 texX, s32 texY, s32 unk5,
-                                      s32 posX, s32 posY, s32 posZ, s32 animId, s32 direction, s32 unused1,
-                                      s32 unused2, s32 clut);
-extern void SpriteSetPositionXZ(SpriteData* pSpriteData, s16 x, s16 z);
-extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern s32 SpriteGetPositionX(SpriteData* pSpriteData);
-extern s16 SoundGetPendingSpuCommandType(s32 flags);
 extern void BattleEnableActorShadows(void);
 
 void BattleStartLoadEnemyActors(BattleStartEnemyFile* pFile);
@@ -235,7 +230,7 @@ void BattleStartCreateSlotSprite(s32 slot, s32 bufferIndex, s32 animId) {
     SpriteData* pSprite;
     s16 facing;
 
-    pTask = BattleCreateAnimTask(g_BattleStateWork.partyBuffers[bufferIndex].pBuffer, 0, slot + 0x1C0,
+    pTask = ((AnimTask* (*)(void*, s32, s32, s32, s32, s32, s32, s32, s32, s32, s32, s32, s32, s32))BattleCreateAnimTask)(g_BattleStateWork.partyBuffers[bufferIndex].pBuffer, 0, slot + 0x1C0,
                                  g_BattleStateWork.partyBuffers[bufferIndex].texX,
                                  g_BattleStateWork.partyBuffers[bufferIndex].texY, 0x20, 0, 0, 0, animId, 0, 0, 0,
                                  g_BattleStateWork.partyBuffers[bufferIndex].clut);
@@ -246,7 +241,7 @@ void BattleStartCreateSlotSprite(s32 slot, s32 bufferIndex, s32 animId) {
     g_BattleStateWork.slotSprites[slot] = pTask->task1.pData;
     g_BattleStateWork.slotTasks[slot] = pTask;
     SPRITE_SLOT(pSprite) = slot;
-    SpriteSetPositionXZ(pSprite, g_BattleStateWork.slots[slot].x, g_BattleStateWork.slots[slot].z);
+    ((void (*)(SpriteData*, s16, s16))SpriteSetPositionXZ)(pSprite, g_BattleStateWork.slots[slot].x, g_BattleStateWork.slots[slot].z);
     facing = (g_BattleStateWork.slots[slot].sideFlag != 0) << 11;
     SpriteSetFacing(pSprite, facing);
     SpriteSetDirection(pSprite, facing);
@@ -359,7 +354,7 @@ void BattleStartWaitActorLoads(void* pEntry) {
 
 void BattleStartWaitSounds(void* pEntry) {
     BattleStartLoadTask* pTask = (BattleStartLoadTask*)pEntry;
-    if (SoundGetPendingSpuCommandType(0) == 0) {
+    if (((s16 (*)(s32))SoundGetPendingSpuCommandType)(0) == 0) {
         HeapFree(pTask->pImages);
         BattleStartQueuePartyGears();
         TimerWorkListSetTaskCallback(pEntry, BattleStartWaitActorLoads);

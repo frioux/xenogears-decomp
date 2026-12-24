@@ -25,7 +25,6 @@ extern s16 g_BattleActorStageFileEnd[]; // and one past its last frame
 void BattleActorTickAnimScript(AnimTask* pTask);
 void BattleActorDrawProjected(AnimTask* pTask);
 void BattleFreeActorAnimTask(void* pArg);
-extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 direction);
 extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
 extern void BattleFaceActorsTowardEachOther(BattleActorSprite* p0, BattleActorSprite* p1);
 extern void BattleRunCommandRow(BattleActorSprite* pSprite);

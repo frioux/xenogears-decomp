@@ -541,4 +541,6 @@ extern s32 SoundUnkDebug0(void* p);
 extern int SoundValidateFile(SoundFile* pSoundFile, u32 magicBytes, unsigned short targetValue);
 extern void SoundWdsSetTransferParamters(int transferAddress, int numBytesToTransfer);
 
+extern s32 SoundGetPendingSpuCommandType(u32 flags);
+
 #endif

@@ -28,7 +28,6 @@
 #include "system/memory_map.h"
 #include "system/model.h"
 
-extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 
 // Every bit of autoRotateDirections / blockedDirections
 #define FIELD_DIRECTION_MASK_ALL 0xFF
@@ -1003,7 +1002,6 @@ void FieldPollControllers(void) {
     }
 }
 
-extern void ModelSetBackColor12(s32 x, s32 y, s32 z);
 
 // Composes every actor's model matrix (and its sprite's parent matrix), then
 // submits the models that are on screen.
@@ -1136,7 +1134,7 @@ void FieldRenderModels(void) {
             localMatrix = modelMatrix;
             ScaleMatrix(&localMatrix, &halfScale);
             ModelSetLightMatrix(&localMatrix);
-            ModelSetBackColor12(g_FieldWorld.ambientR, g_FieldWorld.ambientG, g_FieldWorld.ambientB);
+            ((void (*)(s32, s32, s32))ModelSetBackColor12)(g_FieldWorld.ambientR, g_FieldWorld.ambientG, g_FieldWorld.ambientB);
         }
         g_ModelRenderTestFlags = 0;
         if (!(g_FieldActors[i].status & ACTOR_STATUS_INVISIBLE)) {
@@ -1857,7 +1855,6 @@ void FieldLoadTIM(u_long* pTimData) {
     }
 }
 
-extern void FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pActor, ActorData* pData);
 
 void FieldSnapPartyToPlayer(void) {
     ActorData* pData;
@@ -1866,7 +1863,7 @@ void FieldSnapPartyToPlayer(void) {
     FieldActor* pActor;
     int partyId;
 
-    FieldUpdateActorHeight(g_PlayerActorIndex,
+    ((void (*)(int, int, FieldActor*, ActorData*))FieldUpdateActorHeight)(g_PlayerActorIndex,
                   ((s16*)&g_FieldActors[g_PlayerActorIndex].pActorData->position.vy)[1],
                   &g_FieldActors[g_PlayerActorIndex],
                   g_FieldActors[g_PlayerActorIndex].pActorData);
@@ -1885,7 +1882,7 @@ void FieldSnapPartyToPlayer(void) {
         if (partyId == 0) {
             continue;
         }
-        FieldUpdateActorHeight(i, ((s16*)&g_FieldActors[i].pActorData->position.vy)[1], pActor, pData);
+        ((void (*)(int, int, FieldActor*, ActorData*))FieldUpdateActorHeight)(i, ((s16*)&g_FieldActors[i].pActorData->position.vy)[1], pActor, pData);
         pSpriteData->position.x = g_FieldActors[g_PlayerActorIndex].pSpriteData->position.x;
         pSpriteData->position.y = g_FieldActors[g_PlayerActorIndex].pSpriteData->position.y;
         pSpriteData->position.z = g_FieldActors[g_PlayerActorIndex].pSpriteData->position.z;

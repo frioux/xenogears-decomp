@@ -938,13 +938,13 @@ void BattleInitActorSystem(void) {
 // The two resolved archive buffers BattleCreateActorFromArchive hands BattleCreateActor. Both open
 // with a count of relocatable words that ResolveArchiveEntryPointers fixes, then
 // the blocks those words point at.
-typedef struct {
+typedef struct BattleActorScriptFile {
     /* 0x0 */ u32 pointerCount;
     /* 0x4 */ void **ppParts; // [1] is the part block BattleResetActorScriptState takes, [2] its address
     /* 0x8 */ ResolvedArchive *pSoundBank; // the actor's sound bank 1
 } BattleActorScriptFile;
 
-typedef struct {
+typedef struct BattleModelFiles {
     /* 0x0  */ u32 pointerCount;
     /* 0x4  */ u8 *pImage; // the model image ModelLoadImageList is given
     /* 0x8  */ u8 *pFile; // the model file the actor keeps its own copy of
@@ -1267,7 +1267,6 @@ typedef struct {
     /* 0xC */ u8 *pBlockEnd; // pBlockEnd - pBlockStart is the block's size
 } BattleActorImageFile;
 
-extern void BattleCreateActor(s32, u16, BattleActorScriptFile *, BattleModelFiles *, s16, s16, s16, s16, s16 *);
 
 void BattleCreateActorFromArchive(s32 actorSlot, s16 textureX, s16 textureY, s16 clutX, s16 clutY) {
     s16 *pSrc;

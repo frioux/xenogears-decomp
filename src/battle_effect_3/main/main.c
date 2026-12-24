@@ -9,6 +9,7 @@
 #include "battle/model.h"
 extern void *memcpy(u_char *pDst, u_char *pSrc, int size);
 #include "psyq/rand.h"
+#include "battle_effect/effects.h"
 
 // One of a sprite's quads flying apart.
 typedef struct {

@@ -18,7 +18,6 @@ typedef struct {
 } BattleActionMessages; // Size: 0x3
 
 extern s32 BattleActorCanAddGaugePoints(BattlingActor* p, s32 arg1);
-extern short BattleActorTryBackstep(BattlingActor* p);
 extern u8 g_BattleRubberBandEnabled;
 extern void BattleRollWorkActionFlags(BattleWork* pWork);
 extern s32 BattleRollActorFlag8000(BattlingActor* pActor, s32 arg1);

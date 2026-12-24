@@ -75,7 +75,6 @@ extern u8* g_BattleStageLightRow;
 extern POLY_G4 g_BattleBackdropQuads[2];
 
 extern void BattleClearOrderingTable(BattleOrderingTablePair *pWork);
-extern void ModelSetDirectionalLight(s32 index, ModelLight* pPoly);
 extern void BattleUpdateSpinCamera(s32 isSmooth);
 extern void BattleStartReplay(s32);
 extern void BattleRestoreSavedPositions(void);
@@ -816,7 +815,7 @@ void BattleFadeActorLights(BattleLightGroup* pGroup, BattlingActor* pActor, s32 
     pNode->payload.pLight->x -= pActor->pTarget->position.vx;
     pNode->payload.pLight->y -= pActor->pTarget->position.vy;
     pNode->payload.pLight->z -= pActor->pTarget->position.vz;
-    ModelSetDirectionalLight(lightIndex, pNode->payload.pLight);
+    ((void (*)(s32, ModelLight*))ModelSetDirectionalLight)(lightIndex, pNode->payload.pLight);
     pNode = pGroup->pLightNodes[2];
     pNode->payload.pLight->r = pNode->payload.pLight->g = pNode->payload.pLight->b = 0;
     pNode->payload.pLight->x = pActor->position.vx;
@@ -825,7 +824,7 @@ void BattleFadeActorLights(BattleLightGroup* pGroup, BattlingActor* pActor, s32 
     pNode->payload.pLight->x -= g_BattleCameraPos.vx;
     pNode->payload.pLight->y -= g_BattleCameraPos.vy;
     pNode->payload.pLight->z -= g_BattleCameraPos.vz;
-    ModelSetDirectionalLight(2, pNode->payload.pLight);
+    ((void (*)(s32, ModelLight*))ModelSetDirectionalLight)(2, pNode->payload.pLight);
 }
 
 // The camera/floor phase of the battle frame: the camera matrix and the two HUD
@@ -878,7 +877,7 @@ done:
     pLight->b = 0x800;
     pLight->g = 0x800;
     pLight->r = 0x800;
-    ModelSetDirectionalLight(0, pGroup->pLightNodes[0]->payload.pLight);
+    ((void (*)(s32, ModelLight*))ModelSetDirectionalLight)(0, pGroup->pLightNodes[0]->payload.pLight);
     gte_SetBackColor(g_BattleBackColorA, g_BattleBackColorG, g_BattleBackColorB);
     BattleFadeActorLights(pGroup, &g_BattleActor1, 1);
     BattleUpdateNodeTree(g_BattleActor1.pModelNode);
@@ -937,7 +936,7 @@ s32 BattleRenderLightGroupFrame(BattleLightGroup* pGroup) {
     pLight->b = 0x800;
     pLight->g = 0x800;
     pLight->r = 0x800;
-    ModelSetDirectionalLight(0, pGroup->pLightNodes[0]->payload.pLight);
+    ((void (*)(s32, ModelLight*))ModelSetDirectionalLight)(0, pGroup->pLightNodes[0]->payload.pLight);
     gte_SetBackColor(g_BattleBackColorA, g_BattleBackColorG, g_BattleBackColorB);
     BattleFadeActorLights(pGroup, &g_BattleActor1, 1);
     BattleUpdateNodeTree(g_BattleActor1.pModelNode);

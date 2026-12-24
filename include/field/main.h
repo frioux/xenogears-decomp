@@ -444,4 +444,6 @@ extern u16* g_FieldFadedPaletteBuffer;
 
 extern void FieldClampPolyFT4UVs(POLY_FT4* poly, short u0, short v0, short u1, short v1, short u2, short v2, short u3, short v3);
 
+extern void FieldPartyMemberLeaveGear(s32 partyIndex);
+
 #endif

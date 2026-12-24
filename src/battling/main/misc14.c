@@ -21,7 +21,6 @@ extern s32 g_BattleTimerStartCount;
 extern BattleOrderingTablePair *g_BattlePendingDisplayWork;
 extern s32 g_BattleShadowColorChanged;
 
-extern void ModelSetDirectionalLight(s32 index, void *pLight);
 extern void BattleResumeTask(void *pCtx);
 
 void BattleEnableBackColor(void) {

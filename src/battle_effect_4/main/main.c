@@ -10,6 +10,7 @@
 #include "battle/scene.h"
 #include "battle/sprite_flags.h"
 #include "battle_effect/sprite.h"
+#include "battle_effect/effects.h"
 
 // Copies of a sprite side by side, drifting with the step it would have moved by.
 typedef struct {

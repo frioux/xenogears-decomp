@@ -10,6 +10,8 @@
 #include "system/memory.h"
 #include "system/model.h"
 #include "psyq/abs.h"
+#include "battle_effect/effects.h"
+#include "system/animation.h"
 
 // An effect record is only drawn once its projected depth reaches this.
 #define BATTLE_EFFECT_MIN_DRAW_DEPTH 64
@@ -26,9 +28,6 @@ extern SVECTOR g_BattleShatterLowerVertices[3];
 extern void BattleCreateShatterTask(void);
 extern void BattleDrawShatterTask(WorkListEntry *pTask);
 extern void BattleDestroyShatterTask(BattleScreenShatter *pTask);
-extern void BattleEffectCreateShatter(void *pArg0, void *pArg1, void *pBase, s32 arg3, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
-extern void SpriteSetDirection(BattleActorSprite *pActor, s16 direction);
-extern void BattleEffectCreateWave(void *pArg, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
 void BattleScriptUploadTextures(s32 unused, u8 *pArgs) {
     s32 pad[3];
     u8 *pData;

@@ -9,9 +9,9 @@
 #include "system/archive.h"
 #include "system/sound.h"
 #include "system/kernel.h"
+#include "system/memory.h"
 
 // system/memory.h has it return a u_int, which changes the register use of the shutdown code here
-extern void HeapFree(void* pMem);
 
 typedef struct {
     /* 0x00 */ VECTOR scale;
@@ -225,7 +225,7 @@ s32 WorldMapShutdownScene(void) {
 
     SoundStopAllElements();
     SoundRemoveSedsEntry(g_MenuSedsFile);
-    HeapFree(g_MenuSedsFile);
+    ((void (*)(void*))HeapFree)(g_MenuSedsFile);
     WorldMapFreeSpriteSets();
     WorldMapFreeCloudBuffers();
     WorldMapFreeCloudPrimBuffers();
@@ -234,11 +234,11 @@ s32 WorldMapShutdownScene(void) {
     WorldMapFreeSpriteGroupTable();
     WorldMapFreePrimTemplateBuffers();
     WorldMapFreeTileCells();
-    HeapFree(g_WorldMapGfxEnvs[0].pOt);
-    HeapFree(g_WorldMapGfxEnvs[1].pOt);
-    HeapFree(g_WorldMapGfxEnvs[0].pTilePrims);
-    HeapFree(g_WorldMapGfxEnvs[1].pTilePrims);
-    HeapFree(g_WorldMapDecompressedMapData);
+    ((void (*)(void*))HeapFree)(g_WorldMapGfxEnvs[0].pOt);
+    ((void (*)(void*))HeapFree)(g_WorldMapGfxEnvs[1].pOt);
+    ((void (*)(void*))HeapFree)(g_WorldMapGfxEnvs[0].pTilePrims);
+    ((void (*)(void*))HeapFree)(g_WorldMapGfxEnvs[1].pTilePrims);
+    ((void (*)(void*))HeapFree)(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
     v = g_WorldMapCameraRot.vy;
     g_GameState.mapNum = 0x269;

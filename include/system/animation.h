@@ -323,4 +323,8 @@ extern SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount);
 extern void SpriteUpdateMoveStep(SpriteData* pSpriteData);
 extern void TimerWorkListDeleteTask(WorkListEntry* pTask);
 
+extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
+
+extern void SpriteSetPositionXZ(SpriteData* pSpriteData, s32 x, s32 z);
+
 #endif

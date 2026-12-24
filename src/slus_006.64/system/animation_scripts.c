@@ -9,6 +9,7 @@
 #include "system/graphics.h"
 #include "psyq/rand.h"
 #include "battle/actor.h"
+#include "battle/model.h"
 
 extern u8 g_GfxPauseLettersCompressed[];
 // What SpriteUploadScriptImages uploads and where; SpriteAnimScriptExecCommand sets them.
@@ -78,9 +79,7 @@ typedef struct {
 
 
 extern void* memcpy(u_char* pDst, u_char* pSrc, int size);
-extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 // in the battle overlay
-extern void BattleShadeModelPrims(ModelPart* pModelPart, void* pPacket, void* pPacketCopy, s32 red, s32 green, s32 blue);
 
 // The sprite's position in whole units.
 #define SET_VEC_TO_SPRITE(pVec, pSprite)         \

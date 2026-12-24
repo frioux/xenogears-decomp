@@ -6,9 +6,9 @@
 #include "battle/scene.h"
 #include "system/memory.h"
 #include "battle_event/event.h"
+#include "system/sound.h"
 
 extern void* bzero(void*, s32);
-extern s32 SoundGetPendingSpuCommandType(s32);
 extern s32 BattleDrawSpritePackage(s32 id, POLY_FT4* pPrims, s16 x, s16 y);
 
 void BattleEventInit(void) {

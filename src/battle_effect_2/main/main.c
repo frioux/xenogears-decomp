@@ -6,6 +6,7 @@
 #include "system/sprite.h"
 #include "system/graphics.h"
 #include "battle/state.h"
+#include "battle_effect/effects.h"
 
 // The sprite is drawn in horizontal rows this tall, each shifted on its own.
 #define BATTLE_EFFECT_WAVE_ROW_HEIGHT 4

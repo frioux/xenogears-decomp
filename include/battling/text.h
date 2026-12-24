@@ -88,4 +88,6 @@ extern u8* g_BattleSpriteArchiveBuffer;
 
 extern void BattleFreeScreenBuffer(s32 forgetOnly);
 
+extern void BattleSetTextCursor(s32 x, s32 y);
+
 #endif

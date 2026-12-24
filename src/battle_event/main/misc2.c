@@ -12,14 +12,13 @@
 #include "battle/model.h"
 #include "system/memory.h"
 #include "battle_event/event.h"
+#include "system/string.h"
 
 extern u8 g_BattleDiscChangePending;
 extern u8 g_BattleTurnLoopDisabled;
 extern u8 g_BattleExitPlaysMovie;
 extern u16 g_MovieRequestTotalFrames;
 
-extern void SystemStringInit(SystemString* pString, s32 vramX, s32 vramY, s32 x, s32 y, s32 maxWidth, s32 maxRows);
-extern void BattleEventDrawTextCursor(s32 x, s32 y);
 extern void BattleStartSlotHyperMode(u8 slot);
 extern void BattleQueueTrackedActorCommand(u16 actorSlot, u16 actorMask, s32 animId);
 extern void BattleSetArchive20Entry2(void);
@@ -127,7 +126,7 @@ u8 BattleEventShowMessage(u16 stringId, u8 speaker, u16 flags) {
         }
         g_BattleEventTextPixelY = y + 8;
         g_BattleEventTextPixelX = x + 0xC;
-        SystemStringInit(g_BattleRenderString, 0x380, 0x100, x + 0xC, y + 8, g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_COLUMNS] * 3,
+        ((void (*)(SystemString*, s32, s32, s32, s32, s32, s32))SystemStringInit)(g_BattleRenderString, 0x380, 0x100, x + 0xC, y + 8, g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_COLUMNS] * 3,
                          g_BattlePrimPool->textWindow[BATTLE_EVENT_TEXT_ROWS]);
         *(u8*)&g_BattleRenderString->backdropTile[1].tag = 4;
         g_BattleRenderString->flags |= SYSTEM_STRING_FLAG_NO_BACKDROP;
@@ -139,7 +138,7 @@ u8 BattleEventShowMessage(u16 stringId, u8 speaker, u16 flags) {
     }
     if (g_BattleRenderString->flags & SYSTEM_STRING_FLAG_STOPPED) {
         if (!(flags & BATTLE_EVENT_TEXT_NO_WINDOW)) {
-            BattleEventDrawTextCursor(g_BattleRenderString->lineWidth * 4 + g_BattleEventTextPixelX + 2,
+            ((void (*)(s32, s32))BattleEventDrawTextCursor)(g_BattleRenderString->lineWidth * 4 + g_BattleEventTextPixelX + 2,
                                       g_BattleRenderString->curRow * 14 + g_BattleEventTextPixelY + 5);
         }
         g_BattleDisplayState->battleMenuOpen = 1;

@@ -14,6 +14,7 @@
 #include "system/kernel.h"
 #include "system/memory.h"
 #include "system/memory_map.h"
+#include "system/graphics.h"
 
 // The status and slot mask tables hold one entry per bit of a u16 mask word.
 #define BATTLE_MASK_BIT_COUNT 16
@@ -57,7 +58,6 @@ extern void BattleUpdateFrameScreenMode2(u8 unused);
 extern void BattleUpdateFrameScreenMode1(u8 skipMenuPoll);
 extern void BattleUpdateFrameScreenMode0(u8 unused);
 extern u8 g_BattlePauseActive;
-extern void GraphicsDrawPauseLetters(int x, int y);
 extern u8 g_BattleDebugFontLoaded;
 extern u8 g_BattleGearAttackDigits[];
 extern u8 g_BattleGearChanceDigits[];

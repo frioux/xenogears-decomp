@@ -210,4 +210,8 @@ extern void ModelPacketSetTexPageOverride(u_short tpage);
 // A CVECTOR: r, g and b are set one by one, and battling writes the word, the GPU code byte with it.
 extern u32 g_NearColor;
 
+extern void ModelSetBackColor12(u16 r, u16 g, u16 b);
+
+extern void ModelSetDirectionalLight(u16 index, ModelLight* pLight);
+
 #endif

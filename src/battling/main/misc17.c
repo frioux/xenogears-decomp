@@ -84,10 +84,8 @@ extern u8 g_BattleSoundTableType1B[];
 extern u8 g_BattleSoundTableDefault[];
 extern u8 g_BattleSoundTableType9[];
 
-extern void BattleActorTryBackstep(BattlingActor*, BattleWork*);
 extern void BattleAcquireSoundSlot(u8*, u32, VECTOR*, u32);
 extern s32 BattleStepAngleToward(s32 angle, s32 target, s32 step);
-extern void BattleQueueRandomMessages(BattlingActor*, BattleWork*, s32);
 extern void BattleDispatchWorkState(BattlingActor*);
 extern void BattleEffectCopyBuffers(void);
 extern VECTOR g_BattleViewOrigin;
@@ -489,11 +487,11 @@ void BattleUpdateActorApproach(BattlingActor* pActor, s16 targetAngle, s16 maxDi
     pActor->facingOffset = 0;
 }
 void BattleCheckStateAndSetDelay60(BattlingActor* pActor, BattleWork* pWork) {
-    BattleActorTryBackstep(pActor, pWork);
+    ((void (*)(BattlingActor*, BattleWork*))BattleActorTryBackstep)(pActor, pWork);
     pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
 void BattleQueueRandomMessagesAndDelay(BattlingActor* pActor, BattleWork* pWork, s32 longDelay) {
-    BattleQueueRandomMessages(pActor, pWork, longDelay);
+    ((void (*)(BattlingActor*, BattleWork*, s32))BattleQueueRandomMessages)(pActor, pWork, longDelay);
     pWork->delay = longDelay ? BATTLE_ACTION_DELAY_SHORT : BATTLE_ACTION_DELAY_MIN;
 }
 void BattleQueueMessage3AndDelay60(BattlingActor* pActor, BattleWork* pWork) {
