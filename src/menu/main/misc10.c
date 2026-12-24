@@ -6,6 +6,13 @@
 #include "system/string.h"
 #include "system/memory.h"
 
+// Where using an item stops raising a character's numbers
+#define MENU_ITEM_EFFECT_HP 0x8000 // MenuShopItem.effectFlags: restores HP
+#define MENU_ITEM_EFFECT_MP 0x4000
+#define MENU_CHARACTER_BASE_MAX 200 // attack, defense, ether, etherDefense, weightBonus
+#define MENU_CHARACTER_HP_MAX 999
+#define MENU_CHARACTER_MP_MAX 99
+
 // Percentage at or above which a dressing-room row gets its stat-value bar drawn.
 #define MENU_STAT_PERCENT_BAR_MIN 50
 
@@ -68,7 +75,7 @@ void MenuInitializeCommandPanel(void) {
     i = 0;
     count = 0;
     for (; i < MAX_PARTY_MEMBERS; i++) {
-        if (pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE && (u8)(pManager->currentCharacterIDs[i] - 7) >= 2) {
+        if (pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE && (u8)(pManager->currentCharacterIDs[i] - CHARACTER_ID_CHUCHU) >= 2) {
             count++;
         }
     }
@@ -306,7 +313,7 @@ u8 MenuRunCommandPanelLoop(u8 slot) {
 
     active = 1;
     lastSlot = 0xFF;
-    if ((u8)(g_Menu->pManager->currentCharacterIDs[slot] - 7) < 2) {
+    if ((u8)(g_Menu->pManager->currentCharacterIDs[slot] - CHARACTER_ID_CHUCHU) < 2) {
         MenuPlaySoundEffect(MENU_SOUND_ERROR);
         return 1;
     }
@@ -324,12 +331,12 @@ u8 MenuRunCommandPanelLoop(u8 slot) {
         case MENU_INPUT_NEXT:
             do {
                 slot = MenuStepPartySlot(slot, 0, 0);
-            } while ((u8)(g_Menu->pManager->currentCharacterIDs[slot] - 7) < 2);
+            } while ((u8)(g_Menu->pManager->currentCharacterIDs[slot] - CHARACTER_ID_CHUCHU) < 2);
             break;
         case MENU_INPUT_PREV:
             do {
                 slot = MenuStepPartySlot(slot, 1, 0);
-            } while ((u8)(g_Menu->pManager->currentCharacterIDs[slot] - 7) < 2);
+            } while ((u8)(g_Menu->pManager->currentCharacterIDs[slot] - CHARACTER_ID_CHUCHU) < 2);
             break;
         }
     } while (active != 0);
@@ -679,7 +686,7 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
     pItem = pDressingRoom->pItemsData;
     pItem = pItem + itemIndex;
     mpGain = 10;
-    if (pItem->effectFlags & 0x8000) {
+    if (pItem->effectFlags & MENU_ITEM_EFFECT_HP) {
         if (pChar->hp == pChar->maxHp) {
             hpFull = 1;
         } else {
@@ -687,7 +694,7 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
             pChar->hp += pItem->amount * hpScale;
         }
     }
-    if (pItem->effectFlags & 0x4000) {
+    if (pItem->effectFlags & MENU_ITEM_EFFECT_MP) {
         if (pChar->mp == pChar->maxMp) {
             mpFull = 1;
         } else {
@@ -719,30 +726,30 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
         if (pItem->statFlags & 0x400) {
             pChar->maxMp += pItem->amount;
         }
-        if (pChar->attack > 200) {
-            pChar->attack = 200;
+        if (pChar->attack > MENU_CHARACTER_BASE_MAX) {
+            pChar->attack = MENU_CHARACTER_BASE_MAX;
         }
-        if (pChar->defense > 200) {
-            pChar->defense = 200;
+        if (pChar->defense > MENU_CHARACTER_BASE_MAX) {
+            pChar->defense = MENU_CHARACTER_BASE_MAX;
         }
-        if (pChar->ether > 200) {
-            pChar->ether = 200;
+        if (pChar->ether > MENU_CHARACTER_BASE_MAX) {
+            pChar->ether = MENU_CHARACTER_BASE_MAX;
         }
-        if (pChar->etherDefense > 200) {
-            pChar->etherDefense = 200;
+        if (pChar->etherDefense > MENU_CHARACTER_BASE_MAX) {
+            pChar->etherDefense = MENU_CHARACTER_BASE_MAX;
         }
-        if (pChar->maxHp > 999) {
-            pChar->maxHp = 999;
+        if (pChar->maxHp > MENU_CHARACTER_HP_MAX) {
+            pChar->maxHp = MENU_CHARACTER_HP_MAX;
         }
-        if (pChar->maxMp > 99) {
-            pChar->maxMp = 99;
+        if (pChar->maxMp > MENU_CHARACTER_MP_MAX) {
+            pChar->maxMp = MENU_CHARACTER_MP_MAX;
         }
     }
     if (pItem->effectFlags & 2) {
         if (pItem->statFlags & 0x8000) {
             pChar->weightBonus += (u8)pItem->statFlags;
-            if (pChar->weightBonus > 200) {
-                pChar->weightBonus = 200;
+            if (pChar->weightBonus > MENU_CHARACTER_BASE_MAX) {
+                pChar->weightBonus = MENU_CHARACTER_BASE_MAX;
             }
         } else if (pChar->weightBonus < (pItem->statFlags & 0xFF)) {
             pChar->weightBonus = 0;
@@ -760,16 +767,16 @@ s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 ite
             break;
         }
     }
-    if ((pItem->effectFlags & 0x8000) && (pItem->effectFlags & 0x4000)) {
+    if ((pItem->effectFlags & MENU_ITEM_EFFECT_HP) && (pItem->effectFlags & MENU_ITEM_EFFECT_MP)) {
         if (hpFull && mpFull) {
             return 1;
         }
         return 0;
     }
-    if (pItem->effectFlags & 0x8000) {
+    if (pItem->effectFlags & MENU_ITEM_EFFECT_HP) {
         return hpFull;
     }
-    if (pItem->effectFlags & 0x4000) {
+    if (pItem->effectFlags & MENU_ITEM_EFFECT_MP) {
         return mpFull;
     }
     return 0;
