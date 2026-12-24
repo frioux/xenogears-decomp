@@ -211,7 +211,7 @@ void SystemResetGlobalState(void) {
     g_FieldP2RenderToggle = 0;
     g_FieldDisableCompassRender = 0;
     g_FieldDiscChangeFade = 0;
-    g_GameDiscChangeRequest = 0;
+    g_GameDiscChangeRequest = GAME_DISC_CHANGE_NONE;
     g_GameWdsEntryReleased = 0;
     g_FieldScriptTimerFrameCounter = 0;
     g_GameStagedFileTag = -1;

@@ -240,17 +240,17 @@ void BattleRunScene(void) {
     } else if (g_BattleOverlayEnabled == 0) {
         mode = 2;
     } else if (g_BattleDiscChangePending != 0) {
-        mode = 3;
+        mode = GAME_DISC_CHANGE_BATTLE_EVENT;
         g_GameDiscChangeRequest = mode;
         *pFlags = 1;
     }
 
     switch (mode) {
     case 0:
-        g_GameDiscChangeRequest = 0;
+        g_GameDiscChangeRequest = GAME_DISC_CHANGE_NONE;
         nextMode = 0;
         // fall through
-    case 3:
+    case GAME_DISC_CHANGE_BATTLE_EVENT:
         if (g_BattleOverlayEnabled != 0) {
             pPrimPool = g_BattlePrimPool;
             overlayFlags = g_BattleForceOverlayExitCall;

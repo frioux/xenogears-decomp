@@ -508,6 +508,11 @@ extern s32 g_GameAudioAndWdsLoaded;
 extern s32 g_GameAudioFadeInPending;
 extern s32 g_GameAudioManagerRunning;
 extern SoundWDSEntry* g_GameCurLoadedWDS;
+// NONE: cleared by the game reset, the field and menu setup and a won battle.
+// BATTLE_EVENT: the battle was lost after an event script asked for a disc change; the
+// battle's end then collects no spoils. 1 and 2 have setters of unlike kinds.
+#define GAME_DISC_CHANGE_NONE 0
+#define GAME_DISC_CHANGE_BATTLE_EVENT 3
 extern u8 g_GameDiscChangeRequest;
 extern u8 g_GameEncounterIndex;
 extern u8 g_GameEncounterLoadPending;

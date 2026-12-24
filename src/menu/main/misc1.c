@@ -403,13 +403,13 @@ void MenuOverlayMain(void) {
             MenuNormalMenuMain();
             break;
         case MENU_OVERLAY_LOAD_GAME:
-            g_GameDiscChangeRequest = 0;
+            g_GameDiscChangeRequest = GAME_DISC_CHANGE_NONE;
             MenuLoadGameMain();
             g_Menu->pManager->shouldRenderSelectionMenu = 0;
             g_Menu->pManager->shouldRenderPointerCursor = 0;
             g_Menu->pManager->unk3 = 0;
             switch (g_GameDiscChangeRequest) {
-                case 0:
+                case GAME_DISC_CHANGE_NONE:
                     MenuWaitForDiscChange(0);
                     break;
                 case 2:

@@ -591,7 +591,7 @@ void BattleEndMain(void) {
     BattleEndStoreItemStocks();
     exitState = &g_BattleExitState;
     if (!(*exitState & (BATTLE_EXIT_LOST_BIT | BATTLE_EXIT_ESCAPED)) && *exitState != 0x21 && !g_BattleTurnLoopDisabled &&
-        g_GameDiscChangeRequest != 3) {
+        g_GameDiscChangeRequest != GAME_DISC_CHANGE_BATTLE_EVENT) {
         BattleLoadSoundWdsFile();
         BattleEndCollectSpoils();
     }

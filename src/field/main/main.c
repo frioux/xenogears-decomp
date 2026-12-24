@@ -277,7 +277,7 @@ void FieldMain(void) {
     g_GameState.fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1] = g_GameState.nextMapFlags;
     g_GameState.fieldScriptMemory[SCRIPT_VAR_CAMERA_DIRECTION >> 1] = g_GameState.entryAngle >> 9;
     if (g_FieldScreenSetupDone == 0) {
-        g_GameDiscChangeRequest = 0;
+        g_GameDiscChangeRequest = GAME_DISC_CHANGE_NONE;
         g_GameRequestedWdsBankIndex = FIELD_WDS_BANK_NONE;
     } else {
         g_GameRequestedWdsBankIndex = g_GameState.wdsBankIndex;
