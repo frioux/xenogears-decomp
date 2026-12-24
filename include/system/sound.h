@@ -173,9 +173,12 @@ typedef struct {
 
 #define NUM_SOUND_LOOPS 4
 
+struct AudioEnvelope;
+typedef s32 (*SoundEnvelopeStepHandler)(struct AudioEnvelope* pEnvelope);
+
 // Per-voice modulation state: a stepped value driven by one of the step handlers.
-typedef struct {
-    /* 0x0  */ undefined32 pStepHandler; // g_SoundEnvelopeStepHandlers entry, called with this envelope
+typedef struct AudioEnvelope {
+    /* 0x0  */ SoundEnvelopeStepHandler pStepHandler; // g_SoundEnvelopeStepHandlers entry, called with this envelope
     /* 0x4  */ s32 value;
     /* 0x8  */ undefined32 stepDelta; // signed delta the step handlers add to value
     /* 0xC  */ s32 delta;
@@ -387,7 +390,7 @@ extern s32 g_SoundUploadBytesRemaining;
 extern u_long g_SoundTimerEvent; // Event Descriptor
 
 extern SoundFile* g_SoundSedsLinkedList;
-extern s32 g_SoundEnvelopeStepHandlers[]; // AudioEnvelope step handler table
+extern SoundEnvelopeStepHandler g_SoundEnvelopeStepHandlers[]; // AudioEnvelope step handler table
 extern SoundWDSEntry* g_SoundWdsLinkedList;
 
 extern int g_SoundWdsCurSpuAddress;

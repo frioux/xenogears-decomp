@@ -312,7 +312,7 @@ s32 BattleEventOpSetNextMap(s32 actor, u8* pCommand) {
 
 s32 BattleEventOpRequestMovie(s32 actor, u8* pCommand) {
     BattleEventReadArgs(pCommand, 4, 0, 1);
-    g_MovieRequest.section = g_BattlePrimPool->args[0] | 0x80;
+    g_MovieRequest.section = g_BattlePrimPool->args[0] | MOVIE_REQUEST_CUSTOM_LENGTH;
     g_MovieRequest.file = g_BattlePrimPool->args[1];
     g_MovieRequest.returnGameState = GAME_STATE_FIELD;
     g_MovieRequest.streamMode = g_BattlePrimPool->args[2];

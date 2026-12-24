@@ -82,7 +82,6 @@ void BattleInitSlotDrawEntry(s32 slot) {
 // The entry points BattleRunMainLoop can start its task at, indexed by g_BattlingMainTaskIndex. The only one,
 // BattleMain, is a word in .text right before this file (config/battling.yaml).
 extern void* g_BattleTaskEntries[];
-extern u8 g_BattleHeapContentTypes[];
 extern BattleDrawBuffer* g_BattleDisplaySlot;
 extern s32 g_BattleDebugDrawMode;
 extern s32 g_BattleMultiplyNodeMatrices;
@@ -96,7 +95,7 @@ void BattleInitGraphics(void) {
 
     DrawSyncCallback(BattleRecordGpuTime);
     InitGeom();
-    HeapChangeCurrentUser(HEAP_USER_SUGI, (char**)g_BattleHeapContentTypes);
+    HeapChangeCurrentUser(HEAP_USER_SUGI, g_BattleHeapContentTypes);
     ArchiveSetIndex(ARCHIVE_DIR_BATTLE_ENTRIES, 0);
     FontLoadFont(4, 2, 0x138, 0xDA, 0x14, 1, 0x3C0, 0x1F0, 0x3C0, 0x1EF, 0);
     BattleInitSlotDrawEntry(0);

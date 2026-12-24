@@ -137,6 +137,10 @@ typedef struct {
     u_short controllerBtnMask;
 } FieldControl;
 
+// FieldControl::isPlayerControlLocked
+#define FIELD_CONTROL_LOCKED (-1)
+#define FIELD_CONTROL_UNLOCKED 0
+
 
 extern ZoomFadeEffect g_FieldZoomFadeEffect;
 
@@ -340,7 +344,7 @@ extern u16 g_FieldP2ButtonsNewlyPressed;
 extern u16 g_FieldP2ButtonsPressRepeat;
 // Read by the menu and the shop as their mode when a script opens them
 extern u16 g_FieldScriptMainMenuMode;
-extern s32 g_FieldFadeUpdateMode; // Fades advance only while this is 2, the one value FieldMain stores
+extern s32 g_FieldFadeUpdateMode; // Fades advance only while FIELD_FADE_UPDATE_ENABLED, the one value FieldMain stores
 extern s32 g_FieldProfileStartTime; // A VSync(1) sample
 extern u16 g_FieldCompassClut[]; // CLUT copied once per direction into g_FieldCompassDirectionCluts
 extern Quad g_FieldCompassQuads[]; // The compass plate (0x0-0xF), its four markers, the needle (0x14), then the shadows
@@ -441,6 +445,25 @@ extern u16* g_FieldFadedPaletteBuffer;
 // g_FieldZoomFadeScale is ramped by the step per frame up to the maximum (0x1000 is 1:1)
 #define FIELD_ZOOM_FADE_SCALE_MAX 0x22C0
 #define FIELD_ZOOM_FADE_SCALE_STEP 0x20
+// The Field*Gate flags and g_FieldGameStateChangeRequest: OPEN while that exit from the
+// field (or that map change) is pending
+#define FIELD_GATE_OPEN 0
+#define FIELD_GATE_CLOSED (-1)
+// g_GameWdsBankLoadState: a wave bank is still loading, or none is
+#define FIELD_WDS_LOAD_PENDING (-1)
+#define FIELD_WDS_LOAD_IDLE 0
+// g_GameStagedFileTag while no staged file is held
+#define FIELD_STAGED_FILE_TAG_NONE (-1)
+// g_FieldFadeUpdateMode: the value the fades advance in
+#define FIELD_FADE_UPDATE_ENABLED 2
+// The field archive holds this many entries per map
+#define FIELD_ARCHIVE_ENTRIES_PER_MAP 2
+// VRAM layout of the gear models' textures and CLUTs: slot N's page sits this far left
+// of the first one and its CLUT this many rows below the first
+#define FIELD_MODEL_TEXTURE_X 0x240
+#define FIELD_MODEL_TEXTURE_Y 0x100
+#define FIELD_MODEL_TEXTURE_WIDTH 0x40
+#define FIELD_MODEL_CLUT_Y 0xFC
 
 extern void FieldClampPolyFT4UVs(POLY_FT4* poly, short u0, short v0, short u1, short v1, short u2, short v2, short u3, short v3);
 

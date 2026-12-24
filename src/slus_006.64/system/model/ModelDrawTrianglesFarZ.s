@@ -19,7 +19,7 @@
  * depth is counted as well).
  *
  * Four entry points select the packet type: the symbol itself (POLY_GT3), then
- * G3, F3 and FT3. The table refers to the last three by address.
+ * G3, F3 and FT3. The table refers to the last three by their labels.
  *
  * Assembly in the original: several entry points into one body, $s0-$s7 saved
  * below $sp with no frame, and an exit shared with ModelDrawPolysAverageZ.
@@ -33,19 +33,22 @@ glabel ModelDrawTrianglesFarZ
     ori     $a3, $zero, 0x28
     j       .LModelDrawTrianglesFarZ_setup
      nop
-.LModelDrawTrianglesFarZ_entryG3:
+.global ModelDrawTrianglesFarZ_G3
+ModelDrawTrianglesFarZ_G3:
     ori     $t9, $zero, 0x8                     # POLY_G3
     lui     $t8, (0x6000000 >> 16)
     ori     $a3, $zero, 0x1C
     j       .LModelDrawTrianglesFarZ_setup
      nop
-.LModelDrawTrianglesFarZ_entryF3:
+.global ModelDrawTrianglesFarZ_F3
+ModelDrawTrianglesFarZ_F3:
     ori     $t9, $zero, 0x4                     # POLY_F3
     lui     $t8, (0x4000000 >> 16)
     ori     $a3, $zero, 0x14
     j       .LModelDrawTrianglesFarZ_setup
      nop
-.LModelDrawTrianglesFarZ_entryFT3:
+.global ModelDrawTrianglesFarZ_FT3
+ModelDrawTrianglesFarZ_FT3:
     ori     $t9, $zero, 0x8                     # POLY_FT3
     lui     $t8, (0x7000000 >> 16)
     ori     $a3, $zero, 0x20

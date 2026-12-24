@@ -382,7 +382,7 @@ void FieldUpdateActors(void) {
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugRecordTime("MOV CHECK2");
     }
-    if (g_FieldControl.isPlayerControlLocked == 0) {
+    if (g_FieldControl.isPlayerControlLocked == FIELD_CONTROL_UNLOCKED) {
         if (g_FieldPartyMoveInProgress == 0) {
             FieldCheckPlayerActorInteractions(g_PlayerActorIndex, &g_FieldActors[g_PlayerActorIndex],
                 g_FieldActors[g_PlayerActorIndex].pActorData);
@@ -2132,7 +2132,7 @@ void FieldStartWdsBankLoad(int bankIndex, int unused) {
     ArchiveCdDataSync(0);
     SoundFreeLoadedWdsAndAudioManager();
     if (bankIndex == FIELD_WDS_BANK_NONE) {
-        g_GameWdsBankLoadState = 0;
+        g_GameWdsBankLoadState = FIELD_WDS_LOAD_IDLE;
         return;
     }
     ArchiveSetIndex(ARCHIVE_DIR_FIELD_WDS, 0);
@@ -2150,7 +2150,7 @@ void FieldStartWdsBankLoad(int bankIndex, int unused) {
         }
     }
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
-    g_GameWdsBankLoadState = -1;
+    g_GameWdsBankLoadState = FIELD_WDS_LOAD_PENDING;
     g_FieldWdsBankLoadQueued = 1;
 }
 

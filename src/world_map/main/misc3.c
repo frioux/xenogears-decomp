@@ -37,7 +37,34 @@
 #define WORLD_MAP_SCRIPT_CMD_STEP_LONG 4
 
 typedef s32 (*WorldMapScriptHandler)(WorldMapSlot* pSlot, s32 arg1, s16 arg2, s16 arg3);
-extern WorldMapScriptHandler g_WorldMapScriptOpHandlers[];
+
+s32 WorldMapScriptOp00End(void);
+s32 WorldMapScriptOp01WaitFrames(WorldMapSlot* pSlot, s32 frames);
+s32 WorldMapScriptOp02StartSlot(s32 pSlot, s32 slotIndex, s32 command);
+s32 WorldMapScriptOp03SetPosition(s32 pSlot, s32 x, s32 y, s32 z);
+s32 WorldMapScriptOp04SetScratchPosition(s32 pSlot, s32 x, s32 y, s32 z);
+s32 WorldMapScriptOp05ActivateSpriteGroup(s32 pSlot, s32 groupIndex);
+s32 WorldMapScriptOp06DeactivateSpriteGroup(s32 pSlot, s32 groupIndex);
+s32 WorldMapScriptOp07ClearGroupEntries(s32 pSlot, s32 groupIndex);
+s32 WorldMapScriptOp08FadeMasterVolume(s32 pSlot, s32 volume, s32 frames);
+s32 WorldMapScriptOp09PlaySound(s32 pSlot, s32 soundId);
+s32 WorldMapScriptOp10FadeSound(s32 pSlot, s32 soundId, s32 volume, s32 frames);
+s32 WorldMapScriptOp11SetScreenFade(s32 pSlot, s32 abr, s32 fadeStep);
+
+WorldMapScriptHandler g_WorldMapScriptOpHandlers[12] = {
+    (WorldMapScriptHandler)WorldMapScriptOp00End,
+    (WorldMapScriptHandler)WorldMapScriptOp01WaitFrames,
+    (WorldMapScriptHandler)WorldMapScriptOp02StartSlot,
+    (WorldMapScriptHandler)WorldMapScriptOp03SetPosition,
+    (WorldMapScriptHandler)WorldMapScriptOp04SetScratchPosition,
+    (WorldMapScriptHandler)WorldMapScriptOp05ActivateSpriteGroup,
+    (WorldMapScriptHandler)WorldMapScriptOp06DeactivateSpriteGroup,
+    (WorldMapScriptHandler)WorldMapScriptOp07ClearGroupEntries,
+    (WorldMapScriptHandler)WorldMapScriptOp08FadeMasterVolume,
+    (WorldMapScriptHandler)WorldMapScriptOp09PlaySound,
+    (WorldMapScriptHandler)WorldMapScriptOp10FadeSound,
+    (WorldMapScriptHandler)WorldMapScriptOp11SetScreenFade,
+};
 
 // Eight bytes moved unaligned (lwl/lwr): WorldMapInitLookAroundCamera and WorldMapUpdateLookAroundCamera
 // swap the path frame's eye and at through the scratchpad with it.

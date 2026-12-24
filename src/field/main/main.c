@@ -25,6 +25,18 @@
 
 extern int g_FrameDeltaTime;
 
+// The UI texture file: its textures, the values g_FieldUITextureRects holds for each,
+// and the archive entry of the debug overlay
+#define FIELD_UI_TEXTURE_COUNT 8
+#define FIELD_UI_TEXTURE_RECT_VALUES 6
+#define FIELD_DEBUG_OVERLAY_FILE 0xAD
+// VRAM row of the compass CLUT, a 16 colour one
+#define FIELD_COMPASS_CLUT_Y 0xFB
+#define FIELD_COMPASS_CLUT_COLORS 16
+// Where the pause letters are drawn, in the buffer on screen
+#define FIELD_PAUSE_LETTERS_X 136
+#define FIELD_PAUSE_LETTERS_Y 100
+
 void FieldInitializeControllers(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
@@ -64,14 +76,14 @@ void FieldLoadUITextures(void) {
     D_800C38FC = 0;
     ResolveArchiveEntryPointers(g_GameUITextureFileBuffer);
     pHeader = (u_long**)g_GameUITextureFileBuffer;
-    for (i = 0; i < 8; i++) {
-        FieldLoadTIMWithClut(*++pHeader, g_FieldUITextureRects[i * 6], g_FieldUITextureRects[i * 6 + 1], g_FieldUITextureRects[i * 6 + 2],
-                             g_FieldUITextureRects[i * 6 + 3], g_FieldUITextureRects[i * 6 + 4], g_FieldUITextureRects[i * 6 + 5]);
+    for (i = 0; i < FIELD_UI_TEXTURE_COUNT; i++) {
+        FieldLoadTIMWithClut(*++pHeader, g_FieldUITextureRects[i * FIELD_UI_TEXTURE_RECT_VALUES], g_FieldUITextureRects[i * FIELD_UI_TEXTURE_RECT_VALUES + 1], g_FieldUITextureRects[i * FIELD_UI_TEXTURE_RECT_VALUES + 2],
+                             g_FieldUITextureRects[i * FIELD_UI_TEXTURE_RECT_VALUES + 3], g_FieldUITextureRects[i * FIELD_UI_TEXTURE_RECT_VALUES + 4], g_FieldUITextureRects[i * FIELD_UI_TEXTURE_RECT_VALUES + 5]);
         DrawSync(0);
     }
     g_FieldCompassClutRect[0].x = 0;
-    g_FieldCompassClutRect[0].y = 0xFB;
-    g_FieldCompassClutRect[0].w = 16;
+    g_FieldCompassClutRect[0].y = FIELD_COMPASS_CLUT_Y;
+    g_FieldCompassClutRect[0].w = FIELD_COMPASS_CLUT_COLORS;
     g_FieldCompassClutRect[0].h = 1;
     StoreImage(g_FieldCompassClutRect, (u_long*)g_FieldCompassClut);
     DrawSync(0);
@@ -80,7 +92,7 @@ void FieldLoadUITextures(void) {
 
 void FieldWaitForSceneMapFileLoad(void) {
     ArchiveCdDataSync(0);
-    while (ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & FIELD_MAP_NUM_MASK) * 2, 0) != 0) {
+    while (ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & FIELD_MAP_NUM_MASK) * FIELD_ARCHIVE_ENTRIES_PER_MAP, 0) != 0) {
     }
 }
 
@@ -162,8 +174,8 @@ void FieldCreateStreamedObjectModels(void) {
             pVector->vy = 0;
             pVector->vz = 0;
             LibGearCreateModel(i, 0, g_FieldActorModelSlotDataBuffers[i], g_FieldActorModelSlotSpriteBuffers[i],
-                          0x240 - (i + g_FieldActorModelSpriteRow[i]) * 0x40, 0x100, 0,
-                          i + 0xFC, pVector);
+                          FIELD_MODEL_TEXTURE_X - (i + g_FieldActorModelSpriteRow[i]) * FIELD_MODEL_TEXTURE_WIDTH, FIELD_MODEL_TEXTURE_Y, 0,
+                          i + FIELD_MODEL_CLUT_Y, pVector);
             HeapFree(g_FieldActorModelSlotSpriteBuffers[i]);
             g_FieldState.modelSlotScales[i] = g_LibGearModels[i]->scale;
         }
@@ -245,7 +257,7 @@ void FieldMain(void) {
     HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD && g_FieldSuppressStateChange == 0) {
         ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
-        ArchiveReadFileToBuffer(0xAD, (void*)DEBUG_OVERLAY_LOAD_ADDR, 0, CdlModeSpeed);
+        ArchiveReadFileToBuffer(FIELD_DEBUG_OVERLAY_FILE, (void*)DEBUG_OVERLAY_LOAD_ADDR, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         FieldRenderSyncAndFlush();
     }
@@ -257,18 +269,18 @@ void FieldMain(void) {
     FieldLoadSedsFile(0);
     gearToggleHandled = 0;
     FieldPartyAllocateSkinDataBuffers();
-    g_FieldBattlingGate = -1;
-    g_FieldWorldMapGate = -1;
-    g_FieldScriptBattleGate = -1;
-    g_FieldBattleGate = -1;
-    g_FieldGameStateChangeRequest = -1;
+    g_FieldBattlingGate = FIELD_GATE_CLOSED;
+    g_FieldWorldMapGate = FIELD_GATE_CLOSED;
+    g_FieldScriptBattleGate = FIELD_GATE_CLOSED;
+    g_FieldBattleGate = FIELD_GATE_CLOSED;
+    g_FieldGameStateChangeRequest = FIELD_GATE_CLOSED;
     g_GameWdsBankHeaderReadPending = 0;
     g_GameWdsStreamInProgress = 0;
     g_FieldScratchpadOffset = 0;
     g_FieldMapImageStreamActive = 0;
     g_FieldScreenImageStored = 0;
     g_FieldStreamReadyFlag = 0;
-    g_FieldFadeUpdateMode = 2;
+    g_FieldFadeUpdateMode = FIELD_FADE_UPDATE_ENABLED;
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugResetCursor();
     }
@@ -278,7 +290,7 @@ void FieldMain(void) {
     g_GameState.fieldScriptMemory[SCRIPT_VAR_NEXT_MAP_FLAGS >> 1] = g_GameState.nextMapFlags;
     g_GameState.fieldScriptMemory[SCRIPT_VAR_CAMERA_DIRECTION >> 1] = g_GameState.entryAngle >> 9;
     if (g_FieldScreenSetupDone == 0) {
-        g_GameDiscChangeRequest = 0;
+        g_GameDiscChangeRequest = GAME_DISC_CHANGE_NONE;
         g_GameRequestedWdsBankIndex = FIELD_WDS_BANK_NONE;
     } else {
         g_GameRequestedWdsBankIndex = g_GameState.wdsBankIndex;
@@ -302,16 +314,17 @@ void FieldMain(void) {
     FieldEnterScene();
     g_FieldSceneLoaded = 1;
     for (;;) {
-        if (ControllerGetType(0) == 0) {
+        if (ControllerGetType(0) == CONTROLLER_TYPE_NONE) {
             exitState = g_PlayTimeVBlanks;
             SoundMuteAllSpuChannels();
-            ((void (*)(s16, s16))GraphicsDrawPauseLetters)(136, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 100);
+            ((void (*)(s16, s16))GraphicsDrawPauseLetters)(FIELD_PAUSE_LETTERS_X,
+                                     (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | FIELD_PAUSE_LETTERS_Y);
             do {
                 DrawSync(0);
                 VSync(2);
                 FieldPollControllers();
                 GameCheckAndHandleSoftReset();
-            } while (ControllerGetType(0) == 0);
+            } while (ControllerGetType(0) == CONTROLLER_TYPE_NONE);
             SoundEnableAllSpuChannels();
             g_PlayTimeVBlanks = exitState;
         }
@@ -319,7 +332,8 @@ void FieldMain(void) {
             g_FieldPauseDisabled == 0) {
             exitState = g_PlayTimeVBlanks;
             SoundMuteAllSpuChannels();
-            ((void (*)(s16, s16))GraphicsDrawPauseLetters)(136, (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | 100);
+            ((void (*)(s16, s16))GraphicsDrawPauseLetters)(FIELD_PAUSE_LETTERS_X,
+                                     (((g_FieldCurRenderContextIndex + 1) & 1) << 8) | FIELD_PAUSE_LETTERS_Y);
             do {
                 DrawSync(0);
                 VSync(2);
@@ -336,9 +350,9 @@ void FieldMain(void) {
         FieldUpdateFrame();
         FieldRenderWorldFrame();
         FieldRunScriptFadeEffect();
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldBattleGate == 0 && FieldCheckLoadsPending() == 0 &&
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldBattleGate == FIELD_GATE_OPEN && FieldCheckLoadsPending() == 0 &&
             FieldIsWdsReloadBlocked() == 0) {
-            if (g_GameStagedFileTag != -1) {
+            if (g_GameStagedFileTag != FIELD_STAGED_FILE_TAG_NONE) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
@@ -355,7 +369,7 @@ void FieldMain(void) {
                         g_GameReusePendingAudioManager = 1;
                     }
                     SoundFreeLoadedWdsAndAudioManager();
-                    g_GameWdsBankLoadState = -1;
+                    g_GameWdsBankLoadState = FIELD_WDS_LOAD_PENDING;
                     g_GameRequestedWdsBankIndex = g_FieldPendingWdsBankIndex;
                     FieldStartWdsBankLoad(g_FieldPendingWdsBankIndex, 1);
                 }
@@ -374,9 +388,9 @@ void FieldMain(void) {
                 break;
             }
         }
-        if (g_FieldMapTransitionGate == 0 && g_GameWdsBankLoadState == 0 &&
+        if (g_FieldMapTransitionGate == FIELD_GATE_OPEN && g_GameWdsBankLoadState == FIELD_WDS_LOAD_IDLE &&
             g_FieldPartyModelLoadState == FIELD_PARTY_MODEL_LOAD_IDLE && g_FieldSpecialAnimLoadPending == 0 &&
-            ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & FIELD_MAP_NUM_MASK) * 2, 0) == 0 &&
+            ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & FIELD_MAP_NUM_MASK) * FIELD_ARCHIVE_ENTRIES_PER_MAP, 0) == 0 &&
             ArchiveDataSync() == 0 && g_FieldEffects.fades[0].duration == 0) {
             g_FieldSceneLoaded = 0;
             FieldScriptSyncMemoryWithGameState();
@@ -385,18 +399,18 @@ void FieldMain(void) {
             ControllerResetState();
             g_FieldSceneLoaded = 1;
         }
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldWorldMapGate == 0 && FieldCheckLoadsPending() == 0) {
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldWorldMapGate == FIELD_GATE_OPEN && FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
             exitState = FIELD_EXIT_WORLD_MAP;
-            if (g_GameStagedFileTag != -1) {
+            if (g_GameStagedFileTag != FIELD_STAGED_FILE_TAG_NONE) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
             break;
         }
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldBattlingGate == 0 && FieldCheckLoadsPending() == 0) {
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldBattlingGate == FIELD_GATE_OPEN && FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
-            if (g_GameStagedFileTag != -1) {
+            if (g_GameStagedFileTag != FIELD_STAGED_FILE_TAG_NONE) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
@@ -405,10 +419,10 @@ void FieldMain(void) {
             FieldSaveStateToSaveBlock();
             break;
         }
-        if (g_FieldCurRenderContextIndex == 1 && g_FieldGameStateChangeRequest == 0 &&
+        if (g_FieldCurRenderContextIndex == 1 && g_FieldGameStateChangeRequest == FIELD_GATE_OPEN &&
             FieldCheckLoadsPending() == 0) {
             ArchiveCdDataSync(0);
-            if (g_GameStagedFileTag != -1) {
+            if (g_GameStagedFileTag != FIELD_STAGED_FILE_TAG_NONE) {
                 HeapUnpinBlock(g_GameStagedFileBuffer);
                 HeapFree(g_GameStagedFileBuffer);
             }
@@ -427,15 +441,15 @@ void FieldMain(void) {
                 g_FieldDisableGearRender = (g_FieldDisableGearRender + 1) & 1;
             }
             if ((g_FieldP1ButtonsHeld & CTRL_BTN_CROSS) && (g_FieldP1ButtonsPressRepeat & CTRL_BTN_SELECT) &&
-                g_FieldMapTransitionGate == -1 && g_GameWdsBankLoadState == 0 &&
+                g_FieldMapTransitionGate == FIELD_GATE_CLOSED && g_GameWdsBankLoadState == FIELD_WDS_LOAD_IDLE &&
                 g_FieldScreenImageStored == 0) {
                 g_GameSceneMapNum = 0;
-                g_FieldMapTransitionGate = 0;
+                g_FieldMapTransitionGate = FIELD_GATE_OPEN;
                 FieldScriptMemoryWriteU16(SCRIPT_VAR_NEXT_MAP_FLAGS, 0);
             }
         }
-        if (g_FieldGameStateChangeRequest == -1 && g_FieldBattleGate == -1 &&
-            g_FieldWorldMapGate == -1 && FieldCheckLoadsPending() == 0 && g_FieldMapTransitionGate == -1) {
+        if (g_FieldGameStateChangeRequest == FIELD_GATE_CLOSED && g_FieldBattleGate == FIELD_GATE_CLOSED &&
+            g_FieldWorldMapGate == FIELD_GATE_CLOSED && FieldCheckLoadsPending() == 0 && g_FieldMapTransitionGate == FIELD_GATE_CLOSED) {
             if (!(g_FieldP1ButtonsHeld & (CTRL_BTN_L2 | CTRL_BTN_R2))) {
                 gearToggleHandled = 0;
             }
@@ -449,7 +463,7 @@ void FieldMain(void) {
                     FieldPartyToggleGears();
                 }
             }
-            if ((g_FieldP1ButtonsPressRepeat & CTRL_BTN_SELECT) && g_FieldMapTransitionGate == -1 && g_FieldPlayerInputEnabled == 1) {
+            if ((g_FieldP1ButtonsPressRepeat & CTRL_BTN_SELECT) && g_FieldMapTransitionGate == FIELD_GATE_CLOSED && g_FieldPlayerInputEnabled == 1) {
                 FieldShowAreaMap();
             }
             if (g_FieldStreamSceneActive != 0 && g_FieldCurRenderContextIndex == 1) {

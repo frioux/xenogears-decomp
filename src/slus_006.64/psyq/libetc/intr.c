@@ -24,29 +24,22 @@ void ChangeClearRCnt(int, int);
 
 long long startIntrDMA();
 
-/*
-static InterruptEnvironment_t g_InterruptEnvironment = {
-    0,
-    0,
-    {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL},
-    0,
-    0,
-    0,
-};
+VoidCallback_t setIntr(int index, VoidCallback_t fn);
+void* startIntr();
+void* stopIntr();
+void* restartIntr();
 
-static InterruptControl_t g_InterruptControl = {
-    "$$Id: intr.c,v 1.76 1997/02/12 12:45:05 makoto Exp $",
+// .data
+InterruptControl_t g_InterruptControl = {
+    "$Id: intr.c,v 1.76 1997/02/12 12:45:05 makoto Exp $",
     0,
     setIntr,
     startIntr,
     stopIntr,
     0,
     restartIntr,
-    &g_InterruptEnvironment
+    &g_InterruptEnvironment,
 };
-*/
-
-
 
 void* ResetCallback(void) { 
     return g_pInterruptControl->intrResetHandler();
@@ -112,9 +105,6 @@ void* startIntr() {
     return &g_InterruptEnvironment;
 }
 
-extern char g_IntrUnexpectedFormat; // "unexpected interrupt(%04x)\n"
-extern char g_IntrTimeoutFormat; // "intr timeout(%04x:%04x)\n"
-
 // The original object reaches these two fields through their own symbols at
 // g_InterruptEnvironment+2 and +0x30, not through the struct base.
 extern u_short g_IntrInHandler; // inInterrupt
@@ -125,7 +115,7 @@ void trapIntr(void) {
     u_short mask;
 
     if (g_InterruptEnvironment.interruptsInitialized == 0) {
-        printf(&g_IntrUnexpectedFormat, *g_pI_STAT);
+        printf("unexpected interrupt(%04x)\n", *g_pI_STAT);
         ReturnFromException();
     }
 
@@ -143,7 +133,7 @@ void trapIntr(void) {
 
     if (*g_pI_STAT & *g_pI_MASK) {
         if (g_IntrTimeoutCount++ > INTR_TIMEOUT_LIMIT) {
-            printf(&g_IntrTimeoutFormat, *g_pI_STAT, *g_pI_MASK);
+            printf("intr timeout(%04x:%04x)\n", *g_pI_STAT, *g_pI_MASK);
             g_IntrTimeoutCount = 0;
             *g_pI_STAT = 0;
         }

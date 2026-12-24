@@ -96,6 +96,51 @@ game loads it (`config/memory_map.txt`). A game
 in progress keeps the executable it booted when you swap discs, so make both images from the
 same build.
 
+## Portable C for the hand-written routines
+
+Some game routines were written in assembly by the original developers
+(`config/not_c.tsv`, class `handwritten`), mostly drawing loops on the GTE. `portable/`
+holds a C equivalent of each one that can be expressed in C, for builds that target
+something other than the PlayStation. It is outside `src/`, so the matching build never
+sees it and the assembly stays the source of truth there.
+
+The tree mirrors `src/`: `portable/<binary>/<unit>/<Routine>.c`, with routines that share
+their code in one file. The sources use the game's headers from `include/`. A build for
+another target:
+
+- compiles `portable/**/*.c` except `portable/test/`, with
+  `-include portable/include/psyq/sys/types.h -I portable/include -I include
+  -DSKIP_ASM -DM2CTX -funsigned-char -fno-strict-aliasing -fno-builtin`;
+- defines what `portable/include/portable/port.h` declares (the scratchpad, and the
+  24-bit address of an object for ordering table links) and the game's globals;
+- fills its own `g_ModelPacketTypes` with the `ModelDraw*` functions.
+
+They assume a little-endian host and keep the PlayStation's data layouts. GTE
+operations go to the software GTE in `portable/gte/`, which the rest of a port can use in
+place of `libgte`'s inline assembly. Where the assembly left values in GTE registers that
+no caller reads, the C does not reproduce them; each file says so.
+
+Not written, because C cannot express them. A port supplies these itself:
+
+| routine | what a port needs instead |
+|---|---|
+| `BattleResumeTask`, `BattleYieldTask` | coroutines: "run this task until it yields" and "yield from the current task", over the `BattleTask`s that `BattleCreateTask` makes (entry point, argument, own stack) |
+| `start`, `ResetStackPointer` | the host's own start-up (zeroed globals) and a way back to the top of the main loop with an empty stack (`longjmp`, or a loop that the caller returns to) |
+| `FontPrintfThunk` | a `#define` or a variadic wrapper around `FontPrintf` |
+| `BattleEffectAddPointPrim` | nothing: no caller, and it cannot have worked (it uses a stack address as a pointer and leaks stack) |
+
+`make portable-test` (part of `make test`) runs `portable/test/run.py`, which after a
+matching build runs each retail routine under a small MIPS interpreter and the C compiled
+for the host, over generated inputs, and compares all of RAM, the scratchpad, globals and
+return values; it reports the retail instructions the inputs never reached. Without
+`build/out` it says so and passes. The interpreter's GTE is the software GTE, which
+`portable/test/gte_redux.py` checks register by register against PCSX-Redux's (run it
+after changing `gte.c`).
+
+To add a routine: write the file, add its globals to `portable/test/support.c`, add a
+case generator in `portable/test/tests/`, and aim for every instruction to be reached.
+Then break the C on purpose once (a `<` to `<=`) to see that the test notices.
+
 ## Progress page
 
 ```sh

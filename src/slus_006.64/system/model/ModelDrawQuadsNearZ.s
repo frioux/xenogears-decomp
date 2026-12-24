@@ -18,7 +18,7 @@
  * as a KUSEG address) and g_ModelEmittedPacketCount counts the quads linked.
  *
  * Four entry points select the packet type: the symbol itself (POLY_GT4), then
- * G4, F4 and FT4. The table refers to the last three by address.
+ * G4, F4 and FT4. The table refers to the last three by their labels.
  *
  * Assembly in the original: several entry points into one body, $s0-$s7 saved
  * below $sp with no frame, and an exit shared with ModelDrawPolysAverageZ.
@@ -32,19 +32,22 @@ glabel ModelDrawQuadsNearZ
     ori     $a3, $zero, 0x34
     j       .LModelDrawQuadsNearZ_setup
      nop
-.LModelDrawQuadsNearZ_entryG4:
+.global ModelDrawQuadsNearZ_G4
+ModelDrawQuadsNearZ_G4:
     ori     $t9, $zero, 0x8                     # POLY_G4
     lui     $t8, (0x8000000 >> 16)
     ori     $a3, $zero, 0x24
     j       .LModelDrawQuadsNearZ_setup
      nop
-.LModelDrawQuadsNearZ_entryF4:
+.global ModelDrawQuadsNearZ_F4
+ModelDrawQuadsNearZ_F4:
     ori     $t9, $zero, 0x4                     # POLY_F4
     lui     $t8, (0x5000000 >> 16)
     ori     $a3, $zero, 0x18
     j       .LModelDrawQuadsNearZ_setup
      nop
-.LModelDrawQuadsNearZ_entryFT4:
+.global ModelDrawQuadsNearZ_FT4
+ModelDrawQuadsNearZ_FT4:
     ori     $t9, $zero, 0x8                     # POLY_FT4
     lui     $t8, (0x9000000 >> 16)
     ori     $a3, $zero, 0x28

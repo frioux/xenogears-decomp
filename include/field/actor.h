@@ -63,6 +63,10 @@
 #define SCRIPT_MAX_STACK_SIZE 0x4
 
 #define SCRIPT_STATE_IDLE 0x0
+// The wait-for-start and wait-for-end instructions: the started script has not begun
+// yet, or has not finished
+#define SCRIPT_STATE_AWAITING_START 1
+#define SCRIPT_STATE_AWAITING_END 2
 
 // ActorScriptSlot::moveMode, what the move instruction's arguments give
 #define FIELD_MOVE_MODE_POSITION 0
@@ -76,7 +80,10 @@
 
 // ActorData::animationOverride while the movement picks the animation
 #define FIELD_ANIMATION_OVERRIDE_NONE 0xFF
-// Animation ids the movement code picks: run while cross is held
+// ActorData::curAnimationId while none is applied, so that the next one set takes
+#define FIELD_ANIMATION_ID_NONE 0xFF
+// Animation ids the movement code picks: stand when stopped, run while cross is held
+#define FIELD_ANIMATION_STAND 0
 #define FIELD_ANIMATION_WALK 1
 #define FIELD_ANIMATION_RUN 2
 // ActorData scaleX/Y/Z of 1.0, and the sprite scale that goes with it
@@ -417,6 +424,12 @@ extern int g_FieldScriptVMStopFlag; // Stop script VM exection?
 // the actor's sprite data comes from
 #define FIELD_SPRITE_SOURCE_MAP 0x80 // the map's g_FieldSpriteData, else g_PartyDataBuffers
 #define FIELD_SPRITE_SOURCE_INDEX_MASK 0x7F
+
+// FieldCreateActorSprite's modelKind: a sprite placed by the scene file, or one of the
+// two VRAM columns the party's sprites use
+#define FIELD_SPRITE_KIND_MAP 0
+#define FIELD_SPRITE_KIND_PARTY 1
+#define FIELD_SPRITE_KIND_PARTY_ALT_PAGE 2
 
 // ActorData::flags134.flags: fields.spriteClipMode and the two sides it draws
 #define FIELD_ACTOR_CLIP_MODE_MASK 0x60

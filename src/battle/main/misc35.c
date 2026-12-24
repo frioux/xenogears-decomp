@@ -294,8 +294,6 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 // The animType values that pick which position group a script opcode reads or writes.
 #define BATTLE_ANIM_GROUP_A 0xA
 #define BATTLE_ANIM_GROUP_B 0xB
-// The divisor of the 8.8 speed a wait opcode scales its frame count by.
-#define BATTLE_ANIM_SPEED_SCALE 256
 
 // The jump displacement is the 16-bit word the opcode carries, sign-extended.
 #define SCRIPT_JUMP_AT(p) ((s32)((s16)((p)[1] << 8) | (p)[0]))
@@ -314,7 +312,6 @@ enum {
     BATTLE_ANIM_CMD_SHOW_COMMAND_RESULTS = 0x8B,
     BATTLE_ANIM_CMD_HALT = 0x8F,
     BATTLE_ANIM_CMD_WAIT_ARCHIVE = 0x95,
-    BATTLE_ANIM_CMD_LAND_AND_FACE_TARGET = 0x97,
     BATTLE_ANIM_CMD_COPY_CAMERA_ROTATION = 0x99,
     BATTLE_ANIM_CMD_POSITION_ON_CAMERA_ORBIT = 0x9A,
     BATTLE_ANIM_CMD_SCALE_TO_CAMERA = 0x9B,
@@ -355,23 +352,23 @@ dispatch:
     if (pSpriteData->animScriptWaitTimer == 0) {
         code = *(u8 *)pSpriteData->pSpriteBytecode;
         pArgs = (u8 *)pSpriteData->pSpriteBytecode + 1;
-        if (code < 0x80) {
+        if (code < ANIM_SCRIPT_CMD_END) {
             pSpriteData->pSpriteBytecode = pArgs;
-            if (code < 0x10) {
+            if (code < ANIM_SCRIPT_TIMED_NEXT_LIST_FRAME) {
                 SpriteAnimFrameListSetFrame(pSpriteData, (u16)pSpriteData->curSpriteFrame + 1);
-                frames = (code & 0xF) + 1;
-            } else if (code < 0x20) {
+                frames = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
+            } else if (code < ANIM_SCRIPT_TIMED_PREVIOUS_FRAME) {
                 SPRITE_BITS(pSpriteData)->frameListIndex++;
                 SpriteSetFrameFromAnimIndex(pSpriteData);
-                frames = (code & 0xF) + 1;
-            } else if (code < 0x30) {
+                frames = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
+            } else if (code < ANIM_SCRIPT_TIMED_HOLD) {
                 SpriteAnimFrameListSetFrame(pSpriteData, (u16)pSpriteData->curSpriteFrame - 1);
-                frames = (code & 0xF) + 1;
+                frames = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
             }
-            if (code < 0x40) {
-                frames = (code & 0xF) + 1;
+            if (code < ANIM_SCRIPT_TIMED_END) {
+                frames = (code & ANIM_SCRIPT_TICKS_MASK) + 1;
             }
-            frames = frames * SPRITE_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
+            frames = frames * SPRITE_BITS(pSpriteData)->speed / ANIM_SCRIPT_SPEED_SCALE;
             if (frames == 0) {
                 frames = 1;
             }
@@ -500,7 +497,7 @@ dispatch:
             BattleActorUpdateFallMotion(pSpriteData);
             break;
         }
-        case BATTLE_ANIM_CMD_LAND_AND_FACE_TARGET: {
+        case ANIM_SCRIPT_CMD_LAND_AND_FACE_TARGET: {
             SpriteData *pTarget;
             DVECTOR self;
             DVECTOR target;
@@ -558,7 +555,7 @@ dispatch:
         case BATTLE_ANIM_CMD_HALT:
             g_BattleAnimScriptHalted = 1;
             pSpriteData->pSpriteBytecode = NULL;
-            SPRITE_BITS(pSpriteData)->animScriptState = 0;
+            SPRITE_BITS(pSpriteData)->animScriptState = ANIM_SCRIPT_STATE_ENDED;
             return;
         case BATTLE_ANIM_CMD_JUMP_IF: {
             BattleStateWork *pWork;
@@ -661,7 +658,7 @@ dispatch:
             value = pArgs[0] | ((s8)pArgs[1] << 8);
             waitFrames = ((value >> 11) & 0xF) + 1;
             frame = value & 0x1FF;
-            waitFrames = waitFrames * SPRITE_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
+            waitFrames = waitFrames * SPRITE_BITS(pSpriteData)->speed / ANIM_SCRIPT_SPEED_SCALE;
             if (waitFrames == 0) {
                 waitFrames = 1;
             }
@@ -688,7 +685,7 @@ dispatch:
             pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + 3;
             return;
         }
-        case 0x8E:
+        case ANIM_SCRIPT_CMD_STOP:
             pSpriteData->pSpriteBytecode = NULL;
             return;
         case ANIM_SCRIPT_CMD_CALL: {
@@ -699,38 +696,38 @@ dispatch:
             pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + (s16)jump;
             goto dispatch;
         }
-        case 0x85:
+        case ANIM_SCRIPT_CMD_RETURN:
             pSpriteData->pSpriteBytecode = (void *)(((u32)pSpriteData->pSpriteBytecode & 0xFF000000) |
                                                     AnimScriptStackPopU24(pSpriteData));
             goto dispatch;
-        case 0xFA:
+        case ANIM_SCRIPT_CMD_JUMP_IF_VAR:
             if (*(u8 *)AnimScriptResolveVariablePointer(pSpriteData, pArgs) != 0) {
                 pSpriteData->pSpriteBytecode =
                     (u8 *)pSpriteData->pSpriteBytecode + ((s16)(pArgs[2] << 8) | pArgs[1]);
                 goto dispatch;
             }
             break;
-        case 0xD4:
+        case ANIM_SCRIPT_CMD_JUMP_AND_CALLBACK:
             pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
             if (pSpriteData->pCallback != NULL) {
                 ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
             goto dispatch;
-        case 0x86:
+        case ANIM_SCRIPT_CMD_WAIT_WHILE_RISING:
             if (((BattleActorSprite *)pSpriteData)->step.y < 0) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
             break;
-        case 0x87:
+        case ANIM_SCRIPT_CMD_WAIT_UNTIL_GROUNDED:
             if (((BattleActorSprite *)pSpriteData)->position.parts.yWhole < pSpriteData->groundY) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
             break;
-        case 0x80:
+        case ANIM_SCRIPT_CMD_END:
         animDefaultReset:
-            SPRITE_BITS(pSpriteData)->animScriptState = 0;
+            SPRITE_BITS(pSpriteData)->animScriptState = ANIM_SCRIPT_STATE_ENDED;
             if (pSpriteData->pCallback != NULL) {
                 ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
                 return;
@@ -738,9 +735,9 @@ dispatch:
             if ((s8)pSpriteData->flags_0xB0.bytes[0] >= 0) {
                 SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xB0.bytes[0]);
             }
-            SPRITE_BITS(pSpriteData)->animScriptState = 0;
+            SPRITE_BITS(pSpriteData)->animScriptState = ANIM_SCRIPT_STATE_ENDED;
             return;
-        case 0x98: {
+        case ANIM_SCRIPT_CMD_WAIT_LINKED_ANIM: {
             SpriteData *pLinked;
 
             pLinked = pSpriteData->pLinkedSprite;
@@ -751,12 +748,12 @@ dispatch:
             if ((s8)pLinked->flags_0xAC.bytes[3] != (s8)pSpriteData->linkedAnimId) {
                 break;
             }
-            if (SPRITE_BITS(pLinked)->animScriptState == 2) {
+            if (SPRITE_BITS(pLinked)->animScriptState == ANIM_SCRIPT_STATE_RUNNING) {
                 return;
             }
             break;
         }
-        case 0x82: {
+        case ANIM_SCRIPT_CMD_RESTART_ANIM: {
             s32 stepY;
 
             if (pSpriteData->pCallback != NULL) {
@@ -769,7 +766,7 @@ dispatch:
             BattleRunAnimScript(pSpriteData);
             return;
         }
-        case 0x81:
+        case ANIM_SCRIPT_CMD_HOLD_AT_END:
             if ((s8)pSpriteData->flags_0xAC.bytes[3] == BATTLE_ANIM_ID_DEFAULT) {
                 goto animDefaultReset;
             }
@@ -777,9 +774,9 @@ dispatch:
             if (pSpriteData->pCallback != NULL) {
                 ((SpriteScriptCallback)pSpriteData->pCallback)(pSpriteData);
             }
-            SPRITE_BITS(pSpriteData)->animScriptState = 1;
+            SPRITE_BITS(pSpriteData)->animScriptState = ANIM_SCRIPT_STATE_HELD;
             return;
-        case 0xE4: {
+        case ANIM_SCRIPT_CMD_LOOP: {
             s32 loopCount;
 
             loopCount = AnimScriptStackPopU8(pSpriteData);
@@ -792,7 +789,7 @@ dispatch:
             }
             break;
         }
-        case 0xE1:
+        case ANIM_SCRIPT_CMD_JUMP:
             pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
             goto dispatch;
         case ANIM_SCRIPT_CMD_WAIT: {
@@ -806,14 +803,14 @@ dispatch:
                 pSpriteData->animScriptWaitTimer++;
                 return;
             }
-            waitFrames = (pArgs[0] + 2) * SPRITE_BITS(pSpriteData)->speed / BATTLE_ANIM_SPEED_SCALE;
+            waitFrames = (pArgs[0] + 2) * SPRITE_BITS(pSpriteData)->speed / ANIM_SCRIPT_SPEED_SCALE;
             if (waitFrames == 0) {
                 waitFrames = 1;
             }
             pSpriteData->animScriptWaitTimer += waitFrames;
             return;
         }
-        case 0xC8:
+        case ANIM_SCRIPT_CMD_EXEC_COMMAND_VAR:
             SpriteAnimScriptExecCommand(pSpriteData, pArgs[0], AnimScriptResolveVariablePointer(pSpriteData, pArgs + 1));
             break;
         case BATTLE_ANIM_CMD_NOP:

@@ -26,6 +26,8 @@ extern u_int strlen(char* pString);
 #define HEAP_USER_SIMA 0x9
 #define HEAP_USER_UNKNOWN 0xA
 #define HEAP_USER_TEST 0xB
+// g_HeapUserNames also names HEAP_USER_UNKNOWN and HEAP_USER_TEST
+#define HEAP_NUM_USER_NAMES 0xC
 
 // Block content types 0x1 -> 0x1F can be custom-defined
 // on a per-user basis.
@@ -53,6 +55,7 @@ extern u_int strlen(char* pString);
 #define HEAP_CONTENT_MES_SYSDATA (HEAP_DEFAULT_CONTENT_TYPES | 0x11)
 #define HEAP_CONTENT_LS_FONT (HEAP_DEFAULT_CONTENT_TYPES | 0x12)
 #define HEAP_CONTENT_DELAY_FREE (HEAP_DEFAULT_CONTENT_TYPES | 0x13)
+#define HEAP_NUM_DEFAULT_CONTENT_NAMES 0x14
 
 // Error handler states
 #define HEAP_ERROR_HANDLER_ON 0x0
@@ -94,8 +97,8 @@ typedef struct HeapDelayedFreeBlock HeapDelayedFreeBlock;
 typedef void FnPrintf_t (char*, ...);
 extern FnPrintf_t* g_HeapDebugPrintfFn;
 
-extern char** g_HeapUserNames;
-extern char** g_HeapContentTypeNames[];
+extern char* g_HeapUserNames[HEAP_NUM_USER_NAMES];
+extern char* g_HeapContentTypeNames[HEAP_NUM_DEFAULT_CONTENT_NAMES];
 
 // Pointers to Content type name arrays for specific heap users
 extern char** g_HeapUserContentNames[HEAP_NUM_USERS];

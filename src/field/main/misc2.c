@@ -997,7 +997,7 @@ void FieldPollControllers(void) {
         g_FieldP2ButtonsPressRepeat = 0;
     }
 
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         g_FieldP1ButtonsNewlyPressed &= ~CTRL_BTN_SQUARE;
     }
 }

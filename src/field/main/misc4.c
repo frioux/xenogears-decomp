@@ -74,7 +74,7 @@ int FieldTickSkipCounter(void) {
     int nCount;
 
     rand();
-    if (g_GameWdsBankLoadState == -1) {
+    if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
         g_GameWdsBankLoadState = FieldUpdateWdsAndAudioLoad(g_GameRequestedWdsBankIndex);
     }
     nCount = g_FieldSkipCounter;
@@ -90,7 +90,7 @@ s32 FieldCheckLoadsPending(void) {
     if (g_FieldArchiveStreamActive != 0) {
         return -1;
     }
-    if (ArchiveDataSync() == 0 && g_GameWdsBankLoadState == 0 && g_FieldSpecialAnimLoadPending == 0
+    if (ArchiveDataSync() == 0 && g_GameWdsBankLoadState == FIELD_WDS_LOAD_IDLE && g_FieldSpecialAnimLoadPending == 0
         && g_FieldScreenImageStored == 0) {
         if (g_FieldPartyModelLoadState == FIELD_PARTY_MODEL_LOAD_IDLE) {
             return 0;
@@ -234,14 +234,14 @@ void FieldEnterScene(void) {
     g_GamePartySkinsInitialized = 0;
     FieldRenderSync();
     ControllerResetState();
-    g_GameWdsBankLoadState = 0;
+    g_GameWdsBankLoadState = FIELD_WDS_LOAD_IDLE;
     if (g_GameDiscChangeRequest == 1) {
         g_GameRequestedWdsBankIndex = FIELD_DISC_CHANGE_WDS_BANK;
         FieldFreePendingAudioManager();
     }
     if (g_GameLoadedWdsBankIndex != g_GameRequestedWdsBankIndex) {
         SoundFreeLoadedWdsAndAudioManager();
-        g_GameWdsBankLoadState = -1;
+        g_GameWdsBankLoadState = FIELD_WDS_LOAD_PENDING;
         if (g_SoundPendingAudioManager != 0) {
             g_GameReusePendingAudioManager = 1;
         }
@@ -306,22 +306,22 @@ int FieldUpdateRandomEncounter(void) {
     int i;
     u_char* pWeight;
 
-    if (g_FieldBattleGate == 0) {
+    if (g_FieldBattleGate == FIELD_GATE_OPEN) {
         return;
     }
-    if (g_FieldWorldMapGate == 0) {
+    if (g_FieldWorldMapGate == FIELD_GATE_OPEN) {
         return;
     }
-    if (g_FieldMapTransitionGate == 0) {
+    if (g_FieldMapTransitionGate == FIELD_GATE_OPEN) {
         return;
     }
-    if (g_GameWdsBankLoadState == -1) {
+    if (g_GameWdsBankLoadState == FIELD_WDS_LOAD_PENDING) {
         return;
     }
     if (g_FieldState.encounterSlotPeriod == 0) {
         return;
     }
-    if (g_FieldControl.isPlayerControlLocked == -1) {
+    if (g_FieldControl.isPlayerControlLocked == FIELD_CONTROL_LOCKED) {
         return;
     }
     if (g_FieldArchiveStreamActive == 1) {
@@ -373,7 +373,7 @@ foundSlot:
     if (g_FieldSuppressStateChange == 0) {
         LoadGameStateOverlay(GAME_STATE_BATTLE);
     }
-    g_FieldBattleGate = 0;
+    g_FieldBattleGate = FIELD_GATE_OPEN;
     g_FieldWdsBankReloadPending = 1;
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FieldDebugRecordEncounter(i);
@@ -620,7 +620,7 @@ void FieldRunMenu(void) {
     FieldRenderSync();
 
     ArchiveCdDataSync(0);
-    g_GameDiscChangeRequest = 0;
+    g_GameDiscChangeRequest = GAME_DISC_CHANGE_NONE;
     g_MenuDebugEnabled = 0;
     g_MenuOverlayIndex = g_FieldRequestCode & FIELD_REQUEST_CODE_MASK;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
@@ -634,10 +634,10 @@ void FieldRunMenu(void) {
     FieldRenderSyncAndFlush();
 
     g_GfxOTDepthShift = 2;
-    if (g_GameDiscChangeRequest == 0) {
+    if (g_GameDiscChangeRequest == GAME_DISC_CHANGE_NONE) {
         if ((g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) == MENU_OVERLAY_LOAD_GAME) {
             g_FieldScriptMemoryUpdateLocked = 1;
-            FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, 0);
+            FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, GAME_DISC_CHANGE_NONE);
             FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, 4);
             g_GameSceneMapNum = 4;
             g_pGameState->nextMapFlags = 0;
@@ -753,7 +753,7 @@ void FieldRunMenu(void) {
         GamePartySyncSkinData();
         GamePartySyncStreamedData();
         FieldRenderSync();
-        g_FieldMapTransitionGate = 0;
+        g_FieldMapTransitionGate = FIELD_GATE_OPEN;
         g_FieldDisableActorRender = 1;
     } else {
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {

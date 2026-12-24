@@ -12,6 +12,7 @@
 #include "system/math.h"
 #include "system/memory.h"
 #include "system/model.h"
+#include "battling/heap.h"
 
 extern u8 *g_BattleSpanTableMax;
 extern u8 *g_BattleSpanTableMin;
@@ -820,3 +821,15 @@ void BattleMarkSlotAndQueueIfAllMarked(s32 slot) {
     BattleSetSlotBit(slot);
     BattleEnableExtraEntryIfAllSlotBitsSet();
 }
+
+// .data
+// The names of the overlay's heap content types (BATTLE_HEAP_*), which misc12's
+// BattleInitGraphics gives the heap.
+char* g_BattleHeapContentTypes[BATTLE_HEAP_CONTENT_COUNT] = {
+    "", "OBJECT", "CAMEPOS", "TASK",
+    "ROOT", "SHPRIM", "SHROOT", "SHADOW",
+    "ELEM", "SCENE", "HRC", "LIGHT",
+    "OTAG", "ANM_DAT_HED", "ANM_DAT", "ELHED",
+    "ANM", "MOTION", "ELIST", "SHVTEX",
+    "PARTICLE", "PT_SRC", "PT_PART",
+};

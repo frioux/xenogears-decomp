@@ -377,7 +377,7 @@ void FieldResetState(void) {
     }
 
     g_FieldPendingWdsBankIndex = FIELD_ENCOUNTER_WDS_BANK_DEFAULT;
-    g_FieldMapTransitionGate = -1;
+    g_FieldMapTransitionGate = FIELD_GATE_CLOSED;
     g_FieldCameraSnapFrames = 2;
     g_FieldControl.controllerBtnMask = 0xFFFF;
     g_FieldFogNearB = 0x80;
@@ -394,7 +394,7 @@ void FieldResetState(void) {
     g_PlayerActorIndex = 0;
     g_FieldControl.angle = 0;
     g_FieldTextBoxInUseMask = 0;
-    g_FieldControl.isPlayerControlLocked = 0;
+    g_FieldControl.isPlayerControlLocked = FIELD_CONTROL_UNLOCKED;
     g_FieldActorAllocCount = 0;
     g_FieldFrameDelay = 0;
     g_FieldFogEnabled = 0;
@@ -715,7 +715,7 @@ void FieldLoad(void) {
 
     FieldLoadAndCreateObjectModels();
     FieldLoadActorAnimationFiles();
-    g_GameStagedFileTag = -1;
+    g_GameStagedFileTag = FIELD_STAGED_FILE_TAG_NONE;
     g_GameStagedFileIndex = -1;
     FieldUpdateActorRenderModes();
     FieldSnapPartyToPlayer();

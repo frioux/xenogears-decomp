@@ -46,80 +46,64 @@ extern unsigned char CD_mode;
 extern unsigned char CD_com;
 extern CdlLOC CD_pos;
 extern int CD_debug;
-extern volatile Intr_t Intr;
 extern volatile Alarm_t Alarm;
-
-// Nonzero for the commands that send a second response (INT2) after the acknowledge. The index
-// CD_com + 0x40 getintr also uses reaches past its 0x20 entries, into ComAttr.
-extern int g_CdCommandHasCompletion[];
-extern int ComAttr[];
 
 extern Result_t Result[3];
 
 /**
- * CD Drive + DMA Registers
+ * DMA Registers
  */
-extern volatile u8* reg0; // CD Index/Status.
-extern volatile u8* reg1;
-extern volatile u8* reg2;
-extern volatile u8* reg3; // CD Interrupt Enable.
-extern volatile u32* com_delay;
 extern volatile u32* cdrom_delay;
 extern volatile u32* d_pcr;
 extern volatile u32* d3_madr;
 extern volatile u32* d3_bcr;
 extern volatile u32* d3_chcr;
-extern volatile u16* _spu;
+
+// .data
+// Command and interrupt names, for the debug messages.
+char* CD_comstr[0x20] = {
+    "CdlSync", "CdlNop", "CdlSetloc", "CdlPlay",
+    "CdlForward", "CdlBackward", "CdlReadN", "CdlStandby",
+    "CdlStop", "CdlPause", "CdlReset", "CdlMute",
+    "CdlDemute", "CdlSetfilter", "CdlSetmode", "?",
+    "CdlGetlocL", "CdlGetlocP", "?", "CdlGetTN",
+    "CdlGetTD", "CdlSeekL", "CdlSeekP", "?",
+    "?", "?", "?", "CdlReadS",
+    "?", "?", "?", "?",
+};
+
+char* CD_intstr[8] = {
+    "NoIntr", "DataReady", "Complete", "Acknowledge",
+    "DataEnd", "DiskError", "?", "?",
+};
+
+// Nonzero for the commands that send a second response (INT2) after the acknowledge. The index
+// CD_com + 0x40 getintr also uses reaches past its 0x20 entries, into ComAttr.
+int g_CdCommandHasCompletion[0x20] = {
+    0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+};
+
+int ComAttr[0x60] = {
+    0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0,
+    0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+};
 
 /**
- * Strings
+ * CD Drive Registers
  */
-extern char* CD_comstr[];
-//  char* CD_comstr[32] = {"CdlSync",    "CdlNop",
-//      "CdlSync",    "CdlNop",
-//      "CdlSetloc",  "CdlPlay",
-//      "CdlForward", "CdlBackward",
-//      "CdlReadN",   "CdlStandby",
-//      "CdlStop",    "CdlPause",
-//      "CdlReset",   "CdlMute",
-//      "CdlDemute",  "CdlSetfilter",
-//      "CdlSetmode", "?",
-//      "CdlGetlocL", "CdlGetlocP",
-//      "?",          "CdlGetTN",
-//      "CdlGetTD",   "CdlSeekL",
-//      "CdlSeekP",   "?",
-//      "?",          "?",
-//      "?",          "CdlReadS",
-//      "?",          "?",
-//      "?",          "?",
-//  };
+volatile u8* reg0 = (u8*)0x1F801800; // CD Index/Status.
+volatile u8* reg1 = (u8*)0x1F801801;
+volatile u8* reg2 = (u8*)0x1F801802;
+volatile u8* reg3 = (u8*)0x1F801803; // CD Interrupt Enable.
+volatile u32* com_delay = (u32*)0x1F801020;
+volatile u16* _spu = (u16*)0x1F801C00;
 
-extern char* CD_intstr[];
-//  char* CD_intstr[8] = {
-//      "NoIntr",  "DataReady", "Complete", "Acknowledge",
-//      "DataEnd", "DiskError", "?",        "?",
-//  };
-
-extern char* CD_str0;    // "CD timeout: "
-extern char* CD_str1;    // "%s:(%s) Sync=%s, Ready=%s\n"
-extern char* CD_str2;    // "%s...\n"
-extern char* CD_str3;    // "%s: no param\n"
-extern char CD_str4;     // "CD_cw"
-extern char* g_NullPointerText; // "<NULL>"
-extern char g_CdInitText;
-extern char g_CdInitAddressFormat;
-extern char g_CdDatasyncAlarmName;
-extern char g_CdSyncAlarmName;
-extern char g_CdReadyAlarmName;
-extern char g_CdDiskErrorText; // "DiskError: "
-extern char g_CdErrorCodeFormat; // "com=&s,code=(%02x:%02x)\n"
-extern char g_CdUnknownIntrText; // "CDROM unknown intr"
-extern char g_CdUnknownIntrFormat; // "(%d)\n"
-
-/**
- * Unknown
- */
-extern int g_CdStateAddresses;
+volatile Intr_t Intr = {0, 0, 0};
 
 // TODO: Get defs from .h file instead of extern.
 extern int VSync(int mode);
@@ -167,8 +151,8 @@ static void set_alarm(char* name) {
 static int get_alarm() {
     if (((Alarm_t*)&Alarm)->deadlineVBlank < VSync(-1) ||
         ((Alarm_t*)&Alarm)->pollCount++ > 0x3C0000) {
-        puts((char*)&CD_str0);
-        printf((char*)&CD_str1, ((Alarm_t*)&Alarm)->name, CD_comstr[CD_com],
+        puts("CD timeout: ");
+        printf("%s:(%s) Sync=%s, Ready=%s\n", ((Alarm_t*)&Alarm)->name, CD_comstr[CD_com],
                CD_intstr[Intr.sync], CD_intstr[Intr.ready]);
         CD_flush();
         return -1;
@@ -251,9 +235,9 @@ static int getintr(void) {
 
     // DiskError - Log errors if debug level is appropriate
     if ((nReg == 5) && (0 < CD_debug)) {
-        printf(&g_CdDiskErrorText);
+        printf("DiskError: ");
         if (CD_debug > 0)
-            printf(&g_CdErrorCodeFormat, CD_comstr[CD_com], CD_status, CD_status1);
+            printf("com=%s,code=(%02x:%02x)\n", CD_comstr[CD_com], CD_status, CD_status1);
     }
 
     switch (nReg) {
@@ -311,15 +295,15 @@ static int getintr(void) {
             return 6;
 
         default:
-            puts(&g_CdUnknownIntrText);
-            printf(&g_CdUnknownIntrFormat, nReg);
+            puts("CDROM: unknown intr");
+            printf("(%d)\n", nReg);
             return 0;
     }
 }
 
 int CD_sync(int mode, char* result) {
     int status;
-    set_alarm(&g_CdSyncAlarmName);
+    set_alarm("CD_sync");
 
     while (true) {
         if (get_alarm() != 0) {
@@ -348,7 +332,7 @@ int CD_sync(int mode, char* result) {
 
 int CD_ready(int mode, char* result) {
     int status;
-    set_alarm(/*name=*/&g_CdReadyAlarmName);
+    set_alarm(/*name=*/"CD_ready");
 
     while (true) {
         if (get_alarm() != 0) {
@@ -387,12 +371,12 @@ int CD_cw(u8 com, u8* param, u8* result, int noWait) {
     int i;
 
     if (!(CD_debug < 2)) {
-        printf((char*)&CD_str2, CD_comstr[com]);
+        printf("%s...\n", CD_comstr[com]);
     }
 
     if ((ComAttr[0x40 + com] != 0) && (param == 0)) {
         if (CD_debug > 0) {
-            printf((char*)&CD_str3, CD_comstr[com]);
+            printf("%s: no param\n", CD_comstr[com]);
         }
         return -2;
     }
@@ -424,7 +408,7 @@ int CD_cw(u8 com, u8* param, u8* result, int noWait) {
     if (noWait != 0)
         return 0;
 
-    set_alarm(/*name=*/&CD_str4);
+    set_alarm(/*name=*/"CD_cw");
 
     while (Intr.sync == 0) {
         if (get_alarm() != 0) {
@@ -503,9 +487,15 @@ int CD_initintr() {
     InterruptCallback(2, &callback);
 }
 
+// Printed by address at start-up: the driver's state and its source revision.
+void* g_CdStateAddresses[] = {
+    (void*)&Intr, &Result, &CD_com, &CD_status, &CD_pos,
+    "$Id: bios.c,v 1.86 1997/03/28 07:42:42 makoto Exp $",
+};
+
 int CD_init(void) {
-    puts(&g_CdInitText);
-    printf(&g_CdInitAddressFormat, &g_CdStateAddresses);
+    puts("CD_init:");
+    printf("addr=%08x\n", g_CdStateAddresses);
     CD_com = 0;
     CD_mode = 0;
     CD_initintr();
@@ -533,7 +523,7 @@ int CD_init(void) {
 }
 
 int CD_datasync(int mode) {
-    set_alarm(/*name=*/&g_CdDatasyncAlarmName);
+    set_alarm(/*name=*/"CD_datasync");
     while (true) {
         if (get_alarm() != 0) {
             return -1;

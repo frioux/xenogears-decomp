@@ -446,7 +446,7 @@ void BattleEndShowResults(u32 gold) {
     }
     g_BattleResultsWork = BattleAllocHeapBlock(sizeof(BattleResultsWork), 0);
     bzero((u8 *)g_BattleResultsWork, sizeof(BattleResultsWork));
-    g_BattleResultsSlots[0]->showEtherExperience = !(g_GameState.progressFlags & 0x8000);
+    g_BattleResultsSlots[0]->showEtherExperience = !(g_GameState.progressFlags & GAME_PROGRESS_UNSPLIT_EXPERIENCE);
     BattleUpdateFrame();
     g_BattleExitState = 0;
 
@@ -592,7 +592,7 @@ void BattleEndMain(void) {
     BattleEndStoreItemStocks();
     exitState = &g_BattleExitState;
     if (!(*exitState & (BATTLE_EXIT_LOST_BIT | BATTLE_EXIT_ESCAPED)) && *exitState != 0x21 && !g_BattleTurnLoopDisabled &&
-        g_GameDiscChangeRequest != 3) {
+        g_GameDiscChangeRequest != GAME_DISC_CHANGE_BATTLE_EVENT) {
         BattleLoadSoundWdsFile();
         BattleEndCollectSpoils();
     }

@@ -127,5 +127,7 @@ segments:
       - [0x4FA00, c, main/misc34]
       - [0x50D38, c, main/misc35]
       - [0x52558, data]
+      - [0x536BC, .data, main/misc13] # g_BattleCommandStatusBytes
+      - [0x536FC, data]
       - { vram: 0x800C3A70, type: bss4 }
   - [0x53F80]

@@ -455,13 +455,6 @@ typedef struct {
 // within this many units of the height the step is being resolved at.
 #define WORLD_MAP_STEP_HEIGHT_TOLERANCE 11
 
-// WorldMapGetTriangleClipCode's clip code: inside the triangle, past edge 0/1/2, past the
-// corner between two of them, or outside the mesh altogether.
-#define WORLD_MAP_CLIP_INSIDE 0
-#define WORLD_MAP_CLIP_EDGE01 3
-#define WORLD_MAP_CLIP_EDGE02 5
-#define WORLD_MAP_CLIP_EDGE12 6
-
 // Moves pBase along pDelta by scale and settles pOut on the walkable triangle mesh under it, or
 // on the terrain where there is none. Returns 0 when the step is blocked; pOut is then the
 // direction to slide along.
@@ -596,7 +589,7 @@ s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, 
                     }
                 }
                 break;
-            case WORLD_MAP_CLIP_EDGE01:
+            case WORLD_MAP_CLIP_PAST_EDGE01 | WORLD_MAP_CLIP_PAST_EDGE12:
                 mask = 0;
                 if (pTri[(s16)triIndex].next[0] != WORLD_MAP_STEP_NONE) {
                     mask |= 1;
@@ -654,7 +647,7 @@ s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, 
                     break;
                 }
                 break;
-            case WORLD_MAP_CLIP_EDGE02:
+            case WORLD_MAP_CLIP_PAST_EDGE01 | WORLD_MAP_CLIP_PAST_EDGE02:
                 mask = 0;
                 if (pTri[(s16)triIndex].next[0] != WORLD_MAP_STEP_NONE) {
                     mask |= 1;
@@ -712,7 +705,7 @@ s32 WorldMapResolveStep(VECTOR* pBase, VECTOR* pDelta, VECTOR* pOut, s32 scale, 
                     break;
                 }
                 break;
-            case WORLD_MAP_CLIP_EDGE12:
+            case WORLD_MAP_CLIP_PAST_EDGE12 | WORLD_MAP_CLIP_PAST_EDGE02:
                 mask = 0;
                 if (pTri[(s16)triIndex].next[1] != WORLD_MAP_STEP_NONE) {
                     mask |= 1;

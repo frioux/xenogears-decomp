@@ -25,5 +25,8 @@
 #define BATTLE_HEAP_PARTICLE 0x14
 #define BATTLE_HEAP_PT_SRC 0x15
 #define BATTLE_HEAP_PT_PART 0x16
+#define BATTLE_HEAP_CONTENT_COUNT 0x17
+
+extern char* g_BattleHeapContentTypes[BATTLE_HEAP_CONTENT_COUNT];
 
 #endif

@@ -19,6 +19,21 @@ u32 D_80059344;
 // .rodata
 HeapDelayedFreeBlock g_HeapDelayedFreeBlocksHead;
 
+// .data
+// The names HeapDebugDumpBlock prints: of a block's user (HEAP_USER_*) and, for the
+// types every user shares, of its content (HEAP_CONTENT_*).
+char* g_HeapUserNames[HEAP_NUM_USER_NAMES] = {
+    "....", "END ", "HIG ", "KAZM", "MASA", "MIYA",
+    "SUGI", "SUZU", "YOSI", "SIMA", "????", "TEST",
+};
+
+char* g_HeapContentTypeNames[HEAP_NUM_DEFAULT_CONTENT_NAMES] = {
+    "", "FREE AREA", "fake malloc", "fake calloc", "MDL Data",
+    "MDL Packet", "MDL Light", "CD CHACE", "MES IMAGE", "MES WORK",
+    "MES CUE", "MIMe Work", "MIMe Vertex", "MIMe Normal", "SYMBOL DATA",
+    "SOUND", "MES FONT", "MES SYSDATA", "LsFONT", "DelayFree",
+};
+
 
 void* HeapGetNextBlockHeader(HeapBlock* pHeapBlock) {
     return (HeapBlock*)(pHeapBlock[-1].pNext - (mem_addr)pHeapBlock) - 1;
@@ -545,7 +560,7 @@ void HeapDebugDumpBlock(HeapBlock* pBlockHeader, void* pBlockMem, u_int blockSiz
         HeapPrintf("%6x ", blockSize);
     }
     if (debugFlags & HEAP_DEBUG_PRINT_USER) {
-        HeapPrintf("%s ", *(&g_HeapUserNames + pBlockHeader->userTag));
+        HeapPrintf("%s ", g_HeapUserNames[pBlockHeader->userTag]);
     }
     if (debugFlags & HEAP_DEBUG_PRINT_GETADD) {
         HeapPrintf("%06x ", (pBlockHeader->sourceAddress * 4));

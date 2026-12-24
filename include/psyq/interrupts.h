@@ -9,16 +9,6 @@ typedef void (*VoidCallback_t)(void);
 typedef void (*SetVsyncIntrCallback_t)(unsigned int, void(*)(void));
 
 typedef struct {
-    const char* version;
-    void*(*setDMAIntrCallback)(unsigned int index, VoidCallback_t callback);
-    void(*setIntrHandler)(unsigned int irqLine, VoidCallback_t callback);
-    void*(*intrResetHandler)(void);
-    void*(*intrStopHandler)(void);
-    void*(*setVsyncIntrCallback)(unsigned int index, VoidCallback_t callback);
-    void*(*intrRestartHandler)(void);
-} InterruptControl_t;
-
-typedef struct {
     u_short interruptsInitialized;
     u_short inInterrupt;
     VoidCallback_t handlers[11];
@@ -28,6 +18,17 @@ typedef struct {
     jmp_buf buf;
     int stack[1024];
 } InterruptEnvironment_t;
+
+typedef struct {
+    const char* version;
+    void*(*setDMAIntrCallback)(unsigned int index, VoidCallback_t callback);
+    void(*setIntrHandler)(unsigned int irqLine, VoidCallback_t callback);
+    void*(*intrResetHandler)(void);
+    void*(*intrStopHandler)(void);
+    void*(*setVsyncIntrCallback)(unsigned int index, VoidCallback_t callback);
+    void*(*intrRestartHandler)(void);
+    InterruptEnvironment_t* pEnv;
+} InterruptControl_t;
 
 extern InterruptEnvironment_t g_InterruptEnvironment;
 extern InterruptControl_t g_InterruptControl;

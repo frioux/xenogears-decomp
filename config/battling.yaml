@@ -72,13 +72,13 @@ segments:
       - [0x2E8, rodata] # misc2's last string: linker garbage follows its terminator
       - [0x2F8, .rodata, main/misc5]
       - [0x32C, .rodata, main/misc6]
-      - [0x39C, rodata]
-      - [0x4BC, .rodata, main/misc7]
-      - [0x59C, rodata]
+      - [0x39C, .rodata, main/misc7]
+      - [0x6A8, rodata] # the zero word that aligned main/misc8's first jump table
       - [0x6AC, .rodata, main/misc8]
       - [0x6C0, .rodata, main/misc9]
       - [0x6D0, .rodata, main/misc10]
       - [0x794, rodata]
+      - [0xB08, .rodata, main/misc11]
       - [0xBBC, .rodata, main/misc12]
       - [0xBE4, rodata] # misc12's last string: linker garbage follows its terminator
       - [0xBF8, .rodata, main/misc14]
@@ -105,6 +105,10 @@ segments:
       - [0x21448, .data, main/misc1]
       - [0x21604, .data, main/misc2]
       - [0x216E4, data]
+      - [0x21800, .data, main/misc7]
+      - [0x21C9C, data]
+      - [0x220C0, .data, main/misc11] # g_BattleHeapContentTypes
+      - [0x2211C, data]
       - { vram: 0x800925D4, type: bss4 }
   # The file runs 0x385 bytes into the bss: these are its zeros, loaded over its start.
   - [0x22AE4, databin]

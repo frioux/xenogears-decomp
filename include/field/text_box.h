@@ -17,6 +17,25 @@
 #define FIELD_DIALOG_FLAG_NO_PORTRAIT 0x2
 #define FIELD_DIALOG_FLAG_NO_GROW 0x100 // the window does not grow open
 #define FIELD_DIALOG_FLAG_PORTRAIT_RIGHT 0x400
+#define FIELD_DIALOG_FLAG_ON_TOP 0x800 // drawn over the other boxes
+// The bits that choose the portrait's side; neither leaves it to the actor's facing
+#define FIELD_DIALOG_FACE_SIDE_MASK 0xC
+#define FIELD_DIALOG_FACE_SIDE_RIGHT 0x4
+
+// visibility of a FieldTextBox, its cursor and its continue arrow
+#define FIELD_TEXT_BOX_VISIBLE 0
+#define FIELD_TEXT_BOX_HIDDEN (-1)
+// FieldTextBox::status; CLOSE asks FieldTextBoxUpdate to free the box
+#define FIELD_TEXT_BOX_STATUS_CLOSE 0
+#define FIELD_TEXT_BOX_STATUS_OPEN (-1)
+// FieldTextBox::order of the box that takes input
+#define FIELD_TEXT_BOX_ORDER_TOP 0
+// The height above an actor's origin its box is laid out from
+#define FIELD_TEXT_BOX_ACTOR_HEIGHT (-64)
+// g_FieldTextBoxOpenFrames at each frame delay the script can set
+#define FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_0 8
+#define FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_1 6
+#define FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_2 4
 
 #define FIELD_PORTRAIT_SIZE 0x40
 

@@ -1428,7 +1428,7 @@ void BattleUpdateAndDrawActors(MATRIX *pViewMatrix, MATRIX *pLightMatrix, u_long
                 if (g_BattleActors[i]->flags4A & 0x40) {
                     g_ModelRenderTestFlags = 0;
                 } else {
-                    g_ModelRenderTestFlags = 1;
+                    g_ModelRenderTestFlags = MODEL_CULL_CORNERS;
                 }
                 BattleDrawActor(g_BattleActors[i], pViewMatrix, pLightMatrix, 1, g_BattleActorStepIncrement, pOt, quadIndex);
                 g_ModelRenderTestFlags = 0;
