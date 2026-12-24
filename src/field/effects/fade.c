@@ -51,7 +51,7 @@ void FieldFadeUpdate(int index) {
 }
 
 void FieldFadeUpdateAndDraw(u_long* ot, int contextIndex) {
-    if (g_FieldFadeUpdateMode == 2) {
+    if (g_FieldFadeUpdateMode == FIELD_FADE_UPDATE_ENABLED) {
         FieldFadeUpdate(0);
         FieldFadeUpdate(1);
     }
@@ -70,7 +70,7 @@ void FieldFadeSetParameters(int index, int duration, int red, int green, int blu
 void FieldFadeOut(int duration) {
     if (g_FieldFadedOut != 1) {
         g_FieldFadedOut = 1;
-        if (g_FieldFadeUpdateMode == 2) {
+        if (g_FieldFadeUpdateMode == FIELD_FADE_UPDATE_ENABLED) {
             g_FieldEffects.fades[0].b0 = 0;
             g_FieldEffects.fades[0].g0 = 0;
             g_FieldEffects.fades[0].r0 = 0;
@@ -87,7 +87,7 @@ void FieldFadeOut(int duration) {
 void FieldFadeIn(int duration) {
     if (g_FieldFadedOut) {
         g_FieldFadedOut = 0;
-        if (g_FieldFadeUpdateMode == 2) {
+        if (g_FieldFadeUpdateMode == FIELD_FADE_UPDATE_ENABLED) {
             g_FieldEffects.fades[0].b0 = FIELD_FADE_LEVEL_MAX;
             g_FieldEffects.fades[0].g0 = FIELD_FADE_LEVEL_MAX;
             g_FieldEffects.fades[0].r0 = FIELD_FADE_LEVEL_MAX;
