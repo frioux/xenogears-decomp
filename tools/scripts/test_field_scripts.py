@@ -228,6 +228,26 @@ class Hints(unittest.TestCase):
         broken = field_hints.pack(hints._replace(rows=[{1: 0, 0: 0}]))
         self.assertEqual(len(field_hints.check(broken)), 1)
 
+    def test_saved_variable_set_in_another_map_is_a_stage_of_the_step(self):
+        # map 1: talking to actor 1 writes the flag only once saved var 0x10 has bit 3, which
+        # talking to actor 1 of map 2 sets
+        there = actors_map(b'\x00' + place(7, 8) + b'\x00' + b'\x3a' + word(0x60) + word(3) + b'\x40' + b'\x00',
+                           {}, {0: 1, 2: 8}, num=2)
+        code = b'\x00' + place(1, 2) + b'\x00' + b'\x02' + word(0x60) + word(8) + b'\x46' + word(20) \
+            + set_flag(5) + b'\x00' + b'\x00'
+        here = actors_map(code, {}, {0: 1, 2: 8}, num=1)
+        hints = field_hints.build([here, there], [])
+        [(_, _, goals)] = hints.steps
+        self.assertEqual(list(goals), [2])
+        [(step, done, after, _)] = hints.stages
+        self.assertEqual((step, done, list(after)), (0, field_hints.Done(0x60, 6, 8, True, None), [1]))
+        data, stages = field_hints.pack(hints), field_hints.pack_stages(hints)
+        self.assertEqual(field_hints.check(data, stages), [])
+        [record], _ = field_hints.unpack_stages(stages)
+        self.assertEqual(record, (0, 0x60, 8, 6, 1, field_hints.ANY_MAP, 1, 1, 2, 0, 1))
+        self.assertTrue(field_hints.passes(8, 8, 6, 1))
+        self.assertFalse(field_hints.passes(7, 8, 6, 1))
+
     def test_build(self):
         # map 1 leaves for map 2 through a zone; map 2's actor raises the flag when talked to
         leave = actors_map(b'\x00' + b'\xcb\x00' + word(10) + b'\x98' + word(0x8002) + word(0x8000) + b'\x00',
@@ -274,7 +294,7 @@ class Discs(unittest.TestCase):
         for number, disc in enumerate(discs, 1):
             hints = field_hints.build([m for m in maps if number in m.discs and m.num not in debug],
                                       disc.world_rects())
-            self.assertEqual(field_hints.check(field_hints.pack(hints)), [])
+            self.assertEqual(field_hints.check(field_hints.pack(hints), field_hints.pack_stages(hints)), [])
             triggers = [s.trigger for s in hints.sites] + [e.trigger for e in hints.exits]
             unplaced = [(t.map, t.actor) for t in triggers if t.reason == 'tests one axis of the position']
             self.assertEqual(unplaced, [], f'disc {number}: (map, actor) of triggers with no position')

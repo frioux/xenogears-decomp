@@ -9,7 +9,8 @@ goes anywhere near the repository.
 
 A route column (one map, over the story's steps) changes only now and then, so it is stored as
 runs: (first step, route). That and dropping what the game does not read takes the two discs'
-tables from 296 KB to about 40.
+tables from 296 KB to about 40. A stage (where to point once part of a step is done) has a
+route row of its own, stored after the steps' rows.
 """
 import argparse
 import subprocess
@@ -25,10 +26,12 @@ TYPES = """\
 #define MOD_HINT_NO_COORD ({no_coord})
 #define MOD_HINT_ROUTE_HERE {here}
 #define MOD_HINT_ROUTE_NONE {none}
+#define MOD_HINT_ANY_MAP {any_map}
 
 typedef struct {{ u16 flagFrom; u16 flagTo; u16 firstGoal; u16 goalCount; }} ModHintStep;
 typedef struct {{ u16 map; s16 x; s16 z; }} ModHintGoal;
 typedef struct {{ s16 x; s16 z; }} ModHintExit;
+typedef struct {{ u8 step; u8 test; u8 taken; u16 address; s16 constant; u16 varMap; u16 map; s16 x; s16 z; }} ModHintStage;
 typedef struct {{
     const ModHintStep* steps;
     const ModHintGoal* goals;
@@ -36,6 +39,8 @@ typedef struct {{
     const u16* firstRuns; // by map, mapCount + 1 entries
     const u8* runSteps;
     const u16* runRoutes;
+    const ModHintStage* stages; // route row stepCount + n is stage n's
+    u16 stageCount;
     u16 stepCount;
     u16 mapCount;
 }} ModHintTable;
@@ -60,10 +65,11 @@ def array(ctype, name, rows):
     return f"static const {ctype} {name}[] = {{\n{body}}};\n"
 
 
-def table_source(number, data):
+def table_source(number, data, stage_data):
     steps, goals, exits, routes = field_hints.unpack(data)
-    firsts, run_steps, run_routes = runs_of(routes)
-    if len(steps) > 0x100 or len(run_steps) > 0xFFFF:
+    stages, stage_routes = field_hints.unpack_stages(stage_data)
+    firsts, run_steps, run_routes = runs_of(routes + stage_routes)
+    if len(steps) + len(stages) > 0x100 or len(run_steps) > 0xFFFF:
         sys.exit(f"disc {number}: the table has outgrown the mod's u8 steps or u16 run numbers")
     name = f"g_ModHint{{}}{number}".format
     text = "".join([
@@ -73,11 +79,16 @@ def table_source(number, data):
         array("u16", name("FirstRuns"), firsts),
         array("u8", name("RunSteps"), run_steps),
         array("u16", name("RunRoutes"), run_routes),
+        # step, test, taken, address, constant, variable's map, goal map, x, z; a record more
+        # than there are, as C has no empty arrays
+        array("ModHintStage", name("Stages"), ["{%d, %d, %d, %d, %d, %d, %d, %d, %d}" %
+                                                (s[0], s[3], s[4], s[1], s[2], s[5], s[6], s[7], s[8])
+                                                for s in stages + [(0,) * 11]]),
     ])
     entry = (f"{{{name('Steps')}, {name('Goals')}, {name('Exits')}, {name('FirstRuns')}, {name('RunSteps')}, "
-             f"{name('RunRoutes')}, {len(steps)}, {len(routes[0])}}}")
+             f"{name('RunRoutes')}, {name('Stages')}, {len(stages)}, {len(steps)}, {len(routes[0])}}}")
     size = (8 * len(steps) + 6 * len(goals) + 4 * len(exits) + 2 * len(firsts) + len(run_steps)
-            + 2 * len(run_routes))
+            + 2 * len(run_routes) + 16 * len(stages))
     return text, entry, size
 
 
@@ -91,11 +102,14 @@ def main():
                     "hints", "-o", args.out], check=True, stdout=subprocess.DEVNULL)
     parts, entries, sizes = [], [], []
     for number in (1, 2):
-        text, entry, size = table_source(number, (Path(args.out) / f"hints_disc{number}.bin").read_bytes())
+        out = Path(args.out)
+        text, entry, size = table_source(number, (out / f"hints_disc{number}.bin").read_bytes(),
+                                         (out / f"hints_disc{number}_stages.bin").read_bytes())
         parts.append(text)
         entries.append(entry)
         sizes.append(size)
-    header = TYPES.format(no_coord=field_hints.NO_COORD, here=field_hints.ROUTE_HERE, none=field_hints.ROUTE_NONE)
+    header = TYPES.format(no_coord=field_hints.NO_COORD, here=field_hints.ROUTE_HERE, none=field_hints.ROUTE_NONE,
+                          any_map=field_hints.ANY_MAP)
     tables = array("ModHintTable", "g_ModHintTables", entries)
     (Path(args.tree) / "src/field/main/hints_table.inc").write_text("\n".join([header, *parts, tables]))
     print(f"hint tables: {sizes[0]} bytes for disc 1, {sizes[1]} for disc 2")

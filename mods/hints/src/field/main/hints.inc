@@ -34,6 +34,7 @@ typedef struct {
     s32 bearing;     // heading from the player to the target, 4096 to the turn
     s32 arrowsDrawn; // frames an arrow was submitted
     s32 hereDrawn;   // frames the "here" mark was submitted
+    s32 row;         // the route row looked up: the step's, or a later one for a stage of it
 } ModHintsState;
 
 // The setting: 0 turns the arrow off. A toggle would be a row of the field's main menu (the
@@ -70,29 +71,84 @@ static void ModHintsPointAt(s32 x, s32 z) {
     g_ModHintsState.targetZ = z;
 }
 
-static void ModHintsLookUp(s32 map, s32 flag) {
-    const ModHintTable* pTable = &g_ModHintTables[ArchiveGetDiscNumber() == 2];
+static const ModHintTable* ModHintsTable(void) {
+    return &g_ModHintTables[ArchiveGetDiscNumber() == 2];
+}
+
+static s32 ModHintsStep(const ModHintTable* pTable, s32 flag) {
+    s32 i;
+
+    for (i = 0; i < pTable->stepCount; i++) {
+        if (flag >= pTable->steps[i].flagFrom && flag < pTable->steps[i].flagTo) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Does a stage's script variable pass its test (the script VM's conditions)?
+static s32 ModHintsPasses(const ModHintStage* pStage, s32 map) {
+    s32 a = g_FieldScriptMemory[pStage->address >> 1];
+    s32 b = pStage->constant;
+    s32 holds;
+
+    if (pStage->varMap != MOD_HINT_ANY_MAP && pStage->varMap != map) {
+        return 0;
+    }
+    if (b < 0) {
+        a = (s16)a;
+    }
+    switch (pStage->test) {
+        case 0: holds = a == b; break;
+        case 1: case 7: holds = a != b; break;
+        case 2: holds = a > b; break;
+        case 3: holds = a < b; break;
+        case 4: holds = a >= b; break;
+        case 5: holds = a <= b; break;
+        case 6: case 9: holds = (a & b) != 0; break;
+        case 8: holds = (a | b) != 0; break;
+        default: holds = (~a & b) != 0; break;
+    }
+    return holds == pStage->taken;
+}
+
+// The route row for where the step has got to: a step's stages are in order, and the last
+// of the leading run that passes is the one; -1 if the flag is in no step
+static s32 ModHintsRow(const ModHintTable* pTable, s32 map, s32 flag) {
+    s32 step = ModHintsStep(pTable, flag);
+    s32 row = step;
+    s32 i;
+
+    for (i = 0; i < pTable->stageCount; i++) {
+        if (pTable->stages[i].step == step) {
+            if (!ModHintsPasses(&pTable->stages[i], map)) {
+                break;
+            }
+            row = pTable->stepCount + i;
+        }
+    }
+    return row;
+}
+
+static void ModHintsLookUp(s32 map, s32 flag, s32 row) {
+    const ModHintTable* pTable = ModHintsTable();
     const ModHintStep* pStep;
-    s32 step = -1;
+    const ModHintStage* pStage;
+    s32 step = ModHintsStep(pTable, flag);
     s32 route = MOD_HINT_ROUTE_NONE;
     s32 i;
 
     g_ModHintsState.map = map;
     g_ModHintsState.flag = flag;
+    g_ModHintsState.row = row;
     g_ModHintsState.target = MOD_HINT_TARGET_NONE;
     g_ModHintsState.targetX = 0;
     g_ModHintsState.targetZ = 0;
 
-    for (i = 0; i < pTable->stepCount; i++) {
-        if (flag >= pTable->steps[i].flagFrom && flag < pTable->steps[i].flagTo) {
-            step = i;
-            break;
-        }
-    }
     // the table's last map is the world map, which has no number here
-    if (step >= 0 && map < pTable->mapCount - 1) {
-        // a map's runs are in step order, the first from step 0
-        for (i = pTable->firstRuns[map]; i < pTable->firstRuns[map + 1] && pTable->runSteps[i] <= step; i++) {
+    if (row >= 0 && map < pTable->mapCount - 1) {
+        // a map's runs are in row order, the first from row 0
+        for (i = pTable->firstRuns[map]; i < pTable->firstRuns[map + 1] && pTable->runSteps[i] <= row; i++) {
             route = pTable->runRoutes[i];
         }
     }
@@ -100,6 +156,12 @@ static void ModHintsLookUp(s32 map, s32 flag) {
     g_ModHintsState.route = route;
 
     if (route == MOD_HINT_ROUTE_HERE) {
+        if (row >= pTable->stepCount) {
+            pStage = &pTable->stages[row - pTable->stepCount];
+            g_ModHintsState.target = MOD_HINT_TARGET_HERE;
+            ModHintsPointAt(pStage->x, pStage->z);
+            return;
+        }
         pStep = &pTable->steps[step];
         for (i = pStep->firstGoal; i < pStep->firstGoal + pStep->goalCount; i++) {
             if (pTable->goals[i].map == map) {
@@ -135,6 +197,7 @@ void ModHintsRender(MATRIX* pMatProj, MATRIX* pMatView) {
     ActorData* pPlayer;
     s32 map;
     s32 flag;
+    s32 row;
     s32 i;
 
     if (!g_ModHintsEnabled || !(g_FieldP1ButtonsHeld & CTRL_BTN_L2) || (g_FieldP1ButtonsHeld & CTRL_BTN_R2) ||
@@ -143,8 +206,9 @@ void ModHintsRender(MATRIX* pMatProj, MATRIX* pMatView) {
     }
     map = g_GameSceneMapNum & MOD_HINTS_MAP_NUM_MASK;
     flag = g_FieldScriptMemory[SCRIPT_VAR_SCENARIO_FLAG];
-    if (map != g_ModHintsState.map || flag != g_ModHintsState.flag) {
-        ModHintsLookUp(map, flag);
+    row = ModHintsRow(ModHintsTable(), map, flag);
+    if (map != g_ModHintsState.map || flag != g_ModHintsState.flag || row != g_ModHintsState.row) {
+        ModHintsLookUp(map, flag, row);
     }
     if (g_ModHintsState.target == MOD_HINT_TARGET_NONE) {
         return;

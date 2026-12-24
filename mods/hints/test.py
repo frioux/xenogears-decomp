@@ -28,7 +28,7 @@ RAM_BASE = 0x80000000
 SYMBOLS = """g_ModHintsState g_FieldScriptMemory g_GameSceneMapNum g_FieldMapTransitionGate
     g_FieldSceneLoaded g_FieldWorld g_FieldState""".split()
 FIELDS = """map flag step route target targetX targetZ playerX playerZ cameraAngle bearing
-    arrowsDrawn hereDrawn""".split()
+    arrowsDrawn hereDrawn row""".split()
 # struct offsets (include/field/world.h, state.h, actor.h), read without the mod's help
 WORLD_CAMERA_ANGLE, WORLD_ACTORS, STATE_PLAYER_INDEX = 0x10E, 0x290, 0xF8
 ACTOR_SIZE, ACTOR_DATA, DATA_POSITION = 0x5C, 0x4C, 0x20
@@ -38,19 +38,30 @@ NONE, POINT, HERE = 0, 1, 2
 class Table:
     """The disc's hint table, looked up the way field_hints.py lays it out."""
 
-    def __init__(self, data):
+    def __init__(self, data, stage_data=None):
         self.steps, self.goals, self.exits, self.routes = field_hints.unpack(data)
+        self.stages, self.stage_routes = field_hints.unpack_stages(stage_data) if stage_data else ([], [])
 
-    def look_up(self, map_num, flag):
-        """(step, route, target, (x, z))."""
+    def look_up(self, map_num, flag, variable=None):
+        """(step, route, target, (x, z)). variable(byte address) reads a script variable;
+        without it the step's stages are left out."""
         step = next((i for i, s in enumerate(self.steps) if s[0] <= flag < s[1]), -1)
+        stage = None
+        for number, (of, address, constant, test, taken, var_map, *_) in enumerate(self.stages):
+            if variable is None or of != step:
+                continue
+            if var_map not in (field_hints.ANY_MAP, map_num) or \
+                    not field_hints.passes(variable(address), constant, test, taken):
+                break
+            stage = number
         route = field_hints.ROUTE_NONE
         if step >= 0 and map_num < len(self.routes[0]) - 1:
-            route = self.routes[step][map_num]
+            route = (self.routes[step] if stage is None else self.stage_routes[stage])[map_num]
         at, target = None, NONE
         if route == field_hints.ROUTE_HERE:
             _, _, first, count = self.steps[step]
-            for goal in self.goals[first:first + count]:
+            goals = self.goals[first:first + count] if stage is None else [self.stages[stage][6:]]
+            for goal in goals:
                 if goal[0] == map_num:
                     at, target = goal[1:3], HERE
         elif route != field_hints.ROUTE_NONE:
@@ -100,6 +111,9 @@ class Dump:
         values = self.read(f"{len(FIELDS)}i", self.symbols["g_ModHintsState"])
         return dict(zip(FIELDS, values))
 
+    def variable(self, address):
+        return self.read("H", self.symbols["g_FieldScriptMemory"] + address)[0]
+
     def map_and_flag(self):
         return (self.read("I", self.symbols["g_GameSceneMapNum"])[0] & 0xFFF,
                 self.read("H", self.symbols["g_FieldScriptMemory"])[0])
@@ -122,7 +136,7 @@ def check_lookup(table, dump):
     map_num, flag = dump.map_and_flag()
     require((state["map"], state["flag"]) == (map_num, flag),
             f"{dump.stage}: looked up for map {state['map']} flag {state['flag']}, the game is at {map_num}, {flag}")
-    step, route, target, at = table.look_up(map_num, flag)
+    step, route, target, at = table.look_up(map_num, flag, dump.variable)
     got = state["step"], state["route"], state["target"], (state["targetX"], state["targetZ"])
     require(got == (step, route, target, at), f"{dump.stage}: (step, route, target, at) is {got}, not "
                                               f"{(step, route, target, at)}")
@@ -144,7 +158,8 @@ def check_lookup(table, dump):
 def main():
     image, elfs = BASE / "disc1.cue", BASE / "out"
     require(image.exists(), "no build/mods/hints/disc1.cue: run `make mod MOD=hints`")
-    table = Table((BASE / "data" / "hints_disc1.bin").read_bytes())
+    table = Table((BASE / "data" / "hints_disc1.bin").read_bytes(),
+                  (BASE / "data" / "hints_disc1_stages.bin").read_bytes())
     symbols = boot_test.Binaries(elfs, elfs).symbols(SYMBOLS + boot_test.SYMBOLS)
     other, here, dest = table.plan()
     BOOT.mkdir(exist_ok=True)

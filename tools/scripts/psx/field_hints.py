@@ -63,6 +63,7 @@ ENGINE_VARS = frozenset((2, 4, 6, 8, 0xA, 0xC, 0xE, 0x10, 0x12, 0x14, 0x1E, 0x20
 SAVED_BYTES = 0x400  # FIELD_SCRIPT_MEMORY_SAVED_COUNT words; above, a variable is zero on entry
 MAX_DEPTH = 8
 MAX_STATES = 4000
+SCENARIO_ADDRESS = 2 * field_analysis.SCENARIO_VAR
 MAX_WRITERS = 16  # a variable set in more places than this is not chased
 SLACK = 16  # world units either side of a coordinate tested for equality
 PAST = 64  # world units past a line the player has to cross, where the arrow points
@@ -178,8 +179,16 @@ def floor_within(floor, x, z, things):
     return tuple(round(v) for v in min((c for _, c in stretch), key=lambda c: math.dist(c, at)))
 
 
-class Trigger(collections.namedtuple('Trigger', 'kind map actor pos ambiguous reason caveats depth')):
-    """What the player does: `kind` in `map` at `pos` (x, z) or None."""
+# A saved or map variable reaching the value that says one thing is done: `test` as
+# field_analysis.CONDITIONS, holding or not (`taken`). `map` is None for a saved variable,
+# else the only map in which the variable means this.
+Done = collections.namedtuple('Done', 'address test constant taken map')
+
+
+class Trigger(collections.namedtuple('Trigger', 'kind map actor pos ambiguous reason caveats depth then',
+                                     defaults=((),))):
+    """What the player does: `kind` in `map` at `pos` (x, z) or None. `then`: what comes
+    after, as (Done, Trigger) pairs: once Done holds, do that."""
 
     def rank(self):
         if self.kind in (TALK, TOUCH, ZONE):
@@ -264,6 +273,15 @@ class World:
                     if address != 'computed':
                         self.writers[address].append((num, pc))
         self._conditions, self._places, self._traces, self._enabled = {}, {}, {}, {}
+        self._flag_writes = collections.defaultdict(list)  # (map num, actor, routine) -> [(pc, value)]
+        for num, m in self.maps.items():
+            for pc, insn in m.insns.items():
+                if SCENARIO_ADDRESS not in field_analysis.writes_of(insn):
+                    continue
+                value = field_analysis.written_value(insn)[0]
+                if value is not None:
+                    for key in m.owners[pc]:
+                        self._flag_writes[num, *key].append((pc, value))
         self.entries = collections.defaultdict(list)  # map num -> [(from, pc, entry argument)]
         for m, pc, insn, destination in field_analysis.exits(self.maps.values()):
             if isinstance(destination, tuple):
@@ -361,18 +379,39 @@ class World:
             return Trigger(kind, m.num, actor, None, False, reason, caveats, depth)
         return Trigger(kind, m.num, actor, known[-1], len(positions) > 1, None, caveats, depth)
 
-    def trace(self, map_num, pc, flag, by_entrance=False):
+    def happened(self, num, pc, flag):
+        """Has the instruction at pc run by the time the flag is `flag`: the same run of a
+        routine also writes the flag a value no greater?"""
+        m = self.maps[num]
+
+        def reaches(start, goal):
+            seen, pending = set(), [start]
+            while pending:
+                at = pending.pop()
+                if at == goal:
+                    return True
+                if at not in seen and at in m.insns:
+                    seen.add(at)
+                    pending += m.insns[at].successors
+            return False
+
+        return flag is not None and any(value <= flag and (reaches(w, pc) or reaches(pc, w))
+                                        for key in m.owners[pc] for w, value in self._flag_writes[num, *key])
+
+    def trace(self, map_num, pc, flag, by_entrance=False, everywhere=True):
         """The triggers that lead to the instruction at pc while the scenario flag is `flag`
         (None: any). Empty if every way to it tests the flag against that. by_entrance: an
         instruction that needs a particular entry argument is led to by the exit that
-        passes it, in another map."""
+        passes it, in another map. everywhere: a saved variable the map's own scripts cannot
+        set is traced to the maps that set it; else it is taken as set."""
+        self._everywhere = everywhere
         return self._trace(self.maps[map_num], pc, flag, frozenset(), 0, by_entrance)
 
     def _trace(self, m, pc, flag, seen, depth, by_entrance):
         """seen holds the (map, pc) already on the way here. The answer for an instruction
         is kept from the first way it is reached, which in a cycle of variables may miss
         a way round that another start would find."""
-        at = (m.num, pc, flag, by_entrance)
+        at = (m.num, pc, flag, by_entrance, self._everywhere)
         if at in self._traces:
             return self._traces[at]
         if (m.num, pc) in seen:
@@ -415,27 +454,41 @@ class World:
                     return through
             caveats += (ENTRY_CAVEAT,)
 
-        # a variable that has to be set first
-        prerequisites = []
+        # variables that have to be set first: (Done, what sets it)
+        prerequisites, ways = [], []
         for c in conditions:
             if c[0] not in ('var', 'bit') or c[1] in ENGINE_VARS or self._position_var(m, key, c[1]):
                 continue
             if holds(c, 0):
                 continue
             address = c[1]
-            writers = [(m.num, p) for n, p in self.writers[address] if n == m.num]
-            if not writers and address < SAVED_BYTES:
-                writers = self.writers[address]
-            if len(writers) > MAX_WRITERS:
+            # the map's own writers that can leave a passing value, else, for a saved
+            # variable, any map's
+            def leaves_passing(n, p):
+                value = stored(self.maps[n].insns[p])
+                return value is None or holds(c, value)
+
+            local = [(n, p) for n, p in self.writers[address] if n == m.num]
+            usable = [w for w in local if leaves_passing(*w)]
+            if not usable and address < SAVED_BYTES and (self._everywhere or not local):
+                usable = [w for w in self.writers[address] if leaves_passing(*w)]
+            # a story step is after the ways that could do it, an exit only after a few
+            many = usable if self._everywhere else local or (self.writers[address] if address < SAVED_BYTES else [])
+            if len(many) > MAX_WRITERS:
                 caveats += ('tests a variable many scripts set',)
                 continue
-            usable = [(n, p) for n, p in writers
-                      if (value := stored(self.maps[n].insns[p])) is None or holds(c, value)]
+            if self._everywhere and usable and all(self.happened(n, p, flag) for n, p in usable):
+                continue  # set on the way here
             earlier = []
             for n, p in usable:
                 earlier += self._trace(self.maps[n], p, flag, seen, depth + 1, by_entrance)
             if earlier:
-                prerequisites += earlier
+                done = (Done(address, 6, c[3], c[4], None) if c[0] == 'bit' else
+                        Done(address, c[2], c[3], c[4], None))
+                if done.test == 0 and done.taken:
+                    done = done._replace(test=4)  # a counter of progress goes up
+                prerequisites.append((done._replace(map=m.num if address >= SAVED_BYTES else None), best(earlier)))
+                ways += earlier
             elif address < SAVED_BYTES:
                 caveats += ('saved variable taken as already set',)
             elif all((n, p) in seen for n, p in usable) and usable:
@@ -443,10 +496,25 @@ class World:
             else:
                 return [Trigger(UNRESOLVED, m.num, actor, None, False, 'no script sets the tested variable',
                                 tuple(dict.fromkeys(caveats)), depth)]
-        if prerequisites:
-            return prerequisites
 
-        caveats = tuple(dict.fromkeys(caveats))
+        if ways and not self._everywhere:
+            return ways  # an exit: any of them, as the next thing
+        own = self._own(m, key, pc, flag, seen, depth, by_entrance, conditions, tuple(dict.fromkeys(caveats)))
+        if not prerequisites:
+            return own
+        # one thing after another, the longest chain first, then what this instruction needs
+        prerequisites.sort(key=lambda p: (-len(p[1].then), -p[1].depth, p[1].rank()))
+        first = prerequisites[0][1]
+        then = list(first.then)
+        for (done, _), (_, following) in zip(prerequisites, prerequisites[1:]):
+            then += [(done, following._replace(then=())), *following.then]
+        if own:
+            then.append((prerequisites[-1][0], best(own)._replace(then=())))
+        return [first._replace(then=tuple(then))]
+
+    def _own(self, m, key, pc, flag, seen, depth, by_entrance, conditions, caveats):
+        """The triggers of the instruction itself, its variables taken as set."""
+        actor, routine = key
         zones = [c[1] for c in conditions if c[0] == 'zone' and c[4]]
         if zones:
             index = zones[-1]
@@ -526,6 +594,21 @@ class World:
         return [Trigger(AUTO, m.num, actor, None, False, None, caveats, depth)]
 
 
+def stages_of(lead):
+    """The parts of lead.then that change where to point: another thing for the player to
+    do, or another map for something that happens by itself."""
+    last, found = lead, []
+    for done, trigger in lead.then:
+        if trigger.kind in (TALK, TOUCH, ZONE):
+            changes = (trigger.map, trigger.actor, trigger.pos) != (last.map, last.actor, last.pos)
+        else:
+            changes = trigger.kind == AUTO and trigger.map != last.map
+        if changes and (done, trigger) not in found:
+            found.append((done, trigger))
+            last = trigger
+    return found
+
+
 def trigger_or_mismatch(world, m, pc, flag):
     """The best trigger of a site, and whether its own guards exclude `flag`."""
     found = world.trace(m.num, pc, flag, by_entrance=True)
@@ -540,7 +623,7 @@ def trigger_or_mismatch(world, m, pc, flag):
 
 Site = collections.namedtuple('Site', 'map pc value trigger mismatch candidates')
 Exit = collections.namedtuple('Exit', 'map pc dest trigger')
-Hints = collections.namedtuple('Hints', 'steps sites exits rows entrances')
+Hints = collections.namedtuple('Hints', 'steps sites exits rows entrances stages', defaults=((),))
 
 
 def story_sites(maps):
@@ -619,7 +702,7 @@ def build(maps, entrances):
 
     def exit_trigger(m, pc, flag):
         band = max((c for c in cuts[m.num] if c <= flag), default=0)
-        found = world.trace(m.num, pc, band)
+        found = world.trace(m.num, pc, band, everywhere=False)
         return best(found) if found else None
 
     exits, exit_index = [], {}
@@ -631,16 +714,8 @@ def build(maps, entrances):
             exits.append(Exit(source, None, dest, trigger))
         return exit_index[key]
 
-    steps, rows = [], []
-    for value in values:
-        flag = previous[value]
-        goals = collections.defaultdict(list)
-        for site in sites:
-            if site.value == value:
-                goals[site.trigger.map].append(site.trigger)
-        # only the best ways to do the step: a map offering none of them is no goal
-        top = min(t.rank()[0] for found in goals.values() for t in found)
-        goals = {num: best(found) for num, found in goals.items() if best(found).rank()[0] == top}
+    def routes(flag, goals):
+        """{node: exit number} toward the goals, {map: Trigger}."""
         edges = collections.defaultdict(list)
         for m, pc, dest in leaving:
             trigger = exit_trigger(m, pc, flag)
@@ -654,9 +729,27 @@ def build(maps, entrances):
         for out in edges.values():
             out.sort(key=lambda e: (e[2][1].rank(), str(e[1])))
         hops = next_hops(edges, goals)
-        rows.append({node: intern(node, *edge) for node, edge in hops.items()})
+        return {node: intern(node, *edge) for node, edge in hops.items()}
+
+    steps, rows, stages = [], [], []
+    for value in values:
+        flag = previous[value]
+        goals = collections.defaultdict(list)
+        for site in sites:
+            if site.value == value:
+                goals[site.trigger.map].append(site.trigger)
+        # only the best ways to do the step: a map offering none of them is no goal
+        top = min(t.rank()[0] for found in goals.values() for t in found)
+        goals = {num: best(found) for num, found in goals.items() if best(found).rank()[0] == top}
+        lead = best(goals.values())
+        if lead.then:
+            # one way, in order: only its first thing now, the rest as each is done
+            goals = {lead.map: lead}
+            for done, trigger in stages_of(lead):
+                stages.append((len(steps), done, {trigger.map: trigger}, routes(flag, {trigger.map: trigger})))
+        rows.append(routes(flag, goals))
         steps.append((flag, value, goals))
-    return Hints(steps, sites, exits, rows, landing)
+    return Hints(steps, sites, exits, rows, landing, stages)
 
 
 # The compact table. Little endian:
@@ -666,43 +759,95 @@ def build(maps, entrances):
 #   exits   exits * (u16 map, u16 destination, s16 x, s16 z, u8 kind, u8 actor)
 #   route   steps * maps * u16: the exit to take, ROUTE_HERE or ROUTE_NONE
 # A position of NO_COORD is unknown; the last map index stands for the world map.
+#
+# The stages, a second file beside it, say where to point once part of a step is done:
+#   header  4s magic, u16 version, stages, maps
+#   stages  stages * (u16 step, u16 variable's byte address, s16 constant, u8 test
+#           (FIELD_SCRIPT_VM_COND_*), u8 taken, u16 variable's map, u16 goal map, s16 x, s16 z,
+#           u8 kind, u8 actor)
+#   route   stages * maps * u16, as above, exits from the table
+# A step's stages are in order; the one to use is the last of the leading run whose variable
+# passes (the test holds or not, as `taken` says), else the step itself. A variable's map of
+# ANY_MAP is saved across maps; else the variable counts only in that map.
 MAGIC = b'XGHT'
 HEADER = struct.Struct('<4s5H')
 STEP = struct.Struct('<4H')
 GOAL = struct.Struct('<HhhBB')
 EXIT = struct.Struct('<HHhhBB')
 ROUTE_HERE, ROUTE_NONE = 0xFFFE, 0xFFFF
+STAGES_MAGIC = b'XGHS'
+STAGES_HEADER = struct.Struct('<4s3H')
+STAGE = struct.Struct('<HHhBBHHhhBB')
+ANY_MAP = 0xFFFF
 
 
 def clamp(value):
     return max(-0x7FFF, min(0x7FFF, value))
 
 
+def map_count(hints):
+    """Columns of the route rows: up to the last map named, and one for the world map."""
+    named = [n for _, _, goals in hints.steps for n in goals] + [n for _, _, goals, _ in hints.stages for n in goals]
+    return 1 + max([0] + [e.map for e in hints.exits if e.map != WORLD] + named) + 1
+
+
+def place(trigger):
+    x, z = (clamp(v) for v in trigger.pos) if trigger.pos else (NO_COORD, NO_COORD)
+    actor = 0xFF if trigger.actor is None else min(trigger.actor, 0xFF)
+    return x, z, KINDS[trigger.kind], actor
+
+
+def route_row(found, row, maps):
+    table = [ROUTE_NONE] * maps
+    for node, exit_number in row.items():
+        table[maps - 1 if node == WORLD else node] = exit_number
+    for num in found:
+        table[num] = ROUTE_HERE
+    return struct.pack(f'<{maps}H', *table)
+
+
 def pack(hints):
-    maps = 1 + max([0] + [e.map for e in hints.exits if e.map != WORLD]
-                   + [n for _, _, goals in hints.steps for n in goals]) + 1
+    maps = map_count(hints)
     index = lambda node: maps - 1 if node == WORLD else node
-
-    def place(trigger):
-        x, z = (clamp(v) for v in trigger.pos) if trigger.pos else (NO_COORD, NO_COORD)
-        actor = 0xFF if trigger.actor is None else min(trigger.actor, 0xFF)
-        return x, z, KINDS[trigger.kind], actor
-
     goals, steps = [], []
     for flag, value, found in hints.steps:
         steps.append(STEP.pack(flag, value, len(goals), len(found)))
         goals += [GOAL.pack(num, *place(t)) for num, t in sorted(found.items())]
     exits = [EXIT.pack(index(e.map), index(e.dest), *place(e.trigger)) for e in hints.exits]
-    route = []
-    for (_, _, found), row in zip(hints.steps, hints.rows):
-        table = [ROUTE_NONE] * maps
-        for node, exit_number in row.items():
-            table[index(node)] = exit_number
-        for num in found:
-            table[num] = ROUTE_HERE
-        route.append(struct.pack(f'<{maps}H', *table))
+    route = [route_row(found, row, maps) for (_, _, found), row in zip(hints.steps, hints.rows)]
     header = HEADER.pack(MAGIC, 1, len(steps), maps, len(exits), len(goals))
     return b''.join([header, *steps, *goals, *exits, *route])
+
+
+def pack_stages(hints):
+    maps = map_count(hints)
+    records, rows = [], []
+    for step, done, goals, row in hints.stages:
+        [(num, trigger)] = goals.items()
+        records.append(STAGE.pack(step, done.address, max(-0x8000, min(0x7FFF, done.constant)), done.test,
+                                  done.taken, ANY_MAP if done.map is None else done.map, num, *place(trigger)))
+        rows.append(route_row(goals, row, maps))
+    return b''.join([STAGES_HEADER.pack(STAGES_MAGIC, 1, len(records), maps), *records, *rows])
+
+
+def unpack_stages(data):
+    """(stages, routes) as tuples, from pack_stages()'s bytes."""
+    magic, version, count, maps = STAGES_HEADER.unpack_from(data)
+    row = struct.Struct(f'<{maps}H')
+    if magic != STAGES_MAGIC or version != 1:
+        raise ValueError('not a hint stage table')
+    at = STAGES_HEADER.size + STAGE.size * count
+    if at + row.size * count != len(data):
+        raise ValueError('hint stage table of the wrong size')
+    return ([STAGE.unpack_from(data, STAGES_HEADER.size + STAGE.size * i) for i in range(count)],
+            [row.unpack_from(data, at + row.size * i) for i in range(count)])
+
+
+def passes(value, constant, test, taken):
+    """A stage's test of a variable's halfword."""
+    if constant < 0 and value & 0x8000:
+        value -= 0x10000
+    return field_analysis.CONDITIONS[test](value, constant) == bool(taken)
 
 
 def unpack(data):
@@ -727,15 +872,22 @@ def unpack(data):
     return steps, goals, exits, routes
 
 
-def check(data):
+def check(data, stage_data=None):
     """Problems in a packed table: every route entry must leave its own map and lead,
     exit by exit, to one of the step's goals."""
     steps, goals, exits, routes = unpack(data)
-    problems = []
+    problems, checked = [], []
     for number, ((flag, value, first, count), row) in enumerate(zip(steps, routes)):
         targets = {goals[i][0] for i in range(first, first + count)}
         if not flag < value or not targets:
             problems.append(f'step {number}: bad flag range or no goal')
+        checked.append((f'step {number}', targets, row))
+    if stage_data:
+        for number, (stage, row) in enumerate(zip(*unpack_stages(stage_data))):
+            if stage[0] >= len(steps) or len(row) != len(routes[0]):
+                problems.append(f'stage {number}: does not fit the table')
+            checked.append((f'stage {number}', {stage[6]}, row))
+    for name, targets, row in checked:
         done = set()
         for start in range(len(row)):
             path, node = [], start
@@ -745,17 +897,17 @@ def check(data):
                     break
                 if entry == ROUTE_HERE:
                     if node not in targets:
-                        problems.append(f'step {number}: map {node} is marked as a goal')
+                        problems.append(f'{name}: map {node} is marked as a goal')
                     break
                 if entry >= len(exits) or exits[entry][0] != node or node in path:
-                    problems.append(f'step {number}: the route from map {start} breaks at map {node}')
+                    problems.append(f'{name}: the route from map {start} breaks at map {node}')
                     break
                 path.append(node)
                 node = exits[entry][1]
             done.update(path)
         for target in targets:
             if row[target] != ROUTE_HERE:
-                problems.append(f'step {number}: goal map {target} routes elsewhere')
+                problems.append(f'{name}: goal map {target} routes elsewhere')
     return problems
 
 
@@ -876,11 +1028,12 @@ def run(discs, out_dir):
     for number, disc in enumerate(discs, 1):
         story = [m for m in maps if number in m.discs and m.num not in debug]
         hints = build(story, disc.world_rects())
-        data = pack(hints)
-        with open(f'{out_dir}/hints_disc{number}.bin', 'wb') as fh:
-            fh.write(data)
+        data, stages = pack(hints), pack_stages(hints)
+        for name, content in (('', data), ('_stages', stages)):
+            with open(f'{out_dir}/hints_disc{number}{name}.bin', 'wb') as fh:
+                fh.write(content)
         write_tables(hints, out_dir, number)
-        found = check(data)
+        found = check(data, stages)
         problems += [f'disc {number}: {p}' for p in found]
         lines.append(f'disc {number}: {len(story)} maps ({len(debug)} test menus left out)')
         lines += summary(hints, story)
@@ -890,6 +1043,8 @@ def run(discs, out_dir):
         lines.append(f'  hints_disc{number}.bin: {len(data)} bytes ({len(zlib.compress(data, 9))} deflated); '
                      f'{fixed} before the route rows, {len(steps)} rows of {row}, '
                      f'{len(set(routes))} distinct; {len(exits)} exit records')
+        lines.append(f'  hints_disc{number}_stages.bin: {len(stages)} bytes, {len(hints.stages)} stages of '
+                     f'{len({s[0] for s in hints.stages})} steps')
         lines.append(f'  self-check: {len(found)} problems')
     text = '\n'.join(lines) + '\n'
     with open(f'{out_dir}/hints_summary.txt', 'w') as fh:
