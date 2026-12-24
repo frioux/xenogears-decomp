@@ -10,10 +10,15 @@
 #include "system/sound.h"
 #include "battling/vblank.h"
 #include "battling/mode.h"
+#include "battling/effect.h"
 #include "main/game.h"
 #include "system/memory.h"
 #include "psyq/stdio.h"
 #include "battling/model.h"
+#include "battling/display.h"
+
+// The fastest the winner's model is turned.
+#define BATTLE_RESULT_SPIN_STEP_MAX 128
 
 extern void BattleSetScreenMode(int mode);
 
@@ -59,7 +64,7 @@ void BattleMoveCameraPosTowardVector(VECTOR* pVec, s32 step) {
     delta.vx = BattleRoundDivAwayFromZero(pVec->vx, g_BattleCameraPos.vx, step);
     delta.vy = BattleRoundDivAwayFromZero(pVec->vy, g_BattleCameraPos.vy, step);
     delta.vz = BattleRoundDivAwayFromZero(pVec->vz, g_BattleCameraPos.vz, step);
-    BattleMovePointInsideRadius(&g_BattleCameraPos, &delta, 0x3D00);
+    BattleMovePointInsideRadius(&g_BattleCameraPos, &delta, BATTLE_CAMERA_ARENA_RADIUS);
     g_BattleCameraPos.vx += delta.vx;
     g_BattleCameraPos.vy += delta.vy;
     g_BattleCameraPos.vz += delta.vz;
@@ -76,6 +81,14 @@ extern void BattleMoveCameraPosTowardVector(VECTOR* pVec, s32 step);
 extern void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB);
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pVec, s32 mode);
 
+// g_BattleScriptCameraMode, set by BATTLE_SCRIPT_OP_SET_CAMERA_MODE.
+#define BATTLE_SCRIPT_CAMERA_COMBATANTS 0
+#define BATTLE_SCRIPT_CAMERA_ACTOR1 1
+#define BATTLE_SCRIPT_CAMERA_ACTOR0 2
+#define BATTLE_SCRIPT_CAMERA_BEHIND_ACTOR1_HIGH 3
+#define BATTLE_SCRIPT_CAMERA_BEHIND_ACTOR1_LOW 4
+#define BATTLE_SCRIPT_CAMERA_ACTOR0_CLOSE 5
+
 // Places the effect vector (a stack VECTOR) and the camera for the placement
 // mode g_BattleScriptCameraMode names: recentres the tutorial message, or snaps
 // the camera onto the front actor.
@@ -86,23 +99,23 @@ void BattleUpdateScriptCamera(s32 mode) {
     s32 baseY;
 
     switch (mode) {
-    case 0:
+    case BATTLE_SCRIPT_CAMERA_COMBATANTS:
         BattleAimCameraAtCombatants(&g_BattleActor1.position, &g_BattleActor0.position);
         break;
-    case 1:
+    case BATTLE_SCRIPT_CAMERA_ACTOR1:
         vec = g_BattleActor1.position;
         goto place_message;
-    case 2:
+    case BATTLE_SCRIPT_CAMERA_ACTOR0:
         vec = g_BattleActor0.position;
     place_message:
         vec.vy -= 0xA0;
         g_BattleScriptCameraYOffset = 0;
         BattleStepCameraTargetTowardVector(&vec, 4);
         break;
-    case 3:
+    case BATTLE_SCRIPT_CAMERA_BEHIND_ACTOR1_HIGH:
         g_BattleScriptCameraYOffset = 0xA0;
         goto place_follow;
-    case 4:
+    case BATTLE_SCRIPT_CAMERA_BEHIND_ACTOR1_LOW:
         g_BattleScriptCameraYOffset = 0x80;
     place_follow:
         vec = g_BattleScriptCameraFocus;
@@ -118,7 +131,7 @@ void BattleUpdateScriptCamera(s32 mode) {
             g_BattleCameraPos.vy = maxCameraY;
         }
         break;
-    case 5:
+    case BATTLE_SCRIPT_CAMERA_ACTOR0_CLOSE:
         g_BattleCameraTarget.vx = g_BattleActor0.position.vx;
         g_BattleCameraTarget.vy = g_BattleActor0.position.vy - 0xC0;
         g_BattleCameraTarget.vz = g_BattleActor0.position.vz;
@@ -252,9 +265,9 @@ extern s32 BattleRunScriptSubcommand(s32 mode);
 #define BATTLE_TURN_NEAR_DISTANCE 0x100
 #define BATTLE_TURN_MID_DISTANCE 0x400
 #define BATTLE_TURN_FAR_DISTANCE 0x800
-#define BATTLE_TURN_RADIUS 0x400
 
-// The opcodes.
+// The opcodes. 9 queues the same message as BACKSTEP; 16 and 17 do nothing and do not move
+// the cursor. No page of g_BattleTutorialScript, as extracted, uses 9, 16 or 17.
 #define BATTLE_SCRIPT_OP_END 0
 #define BATTLE_SCRIPT_OP_WAIT 1
 #define BATTLE_SCRIPT_OP_SELECT_ACTOR1 2
@@ -269,13 +282,15 @@ extern s32 BattleRunScriptSubcommand(s32 mode);
 #define BATTLE_SCRIPT_OP_APPROACH 11
 #define BATTLE_SCRIPT_OP_BACK_OFF 12
 #define BATTLE_SCRIPT_OP_BACK_OFF_ON_MAP 13
-#define BATTLE_SCRIPT_OP_SIDESTEP_NEGATIVE 14
-#define BATTLE_SCRIPT_OP_SIDESTEP_POSITIVE 15
+// The sidesteps steer as the d-pad's left and right do (targetAngle a quarter turn either way
+// from the target).
+#define BATTLE_SCRIPT_OP_SIDESTEP_LEFT 14
+#define BATTLE_SCRIPT_OP_SIDESTEP_RIGHT 15
 #define BATTLE_SCRIPT_OP_UNUSED_16 16
 #define BATTLE_SCRIPT_OP_UNUSED_17 17
 #define BATTLE_SCRIPT_OP_SHOW_MESSAGE 18
 #define BATTLE_SCRIPT_OP_CLEAR_MESSAGE 19
-#define BATTLE_SCRIPT_OP_DASH_SIDESTEP_NEGATIVE 20
+#define BATTLE_SCRIPT_OP_DASH_SIDESTEP_LEFT 20
 #define BATTLE_SCRIPT_OP_MOVE_WINDOW 21
 #define BATTLE_SCRIPT_OP_SUBCOMMAND 22
 #define BATTLE_SCRIPT_OP_SET_CAMERA_MODE 23
@@ -368,7 +383,7 @@ int BattleRunScript(void) {
         case BATTLE_SCRIPT_OP_BACK_OFF:
             if (g_BattleActorDistance2D < BATTLE_TURN_MID_DISTANCE + 1) {
                 pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = BATTLE_TURN_FAR_DISTANCE;
+                pActor->targetAngle = BATTLE_ANGLE_HALF_TURN;
                 pActor->facingOffset = 0;
                 return;
             }
@@ -381,17 +396,17 @@ int BattleRunScript(void) {
             }
             if (g_BattleActorDistance2D < BATTLE_TURN_FAR_DISTANCE + 1) {
                 pActor->distance = BATTLE_TURN_DISTANCE;
-                pActor->targetAngle = BATTLE_TURN_FAR_DISTANCE;
+                pActor->targetAngle = BATTLE_ANGLE_HALF_TURN;
                 pActor->facingOffset = 0;
                 return;
             }
             g_BattleScriptCursor++;
             break;
-        case BATTLE_SCRIPT_OP_SIDESTEP_POSITIVE:
+        case BATTLE_SCRIPT_OP_SIDESTEP_RIGHT:
             if (g_BattleScriptWait != 0) {
                 if (--g_BattleScriptWait != 0) {
                     pActor->distance = BATTLE_TURN_DISTANCE;
-                    pActor->targetAngle = BATTLE_TURN_RADIUS;
+                    pActor->targetAngle = BATTLE_ANGLE_QUARTER_TURN;
                     pActor->facingOffset = 0;
                     return;
                 }
@@ -401,11 +416,11 @@ int BattleRunScript(void) {
                 return;
             }
             break;
-        case BATTLE_SCRIPT_OP_SIDESTEP_NEGATIVE:
+        case BATTLE_SCRIPT_OP_SIDESTEP_LEFT:
             if (g_BattleScriptWait != 0) {
                 if (--g_BattleScriptWait != 0) {
                     pActor->distance = BATTLE_TURN_DISTANCE;
-                    pActor->targetAngle = -BATTLE_TURN_RADIUS;
+                    pActor->targetAngle = -BATTLE_ANGLE_QUARTER_TURN;
                     pActor->facingOffset = 0;
                     return;
                 }
@@ -415,11 +430,11 @@ int BattleRunScript(void) {
                 return;
             }
             break;
-        case BATTLE_SCRIPT_OP_DASH_SIDESTEP_NEGATIVE:
+        case BATTLE_SCRIPT_OP_DASH_SIDESTEP_LEFT:
             if (g_BattleScriptWait != 0) {
                 if (--g_BattleScriptWait != 0) {
                     pActor->distance = BATTLE_TURN_DISTANCE;
-                    pActor->targetAngle = -BATTLE_TURN_RADIUS;
+                    pActor->targetAngle = -BATTLE_ANGLE_QUARTER_TURN;
                     pActor->facingOffset = 0;
                     pActor->flags |= BATTLE_ACTOR_FLAG_DASHING;
                     return;
@@ -678,7 +693,7 @@ void BattleInitTutorialMessage(void) {
     D_800925DC = 0;
     BattleStartScript(&g_BattleTutorialScript[0]);
     g_BattleTutorialLineOffset = 0;
-    g_BattleScriptCameraMode = 0;
+    g_BattleScriptCameraMode = BATTLE_SCRIPT_CAMERA_COMBATANTS;
     g_BattleEventStep = 0;
     BattleSelectTutorialPage(9);
 }
@@ -838,15 +853,20 @@ extern s32 g_BattleActorDistance2D;
 extern void BattleActorWalkDownGrid(BattlingActor* p);
 
 #define BATTLE_CAMERA_POS_Y_MIN (-1536)
+// The operand of BATTLE_SCRIPT_OP_SUBCOMMAND.
+#define BATTLE_SCRIPT_SUB_STOP_SOUND 0
+#define BATTLE_SCRIPT_SUB_SETTLE_ACTOR1 1 // walks it downhill, and picks a message by the gauges
+#define BATTLE_SCRIPT_SUB_SETTLE_ACTOR0 2
+#define BATTLE_SCRIPT_SUB_CAMERA_HEIGHT 3 // by the actors' distance
 
 // Declared s32 but returns no value: with `void` the clamp's constant moves into a delay slot.
 s32 BattleRunScriptSubcommand(s32 mode) {
     switch (mode) {
-    case 0:
+    case BATTLE_SCRIPT_SUB_STOP_SOUND:
         SoundStopAudioManager(g_BattlingAudioManager);
         SoundStopAllElements();
         break;
-    case 1:
+    case BATTLE_SCRIPT_SUB_SETTLE_ACTOR1:
         BattleActorWalkDownGrid(&g_BattleActor1);
         if (g_BattleActor1.gaugeValue * 0x100 / g_BattleActor1.gaugeMax > g_BattleActor0.gaugeValue * 0x100 / g_BattleActor0.gaugeMax) {
             g_BattleMessageIndex = 0x43;
@@ -854,10 +874,10 @@ s32 BattleRunScriptSubcommand(s32 mode) {
             g_BattleMessageIndex = 0x44;
         }
         break;
-    case 2:
+    case BATTLE_SCRIPT_SUB_SETTLE_ACTOR0:
         BattleActorWalkDownGrid(&g_BattleActor0);
         break;
-    case 3:
+    case BATTLE_SCRIPT_SUB_CAMERA_HEIGHT:
         g_BattleCameraPos.vy = -g_BattleActorDistance2D;
         if (g_BattleCameraPos.vy < BATTLE_CAMERA_POS_Y_MIN) {
             g_BattleCameraPos.vy = BATTLE_CAMERA_POS_Y_MIN;
@@ -963,7 +983,7 @@ void BattleUpdateEvent(void) {
                 g_BattleEffectCells[i].frames = rand() % 16 + 8;
             }
             if (g_BattleEffectCells[i].frames & 1) {
-                BattleEffectAddSlotFromVector((VECTOR*)&g_BattleEffectCells[i], 9);
+                BattleEffectAddSlotFromVector((VECTOR*)&g_BattleEffectCells[i], BATTLE_EFFECT_SHEET_JITTERED + BATTLE_EFFECT_SHEET_RISING);
             }
         }
         break;
@@ -978,7 +998,7 @@ void BattleUpdateEvent(void) {
         }
         g_BattleScreenFadeLevel -= 8;
 fade:
-        pActor->animSpeed = 0x10;
+        pActor->animSpeed = BATTLE_ANIM_SPEED_NORMAL;
         pActor->modelIndex = BATTLE_PART_INDEX_EVENT;
         pActor->animSpeedBonus = 0;
         pActor->gaugePoints = BATTLE_GAUGE_FULL;
@@ -989,15 +1009,15 @@ fade:
             vec.vx = pOrigin->rotMatrix.t[0] + g_BattleActor1.position.vx;
             vec.vy = pOrigin->rotMatrix.t[1] + g_BattleActor1.position.vy;
             vec.vz = pOrigin->rotMatrix.t[2] + g_BattleActor1.position.vz;
-            BattleEffectAddSlotFromVector(&vec, 0xB);
-            BattleEffectAddSlotFromVector(&vec, 8);
+            BattleEffectAddSlotFromVector(&vec, BATTLE_EFFECT_SHEET_JITTERED + BATTLE_EFFECT_SHEET_RISING_SUBTRACT);
+            BattleEffectAddSlotFromVector(&vec, BATTLE_EFFECT_SHEET_JITTERED + BATTLE_EFFECT_SHEET_HIT);
         }
         break;
     case BATTLE_EVENT_STEP_FADE_OUT:
         g_BattleScreenFadeLevel += 3;
         if (g_BattleScreenFadeLevel >= 0x100) {
             g_BattleScreenFadeLevel = 0xFF;
-            g_BattleResultCode = 0x7F;
+            g_BattleResultCode = BATTLE_RESULT_CODE_TUTORIAL_END;
             BattleClearScreen(0);
             BattleReturnToMainLoop();
         }
@@ -1049,7 +1069,7 @@ void BattleInitRenderScene(BattlingActor* pActor) {
     pModelNode = pActor->pModelNode;
     g_BattleLightGroup = pLightGroup;
     g_BattleNodeTree = BattleInitShadowTree(pModelNode);
-    BattleSetScreenResolution(0x280, 0xDA);
+    BattleSetScreenResolution(BATTLE_SCREEN_WIDTH * 2, BATTLE_SCREEN_HEIGHT);
     SetGeomScreen(0x400);
     g_BattleDebugFlags = 0;
     g_BattleRenderActor = pActor;
@@ -1080,8 +1100,8 @@ void BattleFreeRenderScene(void) {
     ModelSetEnvMapUvTransform(1, 1, 0x40, 0x40);
     BattleFreeLightGroup(g_BattleLightGroup);
     BattleFreeNodeTree(g_BattleNodeTree);
-    BattleSetScreenResolution(0x140, 0xDA);
-    SetGeomScreen(0xC0);
+    BattleSetScreenResolution(BATTLE_SCREEN_WIDTH, BATTLE_SCREEN_HEIGHT);
+    SetGeomScreen(BATTLE_PROJECTION_DISTANCE_FIGHT);
     BattleSetScreenMode(BATTLE_SCREEN_MODE_TILE_BLACK);
     BattleSetTextScale(0x100);
     BattleResetTextPrimQueue();
@@ -1140,11 +1160,11 @@ void BattleUpdateWinnerStatsScreen(BattleLightGroup* pScene) {
             g_BattleRenderAngleYStep++;
         }
     }
-    if (g_BattleRenderAngleYStep < -0x80) {
-        g_BattleRenderAngleYStep = -0x80;
+    if (g_BattleRenderAngleYStep < -BATTLE_RESULT_SPIN_STEP_MAX) {
+        g_BattleRenderAngleYStep = -BATTLE_RESULT_SPIN_STEP_MAX;
     }
-    if (g_BattleRenderAngleYStep > 0x80) {
-        g_BattleRenderAngleYStep = 0x80;
+    if (g_BattleRenderAngleYStep > BATTLE_RESULT_SPIN_STEP_MAX) {
+        g_BattleRenderAngleYStep = BATTLE_RESULT_SPIN_STEP_MAX;
     }
     if (g_BattleTextPadIndex == 1) {
         if (g_C2ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {

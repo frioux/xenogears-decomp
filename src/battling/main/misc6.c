@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "system/memory.h"
+#include "battling/option.h"
 #include "battling/display.h"
 #include "battling/vblank.h"
 #include "battling/actor.h"
@@ -23,6 +24,8 @@
 
 // Rows and columns of the square sprite-rect table BattleInitSpriteRectTable fills.
 #define BATTLE_SPRITE_RECT_GRID 7
+// The pixels between two entries of the fighter select row, which the cursor slides over.
+#define BATTLE_SELECT_CURSOR_STEP 36
 
 // POLY_FT4 slots of each g_BattleTextPrimBuffers buffer.
 #define BATTLE_TEXT_PRIM_MAX 100
@@ -122,7 +125,7 @@ void BattleDrawParticleSlots(u32* pOt) {
     pParticle = g_BattleParticleSlots;
     pQuad = g_BattleSpritePrimBuffers[g_BattleDrawBufferIndex];
     loadedCount = 0;
-    for (i = 0; i < 0x218; i++, pParticle++) {
+    for (i = 0; i < BATTLE_PARTICLE_SPAWN_LIMIT; i++, pParticle++) {
         if (pParticle->life == 0) {
             continue;
         }
@@ -544,7 +547,7 @@ void BattleBuildFighterList(s32 filterByProgress) {
     progress = g_GameState.fieldScriptMemory[0];
     g_BattleEntries = HeapAlloc(0xC4, 1);
     g_BattleEntryCount = 0;
-    for (i = 0; i < 0x31; i++) {
+    for (i = 0; i < BATTLE_SLOT_BIT_COUNT; i++) {
         pRecord = &g_BattleFighterRecords[i];
         if (filterByProgress == 0 || g_BattleFighterActionRows[i].requiredProgress <= progress) {
             g_BattleEntries[g_BattleEntryCount++] = pRecord;
@@ -694,9 +697,9 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
             delta = -delta;
         }
         if (delta <= 0) {
-            g_BattleCursor0Step = 0x24;
+            g_BattleCursor0Step = BATTLE_SELECT_CURSOR_STEP;
         } else {
-            g_BattleCursor0Step = -0x24;
+            g_BattleCursor0Step = -BATTLE_SELECT_CURSOR_STEP;
         }
         g_BattleCursor0Offset = g_BattleCursor0Step = g_BattleCursor0Step;
     }
@@ -706,9 +709,9 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
             delta = -delta;
         }
         if (delta <= 0) {
-            g_BattleCursor1Step = 0x24;
+            g_BattleCursor1Step = BATTLE_SELECT_CURSOR_STEP;
         } else {
-            g_BattleCursor1Step = -0x24;
+            g_BattleCursor1Step = -BATTLE_SELECT_CURSOR_STEP;
         }
         g_BattleCursor1Offset = g_BattleCursor1Step = g_BattleCursor1Step;
     }
@@ -746,25 +749,25 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
     g_BattlePrevCursorIndex0 = g_BattleCursorIndex0;
     g_BattlePrevCursorIndex1 = g_BattleCursorIndex1;
     BattleDrawEntrySpriteQuad(g_BattleCursorIndex0, pPkt++, 0,
-                              g_BattleCursor0Offset, (0x24 - __builtin_abs(g_BattleCursor0Offset)) * 64 / 0x24);
+                              g_BattleCursor0Offset, (BATTLE_SELECT_CURSOR_STEP - __builtin_abs(g_BattleCursor0Offset)) * 64 / BATTLE_SELECT_CURSOR_STEP);
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[stepSign].indexDelta0, pPkt++, 0,
-                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor0Step, __builtin_abs(g_BattleCursor0Step) * 64 / 0x24);
+                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor0Step, __builtin_abs(g_BattleCursor0Step) * 64 / BATTLE_SELECT_CURSOR_STEP);
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[stepSign].indexDelta1, pPkt++, 0,
-                                  -0x24, 0);
+                                  -BATTLE_SELECT_CURSOR_STEP, 0);
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[stepSign].indexDelta2, pPkt++, 0,
-                                  0x24, 0);
+                                  BATTLE_SELECT_CURSOR_STEP, 0);
     }
 
     stepSign = g_BattleCursor1Step >= 0;
     BattleDrawEntrySpriteQuad(g_BattleCursorIndex1, pPkt++, 1,
-                              g_BattleCursor1Offset, (0x24 - __builtin_abs(g_BattleCursor1Offset)) * 64 / 0x24);
-    if ((g_BattleSlotConfirmFlags & 2) == 0) {
+                              g_BattleCursor1Offset, (BATTLE_SELECT_CURSOR_STEP - __builtin_abs(g_BattleCursor1Offset)) * 64 / BATTLE_SELECT_CURSOR_STEP);
+    if ((g_BattleSlotConfirmFlags & BATTLE_SLOT_CONFIRM_PLAYER2) == 0) {
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta0, pPkt++, 1,
-                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor1Step, __builtin_abs(g_BattleCursor1Step) * 64 / 0x24);
+                                  g_BattleCursorArrowOffsets[stepSign].xOffset + g_BattleCursor1Step, __builtin_abs(g_BattleCursor1Step) * 64 / BATTLE_SELECT_CURSOR_STEP);
         BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta1, pPkt++, 1,
-                                  -0x24, 0);
-        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta2, pPkt, 1, 0x24, 0);
+                                  -BATTLE_SELECT_CURSOR_STEP, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[stepSign].indexDelta2, pPkt, 1, BATTLE_SELECT_CURSOR_STEP, 0);
     }
 
     BattleSetTextCursor(0xA0, 0x78);
@@ -800,11 +803,11 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
 // PARKED 86.78% / 1500 bytes / 375 insns - EXACTLY retail's size (round 545, Default).
 //   Round 545 progress: the old 86.07/1496 body re-read each cursor's offset global twice (once
 //   for the abs, once as arg3) and rematerialised BOTH constants, so its frame was 0x48 with three
-//   saved regs.  Giving the shade range a source local (`s32 range = 0x24;` before the first shade
+//   saved regs.  Giving the shade range a source local (`s32 range = BATTLE_SELECT_CURSOR_STEP;` before the first shade
 //   block, used in the two `range - step` subtractions, divisor still the literal) buys retail's
-//   `ori s3,zero,0x24`, the s3 save/restore and therefore retail's 0x50 frame and 1500 bytes with
+//   `ori s3,zero,BATTLE_SELECT_CURSOR_STEP`, the s3 save/restore and therefore retail's 0x50 frame and 1500 bytes with
 //   375 insns, and the whole prologue now matches.  Placing that assignment at the top of the
-//   function instead of at the first use is 86.75 and puts `li s3,0x24` in the prologue (retail
+//   function instead of at the first use is 86.75 and puts `li s3,BATTLE_SELECT_CURSOR_STEP` in the prologue (retail
 //   sets it at the use).
 //   Still open, in order of size:
 //   1. THE ALIAS TRAP (+4 per cursor block = +8): each decay block ends
@@ -818,9 +821,9 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
 //      the forward), but +8 would put the body 7 over, so it cannot be the whole answer.
 //   2. THE DECAY BLOCK delta/abs SHAPE (+2, both blocks): retail is
 //      `subu v1,a1,v1 / bgez v1,L / move v0,v1 / negu v0,v0 / L: slti v0,v0,4 / bnez` and
-//      `bgtz v1,L(delay li v0,-0x24) / li v0,0x24`; ours gets delta in a1 (`subu a1,a1,v1` then
+//      `bgtz v1,L(delay li v0,-BATTLE_SELECT_CURSOR_STEP) / li v0,BATTLE_SELECT_CURSOR_STEP`; ours gets delta in a1 (`subu a1,a1,v1` then
 //      `move v1,a1`), negates that copy in place so reorg duplicates the `slti` into the bgez delay
-//      slot, and gets the inverted polarity `blez a1,L(delay li v1,0x24) / li v1,-36`.  Round 536
+//      slot, and gets the inverted polarity `blez a1,L(delay li v1,BATTLE_SELECT_CURSOR_STEP) / li v1,-36`.  Round 536
 //      measured `step = delta; if (step < 0) step = -step;`, the if/else and the ternary all
 //      identical at the old body; the different allocation above may make them differ now.
 //   3. the s2 magic (0x38E38E39) is materialised once by retail (3 insns: two `lui` from reorg plus
@@ -829,12 +832,12 @@ void BattleDrawFighterSelection(void* pOt, s32 arg) {
 //   no new best - the only spelling knobs left in (2) are ties: `step = delta; if (step < 0) step = -step;`
 //   and `if (delta < 0) step = -step;` both give the identical 254-line stream, so the decay block's
 //   delta-in-$a1 / step-in-$v1 hand-out is a global_alloc choice, not a statement shape. New this round:
-//   dividing the two shade expressions by the `range` local instead of the literal 0x24 (the realistic
+//   dividing the two shade expressions by the `range` local instead of the literal BATTLE_SELECT_CURSOR_STEP (the realistic
 //   form) is 82.30% / 1428 bytes / 357 insns - cc1 stops folding the 0x38E38E39 magic and emits a
 //   different, SHORTER expansion, so the literal divisor stays. Next lead is unchanged: the alias
 //   read-back of (1) is the only residual with a known +8, and it needs a pointer live across the store.
 //   Proved earlier and still true: the second call of each cursor block passes shade =
-//   (abs(step) << 6) / 0x24 (NOT the 0x24 - abs form of the first call); the offset table must be
+//   (abs(step) << 6) / BATTLE_SELECT_CURSOR_STEP (NOT the BATTLE_SELECT_CURSOR_STEP - abs form of the first call); the offset table must be
 //   indexed at the use (g_BattleCursorArrowOffsets[sign].indexDeltaN); g_BattleCursorArrowOffsets is two 8-byte s16 quads
 //   indexed by `g_BattleCursorNStep >= 0`; the function takes no
 //   parameters; the six decay blocks, the 3rd/4th calls and the HUD tail are exact.

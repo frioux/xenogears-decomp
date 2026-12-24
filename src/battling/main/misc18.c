@@ -124,7 +124,7 @@ void BattleRollWorkActionFlags(BattleWork* pWork) {
     pWork->savedHitsTaken = pWork->pOwner->hitsTaken;
 }
 void BattleQueueMessages4Then3(BattlingActor* pActor) {
-    if ((pActor->pTarget->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
+    if ((pActor->pTarget->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == BATTLE_ACTOR_FLAGS_GRID_CELL_SPLASH) {
         if ((rand() & 3) != 0) {
             return;
         }
@@ -135,7 +135,7 @@ void BattleQueueMessages4Then3(BattlingActor* pActor) {
         BattleQueueMessage(pActor, BATTLE_MESSAGE_SHOT);
         return;
     }
-    if ((pActor->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) != 0x20000000) {
+    if ((pActor->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) != BATTLE_ACTOR_FLAGS_GRID_CELL_SPLASH) {
         BattleQueueMessage(pActor, BATTLE_MESSAGE_SHOT);
         return;
     }
@@ -152,7 +152,7 @@ s32 BattleCheckPositionPastMapCenter(VECTOR* pPos) {
     if (pos.vx > 0 && pos.vz > 0) {
         return 1;
     }
-    return ((BattleGetGridCellAtPosition(pPos) & BATTLE_GRID_STATE_MASK) ^ 0x1000000) < 1;
+    return ((BattleGetGridCellAtPosition(pPos) & BATTLE_GRID_STATE_MASK) ^ BATTLE_GRID_STATE_SPLASH) < 1;
 }
 
 extern s32 g_BattleFacingAngle;
@@ -234,7 +234,7 @@ void BattleEnterWorkState0(BattlingActor* pActor) {
     BattleWork* pWork;
 
     pWork = pActor->pWork;
-    pWork->phase = 0;
+    pWork->phase = BATTLE_AI_PHASE_DELAY;
     pWork->state = BATTLE_AI_STATE_WAIT;
     pWork->delay = (BATTLE_DIFFICULTY_HARD - pWork->difficulty) * 30 + 0x5A;
     BattleRollWorkActionFlags(pWork);
@@ -267,7 +267,7 @@ void BattleUpdateWorkState0(BattlingActor* pActor, BattleWork* pWork) {
         pWork->setFlag8000 = 1;
     }
     switch (pWork->phase) {
-    case 0:
+    case BATTLE_AI_PHASE_DELAY:
         if (--pWork->delay < 0) {
             pWork->phase++;
         }
@@ -281,7 +281,7 @@ void BattleUpdateWorkState0(BattlingActor* pActor, BattleWork* pWork) {
             BattleEnterWorkState3(pActor, 0);
         }
         break;
-    case 1:
+    case BATTLE_AI_PHASE_BREAK:
         if (BattleCheckActorBelowBreakThreshold(pActor, 0) != 0) {
             BattleEnterWorkState3(pActor, 0);
         }
@@ -484,9 +484,9 @@ void BattleUpdateWorkState3(BattlingActor* pActor, BattleWork* pWork) {
         distance = pActor->pTarget->nearestEffectDistance;
         if (distance < 0x500 && pWork->difficulty != BATTLE_DIFFICULTY_EASY) {
             pWork->setFlag8000 = 1;
-            angle = -0x400;
+            angle = -BATTLE_ANGLE_QUARTER_TURN;
             if (pWork->flags.bits.attackRoll != 0) {
-                angle = 0x400;
+                angle = BATTLE_ANGLE_QUARTER_TURN;
             }
             pWork->targetAngle = angle;
             if (pWork->difficulty >= BATTLE_DIFFICULTY_HARD && (rand() & 0xFF) < pWork->actionChance1 &&
@@ -563,9 +563,9 @@ void BattleUpdateWorkState2(BattlingActor* pActor, BattleWork* pWork) {
         distance = pActor->pTarget->nearestEffectDistance;
         if (distance < 0x500 && pWork->difficulty != BATTLE_DIFFICULTY_EASY) {
             pWork->setFlag8000 = 1;
-            angle = -0x400;
+            angle = -BATTLE_ANGLE_QUARTER_TURN;
             if (pWork->flags.bits.attackRoll != 0) {
-                angle = 0x400;
+                angle = BATTLE_ANGLE_QUARTER_TURN;
             }
             pWork->targetAngle = angle;
             if (pWork->difficulty >= BATTLE_DIFFICULTY_HARD && BattleRollActorActionChance(pActor, 0) != 0 &&

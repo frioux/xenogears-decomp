@@ -6,6 +6,16 @@
 #include "psyq/libgpu.h"
 
 #define BATTLE_SCREEN_WIDTH 320
+#define BATTLE_SCREEN_HEIGHT 218
+// The radius BattleMovePointInsideRadius keeps the script, spin and aimed cameras inside.
+#define BATTLE_CAMERA_ARENA_RADIUS 15616
+// BattleOrderingTablePair.flags
+#define BATTLE_OT_PAIR_DRAW_AREA_SET 0x4
+#define BATTLE_OT_PAIR_DRAW_OFFSET_SET 0x8
+#define BATTLE_OT_PAIR_QUEUE_TILE 0x10
+// SetGeomScreen distances: the fight's, and the closer views of the replay and result screens.
+#define BATTLE_PROJECTION_DISTANCE_FIGHT 192
+#define BATTLE_PROJECTION_DISTANCE_CLOSEUP 512
 
 // Packet word stores, as include/system/font.h's setXY0Fast / setUV0Fast family: gcc 2.7.2 does not
 // merge adjacent byte and halfword stores, so these fields are written a word at a time.

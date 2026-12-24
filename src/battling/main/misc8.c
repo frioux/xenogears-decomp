@@ -6,6 +6,7 @@
 #include "battling/display.h"
 #include "battling/model.h"
 #include "battling/text.h"
+#include "battling/actor.h"
 #include "battling/mode.h"
 #include "battling/hud.h"
 #include "system/archive.h"
@@ -13,6 +14,8 @@
 #include "system/sound.h"
 
 // the battle tile grid is 128 rows by 128 columns of 4-byte cells
+// The analog stick deflection the menus take as no input.
+#define BATTLE_TEXT_STICK_DEAD_ZONE 64
 #define BATTLE_GRID_CELL_COUNT 16384
 
 extern u8 g_BattleScreenRestoreCount;
@@ -96,7 +99,7 @@ void BattleInitTextWindow(void) {
     g_BattleStateAdvanceRequested = 0;
     BattleFreeScreenBuffer(0);
     g_BattleSpriteArchiveFreed = 0;
-    g_BattleSpriteArchiveBuffer = BattleLoadArchiveEntry(6);
+    g_BattleSpriteArchiveBuffer = BattleLoadArchiveEntry(BATTLE_ENTRY_FILE_SPRITES);
 }
 
 void BattleFreeSpriteArchive(void) {
@@ -417,17 +420,17 @@ s32 BattleUpdateTextPadInput(BattleTextList *pList, s32 padIndex) {
         g_BattleButtonStatePressRepeat = g_C2ButtonStatePressRepeat;
         g_BattleButtonStateNewlyPressed = g_C2ButtonStateNewlyPressed;
         padType = ControllerGetType(1);
-        stickY = g_C2LeftStickYAxis - 0x80;
-        stickX = g_C2LeftStickXAxis - 0x80;
+        stickY = g_C2LeftStickYAxis - BATTLE_STICK_AXIS_CENTER;
+        stickX = g_C2LeftStickXAxis - BATTLE_STICK_AXIS_CENTER;
     } else if (padIndex == 0) {
         g_BattleButtonState = g_C1ButtonState;
         g_BattleButtonStatePressRepeat = g_C1ButtonStatePressRepeat;
         g_BattleButtonStateNewlyPressed = g_C1ButtonStateNewlyPressed;
         padType = ControllerGetType(0);
-        stickY = g_C1LeftStickYAxis - 0x80;
-        stickX = g_C1LeftStickXAxis - 0x80;
+        stickY = g_C1LeftStickYAxis - BATTLE_STICK_AXIS_CENTER;
+        stickX = g_C1LeftStickXAxis - BATTLE_STICK_AXIS_CENTER;
     }
-    if ((padType == CONTROLLER_TYPE_ANALOG_PAD || padType == CONTROLLER_TYPE_ANALOG_STICK) && SquareRoot0(stickY * stickY + stickX * stickX) >= 0x41) {
+    if ((padType == CONTROLLER_TYPE_ANALOG_PAD || padType == CONTROLLER_TYPE_ANALOG_STICK) && SquareRoot0(stickY * stickY + stickX * stickX) >= BATTLE_TEXT_STICK_DEAD_ZONE + 1) {
         if (g_BattleStickPushSoundPlayed == 0) {
             BattlePlaySoundEffectById(BATTLE_SOUND_BUZZER);
             g_BattleStickPushSoundPlayed = 1;
@@ -492,11 +495,11 @@ void BattleUpdateOptionTextInput(void) {
             g_BattleSlotConfirmLatched = 0;
             BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
             break;
-        case 1:
+        case BATTLE_SLOT_CONFIRM_PLAYER1:
             g_BattleSlotConfirmLatched = 1;
             BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER2], 0);
             break;
-        case 3:
+        case BATTLE_SLOT_CONFIRM_BOTH:
             g_BattleStateAdvanceRequested = 1;
             break;
         }
@@ -505,19 +508,19 @@ void BattleUpdateOptionTextInput(void) {
         break;
     case BATTLE_MODE_VS_PLAYER:
         g_BattleSlotConfirmLatched = 1;
-        if (g_BattleSlotConfirmFlags & 1) {
+        if (g_BattleSlotConfirmFlags & BATTLE_SLOT_CONFIRM_PLAYER1) {
             g_BattleOptionTextList[0].nextListIndex = BATTLE_TEXT_LIST_PLAYER1;
         } else {
             g_BattleOptionTextList[0].nextListIndex = BATTLE_TEXT_LIST_MATCH_OPTIONS;
         }
-        if (g_BattleSlotConfirmFlags & 2) {
+        if (g_BattleSlotConfirmFlags & BATTLE_SLOT_CONFIRM_PLAYER2) {
             g_BattleOptionTextList[1].nextListIndex = BATTLE_TEXT_LIST_PLAYER1;
         } else {
             g_BattleOptionTextList[1].nextListIndex = BATTLE_TEXT_LIST_MATCH_OPTIONS;
         }
         BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
         BattleUpdateTextPadInput(g_BattleOptionTextList + 1, 1);
-        if (g_BattleSlotConfirmFlags == 3) {
+        if (g_BattleSlotConfirmFlags == BATTLE_SLOT_CONFIRM_BOTH) {
             g_BattleStateAdvanceRequested = 1;
         }
         g_BattleOptionBytes.player1ComControlled = 0;
@@ -529,11 +532,11 @@ void BattleUpdateOptionTextInput(void) {
             g_BattleSlotConfirmLatched = 0;
             BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
             break;
-        case 1:
+        case BATTLE_SLOT_CONFIRM_PLAYER1:
             g_BattleSlotConfirmLatched = 1;
             BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER2], 0);
             break;
-        case 3:
+        case BATTLE_SLOT_CONFIRM_BOTH:
             g_BattleStateAdvanceRequested = 1;
             break;
         }
@@ -546,11 +549,11 @@ void BattleUpdateOptionTextInput(void) {
             g_BattleSlotConfirmLatched = 0;
             BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
             break;
-        case 1:
+        case BATTLE_SLOT_CONFIRM_PLAYER1:
             g_BattleSlotConfirmLatched = 1;
             BattleUpdateTextPadInput(&g_BattleTextLists[BATTLE_TEXT_LIST_PLAYER2], 0);
             break;
-        case 3:
+        case BATTLE_SLOT_CONFIRM_BOTH:
             g_BattleStateAdvanceRequested = 1;
             break;
         }
@@ -562,7 +565,7 @@ void BattleUpdateOptionTextInput(void) {
         case 0:
             BattleUpdateTextPadInput(g_BattleOptionTextList, 0);
             break;
-        case 1:
+        case BATTLE_SLOT_CONFIRM_PLAYER1:
             if (g_BattleCursorIndex1 == 3) {
                 g_BattleSlotConfirmFlags = g_BattleCursorIndex1;
             } else {
@@ -575,7 +578,7 @@ void BattleUpdateOptionTextInput(void) {
                 }
             }
             break;
-        case 3:
+        case BATTLE_SLOT_CONFIRM_BOTH:
             g_BattleStateAdvanceRequested = 1;
             break;
         }

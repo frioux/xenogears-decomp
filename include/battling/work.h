@@ -36,6 +36,10 @@ typedef union {
 #define BATTLE_AI_STATE_RETREAT 2 // move away until actionDistance apart
 #define BATTLE_AI_STATE_ADVANCE 3 // move toward the target
 
+// BattleWork.phase, the sub-state of BATTLE_AI_STATE_WAIT.
+#define BATTLE_AI_PHASE_DELAY 0 // waits out the delay and then may attack
+#define BATTLE_AI_PHASE_BREAK 1 // waits for the actor to drop below its break threshold
+
 // The state of the routines that play a computer-controlled actor, one per side.
 typedef struct {
     /* 0x00 */ struct BattlingActor* pOwner;

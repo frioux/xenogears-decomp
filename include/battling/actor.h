@@ -91,6 +91,18 @@
 // flags bits 29-30: the grid cell type BattleGetGridCellAtPosition reports for the actor's
 // position, shifted in every frame by BattleActorUpdateGroundMovement.
 #define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
+// The two cell types the code treats apart, and the same in the flags field. SPLASH slows the
+// actor, stops the dash and the backstep and throws up light blue drops; DUST raises dust.
+#define BATTLE_GRID_CELL_SPLASH 1
+#define BATTLE_GRID_CELL_DUST 3
+#define BATTLE_ACTOR_FLAGS_GRID_CELL_SPLASH 0x20000000
+#define BATTLE_ACTOR_FLAGS_GRID_CELL_DUST 0x60000000
+
+// BattlingActor.typeFlags, set from typeId by BattleInitActor.
+#define BATTLE_ACTOR_TYPE_FLAG_NO_VERTEX_EFFECTS 0x1
+#define BATTLE_ACTOR_TYPE_FLAG_IGNORES_SPLASH 0x2 // dashes and backsteps in a SPLASH cell
+// Keeps full speed on DUST at four times the gauge drain, and is slowed on SPLASH instead.
+#define BATTLE_ACTOR_TYPE_FLAG_DUST_AT_FULL_SPEED 0x4
 
 // BattlingActor.stateFlags, besides the two mode fields.
 #define BATTLE_ACTOR_STATE_KNOCKBACK_LANDED 0x10
@@ -132,6 +144,16 @@
 #define BATTLE_ACTOR_SOUND_LAND 13
 #define BATTLE_ACTOR_SOUND_BACKSTEP 14
 #define BATTLE_ACTOR_SOUND_GUARD 15
+
+// What BattlePlayActorSoundPair's and BattlePlaySoundEffectByIdx's position mode asks for.
+#define BATTLE_SOUND_POSITION_UNPLACED 0 // full volume, centred
+#define BATTLE_SOUND_POSITION_FIXED 1    // placed where the position was at the start
+#define BATTLE_SOUND_POSITION_FOLLOW 2   // placed by the position pointer, every frame
+
+// BattlingActor.animSpeed for one frame of animation a frame.
+#define BATTLE_ANIM_SPEED_NORMAL 16
+// An unsigned stick axis reads this at rest; subtracting it gives a signed deflection.
+#define BATTLE_STICK_AXIS_CENTER 0x80
 
 // gaugePoints fills up to this.
 #define BATTLE_GAUGE_FULL 0x1000

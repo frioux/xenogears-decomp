@@ -35,4 +35,7 @@ extern TILE* g_BattleSpritePrimBuffers[]; // the debris prims, one array per dra
 // Entries in the 0xA-byte sprite-entry table and in each 0xC-byte primitive template buffer.
 #define BATTLE_SPRITE_ENTRY_MAX 255
 
+// How far into the debris table the loops go, short of BATTLE_SPRITE_SLOT_MAX.
+#define BATTLE_PARTICLE_SPAWN_LIMIT 536
+
 #endif

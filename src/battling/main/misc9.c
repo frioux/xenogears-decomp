@@ -28,6 +28,7 @@
 #include "psyq/inline_c.h"
 #include "system/controller.h"
 #include "system/memory.h"
+#include "battling/display.h"
 #include "battling/model.h"
 #include "battling/actor.h"
 #include "battling/hud.h"
@@ -205,41 +206,41 @@ s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights) {
     corner00.vy = pCell[0].rawHeight;
     corner00.vz = originZ;
     corner11.vx = originX + BATTLE_GRID_SPACING;
-    corner11.vy = pCell[0x81].rawHeight;
+    corner11.vy = pCell[BATTLE_GRID_WIDTH + 1].rawHeight;
     corner11.vz = originZ + BATTLE_GRID_SPACING;
     corner10.vx = originX + BATTLE_GRID_SPACING;
     corner10.vy = pCell[1].rawHeight;
     corner10.vz = originZ;
     corner01.vx = originX;
-    corner01.vy = pCell[0x80].rawHeight;
+    corner01.vy = pCell[BATTLE_GRID_WIDTH].rawHeight;
     corner01.vz = originZ + BATTLE_GRID_SPACING;
 
     if (fixHeights) {
         switch (g_BattleGridCells[(z << 7) + x].word & BATTLE_GRID_STATE_MASK) {
-        case 0x1000000:
+        case BATTLE_GRID_STATE_SPLASH:
             corner00.vy = corner00.vy + 0xC0;
-        case 0x3000000:
+        case BATTLE_GRID_STATE_DUST:
             corner00.vy = corner00.vy + 0x40;
             break;
         }
-        switch (g_BattleGridCells[(z << 7) + x + 0x81].word & BATTLE_GRID_STATE_MASK) {
-        case 0x1000000:
+        switch (g_BattleGridCells[(z << 7) + x + BATTLE_GRID_WIDTH + 1].word & BATTLE_GRID_STATE_MASK) {
+        case BATTLE_GRID_STATE_SPLASH:
             corner11.vy = corner11.vy + 0xC0;
-        case 0x3000000:
+        case BATTLE_GRID_STATE_DUST:
             corner11.vy = corner11.vy + 0x40;
             break;
         }
         switch (g_BattleGridCells[(z << 7) + x + 1].word & BATTLE_GRID_STATE_MASK) {
-        case 0x1000000:
+        case BATTLE_GRID_STATE_SPLASH:
             corner10.vy = corner10.vy + 0xC0;
-        case 0x3000000:
+        case BATTLE_GRID_STATE_DUST:
             corner10.vy = corner10.vy + 0x40;
             break;
         }
-        switch (g_BattleGridCells[(z << 7) + x + 0x80].word & BATTLE_GRID_STATE_MASK) {
-        case 0x1000000:
+        switch (g_BattleGridCells[(z << 7) + x + BATTLE_GRID_WIDTH].word & BATTLE_GRID_STATE_MASK) {
+        case BATTLE_GRID_STATE_SPLASH:
             corner01.vy = corner01.vy + 0xC0;
-        case 0x3000000:
+        case BATTLE_GRID_STATE_DUST:
             corner01.vy = corner01.vy + 0x40;
             break;
         }
@@ -636,7 +637,7 @@ void BattleUpdateSpinCamera(s32 isSmooth) {
     delta.vx = pos.vx - g_BattleCameraPos.vx;
     pos.vz += g_BattleCameraTarget.vz;
     delta.vz = pos.vz - g_BattleCameraPos.vz;
-    BattleMovePointInsideRadius(&g_BattleCameraPos, &delta, 0x3D00);
+    BattleMovePointInsideRadius(&g_BattleCameraPos, &delta, BATTLE_CAMERA_ARENA_RADIUS);
     g_BattleCameraPos.vx += delta.vx;
     g_BattleCameraPos.vz += delta.vz;
     temp = BattleGetFloorHeightAtPosition(&g_BattleCameraPos, 0);
@@ -714,7 +715,7 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
     pos.vy = (pos.vy - g_BattleCameraPos.vy) / g_BattleCameraLerpFrames;
     pos.vz = (pos.vz - g_BattleCameraPos.vz) / g_BattleCameraLerpFrames;
     g_BattleCameraOrbitAngle = angle;
-    BattleMovePointInsideRadius(&g_BattleCameraPos, &pos, 0x3D00);
+    BattleMovePointInsideRadius(&g_BattleCameraPos, &pos, BATTLE_CAMERA_ARENA_RADIUS);
     g_BattleCameraLerpFrames = BATTLE_CAMERA_LERP_FRAMES;
     g_BattleCameraPos.vx += pos.vx;
     g_BattleCameraPos.vy += pos.vy;

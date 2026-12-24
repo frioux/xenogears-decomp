@@ -353,7 +353,7 @@ void BattleDrawActorShadow(BattlingActor *pActor, u_long *pOt, MATRIX *pMatrix) 
     s32 size;
     s32 shadowDepth;
 
-    if ((pActor->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
+    if ((pActor->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == BATTLE_ACTOR_FLAGS_GRID_CELL_SPLASH) {
         return;
     }
     size = (pActor->edgeMidPos.vy + pActor->baseVertexPos.vy) / 32 + 144;
@@ -545,7 +545,7 @@ void BattleCreateLineSlot(s32 pStart, s32 *pEnd, s32 colorMask, s16 lifetime) {
 void BattleClearLineSlots(void) {
     s32 i;
 
-    for (i = 0; i < 100; i++) {
+    for (i = 0; i < BATTLE_LINE_SLOT_COUNT; i++) {
         g_BattleLineSlots[i].count = 0;
     }
 }
@@ -808,7 +808,7 @@ void BattleApplyOptionWord(void) {
     } else {
         g_BattleOptionBytes.player1Vibration = 0;
         g_BattleOptionBytes.player2Vibration = 0;
-        g_BattleOptionBytes.matchCount = 2;
+        g_BattleOptionBytes.matchCount = BATTLE_MATCH_COUNT_DEFAULT;
         g_BattleOptionBytes.difficultyLevel = BATTLE_DIFFICULTY_EASY;
         BattlePackOptionWord();
     }

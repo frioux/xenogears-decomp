@@ -4,6 +4,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "system/controller.h"
+#include "battling/display.h"
 #include "battling/vblank.h"
 #include "battling/model.h"
 #include "battling/actor.h"
@@ -325,7 +326,7 @@ void BattleSetOrderingTableViewport(BattleOrderingTablePair* pTables, s32 x, s32
     pTables->tiles[0].w = w;
     pTables->tiles[0].h = h;
     pTables->tiles[1] = pTables->tiles[0];
-    pTables->flags |= 0xC;
+    pTables->flags |= BATTLE_OT_PAIR_DRAW_AREA_SET | BATTLE_OT_PAIR_DRAW_OFFSET_SET;
 }
 
 void BattleBuildScaledMatrixFromVectors(MATRIX* pMat, SVECTOR* pEye, SVECTOR* pTarget, SVECTOR* pUp) {

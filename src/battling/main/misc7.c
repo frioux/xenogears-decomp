@@ -76,8 +76,8 @@ void BattleResumeFromTextWindow(void) {
     BattleSetScreenMode(BATTLE_SCREEN_MODE_FIGHT);
     g_BattleCurrentTextList = 0;
     BattleClearTextSpriteEntries();
-    ((ActorStateBits*)&g_BattleActor1.stateFlags)->prevMode = 3;
-    ((ActorStateBits*)&g_BattleActor0.stateFlags)->prevMode = 3;
+    ((ActorStateBits*)&g_BattleActor1.stateFlags)->prevMode = BATTLE_ACTOR_MODE_ACTION;
+    ((ActorStateBits*)&g_BattleActor0.stateFlags)->prevMode = BATTLE_ACTOR_MODE_ACTION;
 }
 
 void BattleResetTextListState(void) {
@@ -160,7 +160,7 @@ void BattleDrawOptionRows0To2(BattleTextList* pList) {
     BattleDrawTextRight(g_StrEmpty);
     BattleSetRowTextColor(pList, 1);
     BattleDrawTextRight(g_BattleAiBehaviorNames[g_BattleOptionBytes.aiBehaviorLevel]);
-    BattleSetTextSpriteEntry(g_BattleOptionBytes.aiBehaviorLevel + 0x15, 1);
+    BattleSetTextSpriteEntry(g_BattleOptionBytes.aiBehaviorLevel + BATTLE_AI_BEHAVIOR_SPRITE_ENTRY_BASE, 1);
     BattleSetRowTextColor(pList, 2);
     sprintf(buf, g_StrFpsFormat, g_BattleFrameRateTable[g_BattleOptionBytes.frameRateLevel]);
     BattleDrawTextRight(buf);
@@ -174,7 +174,7 @@ void BattleDrawVibrationOptions(void) {
 
     BattleSetTextCursor(0xA0, 0x8C);
     pList = &g_BattleOptionTextList[0];
-    isChoosing = !(g_BattleSlotConfirmFlags & 1);
+    isChoosing = !(g_BattleSlotConfirmFlags & BATTLE_SLOT_CONFIRM_PLAYER1);
     if (isChoosing && pList->row == 0) {
         g_BattleSlot0TextColor = 1;
     } else {
@@ -191,7 +191,7 @@ void BattleDrawVibrationOptions(void) {
         g_BattleOptionTextList[0].pEntries[1].flags |= BATTLE_TEXT_ENTRY_DISABLED;
     }
     BattleSetTextColor(0);
-    isChoosing = !(g_BattleSlotConfirmFlags & 2);
+    isChoosing = !(g_BattleSlotConfirmFlags & BATTLE_SLOT_CONFIRM_PLAYER2);
     if (isChoosing && g_BattleSlotConfirmLatched == 0) {
         isChoosing = 0;
     }
@@ -302,11 +302,11 @@ void BattleMoveDifficultyCursor(void) {
 }
 
 void BattleMoveSpeedCursor(void) {
-    g_BattleOptionBytes.motionSpeedLevel = BattleStepOptionValue(g_BattleOptionBytes.motionSpeedLevel, 7, BATTLE_STEP_REPEAT);
+    g_BattleOptionBytes.motionSpeedLevel = BattleStepOptionValue(g_BattleOptionBytes.motionSpeedLevel, BATTLE_MOTION_SPEED_LEVEL_MAX, BATTLE_STEP_REPEAT);
 }
 
 void BattleMoveFrameRateCursor(void) {
-    g_BattleOptionBytes.frameRateLevel = BattleStepOptionValue(g_BattleOptionBytes.frameRateLevel, 4, BATTLE_STEP_REPEAT);
+    g_BattleOptionBytes.frameRateLevel = BattleStepOptionValue(g_BattleOptionBytes.frameRateLevel, BATTLE_FRAME_RATE_LEVEL_MAX, BATTLE_STEP_REPEAT);
 }
 
 void BattleMoveVibrationCursorPad0(void) {
@@ -326,7 +326,7 @@ void BattleMoveComCursorPad1(void) {
 }
 
 void BattleMoveMatchCountCursor(void) {
-    g_BattleOptionBytes.matchCount = BattleStepOptionValue(g_BattleOptionBytes.matchCount, 3, BATTLE_STEP_REPEAT);
+    g_BattleOptionBytes.matchCount = BattleStepOptionValue(g_BattleOptionBytes.matchCount, BATTLE_MATCH_COUNT_MAX, BATTLE_STEP_REPEAT);
 }
 
 s32 BattleMoveOnOffCursor(void) {
@@ -345,19 +345,19 @@ void BattleHandleSelectionInputPad0(void) {
 
     if (g_BattleCurrentTextPadIndex == 0) {
         if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CROSS) {
-            g_BattleSlotConfirmFlags &= -2;
+            g_BattleSlotConfirmFlags &= ~BATTLE_SLOT_CONFIRM_PLAYER1;
             BattleFreeSlotEntry(0);
             BattlePlaySoundEffectById(BATTLE_SOUND_CANCEL);
         }
     }
-    if ((g_BattleSlotConfirmFlags & 1) == 0) {
+    if ((g_BattleSlotConfirmFlags & BATTLE_SLOT_CONFIRM_PLAYER1) == 0) {
         wasSame = (g_BattleCursorIndex0 == g_BattleCursorIndex1);
         do {
             g_BattleCursorIndex0 = BattleStepOptionValue(g_BattleCursorIndex0, g_BattleEntryCount - 1, BATTLE_STEP_WRAP | BATTLE_STEP_REPEAT);
         } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & CTRL_BTN_L2) == 0 && !wasSame);
         if (g_BattleCurrentTextPadIndex == 0) {
             if (g_C1ButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
-                g_BattleSlotConfirmFlags |= 1;
+                g_BattleSlotConfirmFlags |= BATTLE_SLOT_CONFIRM_PLAYER1;
                 BattlePlaySoundEffectById(BATTLE_SOUND_CONFIRM);
                 BattleLoadSlotEntry(0, g_BattleEntries[g_BattleCursorIndex0]->typeId);
             }
@@ -370,7 +370,7 @@ void BattleHandleSelectionInputPad1(void) {
 
     if (g_BattleButtonStateNewlyPressed & CTRL_BTN_CROSS) {
         if (g_BattleMode == BATTLE_MODE_VS_PLAYER) {
-            g_BattleSlotConfirmFlags &= -3;
+            g_BattleSlotConfirmFlags &= ~BATTLE_SLOT_CONFIRM_PLAYER2;
         } else {
             g_BattleSlotConfirmFlags = 0;
             BattleFreeSlotEntry(1);
@@ -378,13 +378,13 @@ void BattleHandleSelectionInputPad1(void) {
             return;
         }
     }
-    if ((g_BattleSlotConfirmFlags & 2) == 0) {
+    if ((g_BattleSlotConfirmFlags & BATTLE_SLOT_CONFIRM_PLAYER2) == 0) {
         wasSame = (g_BattleCursorIndex0 == g_BattleCursorIndex1);
         do {
             g_BattleCursorIndex1 = BattleStepOptionValue(g_BattleCursorIndex1, g_BattleEntryCount - 1, BATTLE_STEP_WRAP | BATTLE_STEP_REPEAT);
         } while (g_BattleCursorIndex0 == g_BattleCursorIndex1 && (g_BattleButtonState & CTRL_BTN_L2) == 0 && !wasSame);
         if (g_BattleButtonStateNewlyPressed & CTRL_BTN_CIRCLE) {
-            g_BattleSlotConfirmFlags |= 2;
+            g_BattleSlotConfirmFlags |= BATTLE_SLOT_CONFIRM_PLAYER2;
             BattlePlaySoundEffectById(BATTLE_SOUND_CONFIRM);
             BattleLoadSlotEntry(1, g_BattleEntries[g_BattleCursorIndex1]->typeId);
         }
@@ -475,13 +475,13 @@ void BattleLoadSelectionTextures(s32 entry0, s32 entry1) {
     BattleFighterPictureRects* pRects;
 
     pBuf = HeapAlloc(0x2000, 0);
-    ArchiveReadFileFromCdSector(ArchiveDecodeSector(6) + entry0 * 2, pBuf, 0x1000, 0, 0);
-    ArchiveReadFileFromCdSector(ArchiveDecodeSector(6) + entry1 * 2, pBuf + 0x1000, 0x1000, 0, 0);
+    ArchiveReadFileFromCdSector(ArchiveDecodeSector(BATTLE_ENTRY_FILE_SPRITES) + entry0 * 2, pBuf, 0x1000, 0, 0);
+    ArchiveReadFileFromCdSector(ArchiveDecodeSector(BATTLE_ENTRY_FILE_SPRITES) + entry1 * 2, pBuf + 0x1000, 0x1000, 0, 0);
     g_BattleCursorIndex0 = entry0;
     g_BattleCursorIndex1 = entry1;
     g_BattlePrevCursorIndex0 = entry0;
     g_BattlePrevCursorIndex1 = entry1;
-    g_BattleSlotConfirmFlags = 3;
+    g_BattleSlotConfirmFlags = BATTLE_SLOT_CONFIRM_BOTH;
     ArchiveCdDataSync(0);
     pPixels1 = pBuf + 0x1000;
     pRects = &g_BattleSpriteRects[entry0];
