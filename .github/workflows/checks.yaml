@@ -1,0 +1,28 @@
+name: Checks
+
+# The build needs the original disc, which is not in the repository and never will be,
+# so `make check` cannot run here. These are the checks that need no disc; both targets
+# run the same way locally.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Lint
+        run: make lint
+
+      - name: Test
+        run: make test

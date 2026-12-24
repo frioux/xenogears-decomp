@@ -5,9 +5,8 @@
     tools/scripts/not_c.py --check    # fail if it is not current (part of `make check`)
 
 The list depends only on the retail instructions and the splat configs, never on
-what has been decompiled, so matching a function cannot change it. The planner
-(tools/rounds/next_round.py) and the progress site (tools/progress/render.py)
-both read it, and tools/scripts/lint_sources.py holds every ASM_SOURCE function
+what has been decompiled, so matching a function cannot change it. The progress
+site (tools/progress/render.py) reads it, and tools/scripts/lint_sources.py holds every ASM_SOURCE function
 to it: assembly source is only for what this list can show is not C. Needs splat
 output in asm/, i.e. any build.
 

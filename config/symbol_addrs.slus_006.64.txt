@@ -1124,7 +1124,7 @@ LoadTPage = 0x8004376C;
 LoadClut = 0x80043858;
 LoadClut2 = 0x800438C0;
 
-// named from the Psy-Q 4.0 library objects (see reports/TRACKER.md)
+// named from the Psy-Q 4.0 library objects 
 MatrixNormal = 0x80048E94;
 _SN_read = 0x8004C458;
 
