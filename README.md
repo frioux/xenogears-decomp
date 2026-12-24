@@ -109,12 +109,13 @@ The original images are taken from under `disc/disc1/` and `disc/disc2/`, or fro
 
 `hints` is a "where next" arrow. In the field, while you have control, hold L2 (without R2,
 which with L2 changes to gears): a green needle on the compass points at what advances the
-story, or at the way out of the map towards it. Four yellow needles in a cross mean that it
-is in this map but has no known place. No needle means the static reading of the scripts
-behind it (`field_scripts.py hints`) has nothing to point at, which includes the exits
-that are scripted events with no place. A map or scene that hides the compass hides the
-arrow too. There is no arrow on the world map. It adds about 43 KB to the field overlay,
-41 KB of that the two discs' tables, taken from the field's heap. The byte
+story, or at the way out of the map towards it. Where a step needs one thing done before
+another, it points at the next of them, by the script variables that say what is done. Four
+yellow needles in a cross mean that it is in this map but has no known place. No needle means
+the static reading of the scripts behind it (`field_scripts.py hints`) has nothing to point
+at, which includes the exits that are scripted events with no place. A map or scene that hides
+the compass hides the arrow too. There is no arrow on the world map. It adds about 50 KB to
+the field overlay, 48 KB of that the two discs' tables, taken from the field's heap. The byte
 `g_ModHintsEnabled` turns it off; no menu sets it yet.
 
 ## Writing a disc image
