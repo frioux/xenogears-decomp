@@ -130,7 +130,7 @@ void HeapRelocate(void* pNewStartAddress) {
         HeapConsolidate();
     }
 
-    pNewStartAddress = ((u32)pNewStartAddress & -4);
+    pNewStartAddress = (void *)((u32)pNewStartAddress & -4);
     pNewHeap = (HeapBlock*)pNewStartAddress;
     pPrevHeap = g_Heap;
     g_Heap = &pNewHeap[1];
@@ -312,7 +312,7 @@ void* HeapInsertAlloc(HeapBlock* pMem, u_int allocSize) {
     if (allocSize + sizeof(HeapBlock)*2 >= nFreeSize)
         return NULL;
     
-    pNewBlock = (u32)pMem + allocSize;
+    pNewBlock = (HeapBlock *)((u32)pMem + allocSize);
     pNewBlock->pNext = pNextBlock;
     pNewBlock->userTag = HEAP_USER_NONE;
     pNewBlock->contentTag = HEAP_CONTENT_FREE;

@@ -249,7 +249,7 @@ void BattleRunCommandRow(BattleActorSprite* pSprite) {
                 *(SVEC2*)&((SpriteDataI3*)pSlotSprite->pAnimState)->texX;
             pSprite->flags |= BATTLE_SCRIPT_FLAG_PALETTE_DIRTY;
             HeapFree(pSprite->pBase->pFramesData);
-            pBlock = HeapAlloc(HeapGetNextBlockHeader(pSlotSprite->pBase->pFramesData), 0);
+            pBlock = HeapAlloc((u_int)HeapGetNextBlockHeader(pSlotSprite->pBase->pFramesData), 0);
             pSpriteBase = pSprite->pBase;
             pSpriteBase->pFramesData = pBlock;
             pSpriteBase->pCurRenderFramesData = pBlock;
@@ -594,11 +594,11 @@ void BattleActorStartJumpToTarget(BattleActorSprite* pSprite) {
     s32 angle;
 
     SpriteSetSVec(&vec, pSprite->targetPosition.x, pSprite->targetPosition.y, pSprite->targetPosition.z);
-    index = BattleFindGroundTriangle((s16*)&vec, pSprite->groundTriangleIndex, 4);
+    index = BattleFindGroundTriangle((s32)(s16*)&vec, pSprite->groundTriangleIndex, 4);
     if (index < 0) {
         index = BattleFindTriangleContainingPoint(&vec);
     }
-    BattleProjectPointOntoIndexedTriangle((s16*)&vec, index, out);
+    BattleProjectPointOntoIndexedTriangle((s32)(s16*)&vec, index, (s32)out);
     if (vec.vy > pSprite->targetPosition.y) {
         vec.vy = pSprite->targetPosition.y;
     }
@@ -638,11 +638,11 @@ void BattleActorUpdateFallMotion(BattleActorSprite* pSprite) {
         pSprite->moveSpeed = 0;
     }
     SpriteSetSVec(&vec, pSprite->targetPosition.x, pSprite->targetPosition.y, pSprite->targetPosition.z);
-    index = BattleFindGroundTriangle((s16*)&vec, pSprite->groundTriangleIndex, 4);
+    index = BattleFindGroundTriangle((s32)(s16*)&vec, pSprite->groundTriangleIndex, 4);
     if (index < 0) {
         index = BattleFindTriangleContainingPoint(&vec);
     }
-    BattleProjectPointOntoIndexedTriangle((s16*)&vec, index, out);
+    BattleProjectPointOntoIndexedTriangle((s32)(s16*)&vec, index, (s32)out);
     if (vec.vy > pSprite->targetPosition.y) {
         vec.vy = pSprite->targetPosition.y;
     }
@@ -665,11 +665,11 @@ void BattleActorUpdateGroundHeightAndTriangle(BattleActorSprite* pSprite) {
     vec[1] = coord;
     coord = pSprite->position.parts.zWhole;
     vec[2] = coord;
-    index = BattleFindGroundTriangle(vec, pSprite->groundTriangleIndex, 4);
+    index = BattleFindGroundTriangle((s32)vec, pSprite->groundTriangleIndex, 4);
     if (index < 0) {
         index = BattleFindTriangleContainingPoint(vec);
     }
-    BattleProjectPointOntoIndexedTriangle(vec, index, out);
+    BattleProjectPointOntoIndexedTriangle((s32)vec, index, (s32)out);
     pSprite->groundY = vec[1];
     pSprite->groundTriangleIndex = index;
 }
@@ -679,8 +679,8 @@ AnimTask* BattleCreateAnimTask(void* pAnimFile, s16 clutX, s16 clutY, s16 texX, 
     AnimTask* pTask;
     BattleActorSprite* pSprite;
 
-    pTask = WorkListsAddTasks(sizeof(AnimTask), NULL, BattleActorTickAnimScript,
-                              BattleActorDrawProjected, BattleFreeActorAnimTask);
+    pTask = WorkListsAddTasks(sizeof(AnimTask), NULL, (WorkListCallback_t)BattleActorTickAnimScript,
+                              (WorkListCallback_t)BattleActorDrawProjected, BattleFreeActorAnimTask);
     pSprite = (BattleActorSprite*)&pTask->spriteData;
     pTask->task1.pData = pSprite;
     pTask->task2.pData = pSprite;

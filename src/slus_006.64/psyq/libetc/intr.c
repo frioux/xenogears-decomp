@@ -65,7 +65,7 @@ void VSyncCallback(VoidCallback_t fn) {
 }
 
 int VSyncCallbacks(int ch, VoidCallback_t fn) {
-    return g_pInterruptControl->setVsyncIntrCallback(ch, fn);
+    return (int)g_pInterruptControl->setVsyncIntrCallback(ch, fn);
 }
 
 void* StopCallback(void) {
@@ -105,8 +105,8 @@ void* startIntr() {
     g_InterruptEnvironment.buf[JB_SP] = (int)&g_InterruptEnvironment.stack[1004];
     HookEntryInt((u_short*)g_InterruptEnvironment.buf);
     g_InterruptEnvironment.interruptsInitialized = 1;
-    g_pInterruptControl->setVsyncIntrCallback = startIntrVSync();
-    g_pInterruptControl->setDMAIntrCallback = startIntrDMA();
+    g_pInterruptControl->setVsyncIntrCallback = (void *(*)(unsigned int, VoidCallback_t))startIntrVSync();
+    g_pInterruptControl->setDMAIntrCallback = (void *(*)(unsigned int, VoidCallback_t))startIntrDMA();
     _96_remove();
     ExitCriticalSection();
     return &g_InterruptEnvironment;

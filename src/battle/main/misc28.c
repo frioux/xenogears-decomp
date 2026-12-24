@@ -44,7 +44,7 @@ void BattleSetSpriteModelPartsDraw(SpriteData *pSprite, u8 *pArgs) {
     AnimTask *pTask;
 
     pTask = pSprite->pAnimTask;
-    WorkListSetTaskCallback(&pTask->task2, SpriteDrawModelPartsInBaseMatrix);
+    WorkListSetTaskCallback(&pTask->task2, (WorkListCallback_t)SpriteDrawModelPartsInBaseMatrix);
 }
 void BattleScriptOffsetFrameCluts(BattleActorSprite *pActor, u8 *pArgs) {
     SpriteFrameData *pFrame;
@@ -448,5 +448,5 @@ void BattleDestroyShatterTask(BattleScreenShatter *pTask) {
     GfxQueueSpriteTileData(pTask);
 }
 void BattleCreateShatterTask(void) {
-    BattleInitScreenShatter(WorkListsAddTasks(sizeof(BattleScreenShatter), 0, BattleUpdateShatter, BattleDrawShatterTask, BattleDestroyShatterTask));
+    BattleInitScreenShatter(WorkListsAddTasks(sizeof(BattleScreenShatter), 0, (WorkListCallback_t)BattleUpdateShatter, (WorkListCallback_t)BattleDrawShatterTask, (WorkListCallback_t)BattleDestroyShatterTask));
 }

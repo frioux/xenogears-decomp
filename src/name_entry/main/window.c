@@ -209,7 +209,7 @@ void NameEntryLoadResources(void) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_DEBUG_SEDS), 0U);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, (s32) pSoundFile, 0U, CdlModeSpeed);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, (u8 *)(s32) pSoundFile, 0U, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);

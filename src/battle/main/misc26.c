@@ -1199,7 +1199,7 @@ BattleShakeTask *BattleGetShakeTask(void) {
     if (g_BattleShakeTask == NULL) {
         pTask = (BattleShakeTask *)TimerWorkListAllocateTask(NULL,
                     sizeof(BattleShakeTask) - sizeof(WorkListEntry));
-        TimerWorkListSetTaskCallback(pTask, BattleStepShakeTask);
+        TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleStepShakeTask);
         WorkListTaskSetOnFreeCallback(pTask, BattleFreeShakeTask);
         pTask->start.vx = 0;
         pTask->start.vy = 0;
@@ -1338,8 +1338,8 @@ created:
         g_NumFlaggedTimerWorkListEntries--;
     }
     TimerWorkListSetTaskCallback(pTask, BattleStepScreenFade);
-    WorkListSetTaskCallback(pDraw, BattleDrawScreenFade);
-    WorkListTaskSetOnFreeCallback(pTask, BattleFreeScreenFadeTask);
+    WorkListSetTaskCallback(pDraw, (WorkListCallback_t)BattleDrawScreenFade);
+    WorkListTaskSetOnFreeCallback(pTask, (WorkListCallback_t)BattleFreeScreenFadeTask);
     pTask->timerEntry.pData = pTask;
     pTask->drawEntry.pData = pTask;
     pTask->unk40 = 0;
@@ -1423,7 +1423,7 @@ void BattleStartColorTintFade(s32 end, s32 length, s32 blendMode, s16 r, s16 g, 
 
     if (g_BattleColorTintFadeTask == NULL) {
         pTask = WorkListsAddTasks(sizeof(BattleColorTintFadeTask), NULL, BattleStepColorTintFade,
-                                  BattleApplyColorTintFade, BattleFreeColorTintFade);
+                                  (WorkListCallback_t)BattleApplyColorTintFade, (WorkListCallback_t)BattleFreeColorTintFade);
         g_BattleColorTintFadeTask = pTask;
         pBlock = HeapAlloc(0x1000, 1);
         SetTempStack(pBlock + 0xC00);

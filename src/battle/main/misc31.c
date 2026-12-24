@@ -106,8 +106,8 @@ void BattleCreateModelActorSprite(u32 slot) {
     }
     savedFlagAdds = g_FlagTimerWorkListAdds;
     g_FlagTimerWorkListAdds = 0;
-    pTask = WorkListsAddTasks(sizeof(AnimTask), NULL, BattleActorSyncPositionFromModel,
-                              BattleUpdateActorSpriteDepth, BattleFreeActorSpriteTask);
+    pTask = WorkListsAddTasks(sizeof(AnimTask), NULL, (WorkListCallback_t)BattleActorSyncPositionFromModel,
+                              (WorkListCallback_t)BattleUpdateActorSpriteDepth, (WorkListCallback_t)BattleFreeActorSpriteTask);
     pSprite = &pTask->spriteData;
     pSprite->pAnimTask = pTask;
     pTask->task1.pData = pSprite;
@@ -185,7 +185,7 @@ void BattleSpawnActorSlotWhenLoaded(BattleSlotLoadTask *pTask) {
 void BattleStartActorSlotLoad(BattleSlotLoadTask *pTask) {
     BattleLoadActorFiles(pTask->slot);
     g_BattleSlotLoadsInFlight++;
-    TimerWorkListSetTaskCallback(pTask, BattleSpawnActorSlotWhenLoaded);
+    TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleSpawnActorSlotWhenLoaded);
 }
 void BattleLoadActorSlotWhenIdle(BattleSlotLoadTask *pTask) {
     u8 *pBlock;
@@ -208,7 +208,7 @@ void BattleQueueActorSlotLoad(s32 index) {
     g_FlagTimerWorkListAdds = 0;
     g_TaskHeapAllocFlags = 1;
     pTask = (BattleSlotLoadTask *)TimerWorkListAllocateTask(NULL, 4);
-    TimerWorkListSetTaskCallback(pTask, BattleLoadActorSlotWhenIdle);
+    TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleLoadActorSlotWhenIdle);
     // the counter is read into a local first: retail puts the slot store in the
     // load-delay slot of that read, which a plain ++ cannot
     pendingCount = g_BattlePendingActorTaskCount;
@@ -500,8 +500,8 @@ void BattleInitCameraTask(AnimTask *pTask) {
     } else {
         pSprite->direction = 0;
     }
-    WorkListTaskSetOnFreeCallback(pTask, BattleFreeCameraTask);
-    TimerWorkListSetTaskCallback(pTask, BattleCameraTaskTick);
+    WorkListTaskSetOnFreeCallback(pTask, (WorkListCallback_t)BattleFreeCameraTask);
+    TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleCameraTaskTick);
     BattleSetCameraMode(BATTLE_CAMERA_MODE_SCRIPT);
 }
 // case 4 before case 2: this gcc emits switch bodies in source order.

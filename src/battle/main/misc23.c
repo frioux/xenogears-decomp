@@ -157,7 +157,7 @@ s32 BattleSearchTriangleNeighbors(s32 pPoint, s32 index, s32 depth) {
         g_BattleTriangles[index].visitStamp = g_BattleTriangleVisitStamp;
         result = BattleTestPointInTriangle(&g_BattleTriangleVertices[g_BattleTriangles[index].vertexIndex0],
                                &g_BattleTriangleVertices[g_BattleTriangles[index].vertexIndex1],
-                               &g_BattleTriangleVertices[g_BattleTriangles[index].vertexIndex2], pPoint);
+                               &g_BattleTriangleVertices[g_BattleTriangles[index].vertexIndex2], (SVECTOR *)pPoint);
         if (result == -1) {
             return index;
         }
@@ -1159,7 +1159,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     if ((flags & BATTLE_CREATE_SCENERY) == 0) {
         ppParts = pPartBuffer->ppParts;
         pActor->pSoundBank1 = pPartBuffer->pSoundBank;
-        BattleResetActorScriptState(pActor, &g_BattleBlockPool, &ppParts[2], ppParts[1]);
+        BattleResetActorScriptState(pActor, &g_BattleBlockPool, (s32)&ppParts[2], (s32)ppParts[1]);
         BattleStartOrQueueAnimation(pActor, pActor, &g_BattleBlockPool, 0);
         BattleSnapActorToGround(pActor);
     }
@@ -1397,12 +1397,12 @@ void BattleUpdateAndDrawActors(MATRIX *pViewMatrix, MATRIX *pLightMatrix, u_long
                     }
                 }
             }
-            BattlePushActorOutOfCircles(g_BattleCurrentActorSlot);
+            BattlePushActorOutOfCircles((void *)g_BattleCurrentActorSlot);
         }
     }
     for (i = 0; i < 32; i++) {
         if (g_BattleActors[i] != 0) {
-            BattleStepActorAnimation(g_BattleActors[i], &g_BattleBlockPool, step, quadIndex, g_BattleActorStepIncrement);
+            BattleStepActorAnimation(g_BattleActors[i], &g_BattleBlockPool, step, (u8 *)quadIndex, g_BattleActorStepIncrement);
         }
     }
     if (g_BattleCameraTweensActive != 0) {

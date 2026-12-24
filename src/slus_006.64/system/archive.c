@@ -312,7 +312,7 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel, s32 mode)
     g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_READ_SECTOR;
     CdDataCallback(&ArchiveRestorePendingCount);
     CdSyncCallback(&ArchiveCdDriveCommandHandler);
-    CdReadyCallback(&ArchiveCdReadyReadQueuedFile);
+    CdReadyCallback((CdlCB)&ArchiveCdReadyReadQueuedFile);
     g_ArchiveCdReadStartCount += 1;
     CdControlF(CdlSetloc, (void*)pLoc);
     return 0;
@@ -418,7 +418,7 @@ int ArchiveStartImageStream(int index, u32* pStreamFile, int channel, int unused
     g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_READ_SECTOR;
     CdDataCallback(&ArchiveImageStreamSectorCallback);
     CdSyncCallback(&ArchiveCdDriveCommandHandler);
-    CdReadyCallback(&ArchiveCdReadyReadImageStream);
+    CdReadyCallback((CdlCB)&ArchiveCdReadyReadImageStream);
     g_ArchiveCdReadStartCount += 1;
     CdControlF(CdlSetloc, (void*)pLoc);
     return 0;

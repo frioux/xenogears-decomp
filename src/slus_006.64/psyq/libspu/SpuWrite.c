@@ -9,7 +9,7 @@ u_long SpuWrite(u_char *addr, u_long size) {
         size = SPU_MAX_TRANSFER_SIZE;
     }
 
-    _spu_Fw(addr, size);
+    _spu_Fw((s32)addr, size);
     if (_spu_transferCallback == NULL) {
         _spu_inTransfer = 0;
     }

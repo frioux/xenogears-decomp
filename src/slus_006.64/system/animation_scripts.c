@@ -897,7 +897,7 @@ void SpriteAnimScriptExecCommand(SpriteData* pSpriteData, u8 code, u8* pArgs) {
         u8* pAnimations;
 
         pAnimations = g_SpriteAnimPackageDirs5[0].pAnimations;
-        SpriteSpawnChild(pSpriteData, ((u16*)pAnimations)[pArgs[0] + 1] + (s32)pAnimations, pSpriteData->pVramData);
+        SpriteSpawnChild(pSpriteData, (u16 *)(((u16*)pAnimations)[pArgs[0] + 1] + (s32)pAnimations), pSpriteData->pVramData);
         break;
     }
     case ANIM_SCRIPT_CMD_SPAWN_CHILD_SCRIPT:

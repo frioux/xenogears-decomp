@@ -110,7 +110,7 @@ void cb_read(u_char status, u_char res[2]) {
     CdReadyCallback(ReadAttr.cbready);
 
     if (ReadAttr.block_mode & NONBLOCKING) {
-        CdDataCallback(ReadAttr.cbdata);
+        CdDataCallback((void (*)())ReadAttr.cbdata);
     }
 
     CdControlF(CdlPause, 0);
@@ -135,7 +135,7 @@ void cb_data(void) {
     CdReadyCallback(ReadAttr.cbready);
 
     if (ReadAttr.block_mode & NONBLOCKING) {
-        CdDataCallback(ReadAttr.cbdata);
+        CdDataCallback((void (*)())ReadAttr.cbdata);
     }
 
     CdControlF(CdlPause, 0);
@@ -217,7 +217,7 @@ void CdReadBreak(void) {
     CdReadyCallback(ReadAttr.cbready);
 
     if (ReadAttr.block_mode & NONBLOCKING) {
-        CdDataCallback(ReadAttr.cbdata);
+        CdDataCallback((void (*)())ReadAttr.cbdata);
     }
 
     CdControlF(CdlPause, 0);

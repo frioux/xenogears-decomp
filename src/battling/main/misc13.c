@@ -159,7 +159,7 @@ void BattleClearTpageAndClut(void) {
 }
 void BattleAttachModelPart(BattleModelPart* pPart, ModelPart* pModelPart) {
     pPart->pModelPart = pModelPart;
-    pPart->pPoseState = ModelPartCreatePose(pModelPart, 1);
+    pPart->pPoseState = (s32)ModelPartCreatePose(pModelPart, 1);
     ModelAllocatePackets(pPart->pModelPart, &pPart->pPackets[0], &pPart->pPackets[1]);
     if (g_BattleTpageX >= 0) {
         ModelPacketSetTexPageOverride(GetTPage(0, 1, g_BattleTpageX, g_BattleTpageY) & 0xFFFF);

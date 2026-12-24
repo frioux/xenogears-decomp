@@ -345,7 +345,7 @@ void SoundInitialize(s32 flags) {
     g_SoundVolumeController.commonAttr.mask = SPU_COMMON_MVOLMODEL | SPU_COMMON_MVOLMODER;
 
     EnterCriticalSection();
-    g_SoundTimerEvent = OpenEvent(RCntCNT2, EvSpINT, RCntMdINTR, SoundTimerInterruptHandler);
+    g_SoundTimerEvent = OpenEvent(RCntCNT2, EvSpINT, RCntMdINTR, (long (*)())SoundTimerInterruptHandler);
     SetRCnt(RCntCNT2, SOUND_TIMER_RELOAD, RCntMdINTR);
     StartRCnt(RCntCNT2);
     SpuSetTransferCallback(&SoundOnTransferCallback);
@@ -895,7 +895,7 @@ void SoundInitiateReverbWorkAreaTransfer(s32 addr, s32 size) {
     g_SoundUploadSourceAddr = addr;
     g_SoundUploadBytesRemaining = size;
     if (g_SoundUploadDestBuffer == 0) {
-        pUploadBuffer = SoundHeapAllocate(SOUND_UPLOAD_BUFFER_SIZE);
+        pUploadBuffer = (s32)SoundHeapAllocate(SOUND_UPLOAD_BUFFER_SIZE);
         g_SoundUploadDestBuffer = pUploadBuffer;
         if (pUploadBuffer == 0) {
             SoundHandleError(SOUND_ERR_HEAP_ALLOC_FAILED);
@@ -914,7 +914,7 @@ void SoundExecuteReverbWorkAreaTransfer(void) {
     bytesRemaining = g_SoundUploadBytesRemaining;
 
     if (bytesRemaining == 0) {
-        SoundHeapFree(g_SoundUploadDestBuffer);
+        SoundHeapFree((void *)g_SoundUploadDestBuffer);
         g_SoundUploadDestBuffer = 0;
 
         SpuSetReverbModeDepth(g_SoundReverbDepth.left, g_SoundReverbDepth.right);
@@ -931,10 +931,10 @@ void SoundExecuteReverbWorkAreaTransfer(void) {
         g_SoundUploadBytesRemaining = bytesRemaining - chunkSize;
         g_SoundUploadSourceAddr = currentSourceAddr + chunkSize;
 
-        SoundQueueSpuWriteCommand(currentSourceAddr, g_SoundUploadDestBuffer, chunkSize, SoundExecuteReverbWorkAreaTransfer);
+        SoundQueueSpuWriteCommand(currentSourceAddr, (void *)g_SoundUploadDestBuffer, chunkSize, SoundExecuteReverbWorkAreaTransfer);
 
         if ((g_SoundControlFlags & SOUND_CTL_FLAG_TRANSFER_BUSY) == 0) {
-            SoundQueueSpuWriteCommand(currentSourceAddr, g_SoundUploadDestBuffer, chunkSize, NULL);
+            SoundQueueSpuWriteCommand(currentSourceAddr, (void *)g_SoundUploadDestBuffer, chunkSize, NULL);
         }
     }
 }
@@ -1036,7 +1036,7 @@ void SoundHeapInitialize(void* startAddress, unsigned int size) {
     nAlignedSize = size & ~0xF;
     if ((u32)pHeapBlock & 0xF) {
         nAlignedSize -= 0x10;
-        pHeapBlock = ((u32)pHeapBlock + 0xF) & ~0xF;
+        pHeapBlock = (SoundHeapBlockHeader *)(((u32)pHeapBlock + 0xF) & ~0xF);
     }
     
     g_SoundHeapEnd = (u32)pHeapBlock + nAlignedSize;
@@ -2896,7 +2896,7 @@ void SoundQueueTransferCommand(u32 transferAddress, void* pData, u_long dataSize
     g_SoundTransferQueueWriteIndex = nNextIndex;
     
     // TODO: pCmd = &g_SoundTransferQueue[nNextIndex]; doesn't match, but there should be a cleaner line here
-    pCmd = nNextIndex * sizeof(SoundTransferCommand) + (u32)g_SoundTransferQueue;
+    pCmd = (SoundTransferCommand *)(nNextIndex * sizeof(SoundTransferCommand) + (u32)g_SoundTransferQueue);
     pCmd->commandType = commandType & 0xF;
     pCmd->unk2 = 0;
     pCmd->pSpuData = pData;
@@ -2956,7 +2956,7 @@ void SoundProcessTransferCommand(void) {
     g_SoundControlFlags |= SOUND_CTL_FLAG_TRANSFER_BUSY;
 
     // TODO: pCmd = &g_SoundTransferQueue[nNextIndex]; doesn't match, but there should be a cleaner line here
-    pCmd = nNextIndex * sizeof(SoundTransferCommand) + (u32)g_SoundTransferQueue;
+    pCmd = (SoundTransferCommand *)(nNextIndex * sizeof(SoundTransferCommand) + (u32)g_SoundTransferQueue);
     
     pPrevCallback = SpuSetTransferCallback(&SoundOnTransferCallback);
     SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
@@ -2995,7 +2995,7 @@ void SoundSpuIRQHandler(void) {
 
 //----------------------------------------------------------------------------------------------------------------------
 void SoundSetSpuIrqCallback(u32 func) {
-    g_SoundSpuIrqCallbackFn = func;
+    g_SoundSpuIrqCallbackFn = (SpuIRQCallbackProc)func;
 }
 
 //----------------------------------------------------------------------------------------------------------------------

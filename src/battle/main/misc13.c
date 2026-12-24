@@ -226,11 +226,11 @@ void BattleDrawGaugeCount(void) {
     s32 count;
 
     g_BattleDisplayState->actorSpritePackageCount = 0;
-    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeValue + 0xF, (s32)&g_BattleGraphicsWork->actorSpritePrims[g_BattleDisplayState->actorSpritePackageCount * 2], 0x2A, 0xD0);
+    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeValue + 0xF, (POLY_FT4 *)&g_BattleGraphicsWork->actorSpritePrims[g_BattleDisplayState->actorSpritePackageCount * 2], 0x2A, 0xD0);
     g_BattleDisplayState->actorSpritePackageCount += count;
-    count = BattleDrawSpritePackage(0x19, (s32)&g_BattleGraphicsWork->actorSpritePrims[g_BattleDisplayState->actorSpritePackageCount * 2], 0x32, 0xD0);
+    count = BattleDrawSpritePackage(0x19, (POLY_FT4 *)&g_BattleGraphicsWork->actorSpritePrims[g_BattleDisplayState->actorSpritePackageCount * 2], 0x32, 0xD0);
     g_BattleDisplayState->actorSpritePackageCount += count;
-    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeMax + 0xF, (s32)&g_BattleGraphicsWork->actorSpritePrims[g_BattleDisplayState->actorSpritePackageCount * 2], 0x3A, 0xD0);
+    count = BattleDrawSpritePackage(g_BattleCommandQueue->gaugeMax + 0xF, (POLY_FT4 *)&g_BattleGraphicsWork->actorSpritePrims[g_BattleDisplayState->actorSpritePackageCount * 2], 0x3A, 0xD0);
     g_BattleDisplayState->actorSpritePackageCount += count;
     g_BattleDisplayState->actorSpritePrimStart = g_BattleStateWork.bufferIndex;
 }
@@ -409,7 +409,7 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
             break;
         }
         g_BattleSpriteColumnWork->packageCount[17] += BattleDrawSpritePackage(spriteId,
-                                    (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                    (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                     i * 0x10 + 0x50, 0xD0 - row * 0x10);
     }
     j = 0;
@@ -444,7 +444,7 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
             if (g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_CIRCLE_ATTACK] == 0) {
                 if (g_BattleCommandQueue->endRequested == 0) {
                     g_BattleSpriteColumnWork->packageCount[17] += BattleDrawSpritePackage(7,
-                                                (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                                (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                                 i * 0x10 + 0x50, 0xD0 - row * 0x10);
                 } else {
                     i -= 1;
@@ -488,10 +488,10 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
             if (g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_SQUARE_ATTACK] == 0) {
                 if (g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_CIRCLE_ATTACK] == 0) {
                     g_BattleSpriteColumnWork->packageCount[17] += BattleDrawSpritePackage(8,
-                                                (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                                (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                                 i * 0x10 + 0x54, 0xD0 - row * 0x10);
                     g_BattleSpriteColumnWork->packageCount[17] += BattleDrawSpritePackage(7,
-                                                (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                                (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                                 (i + 1) * 0x10 + 0x54, 0xD0 - row * 0x10);
                     row = BattleDrawAttackNameRow(slot, row, i,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock.slots[slot].characterId][0x13 - j],
@@ -513,10 +513,10 @@ void BattleDrawAttackChoices(u8 menuEvent, u8 slot) {
             if (g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_TRIANGLE_ATTACK] == 0) {
                 if (g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_CIRCLE_ATTACK] == 0) {
                     g_BattleSpriteColumnWork->packageCount[17] += BattleDrawSpritePackage(9,
-                                                (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                                (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                                 i * 0x10 + 0x58, 0xD0 - row * 0x10);
                     g_BattleSpriteColumnWork->packageCount[17] += BattleDrawSpritePackage(7,
-                                                (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                                (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                                 (i + 1) * 0x10 + 0x58, 0xD0 - row * 0x10);
                     BattleDrawAttackNameRow(slot, row, i,
                                   g_BattleCommandStatusBytes[g_BattleWorkBlock.slots[slot].characterId][0x16 - j],
@@ -666,7 +666,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
                 break;
             }
             count = BattleDrawSpritePackage(spriteId,
-                                        (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                        (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                         i * 0x10 + 0x80, 0xD0 - row * 0x10);
             g_BattleSpriteColumnWork->packageCount[17] += count;
         }
@@ -683,7 +683,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
             if (g_BattleCommandQueue->endRequested == 0) {
                 if (g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_SQUARE_ATTACK] == 0) {
                     count = BattleDrawSpritePackage(8,
-                                                (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                                (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                                 i * 0x10 + 0x80, 0xD0 - row * 0x10);
                     g_BattleSpriteColumnWork->packageCount[17] += count;
                     row = BattleDrawGearAttackChoiceRow(slot, row, i - 1, maskIdx,
@@ -721,7 +721,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
                                         g_BattleCommandStatusMasks[maskIdx]) != 0 &&
             g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_TRIANGLE_ATTACK] == 0) {
             count = BattleDrawSpritePackage(9,
-                                        (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                        (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                         i * 0x10 + 0x84, 0xD0 - row * 0x10);
             result = 1;
             g_BattleSpriteColumnWork->packageCount[17] += count;
@@ -736,7 +736,7 @@ u8 BattleDrawGearAttackChoices(u8 commandIndex, u8 slot) {
                                         g_BattleCommandStatusMasks[maskIdx]) != 0 &&
             g_BattleCommandQueue->slots[slot].commandDisabled[BATTLE_COMMAND_INDEX_CIRCLE_ATTACK] == 0) {
             count = BattleDrawSpritePackage(7,
-                                        (s32)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
+                                        (POLY_FT4 *)&g_BattleSpriteColumnWork->commandRowPrims[g_BattleSpriteColumnWork->packageCount[17] * 2],
                                         i * 0x10 + 0x88, 0xD0 - row * 0x10);
             result = 1;
             g_BattleSpriteColumnWork->packageCount[17] += count;
@@ -988,10 +988,10 @@ void BattleDrawSlotSpriteColumns(void) {
     s32 i;
 
     for (i = 0; i < 2; i++) {
-        g_BattleSpriteColumnWork->packageCount[4] += BattleDrawSpritePackage(g_BattleSlotSpriteColumnIds[i], (s32)&g_BattleSpriteColumnWork->columnAddPrims[g_BattleSpriteColumnWork->packageCount[4] * 2], 0xA0, 0x64);
+        g_BattleSpriteColumnWork->packageCount[4] += BattleDrawSpritePackage(g_BattleSlotSpriteColumnIds[i], (POLY_FT4 *)&g_BattleSpriteColumnWork->columnAddPrims[g_BattleSpriteColumnWork->packageCount[4] * 2], 0xA0, 0x64);
     }
     g_BattleSpriteColumnWork->primStart[0] = g_BattleStateWork.bufferIndex;
-    g_BattleSpriteColumnWork->packageCount[0] = BattleDrawSpritePackage(0xA8, (s32)&g_BattleSpriteColumnWork->spriteA8Prims[g_BattleSpriteColumnWork->packageCount[0] * 2], 0xA0, 0x64);
+    g_BattleSpriteColumnWork->packageCount[0] = BattleDrawSpritePackage(0xA8, (POLY_FT4 *)&g_BattleSpriteColumnWork->spriteA8Prims[g_BattleSpriteColumnWork->packageCount[0] * 2], 0xA0, 0x64);
     g_BattleSpriteColumnWork->primStart[15] = g_BattleStateWork.bufferIndex;
     for (i = 0; i < g_BattleSpriteColumnWork->packageCount[4]; i++) {
         BattleSetPrimGrey80BlendAdd((u8 *)&g_BattleSpriteColumnWork->columnAddPrims[i * 2 + g_BattleSpriteColumnWork->primStart[0]]);
@@ -1000,7 +1000,7 @@ void BattleDrawSlotSpriteColumns(void) {
         BattleSetPrimGrey80BlendAdd((u8 *)((i * 2 + g_BattleSpriteColumnWork->primStart[15]) * sizeof(POLY_FT4) + (s32)g_BattleSpriteColumnWork->spriteA8Prims));
     }
     for (i = 2; i < 4; i++) {
-        g_BattleSpriteColumnWork->packageCount[14] += BattleDrawSpritePackage(g_BattleSlotSpriteColumnIds[i], (s32)&g_BattleSpriteColumnWork->columnSubPrims[g_BattleSpriteColumnWork->packageCount[14] * 2], 0xA0, 0x64);
+        g_BattleSpriteColumnWork->packageCount[14] += BattleDrawSpritePackage(g_BattleSlotSpriteColumnIds[i], (POLY_FT4 *)&g_BattleSpriteColumnWork->columnSubPrims[g_BattleSpriteColumnWork->packageCount[14] * 2], 0xA0, 0x64);
     }
     g_BattleSpriteColumnWork->primStart[10] = g_BattleStateWork.bufferIndex;
     for (i = 0; i < g_BattleSpriteColumnWork->packageCount[14]; i++) {

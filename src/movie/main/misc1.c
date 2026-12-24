@@ -394,7 +394,7 @@ void MovieUpdateStream(void) {
     }
     if (g_MovieStreamMode == MOVIE_STREAM_MODE_SECTIONS) {
         if (ArchiveGetStreamBlock(g_MovieStreamReleaseData, &g_MovieStreamReleaseSection) == 0) {
-            ArchiveReleaseStreamSection(g_MovieStreamReleaseSection);
+            ArchiveReleaseStreamSection((ArchiveStreamFileSectionHeader *)g_MovieStreamReleaseSection);
         }
     }
 

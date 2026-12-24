@@ -1924,7 +1924,7 @@ extern void* g_FieldArchiveStreamBlock;
 extern void* g_FieldArchiveStreamCallback;
 
 int FieldStepArchiveStream(void) {
-    int result = ArchiveReadStreamSector();
+    int result = (int)ArchiveReadStreamSector();
 
     g_FieldArchiveStreamStatus = result;
     if (result != 0) {

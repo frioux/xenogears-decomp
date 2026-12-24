@@ -46,8 +46,8 @@ void BattleStartSpriteColorPulse(void) {
     }
     pTask = TimerWorkListAllocateTask(pWork->slotTasks[pWork->pulseSlot], 0xC);
     g_BattleSpriteColorTask = pTask;
-    TimerWorkListSetTaskCallback(pTask, BattleSpriteColorTaskTick);
-    WorkListTaskSetOnFreeCallback(&pTask->entry, BattleFreeSpriteColorTask);
+    TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleSpriteColorTaskTick);
+    WorkListTaskSetOnFreeCallback(&pTask->entry, (WorkListCallback_t)BattleFreeSpriteColorTask);
     if (g_FlagTimerWorkListAdds != 0) {
         g_NumFlaggedTimerWorkListEntries--;
     }
@@ -86,13 +86,13 @@ void BattleSetHighlightedSlots(u16 mask) {
         if (mask & 1) {
             pSlotTask = pWork->slotTasks[i];
             if (pSlotTask != NULL
-                && TimerWorkListFindEntryForDataAndCallback(pSlotTask, BattleUpdateSlotMarker) == NULL) {
+                && TimerWorkListFindEntryForDataAndCallback(pSlotTask, (WorkListCallback_t)BattleUpdateSlotMarker) == NULL) {
                 BattleStartSlotMarker(pSlotTask);
             }
         } else {
             pSlotTask = pWork->slotTasks[i];
             if (pSlotTask != NULL) {
-                pEntry = TimerWorkListFindEntryForDataAndCallback(pSlotTask, BattleUpdateSlotMarker);
+                pEntry = TimerWorkListFindEntryForDataAndCallback(pSlotTask, (WorkListCallback_t)BattleUpdateSlotMarker);
                 if (pEntry != NULL) {
                     pEntry->onFreeCallback(pEntry);
                 }
@@ -181,8 +181,8 @@ void BattleStartSlotMarker(WorkListEntry *pSlotTask) {
     s32 size;
 
     pSprite = pSlotTask->pData;
-    pData = (BattleSlotMarker *)WorkListsAddTasks(sizeof(BattleSlotMarker), pSlotTask, BattleUpdateSlotMarker,
-                                                           BattleDrawSlotMarker, BattleFreeSlotMarker);
+    pData = (BattleSlotMarker *)WorkListsAddTasks(sizeof(BattleSlotMarker), pSlotTask, (WorkListCallback_t)BattleUpdateSlotMarker,
+                                                           (WorkListCallback_t)BattleDrawSlotMarker, (WorkListCallback_t)BattleFreeSlotMarker);
     pData->pSprite = pSprite;
     pData->yOffset = pSprite->height;
     if (g_FlagTimerWorkListAdds != 0) {
@@ -279,7 +279,7 @@ void BattleSpawnNumberPopup(BattleActorSprite *pSprite, s32 value, s32 kind) {
         }
         pCur = pCur->pNext;
     }
-    pTask = WorkListsAddTasks(0x1B0, NULL, BattleStepEffectPosition, BattleDrawEffectSpriteTask, BattleUnlinkAndFreeTask);
+    pTask = WorkListsAddTasks(0x1B0, NULL, (WorkListCallback_t)BattleStepEffectPosition, (WorkListCallback_t)BattleDrawEffectSpriteTask, BattleUnlinkAndFreeTask);
     pTask->pSprite = pSprite;
     pTask->timer = 8;
     pTask->pNext = g_BattleNumberPopupList;
@@ -309,7 +309,7 @@ void BattleSpawnNumberPopup(BattleActorSprite *pSprite, s32 value, s32 kind) {
         pTask->timer = 0x40;
         pTask->partCount = ResourceHelperGetSpriteList(g_BattleSpriteArchive, BATTLE_SPRITE_MISS, &pTask->parts[0], -0x14, -0x10);
         pTask->color.channels.flags = (pTask->color.channels.flags & 0xFE) | 2;
-        TimerWorkListSetTaskCallback(pTask, BattleStepEffectColorFade);
+        TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleStepEffectColorFade);
         break;
     case BATTLE_SLOT_STATE_GUARDED:
         pTask->color.channels.red = 0x80;
@@ -541,7 +541,7 @@ void BattleStepEffectColorHold(BattleNumberPopup *pTask) {
         pTask->timer = 0x10;
         pTask->color.channels.flags |= 2;
         pTask->color.channels.flags &= 0xFE;
-        TimerWorkListSetTaskCallback(pTask, BattleStepEffectGreyFade);
+        TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleStepEffectGreyFade);
     }
 }
 
@@ -556,7 +556,7 @@ void BattleStepEffectPosition(BattleNumberPopup *pTask) {
     }
     if (--pTask->timer < 0) {
         pTask->timer = 0x10;
-        TimerWorkListSetTaskCallback(pTask, BattleStepEffectColorHold);
+        TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleStepEffectColorHold);
     }
 }
 
@@ -647,9 +647,9 @@ void BattleInitNumberSpriteTask(void) {
     g_BattleNumberSpriteTaskPtr = (BattleNumberPopup *)pTask;
     TimerWorkListAddTask(NULL, &pTask->timerEntry);
     WorkListAddTask(&pTask->timerEntry, &pTask->workEntry);
-    TimerWorkListSetTaskCallback((BattleNumberPopup *)pTask, BattleNumberSpriteTaskNoOp);
-    WorkListSetTaskCallback(&pTask->workEntry, BattleDrawNumberSpriteTask);
-    WorkListTaskSetOnFreeCallback(&pTask->timerEntry, BattleFreeNumberSpriteTask);
+    TimerWorkListSetTaskCallback((BattleNumberPopup *)pTask, (WorkListCallback_t)BattleNumberSpriteTaskNoOp);
+    WorkListSetTaskCallback(&pTask->workEntry, (WorkListCallback_t)BattleDrawNumberSpriteTask);
+    WorkListTaskSetOnFreeCallback(&pTask->timerEntry, (WorkListCallback_t)BattleFreeNumberSpriteTask);
     pTask->x = 0x90;
     pTask->y = 0x2A;
     pTask->timerEntry.pData = pTask;

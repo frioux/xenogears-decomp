@@ -72,13 +72,13 @@ int ModelResolvePointers(ModelFileHeader* pModelFile) {
     
         pCurPart = pModelFile->modelParts;
         for (i = 0; i < numParts; i++) {
-            pCurPart->pVertices = (mem_addr)pCurPart->pVertices + (mem_addr)pModelFile;
-            pCurPart->pNormals = (mem_addr)pCurPart->pNormals + (mem_addr)pModelFile;
-            pCurPart->pNodes = (mem_addr)pCurPart->pNodes + (mem_addr)pModelFile;
-            pCurPart->pColors = (mem_addr)pCurPart->pColors + (mem_addr)pModelFile;
+            pCurPart->pVertices = (SVECTOR *)((mem_addr)pCurPart->pVertices + (mem_addr)pModelFile);
+            pCurPart->pNormals = (SVECTOR *)((mem_addr)pCurPart->pNormals + (mem_addr)pModelFile);
+            pCurPart->pNodes = (ModelPacketNode *)((mem_addr)pCurPart->pNodes + (mem_addr)pModelFile);
+            pCurPart->pColors = (CVECTOR *)((mem_addr)pCurPart->pColors + (mem_addr)pModelFile);
             
             if (pCurPart->pLodData != NULL) {
-                pCurPart->pLodData = (mem_addr)pCurPart->pLodData + (mem_addr)pModelFile;
+                pCurPart->pLodData = (u32 *)((mem_addr)pCurPart->pLodData + (mem_addr)pModelFile);
                 pLods = (ModelLodDeltas*)(pCurPart->pLodData + 1);
                 for (j = *pCurPart->pLodData; j != -1; j--) {
                     pLods[j].pDeltas = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltas + (mem_addr)pModelFile);
@@ -109,10 +109,10 @@ int ModelUnresolvePointers(ModelFileHeader* pModelFile) {
     pModelFile->flags = i & ~1;
     pCurPart = pModelFile->modelParts;
     for (i = 0; i < numParts; i++) {
-        pCurPart->pVertices = (mem_addr)pCurPart->pVertices - (mem_addr)pModelFile;
-        pCurPart->pNormals = (mem_addr)pCurPart->pNormals - (mem_addr)pModelFile;
-        pCurPart->pNodes = (mem_addr)pCurPart->pNodes - (mem_addr)pModelFile;
-        pCurPart->pColors = (mem_addr)pCurPart->pColors - (mem_addr)pModelFile;
+        pCurPart->pVertices = (SVECTOR *)((mem_addr)pCurPart->pVertices - (mem_addr)pModelFile);
+        pCurPart->pNormals = (SVECTOR *)((mem_addr)pCurPart->pNormals - (mem_addr)pModelFile);
+        pCurPart->pNodes = (ModelPacketNode *)((mem_addr)pCurPart->pNodes - (mem_addr)pModelFile);
+        pCurPart->pColors = (CVECTOR *)((mem_addr)pCurPart->pColors - (mem_addr)pModelFile);
 
         if (pCurPart->pLodData != NULL) {
             pLods = (ModelLodDeltas*)(pCurPart->pLodData + 1);
@@ -120,7 +120,7 @@ int ModelUnresolvePointers(ModelFileHeader* pModelFile) {
                 pLods[j].pDeltas = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltas - (mem_addr)pModelFile);
                 pLods[j].pDeltasHigh = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltasHigh - (mem_addr)pModelFile);
             }
-            pCurPart->pLodData = (mem_addr)pCurPart->pLodData - (mem_addr)pModelFile;
+            pCurPart->pLodData = (u32 *)((mem_addr)pCurPart->pLodData - (mem_addr)pModelFile);
         }
 
         pCurPart++;
@@ -139,12 +139,12 @@ void ModelPartResolvePointers(ModelPart* pModelPart) {
         return;
     }
     pModelPart->flags = flags | MODEL_FLAG_POINTERS_RESOLVED;
-    pModelPart->pVertices = (mem_addr)pModelPart->pVertices + (mem_addr)pModelPart;
-    pModelPart->pNormals = (mem_addr)pModelPart->pNormals + (mem_addr)pModelPart;
-    pModelPart->pNodes = (mem_addr)pModelPart->pNodes + (mem_addr)pModelPart;
-    pModelPart->pColors = (mem_addr)pModelPart->pColors + (mem_addr)pModelPart;
+    pModelPart->pVertices = (SVECTOR *)((mem_addr)pModelPart->pVertices + (mem_addr)pModelPart);
+    pModelPart->pNormals = (SVECTOR *)((mem_addr)pModelPart->pNormals + (mem_addr)pModelPart);
+    pModelPart->pNodes = (ModelPacketNode *)((mem_addr)pModelPart->pNodes + (mem_addr)pModelPart);
+    pModelPart->pColors = (CVECTOR *)((mem_addr)pModelPart->pColors + (mem_addr)pModelPart);
     if (pModelPart->pLodData != NULL) {
-        pModelPart->pLodData = (mem_addr)pModelPart->pLodData + (mem_addr)pModelPart;
+        pModelPart->pLodData = (u32 *)((mem_addr)pModelPart->pLodData + (mem_addr)pModelPart);
         pLods = (ModelLodDeltas*)(pModelPart->pLodData + 1);
         for (j = *pModelPart->pLodData; j != -1; j--) {
             pLods[j].pDeltas = (ModelVertexDelta*)((mem_addr)pLods[j].pDeltas + (mem_addr)pModelPart);

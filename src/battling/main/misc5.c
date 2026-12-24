@@ -900,18 +900,18 @@ void BattleEffectQueueMatrixPrims(MATRIX *pMat, s32 pOt) {
 
     *(VECTOR *)PSX_SCRATCH = g_BattleViewOrigin;
     TransposeMatrix(pMat, &transposed);
-    BattleEffectDrawSpriteSlots(pMat, &transposed, pOt);
-    BattleEffectDrawLineSlots(pMat, &transposed, pOt);
-    BattleEffectDrawBeamSlots(pMat, NULL, pOt);
+    BattleEffectDrawSpriteSlots(pMat, &transposed, (u32 *)pOt);
+    BattleEffectDrawLineSlots(pMat, &transposed, (u32 *)pOt);
+    BattleEffectDrawBeamSlots(pMat, NULL, (u32 *)pOt);
     gte_SetRotMatrix_gpr(pMat);
-    BattleDrawSpriteEntries(pOt);
-    BattleDrawParticleSlots(pOt);
-    BattleDrawLineQuads(pOt);
+    BattleDrawSpriteEntries((u32 *)pOt);
+    BattleDrawParticleSlots((u32 *)pOt);
+    BattleDrawLineQuads((u32 *)pOt);
 }
 
 void BattleEffectQueuePrims(s32 pOt) {
     *(VECTOR *)PSX_SCRATCH = g_BattleViewOrigin;
-    BattleDrawLineQuads(pOt);
+    BattleDrawLineQuads((u32 *)pOt);
 }
 
 void BattleEffectJitterSVector(SVECTOR *pVec) {
@@ -1043,13 +1043,13 @@ void BattleEffectQueueLineQuads(VECTOR *pA, VECTOR *pB, s32 type) {
 void BattleEffectQueueLineByType(s32 pA, s32 pB, s32 type) {
     switch (type) {
     case BATTLE_SCRIPT_EFFECT_BOLT_BLUE:
-        BattleEffectQueueLineQuads(pA, pB, BATTLE_BOLT_COLOR_BLUE);
+        BattleEffectQueueLineQuads((VECTOR *)pA, (VECTOR *)pB, BATTLE_BOLT_COLOR_BLUE);
         break;
     case BATTLE_SCRIPT_EFFECT_BOLT_YELLOW:
-        BattleEffectQueueLineQuads(pA, pB, BATTLE_BOLT_COLOR_YELLOW);
+        BattleEffectQueueLineQuads((VECTOR *)pA, (VECTOR *)pB, BATTLE_BOLT_COLOR_YELLOW);
         break;
     case BATTLE_SCRIPT_EFFECT_BOLT_RED_WHITE:
-        BattleEffectQueueLineQuads(pA, pB, BATTLE_BOLT_COLOR_RED_WHITE);
+        BattleEffectQueueLineQuads((VECTOR *)pA, (VECTOR *)pB, BATTLE_BOLT_COLOR_RED_WHITE);
         break;
     }
 }

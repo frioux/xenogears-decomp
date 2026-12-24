@@ -150,7 +150,7 @@ void BattleCreateActorDistanceTask(SpriteData *pSpriteData, s32 minDistance,
 
     pTask = (BattleDistanceTask *)TimerWorkListAllocateTask(
         pSpriteData->pAnimTask, sizeof(BattleDistanceTask) - sizeof(WorkListEntry));
-    TimerWorkListSetTaskCallback(pTask, BattleUpdateDistanceTask);
+    TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleUpdateDistanceTask);
     pTask->pOnArrive = pOnArrive;
     pTask->pSpriteData = pSpriteData;
     pTask->animId = (s8)pSpriteData->flags_0xAC.bytes[3];

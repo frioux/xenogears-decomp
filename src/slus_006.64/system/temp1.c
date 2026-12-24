@@ -304,7 +304,7 @@ AnimTask* AnimTaskAlloc(void* pData, int dataSize) {
     pTask1->pData = &pEntry->spriteData;
     pTask2->pData = &pEntry->spriteData;
     TimerWorkListSetTaskCallback(pEntry, &AnimTaskTimerTick);
-    WorkListTaskSetOnFreeCallback(pEntry, &AnimTaskFree);
+    WorkListTaskSetOnFreeCallback(pEntry, (WorkListCallback_t)&AnimTaskFree);
     return pEntry;
 }
 
@@ -873,7 +873,7 @@ void AnimTaskSetupForAnimType(AnimTask* pAnimTask) {
         pSpriteData->position.z = g_BattleCameraScriptLookAt.z;
         break;
     case SPRITE_ANIM_TYPE_COUNTED:
-        TimerWorkListSetTaskCallback(pTimerTask, &AnimTaskCountedTimerTick);
+        TimerWorkListSetTaskCallback(pTimerTask, (WorkListCallback_t)&AnimTaskCountedTimerTick);
         break;
     case SPRITE_ANIM_TYPE_TILE_1:
         pSpriteData->prim = SPRITE_PRIM_CODE_TILE_1;

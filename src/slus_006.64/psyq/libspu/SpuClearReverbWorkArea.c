@@ -40,7 +40,7 @@ long SpuClearReverbWorkArea (long mode) {
 
     bTransferring = 1;
     if (_spu_transferCallback != 0) {
-        callback = _spu_transferCallback;
+        callback = (volatile s32)_spu_transferCallback;
         _spu_transferCallback = 0;
     }
 
@@ -64,7 +64,7 @@ long SpuClearReverbWorkArea (long mode) {
     }
 
     if (callback) {
-        _spu_transferCallback = callback;
+        _spu_transferCallback = (volatile SpuTransferCallbackProc)callback;
     }
 
     return SPU_SUCCESS;

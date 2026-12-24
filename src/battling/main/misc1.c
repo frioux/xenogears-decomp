@@ -693,7 +693,7 @@ void BattleInitTutorialMessage(void) {
     SystemStringPushBuffer(&g_BattleTutorialWindow, GetStringEntry(g_BattleMessageStringTable, 0x42));
     g_BattleTutorialWindow.glyphsPerStep = 0x1E;
     D_800925DC = 0;
-    BattleStartScript(&g_BattleTutorialScript[0]);
+    BattleStartScript((s32)&g_BattleTutorialScript[0]);
     g_BattleTutorialLineOffset = 0;
     g_BattleScriptCameraMode = BATTLE_SCRIPT_CAMERA_COMBATANTS;
     g_BattleEventStep = 0;

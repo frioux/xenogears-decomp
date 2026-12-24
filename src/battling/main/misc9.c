@@ -886,7 +886,7 @@ done:
     BattleUpdateNodeTree(g_BattleActor0.pModelNode);
     gte_SetRotTransMatrix_gpr(&viewMtx);
     BattleUpdateSoundSlotPositions();
-    BattleEffectQueueMatrixPrims(&viewMtx, pWork->pOt[g_BattleDrawBufferIndex]);
+    BattleEffectQueueMatrixPrims(&viewMtx, (s32)pWork->pOt[g_BattleDrawBufferIndex]);
     gte_SetRotTransMatrix_gpr(&viewMtx);
     BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pCameraNode->localMatrix);
     floorMtx = g_BattleBaseMatrix;
@@ -907,7 +907,7 @@ done:
         BattleDrawHexagonOutline(pCamPos->vx, g_BattleCameraPos.vz,
                                  ratan2(pCamPos->vx - g_BattleCameraTarget.vx, g_BattleCameraPos.vz - g_BattleCameraTarget.vz));
     }
-    BattleRenderShadedSpans(pWork->pOt[g_BattleDrawBufferIndex], g_BattleCameraTarget.vx, g_BattleCameraTarget.vz);
+    BattleRenderShadedSpans((s32)pWork->pOt[g_BattleDrawBufferIndex], g_BattleCameraTarget.vx, g_BattleCameraTarget.vz);
     BattleAttachActorPrims(pWork);
     BattleAddSharedPrim();
     AddPrimPolyG4(g_BattleRootOrderingTable, &g_BattleBackdropQuads[g_BattleDrawBufferIndex]);
@@ -946,7 +946,7 @@ s32 BattleRenderLightGroupFrame(BattleLightGroup* pGroup) {
     gte_SetRotMatrixRows_gpr(&viewMtx);
     gte_SetTransMatrix_gpr(&viewMtx);
     BattleEffectSetMatrix(pWork->pOt[g_BattleDrawBufferIndex], &pGroup->pCameraNode->localMatrix);
-    BattleEffectQueuePrims(pWork->pOt[g_BattleDrawBufferIndex]);
+    BattleEffectQueuePrims((s32)pWork->pOt[g_BattleDrawBufferIndex]);
     BattleAttachActorPrims(pWork);
     BattleAddSharedPrim();
     AddPrim(g_BattleRootOrderingTable, &g_BattleDimSprites[2][g_BattleDrawBufferIndex]);

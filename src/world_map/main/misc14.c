@@ -971,13 +971,13 @@ void WorldMapSortCdRequestsBySector(WorldMapCdRequest* pList) {
         if (pCur[0].sector > (u32)pCur[1].sector) {
             tmp[0] = pCur[0].sector;
             tmp[1] = pCur[0].size;
-            tmp[2] = pCur[0].dest;
+            tmp[2] = (s32)pCur[0].dest;
             pCur[0].sector = pCur[1].sector;
             pCur[0].size = pCur[1].size;
             pCur[0].dest = pCur[1].dest;
             pCur[1].sector = tmp[0];
             pCur[1].size = tmp[1];
-            pCur[1].dest = tmp[2];
+            pCur[1].dest = (u8 *)tmp[2];
             if (pList < pCur) {
                 pCur--;
             }
@@ -992,18 +992,18 @@ void WorldMapSortFileLoadsByOffset(WorldMapLoadEntry* pList) {
 
     while (pCur[1].pName != 0) {
         if ((u32)pCur[0].offset > (u32)pCur[1].offset) {
-            tmp[0] = pCur[0].pName;
+            tmp[0] = (u32)pCur[0].pName;
             tmp[1] = pCur[0].offset;
             tmp[2] = pCur[0].size;
-            tmp[3] = pCur[0].pBuffer;
+            tmp[3] = (u32)pCur[0].pBuffer;
             pCur[0].pName = pCur[1].pName;
             pCur[0].offset = pCur[1].offset;
             pCur[0].size = pCur[1].size;
             pCur[0].pBuffer = pCur[1].pBuffer;
-            pCur[1].pName = tmp[0];
+            pCur[1].pName = (char *)tmp[0];
             pCur[1].offset = tmp[1];
             pCur[1].size = tmp[2];
-            pCur[1].pBuffer = tmp[3];
+            pCur[1].pBuffer = (char *)tmp[3];
             if (pList < pCur) {
                 pCur--;
             }

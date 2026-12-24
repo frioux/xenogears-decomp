@@ -146,7 +146,7 @@ s32 BattleStartStageActorAnimation(void) {
         SpriteSetSpecialAnimFile(pSprite, g_BattleStageActorArchive);
         SpritePlayAnimation(pSprite, -1);
     }
-    pSedsFile = BattleLoadArchiveChunks(g_BattleStageActorArchive);
+    pSedsFile = (u32)BattleLoadArchiveChunks(g_BattleStageActorArchive);
     pSprite->pSedsFile = pSedsFile;
     pOldSprite->pSedsFile = pSedsFile;
     g_BattleSedsLoaded = 1;
@@ -216,7 +216,7 @@ void BattleLoadStage(s32 stage) {
     colorFlag = BattleStartLoadStage(&g_SystemStreamedFileData, g_SystemStreamedSecondFileBuffer, g_SystemStreamedFileBuffer, g_BattleLightMatrix,
                               g_BattleLightMatrix + 0x20, g_BattleDrawEnvColor);
     g_BattleStateWork.buffers[0].drawEnv.isbg = colorFlag;
-    BattleSetClearColorPointers(g_BattleDrawEnvColor, &g_BattleStateWork.buffers[1].drawEnv.r0);
+    BattleSetClearColorPointers((s32)g_BattleDrawEnvColor, (s32)&g_BattleStateWork.buffers[1].drawEnv.r0);
 }
 
 extern void BattleStartSpawnLoadTask(s32 arg0);

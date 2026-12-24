@@ -145,7 +145,7 @@ void GameCreateCoreDump(void) {
   
   PCinit();
   hFile = PCcreate("c:\\core", 0);
-  PCwrite(hFile, 0x80000000, 0x200000);
+  PCwrite(hFile, (char *)0x80000000, 0x200000);
   PCclose(hFile);
 }
 

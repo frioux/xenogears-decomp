@@ -600,8 +600,8 @@ void BattleDrawScene(MATRIX *pMatrix, MATRIX *pLight, s32 unused, u_long *pOt, s
         GfxLineScrollUpdate(&g_BattleLineScrolls[i]);
     }
     if (g_BattleStageSkeleton != 0) {
-        BattleDrawStageModel(g_BattleStageMesh, g_BattleStageSkeleton, pMatrix,
-                      pLight, unused, pOt, packetIndex, otIndex);
+        BattleDrawStageModel(g_BattleStageMesh, (BattleSprite *)g_BattleStageSkeleton, pMatrix,
+                      (s32)pLight, unused, pOt, packetIndex, otIndex);
     }
     for (i = 0; i < 2; i++) {
         GfxProjectQuadBanks(g_BattleStageQuadBanks[i], pEye, pLookAt, pMatrix, pOt + otIndex - 1,
@@ -735,7 +735,7 @@ void BattlePushActorOutOfCircles(void *actor) {
         x = *pSrc++;
         z = *pSrc++;
         radius = *pSrc++;
-        BattlePushActorOutOfCircle(actor, x, z, BattleGetActorRadius(actor) + radius);
+        BattlePushActorOutOfCircle((s32)actor, x, z, BattleGetActorRadius((s32)actor) + radius);
     }
 }
 
@@ -929,6 +929,6 @@ s32 BattleProjectPointOntoIndexedTriangle(s32 pPoint, s32 index, s32 pNormal) {
     pEntry = &g_BattleTriangles[index];
     BattleProjectPointOntoTriangle(&g_BattleTriangleVertices[pEntry->vertexIndex0],
                                    &g_BattleTriangleVertices[pEntry->vertexIndex1],
-                                   &g_BattleTriangleVertices[pEntry->vertexIndex2], pPoint, pNormal);
+                                   &g_BattleTriangleVertices[pEntry->vertexIndex2], (SVECTOR *)pPoint, (VECTOR *)pNormal);
     return g_BattleTriangles[index].unkC;
 }

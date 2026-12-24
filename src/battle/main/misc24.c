@@ -180,7 +180,7 @@ void BattleSetActorAnimationFrom(u8 *pSource, u16 slot, u16 mask, void *command)
     pActor->isCountdownPending = 0;
     if (g_BattleActors[slot] != 0) {
         if (!(slot == BattleFindFirstActorInMask())) {
-            BattleStartOrQueueAnimation(g_BattleActors[slot], (BattleActor *)pSource, &g_BattleBlockPool, command);
+            BattleStartOrQueueAnimation(g_BattleActors[slot], (BattleActor *)pSource, &g_BattleBlockPool, (s32)command);
         }
     }
 }
@@ -499,11 +499,11 @@ void BattleRunActorScript(BattleActor *pActor, BattleBlockPool *pPool, s32 resul
         ground.vx = pActor->pSprites->pos[0];
         ground.vy = 0;
         ground.vz = pActor->pSprites->pos[2];
-        pActor->groundTriangleIndex = BattleFindGroundTriangle(&ground, pActor->groundTriangleIndex, 4);
+        pActor->groundTriangleIndex = BattleFindGroundTriangle((s32)&ground, pActor->groundTriangleIndex, 4);
         if (pActor->groundTriangleIndex < 0) {
             pActor->groundTriangleIndex = BattleFindTriangleContainingPoint(&ground);
         }
-        BattleProjectPointOntoIndexedTriangle(&ground, pActor->groundTriangleIndex, &groundHit);
+        BattleProjectPointOntoIndexedTriangle((s32)&ground, pActor->groundTriangleIndex, (s32)&groundHit);
         if (ground.vy < pActor->pSprites->pos[1]) {
             pActor->pSprites->pos[1] = ground.vy;
             pScript = (s16 *)pActor->pGroundScript;
@@ -703,17 +703,17 @@ resume:
             break;
         case BATTLE_ANIM_OP_RELEASE_CAMERA_TWEENS:
             BattleFollowSlotsWithCamera();
-            BattleReleaseCameraTweens(pPool);
+            BattleReleaseCameraTweens((s32)pPool);
             g_BattleCameraTweensActive = 0;
             break;
         case BATTLE_ANIM_OP_APPLY_KEYFRAME: {
-            LibGearAnimation *pEntry = BattleGetActorActionEntry(pActor, arg, &i);
+            LibGearAnimation *pEntry = (LibGearAnimation *)BattleGetActorActionEntry(pActor, arg, &i);
 
             BattleApplyKeyframeFrame(pActor->pSprites, pEntry);
             break;
         }
         case BATTLE_ANIM_OP_PLAY_KEYFRAMES_KEEP_POSE:
-            pEntry = BattleGetActorActionEntry(pActor, arg, &i);
+            pEntry = (LibGearAnimation *)BattleGetActorActionEntry(pActor, arg, &i);
             param = *pScript++;
             if (i == 0) {
                 u8 flags = param >> 8;
@@ -726,7 +726,7 @@ resume:
             }
             break;
         case BATTLE_ANIM_OP_PLAY_KEYFRAMES:
-            pEntry = BattleGetActorActionEntry(pActor, arg, &i);
+            pEntry = (LibGearAnimation *)BattleGetActorActionEntry(pActor, arg, &i);
             param = *pScript++;
             if (i == 0) {
                 low = (u8)param;
@@ -743,7 +743,7 @@ resume:
             param = *pScript++;
             low2 = (u8)param;
             high2 = param >> 8;
-            BattleSetupPoseTween(pPool, pActor->pSprites, BattleGetActorActionEntry(pActor, low, &i), high2, arg, low2, high);
+            BattleSetupPoseTween(pPool, pActor->pSprites, (s16 *)BattleGetActorActionEntry(pActor, low, &i), high2, arg, low2, high);
             result = -1;
             BattleStopActorStepScript(pActor);
             break;
@@ -833,7 +833,7 @@ resume:
             BattleFreeActor(pActor->actorSlot);
             return;
         case BATTLE_ANIM_OP_PLAY_STEP_SCRIPT: {
-            LibGearAnimation *pEntry = BattleGetActorActionEntry(pActor, arg, &i);
+            LibGearAnimation *pEntry = (LibGearAnimation *)BattleGetActorActionEntry(pActor, arg, &i);
 
             BattlePlayAnimationScript(pActor, pEntry, *pScript++);
             break;
@@ -923,7 +923,7 @@ resume:
                 }
                 BattleInitializeTextureAnimation(&pActor->pTextures[arg], pSource, high & 0x7F, low2 | 0x700, pRows, x0, y0, color0, x1,
                               y1, color1, x, y, *pScript++, *pScript++, *pScript++, *pScript++, *pScript++,
-                              pInterpolate);
+                              (s16 (*)(u16, s16, s16))pInterpolate);
             } else {
                 pScript += 15;
             }
@@ -1471,7 +1471,7 @@ resume:
             point.vx = pActor->targetX;
             point.vy = 0;
             point.vz = pActor->targetZ;
-            BattleProjectPointOntoIndexedTriangle(&point, BattleFindTriangleContainingPoint(&point), &pointHit);
+            BattleProjectPointOntoIndexedTriangle((s32)&point, BattleFindTriangleContainingPoint(&point), (s32)&pointHit);
             pActor->targetY = point.vy;
             break;
         }
@@ -1711,7 +1711,7 @@ resume:
             s32 dx = g_BattleCameraLookAt.vx - g_BattleCameraEye.vx;
             s32 dz = g_BattleCameraLookAt.vz - g_BattleCameraEye.vz;
 
-            BattleReleaseCameraTweens(pPool);
+            BattleReleaseCameraTweens((s32)pPool);
             BattleHoldCamera();
             g_BattleCameraTweensActive = 1;
             g_BattleCameraTweenTag = 0xFF;
@@ -2107,7 +2107,7 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
                     vec.vx = g_BattleStageData->cameras[8].target.x;
                     vec.vy = g_BattleStageData->cameras[8].target.y;
                     vec.vz = g_BattleStageData->cameras[8].target.z;
-                    BattleProjectPointOntoIndexedTriangle(&vec, BattleFindTriangleContainingPoint(&vec), projected);
+                    BattleProjectPointOntoIndexedTriangle((s32)&vec, BattleFindTriangleContainingPoint(&vec), (s32)projected);
                 } else {
                     vec.vy = mac[1];
                 }
@@ -2159,7 +2159,7 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
             break;
         case BATTLE_STEP_OP_TRAIL_2D:
         case BATTLE_STEP_OP_TRAIL_3D: {
-            BattleStopSpriteTrail(&pActor->pTrails[pCommand->trail.index], quadIndex);
+            BattleStopSpriteTrail(&pActor->pTrails[pCommand->trail.index], (s32)quadIndex);
             if (pCommand->trail.enable != 0) {
                 if (pCommand->trail.index < pActor->numTrails) {
                     BattleInitializeTrail(&pActor->pTrails[pCommand->trail.index],
@@ -2310,7 +2310,7 @@ void BattleRunActorStepScript(BattleActor *pActor, BattleBlockPool *pPool, u8 *q
                     BattleInitializeTextureAnimation(&pActor->pTextures[pCommand->texture.index], pSource, pCommand->texture.mode & 0x7F,
                                   pCommand->texture.effects | 0x700, pRows, x0, y0, 0, x1, y1, color1, x0, y0,
                                   pCommand->texture.width, pCommand->texture.height, pCommand->texture.angleStep, pCommand->texture.divisor,
-                                  pCommand->texture.offset, pInterpolate);
+                                  pCommand->texture.offset, (s16 (*)(u16, s16, s16))pInterpolate);
                 }
                 pActor->pScriptCursor += sizeof(BattleStepTextureCommand);
             } else {

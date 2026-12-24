@@ -537,7 +537,7 @@ void *BattleAllocLineSlot(s32 *pStart, s32 *pEnd, s32 colorMask) {
     return NULL;
 }
 void BattleCreateLineSlot(s32 pStart, s32 *pEnd, s32 colorMask, s16 lifetime) {
-    BattlingSlot *pSlot = BattleAllocLineSlot(pStart, pEnd, colorMask);
+    BattlingSlot *pSlot = BattleAllocLineSlot((s32 *)pStart, pEnd, colorMask);
 
     if (pSlot != NULL) {
         pSlot->count = lifetime;

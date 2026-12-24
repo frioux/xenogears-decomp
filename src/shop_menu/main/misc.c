@@ -331,7 +331,7 @@ void ShopMenuLoadResources(void) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_DEBUG_SEDS), 0U);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, (s32) pSoundFile, 0U, CdlModeSpeed);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, (u8 *)(s32) pSoundFile, 0U, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -637,14 +637,14 @@ void ShopMenuLoadShopItemsData(u_char mode) {
     switch (mode) {
         case SHOP_DATA_INITIALIZE:
             // Shop item definitions
-            g_Menu->pDressingRoom->pWeaponsData = LZSSHeapDecompress(pArchive[SHOP_RES_WEAPON_DATA], 0);
-            g_Menu->pDressingRoom->pAccessoriesData = LZSSHeapDecompress(pArchive[SHOP_RES_ACCESSORY_DATA], 0);
-            g_Menu->pDressingRoom->pItemsData = LZSSHeapDecompress(pArchive[SHOP_RES_ITEM_DATA], 0);
+            g_Menu->pDressingRoom->pWeaponsData = LZSSHeapDecompress((void *)pArchive[SHOP_RES_WEAPON_DATA], 0);
+            g_Menu->pDressingRoom->pAccessoriesData = LZSSHeapDecompress((void *)pArchive[SHOP_RES_ACCESSORY_DATA], 0);
+            g_Menu->pDressingRoom->pItemsData = LZSSHeapDecompress((void *)pArchive[SHOP_RES_ITEM_DATA], 0);
 
             // Shop item descriptions
-            g_Menu->pShop->pWeaponDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_WEAPON_DESC], 0);
-            g_Menu->pShop->pAccessoryDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_ACCESORY_DESC], 0);
-            g_Menu->pShop->pItemDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_ITEM_DESC], 0);
+            g_Menu->pShop->pWeaponDescriptions = LZSSHeapDecompress((void *)pArchive[SHOP_RES_WEAPON_DESC], 0);
+            g_Menu->pShop->pAccessoryDescriptions = LZSSHeapDecompress((void *)pArchive[SHOP_RES_ACCESORY_DESC], 0);
+            g_Menu->pShop->pItemDescriptions = LZSSHeapDecompress((void *)pArchive[SHOP_RES_ITEM_DESC], 0);
             break;
         case SHOP_DATA_FREE:
             HeapFree(g_Menu->pDressingRoom->pWeaponsData);

@@ -48,9 +48,9 @@ void MainSystemInit(void) {
     StartCARD();
     _bu_init();
     VSyncCallback(ControllerUpdate);
-    HeapInit((void*)SystemGetHeapStart(), HEAP_END_ADDR);
+    HeapInit((void*)SystemGetHeapStart(), (void *)HEAP_END_ADDR);
     SpuInit();
-    ArchiveInit(g_BuiltinArchiveTable, g_BuiltinArchiveHeader, g_DebugTable);
+    ArchiveInit((u32)g_BuiltinArchiveTable, (u32)g_BuiltinArchiveHeader, g_DebugTable);
     SoundInitialize(0);
     ArchiveSetIndex(ARCHIVE_DIR_CORE, 1);
     pWdsFile2 = HeapAlloc(ArchiveDecodeSize(2), 0);

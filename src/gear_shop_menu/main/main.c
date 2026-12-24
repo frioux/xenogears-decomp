@@ -274,7 +274,7 @@ void GearShopMenuLoadResources(void) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_DEBUG_SEDS), 0U);
         g_MenuSedsFile = pSoundFile;
-        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, (s32) pSoundFile, 0U, CdlModeSpeed);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_DEBUG_SEDS, (u8 *)(s32) pSoundFile, 0U, CdlModeSpeed);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -554,26 +554,26 @@ void GearShopMenuShopDataManager(u8 mode) {
 
     switch (mode) {
         case SHOP_DATA_INITIALIZE:
-            g_Menu->pDressingRoom->pGearFrames = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_FRAME_DATA], 0);
-            g_Menu->pDressingRoom->pGearEngines = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_ENGINE_DATA], 0);
-            g_Menu->pDressingRoom->pGearArmor = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_ARMOR_DATA], 0);
-            g_Menu->pDressingRoom->pGearAccessories = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_ACCESORY_DATA], 0);
-            g_Menu->pDressingRoom->pGearWeapons = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_WEAPON_DATA], 0);
+            g_Menu->pDressingRoom->pGearFrames = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_FRAME_DATA], 0);
+            g_Menu->pDressingRoom->pGearEngines = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_ENGINE_DATA], 0);
+            g_Menu->pDressingRoom->pGearArmor = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_ARMOR_DATA], 0);
+            g_Menu->pDressingRoom->pGearAccessories = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_ACCESORY_DATA], 0);
+            g_Menu->pDressingRoom->pGearWeapons = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_WEAPON_DATA], 0);
 
             // NOTE: Name of struct field is misleading here!
             // In the non-gear shop menu, this points to weapon descriptions.
             // In the gear shop menu, this points to gear accesory descriptions.
-            g_Menu->pShop->pWeaponDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_ACCESSORY_DESC], 0);
+            g_Menu->pShop->pWeaponDescriptions = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_ACCESSORY_DESC], 0);
 
             // ^ same situation as above
-            g_Menu->pShop->pAccessoryDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_WEAPON_DESC], 0);
+            g_Menu->pShop->pAccessoryDescriptions = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_WEAPON_DESC], 0);
 
-            g_Menu->pShop->pGearFrameDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_FRAME_DESC], 0);
-            g_Menu->pShop->pGearEngineDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_ENGINE_DESC], 0);
-            g_Menu->pShop->pAmmoDescriptions = LZSSHeapDecompress(pArchive[SHOP_RES_AMMO_DESC], 0);
-            g_Menu->pShop->pGearArmorNames = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_ARMOR_NAMES], 0);
-            g_Menu->pShop->pGearFrameNames = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_FRAME_NAMES], 0);
-            g_Menu->pShop->pGearEngineNames = LZSSHeapDecompress(pArchive[SHOP_RES_GEAR_ENGINE_NAMES], 0);
+            g_Menu->pShop->pGearFrameDescriptions = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_FRAME_DESC], 0);
+            g_Menu->pShop->pGearEngineDescriptions = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_ENGINE_DESC], 0);
+            g_Menu->pShop->pAmmoDescriptions = LZSSHeapDecompress((void *)pArchive[SHOP_RES_AMMO_DESC], 0);
+            g_Menu->pShop->pGearArmorNames = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_ARMOR_NAMES], 0);
+            g_Menu->pShop->pGearFrameNames = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_FRAME_NAMES], 0);
+            g_Menu->pShop->pGearEngineNames = LZSSHeapDecompress((void *)pArchive[SHOP_RES_GEAR_ENGINE_NAMES], 0);
             break;
         case SHOP_DATA_FREE:
             HeapFree(g_Menu->pDressingRoom->pGearFrames);
@@ -2863,7 +2863,7 @@ void GearShopMenuShopModeMain(void) {
         
         if (g_Menu->mainMenuChoice != g_Menu->mainMenuPrevChoice) {
             GearShopMenuSetSelectionMenuPrims(MENU_GEAR_SHOP_MAIN_MENU_COUNT, g_Menu->mainMenuChoice, &g_GearShopMainMenuTextureIds);
-            GearShopMenuSetMenuStringPosition(MENU_GEAR_SHOP_MAIN_MENU_COUNT, g_Menu->optionStrings, &g_GearShopMainMenuStringIds[0], &g_GearShopMainMenuStringOffsets, g_Menu->pManager->shouldRenderStrings, g_Menu->mainMenuChoice, 0, 0);
+            GearShopMenuSetMenuStringPosition(MENU_GEAR_SHOP_MAIN_MENU_COUNT, g_Menu->optionStrings, (s32)&g_GearShopMainMenuStringIds[0], &g_GearShopMainMenuStringOffsets, g_Menu->pManager->shouldRenderStrings, g_Menu->mainMenuChoice, 0, 0);
             g_Menu->mainMenuPrevChoice = g_Menu->mainMenuChoice;
         }
     }

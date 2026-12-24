@@ -74,7 +74,7 @@ void BattleLoadEntry3StringTable(u8 slot) {
     if (g_BattleDisplayState->stringTableLoaded == 0) {
         BattleWaitForArchiveSync();
         BattleSetArchive20Entry3();
-        pBuffer = BattleAllocHeapBlock(ArchiveDecodeAlignedSize(3), 0);
+        pBuffer = (s32)BattleAllocHeapBlock(ArchiveDecodeAlignedSize(3), 0);
         g_BattleEntry3StringTable = (u8 *)pBuffer;
         ArchiveReadFileToBuffer(3, (void *)pBuffer, 0, CdlModeSpeed);
         BattleWaitForArchiveSync();

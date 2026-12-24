@@ -125,7 +125,7 @@ void WorldMapStartCdRead(WorldMapCdRequest *p) {
     g_WorldMapCdReadBytesLeft = p->size;
     g_WorldMapCdReadDest = p->dest;
     CdIntToPos(lba, pLoc);
-    CdSyncCallback(WorldMapCdReadCallback);
+    CdSyncCallback((CdlCB)WorldMapCdReadCallback);
     CdControlF(CdlSetloc, (u8 *)pLoc);
 }
 
@@ -139,7 +139,7 @@ void WorldMapCdReadCallback(s32 mode, u8 *pResult) {
             g_WorldMapCdSectorBuffer[2] = 0;
             g_WorldMapCdSectorBuffer[1] = 0;
             g_WorldMapCdSectorBuffer[0] = 0;
-            CdReadyCallback(WorldMapCdReadyCallback);
+            CdReadyCallback((CdlCB)WorldMapCdReadyCallback);
             CdControlF(CdlReadS, NULL);
             break;
         case WORLD_MAP_CD_STATE_PAUSING:

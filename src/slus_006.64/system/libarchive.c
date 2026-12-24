@@ -143,9 +143,9 @@ void ArchiveInit(u32 pArchiveTable, u32 pHeaderTable, u32 pDebugTable) {
     g_ArchiveDebugFileHandle = -1;
     
     if (!pDebugTable) {
-        ArchiveReadFileFromCdSector(ARCHIVE_TABLE_SECTOR, pArchiveTable, (0x10 * CD_SECTOR_SIZE), 0, 0);
+        ArchiveReadFileFromCdSector(ARCHIVE_TABLE_SECTOR, (void *)pArchiveTable, (0x10 * CD_SECTOR_SIZE), 0, 0);
         ArchiveCdDataSync(0);
-        ArchiveReadFileFromCdSector(ARCHIVE_HEADER_SECTOR, g_ArchiveHeader, sizeof(ArchiveHeaderTable), 0, 0);
+        ArchiveReadFileFromCdSector(ARCHIVE_HEADER_SECTOR, (void *)g_ArchiveHeader, sizeof(ArchiveHeaderTable), 0, 0);
         ArchiveCdDataSync(0);
     }
 }
@@ -669,7 +669,7 @@ s32 ArchiveGetStreamBlock(s32* ppData, s32* ppBlock) {
                     }
                 }
 
-                pBlock = (ArchiveDebugSectorHeader*)(g_ArchiveDebugStreamSector = i * CD_SECTOR_SIZE + g_ArchiveStreamWritePointer);
+                pBlock = (ArchiveDebugSectorHeader*)(g_ArchiveDebugStreamSector = (s32)(i * CD_SECTOR_SIZE + g_ArchiveStreamWritePointer));
                 PCread(g_ArchiveDebugFileHandle, pBlock, ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
                 g_ArchiveDebugStreamBlockCount = pBlock->blockCount;
                 g_ArchiveDebugStreamFrameNumber = pBlock->frameNumber;
@@ -692,8 +692,8 @@ s32 ArchiveGetStreamBlock(s32* ppData, s32* ppBlock) {
                     }
 
                     g_ArchiveStreamNextSectionId++;
-                    g_ArchiveDebugStreamPayload = i * CD_SECTOR_SIZE + g_ArchiveStreamWritePointer + g_ArchiveDebugStreamBlockCount * ARCHIVE_DEBUG_BLOCK_HEADER_SIZE;
-                    PCread(g_ArchiveDebugFileHandle, g_ArchiveDebugStreamPayload, CD_SECTOR_SIZE - ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
+                    g_ArchiveDebugStreamPayload = (s32)(i * CD_SECTOR_SIZE + g_ArchiveStreamWritePointer + g_ArchiveDebugStreamBlockCount * ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
+                    PCread(g_ArchiveDebugFileHandle, (char *)g_ArchiveDebugStreamPayload, CD_SECTOR_SIZE - ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
                     if (g_ArchiveCdMode[0] & 8) {
                         PClseek(g_ArchiveDebugFileHandle, 0x118, 1);
                     }
@@ -716,8 +716,8 @@ s32 ArchiveGetStreamBlock(s32* ppData, s32* ppBlock) {
             pSection[1] = g_ArchiveStreamNextSectionId;
             pSection[0] = ARCHIVE_STREAM_FILE_READY;
             g_ArchiveStreamNextSectionId++;
-            PCread(g_ArchiveDebugFileHandle, g_ArchiveDebugStreamSector + g_ArchiveDebugStreamSectionCount * ARCHIVE_DEBUG_BLOCK_HEADER_SIZE, ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
-            PCread(g_ArchiveDebugFileHandle, g_ArchiveDebugStreamPayload + g_ArchiveDebugStreamSectionCount * (CD_SECTOR_SIZE - ARCHIVE_DEBUG_BLOCK_HEADER_SIZE), CD_SECTOR_SIZE - ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
+            PCread(g_ArchiveDebugFileHandle, (char *)(g_ArchiveDebugStreamSector + g_ArchiveDebugStreamSectionCount * ARCHIVE_DEBUG_BLOCK_HEADER_SIZE), ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
+            PCread(g_ArchiveDebugFileHandle, (char *)(g_ArchiveDebugStreamPayload + g_ArchiveDebugStreamSectionCount * (CD_SECTOR_SIZE - ARCHIVE_DEBUG_BLOCK_HEADER_SIZE)), CD_SECTOR_SIZE - ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
             if (g_ArchiveCdMode[0] & 8) {
                 PClseek(g_ArchiveDebugFileHandle, 0x118, 1);
             }

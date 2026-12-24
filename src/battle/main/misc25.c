@@ -382,13 +382,13 @@ void BattleSnapActorToGround(BattleActor *pActor) {
     position[0] = ((u16 *)pActor->pSprites->pos)[0];
     position[1] = ((u16 *)pActor->pSprites->pos)[2];
     position[2] = ((u16 *)pActor->pSprites->pos)[4];
-    index = BattleFindGroundTriangle(position, pActor->groundTriangleIndex, 4);
+    index = BattleFindGroundTriangle((s32)position, pActor->groundTriangleIndex, 4);
     pActor->groundTriangleIndex = index;
     if (index < 0) {
         index = BattleFindTriangleContainingPoint(position);
         pActor->groundTriangleIndex = index;
     }
-    BattleProjectPointOntoIndexedTriangle(position, pActor->groundTriangleIndex, groundPoint);
+    BattleProjectPointOntoIndexedTriangle((s32)position, pActor->groundTriangleIndex, (s32)groundPoint);
     pActor->groundY = position[1];
     if (pActor->skipGroundSnap == 0) {
         pActor->pSprites->pos[1] = position[1];
@@ -421,7 +421,7 @@ void BattleReleaseCameraTweens(s32 pPool) {
 
     for (i = 0; i < BATTLE_BLOCK_SLOT_COUNT; i++) {
         if (g_BattleCameraTweens[i] != NULL) {
-            BattleFreeJointObject(pPool, g_BattleCameraTweens[i]);
+            BattleFreeJointObject((BattleBlockPool *)pPool, g_BattleCameraTweens[i]);
         }
     }
     BattleClearCameraTweens();
@@ -679,7 +679,7 @@ s16 BattleGetCameraGroundHeight(s32 quadIndex) {
     result = -1;
     if (BattleIsPointWithinBounds(vec) != 0 && quadIndex != g_BattleCameraGroundQuadIndex) {
         g_BattleCameraGroundQuadIndex = quadIndex;
-        result = BattleFindGroundTriangle(vec, g_BattleCameraGroundTriangle, 5);
+        result = BattleFindGroundTriangle((s32)vec, g_BattleCameraGroundTriangle, 5);
         if (result < 0) {
             result = BattleFindTriangleContainingPoint(vec);
         }
@@ -688,7 +688,7 @@ s16 BattleGetCameraGroundHeight(s32 quadIndex) {
         }
     }
     if (result >= 0) {
-        BattleProjectPointOntoIndexedTriangle(vec, g_BattleCameraGroundTriangle, groundPoint);
+        BattleProjectPointOntoIndexedTriangle((s32)vec, g_BattleCameraGroundTriangle, (s32)groundPoint);
         g_BattleCameraGroundHeight = vec[1];
     } else {
         vec[1] = g_BattleCameraGroundHeight;

@@ -637,7 +637,7 @@ void BattleActorSpawnScriptEffect(BattlingActor *pActor, BattleScriptEntry *pEnt
         if (pEntry->id == BATTLE_SCRIPT_EFFECT_BEAM) {
             BattleEffectAddBeamSlot(BATTLE_ACTOR_SIDE(pActor), &posA, &posB, key);
         } else {
-            BattleEffectQueueLineByType(&posA, &posB, pEntry->id);
+            BattleEffectQueueLineByType((s32)&posA, (s32)&posB, pEntry->id);
         }
         return;
     }
@@ -3168,7 +3168,7 @@ skipFacing:
     BattleActorRunModelScript(p2, p2->animFrame, p2->animFrameStep);
     BattleEffectUpdateSlots();
     if (g_BattleRubberBandEnabled != 0) {
-        BattleEffectQueueLineByType(&p1->midPosition, &p2->midPosition, BATTLE_SCRIPT_EFFECT_BOLT_RED_WHITE);
+        BattleEffectQueueLineByType((s32)&p1->midPosition, (s32)&p2->midPosition, BATTLE_SCRIPT_EFFECT_BOLT_RED_WHITE);
     }
 }
 
@@ -3273,7 +3273,7 @@ void BattleUpdateReplay(BattlingActor* p1, BattlingActor* p2) {
     BattleEffectUpdateSlots();
 
     if (g_BattleRubberBandEnabled != 0) {
-        BattleEffectQueueLineByType(&p1->midPosition, &p2->midPosition, BATTLE_SCRIPT_EFFECT_BOLT_RED_WHITE);
+        BattleEffectQueueLineByType((s32)&p1->midPosition, (s32)&p2->midPosition, BATTLE_SCRIPT_EFFECT_BOLT_RED_WHITE);
     }
     if (g_BattleTransitionCountdown == BATTLE_TRANSITION_COUNTDOWN_MAX) {
         BattleRandomizeCameraSpin();

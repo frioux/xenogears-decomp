@@ -24,9 +24,9 @@ int CdInit(void) {
         nStatus = CdReset(1);
         i--;
         if (nStatus == 1) {
-            CdSyncCallback(&def_cbsync);
-            CdReadyCallback(&def_cbready);
-            CdReadCallback(&def_cbread);
+            CdSyncCallback((CdlCB)&def_cbsync);
+            CdReadyCallback((CdlCB)&def_cbready);
+            CdReadCallback((CdlCB)&def_cbread);
             CdReadMode(0);
             nResult = 1;
             break;

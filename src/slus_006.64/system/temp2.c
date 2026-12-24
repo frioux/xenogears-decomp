@@ -402,7 +402,7 @@ void GfxSetRenderContext(int context) {
     pPrimBuffer = g_GfxWorkBufferBases->pBuffers[context];
     g_GfxCurContext = context;
     g_GfxCurWorkBuffer = pPrimBuffer;
-    g_GfxCurWorkBufferBase = pPrimBuffer;
+    g_GfxCurWorkBufferBase = (s32)pPrimBuffer;
     g_GfxCurWorkBufferEnd = pPrimBuffer + g_GfxWorkBufferSize;
     while (pCurEntry != NULL) {
         HeapFree(pCurEntry->pData);

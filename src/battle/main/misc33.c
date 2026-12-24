@@ -132,7 +132,7 @@ void BattleSpawnNumberEcho(s32 value) {
     s32 step;
     s32 tex;
 
-    pBody = WorkListsAddTasks(sizeof(BattleNumberEcho), NULL, BattleStepNumberEcho, BattleDrawNumberEcho, NULL);
+    pBody = WorkListsAddTasks(sizeof(BattleNumberEcho), NULL, (WorkListCallback_t)BattleStepNumberEcho, (WorkListCallback_t)BattleDrawNumberEcho, NULL);
     step = ((rand() & 3) - 2) * 8;
     pBody->rotZStep = -step;
     if (pBody->rotZStep == 0) {
@@ -637,7 +637,7 @@ s32 BattleLoadActorArchiveChunks(void) {
     s32 seds;
 
     if (g_BattleSedsLoaded == 0) {
-        seds = BattleLoadArchiveChunks(g_BattleActorArchiveBuffer);
+        seds = (s32)BattleLoadArchiveChunks(g_BattleActorArchiveBuffer);
         g_BattleSedsLoaded = 1;
     }
     return seds;

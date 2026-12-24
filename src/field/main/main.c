@@ -291,7 +291,7 @@ void FieldMain(void) {
     g_GamePartyUsesGearSkins = 0;
     GamePartySyncSkinData();
     GamePartySyncStreamedData();
-    g_pFieldHeapTopMarker = HeapAlloc(4, 1);
+    g_pFieldHeapTopMarker = (s32)HeapAlloc(4, 1);
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         pollhost();
         FieldInitializeDefaultParticleBanks(g_PlayerActorIndex);

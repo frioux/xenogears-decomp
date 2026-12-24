@@ -439,7 +439,7 @@ s32 BattleMain(void) {
     BattleClearLineSlots();
     ModelSetEnvMapUvTransform(1, 1, 0x40, 0x40);
     g_BattleEffectImageActive = NULL;
-    ControllerSetFrameCallback(BattleUpdateEffectImage);
+    ControllerSetFrameCallback((int)BattleUpdateEffectImage);
     FontLoadClut(0x7FFF, 0x8000);
     SystemTransferPaletteToVRAM(0x140, 0xFF);
     BattleInitTextLists();

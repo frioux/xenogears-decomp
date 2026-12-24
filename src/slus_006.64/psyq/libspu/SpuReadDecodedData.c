@@ -8,13 +8,13 @@ extern void _spu_Fr_(s32 madr, u16 trans_addr, s32 bcr);
 long SpuReadDecodedData(SpuDecodedData *d_data, long flag) {
     switch (flag) {
         case SPU_CDONLY:
-            _spu_Fr_(d_data->cd_left, 0, 0x20);
+            _spu_Fr_((s32)d_data->cd_left, 0, 0x20);
             break;
         case SPU_VOICEONLY:
-            _spu_Fr_(d_data->voice1, 0x100, 0x20);
+            _spu_Fr_((s32)d_data->voice1, 0x100, 0x20);
             break;
         default:
-            _spu_Fr_(d_data->cd_left, 0, 0x40);
+            _spu_Fr_((s32)d_data->cd_left, 0, 0x40);
             break;
     }
 

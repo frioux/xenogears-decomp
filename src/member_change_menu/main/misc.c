@@ -156,7 +156,7 @@ void MemberChangeMenuLoadResources(void) {
     ResolveArchiveEntryPointers(pResources);
 
     // Xenogears Icon TIM
-    pResourceEntry = LZSSHeapDecompress(pResources[MENU_RES_ICON_TIM], 1);
+    pResourceEntry = LZSSHeapDecompress((void *)pResources[MENU_RES_ICON_TIM], 1);
     OpenTIM(pResourceEntry);
     ReadTIM(&g_Menu->pCardData->tim);
     g_Menu->pCardData->saveFileMagic[0] = 'S';
@@ -169,14 +169,14 @@ void MemberChangeMenuLoadResources(void) {
     HeapFree(pResourceEntry);
 
     // Menu TIM Textures
-    pResourceEntry = LZSSHeapDecompress(pResources[MENU_RES_TEXTURES], 1);
+    pResourceEntry = LZSSHeapDecompress((void *)pResources[MENU_RES_TEXTURES], 1);
     ModelLoadTextureBlock(pResourceEntry);
     HeapFree(pResourceEntry);
 
     // Table for where to find textures (UVs, sizes etc.) for the TIMs loaded above
-    g_Menu->resources = LZSSHeapDecompress(pResources[MENU_RES_TEXTURE_TABLE], 0);
+    g_Menu->resources = LZSSHeapDecompress((void *)pResources[MENU_RES_TEXTURE_TABLE], 0);
 
-    g_Menu->pStringBank = LZSSHeapDecompress(pResources[MENU_RES_STRING_BANK], 0);
+    g_Menu->pStringBank = LZSSHeapDecompress((void *)pResources[MENU_RES_STRING_BANK], 0);
 
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0x2);

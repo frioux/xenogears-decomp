@@ -93,7 +93,7 @@ void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry) {
     pEntry->isCounted = 0;
     pEntry->taskId = g_WorkListNextTaskId++;
     pEntry->onTriggerCallback = NULL;
-    pEntry->onFreeCallback = WorkListRemoveTask;
+    pEntry->onFreeCallback = (WorkListCallback_t)WorkListRemoveTask;
     g_NumWorkListEntries++;
 }
 
@@ -110,7 +110,7 @@ WorkListEntry* WorkListAllocateTask(void* pData, int dataSize) {
 
     pEntry = HeapAlloc(dataSize + sizeof(WorkListEntry), g_TaskHeapAllocFlags);
     WorkListAddTask(pData, pEntry);
-    pEntry->onFreeCallback = WorkListDeleteTask;
+    pEntry->onFreeCallback = (WorkListCallback_t)WorkListDeleteTask;
     return pEntry;
 }
 
@@ -160,7 +160,7 @@ void TimerWorkListAddTask(WorkListEntry* pData, void* pEntry) {
     pTask->keptOnOwnerRemoval = 0;
     pTask->isCounted = 0;
     pTask->onTriggerCallback = NULL;
-    pTask->onFreeCallback = TimerWorkListRemoveTask;
+    pTask->onFreeCallback = (WorkListCallback_t)TimerWorkListRemoveTask;
     pTask->pNext = g_TimerWorkList;
     g_TimerWorkList = pTask;
     pTask->taskId = g_WorkListNextTaskId++;
@@ -193,7 +193,7 @@ WorkListEntry* TimerWorkListAllocateTask(void* pData, int dataSize) {
 
     pEntry = HeapAlloc(dataSize + sizeof(WorkListEntry), g_TaskHeapAllocFlags);
     TimerWorkListAddTask(pData, pEntry);
-    pEntry->onFreeCallback = TimerWorkListDeleteTask;
+    pEntry->onFreeCallback = (WorkListCallback_t)TimerWorkListDeleteTask;
     pEntry->pData = NULL;
     return pEntry;
 }
@@ -383,7 +383,7 @@ WorkListEntry* WorkListsAddTasks(u_int allocSize, void* pData, WorkListCallback_
     if (pOnFreeCallback != NULL) {
         WorkListTaskSetOnFreeCallback(pEntry, pOnFreeCallback);
     } else {
-        WorkListTaskSetOnFreeCallback(pEntry, WorkListsDeleteTasks);
+        WorkListTaskSetOnFreeCallback(pEntry, (WorkListCallback_t)WorkListsDeleteTasks);
     }
     pEntry->pData = pEntry;
     pEntry[1].pData = pEntry; // pEntry[1] and not pWorkEntry, to keep pEntry in a register

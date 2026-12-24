@@ -605,7 +605,7 @@ dispatch:
                 s32 listCount;
 
                 listCount = g_BattleActorListCount;
-                result = listCount > BattleFindTargetIndex(pSpriteData->pTargetEntitySprite) + 1;
+                result = listCount > BattleFindTargetIndex((s32)pSpriteData->pTargetEntitySprite) + 1;
                 BattleAdvanceToNextTarget(pSpriteData);
                 break;
             }

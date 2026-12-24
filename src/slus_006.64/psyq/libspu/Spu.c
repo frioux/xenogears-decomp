@@ -304,7 +304,7 @@ s32 _spu_Fw(s32 addr, s32 size) {
     }
     else
     {
-        _spu_FwriteByIO(addr, size);
+        _spu_FwriteByIO((void *)addr, size);
     }
     return size;
 }

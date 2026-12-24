@@ -470,7 +470,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pSpriteData->flags_0xAC.flags &= ~BATTLE_SCRIPT_FLAG_AC_OWNS_WORK_ENTRIES;
         break;
     case BATTLE_SPRITE_OP_UPLOAD_TEXTURES:
-        BattleScriptUploadTextures(pSpriteData, pArgs);
+        BattleScriptUploadTextures((s32)pSpriteData, pArgs);
         break;
     case BATTLE_SPRITE_OP_REQUEST_IMAGE_LOAD:
         g_BattleImageLoadPending = 1;
@@ -516,7 +516,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleScriptOffsetFrameCluts(pSpriteData, pArgs);
         break;
     case BATTLE_SPRITE_OP_PLAY_SLOT_ANIMATION:
-        BattleScriptPlaySpriteAnimation(pSpriteData, pArgs);
+        BattleScriptPlaySpriteAnimation((s32)pSpriteData, pArgs);
         break;
     case BATTLE_SPRITE_OP_SET_STEP_X:
         stepSpeed = (s8)pArgs[0] * 0x10;
@@ -718,7 +718,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleEffectCreateSpriteScroll(pSpriteData, pArgs);
         break;
     case BATTLE_SPRITE_OP_REMOVE_TRAIL:
-        pWork = TimerWorkListFindEntryForDataAndCallback(pSpriteData->pAnimTask, BattleUpdateTrailTask);
+        pWork = TimerWorkListFindEntryForDataAndCallback(pSpriteData->pAnimTask, (WorkListCallback_t)BattleUpdateTrailTask);
         if (pWork != NULL) {
             pWork->onFreeCallback(pWork);
         }
@@ -727,7 +727,7 @@ void BattleRunSpriteScriptOp(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleCreateSpriteFollowTask(pSpriteData, pArgs);
         break;
     case BATTLE_SPRITE_OP_STOP_SPRITE_FOLLOWS:
-        while ((pWork = TimerWorkListFindEntryByCallback(BattleUpdateSpriteFollowTask)) != NULL) {
+        while ((pWork = TimerWorkListFindEntryByCallback((WorkListCallback_t)BattleUpdateSpriteFollowTask)) != NULL) {
             pWork->onFreeCallback(pWork);
         }
         break;
@@ -1035,8 +1035,8 @@ void BattleDrawTrailTask(WorkListEntry* pWork) {
 void BattleCreateTrailTask(SpriteData* pSpriteData, u8* pArgs) {
     BattleTrailTask* pTask;
 
-    pTask = WorkListsAddTasks(sizeof(BattleTrailTask), pSpriteData->pAnimTask, BattleUpdateTrailTask,
-                              BattleDrawTrailTask, NULL);
+    pTask = WorkListsAddTasks(sizeof(BattleTrailTask), pSpriteData->pAnimTask, (WorkListCallback_t)BattleUpdateTrailTask,
+                              (WorkListCallback_t)BattleDrawTrailTask, NULL);
     pTask->pSpriteData = pSpriteData;
     // Read as unsigned: curSpriteFrame is s16 in the struct but -1 is a valid frame
     pTask->curSpriteFrame = *(u16*)&pSpriteData->curSpriteFrame;
@@ -1092,7 +1092,7 @@ BattleDistanceWaitTask* BattleCreateActorDistanceWaitTask(SpriteData* pSpriteDat
 
     pTask = (BattleDistanceWaitTask*)TimerWorkListAllocateTask(
         pSpriteData->pAnimTask, sizeof(BattleDistanceWaitTask) - sizeof(WorkListEntry));
-    TimerWorkListSetTaskCallback(pTask, BattleUpdateDistanceWaitTask);
+    TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleUpdateDistanceWaitTask);
     pTask->pSpriteData = pSpriteData;
     pTask->distance = BattleSpriteDistanceToTarget(pSpriteData);
     pTask->minDistance = minDistance;
@@ -1163,7 +1163,7 @@ BattleSpriteFollowTask* BattleCreateSpriteFollowTask(SpriteData* pSpriteData, u8
 
     pTask = (BattleSpriteFollowTask*)TimerWorkListAllocateTask(
         pSpriteData->pAnimTask, sizeof(BattleSpriteFollowTask) - sizeof(WorkListEntry));
-    TimerWorkListSetTaskCallback(pTask, BattleUpdateSpriteFollowTask);
+    TimerWorkListSetTaskCallback(pTask, (WorkListCallback_t)BattleUpdateSpriteFollowTask);
     pTask->pSpriteData = pSpriteData;
     pTask->pTargetSprite = pSpriteData->pTargetEntitySprite;
     // Read unsigned: the frame the follow starts on is a 16-bit value
@@ -1206,7 +1206,7 @@ void BattleStartSpritePolarMotionTask(SpriteData* pSpriteData) {
 
     pSpriteData->curSpriteFrame = 1;
     pTask = pSpriteData->pAnimTask;
-    TimerWorkListSetTaskCallback(&pTask->task1, BattleUpdateSpritePolarMotionTask);
+    TimerWorkListSetTaskCallback(&pTask->task1, (WorkListCallback_t)BattleUpdateSpritePolarMotionTask);
 }
 
 // The pBuf variable is load-bearing: it must stay live past the pLine assignment,
@@ -1281,7 +1281,7 @@ void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs) {
 
     pSpriteData->curSpriteFrame = 1;
     pTask = pSpriteData->pAnimTask;
-    WorkListSetTaskCallback(&pTask->task2, BattleDrawActorLinePrim);
+    WorkListSetTaskCallback(&pTask->task2, (WorkListCallback_t)BattleDrawActorLinePrim);
     pSpriteData->prim = 0x40;
 }
 void BattleDrawLinkedActorLinePrim(WorkListEntry* pWork) {
@@ -1353,7 +1353,7 @@ void BattleSetLinkedSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs) {
 
     pSpriteData->curSpriteFrame = 1;
     pTask = pSpriteData->pAnimTask;
-    WorkListSetTaskCallback(&pTask->task2, BattleDrawLinkedActorLinePrim);
+    WorkListSetTaskCallback(&pTask->task2, (WorkListCallback_t)BattleDrawLinkedActorLinePrim);
     pSpriteData->prim = 0x40;
 }
 void BattleScriptLoadExtraActorFiles(SpriteData* pSpriteData, u8* pArgs) {

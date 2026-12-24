@@ -147,7 +147,7 @@ void BattleRunMainLoop(void) {
     u8 drawIndex;
 
     BattleInitGraphics();
-    pWork = BattleCreateTask(g_BattleTaskEntries[g_BattlingMainTaskIndex], 0, BATTLING_TASK_STACK_ADDR, 0x400);
+    pWork = BattleCreateTask((u32)g_BattleTaskEntries[g_BattlingMainTaskIndex], 0, BATTLING_TASK_STACK_ADDR, 0x400);
     startTick = g_PlayTimeVBlanks; // never used: prevTick is uninitialised on the first pass
 loop:
     frameNumber = g_BattleFrameCounter;

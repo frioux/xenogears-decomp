@@ -23,5 +23,5 @@ void HeapDumpToFile(char *pOutputFilePath) {
 }
 
 void* HeapDerefPtr(u32* pData) {
-    return *pData;
+    return (void *)*pData;
 }

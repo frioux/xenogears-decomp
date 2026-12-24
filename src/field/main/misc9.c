@@ -582,7 +582,7 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
                 srcRect.y = glyphCode / FIELD_GLYPH_ATLAS_COLUMNS * FIELD_GLYPH_HEIGHT + 0x100;
                 MoveImage(&srcRect, x + line * FIELD_GLYPH_WIDTH, frameIndex << 4);
             } else {
-                FieldExpandGlyphBitmap(glyph, glyphCode);
+                FieldExpandGlyphBitmap(glyph, (u_short *)glyphCode);
                 rect.x = x + line * FIELD_GLYPH_WIDTH;
                 LoadImage(&rect, glyph);
             }

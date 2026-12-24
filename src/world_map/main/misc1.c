@@ -755,11 +755,11 @@ void WorldMapInitializeRoamingMode(void) {
         switch (g_WorldMapLevelIndex - 3) {
         case 0:
             WorldMapSetSlotEnterHandler(WorldMapSetWaypointModelParents, 0xF);
-            WorldMapSetSlotEnterHandler(WorldMapSetDriftModelParents, 0x10);
+            WorldMapSetSlotEnterHandler((WorldMapSlotHandler)WorldMapSetDriftModelParents, 0x10);
             break;
         case 1:
             WorldMapSetSlotEnterHandler(WorldMapSetWaypointModelParents, 0xF);
-            WorldMapSetSlotEnterHandler(WorldMapSetDriftModelParents, 0x10);
+            WorldMapSetSlotEnterHandler((WorldMapSlotHandler)WorldMapSetDriftModelParents, 0x10);
             WorldMapSetSlotEnterHandler(WorldMapSetSceneLayerTPages, 0x11);
             WorldMapSetSlotEnterHandler(WorldMapHideSpriteSetGroups, 0x13);
             break;
@@ -767,7 +767,7 @@ void WorldMapInitializeRoamingMode(void) {
         case 3:
         case 4:
             WorldMapSetSlotEnterHandler(WorldMapSetWaypointModelParents, 0xF);
-            WorldMapSetSlotEnterHandler(WorldMapSetDriftModelParents, 0x10);
+            WorldMapSetSlotEnterHandler((WorldMapSlotHandler)WorldMapSetDriftModelParents, 0x10);
             // fallthrough
         case 5:
             WorldMapSetSlotEnterHandler(WorldMapSetSceneLayerTPages, 0x11);

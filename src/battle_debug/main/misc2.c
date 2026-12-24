@@ -398,8 +398,8 @@ void BattleDebugDrawTimeGauges(WorkListEntry* pTask) {
 void BattleDebugSpawnTimeGauges(void) {
     BattleDebugTimeGauges* pGauges;
 
-    pGauges = (BattleDebugTimeGauges*)WorkListsAddTasks(sizeof(BattleDebugTimeGauges), NULL, BattleDebugUpdateTimeGauges,
-                                                        BattleDebugDrawTimeGauges, NULL);
+    pGauges = (BattleDebugTimeGauges*)WorkListsAddTasks(sizeof(BattleDebugTimeGauges), NULL, (WorkListCallback_t)BattleDebugUpdateTimeGauges,
+                                                        (WorkListCallback_t)BattleDebugDrawTimeGauges, NULL);
     pGauges->drawPeakFrames = 1;
     pGauges->updatePeakFrames = 1;
     pGauges->drawPeak = 0;

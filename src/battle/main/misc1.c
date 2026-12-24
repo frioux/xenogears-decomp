@@ -157,8 +157,8 @@ void BattleRunScene(void) {
     }
     if (g_GameEncounterLoadPending != 0) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
-        skinBlock1 = BattleAllocHeapBlock(4, 1);
-        skinBlock2 = BattleAllocHeapBlock(skinBlock1 - BATTLE_SELECT_LOAD_ADDR, 1);
+        skinBlock1 = (s32)BattleAllocHeapBlock(4, 1);
+        skinBlock2 = (s32)BattleAllocHeapBlock(skinBlock1 - BATTLE_SELECT_LOAD_ADDR, 1);
         ArchiveReadFileToBuffer(1, (void *)BATTLE_SELECT_LOAD_ADDR, 0, CdlModeSpeed);
         ArchiveCdDataSync(0);
         HeapFree((void *)skinBlock1);
@@ -289,9 +289,9 @@ void BattleRunScene(void) {
         nextMode = 1;
     }
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
-    block1 = BattleAllocHeapBlock(4, 1);
+    block1 = (s32)BattleAllocHeapBlock(4, 1);
     g_BattleNextModeHeapBlock1 = block1;
-    block2 = BattleAllocHeapBlock(block1 - BATTLE_END_LOAD_ADDR, 1);
+    block2 = (s32)BattleAllocHeapBlock(block1 - BATTLE_END_LOAD_ADDR, 1);
     g_BattleNextModeHeapBlock2 = block2;
     ArchiveReadFileToBuffer(4, (void *)BATTLE_END_LOAD_ADDR, 0, CdlModeSpeed);
     BattleRunExitSequence(nextMode);
@@ -738,7 +738,7 @@ void BattleRenderSlotHpAndMaxHpDigits(s32 slot, u8 shadeMode) {
         if (g_BattleSlotDigitSpriteIds[i] != BATTLE_VALUE_DIGIT_NONE) {
             g_BattleDisplayState->statSpriteCount[slot] += BattleDrawSpritePackage(
                 g_BattleSlotDigitSpriteIds[i] + BATTLE_DIGIT_SPRITE_BASE,
-                (s32)&g_BattleGraphicsWork->statPrims[slot][g_BattleDisplayState->statSpriteCount[slot] * 2],
+                (POLY_FT4 *)&g_BattleGraphicsWork->statPrims[slot][g_BattleDisplayState->statSpriteCount[slot] * 2],
                 (s16)(g_BattleSlotDigitXOffsets[slot * 24 + i] + g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot]),
                 0x10);
         }
@@ -746,7 +746,7 @@ void BattleRenderSlotHpAndMaxHpDigits(s32 slot, u8 shadeMode) {
     // The glyph after '9' separates the two groups.
     g_BattleDisplayState->statSpriteCount[slot] += BattleDrawSpritePackage(
         BATTLE_DIGIT_SPRITE_BASE + 10,
-        (s32)&g_BattleGraphicsWork->statPrims[slot][g_BattleDisplayState->statSpriteCount[slot] * 2],
+        (POLY_FT4 *)&g_BattleGraphicsWork->statPrims[slot][g_BattleDisplayState->statSpriteCount[slot] * 2],
         (s16)(g_BattleSlotDigitXOffsets[slot * 24 + 3] + g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot]),
         0x10);
     // Unused scene sprite entries do not consume an x offset.
@@ -754,7 +754,7 @@ void BattleRenderSlotHpAndMaxHpDigits(s32 slot, u8 shadeMode) {
         if (g_BattleSceneResources.digitSpriteIds[i - 4] != BATTLE_VALUE_DIGIT_NONE) {
             g_BattleDisplayState->statSpriteCount[slot] += BattleDrawSpritePackage(
                 g_BattleSceneResources.digitSpriteIds[i - 4] + BATTLE_DIGIT_SPRITE_BASE,
-                (s32)&g_BattleGraphicsWork->statPrims[slot][g_BattleDisplayState->statSpriteCount[slot] * 2],
+                (POLY_FT4 *)&g_BattleGraphicsWork->statPrims[slot][g_BattleDisplayState->statSpriteCount[slot] * 2],
                 (s16)(g_BattleSlotDigitXOffsets[slot * 24 + xIndex] + g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot]),
                 0x10);
             xIndex++;
@@ -774,7 +774,7 @@ void BattleRenderSlotGearHpDigits(s32 slot, u8 shadeMode) {
         if (g_BattleStatDigitSpriteIds[i] != BATTLE_VALUE_DIGIT_NONE) {
             g_BattleDisplayState->statSpriteCount[slot] += BattleDrawSpritePackage(
                 g_BattleStatDigitSpriteIds[i] + BATTLE_DIGIT_SPRITE_BASE,
-                (s32)&g_BattleGraphicsWork->statPrims[slot][g_BattleDisplayState->statSpriteCount[slot] * 2],
+                (POLY_FT4 *)&g_BattleGraphicsWork->statPrims[slot][g_BattleDisplayState->statSpriteCount[slot] * 2],
                 (s16)(g_BattleStatDigitXOffsets[slot * 24 + i] + g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot]),
                 0x10);
         }
@@ -902,7 +902,7 @@ void BattleRenderSlotGaugeDigits(s32 slot) {
         if (g_BattleValueDigitSpriteIds[i] != BATTLE_VALUE_DIGIT_NONE) {
             g_BattleDisplayState->valueSpriteCount[slot] += BattleDrawSpritePackage(
                 g_BattleValueDigitSpriteIds[i] + 0x83,
-                (s32)&g_BattleGraphicsWork->valuePrims[slot][g_BattleDisplayState->valueSpriteCount[slot] * 2],
+                (POLY_FT4 *)&g_BattleGraphicsWork->valuePrims[slot][g_BattleDisplayState->valueSpriteCount[slot] * 2],
                 (s16)(slot * 96 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + slot] + 0x4A) + i * 6),
                 0x25);
         }
@@ -923,14 +923,14 @@ void BattleUpdateSlotPanels(void) {
             case BATTLE_PANEL_MODE_BUILD:
                 g_BattleDisplayState->panelPackageCounts[i] = 0;
                 g_BattleDisplayState->panelPackageCounts[i] += BattleDrawSpritePackage(0x8F,
-                    (s32)&g_BattleGraphicsWork->panelPrims[i][g_BattleDisplayState->panelPackageCounts[i] * 2],
+                    (POLY_FT4 *)&g_BattleGraphicsWork->panelPrims[i][g_BattleDisplayState->panelPackageCounts[i] * 2],
                     (s16)(i * 96 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x44)), 0x1F);
                 g_BattleDisplayState->panelPackageCounts[i] += BattleDrawSpritePackageHalfScale(0x52,
-                    (s32)&g_BattleGraphicsWork->panelPrims[i][g_BattleDisplayState->panelPackageCounts[i] * 2],
+                    (POLY_FT4 *)&g_BattleGraphicsWork->panelPrims[i][g_BattleDisplayState->panelPackageCounts[i] * 2],
                     (s16)(i * 96 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x48)), 0x1C);
                 first = g_BattleDisplayState->panelPackageCounts[i] * 2;
                 g_BattleDisplayState->panelPackageCounts[i] += BattleDrawSpritePackageHalfScale(0x53,
-                    (s32)&g_BattleGraphicsWork->panelPrims[i][g_BattleDisplayState->panelPackageCounts[i] * 2],
+                    (POLY_FT4 *)&g_BattleGraphicsWork->panelPrims[i][g_BattleDisplayState->panelPackageCounts[i] * 2],
                     (s16)(i * 96 + (g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + i] + 0x48)), 0x1C);
                 // Every package of the panel that is not a digit is blended grey.
                 for (; first < g_BattleDisplayState->panelPackageCounts[i] * 2; first += 2) {
