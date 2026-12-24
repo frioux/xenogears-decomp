@@ -983,7 +983,7 @@ void SystemStringUpdateAndDraw(SystemString* pString, u_long* pOt, int context) 
         HeapFree(pNode);
 
         pString->bufferCount--;
-        pString->flags = (pString->flags & SYSTEM_STRING_FLAG_NO_BACKDROP) | 0x24;
+        pString->flags = (pString->flags & SYSTEM_STRING_FLAG_NO_BACKDROP) | (SYSTEM_STRING_FLAG_ACTIVE | SYSTEM_STRING_FLAG_CLEAR_ROWS);
         if (pString->savedGlyphsPerStep != 0) {
             pString->glyphsPerStep = pString->savedGlyphsPerStep;
             pString->glyphBudget = pString->savedGlyphsPerStep;
@@ -1018,7 +1018,7 @@ void SystemStringUpdateAndDraw(SystemString* pString, u_long* pOt, int context) 
         for (row = 0; row < pString->maxRows; row++) {
             pString->pRows[row].rowWidth = 0;
         }
-        pString->flags &= ~(SYSTEM_STRING_FLAG_CLEAR_ROWS | 0x1);
+        pString->flags &= ~(SYSTEM_STRING_FLAG_CLEAR_ROWS | SYSTEM_STRING_FLAG_ROW_OVERFLOW);
     }
 
     row = pString->scrollRow;
