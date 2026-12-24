@@ -81,7 +81,7 @@ void FieldScriptVMHandlerDisableAndHideActor(void) {
         pFieldActor = &g_FieldActors[FieldScriptVMGetActorIndex(1)];
         pFieldActor->status |= ACTOR_STATUS_INVISIBLE;
         if (FieldTextBoxFindCurrentActorTextBox(&nTextBoxIndex) == 0) {
-            g_FieldTextBoxes[nTextBoxIndex].status = 0;
+            g_FieldTextBoxes[nTextBoxIndex].status = FIELD_TEXT_BOX_STATUS_CLOSE;
         }
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
@@ -115,7 +115,7 @@ void FieldScriptVMHandlerDisableActorAndResetMotion(void) {
         pActor->rotation.vy = nNewRotation;
         pActor->rotation.vx = nNewRotation;
         if (FieldTextBoxFindCurrentActorTextBox(&nTextBoxIndex) == 0) {
-            g_FieldTextBoxes[nTextBoxIndex].status = 0;
+            g_FieldTextBoxes[nTextBoxIndex].status = FIELD_TEXT_BOX_STATUS_CLOSE;
         }
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
@@ -634,7 +634,7 @@ void FieldScriptVMHandlerUpdatePlayerControl(void) {
     nAngle = 0;
     if (g_FieldScriptVMCurActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_PLAYER_ACTOR) {
         for (nTextBoxIndex = 0; nTextBoxIndex < FIELD_TEXTBOX_COUNT; nTextBoxIndex++) {
-            if (g_FieldTextBoxes[nTextBoxIndex].cursor.visibility == 0) {
+            if (g_FieldTextBoxes[nTextBoxIndex].cursor.visibility == FIELD_TEXT_BOX_VISIBLE) {
                 break;
             }
         }

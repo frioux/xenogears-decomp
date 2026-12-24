@@ -311,13 +311,13 @@ void FieldScriptVMHandlerSetFrameDelayAndTextScale(void) {
     g_FieldFrameDelay = arg;
     switch (arg) {
         case 0:
-            g_FieldTextBoxOpenFrames = 8;
+            g_FieldTextBoxOpenFrames = FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_0;
             break;
         case 1:
-            g_FieldTextBoxOpenFrames = 6;
+            g_FieldTextBoxOpenFrames = FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_1;
             break;
         case 2:
-            g_FieldTextBoxOpenFrames = 4;
+            g_FieldTextBoxOpenFrames = FIELD_TEXT_BOX_OPEN_FRAMES_DELAY_2;
             break;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
