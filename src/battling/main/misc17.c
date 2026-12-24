@@ -283,7 +283,7 @@ void BattleAcquireSoundSlot(u8* soundEffect, u32 positionMode, VECTOR* pPosition
             pPick = pSlot;
             break;
         }
-        if (positionMode == 0 && pSlot->positionMode == 0) {
+        if (positionMode == BATTLE_SOUND_POSITION_UNPLACED && pSlot->positionMode == BATTLE_SOUND_POSITION_UNPLACED) {
             pPick = pSlot;
             break;
         }
@@ -303,7 +303,7 @@ void BattleAcquireSoundSlot(u8* soundEffect, u32 positionMode, VECTOR* pPosition
         pSlot->position = *pPosition;
     }
     pSlot->timer = 0;
-    if (positionMode == 0) {
+    if (positionMode == BATTLE_SOUND_POSITION_UNPLACED) {
         SoundPlaySoundEffectOnPairWithLevels(pSlot->soundEffect, pSlot->elementIndex, SPU_VOL_MAX, SPU_PAN_CENTER);
     }
 }
@@ -322,10 +322,10 @@ void BattleUpdateSoundSlotPositions(void) {
         if (pSlot->active == 0) {
             continue;
         }
-        if (pSlot->positionMode == 0) {
+        if (pSlot->positionMode == BATTLE_SOUND_POSITION_UNPLACED) {
             continue;
         }
-        if (pSlot->positionMode == 1) {
+        if (pSlot->positionMode == BATTLE_SOUND_POSITION_FIXED) {
             pos.vx = pSlot->position.vx;
             pos.vy = pSlot->position.vy;
             pos.vz = pSlot->position.vz;
