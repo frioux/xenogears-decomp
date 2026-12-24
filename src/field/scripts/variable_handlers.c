@@ -3,12 +3,22 @@
 #include "field/actor.h"
 #include "psyq/rand.h"
 
+// The mask byte of an instruction: a set bit makes the argument an immediate
+#define FIELD_SCRIPT_ARG1_IMMEDIATE 0x80
+#define FIELD_SCRIPT_ARG2_IMMEDIATE 0x40
+#define FIELD_SCRIPT_ARG3_IMMEDIATE 0x20
+#define FIELD_SCRIPT_ARG4_IMMEDIATE 0x10
+#define FIELD_SCRIPT_ARG5_IMMEDIATE 0x8
+#define FIELD_SCRIPT_ARG6_IMMEDIATE 0x4
+#define FIELD_SCRIPT_ARG7_IMMEDIATE 0x2
+#define FIELD_SCRIPT_ARG8_IMMEDIATE 0x1
+
 void FieldScriptVMHandlerNoOp(void) {}
 
 // If the argument bit is set, treat the argument as an immediate,
 // if not, the argument is loaded from the script VM's RAM.
 int FieldScriptArgument1(int index, int mask) {
-    if ((mask & 0x80) == 0) {
+    if ((mask & FIELD_SCRIPT_ARG1_IMMEDIATE) == 0) {
         return FieldScriptVMGetVariableValue(
             FieldScriptVMGetInstructionArgument(index) & 0xFFFF
         ); 
@@ -17,7 +27,7 @@ int FieldScriptArgument1(int index, int mask) {
 }
 
 int FieldScriptArgument2(int index, int mask) {
-    if ((mask & 0x40) == 0) {
+    if ((mask & FIELD_SCRIPT_ARG2_IMMEDIATE) == 0) {
         return FieldScriptVMGetVariableValue(
             FieldScriptVMGetInstructionArgument(index) & 0xFFFF
         ); 
@@ -26,7 +36,7 @@ int FieldScriptArgument2(int index, int mask) {
 }
 
 int FieldScriptArgument3(int index, int mask) {
-    if ((mask & 0x20) == 0) {
+    if ((mask & FIELD_SCRIPT_ARG3_IMMEDIATE) == 0) {
         return FieldScriptVMGetVariableValue(
             FieldScriptVMGetInstructionArgument(index) & 0xFFFF
         ); 
@@ -35,7 +45,7 @@ int FieldScriptArgument3(int index, int mask) {
 }
 
 int FieldScriptArgument4(int index, int mask) {
-    if ((mask & 0x10) == 0) {
+    if ((mask & FIELD_SCRIPT_ARG4_IMMEDIATE) == 0) {
         return FieldScriptVMGetVariableValue(
             FieldScriptVMGetInstructionArgument(index) & 0xFFFF
         ); 
@@ -44,7 +54,7 @@ int FieldScriptArgument4(int index, int mask) {
 }
 
 int FieldScriptArgument5(int index, int mask) {
-    if ((mask & 0x8) == 0) {
+    if ((mask & FIELD_SCRIPT_ARG5_IMMEDIATE) == 0) {
         return FieldScriptVMGetVariableValue(
             FieldScriptVMGetInstructionArgument(index) & 0xFFFF
         ); 
@@ -53,7 +63,7 @@ int FieldScriptArgument5(int index, int mask) {
 }
 
 int FieldScriptArgument6(int index, int mask) {
-    if ((mask & 0x4) == 0) {
+    if ((mask & FIELD_SCRIPT_ARG6_IMMEDIATE) == 0) {
         return FieldScriptVMGetVariableValue(
             FieldScriptVMGetInstructionArgument(index) & 0xFFFF
         ); 
@@ -62,7 +72,7 @@ int FieldScriptArgument6(int index, int mask) {
 }
 
 int FieldScriptArgument7(int index, int mask) {
-    if ((mask & 0x2) == 0) {
+    if ((mask & FIELD_SCRIPT_ARG7_IMMEDIATE) == 0) {
         return FieldScriptVMGetVariableValue(
             FieldScriptVMGetInstructionArgument(index) & 0xFFFF
         ); 
@@ -71,7 +81,7 @@ int FieldScriptArgument7(int index, int mask) {
 }
 
 int FieldScriptArgument8(int index, int mask) {
-    if ((mask & 0x1) == 0) {
+    if ((mask & FIELD_SCRIPT_ARG8_IMMEDIATE) == 0) {
         return FieldScriptVMGetVariableValue(
             FieldScriptVMGetInstructionArgument(index) & 0xFFFF
         ); 

@@ -137,7 +137,7 @@ void FieldResetActor(int actorIndex) {
     pActor->moveStep.vy = 0;
     pActor->moveStep.vz = 0;
     pActor->defaultAnimationId = 0;
-    pActor->animationOverride = 0xFF;
+    pActor->animationOverride = FIELD_ANIMATION_OVERRIDE_NONE;
     pActor->parentActorId = 0xFF;
     pActor->curDoorStep = 0;
     pActor->scriptInstructionPointer = 0;

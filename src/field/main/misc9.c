@@ -416,7 +416,7 @@ void FieldShowAreaMap(void) {
         DrawSync(0);
 
         ArchiveCdDataSync(0);
-        ArchiveSetIndex(4, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
         pFile = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex + FIELD_MAP_IMAGE_FIRST_FILE), 0);
         ArchiveReadFileToBuffer(archiveIndex + FIELD_MAP_IMAGE_FIRST_FILE, pFile, 0, 0x80);
         ArchiveCdDataSync(0);
@@ -605,7 +605,7 @@ extern u_long* g_FieldFontTimBuffer;
 
 // Load the two archive files this effect needs
 void FieldLoadTextRenderFiles(void) {
-    ArchiveSetIndex(4, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     g_FieldTextRenderBytesRemaining = ArchiveDecodeSize(FIELD_TEXT_CRAWL_TEXT_FILE);
     g_FieldTextRenderData = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_TEXT_CRAWL_TEXT_FILE), 1);
     ArchiveReadFileToBuffer(FIELD_TEXT_CRAWL_TEXT_FILE, g_FieldTextRenderData, 0, 0x80);

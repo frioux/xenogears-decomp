@@ -1463,7 +1463,7 @@ void FieldRenderActorSprites(u_long* pOt, s32 renderContextIndex) {
             scale.vy = scaleY;
             scaleZ = ((s16)pData->scaleZ * 3) >> 2;
             scale.vz = scaleZ;
-            if (pData->characterId == 7 && g_FieldSceneReloadFlags != 0) {
+            if (pData->characterId == CHARACTER_ID_CHUCHU && g_FieldSceneReloadFlags != 0) {
                 scale.vx = (scaleX * 5) >> 2;
                 scale.vy = (scaleY * 5) >> 2;
                 scale.vz = (scaleZ * 5) >> 2;
@@ -1800,7 +1800,7 @@ void FieldCreateActorSprite(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 m
         AnimScriptTick(pSpriteData);
         TimerWorkListUpdate();
         if (*(u_short*)&pSpriteData->pAnimState->signal == 0xFF) {
-            g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
+            g_FieldActors[actorIndex].pActorData->animationOverride = FIELD_ANIMATION_OVERRIDE_NONE;
             g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
             pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;

@@ -364,6 +364,17 @@ extern u16* g_FieldFadedPaletteBuffer;
 
 // g_FieldRequestCode while no field request is pending
 #define FIELD_REQUEST_CODE_NONE 0xFF
+
+// g_FieldPartyModelLoadState while no party model is being loaded
+#define FIELD_PARTY_MODEL_LOAD_IDLE 0xFF
+// g_FieldGearToggleBlockedOverride value that leaves the computed material alone
+#define FIELD_GEAR_TOGGLE_OVERRIDE_NONE 0xFF
+// g_FieldFadeDuration after a transition
+#define FIELD_FADE_DURATION_DEFAULT 32
+// The second render context's buffer sits this far down VRAM
+#define FIELD_SECOND_BUFFER_Y 0x100
+// g_GameRequestedWdsBankIndex while no bank is asked for
+#define FIELD_WDS_BANK_NONE 0xFF
 // The pending request: the low bits also pick the menu overlay that serves it. A script
 // asks for the main menu with 0, the player's button adds the FIELD_REQUEST_MAIN_MENU bit
 #define FIELD_REQUEST_SCRIPT_MAIN_MENU 0

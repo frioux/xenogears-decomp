@@ -42,8 +42,6 @@
 #define FIELD_ZOOM_FADE_SCALE_UNITY 0x1000
 
 // Frames a fade lasts when a scene teardown resets the fade duration to its
-// default
-#define FIELD_FADE_DURATION_DEFAULT 32
 
 #define FIELD_SCREEN_CENTER_X (SCREEN_WIDTH / 2)
 #define FIELD_SCREEN_CENTER_Y (SCREEN_HEIGHT / 2)
@@ -887,9 +885,9 @@ void FieldPlayStreamedSequence(void) {
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     if (g_FieldStreamPlayerInitialized == 0) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
-        nMode = 1;
-        if (g_FieldStream.id != FIELD_STREAM_ID_NONE || (g_FieldStreamFlags & 0x40)) {
-            nMode = 3;
+        nMode = MOVIE_PLAYER_MODE_CHANNEL_FILTER;
+        if (g_FieldStream.id != FIELD_STREAM_ID_NONE || (g_FieldStreamFlags & FIELD_STREAM_FLAG_NO_XA)) {
+            nMode = MOVIE_PLAYER_MODE_CHANNEL_FILTER | MOVIE_PLAYER_MODE_NO_XA;
         }
         MoviePlayerStart(g_FieldStream.fileIndex + 2, g_FieldStream.startSector, g_FieldStream.frameBase, g_FieldStream.totalFrames, 1, nMode,
             g_FieldStream.loopPlayback, g_FieldStream.imageX1, g_FieldStream.imageY1, g_FieldStream.imageX2, g_FieldStream.imageY2, SCREEN_HEIGHT, FieldSelectStreamRenderContext);
@@ -1267,7 +1265,7 @@ void FieldRunStreamedSequence(void) {
                 }
             }
         } else {
-            if (g_FieldStreamFlags & 0x80) {
+            if (g_FieldStreamFlags & FIELD_STREAM_FLAG_SKIPPABLE) {
                 FieldPollControllers();
                 if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_CIRCLE) {
                     SoundSetCdVolumeWithFade(0, 10);

@@ -17,12 +17,163 @@
 #include "field/effects.h"
 #include "field/camera.h"
 
-// Particle bank page fields whose value has two components, not three
+// Fields of the particle bank page, in the order it lists them
+#define FIELD_DEBUG_PARTICLE_FIELD_BANK 0
+#define FIELD_DEBUG_PARTICLE_FIELD_MAX 1
+#define FIELD_DEBUG_PARTICLE_FIELD_SWAIT 2
+#define FIELD_DEBUG_PARTICLE_FIELD_EWAIT 3
+#define FIELD_DEBUG_PARTICLE_FIELD_SPOS 4
+#define FIELD_DEBUG_PARTICLE_FIELD_EPOS 5
+#define FIELD_DEBUG_PARTICLE_FIELD_SPEED 6
+#define FIELD_DEBUG_PARTICLE_FIELD_GRAVITY 7
+#define FIELD_DEBUG_PARTICLE_FIELD_SRANGE 8
+#define FIELD_DEBUG_PARTICLE_FIELD_ERANGE 9
+#define FIELD_DEBUG_PARTICLE_FIELD_PSWAIT 10
+#define FIELD_DEBUG_PARTICLE_FIELD_PEWAIT 11
+#define FIELD_DEBUG_PARTICLE_FIELD_SHAPE 12
+#define FIELD_DEBUG_PARTICLE_FIELD_COLOR 15
+#define FIELD_DEBUG_PARTICLE_FIELD_COLOR_DELTA 16
+#define FIELD_DEBUG_PARTICLE_FIELD_RANDROT 17
+#define FIELD_DEBUG_PARTICLE_FIELD_SORT 18
+#define FIELD_DEBUG_PARTICLE_FIELD_COLOR_MODE 19
+#define FIELD_DEBUG_PARTICLE_FIELD_ROTANGLE 20
+#define FIELD_DEBUG_PARTICLE_FIELD_RANGE_MODE 21
+// The two whose value has two components, not three
 #define FIELD_DEBUG_PARTICLE_FIELD_SCALE 13
 #define FIELD_DEBUG_PARTICLE_FIELD_SCALE_DELTA 14
 
 // Frames the encounter notice stays on the encounter page
 #define FIELD_DEBUG_ENCOUNTER_NOTICE_FRAMES 60
+
+// Lines the cursor moves over on the RGB calc and fog pages
+#define FIELD_DEBUG_RGB_ITEM_COUNT 4
+#define FIELD_DEBUG_FOG_ITEM_COUNT 8
+
+// The block tags of an image list: pixels and a colour table
+#define FIELD_DEBUG_IMAGE_TAG 0x1100
+#define FIELD_DEBUG_CLUT_TAG 0x1101
+
+// Sound bank ids, by the names the field debugger prints for them
+#define FIELD_DEBUG_SOUND_BANK_MAIN_SE 0
+#define FIELD_DEBUG_SOUND_BANK_BAT_SE 1
+#define FIELD_DEBUG_SOUND_BANK_GEAR_SE 2
+#define FIELD_DEBUG_SOUND_BANK_AMBI 3
+#define FIELD_DEBUG_SOUND_BANK_AMBI2 4
+#define FIELD_DEBUG_SOUND_BANK_AMBI3 5
+#define FIELD_DEBUG_SOUND_BANK_AMBI4 6
+#define FIELD_DEBUG_SOUND_BANK_MOVIE14 7
+#define FIELD_DEBUG_SOUND_BANK_MINATO 32
+#define FIELD_DEBUG_SOUND_BANK_LAHAN 33
+#define FIELD_DEBUG_SOUND_BANK_JYUKAI 34
+#define FIELD_DEBUG_SOUND_BANK_SHITAN 35
+#define FIELD_DEBUG_SOUND_BANK_MUSI 36
+#define FIELD_DEBUG_SOUND_BANK_CHURCH 37
+#define FIELD_DEBUG_SOUND_BANK_BATTLE2 38
+#define FIELD_DEBUG_SOUND_BANK_CHUCHU 39
+#define FIELD_DEBUG_SOUND_BANK_OVER 40
+#define FIELD_DEBUG_SOUND_BANK_ORGEL 41
+#define FIELD_DEBUG_SOUND_BANK_BATTLE3 42
+#define FIELD_DEBUG_SOUND_BANK_AJITO 43
+#define FIELD_DEBUG_SOUND_BANK_EMERADA 44
+#define FIELD_DEBUG_SOUND_BANK_ELLIE 45
+#define FIELD_DEBUG_SOUND_BANK_WORLD 46
+#define FIELD_DEBUG_SOUND_BANK_SAD 47
+#define FIELD_DEBUG_SOUND_BANK_AVE 48
+#define FIELD_DEBUG_SOUND_BANK_ELLIE2 49
+#define FIELD_DEBUG_SOUND_BANK_BALTO 50
+#define FIELD_DEBUG_SOUND_BANK_DAJIL 51
+#define FIELD_DEBUG_SOUND_BANK_MARIA1 52
+#define FIELD_DEBUG_SOUND_BANK_MARIA2 53
+#define FIELD_DEBUG_SOUND_BANK_HESHU 54
+#define FIELD_DEBUG_SOUND_BANK_KAISOU 55
+#define FIELD_DEBUG_SOUND_BANK_PINCH 56
+#define FIELD_DEBUG_SOUND_BANK_PORGAN 57
+#define FIELD_DEBUG_SOUND_BANK_BABEL 58
+#define FIELD_DEBUG_SOUND_BANK_SOLACHU 59
+#define FIELD_DEBUG_SOUND_BANK_SHINNYU 60
+#define FIELD_DEBUG_SOUND_BANK_INBOU 61
+#define FIELD_DEBUG_SOUND_BANK_IDO 62
+#define FIELD_DEBUG_SOUND_BANK_TAKEOFF 63
+#define FIELD_DEBUG_SOUND_BANK_GLAERF 64
+#define FIELD_DEBUG_SOUND_BANK_LAST 65
+#define FIELD_DEBUG_SOUND_BANK_SHEBAT 66
+#define FIELD_DEBUG_SOUND_BANK_DUNGEON 67
+#define FIELD_DEBUG_SOUND_BANK_LASTBAT 68
+#define FIELD_DEBUG_SOUND_BANK_SOLARIS 69
+#define FIELD_DEBUG_SOUND_BANK_VOMARIA 181
+#define FIELD_DEBUG_SOUND_BANK_MELMV 182
+#define FIELD_DEBUG_SOUND_BANK_YUGUMV 183
+#define FIELD_DEBUG_SOUND_BANK_ZOHARUMV 184
+#define FIELD_DEBUG_SOUND_BANK_VOMAGIC5 185
+#define FIELD_DEBUG_SOUND_BANK_VOMAGIC4 186
+#define FIELD_DEBUG_SOUND_BANK_VOMAGIC3 187
+#define FIELD_DEBUG_SOUND_BANK_VOIVENT3 188
+#define FIELD_DEBUG_SOUND_BANK_VOIVENT2 189
+#define FIELD_DEBUG_SOUND_BANK_VOBOSSM 190
+#define FIELD_DEBUG_SOUND_BANK_VOBOSSL 191
+#define FIELD_DEBUG_SOUND_BANK_VOCHU6 192
+#define FIELD_DEBUG_SOUND_BANK_VOMAGIC2 193
+#define FIELD_DEBUG_SOUND_BANK_VOMAGIC1 194
+#define FIELD_DEBUG_SOUND_BANK_MOVIE15 195
+#define FIELD_DEBUG_SOUND_BANK_MOVIE16 196
+#define FIELD_DEBUG_SOUND_BANK_MOVIE18 197
+#define FIELD_DEBUG_SOUND_BANK_VOIVENT 198
+#define FIELD_DEBUG_SOUND_BANK_DAMAGE 199
+#define FIELD_DEBUG_SOUND_BANK_VOFEI 200
+#define FIELD_DEBUG_SOUND_BANK_VOFEI1 201
+#define FIELD_DEBUG_SOUND_BANK_VOFEI2 202
+#define FIELD_DEBUG_SOUND_BANK_VOFEI3 203
+#define FIELD_DEBUG_SOUND_BANK_VOFEI4 204
+#define FIELD_DEBUG_SOUND_BANK_VOFEI5 205
+#define FIELD_DEBUG_SOUND_BANK_VOFEI6 206
+#define FIELD_DEBUG_SOUND_BANK_VOELLIE 207
+#define FIELD_DEBUG_SOUND_BANK_VOELLIE1 208
+#define FIELD_DEBUG_SOUND_BANK_VOELLIE2 209
+#define FIELD_DEBUG_SOUND_BANK_VOELLIE3 210
+#define FIELD_DEBUG_SOUND_BANK_VOELLIE4 211
+#define FIELD_DEBUG_SOUND_BANK_VOELLIE5 212
+#define FIELD_DEBUG_SOUND_BANK_VOELLIE6 213
+#define FIELD_DEBUG_SOUND_BANK_VOELLIE7 214
+#define FIELD_DEBUG_SOUND_BANK_VOELLIE8 215
+#define FIELD_DEBUG_SOUND_BANK_VOSHITA 216
+#define FIELD_DEBUG_SOUND_BANK_VOSHITA1 217
+#define FIELD_DEBUG_SOUND_BANK_VOSHITA2 218
+#define FIELD_DEBUG_SOUND_BANK_VOSHITA3 219
+#define FIELD_DEBUG_SOUND_BANK_VOSHITA4 220
+#define FIELD_DEBUG_SOUND_BANK_VOSHITA5 221
+#define FIELD_DEBUG_SOUND_BANK_VOSHITA6 222
+#define FIELD_DEBUG_SOUND_BANK_VOBALUTO 223
+#define FIELD_DEBUG_SOUND_BANK_VOBALU1 224
+#define FIELD_DEBUG_SOUND_BANK_VOBALU2 225
+#define FIELD_DEBUG_SOUND_BANK_VOBALU3 226
+#define FIELD_DEBUG_SOUND_BANK_VOBALU4 227
+#define FIELD_DEBUG_SOUND_BANK_VOBALU5 228
+#define FIELD_DEBUG_SOUND_BANK_VOBALU6 229
+#define FIELD_DEBUG_SOUND_BANK_VOBALU7 230
+#define FIELD_DEBUG_SOUND_BANK_VORICO 231
+#define FIELD_DEBUG_SOUND_BANK_VORICO1 232
+#define FIELD_DEBUG_SOUND_BANK_VORICO2 233
+#define FIELD_DEBUG_SOUND_BANK_VORICO3 234
+#define FIELD_DEBUG_SOUND_BANK_VORICO4 235
+#define FIELD_DEBUG_SOUND_BANK_VORICO5 236
+#define FIELD_DEBUG_SOUND_BANK_VOBILLY 237
+#define FIELD_DEBUG_SOUND_BANK_VOBILLY1 238
+#define FIELD_DEBUG_SOUND_BANK_VOBILLY2 239
+#define FIELD_DEBUG_SOUND_BANK_VOBILLY3 240
+#define FIELD_DEBUG_SOUND_BANK_VOBILLY4 241
+#define FIELD_DEBUG_SOUND_BANK_VOBILLY5 242
+#define FIELD_DEBUG_SOUND_BANK_VOEME 243
+#define FIELD_DEBUG_SOUND_BANK_VOEME1 244
+#define FIELD_DEBUG_SOUND_BANK_VOEME2 245
+#define FIELD_DEBUG_SOUND_BANK_VOEME3 246
+#define FIELD_DEBUG_SOUND_BANK_VOEME4 247
+#define FIELD_DEBUG_SOUND_BANK_VOEME5 248
+#define FIELD_DEBUG_SOUND_BANK_VOCHU 249
+#define FIELD_DEBUG_SOUND_BANK_VOCHU1 250
+#define FIELD_DEBUG_SOUND_BANK_VOCHU2 251
+#define FIELD_DEBUG_SOUND_BANK_VOCHU3 252
+#define FIELD_DEBUG_SOUND_BANK_VOCHU4 253
+#define FIELD_DEBUG_SOUND_BANK_VOCHU5 254
 
 extern int g_FrameDeltaTime;
 extern s32 g_FieldProfileRenderedTime;
@@ -225,7 +376,7 @@ int FieldDebugDrawPage(u_long* ot) {
         return 0;
     }
     for (i = 0; i < g_FieldNumActors; i++) {
-        if ((g_FieldActors[i].status & 0x2000) && g_FieldActors[i].pModelData->pPose == NULL) {
+        if ((g_FieldActors[i].status & ACTOR_STATUS_MORPHING_MODEL) && g_FieldActors[i].pModelData->pPose == NULL) {
             FontPrintfThunk("MIME ERROR %d\n", i);
         }
     }
@@ -288,11 +439,11 @@ int FieldDebugDrawPage(u_long* ot) {
 
             if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
                 if (--g_FieldDebugCursor < 0) {
-                    g_FieldDebugCursor = 3;
+                    g_FieldDebugCursor = FIELD_DEBUG_RGB_ITEM_COUNT - 1;
                 }
             }
             if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-                if (++g_FieldDebugCursor >= 4) {
+                if (++g_FieldDebugCursor >= FIELD_DEBUG_RGB_ITEM_COUNT) {
                     g_FieldDebugCursor = 0;
                 }
             }
@@ -329,11 +480,11 @@ int FieldDebugDrawPage(u_long* ot) {
 
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_R2) {
             if (--g_FieldDebugCursor < 0) {
-                g_FieldDebugCursor = 7;
+                g_FieldDebugCursor = FIELD_DEBUG_FOG_ITEM_COUNT - 1;
             }
         }
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
-            if (++g_FieldDebugCursor >= 8) {
+            if (++g_FieldDebugCursor >= FIELD_DEBUG_FOG_ITEM_COUNT) {
                 g_FieldDebugCursor = 0;
             }
         }
@@ -383,7 +534,7 @@ int FieldDebugDrawPage(u_long* ot) {
         }
         break;
     }
-    case 1: {
+    case FIELD_DEBUG_PAGE_PLAYER: {
         int cameraDirection;
 
         FontPrintfThunk("---------- Player Info -----\n");
@@ -402,7 +553,7 @@ int FieldDebugDrawPage(u_long* ot) {
             g_Scene.sceneScale);
         cameraDirection = (u16)FieldGetCameraDirection();
         FontPrintfThunk("CamDIR=%d ChrDIR=%d MapNum=%d\n\n", cameraDirection,
-            (u16)FieldGetPlayerActorDirection(), g_GameSceneMapNum & 0x3FFF);
+            (u16)FieldGetPlayerActorDirection(), g_GameSceneMapNum & WORLD_MAP_MAP_NUM_MASK);
         FontPrintfThunk("Cam AT   X%6d Z%6d Y%6d\n", g_CameraAt.vx >> 16, g_CameraAt.vz >> 16,
             g_CameraAt.vy >> 16);
         FontPrintfThunk("Cam EYE  X%6d Z%6d Y%6d\n", g_CameraEye.vx >> 16, g_CameraEye.vz >> 16,
@@ -422,9 +573,10 @@ int FieldDebugDrawPage(u_long* ot) {
         FontPrintfThunk("Total Object =%d\n", g_FieldNumActors);
         break;
     }
-    case 2:
+    case FIELD_DEBUG_PAGE_MEMORY:
         FontPrintfThunk("---------- Memory Info -----\n");
-        HeapDebugDump(0, g_FieldDebugCursor, 15, 220);
+        HeapDebugDump(0, g_FieldDebugCursor, 15, HEAP_DEBUG_PRINT_CONTENTS | HEAP_DEBUG_PRINT_FUNCTION |
+                      HEAP_DEBUG_PRINT_USER | HEAP_DEBUG_PRINT_SIZE | HEAP_DEBUG_PRINT_ADDRESS);
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
             g_FieldDebugCursor += 4;
         }
@@ -434,7 +586,7 @@ int FieldDebugDrawPage(u_long* ot) {
     printFreeSize:
         FontPrintfThunk("Free Size=%x\n", HeapGetTotalFreeSize());
         break;
-    case 3: {
+    case FIELD_DEBUG_PAGE_EVENT_INFO: {
         int material;
 
         FontPrintfThunk("---------- Event Info ------\n");
@@ -481,17 +633,17 @@ int FieldDebugDrawPage(u_long* ot) {
             g_pGameState->gearRide[1], g_pGameState->gearRide[2]);
         FontPrintfThunk("GearNum=");
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-            if (g_GamePartyMembers[i] == 0xFF) {
+            if (g_GamePartyMembers[i] == CHARACTER_ID_NONE) {
                 break;
             }
             FontPrintfThunk(" %d", g_pGameState->characters[g_GamePartyMembers[i]].gearId);
         }
         FontPrintfThunk("\nTYPE=");
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-            if (g_GamePartyMembers[i] == 0xFF) {
+            if (g_GamePartyMembers[i] == CHARACTER_ID_NONE) {
                 break;
             }
-            if (g_FieldPartyActorSlots[i] == 0xFF) {
+            if (g_FieldPartyActorSlots[i] == ACTOR_ID_INVALID) {
                 break;
             }
             switch ((g_FieldActors[g_FieldPartyActorSlots[i]].pActorData->scriptFlags.flags >> 8) & 7) {
@@ -529,7 +681,7 @@ int FieldDebugDrawPage(u_long* ot) {
         }
         break;
     }
-    case 4:
+    case FIELD_DEBUG_PAGE_EVENT_DEBUG:
         FontPrintfThunk("---------- Event DEBUG -----\n");
         for (i = g_FieldDebugCursor, count = 0; i < g_FieldActiveActorCount; i++, count++) {
             FontPrintfThunk("ActNum=%3d RUN=%04x\n", i,
@@ -543,7 +695,7 @@ int FieldDebugDrawPage(u_long* ot) {
             FontPrintfThunk("Pos X%6d Z%6d Y%6d\n", g_FieldActors[i].pActorData->position.vx >> 16,
                 g_FieldActors[i].pActorData->position.vz >> 16, g_FieldActors[i].pActorData->position.vy >> 16);
             FontPrintfThunk("M1=%x M2=%x", g_FieldActors[i].pActorData->scriptFlags.flags, g_FieldActors[i].pActorData->flags);
-            if (!(g_FieldActors[i].pActorData->flags & 0x4000000)) {
+            if (!(g_FieldActors[i].pActorData->flags & ACTOR_FLAG_TALK_DISABLED)) {
                 FontPrintfThunk("\n\n");
             } else {
                 FontPrintfThunk(" TALK OFF\n\n");
@@ -559,7 +711,7 @@ int FieldDebugDrawPage(u_long* ot) {
             g_FieldDebugCursor--;
         }
         break;
-    case 5:
+    case FIELD_DEBUG_PAGE_CPU_TIME:
         FontPrintfThunk("---------- CPU Time --------\n");
         for (i = 0; i < g_FieldDebugProfileSampleCount; i++) {
             FontPrintfThunk("%s = %6d\n", g_FieldDebugProfileSamples[i].pName, g_FieldDebugProfileSamples[i].time);
@@ -567,7 +719,7 @@ int FieldDebugDrawPage(u_long* ot) {
         FontPrintfThunk("\nCPU=%6d GPU=%6d\n", g_FieldProfileRenderedTime, g_FrameDeltaTime);
         FontPrintfThunk("PolyCount %d / %d\n", g_ModelEmittedPacketCount, g_ModelPolyCount);
         break;
-    case 6:
+    case FIELD_DEBUG_PAGE_RAM_MAP:
         FontPrintfThunk("---------- RAM MAP ---------\n");
         for (i = g_FieldDebugCursor, count = 0; i < 0x400; i++, count++) {
             FontPrintfThunk("ADD %04x:%08x %06d\n", i * 2, FieldScriptVMGetVariableValue(i * 2),
@@ -583,12 +735,12 @@ int FieldDebugDrawPage(u_long* ot) {
             g_FieldDebugCursor -= 4;
         }
         break;
-    case 7:
+    case FIELD_DEBUG_PAGE_PARTICLE:
         FontPrintfThunk("---------- PARTICLE -----------\n");
         if (g_FieldP2ButtonsPressRepeat & CTRL_BTN_SELECT) {
             FieldParticleActorStop(g_PlayerActorIndex, 1);
             for (i = 0; i < NUM_PARTICLE_BANKS; i++) {
-                if (g_FieldParticleTargetActor == 0xFF) {
+                if (g_FieldParticleTargetActor == ACTOR_ID_INVALID) {
                     g_FieldDefaultParticleBanks[i].targetActorID = g_PlayerActorIndex;
                 } else {
                     g_FieldDefaultParticleBanks[i].targetActorID = g_FieldParticleTargetActor;
@@ -598,7 +750,7 @@ int FieldDebugDrawPage(u_long* ot) {
         }
         FieldDebugDrawParticlePage();
         break;
-    case 8:
+    case FIELD_DEBUG_PAGE_ITEM:
         FontPrintfThunk("---------- ITEM -------------\n");
         for (i = g_FieldDebugCursor, count = 0; i < MAX_INVENTORY_ITEMS; i += 4, count++) {
             FontPrintfThunk("%03d=%03d %03d=%03d %03d=%03d %03d=%03d\n",
@@ -617,7 +769,7 @@ int FieldDebugDrawPage(u_long* ot) {
             g_FieldDebugCursor -= 4;
         }
         break;
-    case 9:
+    case FIELD_DEBUG_PAGE_ACCESSORY:
         FontPrintfThunk("---------- ACC --------------\n");
         for (i = g_FieldDebugCursor, count = 0; i < MAX_INVENTORY_ACCESSORIES; i += 4, count++) {
             FontPrintfThunk("%03d=%03d %03d=%03d %03d=%03d %03d=%03d\n",
@@ -636,7 +788,7 @@ int FieldDebugDrawPage(u_long* ot) {
             g_FieldDebugCursor -= 4;
         }
         break;
-    case 10:
+    case FIELD_DEBUG_PAGE_ENCOUNTER:
         FontPrintfThunk("---------- ENCOUNT -------------\n");
         if (g_FieldP1ButtonsPressRepeat & CTRL_BTN_L2) {
             g_FieldDebugCursor++;
@@ -1013,111 +1165,111 @@ void FieldDebugEditParticleBank(int axis, int field) {
     int value;
 
     switch (field) {
-    case 0:
+    case FIELD_DEBUG_PARTICLE_FIELD_BANK:
         g_FieldParticleBankIndex = FieldDebugAdjustValue(g_FieldParticleBankIndex, 0, NUM_PARTICLE_BANKS - 1);
         break;
-    case 1:
+    case FIELD_DEBUG_PARTICLE_FIELD_MAX:
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].max = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].max, 0, 0xFF);
         break;
-    case 2:
+    case FIELD_DEBUG_PARTICLE_FIELD_SWAIT:
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].swait = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].swait, 0, 0x7FFF);
         break;
-    case 3:
+    case FIELD_DEBUG_PARTICLE_FIELD_EWAIT:
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].ewait = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].ewait, 1, 0x7FFF);
         break;
-    case 4:
+    case FIELD_DEBUG_PARTICLE_FIELD_SPOS:
         FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos, axis,
             FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pos, axis), -0x8000, 0x7FFF));
         break;
-    case 5:
+    case FIELD_DEBUG_PARTICLE_FIELD_EPOS:
         FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos, axis,
             FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].epos, axis), -0x8000, 0x7FFF));
         break;
-    case 6:
+    case FIELD_DEBUG_PARTICLE_FIELD_SPEED:
         if (axis == 0) {
             g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speed = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speed, -0x8000, 0x7FFF);
         } else {
             g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speedMultiplier = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].speedMultiplier, 1, 0x7FFF);
         }
         break;
-    case 7:
+    case FIELD_DEBUG_PARTICLE_FIELD_GRAVITY:
         FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity, axis,
             FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].gravity, axis), -0x8000, 0x7FFF));
         break;
-    case 8:
+    case FIELD_DEBUG_PARTICLE_FIELD_SRANGE:
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].srange = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].srange, 0, 0xFFFF);
         break;
-    case 9:
+    case FIELD_DEBUG_PARTICLE_FIELD_ERANGE:
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].erange = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].erange, 0, 0xFFFF);
         break;
-    case 10:
+    case FIELD_DEBUG_PARTICLE_FIELD_PSWAIT:
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pswait = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pswait, 1, 0x7FFF);
         break;
-    case 11:
+    case FIELD_DEBUG_PARTICLE_FIELD_PEWAIT:
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pewait = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].pewait, 1, 0x7FFF);
         break;
-    case 12:
+    case FIELD_DEBUG_PARTICLE_FIELD_SHAPE:
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].shape = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].shape, 0, 0x7FFF);
         break;
-    case 13:
+    case FIELD_DEBUG_PARTICLE_FIELD_SCALE:
         FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale, axis,
             FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scale, axis), -0x8000, 0x7FFF));
         break;
-    case 14:
+    case FIELD_DEBUG_PARTICLE_FIELD_SCALE_DELTA:
         FieldDebugSetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta, axis,
             FieldDebugAdjustValue(FieldDebugGetVectorAxis(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].scaleDelta, axis), -0x8000, 0x7FFF));
         break;
-    case 15:
+    case FIELD_DEBUG_PARTICLE_FIELD_COLOR:
         FieldDebugSetColorChannel(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color, axis,
             FieldDebugAdjustValue(FieldDebugGetColorChannel(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].color, axis), 0, 0xFF));
         break;
-    case 16:
+    case FIELD_DEBUG_PARTICLE_FIELD_COLOR_DELTA:
         FieldDebugSetColorDeltaChannel(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta, axis,
             FieldDebugAdjustValue(FieldDebugGetColorDeltaChannel(&g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].colorDelta, axis), -0x80, 0x7F));
         break;
-    case 17:
+    case FIELD_DEBUG_PARTICLE_FIELD_RANDROT:
         flags = (s16)g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags;
         value = flags & 1;
         flags &= 0xFFFE;
         flags |= FieldDebugAdjustValue(value, 0, 1);
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags = flags;
         break;
-    case 18:
+    case FIELD_DEBUG_PARTICLE_FIELD_SORT:
         flags = (s16)g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags;
         value = (flags >> 1) & 3;
         flags &= 0xFFF9;
         flags |= FieldDebugAdjustValue(value, 0, 3) << 1;
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags = flags;
         break;
-    case 19:
+    case FIELD_DEBUG_PARTICLE_FIELD_COLOR_MODE:
         flags = (s16)g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags;
         value = (flags >> 8) & 3;
         flags &= 0xFCFF;
         flags |= FieldDebugAdjustValue(value, 0, 3) << 8;
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags = flags;
         break;
-    case 20:
+    case FIELD_DEBUG_PARTICLE_FIELD_ROTANGLE:
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].rotAngle = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].rotAngle, 0, 0xFFF);
         break;
-    case 21:
+    case FIELD_DEBUG_PARTICLE_FIELD_RANGE_MODE:
         flags = (s16)g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags;
         value = (flags >> 6) & 3;
         flags &= 0xFF3F;
         flags |= FieldDebugAdjustValue(value, 0, 2) << 6;
         g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].flags = flags;
         break;
-    case 22:
-    case 23:
-    case 24:
-    case 25:
-    case 26:
-    case 27:
-    case 28:
-    case 29:
+    case FIELD_DEBUG_PARTICLE_OFFSET_FIELD:
+    case FIELD_DEBUG_PARTICLE_OFFSET_FIELD + 1:
+    case FIELD_DEBUG_PARTICLE_OFFSET_FIELD + 2:
+    case FIELD_DEBUG_PARTICLE_OFFSET_FIELD + 3:
+    case FIELD_DEBUG_PARTICLE_OFFSET_FIELD + 4:
+    case FIELD_DEBUG_PARTICLE_OFFSET_FIELD + 5:
+    case FIELD_DEBUG_PARTICLE_OFFSET_FIELD + 6:
+    case FIELD_DEBUG_PARTICLE_FIELD_LAST:
         if (axis == 0) {
-            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].x = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].x, -0x8000, 0x7FFF);
+            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - FIELD_DEBUG_PARTICLE_OFFSET_FIELD].x = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - FIELD_DEBUG_PARTICLE_OFFSET_FIELD].x, -0x8000, 0x7FFF);
         } else {
-            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].z = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - 22].z, -0x8000, 0x7FFF);
+            g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - FIELD_DEBUG_PARTICLE_OFFSET_FIELD].z = FieldDebugAdjustValue(g_FieldDefaultParticleBanks[g_FieldParticleBankIndex].directions[field - FIELD_DEBUG_PARTICLE_OFFSET_FIELD].z, -0x8000, 0x7FFF);
         }
         break;
     }
@@ -1158,7 +1310,7 @@ int FieldDebugLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s1
     for (i = 0; i < count; i++) {
         tag = *(u32*)p;
         p += 4;
-        if (tag == 0x1100) {
+        if (tag == FIELD_DEBUG_IMAGE_TAG) {
             switch (mode) {
                 case 1:
                     rect.x = x + ((u16*)p)[2];
@@ -1180,7 +1332,7 @@ int FieldDebugLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s1
             p += 2;
             LoadImage(&rect, (u_long*)p);
             p += rect.w * rect.h * 2;
-        } else if (tag == 0x1101) {
+        } else if (tag == FIELD_DEBUG_CLUT_TAG) {
             switch (clutMode) {
                 case 1:
                     rect.x = clutX + ((u16*)p)[2];
@@ -1211,364 +1363,364 @@ int FieldDebugLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s1
 
 void FieldDebugPrintSoundBankName(u32 bank) {
     switch (bank) {
-    case 0:
+    case FIELD_DEBUG_SOUND_BANK_MAIN_SE:
         FontPrintfThunk("main_se");
         break;
-    case 1:
+    case FIELD_DEBUG_SOUND_BANK_BAT_SE:
         FontPrintfThunk("bat_se");
         break;
-    case 2:
+    case FIELD_DEBUG_SOUND_BANK_GEAR_SE:
         FontPrintfThunk("gear_se");
         break;
-    case 3:
+    case FIELD_DEBUG_SOUND_BANK_AMBI:
         FontPrintfThunk("ambi");
         break;
-    case 4:
+    case FIELD_DEBUG_SOUND_BANK_AMBI2:
         FontPrintfThunk("ambi2");
         break;
-    case 5:
+    case FIELD_DEBUG_SOUND_BANK_AMBI3:
         FontPrintfThunk("ambi3");
         break;
-    case 6:
+    case FIELD_DEBUG_SOUND_BANK_AMBI4:
         FontPrintfThunk("ambi4");
         break;
-    case 32:
+    case FIELD_DEBUG_SOUND_BANK_MINATO:
         FontPrintfThunk("minato");
         break;
-    case 33:
+    case FIELD_DEBUG_SOUND_BANK_LAHAN:
         FontPrintfThunk("lahan");
         break;
-    case 34:
+    case FIELD_DEBUG_SOUND_BANK_JYUKAI:
         FontPrintfThunk("jyukai");
         break;
-    case 35:
+    case FIELD_DEBUG_SOUND_BANK_SHITAN:
         FontPrintfThunk("shitan");
         break;
-    case 36:
+    case FIELD_DEBUG_SOUND_BANK_MUSI:
         FontPrintfThunk("musi");
         break;
-    case 37:
+    case FIELD_DEBUG_SOUND_BANK_CHURCH:
         FontPrintfThunk("church");
         break;
-    case 38:
+    case FIELD_DEBUG_SOUND_BANK_BATTLE2:
         FontPrintfThunk("battle2");
         break;
-    case 39:
+    case FIELD_DEBUG_SOUND_BANK_CHUCHU:
         FontPrintfThunk("chuchu");
         break;
-    case 40:
+    case FIELD_DEBUG_SOUND_BANK_OVER:
         FontPrintfThunk("over");
         break;
-    case 41:
+    case FIELD_DEBUG_SOUND_BANK_ORGEL:
         FontPrintfThunk("orgel");
         break;
-    case 42:
+    case FIELD_DEBUG_SOUND_BANK_BATTLE3:
         FontPrintfThunk("battle3");
         break;
-    case 43:
+    case FIELD_DEBUG_SOUND_BANK_AJITO:
         FontPrintfThunk("ajito");
         break;
-    case 44:
+    case FIELD_DEBUG_SOUND_BANK_EMERADA:
         FontPrintfThunk("emerada");
         break;
-    case 45:
+    case FIELD_DEBUG_SOUND_BANK_ELLIE:
         FontPrintfThunk("ellie");
         break;
-    case 46:
+    case FIELD_DEBUG_SOUND_BANK_WORLD:
         FontPrintfThunk("world");
         break;
-    case 47:
+    case FIELD_DEBUG_SOUND_BANK_SAD:
         FontPrintfThunk("sad");
         break;
-    case 48:
+    case FIELD_DEBUG_SOUND_BANK_AVE:
         FontPrintfThunk("ave");
         break;
-    case 49:
+    case FIELD_DEBUG_SOUND_BANK_ELLIE2:
         FontPrintfThunk("ellie2");
         break;
-    case 50:
+    case FIELD_DEBUG_SOUND_BANK_BALTO:
         FontPrintfThunk("balto");
         break;
-    case 51:
+    case FIELD_DEBUG_SOUND_BANK_DAJIL:
         FontPrintfThunk("dajil");
         break;
-    case 52:
+    case FIELD_DEBUG_SOUND_BANK_MARIA1:
         FontPrintfThunk("maria1");
         break;
-    case 53:
+    case FIELD_DEBUG_SOUND_BANK_MARIA2:
         FontPrintfThunk("maria2");
         break;
-    case 54:
+    case FIELD_DEBUG_SOUND_BANK_HESHU:
         FontPrintfThunk("heshu");
         break;
-    case 55:
+    case FIELD_DEBUG_SOUND_BANK_KAISOU:
         FontPrintfThunk("kaisou");
         break;
-    case 56:
+    case FIELD_DEBUG_SOUND_BANK_PINCH:
         FontPrintfThunk("pinch");
         break;
-    case 57:
+    case FIELD_DEBUG_SOUND_BANK_PORGAN:
         FontPrintfThunk("porgan");
         break;
-    case 58:
+    case FIELD_DEBUG_SOUND_BANK_BABEL:
         FontPrintfThunk("babel");
         break;
-    case 59:
+    case FIELD_DEBUG_SOUND_BANK_SOLACHU:
         FontPrintfThunk("solachu");
         break;
-    case 60:
+    case FIELD_DEBUG_SOUND_BANK_SHINNYU:
         FontPrintfThunk("shinnyu");
         break;
-    case 61:
+    case FIELD_DEBUG_SOUND_BANK_INBOU:
         FontPrintfThunk("inbou");
         break;
-    case 62:
+    case FIELD_DEBUG_SOUND_BANK_IDO:
         FontPrintfThunk("ido");
         break;
-    case 63:
+    case FIELD_DEBUG_SOUND_BANK_TAKEOFF:
         FontPrintfThunk("takeoff");
         break;
-    case 64:
+    case FIELD_DEBUG_SOUND_BANK_GLAERF:
         FontPrintfThunk("glaerf");
         break;
-    case 65:
+    case FIELD_DEBUG_SOUND_BANK_LAST:
         FontPrintfThunk("last");
         break;
-    case 66:
+    case FIELD_DEBUG_SOUND_BANK_SHEBAT:
         FontPrintfThunk("shebat");
         break;
-    case 67:
+    case FIELD_DEBUG_SOUND_BANK_DUNGEON:
         FontPrintfThunk("dungeon");
         break;
-    case 68:
+    case FIELD_DEBUG_SOUND_BANK_LASTBAT:
         FontPrintfThunk("lastbat");
         break;
-    case 69:
+    case FIELD_DEBUG_SOUND_BANK_SOLARIS:
         FontPrintfThunk("solaris");
         break;
-    case 181:
+    case FIELD_DEBUG_SOUND_BANK_VOMARIA:
         FontPrintfThunk("vomaria");
         break;
-    case 182:
+    case FIELD_DEBUG_SOUND_BANK_MELMV:
         FontPrintfThunk("melmv");
         break;
-    case 183:
+    case FIELD_DEBUG_SOUND_BANK_YUGUMV:
         FontPrintfThunk("yugumv");
         break;
-    case 184:
+    case FIELD_DEBUG_SOUND_BANK_ZOHARUMV:
         FontPrintfThunk("zoharumv");
         break;
-    case 185:
+    case FIELD_DEBUG_SOUND_BANK_VOMAGIC5:
         FontPrintfThunk("vomagic5");
         break;
-    case 186:
+    case FIELD_DEBUG_SOUND_BANK_VOMAGIC4:
         FontPrintfThunk("vomagic4");
         break;
-    case 187:
+    case FIELD_DEBUG_SOUND_BANK_VOMAGIC3:
         FontPrintfThunk("vomagic3");
         break;
-    case 188:
+    case FIELD_DEBUG_SOUND_BANK_VOIVENT3:
         FontPrintfThunk("voivent3");
         break;
-    case 189:
+    case FIELD_DEBUG_SOUND_BANK_VOIVENT2:
         FontPrintfThunk("voivent2");
         break;
-    case 190:
+    case FIELD_DEBUG_SOUND_BANK_VOBOSSM:
         FontPrintfThunk("vobossm");
         break;
-    case 191:
+    case FIELD_DEBUG_SOUND_BANK_VOBOSSL:
         FontPrintfThunk("vobossl");
         break;
-    case 192:
+    case FIELD_DEBUG_SOUND_BANK_VOCHU6:
         FontPrintfThunk("vochu6");
         break;
-    case 193:
+    case FIELD_DEBUG_SOUND_BANK_VOMAGIC2:
         FontPrintfThunk("vomagic2");
         break;
-    case 194:
+    case FIELD_DEBUG_SOUND_BANK_VOMAGIC1:
         FontPrintfThunk("vomagic1");
         break;
-    case 7:
+    case FIELD_DEBUG_SOUND_BANK_MOVIE14:
         FontPrintfThunk("movie14");
         break;
-    case 195:
+    case FIELD_DEBUG_SOUND_BANK_MOVIE15:
         FontPrintfThunk("movie15");
         break;
-    case 196:
+    case FIELD_DEBUG_SOUND_BANK_MOVIE16:
         FontPrintfThunk("movie16");
         break;
-    case 197:
+    case FIELD_DEBUG_SOUND_BANK_MOVIE18:
         FontPrintfThunk("movie18");
         break;
-    case 198:
+    case FIELD_DEBUG_SOUND_BANK_VOIVENT:
         FontPrintfThunk("voivent");
         break;
-    case 199:
+    case FIELD_DEBUG_SOUND_BANK_DAMAGE:
         FontPrintfThunk("damage");
         break;
-    case 200:
+    case FIELD_DEBUG_SOUND_BANK_VOFEI:
         FontPrintfThunk("vofei");
         break;
-    case 201:
+    case FIELD_DEBUG_SOUND_BANK_VOFEI1:
         FontPrintfThunk("vofei1");
         break;
-    case 202:
+    case FIELD_DEBUG_SOUND_BANK_VOFEI2:
         FontPrintfThunk("vofei2");
         break;
-    case 203:
+    case FIELD_DEBUG_SOUND_BANK_VOFEI3:
         FontPrintfThunk("vofei3");
         break;
-    case 204:
+    case FIELD_DEBUG_SOUND_BANK_VOFEI4:
         FontPrintfThunk("vofei4");
         break;
-    case 205:
+    case FIELD_DEBUG_SOUND_BANK_VOFEI5:
         FontPrintfThunk("vofei5");
         break;
-    case 206:
+    case FIELD_DEBUG_SOUND_BANK_VOFEI6:
         FontPrintfThunk("vofei6");
         break;
-    case 207:
+    case FIELD_DEBUG_SOUND_BANK_VOELLIE:
         FontPrintfThunk("voellie");
         break;
-    case 208:
+    case FIELD_DEBUG_SOUND_BANK_VOELLIE1:
         FontPrintfThunk("voellie1");
         break;
-    case 209:
+    case FIELD_DEBUG_SOUND_BANK_VOELLIE2:
         FontPrintfThunk("voellie2");
         break;
-    case 210:
+    case FIELD_DEBUG_SOUND_BANK_VOELLIE3:
         FontPrintfThunk("voellie3");
         break;
-    case 211:
+    case FIELD_DEBUG_SOUND_BANK_VOELLIE4:
         FontPrintfThunk("voellie4");
         break;
-    case 212:
+    case FIELD_DEBUG_SOUND_BANK_VOELLIE5:
         FontPrintfThunk("voellie5");
         break;
-    case 213:
+    case FIELD_DEBUG_SOUND_BANK_VOELLIE6:
         FontPrintfThunk("voellie6");
         break;
-    case 214:
+    case FIELD_DEBUG_SOUND_BANK_VOELLIE7:
         FontPrintfThunk("voellie7");
         break;
-    case 215:
+    case FIELD_DEBUG_SOUND_BANK_VOELLIE8:
         FontPrintfThunk("voellie8");
         break;
-    case 216:
+    case FIELD_DEBUG_SOUND_BANK_VOSHITA:
         FontPrintfThunk("voshita");
         break;
-    case 217:
+    case FIELD_DEBUG_SOUND_BANK_VOSHITA1:
         FontPrintfThunk("voshita1");
         break;
-    case 218:
+    case FIELD_DEBUG_SOUND_BANK_VOSHITA2:
         FontPrintfThunk("voshita2");
         break;
-    case 219:
+    case FIELD_DEBUG_SOUND_BANK_VOSHITA3:
         FontPrintfThunk("voshita3");
         break;
-    case 220:
+    case FIELD_DEBUG_SOUND_BANK_VOSHITA4:
         FontPrintfThunk("voshita4");
         break;
-    case 221:
+    case FIELD_DEBUG_SOUND_BANK_VOSHITA5:
         FontPrintfThunk("voshita5");
         break;
-    case 222:
+    case FIELD_DEBUG_SOUND_BANK_VOSHITA6:
         FontPrintfThunk("voshita6");
         break;
-    case 223:
+    case FIELD_DEBUG_SOUND_BANK_VOBALUTO:
         FontPrintfThunk("vobaluto");
         break;
-    case 224:
+    case FIELD_DEBUG_SOUND_BANK_VOBALU1:
         FontPrintfThunk("vobalu1");
         break;
-    case 225:
+    case FIELD_DEBUG_SOUND_BANK_VOBALU2:
         FontPrintfThunk("vobalu2");
         break;
-    case 226:
+    case FIELD_DEBUG_SOUND_BANK_VOBALU3:
         FontPrintfThunk("vobalu3");
         break;
-    case 227:
+    case FIELD_DEBUG_SOUND_BANK_VOBALU4:
         FontPrintfThunk("vobalu4");
         break;
-    case 228:
+    case FIELD_DEBUG_SOUND_BANK_VOBALU5:
         FontPrintfThunk("vobalu5");
         break;
-    case 229:
+    case FIELD_DEBUG_SOUND_BANK_VOBALU6:
         FontPrintfThunk("vobalu6");
         break;
-    case 230:
+    case FIELD_DEBUG_SOUND_BANK_VOBALU7:
         FontPrintfThunk("vobalu7");
         break;
-    case 231:
+    case FIELD_DEBUG_SOUND_BANK_VORICO:
         FontPrintfThunk("vorico");
         break;
-    case 232:
+    case FIELD_DEBUG_SOUND_BANK_VORICO1:
         FontPrintfThunk("vorico1");
         break;
-    case 233:
+    case FIELD_DEBUG_SOUND_BANK_VORICO2:
         FontPrintfThunk("vorico2");
         break;
-    case 234:
+    case FIELD_DEBUG_SOUND_BANK_VORICO3:
         FontPrintfThunk("vorico3");
         break;
-    case 235:
+    case FIELD_DEBUG_SOUND_BANK_VORICO4:
         FontPrintfThunk("vorico4");
         break;
-    case 236:
+    case FIELD_DEBUG_SOUND_BANK_VORICO5:
         FontPrintfThunk("vorico5");
         break;
-    case 237:
+    case FIELD_DEBUG_SOUND_BANK_VOBILLY:
         FontPrintfThunk("vobilly");
         break;
-    case 238:
+    case FIELD_DEBUG_SOUND_BANK_VOBILLY1:
         FontPrintfThunk("vobilly1");
         break;
-    case 239:
+    case FIELD_DEBUG_SOUND_BANK_VOBILLY2:
         FontPrintfThunk("vobilly2");
         break;
-    case 240:
+    case FIELD_DEBUG_SOUND_BANK_VOBILLY3:
         FontPrintfThunk("vobilly3");
         break;
-    case 241:
+    case FIELD_DEBUG_SOUND_BANK_VOBILLY4:
         FontPrintfThunk("vobilly4");
         break;
-    case 242:
+    case FIELD_DEBUG_SOUND_BANK_VOBILLY5:
         FontPrintfThunk("vobilly5");
         break;
-    case 243:
+    case FIELD_DEBUG_SOUND_BANK_VOEME:
         FontPrintfThunk("voeme");
         break;
-    case 244:
+    case FIELD_DEBUG_SOUND_BANK_VOEME1:
         FontPrintfThunk("voeme1");
         break;
-    case 245:
+    case FIELD_DEBUG_SOUND_BANK_VOEME2:
         FontPrintfThunk("voeme2");
         break;
-    case 246:
+    case FIELD_DEBUG_SOUND_BANK_VOEME3:
         FontPrintfThunk("voeme3");
         break;
-    case 247:
+    case FIELD_DEBUG_SOUND_BANK_VOEME4:
         FontPrintfThunk("voeme4");
         break;
-    case 248:
+    case FIELD_DEBUG_SOUND_BANK_VOEME5:
         FontPrintfThunk("voeme5");
         break;
-    case 249:
+    case FIELD_DEBUG_SOUND_BANK_VOCHU:
         FontPrintfThunk("vochu");
         break;
-    case 250:
+    case FIELD_DEBUG_SOUND_BANK_VOCHU1:
         FontPrintfThunk("vochu1");
         break;
-    case 251:
+    case FIELD_DEBUG_SOUND_BANK_VOCHU2:
         FontPrintfThunk("vochu2");
         break;
-    case 252:
+    case FIELD_DEBUG_SOUND_BANK_VOCHU3:
         FontPrintfThunk("vochu3");
         break;
-    case 253:
+    case FIELD_DEBUG_SOUND_BANK_VOCHU4:
         FontPrintfThunk("vochu4");
         break;
-    case 254:
+    case FIELD_DEBUG_SOUND_BANK_VOCHU5:
         FontPrintfThunk("vochu5");
         break;
     }

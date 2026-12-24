@@ -94,8 +94,8 @@ void FieldScriptVMHandlerResetScriptSlots(void) {
         g_FieldScriptVMCurActor->scripts[i].currentIP = ACTOR_SCRIPT_CURRENT_IP_NONE;
         g_FieldScriptVMCurActor->scripts[i].isInUse = 0;
         g_FieldScriptVMCurActor->scripts[i].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
-        g_FieldScriptVMCurActor->scripts[i].moveFramesLeft = 0xFFFF;
-        g_FieldScriptVMCurActor->scripts[i].moveMode = 0x0;
+        g_FieldScriptVMCurActor->scripts[i].moveFramesLeft = FIELD_MOVE_FRAMES_UNSET;
+        g_FieldScriptVMCurActor->scripts[i].moveMode = FIELD_MOVE_MODE_POSITION;
     }
 
     g_FieldScriptVMCurActor->curScriptIndex = 0;
@@ -357,8 +357,8 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
         g_FieldScriptVMCurActor->scripts[i].currentIP = ACTOR_SCRIPT_CURRENT_IP_NONE;
         g_FieldScriptVMCurActor->scripts[i].isInUse = 0x0;
         g_FieldScriptVMCurActor->scripts[i].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
-        g_FieldScriptVMCurActor->scripts[i].moveFramesLeft = 0xFFFF;
-        g_FieldScriptVMCurActor->scripts[i].moveMode = 0x0;
+        g_FieldScriptVMCurActor->scripts[i].moveFramesLeft = FIELD_MOVE_FRAMES_UNSET;
+        g_FieldScriptVMCurActor->scripts[i].moveMode = FIELD_MOVE_MODE_POSITION;
     }
     
     g_FieldCurActorIndex = 0;
@@ -803,7 +803,7 @@ void FieldRestoreActorAnimStates(void) {
         pActorData = g_FieldActors[i].pActorData;
         pData = g_WorldMapSaveCursor;
         g_WorldMapSaveCursor += sizeof(FieldActorTargetTrack);
-        if (pActorData->specialAnimArchiveIndex != -1 && pActorData->animationOverride != 0xFF) {
+        if (pActorData->specialAnimArchiveIndex != -1 && pActorData->animationOverride != FIELD_ANIMATION_OVERRIDE_NONE) {
             *(u_short*)(pData + 0x20) = pActorData->animationOverride;
         }
 

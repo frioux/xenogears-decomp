@@ -108,6 +108,9 @@ extern void FieldTextBoxUpdate(void);
 // The text box can keep three face textures loaded at a time.
 #define FIELD_PORTRAIT_SLOT_COUNT 3
 
+// ActorData::faceId while the actor has no portrait face, and the portraitId of an empty slot
+#define FIELD_FACE_ID_NONE 0xFF
+
 #define FIELD_PORTRAIT_SLOT_FREE 0
 #define FIELD_PORTRAIT_SLOT_LOADING 1
 #define FIELD_PORTRAIT_SLOT_LOADED 2

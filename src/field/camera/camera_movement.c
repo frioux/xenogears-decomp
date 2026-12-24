@@ -74,7 +74,7 @@ void FieldScriptInitializeCameraFromScene(void) {
 }
 
 void FieldScriptEnterScriptedCamera(void) {
-    g_FieldCameraMode = 1;
+    g_FieldCameraMode = FIELD_CAMERA_MODE_SCRIPTED;
     g_FieldScriptMaxInstructionCount += 4;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
     g_FieldScriptedCamera.circleScale = 0x1000;
@@ -92,14 +92,14 @@ void FieldScriptExitScriptedCamera(void) {
 
     pMode = &g_FieldCameraMode;
     switch (*pMode) {
-    case 0:
+    case FIELD_CAMERA_MODE_SCENE:
         g_Scene.flags &= 0x7FFF;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
         return;
-    case 1:
+    case FIELD_CAMERA_MODE_SCRIPTED:
         value = FieldScriptVMGetArgument(1);
         if (value == 0) {
-            *pMode = 0;
+            *pMode = FIELD_CAMERA_MODE_SCENE;
             g_Scene.flags &= 0x7FFF;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
             g_FieldCameraSnapFrames = FIELD_CAMERA_SNAP_FRAME_COUNT;

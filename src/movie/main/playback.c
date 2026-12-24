@@ -6,6 +6,7 @@
 #include "system/controller.h"
 #include "movie/movie.h"
 #include "main/game.h"
+#include "main/main.h"
 #include "psyq/libetc.h"
 #include "system/sound.h"
 #include "movie/player.h"
@@ -15,6 +16,15 @@
 #define MOVIE_PAD_HOLD_LIMIT_FRAMES 90
 #define MOVIE_PAUSE_STOP_DELAY_FRAMES 5
 #define MOVIE_PAUSE_CD_FADE_FRAMES 10
+
+// g_MoviePlayMode while cross and start stop the movie
+#define MOVIE_PLAY_MODE_SKIPPABLE 0
+// A movie file of this size is not played
+#define MOVIE_STUB_FILE_SIZE 24
+// MoviePlayerUpdate calls per displayed frame, in tenths
+#define MOVIE_UPDATES_PER_FRAME_TENTHS 30
+// Entries of g_MovieFrameStamps and g_MovieFrameStampEnds, interleaved
+#define MOVIE_FRAME_STAMP_COUNT 32
 
 extern MATRIX g_MovieViewMatrix;
 extern u32 g_MovieCurrentFrame;
@@ -83,21 +93,21 @@ void MovieResetPlaybackAndClearScreen(void) {
     RECT rect;
 
     rect = clearRect;
-    g_MoviePlayMode = 0;
+    g_MoviePlayMode = MOVIE_PLAY_MODE_SKIPPABLE;
     g_MoviePadButtons = -1;
-    if (g_MovieStreamArchiveSection == 0) {
+    if (g_MovieStreamArchiveSection == MOVIE_SECTION_PICTURE) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(2)) {
             return;
         }
         SetDispMask(0);
-    } else if (g_MovieStreamArchiveSection == 1) {
+    } else if (g_MovieStreamArchiveSection == MOVIE_SECTION_PICTURE_ADPCM) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(1)) {
             return;
         }
         SetDispMask(0);
-    } else if (g_MovieStreamArchiveSection == 2) {
+    } else if (g_MovieStreamArchiveSection == MOVIE_SECTION_ADPCM) {
         return;
     }
     g_MovieStreamSlots[0].isbg = 0;
@@ -128,17 +138,17 @@ s32 MovieStartStreamWithMode(u8 mode) {
     state = g_MovieStreamArchiveSection;
     g_MoviePlayMode = mode;
     g_MoviePadButtons = -1;
-    if (state == 0) {
+    if (state == MOVIE_SECTION_PICTURE) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(2)) {
             return;
         }
-    } else if (state == 1) {
+    } else if (state == MOVIE_SECTION_PICTURE_ADPCM) {
         ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(1)) {
             return;
         }
-    } else if (state == 2) {
+    } else if (state == MOVIE_SECTION_ADPCM) {
         return;
     }
     g_MovieDebugDrawBuffers[0].drawEnv.isbg = 0;
@@ -168,16 +178,16 @@ s32 MoviePlayStream(void) {
     locals.clearRect = clearRect;
     g_MovieStopCountdown = 0;
     g_MovieStreamStepPaused = 0;
-    if (state == 0) {
+    if (state == MOVIE_SECTION_PICTURE) {
         mode = 0;
-        index = g_MovieStreamFileIndex + 3;
+        index = g_MovieStreamFileIndex + MOVIE_PICTURE_FIRST_FILE;
     } else {
-        mode = 1;
-        index = g_MovieStreamFileIndex + 2;
+        mode = MOVIE_PLAYER_MODE_CHANNEL_FILTER;
+        index = g_MovieStreamFileIndex + MOVIE_PICTURE_ADPCM_FIRST_FILE;
     }
-    if (ArchiveDecodeSize(index) == 0x18) {
+    if (ArchiveDecodeSize(index) == MOVIE_STUB_FILE_SIZE) {
         SetDispMask(1);
-        g_MovieRequest.returnGameState = 0;
+        g_MovieRequest.returnGameState = GAME_STATE_KERNEL_MENU;
         return;
     }
     VSync(0);
@@ -188,22 +198,22 @@ s32 MoviePlayStream(void) {
     g_MoviePrevDrawBufferIndex = 0;
     MoviePlayerShutdown();
     if (g_MovieDrawHeight > 0) {
-        g_MovieVerticalOffset = (0xF0 - g_MovieDrawHeight) / 2;
+        g_MovieVerticalOffset = (MOVIE_SCREEN_HEIGHT - g_MovieDrawHeight) / 2;
     } else {
         g_MovieVerticalOffset = 0;
     }
-    MoviePlayerInit(0x140, 0xF0, 0x80, 0x10, 0x20, 0x800, g_MovieStreamRgb24);
+    MoviePlayerInit(MOVIE_SCREEN_WIDTH, MOVIE_SCREEN_HEIGHT, 0x80, 0x10, 0x20, 0x800, g_MovieStreamRgb24);
     g_MovieFieldStepMode = 0;
     if (g_MovieLoopPlayback != 0) {
         MoviePlayerStart(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
             *(u16*)&g_MovieStreamChannel, mode, 1, 0, *(u16*)&g_MovieVerticalOffset, 0,
-            (u16)(*(u16*)&g_MovieVerticalOffset + 0xF0), *(s16*)&g_MovieDrawHeight, MovieRequestFrame);
+            (u16)(*(u16*)&g_MovieVerticalOffset + MOVIE_SCREEN_HEIGHT), *(s16*)&g_MovieDrawHeight, MovieRequestFrame);
     } else {
         MoviePlayerStart(index, g_MovieStartSector, *(u16*)&g_MovieStartFrame, *(u16*)&g_MovieTotalFrames,
             *(u16*)&g_MovieStreamChannel, mode, 0, 0, *(u16*)&g_MovieVerticalOffset, 0,
-            (u16)(*(u16*)&g_MovieVerticalOffset + 0xF0), *(s16*)&g_MovieDrawHeight, MovieRequestFrame);
+            (u16)(*(u16*)&g_MovieVerticalOffset + MOVIE_SCREEN_HEIGHT), *(s16*)&g_MovieDrawHeight, MovieRequestFrame);
     }
-    stepTenths = 0x1E;
+    stepTenths = MOVIE_UPDATES_PER_FRAME_TENTHS;
     PutDrawEnv(&g_MovieDebugDrawBuffers[g_MovieDrawBufferIndex].drawEnv);
     pDrawBuffer = g_MovieDebugDrawBuffers;
     PutDispEnv(&g_MovieDebugDrawBuffers[g_MovieDrawBufferIndex].dispEnv);
@@ -221,7 +231,7 @@ s32 MoviePlayStream(void) {
                     startTime = VSync(1);
                     MoviePlayerUpdate();
                     endTime = VSync(1);
-                    if (nCounter < 0x20) {
+                    if (nCounter < MOVIE_FRAME_STAMP_COUNT) {
                         *pStartStamp = startTime;
                         *pEndStamp = endTime;
                     }
@@ -232,7 +242,7 @@ s32 MoviePlayStream(void) {
             }
             stepTenths = stepTenths % 10;
         }
-        stepTenths += 0x1E;
+        stepTenths += MOVIE_UPDATES_PER_FRAME_TENTHS;
         MovieFadeAudioOnPadPress();
         GameCheckAndHandleSoftReset();
         VSync(0);
@@ -250,9 +260,9 @@ s32 MoviePlayStream(void) {
         DrawSync(0);
         VSync(0);
         locals.moveRect.x = 0;
-        locals.moveRect.y = 0xF0;
-        locals.moveRect.w = 0x1E0;
-        locals.moveRect.h = 0xF0;
+        locals.moveRect.y = MOVIE_SCREEN_HEIGHT;
+        locals.moveRect.w = MOVIE_SCREEN_WIDTH * 3 / 2;
+        locals.moveRect.h = MOVIE_SCREEN_HEIGHT;
         MoveImage(&locals.moveRect, 0, 0);
         DrawSync(0);
         VSync(0);
@@ -304,11 +314,11 @@ void MovieFadeAudioOnPadPress(void) {
         g_MoviePadHoldLimit = MOVIE_PAD_HOLD_LIMIT_FRAMES;
         g_MoviePadHoldFrames = 0;
     }
-    if ((g_MoviePrevPadButtons & CTRL_BTN_CROSS) == 0 && (g_MoviePadButtons & CTRL_BTN_CROSS) != 0 && g_MoviePlayMode == 0) {
+    if ((g_MoviePrevPadButtons & CTRL_BTN_CROSS) == 0 && (g_MoviePadButtons & CTRL_BTN_CROSS) != 0 && g_MoviePlayMode == MOVIE_PLAY_MODE_SKIPPABLE) {
         SoundSetCdVolumeWithFade(0, MOVIE_PAUSE_CD_FADE_FRAMES);
         g_MovieStopCountdown = MOVIE_PAUSE_STOP_DELAY_FRAMES;
     }
-    if ((g_MoviePrevPadButtons & CTRL_BTN_START) == 0 && (g_MoviePadButtons & CTRL_BTN_START) != 0 && g_MoviePlayMode == 0) {
+    if ((g_MoviePrevPadButtons & CTRL_BTN_START) == 0 && (g_MoviePadButtons & CTRL_BTN_START) != 0 && g_MoviePlayMode == MOVIE_PLAY_MODE_SKIPPABLE) {
         SoundSetCdVolumeWithFade(0, MOVIE_PAUSE_CD_FADE_FRAMES);
         g_MovieStopCountdown = MOVIE_PAUSE_STOP_DELAY_FRAMES;
     }

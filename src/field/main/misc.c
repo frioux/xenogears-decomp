@@ -256,7 +256,7 @@ void FieldScriptNoOp3(void) {
 }
 
 void FieldScriptUnlockHyperMode(void) {
-    g_pGameState->progressFlags |= 0x4000;
+    g_pGameState->progressFlags |= GAME_PROGRESS_HYPER_MODE;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
@@ -274,11 +274,11 @@ void FieldScriptCopyCharacter(void) {
     g_pGameState->characters[destIndex] = g_pGameState->characters[sourceIndex];
     g_pGameState->skillRows[destIndex] = g_pGameState->skillRows[sourceIndex];
     pGameState = g_pGameState; // reused for the first flag write only; the second reloads it
-    if (destIndex == 9) {
-        pGameState->progressFlags |= 0x2000;
+    if (destIndex == CHARACTER_ID_SHITAN2) {
+        pGameState->progressFlags |= GAME_PROGRESS_SHITAN2_COPIED;
     }
-    if (destIndex == 10) {
-        g_pGameState->progressFlags |= 0x1000;
+    if (destIndex == CHARACTER_ID_EMERADA2) {
+        g_pGameState->progressFlags |= GAME_PROGRESS_EMERADA2_COPIED;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }
@@ -946,7 +946,7 @@ void FieldScriptScreenImageHandler(void) {
     command = SCRIPT_READ_U8_REL(1);
     if (command == 0) {
         imageId = FieldScriptArgument1(5, SCRIPT_READ_U8_REL(0xD));
-        ArchiveSetIndex(4, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
         archiveIndex = imageId + FIELD_MAP_IMAGE_FIRST_FILE;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(archiveIndex), 0);
         g_FieldScreenImageBuffer = pBuffer;
@@ -1419,12 +1419,12 @@ void FieldScriptScrollModelTextureUVs(void) {
 extern void FieldScriptRunPartyModelRoutine(int);
 
 void FieldScriptFinishPartyModelLoad(void) {
-    if (g_FieldPartyModelLoadState != CHARACTER_ID_NONE && ArchiveDataSync() == 0) {
+    if (g_FieldPartyModelLoadState != FIELD_PARTY_MODEL_LOAD_IDLE && ArchiveDataSync() == 0) {
         ArchiveCdDataSync(0);
         LZSSDecompress(g_FieldPartyModelLoadBuffer, g_PartyDataBuffers[g_FieldPartyModelLoadPartyIndex]);
         HeapFree(g_FieldPartyModelLoadBuffer);
         FieldScriptRunPartyModelRoutine(g_FieldPartyModelLoadCharacter);
-        g_FieldPartyModelLoadState = CHARACTER_ID_NONE;
+        g_FieldPartyModelLoadState = FIELD_PARTY_MODEL_LOAD_IDLE;
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
     } else {
@@ -1503,7 +1503,7 @@ void FieldScriptAddPartyMember(void) {
     int characterId;
     int partyIndex;
 
-    if (g_FieldPartyModelLoadState == CHARACTER_ID_NONE && g_FieldArchiveStreamActive == 0 && FieldArchiveTryDataSync() == 0) {
+    if (g_FieldPartyModelLoadState == FIELD_PARTY_MODEL_LOAD_IDLE && g_FieldArchiveStreamActive == 0 && FieldArchiveTryDataSync() == 0) {
         ArchiveCdDataSync(0);
         characterId = FieldScriptVMGetArgument(1);
         if (characterId != CHARACTER_ID_NONE) {
@@ -1529,7 +1529,7 @@ void FieldScriptAddPartyMemberShort(void) {
     int partyIndex;
     u8 characterId;
 
-    if (g_FieldPartyModelLoadState == CHARACTER_ID_NONE && g_FieldArchiveStreamActive == 0 && FieldArchiveTryDataSync() == 0) {
+    if (g_FieldPartyModelLoadState == FIELD_PARTY_MODEL_LOAD_IDLE && g_FieldArchiveStreamActive == 0 && FieldArchiveTryDataSync() == 0) {
         ArchiveCdDataSync(0);
         if (FieldPartyAllocSlot(SCRIPT_READ_U8_REL(1), &partyIndex) == 0) {
             g_pGameState->gearRide[partyIndex] = 0;
@@ -1812,7 +1812,7 @@ void FieldScriptFadeAudioVolume(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
         SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, FieldScriptVMGetArgument(1), FieldScriptVMGetArgument(3));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
-    } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
+    } else if (g_GameRequestedWdsBankIndex == FIELD_WDS_BANK_NONE) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
     } else if (g_FieldEntryRoutineFinished == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
@@ -1827,7 +1827,7 @@ void FieldScriptFadeAudioNote(void) {
         SoundSetAudioManagerNoteOffsetWithFade(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
                       FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5)));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
-    } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
+    } else if (g_GameRequestedWdsBankIndex == FIELD_WDS_BANK_NONE) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
     } else if (g_FieldEntryRoutineFinished == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
@@ -1841,7 +1841,7 @@ void FieldScriptFadeAudioTempoScale(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
         SoundSetAudioManagerTempoScaleWithFade(g_SoundAudioManager, FieldScriptVMGetArgument(1), FieldScriptVMGetArgument(3));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
-    } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
+    } else if (g_GameRequestedWdsBankIndex == FIELD_WDS_BANK_NONE) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
     } else if (g_FieldEntryRoutineFinished == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
@@ -1856,7 +1856,7 @@ void FieldScriptFadeAudioPan(void) {
         SoundSetAudioManagerPanWithFade(g_SoundAudioManager, FieldScriptArgument1(1, SCRIPT_READ_U8_REL(5)),
                       FieldScriptArgument2(3, SCRIPT_READ_U8_REL(5)));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
-    } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
+    } else if (g_GameRequestedWdsBankIndex == FIELD_WDS_BANK_NONE) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
     } else if (g_FieldEntryRoutineFinished == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
@@ -1870,7 +1870,7 @@ void FieldScriptSetAudioMuteFlags(void) {
     if (g_GameAudioAndWdsLoaded != 0) {
         SoundMuteElementsByFlags(g_SoundAudioManager, FieldScriptVMGetArgument(1));
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
-    } else if (g_GameRequestedWdsBankIndex == CHARACTER_ID_NONE) {
+    } else if (g_GameRequestedWdsBankIndex == FIELD_WDS_BANK_NONE) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
     } else if (g_FieldEntryRoutineFinished == 0) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -1920,18 +1920,18 @@ void FieldScriptSetPartyFrMaskBit(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
 
-// Maps a party slot id (0xFC-0xFF) to the character in that slot.
+// Maps a party slot code (FIELD_SCRIPT_CHARACTER_PARTY_*) to the character in that slot.
 int FieldPartySlotToCharacter(int characterId) {
-    if (characterId == CHARACTER_ID_NONE) {
+    if (characterId == FIELD_SCRIPT_CHARACTER_PARTY_2) {
         return g_GamePartyMembers[2];
     }
-    if (characterId == 0xFE) {
+    if (characterId == FIELD_SCRIPT_CHARACTER_PARTY_1) {
         return g_GamePartyMembers[1];
     }
-    if (characterId == 0xFD) {
+    if (characterId == FIELD_SCRIPT_CHARACTER_PARTY_0) {
         return g_GamePartyMembers[0];
     }
-    if (characterId == 0xFC) {
+    if (characterId == FIELD_SCRIPT_CHARACTER_PARTY_NONE) {
         return CHARACTER_ID_NONE;
     }
     return characterId;
@@ -2497,14 +2497,14 @@ void FieldScriptStartStreamWithSeds(void) {
         g_FieldStream.id = FieldScriptArgument5(9, SCRIPT_READ_U8_REL(0xB));
         g_FieldStream.imageWidth = 0x140;
         g_FieldStream.imageHeight = 0x100;
-        g_FieldStreamFlags = 0x40;
+        g_FieldStreamFlags = FIELD_STREAM_FLAG_NO_XA;
         g_FieldStream.imageX2 = 0;
         g_FieldStream.imageY1 = 0;
         g_FieldStream.imageX1 = 0;
         g_FieldStream.imageY2 = 0x100;
         g_FieldStream.loopPlayback = 0;
         g_FieldStream.rgb24 = 1;
-        g_FieldStream.type &= 0xF;
+        g_FieldStream.type &= FIELD_STREAM_TYPE_MASK;
         g_FieldMode = FIELD_MODE_PLAIN;
         g_FieldStreamSceneActive = 1;
         g_FieldScriptVMStopFlag = 1;
@@ -2525,11 +2525,11 @@ void FieldScriptStartStream(void) {
         value = g_FieldStream.type = FieldScriptVMGetArgument(7);
         g_FieldStream.imageWidth = 0x140;
         g_FieldStream.imageHeight = 0x100;
-        g_FieldStream.type &= 0xF;
-        g_FieldStreamFlags = value & 0xC0;
+        g_FieldStream.type &= FIELD_STREAM_TYPE_MASK;
+        g_FieldStreamFlags = value & (FIELD_STREAM_FLAG_SKIPPABLE | FIELD_STREAM_FLAG_NO_XA);
         g_FieldStream.frameBase = 1;
         switch (g_FieldStream.type) {
-            case 0:
+            case FIELD_STREAM_TYPE_SCENE:
                 g_FieldStream.imageX1 = 0x140;
                 g_FieldStream.imageY1 = 0;
                 g_FieldStream.imageX2 = 0x140;
@@ -2537,7 +2537,7 @@ void FieldScriptStartStream(void) {
                 g_FieldMode = FIELD_MODE_PLAYBACK;
                 g_FieldStream.rgb24 = 0;
                 break;
-            case 1:
+            case FIELD_STREAM_TYPE_FULL_16BIT:
                 g_FieldStream.imageX2 = 0;
                 g_FieldStream.imageY1 = 0;
                 g_FieldStream.imageX1 = 0;
@@ -2545,7 +2545,7 @@ void FieldScriptStartStream(void) {
                 g_FieldMode = FIELD_MODE_PLAIN;
                 g_FieldStream.rgb24 = 0;
                 break;
-            case 2:
+            case FIELD_STREAM_TYPE_FULL_24BIT:
                 g_FieldStream.imageX2 = 0;
                 g_FieldStream.imageY1 = 0;
                 g_FieldStream.imageX1 = 0;
@@ -2554,7 +2554,7 @@ void FieldScriptStartStream(void) {
                 g_FieldStream.rgb24 = 1;
                 break;
         }
-        g_FieldStream.id = 0xFF;
+        g_FieldStream.id = FIELD_STREAM_ID_NONE;
         g_FieldStream.loopPlayback = 0;
         g_FieldStreamSceneActive = 1;
         g_FieldScriptVMStopFlag = 1;
@@ -2576,7 +2576,7 @@ void FieldScriptStartStepStream(void) {
     value = FieldScriptVMGetArgument(9);
     g_FieldStream.type = value;
     type = value;
-    if (type == 0xFE) {
+    if (type == FIELD_STREAM_TYPE_STEP_LOOP) {
         g_FieldStream.loopPlayback = 1;
     } else {
         g_FieldStream.loopPlayback = 0;
@@ -2589,11 +2589,11 @@ void FieldScriptStartStepStream(void) {
     g_FieldStream.imageY2 = pos;
     g_FieldStream.imageWidth = FieldScriptVMGetArgument(0xF);
     g_FieldStream.imageHeight = FieldScriptVMGetArgument(0x11);
-    g_FieldStreamFlags = type & 0x40;
-    g_FieldStream.id = 0xFF;
+    g_FieldStreamFlags = type & FIELD_STREAM_FLAG_NO_XA;
+    g_FieldStream.id = FIELD_STREAM_ID_NONE;
     g_FieldMode = FIELD_MODE_STEP;
     g_FieldStream.rgb24 = 0;
-    g_FieldStream.type &= 0xF;
+    g_FieldStream.type &= FIELD_STREAM_TYPE_MASK;
     pIp = &g_FieldScriptVMCurActor->scriptInstructionPointer;
     ip = *pIp;
     g_FieldStreamSceneActive = 1;

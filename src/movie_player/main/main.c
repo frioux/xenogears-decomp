@@ -15,10 +15,6 @@
 #define MOVIE_PLAYER_STATE_PLAY_ONCE 1
 #define MOVIE_PLAYER_STATE_LOOP 2
 
-// MoviePlayerStart mode bits
-#define MOVIE_PLAYER_MODE_CHANNEL_FILTER 1 // play only `channel` of the file's XA audio
-#define MOVIE_PLAYER_MODE_NO_XA 2
-
 // g_MoviePlayerFlags: 24-bit pictures, which are 3/2 as wide in VRAM pixels
 #define MOVIE_PLAYER_FLAG_RGB24 1
 
@@ -27,9 +23,6 @@
 
 #define MOVIE_PLAYER_SLICE_WIDTH_16BIT 16
 #define MOVIE_PLAYER_SLICE_WIDTH_24BIT 24
-
-// A raw XA sector on the PC's copy of the file
-#define MOVIE_PLAYER_PC_SECTOR_SIZE 0x920
 
 // Frames before the end at which the volume is faded out, and the fade's length
 #define MOVIE_PLAYER_FADE_OUT_LEAD_FRAMES 3

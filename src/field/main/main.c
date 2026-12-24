@@ -165,7 +165,7 @@ void FieldCreateStreamedObjectModels(void) {
             HeapFree(g_FieldActorModelSlotSpriteBuffers[i]);
             g_FieldState.modelSlotScales[i] = g_LibGearModels[i]->scale;
         }
-        HeapChangeCurrentUser(8, NULL);
+        HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     }
 }
 
@@ -278,7 +278,7 @@ void FieldMain(void) {
     g_GameState.fieldScriptMemory[SCRIPT_VAR_CAMERA_DIRECTION >> 1] = g_GameState.entryAngle >> 9;
     if (g_FieldScreenSetupDone == 0) {
         g_GameDiscChangeRequest = 0;
-        g_GameRequestedWdsBankIndex = 0xFF;
+        g_GameRequestedWdsBankIndex = FIELD_WDS_BANK_NONE;
     } else {
         g_GameRequestedWdsBankIndex = g_GameState.wdsBankIndex;
     }
@@ -374,7 +374,7 @@ void FieldMain(void) {
             }
         }
         if (g_FieldMapTransitionGate == 0 && g_GameWdsBankLoadState == 0 &&
-            g_FieldPartyModelLoadState == 0xFF && g_FieldSpecialAnimLoadPending == 0 &&
+            g_FieldPartyModelLoadState == FIELD_PARTY_MODEL_LOAD_IDLE && g_FieldSpecialAnimLoadPending == 0 &&
             ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & 0xFFF) * 2, 0) == 0 &&
             ArchiveDataSync() == 0 && g_FieldEffects.fades[0].duration == 0) {
             g_FieldSceneLoaded = 0;

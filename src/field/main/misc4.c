@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/game.h"
+#include "main/main.h"
 #include "field/actor.h"
 #include "field/main.h"
 #include "field/text_box.h"
@@ -59,8 +60,6 @@
 // The scratchpad is 1 KB at the top of RAM. FieldAllocScratchpad addresses it in words
 #define FIELD_SCRATCHPAD_BASE 0x1F800000
 
-// g_FieldGearToggleBlockedOverride value that leaves the computed material alone
-#define FIELD_GEAR_TOGGLE_OVERRIDE_NONE 0xFF
 
 // FieldInitShadowQuad spreads its four vertices this far from the actor's origin
 #define FIELD_SHADOW_QUAD_HALF_SIZE 24
@@ -92,7 +91,7 @@ s32 FieldCheckLoadsPending(void) {
     }
     if (ArchiveDataSync() == 0 && g_GameWdsBankLoadState == 0 && g_FieldSpecialAnimLoadPending == 0
         && g_FieldScreenImageStored == 0) {
-        if (g_FieldPartyModelLoadState == 0xFF) {
+        if (g_FieldPartyModelLoadState == FIELD_PARTY_MODEL_LOAD_IDLE) {
             return 0;
         }
     }
@@ -141,7 +140,7 @@ void FieldEnterScene(void) {
 
     FieldLoadFont();
     FieldStoreScreenImage();
-    ArchiveSetIndex(4, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     FieldWaitForSceneMapFileLoad();
     FieldRenderSync();
     if (g_FieldScreenSetupDone == 0) {
@@ -168,7 +167,7 @@ void FieldEnterScene(void) {
     }
     g_FieldScreenSetupDone = 1;
     ArchiveCdDataSync(0);
-    ArchiveSetIndex(4, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     FieldLoad();
     FieldStartMapImageStream();
     g_FieldTransitionActive = 1;
@@ -371,7 +370,7 @@ foundSlot:
     g_GameEncounterLoadPending = 0;
     g_FieldPendingWdsBankIndex = g_FieldEncounterWdsBankIndices[i];
     if (g_FieldSuppressStateChange == 0) {
-        LoadGameStateOverlay(2);
+        LoadGameStateOverlay(GAME_STATE_BATTLE);
     }
     g_FieldBattleGate = 0;
     g_FieldWdsBankReloadPending = 1;
@@ -395,7 +394,7 @@ void FieldAdvanceGameState(int state) {
         if (g_FieldSuppressStateChange != 0) {
             return;
         }
-        ChangeGameState(2);
+        ChangeGameState(GAME_STATE_BATTLE);
         break;
     }
     case 1:
@@ -409,7 +408,7 @@ void FieldAdvanceGameState(int state) {
         if (g_FieldSuppressStateChange != 0) {
             return;
         }
-        ChangeGameState(3);
+        ChangeGameState(GAME_STATE_WORLD_MAP);
         break;
     case 2: {
         u16 nNextMapFlags;
@@ -420,7 +419,7 @@ void FieldAdvanceGameState(int state) {
         if (g_FieldSuppressStateChange != 0) {
             return;
         }
-        ChangeGameState(4);
+        ChangeGameState(GAME_STATE_BATTLING);
         g_GamePartySkinsInitialized++;
         break;
     }
@@ -632,8 +631,8 @@ void FieldRunMenu(void) {
     if (g_GameDiscChangeRequest == 2) {
         g_FieldScriptMemoryUpdateLocked = 1;
         FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, 2);
-        FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, g_pGameState->mapNum & 0x3FFF);
-        if ((g_pGameState->mapNum & 0x3FFF) < 0x400) {
+        FieldScriptMemoryWriteU16(SCRIPT_VAR_PREVIOUS_MAP_NUM, g_pGameState->mapNum & WORLD_MAP_MAP_NUM_MASK);
+        if ((g_pGameState->mapNum & WORLD_MAP_MAP_NUM_MASK) < WORLD_MAP_FIRST_MAP_NUM) {
             g_pGameState->nextMapFlags = g_pGameState->fieldScriptMemory[0x2A];
         }
     }
@@ -682,7 +681,7 @@ void FieldRunMenu(void) {
     }
 
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
-    HeapChangeCurrentUser(8, NULL);
+    HeapChangeCurrentUser(HEAP_USER_YOSI, NULL);
     g_FieldMapImageStreamActive = 0;
     FieldStartMapImageStream();
     if (g_FieldScriptSuppressPanorama != 0) {

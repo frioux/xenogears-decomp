@@ -19,8 +19,6 @@ extern s16 g_FieldCameraDirectionDelta[];
 // Frames FieldScriptRestoreCameraState gives each of its three interpolations
 #define FIELD_CAMERA_RESTORE_FRAME_COUNT 32
 
-// ActorData::animationOverride value that means "no override"
-#define FIELD_ANIMATION_OVERRIDE_NONE 0xFF
 
 // FieldWalkPartyActorToPoint's direction argument that keeps the actor's current facing
 #define FIELD_WALK_DIRECTION_NONE 0xFF
@@ -113,8 +111,8 @@ int FieldScriptVMStepActorWalk(int arg0) {
             g_FieldScriptVMCurActor->rotation.vy = g_FieldScriptVMCurActor->rotation.vx = FieldGetVec2Angle(&delta);
         }
 
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = 0xFFFF;
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = 0;
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveFramesLeft = FIELD_MOVE_FRAMES_UNSET;
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].moveMode = FIELD_MOVE_MODE_POSITION;
         g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x02200800;
         return 0;
     }

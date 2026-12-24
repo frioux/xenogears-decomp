@@ -29,6 +29,9 @@ typedef struct {
     POLY_FT4* primBuffer1;
 } FieldDistortion;
 
+// FieldFade colours are 8.8 fixed point; this is a fully covering channel
+#define FIELD_FADE_LEVEL_MAX 0xFF00
+
 typedef struct {
     DR_MODE drawModes[2];
     TILE tiles[2];

@@ -24,8 +24,9 @@
 #define MOVIE_CD_SECTORS_PER_SECOND 75
 #define MOVIE_CD_SECTORS_PER_MINUTE 4500
 
-// MovieUpdatePadCursor's result code for Circle, the button that leaves the monitor.
-#define MOVIE_PAD_ACTION_CIRCLE 2
+// Entries the FAT check lists at a time, and the entries the archive table holds
+#define MOVIE_FAT_ROW_COUNT 20
+#define MOVIE_ARCHIVE_ENTRY_COUNT 4681
 
 extern s32 g_MoviePadButtons;
 extern s32 g_MoviePrevPadButtons;
@@ -187,7 +188,8 @@ void MovieDebugSectorViewer(void) {
         }
         FontPrintf("\nPUSH CIRCLE BUTTON TO MENU.");
         if (g_MovieHeapDebugEnabled > 0) {
-            HeapDebugDump(1, 0, 6, 0x808D);
+            HeapDebugDump(1, 0, 6, HEAP_DEBUG_PRINT_TOTAL_FREE_SIZE | HEAP_DEBUG_PRINT_CONTENTS |
+                                    HEAP_DEBUG_PRINT_SIZE | HEAP_DEBUG_PRINT_ADDRESS | HEAP_DEBUG_PRINT_NO);
         }
         FontDrawLetters(g_MovieDebugDrawBuffer->ot);
         MovieUpdateDarkPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 8, 0x14,
@@ -252,47 +254,47 @@ void MovieFatCheck(void) {
     MovieClearFrameBuffer();
     entry = 0;
     ArchiveGetArchiveOffsetIndices(&alignedIndex, &remainder);
-    ArchiveSetIndex(0, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_CORE, 0);
     hexMode = 0;
     showName = 0;
     do {
-        count = 0x1249;
+        count = MOVIE_ARCHIVE_ENTRY_COUNT;
         pBuffer = &g_MovieDebugDrawBuffers[0];
         if (g_MovieDebugDrawBuffer == pBuffer) {
             pBuffer = &g_MovieDebugDrawBuffers[1];
         }
         g_MovieDebugDrawBuffer = pBuffer;
         g_MovieDebugBufferParity = 1 - g_MovieDebugBufferParity;
-        ClearOTagR(pBuffer->ot, 0x20);
+        ClearOTagR(pBuffer->ot, ARRAY_COUNT(pBuffer->ot));
         FontPrintf("\n[ FAT CHECK MODE ");
         FontPrintf(hexMode ? "HEX ]\n" : "DEC ]\n");
         MovieUpdatePadCursor(0, 0, &action);
-        if ((g_MoviePrevPadButtons & 0x1000) == 0 && (g_MoviePadButtons & 0x1000) != 0) {
+        if ((g_MoviePrevPadButtons & CTRL_BTN_UP) == 0 && (g_MoviePadButtons & CTRL_BTN_UP) != 0) {
             if (entry > 0) {
                 entry--;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x10) == 0 && (g_MoviePadButtons & 0x10) != 0) {
-            entry -= 0x14;
+        if ((g_MoviePrevPadButtons & CTRL_BTN_TRIANGLE) == 0 && (g_MoviePadButtons & CTRL_BTN_TRIANGLE) != 0) {
+            entry -= MOVIE_FAT_ROW_COUNT;
             if (entry < 0) {
                 entry = 0;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x4000) == 0 && (g_MoviePadButtons & 0x4000) != 0) {
-            if (entry < count - 0x14) {
+        if ((g_MoviePrevPadButtons & CTRL_BTN_DOWN) == 0 && (g_MoviePadButtons & CTRL_BTN_DOWN) != 0) {
+            if (entry < count - MOVIE_FAT_ROW_COUNT) {
                 entry++;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x40) == 0 && (g_MoviePadButtons & 0x40) != 0) {
-            entry += 0x14;
-            if (entry > count - 0x14) {
-                entry = count - 0x14;
+        if ((g_MoviePrevPadButtons & CTRL_BTN_CROSS) == 0 && (g_MoviePadButtons & CTRL_BTN_CROSS) != 0) {
+            entry += MOVIE_FAT_ROW_COUNT;
+            if (entry > count - MOVIE_FAT_ROW_COUNT) {
+                entry = count - MOVIE_FAT_ROW_COUNT;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x8) == 0 && (g_MoviePadButtons & 0x8) != 0) {
+        if ((g_MoviePrevPadButtons & CTRL_BTN_R1) == 0 && (g_MoviePadButtons & CTRL_BTN_R1) != 0) {
             hexMode = 1 - hexMode;
         }
-        if ((g_MoviePrevPadButtons & 0x4) == 0 && (g_MoviePadButtons & 0x4) != 0) {
+        if ((g_MoviePrevPadButtons & CTRL_BTN_L1) == 0 && (g_MoviePadButtons & CTRL_BTN_L1) != 0) {
             showName = 1 - showName;
         }
         j = entry;
@@ -338,10 +340,11 @@ void MovieFatCheck(void) {
                 }
                 j++;
             }
-        } while (j < entry + 0x14);
+        } while (j < entry + MOVIE_FAT_ROW_COUNT);
         FontPrintf("\nPUSH CIRCLE BUTTON TO MENU.");
         if (g_MovieHeapDebugEnabled > 0) {
-            HeapDebugDump(1, 0, 6, 0x808D);
+            HeapDebugDump(1, 0, 6, HEAP_DEBUG_PRINT_TOTAL_FREE_SIZE | HEAP_DEBUG_PRINT_CONTENTS |
+                                    HEAP_DEBUG_PRINT_SIZE | HEAP_DEBUG_PRINT_ADDRESS | HEAP_DEBUG_PRINT_NO);
         }
         FontDrawLetters(g_MovieDebugDrawBuffer->ot);
         MovieUpdateDarkPoly((POLY_G4*)g_MovieDebugDrawBuffer->ot, &g_MovieDebugDrawBuffer->polyG4[0], 8, 0x14, 0x130, 0xC0);
@@ -351,6 +354,6 @@ void MovieFatCheck(void) {
         PutDrawEnv(&g_MovieDebugDrawBuffer->drawEnv);
         PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
-    } while (action != 2);
+    } while (action != MOVIE_PAD_ACTION_CIRCLE);
     ArchiveSetIndex(alignedIndex, remainder);
 }

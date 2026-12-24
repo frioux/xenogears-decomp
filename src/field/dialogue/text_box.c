@@ -12,10 +12,10 @@
 #include "field/graphics.h"
 #include "system/memory.h"
 
-// ActorData::faceId while the actor has no portrait face.
-#define FIELD_FACE_ID_NONE 0xFF
 // ActorData::dialogCursorPosition while the box uses the script's choice lines.
 #define FIELD_DIALOG_CURSOR_NONE 0xFF
+// The first portrait file; g_FieldPortraitArchiveEntries holds offsets from it
+#define FIELD_PORTRAIT_FIRST_FILE 0x46
 
 void FieldScriptVMHandlerWaitForTextBoxClose(void) {
     int nTextBoxIndex;
@@ -207,7 +207,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
     }
 
     g_FieldScriptVMCurActor->flags12C.fields.portraitSlot = g_FieldPortraitSlotCursor;
-    ArchiveSetIndex(4, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].portraitId = faceId;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = FIELD_PORTRAIT_SLOT_LOADING;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 0;
@@ -215,7 +215,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
     // i counts the queued files.
     i = 0;
     entryIndex = g_FieldPortraitArchiveEntries[faceId * 2];
-    entryIndex += 0x46;
+    entryIndex += FIELD_PORTRAIT_FIRST_FILE;
     g_FieldPortraitArchiveRequests[i].archiveIndex = entryIndex;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
     g_FieldPortraitTimData = pBuffer;
@@ -225,7 +225,7 @@ s32 FieldTextBoxLoadPortrait(s32 faceId) {
     if (g_FieldPortraitArchiveEntries[faceId * 2 + 1] != g_FieldPortraitArchiveEntries[faceId * 2]) {
         g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 1;
         entryIndex = g_FieldPortraitArchiveEntries[faceId * 2 + 1];
-        entryIndex += 0x46;
+        entryIndex += FIELD_PORTRAIT_FIRST_FILE;
         g_FieldPortraitArchiveRequests[i].archiveIndex = entryIndex;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
         g_FieldPortraitSecondTimData = pBuffer;
@@ -513,13 +513,13 @@ u32 FieldScriptVMGetActorIndexOrDefault(int bytecodeOffset) {
 
 u32 FieldScriptVMGetActorIndex(int bytecodeOffset) {
     u32 actorID = SCRIPT_READ_U8_REL(bytecodeOffset);
-    if (actorID == ACTOR_ID_INVALID) {
+    if (actorID == FIELD_SCRIPT_ACTOR_PARTY_0) {
         actorID = g_FieldPartyActorSlots[0];  
-    } else if (actorID == 0xFE) {
+    } else if (actorID == FIELD_SCRIPT_ACTOR_PARTY_1) {
         actorID = g_FieldPartyActorSlots[1];
-    } else if (actorID == 0xFD) {
+    } else if (actorID == FIELD_SCRIPT_ACTOR_PARTY_2) {
         actorID = g_FieldPartyActorSlots[2];
-    } else if (actorID == 0xFB) {
+    } else if (actorID == FIELD_SCRIPT_ACTOR_SELF) {
         actorID = g_FieldCurActorIndex;
     }
     return actorID;
