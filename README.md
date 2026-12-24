@@ -155,6 +155,21 @@ To add a routine: write the file, add its globals to `portable/test/support.c`, 
 case generator in `portable/test/tests/`, and aim for every instruction to be reached.
 Then break the C on purpose once (a `<` to `<=`) to see that the test notices.
 
+## Field scripts
+
+`tools/scripts/field_scripts.py` reads the field maps straight from a disc image and
+disassembles their event scripts (`dis MAP`), checks that every routine of every map
+decodes cleanly (`check`), and writes static reports of story progress, map exits and
+dialogue to `build/field_scripts/` (`report`):
+
+```sh
+python3 tools/scripts/field_scripts.py "Xenogears (USA) (Disc 1).bin" "Xenogears (USA) (Disc 2).bin" report
+```
+
+The instruction table is derived from the handlers in `src/field`
+(`tools/scripts/gen_field_opcodes.py`). The script's docstring has the details. Its
+output is game data: keep it out of the repository.
+
 ## Progress page
 
 ```sh

@@ -270,3 +270,9 @@ help:
 .SECONDARY:
 .PHONY: all clean default extract disc docker shell build check objdiff-config report parks shiftable shiftable-check shift-test boot-test probes placeholders snapshot progress progress-publish
 SHELL = /bin/bash -e -o pipefail
+
+# The field script disassembler (tools/scripts/field_scripts.py); part of `make test`
+.PHONY: field-scripts-test
+test: field-scripts-test
+field-scripts-test:
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest discover -s tools/scripts -p test_field_scripts.py
