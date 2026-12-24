@@ -124,7 +124,9 @@ builds read. `make shiftable-check` requires the two builds to be identical, whi
 holds on unmodified sources. `build/shift/anchored.tsv` lists the addresses that no
 object defines and that are written as section plus offset: each is a definition
 still missing from a source. `make shift-test` (`shift_test.py`) inserts padding,
-relinks and reports every reference that did not follow (`build/shift/report.tsv`).
+relinks and reports every reference that did not follow (`build/shift/report.tsv`),
+and every word splat read as a pointer inside compressed data or a font, which a
+relink would rewrite (`config/reloc_addrs.txt` takes such a relocation back).
 
 **A shifted build is not yet known to boot.**
 
