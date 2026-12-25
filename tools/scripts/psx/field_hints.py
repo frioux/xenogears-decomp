@@ -19,6 +19,12 @@ with these handlers as the authority (all under src/field):
   (FieldScriptVMHandlerGetActorPosition, main/misc12.c); script variables 1E/20 hold the
   player's (FieldScriptUpdateMemoryEachFrame)
 - 02 and FB compare variables, 84/85/86 the scenario flag
+- a variable test asks nothing of the player if the script passes it by itself: a wait
+  loop on a counter or on another actor's signal, or a first run that sets what the next
+  run tests
+- a site the run that wrote the previous value leads to by itself (the routines it starts,
+  the maps it leaves for with their entry arguments) is where that step goes, whatever else
+  in the game could reach it
 - an actor starts at its record in the scene file (FieldLoad, main/misc3.c); 19, 1B, 1D
   and FE1C move it (main/misc6.c, misc7.c); 46 offsets the point it is talked to at from
   its facing (FieldScriptVMHandlerSetActorPositionOffsetFromRotation, main/misc11.c);
@@ -185,13 +191,16 @@ def floor_within(floor, x, z, things):
 Done = collections.namedtuple('Done', 'address test constant taken map')
 
 
-class Trigger(collections.namedtuple('Trigger', 'kind map actor pos ambiguous reason caveats depth then',
-                                     defaults=((),))):
+class Trigger(collections.namedtuple('Trigger', 'kind map actor pos ambiguous reason caveats depth then follows',
+                                     defaults=((), False))):
     """What the player does: `kind` in `map` at `pos` (x, z) or None. `then`: what comes
-    after, as (Done, Trigger) pairs: once Done holds, do that."""
+    after, as (Done, Trigger) pairs: once Done holds, do that. `follows`: it happens by
+    itself after the step before, so nothing else comes into it."""
 
     def rank(self):
-        if self.kind in (TALK, TOUCH, ZONE):
+        if self.follows:
+            group = -1
+        elif self.kind in (TALK, TOUCH, ZONE):
             group = 0 if self.pos else 2
         else:
             group = 1 if self.kind == AUTO else 3
@@ -233,6 +242,17 @@ def condition(m, branch_pc, successor):
     return ('other', insn.name, None, None, through)
 
 
+def reachable(m, starts, stop=None):
+    """The instructions a run of map m's scripts can get to from `starts`, not past `stop`."""
+    seen, pending = set(), list(starts)
+    while pending:
+        at = pending.pop()
+        if at != stop and at not in seen and at in m.insns:
+            seen.add(at)
+            pending += m.insns[at].successors
+    return seen
+
+
 def flag_holds(c, value):
     return value is None or c[0] != 'flag' or field_analysis.CONDITIONS[c[2]](value, c[3]) == c[4]
 
@@ -272,7 +292,8 @@ class World:
                 for address in field_analysis.writes_of(insn):
                     if address != 'computed':
                         self.writers[address].append((num, pc))
-        self._conditions, self._places, self._traces, self._enabled = {}, {}, {}, {}
+        self._conditions, self._places, self._traces, self._enabled, self._starts = {}, {}, {}, {}, {}
+        self._waiting = set()  # the waits being looked into
         self._flag_writes = collections.defaultdict(list)  # (map num, actor, routine) -> [(pc, value)]
         for num, m in self.maps.items():
             for pc, insn in m.insns.items():
@@ -388,24 +409,106 @@ class World:
                                        for c in self.conditions(m, key, pc))
                    for key in m.owners[pc])
 
+    def written_in_run(self, num, pc):
+        """The constants the same run of a routine as the instruction at pc writes to the flag."""
+        m = self.maps[num]
+        return {value for key in m.owners[pc] for w, value in self._flag_writes[(num, *key)]
+                if pc in reachable(m, [w]) or w in reachable(m, [pc])}
+
     def happened(self, num, pc, flag):
         """Has the instruction at pc run by the time the flag is `flag`: the same run of a
         routine also writes the flag a value no greater?"""
-        m = self.maps[num]
+        return flag is not None and any(value <= flag for value in self.written_in_run(num, pc))
 
-        def reaches(start, goal):
-            seen, pending = set(), [start]
-            while pending:
-                at = pending.pop()
-                if at == goal:
-                    return True
-                if at not in seen and at in m.insns:
-                    seen.add(at)
-                    pending += m.insns[at].successors
+    def follows(self, num, pc, flag):
+        """Does the run that wrote `flag` go on to the instruction at pc with nothing for the
+        player to do: by the routines it starts and the maps it leaves for, each entered
+        with the argument the instruction asks for?"""
+        seen, pending = set(), [(num, pc, ())]
+        while pending:
+            num, pc, asked = at = pending.pop()
+            if at in seen or len(seen) >= MAX_STATES:
+                continue
+            seen.add(at)
+            m = self.maps[num]
+            for key in m.owners[pc]:
+                entry = self._unprompted(m, key, pc, flag)
+                if entry is None:
+                    continue
+                entry = tuple(dict.fromkeys(asked + entry))
+                if key[1] >= 2:
+                    pending += [(num, site, entry) for _, site in m.starts.get(key, ())]
+                    continue
+                for source, site, argument in self.entries[num]:
+                    if all(holds(c, argument) for c in entry):
+                        written = self.written_in_run(source, site)
+                        if flag in written:
+                            return True
+                        if not written:
+                            pending.append((source, site, ()))
+        return False
+
+    def _unprompted(self, m, key, pc, flag):
+        """The tests of the entry argument on the way to pc in routine `key`, if the player
+        has nothing to do to pass the others; else None."""
+        if key[1] in (2, 3):
+            return None
+        axes = self._position_reads(m, key)
+        entry = []
+        for guard, c in zip(m.guards(key, pc), self.conditions(m, key, pc)):
+            if c[0] == 'flag' and not flag_holds(c, flag) or c[0] in ('zone', 'button', 'near') and c[4]:
+                return None
+            if c[0] not in ('var', 'bit'):
+                continue
+            if c[1] == ENTRY_VAR:
+                entry.append(c)
+            elif c[1] in axes or not (c[1] in ENGINE_VARS or holds(c, 0) or self._sets_itself(m, key, guard, c)):
+                return None
+        return tuple(entry)
+
+    def _sets_itself(self, m, key, guard, c):
+        """Does the script make the variable test `c`, its branch `guard`, pass by itself?
+        Either the branch is a wait, its other side looping back to it, and the variable is
+        set in the loop or by a routine this one starts (a counter, or a signal from another
+        actor); or the other side leaves a passing value, for the next run to find."""
+        if (m.num, guard) in self._waiting:
             return False
+        branch_pc, successor = guard
+        address = c[1]
+        others = [s for s in m.insns[branch_pc].successors if s != successor]
+        other_side = reachable(m, others, stop=branch_pc)
+        if any(branch_pc in m.insns[p].successors for p in other_side):
+            loop = {p for p in other_side if branch_pc in reachable(m, [p])}
+            if any(address in field_analysis.writes_of(m.insns[p]) for p in loop):
+                return True
+            # a signal from a routine this one starts, if that one does not wait for the player
+            self._waiting.add((m.num, guard))
+            found = any(self._unprompted(m, k, p, None) is not None
+                        for k in self._started(m, key) for p in m.routines[k]
+                        if p in m.insns and address in field_analysis.writes_of(m.insns[p]))
+            self._waiting.discard((m.num, guard))
+            return found
+        for p in other_side - reachable(m, [successor], stop=branch_pc):
+            if address in field_analysis.writes_of(m.insns[p]):
+                value = stored(m.insns[p])
+                if value is not None and holds(c, value):
+                    return True
+        return False
 
-        return flag is not None and any(value <= flag and (reaches(w, pc) or reaches(pc, w))
-                                        for key in m.owners[pc] for w, value in self._flag_writes[(num, *key)])
+    def _started(self, m, key):
+        """The routines that routine `key` starts, and that those start."""
+        if m.num not in self._starts:
+            self._starts[m.num] = found = collections.defaultdict(set)
+            for target, callers in m.starts.items():
+                for caller, _ in callers:
+                    found[caller].add(target)
+        seen, pending = set(), [key]
+        while pending:
+            for target in self._starts[m.num].get(pending.pop(), ()):
+                if target in m.routines and target not in seen:
+                    seen.add(target)
+                    pending.append(target)
+        return seen
 
     def trace(self, map_num, pc, flag, by_entrance=False, everywhere=True):
         """The triggers that lead to the instruction at pc while the scenario flag is `flag`
@@ -465,10 +568,10 @@ class World:
 
         # variables that have to be set first: (Done, what sets it)
         prerequisites, ways = [], []
-        for c in conditions:
+        for guard, c in zip(m.guards(key, pc), conditions):
             if c[0] not in ('var', 'bit') or c[1] in ENGINE_VARS or self._position_var(m, key, c[1]):
                 continue
-            if holds(c, 0):
+            if holds(c, 0) or self._sets_itself(m, key, guard, c):
                 continue
             address = c[1]
             # the map's own writers that can leave a passing value, else, for a saved
@@ -686,6 +789,8 @@ def build(maps, entrances):
     sites = []
     for m, pc, value in writes:
         trigger, mismatch, candidates = trigger_or_mismatch(world, m, pc, previous[value])
+        if previous[value] and world.follows(m.num, pc, previous[value]):
+            trigger = Trigger(AUTO, m.num, m.owners[pc][0][0], None, False, None, (), 0, follows=True)
         sites.append(Site(m.num, pc, value, trigger, mismatch, candidates))
 
     # where to arrive, from the world map

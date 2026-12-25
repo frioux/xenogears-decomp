@@ -258,6 +258,39 @@ class Hints(unittest.TestCase):
         [t] = self.triggers(m, 13)
         self.assertEqual((t.kind, t.actor, t.then), ('automatic', 1, ()))
 
+    def test_variable_the_routine_sets_on_its_first_run_asks_nothing(self):
+        # actor 1's update: once var 0x10 has bit 2 it writes the flag, else it sets the bit
+        # for the next run; actor 2's talk sets the bit too
+        code = b'\x00' + b'\x02' + word(0x60) + word(4) + b'\x46' + word(13) + set_flag(5) + b'\x00' \
+            + b'\x3a' + word(0x60) + word(2) + b'\x40' + b'\x00' \
+            + place(3, 4) + b'\x00' + b'\x3a' + word(0x60) + word(2) + b'\x40' + b'\x00'
+        m = actors_map(code, {}, {1: 1}, {0: 20, 2: 27})
+        [t] = self.triggers(m, 9)
+        self.assertEqual((t.kind, t.actor, t.then), ('automatic', 1, ()))
+
+    def test_wait_for_the_routines_own_counter_asks_nothing(self):
+        # actor 1's update counts var 0x400 up to 3 in a loop, then writes the flag
+        code = b'\x00' + b'\x02' + word(0x400) + word(3) + b'\x43' + word(15) \
+            + b'\x3c' + word(0x400) + b'\x01' + word(1) + set_flag(5) + b'\x00'
+        m = actors_map(code, {}, {1: 1})
+        [t] = self.triggers(m, 15)
+        self.assertEqual((t.kind, t.then, t.reason), ('automatic', (), None))
+
+    def test_what_the_run_of_the_last_step_leads_to_by_itself(self):
+        # map 1's update writes 5 and leaves for map 2, whose update writes 8; map 2 also
+        # has an actor whose talk writes 8
+        leave = actors_map(b'\x00' + set_flag(5) + b'\x98' + word(0x8002) + word(0x8000) + b'\x00',
+                           {}, {1: 1}, num=1)
+        there = actors_map(b'\x00' + set_flag(8) + b'\x00' + place(1, 2) + b'\x00' + set_flag(8) + b'\x00',
+                           {}, {1: 1}, {0: 5, 2: 12}, num=2)
+        world = field_hints.World([leave, there])
+        self.assertTrue(world.follows(2, 1, 5))
+        self.assertFalse(world.follows(2, 1, 4))
+        self.assertFalse(world.follows(2, 12, 5))
+        hints = field_hints.build([leave, there], [])
+        [_, (flag, value, goals)] = hints.steps
+        self.assertEqual((flag, value, goals[2].kind, goals[2].follows), (5, 8, 'automatic', True))
+
     def test_build(self):
         # map 1 leaves for map 2 through a zone; map 2's actor raises the flag when talked to
         leave = actors_map(b'\x00' + b'\xcb\x00' + word(10) + b'\x98' + word(0x8002) + word(0x8000) + b'\x00',
