@@ -1,7 +1,7 @@
 -- Run by boot_test.py inside PCSX-Redux: drive the game along a route by reading its state
 -- from RAM, and write main RAM out at each stage. $XG_BOOT_CONFIG is a Lua file returning
 -- {syms = {name = address}, out = directory, route = 'quick' | 'field' | 'visit',
---  visit = name, frames = n, shots = boolean, code = {binary = {address, hex of its first code}},
+--  visit = name, disc = 1 or 2, frames = n, shots = boolean, code = {binary = {address, hex of its first code}},
 --  after = a Lua file for the end of the route, or ''}.
 -- Everything reported is a line starting "XG ".
 --
@@ -21,6 +21,8 @@ local STATE_FIELD, STATE_BATTLE, STATE_WORLD_MAP, STATE_BATTLING, STATE_MOVIE = 
 local MENU_MAIN, MENU_LOAD_GAME = 0, 2
 local NO_FIELD_REQUEST = 0xFF -- g_FieldRequestCode once the field's menu has returned
 local TITLE_MAP = 490
+-- where disc 2's route goes: a map of that disc in which the player walks under this value
+local DISC2_MAP, DISC2_FLAG = 639, 281
 local GAME_STATE_MAP_NUM = 0x231A -- offsetof(GameState, mapNum)
 
 local function at(address) return mem + bit.band(address, 0x1fffff) end
@@ -29,6 +31,7 @@ local function u16(address) return ffi.cast('uint16_t*', at(address))[0] end
 local function u32(address) return ffi.cast('uint32_t*', at(address))[0] end
 local function w8(address, value) at(address)[0] = value end
 local function w32(address, value) ffi.cast('int32_t*', at(address))[0] = value end
+local function w16(address, value) ffi.cast('uint16_t*', at(address))[0] = value end
 
 local frames = 0
 -- MainLoop clears g_CurGameState before entering a state, so the state that is running is
@@ -110,14 +113,18 @@ local function playerInControl()
     return fieldReady() and u32(S.g_FieldPlayerInputEnabled) == 1
 end
 
--- Power on to the first moments of a new game.
-local function newGame()
+-- Power on to the title screen, then from New Game to the first moments of a new game.
+local function toTitle()
     await('movie', 3000, function() return running == STATE_MOVIE end)
     sleep(400)
     stage('movie')
     await('title', 3000, function() return fieldReady() and u32(S.g_GameSceneMapNum) == TITLE_MAP end, 'START')
     sleep(300)
     stage('title')
+end
+
+local function newGame()
+    toTitle()
     await('title_menu', 3000, function() return menuIndex() == MENU_LOAD_GAME end, 'CROSS', 120)
     sleep(240)
     stage('title_menu')
@@ -128,6 +135,22 @@ local function newGame()
     stage('new_game')
 end
 
+local fieldMenu
+
+-- Disc 2 starts no game (New Game asks for disc 1) and there is no save to load: from the
+-- title, which is a field map, the field is told to change map as its debug warp does.
+local function discTwoField()
+    w16(S.g_FieldScriptMemory, DISC2_FLAG)
+    w16(S.g_FieldScriptMemory + 2, 0) -- the map entry argument
+    w32(S.g_GameSceneMapNum, DISC2_MAP)
+    w32(S.g_FieldMapTransitionGate, 0)
+    say('FORCED frame=%d the field was told to change to map %d, scenario flag %d', frames, DISC2_MAP, DISC2_FLAG)
+    await('forced_field', 3000, function() return mapNum() == DISC2_MAP and playerInControl() end, 'CROSS', 60)
+    sleep(300)
+    stage('forced_field')
+    fieldMenu()
+end
+
 -- The opening: narration, the scripted gear battle, and Fei's room in Lahan.
 local function opening()
     await('battle', 20000, function() return running == STATE_BATTLE end, 'CROSS', 40)
@@ -135,10 +158,20 @@ local function opening()
     stage('battle')
     await('after_battle', 20000, inField, 'CROSS', 40)
     stage('after_battle')
+    fieldMenu()
+end
+
+-- Open the field's menu and close it again.
+function fieldMenu()
     -- Scripted scenes and dialogue, until the field takes the menu button. A press of CROSS
     -- in the room looks at the painting, so give each press time to show what it did.
     local deadline = frames + 20000
-    while menuIndex() ~= MENU_MAIN do
+    -- On disc 2 no menu has been open, so the index says the main menu already: wait for its code.
+    local function opened()
+        if cfg.disc == 2 then return loaded('menu') end
+        return menuIndex() == MENU_MAIN
+    end
+    while not opened() do
         if playerInControl() then
             sleep(30)
             tap('SQUARE')
@@ -236,14 +269,19 @@ local function route()
         sleep(cfg.frames - 1)
         stage('boot')
     else
-        newGame()
-        opening()
+        if cfg.disc == 2 then
+            toTitle()
+            discTwoField()
+        else
+            newGame()
+            opening()
+        end
         if cfg.route == 'visit' then visit(cfg.visit) end
         if cfg.after ~= '' then
             -- the file returns a function of what a route is written with
             dofile(cfg.after){say = say, stage = stage, sleep = sleep, await = await, tap = tap, fail = fail,
                               pad = pad, BUTTON = BUTTON, u16 = u16, u32 = u32, w32 = w32,
-                              w16 = function(address, value) ffi.cast('uint16_t*', at(address))[0] = value end,
+                              w16 = w16,
                               mapNum = mapNum, playerInControl = playerInControl}
         end
     end

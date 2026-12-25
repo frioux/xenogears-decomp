@@ -10,7 +10,9 @@ The emulator runs headless with its built-in OpenBIOS (no Sony BIOS file is need
 memory cards, and boot_test.lua drives the pad according to the game's own variables. At each
 stage main RAM is dumped and the binaries the game should have loaded by then are looked for
 at their load addresses. Only the leading, read-only part of each is compared (.rodata and
-.text, up to <bin>_TEXT_END), because data and bss change while the game runs.
+.text, up to <bin>_TEXT_END), because data and bss change while the game runs. The executable
+carries the file table and header of its own disc, which build_disc.py takes from the original,
+so those bytes are expected as the image under test has them; either disc can be booted.
 
 --mode quick (the default)
     No input. After --frames vertical blanks: the executable, `movie` and `movie_player`.
@@ -18,6 +20,8 @@ at their load addresses. Only the leading, read-only part of each is compared (.
     From power-on as a player would, with no memory card save: the opening movie, the title
     screen and its menu, New Game, the narration, the scripted gear battle, Fei's room, and
     the field's main menu opened and closed again.
+Disc 2 starts no game, so its `field` route is weaker: the same to the title screen, then the
+field is FORCED to change to a map of that disc, and its main menu opened and closed there.
 --mode full
     `field`, then one run per entry of --visit for the binaries the opening does not load.
     These are FORCED and weaker evidence: in Fei's room the field's "change game state"
@@ -77,6 +81,7 @@ EXPECTED = {
     "new_game": ["field"],
     "battle": ["battle", "battle_event"],
     "after_battle": ["battle_effect_3"],
+    "forced_field": ["field"],
     "field_menu": ["field", "menu"],
     "menu_closed": ["field"],
     "kernel_menu": [],
@@ -93,7 +98,8 @@ EXPECTED = {
 VISITS = ["member_change", "name_entry", "shop", "gear_shop", "world_map", "battling", "battle"]
 SYMBOLS = """g_CurGameState g_GameState g_GameSceneMapNum g_MenuOverlayIndex g_MenuDebugEnabled
     g_KernelMenuIsRunning g_KernelMenuCurChoice g_FieldSceneLoaded g_FieldPlayerInputEnabled
-    g_FieldRequestCode g_FieldGameStateChangeRequest g_FieldNextGameState GameHandleError""".split()
+    g_FieldRequestCode g_FieldGameStateChangeRequest g_FieldNextGameState g_FieldScriptMemory
+    g_FieldMapTransitionGate GameHandleError""".split()
 EMULATOR_COMPLAINTS = re.compile(r"^.*(Unaligned address|Attempted unaligned|Unknown instruction).*$", re.M)
 LOADS_AND_STORES = {0x20: "lb", 0x21: "lh", 0x22: "lwl", 0x23: "lw", 0x24: "lbu", 0x25: "lhu", 0x26: "lwr",
                     0x28: "sb", 0x29: "sh", 0x2A: "swl", 0x2B: "sw", 0x2E: "swr", 0x32: "lwc2", 0x3A: "swc2"}
@@ -101,10 +107,34 @@ REGISTERS = ("zero at v0 v1 a0 a1 a2 a3 t0 t1 t2 t3 t4 t5 t6 t7 s0 s1 s2 s3 s4 s
              "k0 k1 gp sp s8 ra").split()
 
 
+def open_disc(image):
+    """The build_disc.Disc of an image, named by its .bin or .cue."""
+    import build_disc  # reads discs; boot_test's other users do without its modules
+
+    if image.suffix.lower() == ".cue":
+        image = image.parent / re.search(r'^FILE "(.*)"', image.read_text(), re.M)[1]
+    return build_disc.Disc(str(image))
+
+
+def with_disc_table(executable, image):
+    """`executable` with the file table and header that the one on `image` carries: the only
+    bytes of it that differ between the discs."""
+    import build_disc
+
+    disc = open_disc(image)
+    theirs = disc.image.data(disc.exe_lba, build_disc.sectors(disc.exe_size))
+    disc.image.close()
+    out = bytearray(executable)
+    for start, size in ((build_disc.BUILTIN_TABLE, build_disc.TABLE_SECTORS * build_disc.DATA),
+                        (build_disc.BUILTIN_HEADER, build_disc.BUILTIN_HEADER_SIZE)):
+        out[start:start + size] = theirs[start:start + size]
+    return bytes(out)
+
+
 class Binaries:
     """The 25 built binaries: their bytes, load addresses, read-only lengths and symbols."""
 
-    def __init__(self, elfs, directory):
+    def __init__(self, elfs, directory, image=None):
         self.elfs = {}
         self.load = {}
         self.readonly = {}
@@ -121,15 +151,16 @@ class Binaries:
             text_end = elf.values()["main_TEXT_END" if name == EXE else f"{name}_TEXT_END"]
             self.elfs[name] = elf
             self.load[name] = address
-            self.readonly[name] = self._read(directory, name)[:text_end - address]
+            self.readonly[name] = self._read(directory, name, image)[:text_end - address]
 
     @staticmethod
-    def _read(directory, name):
+    def _read(directory, name, image):
         if name == EXE:
             for candidate in ("slus_006.64", "SLUS_006.64"):
                 p = directory / candidate
                 if p.exists():
-                    return p.read_bytes()[EXE_HEADER:]
+                    data = p.read_bytes()
+                    return (with_disc_table(data, image) if image else data)[EXE_HEADER:]
             sys.exit(f"no executable in {directory}")
         return (directory / f"{name}.bin").read_bytes()
 
@@ -254,7 +285,9 @@ def run(emulator, image, binaries, out, route, frames, visit="", shots=False, af
     out.mkdir(parents=True, exist_ok=True)
     for stale in [*out.glob("*.ram"), *out.glob("*.png"), *out.glob("*.shot")]:
         stale.unlink()
-    config = {"syms": binaries.symbols(), "out": str(out), "route": route, "visit": visit,
+    disc = open_disc(image)
+    disc.image.close()
+    config = {"syms": binaries.symbols(), "out": str(out), "route": route, "visit": visit, "disc": disc.number,
               "frames": frames, "shots": shots, "code": binaries.code(), "after": after}
     with tempfile.TemporaryDirectory() as tmp:
         config_path = Path(tmp) / "config.lua"
@@ -355,8 +388,8 @@ def main():
     if not emulator.exists():
         sys.exit(f"PCSX-Redux not found at {emulator}; set PCSX_REDUX")
     elfs = ROOT / (args.elfs or "build/out")
-    binaries = Binaries(elfs, ROOT / (args.binaries or args.elfs or "build/out"))
     image = Path(args.image).resolve()
+    binaries = Binaries(elfs, ROOT / (args.binaries or args.elfs or "build/out"), image)
     after = str(Path(args.after).resolve()) if args.after else ""
     if after and args.mode != "field":
         sys.exit("--after goes with --mode field")
@@ -367,7 +400,10 @@ def main():
         if args.mode == "quick":
             ok = run(emulator, image, binaries, base / "quick", "quick", args.frames, shots=shots)
         else:
-            print("--- from power-on, by the pad alone")
+            disc = open_disc(image)
+            disc.image.close()
+            print("--- from power-on, by the pad alone" if disc.number == 1 else
+                  "--- disc 2: from power-on to the title by the pad, then a forced map change")
             ok = run(emulator, image, binaries, base / "field", "field", args.frames, shots=shots, after=after)
             if args.mode == "full":
                 for name in args.visit or VISITS:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Boot build/mods/hints/disc1.bin (`make mod MOD=hints`) and check in RAM what the arrow did
-(`make mod-boot-test MOD=hints`).
+(`make mod-boot-test MOD=hints`; disc 2 with `BOOT_DISC=2`).
 
 The game is played from power-on to the first field map, L2 is held by the pad override, and
 each stage's dump is compared with the same lookup and bearing done here from the hint table
@@ -8,6 +8,7 @@ of the disc. Poked in RAM, so weaker evidence than play: the scenario flag (the 
 third cases) and the move to the next map. RAM dumps, screenshots and logs go to
 build/mods/hints/boot/; they are game data.
 """
+import argparse
 import math
 import os
 import struct
@@ -156,10 +157,13 @@ def check_lookup(table, dump):
 
 
 def main():
-    image, elfs = BASE / "disc1.cue", BASE / "out"
-    require(image.exists(), "no build/mods/hints/disc1.cue: run `make mod MOD=hints`")
-    table = Table((BASE / "data" / "hints_disc1.bin").read_bytes(),
-                  (BASE / "data" / "hints_disc1_stages.bin").read_bytes())
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--disc", type=int, choices=(1, 2), default=1)
+    number = parser.parse_args().disc
+    image, elfs = BASE / f"disc{number}.cue", BASE / "out"
+    require(image.exists(), f"no build/mods/hints/disc{number}.cue: run `make mod MOD=hints`")
+    table = Table((BASE / "data" / f"hints_disc{number}.bin").read_bytes(),
+                  (BASE / "data" / f"hints_disc{number}_stages.bin").read_bytes())
     symbols = boot_test.Binaries(elfs, elfs).symbols(SYMBOLS + boot_test.SYMBOLS)
     other, here, dest = table.plan()
     BOOT.mkdir(exist_ok=True)

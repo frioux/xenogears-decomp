@@ -102,6 +102,7 @@ tree, so `src/` stays matching.
 ```sh
 make mod MOD=hints            # build/mods/hints/disc1.cue and disc2.cue
 make mod-boot-test MOD=hints  # the same, then boot disc 1 in PCSX-Redux and check the mod
+                              # (BOOT_DISC=2: disc 2)
 ```
 
 The original images are taken from under `disc/disc1/` and `disc/disc2/`, or from
@@ -144,7 +145,7 @@ when you swap discs, so make both images from the same build.
 
 ## Boot test
 
-`make boot-test DISC=<disc 1 .bin>` writes an image from the relinked (`make shiftable`) build and
+`make boot-test DISC=<original .bin of either disc>` writes an image from the relinked (`make shiftable`) build and
 boots it headless in [PCSX-Redux](https://github.com/grumpycoders/pcsx-redux)
 (`~/Applications/PCSX-Redux.app`, or `$PCSX_REDUX`). `PAD=slus_006.64=0x1000` moves everything
 behind the executable's code first; `PAD=field=0x1000` does the same inside an overlay.
@@ -154,6 +155,10 @@ behind the executable's code first; `PAD=field=0x1000` does the same inside an o
 | (unset) | 1800 frames with no input | the executable, `movie` and `movie_player` load |
 | `field` | from power-on with a blank memory card, by the pad alone: title menu, New Game, narration, the scripted gear battle, Fei's room, the field menu | also `field`, `menu` and `battle`, reached as a player reaches them |
 | `full` | `field`, then from Fei's room one run each for the shop and naming menus, the world map, battling, and a battle picked and fought to its results, entered through the retail kernel menu or encounter picker | that each of those binaries loads and starts; weaker evidence, because a test write takes the game there |
+
+Disc 2 starts no game of its own (New Game asks for disc 1), so on it `field` plays to the title
+screen, then forces the field into a late map and opens its menu there; `full` makes its visits
+from that map.
 
 At each stage the binaries expected in RAM are compared, read-only part only, at their load
 addresses; a CPU exception, the game's error screen, a stage not reached or a bad access
